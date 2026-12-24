@@ -1,0 +1,840 @@
+diff --git a/src/components/coach/setup/FinishGetPaid.tsx b/src/components/coach/setup/FinishGetPaid.tsx
+index b1dd0b14f..ab4a46907 100644
+--- a/src/components/coach/setup/FinishGetPaid.tsx
++++ b/src/components/coach/setup/FinishGetPaid.tsx
+@@ -1,9 +1,8 @@
+ /**
+  * INVITE-STRIPE-STOP-M: what stands in place of sharing until Get paid is finished, drawn as on the page of a package
+  * (CoachPackageEditScreen, ALM-D119 Option 1). The button opens Get paid over the page, so Back shows the page again.
+- * A member of a team, whom Get paid refuses, is sent to Codes instead, and there reads who has to act (COACH-WORDS-M).
+  */
+-import React, { useRef } from "react";
++import React from "react";
+ import {
+   StyleSheet,
+   Text,
+@@ -19,13 +18,7 @@ import {
+   type NavigationProp,
+   type ParamListBase,
+ } from "@react-navigation/native";
+-import {
+-  FINISH_GET_PAID,
+-  HEAD_COACH_GET_PAID,
+-  INVITE_WITH_A_CODE,
+-} from "../../../lib/coachSetup/connectCopy";
+-import { useTeamMember } from "../../../lib/coachSetup/shareStop";
+-import { useComeBack } from "../../../hooks/useComeBack";
++import { FINISH_GET_PAID } from "../../../lib/coachSetup/connectCopy";
+ import { useTheme } from "../../../theme/ThemeProvider";
+ import { colors, layout, radius, typography } from "../../../theme/tokens";
+ 
+@@ -34,32 +27,17 @@ interface Props {
+   navigation: object | undefined;
+   style?: StyleProp<ViewStyle>;
+   sentenceStyle?: StyleProp<TextStyle>;
+-  /** On the Codes page itself. */
+-  onCodes?: boolean;
+ }
+ 
+ export default function FinishGetPaid({
+   navigation,
+   style,
+   sentenceStyle,
+-  onCodes = false,
+ }: Props) {
+   const { semanticColors: sc } = useTheme();
+-  const member = useTeamMember();
+-  const gone = useRef(false); // Get paid was opened from here and the coach is not back yet
+-  useComeBack(navigation, () => {
+-    gone.current = false;
+-  });
+   const open = () => {
+     const page = navigation as NavigationProp<ParamListBase> | undefined;
+-    if (gone.current || page?.isFocused?.() === false) return; // a second quick tap: Get paid is open already
+-    gone.current = page?.isFocused !== undefined;
+-    if (member)
+-      return page?.navigate("ClientsStack", {
+-        screen: "InviteCodes",
+-        initial: false,
+-        pop: true, // the Codes page the member came from, not a second one
+-      });
++    if (page?.isFocused?.() === false) return; // a second quick tap: Get paid is open already
+     const params = { section: "get_paid" };
+     // With the older tabs the inbox stands in no stack: there it opens over the client list.
+     if (page?.getState()?.type === "tab")
+@@ -70,32 +48,19 @@ export default function FinishGetPaid({
+       });
+     else page?.dispatch(StackActions.push("CoachSetup", params));
+   };
+-  const label = member ? "Codes" : "Get paid";
+   return (
+     <View style={[styles.block, style]} testID="share-needs-get-paid">
+-      <Text style={[styles.sentence, sentenceStyle]}>
+-        {!member
+-          ? FINISH_GET_PAID
+-          : onCodes
+-            ? HEAD_COACH_GET_PAID
+-            : INVITE_WITH_A_CODE}
+-      </Text>
+-      {member && onCodes ? null : (
+-        <TouchableOpacity
+-          style={[styles.button, { borderColor: sc.accent }]}
+-          onPress={open}
+-          accessibilityRole="button"
+-          accessibilityLabel={label}
+-          testID={member ? "share-codes" : "share-get-paid"}
+-        >
+-          <Ionicons
+-            name={member ? "key-outline" : "card-outline"}
+-            size={20}
+-            color={sc.accent}
+-          />
+-          <Text style={[styles.label, { color: sc.accent }]}>{label}</Text>
+-        </TouchableOpacity>
+-      )}
++      <Text style={[styles.sentence, sentenceStyle]}>{FINISH_GET_PAID}</Text>
++      <TouchableOpacity
++        style={[styles.button, { borderColor: sc.accent }]}
++        onPress={open}
++        accessibilityRole="button"
++        accessibilityLabel="Get paid"
++        testID="share-get-paid"
++      >
++        <Ionicons name="card-outline" size={20} color={sc.accent} />
++        <Text style={[styles.label, { color: sc.accent }]}>Get paid</Text>
++      </TouchableOpacity>
+     </View>
+   );
+ }
+diff --git a/src/components/coach/setup/InviteShareCard.tsx b/src/components/coach/setup/InviteShareCard.tsx
+index a66614183..7e8ac9c3a 100644
+--- a/src/components/coach/setup/InviteShareCard.tsx
++++ b/src/components/coach/setup/InviteShareCard.tsx
+@@ -4,7 +4,7 @@
+  * is added to this coach's roster. Until Get paid is finished it shows what is
+  * missing instead (INVITE-STRIPE-STOP-M).
+  */
+-import React, { useCallback, useContext, useEffect, useMemo, useState } from "react";
++import React, { useCallback, useContext, useMemo, useState } from "react";
+ import {
+   ActivityIndicator,
+   Share,
+@@ -31,15 +31,12 @@ import { inviteSharedKey } from "../../../lib/coachSetup/setupStatus";
+ interface Props {
+   /** Called once the coach has shared or copied the link. */
+   onShared?: (how: "share" | "copy") => void;
+-  /** Called each time the link has come in open: the server has asked Stripe by then. */
+-  onOpen?: () => void;
+   packageName?: string | null;
+   testID?: string;
+ }
+ 
+ export default function InviteShareCard({
+   onShared,
+-  onOpen,
+   packageName,
+   testID = "invite-share",
+ }: Props) {
+@@ -47,9 +44,6 @@ export default function InviteShareCard({
+   const styles = useMemo(() => makeStyles(colors), [colors]);
+   const navigation = useContext(NavigationContext);
+   const { state, link, failure, retry } = useShareStop(navigation);
+-  useEffect(() => {
+-    if (state === "open" && link) onOpen?.();
+-  }, [state, link]); // eslint-disable-line react-hooks/exhaustive-deps
+   const [error, setError] = useState<FriendlyError | null>(null);
+   const [copied, setCopied] = useState(false);
+   const [showQr, setShowQr] = useState(false);
+diff --git a/src/lib/coachConsultation/flow.ts b/src/lib/coachConsultation/flow.ts
+index 7666ec236..1cd98c4de 100644
+--- a/src/lib/coachConsultation/flow.ts
++++ b/src/lib/coachConsultation/flow.ts
+@@ -77,15 +77,12 @@ export interface FlowContext {
+   importOn: boolean;
+   /** KC: a head coach's AI credit pool has loaded (WithCoachCredits). */
+   creditsOn?: boolean;
+-  /** Get paid is not finished: K6 has nothing to show, so the talk goes past it (COACH-WORDS-M). */
+-  linkStopped?: boolean;
+ }
+ 
+ export function isStepVisible(id: CoachStepId, a: CoachConsultAnswers, ctx: FlowContext): boolean {
+   if (!ctx.built.has(id)) return false;
+   if (id === 'K7') return IMPORT_FROM_OTHER_APPS_READY && ctx.importOn && a.clients_today !== undefined && a.clients_today !== 'none';
+   if (id === 'KC') return ctx.creditsOn === true;
+-  if (id === 'K6') return !ctx.linkStopped;
+   return true;
+ }
+ 
+@@ -105,20 +102,18 @@ export function previousStep(id: CoachStepId, a: CoachConsultAnswers, ctx: FlowC
+   return before.length ? before[before.length - 1] : null;
+ }
+ 
+-/** The bar; null for K0 and K8. Position counts visible steps of the chapter, and it has no segment for a chapter the stop empties. */
++/** The five-segment bar; null for K0 and K8. Position counts visible steps of the chapter. */
+ export function progressFor(id: CoachStepId, a: CoachConsultAnswers, ctx: FlowContext): CoachProgress | null {
+   const chapter = CHAPTER[id];
+   if (!chapter) return null;
+-  const visible = visibleSteps(a, ctx);
+-  const inChapter = visible.filter((s) => CHAPTER[s] === chapter);
++  const inChapter = visibleSteps(a, ctx).filter((s) => CHAPTER[s] === chapter);
+   const position = Math.max(inChapter.indexOf(id), 0) + 1;
+-  const total = ctx.linkStopped && !visible.some((s) => CHAPTER[s] === 5) ? 4 : 5;
+-  return { chapter, position, count: Math.max(inChapter.length, 1), total };
++  return { chapter, position, count: Math.max(inChapter.length, 1), total: 5 };
+ }
+ 
+-/** Width of each segment, 0..1. */
++/** Width of each of the five segments, 0..1. */
+ export function segmentFill(p: CoachProgress): number[] {
+-  return Array.from({ length: p.total }, (_, i) => i + 1).map((c) => (c < p.chapter ? 1 : c === p.chapter ? p.position / p.count : 0));
++  return [1, 2, 3, 4, 5].map((c) => (c < p.chapter ? 1 : c === p.chapter ? p.position / p.count : 0));
+ }
+ 
+ export function eyebrowFor(p: CoachProgress | null): string {
+diff --git a/src/lib/coachConsultation/types.ts b/src/lib/coachConsultation/types.ts
+index 90cc3eb52..b9686ae96 100644
+--- a/src/lib/coachConsultation/types.ts
++++ b/src/lib/coachConsultation/types.ts
+@@ -48,12 +48,12 @@ export interface CoachConsultAnswers {
+   import_choice?: 'show_me' | 'later';
+ }
+ 
+-/** The chapter bar: five chapters, K4 and K5 share chapter 4; four when K6, the only page of the fifth, is left out. */
++/** The chapter bar: five chapters, K4 and K5 share chapter 4. */
+ export interface CoachProgress {
+   chapter: 1 | 2 | 3 | 4 | 5;
+   position: number;
+   count: number;
+-  total: 4 | 5;
++  total: 5;
+ }
+ 
+ export interface OptionItem<T extends string> {
+diff --git a/src/lib/coachSetup/connectCopy.ts b/src/lib/coachSetup/connectCopy.ts
+index f158d7149..b444b601d 100644
+--- a/src/lib/coachSetup/connectCopy.ts
++++ b/src/lib/coachSetup/connectCopy.ts
+@@ -6,42 +6,6 @@ import type { ConnectState, ConnectView } from "../../api/coachSetupApi";
+ 
+ /** Stands wherever a link, a code or an invite would be shared, until Get paid is finished (shareStop.ts). */
+ export const FINISH_GET_PAID = "Finish Get paid setup to share your link.";
+-/** Over the codes meanwhile: it promises nothing that is held back (COACH-WORDS-M). */
+-export const JOIN_WITH_A_CODE =
+-  "Clients who join with a code are connected to you.";
+-/** The same for a member of a team, whom Get paid refuses (COACH-WORDS-M): the codes follow the head coach, the member's own link never opens. */
+-export const INVITE_WITH_A_CODE = "Invite clients with a code instead.";
+-export const HEAD_COACH_GET_PAID =
+-  "Your head coach needs to finish Get paid setup first.";
+-
+-/**
+- * What Stripe has paused, in the state "restricted". A new sale needs payments and payouts (growth-project-backend
+- * src/connect/connect-readiness.ts); a client who already pays goes on. `listed`: Stripe names what to send, `by` the day as the
+- * coach reads it. `unlisted`: Stripe gives a reason alone (deriveConnectState), so there is nothing to send.
+- */
+-export const PAUSED = {
+-  payouts: {
+-    title: "Stripe has paused your payouts",
+-    listed: (by: string | null) =>
+-      `New clients cannot pay you, and Stripe holds your earnings, until you send these.${by ? ` Send them by ${by}.` : ""}`,
+-    unlisted:
+-      "New clients cannot pay you, and Stripe holds your earnings, until Stripe lifts this. Open Stripe to see what it says.",
+-  },
+-  payments: {
+-    title: "Stripe has paused new payments",
+-    listed: (by: string | null) =>
+-      `Clients cannot pay you until you send these to Stripe${by ? ` by ${by}` : ""}. Money you already earned still pays out.`,
+-    unlisted:
+-      "Clients cannot pay you until Stripe lifts this. Open Stripe to see what it says. Money you already earned still pays out.",
+-  },
+-  both: {
+-    title: "Stripe needs a little more from you",
+-    listed: (by: string | null) =>
+-      `Clients cannot pay you and payouts are paused until you send these to Stripe${by ? ` by ${by}` : ""}.`,
+-    unlisted:
+-      "Clients cannot pay you and payouts are paused until Stripe lifts this. Open Stripe to see what it says.",
+-  },
+-};
+ 
+ const LABELS: Array<[RegExp, string]> = [
+   [/^external_account/, "Bank account for payouts"],
+@@ -120,27 +84,39 @@ export function connectCopy(view: ConnectView): ConnectCopy {
+       tone: "attention",
+       due,
+     }),
+-    // S-COACH-3: charges and payouts are separate switches at Stripe; the
+-    // copy never claims one works when Stripe has it off. COACH-WORDS-M: a new
+-    // sale needs both (growth-project-backend src/connect/connect-readiness.ts),
+-    // so only "active" says that clients can pay today.
++    // S-COACH-3: each state says exactly what Stripe allows today. Charges
++    // and payouts are separate switches at Stripe; the copy never claims
++    // one works when Stripe has it off.
+     pending_verification: () => ({
+       title: "Stripe is checking your details",
+-      body: "This usually takes a few minutes, and can take up to 2 business days. Clients can pay you once Stripe has finished. You can keep setting up while you wait.",
++      body: view.chargesEnabled
++        ? "Clients can pay you now. Stripe sends payouts to your bank once it has finished checking, usually within 2 business days."
++        : "This usually takes a few minutes, and can take up to 2 business days. Clients can pay you once Stripe has finished. You can keep setting up while you wait.",
+       action: null,
+       tone: "progress",
+       due: [],
+     }),
+     restricted: () => {
+-      const paused =
+-        view.chargesEnabled === view.payoutsEnabled
+-          ? PAUSED.both
+-          : view.chargesEnabled
+-            ? PAUSED.payouts
+-            : PAUSED.payments;
++      const by = deadline ? ` by ${deadline}` : "";
++      if (view.chargesEnabled && !view.payoutsEnabled)
++        return {
++          title: "Stripe has paused your payouts",
++          body: `Clients can still pay you. Stripe holds your earnings until you send these${by}.`,
++          action: "Update details with Stripe",
++          tone: "attention",
++          due,
++        };
++      if (!view.chargesEnabled && view.payoutsEnabled)
++        return {
++          title: "Stripe has paused new payments",
++          body: `Clients cannot pay you until you send these to Stripe${by}. Money you already earned still pays out.`,
++          action: "Update details with Stripe",
++          tone: "attention",
++          due,
++        };
+       return {
+-        title: paused.title,
+-        body: due.length > 0 ? paused.listed(deadline) : paused.unlisted,
++        title: "Stripe needs a little more from you",
++        body: `Clients cannot pay you and payouts are paused until you send these to Stripe${by}.`,
+         action: "Update details with Stripe",
+         tone: "attention",
+         due,
+diff --git a/src/lib/coachSetup/shareStop.ts b/src/lib/coachSetup/shareStop.ts
+index 63e64483d..53a708a3f 100644
+--- a/src/lib/coachSetup/shareStop.ts
++++ b/src/lib/coachSetup/shareStop.ts
+@@ -4,11 +4,10 @@
+  * (`share_needs_get_paid`, growth-project-backend src/invite-codes/share-readiness.ts) and refuses nothing: the stop is the
+  * phone's alone, and this is the one place that asks. What a page draws for it: components/coach/setup/FinishGetPaid.tsx.
+  */
+-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
++import { useCallback, useEffect, useRef, useState } from 'react';
+ import { coachSetupApi, type InviteLink } from '../../api/coachSetupApi';
+ import { useComeBack } from '../../hooks/useComeBack';
+ import { useCurrentUser } from '../../hooks/useCurrentUser';
+-import { isSubCoachBillingBlocked } from './errors';
+ 
+ /** The server's word on one link or code. It is left out when it could not be worked out: then nothing is stopped. */
+ export const needsGetPaid = (row: { share_needs_get_paid?: boolean } | null): boolean => row?.share_needs_get_paid === true;
+@@ -16,17 +15,10 @@ export const needsGetPaid = (row: { share_needs_get_paid?: boolean } | null): bo
+ /** checking: the first read of this coach runs, and what shares waits. */
+ export type ShareState = 'checking' | 'stop' | 'open';
+ 
+-/** The last word on each coach whose link was read since the app opened. The sign-up talk goes by it. */
++/** The last word on each coach whose link was read since the app opened. The sign-up talk ends by it (K8PracticeReady). */
+ const lastWord = new Map<string, 'stop' | 'open'>();
+-/** The coaches whom Get paid refused as members of a team since then. */
+-const members = new Set<string>();
+-/** Whoever draws one of these two words draws anew when it changes, also when another part of the app has read it. */
+-const readers = new Set<() => void>();
+-const listen = (run: () => void) => { readers.add(run); return () => { readers.delete(run); }; };
+-const tell = () => readers.forEach((run) => run());
+-const keepWord = (coachId: string, link: InviteLink) => { lastWord.set(coachId, needsGetPaid(link) ? 'stop' : 'open'); tell(); };
+-const lastShareWord = (coachId: string | null | undefined) => (coachId ? lastWord.get(coachId) : undefined);
+-export const useLastShareWord = (coachId: string | null | undefined) => useSyncExternalStore(listen, () => lastShareWord(coachId));
++const keepWord = (coachId: string, link: InviteLink) => lastWord.set(coachId, needsGetPaid(link) ? 'stop' : 'open');
++export const lastShareWord = (coachId: string | null | undefined) => (coachId ? lastWord.get(coachId) : undefined);
+ 
+ /**
+  * Reads the coach's link when the page opens and each time it comes back to the front, so it is right directly after Get
+@@ -72,20 +64,3 @@ export function useShareStop(navigation: object | undefined, pulls = 0) {
+   const retry = useCallback(() => { setAnswer(null); void read(); }, [read]);
+   return { state, link: mine?.link ?? null, failure: mine?.failure ?? null, again, retry };
+ }
+-
+-/**
+- * Whether this coach is a member of a team (COACH-WORDS-M). Get paid is closed to a member (403), and the member's own link
+- * follows the member's own account, so it never opens. Asked only where the stop is drawn, each time that opens; until the
+- * answer is there, and when it fails, the last word stands: at first that of a coach alone.
+- */
+-export function useTeamMember(asks = true): boolean {
+-  const coach = useCurrentUser()?.id;
+-  useEffect(() => {
+-    if (!asks || !coach) return;
+-    void coachSetupApi.connectStatus().then(
+-      () => { members.delete(coach); tell(); },
+-      (err: unknown) => { if (isSubCoachBillingBlocked(err)) { members.add(coach); tell(); } },
+-    );
+-  }, [asks, coach]);
+-  return useSyncExternalStore(listen, () => !!coach && members.has(coach));
+-}
+diff --git a/src/lib/packagePayment.ts b/src/lib/packagePayment.ts
+index 7bc01e172..1fce0049a 100644
+--- a/src/lib/packagePayment.ts
++++ b/src/lib/packagePayment.ts
+@@ -893,19 +893,13 @@ export function describeBackendFailure(
+       reportPackagePaymentFailure(step, n, { status, code });
+       return n;
+     }
+-    // COACH-WORDS-M: plain refusals, but who has not joined yet has no chat with the coach: support is the way out.
+     case "COACH_NOT_CONNECTED":
+-      return supportNotice(
++      return notice(
+         "coach_not_connected",
+-        ref,
+         PACKAGE_PAYMENT_COPY.coachNotConnected,
+       );
+     case "COACH_NOT_PAYOUT_READY":
+-      return supportNotice(
+-        "coach_not_ready",
+-        ref,
+-        PACKAGE_PAYMENT_COPY.coachNotReady,
+-      );
++      return notice("coach_not_ready", PACKAGE_PAYMENT_COPY.coachNotReady);
+     case "CONTRACT_SIGNATURE_REQUIRED":
+       return notice("contract_required", PACKAGE_PAYMENT_COPY.contractRequired);
+     case "PAYMENT_IN_PROGRESS":
+diff --git a/src/screens/coach/BulkInviteScreen.tsx b/src/screens/coach/BulkInviteScreen.tsx
+index 78e0c7a2b..bdbb6a457 100644
+--- a/src/screens/coach/BulkInviteScreen.tsx
++++ b/src/screens/coach/BulkInviteScreen.tsx
+@@ -363,10 +363,6 @@ export default function BulkInviteScreen() {
+       {mode === 'paste' ? (
+         <View>
+           <Text style={label}>Emails</Text>
+-          {/* Over the box: under it the foot cut the sentence in two (COACH-WORDS-M). */}
+-          <Text style={[muted, styles.hint]} testID="bulk-paste-hint">
+-            One per line, or comma / tab separated with optional name and note.
+-          </Text>
+           <TextInput
+             accessibilityLabel="Paste emails"
+             value={paste}
+@@ -381,6 +377,9 @@ export default function BulkInviteScreen() {
+             keyboardType="email-address"
+             testID="bulk-paste-input"
+           />
++          <Text style={[muted, styles.helper]}>
++            One per line, or comma / tab separated with optional name and note.
++          </Text>
+         </View>
+       ) : (
+         <View>
+@@ -527,7 +526,6 @@ const styles = StyleSheet.create({
+   message: { minHeight: 90, textAlignVertical: 'top' },
+   upload: { minHeight: layout.buttonHeight, alignItems: 'center', justifyContent: 'center', borderStyle: 'dashed' },
+   helper: { marginTop: 6 },
+-  hint: { marginBottom: 8 },
+   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, padding: 20, gap: 4 },
+   // Email on its own line (full width, so it wraps less), then the badge and the name, then the note.
+   row: { gap: 4, paddingVertical: 12 },
+diff --git a/src/screens/coach/CoachCodesEntry.tsx b/src/screens/coach/CoachCodesEntry.tsx
+index 2a35369c7..d1dd86c4b 100644
+--- a/src/screens/coach/CoachCodesEntry.tsx
++++ b/src/screens/coach/CoachCodesEntry.tsx
+@@ -16,8 +16,6 @@ import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
+ import InviteCodesScreen from './InviteCodesScreen';
+ import CoachCodesScreen, { CodesPage } from './CoachCodesScreen';
+ import { Loading, mealStyles } from './meals/mealUi';
+-import { useCurrentUser } from '../../hooks/useCurrentUser';
+-import { useLastShareWord, useTeamMember } from '../../lib/coachSetup/shareStop';
+ import {
+   coachCodesApi,
+   coachCodesErrorMessage,
+@@ -34,9 +32,6 @@ type State =
+ export default function CoachCodesEntry({ navigation }: { navigation: NavigationProp<ParamListBase> }) {
+   const { semanticColors: sc } = useTheme();
+   const [state, setState] = useState<State>({ kind: 'loading' });
+-  // Until the codes speak for themselves, the last word on the link does, but for a member, whose codes follow the head coach.
+-  const member = useTeamMember(false);
+-  const stopped = useLastShareWord(useCurrentUser()?.id) === 'stop' && !member;
+ 
+   const load = useCallback(async () => {
+     setState({ kind: 'loading' });
+@@ -58,7 +53,7 @@ export default function CoachCodesEntry({ navigation }: { navigation: Navigation
+   if (state.kind === 'legacy') return <InviteCodesScreen navigation={navigation} />;
+   if (state.kind === 'tools') return <CoachCodesScreen initial={state.list} navigation={navigation} />;
+   return (
+-    <CodesPage navigation={navigation} stopped={stopped} testID="coach-codes-entry">
++    <CodesPage navigation={navigation} testID="coach-codes-entry">
+       {state.kind === 'loading' ? (
+         <Loading label="Loading your codes" />
+       ) : (
+diff --git a/src/screens/coach/CoachCodesScreen.tsx b/src/screens/coach/CoachCodesScreen.tsx
+index 6a862a94e..8559f29bd 100644
+--- a/src/screens/coach/CoachCodesScreen.tsx
++++ b/src/screens/coach/CoachCodesScreen.tsx
+@@ -48,7 +48,6 @@ import { useWindowInsets } from '../../ui/layout/ScreenArea';
+ import CodeQr from '../../components/coach/CodeQr';
+ import FinishGetPaid from '../../components/coach/setup/FinishGetPaid';
+ import { useComeBack } from '../../hooks/useComeBack';
+-import { JOIN_WITH_A_CODE } from '../../lib/coachSetup/connectCopy';
+ import { needsGetPaid } from '../../lib/coachSetup/shareStop';
+ import { Masthead, mealStyles, Notice } from './meals/mealUi';
+ import {
+@@ -126,8 +125,8 @@ export function PageTitle({ title, onBack, backLabel = 'Back', backTestID, trail
+ }
+ 
+ /** Codes around whatever it shows: the same page and green top while it loads, when it fails and over the list. */
+-export function CodesPage({ navigation, stopped, refreshControl, scrollRef, testID, children }: {
+-  navigation: NavigationProp<ParamListBase>; stopped: boolean; refreshControl?: React.ReactElement<RefreshControlProps>;
++export function CodesPage({ navigation, refreshControl, scrollRef, testID, children }: {
++  navigation: NavigationProp<ParamListBase>; refreshControl?: React.ReactElement<RefreshControlProps>;
+   scrollRef?: React.Ref<ScrollView>; testID: string; children: React.ReactNode;
+ }) {
+   const { semanticColors: sc } = useTheme();
+@@ -145,7 +144,7 @@ export function CodesPage({ navigation, stopped, refreshControl, scrollRef, test
+       >
+         <Masthead
+           title={<PageTitle title="Codes" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} backTestID="coach-codes-back" />}
+-          sub={stopped ? JOIN_WITH_A_CODE : 'Share a code, its link or its QR. Clients who join with it are connected to you.'}
++          sub="Share a code, its link or its QR. Clients who join with it are connected to you."
+         />
+         {children}
+       </Screen>
+@@ -332,7 +331,6 @@ export default function CoachCodesScreen({
+     <>
+       <CodesPage
+         navigation={navigation}
+-        stopped={stopped}
+         scrollRef={scrollRef}
+         // Under the clock on an iPhone and over the green top, as on Clients; Android draws the spinner on a white disc of its own.
+         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => refresh()} progressViewOffset={insets.top} style={styles.spinner} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
+@@ -343,7 +341,7 @@ export default function CoachCodesScreen({
+           <OutlineButton label="Bulk invite from a list" onPress={() => navigation.navigate('BulkInvite')} testID="coach-codes-bulk-invite" style={styles.door} />
+           <OutlineButton label="Emailed invites" onPress={() => navigation.navigate('CoachInvites')} testID="coach-codes-emailed-invites" style={styles.door} />
+         </View>
+-        {stopped ? <FinishGetPaid navigation={navigation} onCodes /> : null}
++        {stopped ? <FinishGetPaid navigation={navigation} /> : null}
+         {banner ? <Problem key={banner.id} card text={banner.text} box={bannerRef} onLayout={seeBanner} testID="coach-codes-banner" /> : null}
+         {codes.map((c) => {
+           const live = c.status === 'active' || c.status === 'retiring';
+@@ -594,7 +592,7 @@ function QrSheet({ code, onClose, onShareText }: { code: CoachCode | null; onClo
+       if (openFor.current !== code) return; // the stop closed the window while the picture was made
+       await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: `Invite code ${code.code}` });
+     } catch {
+-      if (openFor.current === code) setError('The QR image could not be shared. Share the link instead.');
++      setError('The QR image could not be shared. Share the link instead.');
+     }
+   };
+   return (
+diff --git a/src/screens/coach/CoachTeamProfileScreen.tsx b/src/screens/coach/CoachTeamProfileScreen.tsx
+index 052e7c809..f2873e408 100644
+--- a/src/screens/coach/CoachTeamProfileScreen.tsx
++++ b/src/screens/coach/CoachTeamProfileScreen.tsx
+@@ -11,7 +11,7 @@
+  * /coach/team endpoint yet (404). Never invents data. agent 132
+  */
+ 
+-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
++import React, { useCallback, useEffect, useMemo, useState } from 'react';
+ import {
+   ActivityIndicator,
+   Modal,
+@@ -68,14 +68,10 @@ export default function CoachTeamProfileScreen() {
+ 
+   // Back from Get paid, the line about payouts is right at once, as the invite card is. In silence: the page stays while it
+   // reads, a failure changes nothing, and a name saved meanwhile stands.
+-  const asked = useRef(0);
+-  const saved = useRef(0); // a name saved meanwhile stands
+-  const reread = async () => {
+-    const n = (asked.current += 1);
++  useComeBack(navigation, async () => {
+     const res = await coachTeamApi.getProfile();
+-    if (res.ok && n === asked.current && n > saved.current) setTeam(res);
+-  };
+-  useComeBack(navigation, () => void reread(), { foreground: true });
++    if (res.ok) setTeam((now) => (now === team ? res : now));
++  }, { foreground: true });
+ 
+   const handleSaveProfile = async () => {
+     setSaveError('');
+@@ -91,7 +87,6 @@ export default function CoachTeamProfileScreen() {
+     setSaving(true);
+     try {
+       const res = await coachTeamApi.upsertProfile({ business_name: name });
+-      saved.current = asked.current;
+       setTeam({ ok: true, data: res.data });
+       setSetupOpen(false);
+       setSavingName('');
+@@ -215,7 +210,7 @@ export default function CoachTeamProfileScreen() {
+       <Text style={styles.subheader}>Business profile</Text>
+ 
+       <Text style={styles.codeLabel}>CLIENT INVITE LINK</Text>
+-      <InviteShareCard testID="team-invite-share" onOpen={() => { if (!profile.payouts_enabled) void reread(); }} />
++      <InviteShareCard testID="team-invite-share" />
+ 
+       <View style={styles.statsRow}>
+         <View style={styles.statCard}>
+diff --git a/src/screens/coach/InviteCodesScreen.tsx b/src/screens/coach/InviteCodesScreen.tsx
+index 3f78359f1..f941e6ee4 100644
+--- a/src/screens/coach/InviteCodesScreen.tsx
++++ b/src/screens/coach/InviteCodesScreen.tsx
+@@ -17,7 +17,6 @@ import { coachApi } from '../../services/api';
+ import { mediumTap, successTap, warningTap } from '../../utils/haptics';
+ import { buildInviteUniversalLink } from '../../utils/deepLink';
+ import FinishGetPaid from '../../components/coach/setup/FinishGetPaid';
+-import { JOIN_WITH_A_CODE } from '../../lib/coachSetup/connectCopy';
+ import { useShareStop } from '../../lib/coachSetup/shareStop';
+ import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
+ import { errorMessage } from '../../types/common';
+@@ -209,9 +208,8 @@ export default function InviteCodesScreen({ navigation }: { navigation: Navigati
+       }
+     >
+         <Text style={styles.intro}>
+-          {share === 'stop'
+-            ? JOIN_WITH_A_CODE
+-            : "Share an invite code with a new client. When they sign up using your code, they'll be linked to you as their coach automatically."}
++          Share an invite code with a new client. When they sign up using your code, they'll be
++          linked to you as their coach automatically.
+         </Text>
+ 
+         <TouchableOpacity
+@@ -234,7 +232,7 @@ export default function InviteCodesScreen({ navigation }: { navigation: Navigati
+           <Text style={styles.secondaryBtnText}>Bulk invite from a list</Text>
+         </TouchableOpacity>
+ 
+-        {share === 'stop' ? <FinishGetPaid navigation={navigation} style={styles.stop} onCodes /> : null}
++        {share === 'stop' ? <FinishGetPaid navigation={navigation} style={styles.stop} /> : null}
+         {codes.length === 0 ? (
+           <View style={styles.emptyState}>
+             <Ionicons name="key-outline" size={48} color={colors.textMuted} />
+diff --git a/src/screens/coach/consultation/CoachConsultationFlow.tsx b/src/screens/coach/consultation/CoachConsultationFlow.tsx
+index 810722666..54b7347ea 100644
+--- a/src/screens/coach/consultation/CoachConsultationFlow.tsx
++++ b/src/screens/coach/consultation/CoachConsultationFlow.tsx
+@@ -5,9 +5,8 @@
+  * Money (Get paid, first package, invite) is never asked here: those stay as
+  * optional next steps on the Overview checklist after the coach lands (B02).
+  */
+-import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
++import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+ import { ActivityIndicator, Alert, BackHandler, StyleSheet, View } from 'react-native';
+-import { NavigationContext } from '@react-navigation/native';
+ import { Screen } from '../../../ui/layout/Screen';
+ import { PrimaryButton, TextLink } from '../../../ui/buttons/PrimaryButton';
+ import { Headline, Lede } from '../../../ui/text/Headline';
+@@ -20,7 +19,6 @@ import { progressFor, resumeStep, stepForMissing, type FlowContext } from '../..
+ import { purgeDraft, readDraft, writeDraft } from '../../../lib/coachConsultation/draft';
+ import { coachConsultApi, type CoachConsultApi } from '../../../lib/coachConsultation/api';
+ import { withStartupTimeout } from '../../../lib/startupTimebox';
+-import { useLastShareWord, useShareStop, useTeamMember } from '../../../lib/coachSetup/shareStop';
+ import type { CoachConsultAnswers, CoachStepId } from '../../../lib/coachConsultation/types';
+ import { STEP_COMPONENTS, type StepRegistry } from './registry';
+ import type { CoachCredits } from '../../../components/coach/credits/useCoachCredits';
+@@ -50,13 +48,9 @@ export default function CoachConsultationFlow(props: CoachConsultationFlowProps)
+   const credits = props.credits ?? null;
+   const creditsOn = credits !== null;
+   const { semanticColors: sc } = useTheme();
+-  // Asked from the first page on, so the talk knows by K6 whether there is a link to show (COACH-WORDS-M).
+-  useShareStop(useContext(NavigationContext));
+-  const linkStopped = useLastShareWord(userId) === 'stop';
+-  useTeamMember(linkStopped); // and K8 what to say
+   const ctx: FlowContext = useMemo(
+-    () => ({ built: new Set(Object.keys(steps) as CoachStepId[]), importOn, creditsOn, linkStopped }),
+-    [steps, importOn, creditsOn, linkStopped],
++    () => ({ built: new Set(Object.keys(steps) as CoachStepId[]), importOn, creditsOn }),
++    [steps, importOn, creditsOn],
+   );
+   const [phase, setPhase] = useState<Phase>('loading');
+   const [step, setStep] = useState<CoachStepId>('K0');
+@@ -187,11 +181,6 @@ export default function CoachConsultationFlow(props: CoachConsultationFlowProps)
+     else void complete();
+   }, [complete, ctx, goTo, step]);
+ 
+-  // The answer came while K6 was asking too: on, as if the page had not been there.
+-  useEffect(() => {
+-    if (phase === 'step' && step === 'K6' && linkStopped) onNext();
+-  }, [linkStopped, onNext, phase, step]);
+-
+   const prev = previousStep(step, answers, ctx);
+   const onBack = useMemo(() => (prev ? () => goTo(prev) : null), [goTo, prev]);
+   // Android back steps back (like the client consultation); on K0 the system takes it (B-621-1).
+diff --git a/src/screens/coach/consultation/steps/K8PracticeReady.tsx b/src/screens/coach/consultation/steps/K8PracticeReady.tsx
+index fdd7ef032..579dee1e5 100644
+--- a/src/screens/coach/consultation/steps/K8PracticeReady.tsx
++++ b/src/screens/coach/consultation/steps/K8PracticeReady.tsx
+@@ -1,6 +1,6 @@
+ /**
+- * K8 Practice ready (prototype 85): summary sentences, Roman's hand-off line and one button that names the page the coach
+- * lands on (onNext: the flow completes on the server, 86 K-LAND). No bar, no Finish later; spinner while completing.
++ * K8 Practice ready (prototype 85): summary sentences, Roman's hand-off line and one button, "Go to my clients" (onNext:
++ * the flow completes on the server and lands on Clients, 86 K-LAND). No bar, no Finish later; spinner while completing.
+  */
+ import React from 'react';
+ import { StyleSheet, Text, View } from 'react-native';
+@@ -9,23 +9,19 @@ import { useTheme } from '../../../../theme/ThemeProvider';
+ import { spacing, typography } from '../../../../theme/tokens';
+ import { RomanLine } from '../../../consultation/components';
+ import { useCurrentUser } from '../../../../hooks/useCurrentUser';
+-import { useLastShareWord, useTeamMember } from '../../../../lib/coachSetup/shareStop';
++import { lastShareWord } from '../../../../lib/coachSetup/shareStop';
+ import { CoachStepFrame } from '../CoachStepFrame';
+ import type { CoachStepProps } from '../types';
+-import { K8_COPY, handOff, practiceSummary, specialtyLabels } from './practiceCopy';
++import { K8_COPY, practiceSummary, specialtyLabels } from './practiceCopy';
+ import { K8_CREDITS_LABEL, k8CreditsSentence } from '../../../../components/coach/credits/creditCopy';
+ 
+ export default function K8PracticeReady({ answers, onNext, onBack, eyebrow, firstName, completing, credits }: CoachStepProps) {
+   const { semanticColors: sc } = useTheme();
+   const user = useCurrentUser();
+-  const link = useLastShareWord(user?.id); // the flow and K6 read it
+-  const stopped = link === 'stop';
+-  const member = useTeamMember(stopped) && stopped;
+-  const { roman, cta } = handOff(stopped, member);
++  const link = lastShareWord(user?.id); // K6 read it
+   const sections = practiceSummary({
+     linkLoaded: !!link,
+-    linkStopped: stopped,
+-    member,
++    linkStopped: link === 'stop',
+     name: answers.display_name?.trim() || firstName,
+     business: answers.business_name,
+     specialtyLabels: specialtyLabels(answers.specialties),
+@@ -37,7 +33,7 @@ export default function K8PracticeReady({ answers, onNext, onBack, eyebrow, firs
+       eyebrow={eyebrow}
+       headline={K8_COPY.question}
+       onBack={completing ? null : onBack}
+-      footer={<PrimaryButton label={cta} onPress={onNext} loading={completing} testID="k8-show-me-around" />}
++      footer={<PrimaryButton label={K8_COPY.cta} onPress={onNext} loading={completing} testID="k8-show-me-around" />}
+       testID="coach-step-K8"
+     >
+       <View style={styles.summary} testID="k8-summary">
+@@ -48,7 +44,7 @@ export default function K8PracticeReady({ answers, onNext, onBack, eyebrow, firs
+           </View>
+         ))}
+       </View>
+-      <RomanLine text={roman} />
++      <RomanLine text={link === 'stop' ? K8_COPY.romanStop : K8_COPY.roman} />
+     </CoachStepFrame>
+   );
+ }
+diff --git a/src/screens/coach/consultation/steps/practiceCopy.ts b/src/screens/coach/consultation/steps/practiceCopy.ts
+index 8c2345600..76dbc167e 100644
+--- a/src/screens/coach/consultation/steps/practiceCopy.ts
++++ b/src/screens/coach/consultation/steps/practiceCopy.ts
+@@ -1,7 +1,6 @@
+ /** K5-K8 (prototype 82-85) copy and pure rules, tested alone. No app first person outside Roman; no exclamation marks. */
+ import { SPECIALTY_OPTIONS } from '../../../../lib/coachConsultation/flow';
+-import { FINISH_GET_PAID, INVITE_WITH_A_CODE } from '../../../../lib/coachSetup/connectCopy';
+-import { coachLandingTab } from '../../../../navigation/coachLanding';
++import { FINISH_GET_PAID } from '../../../../lib/coachSetup/connectCopy';
+ 
+ /** K5 Programming style (prototype 82); the rows are PROGRAMMING_STYLE_OPTIONS (flow.ts). */
+ export const K5_COPY = {
+@@ -42,17 +41,11 @@ export const K8_COPY = {
+   linkReady: 'Your link is ready to share.',
+   linkInSettings: 'Your link is in Settings > Invite Codes.',
+   linkStop: FINISH_GET_PAID,
+-  linkMember: INVITE_WITH_A_CODE,
++  roman: 'Next is your Clients page. Share your link there to bring in your first client.',
++  romanStop: 'Next is your Clients page. Finish Get paid there to bring in your first client.',
++  cta: 'Go to my clients',
+ } as const;
+ 
+-/** K8 Roman's line and the button name the page the app then opens: Home, or Clients without the new tabs (coachLanding.ts). */
+-export function handOff(stopped: boolean, member: boolean): { roman: string; cta: string } {
+-  const home = coachLandingTab() === 'CommandCenter';
+-  const next = `Next is ${home ? 'Home' : 'your Clients page'}.`;
+-  const there = member ? '' : ` ${stopped ? 'Finish Get paid' : 'Share your link'} there to bring in your first client.`;
+-  return { roman: `${next}${there}`, cta: home ? 'Open Home' : 'Go to my clients' };
+-}
+-
+ /** The share sheet message: the coach's real join link. */
+ export function shareMessage(url: string): string {
+   return `Join my coaching on TGP Fitness: ${url}`;
+@@ -100,8 +93,6 @@ export function practiceSummary(input: {
+   linkLoaded?: boolean;
+   /** K6 loaded it, and Get paid must be finished before it is shared. */
+   linkStopped?: boolean;
+-  /** A member of a team, whom Get paid refuses: codes, never the link. */
+-  member?: boolean;
+   /** CREDITBUILD-143: "AI credits" row for a head coach's pool ({label, sentence}). */
+   aiCredits?: { label: string; sentence: string } | null;
+ }): SummarySection[] {
+@@ -111,7 +102,7 @@ export function practiceSummary(input: {
+   const spec = joinSentence(input.specialtyLabels ?? []);
+   if (spec) out.push({ key: 'specialties', label: K8_COPY.specialtiesLabel, sentence: spec });
+   // "Ready" only when K6 showed the link; otherwise point to where it always is.
+-  const link = input.linkStopped ? (input.member ? K8_COPY.linkMember : K8_COPY.linkStop) : input.linkLoaded ? K8_COPY.linkReady : K8_COPY.linkInSettings;
++  const link = input.linkStopped ? K8_COPY.linkStop : input.linkLoaded ? K8_COPY.linkReady : K8_COPY.linkInSettings;
+   out.push({ key: 'link', label: K8_COPY.linkLabel, sentence: link });
+   if (input.aiCredits) out.push({ key: 'credits', ...input.aiCredits });
+   return out;
+diff --git a/src/screens/coach/money/MoneyScreen.tsx b/src/screens/coach/money/MoneyScreen.tsx
+index b255b9b03..4608a9ffb 100644
+--- a/src/screens/coach/money/MoneyScreen.tsx
++++ b/src/screens/coach/money/MoneyScreen.tsx
+@@ -618,7 +618,7 @@ export default function MoneyScreen({
+               <Text style={styles.body}>
+                 {stripeActive
+                   ? "No sales yet. Share your invite link so a client can buy your package."
+-                  : "No sales yet. Connect Stripe so clients can pay you."}
++                  : "No sales yet. Connect Stripe so clients can pay you, or start with a free package."}
+               </Text>
+               <TouchableOpacity
+                 onPress={() =>
+diff --git a/src/screens/coach/setup/CoachSetupScreen.tsx b/src/screens/coach/setup/CoachSetupScreen.tsx
+index 991f559c1..7a1ebb928 100644
+--- a/src/screens/coach/setup/CoachSetupScreen.tsx
++++ b/src/screens/coach/setup/CoachSetupScreen.tsx
+@@ -17,8 +17,6 @@ import { layout } from "../../../theme/tokens";
+ import { useScreenInsets } from "../../../ui/layout/Screen";
+ import GetPaidPanel from "../../../components/coach/setup/GetPaidPanel";
+ import InviteShareCard from "../../../components/coach/setup/InviteShareCard";
+-import { useCurrentUser } from "../../../hooks/useCurrentUser";
+-import { useLastShareWord } from "../../../lib/coachSetup/shareStop";
+ import type { SettingsStackParamList } from "../../../navigation/CoachNavigator";
+ 
+ type Props = NativeStackScreenProps<SettingsStackParamList, "CoachSetup">;
+@@ -29,8 +27,6 @@ export default function CoachSetupScreen({ route, navigation }: Props) {
+   const section = route.params?.section ?? "get_paid";
+   // GP_U top room: the shared top inset plus layout.statusBarGap on iOS and Android (SafeAreaView padded iOS only).
+   const insets = useScreenInsets();
+-  // Until Get paid is finished the line over the invite card promises nothing the card holds back; the card asks (COACH-WORDS-M).
+-  const stopped = useLastShareWord(useCurrentUser()?.id) === "stop";
+   return (
+     <View
+       style={[
+@@ -66,9 +62,8 @@ export default function CoachSetupScreen({ route, navigation }: Props) {
+               Invite a client
+             </Text>
+             <Text style={styles.body}>
+-              {stopped
+-                ? "When clients join, they appear in your client list."
+-                : "Send your link, or let them scan the QR code. When they join, they appear in your client list."}
++              Send your link, or let them scan the QR code. When they join, they
++              appear in your client list.
+             </Text>
+             <InviteShareCard testID="setup-invite" />
+           </>
+diff --git a/src/ui/empty-states/EmptyStateNoClients.tsx b/src/ui/empty-states/EmptyStateNoClients.tsx
+index 260608d75..dc120a48e 100644
+--- a/src/ui/empty-states/EmptyStateNoClients.tsx
++++ b/src/ui/empty-states/EmptyStateNoClients.tsx
+@@ -33,7 +33,7 @@ import { useCurrentUser } from '../../hooks/useCurrentUser';
+ import RomanAvatar from '../../components/roman/RomanAvatar';
+ import { TextLink } from '../buttons/PrimaryButton';
+ import FinishGetPaid from '../../components/coach/setup/FinishGetPaid';
+-import { useShareStop, useTeamMember } from '../../lib/coachSetup/shareStop';
++import { useShareStop } from '../../lib/coachSetup/shareStop';
+ import { buildInviteUniversalLink } from '../../utils/deepLink';
+ 
+ // ─── Types ────────────────────────────────────────────────────────────────────
+@@ -74,7 +74,6 @@ export function EmptyStateNoClients({ onGoToSettings, onInvite, pulls }: Props)
+   const navigation = useContext(NavigationContext);
+   const { state: share } = useShareStop(navigation, pulls);
+   const stopped = share === 'stop';
+-  const member = useTeamMember(false); // the block asks; for a member it leads to Codes itself
+   const cacheKey = useMemo(
+     () => (currentUser?.id ? `${MMKV_CODE_KEY_BASE}:${currentUser.id}` : null),
+     [currentUser?.id],
+@@ -167,7 +166,7 @@ export function EmptyStateNoClients({ onGoToSettings, onInvite, pulls }: Props)
+     return (
+       <View style={styles.container} testID="empty-no-clients">
+         {intro}
+-        {stopped && member ? null : handleInviteCta && stopped ? (
++        {handleInviteCta && stopped ? (
+           <TextLink label="Open invite codes" onPress={handleInviteCta} testID="empty-no-clients-settings-btn" style={styles.second} />
+         ) : handleInviteCta ? (
+           <TouchableOpacity
