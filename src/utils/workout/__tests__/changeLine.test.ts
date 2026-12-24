@@ -1,6 +1,6 @@
 /** PLAN-DAY-DRAFT-M: the words for an exercise the coach changed on one client's day, on both sides, shown and spoken. */
 import {
-  changeWords, clientLine, clientTakenOutLine, coachLine, coachTakenOutLine, restSpoken, restWords, setsWords, weightWords, type Was,
+  changeWords, clientLine, clientStartedLine, clientTakenOutLine, coachLine, coachTakenOutLine, restSpoken, restWords, setsWords, weightWords, type Was,
 } from '../changeLine';
 
 const NAMES: Record<string, string> = {
@@ -13,7 +13,7 @@ const coach = (was: Was, now: Row = {}, first: string | null = 'Jordan') => coac
 const client = (was: Was, now: Row = {}, first: string | null = 'Sam') => clientLine({ ...row, ...now }, { was }, first, nameOf);
 
 describe('one changed exercise', () => {
-  // was | the row now, where it matters | shown to the coach | shown to the client | read aloud on both sides
+  // was | the row now, where it matters | shown to the coach | shown to the client | read aloud; the client hears whose change it is
   const cases: Array<[string, Was, Row, string, string, string]> = [
     ['the count', { reps_or_duration_seconds: 10 }, {}, 'was 3 × 10', 'was 3 × 10', 'was 3 sets of 10'],
     ['sets alone', { sets: 4 }, {}, 'was 4 × 8', '3 sets, was 4', 'was 4 sets of 8'],
@@ -36,7 +36,7 @@ describe('one changed exercise', () => {
   ];
   it.each(cases)('%s', (_, was, now, forCoach, forClient, spoken) => {
     expect(coach(was, now)).toEqual({ shown: `Changed for Jordan · ${forCoach}`, spoken: `Changed, ${spoken}` });
-    expect(client(was, now)).toEqual({ shown: `Changed by Sam · ${forClient}`, spoken: `Changed, ${spoken}` });
+    expect(client(was, now)).toEqual({ shown: `Changed by Sam · ${forClient}`, spoken: `Changed by Sam, ${spoken}` });
     expect(changeWords({ ...row, ...now }, was, nameOf)).toEqual({ shown: forCoach, spoken });
   });
   const onlyWho: Array<[string, Was, Row]> = [
@@ -136,4 +136,9 @@ it('a rest: shown and read aloud', () => {
   expect(rests.map(restSpoken)).toEqual([
     'rest 2 minutes', 'rest 1 minute 30 seconds', 'rest 45 seconds', 'rest 1 minute 1 second', 'no rest', 'rest 1 minute', 'rest 1 minute',
   ]);
+});
+
+it('a workout the coach changed after the client started it', () => {
+  const rest = 'changed this workout after you started. You finish it as it began.';
+  expect(['Sam', null, undefined, ''].map((first) => clientStartedLine(first))).toEqual([`Sam ${rest}`, ...Array(3).fill(`Your coach ${rest}`)]);
 });

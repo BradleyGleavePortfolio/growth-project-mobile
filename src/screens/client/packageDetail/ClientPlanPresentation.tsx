@@ -20,6 +20,9 @@ export const CLIENT_PLAN_COPY = {
   from: (coach: string) => `From ${coach}`,
 };
 
+/** PlanMasthead's coach while the name is read: the disc keeps its place, with a check. An empty name draws no disc. */
+export const COACH_PENDING = '\ufeff';
+
 function PlanInk({ children, fill = false }: { children: React.ReactNode; fill?: boolean }) {
   const reduced = useReducedMotion();
   const opacity = useRef(new Animated.Value(0)).current;
@@ -51,7 +54,7 @@ export function PlanMasthead({ title, coach: saved, price, onBack, eyebrow, grou
           <Text style={[s.title, { color: c.textOnAccent }]} accessibilityRole="header" maxFontSizeMultiplier={maxScale}>{title}</Text>
           {price ? <Text style={[s.meta, { color: c.textOnAccent }]}>{price}</Text> : null}
         </View>
-        {coach ? <CoachMark name={coach} size={44} /> : null}
+        {coach || saved === COACH_PENDING ? <CoachMark name={coach} size={44} /> : null}
       </View>
       <View style={[s.rule, { backgroundColor: colors.camel }]} />
       <View style={[s.paperEdge, { backgroundColor: c.bgPrimary }]} />

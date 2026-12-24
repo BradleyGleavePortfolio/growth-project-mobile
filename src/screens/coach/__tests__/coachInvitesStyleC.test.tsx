@@ -446,7 +446,7 @@ describe('Invites', () => {
     await fireEvent.press(view.getByTestId('invite-revoke-i1'));
     const buttons = ask.mock.calls[0][2] as Array<{ text: string; onPress?: () => Promise<void> }>;
     await act(async () => buttons.find((b) => b.text === 'Revoke')!.onPress!());
-    expect(ask).toHaveBeenLastCalledWith('Already accepted', 'This invite has already accepted by someone else. Refreshing your list.');
+    expect(ask).toHaveBeenLastCalledWith('Already accepted', 'This invite was already accepted by someone else. Refreshing your list.');
     const row = view.getByTestId('invite-row-i1');
     expect(within(row).getByText('Accepted')).toBeTruthy();
     expect(within(row).queryByLabelText('Revoke invite')).toBeNull();
