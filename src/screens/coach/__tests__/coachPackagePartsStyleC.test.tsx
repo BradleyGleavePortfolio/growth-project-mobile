@@ -20,6 +20,17 @@ jest.mock('expo-status-bar', () => ({ StatusBar: ({ style }: { style: string }) 
   jest.requireActual('react').createElement(jest.requireActual('react-native').Text, null, `icons-${style}`) }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: ({ name, size, ...rest }: { name: string; size: number }) =>
   jest.requireActual('react').createElement(jest.requireActual('react-native').View, { ...rest, testID: `sign-${name}`, style: { width: size, height: size } }) }));
+/** jest's own stand-in for Modal, with the one thing it leaves out: an iPhone says when a sheet is gone (packageSendSure.test.tsx drives the real one). */
+jest.mock('react-native/Libraries/Modal/Modal', () => {
+  const R = jest.requireActual('react');
+  class Modal extends R.Component {
+    componentDidUpdate(was: { visible?: boolean }) {
+      if (jest.requireActual('react-native').Platform.OS === 'ios' && was.visible !== false && this.props.visible === false) this.props.onDismiss?.();
+    }
+    render() { return this.props.visible === false ? null : R.createElement('Modal', this.props, this.props.children); }
+  }
+  return { __esModule: true, default: Modal };
+});
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../services/sentry', () => ({ captureError: jest.fn() }));
 jest.mock('../../../utils/haptics', () => ({ lightTap: jest.fn(), mediumTap: jest.fn(), successTap: jest.fn(), warningTap: jest.fn() }));

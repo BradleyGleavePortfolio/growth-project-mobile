@@ -80,6 +80,8 @@ export interface PushPromptSheetProps {
   onFutureOnly: () => void;
   /** Sheet closed without choosing (scrim tap, close icon, hardware back). */
   onDismiss: () => void;
+  /** An iPhone's word that the closed sheet has slid away. Android never says it (react-native Modal, onDismiss). */
+  onGone?: () => void;
 }
 
 // ── Mode → warm explainer copy ────────────────────────────────────────────────
@@ -118,6 +120,7 @@ export function PushPromptSheet({
   onPushExisting,
   onFutureOnly,
   onDismiss,
+  onGone,
 }: PushPromptSheetProps): React.ReactElement {
   const { semanticColors: colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -129,6 +132,7 @@ export function PushPromptSheet({
     <Modal
       visible={visible}
       onRequestClose={onDismiss}
+      onDismiss={onGone}
       animationType="slide"
       transparent
       testID="push-prompt-sheet"
