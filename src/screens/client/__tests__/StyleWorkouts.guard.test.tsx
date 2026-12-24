@@ -24,6 +24,7 @@ jest.mock('expo-video', () => ({
   VideoView: 'VideoView',
 }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'client-1', role: 'client' }) }));
+jest.mock('../../../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: undefined }) }));
 jest.mock('../../../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: async () => null }));
 jest.mock('../../../hooks/useExerciseNames', () => ({
   useExerciseNames: () => ({ names: { squat: 'Barbell back squat with a long pause at the bottom of every rep' }, loading: false }),

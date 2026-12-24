@@ -108,11 +108,11 @@ describe('frozen prescription after the coach edits the plan', () => {
     const view = await render(wrap(<WorkoutAssignmentDetailScreen />));
     expect(await view.findByText('Back Squat')).toBeTruthy();
     expect(view.getByText('Upper A')).toBeTruthy();
-    expect(view.getByText('Strength')).toBeTruthy();
+    expect(view.getByText('Strength · Today')).toBeTruthy();
     expect(view.getByText(/^About 60 min · 2 exercises$/)).toBeTruthy();
     expect(within(view.getByTestId('assignment-row-1')).getByText('Barbell Bench Press')).toBeTruthy();
-    expect(within(view.getByTestId('assignment-row-2')).getByText(/^4 sets × 5 reps · 135 lb · 120s rest$/)).toBeTruthy();
-    expect(view.getByText(/^3 sets × 8 reps · 95 lb · 90s rest$/)).toBeTruthy();
+    expect(within(view.getByTestId('assignment-row-2')).getByText(/^4 sets × 5 reps · 135 lb · rest 2:00$/)).toBeTruthy();
+    expect(view.getByText(/^3 sets × 8 reps · 95 lb · rest 1:30$/)).toBeTruthy();
     for (const live of ['Upper A v2', 'Cardio', 'Seated Row', 'Walking Lunge', 'Live note']) expect(view.queryByText(live)).toBeNull();
     expect(view.queryByText('Updated by your coach')).toBeNull();
     expect(mockGetById.mock.calls.map((c) => c[0]).sort()).toEqual(['bench', 'squat']);
@@ -200,7 +200,7 @@ describe('coach-approved Roman sets on every path', () => {
 
   it('no Roman field: no note, sets unchanged', () => {
     for (const a of [frozen({ roman_adjusted_sets: undefined }), legacy()]) {
-      expect(assignmentPrescription(a).adjustedOrders.size).toBe(0);
+      expect(assignmentPrescription(a).changes.marks.size).toBe(0);
     }
   });
 });

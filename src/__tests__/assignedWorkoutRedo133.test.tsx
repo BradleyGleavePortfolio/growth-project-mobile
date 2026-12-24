@@ -18,6 +18,7 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: () => undefined,
 }));
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'c1', role: 'client' }) }));
+jest.mock('../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: undefined }) }));
 const mockLoadSession = jest.fn();
 jest.mock('../storage/activeWorkoutSession', () => ({
   loadActiveWorkoutSession: (...a: unknown[]) => mockLoadSession(...a),
@@ -76,7 +77,7 @@ describe.each(DEVICES)('assigned workout at $name', (device) => {
     expect(flat(view.getByText('Upper Body A')).fontFamily).toMatch(/^CormorantGaramond/);
     expect(view.getByText('Strength')).toBeTruthy();
     expect(view.getByText(/^About 45 min · 2 exercises$/)).toBeTruthy();
-    expect(view.getByText(/^3 sets × 8 reps · 95 lb · 90s rest$/)).toBeTruthy();
+    expect(view.getByText(/^3 sets × 8 reps · 95 lb · rest 1:30$/)).toBeTruthy();
     expect(view.getByText('Pause at the chest')).toBeTruthy();
     for (const n of ['A', 'B']) expect(flat(view.getByText(n)).fontFamily).toMatch(/^CormorantGaramond/);
     expect(flat(view.getByTestId('assignment-row-1')).backgroundColor).toBeUndefined();
