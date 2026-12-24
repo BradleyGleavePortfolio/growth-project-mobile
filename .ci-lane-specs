@@ -1,0 +1,9 @@
+src/screens/coach/calendar/__tests__/requestsSection.test.tsx
+src/screens/coach/calendar/__tests__/answersOnPhone.test.tsx
+src/screens/coach/calendar/__tests__/requestsOnPhone.test.tsx
+src/screens/coach/calendar/__tests__/requestWords.test.ts
+src/screens/coach/__tests__/coachCalendarStyleC.test.tsx
+src/screens/coach/__tests__/coachSchedulingFixRound.test.tsx
+src/screens/__tests__/conciergePhase1.test.tsx
+src/navigation/__tests__/calendarBell.test.tsx
+src/__tests__/copyVoice.guard.test.ts

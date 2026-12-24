@@ -84,19 +84,23 @@ function useRowOverKeyboard() {
     const shown = Keyboard.addListener('keyboardDidShow', bring);
     return () => shown.remove();
   }, [bring]);
-  /** The answer to a request stands still while the list above it closes up by `gone`, and is whole on the screen. */
-  const hold = useCallback((place: View, gone: number) => {
-    if (!body.current) return;
+  // Where the page stood when an answer to a request was sent, and where that answer has brought it since: anywhere else the coach went.
+  const path = useRef([0, 0]);
+  const mark = useCallback(() => { path.current = [y.current, y.current]; }, []);
+  /** Brings the answer whole on the screen, unless the coach has moved on: a box of this page is in use, or the page was scrolled. */
+  const show = useCallback((place: View) => {
+    const [high, low] = path.current;
+    if (!body.current || inUse.current || y.current < high - 1 || y.current > low + 1) return;
     place.measureLayout(body.current, (_x, y0, _width, tall) => {
       const top = bodyTop.current + y0;
-      const from = Math.max(0, y.current - gone);
-      if (gone !== 0) scroll.current?.scrollTo({ y: from, animated: false });
-      const under = top + tall + spacing.xl - (from + height.current);
-      const to = Math.max(0, Math.min(top - spacing.xl, under > 0 ? from + under : from));
-      if (height.current > 0 && to !== from) scroll.current?.scrollTo({ y: to, animated: !reduced });
+      const under = top + tall + spacing.xl - (y.current + height.current);
+      const to = Math.min(top - spacing.xl, under > 0 ? y.current + under : y.current);
+      if (height.current === 0 || to === y.current) return;
+      path.current = [Math.min(high, to), Math.max(low, to)];
+      scroll.current?.scrollTo({ y: to, animated: !reduced });
     });
   }, [reduced]);
-  return { scroll, y, height, body, bodyTop, inUse, bring, hold };
+  return { scroll, y, height, body, bodyTop, inUse, bring, mark, show };
 }
 type RowOverKeyboard = ReturnType<typeof useRowOverKeyboard>;
 
@@ -277,7 +281,7 @@ export default function CoachBookingInboxScreen({ navigation }: Props) {
   const { refetch: readAgenda } = agendaQ;
   const { refetch: readEnded } = endedQ;
   const refetch = useCallback(() => Promise.all([readRequests(), readAgenda(), readEnded()]), [readRequests, readAgenda, readEnded]);
-  // The tab stays mounted: out of view it lets the last answer go, and it reads again when it comes back.
+  // The tab stays mounted: out of view it lets the answers go, and it reads again when it comes back.
   const [inView, setInView] = useState(true);
   useEffect(() => {
     let left = false;
@@ -325,7 +329,7 @@ export default function CoachBookingInboxScreen({ navigation }: Props) {
       />
     </WhiteCard>
   ) : null;
-  // What was read stays on the page, with the last answer in its place. A later read that fails says so: over the
+  // What was read stays on the page, with every answer in its place. A later read that fails says so: over the
   // requests, beside the press, when the coach asked for it; else under them, so no card moves.
   if (failed && !requestsQ.data) return <CalendarPage keyboard={keyboard}>{failed}</CalendarPage>;
 
@@ -339,7 +343,8 @@ export default function CoachBookingInboxScreen({ navigation }: Props) {
         onRefresh={(pressed) => { setAsked(pressed ? requestsQ.dataUpdatedAt : null); void refetch(); }}
         heading
         inView={inView}
-        onAnswer={keyboard.hold}
+        onSend={keyboard.mark}
+        onAnswer={keyboard.show}
       />
       {over ? null : failed}
 
