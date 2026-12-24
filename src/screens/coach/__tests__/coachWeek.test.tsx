@@ -561,7 +561,7 @@ describe('the tab Requests', () => {
     server.requests = [nina];
     const r = await opened();
     await fireEvent.press(r.getByTestId('calendar-tab-requests'));
-    expect(texts(r).slice(0, 3)).toEqual(['Requests', '1 waiting \u00B7 closes at 2:30 PM', 'Week']);
+    expect(texts(r).slice(0, 3)).toEqual(['Requests', '1 waiting \u00B7 closes at 2:30 PM', 'Day']);
     api.approveSession.mockImplementation(async (id) => { server.requests = []; return { id } as CoachingSession; });
     await fireEvent.press(r.getByLabelText("Confirm Nina's request"));
     await wait(1000);

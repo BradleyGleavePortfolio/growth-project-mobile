@@ -100,17 +100,17 @@ const EM = [
   34, 57, 62, 58, 62, 59, 38, 62, 61, 26, 26, 56, 26, 89, 61, 61, 62, 62, 39, 54, 35, 61, 58, 83, 56, 58, 56, 45, 35, 45, 67];
 export const wide = (words: string, size: number) =>
   (size / 100) * Array.from(words.replace(/\u00A0/g, ' ')).reduce((sum, c) => sum + (EM[c.charCodeAt(0) - 32] ?? (c === '\u00B7' ? 32 : 138)), 0);
-/** On how many lines the words stand for sure: a line never leaves more room free than the longest word takes. */
-function linesOf(words: string, size: number, room: number) {
-  const all = wide(words, size);
-  const spare = room - Math.max(...words.split(' ').map((one) => wide(one, size)));
-  return all <= room ? 1 : spare > 0 ? Math.ceil(all / spare) : Infinity;
-}
+/** Parts laid into lines as a phone does it, each line as full as it goes: as many as the phone needs, or one more. */
+const linesWith = (glue: string, parts: string[], size: number, room: number) => parts.reduce<string[]>((lines, part) => {
+  const longer = lines.length ? `${lines[lines.length - 1]}${glue}${part}` : part;
+  return lines.length && wide(longer, size) > room ? [...lines, part] : [...lines.slice(0, -1), longer];
+}, []);
+const linesOf = (words: string, size: number, room: number) => {
+  const lines = linesWith(' ', words.split(' '), size, room);
+  return lines.some((line) => wide(line, size) > room) ? Infinity : lines.length; // a word that is wider breaks anywhere
+};
 /** Facts on as few lines as they need, the dot between two of one line: no line begins or ends with it. */
-export const inLines = (facts: string[], size: number, room: number) => facts.reduce<string[]>((lines, fact) => {
-  const longer = lines.length ? `${lines[lines.length - 1]}${DOT}${fact}` : fact;
-  return lines.length && wide(longer, size) > room ? [...lines, fact] : [...lines.slice(0, -1), longer];
-}, []).join('\n');
+export const inLines = (facts: string[], size: number, room: number) => linesWith(DOT, facts, size, room).join('\n');
 
 const LINE = 30; // pt at 100 percent: a block is never lower than one line of words with its room
 const TOUCH = 44;
@@ -177,7 +177,8 @@ export function layDay(d: DayFacts, room: number, fontScale: number): DayLaid {
     const runs = d.now !== null && d.now > p.from && d.now < p.to;
     const start = runs ? Math.max(top, now! + 2) : top;
     const free = Math.min(y(to), ...blocks.filter((b) => b.from > from).map((b) => y(b.from))) - start;
-    const field = { p, top, height: Math.max(0, y(to) - top), under: false, lines: 1, pad: start - top + Math.max(0, Math.min(5 * k, (free - 4 - 20 * k) / 2)) };
+    const pad = (lines: number) => start - top + Math.max(0, Math.min(5 * k, (free - 4 - lines * 20 * k) / 2));
+    const field = { p, top, height: Math.max(0, y(to) - top), under: false, lines: 1, pad: pad(1) };
     const line = free >= 20 * k + 4;
     if (p.kind === 'open') {
       const range = rangeOf(p);
@@ -187,7 +188,7 @@ export function layDay(d: DayFacts, room: number, fontScale: number): DayLaid {
     if (p.kind === 'off') {
       const words = timeOff(p.note).join(DOT);
       const lines = linesOf(words, 14 * k, inner);
-      return [free >= lines * 20 * k + 4 ? { ...field, lines, words: [words] } : { ...field, words: line ? ['Time off'] : [] }];
+      return [free >= lines * 20 * k + 4 ? { ...field, lines, pad: pad(lines), words: [words] } : { ...field, words: line ? ['Time off'] : [] }];
     }
     const word = p.kind === 'break' ? 'Break' : 'Outside your hours';
     return runs || free < 28 * k || wide(word, 12 * k) > inner ? [] : [{ ...field, pad: 7 * k, words: [word] }];

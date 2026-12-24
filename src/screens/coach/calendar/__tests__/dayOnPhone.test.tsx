@@ -73,6 +73,7 @@ async function phone(width: number, room: number, fontScale: number, now = '13 9
   const heard = new Map<string, string>();
   const tell = () => act(async () => {
     const parts = lay();
+    for (const key of heard.keys()) if (!parts.some((p) => key === String(p.part.props.testID ?? 'body'))) heard.delete(key); // gone: it says so again when it is back
     parts.forEach((p) => {
       const hear = p.part.props.onLayout as ((e: object) => void) | undefined;
       if (!hear) return;
@@ -98,7 +99,8 @@ it.each(SIZES)('1, 3: %i wide, text at %d: the tabs in one row with all their wo
   for (const tab of ['calendar-tab-day', 'calendar-tab-week']) {
     await fireEvent.press(view.getByTestId(tab));
     const parts = lay();
-    const all = buttons(parts).filter((p) => p.part.props.accessibilityRole === 'tab' || /^\w{3} \d+/.test(String(p.part.props.accessibilityLabel)));
+    const marks = parts.filter((p) => /^calendar-day-\d$/.test(String(p.part.props.testID)));
+    const all = buttons(parts).filter((p) => p.part.props.accessibilityRole === 'tab' || marks.some((m) => inside(p.part, m.part)));
     expect(all).toHaveLength(10);
     for (const b of all) expect([b.part.props.accessibilityLabel, b.width >= 43.99, b.height >= 44, b.x >= 0, right(b) <= width]).toEqual([b.part.props.accessibilityLabel, true, true, true, true]);
     all.forEach((a, i) => all.slice(i + 1).forEach((b) => expect([a.part.props.accessibilityLabel, b.part.props.accessibilityLabel, a.y !== b.y || right(a) <= b.x + 0.01]).toEqual([a.part.props.accessibilityLabel, b.part.props.accessibilityLabel, true])));
@@ -126,7 +128,7 @@ it.each(SIZES.flatMap(([w, s]) => ['the drawing', 'a tight day'].map((which) => 
       if (box) expect([said, under(text) <= under(box) + 0.5]).toEqual([said, true]);
     }
     const presses = buttons(held);
-    for (const b of presses) expect([b.part.props.accessibilityLabel, b.height >= 44 || b.part.props.accessibilityLabel === '7:15 AM, Leo, Check-in call, Ended 7:30']).toEqual([b.part.props.accessibilityLabel, true]);
+    for (const b of presses) expect([b.part.props.accessibilityLabel, b.height >= 44]).toEqual([b.part.props.accessibilityLabel, true]);
     const rows = presses.filter((b) => String(b.part.props.testID).startsWith('calendar-row-'));
     rows.forEach((a, i) => rows.slice(i + 1).forEach((b) => expect(right(a) <= b.x || right(b) <= a.x || under(a) <= b.y + 0.01 || under(b) <= a.y + 0.01).toBe(true)));
     expect(under(grid)).toBeGreaterThanOrEqual(Math.max(...held.map(under)) - 0.5); // nothing hangs out of the grid

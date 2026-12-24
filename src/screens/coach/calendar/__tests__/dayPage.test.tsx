@@ -60,7 +60,7 @@ async function mount(day?: string, client = new QueryClient({ defaultOptions: { 
     bar: () => bar().queryAllByRole('button').map((b) => b.props.accessibilityLabel), arrow: (label: string) => fireEvent.press(bar().getByLabelText(label)),
     title: () => r.getAllByRole('header')[0].props.children, facts: () => plain(r.getByTestId('calendar-top')).slice(1).join(' '),
     grid: () => within(r.getByTestId('calendar-grid')).queryAllByLabelText(/./).map((n) => n.props.accessibilityLabel),
-    row: (id: string) => r.getByTestId(`calendar-row-${id}`),
+    row: (id: string) => r.getByTestId(`calendar-row-${id}`), has: (testID: string) => r.queryAllByTestId(testID).length > 0,
   };
 }
 const plain = (box: Parameters<typeof within>[0]) => within(box).queryAllByText(/./, { includeHiddenElements: true }).map((t) => [t.props.children].flat(9).join('').replace(/\u00A0/g, ' ').replace(/\n/g, ' \u00B7 '));
@@ -90,7 +90,7 @@ describe('the way to a day', () => {
     expect(r.grid()).toEqual([
       '9:00 AM, Ana, Check-in call, Ended 9:30', 'Mark Check-in call done', 'Now, 9:41 AM', 'Up next, Form review with Maya, 10:00 AM, in 19 minutes, call link ready',
       'Open, 11:00 AM to 12:00 PM', '1:00 PM, Jordan, Strength session, 60 min, no call link yet', 'Open, 2:15 PM to 3:15 PM', '3:30 PM, Nina asks for a check-in call, Answer by 2:30 PM', 'Open, 4:15 PM to 5:00 PM']);
-    expect([r.queryByTestId('calendar-ring'), r.queryByTestId('calendar-waiting'), r.queryByText('Past sessions')]).toEqual([null, null, null]);
+    expect([r.has('calendar-ring'), r.has('calendar-waiting'), r.queryAllByText('Past sessions').length]).toEqual([false, false, 0]);
     for (const b of r.getAllByRole('button')) expect(within(b).queryAllByRole('button')).toHaveLength(0);
     await wait(20 * 60_000);
     expect(r.grid().slice(1, 4)).toEqual(['Mark Check-in call done', '10:00 AM, Maya, Form review, Until 10:45, call link ready', 'Now, 10:01 AM']);
@@ -145,7 +145,7 @@ it('4: the days and the tabs are pinned on Day alone, and not while a keyboard i
   const r = await mount();
   const pinned = () => r.getByTestId('coach-calendar').props.stickyHeaderIndices;
   await waitFor(() => expect(r.getByTestId('calendar-row-jordan')).toBeTruthy());
-  expect([pinned(), r.queryByTestId('calendar-pinned')]).toEqual([undefined, null]);
+  expect([pinned(), r.has('calendar-pinned')]).toEqual([undefined, false]);
   await r.tapDay('Wed 13');
   expect(pinned()).toEqual([2]);
   for (const what of ['Wed 13: 3 sessions, 1 request', 'Day', 'Requests 1']) expect(within(r.getByTestId('calendar-pinned')).getByLabelText(what)).toBeTruthy();
@@ -191,7 +191,7 @@ describe('11: a tap on a block', () => {
     expect([r.row('maya').props.accessibilityLabel, r.row('maya').props.accessibilityRole]).toEqual(['10:00 AM, Maya, Form review', undefined]);
     expect(r.grid()).toContain('Up next, Strength session with Jordan, 1:00 PM, 60 min, no call link yet');
     await fireEvent.press(r.row('jordan'));
-    expect([r.queryByTestId('calendar-row-maya'), r.queryByTestId('calendar-day-answer') && card(r)]).toEqual([null, 1]);
+    expect([r.has('calendar-row-maya'), card(r)]).toEqual([false, 1]);
   });
 
   it('Mark done acts at once: the block says Done and no card stands; a refusal stands under the block until something else is tapped', async () => {
@@ -204,7 +204,7 @@ describe('11: a tap on a block', () => {
     await fireEvent.press(r.row('jordan'));
     await fireEvent.press(r.getByTestId('coach-complete-ana'));
     await waitFor(() => expect(r.grid()[0]).toBe('9:00 AM, Ana, Check-in call, Done'));
-    expect([r.queryByTestId('calendar-day-answer'), plain(r.getByTestId('calendar-grid')).includes('Done')]).toEqual([null, true]);
+    expect([r.has('calendar-day-answer'), plain(r.getByTestId('calendar-grid')).includes('Done')]).toEqual([false, true]);
   });
 
   it('Mark missed stands in the card of an ended one, and a refusal over its buttons; a request leads to the tab Requests', async () => {
@@ -226,7 +226,7 @@ describe('12, 13: a day without a grid', () => {
   it('a day off, no hours, a day that is over: a card or a sentence; time off with a session and a full day say it over the hours', async () => {
     const r = await mount('Sun 17');
     expect(page(r)).toMatch(/No hours on Sunday \/ Clients cannot book this day\.$/);
-    expect([r.facts(), r.queryByTestId('calendar-grid')]).toEqual(['No sessions', null]);
+    expect([r.facts(), r.has('calendar-grid')]).toEqual(['No sessions', false]);
     await r.tapDay('Thu 14');
     expect(page(r)).toMatch(/Requests 1 \/ Clients cannot book this day\. \/ 8 AM/);
     await r.arrow('Next day');
