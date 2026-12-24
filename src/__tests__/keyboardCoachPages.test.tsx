@@ -48,7 +48,7 @@ const mockIdle = { mutate: jest.fn(), isPending: false };
 jest.mock('../hooks/useScheduling', () => new Proxy({} as Record<string, unknown>, { get: (_t, name) => (name === '__esModule' ? true : () => mockIdle) }));
 const mockSession = { id: 's1', title: 'Check-in', status: 'scheduled', start_at: '2099-01-01T10:00:00Z', end_at: '2099-01-01T10:30:00Z', client_name: 'Sam', video_url: null };
 jest.mock('../hooks/useCalendar', () => {
-  const options = { min_notice_minutes: 120, booking_window_days: 30, buffer_before_minutes: 10, buffer_after_minutes: 15, daily_max_sessions: 6 };
+  const options = { min_notice_minutes: 120, booking_window_days: 30, buffer_before_minutes: 10, buffer_after_minutes: 15, daily_max_sessions: 6, cancel_notice_hours: 24 };
   return {
     ...jest.requireActual('../hooks/useCalendar'),
     useUpcomingSessionsByStatus: (statuses: string[]) => mockRead(statuses.join(), () => ({ pages: [statuses.includes('scheduled') ? [mockSession] : []] })),
@@ -182,6 +182,7 @@ const SCROLLS: Page[] = [
   { name: 'the practice name before it', field: 'wizard-practice-name', reach: 'wizard-step-1-cta', el: Wizard, params: { step: 1 } },
   { name: 'the call link of a session', field: 'coach-call-link-s1', reach: 'coach-save-link-s1', el: () => <CoachBookingInboxScreen /> },
   { name: 'booking options, the daily maximum', field: 'booking-options-daily-max', reach: 'booking-options-save', el: () => <CoachBookingOptionsScreen /> },
+  { name: 'booking options, how late clients can move or cancel', field: 'booking-options-cancel-notice', reach: 'booking-options-save', el: () => <CoachBookingOptionsScreen /> },
   { name: "a client's daily targets", field: 'macros-input-notes', reach: 'macros-save', el: () => <CoachMacrosReviewScreen {...props({ clientId: 'c1' })} /> },
   { name: 'time off, its note', field: 'Note', reach: 'time-off-add', el: () => <CoachTimeOffScreen /> },
   { name: 'the featured coach, its last limit', field: 'featured-cap-roman_max_not_now', reach: 'featured-save', el: () => <FeaturedCoachEditorScreen /> },
