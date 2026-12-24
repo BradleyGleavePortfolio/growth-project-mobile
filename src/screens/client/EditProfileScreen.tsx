@@ -30,7 +30,7 @@
  * still runs takes over what that save changed. Save fills the request from
  * the copy as it is then, after any save of this client that is on its way.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -39,6 +39,8 @@ import {
   Alert,
   ActivityIndicator,
   Keyboard,
+  type LayoutChangeEvent,
+  type ScrollView,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import HapticPressable from '../../components/HapticPressable';
@@ -47,6 +49,7 @@ import { CommonActions, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import type { CurrentUser } from '../../hooks/useCurrentUser';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useSavedUser } from '../../hooks/useSavedUser';
 import { profileApi } from '../../services/api';
 import { queryClient } from '../../services/queryClient';
@@ -310,6 +313,9 @@ export default function EditProfileScreen() {
   if (own !== page || also.length > own.also.length) setPage({ ...own, also });
   const form = useMemo(() => formWith(saved, own.picks), [saved, own.picks]);
   const [saving, setSaving] = useState(false);
+  const pageArea = useRef<ScrollView>(null);
+  const foodTop = useRef(0); // where the food answers begin on the page
+  const still = useReducedMotion();
   const [dobError, setDobError] = useState<string | null>(null);
   const [weightError, setWeightError] = useState<{ field: string; message: string } | null>(null);
 
@@ -393,9 +399,13 @@ export default function EditProfileScreen() {
       const onPhone = profileToForm(copy);
       const { food, gymMembership } = own.picks;
       const now = formWith(onPhone, own.picks);
-      // None was tapped and stood here when Save was pressed, and an allergy has come in since: nothing is sent, the page
-      // stays and shows it.
-      if (food && pickedRestrictions.includes('None') && !restrictionNames(now.dietRestrictions).includes('None')) return;
+      // None was tapped and stood here when Save was pressed, and an allergy has come in since: nothing is sent, and the
+      // page, which stays open, shows it. Left with Back there is no page to show it on: the save goes on, allergy kept.
+      const open = pageArea.current;
+      if (open && food && pickedRestrictions.includes('None') && !restrictionNames(now.dietRestrictions).includes('None')) {
+        open.scrollTo({ y: foodTop.current, animated: !still });
+        return;
+      }
       const payload = buildProfileUpdatePayload(now);
       const equipment = gymMembership ? equipmentForPlace(copy, gymMembership) : undefined;
       if (equipment) payload.equipment_access = equipment;
@@ -495,7 +505,7 @@ export default function EditProfileScreen() {
   })();
 
   return (
-    <Screen edges={['top']} scrollClearsKeyboard contentStyle={styles.content}>
+    <Screen edges={['top']} scrollClearsKeyboard scrollRef={pageArea} contentStyle={styles.content}>
       <View style={styles.header}>
         <HapticPressable
           intent="light"
@@ -635,6 +645,7 @@ export default function EditProfileScreen() {
       <Section
         label="Allergies and restrictions"
         hint="Record allergies and dietary restrictions. Pick None if you have none."
+        onLayout={(e) => { foodTop.current = e.nativeEvent.layout.y; }}
       >
         <View style={styles.rowChoicesWrap}>
           {[...RESTRICTION_CHOICES, ...also].map((label) => (
@@ -718,15 +729,17 @@ export default function EditProfileScreen() {
 function Section({
   label,
   hint,
+  onLayout,
   children,
 }: {
   label: string;
   hint?: string;
+  onLayout?: (e: LayoutChangeEvent) => void;
   children: React.ReactNode;
 }) {
   const styles = useStyles();
   return (
-    <View style={styles.section}>
+    <View style={styles.section} onLayout={onLayout}>
       <Text style={styles.sectionLabel}>{label}</Text>
       {hint ? <Text style={styles.sectionHint}>{hint}</Text> : null}
       <View style={styles.sectionBody}>{children}</View>

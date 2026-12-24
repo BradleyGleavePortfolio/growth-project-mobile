@@ -1,0 +1,15 @@
+src/__tests__/profileOpenedAgain.test.tsx
+src/__tests__/LS1195r1.attack.test.tsx
+src/__tests__/insetsCorners133.test.tsx
+src/__tests__/keyboardPages.test.tsx
+src/__tests__/profileSaveTwoPeople.test.tsx
+src/components/home/__tests__/ProfileNotice.answered.test.tsx
+src/navigation/__tests__/signUpFinish.noAnswer.test.tsx
+src/screens/client/__tests__/AllergyAnswerCache.composition.test.tsx
+src/screens/client/__tests__/EditProfile.signUpAnswers.test.tsx
+src/screens/client/__tests__/EditProfile.thenProfile.test.tsx
+src/screens/client/__tests__/EditProfileScreen.test.tsx
+src/__tests__/FIXmut.e2.test.tsx
+src/__tests__/FIXmut.e4.test.tsx
+src/__tests__/FIXmut.e5.test.tsx
+src/__tests__/FIXmut.e6.test.tsx
