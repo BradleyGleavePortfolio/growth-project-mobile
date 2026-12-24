@@ -64,12 +64,18 @@ const noop = (): void => undefined;
 const dial = (value: string, unit: string) => <HomeDial label="Calories" view={{ value, unit, sub: '9,999 of 9,999', progress: 0.5 }} onPress={noop} accessibilityLabel="Calories" testID="d" />;
 const tile = (value: string, small: string) => <HomeTile label="Fasting" view={{ value, small, sub: '', progress: null }} onPress={noop} testID="t" />;
 const month = { kind: 'ok', summary: { currency: 'usd', changeCents: null, totals: { netCents: 1234567800, chargeCount: 3 } } } as unknown as React.ComponentProps<typeof EarningsHero>['state'];
-const ltv = { revenue_per_client_month_label: '$12,345', estimated_ltv_label: '$123,456', is_new_rpcm_record: true, mrr_label: '$0', mrr_trend: 'flat', currency: 'usd', next_milestone: {} } as unknown as LtvMetrics;
+const ltv = {
+  mrr_cents: 50000000, mrr_label: '$500,000', mrr_30d_ago_cents: 50000000, mrr_trend: 'flat', active_client_count: 40, churn_rate_pct: 0, net_revenue_retention_pct: 100,
+  revenue_per_client_month_label: '$12,345', is_new_rpcm_record: true, estimated_ltv_label: '$123,456', avg_client_lifespan_months: 10, zero_churn_streak_months: 0,
+  projected_annual_revenue_label: '$6M', all_time_peak_rpcm_label: '$12,345', ltv_cac_ratio: null, nrr_is_stub: false, currency: 'usd',
+  next_milestone: { clients_needed: 3, mrr_target_cents: 60000000, mrr_target_label: '$600,000' },
+} as unknown as LtvMetrics;
 const cells = (n: number, value: string) => Array.from({ length: n }, (_, i) => ({ key: `${i}`, label: 'Now', value, testID: `c${i}` }));
 const week = { number: 3, coach: 'Ana', target: { kcal: 9999, changedAt: null }, workouts: { done: 10, total: 12 }, lastCheckIn: '2026-10-28' } as unknown as React.ComponentProps<typeof WeekBlock>['week'];
 
-/** The longest true values, the text they stand in, and the width of that place (from the page's own measures). */
-const PLACES: [name: string, el: React.ReactElement, line: string, room: (w: number) => number, whole: boolean][] = [
+/** The longest true values, the text they stand in, the width of that place (from the page's own measures; none: the text may
+ * wrap there), and whether all of it has the designed size on a phone 390 and 440 wide. */
+const PLACES: [name: string, el: React.ReactElement, line: string, room: (w: number, scale: number) => number | null, whole: boolean][] = [
   ['the food ring', dial('9,999', 'kcal left'), '9,999', () => 72, true],
   ['the words in the ring', dial('9,999', 'kcal left'), 'kcal left', () => 72, true],
   ['the week ring', dial('10 of 12', 'workouts'), '10 of 12', () => 72, false],
@@ -83,10 +89,14 @@ const PLACES: [name: string, el: React.ReactElement, line: string, room: (w: num
   ["the coach's ring", <DayRing ring={{ key: 'replies', label: 'Replies', done: 112, of: 140 } as never} />, '112/140', () => 34, false],
   ["the coach's month", <EarningsHero state={month} now={new Date('2026-12-24T12:00:00Z')} onRetry={noop} />, '$12,345,678', (w) => w - 48, true],
   ["the coach's three numbers", <StatRow cells={cells(3, '1,234')} />, '1,234', (w) => (w - 48) / 3 - 12, true],
-  ['an amount for a client a month, a record', <CoachLtvDashboard apiGet={async () => ltv as never} inlineMode />, '$12,345', (w) => (w - 60) / 2 - 24 - 77, false],
-  ['the credit card', <CreditStatementCard budget={{ used_displayed_cents: 123456, total_displayed_cents: 500000, pct_used: 25, period_end: '2026-12-31' }} />, '$1,234.56 / $5,000.00', (w) => w - 96, false],
+  ['an amount for a client a month, a record', <CoachLtvDashboard apiGet={async () => ({ data: ltv })} inlineMode />, '$12,345', (w) => (w - 60) / 2 - 24 - 77, false],
+  ['the credit card', <CreditStatementCard budget={{ used_displayed_cents: 123456, total_displayed_cents: 500099, pct_used: 25, period_end: '2026-12-31' }} />, '$1,234.56 / $5,000.99', (w) => w - 96, false],
   ['four body numbers', <BodyNumbers cells={cells(4, '1,234.5')} />, '1,234.5', (w) => (w - 48) / 4 - 8, false],
-  ['the week with a coach', <WeekBlock week={week} compact={false} />, '9,999', (w) => Math.max(96, (w - (w < 375 ? 32 : 40) - 16) / 3) - 22, true],
+  ['the week with a coach', <WeekBlock week={week} compact={false} />, '9,999', (w, scale) => {
+    const page = w - (w < 375 ? 32 : 40);
+    if (scale < 1.2) return Math.max(96, (page - 16) / 3) - 22;
+    return w / scale < 200 ? null : page * 0.48 - 22;
+  }, true],
 ];
 
 describe.each(PLACES)('%s', (_name, el, line, room, whole) => {
@@ -103,9 +113,10 @@ describe.each(PLACES)('%s', (_name, el, line, room, whole) => {
     for (const width of [320, 360, 390, 440]) {
       for (const fontScale of [0.85, 1, 1.15, 1.3, 2, 3.1]) {
         const n = await show(width, fontScale);
-        const share = drawn(n, Math.min(fontScale, n.props.maxFontSizeMultiplier ?? fontScale)) / room(width);
-        expect({ width, fontScale, fits: share <= 1, props: n.props }).toEqual({ width, fontScale, fits: true, props: expect.objectContaining({ numberOfLines: 1 }) });
         expect(Object.keys(n.props)).not.toContain('adjustsFontSizeToFit');
+        const place = room(width, fontScale);
+        const share = place === null ? 1 : drawn(n, Math.min(fontScale, n.props.maxFontSizeMultiplier ?? fontScale)) / place;
+        expect({ width, fontScale, fits: share <= 1, lines: n.props.numberOfLines }).toEqual({ width, fontScale, fits: true, lines: place === null ? undefined : 1 });
       }
     }
   });
