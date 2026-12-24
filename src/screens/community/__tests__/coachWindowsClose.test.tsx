@@ -45,6 +45,8 @@ import ModerationPage from '../CoachCommunityModerationScreen';
 /** A tap, also on a window that an iPhone still draws while it leaves. */
 const tap = (view: RenderResult, id: string) => say(() => (view.getByTestId(id, { includeHiddenElements: true }).props.onClick as (e: object) => void)({ stopPropagation: () => undefined }));
 const seen = () => phone.up?.props.testID ?? 'the page';
+/** Small steps, each drawn: the second window is told to go when the first one has gone. */
+const pass = async (ms: number) => { for (let gone = 0; gone < ms; gone += 20) await later(20); };
 beforeEach(() => { freshPhone(); mockReflect.mockClear(); mockAdvance.mockClear(); mockDecide.mockClear(); });
 
 it('the stand-in: a window in another comes up over it; both told to go in one moment, the lower one stays on an iPhone', async () => {
@@ -87,7 +89,7 @@ describe('an event and its question "Reflect and close this event?"', () => {
     const view = await open();
     for (const [i, ms] of [[0, 600], [1, 100]]) {
       await tap(view, 'coach-community-events-reflect-confirm-action'); await tap(view, 'coach-community-events-reflect-cancel'); await later(ms);
-      await say(() => mockReflect.mock.calls[i][1].onSuccess()); await later(700);
+      await say(() => mockReflect.mock.calls[i][1].onSuccess()); await pass(700);
       expect(seen()).toBe('the page');
       await openEvent(view); await ask(view);
     }
@@ -95,7 +97,7 @@ describe('an event and its question "Reflect and close this event?"', () => {
   it('an iPhone: "Move to" is answered under a question opened since: both go', async () => {
     const view = await render(<EventsPage />); await openEvent(view);
     await tap(view, 'coach-community-events-advance'); await ask(view);
-    await say(() => mockAdvance.mock.calls[0][1].onSuccess()); await later(1000);
+    await say(() => mockAdvance.mock.calls[0][1].onSuccess()); await pass(1000);
     expect(seen()).toBe('the page');
   });
   it('an iPhone: a recap that fails: the question goes, the event stays and says why, and the next try works', async () => {
@@ -104,8 +106,15 @@ describe('an event and its question "Reflect and close this event?"', () => {
     await say(() => mockReflect.mock.calls[0][1].onError(new Error('offline'))); await later(600);
     expect([seen(), !!view.getByTestId('coach-community-events-manage-error', { includeHiddenElements: true })]).toEqual([EVENT, true]);
     await ask(view); await tap(view, 'coach-community-events-reflect-confirm-action');
-    await say(() => mockReflect.mock.calls[1][1].onSuccess()); await later(1000);
+    await say(() => mockReflect.mock.calls[1][1].onSuccess()); await pass(1000);
     expect(seen()).toBe('the page');
+  });
+  it('an iPhone draws the question until it is gone: a second tap that still meets it posts nothing', async () => {
+    const view = await open();
+    await tap(view, 'coach-community-events-reflect-confirm-action');
+    await say(() => mockReflect.mock.calls[0][1].onSuccess()); await later(100);
+    await tap(view, 'coach-community-events-reflect-confirm-action'); await pass(1000);
+    expect([mockReflect.mock.calls.length, seen()]).toEqual([1, 'the page']);
   });
   it('an iPhone whose word never comes: the event stands and its Done closes it', async () => {
     const view = await open();
