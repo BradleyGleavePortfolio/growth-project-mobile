@@ -210,8 +210,7 @@ function Earlier({ state, onPress, onAnswer }: { state: 'reading' | 'failed' | n
 
 /** Three still rows on the line of time while the first answer is on its way. */
 function StillRows() {
-  const { border } = useTheme().semanticColors;
-  const pale = { backgroundColor: border };
+  const pale = { backgroundColor: useTheme().semanticColors.data.trackLight };
   return (
     <View accessible accessibilityLabel="Loading past sessions">
       {[0, 1, 2].map((i) => (

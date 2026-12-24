@@ -5,6 +5,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { schedulingApi } from '../../api/schedulingApi';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -89,11 +90,22 @@ export function RecapSheet({ sessionId, first, recap, unsaved, onClose, onSaved 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={close}>
       <KeyboardAvoidingView style={[s.scrim, { backgroundColor: sc.overlay }]} testID="recap-lift">
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="Close" testID="recap-scrim" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessible={false} importantForAccessibility="no" testID="recap-scrim" />
         <View ph-no-capture accessibilityViewIsModal style={[s.sheet, { backgroundColor: sc.bgPrimary }]} testID="recap-sheet">
-          <ScrollView {...boxInView} ref={ref} bounces={false} keyboardShouldPersistTaps="handled" style={s.room} contentContainerStyle={s.page} testID="recap-room">
+          <ScrollView
+            {...boxInView} ref={ref} onLayout={(e) => {
+              boxInView.onLayout(e);
+              if (answer) ref.current?.scrollToEnd({ animated: false }); // the answer took room: the box comes whole over it
+            }}
+            bounces={false} keyboardShouldPersistTaps="handled" style={s.room} contentContainerStyle={s.page} testID="recap-room"
+          >
             <View style={[s.grab, { backgroundColor: sc.border }]} />
-            <Text accessibilityRole="header" style={[typography.h2, { color: sc.textPrimary }]}>{`Recap for ${first}`}</Text>
+            <View style={s.head}>
+              <Text accessibilityRole="header" style={[typography.h2, s.title, { color: sc.textPrimary }]}>{`Recap for ${first}`}</Text>
+              <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Close" style={s.close} testID="recap-close">
+                <Ionicons name="close" size={24} color={sc.textPrimary} />
+              </Pressable>
+            </View>
             <Text style={[typography.bodySmall, s.grey]}>{`${first === 'this client' ? 'This client' : first} reads this under the session in Calendar.`}</Text>
             <TextInput
               value={text} onChangeText={(now) => { if (!busy.current) setText(now); }} maxLength={MAX} multiline autoFocus textAlignVertical="top"
@@ -117,7 +129,10 @@ const s = StyleSheet.create({
   sheet: { maxHeight: '92%', borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: 'hidden' },
   room: { flexGrow: 0 },
   page: { paddingHorizontal: layout.gutter, paddingBottom: spacing.xs, gap: spacing.xs },
-  grab: { width: 40, height: 5, borderRadius: radius.chip, alignSelf: 'center', marginTop: spacing.sm, marginBottom: spacing.md },
+  grab: { width: 40, height: 5, borderRadius: radius.chip, alignSelf: 'center', marginTop: spacing.sm },
+  head: { flexDirection: 'row', alignItems: 'center' },
+  title: { flex: 1 },
+  close: { width: layout.touchMin, height: layout.touchMin, alignItems: 'flex-end', justifyContent: 'center' },
   grey: { color: colors.graphite },
   box: { ...typography.body, minHeight: 120, marginTop: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.input, paddingHorizontal: 14, paddingTop: spacing.md, paddingBottom: spacing.md },
   count: { textAlign: 'right' },
