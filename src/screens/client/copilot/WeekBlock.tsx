@@ -9,9 +9,10 @@ import React from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { radius } from '../../../theme/tokens';
+import { FitText } from '../../../ui/text/FitText';
 import type { CopilotWeek } from '../../../api/copilotApi';
 import { ASK_COPY as A, dayMonth, targetChangedOn } from './askWords';
-import { ledger, ledgerType } from './ledger';
+import { ledger, ledgerGutter, ledgerType } from './ledger';
 
 export function WeekBlock({ week, compact, now }: { week: CopilotWeek; compact: boolean; now?: Date }) {
   const { semanticColors: sc } = useTheme();
@@ -20,6 +21,8 @@ export function WeekBlock({ week, compact, now }: { week: CopilotWeek; compact: 
   const half = fontScale >= 1.2 && !stack;
   const light = { color: sc.textOnAccent };
   const muted = { color: sc.textOnMastheadMuted };
+  const page = width - 2 * ledgerGutter(width);
+  const room = (half ? page * 0.48 : Math.max(96, (page - 16) / 3)) - 22;
   const kcal = week.target ? Math.round(week.target.kcal).toLocaleString('en-US') : null;
   const { done, total } = week.workouts;
 
@@ -50,7 +53,8 @@ export function WeekBlock({ week, compact, now }: { week: CopilotWeek; compact: 
           <View key={t.key} style={[s.tile, half && s.half, stack && s.stacked, { backgroundColor: ledger.tile, borderColor: ledger.tileLine }]}
             accessible accessibilityLabel={[t.label, t.value === A.none ? 'none yet' : t.value, t.chip].filter(Boolean).join('. ')}
             testID={`copilot-week-${t.key}`}>
-            <Text style={[ledgerType.stat, light]} numberOfLines={stack ? undefined : 1} adjustsFontSizeToFit={!stack} minimumFontScale={0.8}>{t.value}</Text>
+            {stack ? <Text style={[ledgerType.stat, light]}>{t.value}</Text>
+              : <FitText style={[ledgerType.stat, light]} room={room}>{t.value}</FitText>}
             <Text style={[ledgerType.statLabel, s.label, stack && s.grow, muted]} testID={`copilot-week-${t.key}-label`}>{t.label}</Text>
             {t.chip ? (
               <View style={[s.changed, { backgroundColor: ledger.changed }]} testID="copilot-week-changed">
