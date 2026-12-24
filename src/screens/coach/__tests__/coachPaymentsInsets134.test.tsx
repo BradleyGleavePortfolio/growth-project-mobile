@@ -21,6 +21,8 @@ jest.mock('../../../api/packagesApi', () => ({
     }),
   },
 }));
+// The green Masthead paints the status bar on focus; no navigator here (COACH-PACKAGES-C-M).
+jest.mock('../../../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../utils/haptics', () => ({ mediumTap: jest.fn(), successTap: jest.fn(), warningTap: jest.fn() }));
 
@@ -33,10 +35,11 @@ const DEVICES = [
 
 const nav = { goBack: jest.fn(), navigate: jest.fn(), addListener: jest.fn(() => jest.fn()) };
 const SCREENS = [
-  ['Packages', 'coach-packages', () => <CoachPackagesListScreen navigation={nav as never} />],
+  ['Packages', 'coach-packages', 'Packages', () => <CoachPackagesListScreen navigation={nav as never} />],
   [
     'Subscribers',
     'coach-package-subscribers',
+    'Twelve weeks',
     () => (
       <CoachPackageSubscribersScreen
         navigation={nav as never}
@@ -47,22 +50,28 @@ const SCREENS = [
 ] as const;
 
 describe.each(DEVICES)('inset top on $name', (device) => {
-  it.each(SCREENS)('%s sits insets.top + 12 under the status bar, with Back still there', async (_label, id, Comp) => {
+  it.each(SCREENS)('%s sits insets.top + 12 under the status bar, with Back still there', async (_label, id, title, Comp) => {
     const view = await render(
       <SafeAreaProvider initialMetrics={{ frame: device.frame, insets: device.insets }}>
         <Comp />
       </SafeAreaProvider>,
     );
-    const root = StyleSheet.flatten(view.getByTestId(id).props.style);
-    expect(root.paddingTop).toBe(device.insets.top + layout.statusBarGap);
+    // COACH-PACKAGES-C-M: the room is the green Masthead's, the element around the header text, not the page root's.
+    expect(StyleSheet.flatten(view.getByTestId(id).props.style).paddingTop).toBe(0);
+    const top = StyleSheet.flatten(view.getByRole('header', { name: title }).parent?.props.style);
+    expect(top.paddingTop).toBe(device.insets.top + layout.statusBarGap);
     expect(view.getByLabelText('Go back')).toBeTruthy();
   });
 });
 
 // ── Source guard over every file in this PR ─────────────────────────────────
 const DIR = path.resolve(__dirname, '..', 'payments');
-const WRAPPED = ['CoachPackagesListScreen', 'CoachPackageContentsScreen', 'CoachPackageSubscribersScreen', 'CoachConnectScreen'];
-const ALL = [...WRAPPED, 'CoachPackageEditScreen'];
+const WRAPPED = ['CoachConnectScreen'];
+// COACH-PACKAGES-C-M, COACH-PACKAGE-PARTS-C-M: these have the shared green Masthead, which takes the room under the
+// status bar itself.
+const GREEN = ['CoachPackagesListScreen', 'CoachPackageSubscribersScreen', 'CoachPackageContentsScreen'];
+const ALL = [...WRAPPED, ...GREEN, 'CoachPackageEditScreen'];
+const MASTHEAD = /import \{[^}]*\bMasthead\b[^}]*\} from ['"]\.\.\/meals\/mealUi['"]/;
 const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 const read = (n: string) => strip(fs.readFileSync(path.join(DIR, `${n}.tsx`), 'utf8'));
 
@@ -83,12 +92,17 @@ describe('coach payments insets and corners (source)', () => {
     expect(read(n)).toMatch(/<Screen\b[^>]*edges=\{\['top'\]\}/);
   });
 
-  it('package edit keeps its keyboard column and takes both top bars from the inset hook', () => {
+  it.each(GREEN)('%s takes its top from the shared Masthead, inside a Screen with no edge of its own', (n) => {
+    expect(read(n)).toMatch(/import \{ Screen \} from '\.\.\/\.\.\/\.\.\/ui'/);
+    expect(read(n)).toMatch(/<Screen\b[^>]*edges=\{\[\]\}/);
+    expect(read(n)).toMatch(MASTHEAD);
+  });
+
+  it('package edit takes its top from the shared Masthead and the preview bar from the inset hook', () => {
     const src = read('CoachPackageEditScreen');
-    expect(src).toMatch(/import \{ useScreenInsets \} from "\.\.\/\.\.\/\.\.\/ui"/);
-    expect(src).toMatch(/paddingTop: insets\.top \+ layout\.statusBarGap/);
+    expect(src).toMatch(MASTHEAD);
     // iOS page sheet sits below the status bar; Android opens the preview full screen.
     expect(src).toMatch(/\(Platform\.OS === "ios" \? 0 : insets\.top\) \+ layout\.statusBarGap/);
-    expect(src.match(/style=\{\[styles\.topBar, (?:topBarInset|previewBarInset)\]\}/g)).toHaveLength(2);
+    expect(src.match(/style=\{\[styles\.topBar, (?:topBarInset|previewBarInset)\]\}/g)).toHaveLength(1);
   });
 });
