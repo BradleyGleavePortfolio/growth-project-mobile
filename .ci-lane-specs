@@ -1,0 +1,8 @@
+src/ui/text/__tests__/FitText.test.tsx
+src/__tests__/coachHomeV11.test.tsx
+src/navigation/__tests__/clientTabLabels.test.tsx
+src/navigation/__tests__/coachTabLabels143.test.tsx
+src/screens/client/__tests__/volumeExactAndroidLS977r2.test.tsx
+src/screens/client/__tests__/volumeExactFit.test.tsx
+src/screens/client/habits/__tests__/MoodEnergyPicker.test.tsx
+src/screens/consultation/__tests__/consultStyleB.test.tsx
