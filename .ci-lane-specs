@@ -1,0 +1,9 @@
+src/__tests__/packageContentAdd.test.tsx
+src/screens/coach/__tests__/packageSendSure.test.tsx
+src/screens/coach/__tests__/savedWorkoutsFresh.test.tsx
+src/screens/coach/__tests__/LS1183R2.addContentSeam.btest.test.tsx
+src/screens/coach/__tests__/lo1183Seam.test.tsx
+src/__tests__/pssmut_nocancel.test.tsx
+src/__tests__/pssmut_nobox.test.tsx
+src/__tests__/pssmut_saidwhileread.test.tsx
+src/__tests__/pssmut_noretry.test.tsx
