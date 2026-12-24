@@ -34,8 +34,7 @@ async function savesOnASlowLine(how: (typeof both)[number][1]) {
   });
   return { page, end: async (a: Answer) => { await act(async () => end(a)); await turns(); } };
 }
-beforeEach(() => { ran = []; });
-afterEach(() => { queryClient.clear(); });
+afterEach(() => { queryClient.clear(); ran = []; });
 
 it.each(both.flatMap(([a, h]) => (['open', 'drawn once more', 'gone'] as const).map((p) => [a, h, p] as const)))(
   'the first person has signed out, a %s late answer, %s, the page %s: the list of the next one stays, and nothing runs', async (answer, how, left) => {

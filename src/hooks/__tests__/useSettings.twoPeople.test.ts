@@ -1,7 +1,6 @@
 /**
- * LATE-ANSWERS-M, point b: the settings of this phone when two people use it, and when two changes of one person cross. The
- * real hook and the phone's store. `signsOut` is what signOut() does with the settings (authActions.clientSettings.signOut.test.ts
- * holds that it does). The page itself: SettingsScreen.twoPeople.test.tsx.
+ * LATE-ANSWERS-M, point b: the settings of this phone when two people use it, and when two changes of one person cross. `signsOut`
+ * is what signOut() does with them (held by authActions.clientSettings.signOut.test.ts). The page: SettingsScreen.twoPeople.test.tsx.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook, waitFor } from '@testing-library/react-native';

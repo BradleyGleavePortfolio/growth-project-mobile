@@ -124,11 +124,7 @@ it('an answer in the middle of the sign-out the API client starts itself (the co
 });
 
 describe('one person: a food of two requests is logged once and always answers, so Add is free again', () => {
-  const renews = async () => {
-    const hold = holdSessionFence(sessionGeneration())!;
-    await secureStorage.setItem('supabase_token', 'jwt-client-A-renewed', hold.pass);
-    hold.release();
-  };
+  const renews = async () => { const hold = holdSessionFence(sessionGeneration())!; await secureStorage.setItem('supabase_token', 'jwt-client-A-renewed', hold.pass); hold.release(); };
   it.each(TWO.flatMap((kind) => [
     [kind, 'the token is renewed in between', renews, 'client-A-renewed'], [kind, 'a coach code is added in between', async () => authEvents.emit(), 'client-A'],
   ] as const))('%s, %s', async (kind, _what, between, who) => {

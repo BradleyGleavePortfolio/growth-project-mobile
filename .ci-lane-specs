@@ -1,0 +1,8 @@
+src/screens/coach/programs/__tests__/StyleLogging.assign.goal.test.tsx
+src/screens/coach/programs/__tests__/StyleLogging.r2.assign.test.tsx
+src/screens/coach/programs/__tests__/programsFixRound.test.tsx
+src/screens/client/__tests__/AssignedWorkoutQuiet127.test.tsx
+src/screens/client/__tests__/StyleLogging.guard.test.tsx
+src/services/__tests__/lateAnswers.lists.test.tsx
+src/hooks/__tests__/useSettings.twoPeople.test.ts
+src/__tests__/lateFoodTwoPeople.test.ts
