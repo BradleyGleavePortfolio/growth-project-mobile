@@ -184,7 +184,7 @@ export default function CoachCodeSheet({
   }, [code, visible, welcome, debounceMs, initialCode]);
 
   const join = useCallback(async () => {
-    if (joining || !isWellFormedCoachCode(code)) return;
+    if (!visible || joining || !isWellFormedCoachCode(code)) return; // an iPhone still draws it while it leaves: Cancel is Cancel
     const n = norm(code);
     if (!keyRef.current || keyRef.current.code !== n) {
       keyRef.current = { code: n, key: generateIdempotencyKey() };
@@ -232,7 +232,7 @@ export default function CoachCodeSheet({
       setJoinFailure(failure);
       setJoining(false);
     }
-  }, [code, joining, onAttached, onClose, goOut, goneOut, refreshEntitlement, sharingVersion]);
+  }, [visible, code, joining, onAttached, onClose, goOut, goneOut, refreshEntitlement, sharingVersion]);
 
   const close = useCallback(() => {
     if (joining) return;

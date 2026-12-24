@@ -55,7 +55,8 @@ jest.mock('../screens/coach/client-detail/WorkoutsTab', () => ({ WorkoutsTab: mo
 jest.mock('../screens/coach/client-detail/FoodLogReviewSection', () => ({ FoodLogReviewSection: ({ onOpenMessages }: { onOpenMessages: () => void }) =>
   jest.requireActual('react').createElement(jest.requireActual('react-native').Text, { onPress: onOpenMessages }, 'logs-body') }));
 jest.mock('../screens/coach/client-detail/TimelineTab', () => ({ TimelineTab: mockMarker('timeline-body') }));
-jest.mock('../screens/coach/client-detail/ProgressTab', () => ({ ProgressTab: mockMarker('progress-body') }));
+const mockProgress: { weightLogs: { date: string; weight: number }[] } = { weightLogs: [] };
+jest.mock('../screens/coach/client-detail/ProgressTab', () => ({ ProgressTab: ({ weightLogs }: typeof mockProgress) => { mockProgress.weightLogs = [...weightLogs]; return null; } }));
 jest.mock('../screens/coach/client-detail/HealthFitnessTab', () => ({ HealthFitnessTab: () => null }));
 jest.mock('../screens/coach/client-detail/SleepRecoveryTab', () => ({ SleepRecoveryTab: () => null }));
 jest.mock('../screens/coach/client-detail/WeeklySummaryTab', () => ({ WeeklySummaryTab: () => null }));
@@ -205,6 +206,18 @@ it('the weight is the newest weigh-in of the same answer; taken away again, the 
   answer([]);
   await back();
   expect(weight()).toEqual([undefined, '190 lbs']);
+});
+
+it.each([['later', false], ['earlier', true]])('two weigh-ins on one day, the %s one first in the answer: Weight is the later one, and Progress gets them in that order', async (_first, turned) => {
+  const today = `${getTodayString()}T00:00:00.000Z`;
+  const day = [{ id: 'evening', weight_lbs: 182, date: today, logged_at: '2026-12-24T19:00:00.000Z' }, { id: 'morning', weight_lbs: 128, date: today, logged_at: '2026-12-24T07:00:00.000Z' }];
+  const old = { id: 'old', weight_lbs: 188, date: '2026-12-01T00:00:00.000Z', logged_at: '2026-12-24T21:00:00.000Z' }; // an old day entered last
+  if (turned) day.reverse();
+  summaryRead.mockImplementation(async () => ({ data: { client_name: 'Sam Rivera', profile: row, today: {}, open_safety_alert: null, weight_logs: [...day, old] } }));
+  const view = await fileOnSummary();
+  expect(view.getByTestId('Weight').props.children).toBe('182 lbs');
+  await fireEvent.press(view.getByLabelText('Progress'));
+  expect(mockProgress.weightLogs.sort((a, b) => a.date.localeCompare(b.date)).map((w) => w.weight)).toEqual([188, 128, 182]); // as ProgressTab sorts them
 });
 
 it('the app comes back to the front while the file is open: read again; not while the chat lies over it', async () => {
