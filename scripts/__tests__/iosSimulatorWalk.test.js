@@ -173,7 +173,7 @@ describe('the roads', () => {
     expect(read('scripts/capture-screenshots-web.js')).toContain(TROUBLE);
     const { flow, names } = flowOf(roads[0], 0, 'http://127.0.0.1:1');
     expect(flow.match(/"assertNotVisible"/g)).toHaveLength(names.length);
-    expect(flow).toContain('tgp://screenshot/01-home');
+    expect(flow).toContain('/open/01-home');
   });
 });
 
