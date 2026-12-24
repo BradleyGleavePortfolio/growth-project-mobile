@@ -26,6 +26,7 @@ import { track, identify } from '../../lib/analytics';
 import { AnalyticsEvents } from '../../analytics/events';
 import { describeSignInFailure, reportAuthFailure, type AuthFailure } from '../../utils/authFailure';
 import ResendVerificationLink from './ResendVerificationLink';
+import { useAnswerInSight } from './useAnswerInSight';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { NavigationProp, ParamListBase, RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -98,6 +99,9 @@ interface CoachAttemptRecovery {
   proceed: () => Promise<void>;
 }
 
+const WRONG_PASSWORD = 'Invalid email or password';
+const WRONG_PASSWORD_HINT = 'Check the email and password, or reset your password.';
+
 interface Props {
   navigation: NativeStackNavigationProp<AuthStackParamList>;
   route?: RouteProp<AuthStackParamList, 'Login'>;
@@ -143,6 +147,10 @@ export default function LoginScreen({ navigation, route }: Props) {
   const [shownFailure, setShownFailure] = useState<AuthFailure | null>(null);
   const [appleShown, setAppleShown] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // The wrong-password lines show only while that failure is the one on screen.
+  const invalid = !!error && shownFailure?.kind === 'invalid_credentials' && shownFailure.message === error;
+  const pageRef = useRef<ScrollView>(null);
+  const answer = useAnswerInSight(pageRef, invalid ? `${WRONG_PASSWORD}. ${WRONG_PASSWORD_HINT}` : error);
   const showFailure = (failure: AuthFailure, emailSignIn = false) => {
     if (authStyleB()) {
       setShownFailure(failure);
@@ -313,6 +321,7 @@ export default function LoginScreen({ navigation, route }: Props) {
   };
 
   const handleLogin = async () => {
+    answer.asked();
     // Surrounding spaces (keyboard autocomplete) are never part of the
     // address; case is left as typed (legacy rows may be mixed case).
     const typedEmail = email.trim();
@@ -377,6 +386,7 @@ export default function LoginScreen({ navigation, route }: Props) {
       return;
     }
     setPendingProvider(null);
+    answer.asked();
     setGoogleLoading(true);
     setError('');
     setErrorSupport(false);
@@ -403,6 +413,7 @@ export default function LoginScreen({ navigation, route }: Props) {
         const failure = describeSignInFailure(result.error_detail ?? result.error, { provider: 'google' });
         if (!failure.cancelled) {
           showFailure(failure);
+          answer.heard();
           Alert.alert('Sign in with Google', failure.message);
         }
         return;
@@ -511,6 +522,7 @@ export default function LoginScreen({ navigation, route }: Props) {
       return;
     }
     setPendingProvider(null);
+    answer.asked();
     setAppleLoading(true);
     setError('');
     setErrorSupport(false);
@@ -522,6 +534,7 @@ export default function LoginScreen({ navigation, route }: Props) {
         const failure = describeSignInFailure(result.error_detail ?? result.error, { provider: 'apple' });
         if (!failure.cancelled) {
           showFailure(failure);
+          answer.heard();
           Alert.alert('Sign in with Apple', failure.message);
         }
         return;
@@ -675,12 +688,11 @@ export default function LoginScreen({ navigation, route }: Props) {
 
   if (authStyleB()) {
     const f = styleBFieldStyles(colors);
-    // The wrong-password lines show only while that failure is the one on screen.
-    const invalid = !!error && shownFailure?.kind === 'invalid_credentials' && shownFailure.message === error;
     const leave = () => (navigation.canGoBack?.() ? navigation.goBack() : navigation.navigate('Welcome'));
     return (
       <Screen
         testID="login-b"
+        scrollRef={pageRef}
         header={<RoundBack onBack={leave} testID="login-back" />}
         footer={
           <>
@@ -741,10 +753,10 @@ export default function LoginScreen({ navigation, route }: Props) {
             secureTextEntry={!showPassword} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Password" textContentType="password" />
         </FieldCard>
         {error ? (
-          <View testID="login-error">
+          <View ref={answer.box} testID="login-error">
             <View accessible accessibilityRole="alert" accessibilityLiveRegion="assertive">
-              <Text style={styles.bErrorTitle}>{invalid ? 'Invalid email or password' : error}</Text>
-              {invalid ? <Text style={styles.bErrorHint}>Check the email and password, or reset your password.</Text> : null}
+              <Text style={styles.bErrorTitle}>{invalid ? WRONG_PASSWORD : error}</Text>
+              {invalid ? <Text style={styles.bErrorHint}>{WRONG_PASSWORD_HINT}</Text> : null}
             </View>
             {errorUnconfirmed && email.trim() ? <ResendVerificationLink email={email} testID="login-resend" /> : null}
           </View>

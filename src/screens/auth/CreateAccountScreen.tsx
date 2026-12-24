@@ -95,6 +95,7 @@ import {
 } from '../../lib/coachSignupAttempt';
 import { layout, lightTokens, radius, typography, type SemanticTokens } from '../../theme/tokens';
 import ResendVerificationLink from './ResendVerificationLink';
+import { useAnswerInSight } from './useAnswerInSight';
 import { authStyleB, GoogleMark, RoundBack, StepBars, StepPill, styleBFieldStyles, type SignupStep } from './AuthStyleB';
 import { StyleBHero, StyleBNotice, useFirstDayText } from './FirstDayStyleB';
 import { HapticService } from '../../ui/haptics/haptics.service';
@@ -321,6 +322,11 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   // #306 r5 (owner 13:34): the error box offers Contact support when the
   // failure is unknown (its message carries the reference) or unconfirmed.
   const [errorSupport, setErrorSupport] = useState(false);
+  const issueWords = !signupIssue ? '' : signupIssue === 'signup_pending'
+    ? SIGNUP_PENDING_MESSAGE
+    : signupIssue === 'email_exists_after_coach' ? COACH_SIGNUP_RETRY_EMAIL_EXISTS_MESSAGE : SIGNUP_EMAIL_EXISTS_MESSAGE;
+  // The register form's answers stand at its top, its button in the foot. Under an older issue a new error is the answer.
+  const answer = useAnswerInSight(formScrollRef, error || issueWords);
   // #306 r6 (Sol B-306-4): a wrong password on the verify step offers Log in.
   const [errorLogIn, setErrorLogIn] = useState(false);
   const showFailure = (failure: AuthFailure) => {
@@ -555,6 +561,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
 
   const handleRegister = async () => {
     if (step === 'coach-unavailable' || attemptRef.current || coachTermsMissing) return;
+    answer.asked();
     // Surrounding spaces (keyboard autocomplete) are never part of the
     // address. Case is left to the server, which stores the canonical form
     // and returns it (#597); see `accountEmail` below.
@@ -833,6 +840,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
 
   const handleAppleSignup = async () => {
     if (step === 'coach-unavailable' || attemptRef.current || coachTermsMissing) return;
+    answer.asked();
     // A coach signup never carries a client invite code.
     const trimmedCode = isCoachSignup ? '' : inviteCode.trim();
     if (requireInviteCode && !isCoachSignup && !trimmedCode) {
@@ -876,6 +884,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         const failure = describeSignupFailure(result.error_detail ?? result.error, 'apple');
         if (!failure.cancelled) {
           showFailure(failure);
+          answer.heard();
           Alert.alert('Sign in with Apple', failure.message);
         }
         return;
@@ -915,6 +924,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
 
   const handleGoogleSignup = async () => {
     if (step === 'coach-unavailable' || attemptRef.current || coachTermsMissing) return;
+    answer.asked();
     // A coach signup never carries a client invite code.
     const trimmedCode = isCoachSignup ? '' : inviteCode.trim();
     if (requireInviteCode && !isCoachSignup && !trimmedCode) {
@@ -952,6 +962,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         outcome = failure.cancelled ? 'not-sent' : 'refused';
         if (!failure.cancelled) {
           showFailure(failure);
+          answer.heard();
           Alert.alert('Sign in with Google', failure.message);
         }
         return;
@@ -1404,13 +1415,9 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         </View>
 
         {signupIssue ? (
-          <View style={styles.noticeBox} testID={`signup-issue-${signupIssue}`}>
+          <View ref={error ? undefined : answer.box} style={styles.noticeBox} testID={`signup-issue-${signupIssue}`}>
             <Text style={styles.noticeText} accessible accessibilityRole="alert" accessibilityLiveRegion="assertive">
-              {signupIssue === 'signup_pending'
-                ? SIGNUP_PENDING_MESSAGE
-                : signupIssue === 'email_exists_after_coach'
-                  ? COACH_SIGNUP_RETRY_EMAIL_EXISTS_MESSAGE
-                  : SIGNUP_EMAIL_EXISTS_MESSAGE}
+              {issueWords}
             </Text>
             {signupIssue !== 'signup_pending' ? (
               <TouchableOpacity
@@ -1459,7 +1466,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         ) : null}
 
         {error ? (
-          <View style={styles.errorBox}>
+          <View ref={answer.box} style={styles.errorBox} testID="signup-error">
             <Text style={styles.errorText} accessible accessibilityRole="alert" accessibilityLiveRegion="assertive">{error}</Text>
             {errorSupport ? (
               <Text
@@ -1566,7 +1573,10 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
                 setInvitePreview(null);
                 void previewCode(code);
               }}
-              onNoCode={(message) => setError(message)}
+              onNoCode={(message) => {
+                answer.asked();
+                setError(message);
+              }}
             />
             {previewLoading ? (
               <Text style={styles.invitePreviewMuted}>Checking code…</Text>

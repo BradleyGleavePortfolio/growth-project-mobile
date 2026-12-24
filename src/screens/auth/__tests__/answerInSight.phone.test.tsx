@@ -21,6 +21,7 @@ jest.mock('../../../services/sentry', () => ({ captureError: jest.fn(), setSentr
 const mockGoogle = jest.fn();
 jest.mock('../../../utils/googleAuth', () => ({ signInWithGoogle: () => mockGoogle(), cancelGoogleSignup: jest.fn(), completeGoogleSignup: jest.fn() }));
 jest.mock('../../../utils/appleAuth', () => ({ signInWithApple: jest.fn() }));
+jest.mock('expo-clipboard', () => ({ getStringAsync: async () => '' }));
 // Apple's own button and the icons, each as large as on the phone.
 jest.mock('../../../components/AppleSignInButton', () => {
   const { View: Box, Platform: Phone } = jest.requireActual('react-native');
@@ -73,12 +74,12 @@ function glass() {
 const roll = (y: number) => { const { content, area } = glass(); hand.y = Math.max(0, Math.min(y, content.height - area.height)); };
 /** Rolls the page just so far that this part is in sight: a phone does it for the field in use, a person for a button. */
 const reach = (id: string) => { const { area, at } = glass(); const part = at(id); if (part.rolls && part.bottom > area.bottom) roll(hand.y + part.bottom - area.bottom); };
-/** Is it in sight, whole? What is higher than the room there is, is read from its top. */
-const seen = (words: RegExp[]) => {
+/** Is it in sight, whole, with this much to spare? What is higher than the room there is, is read from its top. */
+const seen = (words: RegExp[], spare = 0) => {
   const { area, at } = glass();
   const parts = words.map(at);
   const [top, bottom] = [Math.min(...parts.map((p) => p.top)), Math.max(...parts.map((p) => p.bottom))];
-  return top >= area.top - 0.01 && (bottom <= area.bottom + 0.01 || (bottom - top > area.height - 48 && top < area.top + 40));
+  return top >= area.top + spare - 0.01 && (bottom <= area.bottom - spare + 0.01 || (bottom - top > area.height - 48 && top < area.top + 40));
 };
 
 /** The keyboard comes or goes; the page's keyboard view is told its place as the phone tells it. */
@@ -104,6 +105,10 @@ const signIn = (password: string, words: RegExp[]): Page => ({
   fill: async () => { mockApi.login.mockRejectedValue(refuse(401, 'Invalid email or password')); await type('Email', 'jordan@example.com'); await type('Password', password); },
 });
 const reset = (email: string, words: RegExp[]): Page => ({ draw: () => <ForgotPasswordScreen navigation={nav()} />, field: 'Email', button: 'forgot-send', words, fill: () => type('Email', email) });
+const pickClient = async () => {
+  await fireEvent.press(await hand.view.findByTestId('role-choice-client'));
+  await fireEvent.press(hand.view.getByTestId('role-choice-continue'));
+};
 const PAGES = {
   'Sign in, a wrong password': signIn('Not-it-1', [/^Invalid email or password$/, /^Check the email and password/]),
   'Sign in, nothing typed': signIn('', [/^Please enter email and password$/]),
@@ -112,10 +117,12 @@ const PAGES = {
     words: [/^An account with this email already exists/, /^Log in$/, /^Reset password$/],
     fill: async () => {
       mockApi.register.mockRejectedValue(refuse(409, 'Email already registered'));
-      await fireEvent.press(await hand.view.findByTestId('role-choice-client'));
-      await fireEvent.press(hand.view.getByTestId('role-choice-continue'));
+      await pickClient();
       await type('Full name', 'Jordan Reed'); await type('Email', 'jordan@example.com'); await type('Password', 'Secret1!');
     },
+  },
+  'Create account, Paste code with nothing to paste': {
+    draw: () => <CreateAccountScreen navigation={nav()} />, field: 'paste-invite-code', button: 'paste-invite-code', words: [/^No invite code was found on your clipboard/], fill: pickClient,
   },
   'Reset password, a mistyped email': reset('jane@gmail', [/^Enter a valid email address\.$/]),
   'Reset password, sent': reset('jordan@example.com', [/^Reset request submitted$/, /^Check your inbox and spam folder$/, /^The request for/]),
@@ -126,13 +133,14 @@ const PAGES = {
   },
 } satisfies Record<string, Page>;
 
+const frame = () => act(async () => { await new Promise((done) => setTimeout(done, 5)); });
 /** The page on that phone, filled in, rolled to where the person is as the button is pressed. */
 async function open(page: Page, phone: Phone, text = 1, keysUp = false) {
   Object.defineProperty(Platform, 'OS', { configurable: true, get: () => phone.os });
   const { top, bottom, width, height } = phone;
   const view = await render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width, height }, insets: { top, bottom, left: 0, right: 0 } }}>{page.draw()}</SafeAreaProvider>);
   hand = { view, phone, text, y: 0, went: [], hides: false };
-  await act(async () => { await new Promise((done) => setTimeout(done, 5)); }); // the sign-up rules are read
+  await frame(); // the sign-up rules are read
   await page.fill();
   if (keysUp) await keyboard(true);
   reach(page.field);
@@ -140,7 +148,7 @@ async function open(page: Page, phone: Phone, text = 1, keysUp = false) {
 }
 async function press(page: Page) {
   await fireEvent.press(hand.view.getByTestId(page.button));
-  await act(async () => undefined);
+  await frame();
   if (hand.hides) { hand.hides = false; await keyboard(false); }
 }
 
@@ -178,7 +186,7 @@ describe.each(Object.keys(PHONES) as (keyof typeof PHONES)[])('%s', (glassName) 
       if (hand.went.length > 1) wrong.push(`${where}: moved ${hand.went.length} times`);
       if (hand.went.length === 1 && !jest.mocked(Keyboard.dismiss).mock.calls.length) {
         hand.y = from;
-        if (seen(page.words)) wrong.push(`${where}: moved, though it was in sight`);
+        if (seen(page.words, 34)) wrong.push(`${where}: moved, though it was in sight`); // 34: the box's own edge, and that of a button in it
       }
       jest.mocked(Keyboard.dismiss).mockClear();
       await hand.view.unmount();
@@ -208,7 +216,7 @@ describe('once for each press', () => {
     await open(page, PHONE, 1.3);
     const tap = hand.view.getByTestId(page.button).props.onClick as (e: object) => void;
     await act(async () => { for (let i = 0; i < 3; i += 1) tap({ stopPropagation() {}, preventDefault() {} }); });
-    await act(async () => undefined);
+    await frame();
     expect([hand.went.length, speak.mock.calls.length, seen(page.words)]).toEqual([1, 1, true]);
   });
 
@@ -221,6 +229,7 @@ describe('once for each press', () => {
     await type('Email', 'jordan.reed@example.com');
     expect(hand.went).toHaveLength(0);
     await act(async () => answer());
+    await frame();
     expect([hand.went.length, seen(page.words)]).toEqual([1, true]);
   });
 
@@ -251,6 +260,7 @@ describe('once for each press', () => {
     hand.went = [];
     await fireEvent.press(hand.view.getByTestId(page.button));
     await fireEvent(scroll(), 'contentSizeChange', PHONE.width, glass().content.height); // the phone tells it once the answer has its place
+    await frame();
     await keyboard(!hand.hides);
     expect([hand.went.length, seen(page.words)]).toEqual([1, true]);
     jest.mocked(TextInput.State.currentlyFocusedInput).mockRestore();
@@ -280,7 +290,7 @@ describe('once for each press', () => {
     await open(PAGES['Sign in, nothing typed'], PHONE, 1.3, true);
     roll(0);
     await fireEvent.press(hand.view.getByLabelText('Continue with Google'));
-    await act(async () => undefined);
+    await frame();
     if (hand.hides) await keyboard(false);
     expect(Alert.alert).toHaveBeenCalledTimes(1);
     expect(seen([/^Sign in with Google didn.t go through/])).toBe(true);
