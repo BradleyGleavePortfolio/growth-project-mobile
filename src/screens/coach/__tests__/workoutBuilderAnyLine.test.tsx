@@ -55,6 +55,7 @@ jest.mock('@react-native-community/netinfo', () => ({
 }));
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
+  usePreventRemove: jest.fn(),
   useRoute: () => { const e = mockEnv; e.draws += 1; return { name: 'B', params: { planId: e.planId, ...e.params } }; },
   useNavigation: () => ({
     goBack: () => { mockEnv.goBack += 1; }, replace: (_: string, to: object) => { mockEnv.replaced.push(to); }, navigate: jest.fn(),
