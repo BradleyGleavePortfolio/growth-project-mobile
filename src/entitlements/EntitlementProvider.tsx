@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AppState, AppStateStatus } from 'react-native';
+import { AppState, AppStateStatus, Platform } from 'react-native';
 import { clientPaymentsApi } from '../api/clientPaymentsApi';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { entitlementEvents, EntitlementRequiredPayload } from './entitlementEvents';
@@ -145,11 +145,14 @@ export function EntitlementProvider({ children, onOpenPlans, onMessageCoach }: E
     setPaywallVisible(false);
   }, []);
 
+  const afterPaywall = useRef<(() => void) | undefined>(undefined);
   const messageCoach = useCallback(() => {
     setPaywallVisible(false);
-    if (noCoach) onMessageCoach?.(true);
-    else onMessageCoach?.();
-  }, [onMessageCoach, noCoach]);
+    if (!noCoach) return onMessageCoach?.();
+    // It leads to a page with a sheet of its own, which an iPhone would refuse while this one still leaves.
+    if (paywallVisible && Platform.OS === 'ios') afterPaywall.current = () => onMessageCoach?.(true);
+    else onMessageCoach?.(true);
+  }, [onMessageCoach, noCoach, paywallVisible]);
 
   // Bootstrap on login
   useEffect(() => {
@@ -228,6 +231,7 @@ export function EntitlementProvider({ children, onOpenPlans, onMessageCoach }: E
         message={paywallMessage}
         onClose={dismissPaywall}
         onSubscribe={handleSubscribe}
+        onGone={() => { const next = afterPaywall.current; afterPaywall.current = undefined; next?.(); }}
         onMessageCoach={onMessageCoach ? messageCoach : undefined}
       />
     </EntitlementContext.Provider>

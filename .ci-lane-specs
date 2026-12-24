@@ -1,0 +1,5 @@
+src/__tests__/lsWindowAfterWindow.test.tsx
+src/__tests__/windowAfterWindow.test.tsx
+src/components/join/__tests__/FinishJoining.test.tsx
+src/components/join/__tests__/FinishJoining.options.test.tsx
+src/__tests__/coachlessGateVersionB.test.tsx

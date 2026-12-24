@@ -12,7 +12,7 @@ import { useRomanJoinOfferHold } from '../../lib/romanJoinOffer';
 import { AskAgain } from '../../hooks/useNextWindow';
 
 /** Lets a closing sheet (the coach-code sheet) finish before this one opens. */
-export const JOIN_SHEET_HANDOFF_MS = 400;
+export const JOIN_SHEET_HANDOFF_MS = 700;
 
 export default function JoinPackageHost() {
   const [open, setOpen] = useState<PresentedJoin | null>(null);
