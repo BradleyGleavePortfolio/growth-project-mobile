@@ -249,6 +249,18 @@ describe('a. an iPhone: the last sheet comes when the answer is there and the qu
     expect(new Set(keys()).size).toBe(1);
   });
 
+  it('Back during the wait: a late word and a late answer open nothing', async () => {
+    mockPhone.slide = null;
+    const answer = held(PREVIEW);
+    const view = await open();
+    await ask(view);
+    await view.unmount();
+    mockPhone.up = null;
+    await say(() => { mockPhone.word!(); answer({ count: 12 }); });
+    await later(2000);
+    expect([mockPhone.up, pushes().length, alert.mock.calls.length]).toEqual([null, 0, 0]);
+  });
+
   it('a question asked for while the one before it still slides away comes with the next tap', async () => {
     const view = await open();
     await tap(view, 'content-row-push-r1');
@@ -292,8 +304,8 @@ describe('b. a press that began in the first second', () => {
     answers[PUSH] = never;
     const view = await last(300);
     await spoken(view, 'push-confirm-submit');
+    await hold(view, 900); // a finger that came too early leaves nothing behind
     expect(pushes()).toHaveLength(0);
-    await later(800);
     await spoken(view, 'push-confirm-submit');
     expect(pushes()).toHaveLength(1);
   });
@@ -383,7 +395,7 @@ describe('f. the answer of a form that was closed', () => {
   it.each([['an add', 'content-add-button', `post ${AT}`], ['a change', 'content-row-edit-r1', `patch ${AT}/r1`]])('%s: a form opened since stays, with what was typed', async (_what, button, key) => {
     const answer = held(key);
     const view = await open();
-    const type = async (text: string) => { if (view.queryByLabelText('Message')) await fireEvent.press(view.getAllByLabelText('Message')[0]); await fireEvent.changeText(view.getByTestId('content-attach-message'), text); };
+    const type = async (text: string) => { if (!view.queryByTestId('content-attach-message')) await fireEvent.press(view.getByLabelText('Message')); await fireEvent.changeText(view.getByTestId('content-attach-message'), text); };
     await tap(view, button);
     await type('First');
     await spoken(view, 'content-attach-submit');
@@ -413,12 +425,14 @@ describe('g. the last sheet leaves as it was', () => {
     const view = await last();
     await say(() => mockPick!(JAN4));
     await fireEvent(view.getByTestId('push-confirm-notify'), 'valueChange', false);
-    await tap(view, button);
-    const sent = pushes().length;
+    const answer = held(PUSH);
+    if (button === 'push-confirm-submit') await tap(view, button); // it is being sent: the sign stands in the button
+    const [was, sent] = [sheet(view), pushes().length];
+    if (sent) await say(() => answer({ scheduled: 12 })); else await tap(view, button);
     await later(150);
     expect(isOpen(view, 'push-confirm-modal')).toBe(false);
     expect(sheet(view)).toMatch(AS_IT_WAS);
-    expect(sheet(view)).not.toMatch(/No clients match yet/);
+    expect(sheet(view)).toBe(was);
     expect(view.getByTestId('push-confirm-notify').props.value).toBe(false);
     await spoken(view, 'push-confirm-submit');
     expect(pushes()).toHaveLength(sent);
