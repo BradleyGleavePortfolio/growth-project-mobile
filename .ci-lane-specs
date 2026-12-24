@@ -1,0 +1,12 @@
+src/__tests__/LS1195r2.coachFile.test.tsx
+src/__tests__/zz_cf_hd.test.tsx
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/navigation/__tests__/chatCommunityM.test.tsx
+src/__tests__/clientFileSafetyCard157.test.tsx
+src/__tests__/clientFileStyleC150.test.tsx
+src/__tests__/crossPillarErrors144.test.tsx
+src/__tests__/coachClientWorkoutsMakeover127.test.tsx
+src/__tests__/clientArchiveCopy132.test.tsx
+src/screens/coach/__tests__/ClientFileNudgeGateNGM.test.tsx
+src/screens/coach/__tests__/ClientFileNudgeRefusedLOT2B.test.tsx
+src/screens/coach/client-detail/__tests__/SummaryTab.foodLimits.test.tsx

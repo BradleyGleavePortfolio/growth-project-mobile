@@ -140,6 +140,10 @@ function ClientFile({ navigation, route }: Props) {
     loadData();
   }, [clientId, loadData]);
 
+  // Back in front (from the chat, from another tab): the file is read again and stays as it is meanwhile, so an allergy
+  // the client has saved since does not stand there as "None".
+  useEffect(() => navigation.addListener?.('focus', () => { void loadData(true); }), [navigation, loadData]);
+
   useEffect(() => {
     if (activeTab === 'timeline') {
       loadTimeline(selectedDays);
