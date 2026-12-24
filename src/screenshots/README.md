@@ -140,6 +140,8 @@ cannot reach the live hosts: they are pointed at the machine itself, and the wal
 refuses to start the app when one of them still answers from outside.
 
 **A new step** is one line in `scripts/ios-walk/roads.js`. It finds things by testID or
-by the name a screen reader says, never by place. If it writes something, the stand-in
+by the name a screen reader says, never by place. After an act it
+waits for words that only the act brings: iOS calls a button visible that the keyboard
+covers, and a tap there presses a key instead. If it writes something, the stand-in
 has to remember it: `doing.ts` for a client, `coaching.ts` for a coach.
 `scripts/__tests__/iosSimulatorWalk.test.js` fails on a page or an id that is not in the app.

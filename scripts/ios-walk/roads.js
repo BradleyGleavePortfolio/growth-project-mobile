@@ -23,8 +23,10 @@ vm.runInNewContext(ts.transpileModule(read('src/screenshots/screens.ts'), {
 }).outputText, { exports: screens.exports });
 
 const plain = (words) => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** Waits until the words are on the page, alone or inside a longer line. Several: any one of them. */
-const see = (...words) => ({ extendedWaitUntil: { visible: `[\\s\\S]*(${words.map(plain).join('|')})[\\s\\S]*`, timeout: 60000 } });
+const wait = (visible) => ({ extendedWaitUntil: { visible, timeout: 60000 } });
+/** Waits until the words are on the page, alone or inside a longer line. Several: any one of them. After an act, wait for
+ * words that only the act brings: iOS also calls a thing visible when the keyboard lies over it. */
+const see = (...words) => wait(`[\\s\\S]*(${words.map(plain).join('|')})[\\s\\S]*`);
 const toEnd = { repeat: { times: 5, commands: [{ swipe: { start: '50%,70%', end: '50%,25%', duration: 250 } }] } };
 
 /** The six pages of the stand-in: a picture of the top; then every word that must be there, the end of the page, a picture. */
@@ -41,7 +43,7 @@ const pagesOf = (audience) => screens.exports.SCREENSHOT_TARGETS.filter((t) => t
 });
 
 const tap = (id) => ({ tapOn: { id } });
-const seeId = (id) => ({ extendedWaitUntil: { visible: { id }, timeout: 60000 } });
+const seeId = (id) => wait({ id });
 const press = (words) => ({ tapOn: see(words).extendedWaitUntil.visible });
 const row = (words) => ({ text: `${plain(words)}(,.*)?` });
 /** A tab of the bar, or a button whose whole name is given. */
@@ -59,21 +61,21 @@ const CLIENT = [
     step('food-add', 'Log', to('food-day-add'), tap('food-day-add'), see('Search foods...')),
     step('food-search', 'Log', press('Search foods...'), type('banana'), see('Banana, raw')),
     step('food-portion', 'Log', press('Banana, raw'), seeId('quantity-log-food')),
-    step('food-saved', 'Log', tap('quantity-log-food'), see('Banana, raw')),
+    step('food-saved', 'Log', tap('quantity-log-food'), see('Banana, raw added to Dinner')),
   ] },
   { name: 'workout', open: '01-home', steps: [
     step('train', 'WorkoutMain', see('Message Sam'), whole('Train'), seeId('train-start')),
     step('workout-live', 'ActiveWorkout', tap('train-start'), see('Finish workout')),
-    step('workout-weight', 'ActiveWorkout', to('set-weight-0-0', BAR), tap('set-weight-0-0'), { eraseText: 5 }, type('140')),
+    step('workout-weight', 'ActiveWorkout', to('set-weight-0-0', BAR), tap('set-weight-0-0'), { eraseText: 5 }, type('140'), wait({ id: 'set-weight-0-0', text: '140' })),
     step('workout-set-ticked', 'ActiveWorkout', tap('set-done-0-0'), see('Add 30 seconds')),
-    step('workout-all-sets', 'ActiveWorkout', ...['0-1', '0-2', '1-0', '1-1', '1-2'].flatMap((set) => [to(`set-done-${set}`, BAR), tap(`set-done-${set}`)])),
+    step('workout-all-sets', 'ActiveWorkout', ...['0-1', '0-2', '1-0', '1-1', '1-2'].flatMap((set) => [to(`set-done-${set}`, BAR), tap(`set-done-${set}`)]), to({ text: 'Sets 6' }, BAR)),
     step('workout-finished', 'ActiveWorkout', press('Finish workout'), seeId('workout-summary-c5')),
     step('workout-sent', 'WorkoutMain', tap('send-to-coach'), see('2 of 4 done')),
   ] },
   { name: 'messages', open: '05-messages', steps: [
     step('message-typed', 'Messages', see('Traveling Thursday'), press('Message text'),
-      type('Legs are sore after Monday, so I took it easy on the squats today. Can we swap the lunges for step ups this week?')),
-    step('message-sent', 'Messages', press('Send message'), see('swap the lunges')),
+      type('Legs are sore after Monday, so I took it easy on the squats today. Can we swap the lunges for step ups this week?'), see('step ups this week?')),
+    step('message-sent', 'Messages', press('Send message'), see('Message: Legs are sore')),
   ] },
   // The app's own tour (src/tutorial/tutorialSteps.ts), started again from Settings: each of its steps by the button a person has.
   { name: 'tour', open: '01-home', steps: [
@@ -110,8 +112,8 @@ const COACH = [
   { name: 'coach-gives-workout', open: '06-coach-overview', steps: [
     step('programs', 'ProgramsLibrary', see('win this week'), whole('Programs'), see('Upper and lower')),
     step('program', 'ProgramEditor', press('Upper and lower'), see('Assign to clients')),
-    step('workout-for-whom', 'ProgramAssign', press('Assign to clients'), to({ text: 'Search clients.*' }), press('Search clients'), type('Riley'), press(RILEY), see('Assign to 1 client')),
-    step('workout-given', 'ProgramAssign', whole('Assign to 1 client'), see('Already on this program')),
+    step('workout-for-whom', 'ProgramAssign', press('Assign to clients'), to({ text: 'Search clients.*' }), press('Search clients'), type('Riley'), { pressKey: 'Enter' }, press(RILEY), see('Assign to 1 client')),
+    step('workout-given', 'ProgramAssign', whole('Assign to 1 client'), see('1 assigned')),
   ] },
   { name: 'coach-client', open: '06-coach-overview', steps: [
     step('clients', 'ClientsList', see('win this week'), whole('Clients'), see('active clients'), to(row(RILEY))),
@@ -121,8 +123,8 @@ const COACH = [
   { name: 'coach-messages', open: '06-coach-overview', steps: [
     step('coach-message-typed', 'ClientMessages', see('win this week'), whole('Clients'), see('active clients'), to(row(RILEY)),
       whole(`Reply, ${RILEY}`), see('Traveling Thursday'), press('Message text'),
-      type('Good call on the squats. Step ups are in from Monday. Tell me how the knees feel after the first set.')),
-    step('coach-message-sent', 'ClientMessages', press('Send message'), see('Step ups are in')),
+      type('Good call on the squats. Step ups are in from Monday. Tell me how the knees feel after the first set.'), see('after the first set.')),
+    step('coach-message-sent', 'ClientMessages', press('Send message'), see('Message: Good call')),
   ] },
   { name: 'coach-calendar', open: '06-coach-overview', steps: [step('coach-calendar', 'CoachBookingInbox', see('win this week'), whole('Calendar'), see('Weekly call'))] },
 ];
