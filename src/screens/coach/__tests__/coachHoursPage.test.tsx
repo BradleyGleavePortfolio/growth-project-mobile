@@ -165,6 +165,13 @@ describe('a coach whose clients cannot book', () => {
     expect(road.at()).toMatchObject({ name: 'CoachAppointmentTypes', params: { coachId: 'coach-1' } });
   });
 
+  it('no active type, and hours that could not be read: the page does not know, so no card', async () => {
+    read('hours').mockRejectedValue(broken);
+    read('types').mockResolvedValue([OLD]);
+    const road = await open();
+    expect([road.second()[0], road.page().queryByText(CARD)]).toEqual([['Open appointment types', 'None'], null]);
+  });
+
   it.each([['hours', KEYS.hours, []], ['types', KEYS.types, [OLD]]] as const)('is said after a finished read of the %s, never from what the phone kept nor after a failed read, and stays when a later one fails', async (name, key, kept) => {
     const qc = newClient();
     if (name === 'types') qc.setQueryData(KEYS.hours, FIVE);
