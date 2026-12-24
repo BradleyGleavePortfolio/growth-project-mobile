@@ -15,9 +15,8 @@ import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { HomeStackParamList } from '../../navigation/ClientNavigator';
 import api, { messagesApi } from '../../services/api';
-import type { CurrentUser } from '../../hooks/useCurrentUser';
+import { useCurrentUser, type CurrentUser } from '../../hooks/useCurrentUser';
 import { usePersonOnPage } from '../../hooks/usePersonOnPage';
-import { useSavedUser } from '../../hooks/useSavedUser';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import CoachCodeSheet from '../../components/coachless/CoachCodeSheet';
 import { subscribeToMessages } from '../../services/realtime';
@@ -110,7 +109,7 @@ const NOBODY: Coach = { id: '', name: '' };
  * does. Null until the first answer, and nothing the client reads or writes waits for it. The name is '' for a coach without one.
  */
 function useCoachOnPage(noCoach: boolean): [Coach | null, (coach: Coach) => void] {
-  const saved = useSavedUser();
+  const saved = useCurrentUser();
   const whose = saved ? `${saved.id} ${saved.coach_id ?? ''}` : '';
   const online = isEffectivelyOnline(useNetworkStatus());
   const [coach, setCoach] = useState<Coach | null>(null);

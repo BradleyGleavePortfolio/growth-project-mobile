@@ -24,7 +24,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authApi } from '../services/api';
-import { patchUserCache } from './userCache';
+import { patchUserCache, readUserCacheSync } from './userCache';
 import { presentJoinFrom } from './joinPackage';
 import { isCoachNotAcceptingRefusal } from './coachNotAccepting';
 import { inviteAttachErrorMessage } from './inviteAttachOutcome';
@@ -136,11 +136,12 @@ export async function claimPendingInviteCode(
   if (!c) {
     return { ok: false, reason: 'missing', message: 'No invite code to claim.' };
   }
+  const asker = readUserCacheSync()?.id;
   try {
     const response = await authApi.attachInviteCode(c, coachSharingNotice);
     const coachId = response?.data?.coach_id;
     if (typeof coachId === 'string') {
-      await patchUserCache({ coach_id: coachId }).catch((err: unknown) =>
+      await patchUserCache({ coach_id: coachId }, asker).catch((err: unknown) =>
         logger.warn('PendingInviteCode', 'user cache patch after attach failed', err),
       );
     }
