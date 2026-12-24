@@ -872,7 +872,7 @@ describe.each([['the look of the store build', true], ['the older look', false]]
   const lost = (on: boolean) => { Object.assign(mockServer, { listFails: on, homeFails: on }); };
   const block = async (u: View) => { await throughDoor(u); await andYes(u, 'Block user', 'Block'); };
   const unblock = async (u: View) => { await throughDoor(u); mockBoxDrawn.n = 0; await andYes(u, 'Unblock user', 'Unblock'); };
-  const noBox = (u: View) => expect([mockBoxDrawn.n, u.queryByLabelText('Message text')]).toEqual([0, null]);
+  const noBox = (u: View) => expect({ draws: mockBoxDrawn.n, box: !!u.queryByLabelText('Message text') }).toEqual({ draws: 0, box: false });
 
   it('both have blocked and every read since the refusal was lost: lifting mine opens neither the chat nor Home for one single draw; the next answers do, once the coach has lifted the other one', async () => {
     const u = await open();
