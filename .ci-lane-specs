@@ -1,0 +1,2 @@
+src/screens/coach/__tests__/loAttack1182.test.tsx
+--testNamePattern=LO: the (words|box)
