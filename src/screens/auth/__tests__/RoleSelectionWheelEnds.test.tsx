@@ -189,3 +189,63 @@ describe('breaks of this page no suite had noticed', () => {
     for (const secret of ['client-A', 'GP-TEST1', 'Ada', 'Quill', 'ada.mail', 'Sam', 'coach-1']) expect(said).not.toContain(secret);
   });
 });
+
+describe('the phone answers, but late (AUDIT LS 8047793599 and LO 8047888181 of growth-project-mobile#1224)', () => {
+  /** This read of the phone answers when the case says so. */
+  function late(key: string) {
+    const real = AsyncStorage.getItem;
+    let land: () => void = () => undefined;
+    jest.spyOn(AsyncStorage, 'getItem').mockImplementation((k: string) =>
+      k === key ? new Promise((done) => { land = () => void real(k).then(done); }) : real(k));
+    return () => land();
+  }
+  it('a client whose paid join waits: the form after the limit, then the app opens by itself, once', async () => {
+    paidJoin();
+    await wait(5);
+    const land = late(SAVED);
+    const view = await page();
+    await wait(900);
+    expect(view.queryByTestId('role-continue')).toBeTruthy();
+    expect(mockEmit).not.toHaveBeenCalled();
+    land();
+    await wait(50);
+    expect(mockEmit).toHaveBeenCalledTimes(1);
+    expect(await gate()).toEqual([null, null]);
+  });
+  it('an unread notice that comes late is still shown, and stands', async () => {
+    await AsyncStorage.setItem(SIGNUP_ROLE_NOTICE_KEY, 'existing_account');
+    paidJoin();
+    await wait(5);
+    const land = late(SIGNUP_ROLE_NOTICE_KEY);
+    const view = await page();
+    await wait(900);
+    expect(view.queryByTestId('role-continue')).toBeTruthy();
+    land();
+    await view.findByTestId('signup-role-notice-acknowledge');
+    await wait(900);
+    expect(view.queryByTestId('signup-role-notice-acknowledge')).toBeTruthy();
+    expect(mockEmit).not.toHaveBeenCalled();
+  });
+  it('a client who needs the form: it stands from the first moment the phone answers, and nothing comes over a typed code', async () => {
+    const view = await page();
+    await view.findByTestId('role-continue');
+    await fireEvent.changeText(view.getByTestId('role-invite-code-input'), 'GP-TYPED');
+    await wait(1100);
+    expect(view.getByTestId('role-invite-code-input').props.value).toBe('GP-TYPED');
+    expect(mockPolicy).toHaveBeenCalledTimes(1);
+    expect(mockEmit).not.toHaveBeenCalled();
+  });
+  it('a step that takes most of the limit: the app gets the whole limit anew to open, the form does not come early', async () => {
+    paidJoin();
+    const real = AsyncStorage.removeItem;
+    jest.spyOn(AsyncStorage, 'removeItem').mockImplementation((k: string) =>
+      k === 'needs_role_selection' ? new Promise<void>((done) => setTimeout(done, 450)).then(() => real(k)) : real(k));
+    const view = await page();
+    await waitFor(() => expect(mockEmit).toHaveBeenCalledTimes(1), { timeout: 1500 });
+    await wait(450); // about 900 ms after the page opened, past its first limit
+    expect(view.queryByTestId('role-continue')).toBeNull();
+    await wait(500);
+    expect(view.queryByTestId('role-continue')).toBeTruthy();
+    expect(mockEmit).toHaveBeenCalledTimes(1);
+  });
+});
