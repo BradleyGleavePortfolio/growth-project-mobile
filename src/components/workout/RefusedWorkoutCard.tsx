@@ -225,11 +225,10 @@ function RefusedCards({ userId, coachId, items, reload, assignments }: {
       } },
     ]);
   };
-  // B1: the coach chat is registered on the Home stack only (ClientNavigator) and the card is on the Train stack, so it
-  // opens through the tabs with Home's first screen under it, so Back works (as YouScreen, LearnScreen, CourseMomentSheet).
+  // The coach's chat opens over Train, where the card stands, so Back leads to the card (BACK-TO-ORIGIN-M).
   const tell = () => {
     setOpenId(null);
-    (navigation.getParent() ?? navigation).navigate('Home', { screen: 'Messages', initial: false });
+    navigation.navigate('Messages');
   };
 
   const open = items.find((x) => x.id === openId) ?? null;

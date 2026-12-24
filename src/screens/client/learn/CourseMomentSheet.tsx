@@ -113,7 +113,7 @@ export function LockedWeekSheet({ course, week, onClose }: { course: Course; wee
   const hasCoach = !!useCurrentUser()?.coach_id;
   const reduced = useMotionAnswer(); // the sheet opens once the OS answers: with Reduce Motion on, without the slide
   // The sheet closes first: the course stays mounted under the chat, so an open sheet would come back over it.
-  const message = () => { onClose(); (navigation.getParent() ?? navigation).navigate('Home', { screen: 'Messages', initial: false }); };
+  const message = () => { onClose(); navigation.navigate('Messages'); };
   return (
     <Modal visible={reduced !== null} transparent animationType={reduced ? 'none' : 'slide'} onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: sc.overlay }]} onPress={onClose} accessible={false} importantForAccessibility="no" testID="locked-week-scrim" />

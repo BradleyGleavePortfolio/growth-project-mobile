@@ -74,12 +74,9 @@ export default function WorkoutAssignmentDetailScreen() {
   const gone = none.current?.why === 'gone';
 
   const openWorkout = (params: StartParams) => {
-    // This screen lives in MoreStack; `ActiveWorkout` lives in WorkoutStack.
-    // MoreStack's parent is the client tab navigator (ClientNavigator renders
-    // the tabs directly under the NavigationContainer, with no root stack), so
-    // one getParent() reaches the tabs. The old two-level lookup was always
-    // undefined in the app, and the MoreStack fallback below is silently dropped
-    // by React Navigation in production, so Start did nothing.
+    // This screen stands in the Home, Train, Calendar and You stacks; `ActiveWorkout` lives in Train's. The parent of
+    // each is the client tab navigator (ClientNavigator renders the tabs directly under the NavigationContainer, with no
+    // root stack), so one getParent() reaches the tabs. Opened from Train, this page stays under the logger.
     const tabNav = navigation.getParent();
     if (tabNav) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -179,6 +179,7 @@ import CalendarWeekScreen from '../screens/client/calendar/CalendarWeekScreen';
 import CalendarBookScreen from '../screens/client/calendar/CalendarBookScreen';
 import CalendarSessionScreen from '../screens/client/calendar/CalendarSessionScreen';
 import type { CalendarStackParamList } from './calendarRoutes';
+import PageInTwoTabs from './PageInTwoTabs';
 import JoinPackageHost from '../components/join/JoinPackageHost';
 import type { WinType } from '../services/firstWinApi';
 
@@ -239,20 +240,23 @@ export type HomeStackParamList = {
   Habits: { initialTab?: 'checkin' } | undefined;
   /** Legacy stub — kept for backward-compat; routes resolve to NotificationCenter. */
   Notifications: undefined;
-  Messages: { openCoachCode?: boolean } | undefined;
   /** Phase 9 — Global notification center. */
   NotificationCenter: undefined;
   /** Phase 9 — Notification preferences. */
   NotificationPreferences: undefined;
-  /** Coach contact card opened from the client Messages thread header. */
-  ContactView: MoreStackParamList['ContactView'];
   /** C3B-S2: the Messages list (coach and Roman), opened from Home while Style B is on. */
   MessagesInbox: undefined;
   /** #HEALTH-PAGES: the same Health page (and its two inner routes), opened from the rings Home. */
   Health: MoreStackParamList['Health'];
   WearableMetricDetail: MoreStackParamList['WearableMetricDetail'];
   Connections: MoreStackParamList['Connections'];
-};
+} & Pick<MoreStackParamList, 'WorkoutAssignmentDetail' | HomeAndYouPage | ChatPage>;
+
+/** BACK-TO-ORIGIN-M: a page that stands in the tab the client is in, so its Back leads to the page the client left. */
+type HomeAndYouPage = 'Progress' | 'Timeline' | 'Report' | 'Fast' | 'RomanChat' | 'RomanConversations' | 'RomanConversation' | 'ShareCard';
+type WorkoutPage = 'WorkoutAssignmentDetail' | 'ClientWorkoutViewer' | 'YourWeeks';
+/** The coach's chat and the contact card its header opens. */
+export type ChatPage = 'Messages' | 'ContactView';
 
 // Wave 3: 4 tabs — Home / Train / Coach / Profile
 export type ClientTabParamList = {
@@ -299,7 +303,7 @@ export type WorkoutStackParamList = {
   CourseWeek: { id: string; week: string };
   CourseLesson: { id: string; lesson: string };
   CourseComplete: { id: string };
-};
+} & Pick<MoreStackParamList, WorkoutPage | ChatPage>;
 
 // MoreStack: all non-tab screens live here. Screen names preserved.
 // Phase 7B: Timeline added.
@@ -411,6 +415,8 @@ export type MoreStackParamList = {
    * (basis for 1:1 packages: Guideline 3.1.3(d); the webview is not an exemption).
    */
   BrandedCheckoutWebView: BrandedCheckoutWebViewParams;
+  /** The chat with the coach; openCoachCode: its Join a coach sheet opens with it. */
+  Messages: { openCoachCode?: boolean } | undefined;
   /** iMessage-grade DM — Apple 1.2 compliance contact details surface. */
   ContactView: {
     contactId: string;
@@ -472,21 +478,79 @@ const CalendarStackNav = createNativeStackNavigator<CalendarStackParamList>();
 // TIMELINE: the Style C page behind clientTimelineV2 (off); off, today's screen.
 const TimelineRoute = featureFlags.clientTimelineV2 ? TimelinePage : TimelineScreen;
 
+// ─── Pages that stand in more than one tab ────────────────────────────────────
+
+// BACK-TO-ORIGIN-M: a page opens in the tab the client is in: the bar does not move, and Back (the button and the swipe)
+// leads to the page the client left. Each is written once here, so the stacks that hold it never drift apart. Rows made
+// by one stack navigator are good in every other: React Navigation has one Screen for all of them.
+const Page = createNativeStackNavigator<Pick<MoreStackParamList, HomeAndYouPage | WorkoutPage | ChatPage>>();
+
+const workoutPage = () => <Page.Screen name="WorkoutAssignmentDetail" component={ProtectedWorkoutAssignmentDetailScreen} options={{ headerShown: false }} />;
+
+const workoutPages = () => (
+  <>
+    <Page.Screen name="ClientWorkoutViewer" component={ProtectedClientWorkoutViewerScreen} />
+    <Page.Screen name="YourWeeks" component={ProtectedYourWeeksScreen} />
+    {workoutPage()}
+  </>
+);
+
+/** The chat with the coach. CommunityNavigator has the same two rows. */
+const chatPages = () => (
+  <>
+    <Page.Screen name="Messages" component={MessagesScreen} options={{ headerShown: false }} />
+    {/* iMessage-grade DM — Apple App Review 1.2 compliance: the contact card (Block User), opened from the chat's header. */}
+    <Page.Screen name="ContactView" component={ContactView} options={{ headerShown: false }} />
+  </>
+);
+
+/** Progress and Fasting with what they open, and Roman. */
+const homeAndYouPages = (onDay1Saved: Day1SaveProps['onDay1Saved']) => (
+  <Page.Group screenLayout={(page) => <PageInTwoTabs {...page} />}>
+    <Page.Screen name="Progress" options={backOnlyHeader('', featureFlags.clientProgressV2)}>
+      {({ navigation, route }) => <ProgressScreen logWeightAt={route.params?.logWeightAt} onSaved={() => {
+        if (navigation.isFocused()) onDay1Saved?.('logged_first_weight');
+      }} />}
+    </Page.Screen>
+    {/* Phase 7B — Transformation Timeline */}
+    <Page.Screen name="Timeline" component={TimelineRoute} options={backOnlyHeader()} />
+    <Page.Screen name="Report" component={ReportScreen} />
+    {/* Phase 11 — Share Card. With featureFlags.shareSheetV2 (SHARE-A) the route goes: Share opens ShareSheet in place. */}
+    {featureFlags.shareSheetV2 ? null : <Page.Screen name="ShareCard" component={ShareCardScreen} />}
+    <Page.Screen name="Fast" component={ProtectedFastingScreen} options={backOnlyHeader('', PLAN_BAND)} />
+    {/* Roman P1 chat (client surface). Only registered when featureFlags.romanChat
+        is explicitly true (default OFF), mirroring the Wave 11 gated-route pattern.
+        The screen receives surface='client' so the backend @IsIn(ROMAN_SURFACES)
+        value is fixed at the navigator, never guessed client-side. */}
+    {featureFlags.romanChat && (
+      <Page.Screen name="RomanChat">
+        {() => <RomanChatScreen surface="client" />}
+      </Page.Screen>
+    )}
+    {/* Roman chat history (backend #635): always registered, like the backend
+        routes, so finding and deleting chats never depends on the chat flag. */}
+    <Page.Screen name="RomanConversations" component={RomanConversationsScreen} />
+    <Page.Screen name="RomanConversation" component={RomanConversationScreen} />
+  </Page.Group>
+);
+
 function CalendarStackNavigator() {
   return (
     <CalendarStackNav.Navigator
       screenOptions={{
         headerShown: true,
-        headerTitle: '',
+        title: '',
         headerShadowVisible: false,
         headerStyle: { backgroundColor: colors.bone },
         headerTintColor: colors.ink,
         contentStyle: { backgroundColor: colors.bone },
       }}
     >
-      <CalendarStackNav.Screen name="CalendarHome" component={featureFlags.clientCalendarV2 ? CalendarWeekScreen : ProtectedCalendarHomeScreen} options={{ headerShown: false }} />
+      <CalendarStackNav.Screen name="CalendarHome" component={featureFlags.clientCalendarV2 ? CalendarWeekScreen : ProtectedCalendarHomeScreen} options={{ headerShown: false, title: 'Calendar' }} />
       <CalendarStackNav.Screen name="CalendarBook" component={ProtectedCalendarBookScreen} />
       <CalendarStackNav.Screen name="CalendarSession" component={ProtectedCalendarSessionScreen} />
+      {workoutPage()}
+      {chatPages()}
     </CalendarStackNav.Navigator>
   );
 }
@@ -499,10 +563,13 @@ function HomeStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
     <HomeStackNav.Navigator
       screenOptions={{
         headerShown: false,
+        // The word an iPhone writes beside the Back arrow is the title of the page below, and without one the route's own
+        // name: every first page has the name of its tab, any other page none, so that the phone writes its own "Back".
+        title: '',
         contentStyle: { backgroundColor: colors.bone },
       }}
     >
-      <HomeStackNav.Screen name="HomeMain"              component={HomeScreen} />
+      <HomeStackNav.Screen name="HomeMain"              component={HomeScreen} options={{ title: 'Home' }} />
       <HomeStackNav.Screen name="HouseCoach"            component={HouseCoachScreen} />
       <HomeStackNav.Screen name="HouseCoachConfirm"     component={HouseCoachConfirmScreen} />
       <HomeStackNav.Screen name="HousePackage"          component={HousePackageScreen} />
@@ -512,10 +579,10 @@ function HomeStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
         }} />}
       </HomeStackNav.Screen>
       <HomeStackNav.Screen name="Notifications"         component={NotificationsScreen} />
-      <HomeStackNav.Screen name="Messages"              component={MessagesScreen} />
       <HomeStackNav.Screen name="MessagesInbox"         component={MessagesInboxScreen} />
-      {/* The Messages header opens the coach contact card (Mute, Block User). */}
-      <HomeStackNav.Screen name="ContactView"           component={ContactView} />
+      {chatPages()}
+      {workoutPage()}
+      {homeAndYouPages(onDay1Saved)}
       {/* Phase 9 — Notification center screens */}
       <HomeStackNav.Screen
         name="NotificationCenter"
@@ -541,10 +608,11 @@ function WorkoutStackNavigator() {
     <WorkoutStackNav.Navigator
       screenOptions={{
         headerShown: false,
+        title: '',
         contentStyle: { backgroundColor: colors.bone },
       }}
     >
-      <WorkoutStackNav.Screen name="WorkoutMain"     component={ProtectedWorkoutScreen} />
+      <WorkoutStackNav.Screen name="WorkoutMain"     component={ProtectedWorkoutScreen} options={{ title: 'Train' }} />
       {/* m#521 Opus B1: native-stack cannot hold the iOS swipe-back for the leave question
           (beforeRemove runs after UIKit has popped), so the live workout leaves by its Leave
           chevron, Android back or a tab press, which all ask first. */}
@@ -584,6 +652,8 @@ function WorkoutStackNavigator() {
       {featureFlags.learnCourses && <WorkoutStackNav.Screen name="CourseWeek" component={CourseWeekScreen} />}
       {featureFlags.learnCourses && <WorkoutStackNav.Screen name="CourseLesson" component={CourseLessonScreen} />}
       {featureFlags.learnCourses && <WorkoutStackNav.Screen name="CourseComplete" component={CourseCompleteScreen} />}
+      {workoutPages()}
+      {chatPages()}
     </WorkoutStackNav.Navigator>
   );
 }
@@ -598,11 +668,12 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
     <MoreStackNav.Navigator
       screenOptions={{
         headerShown: false,
+        title: '',
         contentStyle: { backgroundColor: colors.bone },
       }}
     >
       {/* C9-S1: the You home (MOCK-C9 Style C) behind featureFlags.youTabV2. */}
-      <MoreStackNav.Screen name="MoreIndex"    component={featureFlags.youTabV2 ? YouScreen : MoreScreen} />
+      <MoreStackNav.Screen name="MoreIndex"    component={featureFlags.youTabV2 ? YouScreen : MoreScreen} options={{ title: 'You' }} />
       <MoreStackNav.Screen name="ProfileMain"  component={ProfileScreen} />
       <MoreStackNav.Screen name="EditProfile"  component={EditProfileScreen} />
       <MoreStackNav.Screen name="Recipes"      component={RecipesScreen} />
@@ -610,18 +681,12 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <MoreStackNav.Screen name="PlanMeal" component={ProtectedPlanMealScreen} options={backOnlyHeader('', PLAN_BAND)} />
       <MoreStackNav.Screen name="GroceryList"  component={GroceryListScreen} />
       <MoreStackNav.Screen name="PrepGuide"    component={PrepGuideScreen} />
-      <MoreStackNav.Screen name="Fast"         component={ProtectedFastingScreen} options={backOnlyHeader('', PLAN_BAND)} />
       <MoreStackNav.Screen name="Community"    component={ProtectedCommunityScreen} />
       <MoreStackNav.Screen name="CommunitySafety" component={CommunitySafetyScreen} />
-      <MoreStackNav.Screen name="Progress" options={backOnlyHeader('', featureFlags.clientProgressV2)}>
-        {({ navigation, route }) => <ProgressScreen logWeightAt={route.params?.logWeightAt} onSaved={() => {
-          if (navigation.isFocused()) onDay1Saved?.('logged_first_weight');
-        }} />}
-      </MoreStackNav.Screen>
+      {homeAndYouPages(onDay1Saved)}
       <MoreStackNav.Screen name="Settings"     component={SettingsScreen} />
       <MoreStackNav.Screen name="AddCoachCode" component={AddCoachCodeScreen} />
       <MoreStackNav.Screen name="Widgets"      component={WidgetsScreen} />
-      <MoreStackNav.Screen name="Report"       component={ReportScreen} />
       {featureFlags.learnHub && (
         <>
           <MoreStackNav.Screen name="Learn" component={LearnScreen} />
@@ -633,14 +698,8 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <MoreStackNav.Screen name="DeleteAccount" component={DeleteAccountScreen} />
       <MoreStackNav.Screen name="RomanAiConsent" component={RomanAiConsentScreen} />
       <MoreStackNav.Screen name="CoachSharing" component={CoachSharingScreen} />
-      {/* Roman chat history (backend #635): always registered, like the backend
-          routes, so finding and deleting chats never depends on the chat flag. */}
-      <MoreStackNav.Screen name="RomanConversations" component={RomanConversationsScreen} />
-      <MoreStackNav.Screen name="RomanConversation" component={RomanConversationScreen} />
       <MoreStackNav.Screen name="Preferences"  component={PreferencesScreen} />
       <MoreStackNav.Screen name="Membership"   component={MembershipScreen} />
-      {/* Phase 7B — Transformation Timeline */}
-      <MoreStackNav.Screen name="Timeline"     component={TimelineRoute} options={backOnlyHeader()} />
       {/* Phase 7C — Peer Leaderboard (opt-in) */}
       <MoreStackNav.Screen name="Leaderboard"          component={LeaderboardScreen} />
       <MoreStackNav.Screen name="LeaderboardSettings"  component={LeaderboardSettingsScreen} />
@@ -659,17 +718,6 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       {featureFlags.privateCommunityHub && (
         <MoreStackNav.Screen name="PrivateCommunityHub" component={PrivateCommunityHubScreen} />
       )}
-      {/* Roman P1 chat (client surface). Only registered when featureFlags.romanChat
-          is explicitly true (default OFF), mirroring the Wave 11 gated-route pattern.
-          The screen receives surface='client' so the backend @IsIn(ROMAN_SURFACES)
-          value is fixed at the navigator, never guessed client-side. */}
-      {featureFlags.romanChat && (
-        <MoreStackNav.Screen name="RomanChat">
-          {() => <RomanChatScreen surface="client" />}
-        </MoreStackNav.Screen>
-      )}
-      {/* Phase 11 — Share Card. With featureFlags.shareSheetV2 (SHARE-A) the route goes: Share opens ShareSheet in place. */}
-      {featureFlags.shareSheetV2 ? null : <MoreStackNav.Screen name="ShareCard" component={ShareCardScreen} />}
       {/* Phase 11 — Notification category preferences (push taxonomy). */}
       <MoreStackNav.Screen name="NotificationPreferences" component={NotificationCategoryPreferencesScreen} />
       {/* Full notification settings (Mute all, per-category switches) for client Settings. */}
@@ -689,9 +737,7 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <MoreStackNav.Screen name="ClientDailyMealPlan" component={ProtectedClientDailyMealPlanScreen} options={backOnlyHeader('', PLAN_BAND)} />
       <MoreStackNav.Screen name="FoodWeek" component={ProtectedFoodWeekScreen} options={backOnlyHeader('', PLAN_BAND)} />
       <MoreStackNav.Screen name="Kitchen" component={ProtectedKitchenScreen} />
-      <MoreStackNav.Screen name="ClientWorkoutViewer" component={ProtectedClientWorkoutViewerScreen} />
-      <MoreStackNav.Screen name="YourWeeks" component={ProtectedYourWeeksScreen} />
-      <MoreStackNav.Screen name="WorkoutAssignmentDetail" component={ProtectedWorkoutAssignmentDetailScreen} />
+      {workoutPages()}
       {/* Concierge Phase 1 — scheduling client surfaces. The old
           ClientBookingRequest route (no entry point, superseded by the
           Calendar tab's booking) was removed in S-SCHED-4. */}
@@ -719,8 +765,7 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
         component={BrandedCheckoutWebViewScreen}
         options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }}
       />
-      {/* iMessage-grade DM — Apple App Review 1.2 compliance surfaces. */}
-      <MoreStackNav.Screen name="ContactView" component={ContactView} />
+      {chatPages()}
       <MoreStackNav.Screen name="BlockedUsers" component={BlockedUsersScreen} />
       {/* PR-HK-1-mobile — Wearable Connections Hub. Reachable from Settings;
           the bucket UI + segmented switcher land in PR-HK-3a/3b. */}
@@ -960,6 +1005,8 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
 const styles = StyleSheet.create({
   communityIconWrap: {
     position: 'relative',
+    // A row: in a column the phone gives the count no more room than these 28 pt, and "99+" loses its end (as CoachNavigator's bellWrap).
+    flexDirection: 'row',
     width: 28,
     height: 28,
     justifyContent: 'center',

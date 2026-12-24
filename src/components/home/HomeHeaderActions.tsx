@@ -138,8 +138,7 @@ export default function HomeHeaderActions({ layout = 'classic', ground }: { layo
 
   const toList = featureFlags.c3StyleB && featureFlags.romanChat;
   const openMessages = () => navigation.navigate(toList ? 'MessagesInbox' : 'Messages');
-  const openRoman = () =>
-    toList ? navigation.navigate('MessagesInbox') : navigation.navigate('MoreTab', { screen: 'RomanChat', initial: false });
+  const openRoman = () => navigation.navigate(toList ? 'MessagesInbox' : 'RomanChat');
   const hasCoach = !!coachId;
   // FR-880R2 (owner 10-23 "Dissapear"): while the coaching chat is closed (either person's block) Home offers no
   // "Message {coach}"; the slot stays empty (Roman's door stays) and the button comes back on unblock.

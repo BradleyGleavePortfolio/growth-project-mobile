@@ -1,3 +1,5 @@
+import type { ChatPage, MoreStackParamList } from './ClientNavigator';
+
 /**
  * S-SCHED — client Calendar tab stack routes. Registered only when
  * featureFlags.clientCalendar is on (see ClientNavigator).
@@ -19,4 +21,5 @@ export type CalendarStackParamList = {
     fromChoice?: boolean;
   };
   CalendarSession: { sessionId: string };
-};
+  /** BACK-TO-ORIGIN-M: a planned workout and the coach's chat open here, so Back leads to the calendar. */
+} & Pick<MoreStackParamList, 'WorkoutAssignmentDetail' | ChatPage>;
