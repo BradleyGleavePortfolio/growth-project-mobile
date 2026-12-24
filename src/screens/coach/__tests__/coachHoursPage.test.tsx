@@ -4,7 +4,7 @@
  * every way into an editor, and what was typed in one.
  */
 import React from 'react';
-import { Alert, Animated, AppState, ScrollView, StyleSheet, View, type AppStateStatus } from 'react-native';
+import { AccessibilityInfo, Alert, Animated, AppState, ScrollView, StyleSheet, View, type AppStateStatus, type ViewStyle } from 'react-native';
 import { createNavigationContainerRef, NavigationContainer, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -98,6 +98,7 @@ async function open(qc = newClient()) {
 }
 type Road = Awaited<ReturnType<typeof open>>;
 const RULES = ['Minimum notice: 12 hours. Edit', 'Book up to: 60 days ahead. Edit', 'Break after each session: 15 min. Edit', 'Break before: None. Edit', 'Most sessions in a day: 8. Edit'];
+const SIXTH = 'Clients can move or cancel: 24 hours before. Edit';
 const CARD = 'Clients can\u2019t book you yet.';
 const NAMES = RULES.map((rule) => rule.replace(/:.*(\. Edit)$/, '$1'));
 
@@ -133,10 +134,12 @@ describe('what the page says', () => {
     expect((await open()).page().getByText(line)).toBeTruthy();
   });
 
-  it('time off: the next one in its row, the private note never', async () => {
+  it('time off: outlined in the chart, one line under it, in the words of its day, and next in its row; the private note never', async () => {
     const day = (date: string, start: number | null, end: number | null) => ({ id: date, coach_id: 'coach-1', date: `${date}T00:00:00.000Z`, start_minute: start, end_minute: end, kind: 'block', note: 'Dentist' });
     read('off').mockResolvedValue([day('2026-12-25', 780, 1020), day('2026-12-24', null, null), day('2027-01-20', null, null)]);
     const road = await open();
+    expect(road.page().getByText('Off this week: Thu \u00b7 Fri 1 PM to 5 PM')).toBeTruthy();
+    expect(road.days().slice(3, 5)).toEqual(['Thursday: 9 AM to 5 PM. Off this week all day.', 'Friday: 9 AM to 5 PM. Off this week 1 PM to 5 PM.']);
     expect(road.second()[1]).toEqual(['Open time off', 'Next: Thu, Dec 24']);
     expect(road.view.queryByText(/Dentist/)).toBeNull();
   });
@@ -161,6 +164,13 @@ describe('a coach whose clients cannot book', () => {
     expect([!!road.page().getByText(CARD), road.second()[0]]).toEqual([true, ['Open appointment types', 'None']]);
     await road.press('Add what clients can book');
     expect(road.at()).toMatchObject({ name: 'CoachAppointmentTypes', params: { coachId: 'coach-1' } });
+  });
+
+  it('no active type, and hours that could not be read: the page does not know, so no card', async () => {
+    read('hours').mockRejectedValue(broken);
+    read('types').mockResolvedValue([OLD]);
+    const road = await open();
+    expect([road.second()[0], road.page().queryByText(CARD)]).toEqual([['Open appointment types', 'None'], null]);
   });
 
   it.each([['hours', KEYS.hours, []], ['types', KEYS.types, [OLD]]] as const)('is said after a finished read of the %s, never from what the phone kept nor after a failed read, and stays when a later one fails', async (name, key, kept) => {
@@ -191,7 +201,7 @@ describe('reads that wait or fail', () => {
   it('while all five wait: one spoken "Loading your hours", names without a value, and every way in is open', async () => {
     for (const name of Object.keys(READS) as Read[]) read(name).mockImplementation(never);
     const road = await open();
-    expect([road.page().getAllByLabelText('Loading your hours').length, road.days(), road.rules()]).toEqual([1, [], NAMES]);
+    expect([road.page().getAllByLabelText('Loading your hours').length, road.days(), road.rules()]).toEqual([1, [], [...NAMES, 'Clients can move or cancel. Edit']]);
     expect(road.second()).toEqual([['Open appointment types', null], ['Open time off', null]]);
     expect(road.page().queryByText(/load/)).toBeNull();
     await road.press(NAMES[2]);
@@ -336,16 +346,19 @@ describe('to an editor and back', () => {
   });
 
   it.each([
-    [0, 'min_notice_minutes', 'Minimum notice'], [1, 'booking_window_days', 'Book up to (days ahead)'], [2, 'buffer_after_minutes', 'Break after each session (minutes)'],
-    [3, 'buffer_before_minutes', 'Break before (minutes)'], [4, 'daily_max_sessions', 'Most sessions in a day'],
-  ] as const)('rule %i opens Booking options at %s, once, and no field is in use', async (index, rule, name) => {
+    [0, 'min_notice_minutes', 'Minimum notice', false], [1, 'booking_window_days', 'Book up to (days ahead)', false], [2, 'buffer_after_minutes', 'Break after each session (minutes)', false],
+    [3, 'buffer_before_minutes', 'Break before (minutes)', false], [4, 'daily_max_sessions', 'Most sessions in a day', false], [2, 'buffer_after_minutes', 'Break after each session (minutes)', true],
+    [5, 'cancel_notice_hours', 'Clients can move or cancel (hours before)', false],
+  ] as const)('rule %i opens Booking options at %s (%s), once, and no field is in use; one jump and no slide with Reduce Motion: %s', async (index, rule, name, reduced) => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduced);
     // The phone answers where a part stands: here each rule 200 under the one before, on a page of 1600.
     const said = (part: unknown): string[] => (typeof part === 'string' ? [part] : Array.isArray(part) ? part.flatMap(said) : React.isValidElement<{ children?: unknown }>(part) ? said(part.props.children) : []);
-    const NAME = ['Minimum notice', 'Book up to (days ahead)', 'Break after each session (minutes)', 'Break before (minutes)', 'Most sessions in a day'];
+    const NAME = ['Minimum notice', 'Book up to (days ahead)', 'Break after each session (minutes)', 'Break before (minutes)', 'Most sessions in a day', 'Clients can move or cancel (hours before)'];
     jest.spyOn(View.prototype, 'measureLayout').mockImplementation(function measured(this: View, _page, tell) { tell(24, 200 + 200 * NAME.indexOf(said(this.props.children)[0]), 342, 190); });
     const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear();
+    read('options').mockResolvedValue({ ...OPTIONS, cancel_notice_hours: 24 });
     const road = await open();
-    await road.press(RULES[index]);
+    await road.press([...RULES, SIXTH][index]);
     expect(road.at()).toMatchObject({ name: 'CoachBookingOptions', params: { rule } });
     const options = road.view.getByTestId('coach-booking-options');
     const laidOut = async (height: number) => {
@@ -357,7 +370,7 @@ describe('to an editor and back', () => {
     expect(scrollTo).not.toHaveBeenCalled();
     await laidOut(1600);
     // Under the bar, and never past the end of the page: a phone would leave the rest empty.
-    expect(scrollTo.mock.calls).toEqual([[{ y: Math.min(200 + 200 * index, 900), animated: true }]]);
+    expect(scrollTo.mock.calls).toEqual([[{ y: Math.min(200 + 200 * index, 900), animated: !reduced }]]);
     await laidOut(1600);
     expect(scrollTo).toHaveBeenCalledTimes(1);
     expect(within(options as never).getByText(name)).toBeTruthy();
@@ -376,8 +389,118 @@ describe('to an editor and back', () => {
     expect(road.rules()![2]).toBe('Break after each session: 20 min. Edit');
   });
 
+  it('a rule saved slowly: a read of the way back that the server took before the save never puts the old value over the saved one', async () => {
+    const road = await open();
+    await road.press(RULES[2]);
+    await fireEvent.changeText(road.view.getByTestId('booking-options-buffer-after'), '20');
+    let [saved, old]: ((options: BookingOptionsView) => void)[] = [];
+    api.updateMyBookingOptions.mockImplementation(() => new Promise((done) => { saved = done; }));
+    await fireEvent.press(road.view.getByTestId('booking-options-save'));
+    read('options').mockImplementation(() => new Promise((done) => { old = done; }));
+    await road.back();
+    expect([road.rules()![2], sent().options]).toEqual([RULES[2], 2]);
+    await act(async () => saved({ ...OPTIONS, buffer_after_minutes: 20 }));
+    await settle();
+    expect(road.rules()![2]).toBe('Break after each session: 20 min. Edit');
+    await act(async () => old(OPTIONS)); // the read was answered after the save, from before it
+    await settle();
+    expect([road.rules()![2], sent().options]).toEqual(['Break after each session: 20 min. Edit', 2]);
+  });
+
+  describe('a second rule is saved while the save of the first is still on its way', () => {
+    let server: BookingOptionsView; // what the server holds
+    let waiting: (() => void)[]; // the answers still to come, the oldest first
+    beforeEach(() => {
+      [server, waiting] = [{ ...OPTIONS, cancel_notice_hours: 24 }, []];
+      read('options').mockResolvedValue(server);
+      api.updateMyBookingOptions.mockImplementation((input) => new Promise((done) => {
+        const after = { ...server, ...input };
+        waiting.push(() => done(after));
+        server = after;
+      }));
+    });
+    /** From here on a read of the options is slower than every save. */
+    const openSlow = async () => { const road = await open(); read('options').mockImplementation(never); return road; };
+    const type = async (road: Road, row: string, field: string, typed: string) => { await road.press(row); await fireEvent.changeText(road.view.getByTestId(`booking-options-${field}`), typed); };
+    const press = async (road: Road) => { await fireEvent.press(road.view.getByTestId('booking-options-save')); await settle(); };
+    const save = async (...what: Parameters<typeof type>) => { await type(...what); await press(what[0]); };
+    const answerNext = async () => { await act(async () => waiting.shift()!()); await settle(); };
+    const BREAK_20 = 'Break after each session: 20 min. Edit';
+
+    it.each(['after the second Save', 'while the coach types on the second page'])('another rule, the first answered %s: it is not put back to the number that page was filled with, and what is typed stands', async (when) => {
+      const road = await openSlow();
+      await save(road, RULES[2], 'buffer-after', '20');
+      await road.back();
+      await type(road, SIXTH, 'cancel-notice', '48');
+      if (when.startsWith('while')) await answerNext();
+      expect(road.view.getByTestId('booking-options-cancel-notice').props.value).toBe('48');
+      await press(road);
+      while (waiting.length) await answerNext();
+      expect([server.buffer_after_minutes, server.cancel_notice_hours]).toEqual([20, 48]);
+      expect(road.view.getByTestId('booking-options-buffer-after').props.value).toBe('20');
+      await road.back();
+      expect([road.rules()![2], road.rules()![5]]).toEqual([BREAK_20, 'Clients can move or cancel: 48 hours before. Edit']);
+    });
+
+    it('the same rule: it waits for the first, says so on its button, and the row ends at the number the server holds', async () => {
+      const road = await openSlow();
+      await save(road, SIXTH, 'cancel-notice', '12');
+      await road.back();
+      await save(road, SIXTH, 'cancel-notice', '48');
+      const button = () => road.view.getByTestId('booking-options-save');
+      expect([!!within(button() as never).queryByText('Saving'), button().props.accessibilityState?.disabled]).toEqual([true, true]);
+      // The network may bring the newer answer first.
+      while (waiting.length) { await act(async () => waiting.pop()!()); await settle(); }
+      expect(within(button() as never).getByText('Save booking options')).toBeTruthy();
+      expect(server.cancel_notice_hours).toBe(48);
+      await road.back();
+      expect(road.rules()![5]).toBe('Clients can move or cancel: 48 hours before. Edit');
+      expect(api.updateMyBookingOptions.mock.calls).toEqual([[{ cancel_notice_hours: 12 }], [{ cancel_notice_hours: 48 }]]);
+    });
+
+    it('the first fails, and the coach has already left the second page: the second is saved all the same', async () => {
+      api.updateMyBookingOptions.mockImplementationOnce(() => new Promise((_done, fail) => { waiting.push(() => fail(broken)); }));
+      const road = await openSlow();
+      await save(road, RULES[2], 'buffer-after', '20');
+      await road.back();
+      await save(road, SIXTH, 'cancel-notice', '48');
+      await road.back();
+      expect(api.updateMyBookingOptions).toHaveBeenCalledTimes(1);
+      await answerNext();
+      expect(api.updateMyBookingOptions.mock.calls.slice(1)).toEqual([[{ cancel_notice_hours: 48 }]]);
+      await answerNext();
+      expect([road.rules()![2], road.rules()![5]]).toEqual([RULES[2], 'Clients can move or cancel: 48 hours before. Edit']);
+    });
+  });
+
+  it('Add time off for this Friday, a full day, Back: Friday stands as an outline, its line under the chart, and the note under both', async () => {
+    read('options').mockResolvedValue({ ...OPTIONS, cancel_notice_hours: 24 });
+    const road = await open();
+    /** What stands in each track: a full block, or the outline of one. */
+    interface Drawn { props: { style: ViewStyle }; children: Drawn[] }
+    const marks = () => (road.page().getAllByTestId('hours-track', { includeHiddenElements: true }) as unknown as Drawn[]).map((track) => track.children[0].children.map((block) => {
+      const look = StyleSheet.flatten(block.props.style);
+      return look.backgroundColor ? 'full' : look.borderWidth === 1 && look.borderColor ? 'outline' : 'nothing';
+    }));
+    expect(marks()).toEqual([['full'], ['full'], ['full'], ['full'], ['full'], [], []]);
+    await road.press('Add time off');
+    const friday = { id: 'o', coach_id: 'coach-1', date: '2026-12-25T00:00:00.000Z', start_minute: null, end_minute: null, kind: 'holiday', note: null };
+    api.createAvailabilityOverride.mockImplementation(async () => { read('off').mockResolvedValue([friday]); return friday as never; });
+    await fireEvent.changeText(road.view.getByTestId('time-off-date'), '2026-12-25');
+    await fireEvent.press(road.view.getByTestId('time-off-add'));
+    await settle();
+    await road.back();
+    expect(marks()).toEqual([['full'], ['full'], ['full'], ['full'], ['outline'], [], []]);
+    expect(road.days()[4]).toBe('Friday: 9 AM to 5 PM. Off this week all day.');
+    expect(road.second()[1]).toEqual(['Open time off', 'Next: Fri, Dec 25']);
+    // From the top down: the line, the note with both sentences, the rules.
+    expect(road.page().getAllByText(/^(Off this week|What your clients|\u201C|Minimum notice)/).map((said) => said.props.children)).toEqual(['Off this week: Fri', 'What your clients read when they book',
+      '\u201CBook at least 12 hours ahead, up to 60 days out. You can move or cancel up to 24 hours before it starts.\u201D', 'Minimum notice']);
+  });
+
   it.each([[false, [150]], [true, []]])('the blocks change with a fade of 150 ms after a save, none when the page opens (Reduce Motion: %s)', async (reduced, times) => {
     mockReduced = reduced;
+    read('off').mockResolvedValue([{ id: 'o', date: '2026-12-24T00:00:00.000Z', start_minute: null, end_minute: null, kind: 'block', note: null }]); // comes after the hours
     const fade = jest.spyOn(Animated, 'timing');
     const mine = () => fade.mock.calls.map(([, how]) => how.duration).filter((ms) => ms === 150);
     const road = await open();
