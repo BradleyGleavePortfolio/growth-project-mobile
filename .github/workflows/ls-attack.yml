@@ -1,0 +1,17 @@
+# Test only, on a throwaway branch of a review; never merge.
+name: ls-attack
+on:
+  push:
+    branches: ['ci/dup-LS-CI-FASTER-M-1-**']
+permissions:
+  contents: read
+jobs:
+  two:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22.13, cache: npm }
+      - run: npm ci
+      - run: bash ls-attack/two.sh
