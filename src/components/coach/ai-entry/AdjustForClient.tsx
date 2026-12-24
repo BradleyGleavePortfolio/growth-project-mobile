@@ -78,7 +78,7 @@ function PickSheet({ firstName, onClose, onOpened }: { firstName: string; onClos
           {error ? <Text testID="adjust-for-client-error" accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{error}</Text> : null}
           <ScrollView contentContainerStyle={{ paddingBottom: spacing.lg }}>
             {saved.isLoading ? <ActivityIndicator color={sc.accentText} accessibilityLabel="Loading saved workouts" /> : null}
-            {saved.error ? <Text style={[typography.body, { color: sc.textPrimary }]}>{ADJUST_COPY.loadFailed}</Text> : null}
+            {saved.error && !saved.data ? <Text style={[typography.body, { color: sc.textPrimary }]}>{ADJUST_COPY.loadFailed}</Text> : null}
             {!saved.isLoading && !saved.error && items.length === 0 ? (
               <Text style={[typography.body, { color: sc.textMuted }]}>No saved workouts yet. Build one in Programs, then adjust it here.</Text>
             ) : null}

@@ -108,8 +108,8 @@ describe('EXERCISE-NAME-M: the pages', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const s = await render(<QueryClientProvider client={client}><CoachWorkoutBuilderScreen /></QueryClientProvider>);
     await land();
-    // COACH-BUILDER-C-M: the number stands in a square of its own, beside the name.
-    KINDS.forEach(([, , name], i) => [String(i + 1), name].forEach((words) => expect(within(s.getByTestId(`row-${i}-header`)).getByText(words)).toBeTruthy()));
+    // BUILDER-ROWS-M: the client's letter stands in a square of its own, beside the name.
+    KINDS.forEach(([, , name], i) => ['ABCD'[i], name].forEach((words) => expect(within(s.getByTestId(`row-${i}-header`)).getByText(words)).toBeTruthy()));
     const page = JSON.stringify(s.toJSON());
     KINDS.forEach(([, id]) => expect(page).not.toContain(id));
     expect(mockName.mock.calls.map(([id]) => id)).toEqual(KINDS.map(([, id]) => id));
