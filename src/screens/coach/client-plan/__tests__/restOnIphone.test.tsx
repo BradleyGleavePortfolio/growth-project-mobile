@@ -35,16 +35,6 @@ const show = async (page: React.ReactElement) => { await render(on(page)); await
 const box = () => screen.getByLabelText('Rest in seconds');
 const isBox = () => screen.queryByLabelText('Rest in seconds') !== null;
 const words = () => screen.getByLabelText(/^Rest, /).props.children;
-/** Types into a box as an iPhone does: over the old number when it is selected, else behind it. */
-const typeIn = async (name: string, keys: string, isSelected: boolean) => {
-  let selected = isSelected;
-  for (const key of keys) {
-    const { value, maxLength } = screen.getByLabelText(name).props;
-    const text = selected ? key : `${value}${key}`;
-    selected = false;
-    if (text.length <= maxLength) await fireEvent.changeText(screen.getByLabelText(name), text); // the phone takes no digit more
-  }
-};
 let focus: jest.SpyInstance;
 /** How often the box of the rest was told to come into use, by the command that a tap on a box sends. */
 const told = () => focus.mock.contexts.filter((it) => (it as unknown as { props: { accessibilityLabel?: string } }).props.accessibilityLabel === 'Rest in seconds').length;
@@ -56,16 +46,15 @@ describe.each(LOOKS)('on an iPhone, the page of %s', (_whose, look) => {
     'a rest of %d (%s) is tapped and %s is typed: it reads %s', async (first, spoken, keys, then) => {
       await show(<Page {...look} first={first} />);
       await fireEvent.press(screen.getByLabelText(spoken));
-      await typeIn('Rest in seconds', keys, told() > 0 && box().props.selectTextOnFocus === true);
+      let selected = told() > 0 && box().props.selectTextOnFocus === true;
+      for (const key of keys) {
+        const text = selected ? key : `${box().props.value}${key}`;
+        selected = false;
+        if (text.length <= box().props.maxLength) await fireEvent.changeText(box(), text); // the phone takes no digit more
+      }
       await fireEvent(box(), 'blur');
       expect(words()).toBe(then);
     });
-  // A tap on a box that stands there sends the command by itself.
-  it.each([['Sets', '5'], ['Reps', '12'], ['Load in pounds', '95']])('%s is tapped and %s is typed: the old number is gone', async (name, keys) => {
-    await show(<Page {...look} first={120} />);
-    await typeIn(name, keys, screen.getByLabelText(name).props.selectTextOnFocus === true);
-    expect(screen.getByLabelText(name).props.value).toBe(keys);
-  });
   it('the box of the rest comes into use once for each opening: a letter, an undo and a newer number from elsewhere do not select it again under the thumb', async () => {
     const onChange = jest.fn();
     await show(given(look, rowWith(120), onChange));

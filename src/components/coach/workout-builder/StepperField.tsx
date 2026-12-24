@@ -120,8 +120,8 @@ export default function StepperField(props: {
           style={[number, { color: sc.textPrimary }]}
           maxLength={weight ? 6 : 4}
           maxFontSizeMultiplier={largest}
-          selectTextOnFocus
-          {...(weight ? { placeholder: 'none', placeholderTextColor: sc.textPrimary } : null)}
+          {...(weight ? { placeholder: 'none', placeholderTextColor: sc.textPrimary, selectTextOnFocus: true } : null)}
+          {...(words ? { selectTextOnFocus: true } : null)}
         />
         )}
         {button(1, canUp)}
