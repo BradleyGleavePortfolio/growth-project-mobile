@@ -1,0 +1,16 @@
+src/navigation/__tests__/LO1214.r1.homeTakesNewWorkout.btest.test.tsx
+src/screens/coach/__tests__/LO1214.r1.attacks.scratch.test.tsx
+src/screens/coach/__tests__/builderAsksBeforeLeaving.test.tsx
+src/__tests__/coachWorkoutBuilderAutosave.test.tsx
+src/__tests__/coachWorkoutBuilderRowIdAdoption.test.tsx
+src/__tests__/coachWorkoutBuilderUndo.test.tsx
+src/__tests__/timedSets196Builder.test.tsx
+src/components/coach/workout-builder/__tests__/CoachExerciseName.test.tsx
+src/screens/coach/__tests__/coachPagesFixM.test.tsx
+src/screens/coach/__tests__/exerciseNote.test.tsx
+src/screens/coach/__tests__/exerciseNoteReturn.test.tsx
+src/screens/coach/__tests__/exerciseSearchPause.test.tsx
+src/screens/coach/__tests__/exerciseSearchTryAgainTwice.test.tsx
+src/screens/coach/__tests__/savedWorkoutsFresh.test.tsx
+src/screens/coach/__tests__/workoutBuilderAnyLine.test.tsx
+src/screens/coach/__tests__/workoutBuilderOnPhone.test.tsx
