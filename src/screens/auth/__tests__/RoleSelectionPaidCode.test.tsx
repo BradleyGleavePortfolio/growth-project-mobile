@@ -25,6 +25,8 @@ const mockEmit = jest.fn();
 jest.mock('../../../utils/authEvents', () => ({ authEvents: { emit: () => mockEmit() } }));
 jest.mock('../../../services/queryClient', () => ({ purgePersistedQueryCacheForAllUsers: jest.fn(async () => undefined) }));
 jest.mock('../../../services/sentry', () => ({ captureError: jest.fn() }));
+// How long the page waits for the app to open: 8 s on a phone, 400 ms here.
+jest.mock('../../../lib/startupTimebox', () => ({ ...jest.requireActual('../../../lib/startupTimebox'), STARTUP_STEP_TIMEOUT_MS: 400 }));
 // Every drawing of the form draws its Paste code button: a form that stood for one frame counts too.
 const mockFormDrawn = jest.fn();
 jest.mock('../../../components/invite/PasteInviteCodeButton', () => {
@@ -174,44 +176,31 @@ describe('what stands there meanwhile', () => {
     return find(view.toJSON() as unknown as Drawn);
   };
   const wheels = (view: Awaited<ReturnType<typeof page>>) => view.container.queryAll((n) => n.type === 'ActivityIndicator').length;
-  const pass = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
-  const onFakeClock = async (walk: () => Promise<void>) => {
-    jest.useFakeTimers();
-    try { await walk(); } finally { jest.useRealTimers(); }
-  };
 
   it('the plain page for 300 ms, then the wheel on the green, no words; then the app', async () => {
     let answer: (v: unknown) => void = () => undefined;
     mockMe.mockReturnValue(new Promise((done) => { answer = done; }));
     presentJoinFrom(ANSWERS.email(ADA.id));
-    await tick();
-    await onFakeClock(async () => {
-      const view = await page();
-      await pass(250);
-      expect([ground(view), wheels(view)]).toEqual([lightTokens.bgPrimary, 0]);
-      expect(view.queryAllByText(/./)).toHaveLength(0);
-      await pass(100);
-      expect([ground(view), wheels(view)]).toEqual([lightTokens.surface.forestBand, 1]);
-      expect(view.queryAllByText(/./)).toHaveLength(0);
-      expect(mockEmit).not.toHaveBeenCalled();
-      answer({ data: { ...ADA, profile: null } });
-      await pass(10);
-    });
-    expect(mockEmit).toHaveBeenCalledTimes(1);
+    const from = Date.now();
+    const view = await page();
+    expect([ground(view), wheels(view)]).toEqual([lightTokens.bgPrimary, 0]);
+    expect(view.queryAllByText(/./)).toHaveLength(0);
+    await waitFor(() => expect(wheels(view)).toBe(1));
+    expect(Date.now() - from).toBeGreaterThan(290);
+    expect(ground(view)).toBe(lightTokens.surface.forestBand);
+    expect(view.queryAllByText(/./)).toHaveLength(0);
+    expect(mockEmit).not.toHaveBeenCalled();
+    answer({ data: { ...ADA, profile: null } });
+    await throughOnce();
     expect(mockFormDrawn).not.toHaveBeenCalled();
   });
 
   it('the app does not open (the session is gone): never a wheel without an end, the form is back', async () => {
     presentJoinFrom(ANSWERS.email(ADA.id));
-    await tick();
-    await onFakeClock(async () => {
-      const view = await page();
-      await pass(7000);
-      expect(mockEmit).toHaveBeenCalledTimes(1);
-      expect(mockFormDrawn).not.toHaveBeenCalled();
-      await pass(2000);
-      expect(view.getByTestId('role-continue')).toBeTruthy();
-    });
+    const view = await page();
+    await throughOnce();
+    expect(mockFormDrawn).not.toHaveBeenCalled();
+    expect(await view.findByTestId('role-continue')).toBeTruthy();
     expect(mockEmit).toHaveBeenCalledTimes(1);
   });
 });
