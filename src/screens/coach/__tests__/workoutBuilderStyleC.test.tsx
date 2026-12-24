@@ -500,7 +500,7 @@ describe('on the phone', () => {
       const [area, card] = [at('builder-exercise-page-scroll'), at('row-1-steppers')];
       const top = all[all.indexOf(area) + 1].y;
       const box = all.find((p) => p.part.props.accessibilityLabel === 'Rest in seconds')!;
-      const label = inside(card).find((p) => said(p.part) === 'Rest')!;
+      const label = inside(card).find((p) => p.part.type === 'Text' && said(p.part) === 'Rest')!;
       const scroll = v.getByTestId('builder-exercise-page-scroll');
       jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
       jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({ measureLayout: (_to: unknown, done: (x: number, y: number, w: number, h: number) => void) => done(box.x, box.y - top, box.width, box.height) } as never);
