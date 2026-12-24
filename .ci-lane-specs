@@ -1,0 +1,9 @@
+src/screens/coach/__tests__/LS1200R3.attack.test.tsx
+src/screens/coach/__tests__/LS1200R3.attackK5.test.tsx
+src/screens/coach/__tests__/coachBookingOptions.k4.test.tsx
+src/screens/coach/__tests__/coachBookingOptions.k5.test.tsx
+src/services/__tests__/queryCacheSaves.k1.test.ts
+src/services/__tests__/queryCacheErrors.k2.test.ts
+src/services/__tests__/queryCacheSaves.k3.test.ts
+src/screens/client/settings/__tests__/SettingsScreen.parity.s1.test.tsx
+src/screens/client/settings/__tests__/SettingsScreen.parity.s2.test.tsx
