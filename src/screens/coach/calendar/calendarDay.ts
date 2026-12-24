@@ -74,7 +74,7 @@ export function dayOf(answer: Answer, rows: Placed[], day: Date, now: Date, out:
   const noon = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12);
   // A day with anything open, a break or a time that is held is not off, whatever else lies in it.
   const works = (answer.stretches ?? []).some((s) => ['open', 'break', 'held'].includes(KINDS[s.kind] ?? '') && new Date(s.start_at) < next && new Date(s.end_at) > day);
-  const off = works ? null : dayOff(answer, noon);
+  const off = dayOff(answer, noon);
   const at = new Date(Math.floor(+now / MIN) * MIN);
   const all = (answer.stretches ?? []).flatMap((s) => {
     const [kind, start, end] = [KINDS[s.kind], new Date(s.start_at), new Date(s.end_at)];
@@ -87,7 +87,7 @@ export function dayOf(answer: Answer, rows: Placed[], day: Date, now: Date, out:
   const things = counted.length ? counted : all.filter((s) => s.kind === 'off');
   const start = Math.min(...things.map((t) => t.from));
   // Of a morning off that lasts until then the last half hour or more is seen: enough for its words.
-  const first = Math.floor((all.some((s) => s.kind === 'off' && s.to === start) ? Math.max(0, start - 30) : start) / 60) * 60;
+  const first = Math.floor(start / 60) * 60;
   const hours: DayFacts['hours'] = things.length && (blocks.length || !over) ? [first, Math.max(first + 60, Math.ceil(Math.max(...things.map((t) => t.to)) / 60) * 60)] : null;
   const pieces = all.filter((s) => s.end > at && s.kind !== 'held').map((s) => (s.kind === 'open' && s.start < at ? { ...s, start: at, from: minute(at) } : s));
   const full = !over && (answer.full_days ?? []).some((f) => f.date === calendarDateInZone(noon, answer.timezone));
@@ -205,7 +205,7 @@ export function layDay(d: DayFacts, room: number, fontScale: number): DayLaid {
   });
   const hours = Array.from({ length: (last - first) / 60 + 1 }, (_, i) => {
     const at = y(first + i * 60);
-    const f = fields.find((one) => at > one.top && at < one.top + one.height);
+    const f = fields.find((one) => one.p.kind === 'open' && at > one.top && at < one.top + one.height);
     const above = f ? at - f.top - f.pad : 0; // how far under the upper edge of its words
     const through = f?.words.length && above > -5 * k && above < (f.words.length > 1 && f.under ? 43 : 20 * f.lines + 5) * k;
     return { y: at, word: now !== null && Math.abs(at - now) < 15 * c ? null : hourWord(first + i * 60), line: through ? null : f?.p.kind === 'open' ? 'soft' as const : 'plain' as const };
@@ -238,7 +238,7 @@ export function fitWords(w: BlockWords, room: number, tall: number, k: number, s
   const fits = (title: string, more: number) => wide(title, 15 * k) + (more && more + 8) <= inner;
   const right = beside > 0 && fits(w.short, beside);
   // Beside another one: the name and the start ("Kim, 10:30"). A request on one line: "Nina asks", or the name alone.
-  const [whole, short] = side ? [`${w.name}${DOT}${w.start.slice(0, -3)}`, w.name] : [two || w.short === w.name ? w.title : w.short, fits(w.short, 0) ? w.short : w.name];
+  const [whole, short] = side ? [`${w.name}${DOT}${w.start.slice(0, -3)}`, w.name] : [two || w.short === w.name ? w.title : w.short, w.short];
   const parts = side ? w.line.filter((part) => part !== w.start) : w.line;
   const both = parts.join(DOT);
   const [line, lines] = !two || !both ? [null, 1] : wide(both, 13 * k) * 1.01 <= inner ? [both, 1] : [parts[0], linesOf(parts[0], 13.13 * k, inner)];

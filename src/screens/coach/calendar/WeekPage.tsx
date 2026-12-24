@@ -267,7 +267,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   // A row that stands open, or says that it was cancelled, stays when a new answer leaves its session out. `out`: cancelled
   // here, or gone, which only a read that ended after the press can tell. It is not next, not counted, and has no clock.
   // Day shows one day alone: there a session that was moved to another day has gone as well. On Week its row moves.
-  const stands = (p: Placed) => p.s.id === open?.p.s.id && (tab === 'week' || +p.start === +open.p.start || sameDay(p.start, day));
+  const stands = (p: Placed) => p.s.id === open?.p.s.id;
   const kept = open && !list.some(stands) ? place([open.p.s], now) : [];
   const out = open && (open.answer || (kept.length && week.readAt >= open.at && !onTheWay(open.p.s.id))) ? open.p.s.id : null;
   const rows = [...list, ...kept.map((p): Placed => (out ? { ...p, is: 'coming' } : p))].sort(byStart);
