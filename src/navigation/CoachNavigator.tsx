@@ -195,6 +195,8 @@ export type SafetyAlertParams = {
   sentAt: string;
 };
 
+type CoachSetupParams = { section: 'get_paid' | 'invite' } | undefined;
+
 export type ClientsStackParamList = {
   /** view 'needs' (lookup flag on): the Needs you list at any roster size, for the coach Home's Needs you tile. */
   ClientsList: { view?: 'needs' } | undefined;
@@ -266,6 +268,8 @@ export type ClientsStackParamList = {
   Dashboard: undefined;
   /** TestFlight coach SaaS — invite code redeemer drilldown. */
   InviteCodeRedeemers: { inviteCodeId: string; code: string };
+  /** INVITE-STRIPE-STOP-M: Get paid, opened over a page that may not share yet, so Back shows that page. */
+  CoachSetup: CoachSetupParams;
   /**
    * iMessage-grade DM — Apple 1.2 compliance contact details surface.
    * Reachable from ClientMessagesScreen header tap.
@@ -307,7 +311,7 @@ export type SettingsStackParamList = {
   // Payments — Stripe Connect + coach package marketplace.
   CoachConnect: undefined;
   /** S-COACH — wizard "Get paid" / "Invite" steps, reachable after setup. */
-  CoachSetup: { section: 'get_paid' | 'invite' } | undefined;
+  CoachSetup: CoachSetupParams;
   CoachPackagesList: undefined;
   CoachPackageEdit: { packageId: string | null };
   CoachPackageSubscribers: { packageId: string; title: string };
@@ -332,7 +336,7 @@ export type SettingsStackParamList = {
 
 /** COACH-CHAT-BACK (owner op 1) — with the six tabs: the inbox and what opens from it (chats, Broadcasts, Community reports). */
 export type MessagesStackParamList = { MessagesInbox: { clientId?: string } | undefined } & Pick<ClientsStackParamList, 'ClientMessages' | 'ContactView' |
-  'CoachBroadcasts' | 'CoachBroadcastComposer' | 'CoachCommunityModeration' | 'CoachCommunityPostDetail'>;
+  'CoachBroadcasts' | 'CoachBroadcastComposer' | 'CoachCommunityModeration' | 'CoachCommunityPostDetail' | 'CoachSetup'>;
 
 /** Phase 11 / Track 7 — team management stack param list. */
 export type TeamStackParamList = {
@@ -554,6 +558,7 @@ function ClientsStackNavigator() {
         name="InviteCodeRedeemers"
         component={InviteCodeRedeemersScreen}
       />
+      <ClientsStack.Screen name="CoachSetup" component={CoachSetupScreen} />
       {/* iMessage-grade DM — Apple 1.2 contact details surface. */}
       <ClientsStack.Screen name="ContactView" component={ContactView} />
     </ClientsStack.Navigator>
@@ -747,6 +752,7 @@ function MessagesStackNavigator() {
       <MessagesStack.Screen name="MessagesInbox" component={MessagesScreen} />
       <MessagesStack.Screen name="ClientMessages" component={ClientMessagesScreen} />
       <MessagesStack.Screen name="ContactView" component={ContactView} />
+      <MessagesStack.Screen name="CoachSetup" component={CoachSetupScreen} />
       <MessagesStack.Screen name="CoachBroadcasts" component={CoachBroadcastsScreen} options={header('Broadcasts')} layout={forestBarLayout} />
       <MessagesStack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} options={header('New broadcast')} layout={forestBarLayout} />
       <MessagesStack.Screen name="CoachCommunityModeration" component={CoachCommunityModerationScreen} options={header('Community reports')} layout={forestBarLayout} />
