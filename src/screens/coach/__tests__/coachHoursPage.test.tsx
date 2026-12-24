@@ -4,7 +4,7 @@
  * every way into an editor, and what was typed in one.
  */
 import React from 'react';
-import { Alert, Animated, AppState, ScrollView, StyleSheet, View, type AppStateStatus } from 'react-native';
+import { AccessibilityInfo, Alert, Animated, AppState, ScrollView, StyleSheet, View, type AppStateStatus, type ViewStyle } from 'react-native';
 import { createNavigationContainerRef, NavigationContainer, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -161,6 +161,13 @@ describe('a coach whose clients cannot book', () => {
     expect([!!road.page().getByText(CARD), road.second()[0]]).toEqual([true, ['Open appointment types', 'None']]);
     await road.press('Add what clients can book');
     expect(road.at()).toMatchObject({ name: 'CoachAppointmentTypes', params: { coachId: 'coach-1' } });
+  });
+
+  it('no active type, and hours that could not be read: the page does not know, so no card', async () => {
+    read('hours').mockRejectedValue(broken);
+    read('types').mockResolvedValue([OLD]);
+    const road = await open();
+    expect([road.second()[0], road.page().queryByText(CARD)]).toEqual([['Open appointment types', 'None'], null]);
   });
 
   it.each([['hours', KEYS.hours, []], ['types', KEYS.types, [OLD]]] as const)('is said after a finished read of the %s, never from what the phone kept nor after a failed read, and stays when a later one fails', async (name, key, kept) => {
@@ -336,9 +343,10 @@ describe('to an editor and back', () => {
   });
 
   it.each([
-    [0, 'min_notice_minutes', 'Minimum notice'], [1, 'booking_window_days', 'Book up to (days ahead)'], [2, 'buffer_after_minutes', 'Break after each session (minutes)'],
-    [3, 'buffer_before_minutes', 'Break before (minutes)'], [4, 'daily_max_sessions', 'Most sessions in a day'],
-  ] as const)('rule %i opens Booking options at %s, once, and no field is in use', async (index, rule, name) => {
+    [0, 'min_notice_minutes', 'Minimum notice', false], [1, 'booking_window_days', 'Book up to (days ahead)', false], [2, 'buffer_after_minutes', 'Break after each session (minutes)', false],
+    [3, 'buffer_before_minutes', 'Break before (minutes)', false], [4, 'daily_max_sessions', 'Most sessions in a day', false], [2, 'buffer_after_minutes', 'Break after each session (minutes)', true],
+  ] as const)('rule %i opens Booking options at %s (%s), once, and no field is in use; one jump and no slide with Reduce Motion: %s', async (index, rule, name, reduced) => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduced);
     // The phone answers where a part stands: here each rule 200 under the one before, on a page of 1600.
     const said = (part: unknown): string[] => (typeof part === 'string' ? [part] : Array.isArray(part) ? part.flatMap(said) : React.isValidElement<{ children?: unknown }>(part) ? said(part.props.children) : []);
     const NAME = ['Minimum notice', 'Book up to (days ahead)', 'Break after each session (minutes)', 'Break before (minutes)', 'Most sessions in a day'];
@@ -357,7 +365,7 @@ describe('to an editor and back', () => {
     expect(scrollTo).not.toHaveBeenCalled();
     await laidOut(1600);
     // Under the bar, and never past the end of the page: a phone would leave the rest empty.
-    expect(scrollTo.mock.calls).toEqual([[{ y: Math.min(200 + 200 * index, 900), animated: true }]]);
+    expect(scrollTo.mock.calls).toEqual([[{ y: Math.min(200 + 200 * index, 900), animated: !reduced }]]);
     await laidOut(1600);
     expect(scrollTo).toHaveBeenCalledTimes(1);
     expect(within(options as never).getByText(name)).toBeTruthy();
@@ -374,6 +382,49 @@ describe('to an editor and back', () => {
     await settle();
     await road.back();
     expect(road.rules()![2]).toBe('Break after each session: 20 min. Edit');
+  });
+
+  it('a rule saved slowly: a read of the way back that the server took before the save never puts the old value over the saved one', async () => {
+    const road = await open();
+    await road.press(RULES[2]);
+    await fireEvent.changeText(road.view.getByTestId('booking-options-buffer-after'), '20');
+    let [saved, old]: ((options: BookingOptionsView) => void)[] = [];
+    api.updateMyBookingOptions.mockImplementation(() => new Promise((done) => { saved = done; }));
+    await fireEvent.press(road.view.getByTestId('booking-options-save'));
+    read('options').mockImplementation(() => new Promise((done) => { old = done; }));
+    await road.back();
+    expect([road.rules()![2], sent().options]).toEqual([RULES[2], 2]);
+    await act(async () => saved({ ...OPTIONS, buffer_after_minutes: 20 }));
+    await settle();
+    expect(road.rules()![2]).toBe('Break after each session: 20 min. Edit');
+    await act(async () => old(OPTIONS)); // the read was answered after the save, from before it
+    await settle();
+    expect([road.rules()![2], sent().options]).toEqual(['Break after each session: 20 min. Edit', 2]);
+  });
+
+  it('Add time off for this Friday, a full day, Back: Friday stands as an outline, its line under the chart, and the note under both', async () => {
+    read('options').mockResolvedValue({ ...OPTIONS, cancel_notice_hours: 24 });
+    const road = await open();
+    /** What stands in each track: a full block, or the outline of one. */
+    interface Drawn { props: { style: ViewStyle }; children: Drawn[] }
+    const marks = () => (road.page().getAllByTestId('hours-track', { includeHiddenElements: true }) as unknown as Drawn[]).map((track) => track.children[0].children.map((block) => {
+      const look = StyleSheet.flatten(block.props.style);
+      return look.backgroundColor ? 'full' : look.borderWidth === 1 && look.borderColor ? 'outline' : 'nothing';
+    }));
+    expect(marks()).toEqual([['full'], ['full'], ['full'], ['full'], ['full'], [], []]);
+    await road.press('Add time off');
+    const friday = { id: 'o', coach_id: 'coach-1', date: '2026-12-25T00:00:00.000Z', start_minute: null, end_minute: null, kind: 'holiday', note: null };
+    api.createAvailabilityOverride.mockImplementation(async () => { read('off').mockResolvedValue([friday]); return friday as never; });
+    await fireEvent.changeText(road.view.getByTestId('time-off-date'), '2026-12-25');
+    await fireEvent.press(road.view.getByTestId('time-off-add'));
+    await settle();
+    await road.back();
+    expect(marks()).toEqual([['full'], ['full'], ['full'], ['full'], ['outline'], [], []]);
+    expect(road.days()[4]).toBe('Friday: 9 AM to 5 PM. Off this week all day.');
+    expect(road.second()[1]).toEqual(['Open time off', 'Next: Fri, Dec 25']);
+    // From the top down: the line, the note with both sentences, the rules.
+    expect(road.page().getAllByText(/^(Off this week|What your clients|\u201C|Minimum notice)/).map((said) => said.props.children)).toEqual(['Off this week: Fri', 'What your clients read when they book',
+      '\u201CBook at least 12 hours ahead, up to 60 days out. You can move or cancel up to 24 hours before it starts.\u201D', 'Minimum notice']);
   });
 
   it.each([[false, [150]], [true, []]])('the blocks change with a fade of 150 ms after a save, none when the page opens (Reduce Motion: %s)', async (reduced, times) => {
