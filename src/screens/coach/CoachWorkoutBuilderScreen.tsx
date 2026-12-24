@@ -759,7 +759,11 @@ export default function CoachWorkoutBuilderScreen() {
     const stay = () => { askingRef.current = false; };
     Alert.alert('Leave without saving?', 'This workout is not saved yet.', [
       { text: 'Keep working', style: 'cancel', onPress: stay },
-      { text: 'Leave', style: 'destructive', onPress: () => { stay(); navigation.dispatch(data.action); } },
+      { text: 'Leave', style: 'destructive', onPress: () => {
+        stay();
+        // This page and no other: not one that opened over the question, and none once a save has closed this one.
+        if (!pageGoneRef.current) navigation.dispatch({ ...data.action, source: route.key, target: navigation.getState().key });
+      } },
     ], { onDismiss: stay }); // Android takes the question down for a newer window
   });
 
@@ -893,7 +897,8 @@ export default function CoachWorkoutBuilderScreen() {
       // Left meanwhile with the back arrow: the page on top now is another one.
       if (!pageGoneRef.current) navigation.goBack();
     } catch {
-      if (forAi) return setAiSaveError(NEW_WORKOUT_SAVE_FAILED);
+      // Left meanwhile with Back: nobody would read it on this page, so the window below says it.
+      if (forAi && !pageGoneRef.current) return setAiSaveError(NEW_WORKOUT_SAVE_FAILED);
       Alert.alert(
         'Could not save workout',
         'The workout could not be saved. Try again in a moment.',

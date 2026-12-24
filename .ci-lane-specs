@@ -1,0 +1,10 @@
+src/screens/coach/__tests__/builderAsksBeforeLeaving.test.tsx
+src/navigation/__tests__/newWorkoutFromSettings.test.tsx
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/__tests__/coachWorkoutBuilderUndo.test.tsx
+src/screens/coach/__tests__/coachSettingsTruthfulness.test.tsx
+src/screens/coach/programs/__tests__/programsScreens.test.tsx
+src/screens/coach/__tests__/savedWorkoutsFresh.test.tsx
+src/__tests__/coachSaasBlockers.test.ts
+src/screens/coach/__tests__/coachRedesign133.test.ts
+src/__tests__/screenAreaCensus.test.ts
