@@ -214,12 +214,6 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     () => getLastKnownSignupPolicy()?.roleChoice ?? null,
   );
   const [step, setStep] = useState<Step>(() => firstStep(arrivedWithCode, roleChoiceEnabled));
-  // LS-E4R2 B3 (C7 Style B, code entry kept): the step count is the client's own path, role, account,
-  // inbox; from a link (or with no role choice) there is no role step, so it is 2.
-  const hasRoleStep = roleChoiceEnabled === true && !arrivedWithCode;
-  const stepAt = (n: number): SignupStep | undefined => (v2 ? { n, of: hasRoleStep ? 3 : 2 } : undefined);
-  const registerStep = stepAt(hasRoleStep ? 2 : 1);
-  const inboxStep = stepAt(hasRoleStep ? 3 : 2);
   const look = useFirstDayText();
   const [intendedRole, setIntendedRole] = useState<IntendedRole>('client');
   // Prototype ROLE (01): a row tap only selects; Continue commits. `null`
@@ -240,6 +234,15 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   const hasTypedCode = inviteCode.trim().length > 0;
   const isCoachSignup =
     roleChoiceEnabled === true && intendedRole === 'coach' && !arrivedWithCode && !hasTypedCode;
+  // LS-E4R2 B3 (C7 Style B, code entry kept): the step count is the person's own path: role, account, inbox; from a link
+  // (or with no role choice) there is no role step. SMALL-TRUTHS-2-M: a client without a code meets one page `more`,
+  // "Pair with your coach" (RoleSelectionScreen). Up to the inbox the count goes by the way in, so it stays as it is
+  // while a code is typed; on the inbox page it says what really comes (see there).
+  const hasRoleStep = roleChoiceEnabled === true && !arrivedWithCode;
+  const stepAt = (n: number, more: boolean): SignupStep | undefined => {
+    const role = hasRoleStep ? 1 : 0;
+    return v2 ? { n: n + role, of: 2 + role + (more ? 1 : 0) } : undefined;
+  };
   const [invitePreview, setInvitePreview] = useState<InvitePreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   // B-SHARE-127: with a code, the sign-up buttons are the join. The sentence
@@ -249,6 +252,9 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   const [requireInviteCode, setRequireInviteCode] = useState(
     () => (getLastKnownSignupPolicy() ?? UNKNOWN_SIGNUP_POLICY).inviteCodeRequired,
   );
+  const pairsLater = !arrivedWithCode && !requireInviteCode;
+  const roleStep = stepAt(0, pairsLater && roleDraft !== 'coach');
+  const registerStep = stepAt(1, pairsLater && !isCoachSignup);
   // Owner #C7-JOIN op 2 (MOCKUP3 C7 index-b-join section 9): with firstRunV2 on,
   // Create account keeps today's optional code field; the role step drops "I have
   // an invite code" only while a policy answer from the server says the code is
@@ -1009,6 +1015,8 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   };
 
   if (step === 'verify') {
+    // A coach goes into the app, unless the server made a client; so does a client whose code the sign-up took.
+    const inboxStep = stepAt(2, coachAttemptRef.current ? coachRequestNotApplied : !hasTypedCode || inviteAttachError !== null);
     return (
       <Screen
         testID="create-account-verify"
@@ -1240,7 +1248,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     return (
       <Screen
         testID="create-account-role"
-        header={v2 ? <RoundBack onBack={leaveCreateAccount} testID="role-choice-back" step={stepAt(1)} /> : <ScreenTopBar onBack={leaveCreateAccount} testID="role-choice-back" />}
+        header={v2 ? <RoundBack onBack={leaveCreateAccount} testID="role-choice-back" step={roleStep} /> : <ScreenTopBar onBack={leaveCreateAccount} testID="role-choice-back" />}
         footer={
           <>
             <PrimaryButton
@@ -1269,7 +1277,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         }
       >
           <View style={styles.header}>
-            {v2 ? <StepPill step={{ n: 1, of: 3 }} /> : null}
+            {roleStep ? <StepPill step={roleStep} /> : null}
             <Overline style={styles.eyebrow}>Welcome</Overline>
             <Headline style={styles.title}>How will you use TGP Fitness?</Headline>
           </View>
