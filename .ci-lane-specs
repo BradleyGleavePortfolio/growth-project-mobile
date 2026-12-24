@@ -1,0 +1,7 @@
+src/screens/coach/__tests__/codesLineUnderBand1192.test.tsx
+src/screens/coach/__tests__/invitesFilterTouch1192.test.tsx
+src/screens/coach/__tests__/codesFailureLine1192.test.tsx
+src/screens/coach/__tests__/loInvitesTouch1192.test.tsx
+src/screens/coach/__tests__/coachInvitesStyleC.test.tsx
+src/screens/coach/__tests__/CoachCodesScreen.test.tsx
+src/screens/coach/__tests__/pullSpinner1192.test.tsx
