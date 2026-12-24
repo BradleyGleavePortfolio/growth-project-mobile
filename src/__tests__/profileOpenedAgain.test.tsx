@@ -92,7 +92,7 @@ jest.mock('../services/sentry', () => ({ setSentryUser: jest.fn(), captureError:
 jest.mock('../lib/analytics', () => ({ track: jest.fn(), identify: jest.fn(), reset: jest.fn() }));
 
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, ScrollView } from 'react-native';
 import { act, cleanup, configure, fireEvent, render } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -325,16 +325,26 @@ describe('Save on the page opened again, the first save still on its way', () =>
     expect(saves()).toHaveLength(2);
     expect(view.queryByTestId('you-index')).toBeTruthy();
   });
-  it('None tapped and Save pressed, then the first save brings an allergy in: nothing is sent, the page stays open with it picked, and the next Save sends what stands there', async () => {
+  it('None tapped and Save pressed, then the first save brings an allergy in: nothing is sent, the page stays open with it picked and in sight, and the next Save sends what stands there', async () => {
     const { view, answer } = await again((v) => tap(v, 'Nut Allergy'), { dietary_restrictions: ['soy'] });
+    await fireEvent(view.getByText('Allergies and restrictions'), 'layout', { nativeEvent: { layout: { x: 24, y: 1140, width: 342, height: 620 } } });
+    const comesTo = jest.mocked(ScrollView.prototype.scrollTo).mockClear();
     await tap(view, 'None'); await types(view, '145'); await save(view);
     expect(chosen(view, 'None')).toBe(true);
+    expect(comesTo).not.toHaveBeenCalled();
     await answer();
+    expect(comesTo.mock.calls).toEqual([[{ y: 1140, animated: false }]]); // Save stands at the foot, the food answers far above it
     expect([saves().length, row.dietary_restrictions]).toEqual([1, ['soy', 'Nut Allergy']]);
     expect([!!view.queryByLabelText('Save profile'), weight(view), ...['None', 'Soy', 'Nut Allergy'].map((n) => chosen(view, n))]).toEqual([true, '145', false, false, true]);
     await save(view);
     expect(row).toMatchObject({ current_weight_lbs: 145, dietary_restrictions: ['Nut Allergy'] });
     expect(view.queryByTestId('you-index')).toBeTruthy();
+  });
+  it('the same, but the client has gone Back meanwhile: the weight is saved all the same, and the allergy stays', async () => {
+    const { view, answer } = await again((v) => tap(v, 'Nut Allergy'), { dietary_restrictions: ['soy'] });
+    await tap(view, 'None'); await types(view, '145'); await save(view); await back(view); await answer();
+    expect(row).toMatchObject({ current_weight_lbs: 145, dietary_restrictions: ['Nut Allergy'] });
+    expect(alert).not.toHaveBeenCalled();
   });
   it('None stands there from before and nobody tapped it: the weight is saved, and the allergy of the first save stays', async () => {
     const { view, answer } = await again((v) => tap(v, 'Nut Allergy'));
