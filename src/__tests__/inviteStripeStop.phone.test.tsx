@@ -54,7 +54,7 @@ const PHONES: Phone[] = [
   ...[1, 1.3, 2].flatMap((fontScale) => [{ width: 375, height: 667, fontScale, clock: 20 }, { width: 390, height: 844, fontScale, clock: 47 }]),
   { width: 320, height: 568, fontScale: 1, clock: 20 }, { width: 320, height: 568, fontScale: 1.3, clock: 20 }, { width: 360, height: 640, fontScale: 2, clock: 24 },
 ];
-const named = (p: Phone): [string, Phone] => [`${p.width} by ${p.height}, text at ${p.fontScale * 100} percent`, p];
+const named = (p: Phone): [string, Phone] => [`${p.width} by ${p.height}, text at ${Math.round(p.fontScale * 100)} percent`, p];
 const realWindow = Dimensions.get('window');
 const listeners: Record<string, Array<() => void>> = { focus: [], blur: [] };
 const nav = {

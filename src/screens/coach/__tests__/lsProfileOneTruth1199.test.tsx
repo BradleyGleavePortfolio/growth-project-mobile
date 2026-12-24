@@ -104,6 +104,22 @@ it('two ways back that cross: the newer answer about payouts stands', async () =
   expect(view.queryByText(LINE)).toBeNull();
 });
 
+it('the same, and the older answers land last: they change nothing', async () => {
+  const view = await open();
+  const waiting: Array<(v: object) => void> = [];
+  mockTeam.mockImplementation(() => new Promise((done) => { waiting.push(done); }));
+  await act(async () => { onApp('active'); });
+  mockStripe.done = true;
+  await act(async () => { onApp('active'); });
+  await settle();
+  const newest = waiting.pop()!;
+  expect(waiting.length).toBeGreaterThanOrEqual(1);
+  await act(async () => { newest(team(true)); await wait(5); });
+  expect(view.queryByText(LINE)).toBeNull();
+  await act(async () => { waiting.forEach((done) => done(team(false))); await wait(5); });
+  expect(view.queryByText(LINE)).toBeNull();
+});
+
 it('a coach who is ready: Back reads the profile once and the link once, and the page does not blink', async () => {
   mockStripe.done = true; mockSaved.done = true;
   const view = await open();
