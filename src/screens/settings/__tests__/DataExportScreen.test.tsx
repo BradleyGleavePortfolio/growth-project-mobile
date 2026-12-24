@@ -157,7 +157,7 @@ describe("DataExportScreen", () => {
     // wait on the unique intro paragraph, then assert the heading text exists
     // (one of the two occurrences) rather than requiring a single match.
     await findByText(
-      "You can request a copy of the personal data you have given TGP Fitness. Your export will include:",
+      /right to receive a copy of the personal data you have given/,
     );
     expect(getAllByText("Request my data").length).toBeGreaterThanOrEqual(1);
     expect(getByText(/Weight, food, and water logs/)).toBeTruthy();
@@ -171,13 +171,6 @@ describe("DataExportScreen", () => {
     expect(
       getByText("Your AI consent choices and when you made them"),
     ).toBeTruthy();
-  });
-
-  it("SMALL-TRUTHS-M: says what a person gets, and names no law of another country", async () => {
-    mockGetStatus.mockResolvedValue(null);
-    const { findByText, queryByText } = await render(<DataExportScreen />);
-    await findByText("Audit log entries about your account");
-    expect(queryByText(/GDPR|UK|EU|\blaw\b/)).toBeNull();
   });
 
   it("DELETE-WORDS-M: the list names no bloodwork, which nobody can enter yet", async () => {

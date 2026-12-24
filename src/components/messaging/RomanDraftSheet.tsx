@@ -78,7 +78,7 @@ export function RomanDraftSheet({ context, onClose, onDismiss }: {
               : `Roman, the assistant in this app, wrote a first draft of this message for ${context.coach}. ${atStart(context.coach)} chose to send it to you.`}</Text>
             <Text style={styles.body}>{context.isSender
               ? 'The mark stays if you changed the draft before sending.'
-              : `Roman drafts for ${context.coach} only while you allow AI help. You can change this later in Settings > Roman and AI.`}</Text>
+              : `Roman drafts for ${context.coach} only while you allow AI help. You can change this later in Settings > Privacy.`}</Text>
             <PrimaryButton label="OK" testID="roman-draft-ok" onPress={close} />
           </ScrollView>
         </Animated.View>

@@ -183,7 +183,7 @@ export function aiRefusalCopy(
       body:
         `${what} ${isAre} off for this client because AI help is not on for their account. ` +
         'You still see their data and can coach them as usual. ' +
-        'They can turn AI help on in their app under Settings > Roman and AI, then you can try again.',
+        'They can turn AI help on in their app under Settings > Privacy, then you can try again.',
       referenceLine: null,
     };
   }
