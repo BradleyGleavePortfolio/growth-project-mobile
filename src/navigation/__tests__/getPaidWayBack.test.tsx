@@ -17,7 +17,9 @@ jest.mock('../../config/featureFlags', () => ({ featureFlags: mockFlags }));
 jest.mock('../../hooks/useCoachRoleType', () => ({ useCoachTeamStatus: () => ({ role: 'head_coach', hasSubCoaches: false }) }));
 jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1', role: 'coach' }) }));
 const mockLink = jest.fn();
-jest.mock('../../services/api', () => ({ __esModule: true, default: { get: () => mockLink() }, coachApi: { getUnreadCounts: async () => ({ data: { total: 0, by_client: {} } }) } }));
+let mockMember = false; // a member of a team: the server refuses the question about Get paid (COACH-WORDS-M)
+const mockStatus = async () => { if (mockMember) throw Object.assign(new Error('403'), { response: { status: 403, data: { code: 'sub_coach_billing_blocked' } } }); return { data: {} }; };
+jest.mock('../../services/api', () => ({ __esModule: true, default: { get: (url: string) => (url === '/coach/connect/status' ? mockStatus() : mockLink()) }, coachApi: { getUnreadCounts: async () => ({ data: { total: 0, by_client: {} } }) } }));
 jest.mock('../../services/notificationsApi', () => ({ fetchUnreadCount: async () => 0 }));
 jest.mock('../../services/commandCenterApi', () => ({ __USING_MOCK_DATA: false })); // what ships: the coach lands on Home
 jest.mock('../../components/NotificationBadge', () => () => null);
@@ -54,7 +56,7 @@ const mount = async () => { const view = await render(<NavigationContainer ref={
 const here = () => ({ tab: ref.getRootState().routes[ref.getRootState().index].name, page: ref.getCurrentRoute()?.name, section: (ref.getCurrentRoute()?.params as { section?: string } | undefined)?.section });
 const answers = (needs: boolean) => mockLink.mockImplementation(async () => ({ data: { code: 'TGP-LNKK234', url: 'https://app.example.test/join/TGP-LNKK234', share_needs_get_paid: needs } }));
 
-beforeEach(() => { mockFlags.coachTabsV2 = true; mockLink.mockReset(); answers(true); });
+beforeEach(() => { mockFlags.coachTabsV2 = true; mockMember = false; mockLink.mockReset(); answers(true); });
 
 const PAGES: Array<[tab: string, page: string, params: object | undefined]> = [
   ['ClientsStack', 'ClientsList', undefined], ['ClientsStack', 'InviteCodes', undefined], ['ClientsStack', 'CoachInvites', undefined], ['ClientsStack', 'BulkInvite', undefined],
@@ -86,6 +88,38 @@ it.each(PAGES)('%s, %s: however fast Get paid is tapped it opens one page, and o
   expect(here()).toEqual(from);
   await fireEvent.press(view.getByTestId('share-get-paid')); // and it opens again
   expect(here()).toEqual({ tab, page: 'CoachSetup', section: 'get_paid' });
+});
+
+describe('a member of a team (COACH-WORDS-M): "Codes" opens the Codes page of Clients', () => {
+  beforeEach(() => { mockMember = true; });
+  const names = () => { const tab = ref.getRootState().routes.find((r) => r.name === 'ClientsStack'); return tab?.state?.routes.map((r) => r.name); };
+  it.each(PAGES.filter(([, page]) => page !== 'InviteCodes'))('%s, %s: once however fast it is tapped, and Back from it leads to the client list', async (tab, page, params) => {
+    const view = await mount();
+    await act(async () => ref.navigate(tab, { screen: page, params, initial: false }));
+    const button = view.getByTestId('share-codes');
+    await act(async () => { for (let i = 0; i < 3; i += 1) (button.props.onClick as (e: object) => void)({ stopPropagation() {}, preventDefault() {}, persist() {}, nativeEvent: {} }); });
+    expect(here()).toMatchObject({ tab: 'ClientsStack', page: 'InviteCodes' });
+    expect(names()?.filter((n) => n === 'InviteCodes')).toHaveLength(1);
+    expect(names()?.[0]).toBe('ClientsList');
+    while (here().page !== 'ClientsList') await act(async () => ref.goBack());
+    expect(here().tab).toBe('ClientsStack');
+  });
+
+  it.each(['CoachInvites', 'BulkInvite'])('Codes, %s, "Codes": the Codes page the member came from, not a second one', async (page) => {
+    const view = await mount();
+    await act(async () => ref.navigate('ClientsStack', { screen: 'InviteCodes', initial: false }));
+    await act(async () => ref.navigate(page));
+    await fireEvent.press(view.getByTestId('share-codes'));
+    expect(names()).toEqual(['ClientsList', 'InviteCodes']);
+  });
+
+  it('with the older tabs the inbox leads there too', async () => {
+    mockFlags.coachTabsV2 = false;
+    const view = await mount();
+    await act(async () => ref.navigate('Messages'));
+    await fireEvent.press(view.getByTestId('share-codes'));
+    expect(here()).toMatchObject({ tab: 'ClientsStack', page: 'InviteCodes' });
+  });
 });
 
 it('with the older tabs the inbox stands in no stack: Get paid still opens', async () => {
