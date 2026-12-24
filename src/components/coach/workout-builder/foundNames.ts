@@ -26,8 +26,10 @@ export function createFoundNames(): FoundNames {
 
 type Named = { exercise_external_id: string; display_name: string };
 const nameOf = (names: FoundNames, { exercise_external_id: id, display_name }: Named) => names.get(id) ?? (display_name === id ? undefined : display_name);
+/** Until the server answers, and when it never does: the phone's own name, as the client's pages have it. Never the id. */
+export const ownName = (id: string) => prettifyExerciseName(id) || 'Exercise';
 /** The name a row was read or picked with; undefined while the server has not said it. */
 export const useKnownName = (names: FoundNames, row: Named | undefined) => useSyncExternalStore(names.subscribe, () => row && nameOf(names, row));
-/** "Pull Up + Push Up". Until a name is read, and when it never is: the phone's own, as the client's pages have it. Never the id. */
+/** "Pull Up + Push Up". */
 export const useNames = (names: FoundNames, rows: Named[]) => useSyncExternalStore(names.subscribe, () => (
-  rows.map((r) => nameOf(names, r) ?? (prettifyExerciseName(r.exercise_external_id) || 'Exercise')).join(' + ')));
+  rows.map((r) => nameOf(names, r) ?? ownName(r.exercise_external_id)).join(' + ')));

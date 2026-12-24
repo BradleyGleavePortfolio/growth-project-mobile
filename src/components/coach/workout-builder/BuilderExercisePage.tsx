@@ -16,7 +16,7 @@ import { firstNameOrNull } from '../../../utils/userName';
 import { exerciseById } from '../../../utils/workout/exerciseSearch';
 import { unitOf } from '../../../utils/workout/exerciseUnit';
 import { drawnPanel } from './drawnPanel';
-import { useKnownName, type FoundNames } from './foundNames';
+import { ownName, useKnownName, type FoundNames } from './foundNames';
 
 export interface BuilderExercisePageProps {
   open: string | null; // the clientId of the row
@@ -40,12 +40,17 @@ export interface BuilderExercisePageProps {
 }
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
-export default function BuilderExercisePage({ open, rows, names, title, clientName, ofProgram, keepsLoad, busy, buttonsOff, boxesOff, paused, pill, onPill, onChange, onMove, onSwap, onRemove, onClose }: BuilderExercisePageProps) {
+/** While no page is open there is nothing to listen for. */
+export default function BuilderExercisePage(props: BuilderExercisePageProps) {
+  return props.open === null ? null : <OpenPage {...props} />;
+}
+
+function OpenPage({ open, rows, names, title, clientName, ofProgram, keepsLoad, busy, buttonsOff, boxesOff, paused, pill, onPill, onChange, onMove, onSwap, onRemove, onClose }: BuilderExercisePageProps) {
   const at = rows.findIndex((r) => r.clientId === open);
   const row = at < 0 ? undefined : rows[at];
   const name = useKnownName(names, row);
   const online = isEffectivelyOnline(useNetworkStatus());
-  const gone = open !== null && (!row || paused);
+  const gone = !row || paused;
   useEffect(() => { if (gone) onClose(); }, [gone, onClose]);
   if (!row || gone) return null;
 
@@ -71,7 +76,7 @@ export default function BuilderExercisePage({ open, rows, names, title, clientNa
   const twice = rows.some((r) => r !== row && r.exercise_external_id === row.exercise_external_id);
   return (
     <ExercisePageLook id="builder-exercise" title={title} under={busy ?? call?.label ?? (pill ? 'Saved as you change it.' : null)} call={call ? { hint: call.hint, onPress: onPill } : undefined}
-      letter={letterAt(letter)} name={name} rounds={rounds} row={{ ...row, unit: unitOf(row) }} clientFirst={firstNameOrNull(clientName)}
+      letter={letterAt(letter)} name={name ?? ownName(row.exercise_external_id)} rounds={rounds} row={{ ...row, unit: unitOf(row) }} clientFirst={firstNameOrNull(clientName)}
       note={{
         value: row.notes ?? '', max: noteRoom(row), label: 'Note for the client', example: noteExample(row.exercise_external_id),
         spoken: name ? `Note for ${name}${twice ? `, exercise ${at + 1}` : ''}` : 'Note for the client',
@@ -84,6 +89,6 @@ export default function BuilderExercisePage({ open, rows, names, title, clientNa
       // The unit is named with the note, so no word in it can change how the server counts the row.
       onChange={change} onNote={(notes) => onChange([id], { notes, unit: unitOf(row) })} onMove={move}
       onSwap={(to) => { if ((exerciseById(to)?.id ?? to) !== (known?.id ?? row.exercise_external_id)) onSwap(id, to); }}
-      onRemove={() => { onRemove(id); onClose(); }} onClose={onClose} />
+      onRemove={() => onRemove(id)} onClose={onClose} />
   );
 }

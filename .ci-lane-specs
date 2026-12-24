@@ -1,0 +1,9 @@
+src/screens/coach/__tests__/zzDump.test.tsx
+src/__tests__/zzTimed.test.tsx
+src/__tests__/zzTimedAlone.test.tsx
+src/__tests__/zzTimedClosed.test.tsx
+src/components/coach/workout-builder/__tests__/CoachExerciseName.test.tsx
+src/screens/coach/__tests__/exerciseNoteReturn.test.tsx
+src/screens/coach/__tests__/exerciseNote.test.tsx
+src/screens/coach/__tests__/workoutBuilderStyleC.test.tsx
+src/screens/coach/__tests__/workoutBuilderAnyLine.test.tsx
