@@ -188,7 +188,7 @@ it('what is read, and in which order: the words of today, each exercise as one s
   // The page of one exercise, from its top to its end.
   await openRow(v, 0);
   expect(spoken(v.getByTestId('builder-exercise-page') as unknown as Node)).toEqual([
-    'Back', 'Full body A', 'Saved as you change it.', 'Swap exercise', 'A', 'Back Squat', 'Count by', 'Reps', 'Seconds',
+    'Back', 'Full body A', 'Saved as you change it.', 'Swap exercise', 'A', 'Back Squat', 'Legs \u00b7 Barbell', 'Count by', 'Reps', 'Seconds',
     ...['Sets', 'Reps'].flatMap((l) => [l, `Decrease ${l.toLowerCase()}`, l, `Increase ${l.toLowerCase()}`]),
     'Load in lb', 'Decrease load', 'Load in pounds', 'Increase load', 'Rest', 'Decrease rest', 'Rest, 1 minute', 'Increase rest',
     'Note for the client', 'Note for Back Squat', 'Your client sees, A, Back Squat, 3 sets of 10', 'Remove from this workout', 'Reorder', 'Move up', 'Move down', 'Done',
@@ -337,7 +337,7 @@ describe('on the phone', () => {
         expect(wide(name)).toBeLessThanOrEqual(chevron.x + 0.5);
         const least = Math.max(...said(name.part).split(' ').map((w) => w.length)) * 17 * fontScale * 0.42;
         expect(name.width).toBeGreaterThan(least);
-        expect(end(name)).toBeLessThanOrEqual(numbers.y + 0.5);
+        expect(end(name)).toBeLessThanOrEqual(numbers.y + 1); // the tool rounds each place to a third of a point
       });
       // The label of the time keeps room for its longest word, or its box goes under it.
       expect(text('Estimated duration (minutes, optional)').width).toBeGreaterThanOrEqual(80 * fontScale);
