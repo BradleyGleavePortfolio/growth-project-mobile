@@ -273,6 +273,19 @@ describe('pushTapRouter', () => {
       expect(coachNav.navigate).toHaveBeenCalledWith('ClientsStack', { screen: 'CoachBookingInbox', params: { sessionId: 's-9' } });
     });
 
+    it.each([
+      ['Recipes', STUDENT_A], ['PrepGuide', STUDENT_A], ['CoachGuidelines', STUDENT_A], ['ImportData', COACH_A],
+    ] as const)('STORE-ROWS-M: a saved notification naming %s lands on the notification center, not on the empty page', (screen, who) => {
+      const center = [who === COACH_A ? 'ClientsStack' : 'Home', { screen: 'NotificationCenter' }];
+      const nav = makeNav(who === COACH_A ? COACH_TABS : CLIENT_TABS);
+      attachPushNavigator(nav);
+      setPushSession(who);
+      routePushTap(screen, {}, 'n-1');
+      expect(nav.navigate.mock.calls).toEqual([center]);
+      expect(routeInAppNotification(screen)).toBe(true);
+      expect(nav.navigate.mock.calls).toEqual([center, center]);
+    });
+
     it('in-app routing refuses when not in the app or the name is not routable', () => {
       const nav = makeNav([...CLIENT_TABS, 'CalendarTab']);
       attachPushNavigator(nav);

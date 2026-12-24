@@ -1,10 +1,8 @@
 /**
- * B-COACHLESS-135 (B22/B29, CLIENT-POLISH-134 proposed item 7). Coach
- * guidelines are package-only on the server (GET /coach/my-guidelines), so a
- * client with no coach who tapped the Train header icon only met a coach gate.
- * The icon now follows the coachless check the entitlement gate already uses
- * (useCoachlessClient: the user cache mirror first, then the signed-in user),
- * so a client who just joined a coach with a code sees it straight away.
+ * B-COACHLESS-135 (B22/B29, CLIENT-POLISH-134 proposed item 7): the Train
+ * header never sends a client to a guidelines page with nothing behind it.
+ * STORE-ROWS-M (#203-E221): no page lets a coach write guidelines, so that page
+ * is empty for every client and the icon is gone for all of them, coach or not.
  */
 import React from 'react';
 import { AppState } from 'react-native';
@@ -85,7 +83,7 @@ beforeEach(() => {
   mockFlags.romanChat = false;
 });
 
-describe('Train header: Coach guidelines only with a coach (B22/B29)', () => {
+describe('Train header: no Coach guidelines icon, with a coach or without (B22/B29, STORE-ROWS-M)', () => {
   it('a client with no coach sees no Coach guidelines button; Exercise library and Quick workout stay', async () => {
     const view = await mount();
     expect(view.queryByLabelText('Coach guidelines')).toBeNull();
@@ -97,24 +95,18 @@ describe('Train header: Coach guidelines only with a coach (B22/B29)', () => {
     expect(mockNavigate).not.toHaveBeenCalledWith('CoachGuidelines');
   });
 
-  it('a client with a coach keeps Coach guidelines, and it opens the guidelines', async () => {
-    mockUser = COACHED;
-    const view = await mount();
-    await fireEvent.press(view.getByLabelText('Coach guidelines'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('CoachGuidelines');
-  });
-
-  it('a client who just joined a coach with a code (cache mirror patched) sees it at once', async () => {
-    mockCached = COACHED;
-    const view = await mount();
-    expect(view.getByTestId('workout-coach-guidelines')).toBeTruthy();
-  });
-
-  it('follows the cache mirror the same way when it says there is no coach', async () => {
-    mockUser = COACHED;
-    mockCached = SOLO;
+  it.each<[string, CurrentUser, CurrentUser | null]>([
+    ['a client with a coach', COACHED, null],
+    ['a client who just joined a coach with a code (cache mirror patched)', SOLO, COACHED],
+    ['a client whose cache mirror says there is no coach', COACHED, SOLO],
+  ])('%s sees no Coach guidelines either; the Exercise library is the one icon of the header', async (_who, user, cached) => {
+    mockUser = user;
+    mockCached = cached;
     const view = await mount();
     expect(view.queryByLabelText('Coach guidelines')).toBeNull();
+    expect(view.queryByTestId('workout-coach-guidelines')).toBeNull();
+    await fireEvent.press(view.getByLabelText('Exercise library'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('ExerciseLibrary');
   });
 });
 

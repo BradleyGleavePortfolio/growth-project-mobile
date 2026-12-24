@@ -58,6 +58,13 @@ it.each([
   expect(resolveAppLink(path, 'student')).toMatchObject({ root, screen, initial: false });
 });
 
+// STORE-ROWS-M (#203-E221): these pages are empty for everybody, so no link from outside, no push and no saved alert opens one.
+it.each(['recipes', 'recipes/r1', 'prep-guide', 'prep', 'guidelines', 'coach-guidelines', 'import', 'import-data', 'coach/import', 'coach/import-data'])(
+  'the path %s opens no page for a client or a coach', (path) => {
+    expect(resolveAppLink(path, 'student')).toBeNull();
+    expect(resolveAppLink(path, 'coach')).toBeNull();
+  });
+
 it.each(['workouts', 'home'])('the client root path %s returns to the open root (pop), never a second copy', (path) => {
   expect(resolveAppLink(path, 'student')).toMatchObject({ pop: true });
 });
