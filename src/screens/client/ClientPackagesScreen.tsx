@@ -397,12 +397,13 @@ export default function ClientPackagesScreen() {
   }, [purchase, read]);
 
   // C5 Style C: from the success moment to what the purchase unlocks.
+  const boughtName = packages?.ok ? packages.data.find((p) => p.id === noticeFor)?.name : undefined;
   const seeUnlocks = useCallback(
     (purchaseId: string) => {
       finishPurchase();
-      navigation.navigate('PurchaseUnpack', { purchaseId });
+      navigation.navigate('PurchaseUnpack', { purchaseId, packageName: boughtName });
     },
-    [finishPurchase, navigation],
+    [finishPurchase, navigation, boughtName],
   );
   // LS-914R2 B2 / LS-914R3 B2: the success actions always sit in one pinned
   // host (C5): the plan page footer while that page is open, else a bar pinned

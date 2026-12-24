@@ -256,7 +256,8 @@ describe('BUY-NONAME-M after the tap: the success moment and what unlocks', () =
     expect(within(success).queryAllByText(ONE_LETTER, { includeHiddenElements: true })).toHaveLength(0);
     expectNoAddress(r);
     await fireEvent.press(r.getByTestId('payment-see-unlocks'));
-    expect(mockNavigate).toHaveBeenCalledWith('PurchaseUnpack', { purchaseId: 'purchase-pkg-a' });
+    // EDGES-C-M: the plan's name goes along, so the page that opens names it from the first moment.
+    expect(mockNavigate).toHaveBeenCalledWith('PurchaseUnpack', { purchaseId: 'purchase-pkg-a', packageName: 'Strength 12 weeks' });
   });
 
   it.each(NAMELESS)('b7 %s: the unpack screen uses its own words for no name', async (_what, name) => {
