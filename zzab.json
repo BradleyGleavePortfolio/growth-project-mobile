@@ -1,0 +1,37 @@
+{
+ "every": 2,
+ "at": 0,
+ "configs": [
+  {
+   "name": "4 workers, no limit, empty cache",
+   "clear": true,
+   "args": [
+    "--maxWorkers=4",
+    "--workerIdleMemoryLimit=100GB"
+   ],
+   "node": [
+    "--max-semi-space-size=64"
+   ]
+  },
+  {
+   "name": "4 workers, limit 1500MB, full cache",
+   "args": [
+    "--maxWorkers=4",
+    "--workerIdleMemoryLimit=1500MB"
+   ],
+   "node": [
+    "--max-semi-space-size=64"
+   ]
+  },
+  {
+   "name": "4 workers, limit 1000MB, full cache",
+   "args": [
+    "--maxWorkers=4",
+    "--workerIdleMemoryLimit=1000MB"
+   ],
+   "node": [
+    "--max-semi-space-size=64"
+   ]
+  }
+ ]
+}
