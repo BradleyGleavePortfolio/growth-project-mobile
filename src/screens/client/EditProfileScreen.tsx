@@ -52,9 +52,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { CommonActions, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-import type { CurrentUser } from '../../hooks/useCurrentUser';
+import { useCurrentUser, type CurrentUser } from '../../hooks/useCurrentUser';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { useSavedUser } from '../../hooks/useSavedUser';
 import { profileApi } from '../../services/api';
 import { queryClient } from '../../services/queryClient';
 import { refreshRecipeReads } from '../../lib/recipeAllergens';
@@ -318,7 +317,7 @@ export default function EditProfileScreen() {
   const { semanticColors: colors } = useTheme();
   const styles = useStyles();
   const navigation = useNavigation<Nav>();
-  const currentUser = useSavedUser();
+  const currentUser = useCurrentUser();
   const saved = useMemo(() => profileToForm(currentUser?.profile), [currentUser]);
   const [page, setPage] = useState<{ id?: string; picks: Picks; also: string[] }>({ picks: {}, also: [] });
   // The picks are one person's: they start anew when the copy is first read, and for the next person.
