@@ -16,8 +16,8 @@ jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser 
 jest.mock('../../services/authActions', () => ({ signOut: jest.fn() }));
 jest.mock('../../lib/userCache', () => ({ patchUserCache: jest.fn() }));
 jest.mock('../../screens/consultation/ConsultationFlow', () => ({ __esModule: true, default: (p: Record<string, unknown>) => mockFlow(p) }));
-jest.mock('../../screens/settings/DeleteAccountScreen', () => ({ __esModule: true, default: () => null }));
-jest.mock('../../screens/settings/DataExportScreen', () => ({ __esModule: true, default: () => null }));
+jest.mock('../../screens/settings/DeleteAccountScreen', () => ({ __esModule: true, default: function Screen() { return null; } }));
+jest.mock('../../screens/settings/DataExportScreen', () => ({ __esModule: true, default: function Screen() { return null; } }));
 
 import ConsultationOnboardingNavigator from '../ConsultationOnboardingNavigator';
 
