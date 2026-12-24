@@ -22,7 +22,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSavedUser } from '../../hooks/useSavedUser';
-import { onUserCacheChange } from '../../lib/userCache';
+import { onUserCacheChange, patchUserCache, readUserCacheSync } from '../../lib/userCache';
 import { prepareSignOutConfirm, signOut } from '../../services/authActions';
 import api, { profileApi } from '../../services/api';
 import { macrosApi, type MacroTarget } from '../../api/macrosApi';
@@ -80,7 +80,16 @@ export default function ProfileScreen() {
     };
     keep({ targetStatus: 'loading' });
     profileApi.get()
-      .then((res: { data?: ProfileValues | null }) => { if (res.data && typeof res.data === 'object') keep({ profile: res.data, wrote: read.current.wrote }); })
+      .then((res: { data?: ProfileValues | null }) => {
+        if (!res.data || typeof res.data !== 'object') return;
+        keep({ profile: res.data, wrote: read.current.wrote });
+        // The copy may lack a food answer the row has (a save whose answer was lost, a sign-up whose last read failed):
+        // it learns it here, for Edit profile, for Home and for the next opening. An empty list says nothing.
+        const list = res.data.dietary_restrictions;
+        if (alive && list?.length && !('diet_restrictions' in read.current.wrote) && readUserCacheSync()?.id === userId) {
+          void patchUserCache({ profile: { dietary_restrictions: list, diet_restrictions: list } }).catch(() => undefined);
+        }
+      })
       .catch(() => logger.warn('ProfileScreen', 'Saved profile did not load'));
     macrosApi.currentForSelf()
       .then((res) => keep({ targets: res.data ?? null, targetStatus: 'loaded' }))
@@ -145,7 +154,9 @@ export default function ProfileScreen() {
   const mine = saved && saved.userId === currentUser?.id ? saved : undefined;
   const shownProfile: ProfileValues | undefined = mine?.profile ? { ...mine.profile, ...mine.wrote } : currentUser?.profile;
   const completion = getProfileCompletion({ profile: shownProfile });
-  const profileItems = buildProfileRows(currentUser, shownProfile);
+  // Not read yet: the phone's copy can lack an allergy the server has. It may name one, but never say that there is none.
+  const profileItems = buildProfileRows(currentUser, shownProfile).map((item) => (
+    !mine?.profile && item.label === 'Allergies and restrictions' && ['None', 'Not set'].includes(item.value) ? { ...item, value: '—', missing: true } : item));
   const targetItems = buildTargetRows(mine ? mine.targets : undefined, shownProfile);
   const targetStatusCopy = targetItems.length > 0 ? null
     : mine?.targetStatus === 'loaded' ? 'No daily targets yet.'
