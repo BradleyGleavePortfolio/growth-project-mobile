@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import HapticPressable from '../../HapticPressable';
 import { parseWeightText, sanitizeWeightText } from '../../../screens/client/active-workout/SetLogger';
 import { radius, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
@@ -29,11 +29,12 @@ export default function StepperField(props: {
   /** BUILDER-SAVE-M: a save runs. Minus and plus are off, and look as they did. */
   held?: boolean;
   divider?: boolean;
-  inputRef?: (input: TextInput | null) => void;
   /** The highest number: plus is dimmed there. */
   max?: number;
   /** A time in seconds: these words stand in place of the field, as wide and as high, until a tap on them. */
   show?: (value: number) => Words;
+  /** The label of a time while it is typed. */
+  typing?: string;
   /** A weight, and its spoken name: the field takes a point with one digit after it, and 0 stands there as "none". */
   weight?: string;
   /** The lines stand 52 points apart, not 60, so that a whole page fits one screen. The buttons stay 44, 8 between them. */
@@ -41,11 +42,20 @@ export default function StepperField(props: {
   /** The number in 22 points, with this much room between its buttons, which are forest green. */
   big?: number;
 }) {
-  const { label, spoken, value, onChange, sc, step, min = 0, editable = true, held = false, divider, inputRef, max = 9999, show, weight, closer, big } = props;
+  const { label, spoken, value, onChange, sc, step, min = 0, editable = true, held = false, divider, max = 9999, show, typing, weight, closer, big } = props;
   // Only for the number it was typed over: an undo or a newer plan shows its own.
   const [typed, setTyped] = useState<{ text: string; over: number } | null>(null);
   const draft = typed?.over === value ? typed.text : undefined;
   const [opened, setOpened] = useState(false);
+  const box = useRef<TextInput>(null);
+  // Asked for once an opening, in place of autoFocus: an iPhone selects the old number only in a box that is told to come into use.
+  useLayoutEffect(() => { if (opened) box.current?.focus(); }, [opened]);
+  // Android's Back closes the keyboard and leaves the box in use. On an iPhone the box is left with it, and what goes down can be another box's.
+  useEffect(() => {
+    if (!opened || Platform.OS !== 'android') return undefined;
+    const down = Keyboard.addListener('keyboardDidHide', () => setOpened(false));
+    return () => down.remove();
+  }, [opened]);
   const clamp = (n: number) => Math.min(max, Math.max(min, n));
   const canDown = (editable || held) && value > min;
   const canUp = (editable || held) && value < max;
@@ -79,7 +89,7 @@ export default function StepperField(props: {
   };
   return (
     <View style={[stepperStyles.line, closer && stepperStyles.closer, divider && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.surface.sageLine }]}>
-      <Text style={[typography.body, stepperStyles.label, { color: sc.textPrimary }]}>{label}</Text>
+      <Text style={[typography.body, stepperStyles.label, { color: sc.textPrimary }]}>{(opened && typing) || label}</Text>
       <View style={stepperStyles.group}>
         {button(-1, canDown)}
         {words && !opened ? (
@@ -89,7 +99,7 @@ export default function StepperField(props: {
           </HapticPressable>
         ) : (
         <TextInput
-          ref={inputRef}
+          ref={box}
           accessibilityLabel={words ? `${label} in seconds` : weight ?? label}
           accessibilityValue={weight && !text ? { text: 'none' } : undefined}
           value={text}
@@ -110,8 +120,8 @@ export default function StepperField(props: {
           style={[number, { color: sc.textPrimary }]}
           maxLength={weight ? 6 : 4}
           maxFontSizeMultiplier={largest}
-          {...(weight ? { placeholder: 'none', placeholderTextColor: sc.textPrimary, selectTextOnFocus: true } : null)}
-          {...(words ? { autoFocus: true, selectTextOnFocus: true } : null)}
+          selectTextOnFocus
+          {...(weight ? { placeholder: 'none', placeholderTextColor: sc.textPrimary } : null)}
         />
         )}
         {button(1, canUp)}
