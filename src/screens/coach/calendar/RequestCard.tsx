@@ -81,11 +81,16 @@ type FactsProps = { line: string; letter: number; beside?: number; style: StyleP
  */
 export function Facts({ line, letter, beside = 0, style, testID }: FactsProps) {
   const { width, fontScale } = useWindowDimensions();
-  const fits = line.length * letter * fontScale <= width - 2 * layout.gutter - beside;
-  return <Text style={style} testID={testID} accessible={line === ' ' ? false : undefined}>{fits ? line : line.split(DOT).join('\n')}</Text>;
+  const [side, stacked = side.split(DOT).join('\n')] = line.split(STACKED);
+  const fits = side.length * letter * fontScale <= width - 2 * layout.gutter - beside;
+  return <Text style={style} testID={testID} accessible={line === ' ' ? false : undefined}>{fits ? side : stacked}</Text>;
 }
-/** Stands for `line`, what is known of a list, when the list could not be read again: as long as it, so it turns where that one turned and no card moves. */
-export const notRefreshed = (line: string) => `Not refreshed${DOT}see why below`.padEnd(line.length);
+const STACKED = '\u0000'; // behind it a line may bring how it reads one under the other
+/** Stands for `line`, what is known of a list, when the list could not be read again. It takes the lines that one took, so no card moves. */
+export const notRefreshed = (line: string) => {
+  const [, closes] = line.split(DOT);
+  return closes ? `${`Not refreshed${DOT}see why below`.padEnd(line.length)}${STACKED}Not refreshed\n${closes}` : 'Not refreshed';
+};
 
 type RequestCardProps = {
   session: CoachingSession;
