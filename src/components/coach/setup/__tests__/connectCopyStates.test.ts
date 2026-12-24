@@ -8,7 +8,7 @@
  * (growth-project-backend src/connect/connect-readiness.ts), so a text says
  * that clients can pay today only then. A client who already pays goes on.
  */
-import { connectCopy } from "../../../../lib/coachSetup/connectCopy";
+import { connectCopy, payoutsPaused } from "../../../../lib/coachSetup/connectCopy";
 import type { ConnectView } from "../../../../api/coachSetupApi";
 
 const view = (over: Partial<ConnectView>): ConnectView => ({
@@ -32,24 +32,19 @@ describe("connectCopy is truthful for every Stripe switch combination", () => {
   it("restricted, charges on, payouts off: payouts are paused, and new clients cannot pay", () => {
     const c = connectCopy(view({ chargesEnabled: true }));
     expect(c.title).toBe("Stripe has paused your payouts");
-    expect(c.body).toBe(
-      "New clients cannot pay you, and Stripe holds your earnings, until you send these.",
-    );
+    expect(c.body).toBe(payoutsPaused(null));
     expect(c.action).toBe("Update details with Stripe");
     expect(c.due).toEqual(["Bank account for payouts"]);
   });
 
   it.each([
-    ["2027-01-15T18:00:00Z", / Send them by .*2027\.$/],
-    ["soon", /until you send these\.$/], // a deadline that is no date is not said
-    ["", /until you send these\.$/],
-  ])("restricted, charges on, payouts off, to be sent by %j", (deadline, end) => {
+    ["2027-01-15T18:00:00Z", "January 15, 2027"],
+    ["soon", null], // a deadline that is no date is not said
+    ["", null],
+  ])("restricted, charges on, payouts off, to be sent by %j", (deadline, by) => {
     const c = connectCopy(view({ chargesEnabled: true, deadline }));
-    expect(c.body).toMatch(
-      /^New clients cannot pay you, and Stripe holds your earnings, until you send these\./,
-    );
-    expect(c.body).toMatch(end);
-    expect(c.body).not.toMatch(/Invalid|undefined|null/);
+    expect(c.body).toBe(payoutsPaused(by));
+    expect(c.body.includes("January 15, 2027")).toBe(by !== null);
   });
 
   it("restricted, charges off, payouts on: new payments are paused, earned money still pays out", () => {

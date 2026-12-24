@@ -14,6 +14,15 @@ export const INVITE_WITH_A_CODE = "Invite clients with a code instead.";
 export const HEAD_COACH_GET_PAID =
   "Your head coach needs to finish Get paid setup first.";
 
+/**
+ * Charges on, payouts off, and Stripe waits for the coach. A new sale needs both (growth-project-backend
+ * src/connect/connect-readiness.ts); who already pays goes on. `by` is the day as the coach reads it, null without one.
+ */
+export const payoutsPaused = (by: string | null): string =>
+  by
+    ? `New clients cannot pay you, and Stripe holds your earnings, until you send these. Send them by ${by}.`
+    : "New clients cannot pay you, and Stripe holds your earnings, until you send these.";
+
 const LABELS: Array<[RegExp, string]> = [
   [/^external_account/, "Bank account for payouts"],
   [/verification\.(additional_)?document/, "Photo ID"],
@@ -107,8 +116,7 @@ export function connectCopy(view: ConnectView): ConnectCopy {
       if (view.chargesEnabled && !view.payoutsEnabled)
         return {
           title: "Stripe has paused your payouts",
-          // Who already pays goes on: only the start of a sale asks for both.
-          body: `New clients cannot pay you, and Stripe holds your earnings, until you send these.${deadline ? ` Send them by ${deadline}.` : ""}`,
+          body: payoutsPaused(deadline),
           action: "Update details with Stripe",
           tone: "attention",
           due,
