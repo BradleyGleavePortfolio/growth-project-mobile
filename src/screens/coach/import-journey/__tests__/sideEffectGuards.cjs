@@ -21,7 +21,7 @@ jest.mock('../../../../lib/analytics', () => forbiddenModule);
 jest.mock('../../../../analytics/posthog.service', () => forbiddenModule);
 jest.mock('@react-native-async-storage/async-storage', () => forbiddenModule);
 jest.mock('expo-secure-store', () => forbiddenModule);
-jest.mock('expo-clipboard', () => forbiddenModule);
+jest.mock('expo-clipboard', () => forbiddenModule, { virtual: true });
 jest.mock('expo-sharing', () => forbiddenModule);
 
 exports.theme = mockTheme;
