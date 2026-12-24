@@ -32,6 +32,7 @@ import { FadeIn, FOREST_CARD_PAD, ForestCard, Frame, PREP_BAR, PrimaryButton, Ro
 import { InSight } from './inSight';
 import { SUPPORT_EMAIL } from '../../constants/support';
 import { layout, typography } from '../../theme/tokens';
+import { FitText } from '../../ui/text/FitText';
 import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
 import { nameOrNull } from '../../utils/userName';
 
@@ -66,10 +67,9 @@ function NumberTile({ label, value, unit, big, testID }: { label: string; value:
         <>
           {/* The caps are the mastheads' own (StyleCMastText): half of a 320 pt page holds the word and the number whole. */}
           <Text style={[s.eyebrow, s.eyebrowB, s.numberCaps]} maxFontSizeMultiplier={1.3}>{label}</Text>
-          <Text style={[s.number, s.numberBig]} maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit>
+          <FitText style={[s.number, s.numberBig]} maxFontSizeMultiplier={1.4} room={(w) => (w - 2 * layout.gutter - 10) / 2 - 30} tail={unit ? [` ${unit}`, s.numberUnit] : null}>
             {value}
-            {unit ? <Text style={s.numberUnit}>{` ${unit}`}</Text> : null}
-          </Text>
+          </FitText>
         </>
       ) : (
         <>
@@ -429,9 +429,9 @@ export function MacroRevealScreen({
     <Frame look="forest" testID="consult-screen-MACRO" footer={<PrimaryButton wrap label="Next: your plan" tone="cream" onPress={onNext} testID="consult-macro-next" />}>
       <FadeIn><Text style={[s.eyebrow, s.eyebrowB, s.numberCaps]}>Your daily targets</Text></FadeIn>
       <FadeIn delayIndex={1} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10, marginTop: 12 }}>
-        <Text style={[s.display, s.dayTotal]} maxFontSizeMultiplier={2} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`${fmt(m.calories)} calories a day`} testID="macro-calories">
+        <FitText style={[s.display, s.dayTotal]} maxFontSizeMultiplier={2} room={(w) => w - 2 * layout.gutter} accessibilityLabel={`${fmt(m.calories)} calories a day`} testID="macro-calories">
           {fmt(m.calories)}
-        </Text>
+        </FitText>
         <Text style={s.onForestMuted}>kcal</Text>
       </FadeIn>
       <FadeIn delayIndex={1}><Text style={s.onForestMuted}>calories a day</Text></FadeIn>
