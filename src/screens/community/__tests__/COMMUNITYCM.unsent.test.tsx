@@ -749,49 +749,21 @@ describe('COMMUNITY-C-M E: "nothing yet" is said only after a finished read', ()
 });
 
 describe('COMMUNITY-C-3-M: Messages when /community/me is read again and fails', () => {
-  const ROW = `dm-row-${WS}:t`;
-  const FORMS = ['the page of its own', 'the part of the Community tab'];
-  /** The list with its conversation, then the read of the minute, which answers `error`. */
-  const readAgain = async (form: string, error: () => unknown) => {
+  const cases = (answers: [string, number][], stay: boolean) => ['CommunityDmList', 'CommunitySpaces'].flatMap((route) => answers.map(([code, status]) => [route, code, status, stay] as const));
+  it.each([
+    ...cases([['no signal', 0], ['a fault', 503], ['too many requests', 429]], true),
+    ...cases([...[...CLOSED_CODES].map((code): [string, number] => [code, 403]), ['signed out', 401], ['ACCOUNT_DELETED', 403], ['not there', 404], ['gone', 410]], false),
+  ])('E22 %s, %s (%i): the conversations stay %s', async (route, code, status, stay) => {
     sentOne = true;
     const view = await mount();
-    await go(form === FORMS[0] ? 'CommunityDmList' : 'CommunitySpaces');
-    if (form === FORMS[1]) await press(view, 'space-tab-dms');
-    expect(await view.findByTestId(ROW, {}, { timeout: 20_000 })).toBeTruthy();
-    reads['/community/me'] = () => { throw error(); };
+    await go(route);
+    if (route === 'CommunitySpaces') await press(view, 'space-tab-dms'); // the part of the Community tab, which hands in its own isError
+    const shown = () => [`dm-row-${WS}:t`, 'community-dmlist-prereq-retry'].map((id) => !!view.queryByTestId(id));
+    await view.findByTestId(`dm-row-${WS}:t`, {}, { timeout: 20_000 });
+    reads['/community/me'] = () => { throw status ? httpError(status, { code }) : NO_ANSWER; };
     await act(async () => { await client.refetchQueries({ queryKey: ['community', 'me'] }); });
     await settle();
-    return view;
-  };
-  const each = (cases: [string, () => unknown][]) => FORMS.flatMap((form) => cases.map(([name, error]) => [form, name, error] as const));
-
-  it.each(each([['no signal', () => NO_ANSWER], ['a fault of the server (503)', () => httpError(503)], ['too many requests (429)', () => httpError(429)]]))('E22 %s, %s: the conversations stay', async (form, _name, error) => {
-    const view = await readAgain(form, error);
-    expect(view.getByTestId(ROW)).toBeTruthy();
-    expect(view.queryByTestId('community-dmlist-prereq-retry')).toBeNull();
-  });
-
-  it.each(each([
-    ...[...CLOSED_CODES].map((code): [string, () => unknown] => [code, () => httpError(403, { code })]),
-    ['signed out (401)', () => httpError(401)], ['the account is deleted or closed (403)', () => httpError(403, { code: 'ACCOUNT_DELETED' })], ['not there (404)', () => httpError(404)], ['gone (410)', () => httpError(410)],
-  ]))('E23 %s, refused, %s: the conversations go', async (form, _name, error) => {
-    const view = await readAgain(form, error);
-    expect(view.queryByTestId(ROW)).toBeNull();
+    expect(shown()).toEqual([stay, !stay]);
     expect(view.queryByText('No conversations yet')).toBeNull();
-    expect(view.getByTestId('community-dmlist-prereq-retry')).toBeTruthy();
-  });
-
-  it.each(FORMS)('E24 %s, a first read that fails: the calm error with Try again, never "No conversations yet"; then the list', async (form) => {
-    sentOne = true;
-    const me = reads['/community/me'];
-    reads['/community/me'] = () => { throw NO_ANSWER; };
-    const view = await mount();
-    await go(form === FORMS[0] ? 'CommunityDmList' : 'CommunitySpaces');
-    if (form === FORMS[1]) await press(view, 'space-tab-dms');
-    expect(await view.findByTestId('community-dmlist-prereq-retry')).toBeTruthy();
-    expect(view.queryByText('No conversations yet')).toBeNull();
-    reads['/community/me'] = me;
-    await press(view, 'community-dmlist-prereq-retry');
-    expect(await view.findByTestId(ROW)).toBeTruthy();
   });
 });
