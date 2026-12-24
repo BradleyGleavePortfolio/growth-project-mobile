@@ -108,7 +108,7 @@ describe('frozen prescription after the coach edits the plan', () => {
     const view = await render(wrap(<WorkoutAssignmentDetailScreen />));
     expect(await view.findByText('Back Squat')).toBeTruthy();
     expect(view.getByText('Upper A')).toBeTruthy();
-    expect(view.getByText('Strength')).toBeTruthy();
+    expect(view.getByText('Strength · Mon, Oct 12')).toBeTruthy();
     expect(view.getByText(/^About 60 min · 2 exercises$/)).toBeTruthy();
     expect(within(view.getByTestId('assignment-row-1')).getByText('Barbell Bench Press')).toBeTruthy();
     expect(within(view.getByTestId('assignment-row-2')).getByText(/^4 sets × 5 reps · 135 lb · rest 2:00$/)).toBeTruthy();

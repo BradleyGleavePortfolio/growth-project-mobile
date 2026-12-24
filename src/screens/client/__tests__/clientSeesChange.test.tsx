@@ -4,7 +4,7 @@
  * growth-project-backend#1381 builds it (960bf484, src/workout-builder/plan-day-edits.ts). Today is Wednesday 2026-11-25.
  */
 import React from 'react';
-import { AppState } from 'react-native';
+import { AppState, Dimensions } from 'react-native';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -58,6 +58,7 @@ jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_40
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '../../../services/queryClient';
 import { saveActiveWorkoutSession } from '../../../storage/activeWorkoutSession';
+import { onPhone, type Part } from '../../../testSupport/phoneScreen';
 import { routineSessionExercises } from '../../../utils/workout/workoutLogging';
 import ClientWorkoutViewerScreen from '../ClientWorkoutViewerScreen';
 import WorkoutAssignmentDetailScreen from '../WorkoutAssignmentDetailScreen';
@@ -113,6 +114,26 @@ const words = (view: View): string => {
 const numbers = (view: View, door: Door, order = 1) => {
   const block = within(view.getByTestId(door === TRAIN ? `train-block-${'ABCDEFG'[order - 1]}` : `assignment-row-${order}`));
   return [block.getByText(door === TRAIN ? /^\d+ × |^Superset/ : /^\d+ sets × /).props.children].flat(Infinity).join('');
+};
+const hold = (width: number, fontScale: number) => {
+  const size = { width, height: 667, scale: 3, fontScale };
+  Dimensions.set({ window: size, screen: size });
+  return { ...size, insets: { top: 20, bottom: 0, left: 0, right: 0 } };
+};
+const said = (p: Part | string): string => (typeof p === 'string' ? p : (p.children ?? []).map(said).join(''));
+const holds = (p: Part, one: Part): boolean => !!p.children?.some((k) => k === one || (typeof k !== 'string' && holds(k, one)));
+/** The new lines that the phone's own layout engine puts out of their card or off the screen, or breaks inside a word. */
+const faults = (view: View, phone: ReturnType<typeof hold>, lines: number): string[] => {
+  const all = onPhone([view.toJSON() as unknown as Part], phone);
+  const ours = all.filter((t) => t.part.type === 'Text' && / by |took out|adjusted today|changed this|rest \d|Go slow|for your knee|^Maximiliana$/.test(said(t.part)));
+  expect(ours).toHaveLength(lines);
+  return ours.flatMap((t) => {
+    const each = said(t.part).split(/\s+/).map((w) => ({ ...t.part, children: [w] }));
+    const longest = Math.max(...onPhone([{ type: 'View', props: { style: { flexDirection: 'row' } }, children: each }], { ...phone, width: 9999 }).slice(2).map((w) => w.width));
+    const card = all.filter((p) => holds(p.part, t.part)).slice(-1)[0];
+    const whole = t.x >= 0 && t.x + t.width <= Math.min(phone.width, card.x + card.width) + 0.5 && t.y + t.height <= card.y + card.height + 0.5;
+    return whole && longest <= t.width + 0.5 ? [] : [`${phone.width} at ${phone.fontScale}: ${said(t.part)}`];
+  });
 };
 let appState: Array<(s: string) => void> = [];
 const appToFront = () => act(async () => { appState.forEach((l) => l('active')); await jest.advanceTimersByTimeAsync(5); });
@@ -378,7 +399,11 @@ describe('the day', () => {
     expect(await lead(PAGE, EVERYTHING)).toBe(false);
   });
 
-  it.each([[WED, 'Strength · Today'], ['2026-11-27', 'Strength · Fri, Nov 27'], ['not a day', 'Strength']])('the page says its day above the title: %s', async (date, line) => {
+  it.each([
+    [WED, 'Strength · Today', '12:00:00'], [WED, 'Strength · Today', '23:59:00'], [WED, 'Strength · Today', '00:01:00'], ['2026-11-24', 'Strength · Tue, Nov 24', '00:01:00'],
+    ['2026-11-26', 'Strength · Thu, Nov 26', '23:59:00'], ['not a day', 'Strength', '12:00:00'],
+  ])('the page says its day above the title, by the clock of the phone: %s, "%s" at %s', async (date, line, at) => {
+    jest.setSystemTime(new Date(`${WED}T${at}`));
     const view = await open(PAGE, day([row(1, SQUAT)], { scheduled_for: date }));
     expect(view.getByText(line)).toBeTruthy();
     expect(words(view).indexOf(line)).toBeLessThan(words(view).indexOf('Full body A'));
@@ -389,7 +414,7 @@ describe('the day', () => {
     expect(marks(view, door)).toEqual([]);
     expect(numbers(view, door)).toBe(door === TRAIN ? '3 × 8' : '3 sets × 8 reps · rest 1:30');
     expect(words(view)).toMatch(/bout 55 min/);
-    expect(words(view)).not.toMatch(/Sam|coach/);
+    expect(words(view)).not.toMatch(/Sam|Changed|Added|Updated|adjusted|took out/);
   });
 
   it('a finished day keeps its marks and its note, without Start', async () => {
@@ -444,6 +469,7 @@ describe.each(DOORS)('in the middle of a workout on %s', (_name, door) => {
     expect(marks(view, door)).toEqual([]);
     const [button, line, list] = [all.indexOf(door === TRAIN ? 'Resume workout' : 'Full body A'), all.indexOf(LINE), all.indexOf('Back Squat')];
     expect(button < line && line < list).toBe(true);
+    expect(faults(view, hold(320, 2), 1)).toEqual([]);
   });
 
   it('without a name, and without a word from the server: "Your coach"', async () => {
@@ -465,6 +491,28 @@ describe.each(DOORS)('in the middle of a workout on %s', (_name, door) => {
     const without = (s: string) => s.replace(/Start workout|Resume workout/g, '').slice(s.indexOf('Full body A'));
     if (door === PAGE) expect(without(words(view))).toBe(without(before));
   });
+});
+
+describe('on a phone', () => {
+  const FULL = day([
+    row(1, PULL, { superset_group_id: 'g' }), row(2, SQUAT, { superset_group_id: 'g' }), row(3, BENCH, { rest_seconds: 90 }), row(4, PUSH), row(5, BRIDGE),
+  ], { client_note: 'Go slow.', ...told([
+    { order: 1, was: { sets: 4 }, reason: 'An easier week for your knee.' }, { order: 2, was: { sets: 4 } }, { order: 3, was: { rest_seconds: 120 } },
+    { order: 4, was: { exercise_external_id: DEADLIFT } }, { order: 5, added: true },
+  ], { note_by: 'sam', removed: [DEADLIFT, CURL] }) });
+  it.each(DOORS)('no new line is cut off, off the screen or broken inside a word, with a short and a long name: %s', async (_name, door) => {
+    const wrong: string[] = [];
+    for (const width of [320, 375, 390]) for (const text of [1, 1.3, 2]) for (const name of ['Sam Rivera', 'Maximiliana Rivera']) {
+      queryClient.clear();
+      mockCoaches = [{ coach_id: 'sam', name }];
+      const phone = hold(width, text);
+      const view = await open(door, FULL);
+      // The note, the marks, the rest beside them, what was taken out; on Train the reason and "adjusted today" too.
+      wrong.push(...faults(view, phone, (door === TRAIN ? 9 : 8) + (name[0] === 'M' ? 1 : 0)));
+      await view.unmount();
+    }
+    expect(wrong).toEqual([]);
+  }, 120000);
 });
 
 describe('the edges', () => {

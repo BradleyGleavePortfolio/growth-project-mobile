@@ -13,6 +13,7 @@
  * shape so backend-side Prisma row leakage does not pin the UI.
  */
 
+import type { Was } from '../utils/workout/changeLine';
 import type { ExerciseUnit } from '../utils/workout/exerciseUnit';
 import { generateIdempotencyKey } from '../utils/idempotency';
 import api from '../services/api';
