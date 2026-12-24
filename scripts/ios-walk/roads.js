@@ -50,10 +50,10 @@ const row = (words) => ({ text: `${plain(words)}(,.*)?` });
 const whole = (words) => ({ tapOn: row(words).text });
 const type = (words) => ({ inputText: words });
 /** Scrolls down, a short slow push at a time, until its top is above what is pinned to the foot of the page (the tab bar,
- * or the bar given); then once more, for a thing that only peeks out over the foot is tapped in its middle, the foot. */
-const push = { swipe: { start: '50%,58%', end: '50%,38%', duration: 700 } };
+ * or the bar given); then a little more, for a thing that only peeks out over the foot is tapped in its middle, the foot. */
+const push = (end) => ({ swipe: { start: '50%,58%', end, duration: 700 } });
 const to = (what, foot = row('Home')) => [
-  { repeat: { times: 25, while: { notVisible: { ...(typeof what === 'string' ? { id: what } : what), above: foot } }, commands: [push] } }, push,
+  { repeat: { times: 25, while: { notVisible: { ...(typeof what === 'string' ? { id: what } : what), above: foot } }, commands: [push('50%,38%')] } }, push('50%,48%'),
 ];
 const step = (page, route, ...what) => ({ page, route, do: what.flat() });
 
