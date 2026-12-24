@@ -37,7 +37,6 @@ export default function FinishGetPaid({
   const { semanticColors: sc } = useTheme();
   const open = () => {
     const page = navigation as NavigationProp<ParamListBase> | undefined;
-    if (page?.isFocused?.() === false) return; // a second quick tap: Get paid is open already
     const params = { section: "get_paid" };
     // With the older tabs the inbox stands in no stack: there it opens over the client list.
     if (page?.getState()?.type === "tab")

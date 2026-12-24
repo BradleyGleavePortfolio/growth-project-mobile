@@ -65,7 +65,6 @@ function LegacyCoachMessages({ tap }: { tap?: InboxTap }) {
   const [closedIds, setClosedIds] = useState<string[]>([]); // FR-872: b#1153 closed_client_ids (blocked either way)
   const [unreadRead, setUnreadRead] = useState(false); // R7: closedIds is known once this read answered or failed
   const [refreshing, setRefreshing] = useState(false);
-  const [pulls, setPulls] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -112,7 +111,6 @@ function LegacyCoachMessages({ tap }: { tap?: InboxTap }) {
   const onRefresh = useCallback(async () => {
     if (!currentUser) return;
     setRefreshing(true);
-    setPulls((n) => n + 1);
     await Promise.all([loadClients(currentUser.id), loadUnread()]);
     setRefreshing(false);
   }, [currentUser?.id, loadUnread]);
@@ -207,7 +205,6 @@ function LegacyCoachMessages({ tap }: { tap?: InboxTap }) {
               // guards on ctaLabel && onCta and the button never
               // mounts. Routes through the ClientsStack to InviteCodes.
               <EmptyStateNoClients
-                pulls={pulls}
                 onInvite={() =>
                   navigation.navigate('ClientsStack', { screen: 'InviteCodes' })
                 }

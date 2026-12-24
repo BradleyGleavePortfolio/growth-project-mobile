@@ -23,10 +23,9 @@ export const lastShareWord = (coachId: string | null | undefined) => (coachId ? 
 /**
  * Reads the coach's link when the page opens and each time it comes back to the front, so it is right directly after Get
  * paid. A failed first read is `open`; a later one that fails, on this page or the next, keeps the last answer, and a page
- * opened by a coach who was stopped begins so. Nothing goes from one coach to another. A page the coach pulls down calls
- * `again`; a part of such a page is given the count of its `pulls`.
+ * opened by a coach who was stopped begins so. Nothing goes from one coach to another.
  */
-export function useShareStop(navigation: object | undefined, pulls = 0) {
+export function useShareStop(navigation: object | undefined) {
   const coach = useCurrentUser()?.id; // known a moment after the page opens: that is no other coach
   const [who, setWho] = useState({ coach, turn: 0 });
   if (coach !== who.coach) setWho({ coach, turn: who.coach ? who.turn + 1 : who.turn });
@@ -52,9 +51,8 @@ export function useShareStop(navigation: object | undefined, pulls = 0) {
       setAnswer((last) => (last?.turn === turn && last.link ? last : { turn, link: null, failure }));
     }
   }, [turn]);
-  const again = useCallback(() => { if (!signedOut) void read(); }, [read, signedOut]);
-  useEffect(() => { again(); }, [again, pulls]);
-  useComeBack(navigation, again, { foreground: true });
+  useEffect(() => { if (!signedOut) void read(); }, [read, signedOut]);
+  useComeBack(navigation, () => { if (!signedOut) void read(); }, { foreground: true });
 
   const mine = answer?.turn === turn ? answer : null;
   useEffect(() => { if (coach && mine?.link) keepWord(coach, mine.link); }, [coach, mine]); // the answer was there before the coach was known
@@ -62,5 +60,5 @@ export function useShareStop(navigation: object | undefined, pulls = 0) {
   const state: ShareState = stopped ? 'stop' : mine ? 'open' : 'checking';
   /** Asks again from the start, for a page that shows the failure. */
   const retry = useCallback(() => { setAnswer(null); void read(); }, [read]);
-  return { state, link: mine?.link ?? null, failure: mine?.failure ?? null, again, retry };
+  return { state, link: mine?.link ?? null, failure: mine?.failure ?? null, retry };
 }
