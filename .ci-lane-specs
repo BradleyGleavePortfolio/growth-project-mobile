@@ -1,0 +1,8 @@
+src/utils/log/__tests__/quickLog.test.ts
+src/screens/client/__tests__/LogScreen.foodPagesWeekOne.test.tsx
+src/screens/client/__tests__/LogScreen.foodEditStyleC.test.tsx
+src/components/log/__tests__/PortionSheet.rulerTouch.test.tsx
+src/hooks/__tests__/useFoodBrowse.keptCopy.offm.test.ts
+src/components/log/__tests__/LogScreen.planSwaps.test.tsx
+src/screens/client/__tests__/LogScreen.attack.ls1184.test.tsx
+src/components/log/__tests__/AddSheet.phone.ls1184.test.tsx

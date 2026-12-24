@@ -15,7 +15,7 @@ const tidy = (n: number) => Math.round(n * 1000) / 1000;
 export const rulerStep = (unit: string) => STEPS[unit] ?? 1;
 /** The ruler ends after 500 steps, or at `most` (the largest amount the box has held) where that is more. */
 const clamp = (n: number, step: number, most = 0) => Math.min(Math.max(step * MAX_STEPS, most), Math.max(step, tidy(n)));
-const snap = (n: number, step: number, most: number) => clamp(Math.round(n / step) * step, step, most);
+const snap = (n: number, step: number, _most: number) => clamp(Math.round(n / step) * step, step);
 /** The next ruler mark above or below a value (a typed 137 g goes to 140 or 130). */
 export const stepUp = (n: number, step: number, most = 0) => clamp(Math.floor(tidy(n / step)) * step + step, step, most);
 export const stepDown = (n: number, step: number, most = 0) => clamp(Math.ceil(tidy(n / step)) * step - step, step, most);

@@ -299,7 +299,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     resetManualFields();
     setModalVisible(true);
     // One parallel fetch fills Recent, Frequent and the repeat-meal card.
-    if (await loadBrowseFoods()) opened.wants = true;
+    if (await loadBrowseFoods()) sheet.current.wants = true;
     keyboardIfWanted();
   }, [loadBrowseFoods]);
 

@@ -92,7 +92,7 @@ function withSource(item: RawFoodItem): Pick<SearchResult, 'from_open_food_facts
 
 // FOOD-PAGES-WEEK-ONE-M: only a count that can be logged; anything else is left out.
 function withTypedServings({ typed_servings: count }: RawFoodItem): Pick<SearchResult, 'typed_servings'> {
-  return typeof count === 'number' && Number.isFinite(count) && count > 0 ? { typed_servings: count } : {};
+  return typeof count === 'number' && Number.isFinite(count) ? { typed_servings: count } : {};
 }
 
 export const mapFoodItem = (item: RawFoodItem): SearchResult => {

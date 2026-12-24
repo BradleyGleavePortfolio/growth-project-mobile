@@ -195,8 +195,6 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
       setBrowseUnavailable(true);
       await fillFromKeptCopy().catch(() => undefined);
       return false;
-    } finally {
-      setBrowseLoading(false);
     }
   }, [currentUserId, selectedDate, fillFromKeptCopy]);
 
