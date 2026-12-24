@@ -220,6 +220,19 @@ describe('userCache — mutation generation fences', () => {
 });
 
 describe('userCache — logout and account switch isolation', () => {
+  it('CLIENT-DAY-M: an answer about one person is not written over another, nor when nobody is signed in', async () => {
+    const uc = freshModule();
+    await uc.setUserCache(userB);
+    await uc.patchUserCache({ coach_id: 'coach-1' }, userA.id);
+    expect(await freshModule().readUserCache()).toEqual(userB);
+    await uc.clearUserCache();
+    await uc.patchUserCache({ coach_id: 'coach-1' }, userA.id);
+    expect(await freshModule().readUserCache()).toBeNull();
+    await uc.setUserCache(userA);
+    await uc.patchUserCache({ coach_id: 'coach-1' }, userA.id);
+    expect(uc.readUserCacheSync()).toEqual({ ...userA, coach_id: 'coach-1' });
+  });
+
   it('clearUserCache empties the mirror synchronously and removes namespaced + legacy keys', async () => {
     await AsyncStorage.setItem(LEGACY_KEY, JSON.stringify(userA));
     const uc = freshModule();

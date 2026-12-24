@@ -5,8 +5,8 @@
  * .ctile :43, .ctile.ring :44, .cnm :45, .crel :46, .cmeta :47-48, the chevron #B8CCBF 20 pt.
  *
  * The name is the one the phone read ("Coach" until it has, with a blank tile: no letter from "Coach"). The time line
- * is her coach's thread's, in DmRow's words (dmActivity); it is left out when the phone cannot know it. The whole card
- * is one button: it says who (as the row always has) and, as its spoken value, "your coach".
+ * is that of the one chat with the coach, in DmRow's words (dmActivity); it is left out when the phone cannot know it.
+ * The whole card is one button: it says who (as the row always has) and, as its spoken value, "your coach".
  */
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
@@ -20,8 +20,8 @@ export interface DmCoachCardProps {
   name: string;
   /** The name's first character for the tile; null draws the tile blank. */
   letter: string | null;
-  /** Her coach's thread's last message: a time, null when the read shows there is no message yet, undefined when the
-   * phone cannot tell (the read has not answered, or its one page is full without her coach's thread). */
+  /** The last message with her coach: a time, null when the read shows there is no message yet, undefined when the
+   * phone cannot tell (the read has not answered, or the chat is closed). */
   lastMessageAt?: string | null;
   onPress: () => void;
   testID?: string;

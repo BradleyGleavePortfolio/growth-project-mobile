@@ -43,7 +43,7 @@ jest.mock('../../../services/api', () => ({
 }));
 const mockAccept = jest.fn(async (_v: string) => true);
 jest.mock('../../../api/coachSharingApi', () => ({ acceptFirstSignInSharing: (v: string) => mockAccept(v) }));
-jest.mock('../../../lib/userCache', () => ({ patchUserCache: (p: unknown) => mockPatch(p) }));
+jest.mock('../../../lib/userCache', () => ({ readUserCacheSync: () => null, patchUserCache: (p: unknown) => mockPatch(p) }));
 
 const PAID: JoinOutcome = {
   status: 'checkout_required',
