@@ -276,7 +276,7 @@ export function useChatDraft(thread: string | null, initialText?: string): [stri
     };
     own.current = hear;
     boxes.add(hear);
-    return () => { boxes.delete(hear); own.current = undefined; };
+    return () => { boxes.delete(hear); };
   }, [scope]);
 
   // The device copy is the truth for a known chat, so a send that settles after the chat closed (or changed in place)

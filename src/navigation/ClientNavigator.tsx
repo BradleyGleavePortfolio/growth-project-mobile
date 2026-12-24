@@ -507,7 +507,7 @@ function CalendarStackNavigator() {
       <CalendarStackNav.Screen name="CalendarSession" component={ProtectedCalendarSessionScreen} />
       {/* These three draw their own bar. */}
       <CalendarStackNav.Screen name="WorkoutAssignmentDetail" component={ProtectedWorkoutAssignmentDetailScreen} options={{ headerShown: false }} />
-      <CalendarStackNav.Screen name="Messages" component={MessagesScreen} options={{ headerShown: false }} />
+      <CalendarStackNav.Screen name="Messages" component={MessagesScreen} />
       <CalendarStackNav.Screen name="ContactView" component={ContactView} options={{ headerShown: false }} />
     </CalendarStackNav.Navigator>
   );
@@ -523,7 +523,6 @@ function HomeStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
         headerShown: false,
         // The word an iPhone writes beside the Back arrow is the title of the page below, and without one that route's own
         // name. In every stack the first page has its tab's name and any other page none: the phone then writes "Back".
-        title: '',
         contentStyle: { backgroundColor: colors.bone },
       }}
     >
@@ -560,7 +559,7 @@ function HomeStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       {/* BACK-TO-ORIGIN-M: so are today's workout, Weight, Fasting and Roman, with the pages they open. */}
       <HomeStackNav.Screen name="WorkoutAssignmentDetail" component={ProtectedWorkoutAssignmentDetailScreen} />
       <HomeStackNav.Group screenLayout={inTwoTabs}>
-        <HomeStackNav.Screen name="Progress" options={backOnlyHeader('', featureFlags.clientProgressV2)}>{progressPage(onDay1Saved)}</HomeStackNav.Screen>
+        <HomeStackNav.Screen name="Progress" options={backOnlyHeader('', featureFlags.clientProgressV2)}>{progressPage(undefined)}</HomeStackNav.Screen>
         <HomeStackNav.Screen name="Timeline" component={TimelineRoute} options={backOnlyHeader()} />
         <HomeStackNav.Screen name="Report" component={ReportScreen} />
         {featureFlags.shareSheetV2 ? null : <HomeStackNav.Screen name="ShareCard" component={ShareCardScreen} />}

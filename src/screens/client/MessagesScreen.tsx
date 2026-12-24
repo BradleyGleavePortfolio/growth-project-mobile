@@ -164,7 +164,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const flatListRef = useRef<FlatList<Message>>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const me = useRef({ onScreen: false }).current;
-  useEffect(() => () => { openChats = openChats.filter((chat) => chat !== me); }, [me]);
+  
 
   // iMessage-grade action state.
   const [actionTarget, setActionTarget] = useState<Message | null>(null);
@@ -491,7 +491,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
       const created = normalizeMessage(ev.row, uid);
       setMessages((prev) => {
         const next = mergeById(prev, [created]);
-        if (uid && answers) keepForNextStart(uid, next);
+        if (uid) keepForNextStart(uid, next);
         return next;
       }); // its row was on the page already: the reader stays
     } else if (ev.error.code === 'NO_COACH_ASSIGNED') setNoCoach(true);

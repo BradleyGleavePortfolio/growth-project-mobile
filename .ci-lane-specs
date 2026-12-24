@@ -1,0 +1,16 @@
+src/navigation/__tests__/backToOrigin.test.tsx
+src/navigation/__tests__/homeWorkoutEntry130.test.tsx
+src/navigation/__tests__/loggerSaveForLater.nav.test.tsx
+src/__tests__/twoOpenChats.test.tsx
+src/lib/__tests__/chatDrafts.test.tsx
+src/screens/roman/__tests__/RomanQuoteKeyReopen.test.tsx
+src/screens/roman/__tests__/RomanSendOnce.test.tsx
+src/screens/roman/__tests__/RomanKeptText841.test.tsx
+src/__tests__/workoutSummaryC5.screen.test.tsx
+src/__tests__/fix974r1Summary.screen.test.tsx
+src/__tests__/workoutSync124.screen.test.tsx
+src/screens/client/__tests__/CommunityWinsScreen.test.tsx
+src/screens/client/__tests__/StyleLogging.r3.flow.test.tsx
+src/navigation/__tests__/ls1193Home.test.tsx
+src/__tests__/ls1193Chats.test.tsx
+src/screens/client/__tests__/ls1193Wins.test.tsx

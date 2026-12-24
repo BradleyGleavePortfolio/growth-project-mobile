@@ -14,7 +14,7 @@ export default function PageInTwoTabs({ route, children }: { route: { key: strin
   const known = useRef(inFront.get(route.name));
   useFocusEffect(useCallback(() => {
     const last = inFront.get(route.name);
-    if (last !== known.current && last !== route.key) setRound((n) => n + 1);
+    if (last !== route.key) setRound((n) => n + 1);
     known.current = route.key;
     inFront.set(route.name, route.key);
   }, [route.key, route.name]));

@@ -1028,7 +1028,7 @@ export default function ActiveWorkoutScreen() {
               triggerSync().catch(() => undefined);
               if (userId) await clearActiveWorkoutSession(userId);
               setSaving(false);
-              toTrain();
+              navigation.goBack();
               return;
             }
             queued = true;
@@ -1460,7 +1460,7 @@ export default function ActiveWorkoutScreen() {
           setNotSent(false);
           setSentByPhone(true);
           HapticService.success();
-          navigation.dispatch(StackActions.popTo('WorkoutMain')); // as toTrain
+          navigation.goBack();
         } catch (error) {
           logger.warn('workout.summary.sent-by-phone', { error: normalizeError(error) });
         }
@@ -1572,7 +1572,7 @@ export default function ActiveWorkoutScreen() {
           // Not sent: leaving goes where main's "Saved on this phone" went; else back to the logger.
           onBack: () => {
             if (summaryBusy) return; // LO-974R1 C3: not while Send is saving.
-            if (notSent) toTrain();
+            if (notSent) navigation.goBack();
             else setSummaryOpen(false);
           },
         }}
