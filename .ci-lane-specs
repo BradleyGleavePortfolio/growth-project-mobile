@@ -1,0 +1,14 @@
+src/screens/coach/__tests__/lsRestAttack.test.tsx
+src/screens/coach/__tests__/lsRestLayout.test.tsx
+src/screens/coach/client-plan/__tests__/lsRestDay.test.tsx
+src/screens/coach/client-plan/__tests__/lsRestDayLayout.test.tsx
+src/screens/coach/client-plan/__tests__/lsBreakAlook.test.tsx
+src/screens/coach/__tests__/lsBreakAany.test.tsx
+src/screens/coach/client-plan/__tests__/lsBreakBlook.test.tsx
+src/screens/coach/__tests__/lsBreakCany.test.tsx
+src/screens/coach/__tests__/lsBreakDstyle.test.tsx
+src/screens/coach/client-plan/__tests__/lsBreakElook.test.tsx
+src/screens/coach/client-plan/__tests__/lsBreakFlook.test.tsx
+src/screens/coach/__tests__/lsBreakFany.test.tsx
+src/screens/coach/__tests__/lsBreakGany.test.tsx
+src/screens/coach/client-plan/__tests__/lsBreakGlook.test.tsx
