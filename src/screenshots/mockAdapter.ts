@@ -28,22 +28,20 @@ import {
   DEMO_DAILY_TOTAL_ML,
   DEMO_EXERCISES,
   DEMO_FASTING_HISTORY,
-  DEMO_FOOD_LOGS,
   DEMO_HABITS,
   DEMO_MEAL_PLAN_TODAY,
-  DEMO_MESSAGES,
   DEMO_MESSAGES_INBOX,
   DEMO_MESSAGES_PINS,
   DEMO_RECIPES,
   DEMO_USER,
   DEMO_WEARABLE_CONNECTIONS,
   DEMO_WEIGHT_HISTORY,
-  DEMO_WORKOUT_HISTORY,
   DEMO_ROMAN_SESSION,
   DEMO_ROMAN_MESSAGES,
   demoCoachDay,
   demoWearableSamples,
 } from './fixtures';
+import { answerRoman, findFoods, foodsOfTheDay, logFood, messagesOfTheThread, saveWorkout, sendMessage, workoutsSaved } from './doing';
 
 type Handler = (
   config: InternalAxiosRequestConfig,
@@ -76,9 +74,10 @@ const ROUTES: Route[] = [
   // and renders empty meal sections — that's what bit the v1 captures.
   { method: 'GET',  pattern: /^\/log\/daily/,
     handler: () => {
-      const totals = totalsFromLogs(DEMO_FOOD_LOGS);
+      const entries = foodsOfTheDay();
+      const totals = totalsFromLogs(entries);
       return {
-        entries: DEMO_FOOD_LOGS,
+        entries,
         total_calories: totals.calories,
         total_protein_g: totals.protein,
         total_carbs_g: totals.carbs,
@@ -96,16 +95,8 @@ const ROUTES: Route[] = [
 
   // Foods (search) ───────────────────────────────────────────────────────────
   { method: 'GET',  pattern: /^\/foods\/search/,
-    handler: () => ({
-      results: DEMO_RECIPES.map((r) => ({
-        id: r.id,
-        name: r.title,
-        calories: r.calories,
-        protein_g: r.protein,
-        carbs_g: r.carbs,
-        fat_g: r.fat,
-      })),
-    }) },
+    handler: (config) => ({ results: findFoods(config) }) },
+  { method: 'POST', pattern: /^\/log\/food$/,               handler: logFood },
 
   // Meal plan (today's day plan) ────────────────────────────────────────────
   { method: 'GET',  pattern: /^\/me\/meal-plan\/today/,     handler: () => DEMO_MEAL_PLAN_TODAY },
@@ -132,7 +123,8 @@ const ROUTES: Route[] = [
 
   // Workouts ─────────────────────────────────────────────────────────────────
   // The saved-workout list (Home and the live workout's "previous" sets); other /workouts reads stay empty.
-  { method: 'GET',  pattern: /^\/workouts$/,                handler: () => DEMO_WORKOUT_HISTORY },
+  { method: 'GET',  pattern: /^\/workouts$/,                handler: workoutsSaved },
+  { method: 'POST', pattern: /^\/workouts$/,                handler: saveWorkout },
   { method: 'GET',  pattern: /^\/workouts/,                 handler: () => [] },
   { method: 'GET',  pattern: /^\/routines$/,                handler: () => [] },
   // The live workout's catalog read by id (exerciseByIdQuery, for body weight).
@@ -226,7 +218,8 @@ const ROUTES: Route[] = [
   }) },
 
   // Messages / nudges / community ────────────────────────────────────────────
-  { method: 'GET',  pattern: /^\/messages(\?|$)/,           handler: () => DEMO_MESSAGES },
+  { method: 'GET',  pattern: /^\/messages(\?|$)/,           handler: messagesOfTheThread },
+  { method: 'POST', pattern: /^\/messages$/,                handler: sendMessage },
   { method: 'GET',  pattern: /^\/messages\/unread-count$/,  handler: () => ({ count: 0 }) },
   // Messaging v2 (server messaging_core_v2): the client's coach thread in the inbox, its pins, its review marker.
   { method: 'GET',  pattern: /^\/messages\/inbox$/,         handler: () => DEMO_MESSAGES_INBOX },
@@ -264,14 +257,14 @@ const ROUTES: Route[] = [
 ];
 
 function totalsFromLogs(
-  logs: typeof DEMO_FOOD_LOGS,
+  logs: ReturnType<typeof foodsOfTheDay>,
 ): { calories: number; protein: number; carbs: number; fat: number } {
   return logs.reduce(
     (acc, l) => ({
-      calories: acc.calories + (l.food_item.calories ?? 0),
-      protein: acc.protein + (l.food_item.protein_g ?? 0),
-      carbs: acc.carbs + (l.food_item.carbs_g ?? 0),
-      fat: acc.fat + (l.food_item.fat_g ?? 0),
+      calories: acc.calories + (l.food_item?.calories ?? 0) * l.quantity_multiplier,
+      protein: acc.protein + (l.food_item?.protein_g ?? 0) * l.quantity_multiplier,
+      carbs: acc.carbs + (l.food_item?.carbs_g ?? 0) * l.quantity_multiplier,
+      fat: acc.fat + (l.food_item?.fat_g ?? 0) * l.quantity_multiplier,
     }),
     { calories: 0, protein: 0, carbs: 0, fat: 0 },
   );
@@ -338,4 +331,5 @@ export function installAxiosMockAdapter(): void {
   // The exported `api` instance is the same instance every endpoint helper
   // wraps, so swapping the adapter once flips the entire surface to fixtures.
   (api.defaults as { adapter?: AxiosAdapter }).adapter = mockAdapter;
+  answerRoman();
 }

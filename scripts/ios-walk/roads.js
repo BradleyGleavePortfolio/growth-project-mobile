@@ -53,13 +53,21 @@ const CLIENT = [
     step('food-saved', 'Log', tap('quantity-log-food'), see('Banana, raw')),
   ] },
   { name: 'messages', open: '05-messages', steps: [
-    step('message-typed', 'Messages', see('Traveling Thursday'), press('Type a message...'),
+    step('message-typed', 'Messages', see('Traveling Thursday'), press('Message text'),
       type('Legs are sore after Monday, so I took it easy on the squats today. Can we swap the lunges for step ups this week?')),
     step('message-sent', 'Messages', press('Send message'), see('swap the lunges')),
   ] },
   { name: 'workout', open: '03-workout', steps: [
     step('workout-live', 'ActiveWorkout', see('Bench press')),
     step('workout-weight', 'ActiveWorkout', to('set-weight-0-2'), tap('set-weight-0-2'), { eraseText: 5 }, type('140')),
+    step('workout-set-ticked', 'ActiveWorkout', tap('set-done-0-2'), see('+30s')),
+    step('workout-all-sets', 'ActiveWorkout', ...['1-0', '1-1', '1-2'].flatMap((set) => [to(`set-done-${set}`), tap(`set-done-${set}`)])),
+    step('workout-finished', 'ActiveWorkout', press('Finish workout'), see('Send to')),
+    step('workout-sent', 'WorkoutMain', to('send-to-coach'), tap('send-to-coach')),
+  ] },
+  { name: 'roman', open: '02-roman', steps: [
+    step('roman-question', 'RomanChat', see('top of your food log'), press('Message Roman'), type('What is for dinner tonight?')),
+    step('roman-answer', 'RomanChat', press('Send message'), see('290 kcal for the evening')),
   ] },
 ];
 const COACH = [];
