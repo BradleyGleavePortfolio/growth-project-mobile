@@ -10,6 +10,8 @@
  * the ActiveWorkout session shape, then
  * navigates to ActiveWorkout. exercise_external_id is preserved so the
  * downstream write is not corrupted with empty ids.
+ *
+ * CLIENT-SEES-CHANGE-M: what the coach changed on the day reads here as on Train; each exercise of a superset has its own mark.
  */
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -32,13 +34,18 @@ import {
 import { useMyWorkoutAssignment } from '../../hooks/useWorkoutBuilder';
 import { useRefreshOnOpen } from '../../hooks/useRefreshOnOpen';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { useMyCoaches } from '../../hooks/useCalendar';
+import { useCoachlessClient } from '../../hooks/useCoachlessClient';
+import { getTodayString } from '../../utils/date';
 import { formatPlanType } from '../../utils/workout/formatPlanType';
 import { layout, radius, schemeCard, spacing, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import { prettifyExerciseName } from '../../utils/workout/buildActiveWorkout';
 import { noteForClient } from '../../utils/coach/exerciseNote';
+import { clientStartedLine, clientTakenOutLine, restWords } from '../../utils/workout/changeLine';
 import { countWord } from '../../utils/workout/exerciseUnit';
-import { blocksOf, TRAIN_COPY, type StartParams } from './train/TrainToday';
+import { CoachNoteCard } from './train/CoachNoteCard';
+import { blocksOf, coachFirstName, dayTitle, roundsOf, rowChange, TRAIN_COPY, type StartParams } from './train/TrainToday';
 import { firstTry, useWorkoutStart } from './train/useWorkoutStart';
 import { WorkoutBar, WorkoutMasthead, mast, sectionHead, useCoachItalic, workoutContent, wsc } from './workouts/workoutStyleC';
 
@@ -57,6 +64,8 @@ export default function WorkoutAssignmentDetailScreen() {
   const read = useMyWorkoutAssignment(assignmentId);
   const { data, isLoading, isError, refetch, dataUpdatedAt } = read;
   const userId = useCurrentUser()?.id;
+  const coachless = useCoachlessClient();
+  const coaches = useMyCoaches(!coachless && !!userId).data;
   useRefreshOnOpen(() => { void refetch({ cancelRefetch: false }); });
   const [pulled, setPulled] = useState(false);
   const onRefresh = useCallback(async () => {
@@ -98,7 +107,7 @@ export default function WorkoutAssignmentDetailScreen() {
   // K3FIX-SNAPSHOT: one prescription for the rows, names, header and Start (useWorkoutStart), as on Train. The names come
   // from the catalog (the plan stores only ids); Start waits for them, and a failed lookup keeps the prettified id.
   const shown = gone || !data ? null : data;
-  const { workout, plan, names: exerciseNames, loading: namesLoading, waiting, resume, start } = useWorkoutStart(shown, {
+  const { workout, plan, names: exerciseNames, nameOf: known, loading: namesLoading, waiting, resume, start } = useWorkoutStart(shown, {
     rows: shown ? [shown] : [], reading: firstTry(read), userId, open: openWorkout,
   });
   // C2_today and TrainDay draw one lettered block per contiguous superset.
@@ -113,7 +122,7 @@ export default function WorkoutAssignmentDetailScreen() {
 
   // WORKOUT-C-M: the green top with Back in every state; a workout that does not load is no dead end.
   const back = () => navigation.goBack();
-  const backAlone = useTourNeedsRoom();
+  const { pointsHere, backAlone } = useTourNeedsRoom();
 
   if (isLoading && !none.current) {
     return (
@@ -151,6 +160,13 @@ export default function WorkoutAssignmentDetailScreen() {
     );
   }
 
+  const { changes, changedSince } = plan;
+  const coach = (id: string) => (coachless ? null : coachFirstName(coaches, id));
+  const by = coach(changes.by);
+  // The day's note alone: a note on an exercise stands in its row. None while the exercises are not the newest (as on Train),
+  // nor while the tour points at the first exercise, which has to stay in view.
+  const note = coachless || changedSince || pointsHere ? undefined : workout.client_note?.trim();
+  const takenOut = clientTakenOutLine(changes.removed, by, known, plan.exercises.map((e) => e.exercise_external_id));
   const isCompleted = !!workout.completed_at;
   const actionLabel = resume ? 'Resume workout' : 'Start workout';
 
@@ -184,7 +200,7 @@ export default function WorkoutAssignmentDetailScreen() {
     >
       {backAlone ? null : (
         <WorkoutMasthead
-          eyebrow={formatPlanType(plan.type)}
+          eyebrow={[formatPlanType(plan.type), dayTitle(workout, getTodayString())].filter(Boolean).join(' · ')}
           title={plan.name}
           line={`${plan.durationMinutes ? `About ${plan.durationMinutes} min · ` : ''}${plan.exercises.length} exercise${plan.exercises.length === 1 ? '' : 's'}`}
         >
@@ -199,14 +215,18 @@ export default function WorkoutAssignmentDetailScreen() {
         </WorkoutMasthead>
       )}
 
+      {changedSince ? (
+        <Text style={[typography.bodySmall, styles.above, { color: sc.textPrimary }]} testID="assignment-changed-since">{clientStartedLine(by)}</Text>
+      ) : null}
+      {note ? <View style={styles.above}><CoachNoteCard note={note} author={coach(changes.noteBy)} /></View> : null}
       <View>
         <Overline style={[sectionHead(sc), styles.listOverline]}>Exercises</Overline>
         {blocks.map((block, i) => {
           const superset = block.rows.length > 1;
           return (
           // TOUR-133: the tour's first-exercise beat spotlights block A. It is measured once, when it is new, so it is new
-          // when the title over it goes or comes back.
-          <TutorialTarget key={`${block.letter}${backAlone}`} id={i === 0 ? 'first-exercise' : undefined}>
+          // when what stands over it goes or comes back: the title, the day's note.
+          <TutorialTarget key={`${block.letter}${backAlone}${pointsHere}`} id={i === 0 ? 'first-exercise' : undefined}>
           <View testID={`assignment-block-${block.letter}`} style={[styles.exerciseRow, { borderBottomColor: sc.border }]}>
             {/* The block letter in the moss chip; decorative for screen readers, as the numeral was. */}
             <View style={[styles.letter, { borderColor: sc.data.moss }]}>
@@ -221,12 +241,13 @@ export default function WorkoutAssignmentDetailScreen() {
                     {block.rows.map((ex) => nameFor(ex.exercise_external_id)).join(' + ')}
                   </Text>
                   <Text style={[typography.bodySmall, styles.tabular, { color: sc.textMuted }]}>
-                    {TRAIN_COPY.superset} · {TRAIN_COPY.rounds(Math.max(...block.rows.map((ex) => ex.sets)))}
+                    {TRAIN_COPY.superset} · {TRAIN_COPY.rounds(roundsOf(block.rows))}
                   </Text>
                 </View>
               ) : null}
               {block.rows.map((ex, rowIndex) => {
-                const changed = plan.adjustedOrders.has(ex.order);
+                const changed = rowChange(ex, changes, by, known);
+                const restChanged = changes.marks.get(ex.order)?.was?.rest_seconds !== undefined;
                 return (
                   <View key={`${ex.order}-${rowIndex}`} testID={`assignment-row-${ex.order}`}
                     style={[styles.prescription,
@@ -238,14 +259,15 @@ export default function WorkoutAssignmentDetailScreen() {
                     <Text style={[typography.bodySmall, styles.tabular, { color: sc.textMuted }]}>
                       {ex.sets} sets × {ex.reps_or_duration_seconds} {countWord(ex)}
                       {ex.weight_lbs ? ` · ${ex.weight_lbs} lb` : ''}
-                      {ex.rest_seconds ? ` · ${ex.rest_seconds}s rest` : ''}
+                      {ex.rest_seconds || restChanged ? ` · ${restWords(ex.rest_seconds)}` : ''}
                     </Text>
                     {changed ? (
                       <Text
-                        style={[typography.bodySmall, styles.mark, { color: sc.accentText }]}
+                        style={[typography.bodySmall, styles.mark, !changed.shown.includes('-') && styles.tabular, { color: sc.accentText }]}
+                        accessibilityLabel={changed.spoken}
                         testID={`assignment-adjusted-${ex.order}`}
                       >
-                        Updated by your coach
+                        {changed.shown}
                       </Text>
                     ) : null}
                     {noteForClient(ex.notes) ? (
@@ -261,6 +283,9 @@ export default function WorkoutAssignmentDetailScreen() {
           </TutorialTarget>
           );
         })}
+        {takenOut ? (
+          <Text style={[typography.bodySmall, styles.out, { color: sc.textPrimary }]} testID="assignment-taken-out">{takenOut}</Text>
+        ) : null}
       </View>
     </Screen>
   );
@@ -271,11 +296,11 @@ export default function WorkoutAssignmentDetailScreen() {
  * no room for it, so the top is Back alone while that step is on. From the step before: the tour measures the exercise
  * once, when the page opens.
  */
-function useTourNeedsRoom(): boolean {
+function useTourNeedsRoom(): { pointsHere: boolean; backAlone: boolean } {
   const { height, fontScale } = useWindowDimensions();
   const pointsHere = useTutorialStore((s) => featureFlags.clientTutorial && s.tutorial.status === 'active'
     && ['plan-card', 'first-exercise'].includes(currentGate(s.tutorial)?.target ?? ''));
-  return pointsHere && height < 700 * fontScale;
+  return { pointsHere, backAlone: pointsHere && height < 700 * fontScale };
 }
 
 const styles = StyleSheet.create({
@@ -321,4 +346,8 @@ const styles = StyleSheet.create({
   // The coach's mark and words as TrainDay draws them (TrainToday.tsx:322, :281, :313).
   mark: { fontFamily: 'Inter_600SemiBold' },
   note: { marginTop: spacing.xs },
+  // Under the green top, whose round foot stands 8 pt over it.
+  above: { marginTop: spacing.lg },
+  // The last row's rule stands over it.
+  out: { paddingVertical: 14 },
 });

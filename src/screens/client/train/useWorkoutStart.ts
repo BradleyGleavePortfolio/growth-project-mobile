@@ -51,13 +51,20 @@ export function useWorkoutStart(featured: TrainWorkout | null, { rows, reading =
   const plan = useMemo(() => {
     if (!workout) return null;
     const now = assignmentPrescription(workout);
-    return (saved && startedPlan(saved, now)) || { ...now, names: null };
+    return (saved && startedPlan(saved, now)) || { ...now, names: null, changedSince: false };
   }, [workout, saved]);
   const ids = useMemo(() => (plan && !plan.names ? plan.exercises.map((e) => e.exercise_external_id) : []), [plan]);
   // Start waits for the names: the session copies them at Start. A workout under way has its own.
   const lookup = useExerciseNames(ids);
   const names = plan?.names ?? lookup.names;
   const loading = lookup.loading;
+  // The names a change speaks of (CLIENT-SEES-CHANGE-M): what was swapped or taken out, and the rows, to tell two ids of one
+  // exercise apart. Start never waits for these, and a name that is not known stays unknown: never a stand-in.
+  const told = useMemo(() => {
+    const old = plan ? [...[...plan.changes.marks.values()].flatMap((m) => m.was?.exercise_external_id ?? []), ...plan.changes.removed] : [];
+    return plan && old.length ? [...old, ...plan.exercises.map((e) => e.exercise_external_id)] : [];
+  }, [plan]);
+  const known = useExerciseNames(told).names;
   const resume = !!saved && !!workout && isInProgress(saved, [workout]);
 
   const openNow = (logDay?: string) => {
@@ -109,5 +116,5 @@ export function useWorkoutStart(featured: TrainWorkout | null, { rows, reading =
   }, [userId, setHeld, me]));
 
   /** `off`: another start button of this page waits. */
-  return { workout, plan, names, loading, waiting, off: holding !== null && !waiting, resume, start };
+  return { workout, plan, names, nameOf: (id: string) => known[id], loading, waiting, off: holding !== null && !waiting, resume, start };
 }

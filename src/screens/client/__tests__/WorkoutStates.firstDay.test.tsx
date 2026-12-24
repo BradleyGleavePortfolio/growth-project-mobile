@@ -413,6 +413,6 @@ describe('WORKOUT-STATES-M: guards on the three product files', () => {
   it('12. the first card is the scheme\'s cream card, and the note card\'s pinned line is unchanged', () => {
     const src = read('train/TrainToday.tsx');
     expect(src).toContain('[s.card, schemeCard]} testID="train-first-card"');
-    expect(src).toContain('[s.card, schemeCard]} testID="train-coach-note"');
+    expect(read('train/CoachNoteCard.tsx')).toContain('[s.card, schemeCard]} testID="train-coach-note"');
   });
 });

@@ -162,6 +162,7 @@ import UnreadBadge from '../components/community/UnreadBadge';
 // the entitlement gate runs before the screen body. Server-side
 // ClientEntitlementGuard remains canonical (Rule 20).
 import { withProtectedScreen } from '../entitlements/withProtectedScreen';
+import { backBarLayout } from '../components/EdgeMasthead';
 import { withCommunityTerms } from '../components/community/CommunityTermsGate';
 // Launch — Roman-led client tutorial (C09). The host is a pass-through
 // unless featureFlags.clientTutorial is on.
@@ -493,6 +494,7 @@ const inTwoTabs = (page: React.ComponentProps<typeof PageInTwoTabs>) => <PageInT
 function CalendarStackNavigator() {
   return (
     <CalendarStackNav.Navigator
+      screenLayout={backBarLayout}
       screenOptions={{
         headerShown: true,
         title: '',

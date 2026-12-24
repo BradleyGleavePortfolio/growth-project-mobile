@@ -25,6 +25,7 @@ jest.mock('../../../api/schedulingApi', () => {
       deleteAvailabilityOverride: jest.fn(),
       getOpenSlots: jest.fn(),
       listMySessions: jest.fn(),
+      getCoachCalendar: () => Promise.reject(Object.assign(new Error('404'), { response: { status: 404 } })), // no week on this server: the lists
       approveSession: jest.fn(),
       declineSession: jest.fn(),
       attachManualVideoLink: jest.fn(),
