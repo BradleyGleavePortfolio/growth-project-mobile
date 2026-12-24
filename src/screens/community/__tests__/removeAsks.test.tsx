@@ -73,7 +73,7 @@ describe.each(PAGES)('$page', ({ Page, menu, sheet, remove, dismiss, question })
     const late = phone.word!;
     if (/another/.test(what)) { phone.up = { props: { visible: true, testID: 'another window' } }; await say(late); }
     phone.up = null;
-    await openMenu(view, 'b'); await say(late);
+    await openMenu(view, 'b'); await say(late); await say(() => phone.up!.props.onDismiss!()); // an iPhone may hand the first one's word to the second
     expect(seen()).toBe(sheet);
     await tap(view, remove); await say(phone.word!);
     asks(view, 'Ben');

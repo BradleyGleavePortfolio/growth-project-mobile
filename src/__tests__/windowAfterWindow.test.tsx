@@ -57,7 +57,7 @@ describe('the page that says a plan is needed', () => {
   it('an iPhone, with no other window: it comes by itself, a finger in the first second changes nothing, and Not now leaves the page free', async () => {
     const view = await open(<Text>Page</Text>);
     await refuse(); const first = phone.up;
-    await later(400); await touch(view);
+    await later(400); await touch(view); await later(600);
     expect([seen(), phone.up === first]).toEqual(['the page asked for', true]);
     await fireEvent.press(view.getByTestId('paywall-close')); await later(600);
     expect([seen(), view.queryByTestId('window-ask-again')]).toEqual(['nothing', null]);
