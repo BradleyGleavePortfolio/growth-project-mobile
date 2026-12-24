@@ -39,7 +39,7 @@ const PERM_W1 =
   'I agree to the Terms of Service, Privacy Policy, Consumer Health Data Privacy Policy, community guidelines and training waiver. TGP Fitness and my coach may collect and use what I share, including health data I connect, to coach me. Photos I post in Community are checked for safety by OpenAI. TGP Fitness may send me plan renewal offers, which I can turn off in Settings.';
 const PERM_W2 = "Nothing is sent until you continue. Roman's AI is a separate choice the first time you open Roman.";
 const PERM_W3 =
-  "Roman's AI runs on Anthropic, an outside AI company. Allow it to use your information to answer you? You can turn it off at any time in Settings > Privacy.";
+  "Roman's AI runs on Anthropic, an outside AI company. Allow it to use your information to answer you? You can turn it off at any time in Settings > Roman and AI.";
 const PERM_W4 =
   'I agree to the Terms of Service and Privacy Policy, and TGP Fitness may send me service and plan notices. Photos I post in Community are checked for safety by OpenAI.';
 

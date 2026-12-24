@@ -168,7 +168,7 @@ describe('aiRefusalCopy (owner copy rules)', () => {
     expect(copy.title).toBe('AI help is off for this client');
     expect(copy.body).toContain('AI drafts are off for this client because AI help is not on for their account');
     expect(copy.body).toContain('You still see their data and can coach them as usual');
-    expect(copy.body).toContain('Settings > Privacy');
+    expect(copy.body).toContain('under Settings > Roman and AI, then');
     expect(aiRefusalCopy({ kind: 'consent_required' }, 'coach', 'insight').body).toContain('AI insights are off');
     expect(aiRefusalCopy({ kind: 'consent_required' }, 'coach', 'roman').body).toContain('Roman is off');
   });

@@ -3,7 +3,7 @@
  * consent) opened from an `ai_consent_required` refusal on a client AI
  * surface (Roman, AI Guide, AI wearable insights).
  *
- * It is the same choice as Settings > Privacy > Roman and AI, over the same
+ * It is the same choice as Settings > Roman and AI, over the same
  * consent ledger routes (backend R2a #622, `src/api/aiConsentApi.ts`):
  *   GET  /me/ai-consent        current state + the server's own copy
  *   POST /me/ai-consent/roman  { version, copy_sha256, platform } (idempotent)
@@ -131,17 +131,17 @@ export const AI_CONSENT_SHEET_COPY = {
   title: 'Allow AI help',
   beforeAnswerTitle: 'Before Roman answers',
   /**
-   * STORE-E4 (owner #184-E5 / #184-E6 op 1, PERM-W3, copied exactly): the first line of "Before Roman
+   * STORE-E4 (owner #184-E5 / #184-E6 op 1, PERM-W3; its last words name the row as Settings has it, SMALL-TRUTHS-M): the first line of "Before Roman
    * answers". Shown above the server's paragraph and box label; the ledger's sha256 covers only those
    * (status.copy), so no client-ai version changes.
    */
   beforeAnswerLead:
-    "Roman's AI runs on Anthropic, an outside AI company. Allow it to use your information to answer you? You can turn it off at any time in Settings > Privacy.",
+    "Roman's AI runs on Anthropic, an outside AI company. Allow it to use your information to answer you? You can turn it off at any time in Settings > Roman and AI.",
   allowAndContinue: 'Allow and continue',
   privacyPolicy: 'Privacy Policy',
   coachNote:
     'Your coach still sees your training information as usual. This choice only decides whether Roman and your coach’s AI tools can use it.',
-  changeLater: 'You can change this later in Settings > Privacy.',
+  changeLater: 'You can change this later in Settings > Roman and AI.',
   allow: 'Allow AI help',
   notNow: 'Not now',
   alreadyOn: 'AI help is already on for your account. Try your request again.',
@@ -154,7 +154,7 @@ export const AI_CONSENT_SHEET_COPY = {
   saveFailed:
     'Your choice was not saved, so AI help is still off. Try again, or contact support and share the reference below.',
   unconfirmed:
-    'Your choice could not be confirmed, so it may or may not be saved. Try again to check, or see Settings > Privacy.',
+    'Your choice could not be confirmed, so it may or may not be saved. Try again to check, or see Settings > Roman and AI.',
   checking: 'Checking whether your choice was saved',
   reconsent: 'The AI help wording changed, so it needs your OK again.',
   notSent:
@@ -399,7 +399,7 @@ export default function AiConsentSheet({
               {coachless ? null : (
                 <Text style={styles.note} testID={`${testID}-coach-note`}>{AI_CONSENT_SHEET_COPY.coachNote}</Text>
               )}
-              {/* SHEET-1 (owner 185-W4): Before Roman answers drops it; its lead already names Settings > Privacy. */}
+              {/* SHEET-1 (owner 185-W4): Before Roman answers drops it; its lead already names Settings > Roman and AI. */}
               {beforeAnswer ? null : <Text style={styles.note}>{AI_CONSENT_SHEET_COPY.changeLater}</Text>}
             </ScrollView>
             <View style={beforeAnswer ? styles.pair : null} testID={`${testID}-actions`}>

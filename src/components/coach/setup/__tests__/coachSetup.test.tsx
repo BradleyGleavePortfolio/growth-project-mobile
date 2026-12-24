@@ -268,13 +268,13 @@ describe("connectCopy", () => {
         state: "restricted",
         requirements: {
           currently_due: ["external_account"],
-          current_deadline: "2026-10-20T12:00:00.000Z",
+          current_deadline: "2099-10-20T12:00:00.000Z",
         },
       }),
     );
     expect(copy.action).toBe("Update details with Stripe");
     expect(copy.due).toEqual(["Bank account for payouts"]);
-    expect(copy.body).toMatch(/2026/);
+    expect(copy.body).toMatch(/2099/);
   });
 
   it("has no exclamation marks in any state", () => {

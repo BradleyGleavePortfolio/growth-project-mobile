@@ -28,9 +28,7 @@ export const RING_COPY = {
   today: 'Today', // HB-S-223
   tap: 'Tap a habit when it is done.', // HB-S-033
   addHabit: 'Add habit', // HB-S-002
-  askCoach: (coach: string) => `Ask ${coach} for habits`, // HB-S-071
-  fromCoach: (coach: string) => `Habits from ${coach}`, // HB-S-014
-  coachCanAdd: (coach: string) => `${coach} can add habits for you, and you can add your own.`, // HB-S-029
+  askCoach: (coach: string) => `Ask ${coach} about habits`, // SMALL-TRUTHS-M
   noHabitsYet: 'No habits yet', // HB-S-142 + HB-S-250
   failed: 'Habits did not load. Check your connection, then try again.', // HB-S-013
   tryAgain: 'Try again', // HB-S-039

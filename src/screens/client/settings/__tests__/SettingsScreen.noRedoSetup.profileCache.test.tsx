@@ -87,8 +87,7 @@ it('t7: client Settings shows no "Redo profile setup", and every other row keeps
   // The Account section as the base draws it, without the Redo row's two lines.
   expect(sectionText(view, 'account')).toEqual([
     'Account', 'Name', 'Alex', 'Email', 'alex.mail.test', 'Add a coach code', 'Connect this account to a coach.',
-    'Change password', 'Appearance', 'Light', 'System', 'Light appearance is used for both options.',
-    'Haptics enabled', 'Biometric unlock', 'Require Face ID, Touch ID, or your passcode when reopening the app.',
+    'Change password', 'Haptics enabled', 'Biometric unlock', 'Require Face ID, Touch ID, or your passcode when reopening the app.',
     'Delete account', 'Sign out',
   ]);
   // Sections below Account are unchanged.

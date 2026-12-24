@@ -95,7 +95,7 @@ describe('AiRefusalNotice — client consent_required', () => {
     await waitFor(() => r.getByTestId('first-roman-fallback-consent-sheet-paragraph'));
     expect(api.grantRoman).not.toHaveBeenCalled();
     expect(r.getByText(AI_CONSENT_SHEET_COPY.beforeAnswerLead)).toBeTruthy();
-    // SHEET-1 (owner 185-W4): the lead already names Settings > Privacy, so the closing line is gone here.
+    // SHEET-1 (owner 185-W4): the lead already names Settings > Roman and AI, so the closing line is gone here.
     expect(r.queryByText(AI_CONSENT_SHEET_COPY.changeLater)).toBeNull();
   });
 
