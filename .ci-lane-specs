@@ -1,0 +1,2 @@
+src/__tests__/signedInStaysIn.test.tsx
+src/screens/auth/__tests__/RoleSelectionWheelEnds.test.tsx
