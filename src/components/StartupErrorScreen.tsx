@@ -1,15 +1,13 @@
 /**
  * START-HANG-134 (B35, B37): the calm startup states, prototype 44 (ST-ERROR).
- * StartupErrorScreen: Roman's line, no red, no error haptic, one forest
- * "Try again" (shared Screen + PrimaryButton + Headline).
+ * StartupErrorScreen: Roman's line, no red, no error haptic, one "Try again"
+ * on the calm forest page of the app's edges (ForestEdgePage, EDGES-C-M).
  * StartupPending: the loading view; after STARTUP_CEILING_MS it becomes
  * StartupErrorScreen. A startup that finishes meanwhile opens the app.
  */
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Screen } from '../ui/layout/Screen';
-import { PrimaryButton } from '../ui/buttons/PrimaryButton';
-import { Headline } from '../ui/text/Headline';
+import { EdgeSeal, ForestEdgePage } from './ForestEdgePage';
 import RomanAvatar from './roman/RomanAvatar';
 import { useTheme } from '../theme/ThemeProvider';
 import { STARTUP_CEILING_MS } from '../lib/startupTimebox';
@@ -35,17 +33,13 @@ export function StartupErrorScreen({
   testID = 'startup-error',
 }: StartupErrorScreenProps): React.ReactElement {
   return (
-    <Screen
-      scroll={false}
-      centerContent
+    <ForestEdgePage
       testID={testID}
-      footer={<PrimaryButton label={STARTUP_ERROR_COPY.retry} onPress={onRetry} haptic={false} testID={`${testID}-retry`} />}
-    >
-      <RomanAvatar crop="neutral" size={40} testID={`${testID}-roman`} />
-      <Headline level="h2" style={styles.line} testID={`${testID}-line`}>
-        {STARTUP_ERROR_COPY[kind]}
-      </Headline>
-    </Screen>
+      mark={<EdgeSeal><RomanAvatar crop="neutral" size={72} testID={`${testID}-roman`} /></EdgeSeal>}
+      title={STARTUP_ERROR_COPY[kind]}
+      titleTestID={`${testID}-line`}
+      action={{ label: STARTUP_ERROR_COPY.retry, onPress: onRetry, testID: `${testID}-retry` }}
+    />
   );
 }
 
@@ -88,6 +82,5 @@ export function StartupPending({
 }
 
 const styles = StyleSheet.create({
-  line: { marginTop: 20 },
   pending: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 });
