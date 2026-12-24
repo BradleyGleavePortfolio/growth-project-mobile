@@ -43,6 +43,7 @@ jest.mock('../../../theme/ThemeProvider', () => ({
   useTheme: () => mockTheme(),
   LightTheme: ({ children }: { children: React.ReactNode }) => children,
 }));
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../../testSupport/phoneWindows').MODAL_THAT_SAYS);
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@expo/vector-icons', () => {
   const R = require('react');

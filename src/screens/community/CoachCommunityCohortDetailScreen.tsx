@@ -61,6 +61,7 @@ import {
   type CoachCohortMember,
 } from '../../api/coachCommunityApi';
 import { describeCommunityFailure } from '../../api/communityErrors';
+import { useNextWindow } from '../../hooks/useNextWindow';
 import type { CoachCommunityRoute } from './coachCommunityNavTypes';
 import {
   InboxNoticeCard,
@@ -109,8 +110,9 @@ export default function CoachCommunityCohortDetailScreen(): React.ReactElement {
 
   const [inviteOpen, setInviteOpen] = useState(false);
   const [email, setEmail] = useState('');
-  // The member whose overflow sheet is open (pre-confirmation).
-  const [menuMember, setMenuMember] = useState<CoachCohortMember | null>(null);
+  // The overflow sheet of one member (pre-confirmation).
+  const { open: openMenu, ...menu } = useNextWindow<CoachCohortMember>();
+  const menuMember = menu.of;
   const [pendingRemove, setPendingRemove] = useState<CoachCohortMember | null>(
     null,
   );
@@ -143,7 +145,8 @@ export default function CoachCommunityCohortDetailScreen(): React.ReactElement {
     if (!pendingRemove) return;
     remove.mutate(pendingRemove.user_id, {
       onError: alertMemberFailure,
-      onSettled: () => setPendingRemove(null),
+      // Never the question asked since.
+      onSettled: () => setPendingRemove((asked) => (asked === pendingRemove ? null : asked)),
     });
   }, [pendingRemove, remove]);
 
@@ -180,7 +183,10 @@ export default function CoachCommunityCohortDetailScreen(): React.ReactElement {
         {item.role === 'client' && item.id != null ? (
           <HapticPressable
             intent="light"
-            onPress={() => setMenuMember(item)}
+            onPress={() => {
+              setPendingRemove(null); // a question that an iPhone did not show
+              openMenu(item);
+            }}
             accessibilityRole="button"
             accessibilityLabel={`More actions for ${item.name}`}
             testID={`coach-community-member-menu-${item.user_id}`}
@@ -191,7 +197,7 @@ export default function CoachCommunityCohortDetailScreen(): React.ReactElement {
         ) : null}
       </View>
     ),
-    [setMenuMember],
+    [openMenu],
   );
 
   if (detail.isLoading) {
@@ -373,10 +379,12 @@ export default function CoachCommunityCohortDetailScreen(): React.ReactElement {
           wraps its target in an unsized view, so as the root it shrank to the
           sheet's height at the top of the screen. */}
       <Modal
-        visible={menuMember != null}
+        key={menu.opening}
+        visible={menu.visible}
         transparent
         animationType="fade"
-        onRequestClose={() => setMenuMember(null)}
+        onRequestClose={() => menu.close()}
+        onDismiss={menu.onGone}
         testID="coach-community-member-menu-sheet"
       >
         <View
@@ -387,7 +395,7 @@ export default function CoachCommunityCohortDetailScreen(): React.ReactElement {
           testID="coach-community-member-menu-root"
         >
           <Pressable
-            onPress={() => setMenuMember(null)}
+            onPress={() => menu.close()}
             accessibilityRole="button"
             accessibilityLabel="Dismiss"
             testID="coach-community-member-menu-dismiss"
@@ -400,8 +408,7 @@ export default function CoachCommunityCohortDetailScreen(): React.ReactElement {
             <HapticPressable
               intent="warning"
               onPress={() => {
-                setPendingRemove(menuMember);
-                setMenuMember(null);
+                if (menu.visible) menu.close(() => setPendingRemove(menuMember));
               }}
               accessibilityRole="button"
               accessibilityLabel={
