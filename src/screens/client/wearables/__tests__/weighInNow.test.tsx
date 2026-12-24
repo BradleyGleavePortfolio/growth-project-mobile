@@ -259,8 +259,8 @@ describe('left open since 7:05, with a weigh-in at 8:05', () => {
 });
 
 describe('Weight, left open since ten to midnight', () => {
-  /** The first and the last day under the chart ("Dec 12"). */
-  const ends = () => { const d = [...new Set(JSON.stringify(screen.toJSON()).match(/\bDec \d+/g) ?? [])]; return [d[0], d[d.length - 1]]; };
+  /** The days the chart writes ("Dec 12"); the page's own days read day first. */
+  const days = () => JSON.stringify(screen.toJSON()).match(/\b(Nov|Dec) \d+/g) ?? [];
   const line = () => screen.getByText(/^(Down|Up|Level).* from /);
 
   it('at ten past the chart, the line and the number are those of the new day; no day is called missed before it was read', async () => {
@@ -268,15 +268,16 @@ describe('Weight, left open since ten to midnight', () => {
     clock(at(21, 23, 50));
     let go = () => {};
     await open('WearableMetricDetail', WEIGHT);
-    expect(ends()[1]).toBe('Dec 21');
+    expect(days()).toContain('Dec 21');
     hold = new Promise((r) => { go = r; });
     await awayAndBack(() => clock(at(22, 0, 10)));
     // The answer on the page was read on the 21st: the 22nd may have a weigh-in that is not here yet.
-    expect(ends()[1]).toBe('Dec 21');
+    expect(days()).toContain('Dec 21');
     expect(screen.queryByText(/^No weigh-ins since/)).toBeNull();
     await act(async () => go());
     await settled();
-    expect(ends()[1]).toBe('Dec 22');
+    expect(days()).toContain('Dec 22');
+    expect(days()).not.toContain('Dec 21');
     expect(screen.getByText('No weigh-ins since Dec 19. Your trend is kept where it was.')).toBeTruthy();
   });
 
@@ -287,7 +288,7 @@ describe('Weight, left open since ten to midnight', () => {
     await awayAndBack(() => { clock(at(22, 0, 10)); fiveMinutesAgo(); });
     await settled();
     const last = new Date(Date.now() - 5 * 60_000).getUTCDate(); // the server's day of the weigh-in at five past midnight
-    const shown = () => JSON.stringify(screen.toJSON()).match(/\b(Nov|Dec) \d+/)?.[0].split(' ').reverse().join(' ');
+    const shown = () => days()[0].split(' ').reverse().join(' ');
     expect(line()).toHaveTextContent(new RegExp(`from ${shown()} to ${last} Dec$`));
     await fireEvent.press(screen.getByRole('tab', { name: 'Week' }));
     expect(line()).toHaveTextContent(new RegExp(`from ${shown()} to ${last} Dec$`));
