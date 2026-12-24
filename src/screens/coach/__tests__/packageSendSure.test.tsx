@@ -2,7 +2,7 @@
  * PACKAGE-SEND-SURE-M: "Send to existing clients" always opens its last sheet, and nothing on the way sends or closes by
  * accident. Driven through React Native's OWN Modal; only the phone behind it is a stand-in (`mockPhone`).
  * Taken over from the review seats of growth-project-mobile#1183: LO C1; LS C1 to C6, N2 and follow-up 1. The last four
- * parts come from the seats of #1198: LS C1 to C3 and N3, LO N1 and N4 (DECISION 8023948493).
+ * parts come from the seats of #1198: LS C1 to C3 and N3, LO N1 and N4 (DECISION 8023948493); the removal: LO C3 of #1205.
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -505,7 +505,7 @@ describe('an iPhone draws the question until it is gone: a second tap that still
   });
 });
 
-describe('the answer of an add or a change that comes under the next form', () => {
+describe('the answer of an add, a change or a removal that comes under the next form', () => {
   const LEGS = piece({ id: 'w1', asset_type: 'workout_plan', asset_id: 'wp1', display_title: 'Leg day', display_order: 2 });
   const write = async (view: RenderResult, text: string) => { if (!view.queryByTestId('content-attach-message')) await fireEvent.press(view.getByLabelText('Message')); await fireEvent.changeText(view.getByTestId('content-attach-message'), text); };
   const sendAndLeave = async (view: RenderResult, button: string) => {
@@ -528,6 +528,31 @@ describe('the answer of an add or a change that comes under the next form', () =
     await say(() => list({ contents: [piece(), LEGS, { ...LEGS, id: 'w2', display_title: 'Arm day' }] }));
     expect(view.getByText('Goes out when the client finishes Arm day.')).toBeTruthy();
     expect(view.getByTestId('content-attach-message').props.value).toBe('Second');
+  });
+  it('a removal, under a form opened since: the same, and the form stays as it is', async () => {
+    rows = [piece(), LEGS];
+    const answer = held(`delete ${AT}/r1`);
+    const view = await open();
+    await tap(view, 'content-row-remove-r1');
+    await say(() => { void (alert.mock.calls[0][2] as { text: string; onPress?: () => unknown }[]).find((b) => b.text === 'Remove')!.onPress!(); });
+    await tap(view, 'content-add-button'); await later(400);
+    await write(view, 'Second');
+    await tap(view, 'content-attach-cadence-disclosure');
+    await fireEvent.press(view.getByLabelText('On completion'));
+    expect(view.getByText('Goes out when the client finishes Leg day.')).toBeTruthy();
+    const list = held(`get ${AT}`);
+    await say(() => answer({}));
+    expect(view.queryByText('Nothing sends this yet. Pick another time.')).toBeNull();
+    await say(() => list({ contents: [LEGS] }));
+    expect([!!view.queryByText('Goes out when the client finishes Leg day.'), !!view.queryByTestId('content-row-r1')]).toEqual([true, false]);
+    expect([seen(view), view.getByTestId('content-attach-message').props.value]).toEqual(['the form', 'Second']);
+  });
+  it('a removal with no form open: the list is read as before, and a list that cannot be read says so', async () => {
+    const view = await open();
+    await tap(view, 'content-row-remove-r1');
+    answers[`get ${AT}`] = refused;
+    await say(() => { void (alert.mock.calls[0][2] as { text: string; onPress?: () => unknown }[]).find((b) => b.text === 'Remove')!.onPress!(); });
+    expect([!!view.queryByTestId('content-error'), !!view.queryByTestId('content-list')]).toEqual([true, false]);
   });
   it('the first piece of a package: "No content yet" is not said while the list is read with it', async () => {
     rows = [];
