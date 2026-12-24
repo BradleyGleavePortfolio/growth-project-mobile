@@ -59,6 +59,12 @@ import { NO_NAME, initialsOf } from './coach-dm/coachDm';
  * that does not hold her coach's thread cannot say whether there is one, so the card then draws no time line (KT-10). */
 const THREADS_PAGE = 30;
 
+/** The server's own no to /community/me: signed out, no longer let in, gone; each of its closed answers is one. Not 429. */
+const isRefused = (err: unknown): boolean => {
+  const status = (err as { status?: number } | null)?.status ?? 0;
+  return status >= 400 && status < 500 && status !== 429;
+};
+
 interface Props {
   embedded?: boolean;
   /**
@@ -115,7 +121,8 @@ export default function CommunityDmListScreen({
   // state, never the error state. Uses `isLoading` (not `isFetching`) so a
   // background refetch does not flash the loading branch.
   const prerequisiteLoading = usingOwnMe ? me.isLoading : (prerequisiteLoadingProp ?? workspaceIdProp === null);
-  const prerequisiteError = usingOwnMe ? me.isError : (prerequisiteErrorProp ?? false);
+  // A read again that finds no signal or a server in trouble keeps the list, in the tab too; a refusal closes it.
+  const prerequisiteError = (usingOwnMe ? me.isError : (prerequisiteErrorProp ?? false)) && (!me.data || isRefused(me.error));
   const retryPrerequisite = usingOwnMe ? () => void me.refetch() : (onRetryPrerequisite ?? (() => {}));
 
   const openThread = (thread: CommunityDmThread) =>
@@ -134,8 +141,8 @@ export default function CommunityDmListScreen({
   // "no conversations yet" empty inbox — collapsing a failed `useDmThreads`
   // into an empty inbox silently hides the failure (R65 #36/#44). True-empty is
   // only a successful query that returned zero threads, and is not said while
-  // the list is read again. A read again that fails keeps the rows it had,
-  // unless the server says this person is no longer let in.
+  // the list is read again. The list's own read again that fails keeps the
+  // rows it had, unless the server says this person is no longer let in.
   const isThreadsError = !threads.isLoading && threads.isError && (data.length === 0 || isClosedRefusal(threads.error));
   const isEmpty = !threads.isLoading && !threads.isFetching && !threads.isError && data.length === 0;
   // REFINE-985R3 Style 1: her own coach's thread is the card; every other thread is a row, in the server's order.
