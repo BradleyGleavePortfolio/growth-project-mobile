@@ -184,14 +184,19 @@ describe('the page', () => {
     expect(screen.getByText(NOT_LOADED)).toBeTruthy();
   });
 
-  it('another client is another page: a late answer for the first never shows', async () => {
-    const jordan = later<unknown>();
-    mockGet.mockReturnValueOnce(jordan.promise);
-    await open();
-    mockGet.mockResolvedValueOnce(page([row('l', at(8, 2))]));
+  it('another client is another page: neither the sessions, nor a late answer, nor words not saved yet of the first one are on it', async () => {
+    await open(page());
+    await fireEvent.press(await screen.findByTestId('recap-door-c'));
+    await fireEvent.changeText(screen.getByTestId('recap-text'), 'For Jordan alone');
+    const [jordan, leah] = [later<unknown>(), later<unknown>()];
+    await away();
+    mockGet.mockReturnValueOnce(jordan.promise).mockReturnValueOnce(leah.promise);
+    await back();
     await act(async () => ref.navigate('ClientsStack', { screen: 'ClientPastSessions', params: { clientId: 'c-leah', clientName: 'Leah Ortiz' } }));
-    await act(async () => jordan.done(page()));
     expect(screen.getByText('Leah Ortiz')).toBeTruthy();
+    expect(screen.queryByTestId('recap-sheet')).toBeNull();
+    expect(screen.queryByTestId('past-session-a')).toBeNull();
+    await act(async () => { leah.done(page([row('l', at(8, 2))])); jordan.done(page()); });
     expect(screen.getByTestId('past-session-l')).toBeTruthy();
     expect(screen.queryByTestId('past-session-a')).toBeNull();
   });
