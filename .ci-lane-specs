@@ -1,0 +1,4 @@
+src/components/coach/setup/__tests__/coachSetup.test.tsx
+src/components/coach/setup/__tests__/connectCopyStates.test.ts
+src/components/coach/setup/__tests__/coachSetupRound2.test.tsx
+src/screens/client/habits/__tests__/HabitsRing.clientName.test.tsx
