@@ -31,7 +31,7 @@ const TODAY = new Date().toISOString();
 /** The widest of everything: every day off for an hour of it, the longest zone, the longest values. */
 const FULL = {
   hours: { data: DAYS.flatMap((day) => [win(day, 0, 12), win(day, 12.5, 24)]) }, zone: { data: 'America/Argentina/ComodRivadavia' }, types: { data: [{ id: 'a' }, { id: 'b' }] },
-  options: { data: { min_notice_minutes: 20159, booking_window_days: 365, buffer_after_minutes: 240, buffer_before_minutes: 0, daily_max_sessions: null } },
+  options: { data: { min_notice_minutes: 20159, booking_window_days: 365, buffer_after_minutes: 240, buffer_before_minutes: 0, daily_max_sessions: null, cancel_notice_hours: 168 } },
   off: { data: [0, 1, 2, 3, 4, 5, 6, 7].map((n) => ({ date: new Date(+new Date(TODAY) + n * 86_400_000).toISOString(), start_minute: 630, end_minute: 750, kind: 'block' })) },
 };
 const failed = { isError: true, error: { response: { status: 500, data: {} } } };
