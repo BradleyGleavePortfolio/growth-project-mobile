@@ -83,7 +83,6 @@ import YourPlansPanel from '../../components/purchase/YourPlansPanel';
 import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
 import { PACKAGE_PAYMENT_COPY } from '../../lib/packagePayment';
 import { money, planTerms, priceLabel, sameTerms, type PurchasablePackage } from '../../lib/planTerms';
-import { PastPlans } from './packageDetail/PastPlans';
 import { CLIENT_PLAN_COPY, ClientPlanPage, PlanMasthead, PlanOfferCard } from './packageDetail/ClientPlanPresentation';
 import { useCoachlessClient } from '../../hooks/useCoachlessClient';
 import { nameOrNull } from '../../utils/userName';
@@ -250,7 +249,6 @@ export default function ClientPackagesScreen() {
   // FW-MONEY-128 U-7: purchase ids Your plans shows (null until it answers).
   const [shownPlanIds, setShownPlanIds] = useState<string[] | null>(null);
   const [openPlanId, setOpenPlanId] = useState<string | null>(null);
-  const [person, setPerson] = useState(0); // another number for each sign-in and sign-out
   // FW-MONEY-128 B-1: the refund line's own support action.
   const refundSupport = useSupportEmail('Refund request');
 
@@ -303,7 +301,6 @@ export default function ClientPackagesScreen() {
       setTappedId(null);
       setCoachName(null);
       setCoachRead(false);
-      setPerson((n) => n + 1);
       drawnPlan.current = '';
       coachAsk.current += 1;
       signedOut.current = !signedIn;
@@ -433,15 +430,9 @@ export default function ClientPackagesScreen() {
   }, [navigation]);
 
   const onBack = navigation.canGoBack?.() ? () => navigation.goBack() : undefined;
-  const openFiles = (purchaseId: string, packageName: string | null) =>
-    navigation.navigate('Deliverables', { purchaseId, packageName: packageName ?? undefined });
-  /** PLAN-FILES-DOOR-M: the plans with files that have none of these cards. null: the page has no plan cards. */
-  const pastPlans = (cards: string[] | null) =>
-    featureFlags.deliverables ? <PastPlans key={person} cards={cards} reloadKey={plansTick} onOpen={openFiles} /> : null;
   if (noCoach) {
     return (
-      <PayPage title={COACHLESS_TITLE} onBack={onBack} backTestID="client-packages-back"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={semanticColors.accent} />}>
+      <PayPage title={COACHLESS_TITLE} onBack={onBack} backTestID="client-packages-back">
         <PayCard edge="top" testID="client-packages-coachless" style={{ gap: 16 }}>
           <Text style={[payText.body, { color: ink.body, marginTop: 6 }]}>{COACHLESS_BODY}</Text>
           <PrimaryButton
@@ -452,7 +443,6 @@ export default function ClientPackagesScreen() {
             })}
           />
         </PayCard>
-        {pastPlans(null)}
       </PayPage>
     );
   }
@@ -479,18 +469,17 @@ export default function ClientPackagesScreen() {
   const statusNone = status.ok && status.data.state === 'none';
   const notConfigured = saysNone(packages) && (statusUnavailable || statusNone);
   const currentId = status.ok && status.data.state !== 'none' ? status.data.purchase_id : null;
-  // Only for a plan Your plans does not show (one-time or complimentary plans, or when that list did not load).
-  const currentCard = status.ok && status.data.state !== 'none' && status.data.package_name &&
-    shownPlanIds !== null && !(currentId && shownPlanIds.includes(currentId)) ? status.data : null;
-  // PR-13 buyer-facing Deliverables entry, on every plan's card (PLAN-FILES-DOOR-M):
+  // PR-13 buyer-facing Deliverables entry, on the plan's one place (U-7):
   // gated by `featureFlags.deliverables` and a real purchase id.
   const viewIncluded = (purchaseId: string, packageName: string | null) =>
     featureFlags.deliverables ? (
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel={`View what's included in your plan${packageName ? `, ${packageName}` : ''}`}
+        accessibilityLabel="View what's included in your plan"
         testID="view-deliverables-cta"
-        onPress={() => openFiles(purchaseId, packageName)}
+        onPress={() =>
+          navigation.navigate('Deliverables', { purchaseId, packageName: packageName ?? undefined })
+        }
         style={styles.currentPlanCta}
       >
         <Text style={styles.currentPlanCtaText}>View what&apos;s included</Text>
@@ -560,27 +549,30 @@ export default function ClientPackagesScreen() {
       <SmartDunningBanner surface="ClientPackagesScreen" />
 
       {/* Renewing plans: next charge, End my plan / Keep my plan, and (U-7)
-          what each plan includes, so a renewing plan shows once. */}
+          what the current plan includes, so a renewing plan shows once. */}
       <YourPlansPanel
         reloadKey={plansTick}
         onUpdateCard={handleUpdateCard}
         onPlanChanged={onPlanChanged}
         onShownPlans={setShownPlanIds}
-        renderPlanExtra={(plan) => viewIncluded(plan.purchaseId, plan.packageName)}
+        renderPlanExtra={(plan) =>
+          currentId === plan.purchaseId ? viewIncluded(plan.purchaseId, plan.packageName) : null
+        }
       />
 
-      {/* Current plan summary */}
-      {currentCard ? (
+      {/* Current plan summary, only for a plan Your plans does not show
+          (one-time or complimentary plans, or when that list did not load). */}
+      {status.ok && status.data.state !== 'none' && status.data.package_name &&
+      shownPlanIds !== null && !(currentId && shownPlanIds.includes(currentId)) ? (
         <View style={styles.currentPlanCard} testID="current-plan-card">
           <Text style={styles.currentPlanLabel}>Current plan</Text>
-          <Text style={styles.currentPlanName}>{currentCard.package_name}</Text>
+          <Text style={styles.currentPlanName}>{status.data.package_name}</Text>
           <Text style={styles.currentPlanSub} testID="current-plan-line">
-            {currentPlanLine(currentCard)}
+            {currentPlanLine(status.data)}
           </Text>
-          {currentId ? viewIncluded(currentId, currentCard.package_name) : null}
+          {currentId ? viewIncluded(currentId, status.data.package_name) : null}
         </View>
       ) : null}
-      {status.ok && shownPlanIds ? pastPlans(currentCard && currentId ? [...shownPlanIds, currentId] : shownPlanIds) : null}
 
       {/* Packages list */}
       {notConfigured ? (
