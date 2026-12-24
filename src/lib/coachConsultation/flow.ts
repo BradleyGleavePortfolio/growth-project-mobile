@@ -77,12 +77,15 @@ export interface FlowContext {
   importOn: boolean;
   /** KC: a head coach's AI credit pool has loaded (WithCoachCredits). */
   creditsOn?: boolean;
+  /** Get paid is not finished: K6 has nothing to show, so the talk goes past it (COACH-WORDS-M). */
+  linkStopped?: boolean;
 }
 
 export function isStepVisible(id: CoachStepId, a: CoachConsultAnswers, ctx: FlowContext): boolean {
   if (!ctx.built.has(id)) return false;
   if (id === 'K7') return IMPORT_FROM_OTHER_APPS_READY && ctx.importOn && a.clients_today !== undefined && a.clients_today !== 'none';
   if (id === 'KC') return ctx.creditsOn === true;
+  if (id === 'K6') return !ctx.linkStopped;
   return true;
 }
 
@@ -102,18 +105,20 @@ export function previousStep(id: CoachStepId, a: CoachConsultAnswers, ctx: FlowC
   return before.length ? before[before.length - 1] : null;
 }
 
-/** The five-segment bar; null for K0 and K8. Position counts visible steps of the chapter. */
+/** The bar; null for K0 and K8. Position counts visible steps of the chapter, and it has no segment for a chapter the stop empties. */
 export function progressFor(id: CoachStepId, a: CoachConsultAnswers, ctx: FlowContext): CoachProgress | null {
   const chapter = CHAPTER[id];
   if (!chapter) return null;
-  const inChapter = visibleSteps(a, ctx).filter((s) => CHAPTER[s] === chapter);
+  const visible = visibleSteps(a, ctx);
+  const inChapter = visible.filter((s) => CHAPTER[s] === chapter);
   const position = Math.max(inChapter.indexOf(id), 0) + 1;
-  return { chapter, position, count: Math.max(inChapter.length, 1), total: 5 };
+  const total = ctx.linkStopped && !visible.some((s) => CHAPTER[s] === 5) ? 4 : 5;
+  return { chapter, position, count: Math.max(inChapter.length, 1), total };
 }
 
-/** Width of each of the five segments, 0..1. */
+/** Width of each segment, 0..1. */
 export function segmentFill(p: CoachProgress): number[] {
-  return [1, 2, 3, 4, 5].map((c) => (c < p.chapter ? 1 : c === p.chapter ? p.position / p.count : 0));
+  return Array.from({ length: p.total }, (_, i) => i + 1).map((c) => (c < p.chapter ? 1 : c === p.chapter ? p.position / p.count : 0));
 }
 
 export function eyebrowFor(p: CoachProgress | null): string {

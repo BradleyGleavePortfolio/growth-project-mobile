@@ -11,10 +11,10 @@ import path from 'path';
 const ROOT = path.resolve(__dirname, '../..');
 const filesOf = (at: string): string[] => (fs.statSync(at).isDirectory()
   ? fs.readdirSync(at).flatMap((name) => (name === 'node_modules' ? [] : filesOf(path.join(at, name))))
-  : [at].filter((file) => /\.[jt]sx?$/.test(file)));
+  : [at].filter((file) => /\.[cm]?[jt]sx?$/.test(file)));
 
 it('no suite and no test set-up fakes a module as a virtual one', () => {
-  const inRoot = fs.readdirSync(ROOT).filter((name) => /\.[jt]sx?$/.test(name)); // jest.setup.js, App.test.tsx
+  const inRoot = fs.readdirSync(ROOT).filter((name) => /\.[cm]?[jt]sx?$/.test(name)); // jest.setup.js, App.test.tsx
   const files = ['src', 'scripts', 'plugins', '.github', ...inRoot].flatMap((at) => filesOf(path.join(ROOT, at)));
   const virtual = files.filter((file) => /\bvirtual['"]?\s*:\s*true\b/.test(fs.readFileSync(file, 'utf8')));
   expect(virtual.map((file) => path.relative(ROOT, file))).toEqual([]);
