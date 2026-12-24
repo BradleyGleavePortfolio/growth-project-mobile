@@ -30,6 +30,7 @@ jest.mock('../../../api/aiBuilderApi', () => ({ ...jest.requireActual('../../../
 jest.mock('../../../config/featureFlags', () => ({ featureFlags: { mwbAutosave: true }, isFeatureEnabled: () => false }));
 jest.mock('@react-native-community/netinfo', () => ({ __esModule: true, default: { addEventListener: () => () => undefined, fetch: async () => ({ isConnected: true }) } }));
 jest.mock('@react-navigation/native', () => ({
+  usePreventRemove: jest.fn(),
   useRoute: () => ({ name: 'B', params: { planId: 'w1' } }),
   useNavigation: () => ({ goBack: () => undefined, addListener: () => () => undefined }),
 }));
