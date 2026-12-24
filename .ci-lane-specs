@@ -1,0 +1,11 @@
+src/__tests__/ls1217.attack.cure.test.tsx
+src/__tests__/ls1217.attack.onmain.test.tsx
+src/__tests__/ls1217.attack.test.tsx
+src/__tests__/ls1217.author.b1.test.tsx
+src/__tests__/ls1217.author.b2.test.tsx
+src/__tests__/ls1217.author.b3.test.tsx
+src/__tests__/ls1217.author.cure.test.tsx
+src/__tests__/ls1217.author.onmain.test.tsx
+src/__tests__/ls1217.order.cure.test.tsx
+src/__tests__/ls1217.order.onmain.test.tsx
+src/__tests__/ls1217.order.test.tsx
