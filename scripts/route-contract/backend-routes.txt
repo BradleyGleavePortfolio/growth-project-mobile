@@ -1,4 +1,4 @@
-# backend-main 9d6ddaef901f4eb5e6f4b64d1ec9ee1615796ab0
+# backend-main c1743f595f14805eaebb531e97fe78710cd759a6
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -148,6 +148,7 @@ GET /api/coach/clients/:id/meal-plans
 GET /api/coach/clients/:id/messages
 GET /api/coach/clients/:id/messages/pins
 GET /api/coach/clients/:id/plan-days
+GET /api/coach/clients/:id/planned-workouts
 GET /api/coach/clients/:id/sessions/past
 GET /api/coach/clients/:id/summary
 GET /api/coach/clients/:id/tags
@@ -612,6 +613,7 @@ POST /api/coach/consultation/complete
 POST /api/coach/daily-meal-plans
 POST /api/coach/daily-meal-plans/:id/assignments
 POST /api/coach/daily-meal-plans/:id/assignments/:id/end
+POST /api/coach/daily-meal-plans/:id/assignments/several
 POST /api/coach/guidelines/:id
 POST /api/coach/invite-codes
 POST /api/coach/invite-codes/:id/send
@@ -868,6 +870,7 @@ POST /api/webhooks/hellosign
 POST /api/weight
 POST /api/workout-plans
 POST /api/workout-plans/:id/assignments
+POST /api/workout-plans/:id/assignments/several
 POST /api/workout-plans/:id/undo
 POST /api/workout-programs/:id/assignments
 POST /api/workout-programs/:id/clone

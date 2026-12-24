@@ -16,7 +16,7 @@ import { calendarErrorMessage } from '../../../calendar/schedulingErrors';
 import { spacing, typography } from '../../../theme/tokens';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { Loading } from '../meals/mealUi';
-import { ClientRound, Facts, NothingThere, RequestCard, SectionHead, ShowMore, WhiteCard, cardStyles } from './RequestCard';
+import { ClientRound, Facts, NothingThere, RequestCard, SectionHead, ShowMore, WhiteCard, cardStyles, notRefreshed } from './RequestCard';
 import { clientName, firstToClose, requestsLine } from './requestWords';
 
 const TICK_MS = 30_000;
@@ -24,13 +24,13 @@ const TICK_MS = 30_000;
 export type RequestsSectionProps = {
   /** The page's own read: useUpcomingSessionsByStatus(['requested']). */
   requests: ReturnType<typeof useUpcomingSessionsByStatus>;
-  /** The page reads its lists again: `pressed` when the coach asked with "Refresh sessions", without it after a refusal. */
-  onRefresh: (pressed?: boolean) => void;
+  /** The page reads its lists again: "Refresh sessions" was pressed, or an answer was refused. */
+  onRefresh: () => void;
   /** true: "Pending requests", "Refresh sessions" at its right and the line under them. false: only "Refresh sessions", the page above says the rest. */
   heading: boolean;
   /** false while the page, or the tab this stands behind, is out of view: the clock stands still and the answers go. */
   inView?: boolean;
-  /** false on the way back to the page until its first read is over: what closed while the coach was away just goes, from then on a card keeps its place. */
+  /** false until the first read of a visit is over: what closed while the coach was away just goes, from then on a card keeps its place. */
   fresh?: boolean;
   /** Confirm or Decline was pressed: from now on the page minds whether the coach moves on. */
   onSend?: () => void;
@@ -70,6 +70,7 @@ export function RequestsSection({ requests, onRefresh, heading, inView = true, f
     inFlight.current = true;
     onSend?.();
     const name = clientName(s, rows);
+    setSeen((all) => ({ ...all, [s.id]: { ...all[s.id], session: s, at: all[s.id]?.at ?? s.start_at } })); // it keeps its place until the answer is there
     const say = (text: string, refused: boolean) => {
       setSeen((all) => ({ ...all, [s.id]: { session: s, at: all[s.id]?.at ?? s.start_at, text, refused } }));
       setLast({ id: s.id });
@@ -101,8 +102,10 @@ export function RequestsSection({ requests, onRefresh, heading, inView = true, f
     [requests.data, answered],
   );
   const more = requests.hasNextPage;
-  // Not open any more, but still in its place: an answered request, and one that a read took away (with another page it may only have moved on to that).
-  const gone = Object.values(seen).filter((r) => (r.text || !more) && !pending.some((s) => s.id === r.session.id)).map((r) => r.session);
+  const underWay = approve.isPending ? approve.variables.id : decline.isPending ? decline.variables.id : null;
+  // Off the list, but still in its place: an answered request, one whose answer is under way (the server has it before the
+  // phone hears of it), and one that a read took away (with another page it may only have moved on to that).
+  const gone = Object.values(seen).filter((r) => (r.text || !more || r.session.id === underWay) && !pending.some((s) => s.id === r.session.id)).map((r) => r.session);
   const at = (s: CoachingSession) => Date.parse(seen[s.id]?.at ?? s.start_at);
   const rows = [...pending, ...gone].sort((a, b) => at(a) - at(b) || (a.id < b.id ? -1 : 1)); // the server's own order (start_at, id)
   const first = firstToClose(pending, more, now);
@@ -124,25 +127,27 @@ export function RequestsSection({ requests, onRefresh, heading, inView = true, f
       <View>
         <View style={[styles.head, !heading && styles.headAlone]}>
           {heading ? <SectionHead first title="Pending requests" /> : null}
-          <TextLink label="Refresh sessions" tone="accent" underline={false} onPress={() => onRefresh(true)} style={styles.refresh} />
+          <TextLink label="Refresh sessions" tone="accent" underline={false} onPress={onRefresh} style={styles.refresh} />
         </View>
-        {heading && line ? <Facts line={line} letter={6.8} style={[typography.bodySmall, cardStyles.grey]} testID="coach-requests-line" /> : null}
+        {heading && (line || rows.length) ? <Facts line={requests.isRefetchError ? notRefreshed(line ?? '') : line ?? ' '} letter={6.8} style={[typography.bodySmall, cardStyles.grey]} testID="coach-requests-line" /> : null}
       </View>
       {rows.length > 0 ? (
         <View style={styles.list}>
           {rows.map((s) => {
             const { text, refused } = seen[s.id] ?? {};
             const name = clientName(s, rows);
-            const words = <Text style={[typography.body, { color: refused ? colors.error : sc.textPrimary }]} testID="coach-request-message">{text ?? `${name ? `${name}'s` : 'This'} request is no longer open.`}</Text>;
+            const closed = gone.includes(s) && s.id !== underWay;
+            const said = text && closed && refused && name ? `${name}: ${text}` : text; // the name went with the card
+            const words = <Text style={[typography.body, { color: refused ? colors.error : sc.textPrimary }]} testID="coach-request-message">{said ?? `${name ? `${name}'s` : 'This'} request is no longer open.`}</Text>;
             const place = s.id === last?.id ? foot : undefined;
             return (
               <View key={s.id} onLayout={(e) => { drawn.current[s.id] = e.nativeEvent.layout.height; }}>
-                {gone.includes(s) ? (
+                {closed ? (
                   <WhiteCard style={[styles.answer, { minHeight: drawn.current[s.id] }]}>
                     <View ref={place} style={cardStyles.who}><ClientRound session={s} /><View style={styles.words}>{words}</View></View>
                   </WhiteCard>
                 ) : (
-                  <RequestCard session={s} name={name} now={now} first={s.id === first?.id} busy={(approve.isPending && approve.variables?.id === s.id) || (decline.isPending && decline.variables?.id === s.id)}
+                  <RequestCard session={s} name={name} now={now} first={s.id === first?.id} busy={s.id === underWay}
                     twice={pending.some((o) => o.id !== s.id && o.client_id === s.client_id)} onAnswer={actOnRequest} refusal={refused ? words : null} foot={place} />
                 )}
               </View>

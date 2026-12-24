@@ -35,7 +35,10 @@ const mockGets: Record<string, unknown> = {
 };
 jest.mock('../services/api', () => ({
   __esModule: true,
-  default: { get: jest.fn(async (url: string) => ({ data: mockGets[url] ?? {} })), post: jest.fn(async () => ({ data: { recipient_count: 9, excluded_blocked_count: 0, roster_size: 9 } })), put: jest.fn() },
+  default: { get: jest.fn(async (url: string) => {
+    if (url === '/scheduling/coach/calendar') throw Object.assign(new Error('404'), { response: { status: 404 } }); // no week on this server: the lists
+    return { data: mockGets[url] ?? {} };
+  }), post: jest.fn(async () => ({ data: { recipient_count: 9, excluded_blocked_count: 0, roster_size: 9 } })), put: jest.fn() },
   coachApi: { getClients: jest.fn(async () => ({ data: mockPeople })) },
 }));
 jest.mock('../hooks/useCommunity', () => ({ useCommunityMe: () => ({ data: { workspace_id: 'ws' } }) }));
