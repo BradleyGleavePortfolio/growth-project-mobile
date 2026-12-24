@@ -39,6 +39,8 @@ const mockPackages = [
 jest.mock('../../api/packagesApi', () => ({
   coachPackagesApi: { list: jest.fn(() => Promise.resolve({ data: mockPackages })) },
 }));
+// The green Masthead paints the status bar on focus; no navigator here (COACH-PACKAGES-C-M).
+jest.mock('../../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 jest.mock('../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../utils/haptics', () => ({ mediumTap: jest.fn(), successTap: jest.fn(), warningTap: jest.fn() }));
 
