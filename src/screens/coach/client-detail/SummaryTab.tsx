@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import CoachAiSection from '../../../components/coach/CoachAiSection';
 import { foodLimitsOf, limitsInFile } from '../../../utils/coach/foodLimits';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
-import type { ClientProfile } from '../../../types';
+import type { ClientProfile, WeightLog } from '../../../types';
 import type { ClientDetailStyles } from './styles';
 import { MacroCard } from './MacroCard';
 import { ProfileRow } from './ProfileRow';
@@ -21,19 +21,21 @@ import { resolveCoachTargets } from '../../../utils/coach/foodReview';
  * words the client reads on Profile and, for fitness, at sign-up. The server fills goal, activity and fitness in before
  * anyone is asked: they are the client's own only once sign-up is finished. Weights are pounds, as on every coach page.
  */
-function profileFacts(row: ProfileValues | null): [string, string | undefined][] {
+function profileFacts(row: ProfileValues | null, weighIns: WeightLog[] = []): [string, string | undefined][] {
+  const newest = [...weighIns].sort((a, b) => b.date.localeCompare(a.date))[0]?.weight;
   const rows = buildProfileRows(null, row);
   const says = (label: string) => rows.find((r) => r.label === label && !r.missing)?.value;
   const own = (value: string | undefined) => (row?.onboardingCompleted === true ? value : undefined);
   const fitness = screenById('T1')?.options?.find((o) => o.value === (row as { workout_experience?: string } | null)?.workout_experience)?.label;
   return [
-    ['Goal', own(says('Goal'))], ['Activity', own(says('Activity level'))], ['Weight', says('Current weight')],
+    ['Goal', own(says('Goal'))], ['Activity', own(says('Activity level'))], ['Weight', newest ? `${Math.round(newest * 10) / 10} lbs` : says('Current weight')],
     ['Target', says('Target weight')], ['Fitness', own(fitness)],
   ];
 }
 
 export function SummaryTab({
   profile,
+  weightLogs,
   totals,
   clientId,
   clientName,
@@ -51,6 +53,7 @@ export function SummaryTab({
   styles,
 }: {
   profile: ClientProfile | null;
+  weightLogs?: WeightLog[];
   totals: { calories: number; protein: number; carbs: number; fat: number };
   clientId: string;
   clientName: string;
@@ -117,7 +120,7 @@ export function SummaryTab({
       {/* Profile Info */}
       <Text style={styles.sectionTitle}>Profile</Text>
       <View style={styles.profileGrid}>
-        {profileFacts(profile as unknown as ProfileValues | null).map(([label, value]) => (
+        {profileFacts(profile as unknown as ProfileValues | null, weightLogs).map(([label, value]) => (
           <ProfileRow key={label} label={label} value={value ?? '—'} />
         ))}
       </View>

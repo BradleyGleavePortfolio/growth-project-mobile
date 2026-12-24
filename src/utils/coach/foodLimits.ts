@@ -12,17 +12,19 @@ import { resolveProfileFields } from '../../lib/profileCompletion';
 
 export type FoodLimits = { kind: 'named'; names: string[] } | { kind: 'none' | 'not_said' | 'unread' };
 export const UNREAD: FoodLimits = { kind: 'unread' };
+const WAYS = new Set(['vegetarian', 'vegan', 'pescatarian']);
 
 /** The answer in a client's profile as the server sends it: the row, or null for a client who has none yet. */
 export function foodLimitsOf(profile: unknown): FoodLimits {
   if (profile === null) return { kind: 'not_said' };
-  const saved = (profile as { dietary_restrictions?: unknown } | undefined)?.dietary_restrictions;
+  const { dietary_restrictions: saved, dietary_pattern: way } = (profile ?? {}) as { dietary_restrictions?: unknown; dietary_pattern?: unknown };
   if (!Array.isArray(saved) || !saved.every((word) => typeof word === 'string')) return UNREAD;
+  const ways = typeof way === 'string' && WAYS.has(way) ? [way] : [];
   if (saved.length === 0) {
     const answered = resolveProfileFields(profile as NonNullable<CurrentUser['profile']>).diet_restrictions;
-    return { kind: answered === undefined ? 'not_said' : 'none' };
+    if (answered === undefined || !ways.length) return { kind: answered === undefined ? 'not_said' : 'none' };
   }
-  const names = restrictionNames(saved);
+  const names = restrictionNames([...saved, ...ways]);
   if (names.length === 0) return UNREAD;
   return names[0] === restrictionName('None') ? { kind: 'none' } : { kind: 'named', names: names.map((name) => name.toLowerCase()) };
 }
@@ -68,7 +70,7 @@ export const MOST_BY_NAME = 4;
  * What a meal plan page says of the clients it is for. `everyone` holds the names of the whole roster: clients with one
  * first name are told apart by the whole name. `short`: the one line of the page where the meal is chosen.
  */
-export function sayLimits(eaters: Eater[], everyone: string[], short = false): Said {
+export function sayLimits(eaters: Eater[], everyone: string[], short = false, all = eaters.length): Said {
   const first = (name: string) => name.split(' ')[0];
   const who = ({ name }: Eater) => (everyone.filter((other) => first(other) === first(name)).length > 1 ? name : first(name));
   const list = (e: Eater) => {
@@ -92,7 +94,7 @@ export function sayLimits(eaters: Eater[], everyone: string[], short = false): S
   if (talking > MOST_BY_NAME) {
     const [lead, ...rest] = ([[named.length, 'has food limits', 'have food limits'], [notSaid.length, 'has not said yet', 'have not said yet'],
       [unread.length, 'could not be read', 'could not be read']] as const).filter(([n]) => n > 0)
-      .map(([n, one, many], i) => `${n}${i ? '' : ` of ${eaters.length}`} ${n === 1 ? one : many}.`);
+      .map(([n, one, many], i) => `${n}${i ? '' : ` of ${all}`} ${n === 1 ? one : many}.`);
     return { ...is, lead, text: rest.join(' ') };
   }
   const each = [...named.map((e) => `${who(e)}: ${list(e)}.`), ...notSaid.map((e) => `${who(e)} has not said yet.`),

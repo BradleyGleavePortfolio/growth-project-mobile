@@ -94,7 +94,7 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
     : /client/i.test(message) ? `${first} is no longer your client.` : 'This day plan was archived.');
 
   return (
-    <Screen edges={['bottom']} contentStyle={styles.content} footer={
+    <Screen keepsPlace edges={['bottom']} contentStyle={styles.content} footer={
       <PrimaryButton label={client ? `Assign to ${first}` : 'Assign to a client'} haptic={false} disabled={blocked}
         accessibilityHint={client ? undefined : 'Pick a client first'}
         loading={assign.isPending} onPress={() => void submit()} testID="assign-submit" />}>

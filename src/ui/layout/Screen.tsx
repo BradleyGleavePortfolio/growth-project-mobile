@@ -56,6 +56,8 @@ export interface ScreenProps {
   style?: StyleProp<ViewStyle>;
   /** The scroll area, for a screen that must bring one of its own items into view (scroll only). */
   scrollRef?: React.Ref<ScrollView>;
+  /** What is in sight stays there when something above it appears or goes. */
+  keepsPlace?: boolean;
   /** Drawn inside a <Modal>: its top edge is the window's and its keyboard view counts no band (OFFLINE-BAND-ROOT-M). */
   inModal?: boolean;
   testID?: string;
@@ -74,6 +76,7 @@ export function Screen({
   contentStyle,
   style,
   scrollRef,
+  keepsPlace = false,
   inModal = false,
   testID,
 }: ScreenProps): React.ReactElement {
@@ -111,6 +114,7 @@ export function Screen({
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
       showsVerticalScrollIndicator={false}
+      maintainVisibleContentPosition={keepsPlace ? { minIndexForVisible: 0 } : undefined}
       refreshControl={refreshControl}
     >
       {children}
