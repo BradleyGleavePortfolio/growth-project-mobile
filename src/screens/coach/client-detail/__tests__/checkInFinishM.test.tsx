@@ -4,6 +4,7 @@
  * and Roman's reply sheet are laid out by the phone's own engine, and a finger presses what lies under it.
  */
 import React from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -150,17 +151,18 @@ describe.each(PLACES)('CHECKIN-FINISH-M, a long note: %s', (place, open) => {
     const look = () => {
       const laid = lay(view);
       const [box, [icon], [note]] = [arrowBox(laid), arrow(laid), text(laid, LONG)];
-      const over = laid.find((p) => p.part.props.testID === 'checkin-draft-sheet');
+      const [over, row] = [laid.find((p) => p.part.props.testID === 'checkin-draft-sheet'), laid.find((p) => (p.part.children ?? []).includes(box.part)) as Placed];
       const round = (n: number) => Math.round(n * 3) / 3;
       return {
-        button: [box.width, box.height], iconRight: round(icon.x + icon.width), iconUnderNote: round(icon.y - note.y), noteToArrow: round(icon.x - note.x - note.width),
-        noteWidth: round(note.width), top: round(box.y - (over?.y ?? 0)),
+        button: [box.width, box.height], iconAt: [round(row.x + row.width - icon.x - icon.width), round(icon.y - row.y)], noteToButton: round(box.x - note.x - note.width),
+        noteWidth: round(note.width), rowWidth: round(row.width), top: round(box.y - (over?.y ?? 0)),
       };
     };
     const shut = look();
     expect(shut.button).toEqual([44, 44]);
-    expect(shut.noteToArrow).toBe(8); // drawn where it is today: 8 beside the note, at its top (the row's text has 2 over it)
-    expect(Math.abs(shut.iconUnderNote)).toBeLessThanOrEqual(2);
+    expect(shut.iconAt).toEqual([0, 0]); // drawn where it was: in the upper right corner of the row
+    expect(shut.noteToButton).toBe(0); // no letter lies under it, for 5 points of the words' width (it was 18 and a gap of 8)
+    expect(shut.rowWidth - shut.noteWidth).toBe(18 + 13);
     await fireEvent.press(view.getByText(LONG));
     expect(look()).toEqual(shut);
   });
@@ -222,7 +224,7 @@ describe('CHECKIN-FINISH-M, what a Send says', () => {
 
   it.each([['a send that failed', NOT_SENT, failed], ['no connection', OFFLINE, offline]] as const)('%s: whole, right over Edit and Send, at every size', async (_name, words, open) => {
     const wrong: string[] = [];
-    for (const [width, height, bottom] of [[360, 640, 0], [360, 640, 48], [375, 667, 0], [390, 844, 34]]) {
+    for (const [width, height, bottom] of [[320, 568, 0], [360, 640, 0], [360, 640, 48], [375, 667, 0], [390, 844, 34]]) {
       for (const fontScale of [1, 1.3, 2]) {
         hold(width, height, fontScale, bottom);
         const view = await open(LONG, 'Rest that knee today. '.repeat(20));
@@ -233,7 +235,7 @@ describe('CHECKIN-FINISH-M, what a Send says', () => {
         const list = laid.filter((p) => /ScrollView/.test(p.part.type)).pop() as Placed;
         const end = height - bottom;
         const good = !inScroll(view.toJSON() as unknown as Part, words) && banner.y >= list.y + list.height - 0.5 && banner.y >= card.y && edit.y === send.y && edit.y - (banner.y + banner.height) <= 12 && edit.y >= banner.y + banner.height
-          && later.y + later.height <= end && send.y + send.height <= end && banner.x >= 0 && banner.x + banner.width <= width;
+          && list.height >= 88 && later.y + later.height <= end && send.y + send.height <= end && banner.x >= 0 && banner.x + banner.width <= width;
         if (!good) wrong.push(`${width} by ${height} (${bottom}) at ${fontScale}: list ${list.y} to ${list.y + list.height}, line ${banner.y} to ${banner.y + banner.height}, Send ${send.y}, Not now ends ${later.y + later.height} of ${end}`);
         await view.unmount();
       }
@@ -242,7 +244,9 @@ describe('CHECKIN-FINISH-M, what a Send says', () => {
   });
 
   it('is read aloud when it comes, goes while the reply is edited, and is there again after a second refusal', async () => {
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
     const view = await failed(LONG);
+    expect(say.mock.calls).toEqual([[NOT_SENT]]); // an iPhone knows no live line, so it is told
     expect(view.getByText(NOT_SENT).props.accessibilityLiveRegion).toBe('polite');
     await fireEvent.press(view.getByLabelText("Edit reply to Jordan's check-in"));
     expect(view.queryByText(NOT_SENT)).toBeNull();
@@ -251,5 +255,6 @@ describe('CHECKIN-FINISH-M, what a Send says', () => {
     await fireEvent.press(view.getByLabelText('Send to Jordan'));
     expect(await view.findByText(NOT_SENT)).toBeTruthy();
     expect(mockPatch).toHaveBeenCalledTimes(2);
+    expect(say).toHaveBeenCalledTimes(3); // at each time it came
   });
 });
