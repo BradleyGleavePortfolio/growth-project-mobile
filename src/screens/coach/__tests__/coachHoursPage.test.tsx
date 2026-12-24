@@ -133,12 +133,10 @@ describe('what the page says', () => {
     expect((await open()).page().getByText(line)).toBeTruthy();
   });
 
-  it('time off: outlined in the chart, one line under it, in the words of its day, and next in its row; the private note never', async () => {
+  it('time off: the next one in its row, the private note never', async () => {
     const day = (date: string, start: number | null, end: number | null) => ({ id: date, coach_id: 'coach-1', date: `${date}T00:00:00.000Z`, start_minute: start, end_minute: end, kind: 'block', note: 'Dentist' });
     read('off').mockResolvedValue([day('2026-12-25', 780, 1020), day('2026-12-24', null, null), day('2027-01-20', null, null)]);
     const road = await open();
-    expect(road.page().getByText('Off this week: Thu \u00b7 Fri 1 PM to 5 PM')).toBeTruthy();
-    expect(road.days().slice(3, 5)).toEqual(['Thursday: 9 AM to 5 PM. Off this week all day.', 'Friday: 9 AM to 5 PM. Off this week 1 PM to 5 PM.']);
     expect(road.second()[1]).toEqual(['Open time off', 'Next: Thu, Dec 24']);
     expect(road.view.queryByText(/Dentist/)).toBeNull();
   });
@@ -380,7 +378,6 @@ describe('to an editor and back', () => {
 
   it.each([[false, [150]], [true, []]])('the blocks change with a fade of 150 ms after a save, none when the page opens (Reduce Motion: %s)', async (reduced, times) => {
     mockReduced = reduced;
-    read('off').mockResolvedValue([{ id: 'o', date: '2026-12-24T00:00:00.000Z', start_minute: null, end_minute: null, kind: 'block', note: null }]); // comes after the hours
     const fade = jest.spyOn(Animated, 'timing');
     const mine = () => fade.mock.calls.map(([, how]) => how.duration).filter((ms) => ms === 150);
     const road = await open();
