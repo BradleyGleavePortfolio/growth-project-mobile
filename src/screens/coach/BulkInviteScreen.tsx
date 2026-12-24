@@ -153,9 +153,7 @@ export default function BulkInviteScreen() {
   const [csvEmails, setCsvEmails] = useState<string[]>([]);
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [problem, setProblem] = useState<{ kind: SendProblem; id: number } | null>(null);
-  const answers = useRef(0);
-  const seen = useRef(0); // the answer the page has gone to
+  const [problem, setProblem] = useState<SendProblem | null>(null);
   const [refused, setRefused] = useState<ReadonlySet<string>>(new Set());
   const [pickingCsv, setPickingCsv] = useState(false);
   const [results, setResults] = useState<BulkInviteResult[] | null>(null);
@@ -220,9 +218,7 @@ export default function BulkInviteScreen() {
       const rows = status === 400 ? refusedRows(answer?.data?.message).flatMap((i) => sent.rows[i] ?? []) : [];
       if (rows.length > 0) setRefused((prev) => new Set([...prev, ...rows.map(toLine)]));
       // The server sends row by row: with no answer, or one that broke off (5xx), nobody knows how far it came.
-      const kind = rows.length > 0 ? 'rows' : status >= 500 || isConnectionFailure(err) ? 'unknown' : status > 0 ? 'refused' : 'failed';
-      answers.current += 1;
-      setProblem({ kind, id: answers.current });
+      setProblem(rows.length > 0 ? 'rows' : status >= 500 || isConnectionFailure(err) ? 'unknown' : status > 0 ? 'refused' : 'failed');
     } finally {
       setSubmitting(false);
     }
@@ -282,13 +278,6 @@ export default function BulkInviteScreen() {
     setMode(next);
     setProblem(null);
   }, []);
-
-  /** A phone tells every later change of the answer's place too, when the coach has gone back up to the rows. */
-  const seeAnswer = () => {
-    if (!problem || seen.current === problem.id) return;
-    seen.current = problem.id;
-    scrollRef.current?.scrollToEnd({ animated: true });
-  };
 
   const field = [styles.field, { borderColor: sc.border, backgroundColor: sc.bgSurface, color: sc.textPrimary }];
   const card = [styles.card, { borderColor: sc.border, backgroundColor: sc.bgSurface }];
@@ -460,12 +449,12 @@ export default function BulkInviteScreen() {
       </View>
 
       {problem ? (
-        // The last thing on the page, under a preview of up to 100 rows: the page goes to it, once for each answer.
-        <View key={problem.id} testID="bulk-send-failed" accessibilityLiveRegion="polite" style={styles.answer} onLayout={seeAnswer}>
-          <Notice icon={problem.kind === 'failed' || problem.kind === 'unknown' ? 'cloud-offline-outline' : 'alert-circle-outline'}>
-            {SEND_PROBLEM[problem.kind]}
+        // The last thing on the page, under a preview of up to 100 rows: the page goes to it.
+        <View testID="bulk-send-failed" accessibilityLiveRegion="polite" style={styles.answer} onLayout={() => scrollRef.current?.scrollToEnd({ animated: true })}>
+          <Notice icon={problem === 'failed' || problem === 'unknown' ? 'cloud-offline-outline' : 'alert-circle-outline'}>
+            {SEND_PROBLEM[problem]}
           </Notice>
-          {problem.kind === 'unknown' ? (
+          {problem === 'unknown' ? (
             <OutlineButton label="Emailed invites" a11y="Emailed invites" onPress={() => navigation.navigate('CoachInvites')} testID="bulk-check-list" />
           ) : null}
         </View>

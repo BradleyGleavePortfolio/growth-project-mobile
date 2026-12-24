@@ -201,17 +201,9 @@ export default function CoachCodesScreen({
   const [today, setToday] = useState<Map<string, CoachCodeSignupsByCode>>(new Map());
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [banner, setBanner] = useState<{ text: string; id: number } | null>(null);
-  const failures = useRef(0);
-  const seen = useRef(0); // the failure the page has gone to
+  const [banner, setBanner] = useState<string | null>(null);
   const [rotating, setRotating] = useState<CoachCode | null>(null);
   const [qrFor, setQrFor] = useState<CoachCode | null>(null);
-
-  /** Every failure is a new one, also with the same words: its line is a box of its own, so a phone tells its place. */
-  const fail = useCallback((text: string) => {
-    failures.current += 1;
-    setBanner({ text, id: failures.current });
-  }, []);
 
   const loadSignups = useCallback(async () => {
     try {
@@ -237,11 +229,11 @@ export default function CoachCodesScreen({
       setBanner(null);
       await loadSignups();
     } catch (err) {
-      fail(coachCodesErrorMessage(err, 'load'));
+      setBanner(coachCodesErrorMessage(err, 'load'));
     } finally {
       setRefreshing(false);
     }
-  }, [fail, loadSignups]);
+  }, [loadSignups]);
 
   /**
    * Replace rows the server returned by id; add new ones (a created code, a
@@ -270,7 +262,7 @@ export default function CoachCodesScreen({
       applyChange(res.code, res.previous);
       void loadSignups();
     } catch (err) {
-      fail(coachCodesErrorMessage(err, 'rotate'));
+      setBanner(coachCodesErrorMessage(err, 'rotate'));
     } finally {
       setBusyId(null);
     }
@@ -292,7 +284,7 @@ export default function CoachCodesScreen({
               const res = await coachCodesApi.revoke(code.id);
               applyChange(res.code);
             } catch (err) {
-              fail(coachCodesErrorMessage(err, 'revoke'));
+              setBanner(coachCodesErrorMessage(err, 'revoke'));
             } finally {
               setBusyId(null);
             }
@@ -306,17 +298,12 @@ export default function CoachCodesScreen({
     try {
       await Share.share({ message: shareMessage(code), url: code.join_url });
     } catch {
-      fail('The share sheet did not open. Copy the code instead: ' + code.code);
+      setBanner('The share sheet did not open. Copy the code instead: ' + code.code);
     }
   };
 
-  /**
-   * The answer to a press on a card far down stands at the top of the list: the page goes there when it is out of sight,
-   * once for each failure. A phone tells every later change of its place too, when the coach has gone on to something else.
-   */
+  /** The answer to a press on a card far down stands at the top of the list: the page goes there when it is out of sight. */
   const seeBanner = ({ nativeEvent: { layout: place } }: LayoutChangeEvent) => {
-    if (!banner || seen.current === banner.id) return;
-    seen.current = banner.id;
     bannerRef.current?.measureInWindow((_x, y) => {
       if (y >= insets.top && y + place.height <= height - 100) return; // 100: the tab bar
       scrollRef.current?.scrollTo({ y: place.y - insets.top - layout.statusBarGap, animated: true });
@@ -329,8 +316,8 @@ export default function CoachCodesScreen({
       <CodesPage
         navigation={navigation}
         scrollRef={scrollRef}
-        // Under the clock on an iPhone and over the green top, as on Clients; Android draws the spinner on a white disc of its own.
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} progressViewOffset={insets.top} style={styles.spinner} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
+        // Under the clock on an iPhone; Android draws the spinner on a white disc of its own.
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} progressViewOffset={insets.top} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
         testID="coach-codes-screen"
       >
         <CreateCode onCreated={(c) => applyChange(c)} page={scrollRef} />
@@ -338,7 +325,7 @@ export default function CoachCodesScreen({
           <OutlineButton label="Bulk invite from a list" onPress={() => navigation.navigate('BulkInvite')} testID="coach-codes-bulk-invite" style={styles.door} />
           <OutlineButton label="Emailed invites" onPress={() => navigation.navigate('CoachInvites')} testID="coach-codes-emailed-invites" style={styles.door} />
         </View>
-        {banner ? <Problem key={banner.id} card text={banner.text} box={bannerRef} onLayout={seeBanner} testID="coach-codes-banner" /> : null}
+        {banner ? <Problem card text={banner} box={bannerRef} onLayout={seeBanner} testID="coach-codes-banner" /> : null}
         {codes.map((c) => {
           const live = c.status === 'active' || c.status === 'retiring';
           // A retiring code is already replaced: it can only be turned off early.
@@ -482,7 +469,6 @@ function SmallWindow({ testID, children }: { testID: string; children: React.Rea
 function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; page: React.RefObject<ScrollView | null> }) {
   const { semanticColors: sc } = useTheme();
   const clock = useScreenInsets().top + layout.statusBarGap;
-  const { fontScale } = useWindowDimensions();
   const formRef = useRef<View>(null);
   const place = useRef({ y: 0, height: 0 }); // of the form, in the page
   const [open, setOpen] = useState(false);
@@ -549,9 +535,6 @@ function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; pa
     multiline: true,
     submitBehavior: 'blurAndSubmit',
   };
-  // Room for the word "Create", which PrimaryButton lets grow to 160 percent: from 360 wide the two stand side by side at
-  // every text size, at 320 up to 130 percent, where the word just fits, and over that one under the other.
-  const half = [styles.half, { flexBasis: Math.max(110, 2 * layout.gutter + 51.5 * Math.min(fontScale, 1.6)) }];
   return (
     <View
       ref={formRef}
@@ -564,8 +547,8 @@ function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; pa
       <TextInput {...field} placeholder="Stops working after this many days (optional)" value={days} onChangeText={edit(setDays)} keyboardType="number-pad" testID="coach-code-create-days" />
       {error ? <Problem text={error} testID="coach-code-create-error" /> : null}
       <View style={styles.pair}>
-        <OutlineButton label="Cancel" onPress={() => setOpen(false)} testID="coach-code-create-cancel" style={half} />
-        <PrimaryButton label="Create" onPress={submit} loading={busy} testID="coach-code-create-submit" style={half} />
+        <OutlineButton label="Cancel" onPress={() => setOpen(false)} testID="coach-code-create-cancel" style={styles.half} />
+        <PrimaryButton label="Create" onPress={submit} loading={busy} testID="coach-code-create-submit" style={styles.half} />
       </View>
     </View>
   );
@@ -610,7 +593,6 @@ function QrSheet({ code, onClose, onShareText }: { code: CoachCode | null; onClo
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   clear: { backgroundColor: 'transparent' },
-  spinner: { zIndex: 1 },
   content: { gap: spacing.md, paddingBottom: spacing['3xl'] },
   // Each as wide as its words, side by side; when both do not fit, each takes a whole line.
   doors: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
@@ -634,7 +616,7 @@ const styles = StyleSheet.create({
   rotateText: { fontFamily: voiceFaces.medium, fontSize: 14, color: palette.graphite },
   input: { ...typography.body, minHeight: 50, borderWidth: 1, borderRadius: radius.input, paddingHorizontal: spacing.md, paddingVertical: 11 },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  half: { flexGrow: 1, flexShrink: 0, minHeight: layout.buttonHeight },
+  half: { flexGrow: 1, flexShrink: 0, flexBasis: 110, minHeight: layout.buttonHeight },
   note: { ...typography.bodySmall, fontSize: 13, lineHeight: 19, color: palette.graphite, textAlign: 'center' },
   scrim: { flex: 1, justifyContent: 'center', paddingHorizontal: layout.gutter },
   window: { flexGrow: 0, borderRadius: radius.sheet },

@@ -50,8 +50,6 @@ import { PageTitle, PullGround, useComeBack } from './CoachCodesScreen';
 import { Masthead, mealStyles } from './meals/mealUi';
 
 const FILTERS: InviteListFilter[] = ['all', 'pending', 'accepted', 'expired'];
-/** "All" is 40 wide at normal text: a thumb gets the rest of its 44 out of the gap of 8 at its right, never from the next filter. */
-const FILTER_SLOP = { right: 5 };
 
 function formatRelative(iso: string): string {
   const then = new Date(iso).getTime();
@@ -349,7 +347,6 @@ export default function CoachInvitesScreen({
               accessibilityLabel={`Filter ${f}`}
               accessibilityState={{ selected: active }}
               onPress={() => setFilter(f)}
-              hitSlop={FILTER_SLOP}
               style={({ pressed }) => [
                 mealStyles.chip,
                 styles.chip,
@@ -380,9 +377,8 @@ export default function CoachInvitesScreen({
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              // Under the clock on an iPhone and over the green top, as on Clients; Android draws the spinner on a white disc of its own.
+              // Under the clock on an iPhone; Android draws the spinner on a white disc of its own.
               progressViewOffset={insets.top}
-              style={styles.spinner}
               tintColor={sc.textOnAccent}
               colors={[sc.accent]}
             />
@@ -448,7 +444,6 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 0, paddingBottom: 0 },
   list: { flexGrow: 1, paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
   top: { marginBottom: spacing.md },
-  spinner: { zIndex: 1 },
   add: { width: layout.touchMin, height: layout.touchMin, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
   // Narrower than mealUi's chips, so that the four stay on one line from 360 wide.
   chip: { paddingHorizontal: 10 },
