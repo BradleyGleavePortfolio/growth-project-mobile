@@ -567,6 +567,8 @@ describe.each([['the look of the store build', true], ['the older look', false]]
         mockServer.theirs.clear();
         await again();
         isOpen(u);
+        await back();
+        expect(home(u)).toBe('Message Sam'); // at once: what the chat heard counts there too
       });
     });
 
@@ -749,7 +751,7 @@ describe.each([['the look of the store build', true], ['the older look', false]]
   describe('late answers', () => {
     const names = (u: View) => u.queryAllByText(/^(Sam Carter|Alex Rivera|Your Coach)$/).map((t) => t.props.children);
 
-    it('the first read of the coach lands after the coach left and another came: the old one is not named again', async () => {
+    it.each([['after the new one was named', true], ['before the new one came', false]])('the first read of the coach lands after the coach left, %s: the old one is not named again', async (_when, after) => {
       hold();
       const u = await open();
       const first = release;
@@ -757,11 +759,12 @@ describe.each([['the look of the store build', true], ['the older look', false]]
       mockServer.coach['client-1'] = null;
       await awayAndBack();
       expect(u.getByText('No coach connected')).toBeTruthy();
+      const lands = async () => { await act(async () => first()); await settle(); };
+      if (!after) await lands();
       mockServer.coach['client-1'] = { ...OTHER };
       await awayAndBack();
       expect(names(u)).toEqual(['Alex Rivera']);
-      await act(async () => first());
-      await settle();
+      if (after) await lands();
       expect(names(u)).toEqual(['Alex Rivera']);
     });
 
@@ -815,13 +818,14 @@ describe.each([['the look of the store build', true], ['the older look', false]]
   });
 });
 
+const Below = () => <Text>Below</Text>;
 describe.each(['coach', 'client'])('the page with Block of a %s goes back only while it is in front', (role) => {
-  it.each([['still in front: to the page below it', false, 'Below'], ['Back was pressed already: no further', true, 'Below']])('%s', async (_when, pressed, lands) => {
+  it.each([['still in front: to the page below it', false], ['Back was pressed already: no further', true]])('%s', async (_when, pressed) => {
     const u = await render(
       <NavigationContainer ref={nav}>
         <Stack.Navigator screenOptions={{ headerShown: false }}>
           <Stack.Screen name="Home" component={HomePage} />
-          <Stack.Screen name="Below" component={() => <Text>Below</Text>} />
+          <Stack.Screen name="Below" component={Below} />
           <Stack.Screen name="ContactView" component={ContactView as never} />
         </Stack.Navigator>
       </NavigationContainer>,
@@ -833,7 +837,7 @@ describe.each(['coach', 'client'])('the page with Block of a %s goes back only w
     await andYes(u, 'Block user', 'Block');
     if (pressed) await back();
     await answer();
-    expect(nav.getCurrentRoute()?.name).toBe(lands);
+    expect(nav.getCurrentRoute()?.name).toBe('Below');
     expect(useBlockedUsersStore.getState().isBlocked('p-1')).toBe(true);
   });
 });

@@ -369,10 +369,9 @@ describe('the name in the chat opens the page with Block over the chat, and Back
 
   // BLOCK-MY-COACH-M-2: the chat stays open for a client whose payment failed, so the page with Block does too.
   describe('a client whose payment failed', () => {
-    afterEach(() => act(async () => { dunningLockoutStore.__resetForTests(); }));
     const locked = async (at: string) => {
       const view = await start({}, Lock);
-      await act(async () => { dunningLockoutStore.reportLocked({ requestId: 'req-1' }); });
+      await act(async () => { dunningLockoutStore.reportLocked({ requestId: 'req-1', generation: dunningLockoutStore.currentGeneration() }); });
       const covered = () => view.queryByTestId('dunning-lockout-overlay') !== null;
       expect([front().name, covered()]).toEqual(['HomeMain', true]);
       await go(at, { screen: 'Messages', initial: false });
