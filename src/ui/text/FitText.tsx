@@ -35,7 +35,7 @@ export function lineWidth(parts: readonly Part[]): number {
 
 /** 1 when they fit in `room` pt as designed, else the share of their size at which they do. 2% stays free: Android draws whole pixels. */
 export const fitShare = (room: number, textScale: number, parts: readonly Part[]): number =>
-  Math.min(1, (room * 0.98) / (lineWidth(parts) * textScale));
+  Math.min(1, (Math.max(room, 1) * 0.98) / (lineWidth(parts) * textScale));
 
 const sized = (style: StyleProp<TextStyle>, share: number): TextStyle | null => {
   const { fontSize = 14, letterSpacing = 0 } = StyleSheet.flatten(style) ?? {};
@@ -44,15 +44,15 @@ const sized = (style: StyleProp<TextStyle>, share: number): TextStyle | null => 
 
 export interface FitTextProps extends Omit<TextProps, 'children' | 'numberOfLines' | 'adjustsFontSizeToFit' | 'minimumFontScale'> {
   children: string;
-  /** The width of its place, in pt, or how it follows from the window's. */
-  room: number | ((windowWidth: number) => number);
+  /** The width of its place, in pt, or how it follows from the window's (and the text size, beside other words). */
+  room: number | ((windowWidth: number, fontScale: number) => number);
   /** A smaller text after it on the same line ("of 165"); both shrink as one. */
   tail?: Part | null;
 }
 
 export function FitText({ children, room, tail, style, ...rest }: FitTextProps): React.ReactElement {
   const { width, fontScale } = useWindowDimensions();
-  const share = fitShare(typeof room === 'number' ? room : room(width), Math.min(fontScale, rest.maxFontSizeMultiplier ?? fontScale), tail ? [[children, style], tail] : [[children, style]]);
+  const share = fitShare(typeof room === 'number' ? room : room(width, fontScale), Math.min(fontScale, rest.maxFontSizeMultiplier ?? fontScale), tail ? [[children, style], tail] : [[children, style]]);
   return (
     <Text {...rest} numberOfLines={1} style={[style, sized(style, share)]}>
       {children}

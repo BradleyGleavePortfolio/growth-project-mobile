@@ -89,7 +89,7 @@ const PLACES: [name: string, el: React.ReactElement, line: string, room: (w: num
   ["the coach's ring", <DayRing ring={{ key: 'replies', label: 'Replies', done: 112, of: 140 } as never} />, '112/140', () => 34, false],
   ["the coach's month", <EarningsHero state={month} now={new Date('2026-12-24T12:00:00Z')} onRetry={noop} />, '$12,345,678', (w) => w - 48, true],
   ["the coach's three numbers", <StatRow cells={cells(3, '1,234')} />, '1,234', (w) => (w - 48) / 3 - 12, true],
-  ['an amount for a client a month, a record', <CoachLtvDashboard apiGet={async () => ({ data: ltv })} inlineMode />, '$12,345', (w) => (w - 60) / 2 - 24 - 77, false],
+  ['an amount for a client a month, a record', <CoachLtvDashboard apiGet={async () => ({ data: ltv })} inlineMode />, '$12,345', (w, scale) => (w - 60) / 2 - 24 - (24 + 53 * Math.min(scale, 1.15)), false],
   ['the credit card', <CreditStatementCard budget={{ used_displayed_cents: 123456, total_displayed_cents: 500099, pct_used: 25, period_end: '2026-12-31' }} />, '$1,234.56 / $5,000.99', (w) => w - 96, false],
   ['four body numbers', <BodyNumbers cells={cells(4, '1,234.5')} />, '1,234.5', (w) => (w - 48) / 4 - 8, false],
   ['the week with a coach', <WeekBlock week={week} compact={false} />, '9,999', (w, scale) => {

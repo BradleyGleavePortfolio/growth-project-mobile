@@ -184,8 +184,9 @@ function HeroNumber({ label, value, sub, badge, testID, tone = 'light' }: HeroNu
     <View style={[heroStyles.container, deep && heroStyles.deepContainer]} testID={testID}>
       <Text style={[heroStyles.label, deep && heroStyles.deepMuted]}>{label}</Text>
       <View style={heroStyles.valueRow}>
-        {/* Half of coach Home less the card's padding, and less the RECORD badge beside it. */}
-        <FitText style={[heroStyles.value, deep && heroStyles.deepValue]} room={(w) => (w - 2 * layout.gutter - spacing.md) / 2 - 24 - (badge ? 77 : 0)}>
+        {/* Half of coach Home less the card's padding, and less the RECORD badge beside it (24 pt and its word). */}
+        <FitText style={[heroStyles.value, deep && heroStyles.deepValue]}
+          room={(w, scale) => (w - 2 * layout.gutter - spacing.md) / 2 - 24 - (badge ? 24 + 53 * Math.min(scale, 1.15) : 0)}>
           {value}
         </FitText>
         {badge ?? null}
@@ -320,7 +321,7 @@ function RecordBadge() {
   return (
     <View style={recStyles.container} testID="ltv-record-badge">
       <JewelGoldFill id="ltvJewelGold" />
-      <Text style={recStyles.text}>RECORD</Text>
+      <Text style={recStyles.text} maxFontSizeMultiplier={1.15}>RECORD</Text>
     </View>
   );
 }
