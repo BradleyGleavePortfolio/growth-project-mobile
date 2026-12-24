@@ -39,7 +39,7 @@ let mockStatus: string | null = null;
 jest.mock('../../../hooks/useCommunityEvents', () => ({
   useCommunityEvent: () => ({ isLoading: false, isError: false, refetch: jest.fn(), data: {
     id: 'e-1', workspace_id: 'ws', title: 'Sunday walk along the river', description: mockLong, state: 'scheduled', starts_at: '2026-12-27T09:00:00.000Z', ends_at: null,
-    external_url: 'https://example.com/map', canceled: false, viewer_rsvp_status: mockStatus, rsvp_counts: { going: 3, maybe: 1, declined: 0, attended: 0, missed: 0 },
+    external_url: 'https://zoom.us/j/1234567890', canceled: false, viewer_rsvp_status: mockStatus, rsvp_counts: { going: 3, maybe: 1, declined: 0, attended: 0, missed: 0 },
   } }),
   useRsvpEvent: () => ({ mutate: mockAnswer, isPending: false }),
 }));
