@@ -367,6 +367,30 @@ export interface CoachingSession {
   client_name?: string | null;
 }
 
+/** What a part of a coach's day without a session is. A later server may add one: leave out what is not known. */
+export type CalendarStretchKind = 'open' | 'not_bookable' | 'outside_hours' | 'time_off' | 'break';
+export interface CalendarStretch {
+  kind: CalendarStretchKind | string;
+  start_at: string;
+  end_at: string;
+  note: string | null;
+}
+
+/** GET /scheduling/coach/calendar: the signed-in coach's own calendar for up to 8 days (backend #1375). */
+export interface CoachCalendar {
+  from: string;
+  to: string;
+  /** The zone of the coach's hours; the phone's may differ. */
+  timezone: string;
+  generated_at: string;
+  min_notice_minutes: number;
+  booking_window_days: number;
+  /** Open requests, confirmed, completed and missed sessions that touch these days, in order of start. */
+  sessions: CoachingSession[];
+  stretches: CalendarStretch[];
+  full_days: { date: string; taken: number; max: number }[];
+}
+
 export interface RequestSessionInput {
   coach_id: string;
   session_type_id?: string;
@@ -529,6 +553,13 @@ export const schedulingApi = {
 
   deleteAvailabilityOverride: async (id: string): Promise<void> => {
     await api.delete(`/scheduling/coach/availability-overrides/${encodeURIComponent(id)}`);
+  },
+
+  getCoachCalendar: async (from: string, to: string): Promise<CoachCalendar> => {
+    const res = await api.get<CoachCalendar>('/scheduling/coach/calendar', { params: { from, to } });
+    // An answer that is no calendar (a sign-in page of a network) is a failed read, never an empty week.
+    if (!Array.isArray(res.data?.sessions)) throw new Error('The calendar answer held no sessions.');
+    return res.data;
   },
 
   // Coach booking options (S-AVAIL-122). PATCH takes any subset; null

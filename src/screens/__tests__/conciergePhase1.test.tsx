@@ -17,6 +17,8 @@ import { isWithinLockout } from '../client/ClientUpcomingSessionsScreen';
 import type { CoachingSession } from '../../api/schedulingApi';
 
 // Mock the API module.
+// COACH-WEEK-M: this server has no week (404), so the page is the lists.
+jest.mock('../../hooks/useCoachCalendar', () => ({ calendarUnavailable: () => true, useCoachCalendar: () => ({ error: new Error('404') }) }));
 jest.mock('../../api/schedulingApi', () => ({
   schedulingApi: {
     listMySessions: jest.fn(),

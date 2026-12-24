@@ -24,7 +24,10 @@ jest.mock('../hooks/useCurrentUser', () => ({
 }));
 jest.mock('../api/schedulingApi', () => ({
   ...jest.requireActual('../api/schedulingApi'),
-  schedulingApi: { listMySessions: jest.fn() },
+  schedulingApi: {
+    listMySessions: jest.fn(),
+    getCoachCalendar: () => Promise.reject(Object.assign(new Error('404'), { response: { status: 404 } })), // no week on this server: the lists
+  },
 }));
 jest.mock('../api/invites', () => ({
   invitesApi: { listInvites: jest.fn(), resendInvite: jest.fn(), revokeInvite: jest.fn() },
