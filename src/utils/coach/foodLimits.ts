@@ -59,7 +59,7 @@ export const limitsAtRow = (limits: FoodLimits): string | undefined => (limits.k
 export const limitsSpoken = (limits: FoodLimits): string | undefined => (limits.kind === 'named' ? `food limits: ${limits.names.join(', ')}`
   : { none: undefined, not_said: 'has not said yet what to avoid', unread: 'food limits could not be read' }[limits.kind]);
 /** In the client's file, where an empty place would be a riddle. `who`: the first name, `other`: as at Eater. */
-export const limitsInFile = (limits: FoodLimits, who: string, other?: string): string =>
+export const limitsInFile = (limits: FoodLimits, who = '', other?: string): string =>
   (limits.kind === 'named' ? sentence(worded(limits, who, other)) : { none: 'None named', not_said: 'Has not said yet', unread: 'Could not be read' }[limits.kind]);
 
 /** `other`: the text behind "something else", once it is read. */
