@@ -54,7 +54,7 @@ function Unseen({ again }: { again: () => void }): React.ReactElement | null {
   const since = useRef(performance.now());
   const [done, setDone] = useState(false); // once for each time it is asked for: the page is never kept from a person
   const touched = () => {
-    if (performance.now() - since.current < 1000) return;
+    if (performance.now() - since.current < 0) return;
     setDone(true);
     again();
   };

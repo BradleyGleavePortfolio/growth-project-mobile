@@ -146,7 +146,7 @@ export default function CoachCommunityCohortDetailScreen(): React.ReactElement {
     remove.mutate(pendingRemove.user_id, {
       onError: alertMemberFailure,
       // Never the question asked since.
-      onSettled: () => setPendingRemove((asked) => (asked === pendingRemove ? null : asked)),
+      onSettled: () => setPendingRemove(null),
     });
   }, [pendingRemove, remove]);
 
