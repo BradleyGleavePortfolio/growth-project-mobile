@@ -75,7 +75,20 @@ describe('B-342-1 unconfirmed recurring answers never claim no charge', () => {
   it('control: a definite refusal keeps its specific no-charge copy', () => {
     const n = describeBackendFailure(coded(409, 'COACH_NOT_CONNECTED'), 'subscription_intent', null);
     expect(n.message).toBe(PACKAGE_PAYMENT_COPY.coachNotConnected);
-    expect(n.support).toBe(false);
+    expect(n.support).toBe(true); // COACH-WORDS-M: the client may have no chat with the coach yet
+  });
+
+  it.each([
+    ['COACH_NOT_CONNECTED', 'coach_not_connected', PACKAGE_PAYMENT_COPY.coachNotConnected],
+    ['COACH_NOT_PAYOUT_READY', 'coach_not_ready', PACKAGE_PAYMENT_COPY.coachNotReady],
+  ])('COACH-WORDS-M %s: the words stay, support with the reference there is, nothing to the crash reports', (code, cause, message) => {
+    const plain = { response: { status: 409, data: { code, error: code } } }; // the server sent no reference
+    for (const surface of ['sheet', 'plans', 'share_link'] as const) {
+      expect(describeBackendFailure(coded(409, code), 'payment_intent', '1234abcd', { surface })).toEqual({ cause, message, support: true, reference: 'aabbccdd' });
+      expect(describeBackendFailure(plain, 'payment_intent', '1234abcd', { surface })).toEqual({ cause, message, support: true, reference: '1234abcd' });
+      expect(describeBackendFailure(plain, 'subscription_intent', null, { surface })).toEqual({ cause, message, support: true, reference: null });
+    }
+    expect(mockCapture).not.toHaveBeenCalled();
   });
 });
 
