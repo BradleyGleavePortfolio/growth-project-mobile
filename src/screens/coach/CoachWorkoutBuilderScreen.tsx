@@ -761,8 +761,8 @@ export default function CoachWorkoutBuilderScreen() {
       { text: 'Keep working', style: 'cancel', onPress: stay },
       { text: 'Leave', style: 'destructive', onPress: () => {
         stay();
-        // This page and no other: not one that opened over the question, and none once a save has closed this one.
-        if (!pageGoneRef.current) navigation.dispatch({ ...data.action, source: route.key, target: navigation.getState().key });
+        // This page and no other: `dispatch` adds the page, `target` is its stack. None once a save has closed this one.
+        if (!pageGoneRef.current) navigation.dispatch({ ...data.action, target: navigation.getState().key });
       } },
     ], { onDismiss: stay }); // Android takes the question down for a newer window
   });
