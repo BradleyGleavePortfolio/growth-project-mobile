@@ -28,6 +28,21 @@ describe('workoutWeek', () => {
     expect(weekHeadline(of([row(12, true), row(16)]))).toBe('1 of 2 done');
   });
 
+  // DECISION 7991572228 on #1166, for the coach's two pages of one client's days and for nothing else.
+  it("on the coach's pages a day from today on that still has a workout to come is planned, or today, and the headline agrees", () => {
+    const rows = [row(14, false, true), row(14), row(16, false, true), row(16)];
+    const week = (assignments: ClientWeek['assignments'], coach?: boolean) => workoutWeek({ week_start: '2026-10-12', today: '2026-10-14', assignments }, coach);
+    const w = week(rows, true);
+    expect(w.days).toEqual(['rest', 'rest', 'today', 'rest', 'planned', 'rest', 'rest']);
+    expect(w.segments).toEqual(['missed', 'planned', 'missed', 'planned']);
+    expect([weekHeadline(w), workoutsLine(w), dayLabel(w, 2), dayLabel(w, 4)]).toEqual(['0 of 4 done', '0 of 4 done', 'Wed 14 today', 'Fri 16 planned']);
+    // A day before today, and a day with nothing left to do, stay missed.
+    const past = week([row(13, true), row(13), row(14, false, true), row(16, true), row(16, false, true)], true);
+    expect([past.days, weekHeadline(past)]).toEqual([['rest', 'missed', 'missed', 'rest', 'missed', 'rest', 'rest'], 'Missed Wed']);
+    // Everywhere else the week is as it was.
+    expect([week(rows).days, weekHeadline(week(rows))]).toEqual([['rest', 'rest', 'missed', 'rest', 'missed', 'rest', 'rest'], 'Missed Wed']);
+  });
+
   it('nothing planned: no segments and a plain card line', () => {
     expect(of([]).total).toBe(0);
     expect(workoutsLine(of([]))).toBe('Nothing planned this week');

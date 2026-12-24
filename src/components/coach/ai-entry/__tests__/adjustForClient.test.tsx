@@ -27,9 +27,10 @@ jest.mock('../../../../config/featureFlags', () => {
 });
 function mockSavedWorkouts() { // a declaration, so the hoisted factory can reach it
   const saved = { id: 'w1', name: 'Push day', type: 'strength', duration_estimate_minutes: 45, exercise_count: 2, updated_at: '2026-10-06T00:00:00Z' };
-  return { data: { pages: [{ items: [saved], next_cursor: null }] }, isLoading: false, error: null };
+  return { data: { pages: [{ items: [saved], next_cursor: null }] }, isLoading: false, error: mockListError };
 }
-jest.mock('../../../../hooks/usePrograms', () => ({ useSavedWorkouts: () => mockSavedWorkouts() }));
+let mockListError: Error | null = null;
+jest.mock('../../../../hooks/usePrograms', () => ({ useSavedWorkouts: () => mockSavedWorkouts(), useRefreshSavedWorkouts: () => () => undefined }));
 const mockAssign = jest.fn();
 jest.mock('../../../../hooks/useWorkoutBuilder', () => ({ useAssignWorkoutPlan: () => ({ mutateAsync: mockAssign, isPending: false }) }));
 
@@ -50,7 +51,7 @@ const renderTab = (onOpenClientCopy?: (id: string) => void) => render(
 );
 
 beforeEach(() => {
-  [jest.clearAllMocks(), (mockAutosaveFlag = true)];
+  [jest.clearAllMocks(), (mockAutosaveFlag = true), (mockListError = null)];
   mockApi.get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('workout-builder/status') ? STATUS_ON : PLAN }));
   mockApi.post.mockResolvedValue({ data: { ...PLAN, id: 'copy-1', exercises: [] } });
   mockApi.put.mockResolvedValue({ data: [] });
@@ -59,11 +60,13 @@ beforeEach(() => {
 describe('Adjust a saved workout for <first name>', () => {
   it('the copy is by value: same details and rows in order, named for the client; the saved workout is not written', async () => {
     await expect(copyWorkoutForClient('w1', 'Sam')).resolves.toBe('copy-1');
-    expect(mockApi.post).toHaveBeenCalledWith('/workout-plans', { name: 'Push day for Sam', type: 'strength', duration_estimate_minutes: 45 });
-    expect(mockApi.put).toHaveBeenCalledWith('/workout-plans/copy-1/exercises', [
+    // BUILDER-SAVE-M: with the key the server asks for, and the list as { rows }; without them it answers 400.
+    const keyed = { headers: { 'Idempotency-Key': expect.any(String) } };
+    expect(mockApi.post).toHaveBeenCalledWith('/workout-plans', { name: 'Push day for Sam', type: 'strength', duration_estimate_minutes: 45 }, keyed);
+    expect(mockApi.put).toHaveBeenCalledWith('/workout-plans/copy-1/exercises', { rows: [
       expect.objectContaining({ exercise_external_id: 'ex-a', order: 1, sets: 3, rest_seconds: 90, weight_lbs: undefined }),
       expect.objectContaining({ exercise_external_id: 'ex-b', order: 2, weight_lbs: 95, notes: 'Pause at the bottom' }),
-    ]);
+    ] }, keyed);
     expect(mockApi.put.mock.calls.map((c) => c[0])).not.toContain('/workout-plans/w1/exercises');
   });
 
@@ -79,12 +82,14 @@ describe('Adjust a saved workout for <first name>', () => {
 
   it('a failed copy says so, keeps the sheet open and opens nothing', async () => {
     mockApi.post.mockRejectedValueOnce(httpError(500));
+    mockListError = httpError(500); // the list is there, and was read again without an answer
     const onOpen = jest.fn();
     const s = await renderTab(onOpen);
     await waitFor(() => expect(s.getByTestId('workouts-adjust-with-ai')).toBeTruthy());
     await press(s, 'workouts-adjust-with-ai');
     await press(s, 'adjust-for-client-w1');
     await waitFor(() => expect(s.getByTestId('adjust-for-client-error').props.children).toMatch(/^The copy was not made\. The saved workout is unchanged\./));
+    expect(s.queryByText(/did not load/)).toBeNull(); // the saved workouts stand there
     expect(onOpen).not.toHaveBeenCalled();
   });
 

@@ -25,6 +25,8 @@ jest.mock('expo-sharing', () => ({
   shareAsync: jest.fn().mockResolvedValue(undefined),
   isAvailableAsync: jest.fn().mockResolvedValue(true),
 }));
+// The green top paints the clock's strip on focus; no navigator here (COACH-INVITES-C-M).
+jest.mock('../../../components/StatusBarBand', () => ({ ForestStatusBar: () => null, useStatusBarBand: () => undefined }));
 jest.mock('../../../theme/ThemeProvider', () => ({
   useTheme: () => ({
     colors: new Proxy({}, { get: () => '#123456' }),

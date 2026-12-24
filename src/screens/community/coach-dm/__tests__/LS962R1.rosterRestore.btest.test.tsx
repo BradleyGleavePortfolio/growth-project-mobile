@@ -84,7 +84,7 @@ jest.mock('../../../../hooks/useCoachCommunity', () => ({
 for (const name of ['CoachCommunityInboxScreen', 'CoachCommunityCohortsScreen', 'CoachCommunityCohortDetailScreen',
   'CoachCommunityPostDetailScreen', 'CoachCommunityModerationScreen', 'CoachCommunityEventsScreen',
   'CommunityWearablePromptsScreen', 'CommunityVoiceNoteDetail']) {
-  jest.doMock(`../../${name}`, () => ({ __esModule: true, default: () => null, InboxNoticeCard: () => null }));
+  jest.doMock(`../../${name}`, () => ({ __esModule: true, default: function Screen() { return null; }, InboxNoticeCard: () => null }));
 }
 
 const CoachCommunityNavigator = require('../../../../navigation/CoachCommunityNavigator').default;

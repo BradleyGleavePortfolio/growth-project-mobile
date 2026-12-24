@@ -9,7 +9,7 @@
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { AccessibilityInfo, AppState, Platform, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, AppState, FlatList, Platform, StyleSheet, Text } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -340,6 +340,30 @@ describe('D7: not added, one line at the top of the list', () => {
   });
 });
 
+// FOOD-PAGES-WEEK-ONE-M, fix round 1: the tools, the search box and the tabs scroll with this tab's rows too.
+describe('the block over the rows scrolls with them', () => {
+  it('the search box is the same one on every tab and into a search, so typing keeps its keyboard', async () => {
+    const searchBox = jest.fn();
+    await render(sheet({ recentTab: 'recent', searchBox }));
+    for (const over of [{ recentTab: 'saved' }, { recentTab: 'saved', searchQuery: 'e' }, { recentTab: 'saved', searchQuery: 'eg' }, { recentTab: 'frequent' }]) {
+      await screen.rerender(sheet({ searchBox, ...over }));
+    }
+    expect(searchBox).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([[500, 1], [120, 0]])('a meal that was not added, tapped %i down the page: its line comes into sight', async (down, times) => {
+    const back = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => undefined);
+    await render(sheet());
+    await screen.findByText('Usual breakfast');
+    await fireEvent(screen.getByTestId('food-tools'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 300 } } });
+    await fireEvent(screen.getByTestId('food-tools'), 'scroll', { nativeEvent: { contentOffset: { x: 0, y: down }, contentSize: { width: 320, height: 1200 }, layoutMeasurement: { width: 320, height: 400 } } });
+    await screen.rerender(sheet({}, part({ failure: { meal: MEALS()[0], outcome: 'lost' } })));
+    expect(screen.getByTestId('saved-meals-failure')).toBeTruthy();
+    expect(back.mock.calls).toEqual(Array(times).fill([{ offset: 300, animated: false }]));
+    back.mockRestore();
+  });
+});
+
 describe('case 13: 320 pt at 130% (style props; the wrap itself is shown by the web render)', () => {
   it('the tab row wraps, each tab and Open Kitchen at least 44 pt, and no text of the tab is cut', async () => {
     await render(sheet());
@@ -376,9 +400,9 @@ describe('case 10, the navigator half: Open Kitchen\'s call never leaves two Kit
     const src = fsMod.readFileSync(path.join(__dirname, '..', '..', '..', 'navigation', 'ClientNavigator.tsx'), 'utf8');
     for (const m of src.matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
       const name = m[1];
-      jest.doMock(`../../../${name.slice(3)}`, () => ({ __esModule: true, default: () => <Text testID="destination">{name}</Text> }));
+      jest.doMock(`../../../${name.slice(3)}`, () => ({ __esModule: true, default: function Screen() { return <Text testID="destination">{name}</Text>; } }));
     }
-    jest.doMock('../../../navigation/CommunityNavigator', () => ({ __esModule: true, default: () => null }));
+    jest.doMock('../../../navigation/CommunityNavigator', () => ({ __esModule: true, default: function Screen() { return null; } }));
     ClientNavigator = require('../../../navigation/ClientNavigator').default;
   });
   beforeEach(() => { jest.spyOn(AppState, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }) as never); });

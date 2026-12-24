@@ -102,6 +102,16 @@ function relativeSavedLabel(lastSavedAt: number | null, now: number): string {
   return `Saved · ${hrs}h ago`;
 }
 
+/** What a tap can help with, in the words of the pill. BUILDER-ROWS-M: the page of one exercise says the same. */
+export const PILL_CALLS = {
+  refused: { label: 'Not saved — no edit access', hint: 'Tap to try saving again' },
+  degraded: { label: 'Unable to save on this device — keep the app open until synced', hint: 'Tap to retry syncing now' },
+  offline: { label: 'Offline — saved on device, will sync', hint: 'Tap to retry syncing now' },
+  conflict: { label: 'Edited elsewhere — tap to refresh', hint: 'Tap to reload the latest version' },
+};
+export const pillCall = ({ status, mirrorDegraded, refused }: Pick<AutosaveStatusPillProps, 'status' | 'mirrorDegraded' | 'refused'>) => (
+  status === 'conflict' ? PILL_CALLS.conflict : status !== 'offline' ? null : refused ? PILL_CALLS.refused : mirrorDegraded ? PILL_CALLS.degraded : PILL_CALLS.offline);
+
 interface PillVisual {
   label: string;
   icon: React.ComponentProps<typeof Ionicons>['name'];
@@ -196,13 +206,12 @@ export default function AutosaveStatusPill(props: AutosaveStatusPillProps) {
       case 'offline':
         if (refused) {
           return {
-            label: 'Not saved — no edit access',
+            ...PILL_CALLS.refused,
             icon: 'lock-closed-outline',
             fg: semantic.warning.fg,
             bg: semantic.warning.bg,
             border: semantic.warning.border,
             interactive: true,
-            hint: 'Tap to try saving again',
           };
         }
         // CALM: warm gold-brown (the OfflineBanner hue), never danger red. When
@@ -212,28 +221,24 @@ export default function AutosaveStatusPill(props: AutosaveStatusPillProps) {
         // network send is the only surviving copy — so the copy truthfully asks
         // the coach to keep the app open until it syncs (MWB-4 #237 R9 P1).
         return {
-          label: mirrorDegraded
-            ? 'Unable to save on this device — keep the app open until synced'
-            : 'Offline — saved on device, will sync',
+          ...(mirrorDegraded ? PILL_CALLS.degraded : PILL_CALLS.offline),
           icon: 'cloud-offline-outline',
           fg: semantic.warning.fg,
           bg: semantic.warning.bg,
           border: semantic.warning.border,
           interactive: true,
-          hint: 'Tap to retry syncing now',
         };
       case 'conflict':
         // CALM, action-oriented: "tap to refresh" describes the next action
         // without implying data loss, and stays accurate after a refetch (the
         // earlier "refreshing" went stale once the refetch completed/failed).
         return {
-          label: 'Edited elsewhere — tap to refresh',
+          ...PILL_CALLS.conflict,
           icon: 'refresh-outline',
           fg: semantic.warning.fg,
           bg: semantic.warning.bg,
           border: semantic.warning.border,
           interactive: true,
-          hint: 'Tap to reload the latest version',
         };
       default:
         return null;
