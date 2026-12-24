@@ -37,8 +37,8 @@ const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsy
 type Rendered = Awaited<ReturnType<typeof render>>;
 const spoken = (r: Rendered, part: string) => within(r.getByTestId(part)).queryAllByLabelText(/./).map((n) => String(n.props.accessibilityLabel));
 type Navigation = React.ComponentProps<typeof CoachBookingInboxScreen>['navigation'];
-const opened = async (navigation?: Navigation, first = 'calendar-row-omar') => {
-  const r = await render(<QueryClientProvider client={client}><CoachBookingInboxScreen navigation={navigation} /></QueryClientProvider>);
+const opened = async (navigation?: Navigation, first = 'calendar-row-omar', bar: React.ReactNode = null) => {
+  const r = await render(<QueryClientProvider client={client}><CoachBookingInboxScreen navigation={navigation} />{bar}</QueryClientProvider>);
   await waitFor(() => expect(r.queryByTestId(first)).toBeTruthy());
   return r;
 };
@@ -178,25 +178,27 @@ describe('the clock of the page, with a row left open', () => {
 });
 
 it('a week that is only kept proves nothing: over Sunday midnight without a connection the open row is not called gone', async () => {
-  let left: (() => React.ReactNode) | undefined;
-  const navigation = { addListener: () => () => undefined, getState: () => ({ routes: [{ name: 'CoachBookingInbox' }] }), setOptions: (o: { headerLeft?: () => React.ReactNode }) => { left = o.headerLeft; } };
-  const go = async (label: string) => {
-    const bar = await render(<>{left?.()}</>);
-    await fireEvent.press(bar.getByLabelText(label));
-    await wait(100);
-  };
+  let put: (left?: () => React.ReactNode) => void = () => undefined;
+  const Bar = () => { const [left, setLeft] = React.useState<(() => React.ReactNode) | undefined>(); put = (next) => setLeft(() => next); return <>{left?.()}</>; };
+  const navigation: Navigation = { addListener: () => () => undefined, getState: () => ({ routes: [{ name: 'CoachBookingInbox' }] }), setOptions: (o) => put(o.headerLeft) };
   jest.setSystemTime(at(18, 23, 40)); // Sunday
-  const r = await opened(navigation, 'calendar-ring');
+  const r = await opened(navigation, 'calendar-ring', <Bar />);
+  const go = async (label: string) => { await fireEvent.press(r.getByLabelText(label)); await wait(100); };
   await go('Next week'); // read before the session was booked, and kept on the phone
   await go('This week');
   const late = one('late', 'Kim West', 'Check-in call', at(18, 23, 50), 40);
   held = [...held, late];
   await wait(61_000);
   await fireEvent.press(r.getByTestId('calendar-row-late'));
+  expect(box(r, 'late')).toBe(late.video_url);
   getCoachCalendar.mockRejectedValue(Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }));
   await act(async () => jest.setSystemTime(at(19, 0, 5)));
   await wait(61_000);
   expect(r.getByTestId('calendar-today')).toBeTruthy();
   expect(r.queryByText(GONE)).toBeNull();
   expect(spoken(r, 'calendar-today')[0]).toBe('11:50 PM, Kim, Check-in call, Until 12:30, call link ready');
+  // The connection is back, and the read of the new week has it no more: now it is known.
+  getCoachCalendar.mockImplementation(async (from: string, to: string) => ({ from, to, sessions: held.filter((s) => s !== late && s.start_at < to && s.end_at > from), stretches: [], full_days: [] }));
+  await wait(61_000);
+  expect(spoken(r, 'calendar-today').filter((l) => /Kim/.test(l))).toEqual([]);
 });
