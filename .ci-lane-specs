@@ -1,0 +1,7 @@
+src/__tests__/profileOpenedAgain.test.tsx
+src/screens/client/__tests__/EditProfile.signUpAnswers.test.tsx
+src/__tests__/zzWalk.test.tsx
+src/__tests__/LO1162r2.pageAgain.test.tsx
+src/screens/client/__tests__/LO1162r2.walks.test.tsx
+src/__tests__/LS1162r2.back.test.tsx
+src/screens/client/__tests__/LS1162r2.equipment.test.tsx

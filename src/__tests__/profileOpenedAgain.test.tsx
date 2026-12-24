@@ -376,6 +376,17 @@ it('an answer this phone does not know of, tapped on and off again here, stays o
   expect(row.dietary_restrictions).toEqual(['nuts', 'fish', 'Soy']);
 });
 
+it('an allergy saved here and taken off since in another place of the app does not come back, also without a read', async () => {
+  const view = await starts();
+  await tab(view, 'you'); await go(view, 'EditProfile');
+  await tap(view, 'Nut Allergy'); await save(view);
+  await act(async () => { await userCache.patchUserCache({ profile: { diet_restrictions: [] } }); });
+  noReads = true;
+  await go(view, 'EditProfile');
+  await tap(view, 'Soy'); await save(view);
+  expect(row.dietary_restrictions).toEqual(['Soy']);
+});
+
 describe('an account nobody asked about food', () => {
   it.each([[true, 'A gym'], [true, 'Home setup'], [false, 'Bodyweight only'], [true, ''], [false, '']])('the row says gym: %s, %s picked and the weight changed, twice over a slow line: Home still asks', async (gym, to) => {
     const change = async (v: View) => { if (to) await tap(v, to); await types(v, '145'); };
