@@ -1,0 +1,3 @@
+src/__tests__/windowAfterWindow.test.tsx
+src/screens/community/__tests__/removeAsks.test.tsx
+src/screens/coach/__tests__/packageSendSure.test.tsx

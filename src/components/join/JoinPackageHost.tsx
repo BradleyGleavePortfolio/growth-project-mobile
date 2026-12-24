@@ -9,14 +9,12 @@ import { Modal } from 'react-native';
 import { subscribeJoin, takePresentedJoin, type PresentedJoin } from '../../lib/joinPackage';
 import JoinPackageScreen from '../../screens/join/JoinPackageScreen';
 import { useRomanJoinOfferHold } from '../../lib/romanJoinOffer';
-import { AskAgain } from '../../hooks/useNextWindow';
 
 /** Lets a closing sheet (the coach-code sheet) finish before this one opens. */
 export const JOIN_SHEET_HANDOFF_MS = 400;
 
 export default function JoinPackageHost() {
   const [open, setOpen] = useState<PresentedJoin | null>(null);
-  const [asks, setAsks] = useState(0);
   // Owner 62y2: the Roman and AI offer waits until the package sheet closes.
   useRomanJoinOfferHold(open !== null);
 
@@ -40,9 +38,8 @@ export default function JoinPackageHost() {
     };
   }, []);
 
-  const page = (
+  return (
     <Modal
-      key={asks}
       visible={open !== null}
       animationType="slide"
       presentationStyle="pageSheet"
@@ -53,6 +50,4 @@ export default function JoinPackageHost() {
       ) : null}
     </Modal>
   );
-  // An iPhone refuses the page if the closing sheet needs longer than that: the next touch asks for it again.
-  return <><AskAgain asked={open !== null} again={() => setAsks((n) => n + 1)} />{page}</>;
 }

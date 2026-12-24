@@ -33,7 +33,6 @@ import { coachCommunityKeys, useCoachCohortDetail, useRemoveMember } from '../..
 import type { CoachCohortMember } from '../../api/coachCommunityApi';
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { coachPackagesApi } from '../../api/packagesApi';
-import { useNextWindow } from '../../hooks/useNextWindow';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
 import { forestPop as fp, layout, schemeCard, semantic, typography, withAlpha } from '../../theme/tokens';
 import type { CoachCommunityNav, CoachCommunityRoute, SpaceAccessEdit } from './coachCommunityNavTypes';
@@ -77,7 +76,7 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
   });
   const blocked = useBlockedUsersStore((st) => st.blocked);
   const { bottom } = useScreenInsets();
-  const menu = useNextWindow<CoachCohortMember>();
+  const [menu, setMenu] = useState<CoachCohortMember | null>(null);
   const [pending, setPending] = useState<CoachCohortMember | null>(null);
 
   const cohort = detail.data?.cohort;
@@ -102,10 +101,7 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
   };
   const confirmRemove = () => {
     if (!pending) return;
-    remove.mutate(pending.user_id, {
-      onError: alertRemoveFailure,
-      onSettled: () => setPending((asked) => (asked === pending ? null : asked)), // never the question asked since
-    });
+    remove.mutate(pending.user_id, { onError: alertRemoveFailure, onSettled: () => setPending(null) });
   };
 
   const header = (
@@ -176,7 +172,7 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
                 {why ? <Text style={s.memberWhy}>{why}</Text> : null}
               </View>
               {removable ? (
-                <HapticPressable intent="light" onPress={() => { setPending(null); menu.open(m); }} accessibilityRole="button"
+                <HapticPressable intent="light" onPress={() => setMenu(m)} accessibilityRole="button"
                   accessibilityLabel={`Options for ${m.name}`} style={s.more} testID={`space-access-options-${m.user_id}`}>
                   <Ionicons name="ellipsis-horizontal" size={22} color={fp.ink} />
                 </HapticPressable>
@@ -193,13 +189,12 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
       {body}
       {/* The row menu: Remove only, then the confirm (no one-tap remove). The scrim is a plain Pressable filling the
           modal, as the K2 cohort page's sheet. */}
-      <Modal key={menu.opening} visible={menu.visible} transparent animationType="fade" onRequestClose={() => menu.close()}
-        onDismiss={menu.onGone} testID="space-access-menu">
+      <Modal visible={menu != null} transparent animationType="fade" onRequestClose={() => setMenu(null)} testID="space-access-menu">
         <View style={[s.sheetRoot, { paddingBottom: 16 + bottom }]}>
-          <Pressable onPress={() => menu.close()} accessibilityRole="button" accessibilityLabel="Dismiss"
+          <Pressable onPress={() => setMenu(null)} accessibilityRole="button" accessibilityLabel="Dismiss"
             style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(fp.ink, 0.45) }]} testID="space-access-menu-dismiss" />
           <View style={s.sheet}>
-            <HapticPressable intent="warning" onPress={() => { if (menu.visible) menu.close(() => setPending(menu.of)); }} accessibilityRole="button"
+            <HapticPressable intent="warning" onPress={() => { setPending(menu); setMenu(null); }} accessibilityRole="button"
               accessibilityLabel="Remove" style={s.sheetItem} testID="space-access-remove">
               <Text style={[s.sheetItemText, { color: semantic.danger.fg }]}>Remove</Text>
             </HapticPressable>
