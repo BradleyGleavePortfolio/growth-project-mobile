@@ -1,0 +1,533 @@
+/**
+ * BUILDER-ASKS-M: a new workout is on no server until "Create plan", so every way off its page asks once before what the coach
+ * wrote is gone. The real library, the real builder and the real Programs stack in a real tab bar, in one container that
+ * signs out as RootNavigator does (the signed-in tree goes, the container stays). Stand-ins: the network, the phone's question
+ * window, and what the phone itself sends (Android's Back button, the end of an iPhone's swipe). Names are made up.
+ */
+import React from 'react';
+import { Alert, BackHandler, Keyboard, Text, type AlertButton } from 'react-native';
+import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { queryClient as appClient } from '../../../services/queryClient';
+import { builderRows } from '../../../testSupport/builderRows';
+import { authEvents } from '../../../utils/authEvents';
+
+const mockEnv = { saves: 'work' as 'work' | 'fail' | 'fail the exercises', takes: 100, ai: 'paused' as 'on' | 'paused', made: 0, programId: null as string | null };
+const mockPlan = (id: string, name: string) => ({
+  id, coach_id: 'c', name, type: 'strength', duration_estimate_minutes: 45, created_at: 'x', updated_at: 'x', archived_at: null, program_id: mockEnv.programId,
+  exercises: [{ id: '10000000-0000-4000-8000-000000000000', workout_plan_id: id, exercise_external_id: 'squat', order: 1, sets: 3, reps_or_duration_seconds: 10,
+    unit: 'reps', rest_seconds: 60, weight_lbs: null, superset_group_id: null, notes: null }],
+});
+const mockWait = () => new Promise<void>((done) => { setTimeout(done, mockEnv.takes); });
+const mockLost = () => Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' });
+jest.mock('../CoachWorkoutBuilderScreen', () => jest.requireActual('../CoachWorkoutBuilderScreen.mutb1'));
+jest.mock('../../../services/api', () => ({ __esModule: true, coachApi: { getClients: async () => ({ data: [] }) }, default: {
+  get: async (url: string) => {
+    if (url.endsWith('/saved-workouts')) return { data: { items: [{ id: 'p1', name: 'Leg day', type: 'strength', duration_estimate_minutes: 45, exercise_count: 1, updated_at: 'x' }], next_cursor: null } };
+    if (url === '/v1/coach/programs') return { data: { items: [], next_cursor: null, goal_tags: [] } };
+    return { data: url.startsWith('/workout-plans/') ? mockPlan(url.split('/')[2], 'Leg day') : {} };
+  },
+  post: async (_url: string, body: { name: string }) => {
+    await mockWait();
+    if (mockEnv.saves === 'fail') throw mockLost();
+    mockEnv.made += 1;
+    return { data: mockPlan('made', body.name) };
+  },
+  put: async () => { await mockWait(); if (mockEnv.saves !== 'work') throw mockLost(); return { data: mockPlan('made', 'x').exercises }; },
+  patch: async (url: string, body: { name: string }) => ({ data: url.endsWith('/autosave')
+    ? { head_revision_index: 1, lock_token: '0000000000abc001', saved_at: '2026-12-24T00:00:00.000Z' } : mockPlan(url.split('/')[2], body.name) }),
+  delete: async () => ({ data: {} }),
+} }));
+jest.mock('../../../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: {
+  getById: async (id: string) => ({ data: { id, name: 'Back Squat' } }),
+  search: async () => ({ data: { items: [{ id: 'squat', name: 'Back Squat', bodyPart: 'upper legs' }], nextCursor: null, total: 1 } }),
+} }));
+jest.mock('../../../api/aiBuilderApi', () => ({ ...jest.requireActual('../../../api/aiBuilderApi'), aiBuilderApi: { getStatus: async () => ({ state: mockEnv.ai, credits: { remaining_pct: 80, resets_at: null } }) } }));
+jest.mock('../../../config/featureFlags', () => {
+  const actual = jest.requireActual('../../../config/featureFlags');
+  return { ...actual, featureFlags: { ...actual.featureFlags, mwbAutosave: true, mealPlansV2: false, coachLessons: false } };
+});
+jest.mock('../../client/wearables/components/useReduceMotion', () => ({ __esModule: true, useReduceMotion: () => true }));
+jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+// Another page of this stack, for one that is opened over the question. `holds`: it holds itself too, as the day plan builder of this stack does.
+const MockText = Text;
+jest.mock('../../support/SupportInboxScreen', () => ({ __esModule: true, default: function OverIt() {
+  const { usePreventRemove, useRoute } = require('@react-navigation/native');
+  usePreventRemove(useRoute().params?.holds === true, () => undefined);
+  return <MockText>A page over it</MockText>;
+} }));
+
+import ProgramsStackNavigator from '../../../navigation/ProgramsStackNavigator';
+
+const { openRow, pressOn } = builderRows({ act, fireEvent, within });
+type View = Awaited<ReturnType<typeof render>>;
+type Host = { props: Record<string, any>; queryAll: (match: (n: Host) => boolean) => Host[] };
+
+const Tabs = createBottomTabNavigator();
+const Outside = createNativeStackNavigator();
+const nav = createNavigationContainerRef<ParamListBase>();
+let signOut: () => void = () => undefined;
+function Root() {
+  const [signedIn, setSignedIn] = React.useState(true);
+  signOut = () => setSignedIn(false);
+  if (!signedIn) {
+    return (
+      <Outside.Navigator>
+        <Outside.Screen name="Login">{() => <Text>Sign in</Text>}</Outside.Screen>
+        <Outside.Screen name="Forgot">{() => <Text>Reset password</Text>}</Outside.Screen>
+      </Outside.Navigator>
+    );
+  }
+  return (
+    <Tabs.Navigator backBehavior="history" screenOptions={{ headerShown: false }}>
+      <Tabs.Screen name="Overview" options={{ tabBarButtonTestID: 'tab-overview' }}>{() => <Text>Overview page</Text>}</Tabs.Screen>
+      <Tabs.Screen name="Programs" component={ProgramsStackNavigator} options={{ tabBarButtonTestID: 'tab-programs' }} />
+    </Tabs.Navigator>
+  );
+}
+
+let client: QueryClient;
+let androidBack: (() => boolean | null | undefined)[] = [];
+const pass = async (ms: number) => { for (let at = 0; at < ms; at += 50) await act(async () => { await jest.advanceTimersByTimeAsync(50); }); };
+const press = (n: unknown) => act(async () => { await fireEvent.press(n as never); });
+const type = (v: View, label: string, text: string) => act(async () => { await fireEvent.changeText(v.getByLabelText(label), text); });
+const here = () => nav.getCurrentRoute()?.name;
+const onPage = () => expect(here()).toBe('CoachWorkoutBuilder');
+const atList = () => expect(here()).toBe('ProgramsLibrary');
+const pages = () => nav.getRootState().routes.find((r) => r.name === 'Programs')?.state?.routes.map((r) => r.name);
+
+async function start(): Promise<View> {
+  client = new QueryClient({ defaultOptions: appClient.getDefaultOptions() });
+  const v = await render(
+    <SafeAreaProvider initialMetrics={{ insets: { top: 47, bottom: 34, left: 0, right: 0 }, frame: { x: 0, y: 0, width: 390, height: 844 } }}>
+      <QueryClientProvider client={client}><NavigationContainer ref={nav}><Root /></NavigationContainer></QueryClientProvider>
+    </SafeAreaProvider>,
+  );
+  await press(v.getByTestId('tab-programs'));
+  await pass(500);
+  return v;
+}
+/** As a coach comes to it: Programs, Saved workouts, New workout. */
+async function openNew(): Promise<View> {
+  const v = await start();
+  await press(v.getAllByText('Saved workouts')[0]);
+  await pass(500);
+  await press(v.getByLabelText('New workout'));
+  await pass(500);
+  onPage();
+  return v;
+}
+/** A page that opens with something: a saved workout, a client's copy. */
+async function openWith(params: object): Promise<View> {
+  const v = await start();
+  await act(async () => { nav.navigate('Programs', { screen: 'CoachWorkoutBuilder', params, initial: false }); });
+  await pass(1_000);
+  onPage();
+  return v;
+}
+async function addSquat(v: View) {
+  await type(v, 'Search exercise catalog', 'squat');
+  await pass(1_000);
+  await press(v.getAllByText('Back Squat').at(-1));
+  expect(v.getByTestId('row-0-header')).toBeTruthy();
+}
+
+/** The native screen of the page: what an iPhone knows of it before a swipe. */
+function nativePage(v: View): Host {
+  const key = nav.getCurrentRoute()?.key;
+  const root = v.root as unknown as Host;
+  const [found] = [root, ...root.queryAll(() => true)].filter((n) => n.props?.screenId === key && typeof n.props?.onDismissed === 'function');
+  return found;
+}
+/**
+ * What the native stack does with a swipe to the end (react-native-screens 4.25.2, RNSScreen.mm, viewDidDisappear): a page that
+ * says preventNativeDismiss is put back and only says that a swipe was held; any other page is gone before the app hears of it.
+ */
+async function swipeBack(v: View): Promise<'held' | 'gone'> {
+  const { props } = nativePage(v);
+  expect(props.gestureEnabled).not.toBe(false);
+  const held = props.preventNativeDismiss === true;
+  await act(async () => { (held ? props.onNativeDismissCancelled : props.onDismissed)({ nativeEvent: { dismissCount: 1 } }); });
+  await pass(500);
+  return held ? 'held' : 'gone';
+}
+/** Android's button: the newest listener that takes it ends it. */
+const pressAndroidBack = async () => {
+  await act(async () => { [...androidBack].reverse().some((take) => take()); });
+  await pass(500);
+};
+const headerBack = async (v: View) => { await press(v.getByLabelText('Back')); await pass(500); };
+const programsTab = async (v: View) => { await press(v.getByTestId('tab-programs')); await pass(500); };
+
+const alerts = () => jest.mocked(Alert.alert).mock.calls;
+const questions = () => alerts().filter(([title]) => title === 'Leave without saving?');
+/** A tap on a button of the newest question. */
+const answer = async (label: 'Keep working' | 'Leave') => {
+  const button = (questions().at(-1)?.[2] as AlertButton[]).find((b) => b.text === label);
+  expect(button).toBeDefined();
+  await act(async () => { button?.onPress?.(); });
+  await pass(500);
+};
+
+beforeEach(async () => {
+  jest.useFakeTimers();
+  await AsyncStorage.clear();
+  Object.assign(mockEnv, { saves: 'work', takes: 100, ai: 'paused', made: 0, programId: null });
+  androidBack = [];
+  jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  // jest-expo runs as iOS, where BackHandler does nothing: Android's way of handing the button out runs here.
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, take) => {
+    androidBack.push(take);
+    return { remove: () => { androidBack = androidBack.filter((f) => f !== take); } };
+  });
+  jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  jest.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+afterEach(() => { authEvents.emit('logout'); client.clear(); jest.useRealTimers(); jest.restoreAllMocks(); });
+
+const WAYS: [string, (v: View) => Promise<unknown>][] = [
+  ['the Back arrow', headerBack],
+  ["an iPhone's swipe", async (v) => expect(await swipeBack(v)).toBe('held')],
+  ["Android's Back", pressAndroidBack],
+  ['a tap on the tab it stands in', programsTab],
+];
+
+describe('a new workout with an exercise in it', () => {
+  it.each(WAYS)('%s asks once, in the approved words; Keep working keeps the page as it was, Leave goes back to the list', async (_way, leave) => {
+    const v = await openNew();
+    await type(v, 'Plan name', 'Push day A');
+    await addSquat(v);
+    const closeKeyboard = jest.spyOn(Keyboard, 'dismiss');
+    const [state, box] = [JSON.stringify(nav.getRootState()), v.getByLabelText('Plan name')];
+
+    await leave(v);
+    expect(alerts()).toHaveLength(1);
+    const [title, text, buttons] = alerts()[0];
+    expect([title, text]).toEqual(['Leave without saving?', 'This workout is not saved yet.']);
+    expect((buttons as AlertButton[]).map((b) => [b.text, b.style])).toEqual([['Keep working', 'cancel'], ['Leave', 'destructive']]);
+    onPage();
+
+    await answer('Keep working');
+    onPage();
+    // The very same page and the very same box, so the cursor and the place on the page are where they were.
+    expect(JSON.stringify(nav.getRootState())).toBe(state);
+    expect(v.getByLabelText('Plan name')).toBe(box);
+    expect(v.getByLabelText('Plan name').props.value).toBe('Push day A');
+    expect(v.getByTestId('row-0-header')).toBeTruthy();
+    expect(closeKeyboard).not.toHaveBeenCalled();
+    expect(alerts()).toHaveLength(1);
+
+    await leave(v);
+    expect(questions()).toHaveLength(2);
+    await answer('Leave');
+    atList();
+    expect(alerts()).toHaveLength(2);
+    expect(mockEnv.made).toBe(0);
+  });
+
+  it('Leave goes where the coach was going, and one step only: Back to the page under it, the tab to the list', async () => {
+    const v = await start();
+    await act(async () => { nav.navigate('Programs', { screen: 'ProgramForm', initial: false }); });
+    await act(async () => { nav.navigate('Programs', { screen: 'CoachWorkoutBuilder' }); });
+    await pass(500);
+    await type(v, 'Plan name', 'Push day A');
+    await headerBack(v);
+    await answer('Leave');
+    expect(here()).toBe('ProgramForm');
+    await act(async () => { nav.navigate('Programs', { screen: 'CoachWorkoutBuilder' }); });
+    await pass(500);
+    await type(v, 'Plan name', 'Push day B');
+    await programsTab(v);
+    await answer('Leave');
+    atList();
+    expect(questions()).toHaveLength(2);
+  });
+
+  it('two quick taps on Back ask once, and the next Back after Keep working asks again', async () => {
+    const v = await openNew();
+    await addSquat(v);
+    await act(async () => { await fireEvent.press(v.getByLabelText('Back')); await fireEvent.press(v.getByLabelText('Back')); });
+    await pass(500);
+    expect(alerts()).toHaveLength(1);
+    await answer('Keep working');
+    await headerBack(v);
+    expect(alerts()).toHaveLength(2);
+    await answer('Leave');
+    atList();
+  });
+
+  it('Android takes the question down for a newer window of the phone: nobody has answered, so the next Back asks again', async () => {
+    const v = await openNew();
+    await addSquat(v);
+    await pressAndroidBack();
+    await act(async () => { questions()[0][3]?.onDismiss?.(); });
+    onPage();
+    await pressAndroidBack();
+    expect(questions()).toHaveLength(2);
+    await answer('Leave');
+    atList();
+  });
+
+  it('another tab and back: the page is still there with all of it, and nothing asks', async () => {
+    const v = await openNew();
+    await type(v, 'Plan name', 'Push day A');
+    await addSquat(v);
+    await press(v.getByTestId('tab-overview'));
+    await pass(500);
+    expect(here()).toBe('Overview');
+    await programsTab(v);
+    onPage();
+    expect(v.getByLabelText('Plan name').props.value).toBe('Push day A');
+    expect(v.getByTestId('row-0-header')).toBeTruthy();
+    expect(alerts()).toHaveLength(0);
+  });
+
+  it("Back closes what stands over the page first, as today: the exercise's page, and the picker over that", async () => {
+    const v = await openNew();
+    await addSquat(v);
+    await openRow(v);
+    await press(within(v.getByTestId('builder-exercise')).getByLabelText('Swap exercise'));
+    // A window that stands over the page has Android's Back for itself.
+    const closeWindow = (id: string) => act(async () => { await fireEvent(v.getByTestId(id), 'requestClose'); });
+    await closeWindow('exercise-find-sheet');
+    await pass(500);
+    expect(v.getByTestId('builder-exercise')).toBeTruthy();
+    await closeWindow('builder-exercise');
+    await pass(500);
+    expect(v.queryByTestId('builder-exercise')).toBeNull();
+    onPage();
+    expect(alerts()).toHaveLength(0);
+    await pressAndroidBack();
+    expect(questions()).toHaveLength(1);
+  });
+});
+
+describe('the question still stands, and the page is no longer the one on top', () => {
+  const openOver = async (params?: object) => {
+    await act(async () => { nav.navigate('Programs', { screen: 'SupportInbox', params }); });
+    await pass(500);
+    expect(pages()).toEqual(['ProgramsLibrary', 'CoachWorkoutBuilder', 'SupportInbox']);
+  };
+
+  it.each(WAYS.filter(([way]) => !/tab/.test(way)))('%s, and another page opens over the question: Leave closes the workout and leaves that page open', async (_way, leave) => {
+    const v = await openNew();
+    await addSquat(v);
+    await leave(v);
+    await openOver();
+    await answer('Leave');
+    expect(pages()).toEqual(['ProgramsLibrary', 'SupportInbox']);
+    expect(here()).toBe('SupportInbox');
+    await pressAndroidBack();
+    atList();
+    expect(questions()).toHaveLength(1);
+  });
+
+  it('Leave that another page holds up has answered the question: the workout is still there, and the next Back asks again', async () => {
+    const v = await openNew();
+    await addSquat(v);
+    await programsTab(v);
+    await openOver({ holds: true });
+    await answer('Leave');
+    expect(pages()).toEqual(['ProgramsLibrary', 'CoachWorkoutBuilder', 'SupportInbox']);
+    await act(async () => { nav.setParams({ holds: false }); });
+    await pressAndroidBack();
+    onPage();
+    expect(v.getByTestId('row-0-header')).toBeTruthy();
+    await headerBack(v);
+    expect(questions()).toHaveLength(2);
+    await answer('Leave');
+    atList();
+  });
+
+  // Two fingers: the phone's window covers the page, so only a tap in the same moment still reaches "Create plan".
+  it.each(WAYS)('%s and Create plan in one moment: the save closes the page, and Leave takes no second page away', async (_way, leave) => {
+    const v = await start();
+    await act(async () => { nav.navigate('Programs', { screen: 'ProgramForm', initial: false }); });
+    await act(async () => { nav.navigate('Programs', { screen: 'CoachWorkoutBuilder' }); });
+    await pass(500);
+    await type(v, 'Plan name', 'Push day A');
+    await addSquat(v);
+    await leave(v);
+    await press(v.getByTestId('builder-save'));
+    await pass(2_000);
+    expect(alerts().map(([title]) => title)).toEqual(['Leave without saving?', 'Plan saved']);
+    expect(pages()).toEqual(['ProgramsLibrary', 'ProgramForm']);
+    await answer('Leave');
+    expect(pages()).toEqual(['ProgramsLibrary', 'ProgramForm']);
+    expect(mockEnv.made).toBe(1);
+  });
+});
+
+describe('what counts as something in it', () => {
+  it.each<[string, (v: View) => Promise<unknown>]>([
+    ['a name', (v) => type(v, 'Plan name', 'P')],
+    ['the minutes', (v) => type(v, 'Estimated duration in minutes', '30')],
+    ['another type', (v) => press(v.getByText('Cardio'))],
+    ['an exercise', addSquat],
+  ])('%s alone: Back and the swipe ask', async (_what, put) => {
+    const v = await openNew();
+    await put(v);
+    await headerBack(v);
+    expect(questions()).toHaveLength(1);
+    await answer('Keep working');
+    expect(await swipeBack(v)).toBe('held');
+    expect(questions()).toHaveLength(2);
+  });
+
+  it.each<[string, (v: View) => Promise<unknown>]>([
+    ['nothing at all', async () => undefined],
+    ['only spaces for a name', (v) => type(v, 'Plan name', '  ')],
+    ['a name typed and taken out again', async (v) => { await type(v, 'Plan name', 'Push'); await type(v, 'Plan name', ''); }],
+    ['a type picked and put back', async (v) => { await press(v.getByText('Cardio')); await press(v.getByText('Strength')); }],
+    ['an exercise added and taken out again', async (v) => { await addSquat(v); await pressOn(v, 'Remove exercise'); }],
+    ['only a search', async (v) => { await type(v, 'Search exercise catalog', 'squat'); await pass(1_000); }],
+  ])('%s: the swipe and Back go at once, nothing asks', async (_what, put) => {
+    const v = await openNew();
+    await put(v);
+    await pass(500);
+    expect(nativePage(v).props.preventNativeDismiss).not.toBe(true);
+    await headerBack(v);
+    atList();
+    expect(alerts()).toHaveLength(0);
+  });
+});
+
+describe('while Create plan runs, and after it', () => {
+  it.each(WAYS.filter(([way]) => !/swipe/.test(way)))('%s while it runs goes as before, and the workout is saved', async (_way, leave) => {
+    const v = await openNew();
+    await type(v, 'Plan name', 'Push day A');
+    await addSquat(v);
+    mockEnv.takes = 3_000;
+    await press(v.getByTestId('builder-save'));
+    await pass(200);
+    expect(nativePage(v).props.preventNativeDismiss).not.toBe(true);
+    await leave(v);
+    atList();
+    await pass(8_000);
+    expect(mockEnv.made).toBe(1);
+    atList();
+    expect(alerts().map(([title]) => title)).toEqual(['Plan saved']);
+  });
+
+  it('it worked: the page closes by itself and only says that the plan is saved', async () => {
+    const v = await openNew();
+    await type(v, 'Plan name', 'Push day A');
+    await addSquat(v);
+    await press(v.getByTestId('builder-save'));
+    await pass(2_000);
+    atList();
+    expect(alerts().map(([title]) => title)).toEqual(['Plan saved']);
+  });
+
+  it.each(['fail', 'fail the exercises'] as const)('it did not work (%s): the question stands again, until a second try works', async (how) => {
+    const v = await openNew();
+    await type(v, 'Plan name', 'Push day A');
+    await addSquat(v);
+    mockEnv.saves = how;
+    await press(v.getByTestId('builder-save'));
+    await pass(10_000);
+    expect(alerts().map(([title]) => title)).toEqual(['Could not save workout']);
+    onPage();
+    await headerBack(v);
+    expect(questions()).toHaveLength(1);
+    await answer('Keep working');
+    mockEnv.saves = 'work';
+    await press(v.getByTestId('builder-save'));
+    await pass(2_000);
+    atList();
+    expect(questions()).toHaveLength(1);
+  });
+
+  it('Ask AI saves the new workout first: Back meanwhile goes to the list, and the list stays', async () => {
+    mockEnv.ai = 'on';
+    const v = await openNew();
+    await type(v, 'Plan name', 'Push day A');
+    await addSquat(v);
+    mockEnv.takes = 1_000;
+    await press(v.getByTestId('ai-prompt-bar'));
+    await pass(300);
+    await headerBack(v);
+    atList();
+    await pass(4_000);
+    expect(mockEnv.made).toBe(1);
+    atList();
+    expect(alerts()).toHaveLength(0);
+  });
+
+  it.each(['fail', 'fail the exercises'] as const)('Ask AI saves it first, Back meanwhile, and that save does not work (%s): the coach reads it, as after Create plan', async (how) => {
+    Object.assign(mockEnv, { ai: 'on', saves: how });
+    const v = await openNew();
+    await type(v, 'Plan name', 'Push day A');
+    await addSquat(v);
+    mockEnv.takes = 1_000;
+    await press(v.getByTestId('ai-prompt-bar'));
+    await pass(300);
+    await headerBack(v);
+    atList();
+    expect(alerts()).toHaveLength(0);
+    await pass(10_000);
+    expect(alerts()).toEqual([['Could not save workout', 'The workout could not be saved. Try again in a moment.']]);
+    atList();
+  });
+
+  it('Ask AI has saved it: the saved workout opens in its place, and nothing asks from then on', async () => {
+    mockEnv.ai = 'on';
+    const v = await openNew();
+    await type(v, 'Plan name', 'Push day A');
+    await press(v.getByTestId('ai-prompt-bar'));
+    await pass(2_000);
+    onPage();
+    expect(nav.getCurrentRoute()?.params).toEqual({ planId: 'made', openAi: true });
+    await pressAndroidBack();
+    atList();
+    expect(alerts()).toHaveLength(0);
+  });
+});
+
+describe('a workout that exists is as before: it saves itself, and nothing asks', () => {
+  it.each<[string, object, string | null]>([
+    ['a saved one', { planId: 'p1' }, null],
+    ["a client's copy", { planId: 'p1', clientId: 'cl1', clientName: 'Ana Diaz' }, null],
+    ['a day of a program', { planId: 'p1' }, 'g1'],
+  ])('%s', async (_what, params, programId) => {
+    mockEnv.programId = programId;
+    const v = await openWith(params);
+    await type(v, 'Plan name', 'Leg day, heavier');
+    expect(await swipeBack(v)).toBe('gone');
+    atList();
+    expect(alerts()).toHaveLength(0);
+  });
+});
+
+describe('signed out, or the session ended elsewhere', () => {
+  it('nothing holds the page: the sign-in page is there at once', async () => {
+    const v = await openNew();
+    await addSquat(v);
+    await act(async () => { signOut(); });
+    await pass(500);
+    expect(here()).toBe('Login');
+    expect(v.getByText('Sign in')).toBeTruthy();
+    expect(alerts()).toHaveLength(0);
+  });
+
+  // The phone keeps its question window over the sign-in page: the app cannot take it down.
+  it.each(WAYS)('with the question of %s still on the screen: its Leave moves nothing on the pages after it', async (_way, leave) => {
+    const v = await openNew();
+    await addSquat(v);
+    await leave(v);
+    expect(questions()).toHaveLength(1);
+    await act(async () => { signOut(); });
+    await act(async () => { nav.navigate('Forgot'); });
+    await pass(500);
+    const state = JSON.stringify(nav.getRootState());
+    await answer('Leave');
+    expect(here()).toBe('Forgot');
+    expect(v.getByText('Reset password')).toBeTruthy();
+    expect(JSON.stringify(nav.getRootState())).toBe(state);
+  });
+});
