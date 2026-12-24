@@ -13,12 +13,13 @@ jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1', role: 'coach' }) }));
 let mockPaid = false;
+let mockStripe: () => Promise<object> = async () => ({ data: { account_id: null } });
 const mockTeam = jest.fn();
 const mockSave = jest.fn();
 jest.mock('../../../services/api', () => ({
   __esModule: true,
   default: {
-    get: (url: string) => (url === '/coach/team' ? mockTeam() : Promise.resolve({ data: { code: 'TGP-LNKK234', url: 'https://app.example.test/join/TGP-LNKK234', share_needs_get_paid: !mockPaid } })),
+    get: (url: string) => (url === '/coach/team' ? mockTeam() : url === '/coach/connect/status' ? mockStripe() : Promise.resolve({ data: { code: 'TGP-LNKK234', url: 'https://app.example.test/join/TGP-LNKK234', share_needs_get_paid: !mockPaid } })),
     put: () => mockSave(),
   },
 }));
@@ -44,7 +45,7 @@ async function open() {
 }
 const back = async () => { await act(async () => ref.goBack()); await act(async () => undefined); };
 
-beforeEach(() => { mockPaid = false; mockTeam.mockReset().mockImplementation(async () => profile()); mockSave.mockReset(); });
+beforeEach(() => { mockPaid = false; mockStripe = async () => ({ data: { account_id: null } }); mockTeam.mockReset().mockImplementation(async () => profile()); mockSave.mockReset(); });
 
 it('after Get paid and Back the link is there, and nothing says that payouts are not enabled', async () => {
   const view = await open();
@@ -84,4 +85,35 @@ it('a name saved while the page reads again stands', async () => {
   expect(view.getByText('New name')).toBeTruthy();
   await act(async () => { answer(profile({ business_name: 'Older name' })); });
   expect(view.getByText('New name')).toBeTruthy();
+});
+
+// SMALL-TRUTHS-M (C1 of LO on growth-project-mobile#1220): the coach has connected Stripe already.
+const STATE = { account_id: 'acct_1', charges_enabled: true, payouts_enabled: false, details_submitted: true, action_required: false, requirements: { currently_due: [], past_due: [], current_deadline: null } };
+it.each([['pending_verification', 'Stripe is checking your details'], ['restricted', 'Stripe has paused your payouts']])('Stripe says %s: the line says so and opens Get paid', async (state, title) => {
+  mockStripe = async () => ({ data: { ...STATE, state } });
+  const view = await open();
+  expect(view.getByText(`${title}.`)).toBeTruthy();
+  expect(view.queryByText(/Connect Stripe/)).toBeNull();
+  await fireEvent.press(view.getByLabelText(`${title}. Get paid`));
+  expect(ref.getCurrentRoute()?.name).toBe('CoachSetup');
+});
+it('the details are sent on Get paid, then Back: the line follows Stripe, and never asks to connect while it is not known', async () => {
+  const view = await open();
+  expect(view.getByText(LINE)).toBeTruthy();
+  await act(async () => ref.navigate('CoachSetup'));
+  mockStripe = async () => ({ data: { ...STATE, state: 'pending_verification' } });
+  await back();
+  expect(view.getByText('Stripe is checking your details.')).toBeTruthy();
+  await act(async () => ref.navigate('CoachSetup'));
+  mockStripe = () => Promise.reject(new Error('Network Error'));
+  await back();
+  expect(view.getByText('Stripe is checking your details.')).toBeTruthy(); // a later read that fails keeps the last answer
+});
+it('before Stripe has answered the line says only what is known; when it cannot, the line of today stands', async () => {
+  let answer: (e: Error) => void = () => undefined;
+  mockStripe = () => new Promise((_done, no) => { answer = no; });
+  const view = await open();
+  expect(view.getByText('Payouts are not enabled.')).toBeTruthy();
+  await act(async () => { answer(new Error('Network Error')); });
+  expect(view.getByText(LINE)).toBeTruthy();
 });
