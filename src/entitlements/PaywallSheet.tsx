@@ -57,6 +57,7 @@ export interface PaywallSheetProps {
   visible: boolean;
   message?: string | null;
   onClose: () => void;
+  onGone?: () => void;
   onSubscribe: (packageId?: string) => void;
   /** Opens Messages (coachless clients enter a code in its existing sheet). */
   onMessageCoach?: () => void;
@@ -76,6 +77,7 @@ export function PaywallSheet({
   onClose,
   onSubscribe,
   onMessageCoach,
+  onGone,
   purchasesHidden,
 }: PaywallSheetProps) {
   const noCoach = useCoachlessClient();
@@ -86,6 +88,7 @@ export function PaywallSheet({
         visible={visible}
         onClose={onClose}
         onMessageCoach={onMessageCoach}
+        onGone={onGone}
         noCoach={noCoach}
       />
     );
@@ -108,8 +111,10 @@ function CoachManagedAccessSheet({
   visible,
   onClose,
   onMessageCoach,
+  onGone,
   noCoach,
 }: {
+  onGone?: () => void;
   visible: boolean;
   onClose: () => void;
   onMessageCoach?: () => void;
@@ -119,6 +124,7 @@ function CoachManagedAccessSheet({
     <SheetFrame
       visible={visible}
       onClose={onClose}
+      onGone={onGone}
       testID="paywall-coach-managed"
       title={noCoach ? COACHLESS_TITLE : COACH_MANAGED_TITLE}
       message={noCoach ? COACHLESS_BODY : COACH_MANAGED_BODY}
@@ -129,9 +135,10 @@ function CoachManagedAccessSheet({
 }
 
 /** The sheet both variants stand on (MOCK-C5 C_end): the gold top rule, a serif title, one forest button, a quiet link. */
-function SheetFrame({ visible, onClose, testID, title, message, close, action, children }: {
+function SheetFrame({ visible, onClose, onGone, testID, title, message, close, action, children }: {
   visible: boolean;
   onClose: () => void;
+  onGone?: () => void;
   testID?: string;
   title: string;
   message: string;
@@ -142,7 +149,7 @@ function SheetFrame({ visible, onClose, testID, title, message, close, action, c
   const { semanticColors: sc } = useTheme();
   const bottom = useBottomInset();
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose} onDismiss={onGone}>
       <View style={[styles.backdrop, { backgroundColor: sc.overlay }]} testID="paywall-sheet">
         <View style={[styles.sheet, { backgroundColor: sc.bgPrimary }]} testID={testID}>
           <View style={[styles.grip, { backgroundColor: sc.border }]} />
