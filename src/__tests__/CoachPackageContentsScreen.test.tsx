@@ -173,8 +173,10 @@ jest.mock('../screens/coach/payments/contents/PushPromptSheet', () => {
   const React = require('react');
   return {
     __esModule: true,
-    default: (props: Record<string, unknown>) =>
-      props.visible
+    default: (props: Record<string, unknown>) => {
+      // An iPhone says when the question is gone (PACKAGE-SEND-SURE-M); without its word the last sheet does not open.
+      React.useEffect(() => (props.visible ? () => (props.onGone as (() => void) | undefined)?.() : undefined), [props.visible]);
+      return props.visible
         ? React.createElement(
             RN.View,
             { testID: 'mock-prompt-sheet' },
@@ -193,7 +195,8 @@ jest.mock('../screens/coach/payments/contents/PushPromptSheet', () => {
               onPress: props.onDismiss as () => void,
             }),
           )
-        : null,
+        : null;
+    },
   };
 });
 
