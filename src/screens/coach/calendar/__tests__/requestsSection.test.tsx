@@ -309,10 +309,12 @@ it('a later read that fails keeps the requests, and the reason stands under them
   await press(view, 'Refresh sessions');
   await waitFor(() => expect(view.getByTestId('coach-requests-error')).toBeTruthy());
   expect(place()).toEqual(['Pending requests', RULE, 'Try again']);
+  expect(section(view)[2].trimEnd()).toBe('Not refreshed · see why below'); // in sight, also where the reason is under the edge of the screen
   expect(view.getByTestId('coach-request-r3')).toBeTruthy();
   api.listMySessions.mockImplementation(list);
   await fireEvent.press(within(view.getByTestId('coach-requests-error')).getByText('Try again'));
   await waitFor(() => expect(view.queryByTestId('coach-requests-error')).toBeNull());
+  expect(section(view)[2]).toBe('3 waiting · the first closes at 2:30 PM');
   api.listMySessions.mockRejectedValue(new Error('Network Error'));
   await pass(1); // the page's own read every 30 seconds
   await waitFor(() => expect(view.getByTestId('coach-requests-error')).toBeTruthy());

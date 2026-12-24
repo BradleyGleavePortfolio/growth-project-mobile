@@ -345,6 +345,183 @@ describe('Mark done', () => {
   });
 });
 
+describe('an answer is heard at the page and kept by session', () => {
+  const DROPPED = (what: string) => `The connection dropped before the app could ${what}. Reconnect and refresh your schedule before trying again.`;
+  /** A call that is on its way until the test ends it. */
+  const under = (call: jest.Mock) => { const end = { ok: () => {}, no: () => {} }; call.mockImplementation((id: string) => new Promise((ok, no) => { end.ok = () => ok({ id }); end.no = () => no(offline); })); return end; };
+  const confirmAll = () => jest.spyOn(Alert, 'alert').mockImplementation((_title, _words, buttons) => buttons?.find((b) => b.style === 'destructive')?.onPress?.());
+  const row = (r: Rendered, id: string) => r.getByTestId(`calendar-row-${id}`);
+  const refused = (r: Rendered) => r.queryAllByTestId('calendar-refused').map((n) => n.props.children);
+  const off = (r: Rendered, id: string) => r.getByTestId(id).props.accessibilityState.disabled;
+  const past = () => one('old0', 'Pat Moss', 'Check-in call', new Date(2026, 9, 9, 9), 30, LINK);
+  type Bar = ReturnType<typeof stack>;
+
+  it.each<[string, (r: Rendered, s: Bar) => Promise<unknown>, (r: Rendered, s: Bar) => Promise<unknown>]>([
+    ['looks at the requests', (r) => fireEvent.press(r.getByTestId('calendar-tab-requests')), (r) => fireEvent.press(r.getByTestId('calendar-tab-week'))],
+    ['looks at another week', (_r, s) => s.tap('Next week'), (_r, s) => s.tap('This week')],
+    ['opens another row', (r) => fireEvent.press(row(r, 'omar')), async () => undefined],
+    ['opens the row itself, and closes it', (r) => fireEvent.press(row(r, 'ana')), (r) => fireEvent.press(row(r, 'ana'))]])(
+    'Mark done is on its way and the coach %s: its refusal stands under its row, and is read aloud once', async (_what, away, back) => {
+      const aloud = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+      const answer = under(api.completeSession);
+      const s = stack();
+      const r = await opened(s);
+      await fireEvent.press(r.getByTestId('coach-complete-ana'));
+      await away(r, s);
+      await act(async () => answer.no());
+      await waitFor(() => expect(aloud).toHaveBeenCalledTimes(1));
+      await back(r, s);
+      await waitFor(() => expect(refused(r)).toEqual([DROPPED('mark the session done')]));
+      await wait(1000);
+      expect([aloud.mock.calls, (HapticService.error as jest.Mock).mock.calls.length]).toEqual([[[DROPPED('mark the session done')]], 1]);
+      expect(off(r, 'coach-complete-ana')).toBe(false);
+    });
+
+  it('Mark done is on its way and the row is opened: neither outcome can be sent a second time', async () => {
+    confirmAll();
+    const answer = under(api.completeSession);
+    const r = await opened();
+    await fireEvent.press(r.getByTestId('coach-complete-ana'));
+    await fireEvent.press(row(r, 'ana'));
+    expect(['coach-no-show-ana', 'coach-complete-ana'].map((id) => off(r, id))).toEqual([true, true]);
+    for (const id of ['coach-no-show-ana', 'coach-complete-ana']) await fireEvent.press(r.getByTestId(id));
+    expect([api.completeSession.mock.calls.length, api.markNoShow.mock.calls.length]).toEqual([1, 0]);
+    await act(async () => answer.no());
+    await waitFor(() => expect(off(r, 'coach-complete-ana')).toBe(false));
+  });
+
+  it('Cancel session is on its way, the coach opens another row: the refusal stands under its own, and the other stays open with its link', async () => {
+    confirmAll();
+    const aloud = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    const answer = under(api.cancelSession);
+    const r = await opened();
+    await fireEvent.press(row(r, 'ruth'));
+    await fireEvent.press(r.getByTestId('coach-cancel-session-ruth'));
+    await fireEvent.press(row(r, 'kim'));
+    await fireEvent.press(row(r, 'ruth'));
+    expect(['coach-cancel-session-ruth', 'coach-save-link-ruth'].map((id) => off(r, id))).toEqual([true, true]); // opened again: still on its way
+    await fireEvent.press(row(r, 'kim'));
+    await fireEvent.changeText(r.getByTestId('coach-call-link-kim'), 'https://meet.exa');
+    await act(async () => answer.no());
+    await waitFor(() => expect(refused(r)).toEqual([DROPPED('cancel the session')]));
+    expect([api.cancelSession.mock.calls.length, aloud.mock.calls, r.getByTestId('coach-call-link-kim').props.value]).toEqual([1, [[DROPPED('cancel the session')]], 'https://meet.exa']);
+    // In its own row the reason stands where it stood: in the box, once, and it is not read a second time.
+    await fireEvent.press(row(r, 'ruth'));
+    expect([refused(r), within(r.getByTestId('calendar-open')).getAllByText(DROPPED('cancel the session')).map((n) => n.props.accessibilityLiveRegion)]).toEqual([[], ['none']]);
+    await fireEvent.press(row(r, 'kim'));
+    await fireEvent.press(row(r, 'ruth'));
+    await fireEvent.press(r.getByTestId('coach-cancel-session-ruth'));
+    await fireEvent.press(row(r, 'kim'));
+    await act(async () => answer.ok());
+    await waitFor(() => expect(ring(r)).toBe('This week: 9 sessions, 3 done, 1 to mark done, 1 missed, 4 to come'));
+    expect([r.queryByTestId('calendar-row-ruth'), r.getByTestId('coach-call-link-kim').props.value]).toEqual([null, 'https://meet.exa']);
+    expect(aloud.mock.calls.slice(1)).toEqual([['Session cancelled in TGP.']]);
+  });
+
+  it('the answer to one session does not take away the refusal of another', async () => {
+    server.weeks = () => [...drawn(), one('eve', 'Eve Long', 'Form review', at(14, 8), 30, LINK)];
+    const r = await opened();
+    api.completeSession.mockRejectedValueOnce(offline);
+    await fireEvent.press(r.getByTestId('coach-complete-eve'));
+    await waitFor(() => expect(refused(r)).toHaveLength(1));
+    api.completeSession.mockImplementation(async (id) => ({ id }) as CoachingSession);
+    api.getCoachCalendar.mockReturnValue(new Promise(() => undefined));
+    await fireEvent.press(r.getByTestId('coach-complete-ana'));
+    await waitFor(() => expect(labels(r, 'calendar-today')).toContain('9:00 AM, Ana, Check-in call, Done'));
+    expect(refused(r)).toEqual([DROPPED('mark the session done')]);
+  });
+
+  it('the server took Mark done and the answer was lost: after the next read the row says Done, and nothing in red', async () => {
+    api.completeSession.mockRejectedValue(offline);
+    const r = await opened();
+    await fireEvent.press(r.getByTestId('coach-complete-ana'));
+    await waitFor(() => expect(refused(r)).toHaveLength(1));
+    server.weeks = () => drawn().map((s) => (s.id === 'ana' ? { ...s, status: 'completed' as const } : s));
+    await wait(61_000);
+    expect([labels(r, 'calendar-today')[0], refused(r)]).toEqual(['9:00 AM, Ana, Check-in call, Done', []]);
+  });
+
+  it('the outcome was recorded on another device while the row stands open: its two buttons go, and the row is no button', async () => {
+    const r = await opened();
+    await fireEvent.press(row(r, 'ana'));
+    expect(r.getByTestId('coach-no-show-ana')).toBeTruthy();
+    server.weeks = () => drawn().map((s) => (s.id === 'ana' ? { ...s, status: 'no_show' as const } : s));
+    await wait(61_000);
+    expect(labels(r, 'calendar-today')[0]).toBe('9:00 AM, Ana, Check-in call, Missed');
+    expect([r.queryByTestId('calendar-open'), r.queryByTestId('coach-complete-ana'), row(r, 'ana').props.accessibilityRole]).toEqual([null, null, undefined]);
+  });
+
+  it('out of view the answers and refusals go, and a half typed link stays', async () => {
+    confirmAll();
+    server.ended = [past(), one('old1', 'Lee Moss', 'Check-in call', new Date(2026, 9, 8, 9), 30, LINK)];
+    api.completeSession.mockImplementation(async (id) => { if (id !== 'old0') throw offline; server.ended = (server.ended as CoachingSession[]).slice(1); return { id } as CoachingSession; });
+    const s = stack();
+    const r = await opened(s);
+    for (const id of ['ana', 'old0', 'old1']) await fireEvent.press(await r.findByTestId(`coach-complete-${id}`));
+    await fireEvent.press(row(r, 'maya'));
+    await fireEvent.changeText(r.getByTestId('coach-call-link-maya'), 'https://meet.exa');
+    await wait(1000);
+    expect([refused(r).length, r.getAllByTestId('coach-outcome-message').length, r.getAllByTestId(/^coach-ended-old/).length]).toEqual([1, 2, 2]);
+    await s.say('blur');
+    await s.say('focus');
+    await wait(1000);
+    expect([refused(r), r.queryAllByTestId('coach-outcome-message'), r.getAllByTestId(/^coach-ended-old/).map((n) => n.props.testID)]).toEqual([[], [], ['coach-ended-old1']]);
+    expect(r.getByTestId('coach-call-link-maya').props.value).toBe('https://meet.exa');
+    // A cancelled one goes as well, and so does the answer to Save.
+    api.attachManualVideoLink.mockResolvedValue({ id: 'maya' } as CoachingSession);
+    await fireEvent.changeText(r.getByTestId('coach-call-link-maya'), LINK.video_url);
+    await fireEvent.press(r.getByTestId('coach-save-link-maya'));
+    expect(await r.findByText(/^Call link saved/)).toBeTruthy();
+    await s.say('blur');
+    expect([r.queryByText(/^Call link saved/), !!r.queryByTestId('calendar-open')]).toEqual([null, true]);
+    await s.say('focus');
+    api.cancelSession.mockResolvedValue({ id: 'maya' } as CoachingSession);
+    server.weeks = () => drawn().filter((x) => x.id !== 'maya');
+    await fireEvent.press(r.getByTestId('coach-cancel-session-maya'));
+    await waitFor(() => expect(labels(r, 'calendar-today')).toContain('Maya, Form review, Session cancelled in TGP.'));
+    await s.say('blur');
+    expect(r.queryByTestId('calendar-row-maya')).toBeNull();
+  });
+
+  it('under Past sessions a refused card keeps its place and its reason after a read took the session, without its buttons, until the page is left', async () => {
+    server.ended = [past(), one('old1', 'Lee Moss', 'Check-in call', new Date(2026, 9, 8, 9), 30, LINK)];
+    const closed = 'This session was already closed or cancelled. Refresh the inbox to see where it stands now.';
+    api.completeSession.mockRejectedValue(refusal(409, 'SESSION_STATE_CHANGED'));
+    const s = stack();
+    const r = await opened(s);
+    await fireEvent.press(await r.findByTestId('coach-complete-old0'));
+    await waitFor(() => expect(r.getByTestId('coach-outcome-message').props.children).toBe(closed));
+    server.ended = (server.ended as CoachingSession[]).slice(1);
+    await wait(61_000);
+    expect(r.getAllByTestId(/^coach-ended-old/).map((n) => n.props.testID)).toEqual(['coach-ended-old0', 'coach-ended-old1']);
+    const card = within(r.getByTestId('coach-ended-old0'));
+    expect([card.getByTestId('coach-outcome-message').props.children, card.queryAllByRole('button')]).toEqual([closed, []]);
+    await s.say('blur');
+    await s.say('focus');
+    await wait(1000);
+    expect([r.queryByTestId('coach-ended-old0'), r.queryByTestId('coach-outcome-message')]).toEqual([null, null]);
+  });
+
+  it('refused under Past sessions while the coach looked at the requests: the reason is in the card, and the page stays at its top', async () => {
+    server.ended = [past()];
+    const answer = under(api.completeSession);
+    const r = await opened();
+    await fireEvent(r.getByTestId('coach-calendar'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 520 } } });
+    jest.spyOn(View.prototype, 'measureLayout').mockImplementation((_to, done) => done(0, 1000, 255, 60));
+    await fireEvent.press(await r.findByTestId('coach-complete-old0'));
+    await fireEvent.press(r.getByTestId('calendar-tab-requests'));
+    await act(async () => answer.no());
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    await fireEvent.press(r.getByTestId('calendar-tab-week'));
+    const words = within(r.getByTestId('coach-ended-old0')).getByTestId('coach-outcome-message');
+    expect(words.props.children).toBe(DROPPED('mark the session done'));
+    let box = words.parent;
+    while (box && !box.props.onLayout) box = box.parent;
+    await fireEvent(box!, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 327, height: 60 } } });
+    expect(scrollTo.mock.calls).toEqual([[{ y: 0, animated: false }]]);
+  });
+});
+
 describe('a press on a session opens it in its place, one at a time', () => {
   const row = (r: Rendered, id: string) => r.getByTestId(`calendar-row-${id}`);
   it('call link and Save; the row says that the link is ready', async () => {
@@ -374,6 +551,7 @@ describe('a press on a session opens it in its place, one at a time', () => {
     await act(async () => ask.mock.calls[0][2]?.find((b) => b.text === 'Cancel session')?.onPress?.());
     await waitFor(() => expect(labels(r, 'calendar-today')).toContain('Maya, Form review, Session cancelled in TGP.'));
     expect(labels(r, 'calendar-today').filter((l) => l.startsWith('Up next'))).toEqual(['Up next, Strength session with Omar, 1:00 PM, 60 min, no call link yet']);
+    expect(texts(r)).toContain('2 sessions \u00B7 1 request'); // Maya's still stands there, and is not counted
     await waitFor(() => expect(ring(r)).toBe('This week: 9 sessions, 3 done, 1 to mark done, 1 missed, 4 to come'));
   });
 
@@ -479,6 +657,30 @@ describe('the tab Requests', () => {
     await s.say('focus');
     await waitFor(() => expect(r.getByTestId('coach-requests-error')).toBeTruthy());
     expect(place()).toEqual(['Refresh sessions', 'Nina', 'Try again']);
+  });
+
+  it('"Refresh sessions" that fails says so in the line under the title too, and the tab has no number of an old read', async () => {
+    server.requests = [nina, { ...elena, request_expires_at: at(14, 20).toISOString() }];
+    const r = await opened();
+    await fireEvent.press(r.getByTestId('calendar-tab-requests'));
+    const line = () => texts(r)[1].trimEnd();
+    const tab = () => r.getAllByRole('tab')[1].props.accessibilityLabel;
+    expect([line(), tab()]).toEqual(['2 waiting \u00B7 the first closes at 2:30 PM', 'Requests 2']);
+    server.requests = refusal(500);
+    await fireEvent.press(r.getByText('Refresh sessions'));
+    await waitFor(() => expect(line()).toBe('Not refreshed \u00B7 see why below'));
+    expect(tab()).toBe('Requests');
+    expect(r.getByTestId('coach-requests-error')).toBeTruthy();
+    server.requests = [nina];
+    await fireEvent.press(r.getByText('Try again'));
+    await waitFor(() => expect([line(), tab()]).toEqual(['1 waiting \u00B7 closes at 2:30 PM', 'Requests 1']));
+    // Also where every request was answered on this visit: the line had kept its room.
+    api.approveSession.mockImplementation(async (id) => { server.requests = []; return { id } as CoachingSession; });
+    await fireEvent.press(r.getByLabelText("Confirm Nina's request"));
+    await waitFor(() => expect(tab()).toBe('Requests'));
+    server.requests = refusal(500);
+    await fireEvent.press(r.getByText('Refresh sessions'));
+    await waitFor(() => expect(line()).toBe('Not refreshed \u00B7 see why below'));
   });
 
   it('an answer still under way when the coach is back on Week says there, aloud, how it ended', async () => {
