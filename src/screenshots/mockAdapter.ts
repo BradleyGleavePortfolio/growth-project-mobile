@@ -40,7 +40,7 @@ import {
   demoCoachDay,
   demoWearableSamples,
 } from './fixtures';
-import { answerRoman, callsOf, completeWorkout, findFoods, foodsOfTheDay, logFood, messagesOfTheThread, messagesWithRoman, myCoaches, saveWorkout, sendMessage, workoutsPlanned, workoutsSaved } from './doing';
+import { answerRoman, callsOf, completeWorkout, findFoods, foodsOfTheDay, keepFood, messagesOfTheThread, messagesWithRoman, myCoaches, saveWorkout, sendMessage, workoutsPlanned, workoutsSaved } from './doing';
 import { COACH_ANSWERS } from './coaching';
 
 type Handler = (
@@ -97,7 +97,7 @@ const ROUTES: Route[] = [
   // Foods (search) ───────────────────────────────────────────────────────────
   { method: 'GET',  pattern: /^\/foods\/search/,
     handler: (config) => ({ results: findFoods(config) }) },
-  { method: 'POST', pattern: /^\/log\/food$/,               handler: logFood },
+  { method: 'POST', pattern: /^\/log\/food$/,               handler: keepFood },
 
   // Meal plan (today's day plan) ────────────────────────────────────────────
   { method: 'GET',  pattern: /^\/me\/meal-plan\/today/,     handler: () => DEMO_MEAL_PLAN_TODAY },

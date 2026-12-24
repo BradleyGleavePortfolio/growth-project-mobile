@@ -1,0 +1,10 @@
+src/__tests__/workoutDayRule.test.ts
+src/__tests__/ls917r3DaySyntax.test.ts
+src/utils/__tests__/food1mSaveSites.test.ts
+src/utils/__tests__/fr916r2-guard-unlisted.test.ts
+src/utils/__tests__/fr916r3-day-return-paths.test.ts
+src/utils/__tests__/lo916r2-guard-mutations.test.ts
+src/utils/__tests__/ls916r3-day-return-provenance.test.ts
+scripts/__tests__/iosSimulatorWalk.test.js
+src/screenshots/__tests__/doing.test.ts
+src/screenshots/__tests__/mockAdapter.test.ts
