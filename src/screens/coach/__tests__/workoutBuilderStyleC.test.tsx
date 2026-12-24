@@ -511,7 +511,8 @@ describe('on the phone', () => {
       const mine = to.mock.contexts.findIndex((c) => (c as unknown as ScrollView).props.testID === 'builder-exercise-page-scroll');
       const by = (to.mock.calls[mine]?.[0] as { y: number } | undefined)?.y ?? 0;
       expect(end(at('builder-exercise-done'))).toBeLessThanOrEqual(height - keyboard);
-      expect([Math.min(label.y, box.y) - by >= area.y - 0.5, Math.max(end(label), end(box)) - by <= end(area) + 0.5]).toEqual([true, true]);
+      const [middle, letters] = [label.y + label.height / 2, (17 * 1.21 * fontScale) / 2]; // Inter is 1.21 of its size high; the rest of the line is empty
+      expect([Math.min(middle - letters, box.y) - by >= area.y - 0.5, Math.max(middle + letters, end(box)) - by <= end(area) + 0.5]).toEqual([true, true]);
     });
   it('the line under the title is one button with the title when it can be tapped, and nothing under it moves', async () => {
     const v = await open('p1');
