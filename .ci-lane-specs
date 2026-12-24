@@ -1,0 +1,9 @@
+src/screens/auth/__tests__/LO1213walk.test.tsx
+src/screens/auth/__tests__/RoleSelectionPaidCode.test.tsx
+src/lib/__tests__/joinPackage.test.ts
+src/components/join/__tests__/FinishJoining.test.tsx
+src/screens/auth/__tests__/RoleSelectionRetry.test.tsx
+src/screens/auth/__tests__/RoleSelectionSetupDone.signinMark.test.tsx
+src/screens/auth/__tests__/lastSignupPagesStyleB.test.tsx
+src/__tests__/keyboardPages.test.tsx
+src/__tests__/joinACoach.test.tsx
