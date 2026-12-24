@@ -188,12 +188,14 @@ const adapter: AxiosAdapter = async (config) => {
   throw new AxiosError(`Request failed with status code ${reply.status}`, 'ERR_BAD_REQUEST', config, {}, response);
 };
 
+const waiting = new Set<() => void>();
 const settle = (ms = 50) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 /** From now on this request (or read) waits, but for the first `pass` ones; with `once` only one of them does. */
 function hold(name: string, { pass = 0, once = false } = {}) {
   let open: () => void = () => undefined;
   const held: Held = { pass, once, asked: 0, until: new Promise((resolve) => { open = resolve; }) };
   mockHeld[name] = held;
+  waiting.add(open);
   return {
     asked: async (times = 1) => { await waitFor(() => expect(held.asked).toBe(times)); await settle(); },
     answer: async () => {
@@ -305,6 +307,10 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await cleanup();
+  // What still waits is answered now, so nothing of this case runs on into the next one.
+  waiting.forEach((answer) => answer());
+  waiting.clear();
+  await settle();
   jest.restoreAllMocks();
 });
 afterAll(() => {
