@@ -101,7 +101,7 @@ for (const navigator of ['ClientNavigator', 'CommunityNavigator', 'CoachNavigato
 jest.doMock('../../screens/coach/ed/FirstPaymentWowHost', () => ({
   __esModule: true, default: ({ children }: { children: React.ReactNode }) => children,
 }));
-jest.doMock('../../navigation/ProgramsStackNavigator', () => ({ __esModule: true, default: () => <Text>ProgramsStackNavigator</Text> }));
+jest.doMock('../../navigation/ProgramsStackNavigator', () => ({ __esModule: true, default: function Screen() { return <Text>ProgramsStackNavigator</Text>; } }));
 const ClientNavigator = require('../../navigation/ClientNavigator').default;
 const CoachNavigator = require('../../navigation/CoachNavigator').default;
 const push = require('../pushTapRouter');

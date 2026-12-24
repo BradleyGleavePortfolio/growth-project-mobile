@@ -65,11 +65,11 @@ for (const match of navSource.matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/sc
   const modulePath = match[1];
   if (REAL.includes(modulePath)) continue;
   jest.doMock(`../../../navigation/${modulePath}`, () => ({
-    __esModule: true, default: () => <Text testID="destination">{modulePath}</Text>,
+    __esModule: true, default: function Screen() { return <Text testID="destination">{modulePath}</Text>; },
   }));
 }
 jest.doMock('../../../navigation/CommunityNavigator', () => ({
-  __esModule: true, default: () => <Text testID="destination">CommunityNavigator</Text>,
+  __esModule: true, default: function Screen() { return <Text testID="destination">CommunityNavigator</Text>; },
 }));
 const ClientNavigator = require('../../../navigation/ClientNavigator').default;
 const { OPEN_FOR_OWN_LOGGING } = require('../../../entitlements/dunning/DunningLockoutProvider');

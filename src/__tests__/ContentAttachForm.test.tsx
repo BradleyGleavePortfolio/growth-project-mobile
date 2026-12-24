@@ -13,7 +13,7 @@
 // RTL-only: mounts the form directly and drives it through props/interactions.
 
 import React from 'react';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, render, fireEvent, waitFor } from '@testing-library/react-native';
 
 const THEME_COLORS = {
   background: '#F7EED9',
@@ -31,8 +31,9 @@ const THEME_COLORS = {
   info: '#1A73E8',
 };
 
+// COACH-PACKAGE-PARTS-C-M: the form takes its colours from the semantic tokens, the real ones here.
 jest.mock('../theme/ThemeProvider', () => ({
-  useTheme: () => ({ colors: THEME_COLORS }),
+  useTheme: () => ({ colors: THEME_COLORS, semanticColors: jest.requireActual('../theme/tokens').lightTokens }),
 }));
 
 jest.mock('expo-font', () => ({ isLoaded: () => true }));
@@ -42,6 +43,22 @@ jest.mock('../utils/haptics', () => ({
   mediumTap: jest.fn(),
   warningTap: jest.fn(),
   successTap: jest.fn(),
+}));
+
+// PACKAGE-CONTENT-M: nobody types an asset ID any more. The coach's list is a stand-in with one thing in it
+// (packageContentAdd.test.tsx drives the real lists), and so is the phone's date picker.
+jest.mock('../screens/coach/programs/ProgramAssetPicker', () => ({
+  __esModule: true,
+  default: ({ onSelect }: { onSelect: (id: string, name: string) => void }) =>
+    require('react').createElement(require('react-native').Text, { testID: 'pick-asset', onPress: () => onSelect('asset-1', 'Base block') }),
+}));
+let mockPickDay: (event: { type: string }, day?: Date) => void = () => undefined;
+jest.mock('@react-native-community/datetimepicker', () => ({
+  __esModule: true,
+  default: ({ onChange }: { onChange: typeof mockPickDay }) => {
+    mockPickDay = onChange;
+    return null;
+  },
 }));
 
 import ContentAttachForm, {
@@ -145,12 +162,12 @@ describe('ContentAttachForm — P1 #1 edit-form re-sync', () => {
   it('add → edit → different-row re-seeds on the same mounted instance', async () => {
     // Add mode first (content null) — fields are at defaults.
     const props = baseProps();
-    const { getByTestId, queryByTestId, rerender } = await render(
+    const { getByTestId, getByLabelText, queryByTestId, rerender } = await render(
       <ContentAttachForm {...props} />,
     );
     expect(getByTestId('content-attach-title').props.value).toBe('');
-    // The asset-reference input only shows in add mode.
-    expect(queryByTestId('content-attach-asset-id')).toBeTruthy();
+    // The list to pick from only shows in add mode.
+    expect(queryByTestId('pick-asset')).toBeTruthy();
 
     // Flip to editing row A on the SAME instance.
     const rowA = makeContent({
@@ -165,8 +182,8 @@ describe('ContentAttachForm — P1 #1 edit-form re-sync', () => {
       expect(getByTestId('content-attach-title').props.value).toBe('Row A title'),
     );
     expect(getByTestId('content-attach-caption').props.value).toBe('Row A caption');
-    // asset-id input hidden in edit mode.
-    expect(queryByTestId('content-attach-asset-id')).toBeNull();
+    // The list is hidden in edit mode.
+    expect(queryByTestId('pick-asset')).toBeNull();
 
     // Flip to a DIFFERENT row B — fields must re-seed, not keep Row A's.
     const rowB = makeContent({
@@ -181,9 +198,8 @@ describe('ContentAttachForm — P1 #1 edit-form re-sync', () => {
       expect(getByTestId('content-attach-title').props.value).toBe('Row B title'),
     );
     expect(getByTestId('content-attach-caption').props.value).toBe('Row B caption');
-    expect(getByTestId('content-attach-milestone-key').props.value).toBe(
-      'first_workout_complete',
-    );
+    // Its time is the marked one; the key is kept (last case of this file) and not shown.
+    expect(getByLabelText('On milestone').props.accessibilityState.selected).toBe(true);
 
     // Back to add mode — defaults restored.
     await rerender(<ContentAttachForm {...props} content={null} />);
@@ -205,7 +221,7 @@ describe('ContentAttachForm — P1 #2 valid cadence_payload per exposed kind', (
     const { getByTestId } = await render(
       <ContentAttachForm {...baseProps({ onSubmitAttach })} />,
     );
-    await fireEvent.changeText(getByTestId('content-attach-asset-id'), 'asset-1');
+    await fireEvent.press(getByTestId('pick-asset'));
     await fireEvent.press(getByTestId('content-attach-submit'));
     await waitFor(() => expect(onSubmitAttach).toHaveBeenCalledTimes(1));
     expect(onSubmitAttach.mock.calls[0][0]).toMatchObject({
@@ -219,7 +235,7 @@ describe('ContentAttachForm — P1 #2 valid cadence_payload per exposed kind', (
     const { getByTestId, getByLabelText } = await render(
       <ContentAttachForm {...baseProps({ onSubmitAttach })} />,
     );
-    await fireEvent.changeText(getByTestId('content-attach-asset-id'), 'asset-1');
+    await fireEvent.press(getByTestId('pick-asset'));
     await openCadence(getByTestId);
     await fireEvent.press(getByLabelText('After purchase'));
     await fireEvent.changeText(getByTestId('content-attach-relative-days'), '7');
@@ -231,39 +247,38 @@ describe('ContentAttachForm — P1 #2 valid cadence_payload per exposed kind', (
     });
   });
 
-  it('fixed_calendar → { release_at } (valid ISO) and blocks Save when empty', async () => {
+  it('fixed_calendar → { release_at } (valid ISO) and blocks Save until a day is picked', async () => {
     const onSubmitAttach = jest.fn();
     const { getByTestId, getByLabelText, getByText } = await render(
       <ContentAttachForm {...baseProps({ onSubmitAttach })} />,
     );
-    await fireEvent.changeText(getByTestId('content-attach-asset-id'), 'asset-1');
+    await fireEvent.press(getByTestId('pick-asset'));
     await openCadence(getByTestId);
     await fireEvent.press(getByLabelText('On a date'));
 
-    // Save blocked while release_at is empty (error-prevention).
+    // Save blocked while no day is picked (error-prevention).
     await fireEvent.press(getByTestId('content-attach-submit'));
-    await waitFor(() => expect(getByText(/release date as an ISO date/i)).toBeTruthy());
+    await waitFor(() => expect(getByText('Pick the day it goes out.')).toBeTruthy());
     expect(onSubmitAttach).not.toHaveBeenCalled();
 
-    // Provide a valid ISO datetime → valid payload submitted.
-    await fireEvent.changeText(
-      getByTestId('content-attach-release-at'),
-      '2026-09-01T09:00:00Z',
-    );
+    // Pick a day → 9 in the morning of it is submitted. The calendar comes with a tap on the row (COACH-PACKAGE-PARTS-C-M).
+    await fireEvent.press(getByTestId('content-attach-day'));
+    await act(async () => mockPickDay({ type: 'set' }, new Date(2099, 8, 1)));
     await fireEvent.press(getByTestId('content-attach-submit'));
     await waitFor(() => expect(onSubmitAttach).toHaveBeenCalledTimes(1));
     expect(onSubmitAttach.mock.calls[0][0]).toMatchObject({
       cadence_kind: 'fixed_calendar',
-      cadence_payload: { release_at: '2026-09-01T09:00:00Z' },
+      cadence_payload: { release_at: new Date(2099, 8, 1, 9).toISOString() },
     });
   });
 
   it('on_completion → {} (optional payload, no required field)', async () => {
     const onSubmitAttach = jest.fn();
+    const rowBefore = makeContent({ asset_type: 'workout_plan' });
     const { getByTestId, getByLabelText } = await render(
-      <ContentAttachForm {...baseProps({ onSubmitAttach })} />,
+      <ContentAttachForm {...baseProps({ onSubmitAttach, rowBefore } as never)} />,
     );
-    await fireEvent.changeText(getByTestId('content-attach-asset-id'), 'asset-1');
+    await fireEvent.press(getByTestId('pick-asset'));
     await openCadence(getByTestId);
     await fireEvent.press(getByLabelText('On completion'));
     await fireEvent.press(getByTestId('content-attach-submit'));
@@ -274,29 +289,18 @@ describe('ContentAttachForm — P1 #2 valid cadence_payload per exposed kind', (
     });
   });
 
-  it('on_milestone → { milestone_key } and blocks Save when empty', async () => {
-    const onSubmitAttach = jest.fn();
-    const { getByTestId, getByLabelText, getByText } = await render(
-      <ContentAttachForm {...baseProps({ onSubmitAttach })} />,
-    );
-    await fireEvent.changeText(getByTestId('content-attach-asset-id'), 'asset-1');
+  it('on_milestone → { milestone_key }, kept on a row that has it; not offered for a new one', async () => {
+    const onSubmitPatch = jest.fn();
+    const props = baseProps({ onSubmitPatch });
+    const { getByTestId, queryByLabelText, rerender } = await render(<ContentAttachForm {...props} />);
     await openCadence(getByTestId);
-    await fireEvent.press(getByLabelText('On milestone'));
+    expect(queryByLabelText('On milestone')).toBeNull();
 
-    // Save blocked while milestone_key is empty.
+    const content = makeContent({ cadence_kind: 'on_milestone', cadence_payload: { milestone_key: 'first_workout_complete' } });
+    await rerender(<ContentAttachForm {...props} content={content} />);
     await fireEvent.press(getByTestId('content-attach-submit'));
-    await waitFor(() =>
-      expect(getByText(/Add the milestone key/i)).toBeTruthy(),
-    );
-    expect(onSubmitAttach).not.toHaveBeenCalled();
-
-    await fireEvent.changeText(
-      getByTestId('content-attach-milestone-key'),
-      'first_workout_complete',
-    );
-    await fireEvent.press(getByTestId('content-attach-submit'));
-    await waitFor(() => expect(onSubmitAttach).toHaveBeenCalledTimes(1));
-    expect(onSubmitAttach.mock.calls[0][0]).toMatchObject({
+    await waitFor(() => expect(onSubmitPatch).toHaveBeenCalledTimes(1));
+    expect(onSubmitPatch.mock.calls[0][0]).toMatchObject({
       cadence_kind: 'on_milestone',
       cadence_payload: { milestone_key: 'first_workout_complete' },
     });

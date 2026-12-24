@@ -1,0 +1,5 @@
+src/screens/coach/client-plan-m2/__tests__/loSame.test.tsx
+src/screens/coach/client-plan-m3/__tests__/loSame.test.tsx
+src/screens/coach/client-plan-m6/__tests__/loSame.test.tsx
+src/screens/coach/client-plan-m9/__tests__/loSame.test.tsx
+src/screens/coach/client-plan-m10/__tests__/loSame.test.tsx
