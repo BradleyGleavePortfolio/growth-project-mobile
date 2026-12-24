@@ -9,7 +9,7 @@
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { AccessibilityInfo, AppState, Platform, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, AppState, FlatList, Platform, StyleSheet, Text } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -337,6 +337,30 @@ describe('D7: not added, one line at the top of the list', () => {
       await fireEvent.press(within(line).getByText('Try again'));
       expect(onAdd.mock.calls[0][0]).toMatchObject({ id: 'm1' });
     }
+  });
+});
+
+// FOOD-PAGES-WEEK-ONE-M, fix round 1: the tools, the search box and the tabs scroll with this tab's rows too.
+describe('the block over the rows scrolls with them', () => {
+  it('the search box is the same one on every tab and into a search, so typing keeps its keyboard', async () => {
+    const searchBox = jest.fn();
+    await render(sheet({ recentTab: 'recent', searchBox }));
+    for (const over of [{ recentTab: 'saved' }, { recentTab: 'saved', searchQuery: 'e' }, { recentTab: 'saved', searchQuery: 'eg' }, { recentTab: 'frequent' }]) {
+      await screen.rerender(sheet({ searchBox, ...over }));
+    }
+    expect(searchBox).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([[500, 1], [120, 0]])('a meal that was not added, tapped %i down the page: its line comes into sight', async (down, times) => {
+    const back = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => undefined);
+    await render(sheet());
+    await screen.findByText('Usual breakfast');
+    await fireEvent(screen.getByTestId('food-tools'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 300 } } });
+    await fireEvent(screen.getByTestId('food-tools'), 'scroll', { nativeEvent: { contentOffset: { x: 0, y: down }, contentSize: { width: 320, height: 1200 }, layoutMeasurement: { width: 320, height: 400 } } });
+    await screen.rerender(sheet({}, part({ failure: { meal: MEALS()[0], outcome: 'lost' } })));
+    expect(screen.getByTestId('saved-meals-failure')).toBeTruthy();
+    expect(back.mock.calls).toEqual(Array(times).fill([{ offset: 300, animated: false }]));
+    back.mockRestore();
   });
 });
 

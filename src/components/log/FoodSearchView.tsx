@@ -33,6 +33,8 @@ export type BrowseTab = 'recent' | 'frequent' | 'saved';
 const TAB_WORDS: Record<BrowseTab, string> = { recent: 'Recent', frequent: 'Frequent', saved: DOOR_WORDS.tab };
 
 interface Props {
+  /** What the sheet puts over the tools, first in the block that scrolls with the foods. */
+  over?: React.ReactNode;
   searchQuery: string;
   onSearchChange: (query: string) => void;
   onClearSearch: () => void;
@@ -51,6 +53,10 @@ interface Props {
   frequentFoods: SearchResult[];
   // No day of the week could be read: an empty list is not "nothing logged".
   browseUnavailable?: boolean;
+  // FOOD-PAGES-WEEK-ONE-M: nor is it while the week is still being read.
+  browseLoading?: boolean;
+  /** The box never takes the keyboard by itself: it would cover the foods. LogScreen focuses it when there are none. */
+  searchBox?: React.Ref<TextInput>;
 
   onSelectFood: (food: SearchResult) => void;
   /** Quick add; "Not found? Quick add it" passes the typed words as its name, every other way in passes nothing. */
@@ -131,6 +137,7 @@ function FoodRow({ item, onPress }: { item: SearchResult; onPress: () => void })
 }
 
 export default function FoodSearchView({
+  over,
   searchQuery,
   onSearchChange,
   onClearSearch,
@@ -146,6 +153,8 @@ export default function FoodSearchView({
   recentFoods,
   frequentFoods,
   browseUnavailable,
+  browseLoading,
+  searchBox,
   onSelectFood,
   onEnterManualMode,
   planMeal,
@@ -167,8 +176,7 @@ export default function FoodSearchView({
   const showEmpty =
     searchQuery.length >= 2 && !searching && searchResults.length === 0 && didYouMean.length === 0;
   const searchingNow = searchQuery.length >= 2;
-  // PLAN-SWAPS-M (C_something): the swaps show until she types a search; with them on screen the field waits for a tap,
-  // as drawn (no keyboard over the swaps).
+  // PLAN-SWAPS-M (C_something): the swaps show until a search is typed.
   const swaps = planMeal && !searchingNow ? planMeal.swaps : [];
   // KITCHEN-DOOR-M: with Saved meals chosen and no search typed, the tab replaces the whole list (rows, header, empty line).
   const savedOn = !!saved && recentTab === 'saved' && !searchingNow;
@@ -186,8 +194,16 @@ export default function FoodSearchView({
   // D-OFF (WS4): one credit line under the list while an Open Food Facts row, live or stored, is on screen.
   const offRows = [...showList, ...didYouMean].some((item) => item.from_open_food_facts);
 
+  // Why a saved meal was not added stands over its rows: tapped further down, the list goes back up to that line.
+  const list = React.useRef<FlatList<SearchResult>>(null);
+  const place = React.useRef({ top: 0, at: 0 });
+  React.useEffect(() => {
+    if (saved?.failure && place.current.at > place.current.top) list.current?.scrollToOffset({ offset: place.current.top, animated: false });
+  }, [saved?.failure]);
+
   const top = (
     <>
+      {over}
       {swaps.length > 0 && planMeal?.heading ? (
         <View style={styles.swaps} testID="food-search-swaps">
           <Text style={styles.swapsHeading} accessibilityRole="header" accessibilityLabel={planMeal.heading}
@@ -241,12 +257,12 @@ export default function FoodSearchView({
       <View style={[styles.searchBar, searchingNow && styles.searchBarAlone]} testID="food-search-line">
         <SheetGlyph name="search" size={22} color={sc.textMuted} />
         <TextInput
+          ref={searchBox}
           style={styles.searchInput}
           placeholder="Search foods..."
           placeholderTextColor={sc.textMuted}
           value={searchQuery}
           onChangeText={onSearchChange}
-          autoFocus={swaps.length === 0}
         />
         {searching && <ActivityIndicator size="small" color={sc.accentText} />}
         {searchQuery.length > 0 && (
@@ -326,18 +342,26 @@ export default function FoodSearchView({
       )}
     </>
   );
-  // With a plan meal the whole block scrolls with the list, so the swaps and the footnote are never cut at 320 pt or 130%.
+  // The whole block scrolls with the list, so every food can be reached on a small phone and with larger text. Saved meals
+  // stand in the same list: the search box is one and the same on every tab and keeps its keyboard.
   // The list pads its rows by the gutter; the block keeps its own margins, so it sits out of that padding.
-  const withTop = (head: React.ReactElement | null) => (planMeal ? <><View style={styles.bleed}>{top}</View>{head}</> : head);
+  const withTop = (head: React.ReactElement | null) => (
+    <><View style={styles.bleed} onLayout={(e) => { place.current.top = e.nativeEvent.layout.height; }}>{top}</View>{head}</>
+  );
 
   return (
     <View style={styles.modalBody}>
-      {planMeal ? null : top}
-      {savedOn && saved ? <SavedMealsTab part={saved} saving={saving} listStyle={styles.searchList} /> : <FlatList
-        data={showList}
+      <FlatList
+        ref={list}
+        onScroll={(e) => { place.current.at = e.nativeEvent.contentOffset.y; }}
+        data={savedOn ? [] : showList}
         keyExtractor={(item, index) => `${item.id || item.name}-${index}`}
         ListHeaderComponent={withTop(
-          searchQuery.length < 2 && browseList.length === 0 ? (
+          savedOn && saved ? <SavedMealsTab part={saved} saving={saving} />
+          : searchQuery.length < 2 && browseList.length === 0 ? browseLoading ? (
+            // The search box's own spinner, while the week is read and no food stands here.
+            <ActivityIndicator size="small" color={sc.accentText} style={styles.emptyStateContainer} testID="food-browse-loading" />
+          ) : (
             <View style={styles.emptyStateContainer}>
               {browseUnavailable ? (
                 <>
@@ -368,7 +392,7 @@ export default function FoodSearchView({
           ) : null,
         )}
         renderItem={({ item }) => <FoodRow item={item} onPress={() => onSelectFood(item)} />}
-        ListFooterComponent={footerLink || offRows ? (
+        ListFooterComponent={!savedOn && (footerLink || offRows) ? (
           <>
             {footerLink}
             {offRows ? <OpenFoodFactsCredit /> : null}
@@ -376,7 +400,8 @@ export default function FoodSearchView({
         ) : null}
         contentContainerStyle={styles.searchList}
         keyboardShouldPersistTaps="handled"
-      />}
+        keyboardDismissMode="on-drag"
+      />
 
     </View>
   );
