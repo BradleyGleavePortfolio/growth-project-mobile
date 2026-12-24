@@ -41,6 +41,8 @@ export interface CoachCode {
   grant_mode: 'none' | 'free' | 'prepaid';
   rotated_from: { id: string; code: string } | null;
   rotated_to: { id: string; code: string } | null;
+  /** Get paid must be finished before this code is shared (lib/coachSetup/shareStop.ts). Left out: not worked out. */
+  share_needs_get_paid?: boolean;
 }
 
 export interface CoachCodeList {
