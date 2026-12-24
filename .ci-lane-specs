@@ -1,0 +1,7 @@
+src/navigation/__tests__/backToOrigin.test.tsx
+src/__tests__/twoOpenChats.test.tsx
+src/lib/__tests__/chatDrafts.test.tsx
+src/navigation/__tests__/loggerSaveForLater.nav.test.tsx
+src/screens/client/__tests__/CommunityWinsScreen.test.tsx
+src/navigation/__tests__/homeWorkoutEntry130.test.tsx
+src/navigation/__tests__/trainOpensYouStack131.test.tsx
