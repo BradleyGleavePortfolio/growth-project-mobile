@@ -39,7 +39,7 @@
  * session-detail routes remain available. Missing links are facts, not promises.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View, Pressable } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View, Pressable } from 'react-native';
 import { CommonActions, usePreventRemove } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
@@ -53,6 +53,7 @@ import {
 import { OPEN_SLOTS_RANGE_DAYS, useBookableTypesOf, useMyCoaches, useOpenSlots } from '../../../hooks/useCalendar';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import { useRequestSession, useRescheduleSession, useSession } from '../../../hooks/useScheduling';
+import { bookAheadLine, changeRuleFor } from '../../../calendar/bookingRules';
 import {
   coachTimeLabel,
   formatDayLabel,
@@ -172,6 +173,7 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
   const openMessages = useOpenMessages();
   const clientTz = resolveClientTimezone();
 
+  const { height, fontScale } = useWindowDimensions();
   const coaches = useMyCoaches();
   const moving = useSession(params.rescheduleSessionId);
   // The welcome call and a move know what they are for. Any other visit may have to choose, and with no coach named it
@@ -543,6 +545,12 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
 
   const moveWarning = params.rescheduleSessionId ? moveNeedsApprovalWarning(moving.data, type.auto_approve, coachName) : null;
   const pickedCoachClock = picked ? coachClockAt(picked.start_at) : null;
+  // The coach's own rules, in the words of the coach's page Your hours.
+  const bookAhead = params.rescheduleSessionId ? null : bookAheadLine(slotsQ.data);
+  const changeRule = picked ? changeRuleFor(picked.start_at, slotsQ.data?.cancel_notice_hours, Date.now()) : null;
+  const changeLine = changeRule ? <SmallLine icon="information-circle-outline" text={changeRule} testID="calendar-change-rule" /> : null;
+  // Over the button, as drawn, where the sheet (60 percent of the window) holds both; else under it, and under the answer to it.
+  const lineOver = !error && !verifyBooking && fontScale <= height / 490;
   return (
     <CalendarPage
       testID="calendar-book"
@@ -559,6 +567,7 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
                 <DayAndTime day={formatDayLabel(new Date(picked.start_at), clientTz)} time={formatRange(picked.start_at, picked.end_at, clientTz)} cap={1.3} />
                 {pickedCoachClock ? <SmallLine text={pickedCoachClock} cap={1.6} /> : null}
               </View>
+              {lineOver ? changeLine : null}
               <PrimaryButton wrap
                 label={`${params.rescheduleSessionId ? 'Move to' : type.auto_approve ? 'Book' : 'Request'} ${formatTime(new Date(picked.start_at), clientTz)}`}
                 onPress={submit}
@@ -573,6 +582,7 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
           {verifyBooking ? (
             <SideAction kind="link" label="Check Calendar before booking again" onPress={() => navigation.popTo('CalendarHome')} testID="calendar-verify-booking" />
           ) : null}
+          {lineOver ? null : changeLine}
         </ConfirmSheet>
       ) : undefined}
     >
@@ -583,6 +593,7 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
         chosen
         testID="calendar-type-card"
       />
+      {bookAhead ? <SmallLine text={bookAhead} testID="calendar-book-ahead" /> : null}
       {moveWarning ? <NoteBox><SmallLine icon="information-circle-outline" text={moveWarning} testID="calendar-move-approval-warning" /></NoteBox> : null}
       {days.map((d) => (
         <View key={d.key}>

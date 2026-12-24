@@ -1,0 +1,15 @@
+src/__tests__/whatClientsRead.test.tsx
+src/calendar/__tests__/bookingRules.test.ts
+src/screens/coach/__tests__/coachHoursPage.test.tsx
+src/screens/coach/__tests__/coachHoursOnPhone.test.tsx
+src/__tests__/copyVoice.guard.test.ts
+src/__tests__/keyboardCoachPages.test.tsx
+src/navigation/__tests__/coachForestBars.test.tsx
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/screens/client/calendar/__tests__/calendarScreens.test.tsx
+src/screens/client/calendar/__tests__/calendarStyleC.test.tsx
+src/screens/coach/__tests__/coachBookingOptions.test.tsx
+src/screens/coach/__tests__/coachSchedulingFixRound.test.tsx
+src/screens/coach/__tests__/coachSchedulingSettings.test.tsx
+src/screens/coach/__tests__/coachTabsV2Entries.test.tsx
+src/screens/coach/__tests__/hoursPagesStyleC.test.tsx

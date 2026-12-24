@@ -14,6 +14,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import { resolveClientTimezone, type BookingOptionKey, type BookingOptions } from '../../api/schedulingApi';
+import { bookAheadLine, formatDuration, hoursWords, moveOrCancelLine } from '../../calendar/bookingRules';
 import { calendarDateInZone, zonesDiffer, zoneWord } from '../../calendar/calendarTime';
 import { calendarErrorMessage } from '../../calendar/schedulingErrors';
 import { bookingOptionsUnavailable, useBookingOptions, useCoachAppointmentTypes, useMyAvailabilityOverrides, useSchedulingTimezone } from '../../hooks/useCalendar';
@@ -28,17 +29,17 @@ import { addDays } from '../../utils/date';
 import { mediumTap } from '../../utils/haptics';
 import { HoursChart } from './calendar/HoursChart';
 import { minuteInZone, timeOffValue, weekOf } from './calendar/hoursWeek';
-import { formatDuration } from './CoachBookingOptionsScreen';
 import { Masthead, mealStyles } from './meals/mealUi';
 
 const breakValue = (minutes: number) => (minutes === 0 ? 'None' : `${minutes} min`);
-/** The rules in the order of the page. */
-const RULES: [key: BookingOptionKey, name: string, value: (o: BookingOptions) => string][] = [
+/** The rules in the order of the page; null when the server's answer has no such number. */
+const RULES: [key: BookingOptionKey, name: string, value: (o: BookingOptions) => string | null][] = [
   ['min_notice_minutes', 'Minimum notice', (o) => formatDuration(o.min_notice_minutes)],
   ['booking_window_days', 'Book up to', (o) => `${o.booking_window_days} ${o.booking_window_days === 1 ? 'day' : 'days'} ahead`],
   ['buffer_after_minutes', 'Break after each session', (o) => breakValue(o.buffer_after_minutes)],
   ['buffer_before_minutes', 'Break before', (o) => breakValue(o.buffer_before_minutes)],
   ['daily_max_sessions', 'Most sessions in a day', (o) => (o.daily_max_sessions === null ? 'No limit' : String(o.daily_max_sessions))],
+  ['cancel_notice_hours', 'Clients can move or cancel', (o) => (o.cancel_notice_hours === undefined ? null : o.cancel_notice_hours === 0 ? 'Until the start' : `${hoursWords(o.cancel_notice_hours)} before`)],
 ];
 
 /** "In your time, Eastern (New York)"; on a phone in another zone that would be false, so there Time off's own words. */
@@ -88,6 +89,12 @@ export default function CoachHoursScreen() {
   const noOptions = useRef(false);
   if (options.isError) noOptions.current = bookingOptionsUnavailable(options.error);
   else if (options.data) noOptions.current = false;
+  // The note stands only while clients can book. A read of the types that failed does not take it away, nor while it runs again.
+  const typesFailed = useRef(false);
+  if (types.isError) typesFailed.current = true;
+  else if (types.data) typesFailed.current = false;
+  const clientsRead = hasHours && !noOptions.current && (active === undefined ? typesFailed.current : active > 0)
+    ? [bookAheadLine(options.data), moveOrCancelLine(options.data?.cancel_notice_hours)].filter(Boolean).join(' ') : '';
 
   const open = (go: () => void) => () => { mediumTap(); go(); };
   const editHours = open(() => {
@@ -158,6 +165,13 @@ export default function CoachHoursScreen() {
         </View>
       ) : null}
 
+      {clientsRead ? (
+        <View style={[schemeCard, s.pale]} testID="coach-hours-note">
+          <Text style={[typography.eyebrow, s.noteHead, { color: sc.accentText }]}>What your clients read when they book</Text>
+          <Text style={[typography.h3, { color: sc.textPrimary }]}>{`\u201C${clientsRead}\u201D`}</Text>
+        </View>
+      ) : null}
+
       {noOptions.current ? null : options.isError && !options.data ? (
         <View style={[card, s.told]}>
           <Text style={[typography.body, { color: palette.graphite }]}>{calendarErrorMessage(options.error, 'load booking options', 'coach')}</Text>
@@ -167,7 +181,7 @@ export default function CoachHoursScreen() {
         <View style={card} testID="coach-hours-rules">
           {RULES.map(([rule, name, say], i) => {
             const value = options.data ? say(options.data) : null;
-            return row(i === 0, name, value, { accessibilityLabel: `${name}${value ? `: ${value}` : ''}. Edit` }, open(() => navigation.navigate('CoachBookingOptions', { rule })));
+            return options.data && !value ? null : row(i === 0, name, value, { accessibilityLabel: `${name}${value ? `: ${value}` : ''}. Edit` }, open(() => navigation.navigate('CoachBookingOptions', { rule })));
           })}
         </View>
       )}
@@ -191,6 +205,7 @@ const s = StyleSheet.create({
   buttonWord: { textAlign: 'center' },
   pressed: { opacity: 0.6 },
   pale: { marginTop: layout.gutter, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
+  noteHead: { fontFamily: voiceFaces.semibold, fontWeight: '600', letterSpacing: 1, lineHeight: 16 },
   card: { marginHorizontal: 0, marginTop: layout.gutter, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card },
   told: { padding: spacing.lg, gap: spacing.sm },
   line: { height: StyleSheet.hairlineWidth, marginLeft: spacing.lg, marginRight: spacing.lg },
