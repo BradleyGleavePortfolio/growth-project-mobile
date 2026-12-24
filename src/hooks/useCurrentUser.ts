@@ -92,7 +92,7 @@ export function useCurrentUser(): CurrentUser | null {
 
     const loadUser = async () => {
       const mine = ++epoch;
-      newest = null;
+      newest = null as CurrentUser | null;
       let next: CurrentUser | null = null;
       try {
         // readUserCache reads the namespaced key asynchronously and runs the

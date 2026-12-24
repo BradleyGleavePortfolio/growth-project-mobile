@@ -242,7 +242,7 @@ describe('KT-2: a block, a ban, a removal or a departure', () => {
     serve({ ...BASE, '/community/me': { ...ME, former_coach_dms: [] } });
     await act(async () => { await qc.invalidateQueries({ queryKey: ['community', 'me'] }); });
     await waitFor(() => expect(view.queryByTestId('dm-former-coach')).toBeNull());
-    expect(view.getByText('Lee Tanaka')).toBeTruthy();
+    expect(within(view.getByTestId('dm-coach-card')).getByText('Lee Tanaka')).toBeTruthy();
   });
 });
 

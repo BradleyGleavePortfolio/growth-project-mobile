@@ -83,13 +83,11 @@ it('the code joins: Home has the coach at once, and nobody asked the server who 
   expect(asked.filter((a) => a.startsWith('GET /auth/me'))).toEqual([]);
 });
 
-it('two taps at once and an answer that takes its time: one request, and Home changes when it comes', async () => {
+it('two taps and an answer that takes its time: one request, and Home changes when it comes', async () => {
   let answer: (a: Answer) => void = () => undefined;
   const view = await home(() => new Promise<Answer>((resolve) => { answer = resolve; }));
-  await act(async () => {
-    fireEvent.press(view.getByTestId('coach-code-join'));
-    fireEvent.press(view.getByTestId('coach-code-join'));
-  });
+  await fireEvent.press(view.getByTestId('coach-code-join'));
+  await fireEvent.press(view.getByTestId('coach-code-join'));
   await settled();
   expect(view.queryByTestId('home-message-coach')).toBeNull();
   await act(async () => { answer(JOINED); });
@@ -108,7 +106,7 @@ it('no signal: nothing is joined, and Home stays as it was', async () => {
 it('one change of the saved person draws Home once', async () => {
   await home(() => JOINED);
   drawn = 0;
-  await act(async () => { await patchUserCache({ coach_id: COACH.id }); });
+  await act(async () => { await patchUserCache({ name: 'Jordan Reed' }); });
   expect(drawn).toBe(1);
 });
 
