@@ -184,7 +184,7 @@ export function PushPromptSheet({
             onPress={onPushExisting}
             accessibilityRole="button"
             accessibilityLabel="Send to existing clients"
-            accessibilityHint="Opens the last step, where you choose the day and send this to clients who already own this package"
+            accessibilityHint="Pushes this update to clients who already own this package"
             testID="push-prompt-existing"
           >
             <Text style={styles.primaryBtnText} maxFontSizeMultiplier={LARGEST}>Send to existing clients</Text>
@@ -196,7 +196,7 @@ export function PushPromptSheet({
             onPress={onFutureOnly}
             accessibilityRole="button"
             accessibilityLabel="Just future clients"
-            accessibilityHint="Sends nothing now. Only future clients get this update"
+            accessibilityHint="Applies this update to future clients only, with no push"
             testID="push-prompt-future"
           >
             <Text style={styles.secondaryBtnText} maxFontSizeMultiplier={LARGEST}>Just future clients</Text>
