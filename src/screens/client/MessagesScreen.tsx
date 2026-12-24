@@ -14,9 +14,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { HomeStackParamList } from '../../navigation/ClientNavigator';
-import { messagesApi, profileApi } from '../../services/api';
+import api, { messagesApi } from '../../services/api';
 import type { CurrentUser } from '../../hooks/useCurrentUser';
 import { usePersonOnPage } from '../../hooks/usePersonOnPage';
+import { useSavedUser } from '../../hooks/useSavedUser';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import CoachCodeSheet from '../../components/coachless/CoachCodeSheet';
 import { subscribeToMessages } from '../../services/realtime';
@@ -27,7 +28,7 @@ import { typography, radius, layout, colors as palette } from '../../theme/token
 import { Headline, Screen, ScreenTopBar, useScreenInsets } from '../../ui';
 import NoCoachCard from '../../components/coachless/NoCoachCard';
 import { errorStatus, errorCode } from '../../types/common';
-import { useBlockedUsersStore, filterOutBlocked } from '../../store/blockedUsersStore';
+import { useBlockedUsersStore, blockListOwner, filterOutBlocked } from '../../store/blockedUsersStore';
 import { useBlockedUsersHydration } from '../../hooks/useBlockedUsersHydration';
 import { messagesModerationApi, ReportReason } from '../../api/messagesApi';
 import MessageBubble, { BubbleMessage } from '../../components/messaging/MessageBubble';
@@ -52,6 +53,7 @@ import { useThreadV2 } from '../../hooks/useThreadV2';
 import { messagingV2Api, toMessagingError, type ThreadMessage, type ThreadScope } from '../../api/messagingV2Api';
 import { useNetworkStatus, isEffectivelyOnline } from '../../hooks/useNetworkStatus';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useNextWindow } from '../../hooks/useNextWindow';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { StyleBBubble, StyleBDayMark, StyleBFirstCard, StyleBHeader, StyleBLoading, StyleBQueued, dayB } from '../../components/messaging/StyleBThread';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
@@ -99,6 +101,49 @@ let openChats: object[] = [];
 /** A tap on a new message leads to Home's chat; the chat of another tab hears it as it goes, and leaves it to that one here. */
 let tapToShow = false;
 
+type Coach = { id: string; name: string };
+const NOBODY: Coach = { id: '', name: '' };
+
+/**
+ * BLOCK-MY-COACH-M: who the coach is, for the name at the top, which leads to the page with Block. Asked once when the chat
+ * opens and anew for another coach; after a read that failed or found none, when the chat comes back to the front. Null until
+ * the first answer, and nothing the client reads or writes waits for it. The name is '' for a coach without one.
+ */
+function useCoachOnPage(noCoach: boolean): [Coach | null, (coach: Coach) => void] {
+  const saved = useSavedUser();
+  const whose = saved ? `${saved.id} ${saved.coach_id ?? ''}` : '';
+  const [coach, setCoach] = useState<Coach | null>(null);
+  const [of, setOf] = useState('');
+  if (whose && whose !== of) {
+    setOf(whose);
+    if (coach?.id !== saved?.coach_id) setCoach(null); // an earlier coach goes in this very draw
+  }
+  const asked = useRef('');
+  useEffect(() => {
+    if (!noCoach) return;
+    asked.current = '';
+    setCoach(NOBODY);
+  }, [noCoach]);
+  useFocusEffect(useCallback(() => {
+    if (!whose || asked.current === whose) return;
+    asked.current = whose;
+    void (async () => {
+      let found = NOBODY;
+      try {
+        const { id, name } = (await api.get<{ id: string; name: string }>('/v1/clients/me/coach')).data;
+        const real = nameOrNull(name);
+        if (id) found = { id, name: real && real.toLowerCase() !== YOUR_COACH ? real : '' }; // the server's own words for no name
+      } catch {
+        /* the header stays off */
+      }
+      if (asked.current !== whose) return; // late: another coach, or none, since it was asked
+      if (!found.id) asked.current = '';
+      setCoach((was) => (found.id || !was ? found : was));
+    })();
+  }, [whose]));
+  return [coach, setCoach];
+}
+
 /** One page per person: another account starts from nothing, and a late answer for the last one has nowhere to go. */
 export default function MessagesScreen() {
   const { person, start } = usePersonOnPage();
@@ -133,14 +178,23 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [noCoach, setNoCoach] = useState(false);
-  const [showCoachCode, setShowCoachCode] = useState(false);
+  // "Join a coach" always brings the sheet for the code: a new one for each tap, so one that an iPhone refused comes with
+  // the next tap. A tap while the last sheet still leaves waits for its word; without that word the next tap does not wait.
+  const { open: openCodeSheet, close: closeCodeSheet, ...codeSheet } = useNextWindow<null>();
+  const codeSheetLeft = useRef(0);
+  const joinACoach = () => {
+    const leaves = codeSheet.there && !codeSheet.visible && performance.now() - codeSheetLeft.current < 1000;
+    if (leaves) closeCodeSheet(() => openCodeSheet(null));
+    else openCodeSheet(null);
+  };
   useEffect(() => {
     if (!route.params?.openCoachCode) return;
-    setShowCoachCode(true);
+    openCodeSheet(null);
     navigation.setParams({ openCoachCode: undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- openCodeSheet never changes
   }, [route.params, navigation]); // the params, not the word in them: each "Join a coach" brings new ones
-  const [coachName, setCoachName] = useState('');
-  const [coachId, setCoachId] = useState('');
+  const [coach, setCoach] = useCoachOnPage(noCoach);
+  const { id: coachId, name: coachName } = coach ?? NOBODY;
   // BLOCK-ALL-M: a block either way closes the chat; a refused send keeps its text in the draft (or the outbox).
   // FX-872: nothing to type until the server answered: the inbox row (v2, it carries `closed`) and the first read.
   const [answered, setAnswered] = useState(false);
@@ -200,17 +254,15 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
     }
   }, [currentUser?.id]);
 
+  // A block made on another phone: the read of the chat says so and this phone's own list does not yet, so the page behind
+  // the name would offer Block once more, not Unblock.
   useEffect(() => {
-    profileApi.get().then((res) => {
-      const profile = res?.data as Record<string, unknown> | undefined;
-      const name = typeof profile?.coach_name === 'string' ? nameOrNull(profile.coach_name) : null;
-      const id = typeof profile?.coach_id === 'string' ? profile.coach_id : '';
-      if (name) setCoachName(name);
-      if (id) setCoachId(id);
-    }).catch(() => {
-      /* silent — fall back to 'Your Coach' */
-    });
-  }, []);
+    if (threadSide !== 'me' || !coachId || !serverHydrationComplete || useBlockedUsersStore.getState().isBlocked(coachId)) return;
+    const owner = blockListOwner();
+    messagesModerationApi.listBlocked()
+      .then(({ blocked }) => useBlockedUsersStore.getState().addFromServer(blocked, { replace: true, owner }))
+      .catch(() => undefined); // the chat stays closed either way
+  }, [threadSide, coachId, serverHydrationComplete]);
 
   // ED.6 — refresh the thread coach-review timestamp. Gated by the mobile flag
   // so no request is made while the feature is OFF; fails open (leaves the pill
@@ -622,14 +674,17 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
 
   // Keep the sheet mounted while the thread reloads so its welcome and next
   // step remain visible after the existing sheet connects the account.
-  const coachCodeSheet = showCoachCode ? (
+  const coachCodeSheet = codeSheet.there ? (
     <CoachCodeSheet
-      key="coach-code-sheet"
-      visible
-      onClose={() => setShowCoachCode(false)}
+      key={`coach-code-sheet-${codeSheet.opening}`}
+      visible={codeSheet.visible}
+      onClose={() => {
+        codeSheetLeft.current = performance.now();
+        closeCodeSheet();
+      }}
+      onGone={codeSheet.onGone}
       onAttached={(result) => {
-        setCoachName(result.coach.name);
-        setCoachId(result.coach.id);
+        setCoach({ id: result.coach.id, name: result.coach.name });
         void load();
       }}
       onChoosePlan={() => navigation.getParent()?.navigate('MoreTab', { screen: 'ClientPackages', initial: false })}
@@ -699,7 +754,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
         <NoCoachCard
           testID="messages-no-coach-card"
           body={flags.coachless_home ? undefined : 'You are not connected to a coach yet, so there is no one to message here. Contact support for help finding a coach.'}
-          join={flags.coachless_home ? { label: 'Join a coach', onPress: () => setShowCoachCode(true), testID: 'messages-no-coach-code' } : null}
+          join={flags.coachless_home ? { label: 'Join a coach', onPress: joinACoach, testID: 'messages-no-coach-code' } : null}
           support={{
             label: 'Contact support',
             onPress: () => navigation.getParent()?.navigate('MoreTab', { screen: 'SupportInbox', initial: false }),
@@ -751,7 +806,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
           style={styles.chatHeaderCenter}
         >
-          <Text style={styles.chatHeaderName}>{coachName || 'Your Coach'}</Text>
+          <Text style={[styles.chatHeaderName, styles.chatHeaderFit]} numberOfLines={1}>{coachName || 'Your Coach'}</Text>
           {coachId ? <Ionicons name="chevron-forward" size={16} color={colors.textMuted} /> : null}
         </TouchableOpacity>
         {thread.enabled ? <MuteBell muted={thread.muted} onPress={() => setMuteMenu(true)} /> : <View style={{ width: 24 }} />}
@@ -811,7 +866,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
           ) : null
         }
         ListEmptyComponent={
-          !open ? null : !error && styleB && coachName ? <StyleBFirstCard coachName={coachName} /> : !error ? <View style={styles.chatEmpty}>
+          !open || (styleB && !coach) ? null : !error && styleB && coachName ? <StyleBFirstCard coachName={coachName} /> : !error ? <View style={styles.chatEmpty}>
             <Ionicons name="chatbubbles-outline" size={40} color={colors.textMuted} />
             <Text style={styles.chatEmptyText}>Start a conversation with your coach</Text>
           </View> : null
@@ -1090,12 +1145,14 @@ const makeStyles = (colors: ThreadColors) => {
     borderBottomColor: colors.border,
   },
   chatHeaderCenter: {
+    flexShrink: 1,
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
   chatHeaderName: { ...typography.h2, color: colors.textPrimary },
+  chatHeaderFit: { flexShrink: 1 },
   skeletonContainer: { flex: 1, padding: 16 },
   skeletonRow: { marginBottom: 12 },
   skeletonBubble: {
