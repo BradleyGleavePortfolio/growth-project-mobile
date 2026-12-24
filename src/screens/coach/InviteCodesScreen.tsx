@@ -40,7 +40,7 @@ interface InviteCode {
 export default function InviteCodesScreen({ navigation }: { navigation: NavigationProp<ParamListBase> }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { state: share } = useShareStop(navigation); // INVITE-STRIPE-STOP-M: no code is shared before Get paid is finished
+  const { state: share, ask } = useShareStop(navigation); // INVITE-STRIPE-STOP-M: no code is shared before Get paid is finished
   const [codes, setCodes] = useState<InviteCode[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -68,9 +68,9 @@ export default function InviteCodesScreen({ navigation }: { navigation: Navigati
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await load();
+    await Promise.all([load(), ask()]);
     setRefreshing(false);
-  }, [load]);
+  }, [load, ask]);
 
   const handleCreate = async () => {
     setCreateError('');
