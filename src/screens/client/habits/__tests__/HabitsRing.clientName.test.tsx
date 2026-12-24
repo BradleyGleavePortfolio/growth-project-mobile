@@ -1,6 +1,6 @@
 /**
  * CLIENT-NAME-M (t1, t3): the habits ring names the client's coach from GET /scheduling/my-coaches (the empty
- * masthead, "Ask {coach} for habits" and a tile's "{coach} added"). A coach whose saved name is an email address gets
+ * masthead, "Ask {coach} about habits" and a tile's "{coach} added"). A coach whose saved name is an email address gets
  * the ring's own no-name drawing: those lines are left out, as for a coach with no name. A real name is unchanged.
  * Mounted as HabitsRing.test.tsx mounts it. Made-up addresses on a reserved example domain.
  */
@@ -89,8 +89,8 @@ describe('t1: the habits ring never names a coach address', () => {
     const v = await mount(name, []);
     await waitFor(() => expect(v.getByText('No habits yet')).toBeTruthy());
     expect(v.getByTestId('habits-ring-add')).toBeTruthy();
-    expect(v.queryByText(/^Habits from/)).toBeNull();
-    expect(v.queryByText(/can add habits for you/)).toBeNull();
+    expect(v.getByText('Start here')).toBeTruthy();
+    expect(v.getByText('Each habit is one part of the ring. Start with one.')).toBeTruthy();
     expect(v.queryByTestId('habits-ring-ask')).toBeNull();
     expect(drawn(v.toJSON())).not.toMatch(/@|coach\.sam|x7k2q9/);
   });
@@ -104,10 +104,9 @@ describe('t1: the habits ring never names a coach address', () => {
 });
 
 describe('t3: a real coach name is unchanged', () => {
-  it('empty: "Habits from Sam" and "Ask Sam for habits"', async () => {
+  it('empty: "Ask Sam about habits"', async () => {
     const v = await mount('Sam Rivera', []);
-    await waitFor(() => expect(v.getByText('Habits from Sam')).toBeTruthy());
-    expect(v.getByText('Ask Sam for habits')).toBeTruthy();
+    await waitFor(() => expect(v.getByText('Ask Sam about habits')).toBeTruthy());
   });
 
   it('a tile: "Sam added"', async () => {

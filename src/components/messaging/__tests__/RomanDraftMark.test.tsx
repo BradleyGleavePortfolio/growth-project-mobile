@@ -174,5 +174,5 @@ it.each([
   await fireEvent.press(u.getByTestId('roman-draft-mark'));
   await fireEvent.press(u.getByLabelText('Drafted by Roman'));
   expect(u.getByText(`Roman, the assistant in this app, wrote a first draft of this message for ${inside}. ${first} chose to send it to you.`)).toBeTruthy();
-  expect(u.getByText(`Roman drafts for ${inside} only while you allow AI help. You can change this later in Settings > Privacy.`)).toBeTruthy();
+  expect(u.getByText(`Roman drafts for ${inside} only while you allow AI help. You can change this later in Settings > Roman and AI.`)).toBeTruthy();
 });
