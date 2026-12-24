@@ -57,6 +57,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { placeOnPage } from '../../ui/layout/keepInView';
 import { StyleCMastheadView } from '../../ui/layout/StyleCPage';
 import { useCommunityEvent, useRsvpEvent } from '../../hooks/useCommunityEvents';
+import { useTakenAway } from '../../hooks/useTakenAway';
 import { describeMutationError } from '../../api/communityEventsApi';
 import { safeExternalEventUrl } from '../../utils/safeExternalEventUrl';
 import { externalLinkAllowed } from '../../config/purchaseSurfaces';
@@ -134,6 +135,9 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
     const to = Math.max(0, Math.min(at.top - spacing.md, Math.max(y, end - height)));
     if (to !== y) page.current?.scrollTo({ y: to, animated: !still });
   };
+  // The event in hand stays when the read after an answer found no signal; one the server no longer gives does not.
+  const kind = (eventQuery.error as { kind?: string } | null)?.kind;
+  const gone = useTakenAway(eventQuery.isError && kind !== 'network' && kind !== 'server', eventQuery.isSuccess);
   const card = [styles.card, { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.surface.sageLine }];
   const green = { backgroundColor: semanticColors.surface.masthead };
 
@@ -156,9 +160,7 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
   }
 
   // ── Error ────────────────────────────────────────────────────────────────────
-  // The event in hand stays when the read after an answer found no signal; one the server no longer gives does not.
-  const kind = (eventQuery.error as { kind?: string } | null)?.kind;
-  if (eventQuery.isError && !(event && (kind === 'network' || kind === 'server'))) {
+  if (gone || (eventQuery.isError && !event)) {
     return (
       <CommunityPage title="Event" headerTestID="community-event-header" testID="community-event-detail-screen">
         <CommunityDidNotLoad words="This event did not load. Check your connection and try again." onRetry={() => eventQuery.refetch()}

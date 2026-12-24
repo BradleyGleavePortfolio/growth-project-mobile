@@ -39,6 +39,7 @@ import { useTheme } from '../../theme/useTheme';
 import { brand, colors, forestPop as fp, spacing, radius } from '../../theme/tokens';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useCommunityMe, useDmThreads, useMyCoachName } from '../../hooks/useCommunity';
+import { useTakenAway } from '../../hooks/useTakenAway';
 import { useRefreshOnOpen } from '../../hooks/useRefreshOnOpen';
 import {
   CommunityEmptyState,
@@ -122,7 +123,8 @@ export default function CommunityDmListScreen({
   // background refetch does not flash the loading branch.
   const prerequisiteLoading = usingOwnMe ? me.isLoading : (prerequisiteLoadingProp ?? workspaceIdProp === null);
   // A read again that finds no signal or a server in trouble keeps the list, in the tab too; a refusal closes it.
-  const prerequisiteError = (usingOwnMe ? me.isError : (prerequisiteErrorProp ?? false)) && (!me.data || isRefused(me.error));
+  const prerequisiteRefused = useTakenAway(me.isError && isRefused(me.error), me.isSuccess);
+  const prerequisiteError = prerequisiteRefused || ((usingOwnMe ? me.isError : (prerequisiteErrorProp ?? false)) && !me.data);
   const retryPrerequisite = usingOwnMe ? () => void me.refetch() : (onRetryPrerequisite ?? (() => {}));
 
   const openThread = (thread: CommunityDmThread) =>
@@ -143,7 +145,8 @@ export default function CommunityDmListScreen({
   // only a successful query that returned zero threads, and is not said while
   // the list is read again. The list's own read again that fails keeps the
   // rows it had, unless the server says this person is no longer let in.
-  const isThreadsError = !threads.isLoading && threads.isError && (data.length === 0 || isClosedRefusal(threads.error));
+  const threadsRefused = useTakenAway(threads.isError && isClosedRefusal(threads.error), threads.isSuccess || !workspaceId);
+  const isThreadsError = threadsRefused || (!threads.isLoading && threads.isError && data.length === 0);
   const isEmpty = !threads.isLoading && !threads.isFetching && !threads.isError && data.length === 0;
   // REFINE-985R3 Style 1: her own coach's thread is the card; every other thread is a row, in the server's order.
   const coachFirst = !!client && !!coachId && !threads.isLoading;
