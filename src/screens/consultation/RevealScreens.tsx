@@ -400,11 +400,14 @@ const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 
 export function MacroRevealScreen({
   result,
+  held,
   answers,
   ctx,
   onNext,
 }: {
   result: CompleteOnboardingResponse;
+  /** caloriesHeld: these numbers keep the weight as it is. */
+  held: boolean;
   answers: Answers;
   ctx: CopyContext;
   onNext: () => void;
@@ -439,7 +442,7 @@ export function MacroRevealScreen({
         {rows.map(([l, v]) => <NumberTile key={l} label={l} value={fmt(v)} unit="g" testID={`macro-${l.toLowerCase()}`} />)}
       </FadeIn>
       <FadeIn delayIndex={3} style={{ marginTop: 8 }}>
-        <RomanLine onForest text={macroRomanLine(answers.G1, ctx.firstName, m.floor_applied)} />
+        <RomanLine onForest text={macroRomanLine(answers.G1, ctx.firstName, m.floor_applied, held)} />
       </FadeIn>
       <Disclosure label="Why these numbers" testID="macro-why">
         <Text style={s.small}>Calories are your overall energy budget for the day, set from your height, weight, age, activity and goal.</Text>
