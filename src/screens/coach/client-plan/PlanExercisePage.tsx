@@ -170,7 +170,7 @@ export function ExercisePageLook({ id, title, under, call, letter, name, row, ro
   const [off, dim] = [drawn?.buttonsOff, drawn?.dim ?? false];
   const part = (words: string) => (drawn ? `row-${drawn.i}-${words}` : undefined);
   // The number has the drawing's 94 points where every label still stands beside its buttons: not at 320 wide, nor with larger text.
-  const fields = drawn ? { big: width >= 360 * Math.max(1, fontScale) ? 94 : 76, editable: !drawn.boxesOff, held: drawn.held } : { closer: true };
+  const fields = drawn ? { big: width >= 360 * fontScale ? 94 : 76, editable: !drawn.boxesOff, held: drawn.held } : { closer: true };
   // The words are 58 wide, the buttons beside them and the edges of the page 253. Where they have no room the label stays "Rest": its line would turn.
   const typing = width >= 253 + 58 * fontScale ? 'Rest (s)' : undefined;
   const timed = row.unit === 'seconds';
