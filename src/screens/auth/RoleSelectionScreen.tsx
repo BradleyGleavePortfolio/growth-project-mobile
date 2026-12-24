@@ -166,7 +166,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
       const { policy } = await loadSignupPolicy(() => authApi.getSignupPolicy());
       if (mounted) setRequireInviteCode(policy.inviteCodeRequired);
     };
-    if (!isAttachRetry) wheelEnds();
+    wheelEnds();
     (async () => {
       // PAID-CODE-ONCE-M: this phone's own reads (the unread notice, the user, the saved join) come first and decide alone.
       // C13: a notice written by CreateAccount / Login survives a remount of
