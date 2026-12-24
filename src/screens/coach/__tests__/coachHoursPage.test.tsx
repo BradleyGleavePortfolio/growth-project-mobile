@@ -191,7 +191,7 @@ describe('reads that wait or fail', () => {
   it('while all five wait: one spoken "Loading your hours", names without a value, and every way in is open', async () => {
     for (const name of Object.keys(READS) as Read[]) read(name).mockImplementation(never);
     const road = await open();
-    expect([road.page().getAllByLabelText('Loading your hours').length, road.days(), road.rules()]).toEqual([1, [], NAMES]);
+    expect([road.page().getAllByLabelText('Loading your hours').length, road.days(), road.rules()]).toEqual([1, [], [...NAMES, 'Clients can move or cancel. Edit']]);
     expect(road.second()).toEqual([['Open appointment types', null], ['Open time off', null]]);
     expect(road.page().queryByText(/load/)).toBeNull();
     await road.press(NAMES[2]);
