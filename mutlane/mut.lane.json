@@ -1,0 +1,184 @@
+[
+ {
+  "id": "b01-day-for-hours",
+  "file": "src/calendar/bookingRules.ts",
+  "from": "export const hoursWords = (hours: number) => plural(hours, 'hour');",
+  "to": "export const hoursWords = (hours: number) => formatDuration(hours * 60);",
+  "spec": "src/calendar/__tests__/bookingRules.test.ts"
+ },
+ {
+  "id": "b02-one-number-enough",
+  "file": "src/calendar/bookingRules.ts",
+  "from": " || typeof rules.booking_window_days !== 'number'",
+  "to": "",
+  "spec": "src/calendar/__tests__/bookingRules.test.ts"
+ },
+ {
+  "id": "b03-zero-words",
+  "file": "src/calendar/bookingRules.ts",
+  "from": "hours === 0 ? 'You can move or cancel until it starts.' : ",
+  "to": "",
+  "spec": "src/calendar/__tests__/bookingRules.test.ts"
+ },
+ {
+  "id": "b04-last-moment",
+  "file": "src/calendar/bookingRules.ts",
+  "from": "- now <= hours",
+  "to": "- now < hours",
+  "spec": "src/calendar/__tests__/bookingRules.test.ts"
+ },
+ {
+  "id": "b05-zero-never-locks",
+  "file": "src/calendar/bookingRules.ts",
+  "from": "!!hours && new Date",
+  "to": "typeof hours === 'number' && new Date",
+  "spec": "src/calendar/__tests__/bookingRules.test.ts"
+ },
+ {
+  "id": "b06-24-when-not-said",
+  "file": "src/calendar/bookingRules.ts",
+  "from": "if (!lockedAtIso) return 24;",
+  "to": "if (!lockedAtIso) return null;",
+  "spec": "src/calendar/__tests__/bookingRules.test.ts"
+ },
+ {
+  "id": "b07-less-than-an-hour",
+  "file": "src/calendar/bookingRules.ts",
+  "from": "return hours >= 1 ? hours : null;",
+  "to": "return hours;",
+  "spec": "src/calendar/__tests__/bookingRules.test.ts"
+ },
+ {
+  "id": "b08-round-up",
+  "file": "src/calendar/bookingRules.ts",
+  "from": "Math.floor(",
+  "to": "Math.ceil(",
+  "spec": "src/calendar/__tests__/bookingRules.test.ts"
+ },
+ {
+  "id": "o01-top-of-range",
+  "file": "src/screens/coach/CoachBookingOptionsScreen.tsx",
+  "from": "cancelNotice > cancelRange.max",
+  "to": "cancelNotice > 999",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "o02-not-a-number",
+  "file": "src/screens/coach/CoachBookingOptionsScreen.tsx",
+  "from": "cancelNotice === null || ",
+  "to": "",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "o03-sent-when-absent",
+  "file": "src/screens/coach/CoachBookingOptionsScreen.tsx",
+  "from": "...(typeof cancelNotice === 'number' ? { cancel_notice_hours: cancelNotice } : null),",
+  "to": "cancel_notice_hours: cancelNotice as number,",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "o04-server-refusal",
+  "file": "src/screens/coach/CoachBookingOptionsScreen.tsx",
+  "from": "  [/^notice to move or cancel/i, 'cancel_notice_hours'],\n",
+  "to": "",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "o05-standard-draws-it",
+  "file": "src/screens/coach/CoachBookingOptionsScreen.tsx",
+  "from": "draft.cancelNotice === undefined ? undefined : defaults.cancel_notice_hours ?? 24",
+  "to": "defaults.cancel_notice_hours ?? 24",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "o06-standard-24",
+  "file": "src/screens/coach/CoachBookingOptionsScreen.tsx",
+  "from": "defaults.cancel_notice_hours ?? 24",
+  "to": "defaults.cancel_notice_hours",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "p01-note-no-hours",
+  "file": "src/screens/coach/CoachHoursScreen.tsx",
+  "from": "const clientsRead = hasHours && ",
+  "to": "const clientsRead = ",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "p02-note-no-type",
+  "file": "src/screens/coach/CoachHoursScreen.tsx",
+  "from": "active > 0)",
+  "to": "active >= 0)",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "p03-note-types-failed",
+  "file": "src/screens/coach/CoachHoursScreen.tsx",
+  "from": "typesFailed.current : active",
+  "to": "false : active",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "p04-note-types-unread",
+  "file": "src/screens/coach/CoachHoursScreen.tsx",
+  "from": "typesFailed.current : active",
+  "to": "true : active",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "p05-row-without-number",
+  "file": "src/screens/coach/CoachHoursScreen.tsx",
+  "from": "return options.data && !value ? null : row(",
+  "to": "return row(",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "p06-row-zero",
+  "file": "src/screens/coach/CoachHoursScreen.tsx",
+  "from": "o.cancel_notice_hours === 0 ? 'Until the start' : ",
+  "to": "",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "k01-on-a-move",
+  "file": "src/screens/client/calendar/CalendarBookScreen.tsx",
+  "from": "params.rescheduleSessionId ? null : bookAheadLine",
+  "to": "bookAheadLine",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "k02-always-over",
+  "file": "src/screens/client/calendar/CalendarBookScreen.tsx",
+  "from": "const lineOver = !error && !verifyBooking && fontScale <= height / 490;",
+  "to": "const lineOver = true;",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "k03-over-the-answer",
+  "file": "src/screens/client/calendar/CalendarBookScreen.tsx",
+  "from": "!error && !verifyBooking && ",
+  "to": "",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "k04-large-text",
+  "file": "src/screens/client/calendar/CalendarBookScreen.tsx",
+  "from": " && fontScale <= height / 490",
+  "to": "",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "k05-always-under",
+  "file": "src/screens/client/calendar/CalendarBookScreen.tsx",
+  "from": "fontScale <= height / 490",
+  "to": "fontScale < 0",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "z01-less-than-an-hour",
+  "file": "src/screens/client/calendar/CalendarSessionScreen.tsx",
+  "from": " || locksAt === null",
+  "to": "",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ }
+]
