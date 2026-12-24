@@ -33,6 +33,7 @@ const ask = { status: 'requested' as const, request_expires_at: new Date(2026, 9
 const moved = { moved_by_role: 'client' as const, moved_from_start_at: new Date(2026, 8, 30, 10).toISOString() };
 /** Every kind of row, at the widest times, with a short name, a long one and none. */
 const WEEK = [
+  one('done', 'Ana Reyes', 'Check-in call', 12, 9, { status: 'completed', client_id: 'mark' }), one('missed', 'Leo Park', 'Check-in call', 13, 9, { status: 'no_show' }),
   one('mark', 'Ana Reyes', 'Check-in call', 14, 0), one('long', `${LONG} Berg`, 'A long talk about the plan for the next twelve weeks', 14, 10),
   one('late', null, 'Strength session', 14, 12), one('ask', 'Nina Ortiz', 'Check-in call', 14, 22, ask),
   one('thu', 'Ruth Hall', 'Welcome call', 15, 10, moved), one('fri', `${LONG} Hall`, 'Form review', 16, 12, { ...ask, ...moved }), one('sun', 'Jo Li', 'Form review', 18, 10),
@@ -74,7 +75,7 @@ async function page(width: number, fontScale: number, name = 'Sam Doe') {
   return { view, all, text, id, size };
 }
 
-const SIZES = [320, 360, 375, 390].flatMap((width) => [1, 1.3, 2].map((scale) => [width, scale] as const));
+const SIZES = [320, 360, 375, 390].flatMap((width) => [1, 1.3, 2, 3.1].map((scale) => [width, scale] as const));
 
 it.each(SIZES)('%i wide, text at %d: every word stands whole inside the page, no time or day turns, each button is 44 or more', async (width, scale) => {
   const { view, all, text, id } = await page(width, scale);
@@ -83,17 +84,23 @@ it.each(SIZES)('%i wide, text at %d: every word stands whole inside the page, no
   const said = parts.filter((p) => p.part.type === 'Text' && words(p.part).trim() && words(p.part) !== '\uE000');
   for (const p of said) {
     expect([words(p.part), p.x >= 0, right(p) <= width + 0.5]).toEqual([words(p.part), true, true]);
-    // No line turns at a dot: it is one line, or the dot is gone.
+    // No line turns at a dot: it is one line, or every dot is gone.
+    expect([words(p.part), /\n[^]*\u00B7|\u00B7[^]*\n/.test(drawnWords(p.part))]).toEqual([words(p.part), false]);
     if (drawnWords(p.part).includes('\u00B7') && !drawnWords(p.part).includes('\n')) expect([words(p.part), Math.round(p.height / lineOf(p, scale))]).toEqual([words(p.part), 1]);
     // A time, a day, a word of the tabs, of the bar's numbers: one line each.
-    if (/^(\d+:\d\d [AP]M|[A-Z][a-z]{2} \d+|Week|Requests 50\+|Mark done|Done|to come|\d+)$/.test(words(p.part))) {
+    if (/^(\d+:\d\d [AP]M|[A-Z][a-z]{2} \d+|Day|Week|Requests 50\+|Mark done|Done|to come|\d+)$/.test(words(p.part))) {
+      // The words of the tabs too, at the largest text: they grow as far as one row holds the three of them (COACH-DAY-M).
       expect([words(p.part), Math.round(p.height / lineOf(p, scale))]).toEqual([words(p.part), 1]);
     }
   }
+  // What stands in a card stays in it: the day and the hour go one under the other where both have no room.
+  const card = id('calendar-week-card', parts);
+  for (const p of said.filter((q) => q.y >= card.y && under(q) <= under(card))) expect([words(p.part), right(p) <= right(card) - 16 + 0.5]).toEqual([words(p.part), true]);
   // No word is squeezed: what stands beside a time keeps the room its longest plain word needs.
   for (const line of ['Your client \u00B7 Strength session', 'Nina asks for a check-in call', 'Jo \u00B7 Form review']) {
     const p = text(line, parts);
-    expect([line, p.height / lineOf(p, scale) <= Math.ceil(line.length / 9)]).toEqual([line, true]);
+    // At the largest text it may take a line for each word, never one for a part of a word.
+    expect([line, p.height / lineOf(p, scale) <= Math.max(Math.ceil(line.length / 9), scale > 3 ? line.replace(' \u00B7', '').split(' ').length : 0)]).toEqual([line, true]);
   }
   for (const b of parts.filter((p) => ['button', 'tab'].includes(p.part.props.accessibilityRole as string))) {
     const slop = (b.part.props.hitSlop as { top?: number; bottom?: number } | undefined) ?? {};
@@ -116,10 +123,10 @@ it.each(SIZES)('%i wide, text at %d: the ring stands beside the words or under t
     if (ring.y < under(title)) expect(ring.x).toBeGreaterThanOrEqual(right(title)); // beside
     // "Bartholomew's" and "week" are a line each at most: the ring never presses a name until it breaks by letters.
     if (!name.startsWith(LONG)) expect([name, Math.round(title.height / lineOf(title, scale)) <= 2]).toEqual([name, true]);
-    const sub = text('Oct 12 to 18 \u00B7 5 sessions', parts);
+    const sub = text('Oct 12 to 18 \u00B7 7 sessions', parts);
     expect([name, Math.round(sub.height / lineOf(sub, scale)) <= 2]).toEqual([name, true]);
     const small = text('to come', parts);
-    const big = parts.find((p) => p.part.type === 'Text' && p.x >= ring.x && right(p) <= right(ring) && p.y >= ring.y && under(p) <= small.y + 0.5 && /^\d+$/.test(words(p.part)))!;
+    const big = parts.find((p) => p.part.type === 'Text' && p.x >= ring.x && right(p) <= right(ring) && p.y >= ring.y && under(p) <= small.y + 1 && /^\d+$/.test(words(p.part)))!;
     // Inside the band: 94 less two times its 9. No letter of either stands below its line, 3 above the box's end.
     const middle = [ring.x + 47, ring.y + 47];
     for (const p of [big, small]) for (const [x, y] of [p.x, right(p)].flatMap((side) => [[side, p.y + 3], [side, under(p) - 3]])) {
@@ -129,9 +136,24 @@ it.each(SIZES)('%i wide, text at %d: the ring stands beside the words or under t
   }
 });
 
+it.each(SIZES.flatMap(([width, scale]) => (['long', 'thu'] as const).map((which) => [width, scale, which] as const)))(
+  '%i wide, text at %d: the open row of %s says whole, inside the page, that its session has left the calendar', async (width, scale, which) => {
+    const { view, all, text, id } = await page(width, scale);
+    await act(async () => { await fireEvent.press(view.getByTestId(`calendar-row-${which}`)); });
+    api.getCoachCalendar.mockImplementation(async (from, to) => ({ from, to, sessions: WEEK.filter((s) => s.id !== which), stretches: [], full_days: [] }) as never);
+    await act(async () => { await jest.advanceTimersByTimeAsync(61_000); });
+    const parts = all();
+    const line = text('No longer in your calendar.', parts);
+    const row = id(`calendar-row-${which}`, parts);
+    const field = id(`coach-call-link-${which}`, parts);
+    expect([line.x >= row.x, right(line) <= right(row) + 0.5, line.y >= row.y, under(line) <= under(row) + 0.5]).toEqual([true, true, true, true]);
+    expect(Math.round(line.height / lineOf(line, scale))).toBeLessThanOrEqual(3); // no word breaks by its letters
+    expect([field.y >= under(row), right(field) <= width]).toEqual([true, true]);
+  });
+
 it.each([[390, 1], [375, 1]])('at %i wide and normal text a row of the drawing takes the lines of the drawing', async (width, scale) => {
   const { text } = await page(width, scale);
-  for (const line of ['Ana \u00B7 Check-in call', 'Ruth \u00B7 Welcome call', 'Nina asks for a check-in call', 'Oct 12 to 18 \u00B7 5 sessions']) {
+  for (const line of ['Ana \u00B7 Check-in call', 'Ruth \u00B7 Welcome call', 'Nina asks for a check-in call', 'Oct 12 to 18 \u00B7 7 sessions']) {
     const p = text(line);
     expect([line, Math.round(p.height / lineOf(p, scale))]).toEqual([line, 1]);
   }

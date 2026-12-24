@@ -245,6 +245,18 @@ describe.each(DOORS)('%s', (which) => {
     });
   });
 
+  it.each([[320, 568, 1], [360, 500, 1.3], [375, 543, 1.3], [390, 659, 1], [390, 659, 2]])('%i wide, %i high, text at %d: "Refresh sessions" fails: the line says so in the room it had, and no card moves', async (width, room, scale) => {
+    server = [...NAMES.map((_, n) => row(n)), COMING];
+    const p = await phone(width, room, scale);
+    const line = () => p.lay().find((q) => q.part.type === 'Text' && /waiting|Not refreshed/.test(JSON.stringify(q.part.children)))!;
+    const [before, stood] = [p.placeOf('r0'), line().height];
+    api.listMySessions.mockRejectedValue(new Error('Network Error'));
+    await fireEvent.press(p.view.getByText('Refresh sessions')); await p.pass(200); await p.tell();
+    expect(p.view.getByTestId('coach-requests-error')).toBeTruthy();
+    expect(JSON.stringify(line().part.children)).toContain('Not refreshed');
+    expect([p.placeOf('r0'), line().height]).toEqual([before, stood]);
+  });
+
   it.each(PHONES)('%s: the only request is confirmed: the answer stands where its card stood', async (_name, width, room) => {
     server = [row(0), COMING];
     const p = await phone(width, room, 1);
