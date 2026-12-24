@@ -35,9 +35,13 @@
  *     keep the gate below unchanged. The prop keeps its b#888 name.
  */
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useEntitlement } from './EntitlementProvider';
-import { useTheme } from '../theme/useTheme';
+import { useTheme } from '../theme/ThemeProvider';
+import { layout, spacing, typography } from '../theme/tokens';
+import { PrimaryButton, Screen } from '../ui';
+import { EdgeMasthead, edgeInk } from '../components/EdgeMasthead';
+import { EdgeSeal } from '../components/ForestEdgePage';
 import { nonP2PPurchasesHidden } from '../config/purchaseSurfaces';
 import {
   COACH_MANAGED_BODY, COACH_MANAGED_TITLE, COACHLESS_BODY, COACHLESS_TITLE, COACHLESS_CTA,
@@ -54,7 +58,7 @@ export function ProtectedScreen({ children, openToCoachless = false }: Protected
   const {
     entitlementActive, status, confirmedActive, refreshEntitlement, openPlans, messageCoach,
   } = useEntitlement();
-  const { colors, tokens } = useTheme();
+  const { semanticColors: sc } = useTheme();
   const noCoach = useCoachlessClient();
 
   if (openToCoachless) {
@@ -67,11 +71,9 @@ export function ProtectedScreen({ children, openToCoachless = false }: Protected
 
   if (status === 'loading' || status === 'checking' || status === 'unknown') {
     return (
-      <View
-        style={[styles.center, { backgroundColor: colors.background }]}
-        testID="protected-screen-loading"
-      >
-        <ActivityIndicator size="large" color={colors.primary} />
+      <View style={[styles.fill, { backgroundColor: sc.bgPrimary }]} testID="protected-screen-loading">
+        <EdgeMasthead title={null} />
+        <View style={styles.center}><ActivityIndicator size="large" color={sc.accent} /></View>
       </View>
     );
   }
@@ -81,34 +83,17 @@ export function ProtectedScreen({ children, openToCoachless = false }: Protected
   // the client may not need, and let them re-run the check.
   if (status === 'unavailable') {
     return (
-      <View
-        style={[styles.center, { backgroundColor: colors.background }]}
+      <Gate
         testID="protected-screen-check-failed"
-      >
-        <Text style={[styles.title, { color: colors.textPrimary, ...tokens.typography.h2 }]}>
-          Your access could not be checked
-        </Text>
-        <Text style={[styles.body, { color: colors.textSecondary, ...tokens.typography.body }]}>
-          Check the connection, then try again.
-        </Text>
-        <TouchableOpacity
-          style={[styles.coachButton, { backgroundColor: colors.primary }]}
-          onPress={() => {
-            void refreshEntitlement();
-          }}
-          accessibilityRole="button"
-          testID="protected-screen-try-again"
-        >
-          <Text
-            style={[
-              styles.coachButtonText,
-              { color: colors.textOnPrimary, ...tokens.typography.bodyMd },
-            ]}
-          >
-            Try again
-          </Text>
-        </TouchableOpacity>
-      </View>
+        icon="cloud-offline-outline"
+        title="Your access could not be checked"
+        body="Check the connection, then try again."
+        label="Try again"
+        onPress={() => {
+          void refreshEntitlement();
+        }}
+        buttonID="protected-screen-try-again"
+      />
     );
   }
 
@@ -117,106 +102,64 @@ export function ProtectedScreen({ children, openToCoachless = false }: Protected
   // A coachless client uses the same calm gate to reach the existing code sheet.
   if (entitlementActive !== true && (nonP2PPurchasesHidden() || noCoach)) {
     return (
-      <View
-        style={[styles.center, { backgroundColor: colors.background }]}
+      <Gate
         testID="protected-screen-coach-managed"
-      >
-        <Text style={[styles.title, { color: colors.textPrimary, ...tokens.typography.h2 }]}>
-          {noCoach ? COACHLESS_TITLE : COACH_MANAGED_TITLE}
-        </Text>
-        <Text style={[styles.body, { color: colors.textSecondary, ...tokens.typography.body }]}>
-          {noCoach ? COACHLESS_BODY : COACH_MANAGED_BODY}
-        </Text>
-        <TouchableOpacity
-          style={[styles.coachButton, { backgroundColor: colors.primary }]}
-          onPress={messageCoach}
-          accessibilityRole="button"
-          testID="protected-screen-message-coach"
-        >
-          <Text
-            style={[
-              styles.coachButtonText,
-              { color: colors.textOnPrimary, ...tokens.typography.bodyMd },
-            ]}
-          >
-            {noCoach ? COACHLESS_CTA : 'Message your coach'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+        icon={noCoach ? 'people-outline' : 'lock-closed-outline'}
+        title={noCoach ? COACHLESS_TITLE : COACH_MANAGED_TITLE}
+        body={noCoach ? COACHLESS_BODY : COACH_MANAGED_BODY}
+        label={noCoach ? COACHLESS_CTA : 'Message your coach'}
+        onPress={messageCoach}
+        buttonID="protected-screen-message-coach"
+      />
     );
   }
 
   // Fail closed: only an explicit `true` lets paid content render.
   if (entitlementActive !== true) {
     return (
-      <View
-        style={[styles.center, { backgroundColor: colors.background }]}
+      <Gate
         testID="protected-screen-paywall"
-      >
-        <Text style={[styles.title, { color: colors.textPrimary, ...tokens.typography.h2 }]}>
-          Choose a Plan
-        </Text>
-        <Text
-          style={[
-            styles.body,
-            { color: colors.textSecondary, ...tokens.typography.body },
-          ]}
-        >
-          Select a coaching package to access this feature.
-        </Text>
-        <TouchableOpacity
-          style={[styles.button, { backgroundColor: colors.primary }]}
-          onPress={openPlans}
-          accessibilityRole="button"
-          testID="protected-screen-view-plans"
-        >
-          <Text
-            style={[
-              styles.buttonText,
-              { color: colors.textOnPrimary, ...tokens.typography.bodyMd },
-            ]}
-          >
-            View Plans
-          </Text>
-        </TouchableOpacity>
-      </View>
+        icon="lock-closed-outline"
+        title="Choose a Plan"
+        body="Select a coaching package to access this feature."
+        label="View Plans"
+        onPress={openPlans}
+        buttonID="protected-screen-view-plans"
+      />
     );
   }
 
   return <>{children}</>;
 }
 
+interface GateProps {
+  testID: string;
+  icon: React.ComponentProps<typeof EdgeSeal>['icon'];
+  title: string;
+  body: string;
+  label: string;
+  onPress: () => void;
+  buttonID: string;
+}
+
+/** The calm page in place of the screen (MOCK-C5 C_locked, C_empty): the title on the green, a mark, a line, one button. */
+function Gate({ testID, icon, title, body, label, onPress, buttonID }: GateProps) {
+  const { semanticColors: sc } = useTheme();
+  return (
+    // No edge of its own: the masthead takes the top, and every gated screen stands over the tab bar.
+    <Screen testID={testID} edges={[]} centerContent header={<EdgeMasthead title={title} />} contentStyle={styles.page}>
+      <EdgeSeal icon={icon} />
+      <Text style={[styles.body, { color: edgeInk(sc) }]}>{body}</Text>
+      <PrimaryButton label={label} onPress={onPress} testID={buttonID} wrap />
+    </Screen>
+  );
+}
+
 const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 32,
-  },
-  title: {
-    marginBottom: 12,
-    textAlign: 'center',
-  },
-  body: {
-    textAlign: 'center',
-    marginBottom: 32,
-  },
-  button: {
-    paddingHorizontal: 32,
-    paddingVertical: 14,
-    borderRadius: 8,
-  },
-  coachButton: {
-    paddingHorizontal: 32,
-    paddingVertical: 14,
-    borderRadius: 4,
-  },
-  coachButtonText: {
-    fontWeight: '500',
-  },
-  buttonText: {
-    fontWeight: '600',
-  },
+  fill: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  page: { paddingTop: spacing.xl, gap: layout.gutter },
+  body: { ...typography.body, textAlign: 'center' },
 });
 
 export default ProtectedScreen;
