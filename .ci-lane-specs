@@ -1,0 +1,17 @@
+src/screens/coach/__tests__/codesFailureLine1192_c1.test.tsx
+src/screens/coach/__tests__/codesFailureLine1192_c2.test.tsx
+src/screens/coach/__tests__/codesFailureLine1192_c3.test.tsx
+src/screens/coach/__tests__/codesFailureLine1192_c4.test.tsx
+src/screens/coach/__tests__/coachInvitesStyleC_c5.test.tsx
+src/screens/coach/__tests__/coachInvitesStyleC_c6.test.tsx
+src/screens/coach/__tests__/coachInvitesStyleC_c7.test.tsx
+src/screens/coach/__tests__/loInvitesTouch1192_i1.test.tsx
+src/screens/coach/__tests__/coachInvitesStyleC_i1.test.tsx
+src/screens/coach/__tests__/loInvitesTouch1192_i2.test.tsx
+src/screens/coach/__tests__/coachInvitesStyleC_i2.test.tsx
+src/__tests__/bulkInviteScreen_b1.test.tsx
+src/__tests__/bulkInviteScreen_b2.test.tsx
+src/screens/coach/__tests__/codesFailureLine1192_cure.test.tsx
+src/screens/coach/__tests__/coachInvitesStyleC_cure.test.tsx
+src/screens/coach/__tests__/loRound2Line1192_cure.test.tsx
+src/screens/coach/__tests__/CoachCodesScreen_cure.test.tsx
