@@ -136,7 +136,7 @@ const ROUTES: Route[] = [
   { method: 'GET', pattern: /^\/scheduling\/my-coaches$/, handler: myCoaches },
   { method: 'GET', pattern: /^\/scheduling\/sessions$/, handler: callsOf },
   { method: 'GET', pattern: /^\/assignments\/([^/]+)$/, handler: (_c, m) => workoutsPlanned().find((w) => w.id === m[1]) },
-  { method: 'POST', pattern: /^\/assignments\/([^/]+)\/complete$/, handler: (config, m) => completeWorkout(config, m[1]) },
+  { method: 'PATCH', pattern: /^\/assignments\/([^/]+)\/complete$/, handler: (config, m) => completeWorkout(config, m[1]) },
   // Home's rings layout (clientHomeRings): the Steps tile and the Sleep dial.
   { method: 'GET', pattern: /^\/v1\/wearables\/connections$/, handler: () => DEMO_WEARABLE_CONNECTIONS },
   { method: 'GET', pattern: /^\/v1\/wearables\/samples$/, handler: (config) => demoWearableSamples(config.params ?? {}) },

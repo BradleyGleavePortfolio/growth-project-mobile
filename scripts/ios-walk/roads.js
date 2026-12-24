@@ -49,11 +49,11 @@ const row = (words) => ({ text: `${plain(words)}(,.*)?` });
 /** A tab of the bar, or a button whose whole name is given. */
 const whole = (words) => ({ tapOn: row(words).text });
 const type = (words) => ({ inputText: words });
-/** Scrolls down until its top is above what is pinned to the foot of the page (the tab bar, or the bar given); then a slow
- * push further, for a thing that only peeks out over the foot is tapped in its middle, and that is the foot. */
+/** Scrolls down, a short slow push at a time, until its top is above what is pinned to the foot of the page (the tab bar,
+ * or the bar given); then once more, for a thing that only peeks out over the foot is tapped in its middle, the foot. */
+const push = { swipe: { start: '50%,58%', end: '50%,38%', duration: 700 } };
 const to = (what, foot = row('Home')) => [
-  { scrollUntilVisible: { element: { ...(typeof what === 'string' ? { id: what } : what), above: foot }, timeout: 40000, speed: 40 } },
-  { swipe: { start: '50%,55%', end: '50%,40%', duration: 900 } },
+  { repeat: { times: 25, while: { notVisible: { ...(typeof what === 'string' ? { id: what } : what), above: foot } }, commands: [push] } }, push,
 ];
 const step = (page, route, ...what) => ({ page, route, do: what.flat() });
 
@@ -81,21 +81,22 @@ const CLIENT = [
       type('Legs are sore after Monday, so I took it easy on the squats today. Can we swap the lunges for step ups this week?'), see('step ups this week?')),
     step('message-sent', 'Messages', press('Send message'), see('Message: Legs are sore')),
   ] },
-  // The app's own tour (src/tutorial/tutorialSteps.ts), started again from Settings: each of its steps by the button a person has.
+  // The app's own tour (src/tutorial/tutorialSteps.ts), started again from Settings: each of its steps by the button a person
+  // has. Its line of praise stands for three seconds and then leaves, so the next line counts as well.
   { name: 'tour', open: '01-home', steps: [
     step('tour-1-welcome', 'HomeMain', see('Message Sam'), whole('You'), to(SETTINGS), { tapOn: SETTINGS }, to('tutorial-settings-button'), tap('tutorial-settings-button'), see('I am Roman')),
     step('tour-2-train', 'HomeMain', tap('tutorial-ack'), see('This is Train')),
     step('tour-2-first-day', 'WorkoutMain', whole('Train'), see('Tap your first day')),
-    step('tour-3-first-exercise', 'WorkoutAssignmentDetail', tap('plan-next-day'), see('This is your first day'), tap('tutorial-done-line'), see('Start with the first move')),
+    step('tour-3-first-exercise', 'WorkoutAssignmentDetail', tap('plan-next-day'), see('Start with the first move')),
     step('tour-4-food', 'WorkoutAssignmentDetail', tap('tutorial-ack'), see('This is Food')),
     step('tour-4-add-food', 'Log', whole('Log food'), see('choose one thing you have eaten')),
-    step('tour-4-logged', 'Log', to('food-day-add'), tap('food-day-add'), press('Search foods...'), type('banana'), press('Banana, raw'), tap('quantity-log-food'), see('This is the single habit')),
-    step('tour-5-home', 'Log', tap('tutorial-done-line'), see('Your daily numbers live on Home')),
+    step('tour-4-logged', 'Log', to('food-day-add'), tap('food-day-add'), press('Search foods...'), type('banana'), press('Banana, raw'), tap('quantity-log-food'), see('This is the single habit', 'Your daily numbers live on Home')),
+    step('tour-5-home', 'Log', see('Your daily numbers live on Home')),
     step('tour-5-targets', 'HomeMain', whole('Home'), seeId('tutorial-ack')),
-    step('tour-6-message', 'HomeMain', tap('tutorial-ack'), tap('tutorial-done-line'), see('This is where you talk with')),
+    step('tour-6-message', 'HomeMain', tap('tutorial-ack'), see('This is where you talk with')),
     step('tour-6-hello', 'Messages', tap('tutorial-take-me-there'), see('a quick hello')),
-    step('tour-6-sent', 'Messages', press('Message text'), type('Hello Sam. I want to feel strong by the summer.'), press('Send message'), see('will see it in your conversation')),
-    step('tour-7-complete', 'Messages', tap('tutorial-done-line'), see('That is everything')),
+    step('tour-6-sent', 'Messages', press('Message text'), type('Hello Sam. I want to feel strong by the summer.'), press('Send message'), see('will see it in your conversation', 'That is everything')),
+    step('tour-7-complete', 'Messages', see('That is everything')),
     step('tour-end', 'Messages', tap('tutorial-ack'), tap('tutorial-push-later')),
   ] },
   { name: 'roman', open: '02-roman', steps: [
@@ -142,8 +143,6 @@ function flowOf(road, first, helper) {
   const commands = [
     // iOS gives a link ten seconds, too few for a busy machine: asked again, for a late one would open in the next road.
     'stopApp', { retry: { maxRetries: 3, commands: [{ openLink: `tgp://screenshot/${road.open}` }] } },
-    // The phone's own question, "Open in ...?", when a link comes from outside.
-    { runFlow: { when: { visible: '^Open$' }, commands: [{ tapOn: '^Open$' }] } },
     ...road.steps.flatMap((step, i) => [
       tell(`begin/${first + i}`), ...step.do, { waitForAnimationToEnd: { timeout: 4000 } }, { assertNotVisible: `[\\s\\S]*(${TROUBLE})[\\s\\S]*` }, tell(`end/${first + i}`),
     ]),
