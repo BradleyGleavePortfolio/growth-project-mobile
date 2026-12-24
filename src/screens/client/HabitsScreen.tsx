@@ -11,7 +11,7 @@
  */
 
 import React, { useEffect, useState, useMemo, useRef } from 'react';
-import { AccessibilityInfo, View, Text, Platform, RefreshControl, Alert, StyleSheet } from 'react-native';
+import { AccessibilityInfo, AppState, View, Text, Platform, RefreshControl, Alert, StyleSheet } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { addDays, getLocalWeekStart, getTodayString } from '../../utils/date';
@@ -69,6 +69,14 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
   const today = getTodayString();
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const now = new Date();
+    const again = () => redraw((n) => n + 1);
+    const turns = setTimeout(again, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime() + 50);
+    const back = AppState.addEventListener('change', (state) => { if (state === 'active') again(); });
+    return () => { clearTimeout(turns); back.remove(); };
+  }, [today]);
   const [tab, setTab] = useState<TabMode>(initialTab);
   const [showAddModal, setShowAddModal] = useState(false);
 
