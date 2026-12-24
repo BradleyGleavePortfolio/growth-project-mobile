@@ -1,0 +1,3 @@
+src/screens/coach/__tests__/loSaid.test.tsx
+src/screens/coach/__tests__/loKeys.test.tsx
+src/screens/coach/__tests__/workoutBuilderAnyLine.test.tsx

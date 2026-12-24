@@ -61,10 +61,10 @@ function OpenPage({ open, rows, names, title, clientName, ofProgram, keepsLoad, 
   const block = blocks[letter];
   const rounds = block.length > 1 ? Math.max(...block.map((r) => r.sets)) : null;
   // A change the phone cannot send is on its way to "Offline": the line does not wait for it.
-  const call = busy || !pill ? null : pillCall({ ...pill, status: !online && pill.status !== 'conflict' ? 'offline' : pill.status });
+  const call = busy || !pill ? null : pillCall({ ...pill, status: pill.status });
   const change = ({ sets, weight_lbs, reps_or_duration_seconds, unit, rest_seconds }: RowChange) => {
     // The rows of a superset can differ in their sets: they get one number only when that number changes.
-    if (sets !== undefined) return sets === (rounds ?? row.sets) ? undefined : onChange(block.map((r) => r.clientId), { sets });
+    if (sets !== undefined) return sets === (rounds ?? row.sets) ? undefined : onChange([id], { sets });
     if (weight_lbs !== undefined) return onChange([id], { weight_lbs: weight_lbs || null });
     return onChange([id], { ...(unit && { unit }), ...(reps_or_duration_seconds && { reps_or_duration_seconds }), ...(rest_seconds != null && { rest_seconds }) });
   };
@@ -78,7 +78,7 @@ function OpenPage({ open, rows, names, title, clientName, ofProgram, keepsLoad, 
     <ExercisePageLook id="builder-exercise" title={title} under={busy ?? call?.label ?? (pill ? 'Saved as you change it.' : null)} call={call ? { hint: call.hint, onPress: onPill } : undefined}
       letter={letterAt(letter)} name={name ?? ownName(row.exercise_external_id)} rounds={rounds} row={{ ...row, unit: unitOf(row) }} clientFirst={firstNameOrNull(clientName)}
       note={{
-        value: row.notes ?? '', max: noteRoom(row), label: 'Note for the client', example: noteExample(row.exercise_external_id),
+        value: row.notes ?? '', max: noteRoom(row), label: 'Note for the client', example: '1 mile, easy pace',
         spoken: name ? `Note for ${name}${twice ? `, exercise ${at + 1}` : ''}` : 'Note for the client',
       }}
       can={{ up: at > 0, down: at < rows.length - 1 }} place={rounds === null ? null : `Exercise ${at + 1} of ${rows.length}`} remove={`Remove from this ${ofProgram ? 'day' : 'workout'}`}

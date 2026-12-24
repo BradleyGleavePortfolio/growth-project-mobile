@@ -38,7 +38,7 @@ export default function BuilderRows({ rows, ...shared }: Shared & { rows: DraftE
       {blocksIn(rows).map((block, b) => {
         const from = at;
         at += block.length;
-        const letter = letterAt(b);
+        const letter = letterAt(from);
         const each = block.map((row, i) => <Row key={row.clientId} {...shared} row={row} at={from + i} letter={letter} inner={block.length > 1} s={s} />);
         return (
           <View key={block[0].clientId} style={s.block}>
