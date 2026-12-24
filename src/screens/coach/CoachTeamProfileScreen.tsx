@@ -11,7 +11,7 @@
  * /coach/team endpoint yet (404). Never invents data. agent 132
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -68,10 +68,13 @@ export default function CoachTeamProfileScreen() {
 
   // Back from Get paid, the line about payouts is right at once, as the invite card is. In silence: the page stays while it
   // reads, a failure changes nothing, and a name saved meanwhile stands.
-  useComeBack(navigation, async () => {
+  const asked = useRef(0);
+  const again = async () => {
+    const n = ++asked.current;
     const res = await coachTeamApi.getProfile();
-    if (res.ok) setTeam((now) => (now === team ? res : now));
-  }, { foreground: true });
+    if (res.ok && n === asked.current) setTeam(res);
+  };
+  useComeBack(navigation, () => void again(), { foreground: true });
 
   const handleSaveProfile = async () => {
     setSaveError('');
@@ -87,6 +90,7 @@ export default function CoachTeamProfileScreen() {
     setSaving(true);
     try {
       const res = await coachTeamApi.upsertProfile({ business_name: name });
+      asked.current += 1;
       setTeam({ ok: true, data: res.data });
       setSetupOpen(false);
       setSavingName('');
@@ -210,7 +214,7 @@ export default function CoachTeamProfileScreen() {
       <Text style={styles.subheader}>Business profile</Text>
 
       <Text style={styles.codeLabel}>CLIENT INVITE LINK</Text>
-      <InviteShareCard testID="team-invite-share" />
+      <InviteShareCard testID="team-invite-share" onOpen={() => { if (!profile.payouts_enabled) void again(); }} />
 
       <View style={styles.statsRow}>
         <View style={styles.statCard}>

@@ -1,0 +1,11 @@
+src/screens/coach/__tests__/loProfileOneTruth.test.tsx
+src/screens/coach/__tests__/TeamProfileAfterGetPaid.test.tsx
+src/screens/coach/__tests__/TeamProfile132.test.tsx
+src/__tests__/inviteStripeStop.table.test.tsx
+src/__tests__/inviteStripeStop.phone.test.tsx
+src/components/coach/setup/__tests__/w2FixRound118.test.tsx
+src/screens/coach/__tests__/coachInsetsA134.test.tsx
+src/screens/coach/__tests__/coachPagesFixM.test.tsx
+src/screens/coach/__tests__/coachBackGutter134.test.tsx
+src/__tests__/loStopRound2.test.tsx
+src/navigation/__tests__/loGetPaidRound2.test.tsx

@@ -4,7 +4,7 @@
  * is added to this coach's roster. Until Get paid is finished it shows what is
  * missing instead (INVITE-STRIPE-STOP-M).
  */
-import React, { useCallback, useContext, useMemo, useState } from "react";
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Share,
@@ -31,12 +31,15 @@ import { inviteSharedKey } from "../../../lib/coachSetup/setupStatus";
 interface Props {
   /** Called once the coach has shared or copied the link. */
   onShared?: (how: "share" | "copy") => void;
+  /** Called with every answer that says the coach may share. */
+  onOpen?: () => void;
   packageName?: string | null;
   testID?: string;
 }
 
 export default function InviteShareCard({
   onShared,
+  onOpen,
   packageName,
   testID = "invite-share",
 }: Props) {
@@ -44,6 +47,9 @@ export default function InviteShareCard({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const navigation = useContext(NavigationContext);
   const { state, link, failure, retry } = useShareStop(navigation);
+  const tell = useRef(onOpen);
+  tell.current = onOpen;
+  useEffect(() => { if (link && state === "open") tell.current?.(); }, [link, state]);
   const [error, setError] = useState<FriendlyError | null>(null);
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
