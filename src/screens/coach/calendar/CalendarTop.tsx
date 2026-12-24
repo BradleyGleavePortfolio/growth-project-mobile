@@ -17,7 +17,7 @@ import { Facts } from './RequestCard';
 
 const RING = 94;
 const GROWTH = 1.3; // how far words beside a drawn mark grow, as on the client file's head
-const LETTER = 18; // pt: no letter of the title at 40 is wider on average
+const LETTER = 18; // pt: no letter of the title at 40 is wider on average, but those of "Wednesday," (DayTop: 19)
 const TAB = 17; // pt: the words of the tabs
 const [NEAR, FAR] = [10, spacing.xl]; // between two of them
 
@@ -58,7 +58,7 @@ export function CalendarDays({ days, chosen, onDay }: { days: CalendarDay[]; cho
   const edge = Math.max(4, (7 * layout.touchMin - (useWindowDimensions().width - 2 * layout.gutter)) / 2);
   const light = { color: sc.textOnAccent };
   return (
-    <View style={[styles.days, { marginHorizontal: -edge }]}>
+    <View style={[styles.days, chosen && styles.near, { marginHorizontal: -edge }]}>
       {days.map(({ date, state, label }) => {
         const on = !!chosen && sameDay(date, chosen);
         const letter = 'SMTWTFS'[date.getDay()];
@@ -80,13 +80,13 @@ export function CalendarDays({ days, chosen, onDay }: { days: CalendarDay[]; cho
   );
 }
 
-export function CalendarTop({ title, sub, line, ring, days, onDay, children }: { title: string; sub?: string | null; line?: string | null;
+export function CalendarTop({ title, letter = LETTER, sub, line, ring, days, onDay, children }: { title: string; sub?: string | null; line?: string | null;
   /** 'waiting' while the week is read: a pale line and a pale ring stand where the real ones come. */
   ring?: TopRing | 'waiting' | null; days?: CalendarDay[]; onDay?: (day: Date) => void; children: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const room = width - 2 * layout.gutter;
-  const longest = Math.max(...title.split(' ').map((word) => word.length)) * LETTER;
+  const longest = Math.max(...title.split(' ').map((word) => word.length)) * letter;
   // The ring never presses the words together: at 320, with large text and beside a long name it goes under them.
   const under = width < 340 || fontScale > GROWTH || longest * fontScale > room - RING - styles.head.gap;
   const facts = { letter: 6.6, beside: ring && !under ? RING + styles.head.gap : 0 };
@@ -97,7 +97,7 @@ export function CalendarTop({ title, sub, line, ring, days, onDay, children }: {
     <Masthead underBar title={(
       <View style={[styles.head, under && styles.headUnder]} testID="calendar-top">
         <View style={under ? null : styles.words}>
-          <Text accessibilityRole="header" maxFontSizeMultiplier={Math.max(1, Math.min(1.6, room / longest))} style={[mealStyles.title, ink]}>{title}</Text>
+          <Text accessibilityRole="header" maxFontSizeMultiplier={Math.max(1, Math.min(1.6, room / longest))} style={[mealStyles.title, styles.title, ink]}>{title}</Text>
           {sub ? <Facts line={sub} {...facts} style={[typography.bodySmall, muted]} /> : null}
           {line ? <Facts line={line} {...facts} style={[typography.bodySmall, ink]} /> : null}
           {ring === 'waiting' ? <View style={[styles.paleLine, { backgroundColor: pale }]} /> : null}
@@ -124,6 +124,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   headUnder: { flexDirection: 'column', alignItems: 'stretch' },
   words: { flex: 1, gap: 2 },
+  title: { fontVariant: ['lining-nums'] },
   middle: { alignSelf: 'center' },
   paleLine: { width: 90, height: 12, borderRadius: radius.control, marginVertical: 5 }, // as high as the line of words it holds the place of
   paleRing: { width: RING, height: RING, borderRadius: radius.chip, borderWidth: RING / 10 },
@@ -131,6 +132,7 @@ const styles = StyleSheet.create({
   small: { maxWidth: 64, textAlign: 'center', lineHeight: 15, letterSpacing: 0 },
   // The room of the box around a day is taken from the gaps, so that letters and marks stand where they stood without it.
   days: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.md - 4, marginBottom: -5 },
+  near: { marginBottom: -9 }, // the drawing 42b has the tabs nearer to the box of the chosen day
   day: { width: layout.touchMin, paddingTop: 4, paddingBottom: 5, borderRadius: radius.button },
   mark: { alignItems: 'center', gap: 2 },
   struck: { textDecorationLine: 'line-through' },
