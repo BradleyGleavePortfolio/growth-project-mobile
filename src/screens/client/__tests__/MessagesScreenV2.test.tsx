@@ -51,6 +51,7 @@ jest.mock('../../../hooks/useFeatureFlags', () => ({
 }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'client-1' }) }));
 jest.mock('../../../hooks/useBlockedUsersHydration', () => ({
+  ...jest.requireActual('../../../hooks/useBlockedUsersHydration'), // the chat reads the list itself when the server says another thing
   useBlockedUsersHydration: () => ({ serverHydrationComplete: true }),
 }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));

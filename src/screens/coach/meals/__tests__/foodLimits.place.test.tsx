@@ -129,10 +129,10 @@ it.each(PHONES.flatMap((phone) => [1, 1.3, 2].map((text) => [phone[0], phone[1],
     for (const start of [0, 300, 1200]) {
       const p = await open(45, phone, text);
       const says = (words: RegExp) => p.now.all.filter((a) => a.part.type === 'Text' && words.test(saidIn(a.part)));
-      const pick = async (n: number) => { const rows = p.inSight(); const row = rows[rows.length - n] ?? p.now.rows[n]; await p.pick(idOf(row)); return `Client${idOf(row).slice(8)}`; };
+      const pick = async (not?: string) => { const row = [...p.now.rows.slice(0, 2), ...p.inSight()].filter((r) => idOf(r) !== not).pop()!; await p.pick(idOf(row)); return idOf(row); };
       const press = () => p.settle(async () => { await fireEvent.press(p.view.getByTestId('assign-submit')); });
       await p.scroll(start);
-      await pick(1);
+      const picked = await pick();
       mockRefused = Object.assign(new Error('Network Error'), { isAxiosError: true });
       await press();
       const [line, ...more] = says(/did not save/);
@@ -143,9 +143,8 @@ it.each(PHONES.flatMap((phone) => [1, 1.3, 2].map((text) => [phone[0], phone[1],
       expect(ends(button)).toBeLessThanOrEqual(phone[1] - phone[3]);
       mockRefused = { response: { status: 404, data: { message: 'Client not found' } } };
       await press();
-      const first = saidIn(says(/is no longer your client/)[0].part).split(' ')[0];
-      const next = await pick(2);
-      expect(next).not.toBe(first);
+      expect(says(/is no longer your client/)).toHaveLength(1);
+      await pick(picked);
       expect(says(/is no longer your client|did not save/)).toEqual([]); // the next client was not refused
       await p.view.unmount();
     }
