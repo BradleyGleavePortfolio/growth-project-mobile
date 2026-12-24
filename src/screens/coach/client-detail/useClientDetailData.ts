@@ -93,7 +93,6 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
 
       const res = await coachApi.getClientSummary(clientId, today);
       const data = res.data;
-      setLoadError(null);
       if (shownClient.current === clientId) setSafety({ clientId, alert: openAlertOf(data) });
       if (data.error) return;
       // Set profile
