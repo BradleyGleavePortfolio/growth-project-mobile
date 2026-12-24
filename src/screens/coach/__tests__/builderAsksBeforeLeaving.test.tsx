@@ -252,6 +252,18 @@ describe('a new workout with an exercise in it', () => {
     atList();
   });
 
+  it('Android takes the question down for a newer window of the phone: nobody has answered, so the next Back asks again', async () => {
+    const v = await openNew();
+    await addSquat(v);
+    await pressAndroidBack();
+    await act(async () => { questions()[0][3]?.onDismiss?.(); });
+    onPage();
+    await pressAndroidBack();
+    expect(questions()).toHaveLength(2);
+    await answer('Leave');
+    atList();
+  });
+
   it('another tab and back: the page is still there with all of it, and nothing asks', async () => {
     const v = await openNew();
     await type(v, 'Plan name', 'Push day A');
