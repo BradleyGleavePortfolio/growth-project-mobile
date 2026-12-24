@@ -1,0 +1,11 @@
+scripts/__tests__/expectedEnv.test.js
+scripts/__tests__/iosSimulatorWalk.test.js
+src/__tests__/workoutDayRule.test.ts
+src/screenshots/__tests__/captureDriver.test.ts
+src/screenshots/__tests__/doing.test.ts
+src/screenshots/__tests__/mockAdapter.test.ts
+src/screenshots/__tests__/screenshotClientHome.test.tsx
+src/screenshots/__tests__/screenshotCoachHome.test.tsx
+src/screenshots/__tests__/screenshotHarness.test.ts
+src/screenshots/__tests__/storeFrameFacts.test.ts
+src/screenshots/__tests__/storeFrameRoutes.test.tsx
