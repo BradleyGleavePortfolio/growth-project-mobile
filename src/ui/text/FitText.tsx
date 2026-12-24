@@ -11,14 +11,14 @@ import React from 'react';
 import { StyleSheet, Text, useWindowDimensions, type StyleProp, type TextProps, type TextStyle } from 'react-native';
 
 /** What a letter takes, in hundredths of its size: the widest of the weights and figures the app draws (FitText.test). */
-const CHARS = " 0123456789,.:/%$£€+-–—≈·'’()&ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+const CHARS = " 0123456789,.:/%$£€+-–—≈·'’()&ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz−";
 const SERIF = [
   24, 51, 50, 50, 50, 50, 50, 50, 50, 50, 50, 23, 21, 21, 35, 58, 51, 51, 69, 40, 33, 52, 83, 52, 20, 15, 20, 31, 31, 71, 71, 57, 69, 70, 55, 52, 72, 77, 34, 33, 66,
-  54, 85, 73, 77, 55, 77, 69, 50, 64, 70, 67, 94, 66, 62, 60, 42, 52, 42, 52, 42, 31, 45, 51, 28, 26, 50, 27, 77, 52, 49, 52, 50, 37, 34, 34, 50, 44, 68, 44, 44, 41,
+  54, 85, 73, 77, 55, 77, 69, 50, 64, 70, 67, 94, 66, 62, 60, 42, 52, 42, 52, 42, 31, 45, 51, 28, 26, 50, 27, 77, 52, 49, 52, 50, 37, 34, 34, 50, 44, 68, 44, 44, 41, 40,
 ];
 const SANS = [
   29, 66, 65, 65, 65, 67, 65, 65, 65, 65, 65, 32, 32, 32, 38, 101, 66, 63, 68, 68, 65, 50, 100, 68, 32, 33, 30, 40, 40, 67, 73, 66, 74, 73, 61, 60, 75, 75, 28, 58, 71,
-  57, 93, 76, 77, 65, 78, 66, 66, 67, 75, 73, 102, 72, 72, 66, 58, 63, 59, 63, 60, 39, 63, 62, 27, 27, 57, 27, 91, 62, 61, 63, 63, 40, 55, 36, 62, 59, 84, 57, 59, 57,
+  57, 93, 76, 77, 65, 78, 66, 66, 67, 75, 73, 102, 72, 72, 66, 58, 63, 59, 63, 60, 39, 63, 62, 27, 27, 57, 27, 91, 62, 61, 63, 63, 40, 55, 36, 62, 59, 84, 57, 59, 57, 68,
 ];
 
 /** A text and the style it is drawn in. */
@@ -55,8 +55,7 @@ export function FitText({ children, room, tail, style, ...rest }: FitTextProps):
   const share = fitShare(typeof room === 'number' ? room : room(width, fontScale), Math.min(fontScale, rest.maxFontSizeMultiplier ?? fontScale), tail ? [[children, style], tail] : [[children, style]]);
   return (
     <Text {...rest} numberOfLines={1} style={[style, sized(style, share)]}>
-      {children}
-      {tail ? <Text style={[tail[1], sized(tail[1], share)]}>{tail[0]}</Text> : null}
+      {tail ? [children, <Text key="tail" style={[tail[1], sized(tail[1], share)]}>{tail[0]}</Text>] : children}
     </Text>
   );
 }
