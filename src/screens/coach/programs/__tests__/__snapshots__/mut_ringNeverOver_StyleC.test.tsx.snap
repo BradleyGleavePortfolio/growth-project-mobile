@@ -1,0 +1,593 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`the parts other pages draw too (Assign, Fill day, package contents) Chip, SmallButton, FailureBox and LoadingRow are the same as before 1`] = `
+{
+  "children": [
+    {
+      "accessibilityLabel": "Videos",
+      "accessibilityRole": "button",
+      "accessibilityState": {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": undefined,
+        "expanded": undefined,
+        "selected": true,
+      },
+      "accessibilityValue": {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      },
+      "accessible": true,
+      "children": [
+        {
+          "children": [
+            "Videos",
+          ],
+          "style": {
+            "color": "#F7EED9",
+            "fontFamily": "Inter_600SemiBold",
+            "fontSize": 14,
+          },
+        },
+      ],
+      "style": {
+        "backgroundColor": "#2C4A36",
+        "borderColor": "#2C4A36",
+        "borderRadius": 22,
+        "borderWidth": 1,
+        "justifyContent": "center",
+        "minHeight": 44,
+        "paddingHorizontal": 14,
+      },
+    },
+    {
+      "accessibilityHint": "Filters the list",
+      "accessibilityLabel": "Show PDFs",
+      "accessibilityRole": "button",
+      "accessibilityState": {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": undefined,
+        "expanded": undefined,
+        "selected": false,
+      },
+      "accessibilityValue": {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      },
+      "accessible": true,
+      "children": [
+        {
+          "children": [
+            "PDFs",
+          ],
+          "style": {
+            "color": "#1A1A18",
+            "fontFamily": "Inter_600SemiBold",
+            "fontSize": 14,
+          },
+        },
+      ],
+      "style": {
+        "backgroundColor": "#F1E8D5",
+        "borderColor": "#DCD5CC",
+        "borderRadius": 22,
+        "borderWidth": 1,
+        "justifyContent": "center",
+        "minHeight": 44,
+        "paddingHorizontal": 14,
+      },
+    },
+    {
+      "accessibilityLabel": "Remove",
+      "accessibilityRole": "button",
+      "accessibilityState": {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": true,
+        "expanded": undefined,
+        "selected": undefined,
+      },
+      "accessibilityValue": {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      },
+      "accessible": true,
+      "children": [
+        {
+          "children": [
+            "Remove",
+          ],
+          "style": {
+            "color": "#B91C1C",
+            "fontFamily": "Inter_600SemiBold",
+            "fontSize": 14,
+          },
+        },
+      ],
+      "style": {
+        "alignItems": "center",
+        "backgroundColor": "#F1E8D5",
+        "borderColor": "#DCD5CC",
+        "borderRadius": 10,
+        "borderWidth": 1,
+        "flexDirection": "row",
+        "gap": 6,
+        "justifyContent": "center",
+        "minHeight": 44,
+        "minWidth": 44,
+        "opacity": 0.5,
+        "paddingHorizontal": 14,
+      },
+    },
+    {
+      "accessibilityLiveRegion": "polite",
+      "accessibilityRole": "alert",
+      "children": [
+        {
+          "children": [
+            "Could not load your files.",
+          ],
+          "style": {
+            "color": "#1A1A18",
+            "fontFamily": "Inter_400Regular",
+            "fontSize": 16,
+            "fontWeight": "400",
+            "letterSpacing": -0.16,
+            "lineHeight": 26,
+          },
+        },
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "accessibilityHint": "Runs the action again",
+                  "accessibilityLabel": "Try again",
+                  "accessibilityRole": "button",
+                  "accessibilityState": {
+                    "busy": undefined,
+                    "checked": undefined,
+                    "disabled": false,
+                    "expanded": undefined,
+                    "selected": undefined,
+                  },
+                  "accessibilityValue": {
+                    "max": undefined,
+                    "min": undefined,
+                    "now": undefined,
+                    "text": undefined,
+                  },
+                  "accessible": true,
+                  "children": [
+                    {
+                      "children": [
+                        "Try again",
+                      ],
+                      "style": {
+                        "color": "#2C4A36",
+                        "fontFamily": "Inter_500Medium",
+                        "fontSize": 16,
+                        "fontWeight": "500",
+                        "letterSpacing": -0.16,
+                        "lineHeight": 26,
+                      },
+                    },
+                  ],
+                  "style": {
+                    "justifyContent": "center",
+                    "marginRight": 24,
+                    "minHeight": 44,
+                    "opacity": 1,
+                  },
+                },
+              ],
+              "style": {
+                "opacity": 1,
+                "transform": [
+                  {
+                    "scale": 1,
+                  },
+                ],
+              },
+            },
+            {
+              "children": [
+                {
+                  "accessibilityHint": "Opens support chat. Quote reference AB12CD34",
+                  "accessibilityLabel": "Contact support",
+                  "accessibilityRole": "button",
+                  "accessibilityState": {
+                    "busy": undefined,
+                    "checked": undefined,
+                    "disabled": false,
+                    "expanded": undefined,
+                    "selected": undefined,
+                  },
+                  "accessibilityValue": {
+                    "max": undefined,
+                    "min": undefined,
+                    "now": undefined,
+                    "text": undefined,
+                  },
+                  "accessible": true,
+                  "children": [
+                    {
+                      "children": [
+                        "Contact support",
+                      ],
+                      "style": {
+                        "color": "#6B675F",
+                        "fontFamily": "Inter_500Medium",
+                        "fontSize": 16,
+                        "fontWeight": "500",
+                        "letterSpacing": -0.16,
+                        "lineHeight": 26,
+                      },
+                    },
+                  ],
+                  "style": {
+                    "justifyContent": "center",
+                    "marginRight": 0,
+                    "minHeight": 44,
+                    "opacity": 1,
+                  },
+                },
+              ],
+              "style": {
+                "opacity": 1,
+                "transform": [
+                  {
+                    "scale": 1,
+                  },
+                ],
+              },
+            },
+          ],
+          "style": {
+            "alignItems": "center",
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "marginTop": 8,
+          },
+        },
+      ],
+      "style": {
+        "paddingVertical": 8,
+      },
+    },
+    {
+      "accessibilityLiveRegion": "polite",
+      "accessibilityRole": "alert",
+      "children": [
+        {
+          "children": [
+            "Could not load your files.",
+          ],
+          "style": {
+            "color": "#1A1A18",
+            "fontFamily": "Inter_400Regular",
+            "fontSize": 16,
+            "fontWeight": "400",
+            "letterSpacing": -0.16,
+            "lineHeight": 26,
+          },
+        },
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "accessibilityHint": "Runs the action again; wait a minute first",
+                  "accessibilityLabel": "Send again",
+                  "accessibilityRole": "button",
+                  "accessibilityState": {
+                    "busy": undefined,
+                    "checked": undefined,
+                    "disabled": false,
+                    "expanded": undefined,
+                    "selected": undefined,
+                  },
+                  "accessibilityValue": {
+                    "max": undefined,
+                    "min": undefined,
+                    "now": undefined,
+                    "text": undefined,
+                  },
+                  "accessible": true,
+                  "children": [
+                    {
+                      "children": [
+                        "Send again",
+                      ],
+                      "style": {
+                        "color": "#2C4A36",
+                        "fontFamily": "Inter_500Medium",
+                        "fontSize": 16,
+                        "fontWeight": "500",
+                        "letterSpacing": -0.16,
+                        "lineHeight": 26,
+                      },
+                    },
+                  ],
+                  "style": {
+                    "justifyContent": "center",
+                    "marginRight": 0,
+                    "minHeight": 44,
+                    "opacity": 1,
+                  },
+                },
+              ],
+              "style": {
+                "opacity": 1,
+                "transform": [
+                  {
+                    "scale": 1,
+                  },
+                ],
+              },
+            },
+          ],
+          "style": {
+            "alignItems": "center",
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "marginTop": 8,
+          },
+        },
+      ],
+      "style": {
+        "paddingVertical": 8,
+      },
+    },
+    {
+      "accessibilityLiveRegion": "polite",
+      "accessibilityRole": "alert",
+      "children": [
+        {
+          "children": [
+            "Could not load your files.",
+          ],
+          "style": {
+            "color": "#1A1A18",
+            "fontFamily": "Inter_400Regular",
+            "fontSize": 16,
+            "fontWeight": "400",
+            "letterSpacing": -0.16,
+            "lineHeight": 26,
+          },
+        },
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "accessibilityHint": "Signs you out so you can sign back in",
+                  "accessibilityLabel": "Sign in again",
+                  "accessibilityRole": "button",
+                  "accessibilityState": {
+                    "busy": undefined,
+                    "checked": undefined,
+                    "disabled": false,
+                    "expanded": undefined,
+                    "selected": undefined,
+                  },
+                  "accessibilityValue": {
+                    "max": undefined,
+                    "min": undefined,
+                    "now": undefined,
+                    "text": undefined,
+                  },
+                  "accessible": true,
+                  "children": [
+                    {
+                      "children": [
+                        "Sign in again",
+                      ],
+                      "style": {
+                        "color": "#2C4A36",
+                        "fontFamily": "Inter_500Medium",
+                        "fontSize": 16,
+                        "fontWeight": "500",
+                        "letterSpacing": -0.16,
+                        "lineHeight": 26,
+                      },
+                    },
+                  ],
+                  "style": {
+                    "justifyContent": "center",
+                    "marginRight": 24,
+                    "minHeight": 44,
+                    "opacity": 1,
+                  },
+                },
+              ],
+              "style": {
+                "opacity": 1,
+                "transform": [
+                  {
+                    "scale": 1,
+                  },
+                ],
+              },
+            },
+            {
+              "children": [
+                {
+                  "accessibilityHint": "Opens support chat. Quote reference AB12CD34",
+                  "accessibilityLabel": "Contact support",
+                  "accessibilityRole": "button",
+                  "accessibilityState": {
+                    "busy": undefined,
+                    "checked": undefined,
+                    "disabled": false,
+                    "expanded": undefined,
+                    "selected": undefined,
+                  },
+                  "accessibilityValue": {
+                    "max": undefined,
+                    "min": undefined,
+                    "now": undefined,
+                    "text": undefined,
+                  },
+                  "accessible": true,
+                  "children": [
+                    {
+                      "children": [
+                        "Contact support",
+                      ],
+                      "style": {
+                        "color": "#6B675F",
+                        "fontFamily": "Inter_500Medium",
+                        "fontSize": 16,
+                        "fontWeight": "500",
+                        "letterSpacing": -0.16,
+                        "lineHeight": 26,
+                      },
+                    },
+                  ],
+                  "style": {
+                    "justifyContent": "center",
+                    "marginRight": 0,
+                    "minHeight": 44,
+                    "opacity": 1,
+                  },
+                },
+              ],
+              "style": {
+                "opacity": 1,
+                "transform": [
+                  {
+                    "scale": 1,
+                  },
+                ],
+              },
+            },
+          ],
+          "style": {
+            "alignItems": "center",
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "marginTop": 8,
+          },
+        },
+      ],
+      "style": {
+        "paddingVertical": 8,
+      },
+    },
+    {
+      "accessibilityLiveRegion": "polite",
+      "accessibilityRole": "alert",
+      "children": [
+        {
+          "children": [
+            "Could not load your files.",
+          ],
+          "style": {
+            "color": "#1A1A18",
+            "fontFamily": "Inter_400Regular",
+            "fontSize": 16,
+            "fontWeight": "400",
+            "letterSpacing": -0.16,
+            "lineHeight": 26,
+          },
+        },
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "accessibilityHint": "Opens support chat. Quote reference AB12CD34",
+                  "accessibilityLabel": "Contact support",
+                  "accessibilityRole": "button",
+                  "accessibilityState": {
+                    "busy": undefined,
+                    "checked": undefined,
+                    "disabled": false,
+                    "expanded": undefined,
+                    "selected": undefined,
+                  },
+                  "accessibilityValue": {
+                    "max": undefined,
+                    "min": undefined,
+                    "now": undefined,
+                    "text": undefined,
+                  },
+                  "accessible": true,
+                  "children": [
+                    {
+                      "children": [
+                        "Contact support",
+                      ],
+                      "style": {
+                        "color": "#2C4A36",
+                        "fontFamily": "Inter_500Medium",
+                        "fontSize": 16,
+                        "fontWeight": "500",
+                        "letterSpacing": -0.16,
+                        "lineHeight": 26,
+                      },
+                    },
+                  ],
+                  "style": {
+                    "justifyContent": "center",
+                    "marginRight": 0,
+                    "minHeight": 44,
+                    "opacity": 1,
+                  },
+                },
+              ],
+              "style": {
+                "opacity": 1,
+                "transform": [
+                  {
+                    "scale": 1,
+                  },
+                ],
+              },
+            },
+          ],
+          "style": {
+            "alignItems": "center",
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "marginTop": 8,
+          },
+        },
+      ],
+      "style": {
+        "paddingVertical": 8,
+      },
+    },
+    {
+      "accessibilityLabel": "Loading your files",
+      "accessible": true,
+      "children": [
+        {
+          "children": [],
+          "style": undefined,
+        },
+        {
+          "children": [],
+          "style": undefined,
+        },
+        {
+          "children": [],
+          "style": undefined,
+        },
+      ],
+      "style": {
+        "paddingVertical": 8,
+      },
+    },
+  ],
+  "style": undefined,
+}
+`;
