@@ -293,8 +293,8 @@ describe('CoachWorkoutBuilderScreen — flag OFF invariance', () => {
     const Screen = loadScreen();
     const screen = await render(<Screen />);
     await waitFor(() => expect(screen.getByText('Barbell Bench Press')).toBeTruthy());
-    // COACH-BUILDER-C-M: its number stands in a square of its own, beside the name.
-    expect(screen.getByText('1')).toBeTruthy();
+    // BUILDER-ROWS-M: its letter stands in a square of its own, beside the name.
+    expect(screen.getByText('A')).toBeTruthy();
   });
   it('renders no save-state pill and fires zero autosave calls', async () => {
     setFlag(false);
