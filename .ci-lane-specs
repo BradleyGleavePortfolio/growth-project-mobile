@@ -1,0 +1,6 @@
+-i
+src/__tests__/lo1220/truth.test.ts
+src/__tests__/lo1220/sheet.phone.test.tsx
+src/__tests__/lo1220/talk.test.tsx
+src/__tests__/lo1220/block.test.tsx
+src/__tests__/lo1220/zbreaks.test.ts
