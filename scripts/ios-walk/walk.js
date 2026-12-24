@@ -41,9 +41,10 @@ function boot(size) {
   sim('status_bar', id, 'override', '--time', '2026-05-02T17:00:00.000+00:00', '--batteryState', 'charged', '--batteryLevel', '100', '--wifiBars', '3', '--cellularBars', '4');
   sim('spawn', id, 'defaults', 'write', 'com.apple.keyboard.preferences', 'DidShowContinuousPathIntroduction', '-bool', 'true');
   sim('install', id, app);
-  // iOS asks "Open in ...?" once per app and sender; answered here, and the slow first start is over before the clock runs.
+  // iOS asks "Open in ...?" once per app and sender; answered here.
   sim('spawn', id, 'defaults', 'write', 'com.apple.launchservices.schemeapproval', 'com.apple.CoreSimulator.CoreSimulatorBridge-->tgp', APP);
-  sim('openurl', id, 'tgp://screenshot/01-home');
+  // The slow first start, over before the clock runs. simctl may give up on it first: every road asks for its page again.
+  try { sim('openurl', id, 'tgp://screenshot/01-home'); } catch (error) { console.log(`The first start was slow: ${error.message.split('\n')[0]}`); }
   return { id, ios: runtime.version };
 }
 
