@@ -1712,6 +1712,8 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     await p.press('Increase rounds', 2); await pass(5_000);
     expect([rows().map((r) => r.sets), p.sets()]).toEqual([[4, 3, 6, 6, 3], ['4', '3', '6', '6', '3']]);
     expect(p.v.getByLabelText(/^C, .*Superset, 6 rounds$/)).toBeTruthy();
+    await leavePage(p); await openRow(p.v, 3);
+    expect(sees(p)).toMatch(/^Your client sees, C, /); // the second of a superset has the letter of its block too
   });
 
   it('an arrow moves an exercise inside its superset, and at its edge the whole superset; nothing is torn apart', async () => {
