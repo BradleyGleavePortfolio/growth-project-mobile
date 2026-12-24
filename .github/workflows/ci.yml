@@ -82,10 +82,8 @@ jobs:
           key: jest-ci-${{ steps.week.outputs.is }}-${{ hashFiles('package-lock.json', 'package.json', 'babel.config.js') }}
 
       - name: Test
-        # One jest worker per core. More young-object space means fewer
-        # collections; package.json's workerIdleMemoryLimit keeps a worker small.
-        env:
-          NODE_OPTIONS: --max-semi-space-size=64
+        # One jest worker per core; package.json's workerIdleMemoryLimit starts a
+        # worker anew before what finished suites left behind fills its memory.
         run: npm test --if-present -- --ci --maxWorkers=100% --cacheDirectory="$RUNNER_TEMP/jest" --passWithNoTests
 
       - name: Validate release readiness (release branches only)
