@@ -321,7 +321,7 @@ describe('Truthful client copy and routes/actions parity', () => {
     expect(require('../services/api').workoutApi.deleteWorkout).toHaveBeenCalledWith('session');
     alert.mockRestore();
     await press(s, 'Show older workouts'); await press(s, 'Show recent workouts only');
-    await press(s, 'Coach guidelines'); expect(mockNavigate).toHaveBeenLastCalledWith('CoachGuidelines');
+    expect(s.queryByLabelText('Coach guidelines')).toBeNull(); // STORE-ROWS-M (#203-E221): no coach can write any yet
     expect(s.getByTestId('workout-scroll').props.refreshControl.props.onRefresh).toEqual(expect.any(Function));
   });
   it.each([['today gap', [0, 1, 3], '2'], ['today not logged', [1, 2, 3], '3'], ['look-back limit', Array.from({ length: 60 }, (_, i) => i), '60+']])(

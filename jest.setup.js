@@ -49,7 +49,7 @@ jest.mock('expo-calendar/legacy', () => ({
   createEventAsync: jest.fn(async () => 'evt-1'),
   updateEventAsync: jest.fn(async (id) => id),
   deleteEventAsync: jest.fn(async () => undefined),
-}), { virtual: true });
+}));
 
 // expo-crypto: counter-backed UUID so tests get distinct ids without pulling
 // in the native module. Format matches the v4-UUID shape we use for the
@@ -219,9 +219,8 @@ jest.mock('./src/ui/skeletons/Skeleton', () => {
 jest.mock('react-native-get-random-values', () => {});
 
 // expo-audio (B-314-2): the native recorder / player behind the voice-note
-// ports. A controllable fake (see jest.expoAudioMock.js); virtual so it also
-// resolves where the shared node_modules predates the dependency.
-jest.mock('expo-audio', () => require('./jest.expoAudioMock'), { virtual: true });
+// ports. A controllable fake (see jest.expoAudioMock.js).
+jest.mock('expo-audio', () => require('./jest.expoAudioMock'));
 
 // PR-HK-1: on-device wearable connectors (Apple HealthKit / Health Connect /
 // Samsung Health) import these native modules through the single
