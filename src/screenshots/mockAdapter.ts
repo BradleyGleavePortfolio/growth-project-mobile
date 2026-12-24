@@ -224,7 +224,7 @@ const ROUTES: Route[] = [
 
   // Messages / nudges / community ────────────────────────────────────────────
   { method: 'GET',  pattern: /^\/messages(\?|$)/,           handler: messagesOfTheThread },
-  { method: 'POST', pattern: /^\/messages$/,                handler: sendMessage },
+  { method: 'POST', pattern: /^\/messages$/,                handler: (config) => sendMessage(config) },
   { method: 'GET',  pattern: /^\/messages\/unread-count$/,  handler: () => ({ count: 0 }) },
   // Messaging v2 (server messaging_core_v2): the client's coach thread in the inbox, its pins, its review marker.
   { method: 'GET',  pattern: /^\/messages\/inbox$/,         handler: () => DEMO_MESSAGES_INBOX },

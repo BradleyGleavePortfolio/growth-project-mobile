@@ -5,6 +5,7 @@
 import type { InternalAxiosRequestConfig } from 'axios';
 import type { RawFoodItem } from '../utils/log/mapFoodItem';
 import type { DailyLogEntry } from '../utils/log/dailyEntry';
+import type { ThreadMessage } from '../api/messagingV2Api';
 import type { BookableCoach, CoachingSession, SessionType } from '../api/schedulingApi';
 import type { ClientWorkoutAssignmentWithPlan } from '../api/workoutBuilderApi';
 import { env } from '../config/env';
@@ -46,8 +47,9 @@ export function logFood(config: InternalAxiosRequestConfig) {
 
 export const messagesOfTheThread = () => [...DEMO_MESSAGES, ...sent];
 export function sendMessage(config: InternalAxiosRequestConfig, from: 'client' | 'coach' = 'client') {
-  const message = { id: `msg-${DEMO_MESSAGES.length + sent.length + 1}`, sender_id: from === 'client' ? DEMO_USER.id : DEMO_USER.coach_id!, sender_role: from,
-    body: String(bodyOf(config).body), direction: 'outbound' as const, created_at: now() };
+  const { body, client_message_id: key } = bodyOf(config) as { body: string; client_message_id?: string };
+  const message = { id: `msg-${DEMO_MESSAGES.length + sent.length + 1}`, coach_id: DEMO_USER.coach_id!, client_id: DEMO_USER.id, body, client_message_id: key,
+    sender_id: from === 'client' ? DEMO_USER.id : DEMO_USER.coach_id!, sender_role: from, direction: 'outbound' as const, created_at: now() } satisfies ThreadMessage;
   sent.push(message);
   return message;
 }
