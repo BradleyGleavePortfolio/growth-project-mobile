@@ -2,7 +2,7 @@
 import { AxiosHeaders, type AxiosAdapter, type AxiosResponse } from 'axios';
 import { ThreadMessageSchema } from '../../api/messagingV2Api';
 import { env } from '../../config/env';
-import { getTodayString } from '../../utils/date';
+import { addDays, getTodayString } from '../../utils/date';
 import { COACH_ANSWERS } from '../coaching';
 import { DEMO_USER } from '../fixtures';
 import api from '../../services/api';
@@ -61,6 +61,16 @@ it('a day of food and a program given to a client stay given', async () => {
   const given = (await ask('post', `/v1/coach/programs/${program.id}/assign`, { client_ids: [DEMO_USER.id], start_date: '2026-05-04' })).data;
   expect(given.summary).toEqual({ total: 1, assigned: 1, already_assigned: 0, failed: 0 });
   expect((await ask('get', `/v1/coach/programs/${program.id}/assignees`)).data.items).toEqual([expect.objectContaining({ client_id: DEMO_USER.id, end_date: '2026-05-31' })]);
+});
+
+it('the coach\'s calendar gives the calls of the week that is asked for', async () => {
+  const week = async (from: string, to: string) => (await (api.defaults.adapter as AxiosAdapter)({ method: 'get', url: '/scheduling/coach/calendar',
+    params: { from: `${from}T00:00:00.000Z`, to: `${to}T00:00:00.000Z` }, headers: new AxiosHeaders() })).data;
+  const day = (ahead: number) => addDays(getTodayString(), ahead);
+  expect((await week(day(-6), day(1))).sessions.map((s: { id: string }) => s.id)).toEqual(['call-1', 'call-3']);
+  const next = await week(day(1), day(8));
+  expect(next.sessions).toEqual([expect.objectContaining({ id: 'call-2', client_name: DEMO_USER.name })]);
+  expect(next.stretches).toHaveLength(10);
 });
 
 it('Roman\'s answer is a fixed text, read with fetch; every other call to the server gets "no route", and the rest of the net is left alone', async () => {

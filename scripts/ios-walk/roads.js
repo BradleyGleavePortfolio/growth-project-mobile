@@ -130,7 +130,10 @@ const COACH = [
       type('Good call on the squats. Step ups are in from Monday. Tell me how the knees feel after the first set.'), see('after the first set.')),
     step('coach-message-sent', 'ClientMessages', press('Send message'), see('Message: Good call')),
   ] },
-  { name: 'coach-calendar', open: '06-coach-overview', steps: [step('coach-calendar', 'CoachBookingInbox', see('win this week'), whole('Calendar'), see('Weekly call'))] },
+  { name: 'coach-calendar', open: '06-coach-overview', steps: [
+    step('coach-calendar', 'CoachBookingInbox', see('win this week'), whole('Calendar'), see('Weekly call')),
+    step('coach-calendar-next', 'CoachBookingInbox', whole('Next week'), see('Riley')),
+  ] },
 ];
 
 const roadsOf = (who) => ({ client: [...pagesOf('client'), ...CLIENT], coach: [...pagesOf('coach'), ...COACH] })[who];

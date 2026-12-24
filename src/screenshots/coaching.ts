@@ -8,7 +8,7 @@ import type { DailyMealPlan, DailyMealPlanAssignment } from '../api/mealTemplate
 import type { BulkAssignResponse, ProgramAssigneePage, ProgramDetail, ProgramListPage } from '../api/programsApi';
 import type { ClientWeek } from '../screens/coach/client-detail/thisWeek';
 import { addDays, getLocalWeekStart, getTodayString } from '../utils/date';
-import { bodyOf, callType, foodsOfTheDay, messagesOfTheThread, now, sendMessage, workoutsPlanned, workoutsSaved } from './doing';
+import { bodyOf, callType, coachWeek, foodsOfTheDay, messagesOfTheThread, now, sendMessage, workoutsPlanned, workoutsSaved } from './doing';
 import { DEMO_MEAL_PLAN_TODAY, DEMO_USER, DEMO_WEIGHT_HISTORY } from './fixtures';
 
 type Answer = (config: InternalAxiosRequestConfig, match: RegExpMatchArray) => unknown;
@@ -56,6 +56,7 @@ export const COACH_ANSWERS: { method: string; pattern: RegExp; handler: Answer }
   { method: 'POST', pattern: new RegExp(`^${CLIENT}/messages$`), handler: (config) => sendMessage(config, 'coach') },
   { method: 'GET', pattern: new RegExp(`^${CLIENT}/macros/current$`), handler: () => null }, // no target set by the coach: the file shows the client's own
   { method: 'GET', pattern: /^\/scheduling\/coaches\/[^/]+\/session-types$/, handler: () => [callType] },
+  { method: 'GET', pattern: /^\/scheduling\/coach\/calendar$/, handler: coachWeek },
   { method: 'GET', pattern: new RegExp(`^${CLIENT}/check-ins$`), handler: () => [] },
   { method: 'GET', pattern: /^\/community\/moderation\/flagged$/, handler: () => ({ items: [], next_cursor: null }) },
   { method: 'GET', pattern: /^\/ai\/gateway\/workout-builder\/status$/, handler: () => ({ state: 'on', create: true, edit: true, label: 'AI-suggested, coach-approved',
