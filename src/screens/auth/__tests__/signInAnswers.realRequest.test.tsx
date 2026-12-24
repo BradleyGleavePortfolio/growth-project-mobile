@@ -44,6 +44,7 @@ jest.mock('../../../theme/ThemeProvider', () => ({
 }));
 
 import CreateAccountScreen from '../CreateAccountScreen';
+import ForgotPasswordScreen from '../ForgotPasswordScreen';
 import LoginScreen from '../LoginScreen';
 import api, { __resetRefreshStateForTests, __setRefreshSessionForTests, __setSignOutForTests } from '../../../services/api';
 import { __resetSignupPolicyCacheForTests } from '../../../lib/signupPolicy';
@@ -325,5 +326,79 @@ describe('Create account', () => {
     expectOnlyAnAnswer('/auth/signup-with-code');
     expect(await onPhone()).toEqual(before);
     expect(mockCrash).not.toHaveBeenCalled();
+  });
+});
+
+/** SMALL-TRUTHS-2-M: the pages where an address is typed. Each: its path, the page filled in, its button. */
+describe('A mistyped email', () => {
+  const MISTYPED = 'Enter a valid email address.';
+  const LIST: Answer = { status: 400, data: { statusCode: 400, message: ['email must be an email'], error: 'Bad Request', request_id: REF } };
+  const signUp = (code?: string) => async (email: string) => {
+    if (code) answers['/invite/GP-TEST1/preview'] = [{ status: 200, data: { valid: true, coach_name: 'Sam' } }];
+    const view = await render(<CreateAccountScreen navigation={nav() as never} route={(code ? { params: { invite_code: code } } : undefined) as never} />);
+    if (!code) {
+      await fireEvent.press(await view.findByTestId('role-choice-client'));
+      await fireEvent.press(view.getByTestId('role-choice-continue'));
+    }
+    await fireEvent.changeText(await view.findByLabelText('Full name'), 'Jordan Reed');
+    await fireEvent.changeText(view.getByLabelText('Email'), email);
+    await fireEvent.changeText(view.getByLabelText('Password'), 'Secret1#');
+    return view;
+  };
+  const PAGES: [string, string, (email: string) => Promise<View>, string][] = [
+    ['Sign in', '/auth/login', async (email) => { const view = await signInPage(); await fireEvent.changeText(view.getByLabelText('Email'), email); return view; }, 'login-submit'],
+    ['Create account', '/auth/register', signUp(), 'create-account-submit'],
+    ['Create account from a link', '/auth/signup-with-code', signUp('GP-TEST1'), 'create-account-submit'],
+    ['Reset password', '/auth/forgot-password', async (email) => { const view = await render(<ForgotPasswordScreen navigation={nav() as never} />); await fireEvent.changeText(view.getByLabelText('Email'), email); return view; }, 'forgot-send'],
+  ];
+
+  it.each(PAGES)('%s: an address without an ending is said before anything is sent; mended, it goes', async (_name, path, filled, button) => {
+    const view = await filled(' jane@gmail ');
+    const before = sent.length;
+    await fireEvent.press(view.getByTestId(button));
+    expect(await view.findByText(MISTYPED)).toBeTruthy();
+    expect(sent.slice(before)).toEqual([]);
+    // A space before and after it, and capital letters, are no mistake.
+    await fireEvent.changeText(view.getByLabelText('Email'), ' JANE@Gmail.com ');
+    await fireEvent.press(view.getByTestId(button));
+    await waitFor(() => expect(asked(path)).toHaveLength(1));
+    expect(asked(path)[0].body.email).toBe('JANE@Gmail.com');
+    expect(view.queryByText(MISTYPED)).toBeNull();
+  });
+
+  it.each(PAGES)('%s: said as plainly when only the server sees it, with no reference and no report', async (_name, path, filled, button) => {
+    answers[path] = [LIST];
+    const view = await filled('jane@gmail.c'); // an ending of one letter: the page lets it pass, the server does not
+    await fireEvent.press(view.getByTestId(button));
+    expect(await view.findByText(MISTYPED)).toBeTruthy();
+    expect(asked(path)).toHaveLength(1);
+    expect(view.queryByText(/reference|server problem|must be/)).toBeNull();
+    expect(mockCrash).not.toHaveBeenCalled();
+  });
+
+  it('Sign in: after an unconfirmed address the new link is not offered to a mistyped one', async () => {
+    answers['/auth/login'] = [UNCONFIRMED];
+    const view = await signInPage();
+    await tapSignIn(view);
+    await view.findByTestId('login-resend-button');
+    await fireEvent.changeText(view.getByLabelText('Email'), 'jordan@example');
+    await tapSignIn(view);
+    expect(view.getByText(MISTYPED)).toBeTruthy();
+    expect(view.queryByTestId('login-resend-button')).toBeNull();
+  });
+
+  it.each<[string, Answer, string]>([
+    ['too many tries', no(429, 'ThrottlerException: Too Many Requests'), 'Too many attempts. Try again in a moment.'],
+    ['no signal', 'no signal', 'The server could not be reached. Check your connection and try again.'],
+    ['a fault of the server', no(500, 'connect ECONNREFUSED 10.0.0.7:587'), 'Could not send reset email. Please try again.'],
+    ['a bare list', { status: 400, data: { message: ['redirect must be a string', 'property x should not exist'] } }, 'Could not send reset email. Please try again.'],
+  ])('Reset password, %s: known words only, never the server\'s own', async (_name, answer, words) => {
+    answers['/auth/forgot-password'] = [answer];
+    const view = await render(<ForgotPasswordScreen navigation={nav() as never} />);
+    await fireEvent.changeText(view.getByLabelText('Email'), 'jordan@example.com');
+    await fireEvent.press(view.getByTestId('forgot-send'));
+    expect(await view.findByText(words)).toBeTruthy();
+    expect(view.queryByText(/ECONN|must be|should not|Throttler/)).toBeNull();
+    expect(view.queryByText('Reset request submitted')).toBeNull();
   });
 });
