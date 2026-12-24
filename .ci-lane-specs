@@ -1,0 +1,9 @@
+src/screens/coach/__tests__/coachHoursPage.test.tsx
+src/screens/coach/calendar/__tests__/hoursWeek.test.ts
+src/screens/coach/__tests__/coachHoursOnPhone.test.tsx
+src/__tests__/whatClientsRead.test.tsx
+src/screens/coach/__tests__/coachTabsV2Entries.test.tsx
+src/screens/coach/__tests__/hoursPagesStyleC.test.tsx
+src/screens/coach/__tests__/coachBookingOptions.test.tsx
+src/__tests__/keyboardCoachPages.test.tsx
+src/screens/coach/__tests__/attackEnd1200.test.tsx
