@@ -1,0 +1,7 @@
+src/services/__tests__/p1allcleared.svc.test.tsx
+src/services/__tests__/p2nonewwrites.svc.test.tsx
+src/services/__tests__/p3retirednotasked.svc.test.tsx
+src/services/__tests__/p4errorlogged.svc.test.tsx
+src/services/__tests__/p5believed.svc.test.tsx
+src/services/__tests__/p6halfstays.svc.test.tsx
+src/services/__tests__/p7othernotasked.svc.test.tsx
