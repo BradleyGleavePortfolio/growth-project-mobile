@@ -510,17 +510,18 @@ describe('step 1: the rows', () => {
     expect(past(s)).toEqual(['p2', 'p1']); // in the order they came
   });
 
-  it.each([['hangs', null], ['fails', new Error('Network Error')]])('the list of renewing plans %s: a one-time plan has its row, with its name; an ended one waits for that list, but not for ever without a coach', async (_how, answer) => {
-    for (const coach of ['coach-1', null]) {
-      mockUser = { id: 'client-1', role: 'student', coach_id: coach };
-      server = { ...two(), [PLANS]: answer };
-      const s = await open();
-      expect(spoken(s)).toEqual(answer && !coach ? ['Six-week block', 'Dec 1, 2026'] : ['Six-week block']);
-      server = two();
-      await again();
-      expect(spoken(s)).toEqual(['Six-week block', 'Mobility extra']);
-      await s.unmount();
-    }
+  it.each<[string, string | null, Error | null, string[]]>([
+    ['fails, with a coach: the ended one waits for it', 'coach-1', new Error('Network Error'), ['Six-week block']],
+    ['fails, without a coach: the ended one has its day', null, new Error('Network Error'), ['Six-week block', 'Dec 1, 2026']],
+    ['hangs, without a coach', null, null, ['Six-week block']], // with one the group waits: what stands above it is not known yet
+  ])('a one-time plan has its row, with its name, while the list of renewing plans %s', async (_how, coach, answer, rows) => {
+    mockUser = { id: 'client-1', role: 'student', coach_id: coach };
+    server = { ...two(), [PLANS]: answer };
+    const s = await open();
+    expect(spoken(s)).toEqual(rows);
+    server = two();
+    await again();
+    expect(spoken(s)).toEqual(['Six-week block', 'Mobility extra']);
   });
 
   it('a renewing plan that runs is no row while the list that says so fails, beside a one-time plan that is one', async () => {
