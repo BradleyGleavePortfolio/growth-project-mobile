@@ -609,7 +609,7 @@ describe('Profile', () => {
     const view = await starts({ dietary_restrictions: ['soy'] }, { diet_restrictions: ['soy'] });
     await lostThenRead(view, () => tap(view, 'Nut Allergy'));
     expect(says(view, FOOD)).toBe('Soy, Nut Allergy');
-    await edits(view); await tap(view, 'Nut Allergy', 'Nut Allergy'); // picked, and off again
+    await edits(view); await tap(view, 'Nut Allergy'); // it stands picked, since Profile has read it (PROFILE-DATE-M): off again
     await savedThen(view, 'has no answer');
     expect([row.dietary_restrictions, says(view, FOOD)]).toEqual([['soy'], 'Soy']);
   });

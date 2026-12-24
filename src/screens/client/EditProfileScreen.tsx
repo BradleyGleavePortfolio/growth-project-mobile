@@ -29,6 +29,10 @@
  * tapped or typed here on top (Picks). So a page opened again while a save
  * still runs takes over what that save changed. Save fills the request from
  * the copy as it is then, after any save of this client that is on its way.
+ *
+ * PROFILE-DATE-M: a box that Save refuses comes into sight with its reason. What
+ * a save without an answer may have left on the server stands in the copy
+ * (food_unsure), so also after a new start no older food list goes over it.
  */
 import React, { useMemo, useRef, useState } from 'react';
 import {
@@ -178,10 +182,18 @@ function formWith(saved: FormState, { food, ...picks }: Picks): FormState {
 
 /**
  * One client's saves from this page while the app runs. `last` ends with the newest one: the next save waits for it, or
- * it would send the old values back. `food` is what the server may hold since a save without a good answer, though this
- * phone does not know.
+ * it would send the old values back.
  */
-let saves: { id?: string; last: Promise<void>; food: string[] } = { last: Promise.resolve(), food: [] };
+let saves: { id?: string; last: Promise<void> } = { last: Promise.resolve() };
+
+/** Writes profile answers into the copy on this phone. It has them at once; the disk may refuse, and the save goes on. */
+async function keepOnPhone(profile: object): Promise<void> {
+  try {
+    await patchUserCache({ profile: profile as never });
+  } catch (err) {
+    console.warn('EditProfile: failed to refresh local user_data', err);
+  }
+}
 
 function profileToForm(profile: CurrentUser['profile']): FormState {
   // Older names first, then the server columns (resolveProfileFields).
@@ -239,7 +251,8 @@ const DOB_RE = /^\d{4}-\d{2}-\d{2}$/;
 function isValidDob(value: string): boolean {
   if (!DOB_RE.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return false;
+  // February 30 is read as March 2: the day kept would not be the day typed.
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return false;
   const now = new Date();
   if (date > now) return false;
   const yearsAgo = (now.getTime() - date.getTime()) / (365.25 * 24 * 3600 * 1000);
@@ -314,7 +327,8 @@ export default function EditProfileScreen() {
   const form = useMemo(() => formWith(saved, own.picks), [saved, own.picks]);
   const [saving, setSaving] = useState(false);
   const pageArea = useRef<ScrollView>(null);
-  const foodTop = useRef(0); // where the food answers begin on the page
+  const tops = useRef<Record<string, number>>({}); // where the food answers, and the boxes Save can refuse, begin on the page
+  const placed = (part: string) => (e: LayoutChangeEvent) => { tops.current[part] = e.nativeEvent.layout.y; };
   const still = useReducedMotion();
   const [dobError, setDobError] = useState<string | null>(null);
   const [weightError, setWeightError] = useState<{ field: string; message: string } | null>(null);
@@ -333,7 +347,7 @@ export default function EditProfileScreen() {
       const after = toggleRestriction(before, name, saved.dietRestrictions);
       const shown = restrictionNames(after);
       // Only an answer that was saved or sent can be taken out. One tapped on and off again here leaves the list as it is.
-      const known = restrictionNames([...saved.dietRestrictions, ...(saves.id === currentUser?.id ? saves.food : [])]);
+      const known = restrictionNames([...saved.dietRestrictions, ...(currentUser?.profile?.food_unsure ?? [])]);
       const food = {
         out: [...out, ...restrictionNames(before).filter((n) => known.includes(n))].filter((n) => !shown.includes(n)),
         picked: after.filter((word) => [name, ...restrictionNames(picked)].includes(restrictionName(word))),
@@ -350,29 +364,21 @@ export default function EditProfileScreen() {
     else navigation.goBack();
   };
 
+  const comeTo = (part: string) => pageArea.current?.scrollTo({ y: tops.current[part] ?? 0, animated: !still });
+
+  /** A box that cannot be saved: the reason stands under it, and the page comes to it, for Save stands far below. */
+  const refuse = (field: string, message: string) => {
+    HapticService.warning();
+    setDobError(field === 'dob' ? message : null);
+    setWeightError(field === 'dob' ? null : { field, message });
+    comeTo(field);
+  };
+
   const handleSave = async () => {
-    if (form.dob && !isValidDob(form.dob)) {
-      // Phase 11 / Track 3: warning haptic on form validation error
-      HapticService.warning();
-      setDobError('Enter a date as YYYY-MM-DD for an age between 13 and 110.');
-      return;
-    }
-    if (form.targetWeight && !isValidTargetWeight(form.targetWeight)) {
-      // Phase 11 / Track 3: warning haptic on form validation error
-      HapticService.warning();
-      setWeightError({ field: 'targetWeight', message: 'Enter a weight between 50 and 700 lbs.' });
-      return;
-    }
-    if (form.currentWeight && !isValidCurrentWeightLbs(form.currentWeight)) {
-      HapticService.warning();
-      setWeightError({ field: 'currentWeight', message: 'Enter a current weight between 60 and 700 lbs.' });
-      return;
-    }
-    if (form.heightCm && !isValidHeightCm(form.heightCm)) {
-      HapticService.warning();
-      setWeightError({ field: 'heightCm', message: 'Enter a height between 90 and 250 cm.' });
-      return;
-    }
+    if (form.dob && !isValidDob(form.dob)) return refuse('dob', 'Enter a date as YYYY-MM-DD for an age between 13 and 110.');
+    if (!isValidTargetWeight(form.targetWeight)) return refuse('targetWeight', 'Enter a weight between 50 and 700 lbs.');
+    if (!isValidCurrentWeightLbs(form.currentWeight)) return refuse('currentWeight', 'Enter a current weight between 60 and 700 lbs.');
+    if (!isValidHeightCm(form.heightCm)) return refuse('heightCm', 'Enter a height between 90 and 250 cm.');
     setDobError(null);
     setWeightError(null);
 
@@ -388,7 +394,7 @@ export default function EditProfileScreen() {
       const now = readUserCacheSync();
       return who !== null && now !== null && now.id === who.id;
     };
-    if (saves.id !== who?.id) saves = { id: who?.id, last: Promise.resolve(), food: [] };
+    if (saves.id !== who?.id) saves = { id: who?.id, last: Promise.resolve() };
     const mine = saves, earlier = mine.last;
     let ended: () => void = () => undefined;
     mine.last = new Promise((resolve) => { ended = resolve; });
@@ -401,9 +407,8 @@ export default function EditProfileScreen() {
       const now = formWith(onPhone, own.picks);
       // None was tapped and stood here when Save was pressed, and an allergy has come in since: nothing is sent, and the
       // page, which stays open, shows it. Left with Back there is no page to show it on: the save goes on, allergy kept.
-      const open = pageArea.current;
-      if (open && food && pickedRestrictions.includes('None') && !restrictionNames(now.dietRestrictions).includes('None')) {
-        open.scrollTo({ y: foodTop.current, animated: !still });
+      if (pageArea.current && food && pickedRestrictions.includes('None') && !restrictionNames(now.dietRestrictions).includes('None')) {
+        comeTo('food');
         return;
       }
       const payload = buildProfileUpdatePayload(now);
@@ -430,16 +435,18 @@ export default function EditProfileScreen() {
         // So it can after a save nobody has answered. An answer in it that this page neither shows nor took out must not
         // get lost unseen: without a read nothing is sent.
         const shown = restrictionNames(now.dietRestrictions);
-        const unseen = shown.includes('None') ? [] : restrictionNames(mine.food).filter((name) => ![...shown, ...food.out, 'None'].includes(name));
+        const unsure = copy?.food_unsure ?? [];
+        const unseen = shown.includes('None') ? [] : restrictionNames(unsure).filter((name) => ![...shown, ...food.out, 'None'].includes(name));
         if (!row && (unseen.length > 0 || (copy?.dietary_restrictions === null && !Array.isArray(copy.diet_restrictions)))) {
           throw Object.assign(new Error('saved restrictions unknown'), { code: 'ERR_NETWORK' });
         }
         const list = applyRestrictionPicks(row?.dietary_restrictions ?? onPhone.dietRestrictions, food.out, now.dietRestrictions);
-        mine.food = [...new Set([...mine.food, ...(row?.dietary_restrictions ?? []), ...list])];
+        // Until this save is answered the server may hold any of these. Kept with the copy, so a new start knows it too.
+        const may = [...new Set([...unsure, ...(row?.dietary_restrictions ?? []), ...list])].filter((word) => restrictionName(word) !== 'None');
+        if (who && may.length > 0) void keepOnPhone({ food_unsure: may });
         payload.diet_restrictions = list;
       }
       await profileApi.update(payload);
-      if (food) mine.food = [];
       if (!held()) return;
       // Saved allergies decide which shared recipes are hidden: read the recipe lists again.
       if (Array.isArray(payload.diet_restrictions)) refreshRecipeReads(queryClient);
@@ -457,11 +464,7 @@ export default function EditProfileScreen() {
 
       // Refresh local user_data so Home + Profile reflect the change without
       // requiring a /auth/me round-trip.
-      try {
-        await patchUserCache({ profile: payload as never });
-      } catch (err) {
-        console.warn('EditProfile: failed to refresh local user_data', err);
-      }
+      await keepOnPhone(food ? { ...payload, food_unsure: [] } : payload);
       if (!held()) return;
 
       track('profile_edit_saved', {
@@ -539,7 +542,7 @@ export default function EditProfileScreen() {
         </View>
       </Section>
 
-      <Section label="Date of birth" hint="Format: YYYY-MM-DD">
+      <Section label="Date of birth" hint="Format: YYYY-MM-DD" onLayout={placed('dob')}>
         <TextInput
           style={[styles.input, dobError ? styles.inputError : null]}
           value={form.dob}
@@ -557,7 +560,7 @@ export default function EditProfileScreen() {
       </Section>
 
       <Text style={styles.overline}>BODY</Text>
-      <Section label="Current weight">
+      <Section label="Current weight" onLayout={placed('currentWeight')}>
         <View style={styles.unitRow}>
           <TextInput
             style={[styles.input, weightError?.field === 'currentWeight' ? styles.inputError : null]}
@@ -574,7 +577,7 @@ export default function EditProfileScreen() {
         {weightError?.field === 'currentWeight' ? <Text style={styles.errorText}>{weightError.message}</Text> : null}
       </Section>
 
-      <Section label="Height">
+      <Section label="Height" onLayout={placed('heightCm')}>
         <View style={styles.unitRow}>
           <TextInput
             style={[styles.input, weightError?.field === 'heightCm' ? styles.inputError : null]}
@@ -593,7 +596,7 @@ export default function EditProfileScreen() {
       </Section>
 
       <Text style={styles.overline}>GOAL</Text>
-      <Section label="Target weight">
+      <Section label="Target weight" onLayout={placed('targetWeight')}>
         <View style={styles.unitRow}>
           <TextInput
             style={[styles.input, weightError?.field === 'targetWeight' ? styles.inputError : null]}
@@ -645,7 +648,7 @@ export default function EditProfileScreen() {
       <Section
         label="Allergies and restrictions"
         hint="Record allergies and dietary restrictions. Pick None if you have none."
-        onLayout={(e) => { foodTop.current = e.nativeEvent.layout.y; }}
+        onLayout={placed('food')}
       >
         <View style={styles.rowChoicesWrap}>
           {[...RESTRICTION_CHOICES, ...also].map((label) => (
