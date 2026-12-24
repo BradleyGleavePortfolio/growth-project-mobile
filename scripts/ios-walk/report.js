@@ -12,13 +12,15 @@ function report(out, { steps, videos, log, ...run }) {
   const kept = [...log.matchAll(/\[stand-in\] sign-in kept: (yes|no)/g)].map((m) => m[1]);
   const signIn = kept.length > 1 && !kept.slice(1).includes('no');
   const phones = once(steps.map((s) => s.phone));
+  const secondTime = steps.filter((s) => s.stoppedOnce && s.found)
+    .map((s) => `${s.road}: "${s.page}" did not come up on the ${s.phone} phone at first; the second time it did`);
   const faults = [
     ...(steps.length ? [] : ['The walk took no step.']),
     ...steps.filter((s) => !s.found).map((s) => `${s.road}: "${s.page}" (${s.route}) did not come up on the ${s.phone} phone`),
     ...(signIn || !steps.length ? [] : [`The made-up sign-in did not outlive a restart of the app (${kept.join(', ') || 'the app said nothing'}).`]),
     ...once(steps.map((s) => `${s.walk}-${s.phone}.mp4`)).filter((v) => !videos.includes(v)).map((v) => `The video ${v} is missing or does not open.`),
   ];
-  fs.writeFileSync(path.join(out, 'walk.json'), JSON.stringify({ ...run, faults, signInOutlivesRestart: signIn, videos, steps }, null, 2));
+  fs.writeFileSync(path.join(out, 'walk.json'), JSON.stringify({ ...run, faults, secondTime, signInOutlivesRestart: signIn, videos, steps }, null, 2));
   fs.writeFileSync(path.join(out, 'missing.txt'), missing.map((line) => `${line}\n`).join(''));
   const cell = (s) => (s ? `<td><a href="${escape(s.picture)}"><img src="${escape(s.picture)}" loading="lazy" width="260"></a><br>${
     s.found ? `${s.seconds} s` : '<b>not found</b>'}</td>` : '<td></td>');
@@ -28,6 +30,7 @@ function report(out, { steps, videos, log, ...run }) {
 <style>body{font:15px system-ui;margin:24px}th{text-align:left;vertical-align:top}td{padding:8px;vertical-align:top}img{border:1px solid #ccc}</style>
 <h1>iPhone simulator walk</h1><p>${escape(Object.entries(run).map(([k, v]) => `${k}: ${v}`).join(', '))}</p>
 <p>${faults.length ? faults.map((f) => `<b>${escape(f)}</b>`).join('<br>') : 'Every step was found.'}</p>
+<p>${secondTime.map(escape).join('<br>')}</p>
 <p>${videos.map((v) => `<a href="${escape(v)}">${escape(v)}</a>`).join(' ')}</p>
 <table><tr><th></th>${phones.map((p) => `<th>${escape(p)}</th>`).join('')}</tr>${rows.join('\n')}</table>
 <h2>Asked for, and not in the stand-in</h2><pre>${escape(missing.join('\n') || 'Nothing.')}</pre>\n`);
