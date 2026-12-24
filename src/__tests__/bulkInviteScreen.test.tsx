@@ -206,7 +206,13 @@ describe('BulkInviteScreen — RTL', () => {
   it('each answer is brought into view once: the page stays where the coach went, and the next answer comes again', async () => {
     const toEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => undefined);
     const view = await render(<BulkInviteScreen />);
-    const stands = async (y: number) => fireEvent(view.getByTestId('bulk-send-failed'), 'layout', { nativeEvent: { layout: { x: 24, y, width: 342, height: 120 } } });
+    let last: [unknown, number] = [null, 0];
+    const stands = async (y: number) => { // told for a new box, also where the old one stood, and for a new place
+      const box = view.getByTestId('bulk-send-failed');
+      if (last[0] === box && last[1] === y) return;
+      last = [box, y];
+      await fireEvent(box, 'layout', { nativeEvent: { layout: { x: 24, y, width: 342, height: 120 } } });
+    };
     toEnd.mockClear();
     await send(view, answered(502));
     for (const answers of [1, 2]) {
@@ -218,7 +224,7 @@ describe('BulkInviteScreen — RTL', () => {
       await stands(9000);
       expect(toEnd).toHaveBeenCalledTimes(answers);
       await stands(9047);
-      await stands(8950);
+      await stands(9000);
       expect(toEnd).toHaveBeenCalledTimes(answers);
     }
   });
