@@ -1,0 +1,8 @@
+src/screens/community/__tests__/removeAsks.test.tsx
+src/__tests__/windowAfterWindow.test.tsx
+src/components/coach/ai-entry/__tests__/adjustForClient.test.tsx
+src/components/coach/ai-entry/__tests__/coachSheets133.test.tsx
+src/screens/coach/__tests__/savedWorkoutsFresh.test.tsx
+src/__tests__/coachClientWorkoutsMakeover127.test.tsx
+src/screens/community/__tests__/coachCommunityScreens.test.tsx
+src/screens/community/__tests__/CSAMAccess.test.tsx
