@@ -95,7 +95,6 @@ export function AddHabitSheet({
                   placeholderTextColor={sc.textMuted}
                   value={newUnit}
                   onChangeText={setNewUnit}
-                  maxLength={30} // the server's limit
                 />
               </View>
             </View>

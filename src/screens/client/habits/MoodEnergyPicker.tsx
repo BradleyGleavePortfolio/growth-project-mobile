@@ -17,7 +17,7 @@ function RatingRow({
   labels,
   styles,
 }: {
-  value: number | undefined;
+  value: number;
   onChange: (n: number) => void;
   labels: string[];
   styles: HabitsStyles;
@@ -48,10 +48,6 @@ function RatingRow({
   );
 }
 
-/** Half an hour up or down, from 0 to 14; the first tap on either button starts at 7. */
-const step = (by: number) => (h?: number) => (h == null ? 7 : Math.min(14, Math.max(0, h + by)));
-
-/** The four questions. What is undefined is not answered: no chip is filled, and the hours are a dash (CHECKIN-FINISH-M). */
 export function MoodEnergyPicker({
   mood,
   setMood,
@@ -64,12 +60,12 @@ export function MoodEnergyPicker({
   sc,
   styles,
 }: {
-  mood: number | undefined;
+  mood: number;
   setMood: (n: number) => void;
-  energy: number | undefined;
+  energy: number;
   setEnergy: (n: number) => void;
-  sleepHours: number | undefined;
-  setSleepHours: (next: (h?: number) => number) => void;
+  sleepHours: number;
+  setSleepHours: React.Dispatch<React.SetStateAction<number>>;
   notes: string;
   setNotes: (s: string) => void;
   sc: SemanticTokens;
@@ -97,24 +93,18 @@ export function MoodEnergyPicker({
             style={({ pressed }) => [styles.stepperBtn, pressed && styles.pressed]}
             accessibilityRole="button"
             accessibilityLabel="Decrease sleep hours"
-            onPress={() => setSleepHours(step(-0.5))}
+            onPress={() => setSleepHours((h) => Math.max(0, h - 0.5))}
           >
             <Ionicons name="remove" size={22} color={sc.textPrimary} />
           </HapticPressable>
-          <Text
-            style={[styles.stepperValue, sleepHours == null && { color: sc.textMuted }]}
-            accessibilityLiveRegion="polite"
-            accessibilityLabel={sleepHours == null ? 'No hours yet' : `${sleepHours} ${sleepHours === 1 ? 'hour' : 'hours'}`}
-          >
-            {sleepHours == null ? '\u2014' : `${sleepHours}\u00A0h`}
-          </Text>
+          <Text style={styles.stepperValue} accessibilityLiveRegion="polite" accessibilityLabel={`${sleepHours} ${sleepHours === 1 ? 'hour' : 'hours'}`}>{`${sleepHours}\u00A0h`}</Text>
           <HapticPressable
             intent="light"
             disableAnimation
             style={({ pressed }) => [styles.stepperBtn, pressed && styles.pressed]}
             accessibilityRole="button"
             accessibilityLabel="Increase sleep hours"
-            onPress={() => setSleepHours(step(0.5))}
+            onPress={() => setSleepHours((h) => Math.min(14, h + 0.5))}
           >
             <Ionicons name="add" size={22} color={sc.textPrimary} />
           </HapticPressable>

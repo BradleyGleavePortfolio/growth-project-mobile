@@ -104,15 +104,14 @@ export function habitsTile(
   return { value: String(done.length), small: `of ${habits.length}`, sub, progress: null };
 }
 
-/** Today's check-in: the mood, or "Done" (the Calendar's word) for one without it, over the energy and the sleep it holds. */
 export function checkInTile(checkIn: unknown): TileView {
   const c = (checkIn ?? null) as { mood?: number | null; energy?: number | null; sleep_hours?: number | string | null } | null;
-  if (!c) return DASH;
-  const mood = typeof c.mood === 'number' ? MOOD_LABELS[c.mood] : undefined;
-  const energy = typeof c.energy === 'number' ? ENERGY_LABELS[c.energy] : undefined;
-  const slept = Number(c.sleep_hours);
+  const mood = c && typeof c.mood === 'number' ? MOOD_LABELS[c.mood] : undefined;
+  if (!mood) return DASH;
+  const energy = typeof c?.energy === 'number' ? ENERGY_LABELS[c.energy] : undefined;
+  const slept = Number(c?.sleep_hours);
   const parts = [energy ? `energy ${energy.toLowerCase()}` : '', slept > 0 ? `slept ${one(slept)}\u00a0h` : ''].filter(Boolean).join(', ');
-  return { value: mood || 'Done', small: '', sub: parts ? parts.charAt(0).toUpperCase() + parts.slice(1) : '', progress: null };
+  return { value: mood, small: '', sub: parts ? parts.charAt(0).toUpperCase() + parts.slice(1) : '', progress: null };
 }
 
 /** Today's steps from Health against the Starter goal (5,000, owner 10-07); "Connect" with no Health source. */
