@@ -18,7 +18,7 @@ export const clientCopyCopy = (first: string) => ({
 });
 
 export function ClientCopyBar({ planId, clientId, firstName, prepare }: {
-  planId: string; clientId: string; firstName: string; prepare: () => Promise<{ ok: boolean }>;
+  planId: string; clientId: string; firstName: string; prepare: () => Promise<{ ok: boolean; content?: string }>;
 }) {
   const { semanticColors: sc } = useTheme();
   const assign = useAssignWorkoutPlan();
@@ -29,10 +29,11 @@ export function ClientCopyBar({ planId, clientId, firstName, prepare }: {
   const onAssign = async () => {
     if (busy || done) return;
     setNote(null);
-    if (!(await prepare()).ok) return setNote(copy.saving);
+    const { ok, content } = await prepare();
+    if (!ok) return setNote(copy.saving);
     try {
       // The server keeps a calendar day: today on this phone, not the UTC day of now.
-      await assign.mutateAsync({ planId, input: { client_id: clientId, scheduled_for: getTodayString() } });
+      await assign.mutateAsync({ planId, content, input: { client_id: clientId, scheduled_for: getTodayString() } });
       fireAiHaptic('success');
       setDone(true);
       setNote(copy.assigned);
