@@ -3,7 +3,7 @@
  * The page may keep the row for a half typed link. It may not go on saying that the session takes place.
  */
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CoachingSession } from '../../../api/schedulingApi';
@@ -63,6 +63,18 @@ it('the client cancels the next session while its row stands open: it is no long
   expect(r.queryByText('2 sessions')).toBeNull();
 });
 
+it('and its row does not keep the mark of the next one: that stands at the one after it', async () => {
+  const r = await opened();
+  const marked = () => within(r.getByTestId('calendar-today')).getAllByText(/^(Maya|Omar)/, { includeHiddenElements: true })
+    .filter((title) => StyleSheet.flatten(title.props.style).fontWeight === '600').map((title) => String(title.props.children).split(/\s/)[0]);
+  await fireEvent.press(r.getByTestId('calendar-row-maya'));
+  expect(marked()).toEqual(['Maya']);
+  held = [omar, ruth, gus];
+  await wait(61_000);
+  expect(spoken(r, 'calendar-today')[0]).toMatch(/^Maya, /);
+  expect(marked()).toEqual(['Omar']);
+});
+
 it('and once its time has come the page does not count minutes below zero', async () => {
   const r = await opened();
   await fireEvent.press(r.getByTestId('calendar-row-maya'));
@@ -91,7 +103,7 @@ it('a row opened while its session was under way does not stand under way in the
   expect(r.queryByText('2 sessions')).toBeNull();
 });
 
-const GONE = 'No longer in your calendar.';
+const GONE = 'No longer at this time.';
 const LINK = 'https://meet.exa';
 const saysGone = (r: Rendered) => r.queryAllByText(GONE, { includeHiddenElements: true }).length > 0; // a screen reader hears it in the row's own label
 const box = (r: Rendered, id: string) => r.queryByTestId(`coach-call-link-${id}`)?.props.value;
