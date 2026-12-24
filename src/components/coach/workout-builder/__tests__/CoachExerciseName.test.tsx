@@ -4,7 +4,7 @@
  * stand-in here.
  */
 import React from 'react';
-import { act, render } from '@testing-library/react-native';
+import { act, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CoachWorkoutBuilderScreen from '../../../../screens/coach/CoachWorkoutBuilderScreen';
 import WeekAiSheet from '../../ai-entry/WeekAiSheet';
@@ -108,7 +108,8 @@ describe('EXERCISE-NAME-M: the pages', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const s = await render(<QueryClientProvider client={client}><CoachWorkoutBuilderScreen /></QueryClientProvider>);
     await land();
-    KINDS.forEach(([, , name], i) => expect(s.getByText(`${i + 1}. ${name}`)).toBeTruthy());
+    // COACH-BUILDER-C-M: the number stands in a square of its own, beside the name.
+    KINDS.forEach(([, , name], i) => [String(i + 1), name].forEach((words) => expect(within(s.getByTestId(`row-${i}-header`)).getByText(words)).toBeTruthy()));
     const page = JSON.stringify(s.toJSON());
     KINDS.forEach(([, id]) => expect(page).not.toContain(id));
     expect(mockName.mock.calls.map(([id]) => id)).toEqual(KINDS.map(([, id]) => id));

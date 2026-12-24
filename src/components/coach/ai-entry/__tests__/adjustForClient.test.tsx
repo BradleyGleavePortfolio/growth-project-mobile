@@ -29,7 +29,7 @@ function mockSavedWorkouts() { // a declaration, so the hoisted factory can reac
   const saved = { id: 'w1', name: 'Push day', type: 'strength', duration_estimate_minutes: 45, exercise_count: 2, updated_at: '2026-10-06T00:00:00Z' };
   return { data: { pages: [{ items: [saved], next_cursor: null }] }, isLoading: false, error: null };
 }
-jest.mock('../../../../hooks/usePrograms', () => ({ useSavedWorkouts: () => mockSavedWorkouts() }));
+jest.mock('../../../../hooks/usePrograms', () => ({ useSavedWorkouts: () => mockSavedWorkouts(), useRefreshSavedWorkouts: () => () => undefined }));
 const mockAssign = jest.fn();
 jest.mock('../../../../hooks/useWorkoutBuilder', () => ({ useAssignWorkoutPlan: () => ({ mutateAsync: mockAssign, isPending: false }) }));
 

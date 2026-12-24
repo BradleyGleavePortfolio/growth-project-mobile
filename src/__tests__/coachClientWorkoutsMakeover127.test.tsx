@@ -27,7 +27,7 @@ jest.mock('../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ isLoadi
 jest.mock('../config/featureFlags', () => ({ featureFlags: { mwbAutosave: true } }));
 jest.mock('../components/coach/ai-entry/useAiEntryStatus', () => ({ useAiEntryStatus: () => ({ visible: true }) }));
 jest.mock('../components/coach/ai-builder/useAiBuilder', () => ({ fireAiHaptic: jest.fn() }));
-jest.mock('../hooks/usePrograms', () => ({ useSavedWorkouts: () => ({
+jest.mock('../hooks/usePrograms', () => ({ useRefreshSavedWorkouts: () => () => undefined, useSavedWorkouts: () => ({
   data: { pages: [{ items: [{ id: 'saved-1', name: 'Push day', exercise_count: 1 }] }] },
 }) }));
 jest.mock('../api/workoutBuilderApi', () => ({ workoutBuilderApi: {
