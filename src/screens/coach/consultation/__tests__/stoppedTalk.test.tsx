@@ -111,6 +111,19 @@ it('the answer comes while "Your personal link." still asks: on to the end, and 
   expect(ui.getByTestId('coach-step-K5')).toBeTruthy();
 });
 
+// LS N4 of growth-project-mobile#1220, the seat's own case (btest/LS-1220-r1, lsTalk1220).
+it('the stop comes while the talk is put aside on "Your personal link.": nothing moves or completes by itself, and going on leads to the last page', async () => {
+  const waiting: Array<(v: object) => void> = [];
+  mockLink.mockImplementation(() => new Promise((done) => { waiting.push(done); }));
+  const ui = await talk('K6');
+  await fireEvent.press(ui.getByTestId('coach-consult-finish-later'));
+  await act(async () => { waiting.forEach((done) => done(link(true))); });
+  expect(ui.getByTestId('coach-consult-paused')).toBeTruthy();
+  await fireEvent.press(ui.getByTestId('coach-consult-resume'));
+  await waitFor(() => expect(ui.getByTestId('coach-step-K8')).toBeTruthy());
+  expect(ui.queryByText('Your personal link.')).toBeNull();
+});
+
 it('no signal at the start, and the stop is read later: the page that says it is passed, there is no way into a circle', async () => {
   mockLink.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { isAxiosError: true }));
   const ui = await talk('K5');
