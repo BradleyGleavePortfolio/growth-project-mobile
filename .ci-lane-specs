@@ -1,0 +1,13 @@
+src/screens/client/__tests__/LogScreen.ls1184r2.test.tsx
+src/utils/log/__tests__/typedServings.ls1184r2.test.ts
+src/components/log/__tests__/FoodSearchModal.ls1184r2.test.tsx
+src/utils/log/__tests__/quickLog.test.ts
+src/screens/client/__tests__/LogScreen.foodPagesWeekOne.test.tsx
+src/components/log/__tests__/FoodSearchView.reach.test.tsx
+src/components/log/__tests__/SavedMealsTab.kitchenDoor.test.tsx
+src/components/log/__tests__/LogScreen.planSwaps.test.tsx
+src/screens/client/__tests__/LogScreen.foodSearchM.test.tsx
+src/screens/client/__tests__/LogScreen.foodJourney.switchOn.test.tsx
+src/hooks/__tests__/useFoodBrowse.keptCopy.offm.test.ts
+src/hooks/__tests__/useFoodBrowse.speed.test.ts
+src/hooks/__tests__/useFoodBrowse.test.ts

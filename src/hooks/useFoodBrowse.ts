@@ -150,6 +150,7 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
       }
       const settled = await Promise.allSettled(dateStrings.map((ds) => logApi.getDaily(ds)));
       if (settled.every((result) => result.status === 'rejected')) {
+        if (read < reads.current.shown) return false;
         setBrowseUnavailable(true);
         await fillFromKeptCopy();
         return false;
@@ -201,7 +202,7 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
         .slice(0, BROWSE_LIMIT)
         .map((item) => item.food);
 
-      const nothing = recent.length === 0 && whole;
+      const nothing = recent.length === 0 && whole && !waiting;
       if (read < reads.current.shown) return nothing;
       reads.current.shown = read;
       setRecentFoods(recent.slice(0, BROWSE_LIMIT));
