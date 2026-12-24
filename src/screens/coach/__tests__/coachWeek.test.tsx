@@ -390,6 +390,19 @@ describe('an answer is heard at the page and kept by session', () => {
     await waitFor(() => expect(off(r, 'coach-complete-ana')).toBe(false));
   });
 
+  it.each([['Mark missed', 'ana', 'coach-no-show-ana', () => api.markNoShow], ['Cancel session', 'ruth', 'coach-cancel-session-ruth', () => api.cancelSession]] as const)(
+    '%s pressed twice in the phone\u2019s own question is sent once', async (word, id, button, call) => {
+      const ask = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      ask.mockClear();
+      under(call());
+      const r = await opened();
+      await fireEvent.press(row(r, id));
+      await fireEvent.press(r.getByTestId(button));
+      const yes = ask.mock.calls[0][2]!.find((b) => b.text === word)!.onPress!;
+      await act(async () => { yes(); yes(); });
+      expect(call().mock.calls.length).toBe(1);
+    });
+
   it('an answer that comes after the page itself has closed is told to nobody', async () => {
     const aloud = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     const answer = under(api.completeSession);
