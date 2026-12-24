@@ -77,11 +77,12 @@ type FactsProps = { line: string; letter: number; beside?: number; style: StyleP
 /**
  * Two facts on one line with the dot between them. Where they have no room (`letter`: pt for each letter of the widest
  * such line at 100 percent; `beside`: what stands next to the line) they stand one under the other and the dot goes.
+ * A line of one space keeps the room of a line that went; a screen reader passes it by.
  */
 export function Facts({ line, letter, beside = 0, style, testID }: FactsProps) {
   const { width, fontScale } = useWindowDimensions();
   const fits = line.length * letter * fontScale <= width - 2 * layout.gutter - beside;
-  return <Text style={style} testID={testID}>{fits ? line : line.replace(DOT, '\n')}</Text>;
+  return <Text style={style} testID={testID} accessible={line === ' ' ? false : undefined}>{fits ? line : line.replace(DOT, '\n')}</Text>;
 }
 
 type RequestCardProps = {

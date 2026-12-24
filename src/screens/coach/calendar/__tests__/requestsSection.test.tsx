@@ -9,6 +9,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CoachingSession } from '../../../../api/schedulingApi';
 
 jest.mock('../../../../services/sentry', () => ({ captureError: jest.fn() }));
+// COACH-WEEK-M: a server without the coach's week, so the page is the lists.
+jest.mock('../../../../hooks/useCoachCalendar', () => ({ calendarUnavailable: () => true, useCoachCalendar: () => ({ error: new Error('404') }) }));
 jest.mock('../../../../api/schedulingApi', () => ({
   ...jest.requireActual('../../../../api/schedulingApi'),
   schedulingApi: { listMySessions: jest.fn(), approveSession: jest.fn(), declineSession: jest.fn() },
@@ -194,6 +196,8 @@ describe('the answer', () => {
     await press(view, "Confirm Elena's request");
     await waitFor(() => expect(section(view)).toEqual(['Pending requests', 'Refresh sessions', 'E', CONFIRMED('Form review', "Elena's"), 'No pending requests.']));
     expect(haptic.softImpact).toHaveBeenCalledTimes(1);
+    const line = view.getByTestId('coach-requests-line'); // it keeps its room, and a screen reader passes it by
+    expect([line.props.children, line.props.accessible]).toEqual([' ', false]);
   });
 
   it('a list read before the answer does not bring the card back; the client asking again does', async () => {
@@ -267,14 +271,14 @@ describe('the answer', () => {
     expect(order()).toEqual(['coach-request-r3', 'coach-request-r1']);
   });
 
-  it('refused because it had closed: the card goes with the next read, the reason stays in its place', async () => {
+  it('refused because it had closed: the card goes with the next read, the reason stays in its place and says whose it was', async () => {
     server = [NINA, ELENA, BEN];
     api.declineSession.mockImplementation(async () => { server = [NINA, BEN]; throw coded(409, 'SESSION_STATE_CHANGED'); });
     const view = await open();
     await press(view, "Decline Elena's request");
     await waitFor(() => expect(view.queryByTestId('coach-request-r2')).toBeNull());
     const all = section(view);
-    expect(all.slice(all.indexOf('E'), all.indexOf('B'))).toEqual(['E', COACH_CODE_MESSAGES.SESSION_STATE_CHANGED]);
+    expect(all.slice(all.indexOf('E'), all.indexOf('B'))).toEqual(['E', `Elena: ${COACH_CODE_MESSAGES.SESSION_STATE_CHANGED}`]);
   });
 
   it('no connection: the reason stands in the card, nothing is lost, and the button works again', async () => {
@@ -297,14 +301,14 @@ describe('the answer', () => {
 
 const pass = (minutes: number) => act(async () => { jest.setSystemTime(Date.now() + minutes * 60_000 - 30_000); jest.advanceTimersByTime(30_000); });
 
-it('a later read that fails keeps the requests: after "Refresh sessions" the reason stands over them, beside the press; else under them, so nothing moves', async () => {
+it('a later read that fails keeps the requests, and the reason stands under them, also after "Refresh sessions": no card moves, then or when a read works again', async () => {
   const view = await open();
   const list = api.listMySessions.getMockImplementation()!;
   api.listMySessions.mockRejectedValue(new Error('Network Error'));
   const place = () => { const all = lines(view.getByTestId('coach-calendar')); return ['Try again', 'Pending requests', RULE].sort((a, b) => all.indexOf(a) - all.indexOf(b)); };
   await press(view, 'Refresh sessions');
   await waitFor(() => expect(view.getByTestId('coach-requests-error')).toBeTruthy());
-  expect(place()).toEqual(['Try again', 'Pending requests', RULE]);
+  expect(place()).toEqual(['Pending requests', RULE, 'Try again']);
   expect(view.getByTestId('coach-request-r3')).toBeTruthy();
   api.listMySessions.mockImplementation(list);
   await fireEvent.press(within(view.getByTestId('coach-requests-error')).getByText('Try again'));
@@ -316,6 +320,97 @@ it('a later read that fails keeps the requests: after "Refresh sessions" the rea
 });
 
 describe('while the page stands open, and when it is left', () => {
+  const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+  /** The server has the answer at once and the request is off its list; the phone hears of it after five seconds. */
+  const slowAnswer = (ok = true) => async (id: string) => {
+    server = server.filter((r) => r.id !== id);
+    await new Promise((done) => setTimeout(done, 5000));
+    if (!ok) throw coded(409, 'SESSION_STATE_CHANGED');
+    return { ...NINA, id, status: 'scheduled' as const };
+  };
+  const off = (view: Screen, label: string) => (view.getByLabelText(label).props.accessibilityState as { disabled: boolean }).disabled;
+
+  it.each([['three requests', () => [NINA, ELENA, BEN]], ['more than one page of them', () => [NINA, ...Array.from({ length: 49 }, (_, i) => row({ id: `p${i}`, client_name: `Asker${i} Hale`, start_at: on(20, 9) }))]]] as const)(
+    '%s: a read while an answer is under way does not say that the request is closed, and its card stays, its buttons off', async (_name, rows) => {
+      server = rows();
+      api.approveSession.mockImplementation(slowAnswer());
+      const view = await open();
+      await press(view, "Confirm Nina's request");
+      if (server.length > 40) server = [...server, row({ id: 'p49', client_name: 'Last Hale', start_at: on(21, 9) })]; // still another page
+      await press(view, 'Refresh sessions');
+      await wait(300);
+      expect(answers(view)).toEqual([]);
+      expect([off(view, "Confirm Nina's request"), off(view, "Decline Nina's request")]).toEqual([true, true]);
+      await wait(5000);
+      expect(answers(view)).toEqual([CONFIRMED('Check-in call', "Nina's")]);
+    });
+
+  it('answered before the first read is over: the card stays until the answer is there', async () => {
+    api.approveSession.mockImplementation(slowAnswer());
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
+    clients.push(client);
+    client.setQueryData(['scheduling', 'sessions', 'me', 'upcoming', 'requested'], { pages: [[NINA, ELENA, BEN]], pageParams: [null] });
+    client.setQueryData(['scheduling', 'sessions', 'me', 'upcoming', 'scheduled,pending_provider'], { pages: [[]], pageParams: [null] });
+    const lists = api.listMySessions.getMockImplementation()!;
+    api.listMySessions.mockImplementation(async (n, o) => { await new Promise((done) => setTimeout(done, 300)); return lists(n, o); });
+    const view = await render(<QueryClientProvider client={client}><CoachBookingInboxScreen /></QueryClientProvider>);
+    await press(view, "Confirm Nina's request");
+    await wait(1000);
+    expect(off(view, "Confirm Nina's request")).toBe(true);
+    await wait(5000);
+    expect(answers(view)).toEqual([CONFIRMED('Check-in call', "Nina's")]);
+  });
+
+  it('the first visit after a start of the app, over the list the phone kept: what closed meanwhile just goes', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+    clients.push(client);
+    client.setQueryData(['scheduling', 'sessions', 'me', 'upcoming', 'requested'], { pages: [[NINA, ELENA, BEN]], pageParams: [null] });
+    client.setQueryData(['scheduling', 'sessions', 'me', 'upcoming', 'scheduled,pending_provider'], { pages: [[]], pageParams: [null] });
+    server = [BEN];
+    const view = await render(<QueryClientProvider client={client}><CoachBookingInboxScreen /></QueryClientProvider>);
+    await wait(1000);
+    expect(view.getAllByTestId(/^coach-request-r\d$/).map((n) => n.props.testID)).toEqual(['coach-request-r3']);
+    expect(answers(view)).toEqual([]);
+  });
+
+  describe('the sessions coming up were never read', () => {
+    const agendaFails = async () => {
+      const lists = api.listMySessions.getMockImplementation()!;
+      api.listMySessions.mockImplementation(async (n, o) => {
+        await new Promise((done) => setTimeout(done, 80));
+        if (o?.status?.includes('scheduled') && !o.scope) throw new Error('Network Error');
+        return lists(n, o);
+      });
+      const view = await open();
+      await waitFor(() => expect(view.getByTestId('coach-agenda-error')).toBeTruthy());
+      return view;
+    };
+
+    it('Confirm is answered in words, and they stay', async () => {
+      const view = await agendaFails();
+      await press(view, "Confirm Nina's request");
+      await wait(3000);
+      expect(answers(view)).toEqual([CONFIRMED('Check-in call', "Nina's")]);
+      expect(view.getByLabelText("Confirm Elena's request")).toBeTruthy();
+    });
+
+    it('a refusal says why, and that stays', async () => {
+      api.approveSession.mockRejectedValue(coded(409, 'CALENDAR_BUSY'));
+      const view = await agendaFails();
+      await press(view, "Confirm Nina's request");
+      await wait(3000);
+      expect(answers(view)).toEqual([COACH_CODE_MESSAGES.CALENDAR_BUSY]);
+    });
+
+    it('while they are read again their place says so, not "No confirmed sessions coming up."', async () => {
+      const view = await agendaFails();
+      api.listMySessions.mockImplementation(() => new Promise(() => undefined));
+      await press(view, 'Refresh sessions');
+      await waitFor(() => expect(view.queryByTestId('coach-agenda-error')).toBeNull());
+      expect([view.queryAllByText('No confirmed sessions coming up.').length, view.queryAllByLabelText('Loading').length]).toEqual([0, 1]);
+      expect(view.getByTestId('coach-request-r1')).toBeTruthy();
+    });
+  });
 
   it('a request that closes says when, and its two buttons go; it does not count as waiting', async () => {
     server = [NINA, BEN];
