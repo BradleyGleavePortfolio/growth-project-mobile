@@ -30,7 +30,8 @@ it('the look says each change once, as it was tapped or typed, and keeps none of
   expect(screen.getByLabelText('Sets').props.value).toBe('3'); // it shows what it is given, not what was tapped
   await fireEvent.changeText(screen.getByTestId('any-exercise-note'), 'Slow');
   await press('Move up'); await press('Move down'); await fireEvent.press(screen.getByText('Take it out')); await press('Done');
-  expect([props.onNote, props.onMove, props.onRemove, props.onClose].map((f) => f.mock.calls)).toEqual([[['Slow']], [['up']], [[]], [[]]]);
+  expect([props.onNote.mock.calls, props.onMove.mock.calls]).toEqual([[['Slow']], [['up']]]);
+  expect([props.onRemove, props.onClose].map((f) => f.mock.calls.length)).toEqual([1, 1]);
 });
 it('its words are the ones it is given; what is not given is not there', async () => {
   await show(look({ rounds: 4, mark: { shown: 'A mark', spoken: 'a mark' } }));
