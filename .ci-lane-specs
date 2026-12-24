@@ -1,0 +1,2 @@
+src/screens/client/__tests__/checkInOnlyChosen.test.tsx
+src/screens/coach/client-detail/__tests__/checkInFinishM.test.tsx

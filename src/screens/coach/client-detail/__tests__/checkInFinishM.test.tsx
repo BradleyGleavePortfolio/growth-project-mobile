@@ -125,6 +125,17 @@ describe.each(PLACES)('CHECKIN-FINISH-M, a long note: %s', (place, open) => {
     expect(lines(view)).toBe(4);
   });
 
+  // Android changes its mark only when the value is there: left out, the open note would go on being called collapsed.
+  it('says to a screen reader that it is open, not only that it was closed', async () => {
+    const view = await open(LONG);
+    const note = () => view.getByLabelText(`${LONG}\n${NUMBERS}`).props.accessibilityState;
+    expect(note()).toEqual({ expanded: false });
+    await fireEvent.press(view.getByText(LONG));
+    expect(note()).toEqual({ expanded: true });
+    await fireEvent.press(view.getByLabelText('Show less'));
+    expect(note()).toEqual({ expanded: false });
+  });
+
   it.each([[320, 568], [360, 640], [390, 844]])('two quick taps at every height of the open note, %i wide: it stays open and nothing else hears them', async (width, height) => {
     hold(width, height);
     const view = await open(LONG);
@@ -241,6 +252,26 @@ describe('CHECKIN-FINISH-M, what a Send says', () => {
       }
     }
     expect(wrong).toEqual([]);
+  });
+
+  it.each([['a send that failed', NOT_SENT, failed], ['no connection', OFFLINE, offline]] as const)('%s: its letters end at 200 percent', async (_name, words, open) => {
+    const tall: number[] = [];
+    for (const fontScale of [2, 3.1]) {
+      hold(375, 667, fontScale);
+      const view = await open(LONG);
+      tall.push(Math.round(text(lay(view), words)[0].height));
+      await view.unmount();
+    }
+    expect(tall[1]).toBe(tall[0]);
+  });
+
+  it('LS12 at usual text the head of the reply sheet stays pinned over the scrolling part', async () => {
+    for (const [width, height, fontScale] of [[360, 640, 1], [375, 667, 1.3], [390, 844, 1.3]]) {
+      hold(width, height, fontScale);
+      const view = await sheet(LONG);
+      expect(inScroll(view.toJSON() as unknown as Part, 'ROMAN')).toBe(false);
+      await view.unmount();
+    }
   });
 
   it('is read aloud when it comes, goes while the reply is edited, and is there again after a second refusal', async () => {
