@@ -1,0 +1,8 @@
+src/__tests__/LO1201r1.outcome.test.tsx
+src/screens/client/__tests__/LO1201r1.phone.test.tsx
+src/__tests__/LO1201mut.m5.test.tsx
+src/__tests__/LO1201mut.m5x.outcome.test.tsx
+src/__tests__/LO1201mut.m6.test.tsx
+src/__tests__/LO1201mut.m6x.outcome.test.tsx
+src/__tests__/LO1201mut.p6.test.tsx
+src/__tests__/LO1201mut.p6x.outcome.test.tsx
