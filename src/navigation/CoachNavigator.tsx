@@ -122,6 +122,7 @@ import MoneyChargesScreen from '../screens/coach/money/MoneyChargesScreen';
 import MoneyChargeScreen from '../screens/coach/money/MoneyChargeScreen';
 import MoneyRedirect from '../screens/coach/money/MoneyRedirect';
 import type { ChargeFilter } from '../api/coachMoneyApi';
+import type { BookingOptionKey } from '../api/schedulingApi';
 import CoachTeamProfileScreen from '../screens/coach/CoachTeamProfileScreen';
 import InviteCodeRedeemersScreen from '../screens/coach/InviteCodeRedeemersScreen';
 // Phase 9 — Notification center
@@ -240,8 +241,8 @@ export type ClientsStackParamList = {
   /** S-SCHED — appointment types (create / edit / archive) and time off. */
   CoachAppointmentTypes:    { coachId?: string } | undefined;
   CoachTimeOff:             undefined;
-  /** S-AVAIL-122 — the coach's booking options. */
-  CoachBookingOptions:      undefined;
+  /** S-AVAIL-122 — the coach's booking options; with a rule it opens at that one (Your hours). */
+  CoachBookingOptions:      { rule?: BookingOptionKey } | undefined;
   /** M-BCAST-123 — coach broadcasts list and composer (server flag FEATURE_COACH_BROADCASTS). */
   CoachBroadcasts:          undefined;
   CoachBroadcastComposer:   undefined;
