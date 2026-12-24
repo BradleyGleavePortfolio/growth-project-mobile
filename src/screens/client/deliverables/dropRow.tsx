@@ -25,7 +25,7 @@
  */
 
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type {
   NavigationProp,
@@ -33,8 +33,11 @@ import type {
 } from '@react-navigation/native';
 
 import { useTheme } from '../../../theme/ThemeProvider';
-import type { SemanticTokens, Tokens } from '../../../theme/tokens';
+import { edgeInk } from '../../../components/EdgeMasthead';
+import { useCoachItalic } from '../workouts/workoutStyleC';
+import { layout, typography, type SemanticTokens, type Tokens } from '../../../theme/tokens';
 import type {
+  PaymentsResult,
   ScheduledDropAssetType,
   ScheduledDropView,
 } from '../../../api/clientPaymentsApi';
@@ -183,6 +186,10 @@ export function isTappableDelivered(drop: ScheduledDropView): boolean {
   }
 }
 
+/** The answer came and there is no list in it: the page says there is nothing yet (or that this list is not here). */
+export const nothingListed = (r: PaymentsResult<ScheduledDropView[]>): boolean =>
+  r.ok ? !r.data.some(buyerStatusOf) : r.reason === 'not_configured';
+
 export function deliveredFallbackCaption(_asset_type: ScheduledDropAssetType): string {
   return 'Tap to open';
 }
@@ -263,6 +270,23 @@ export interface DropRowProps {
   onPress: (drop: ScheduledDropView) => void;
 }
 
+/** A word's width in the name's face, in ems and a little over (Inter 500). */
+const ems = (word: string): number =>
+  [...word].reduce((n, c) => n + (/[mwMW]/.test(c) ? 1 : /[fijlrtI]/.test(c) ? 0.4 : /[a-z]/.test(c) ? 0.63 : 0.78), 0);
+
+/** So that no word of a name breaks inside: the day stands beside the name with room for both, else under it, and the name
+ *  stops growing with the reader's text size where its longest word fills the line. */
+function useNameFit(name: string, dated: boolean, arrow: boolean) {
+  const { width, fontScale } = useWindowDimensions();
+  const scale = fontScale || 1;
+  const list = width - 2 * layout.gutter;
+  const line = list - 36 - (arrow ? 32 : 0); // the mark and the arrow, each with its gap
+  const shared = line - 12 - list * 0.38; // beside the day (unlockDay) and its gap
+  const longest = Math.max(...name.split(/[ -]+/).map(ems)) * typography.bodyMd.fontSize;
+  const beside = dated && width / scale >= 340 && longest * scale <= shared;
+  return { beside, cap: Math.max(1, (beside ? shared : line) / longest) };
+}
+
 export function DropRow({ drop, variant, onPress }: DropRowProps) {
   const { semanticColors, tokens } = useTheme();
   const styles = React.useMemo(() => makeStyles(semanticColors, tokens), [semanticColors, tokens]);
@@ -282,13 +306,19 @@ export function DropRow({ drop, variant, onPress }: DropRowProps) {
       ? `${typeLabel}, ${title}. ${caption}.${tappable ? ' Tap to open.' : ''}`
       : `${typeLabel}, ${title}. ${caption}. Locked.`;
 
+  // MOCK-C5 C_unlocks: the day a thing opens stands on the right in the coach's italic; a step that opens it is a
+  // sentence, so it keeps its place under the title.
+  // A lone last letter or figure ("weeks 1 to 4") never wraps onto a line of its own.
+  const name = title.replace(/ (\S)$/, '\u00a0$1');
+  const { beside, cap } = useNameFit(name, variant === 'upcoming' && !!drop.fire_at, tappable);
+  const italic = useCoachItalic();
   const Inner = (
     <View style={styles.row}>
       <View style={styles.iconWrap}>
         <Ionicons
           name={variant === 'upcoming' ? 'lock-closed-outline' : icon}
-          size={20}
-          color={semanticColors.textMuted}
+          size={22}
+          color={semanticColors.accentText}
         />
       </View>
       <View style={styles.rowBody}>
@@ -298,18 +328,20 @@ export function DropRow({ drop, variant, onPress }: DropRowProps) {
             styles.rowTitle,
             variant === 'upcoming' && styles.rowTitleLocked,
           ]}
+          maxFontSizeMultiplier={cap}
         >
-          {title}
+          {name}
         </Text>
         {drop.display_caption && variant === 'delivered' ? (
           <Text style={styles.rowDesc}>
             {drop.display_caption}
           </Text>
         ) : null}
-        <Text style={styles.rowMeta}>{caption}</Text>
+        {beside ? null : <Text style={variant === 'upcoming' ? [styles.unlock, italic] : styles.rowMeta}>{caption}</Text>}
       </View>
+      {beside ? <Text style={[styles.unlock, italic, styles.unlockDay]}>{caption}</Text> : null}
       {variant === 'delivered' && tappable ? (
-        <Ionicons name="open-outline" size={20} color={semanticColors.textPrimary} />
+        <Ionicons name="chevron-forward" size={20} color={semanticColors.textPrimary} />
       ) : null}
     </View>
   );
@@ -340,8 +372,9 @@ export function DropRow({ drop, variant, onPress }: DropRowProps) {
   );
 }
 
-const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
-  StyleSheet.create({
+const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) => {
+  const ink = edgeInk(semanticColors);
+  return StyleSheet.create({
     rowTouchable: {
       minHeight: 44,
     },
@@ -351,32 +384,19 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       gap: 12,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderColor: semanticColors.border,
-      paddingVertical: 20,
+      paddingVertical: 14,
     },
-    iconWrap: {
-      width: 36,
-      height: 36,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    rowBody: { flex: 1 },
-    rowTypeLabel: {
-      ...tokens.typography.eyebrow,
-      color: semanticColors.textMuted,
-      marginBottom: 6,
-    },
-    rowTitle: { ...tokens.typography.bodyMd, color: semanticColors.textPrimary },
-    rowTitleLocked: { color: semanticColors.textMuted },
-    rowDesc: {
-      ...tokens.typography.bodySmall,
-      color: semanticColors.textMuted,
-      marginTop: 2,
-    },
-    rowMeta: {
-      ...tokens.typography.bodySmall, color: semanticColors.textMuted, marginTop: 6,
-      fontVariant: ['tabular-nums'],
-    },
+    iconWrap: { width: 24, alignItems: 'center' },
+    rowBody: { flex: 1, minWidth: 0 },
+    rowTypeLabel: { ...tokens.typography.eyebrow, color: ink, marginBottom: 4 },
+    rowTitle: { ...tokens.typography.bodyMd, lineHeight: 22, color: semanticColors.textPrimary },
+    rowTitleLocked: { color: ink },
+    rowDesc: { ...tokens.typography.bodySmall, color: ink, marginTop: 2 },
+    rowMeta: { ...tokens.typography.bodySmall, color: ink, marginTop: 2, fontVariant: ['tabular-nums'] },
+    unlock: { ...tokens.typography.h3, fontSize: 17, lineHeight: 22, letterSpacing: 0, color: ink, marginTop: 2 },
+    unlockDay: { textAlign: 'right', maxWidth: '38%', marginTop: 0 },
   });
+};
 
 // Test surface — pure helpers exposed for unit tests.
 export const __test = {
