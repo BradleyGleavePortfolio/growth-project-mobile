@@ -171,12 +171,14 @@ jest.mock('../api/packageContentsApi', () => ({
 jest.mock('../screens/coach/payments/contents/PushPromptSheet', () => {
   const RN = require('react-native');
   const React = require('react');
-  return {
-    __esModule: true,
-    default: (props: Record<string, unknown>) => {
-      // An iPhone says when the question is gone (PACKAGE-SEND-SURE-M); without its word the last sheet does not open.
-      React.useEffect(() => (props.visible ? () => (props.onGone as (() => void) | undefined)?.() : undefined), [props.visible]);
-      return props.visible
+  function Question(props: Record<string, unknown>) {
+    // An iPhone says when the question is gone (PACKAGE-SEND-SURE-M); without its word the last sheet does not open.
+    const stood = React.useRef(false);
+    React.useEffect(() => {
+      if (stood.current && !props.visible) (props.onGone as (() => void) | undefined)?.();
+      stood.current = Boolean(props.visible);
+    });
+    return props.visible
         ? React.createElement(
             RN.View,
             { testID: 'mock-prompt-sheet' },
@@ -196,8 +198,8 @@ jest.mock('../screens/coach/payments/contents/PushPromptSheet', () => {
             }),
           )
         : null;
-    },
-  };
+  }
+  return { __esModule: true, default: Question };
 });
 
 jest.mock('../screens/coach/payments/contents/PushConfirmModal', () => {
