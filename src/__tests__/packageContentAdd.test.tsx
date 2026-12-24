@@ -665,8 +665,12 @@ describe('a list that is read again', () => {
     expect(drawn.indexOf('Try again')).toBeGreaterThan(drawn.indexOf(known));
     await tap(page, known); // a row can still be picked
     expect(chosen(page, known)).toBe(true);
-    delete answers[url];
+    const read = until();
+    answers[url] = async () => { await read.gate; delete answers[url]; return mockGet(url); };
     await tap(page, 'Try again');
+    expect(page.getByLabelText(known)).toBeTruthy();
+    expect(page.queryByText(sentence)).toBeNull(); // not said while it is read
+    await act(async () => { read.open(); });
     expect(await page.findByLabelText(known)).toBeTruthy();
     expect(page.queryByText(sentence)).toBeNull();
     expect(page.queryByLabelText('Try again')).toBeNull();
