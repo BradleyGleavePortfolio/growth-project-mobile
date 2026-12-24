@@ -1,0 +1,160 @@
+{
+ "specs": {
+  "join": [
+   "src/__tests__/joinACoach.test.tsx",
+   "after Cancel sends nothing"
+  ],
+  "block": [
+   "src/__tests__/blockMyCoach.test.tsx",
+   "my own block and the one of the coach"
+  ],
+  "lock": [
+   "src/navigation/__tests__/backToOrigin.test.tsx",
+   "Unblock in Settings"
+  ],
+  "foot": [
+   "src/screens/coach/meals/__tests__/foodLimits.place.test.tsx",
+   "390 by 844, text times 1: a press on"
+  ],
+  "pick": [
+   "src/screens/coach/meals/__tests__/foodLimits.place.test.tsx",
+   "390 by 844, text times 1: a client found by the search"
+  ],
+  "weigh": [
+   "src/__tests__/clientFileReadAgain.test.tsx",
+   "two weigh-ins on one day"
+  ],
+  "plans": [
+   "src/__tests__/planFilesDoor.test.tsx",
+   ""
+  ]
+ },
+ "parts": [
+  [
+   "A1 Join does not look whether the sheet was told to go",
+   "src/components/coachless/CoachCodeSheet.tsx",
+   "if (!visible || joining",
+   "if (joining",
+   "join"
+  ],
+  [
+   "A2.1 what the chat heard before my block counts on",
+   "src/screens/client/MessagesScreen.tsx",
+   "    if (!mine) setSaid((was) =>",
+   "    if (mine && !mine) setSaid((was) =>",
+   "block"
+  ],
+  [
+   "A2.1 what the chat asked for before the end of my block counts on",
+   "src/screens/client/MessagesScreen.tsx",
+   "? { ...was, at } : { at, side: null }));",
+   "? was : null));",
+   "block"
+  ],
+  [
+   "A2.1 Home forgets the refused send",
+   "src/lib/blockSync.ts",
+   "  if (refused) queryClient.setQueriesData({ queryKey: [...COACH_CHAT, userId] }, true);\n",
+   "",
+   "block"
+  ],
+  [
+   "A2.2 an older block list counts",
+   "src/hooks/useBlockedUsersHydration.ts",
+   "if (now === before) return",
+   "if (now) return",
+   "block"
+  ],
+  [
+   "A2.3 Home never reads the block list",
+   "src/hooks/useCoachChatClosed.ts",
+   "        if (coachId && useBlockedUsersStore.getState().isBlocked(coachId)) readBlockList().catch(() => undefined);\n",
+   "",
+   "block"
+  ],
+  [
+   "A2.4 the name that was read once is not asked for again",
+   "src/screens/client/MessagesScreen.tsx",
+   "asked.current += 1; known.current = ''; }, [whose]);",
+   "asked.current += 1; }, [whose]);",
+   "block"
+  ],
+  [
+   "A2.5 Blocked users under the lock",
+   "src/entitlements/dunning/DunningLockoutProvider.tsx",
+   "  'BlockedUsers', //",
+   "  //",
+   "lock"
+  ],
+  [
+   "B1 the words not in the foot",
+   "src/screens/coach/meals/MealPlanAssignScreen.tsx",
+   "{failed ? <Text accessibilityRole=\"alert\"",
+   "{failed && !failed ? <Text accessibilityRole=\"alert\"",
+   "foot"
+  ],
+  [
+   "B1 the words stay for the next client",
+   "src/screens/coach/meals/MealPlanAssignScreen.tsx",
+   " if (assign.error) assign.reset();",
+   "",
+   "foot"
+  ],
+  [
+   "B2 weigh-ins as they come",
+   "src/screens/coach/client-detail/useClientDetailData.ts",
+   ".sort((a, b) => (a.logged_at ?? '').localeCompare(b.logged_at ?? ''))",
+   "",
+   "weigh"
+  ],
+  [
+   "B3 the search does not let go",
+   "src/screens/coach/meals/MealPlanAssignScreen.tsx",
+   "search.box.onBlur(); Keyboard.dismiss();",
+   "Keyboard.dismiss();",
+   "pick"
+  ],
+  [
+   "C1 a list that failed leaves no row",
+   "src/screens/client/packageDetail/PastPlans.tsx",
+   ": was.listed[id] ?? true }",
+   ": was.listed[id] }",
+   "plans"
+  ],
+  [
+   "C1 a later failure brings a row back",
+   "src/screens/client/packageDetail/PastPlans.tsx",
+   ": was.listed[id] ?? true }",
+   ": true }",
+   "plans"
+  ],
+  [
+   "C1 an unpaid checkout is a row",
+   "src/screens/client/packageDetail/PastPlans.tsx",
+   ", 'incomplete', 'incomplete_expired']",
+   ", 'incomplete_expired']",
+   "plans"
+  ],
+  [
+   "C2 a one-time plan waits for the renewing ones",
+   "src/screens/client/packageDetail/PastPlans.tsx",
+   "cards.includes(p.id) || once(p) ||",
+   "cards.includes(p.id) ||",
+   "plans"
+  ],
+  [
+   "C2 a renewing plan waits for nothing",
+   "src/screens/client/packageDetail/PastPlans.tsx",
+   ": !!was(p)));",
+   ": true));",
+   "plans"
+  ],
+  [
+   "C2 the plans on sale give no name",
+   "src/screens/client/ClientPackagesScreen.tsx",
+   "onSale={packages?.ok ? packages.data : []}",
+   "onSale={[]}",
+   "plans"
+  ]
+ ]
+}
