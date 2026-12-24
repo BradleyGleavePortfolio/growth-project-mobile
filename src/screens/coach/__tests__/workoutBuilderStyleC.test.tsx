@@ -188,7 +188,7 @@ it('what is read, and in which order: the words of today, each exercise as one s
   // The page of one exercise, from its top to its end.
   await openRow(v, 0);
   expect(spoken(v.getByTestId('builder-exercise-page') as unknown as Node)).toEqual([
-    'Back', 'Full body A', 'Saved as you change it.', 'Swap exercise', 'A', 'Back Squat', 'Count by', 'Reps', 'Seconds',
+    'Back', 'Full body A', 'Saved as you change it.', 'Swap exercise', 'A', 'Back Squat', 'Legs \u00b7 Barbell', 'Count by', 'Reps', 'Seconds',
     ...['Sets', 'Reps'].flatMap((l) => [l, `Decrease ${l.toLowerCase()}`, l, `Increase ${l.toLowerCase()}`]),
     'Load in lb', 'Decrease load', 'Load in pounds', 'Increase load', 'Rest', 'Decrease rest', 'Rest, 1 minute', 'Increase rest',
     'Note for the client', 'Note for Back Squat', 'Your client sees, A, Back Squat, 3 sets of 10', 'Remove from this workout', 'Reorder', 'Move up', 'Move down', 'Done',
@@ -305,6 +305,7 @@ const size = async (phone: Phone, fontScale: number) => { const w = { width: pho
 
 describe('on the phone', () => {
   it('first sight at 390 by 844 with the six tabs: the name, the save state, Undo, the type, two whole exercises and the name of the third', async () => {
+    await size(IPHONE, 1);
     mockEnv.exercises = DRAWN;
     const v = await open('p1');
     const { at, text } = await laid(v, IPHONE, 1, 94);
@@ -337,7 +338,7 @@ describe('on the phone', () => {
         expect(wide(name)).toBeLessThanOrEqual(chevron.x + 0.5);
         const least = Math.max(...said(name.part).split(' ').map((w) => w.length)) * 17 * fontScale * 0.42;
         expect(name.width).toBeGreaterThan(least);
-        expect(end(name)).toBeLessThanOrEqual(numbers.y + 0.5);
+        expect(end(name)).toBeLessThanOrEqual(numbers.y + 1); // the tool rounds each place to a third of a point
       });
       // The label of the time keeps room for its longest word, or its box goes under it.
       expect(text('Estimated duration (minutes, optional)').width).toBeGreaterThanOrEqual(80 * fontScale);
@@ -401,8 +402,9 @@ describe('on the phone', () => {
       }
     });
 
-  const SCENES = [['a load and a note', 1], ['one of a superset', 3]] as const;
+  const SCENES = [['a load and a note', 1], ['one of a superset', 4]] as const;
   it.each(SCENES)('one exercise (%s) at 390 by 844: the whole page is in one view, Done under it, every button takes a thumb', async (_, i) => {
+    await size(IPHONE, 1);
     mockEnv.exercises = DRAWN;
     const v = await open('p1');
     await openRow(v, i);
