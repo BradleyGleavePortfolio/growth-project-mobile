@@ -1,4 +1,5 @@
 /** K5-K8 pure rules (prototype 82-85): summary sentences, link text, copy rules. */
+import { featureFlags } from '../../../../../config/featureFlags';
 import { PROGRAMMING_STYLE_OPTIONS } from '../../../../../lib/coachConsultation/flow';
 import {
   K5_COPY,
@@ -7,6 +8,7 @@ import {
   K8_COPY,
   cardSentence,
   displayUrl,
+  handOff,
   joinSentence,
   practiceSummary,
   shareMessage,
@@ -40,6 +42,19 @@ describe('K8 summary sentences', () => {
   });
 });
 
+describe('K8 hand-off (COACH-WORDS-M): the page that opens next is named, whatever the tabs', () => {
+  it.each([
+    [false, false, 'Next is Home. Share your link there to bring in your first client.'],
+    [true, false, 'Next is Home. Finish Get paid there to bring in your first client.'],
+    [true, true, 'Next is Home.'],
+  ])('stopped %s, member %s', (stopped, member, home) => {
+    expect(handOff(stopped, member)).toEqual({ roman: home.replace('Home', 'your Clients page'), cta: 'Go to my clients' });
+    jest.replaceProperty(featureFlags, 'coachTabsV2', true); // what the store build has: the coach lands on Home
+    expect(handOff(stopped, member)).toEqual({ roman: home, cta: 'Open Home' });
+    jest.restoreAllMocks();
+  });
+});
+
 describe('K6 link text', () => {
   it('prints the link without the scheme and shares the real url', () => {
     expect(displayUrl('https://thegrowthproject.app/join/RS7K2Q/')).toBe('thegrowthproject.app/join/RS7K2Q');
@@ -56,13 +71,14 @@ describe('copy rules', () => {
     ...Object.values(K6_COPY),
     ...Object.values(K7_COPY),
     ...Object.values(K8_COPY),
+    ...[false, true].flatMap((stopped) => [false, true].flatMap((member) => Object.values(handOff(stopped, member)))),
   ];
   // Roman speaks in the first person; the K5 options and the button labels
   // ("Share my link", "Go to my clients") are the coach's own voice.
   const appVoice = [
     ...Object.values(K6_COPY).filter((t) => t !== K6_COPY.roman),
     ...Object.values(K7_COPY),
-    ...Object.values(K8_COPY).filter((t) => t !== K8_COPY.roman),
+    ...Object.values(K8_COPY),
   ];
 
   it('has no exclamation marks or emojis', () => {
