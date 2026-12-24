@@ -106,6 +106,17 @@ describe('typedServings', () => {
     [2, 'slice', '1 large slice (43 g)', 2], [2, 'piece', '3 pieces', 0.67], [2, 'cup', '1/2 cup (60g)', 4], [2, 'tbsp', '1 tablespoon (15 g)', 2],
     [60, 'g', '30g', 2], [2, 'slice', '1 cup', 1], [2, 'slice', '1 cup slices', 1], [2, 'piece', '2 slices (16g)', 1], [2, 'slice', 'slices', 1],
     [2, 'slice', '0 slices', 1], [2, 'cup', '1/0 cup', 1], [2, 'slice', '', 1], [2, 'slice', undefined, 1],
+    // Fix round 1: every serving text of the server's own food files that names the unit further on. Here the number counts it.
+    [2, 'slice', '1 oz slice (28g)', 2], [2, 'slice', '1 FRIED SLICE', 2], [2, 'slice', '1 PAN FRIED SLICE', 2], [4, 'slice', '2 FRIED SLICES', 2],
+    [4, 'slice', '2 PAN FRIED SLICES', 2], [6, 'slice', '3 PAN FRIED SLICES', 2], [2, 'piece', '1 round piece', 2],
+    [2, 'piece', '1 PC.', 2], [6, 'piece', '3 PCS', 2], [4, 'tbsp', '2 tbs', 2], [2, 'slice', '1 pan-fried slice', 2],
+    // Here it counts something else: a cup, ounces, a serving, or nothing that is said.
+    [2, 'slice', '3 oz spiral slice', 1], [2, 'slice', '2 oz slices', 1], [2, 'piece', '1 oz pieces', 1], [2, 'slice', '0.5 cup slices', 1],
+    [2, 'piece', '1 cup pieces', 1], [2, 'piece', '1 cup, small pieces', 1], [2, 'slice', '1 cup pieces or slices', 1], [2, 'slice', '1 cup (1/8" slices)', 1],
+    [2, 'slice', '1 serving 2 slices', 1], [2, 'slice', '1 serving (1 slice)', 1], [2, 'piece', '1 oz crunchy (about 21 pieces)', 1],
+    [2, 'slice', '0.25 PIZZA (SLICE)', 1], [2, 'piece', '1 bag pieces', 1], [16, 'oz', '8 fl oz', 1], [2, 'g', '0.5 cup g', 1],
+    // Never less than the least amount the box takes.
+    [0.01, 'slice', '10 slices', 0.01],
   ])('%p %s of a food whose serving is "%s": %p', (quantity, unit, words, servings) => {
     expect(typedServings(quantity, unit, words)).toBe(servings);
   });
