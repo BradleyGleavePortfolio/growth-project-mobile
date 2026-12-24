@@ -241,7 +241,8 @@ describe('once for each press', () => {
     await press(page);
     expect(hand.went.map((to) => to.animated)).toEqual([true]);
     roll(0);
-    await act(async () => { listen.mock.calls.filter(([name]) => name === 'reduceMotionChanged').forEach(([, hear]) => (hear as (on: boolean) => void)(true)); });
+    const heard = listen.mock.calls as unknown as [string, (on: boolean) => void][];
+    await act(async () => { heard.forEach(([name, tell]) => { if (name === 'reduceMotionChanged') tell(true); }); });
     await frame();
     expect([hand.went.length, speak.mock.calls.length]).toEqual([1, 1]);
     await hand.view.unmount();
