@@ -9,6 +9,7 @@ import { clock, dayAt, dayName, dated, holds, ofToday, sameDay, spoken, todayWor
 import { DOT } from './requestWords';
 
 const MIN = 60_000;
+const HOUR = 60 * MIN;
 const DAY = 1440;
 /** What the page knows of a stretch; `held` lies in the hours and has no word. Any other kind draws nothing. */
 const KINDS: Record<string, 'open' | 'break' | 'off' | 'outside' | 'held' | undefined> = {
@@ -38,10 +39,13 @@ export interface DayFacts {
 const long = (minutes: number) => [Math.floor(minutes / 60) && `${Math.floor(minutes / 60)}\u00A0h`, minutes % 60 && `${minutes % 60}\u00A0min`].filter(Boolean).join('\u00A0');
 export const dayTitle = (day: Date) => `${dayName(day)}, ${dated(day)}`;
 
-type Answer = Pick<CoachCalendar, 'timezone'> & { sessions: readonly CoachingSession[] } & Partial<Pick<CoachCalendar, 'stretches' | 'full_days'>>;
+type Answer = Pick<CoachCalendar, 'timezone'> & { sessions: readonly CoachingSession[] } & Partial<Pick<CoachCalendar, 'from' | 'to' | 'stretches' | 'full_days'>>;
 
-/** Time off of 23 hours or more over this day's noon (the shortest day has 23). A session inside it cut it in two: it counts through. */
-function dayOff({ stretches = [], sessions }: Answer, noon: Date) {
+/**
+ * Time off that takes the coach's own day at this noon, but for an hour at either end; past the week's answer it goes on.
+ * The server joins time off that touches, so it may run on into a day it does not take. A session inside it counts through.
+ */
+function dayOff({ from: begins = '', to: ends = '', timezone, stretches = [], sessions }: Answer, noon: Date) {
   const busy = sessions.map((s) => [+new Date(s.start_at), +new Date(s.end_at)] as const).sort((a, b) => a[0] - b[0]);
   const runs: { from: number; to: number; note: string | null }[] = [];
   for (const s of stretches.filter((one) => KINDS[one.kind] === 'off')) {
@@ -50,7 +54,9 @@ function dayOff({ stretches = [], sessions }: Answer, noon: Date) {
     if (last && last.note === note && busy.reduce((at, [a, b]) => (a <= at && b > at ? b : at), last.to) >= from) last.to = to;
     else runs.push({ from, to, note });
   }
-  return runs.find((r) => r.from <= +noon && r.to > +noon && r.to - r.from >= 23 * 60 * MIN) ?? null;
+  const date = (t: number) => calendarDateInZone(new Date(t), timezone);
+  return runs.find((r) => r.from <= +noon && r.to > +noon && (r.from <= +new Date(begins) || date(r.from - HOUR) < date(+noon))
+    && (r.to >= +new Date(ends) || date(r.to + HOUR) > date(+noon))) ?? null;
 }
 
 /** All of one day out of the week's answer. `rows` are its sessions as the page places them; `out` was cancelled or has gone, and is not counted. */
@@ -66,7 +72,9 @@ export function dayOf(answer: Answer, rows: Placed[], day: Date, now: Date, out:
     return { p, from, to: Math.min(DAY, from + Math.max(0, Math.min(+p.end, +next) - Math.max(+p.start, +day)) / MIN) };
   });
   const noon = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12);
-  const off = dayOff(answer, noon);
+  // A day with anything open, a break or a time that is held is not off, whatever else lies in it.
+  const works = (answer.stretches ?? []).some((s) => ['open', 'break', 'held'].includes(KINDS[s.kind] ?? '') && new Date(s.start_at) < next && new Date(s.end_at) > day);
+  const off = works ? null : dayOff(answer, noon);
   const at = new Date(Math.floor(+now / MIN) * MIN);
   const all = (answer.stretches ?? []).flatMap((s) => {
     const [kind, start, end] = [KINDS[s.kind], new Date(s.start_at), new Date(s.end_at)];
@@ -77,7 +85,9 @@ export function dayOf(answer: Answer, rows: Placed[], day: Date, now: Date, out:
   // What is outside the hours never makes the grid longer; long time off only where the day has nothing else.
   const counted = [...blocks, ...all.filter((s) => s.kind !== 'outside' && (s.kind !== 'off' || s.whole < 8 * 60))];
   const things = counted.length ? counted : all.filter((s) => s.kind === 'off');
-  const first = Math.floor(Math.min(...things.map((t) => t.from)) / 60) * 60;
+  const start = Math.min(...things.map((t) => t.from));
+  // Of a morning off that lasts until then the last half hour or more is seen: enough for its words.
+  const first = Math.floor((all.some((s) => s.kind === 'off' && s.to === start) ? Math.max(0, start - 30) : start) / 60) * 60;
   const hours: DayFacts['hours'] = things.length && (blocks.length || !over) ? [first, Math.max(first + 60, Math.ceil(Math.max(...things.map((t) => t.to)) / 60) * 60)] : null;
   const pieces = all.filter((s) => s.end > at && s.kind !== 'held').map((s) => (s.kind === 'open' && s.start < at ? { ...s, start: at, from: minute(at) } : s));
   const full = !over && (answer.full_days ?? []).some((f) => f.date === calendarDateInZone(noon, answer.timezone));
@@ -195,9 +205,10 @@ export function layDay(d: DayFacts, room: number, fontScale: number): DayLaid {
   });
   const hours = Array.from({ length: (last - first) / 60 + 1 }, (_, i) => {
     const at = y(first + i * 60);
-    const f = fields.find((one) => one.p.kind === 'open' && at > one.top && at < one.top + one.height);
-    const through = f && at < f.top + (f.words.length > 1 && f.under ? 48 : f.words.length ? LINE : 0) * k;
-    return { y: at, word: now !== null && Math.abs(at - now) < 15 * c ? null : hourWord(first + i * 60), line: through ? null : f ? 'soft' as const : 'plain' as const };
+    const f = fields.find((one) => at > one.top && at < one.top + one.height);
+    const above = f ? at - f.top - f.pad : 0; // how far under the upper edge of its words
+    const through = f?.words.length && above > -5 * k && above < (f.words.length > 1 && f.under ? 43 : 20 * f.lines + 5) * k;
+    return { y: at, word: now !== null && Math.abs(at - now) < 15 * c ? null : hourWord(first + i * 60), line: through ? null : f?.p.kind === 'open' ? 'soft' as const : 'plain' as const };
   });
   return { k, c, col, y, hours, fields, blocks, height: Math.max(y(last) + 12, ...blocks.map((b) => y(b.from + b.press))) };
 }
@@ -226,8 +237,8 @@ export function fitWords(w: BlockWords, room: number, tall: number, k: number, s
   const beside = side ? 0 : action || (two || !w.right ? 0 : wide(w.right, 13 * k) * 1.01);
   const fits = (title: string, more: number) => wide(title, 15 * k) + (more && more + 8) <= inner;
   const right = beside > 0 && fits(w.short, beside);
-  // Beside another one: the name and the start ("Kim, 10:30"). A request on one line: "Nina asks".
-  const [whole, short] = side ? [`${w.name}${DOT}${w.start.slice(0, -3)}`, w.name] : [two || w.short === w.name ? w.title : w.short, w.short];
+  // Beside another one: the name and the start ("Kim, 10:30"). A request on one line: "Nina asks", or the name alone.
+  const [whole, short] = side ? [`${w.name}${DOT}${w.start.slice(0, -3)}`, w.name] : [two || w.short === w.name ? w.title : w.short, fits(w.short, 0) ? w.short : w.name];
   const parts = side ? w.line.filter((part) => part !== w.start) : w.line;
   const both = parts.join(DOT);
   const [line, lines] = !two || !both ? [null, 1] : wide(both, 13 * k) * 1.01 <= inner ? [both, 1] : [parts[0], linesOf(parts[0], 13.13 * k, inner)];
