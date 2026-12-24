@@ -471,7 +471,8 @@ describe('on the phone', () => {
       const signs = (way: string) => inside(card).filter((p) => new RegExp(`^${way} `).test(p.part.props.accessibilityLabel as string));
       const [minus, plus] = [signs('Decrease'), signs('Increase')];
       expect(minus.map((m, i) => Math.round(plus[i].x - wide(m)))).toEqual(Array(4).fill(width / fontScale >= 360 ? 94 : 76));
-      expect([new Set(minus.map((m) => Math.round(m.x))).size, new Set(plus.map((p) => Math.round(p.x))).size]).toEqual([1, 1]);
+      const apart = (signed: Placed[]) => Math.max(...signed.map((s) => s.x)) - Math.min(...signed.map((s) => s.x));
+      expect([apart(minus) < 1, apart(plus) < 1]).toEqual([true, true]); // under each other; the tool rounds to a third of a point
       expect(minus.concat(plus).filter((b) => b.x < card.x || wide(b) > wide(card))).toEqual([]);
       const labels = ['Sets', 'Seconds', 'Load in lb', 'Rest'].map((w) => inside(card).find((p) => p.part.type === 'Text' && said(p.part) === w)!);
       expect(labels.map((l) => Math.round(l.height / (26 * fontScale)))).toEqual([1, 1, 1, 1]);

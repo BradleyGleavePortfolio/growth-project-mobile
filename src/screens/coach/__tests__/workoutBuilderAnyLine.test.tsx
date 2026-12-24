@@ -990,7 +990,7 @@ const CONTROLS: [string, (p: Page) => any, string?, number?, boolean?][] = [
   ['the name', box('Plan name'), 'Late'], ['the duration', box('Estimated duration in minutes'), '20'], ['another type', button('Cardio')],
   ['a row', (p) => p.v.getByTestId('row-1-header')],
   ['the sets box', part('Sets'), '9', 0], ['the reps box', part('Reps'), '9', 0], ['the load box', part('Load in pounds'), '9', 0], ['the note', (p) => p.v.getByTestId('row-0-note'), 'late', 0],
-  ['the rest box', part('Rest in seconds'), '9', 0, true], ['the words of the rest', (p) => within(p.v.getByTestId('row-0-steppers')).getByRole('button', { name: /^Rest, / }), undefined, 0],
+  ['the words of the rest', (p) => within(p.v.getByTestId('row-0-steppers')).getByRole('button', { name: /^Rest, / }), undefined, 0], ['the rest box', part('Rest in seconds'), '9', 0, true],
   ['plus', part('Increase sets'), undefined, 0], ['minus', part('Decrease rest'), undefined, 0], ['Seconds', (p) => p.v.getByTestId('row-0-count-seconds'), undefined, 0],
   ['up', part('Move up'), undefined, 1], ['down', part('Move down'), undefined, 0], ['the bin', part('Remove exercise'), undefined, 0], ['swap', part('Swap exercise'), undefined, 0],
   ['the search box', box('Search exercise catalog'), 'late'], ['a found exercise', button(/Found exercise/)],
@@ -1060,7 +1060,7 @@ describe('from the tap on Save changes or Create plan to the answer, nothing on 
     expect(isOff(p.v.getByTestId('row-0-note'))).toBe(true);
     await untilTold();
     expect([mockEnv.told, shown(p)]).toEqual([['Could not save workout'], before]);
-    for (const [name, find, , row] of controlsOf(kind)) { await at(p, row); expect([name, isOff(find(p))]).toEqual([name, false]); }
+    for (const [name, find, , row, typed] of controlsOf(kind)) { await at(p, row, typed); expect([name, isOff(find(p))]).toEqual([name, false]); }
     mockEnv.told = [];
     await p.write('three', 0); await saveAndClose(p); await pass(20_000);
     expect([mockEnv.told, atRest(kind)]).toEqual([['Plan saved'], ['bench|3x10|60|three', 'plank|3x10|60|']]);
@@ -1758,7 +1758,7 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     expect(labels(p).map((l) => l[0])).toEqual(['A', 'A', 'B', 'C', 'D']);
   });
   it('an arrow says the new place of an exercise inside its superset, and none where the whole superset moves', async () => {
-    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
     const places = () => say.mock.calls.flat().filter((words) => /^Exercise /.test(words));
     const p = await full();
     await p.press('Move up', 3); expect(places()).toEqual(['Exercise 3 of 5']);

@@ -134,7 +134,7 @@ export interface ExercisePageLookProps {
   onChange: (part: RowChange) => void; // a load of 0 is none
   onNote: (text: string) => void;
   onMove: (way: Way) => void;
-  onSwap: (exerciseId: string) => void;
+  onSwap: (exerciseId: string) => void; // the look closes the page by itself after it: the owner does not
   onRemove: () => void;
   onClose: () => void;
 }
@@ -152,7 +152,7 @@ function useToldOnIphone(words: string, tell: boolean) {
 export function ExercisePageLook({ id, title, under, call, letter, name, row, rounds, note, clientFirst, mark, can, place, remove, drawn, onChange, onNote, onMove, onSwap, onRemove, onClose }: ExercisePageLookProps) {
   const { semanticColors: sc } = useTheme();
   const windowTop = useWindowInsets().top;
-  const { fontScale } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const entrance = useEntrance();
   const italic = useCoachItalic();
   const [finding, setFinding] = useState(false);
@@ -169,7 +169,8 @@ export function ExercisePageLook({ id, title, under, call, letter, name, row, ro
   const [ink, muted, forest] = [{ color: sc.textPrimary }, { color: sc.textMuted }, { color: sc.accentText }];
   const [off, dim] = [drawn?.buttonsOff, drawn?.dim ?? false];
   const part = (words: string) => (drawn ? `row-${drawn.i}-${words}` : undefined);
-  const fields = drawn ? { big: true, editable: !drawn.boxesOff, held: drawn.held } : { closer: true };
+  // The number has the drawing's 94 points where every label still stands beside its buttons: not at 320 wide, nor with larger text.
+  const fields = drawn ? { big: width >= 360 * fontScale ? 94 : 76, editable: !drawn.boxesOff, held: drawn.held } : { closer: true };
   const timed = row.unit === 'seconds';
   const sees = `${clientFirst || 'Your client'} sees`;
   const superset = rounds === null ? null : `Superset · ${rounds} ${rounds === 1 ? 'round' : 'rounds'}`;
@@ -247,7 +248,7 @@ export function ExercisePageLook({ id, title, under, call, letter, name, row, ro
               {(['reps', 'seconds'] as const).map((unit, i) => (
                 <HapticPressable key={unit} testID={part(`count-${unit}`)} accessibilityRole="button" accessibilityState={{ selected: row.unit === unit }} disabled={off} onPress={() => onChange({ unit })}
                   style={[s.segment, i === 0 ? s.segmentFirst : s.segmentLast, row.unit === unit && { backgroundColor: sc.accent }]}>
-                  <Text style={[typography.bodyMd, s.strong, { color: row.unit === unit ? sc.textOnAccent : sc.textPrimary }]}>{i === 0 ? 'Reps' : 'Seconds'}</Text>
+                  <Text style={[typography.bodyMd, s.strong, { color: row.unit === unit ? sc.textOnAccent : drawn ? sc.accentText : sc.textPrimary }]}>{i === 0 ? 'Reps' : 'Seconds'}</Text>
                 </HapticPressable>
               ))}
             </View>
