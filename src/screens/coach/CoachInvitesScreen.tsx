@@ -136,7 +136,7 @@ export default function CoachInvitesScreen({
 }) {
   const { colors, semanticColors: sc } = useTheme();
   const insets = useScreenInsets();
-  const { state: share } = useShareStop(navigation);
+  const { state: share, ask } = useShareStop(navigation);
   const waits = share === 'checking';
 
   const [invites, setInvites] = useState<Invite[]>([]);
@@ -177,9 +177,9 @@ export default function CoachInvitesScreen({
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await load();
+    await Promise.all([load(), ask()]);
     setRefreshing(false);
-  }, [load]);
+  }, [load, ask]);
 
   const filtered = useMemo(() => {
     if (filter === 'all') return invites;
