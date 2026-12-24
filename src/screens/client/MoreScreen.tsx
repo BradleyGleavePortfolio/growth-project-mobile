@@ -17,6 +17,7 @@ import { spacing as Spacing, typography, SemanticTokens, radius as Radius } from
 import { useTheme } from '../../theme/ThemeProvider';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { featureFlags } from '../../config/featureFlags';
+import { RECIPES_READY } from '../../config/recipesAvailability';
 import { isAndroidHealthConnectEnabled } from '../../config/healthConnect';
 // FACE+VOICE contract (D-012): the Roman entry row is a Roman-branded surface,
 // so it carries Roman's actual face rather than a disembodied sparkles glyph.
@@ -277,7 +278,8 @@ export const WEARABLE_MORE_ITEMS: MoreItem[] = [
   {
     icon: 'watch-outline',
     label: 'Connected devices',
-    description: 'Apple Health, Health Connect and wearables',
+    // STORE-ROWS-M (Apple 2.3.10): each phone names its own health store alone; no cloud wearable connects in v1.
+    get description() { return Platform.OS === 'android' ? 'Health Connect' : 'Apple Health'; },
     section: 'Health and devices',
     target: { type: 'stack', screen: 'Connections' },
     a11yHint: 'Opens your connected devices',
@@ -285,8 +287,12 @@ export const WEARABLE_MORE_ITEMS: MoreItem[] = [
   },
 ];
 
-/** LEARN-A: Learn is a row only with learnHub on (More and You); off, the build has no Learn page. */
-export const moreItems = (): MoreItem[] => (featureFlags.learnHub ? MORE_ITEMS : MORE_ITEMS.filter((i) => i.target.screen !== 'Learn'));
+/**
+ * LEARN-A: Learn is a row only with learnHub on (More and You); off, the build has no Learn page.
+ * STORE-ROWS-M: Recipes and Prep guide are rows only when a recipe can be written (RECIPES_READY).
+ */
+export const moreItems = (): MoreItem[] => MORE_ITEMS.filter(({ target: { screen } }) =>
+  (featureFlags.learnHub || screen !== 'Learn') && (RECIPES_READY || (screen !== 'Recipes' && screen !== 'PrepGuide')));
 
 export default function MoreScreen() {
   const { semanticColors: colors } = useTheme();

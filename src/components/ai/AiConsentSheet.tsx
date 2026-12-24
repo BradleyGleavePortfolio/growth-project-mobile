@@ -73,6 +73,7 @@ import { readUserCacheSync } from '../../lib/userCache';
 import { useCrisisAlertNow } from '../../hooks/useFeatureFlags';
 import { openPrivacyPolicyPage } from '../../lib/legalLinks';
 import { diagnosticReference, shortReference } from '../../utils/correlation';
+import { storeName } from '../../utils/storeName';
 import { captureError } from '../../services/sentry';
 import RomanAvatar from '../roman/RomanAvatar';
 import { useTheme, type ThemeColors } from '../../theme/ThemeProvider';
@@ -146,8 +147,9 @@ export const AI_CONSENT_SHEET_COPY = {
   alreadyOn: 'AI help is already on for your account. Try your request again.',
   unavailable:
     'This choice cannot be changed right now, so nothing has changed. Try again in a few minutes, or contact support if it keeps happening.',
-  updateApp:
-    'The wording for this choice has changed since this version of the app. Update the app from the App Store or Google Play, then allow AI help.',
+  get updateApp() {
+    return `The wording for this choice has changed since this version of the app. Update the app from ${storeName()}, then allow AI help.`;
+  },
   loadFailed: 'This choice did not load, so nothing has changed. Check your connection and try again.',
   saveFailed:
     'Your choice was not saved, so AI help is still off. Try again, or contact support and share the reference below.',
