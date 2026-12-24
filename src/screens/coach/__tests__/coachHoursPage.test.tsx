@@ -378,6 +378,24 @@ describe('to an editor and back', () => {
     expect(road.rules()![2]).toBe('Break after each session: 20 min. Edit');
   });
 
+  it('a rule saved slowly: a read of the way back that the server took before the save never puts the old value over the saved one', async () => {
+    const road = await open();
+    await road.press(RULES[2]);
+    await fireEvent.changeText(road.view.getByTestId('booking-options-buffer-after'), '20');
+    let [saved, old]: ((options: BookingOptionsView) => void)[] = [];
+    api.updateMyBookingOptions.mockImplementation(() => new Promise((done) => { saved = done; }));
+    await fireEvent.press(road.view.getByTestId('booking-options-save'));
+    read('options').mockImplementation(() => new Promise((done) => { old = done; }));
+    await road.back();
+    expect([road.rules()![2], sent().options]).toEqual([RULES[2], 2]);
+    await act(async () => saved({ ...OPTIONS, buffer_after_minutes: 20 }));
+    await settle();
+    expect(road.rules()![2]).toBe('Break after each session: 20 min. Edit');
+    await act(async () => old(OPTIONS)); // the read was answered after the save, from before it
+    await settle();
+    expect([road.rules()![2], sent().options]).toEqual(['Break after each session: 20 min. Edit', 2]);
+  });
+
   it('Add time off for this Friday, a full day, Back: Friday stands as an outline, its line under the chart, and the note under both', async () => {
     read('options').mockResolvedValue({ ...OPTIONS, cancel_notice_hours: 24 });
     const road = await open();
