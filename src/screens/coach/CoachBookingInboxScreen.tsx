@@ -23,7 +23,7 @@
  * (403), gets the lists below, BookingInbox, as they were.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   ScrollView,
   Alert,
@@ -105,6 +105,26 @@ function useRowOverKeyboard() {
 }
 type RowOverKeyboard = ReturnType<typeof useRowOverKeyboard>;
 
+/** The answers to sessions that are on their way: one at a time for each. The page hears them, so each is told, also when the row that sent it has gone. */
+function useAnswers(onSend?: () => void) {
+  const ids = useRef(new Set<string>());
+  const here = useRef(true);
+  const [, draw] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  return {
+    onTheWay: (id: string) => ids.current.has(id),
+    send: (id: string, call: () => Promise<unknown>, taken: OutcomeNotice, refusal: (err: unknown) => string, tell: (n: OutcomeNotice) => void) => {
+      if (ids.current.has(id)) return;
+      ids.current.add(id);
+      draw();
+      onSend?.();
+      void call().then(() => taken, (err: unknown): OutcomeNotice => ({ tone: 'error', text: refusal(err) }))
+        .then((n) => { ids.current.delete(id); if (here.current) { draw(); tell(n); } });
+    },
+  };
+}
+type Answers = ReturnType<typeof useAnswers>;
+
 /** The page around every state: one scroll, the forest top first in it, forest above it on a pull down. */
 function CalendarPage({ keyboard, top, onPull, children }: { keyboard: RowOverKeyboard; top?: React.ReactNode; onPull?: () => Promise<unknown>; children: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
@@ -162,38 +182,27 @@ function SessionCard({ session, line, when, testID, children }: { session: Coach
  * on the screen, because the card leaves the list once the outcome saves.
  * `lead` given: only Mark done, as a word beside the line of its row, after `lead` (COACH-WEEK-M).
  */
-function SessionOutcomeActions({ session, onNotice, lead, onSend }: { session: CoachingSession; onNotice: (n: OutcomeNotice) => void; lead?: string; onSend?: () => void }) {
+function SessionOutcomeActions({ session, answers, onNotice, lead }: { session: CoachingSession; answers: Answers; onNotice: (n: OutcomeNotice) => void; lead?: string }) {
   const word = lead !== undefined;
   const { semanticColors: sc } = useTheme();
   const complete = useCompleteSession();
   const noShow = useMarkNoShow();
-  const inFlight = useRef(false);
-  const busy = complete.isPending || noShow.isPending;
+  const busy = answers.onTheWay(session.id);
   const who = session.client_name ?? 'your client';
 
   const onComplete = () => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    onSend?.();
-    if (word) void HapticService.mediumImpact();
-    complete.mutate({ id: session.id }, {
-      onSuccess: () => onNotice({ tone: 'ok', status: 'completed', text: `Marked done. ${session.title} shows as completed in Calendar for ${who}.` }),
-      onError: (err) => onNotice({ tone: 'error', text: calendarErrorMessage(err, 'mark the session done', 'coach', 'complete') }),
-      onSettled: () => { inFlight.current = false; },
-    });
+    if (word && !answers.onTheWay(session.id)) void HapticService.mediumImpact();
+    answers.send(session.id, () => complete.mutateAsync({ id: session.id }),
+      { tone: 'ok', status: 'completed', text: `Marked done. ${session.title} shows as completed in Calendar for ${who}.` },
+      (err) => calendarErrorMessage(err, 'mark the session done', 'coach', 'complete'), onNotice);
   };
   const onMissed = () => {
     Alert.alert('Mark this session missed?', `Use this when ${who} did not join. Their Calendar will show the session as missed.`, [
       { text: 'Keep it', style: 'cancel' },
       { text: 'Mark missed', style: 'destructive', onPress: () => {
-        if (inFlight.current) return;
-        inFlight.current = true;
-        onSend?.();
-        noShow.mutate({ id: session.id, input: { expected_start_at: session.start_at } }, {
-          onSuccess: () => onNotice({ tone: 'ok', status: 'no_show', text: `Marked missed. ${session.title} shows as missed in Calendar for ${who}.` }),
-          onError: (err) => onNotice({ tone: 'error', text: calendarErrorMessage(err, 'mark the session missed', 'coach', 'no_show') }),
-          onSettled: () => { inFlight.current = false; },
-        });
+        answers.send(session.id, () => noShow.mutateAsync({ id: session.id, input: { expected_start_at: session.start_at } }),
+          { tone: 'ok', status: 'no_show', text: `Marked missed. ${session.title} shows as missed in Calendar for ${who}.` },
+          (err) => calendarErrorMessage(err, 'mark the session missed', 'coach', 'no_show'), onNotice);
       } },
     ]);
   };
@@ -220,7 +229,9 @@ function initialLinkText(raw: string | null | undefined): string {
   return link.kind === 'phone' ? link.display : link.url;
 }
 
-function CoachSessionActions({ session, keyboard, onCancelled }: { session: CoachingSession; keyboard: RowOverKeyboard; onCancelled?: () => void }) {
+/** `onAnswer`: the page hears the answer to Cancel session and keeps it, `refused` is what it kept; without it the row says it itself. */
+function CoachSessionActions({ session, keyboard, answers, onAnswer, refused, inView = true }: { session: CoachingSession; keyboard: RowOverKeyboard; answers: Answers;
+  onAnswer?: (n: OutcomeNotice) => void; refused?: string; inView?: boolean }) {
   const { semanticColors: sc } = useTheme();
   const all = useRef<View>(null);
   const row = useRef<View>(null);
@@ -229,9 +240,10 @@ function CoachSessionActions({ session, keyboard, onCancelled }: { session: Coac
   const [link, setLink] = useState(keyboard.drafts.current[session.id] ?? initialLinkText(session.video_url));
   const [message, setMessage] = useState<string | null>(null);
   const inFlight = useRef(false);
-  const busy = attach.isPending || cancel.isPending;
+  const busy = attach.isPending || answers.onTheWay(session.id);
   const inUse = useRef(false); // a box that goes away while it is in use says nothing of it
   useEffect(() => () => { if (inUse.current) keyboard.inUse.current = null; }, [keyboard.inUse]);
+  useEffect(() => { if (!inView) setMessage(null); }, [inView]);
 
   const save = () => {
     if (inFlight.current) return;
@@ -260,12 +272,10 @@ function CoachSessionActions({ session, keyboard, onCancelled }: { session: Coac
       { text: 'Keep it', style: 'cancel' },
       { text: 'Cancel session', style: 'destructive', onPress: () => {
         if (inFlight.current) return;
-        inFlight.current = true;
-        cancel.mutate({ id: session.id, input: { expected_start_at: session.start_at } }, {
-          onSuccess: () => { setMessage('Session cancelled in TGP.'); onCancelled?.(); },
-          onError: (err) => setMessage(calendarErrorMessage(err, 'cancel the session', 'coach', 'cancel')),
-          onSettled: () => { inFlight.current = false; },
-        });
+        answers.send(session.id, () => cancel.mutateAsync({ id: session.id, input: { expected_start_at: session.start_at } }),
+          { tone: 'ok', status: 'canceled', text: 'Session cancelled in TGP.' },
+          (err) => calendarErrorMessage(err, 'cancel the session', 'coach', 'cancel'),
+          (n) => { setMessage(onAnswer ? null : n.text); onAnswer?.(n); });
       } },
     ]);
   };
@@ -284,12 +294,13 @@ function CoachSessionActions({ session, keyboard, onCancelled }: { session: Coac
         <PrimaryButton label="Save call link" accessibilityLabel={`Save call link for ${session.title}`} disabled={busy} onPress={save} testID={`coach-save-link-${session.id}`} />
       </View>
       <OutlineButton label="Cancel session" accessibilityLabel={`Cancel ${session.title}`} disabled={busy} onPress={onCancel} testID={`coach-cancel-session-${session.id}`} />
-      {message ? (
-        <Text accessibilityLiveRegion="polite" style={[typography.bodySmall, cardStyles.grey]} onLayout={() => {
+      {message ?? refused ? (
+        // What the page heard, it has read aloud.
+        <Text accessibilityLiveRegion={message ? 'polite' : 'none'} style={[typography.bodySmall, cardStyles.grey]} onLayout={() => {
           if (!keyboard.inUse.current) return;
           keyboard.inUse.current = all.current;
           keyboard.bring();
-        }}>{message}</Text>
+        }}>{message ?? refused}</Text>
       ) : null}
     </View>
   );
@@ -304,13 +315,14 @@ export default function CoachBookingInboxScreen({ navigation }: { navigation?: C
 /** The coach's week with this page's own parts in it. */
 function CoachWeek({ week, navigation }: { week: ShownWeek; navigation?: CalendarNavigation }) {
   const keyboard = useRowOverKeyboard();
+  const answers = useAnswers(() => { keyboard.dragged.current = false; });
   return (
     <WeekPage
-      week={week} navigation={navigation} toTop={keyboard.toTop}
+      week={week} navigation={navigation} toTop={keyboard.toTop} onTheWay={answers.onTheWay}
       show={(block, answer) => { if (!Keyboard.metrics() && !(answer && keyboard.dragged.current)) keyboard.show(block, true); }} // with the keyboard up the box in use goes first (bring)
       page={(top, onPull, body) => <CalendarPage keyboard={keyboard} top={top} onPull={onPull}>{body}</CalendarPage>}
-      linkActions={(s, onCancelled) => <CoachSessionActions key={s.id} session={s} keyboard={keyboard} onCancelled={onCancelled} />}
-      outcomeActions={(s, onNotice, lead) => <SessionOutcomeActions session={s} onNotice={onNotice} lead={lead} onSend={() => { keyboard.dragged.current = false; }} />}
+      linkActions={(s, onAnswer, refused) => <CoachSessionActions key={s.id} session={s} keyboard={keyboard} answers={answers} onAnswer={onAnswer} refused={refused} inView={week.inView} />}
+      outcomeActions={(s, onNotice, lead) => <SessionOutcomeActions session={s} answers={answers} onNotice={onNotice} lead={lead} />}
       endedCard={(s, children) => ( // day and start on one line, how long it was under it
         <SessionCard session={s} when={whenLine(s.start_at, Date.now())} line={`${Math.round((+new Date(s.end_at) - +new Date(s.start_at)) / 60_000)} min${DOT}${endedLine(s)}`} testID={`coach-ended-${s.id}`}>{children}</SessionCard>
       )}
@@ -354,6 +366,7 @@ function BookingInbox({ navigation }: { navigation?: CalendarNavigation }) {
     return () => stop.forEach((off) => off?.());
   }, [navigation, refetch]);
   const [outcome, setOutcome] = useState<OutcomeNotice | null>(null);
+  const answers = useAnswers();
   // Server-filtered pages; the status check stays as a guard for an older
   // backend that ignores the filter.
   const confirmed = useMemo<CoachingSession[]>(
@@ -425,7 +438,7 @@ function BookingInbox({ navigation }: { navigation?: CalendarNavigation }) {
       ) : (
         confirmed.map((s) => (
           <SessionCard key={s.id} session={s} line={agendaLine(s)} testID={`coach-agenda-${s.id}`}>
-            <CoachSessionActions session={s} keyboard={keyboard} />
+            <CoachSessionActions session={s} keyboard={keyboard} answers={answers} />
           </SessionCard>
         ))
       )}
@@ -459,7 +472,7 @@ function BookingInbox({ navigation }: { navigation?: CalendarNavigation }) {
       ) : (
         ended.map((s) => (
           <SessionCard key={s.id} session={s} line={endedLine(s)} testID={`coach-ended-${s.id}`}>
-            <SessionOutcomeActions session={s} onNotice={setOutcome} />
+            <SessionOutcomeActions session={s} answers={answers} onNotice={setOutcome} />
           </SessionCard>
         ))
       )}
