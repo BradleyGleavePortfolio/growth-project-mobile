@@ -2,11 +2,7 @@ import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import CoachAiSection from '../../../components/coach/CoachAiSection';
-import {
-  extractClientAllergies,
-  extractClientDietaryRestrictions,
-  type LooseProfileRecord,
-} from '../../../utils/coach/clientSafetyContext';
+import { foodLimitsOf, limitsInFile } from '../../../utils/coach/foodLimits';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
 import type { ClientProfile } from '../../../types';
 import type { ClientDetailStyles } from './styles';
@@ -14,9 +10,27 @@ import { MacroCard } from './MacroCard';
 import { ProfileRow } from './ProfileRow';
 import { ConsultationSummaryCard } from './ConsultationSummaryCard';
 import { useCurrentMacrosForClient } from '../../../hooks/useMacros';
+import { buildProfileRows, type ProfileValues } from '../../client/profileDisplay';
+import { screenById } from '../../../lib/consultation/definitions';
 import { useCoachTeamStatus } from '../../../hooks/useCoachRoleType';
 import { useHeadCoachHandlesMoney } from '../../../lib/money/headCoachRole';
 import { resolveCoachTargets } from '../../../utils/coach/foodReview';
+
+/**
+ * The rows of "Profile", from the client's row as the server stores it (its prisma/schema.prisma, UserProfile), in the
+ * words the client reads on Profile and, for fitness, at sign-up. The server fills goal, activity and fitness in before
+ * anyone is asked: they are the client's own only once sign-up is finished. Weights are pounds, as on every coach page.
+ */
+function profileFacts(row: ProfileValues | null): [string, string | undefined][] {
+  const rows = buildProfileRows(null, row);
+  const says = (label: string) => rows.find((r) => r.label === label && !r.missing)?.value;
+  const own = (value: string | undefined) => (row?.onboardingCompleted === true ? value : undefined);
+  const fitness = screenById('T1')?.options?.find((o) => o.value === (row as { workout_experience?: string } | null)?.workout_experience)?.label;
+  return [
+    ['Goal', own(says('Goal'))], ['Activity', own(says('Activity level'))], ['Weight', says('Current weight')],
+    ['Target', says('Target weight')], ['Fitness', own(fitness)],
+  ];
+}
 
 export function SummaryTab({
   profile,
@@ -69,8 +83,6 @@ export function SummaryTab({
     : null;
   const calTarget = targets?.calories ?? 0;
   const calPct = calTarget > 0 ? Math.round((totals.calories / calTarget) * 100) : 0;
-  const allergies = extractClientAllergies(profile as unknown as LooseProfileRecord | null);
-  const restrictions = extractClientDietaryRestrictions(profile as unknown as LooseProfileRecord | null);
 
   return (
     <>
@@ -105,38 +117,14 @@ export function SummaryTab({
       {/* Profile Info */}
       <Text style={styles.sectionTitle}>Profile</Text>
       <View style={styles.profileGrid}>
-        <ProfileRow label="Goal" value={profile?.primaryGoal?.replace(/_/g, ' ') || '—'} />
-        <ProfileRow label="Activity" value={profile?.activityLevel?.replace(/_/g, ' ') || '—'} />
-        <ProfileRow label="Weight" value={profile?.currentWeight ? `${profile.currentWeight} lbs` : '—'} />
-        <ProfileRow label="Target" value={profile?.targetWeight ? `${profile.targetWeight} lbs` : '—'} />
-        <ProfileRow label="TDEE" value={profile?.tdee ? `${Math.round(profile.tdee)} kcal` : '—'} />
-        <ProfileRow label="Fitness" value={profile?.fitnessLevel || '—'} />
+        {profileFacts(profile as unknown as ProfileValues | null).map(([label, value]) => (
+          <ProfileRow key={label} label={label} value={value ?? '—'} />
+        ))}
       </View>
 
-      {/* B14: surface allergies + dietary restrictions so the coach can
-          eyeball safety constraints before assigning a meal plan. */}
-      <Text style={styles.sectionTitle}>Safety</Text>
+      {/* B14, FOOD-LIMITS-M: what the client cannot or will not eat, before the coach gives a meal plan. */}
       <View style={styles.profileGrid}>
-        <ProfileRow
-          label="Allergies"
-          value={
-            allergies === undefined
-              ? 'Not asked'
-              : allergies.length === 0
-              ? 'None reported'
-              : allergies.join(', ')
-          }
-        />
-        <ProfileRow
-          label="Restrictions"
-          value={
-            restrictions === undefined
-              ? 'Not asked'
-              : restrictions.length === 0
-              ? 'None'
-              : restrictions.join(', ')
-          }
-        />
+        <ProfileRow label="Food limits" value={limitsInFile(foodLimitsOf(profile))} />
       </View>
 
       {/* S-REACH: the client's consultation answers, one tap away. */}
