@@ -211,7 +211,7 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
       <OptionsBlock rows={optionRows(options, live, answered)} editing={editing} onEditing={setEditing} onChange={setOptions}
         onAdd={() => navigation.navigate('MealOptionsPicker', { mealId: meal?.id, mealName: name.trim(), chosen: options })} />
       {/* COACH-FIRST-DAY-M (owner #203-E221): no block about recipes until they can be made; a meal saved with one keeps it. */}
-      {RECIPES_READY || recipeId || meal?.recipe_id ? (
+      {RECIPES_READY || recipeId ? (
         <RecipeCard recipeId={recipeId} mine={recipes.mine} error={recipes.failed ? recipes.read.error : null}
           retry={() => void recipes.read.refetch()} retrying={recipes.read.isFetching} onRemove={() => setRecipeId(null)}
           onPick={() => navigation.navigate('MealRecipePicker', { mealId: meal?.id, mealName: name.trim(), recipeId })} />

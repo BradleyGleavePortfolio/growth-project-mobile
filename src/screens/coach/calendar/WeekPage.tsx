@@ -262,7 +262,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const numbers = numbersOf(inWeek);
   const range = weekRange(monday);
   const name = firstNameOrNull(user?.name, user?.email);
-  const ring: TopRing | null = first ? { segments: ['missed'], label: 'No sessions yet', small: hours ? 'Your first booking lands here' : 'No sessions yet' }
+  const ring: TopRing | null = first ? { segments: ['missed'], label: 'No sessions yet', small: hours !== false ? 'Your first booking lands here' : 'No sessions yet' }
     : numbers.all ? {
       segments: ringParts(numbers), label: ringLabel(numbers, isThis ? 'This week' : range), big: String(numbers.come || numbers.done),
       small: numbers.come ? 'to come' : 'done', event: `calendar ${+monday}`,

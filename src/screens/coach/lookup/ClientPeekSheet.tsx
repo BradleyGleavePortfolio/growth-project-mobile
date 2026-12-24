@@ -107,7 +107,7 @@ export default function ClientPeekSheet({ client, onClose, onOpen, onNudge, pair
   // C_peek's order, without Meal plan, which has no page yet (owner #203-E222).
   const chips: Array<[string, PeekTarget]> = [
     ['Food log', { screen: 'ClientDetail', tab: 'logs' }],
-    ['Workouts', { screen: 'ClientDetail', tab: 'workouts' }],
+    ['Workouts', { screen: 'ClientDetail', tab: 'workouts' }], ['Meal plan', { screen: 'ClientDetail' }],
     ...(payments ? [['Payments', { screen: 'ClientPayments' }] as [string, PeekTarget]] : []),
     ['Full profile', { screen: 'ClientDetail' }],
   ];

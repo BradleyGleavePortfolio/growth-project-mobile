@@ -25,7 +25,7 @@ function EntryRow({ band }: { band: boolean }): React.ReactElement {
   const navigation = useNavigation<CoachCommunityNav>();
   const { threads, off } = useCoachDms();
   const n = threads.data?.length;
-  const count = off || !threads.isSuccess || !n || n >= COACH_DM_LIMIT ? null : n === 1 ? '1 conversation' : `${n} conversations`;
+  const count = off || !threads.isSuccess || n === undefined || n >= COACH_DM_LIMIT ? null : n === 1 ? '1 conversation' : `${n} conversations`;
   return (
     <HapticPressable intent="light" onPress={() => navigation.navigate('CoachCommunityDmList')} accessibilityRole="button"
       accessibilityLabel={count ? `Direct messages, ${count}` : 'Direct messages'} testID="coach-dm-entry" style={band ? [styles.card, styles.band] : styles.card}>

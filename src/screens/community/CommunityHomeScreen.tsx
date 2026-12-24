@@ -88,7 +88,7 @@ export default function CommunityHomeScreen(): React.ReactElement {
   const me = useCommunityMe();
   const coachId = useCurrentUser()?.coach_id ?? null;
   const former = useFormerCoach(featureFlags.communityDm ? me.data : undefined, coachId);
-  const challenges = useCommunityChallenges(me.data?.workspace_id ?? null, focused);
+  const challenges = useCommunityChallenges(me.data?.workspace_id ?? null);
   const tabs: Tab[] = challenges.data?.pages.some((p) => p.challenges.length > 0) ? ['home', 'challenges'] : ['home'];
   const [chosen, setTab] = useState<Tab>('home');
   const tab = tabs.includes(chosen) ? chosen : 'home';

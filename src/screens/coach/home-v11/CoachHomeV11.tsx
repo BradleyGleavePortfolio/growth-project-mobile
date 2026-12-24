@@ -140,7 +140,7 @@ export default function CoachHomeV11(p: Props) {
       <View style={s.heroBlock} testID="home-hero-today">
         <View style={s.heroLine}>
           <Text style={s.heroValue}>{formatCount(o.active_today)}</Text><Text style={s.heroUnit}>of {rosterN}</Text>
-          <Text style={s.heroRight}>CHECKED IN TODAY</Text>
+          <Text style={s.heroRight}>ACTIVE TODAY</Text>
         </View>
         <View style={s.bar}><View style={[s.barFill, { width: `${share * 100}%` }]} /></View>
       </View>
