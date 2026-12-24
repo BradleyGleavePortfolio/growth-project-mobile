@@ -1,0 +1,16 @@
+src/screens/community/__tests__/communityPagesStyleC.test.tsx
+src/screens/community/__tests__/communityAnswersInSight.test.tsx
+src/screens/community/__tests__/communityEventsScreens.test.tsx
+src/screens/community/__tests__/communityScreens.test.tsx
+src/screens/community/__tests__/postReplyBoxInSight.test.tsx
+src/screens/community/__tests__/CommunityPostSendOnce.test.tsx
+src/screens/community/__tests__/CommunityDmSendOnce.test.tsx
+src/screens/community/__tests__/CommunityDmClosedBlockAllM.test.tsx
+src/screens/community/__tests__/COMMUNITYCM.back.test.tsx
+src/components/community/__tests__/LessonCard.test.tsx
+src/screens/community/__tests__/CommunityClassroomScreen.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/iosNonP2PSurfacesMatrix.test.tsx
+src/__tests__/quietLuxuryDoctrine.test.ts
