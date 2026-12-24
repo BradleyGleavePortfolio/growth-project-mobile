@@ -67,7 +67,7 @@ export default function StepperField(props: {
     </HapticPressable>
   );
   const words = show?.(value);
-  const number = [typography.h4, stepperStyles.value, (big || words || weight) && stepperStyles.wide, big ? [stepperStyles.big, { width: big }] : null];
+  const number = [typography.h4, stepperStyles.value, !!(big || words || weight) && stepperStyles.wide, !!big && { width: big, fontSize: 22, lineHeight: 28 }];
   const largest = big ? LARGEST_TEXT * (17 / 22) : LARGEST_TEXT;
   const text = draft ?? (weight && !value ? '' : String(value));
   // The text stays as typed ("187.") while the field is in use; its number is handed on with every letter.
@@ -136,5 +136,4 @@ const stepperStyles = StyleSheet.create({
   // "187.5" and "2:00" need more room than four digits: they take the gaps beside them, so the buttons of all lines stay in line.
   wide: { width: 60 + 2 * spacing.sm, marginHorizontal: -spacing.sm, paddingHorizontal: 0 },
   words: { minHeight: 44, justifyContent: 'center' },
-  big: { fontSize: 22, lineHeight: 28 },
 });

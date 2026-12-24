@@ -394,7 +394,7 @@ describe('the builder row: Count by Reps | Seconds', () => {
     expect(fill('row-1-count-seconds')).toBe(lightTokens.accent);
     expect(fill('row-1-count-reps')).toBeUndefined();
     expect(ink('row-1-count-seconds', 'Seconds')).toBe(lightTokens.textOnAccent);
-    expect(ink('row-1-count-reps', 'Reps')).toBe(lightTokens.textPrimary);
+    expect(ink('row-1-count-reps', 'Reps')).toBe(lightTokens.accentText);
     for (const id of ['row-1-count-reps', 'row-1-count-seconds']) {
       expect(StyleSheet.flatten(view.getByTestId(id).props.style).minHeight).toBeGreaterThanOrEqual(44);
     }

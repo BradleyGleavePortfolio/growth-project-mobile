@@ -275,11 +275,12 @@ it('what the search finds: white rows with the name, the muscle and a round plus
 
 // ─── On the phone ────────────────────────────────────────────────────────────
 
-/** What phoneScreen.ts does not know, as what it is on a phone: a left edge is room at the left, the italic is no wider than the upright, an auto margin moves a part sideways only. */
+/** What phoneScreen.ts does not know, as what it is on a phone: a left edge is room at the left, the italic is no wider than the upright, and the start is the left. */
 function known(part: Part): Part {
   const { marginStart, borderLeftWidth = 0, ...style } = flat(part);
   if (/_Italic$/.test(style.fontFamily ?? '')) style.fontFamily = style.fontFamily.replace('_Italic', '');
   if (marginStart !== undefined && marginStart !== 'auto') throw new Error('a margin with a width moves the parts beside it');
+  if (marginStart) style.marginLeft = 'auto';
   if (borderLeftWidth) style.paddingLeft = borderLeftWidth + (style.paddingLeft ?? style.paddingHorizontal ?? style.padding ?? 0);
   return { ...part, props: { ...part.props, style }, children: part.children?.map((c) => (typeof c === 'string' ? c : known(c))) ?? null };
 }
@@ -506,7 +507,9 @@ describe('on the phone', () => {
       const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear().mockImplementation(() => undefined);
       await fireEvent(scroll, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height: area.height } } });
       await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', up_); });
-      const by = (to.mock.calls[0]?.[0] as { y: number } | undefined)?.y ?? 0;
+      // The page behind listens too; on a phone the box is not on it.
+      const mine = to.mock.contexts.findIndex((c) => (c as unknown as ScrollView).props.testID === 'builder-exercise-page-scroll');
+      const by = (to.mock.calls[mine]?.[0] as { y: number } | undefined)?.y ?? 0;
       expect(end(at('builder-exercise-done'))).toBeLessThanOrEqual(height - keyboard);
       expect([Math.min(label.y, box.y) - by >= area.y - 0.5, Math.max(end(label), end(box)) - by <= end(area) + 0.5]).toEqual([true, true]);
     });
