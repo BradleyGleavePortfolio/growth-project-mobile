@@ -138,10 +138,30 @@ describe("ProgramHistoryScreen Remove scope (B-358-2)", () => {
     expect(message).toContain(
       "Every run of this program on their plan, including copies delivered by a package",
     );
-    // 2 + 5 not finished across both runs; started ones stay, so "up to".
-    expect(message).toContain("Up to 7 upcoming workouts are removed");
-    expect(message).toContain("10 finished workouts stay");
-    expect(message).toContain("any workout already started");
+    // 2 + 5 not finished across both runs. COACH-REMOVES-ANY-M: the old words were not true, a workout that is open leaves too.
+    expect(message).toContain(
+      "This takes away the 7 workouts Synthetic has not finished, any missed ones included. The 10 finished ones stay in the history. If Synthetic has one open right now, it leaves the plan too, and it still counts when Synthetic finishes it. This cannot be undone.",
+    );
+    expect(message).not.toMatch(/upcoming|already started|not yet started/);
+    expect(removes[0].props.accessibilityHint).toBe(
+      "Takes this program off Synthetic Person's plan",
+    );
+  });
+
+  it("nothing left to finish, and one workout of each", async () => {
+    const text = async (workouts: number, completed: number) => {
+      mockAssignees.mockReturnValue(
+        assigneesReturn([{ ...run1, workouts, completed }]),
+      );
+      const { alert } = await confirmRemove();
+      return String(alert.mock.calls.at(-1)![1]);
+    };
+    expect(await text(10, 10)).toBe(
+      "Every run of this program on their plan, including copies delivered by a package, is taken off. No unfinished workout is left to take away. The 10 finished ones stay in the history. This cannot be undone.",
+    );
+    expect(await text(2, 1)).toContain(
+      "This takes away the one workout Synthetic has not finished. The finished one stays in the history.",
+    );
   });
 
   it("with more clients still to load, no count is promised", async () => {
@@ -149,7 +169,10 @@ describe("ProgramHistoryScreen Remove scope (B-358-2)", () => {
     const { alert } = await confirmRemove();
     const message = String(alert.mock.calls[0][1]);
     expect(message).toContain("Every run of this program");
-    expect(message).not.toMatch(/\d+ upcoming/);
+    expect(message).toContain(
+      "This takes away every workout Synthetic has not finished, any missed ones included. Finished ones stay in the history.",
+    );
+    expect(message.replace("2 runs", "")).not.toMatch(/\d/);
   });
 
   it("after removal the server's own totals are shown", async () => {
@@ -161,8 +184,20 @@ describe("ProgramHistoryScreen Remove scope (B-358-2)", () => {
     expect(mockUnassign).toHaveBeenCalledWith("p1", "c1", expect.any(String));
     expect(
       screen.getByText(
-        "Synthetic Person is off this program: 7 upcoming workouts were removed and 10 workouts stay in their history.",
+        "Synthetic Person is off this program. 7 workouts were taken away, 10 finished ones stay.",
       ),
+    ).toBeTruthy();
+  });
+
+  it("another phone was faster: no number of 0 workouts", async () => {
+    mockUnassign.mockResolvedValue({ removed_workouts: 0, kept_workouts: 10 });
+    const { screen, alert } = await confirmRemove();
+    const remove = alert.mock.calls[0][2]!.find((b) => b.text === "Remove")!;
+    await act(async () => {
+      await remove.onPress!();
+    });
+    expect(
+      screen.getByText("Synthetic Person is off this program."),
     ).toBeTruthy();
   });
 });
