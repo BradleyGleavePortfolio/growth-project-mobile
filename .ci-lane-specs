@@ -1,0 +1,8 @@
+src/screens/client/__tests__/HabitsCheckInGate.test.tsx
+src/screens/client/__tests__/HabitsCheckInStreak.test.tsx
+src/screens/client/__tests__/HabitsFasting.launch.test.tsx
+src/screens/client/__tests__/checkInOnlyChosen.test.tsx
+src/screens/client/habits/__tests__/CheckInPage.test.tsx
+src/screens/client/habits/__tests__/MoodEnergyPicker.test.tsx
+src/screens/client/habits/__tests__/checkInPayload.test.ts
+src/screens/client/__tests__/checkInLs1216.test.tsx
