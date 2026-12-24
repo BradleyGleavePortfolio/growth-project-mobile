@@ -99,6 +99,7 @@ export function useCoachChatLast(coachId: string | null | undefined): UseQueryRe
   return useQuery({
     queryKey: ['community', 'home', 'coach-chat-last', coachId ?? null],
     enabled: !!coachId,
+    staleTime: 0,
     meta: { persist: false },
     queryFn: async () => {
       const read = await api.get<Array<{ created_at: string }>>('/messages?limit=1');
