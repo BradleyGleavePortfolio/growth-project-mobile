@@ -122,6 +122,15 @@ export function WorkoutsTab({
                   <Text style={meta}>In progress</Text>
                 )}
               </View>
+              {/* COACH-SEES-NOTE-M: what the client said about the whole workout when it ended. */}
+              {session.howHard || session.coachNote ? (
+                <View style={{ gap: spacing.xs, marginBottom: spacing.md }}>
+                  {session.howHard ? <Text style={meta}>{`How hard: ${session.howHard} of 10`}</Text> : null}
+                  {session.coachNote ? (
+                    <Text style={[body, { color: sc.textPrimary }]}>{`Note for the coach: ${session.coachNote}`}</Text>
+                  ) : null}
+                </View>
+              ) : null}
               {/* Exercise breakdown */}
               <View style={styles.sessionStats}>
                 <View style={styles.sessionStat}>
