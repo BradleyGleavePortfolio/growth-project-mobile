@@ -15,8 +15,24 @@
  * the original block timestamp is what Settings → Blocked Users should show.
  */
 import { useEffect, useState } from 'react';
-import { useBlockedUsersStore, blockListOwner } from '../store/blockedUsersStore';
+import { useBlockedUsersStore, blockListOwner, ownsBlockList } from '../store/blockedUsersStore';
 import { messagesModerationApi } from '../api/messagesApi';
+
+/**
+ * SMALL-TRUTHS-4-M: my block list from the server takes the place of this phone's (FX-872: one block cache; an unblock
+ * elsewhere reopens here). Blocked or unblocked here while it was on its way: the answer is older than that, so it is
+ * asked for again. Nothing is written once `wanted` says no, or for another person than the one who asked.
+ */
+export async function readBlockList(wanted: () => boolean = () => true): Promise<void> {
+  const owner = blockListOwner();
+  for (;;) {
+    const before = useBlockedUsersStore.getState().blocked;
+    const { blocked } = await messagesModerationApi.listBlocked();
+    if (!wanted() || !ownsBlockList(owner)) return;
+    const { blocked: now, addFromServer } = useBlockedUsersStore.getState();
+    if (now === before) return addFromServer(blocked, { replace: true, owner });
+  }
+}
 
 export interface UseBlockedUsersHydrationOptions {
   /** When true (the default) the hook will also call listBlocked() once. Set
@@ -56,16 +72,12 @@ export function useBlockedUsersHydration(
       }
       // LS-914 B1: the list belongs to this account, or this run is over.
       if (cancelled || useBlockedUsersStore.getState().userId !== userId) return;
-      const owner = blockListOwner();
       if (!fetchServer) {
         setServerHydrationComplete(true);
         return;
       }
       try {
-        const res = await messagesModerationApi.listBlocked();
-        if (cancelled) return;
-        // FX-872: the server's list replaces the local one (one block cache; an unblock elsewhere reopens here).
-        await useBlockedUsersStore.getState().addFromServer(res.blocked, { replace: true, owner });
+        await readBlockList(() => !cancelled);
       } catch {
         // Non-fatal — local cache + server-side enforcement still apply.
         // Fail open: we still flip serverHydrationComplete to true so the DM
