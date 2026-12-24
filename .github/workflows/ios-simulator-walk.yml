@@ -51,7 +51,7 @@ jobs:
       MAESTRO_DRIVER_STARTUP_TIMEOUT: '600000'
       WALK_PHONE: ${{ inputs.phone || 'both' }}
       WALK_WHO: ${{ inputs.walk || 'all' }}
-      WALK_TEXT: ${{ inputs.text || 'normal' }}
+      WALK_TEXT: ${{ inputs.text || 'large' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -126,7 +126,7 @@ jobs:
         timeout-minutes: 65 # so that what was walked by then still comes back below
         run: |
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-          WALK_OUT="$PWD/walk" node scripts/ios-walk/diag.js
+          WALK_OUT="$PWD/walk" node scripts/ios-walk/walk.js
       - name: Pictures, videos and the list
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

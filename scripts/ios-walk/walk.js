@@ -25,7 +25,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const ended = (child) => new Promise((resolve) => (child.exitCode === null && child.signalCode === null
   ? child.once('exit', resolve) : resolve(child.exitCode)));
 
-/** iOS gives a link ten seconds, too few on a busy machine or right after the start: asked again, for up to four minutes. */
+/** iOS gives a link ten seconds, too few on a busy machine: asked again, for up to four minutes. */
 async function openPage(id, page, until = Date.now() + 240000) {
   for (;;) {
     try { sim('openurl', id, `tgp://screenshot/${page}`); return; } catch (error) { if (Date.now() > until) throw error; }
@@ -33,7 +33,7 @@ async function openPage(id, page, until = Date.now() + 240000) {
   }
 }
 
-async function boot(size) {
+async function boot(size, again = true) {
   const { type, ios } = PHONES[size];
   const [runtime] = JSON.parse(sim('list', 'runtimes', '-j')).runtimes
     .filter((r) => r.isAvailable && r.platform === 'iOS' && ios.test(r.version) && r.supportedDeviceTypes.some((d) => d.identifier === type))
@@ -51,7 +51,17 @@ async function boot(size) {
   sim('install', id, app);
   // iOS asks "Open in ...?" once per app and sender; answered here.
   sim('spawn', id, 'defaults', 'write', 'com.apple.launchservices.schemeapproval', 'com.apple.CoreSimulator.CoreSimulatorBridge-->tgp', APP);
-  await openPage(id, '01-home'); // the slow first start, over before the clock runs
+  try {
+    sim('launch', id, APP); // the slow first start, over before the clock runs; nothing limits it, as the ten seconds of a link would
+    await openPage(id, '01-home', Date.now() + 90000);
+  } catch (error) {
+    // Now and then a new phone answers no link at all. What stood on it is kept, and a second new one takes its place.
+    sim('io', id, 'screenshot', '--type=png', path.join(out, `no-start-${size}${again ? '' : '-again'}.png`));
+    sim('shutdown', id);
+    if (!again) throw error;
+    console.log(`The ${size} phone answered no link; a new one takes its place.`);
+    return boot(size, false);
+  }
   return { id, ios: runtime.version };
 }
 

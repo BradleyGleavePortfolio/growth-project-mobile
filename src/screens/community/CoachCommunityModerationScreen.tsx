@@ -226,7 +226,8 @@ export default function CoachCommunityModerationScreen(): React.ReactElement {
         const failure = describeCommunityFailure(err, 'moderate');
         Alert.alert(failure.title, failure.message);
       },
-      onSettled: () => setPending(null),
+      // Never the question asked since.
+      onSettled: () => setPending((asked) => (asked === pending ? null : asked)),
     });
   }, [pending, moderate, completion]);
 
