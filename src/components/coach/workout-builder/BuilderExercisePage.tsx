@@ -40,12 +40,17 @@ export interface BuilderExercisePageProps {
 }
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
-export default function BuilderExercisePage({ open, rows, names, title, clientName, ofProgram, keepsLoad, busy, buttonsOff, boxesOff, paused, pill, onPill, onChange, onMove, onSwap, onRemove, onClose }: BuilderExercisePageProps) {
+/** While no page is open there is nothing to listen for. */
+export default function BuilderExercisePage(props: BuilderExercisePageProps) {
+  return props.open === null ? null : <OpenPage {...props} />;
+}
+
+function OpenPage({ open, rows, names, title, clientName, ofProgram, keepsLoad, busy, buttonsOff, boxesOff, paused, pill, onPill, onChange, onMove, onSwap, onRemove, onClose }: BuilderExercisePageProps) {
   const at = rows.findIndex((r) => r.clientId === open);
   const row = at < 0 ? undefined : rows[at];
   const name = useKnownName(names, row);
   const online = isEffectivelyOnline(useNetworkStatus());
-  const gone = open !== null && (!row || paused);
+  const gone = !row || paused;
   useEffect(() => { if (gone) onClose(); }, [gone, onClose]);
   if (!row || gone) return null;
 

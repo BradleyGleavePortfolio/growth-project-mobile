@@ -926,6 +926,7 @@ describe('reps and seconds are never under 1', () => {
     await p.put('Reps', ''); await p.leaveBox('Reps'); await pass(5_000);
     expect(brief()).toEqual(['bench|3x1|60|']);
     await p.press('Undo last change'); await pass(5_000);
+    await openRow(p.v);
     expect([p.field('Reps').props.value, brief()]).toEqual(['10', ['bench|3x10|60|']]);
   });
 });
@@ -1007,7 +1008,7 @@ const readyToSave = async (kind: string) => {
   await closeRow(p.v);
   await p.put('Search exercise catalog', 'find it'); await pass(500);
   mockEnv.world.delay = { get: 300, patch: 400 };
-  expect(rowsOf(p.v).map((r) => r.name)).toEqual(['Name bench', 'Name plank']);
+  expect(rowsOf(p.v).map((r) => r.name)).toEqual(kind === 'saved' ? ['Name bench', 'Name plank'] : ['Found exercise', 'Found exercise']);
   return p;
 };
 /** The page a control stands on, when it stands on one. */
@@ -1654,7 +1655,7 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     await act(async () => { await fireEvent.press(onPage(p.v, 'Swap exercise')); });
     const sheet = within(p.v.getByTestId('exercise-find-sheet'));
     const { onDismiss } = p.v.getByTestId('exercise-find-sheet').props;
-    await act(async () => { await fireEvent.changeText(sheet.getByLabelText('Search exercise catalog'), 'find'); });
+    await act(async () => { await fireEvent.changeText(sheet.getByLabelText('Search exercise catalog'), `find ${id}`); });
     await pass(450);
     await act(async () => { await fireEvent.press(sheet.getByText('Found Exercise')); });
     await act(async () => { onDismiss?.(); }); // an iPhone closes the page once the sheet has gone
@@ -1787,7 +1788,9 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     await p.press('Undo last change'); await pass(100);
     expect([line(p), off()]).toEqual(['Working', Array(5).fill(true)]);
     await pass(5_000);
-    expect([line(p), off(), rows()[0].sets]).toEqual([SAVED, Array(5).fill(false), 4]);
+    expect([isOpen(p), rows()[0].sets]).toEqual([false, 4]); // the plan of before is other rows: the page closes
+    await openRow(p.v);
+    expect([line(p), off()]).toEqual([SAVED, Array(5).fill(false)]);
     await p.save(); await pass(100);
     expect([line(p), off()]).toEqual(['Saving', Array(5).fill(true)]);
     await leavePage(p); // Done is never off

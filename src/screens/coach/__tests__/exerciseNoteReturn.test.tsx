@@ -797,7 +797,8 @@ describe('the box', () => {
       jest.spyOn(Dimensions, 'get').mockReturnValue({ ...size, fontScale });
       const view = await openBuilder();
       await openRow(view);
-      expect(view.box()).toHaveStyle({ minHeight: 52, textAlignVertical: 'top' });
+      expect(view.box().props.style.flat(3).at(-1).minHeight).toBeCloseTo(26 * fontScale + 26); // one line of that size
+      expect(view.box()).toHaveStyle({ textAlignVertical: 'top' });
       expect(view.box().props.style.flat().some((s: { height?: number }) => s && 'height' in s)).toBe(false);
       await view.unmount();
     }

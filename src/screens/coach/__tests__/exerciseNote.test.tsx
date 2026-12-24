@@ -215,7 +215,8 @@ describe('ROW-NOTE-M: the box', () => {
     await openRow(view, 0);
     expect(view.getAllByText('Note for the client')).toHaveLength(1);
     expect(view.getByLabelText('Note for Bench Press')).toBe(view.box(0));
-    expect(view.box().props).toMatchObject({ placeholder: undefined, multiline: true, maxLength: 500, value: '' });
+    expect(view.box().props).toMatchObject({ multiline: true, maxLength: 500, value: '' });
+    expect(view.box().props.placeholder).toBeUndefined(); // the example of a run is not a bench press's
     const atRest = Math.max(52, typography.body.lineHeight * Dimensions.get('window').fontScale + 26);
     expect(view.box()).toHaveStyle({ minHeight: atRest, textAlignVertical: 'top' });
     expect(view.box()).not.toHaveStyle({ height: atRest });
