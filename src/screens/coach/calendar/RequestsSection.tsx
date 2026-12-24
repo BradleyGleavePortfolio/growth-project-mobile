@@ -1,7 +1,8 @@
 /**
  * COACH-REQUESTS-M: the booking requests of the coach's Calendar tab, one part of its own (K5 Style C, C_requests). The
  * page reads the requests and keeps its loading and "could not load" states; this part draws the cards, sends Confirm
- * and Decline with the start time on the card, and says what came of it where the card stood. It asks for no navigator.
+ * and Decline with the start time on the card, and says what came of it where the card stood. Every card keeps its place
+ * until the page is left, so no other client's button comes under the thumb. It asks for no navigator.
  */
 import React, { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
@@ -26,13 +27,18 @@ export type RequestsSectionProps = {
   onRefresh: (pressed?: boolean) => void;
   /** true: "Pending requests", "Refresh sessions" at its right and the line under them. false: only "Refresh sessions", the page above says the rest. */
   heading: boolean;
-  /** false while the page, or the tab this stands behind, is out of view: the clock stands still and the last answer goes. */
+  /** false while the page, or the tab this stands behind, is out of view: the clock stands still and the answers go. */
   inView?: boolean;
-  /** An answer has come: `place` is the part it stands in, `gone` how far the list above it has just closed up. */
-  onAnswer?: (place: View, gone: number) => void;
+  /** false on the way back to the page until its first read is over: what closed while the coach was away just goes, from then on a card keeps its place. */
+  fresh?: boolean;
+  /** Confirm or Decline was pressed: the page keeps in mind where it stands. */
+  onSend?: () => void;
+  /** The answer to it has come: `place` is the part it stands in. */
+  onAnswer?: (place: View) => void;
 };
 
-type Answer = { session: CoachingSession; text: string; refused: boolean; height?: number };
+/** A request seen on this visit: `at` is the start time that gave it its place, `text` the last answer to it. */
+type Seen = { session: CoachingSession; at: string; text?: string; refused?: boolean };
 
 /** The time now, at every draw and at least every 30 seconds while the page is in view. */
 function useNow(inView: boolean): number {
@@ -45,28 +51,27 @@ function useNow(inView: boolean): number {
   return Date.now();
 }
 
-/** The server's own order (start_at, id): an answered request keeps its place among the others. */
-const before = (a: CoachingSession, b: CoachingSession) => Date.parse(a.start_at) - Date.parse(b.start_at) || (a.id < b.id ? -1 : 1);
-
-export function RequestsSection({ requests, onRefresh, heading, inView = true, onAnswer }: RequestsSectionProps) {
+export function RequestsSection({ requests, onRefresh, heading, inView = true, fresh = true, onSend, onAnswer }: RequestsSectionProps) {
   const { colors, semanticColors: sc } = useTheme();
   const now = useNow(inView);
   const approve = useApproveSession();
   const decline = useDeclineSession();
-  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [seen, setSeen] = useState<Record<string, Seen>>({});
+  const [last, setLast] = useState<{ id: string } | null>(null); // the request answered last, anew at every answer
   // Answered requests by id, with the state they were answered in: an older read does not bring one back, a new move does.
   const [answered, setAnswered] = useState<Record<string, string>>({});
   const inFlight = useRef(false);
-  const drawn = useRef<Record<string, { y: number; height: number }>>({}); // where each card stands in the list
-  const list = useRef<View>(null);
-  const slot = useRef<View>(null);
+  const drawn = useRef<Record<string, number>>({}); // how high each card stands in the list
   const foot = useRef<View>(null);
 
   const actOnRequest = (s: CoachingSession, confirm: boolean) => {
     if (inFlight.current) return;
     inFlight.current = true;
+    onSend?.();
+    const name = clientName(s, rows);
     const say = (text: string, refused: boolean) => {
-      setAnswer({ session: s, text, refused, height: drawn.current[s.id]?.height });
+      setSeen((all) => ({ ...all, [s.id]: { session: s, at: all[s.id]?.at ?? s.start_at, text, refused } }));
+      setLast({ id: s.id });
       void (refused ? HapticService.error() : HapticService.success());
       AccessibilityInfo.announceForAccessibilityWithOptions?.(text, { queue: true });
     };
@@ -74,8 +79,8 @@ export function RequestsSection({ requests, onRefresh, heading, inView = true, o
       onSuccess: () => {
         setAnswered((all) => ({ ...all, [s.id]: s.updated_at ?? '' }));
         say(confirm
-          ? `Confirmed. ${s.title} is now in your Calendar and in your client's.`
-          : 'Declined. Your client sees the request as not accepted and can pick another time.', false);
+          ? `Confirmed. ${s.title} is now in your Calendar and in ${name ?? 'your client'}'s.`
+          : `Declined. ${name ?? 'Your client'} sees the request as not accepted and can pick another time.`, false);
       },
       onError: (err: unknown) => {
         say(calendarErrorMessage(err, confirm ? 'confirm the request' : 'decline the request', 'coach', confirm ? 'approve' : 'decline'), true);
@@ -94,24 +99,25 @@ export function RequestsSection({ requests, onRefresh, heading, inView = true, o
     () => (requests.data?.pages ?? []).flat().filter((s) => s.status === 'requested' && answered[s.id] !== (s.updated_at ?? '')),
     [requests.data, answered],
   );
-  const open = pending.find((s) => s.id === answer?.session.id);
-  const rows = answer && !open ? [...pending, answer.session].sort(before) : pending;
   const more = requests.hasNextPage;
+  // An answered request, and one that a read took away, stands on where it stood. With another page the second may only have moved on to it.
+  const gone = Object.values(seen).filter((r) => (r.text || !more) && !pending.some((s) => s.id === r.session.id)).map((r) => r.session);
+  const at = (s: CoachingSession) => Date.parse(seen[s.id]?.at ?? s.start_at);
+  const rows = [...pending, ...gone].sort((a, b) => at(a) - at(b) || (a.id < b.id ? -1 : 1)); // the server's own order (start_at, id)
   const first = firstToClose(pending, more, now);
   const line = requestsLine(pending, more, now);
 
-  useEffect(() => { if (!inView) setAnswer(null); }, [inView]);
+  useEffect(() => { if (!inView) { setSeen({}); setLast(null); } }, [inView]);
+  useEffect(() => {
+    if (!inView || !fresh) return;
+    // A refusal stays on its card; a request that is asked anew lets its old "Confirmed" go.
+    setSeen((all) => ({ ...all, ...Object.fromEntries(pending.map((s) => [s.id, { ...(all[s.id]?.refused ? all[s.id] : null), session: s, at: all[s.id]?.at ?? s.start_at }])) }));
+  }, [pending, inView, fresh]);
 
-  // The answer keeps its place on the screen: the page hears how far the list above it closed up, before anything is painted.
-  const startsAt = (open ?? answer?.session)?.start_at;
-  useLayoutEffect(() => {
-    if (!answer || !onAnswer || !list.current) return;
-    slot.current?.measureLayout(list.current, (_x, y) => {
-      if (foot.current) onAnswer(foot.current, (drawn.current[answer.session.id]?.y ?? y) - y);
-    });
-  }, [answer, startsAt, onAnswer]);
+  // The page brings the answer into sight before anything is painted, and once more when a refused card gets its new time.
+  const startsAt = rows.find((s) => s.id === last?.id)?.start_at;
+  useLayoutEffect(() => { if (last && foot.current) onAnswer?.(foot.current); }, [last, startsAt, onAnswer]);
 
-  const words = answer ? <Text style={[typography.body, { color: answer.refused ? colors.error : sc.textPrimary }]} testID="coach-request-message">{answer.text}</Text> : null;
   return (
     <>
       <View>
@@ -122,18 +128,21 @@ export function RequestsSection({ requests, onRefresh, heading, inView = true, o
         {heading && line ? <Facts line={line} letter={6.8} style={[typography.bodySmall, cardStyles.grey]} testID="coach-requests-line" /> : null}
       </View>
       {rows.length > 0 ? (
-        <View ref={list} style={styles.list}>
+        <View style={styles.list}>
           {rows.map((s) => {
-            const mine = s.id === answer?.session.id;
+            const { text, refused } = seen[s.id] ?? {};
+            const name = clientName(s, rows);
+            const words = <Text style={[typography.body, { color: refused ? colors.error : sc.textPrimary }]} testID="coach-request-message">{text ?? `${name ? `${name}'s` : 'This'} request is no longer open.`}</Text>;
+            const place = s.id === last?.id ? foot : undefined;
             return (
-              <View key={s.id} ref={mine ? slot : undefined} onLayout={(e) => { drawn.current[s.id] = e.nativeEvent.layout; }}>
-                {mine && !open ? (
-                  <WhiteCard style={[styles.answer, { minHeight: answer.height }]}>
-                    <View ref={foot} style={cardStyles.who}><ClientRound session={s} /><View style={styles.words}>{words}</View></View>
+              <View key={s.id} onLayout={(e) => { drawn.current[s.id] = e.nativeEvent.layout.height; }}>
+                {gone.includes(s) ? (
+                  <WhiteCard style={[styles.answer, { minHeight: drawn.current[s.id] }]}>
+                    <View ref={place} style={cardStyles.who}><ClientRound session={s} /><View style={styles.words}>{words}</View></View>
                   </WhiteCard>
                 ) : (
-                  <RequestCard session={s} name={clientName(s, pending)} now={now} first={s.id === first?.id} busy={(approve.isPending && approve.variables?.id === s.id) || (decline.isPending && decline.variables?.id === s.id)}
-                    onAnswer={actOnRequest} refusal={mine && answer.refused ? words : null} foot={mine ? foot : undefined} />
+                  <RequestCard session={s} name={name} now={now} first={s.id === first?.id} busy={(approve.isPending && approve.variables?.id === s.id) || (decline.isPending && decline.variables?.id === s.id)}
+                    twice={pending.some((o) => o.id !== s.id && o.client_id === s.client_id)} onAnswer={actOnRequest} refusal={refused ? words : null} foot={place} />
                 )}
               </View>
             );
