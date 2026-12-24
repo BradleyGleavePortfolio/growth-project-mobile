@@ -1,0 +1,11 @@
+src/__tests__/clientFileReadAgain.test.tsx
+src/screens/coach/client-detail/__tests__/SummaryTab.foodLimits.test.tsx
+src/screens/coach/client-detail/__tests__/SummaryTab.profileRows.test.tsx
+src/screens/coach/meals/__tests__/foodLimits.pages.test.tsx
+src/screens/coach/meals/__tests__/foodLimits.place.test.tsx
+src/utils/coach/__tests__/foodLimits.test.ts
+src/__tests__/lo1204.fileWeight.test.tsx
+src/__tests__/ls1204.clientFile.test.tsx
+src/screens/coach/meals/__tests__/lo1204.pickedInSight.test.tsx
+src/screens/coach/meals/__tests__/lo1204.wayOfEating.test.tsx
+src/screens/coach/meals/__tests__/ls1204.attack.test.tsx
