@@ -68,7 +68,7 @@ function mockApp(name: string, ...routes: string[]) {
   const { createNativeStackNavigator } = jest.requireActual('@react-navigation/native-stack');
   const Stack = createNativeStackNavigator();
   const pages = routes.map((route) => React.createElement(Stack.Screen, { key: route, name: route, component: mockLeaf(route) }));
-  return () => {
+  return function AppNavigator() {
     React.useState(() => mockDrawn.push(name));
     return React.createElement(Stack.Navigator, null, ...pages);
   };
@@ -78,7 +78,7 @@ jest.mock('../navigation/AuthNavigator', () => {
   const Real = jest.requireActual('../navigation/AuthNavigator').default;
   return {
     __esModule: true,
-    default: () => {
+    default: function AuthNavigator() {
       React.useState(() => mockDrawn.push('sign-in pages'));
       return React.createElement(Real);
     },
