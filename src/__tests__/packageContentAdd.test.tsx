@@ -668,8 +668,8 @@ describe('a list that is read again', () => {
     const read = until();
     answers[url] = async () => { await read.gate; delete answers[url]; return mockGet(url); };
     await tap(page, 'Try again');
+    await waitFor(() => expect(page.queryByText(sentence)).toBeNull()); // not said while it is read
     expect(page.getByLabelText(known)).toBeTruthy();
-    expect(page.queryByText(sentence)).toBeNull(); // not said while it is read
     await act(async () => { read.open(); });
     expect(await page.findByLabelText(known)).toBeTruthy();
     expect(page.queryByText(sentence)).toBeNull();
