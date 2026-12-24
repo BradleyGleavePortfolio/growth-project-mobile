@@ -28,6 +28,7 @@ const mockServer = {
   coachFails: false,
   inboxFails: false,
   listFails: false,
+  homeFails: false,
   /** Set: the answer is made now and lands when this does: the read of the messages, Home's own, the block list. */
   listLate: null as null | Promise<void>,
   homeLate: null as null | Promise<void>,
@@ -69,6 +70,7 @@ const mockGet = async (url: string) => {
   }
   // src/messaging/client-messaging.controller.ts, listThread, as Home's gate asks it (useCoachChatClosed)
   if (url === '/messages?limit=1') {
+    if (mockServer.homeFails) throw mockLost();
     const late = mockServer.homeLate;
     const answer = mockThread();
     await late;
@@ -132,6 +134,13 @@ jest.mock('../components/coachless/CoachCodeSheet', () => {
       onAttached({ coach: { id: 'coach-4', name: 'Alex Rivera' } });
     }}>Join</RN.Text>
   );
+});
+
+/** Stands only with the box: counts each draw of an open chat, also one that is gone again before a test can look. */
+const mockBoxDrawn = { n: 0 };
+jest.mock('../components/messaging/ReplyComposer', () => {
+  const real = jest.requireActual('../components/messaging/ReplyComposer');
+  return { ...real, __esModule: true, default: (props: object) => { mockBoxDrawn.n += 1; return require('react').createElement(real.ReplyComposer, props); } };
 });
 
 import api, { profileApi } from '../services/api';
@@ -234,7 +243,7 @@ beforeEach(async () => {
   queryClient.clear();
   await AsyncStorage.clear();
   Object.assign(mockServer, { me: 'client-1', coach: { 'client-1': { ...COACH } }, mine: new Set(), theirs: new Set(), messages: [row('m1', 'See you Friday')], coachReads: 0, held: null, listHeld: null, coachFails: false,
-    inboxFails: false, listFails: false, listLate: null, homeLate: null, blocksLate: null, listReads: 0, blockReads: 0 });
+    inboxFails: false, listFails: false, homeFails: false, listLate: null, homeLate: null, blocksLate: null, listReads: 0, blockReads: 0 });
   mockFlags.messaging_core_v2 = true;
   NetInfo.__reset();
   await savedAs('client-1', 'coach-9');
@@ -854,6 +863,155 @@ describe.each([['the look of the store build', true], ['the older look', false]]
       await awayAndBack();
       expect(mockServer.blockReads).toBe(2);
     });
+  });
+});
+
+/** SMALL-TRUTHS-4-M: the end of my own block says nothing about the coach's; my list of blocks follows the server, and an older answer never undoes a tap. */
+describe.each([['the look of the store build', true], ['the older look', false]])('my own block and the one of the coach: %s', (_look, styleB) => {
+  beforeEach(() => { jest.replaceProperty(featureFlags, 'c3StyleB', styleB); });
+  const lost = (on: boolean) => { Object.assign(mockServer, { listFails: on, homeFails: on }); };
+  const block = async (u: View) => { await throughDoor(u); await andYes(u, 'Block user', 'Block'); };
+  const unblock = async (u: View) => { await throughDoor(u); mockBoxDrawn.n = 0; await andYes(u, 'Unblock user', 'Unblock'); };
+  const noBox = (u: View) => expect([mockBoxDrawn.n, u.queryByLabelText('Message text')]).toEqual([0, null]);
+
+  it('both have blocked and every read since the refusal was lost: lifting mine opens neither the chat nor Home for one single draw; the next answers do, once the coach has lifted the other one', async () => {
+    const u = await open();
+    mockServer.theirs.add('client-1 coach-9');
+    lost(true);
+    await send(u, 'Are you there');
+    await block(u);
+    isClosed(u, MINE);
+    await unblock(u);
+    expect(home(u)).toBe('no door');
+    await back();
+    noBox(u);
+    lost(false);
+    await awayAndBack();
+    await homeAsks();
+    isClosed(u, THEIRS);
+    expect(home(u)).toBe('no door');
+    mockServer.theirs.clear();
+    await awayAndBack();
+    isOpen(u);
+    await homeAsks();
+    expect(home(u)).toBe('Message Sam');
+  });
+
+  it('an answer "open" that was asked for before my Block and lands after the Unblock opens nothing', async () => {
+    const u = await open();
+    const old = late('listLate');
+    await awayAndBack();
+    old.now();
+    mockServer.theirs.add('client-1 coach-9');
+    lost(true);
+    await block(u);
+    await unblock(u);
+    await back();
+    await old.land();
+    noBox(u);
+  });
+
+  it('lifted on another phone, and only Home is open: Home offers the chat at its next read, also after a restart; not while the coach\'s block stands', async () => {
+    const u = await open();
+    await block(u);
+    await back();
+    expect(home(u)).toBe('no door');
+    mockServer.mine.clear();
+    mockServer.theirs.add('client-1 coach-9');
+    await homeAsks();
+    expect(home(u)).toBe('no door');
+    mockServer.theirs.clear();
+    await homeAsks();
+    expect(home(u)).toBe('Message Sam');
+    mockServer.mine.add('client-1 coach-9');
+    await act(async () => { nav.navigate('Messages'); });
+    await settle();
+    isClosed(u, MINE);
+    await u.unmount();
+    mockServer.mine.clear();
+    queryClient.clear();
+    useBlockedUsersStore.setState({ blocked: [], hydrated: false, userId: null });
+    const next = await render(<HomePage />);
+    await settle();
+    await homeAsks();
+    expect(next.getByTestId('home').props.children).toBe('Message Sam');
+  });
+
+  it('Home\'s older answer "open" lands after my Block: the block stays on Home, in the chat and in my list, and so does one made elsewhere in the app meanwhile', async () => {
+    const u = await open();
+    const gate = late('homeLate');
+    await act(async () => { void queryClient.refetchQueries({ queryKey: ['messaging', 'coach-chat-closed'] }); });
+    gate.now();
+    await block(u);
+    const list = late('blocksLate');
+    await gate.land();
+    list.now();
+    mockServer.mine.add('client-1 member-2');
+    await act(async () => { await useBlockedUsersStore.getState().block({ id: 'member-2', displayName: 'Jo Park' }); });
+    await list.land();
+    isClosed(u, MINE);
+    await back();
+    expect([home(u), useBlockedUsersStore.getState().blocked.map((b) => b.id).sort()]).toEqual(['no door', ['coach-9', 'member-2']]);
+  });
+
+  it('two people on one phone: the list Home asked for lands after the next person signed in, and writes nothing', async () => {
+    const u = await open();
+    await block(u);
+    mockServer.mine.clear();
+    const list = late('blocksLate');
+    await homeAsks();
+    list.now();
+    await signOut();
+    mockServer.coach['client-2'] = { ...COACH };
+    await signIn('client-2', 'coach-9');
+    mockServer.theirs.add('client-2 coach-9');
+    await awayAndBack();
+    await list.land();
+    expect(useBlockedUsersStore.getState().blocked).toEqual([]);
+    isClosed(u, THEIRS);
+  });
+
+  it('the saved coach goes to another one and back while the read of the other one fails: the name, and with it Block, is there again', async () => {
+    const u = await open();
+    mockServer.coachFails = true;
+    await act(async () => { await patchUserCache({ coach_id: 'coach-4' }); });
+    await settle();
+    expect(door(u)).toBeNull();
+    mockServer.coachFails = false;
+    await act(async () => { await patchUserCache({ coach_id: 'coach-9' }); });
+    await settle();
+    await block(u);
+    isClosed(u, MINE);
+  });
+
+  if (!styleB) return; // the older look has no name at the top before the first list is there
+  it('the list asked for as the chat opened lands after my Block, and the reads of the chat are lost: closed, Unblock is offered, and Home has no door', async () => {
+    const list = late('blocksLate');
+    const u = await open();
+    list.now();
+    await throughDoor(u);
+    lost(true);
+    await andYes(u, 'Block user', 'Block');
+    mockBoxDrawn.n = 0;
+    await list.land();
+    noBox(u);
+    isClosed(u, MINE);
+    expect(home(u)).toBe('no door');
+    await throughDoor(u);
+    expect(u.getByText('Unblock Sam')).toBeTruthy();
+  });
+
+  it('the same after an Unblock: the older list does not bring the block back', async () => {
+    let u = await open();
+    await block(u);
+    const list = late('blocksLate');
+    u = await restart(u);
+    list.now();
+    await unblock(u);
+    await back();
+    await list.land();
+    isOpen(u);
+    expect(home(u)).toBe('Message Sam');
   });
 });
 
