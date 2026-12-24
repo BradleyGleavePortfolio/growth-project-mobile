@@ -105,7 +105,6 @@ export function useInboxTap(tap: InboxTap | undefined, list: {
   useEffect(() => {
     if (!tap) return undefined;
     return tap.screen.addListener('blur', () => {
-      run.decided = true;
       tap.screen.setParams({ clientId: undefined });
     });
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps

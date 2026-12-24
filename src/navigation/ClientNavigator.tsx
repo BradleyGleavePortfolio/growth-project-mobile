@@ -778,6 +778,7 @@ const TUTORIAL_TABS = [
 
 export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1SaveProps = {}) {
   const { semanticColors: sc } = useTheme();
+  console.error("LO1191 a new error from the app"); console.warn("LO1191 a new warning from the app");
   const insets = useSafeAreaInsets();
   // Sol B-310-5: a Roman and AI withdrawal from onboarding that the ledger
   // has not confirmed yet is sent when the app opens.
