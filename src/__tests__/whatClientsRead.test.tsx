@@ -61,11 +61,11 @@ beforeEach(() => {
 afterEach(async () => { await cleanup(); clients.splice(0).forEach((qc) => qc.clear()); });
 
 const idle = () => act(async () => { for (let i = 0; i < 6 || clients.some((qc) => qc.isFetching() || qc.isMutating()); i += 1) await new Promise((done) => setTimeout(done, 0)); });
-async function draw(page: React.ReactElement) {
+async function draw(page: React.ReactElement, done = idle) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 1, gcTime: Infinity }, mutations: { retry: false } } });
   clients.push(qc);
   const view = await render(<QueryClientProvider client={qc}>{page}</QueryClientProvider>);
-  await idle();
+  await done();
   return view;
 }
 type View = Awaited<ReturnType<typeof draw>>;
@@ -104,6 +104,14 @@ describe('the note of Your hours and the pages of a client say the same', () => 
     expect(await seen()).toBe(true);
     api.listSessionTypes.mockRejectedValue({ response: { status: 500, data: {} } });
     expect(await seen()).toBe(true);
+    let answered: (types: object[]) => void = () => undefined;
+    api.listSessionTypes.mockReturnValueOnce(new Promise((done) => { answered = done; }));
+    const waits = await draw(<CoachHoursScreen />, async () => { await act(async () => { for (let i = 0; i < 20; i += 1) await new Promise((done) => setTimeout(done, 0)); }); });
+    expect([!!waits.queryByLabelText('Clients can move or cancel: 24 hours before. Edit'), note(waits)]).toEqual([true, null]);
+    await act(async () => answered([TYPE]));
+    await idle();
+    expect(note(waits)).not.toBeNull();
+    await cleanup();
     api.listSessionTypes.mockResolvedValue([{ ...TYPE, archived_at: '2026-01-01' }]);
     expect(await seen()).toBe(false);
     api.listSessionTypes.mockResolvedValue([TYPE]);
@@ -157,7 +165,7 @@ describe('the sixth rule in Booking options', () => {
     answer({});
     api.updateMyBookingOptions.mockImplementation(async (input) => ({ ...without(OPTIONS), ...input }));
     const view = await filled();
-    expect([view.queryByTestId(CANCEL), line(view, 'booking-options-saved')]).toEqual([null, 'Standard options filled in: 5 minutes notice, 120 days ahead, no breaks, no limit on sessions in a day. Save to apply them.']);
+    expect([!!view.queryByTestId(CANCEL), line(view, 'booking-options-saved')]).toEqual([false, 'Standard options filled in: 5 minutes notice, 120 days ahead, no breaks, no limit on sessions in a day. Save to apply them.']);
     await save(view);
     expect(api.updateMyBookingOptions.mock.calls[0][0]).toEqual({ min_notice_minutes: 5, booking_window_days: 120, buffer_before_minutes: 0, buffer_after_minutes: 0, daily_max_sessions: null });
     expect('cancel_notice_hours' in api.updateMyBookingOptions.mock.calls[0][0]).toBe(false);
@@ -190,7 +198,7 @@ describe('the pages of a client', () => {
     expect(locked.getByText(`Changes are locked within 1 hour of the start.${HELP}`)).toBeTruthy();
     await cleanup();
     const free = await session({ cancellable: true, reschedulable: true, change_locked_at: inHours(19) });
-    expect([free.queryByText(/locked/), !!free.getByTestId('calendar-cancel')]).toEqual([null, true]);
+    expect([!!free.queryByText(/locked/), !!free.queryByTestId('calendar-cancel')]).toEqual([false, true]);
   });
 });
 

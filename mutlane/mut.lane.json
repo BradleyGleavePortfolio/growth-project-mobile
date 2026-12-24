@@ -1,0 +1,30 @@
+[
+ {
+  "id": "o05-standard-draws-it",
+  "file": "src/screens/coach/CoachBookingOptionsScreen.tsx",
+  "from": "draft.cancelNotice === undefined ? undefined : defaults.cancel_notice_hours ?? 24",
+  "to": "defaults.cancel_notice_hours ?? 24",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "p02-note-no-type",
+  "file": "src/screens/coach/CoachHoursScreen.tsx",
+  "from": "active > 0)",
+  "to": "active >= 0)",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "p03-note-types-failed",
+  "file": "src/screens/coach/CoachHoursScreen.tsx",
+  "from": "typesFailed.current : active",
+  "to": "false : active",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ },
+ {
+  "id": "p04-note-types-unread",
+  "file": "src/screens/coach/CoachHoursScreen.tsx",
+  "from": "typesFailed.current : active",
+  "to": "true : active",
+  "spec": "src/__tests__/whatClientsRead.test.tsx"
+ }
+]
