@@ -276,12 +276,12 @@ describe('2 the empty Clients page', () => {
     expect(view.getByText('Copy code')).toBeTruthy();
   });
 
-  it('no signal and a kept code: as today', async () => {
+  it('no signal at all and a kept code: as today, the page falls back to the Codes page', async () => {
     mockPrefs.getStringAsync.mockResolvedValue(KEPT);
     mockGet.mockImplementation(() => Promise.reject(noAnswer()));
     const { view } = await open(place, 'fails');
-    expect(view.getByText(`Copy code ${KEPT}`)).toBeTruthy();
-    expect(doors(view, place)).toEqual(all(place, 'open'));
+    expect(view.getByTestId('empty-no-clients-settings-btn')).toBeTruthy();
+    expect(view.getByText('Share your link and your first client lands here.')).toBeTruthy();
   });
 
   it('no code yet and the stop: the block, and "Open invite codes" still opens the Codes page', async () => {
@@ -517,14 +517,18 @@ describe('answers that cross', () => {
     expect(doors(view, PLACES[4])).toEqual(all(PLACES[4], 'open'));
   });
 
-  it('a first read that is slow and says true still stops the page when the second one fails', async () => {
+  it.each([[0, 1], [1, 0]])('of two reads one says true and the other fails, in the order %i, %i: the stop stands', async (...order) => {
     const waiting: Array<{ done: (v: { data: unknown }) => void; fail: (e: Error) => void }> = [];
     mockGet.mockImplementation((url) => (url === '/coaches/me/invite-link' ? new Promise((done, fail) => { waiting.push({ done, fail }); }) : serve(url)));
     const { view, leave, comeBack } = await open(PLACES[4], 'false');
     await leave();
     await comeBack();
-    await act(async () => { waiting[0].done({ data: { code: LINK, url: 'https://app.example.test/join/x', share_needs_get_paid: true } }); });
-    await act(async () => { waiting[1].fail(noAnswer()); });
+    for (const i of order) {
+      await act(async () => {
+        if (i === 0) waiting[0].done({ data: { code: LINK, url: 'https://app.example.test/join/x', share_needs_get_paid: true } });
+        else waiting[1].fail(noAnswer());
+      });
+    }
     expect(doors(view, PLACES[4])).toEqual(all(PLACES[4], 'gone'));
   });
 });

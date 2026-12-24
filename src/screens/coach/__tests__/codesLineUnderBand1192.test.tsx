@@ -3,7 +3,8 @@
  * band and count as seen. The page is laid out by the phone's own engine (testSupport/phoneScreen.ts), told of each new frame
  * as React Native does, and scrolled by its own scrollTo. `area` is where the page begins in the window: 0, or the foot of
  * the offline band (the clock and the band's own ink). While the band shows, the page's own top inset is 0 (ScreenArea).
- * Red at 24ab542d: the five cases "under the offline band".
+ * Red at 24ab542d: the five cases "under the offline band". INVITE-STRIPE-STOP-M draws a block over the list, which moves
+ * what stands under it: the same walks run with the block drawn too.
  */
 import React from 'react';
 import { Alert, Dimensions, ScrollView, Share, View } from 'react-native';
@@ -49,10 +50,10 @@ const BOXES = [LINE, 'coach-code-create-form'];
 const setWindow = (p: Phone) => Dimensions.set({ window: { width: p.width, height: p.height, scale: 3, fontScale: p.fontScale } });
 const partsOf = (view: RenderResult) => { const t = view.toJSON() as unknown as Part | Part[]; return Array.isArray(t) ? t : [t]; };
 
-async function open(phone: Phone, offline = false) {
+async function open(phone: Phone, offline = false, stop = false) {
   setWindow(phone);
   let area = offline ? phone.clock + bandInk(phone) : 0;
-  const page = <CoachCodesScreen navigation={nav} initial={{ codes: [1, 2, 3, 4, 5, 6].map(code), tracking_note: 'Counts note.' }} />;
+  const page = <CoachCodesScreen navigation={nav} initial={{ codes: [1, 2, 3, 4, 5, 6].map((i) => ({ ...code(i), share_needs_get_paid: stop })), tracking_note: 'Counts note.' }} />;
   const wrap = () => (
     <SafeAreaFrameContext.Provider value={{ x: 0, y: area, width: phone.width, height: phone.height - area }}>
       <SafeAreaInsetsContext.Provider value={{ top: area ? 0 : phone.clock, bottom: 0, left: 0, right: 0 }}>{page}</SafeAreaInsetsContext.Provider>
@@ -121,8 +122,9 @@ const PHONES: Phone[] = [
 const named = (p: Phone): [string, Phone] => [`${p.width} by ${p.height}, text at ${p.fontScale * 100} percent`, p];
 
 /** Turn off on codes 1 to 4, from every place of the page (each 16 points) where that button can be pressed. */
-async function fromEverywhere(phone: Phone, offline: boolean) {
-  const page = await open(phone, offline);
+async function fromEverywhere(phone: Phone, offline: boolean, stop = false) {
+  const page = await open(phone, offline, stop);
+  expect(!!page.view.queryByTestId('share-needs-get-paid')).toBe(stop);
   const out: Array<{ name: string; at: number; line: number; foot: number }> = [];
   let tries = 0; let twice = 0;
   for (const name of ['TGP-CODE21', 'TGP-CODE22', 'TGP-CODE23', 'TGP-CODE24']) {
@@ -151,6 +153,33 @@ describe('a failure is told where the coach looks, from every place of the page'
     const { tries, twice, out } = await fromEverywhere(phone, true);
     expect(tries).toBeGreaterThan(30);
     expect([twice, out]).toEqual([0, []]);
+  });
+});
+
+describe('the same with the block over the list, until Get paid is finished', () => {
+  it.each(PHONES.flatMap((p) => [false, true].map((offline): [string, string, Phone, boolean] => [named(p)[0], offline ? 'under the offline band' : 'with a signal', p, offline])))('%s, %s', async (_name, _how, phone, offline) => {
+    const { tries, twice, out } = await fromEverywhere(phone, offline, true);
+    expect(tries).toBeGreaterThan(30);
+    expect([twice, out]).toEqual([0, []]);
+  });
+
+  it('the line stands, the coach goes on, and the page stays: the form, a wrong number, Get paid finished', async () => {
+    const page = await open(PHONES[0], false, true);
+    page.seat.y = 900;
+    await turnOff(page, 'TGP-CODE24');
+    expect([page.seat.moves, page.whole(LINE)]).toEqual([1, true]);
+    page.seat.y = 0;
+    await fireEvent.press(page.view.getByTestId('coach-code-create-open'));
+    await page.settle();
+    await fireEvent.changeText(page.view.getByTestId('coach-code-create-days'), '400');
+    await fireEvent.press(page.view.getByTestId('coach-code-create-submit'));
+    await page.settle();
+    expect([page.seat.y, page.seat.moves]).toEqual([0, 1]);
+    api.list.mockResolvedValue({ codes: [1, 2, 3, 4, 5, 6].map(code), tracking_note: '' });
+    await act(async () => { await (page.view.getByTestId('coach-codes-screen-scroll').props.refreshControl as { props: { onRefresh: () => Promise<void> } }).props.onRefresh(); });
+    await page.settle();
+    expect(page.view.queryByTestId('share-needs-get-paid')).toBeNull();
+    expect(page.seat.moves).toBe(1);
   });
 });
 

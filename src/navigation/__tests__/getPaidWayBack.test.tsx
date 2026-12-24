@@ -56,11 +56,11 @@ const answers = (needs: boolean) => mockLink.mockImplementation(async () => ({ d
 
 beforeEach(() => { mockFlags.coachTabsV2 = true; mockLink.mockReset(); answers(true); });
 
-const PAGES: Array<[tab: string, page: string, params?: object]> = [
-  ['ClientsStack', 'ClientsList'], ['ClientsStack', 'InviteCodes'], ['ClientsStack', 'CoachInvites'], ['ClientsStack', 'BulkInvite'],
-  ['Messages', 'MessagesInbox'],
-  ['SettingsStack', 'CoachTeamProfile'], ['SettingsStack', 'CoachSetup', { section: 'invite' }],
-  ['MoneyStack', 'CoachTeamProfile'], ['MoneyStack', 'CoachSetup', { section: 'invite' }],
+const PAGES: Array<[tab: string, page: string, params: object | undefined]> = [
+  ['ClientsStack', 'ClientsList', undefined], ['ClientsStack', 'InviteCodes', undefined], ['ClientsStack', 'CoachInvites', undefined], ['ClientsStack', 'BulkInvite', undefined],
+  ['Messages', 'MessagesInbox', undefined],
+  ['SettingsStack', 'CoachTeamProfile', undefined], ['SettingsStack', 'CoachSetup', { section: 'invite' }],
+  ['MoneyStack', 'CoachTeamProfile', undefined], ['MoneyStack', 'CoachSetup', { section: 'invite' }],
 ];
 it.each(PAGES)('%s, %s: Get paid opens over the page, and Back shows that page again, read anew', async (tab, page, params) => {
   const view = await mount();

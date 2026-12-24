@@ -9,7 +9,10 @@
  *
  * Style C (K1, COACH-INVITES-C-M): the green top, white cards, one forest button.
  * What the pages beside it share is exported here: CodesPage (its loading page),
- * PullGround, PageTitle and useComeBack (Who joined and Invites).
+ * PullGround and PageTitle (Who joined and Invites).
+ *
+ * Until Get paid is finished no code is shared: the list says so itself
+ * (INVITE-STRIPE-STOP-M, lib/coachSetup/shareStop.ts).
  */
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
@@ -43,6 +46,9 @@ import { PrimaryButton, TextLink } from '../../ui/buttons/PrimaryButton';
 import { Screen, useScreenInsets } from '../../ui/layout/Screen';
 import { useWindowInsets } from '../../ui/layout/ScreenArea';
 import CodeQr from '../../components/coach/CodeQr';
+import FinishGetPaid from '../../components/coach/setup/FinishGetPaid';
+import { useComeBack } from '../../hooks/useComeBack';
+import { needsGetPaid } from '../../lib/coachSetup/shareStop';
 import { Masthead, mealStyles, Notice } from './meals/mealUi';
 import {
   coachCodesApi,
@@ -118,26 +124,6 @@ export function PageTitle({ title, onBack, backLabel = 'Back', backTestID, trail
   );
 }
 
-/** Runs when the coach comes back to a page that stayed open under another page or tab; not when the page opens. */
-export function useComeBack(navigation: object, run: () => void) {
-  const latest = useRef(run);
-  latest.current = run;
-  useEffect(() => {
-    const { addListener } = navigation as Partial<NavigationProp<ParamListBase>>;
-    if (!addListener) return undefined;
-    let away = false;
-    const stop = [
-      addListener('blur', () => { away = true; }),
-      addListener('focus', () => {
-        if (!away) return;
-        away = false;
-        latest.current();
-      }),
-    ];
-    return () => stop.forEach((off) => off());
-  }, [navigation]);
-}
-
 /** Codes around whatever it shows: the same page and green top while it loads, when it fails and over the list. */
 export function CodesPage({ navigation, refreshControl, scrollRef, testID, children }: {
   navigation: NavigationProp<ParamListBase>; refreshControl?: React.ReactElement<RefreshControlProps>;
@@ -208,6 +194,8 @@ export default function CoachCodesScreen({
   const seen = useRef(0); // the failure the page has gone to
   const [rotating, setRotating] = useState<CoachCode | null>(null);
   const [qrFor, setQrFor] = useState<CoachCode | null>(null);
+  const stopped = codes.some(needsGetPaid);
+  const edits = useRef(0); // codes made, replaced or turned off here
 
   /** Every failure is a new one, also with the same words: its line is a box of its own, so a phone tells its place. */
   const fail = useCallback((text: string) => {
@@ -230,30 +218,39 @@ export default function CoachCodesScreen({
     void loadSignups();
   }, [loadSignups]);
 
-  const refresh = useCallback(async () => {
-    setRefreshing(true);
+  /** Pulled by the coach, or in silence when the page comes back to the front: then a failure changes nothing. */
+  const refresh = useCallback(async (silent = false) => {
+    const before = edits.current;
+    if (!silent) setRefreshing(true);
     try {
       const list = await coachCodesApi.list();
+      if (silent && before !== edits.current) return; // asked for before the coach's own change
       setCodes(list.codes);
       setNote(list.tracking_note);
       setBanner(null);
       await loadSignups();
     } catch (err) {
-      fail(coachCodesErrorMessage(err, 'load'));
+      if (!silent) fail(coachCodesErrorMessage(err, 'load'));
     } finally {
-      setRefreshing(false);
+      if (!silent) setRefreshing(false);
     }
   }, [fail, loadSignups]);
+  useComeBack(navigation, () => void refresh(true), { foreground: true });
+  useEffect(() => { if (stopped) setQrFor(null); }, [stopped]);
 
   /**
    * Replace rows the server returned by id; add new ones (a created code, a
    * rotation's successor, an archived coach link) at the top of the codes,
-   * under the coach link.
+   * under the coach link. An answer that leaves the word on Get paid out keeps the row's last one.
    */
   const applyChange = (next: CoachCode, previous?: CoachCode | null) => {
+    edits.current += 1;
     setCodes((prev) => {
       const incoming = [...(previous ? [previous] : []), next];
-      const out = prev.map((c) => incoming.find((n) => n.id === c.id) ?? c);
+      const out = prev.map((c) => {
+        const now = incoming.find((n) => n.id === c.id);
+        return now ? { share_needs_get_paid: c.share_needs_get_paid, ...now } : c;
+      });
       for (const n of incoming) {
         if (out.some((c) => c.id === n.id)) continue;
         const at = n.kind === 'coach_link' ? 0 : out.findIndex((c) => c.kind !== 'coach_link');
@@ -332,7 +329,7 @@ export default function CoachCodesScreen({
         navigation={navigation}
         scrollRef={scrollRef}
         // Under the clock on an iPhone and over the green top, as on Clients; Android draws the spinner on a white disc of its own.
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} progressViewOffset={insets.top} style={styles.spinner} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => refresh()} progressViewOffset={insets.top} style={styles.spinner} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
         testID="coach-codes-screen"
       >
         <CreateCode onCreated={(c) => applyChange(c)} page={scrollRef} />
@@ -340,6 +337,7 @@ export default function CoachCodesScreen({
           <OutlineButton label="Bulk invite from a list" onPress={() => navigation.navigate('BulkInvite')} testID="coach-codes-bulk-invite" style={styles.door} />
           <OutlineButton label="Emailed invites" onPress={() => navigation.navigate('CoachInvites')} testID="coach-codes-emailed-invites" style={styles.door} />
         </View>
+        {stopped ? <FinishGetPaid navigation={navigation} /> : null}
         {banner ? <Problem key={banner.id} card text={banner.text} box={bannerRef} onLayout={seeBanner} testID="coach-codes-banner" /> : null}
         {codes.map((c) => {
           const live = c.status === 'active' || c.status === 'retiring';
@@ -351,7 +349,7 @@ export default function CoachCodesScreen({
           return (
             <View key={`${c.id}:${c.code}`} style={[styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID={`coach-code-${c.code}`}>
               <View style={styles.row}>
-                <Text style={[styles.code, { color: sc.textPrimary }]} maxFontSizeMultiplier={1.3} selectable>{c.code}</Text>
+                <Text style={[styles.code, { color: sc.textPrimary }]} maxFontSizeMultiplier={1.3} selectable={!stopped}>{c.code}</Text>
                 <View style={styles.state}>
                   {busyId === c.id ? <ActivityIndicator color={sc.accent} /> : null}
                   <View style={[styles.pill, { borderColor: live ? sc.accent : sc.border }]}>
@@ -378,9 +376,9 @@ export default function CoachCodesScreen({
                   </Notice>
                 </View>
               ) : null}
-              {live || joined ? (
+              {(live && (!stopped || c.kind === 'invite_code')) || joined ? (
                 <View style={styles.actions}>
-                  {shareable ? (
+                  {shareable && !stopped ? (
                     <>
                       <Action label="Share" onPress={() => shareText(c)} id={`share-${c.code}`} />
                       <Action label="QR" onPress={() => setQrFor(c)} id={`qr-${c.code}`} />
@@ -432,7 +430,7 @@ export default function CoachCodesScreen({
         </SmallWindow>
       </Modal>
 
-      <QrSheet code={qrFor} onClose={() => setQrFor(null)} onShareText={shareText} />
+      <QrSheet code={stopped ? null : qrFor} onClose={() => setQrFor(null)} onShareText={shareText} />
     </>
   );
 }
