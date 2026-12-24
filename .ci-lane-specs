@@ -1,0 +1,8 @@
+src/__tests__/loInviteStop.test.tsx
+src/navigation/__tests__/loGetPaidTwice.test.tsx
+src/screens/coach/__tests__/loProfileAfterGetPaid.test.tsx
+src/__tests__/inviteStripeStop.table.test.tsx
+src/__tests__/inviteStripeStop.phone.test.tsx
+src/navigation/__tests__/getPaidWayBack.test.tsx
+src/screens/coach/__tests__/TeamProfile132.test.tsx
+src/screens/coach/__tests__/coachInvitesStyleC.test.tsx

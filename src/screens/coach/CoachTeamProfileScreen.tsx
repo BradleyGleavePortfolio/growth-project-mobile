@@ -33,6 +33,7 @@ import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { featureFlags } from '../../config/featureFlags';
 import { errorMessage } from '../../types/common';
 import InviteShareCard from '../../components/coach/setup/InviteShareCard';
+import { useComeBack } from '../../hooks/useComeBack';
 import { QuietError } from '../../ui/states/QuietStates';
 import { layout, radius, typography, withAlpha } from '../../theme/tokens';
 import { Screen } from '../../ui';
@@ -64,6 +65,7 @@ export default function CoachTeamProfileScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+  useComeBack(navigation, () => void coachTeamApi.getProfile().then((res) => { if (res.ok) setTeam(res); }));
 
   const handleSaveProfile = async () => {
     setSaveError('');
