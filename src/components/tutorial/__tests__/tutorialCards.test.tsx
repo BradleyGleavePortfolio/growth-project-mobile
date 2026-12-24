@@ -183,7 +183,7 @@ describe('PlanExplanationCard', () => {
     expect(screen.getByTestId('plan-explanation-card')).toBeTruthy();
   });
 
-  it('Next opens the first coach workout still to do, in Train's own stack (48)', async () => {
+  it('Next opens the first coach workout still to do, in the Train stack (48)', async () => {
     // FR-917R3 (LS-917R3 B5): Next uses Train's rule (the next day ahead, else the
     // latest overdue), so "first still to do" holds on a day before both.
     const today = jest.spyOn(require('../../../utils/date'), 'getTodayString').mockReturnValue('2026-10-11');
