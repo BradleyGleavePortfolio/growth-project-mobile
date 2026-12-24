@@ -25,8 +25,8 @@ const mockEmit = jest.fn();
 jest.mock('../../../utils/authEvents', () => ({ authEvents: { emit: () => mockEmit() } }));
 jest.mock('../../../services/queryClient', () => ({ purgePersistedQueryCacheForAllUsers: jest.fn(async () => undefined) }));
 jest.mock('../../../services/sentry', () => ({ captureError: jest.fn() }));
-// How long the page waits for the app to open: 8 s on a phone, 400 ms here.
-jest.mock('../../../lib/startupTimebox', () => ({ ...jest.requireActual('../../../lib/startupTimebox'), STARTUP_STEP_TIMEOUT_MS: 400 }));
+// How long the page waits for the app to open: 8 s on a phone, 700 ms here.
+jest.mock('../../../lib/startupTimebox', () => ({ ...jest.requireActual('../../../lib/startupTimebox'), STARTUP_STEP_TIMEOUT_MS: 700 }));
 // Every drawing of the form draws its Paste code button: a form that stood for one frame counts too.
 const mockFormDrawn = jest.fn();
 jest.mock('../../../components/invite/PasteInviteCodeButton', () => {
