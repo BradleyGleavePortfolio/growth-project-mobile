@@ -1,5 +1,5 @@
 import React from 'react';
-import { DeviceEventEmitter, Platform, StyleSheet, Text } from 'react-native';
+import { DeviceEventEmitter, Dimensions, Platform, StyleSheet, Text } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import * as fs from 'fs';
@@ -57,13 +57,27 @@ it('keeps six labelled outline tabs and their original stack destinations', asyn
     expect(view.getAllByTestId(icon).some((glyph) => glyph.props.style.color === colors.forest)).toBe(true);
     const text = view.getByText(label);
     expect(StyleSheet.flatten(text.props.style)).toMatchObject({ ...typography.tabLabelActive });
-    // B26: one line, shrinking instead of wrapping ("Communi / ty" on a 360 pt Android phone).
-    expect(text.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    // B26: one line, never wrapping ("Communi / ty" on a 360 pt Android phone), at a size the app works out (FitText).
+    expect([text.props.numberOfLines, text.props.adjustsFontSizeToFit]).toEqual([1, undefined]);
     // SHOTS-134B 3: the label reaches over the tab button's 5 pt padding.
     expect(StyleSheet.flatten(text.props.style)).toMatchObject({ marginHorizontal: -5, textAlign: 'center' });
   }
   const inactive = view.getByText('Home');
   expect(StyleSheet.flatten(inactive.props.style)).toMatchObject({ ...typography.tabLabel, color: lightTokens.textMuted });
+});
+
+// HOME-NUMBERS-M: the app works the size out, so the longest word stays whole on its sixth of the bar.
+it.each([320, 360, 390])('"Community" is whole on a phone %i wide, at every text size', async (width) => {
+  for (const fontScale of [1, 1.3, 3.1]) {
+    const dims = jest.spyOn(Dimensions, 'get').mockReturnValue({ width, height: 844, scale: 3, fontScale });
+    const view = await render(<NavigationContainer><ClientNavigator /></NavigationContainer>);
+    const { fontSize, letterSpacing } = StyleSheet.flatten(view.getByText('Community').props.style);
+    // Inter Medium: the nine letters take 5.484 of their size.
+    expect((5.484 * fontSize + 9 * letterSpacing) * Math.min(fontScale, 1.3)).toBeLessThanOrEqual(width / 6);
+    if (fontScale === 1 && width > 360) expect(fontSize).toBe(typography.tabLabel.fontSize);
+    await view.unmount();
+    dims.mockRestore();
+  }
 });
 
 // KEYBOARD-FOLLOWUP-M fix round 1 (LS-1106 B1). On an iPhone the bar stays where it is, behind the keyboard: a bar that
