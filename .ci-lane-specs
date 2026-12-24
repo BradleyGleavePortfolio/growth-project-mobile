@@ -1,0 +1,8 @@
+src/navigation/__tests__/newWorkoutFromSettings.break1.test.tsx
+src/navigation/__tests__/newWorkoutFromSettings.break2.test.tsx
+src/navigation/__tests__/newWorkoutFromSettings.break3.test.tsx
+src/screens/coach/__tests__/builderAsksBeforeLeaving.break4.test.tsx
+src/screens/coach/__tests__/builderAsksBeforeLeaving.break5.test.tsx
+src/screens/coach/__tests__/builderAsksBeforeLeaving.break6.test.tsx
+src/screens/coach/__tests__/builderAsksBeforeLeaving.break7.test.tsx
+src/screens/coach/__tests__/builderAsksBeforeLeaving.break8.test.tsx
