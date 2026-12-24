@@ -4,6 +4,8 @@
  * keeps the row as growth-project-backend does (src/profile/profile.service.ts). A1 to A4 and the lost read of Profile
  * are from the LO audit of growth-project-mobile#1162, "one client, two openings" and "a failed save" from the LS audit;
  * G1 to G7 and the cases of what Profile says after a lost answer are from both audits of growth-project-mobile#1195.
+ * PROFILE-DATE-M, at the end: the date of birth as the server sends it, what Profile has read fills the copy, and what a
+ * lost save may have left outlives a new start of the app. P2, P4 and CHAIN are from the LS audit, round 2 of #1195.
  */
 const mockSecure: Record<string, string | null> = {};
 const mockStack: Record<string, any> = {};
@@ -108,6 +110,7 @@ import * as userCache from '../lib/userCache';
 import { allergensFromRestrictions as hides } from '../lib/__fixtures__/serverAllergens';
 import { calcBMR, calcMacros, calcTDEE, calculateAge } from '../utils/nutrition';
 import { authEvents } from '../utils/authEvents';
+import { keepOnboardingDone, noteOnboardingShown, restoreOnboardingDoneAtSignIn } from '../lib/profileOnboarding';
 import type { CurrentUser } from '../hooks/useCurrentUser';
 
 configure({ asyncUtilTimeout: 5000 }); // a full CI machine draws the first page late
@@ -182,6 +185,7 @@ let noReads = false;
 /** What PUT /profile does to the row. */
 function lands(body: Record<string, unknown>) {
   const next = { ...row };
+  if (body.dob) next.date_of_birth = new Date(String(body.dob)).toISOString();
   if (body.current_weight) next.current_weight_lbs = body.current_weight;
   if (body.target_weight) next.target_weight_lbs = body.target_weight;
   if (body.activity_level) next.activity_level = body.activity_level;
@@ -605,7 +609,7 @@ describe('Profile', () => {
     const view = await starts({ dietary_restrictions: ['soy'] }, { diet_restrictions: ['soy'] });
     await lostThenRead(view, () => tap(view, 'Nut Allergy'));
     expect(says(view, FOOD)).toBe('Soy, Nut Allergy');
-    await edits(view); await tap(view, 'Nut Allergy', 'Nut Allergy'); // picked, and off again
+    await edits(view); await tap(view, 'Nut Allergy'); // it stands picked, since Profile has read it (PROFILE-DATE-M): off again
     await savedThen(view, 'has no answer');
     expect([row.dietary_restrictions, says(view, FOOD)]).toEqual([['soy'], 'Soy']);
   });
@@ -712,5 +716,258 @@ describe('Recipes goes by the server alone', () => {
     claimsNothing(view);
     await tab(view, 'home');
     expect(homeAsks(view)).toContain('allergies and restrictions');
+  });
+});
+
+describe('PROFILE-DATE-M', () => {
+  const FOOD = 'Allergies and restrictions', NUTS = 'Nut Allergy', DAY = 'Date of birth';
+  const opens = async (view: View) => { await tab(view, 'you'); await go(view, 'Profile'); };
+  const edits = async (view: View) => { await fireEvent.press(view.getByLabelText('Edit personal info')); await settle(); };
+  const onServer = () => row.dietary_restrictions;
+  const copy = () => userCache.readUserCacheSync()?.profile;
+  const me = () => String(userCache.readUserCacheSync()?.id);
+  /** A nut allergy is saved from Edit profile, opened straight from You; it reaches the server, and the answer is lost. */
+  const lost = async (over: object = {}) => {
+    const view = await starts(over);
+    await tab(view, 'you'); await go(view, 'EditProfile');
+    const answer = late();
+    await tap(view, NUTS); await save(view); await answer('no answer'); await back(view);
+    expect(onServer()).toContain(NUTS);
+    return view;
+  };
+  /** A new start of the app: what stands on the disk is all that is left. What a page had in mind goes with the save of somebody else. */
+  const startsAgain = async (view: View) => {
+    const disk = JSON.parse(String(await AsyncStorage.getItem('prefs:auth.user_data'))) as CurrentUser, mine = row;
+    await act(async () => { await userCache.setUserCache(client('somebody-else', { ...ROW })); });
+    await go(view, 'EditProfile'); await tap(view, 'Fish'); await save(view);
+    await act(async () => { await userCache.setUserCache(disk); });
+    row = mine;
+  };
+
+  describe('the date of birth as the server sends it, "1990-01-01T00:00:00.000Z"', () => {
+    const WAYS: [string, object, () => Promise<unknown>][] = [
+      ['a sign-in', {}, () => restoreOnboardingDoneAtSignIn({ id: me(), role: 'student', profile: { onboardingCompleted: true } })],
+      ['the end of sign-up', { dietary_restrictions: null }, () => { noteOnboardingShown(me()); return keepOnboardingDone(me()); }],
+      ['the age step, which found no date on the phone', { date_of_birth: null }, async () => undefined],
+    ];
+    it.each(WAYS)('after %s: the box shows the day, the allergy tapped is saved, and nut recipes are hidden', async (_way, onPhone, how) => {
+      const view = await starts({}, onPhone);
+      await act(async () => { await how(); });
+      await tab(view, 'you'); await go(view, 'EditProfile');
+      expect(view.getByLabelText(DAY).props.value).toBe('1990-01-01');
+      await tap(view, NUTS); await save(view);
+      expect(saves().map((s) => [s.body.dob, s.body.diet_restrictions])).toEqual([['1990-01-01', [NUTS]]]);
+      expect([row.date_of_birth, hides(onServer() as string[]).includes('tree_nuts'), !!view.queryByTestId('you-index')]).toEqual([ROW.date_of_birth, true, true]);
+      await go(view, 'Profile');
+      expect([says(view, DAY), says(view, FOOD)]).toEqual(['January 1, 1990', NUTS]);
+    });
+    it('the next person on this phone meets only own values', async () => {
+      const view = await lost();
+      await act(async () => { await signOut(); });
+      await view.findByTestId('nav-auth');
+      const next = client('client-next', { ...ROW, date_of_birth: '1985-06-30T00:00:00.000Z', dietary_restrictions: ['fish'] });
+      server['GET /auth/me'] = () => (noReads ? 'no answer' : { status: 200, data: next });
+      await signsIn(next); await view.findByTestId('nav-client');
+      noReads = true;
+      await tab(view, 'you'); await go(view, 'EditProfile');
+      expect([view.getByLabelText(DAY).props.value, chosen(view, 'Fish'), chosen(view, NUTS)]).toEqual(['1985-06-30', true, false]);
+      await tap(view, 'Soy'); await save(view); // nothing of the first person holds it back
+      expect(saves()[1].body).toMatchObject({ dob: '1985-06-30', diet_restrictions: ['fish', 'Soy'] });
+    });
+  });
+
+  describe('what Profile has read fills the copy on the phone', () => {
+    it('CHAIN a lost answer, Profile read once, the app started again, no read any more, Soy picked: the nut allergy stays', async () => {
+      const view = await lost();
+      await go(view, 'Profile'); expect(says(view, FOOD)).toBe(NUTS); await back(view);
+      await startsAgain(view);
+      noReads = true;
+      await go(view, 'Profile'); expect(says(view, FOOD)).toBe(NUTS); await back(view);
+      await go(view, 'EditProfile');
+      expect([chosen(view, NUTS), chosen(view, 'None')]).toEqual([true, false]);
+      await tap(view, 'Soy'); await save(view);
+      expect(onServer()).toEqual([NUTS, 'Soy']);
+    });
+    it('a sign-up whose last read had no answer: after Profile has read it, a save without a read goes out whole', async () => {
+      const view = await starts({ dietary_restrictions: ['nuts'] }, { dietary_restrictions: null });
+      await opens(view); await back(view);
+      noReads = true;
+      await go(view, 'EditProfile'); await tap(view, 'Soy'); await save(view);
+      expect(onServer()).toEqual(['nuts', 'Soy']);
+    });
+    it('answered while Edit profile is in front: the page takes it over, and Profile names it when it comes back without a read', async () => {
+      const view = await lost();
+      const read = late('GET /profile');
+      await go(view, 'Profile'); await edits(view);
+      expect(chosen(view, 'None')).toBe(true);
+      await tap(view, 'Soy');
+      await read(); noReads = true;
+      expect([chosen(view, NUTS), chosen(view, 'Soy'), chosen(view, 'None')]).toEqual([true, true, false]);
+      await back(view);
+      expect(says(view, FOOD)).toBe(NUTS);
+    });
+    it('read while its save is still on its way: Edit profile shows the allergy, so None tapped then is said of it too', async () => {
+      const view = await starts({ dietary_restrictions: ['soy'] });
+      await opens(view); await edits(view);
+      const answer = late();
+      await tap(view, NUTS); await save(view); await back(view); await edits(view);
+      expect([chosen(view, 'Soy'), chosen(view, NUTS)]).toEqual([true, true]);
+      await tap(view, 'None'); await save(view); await answer();
+      expect(onServer()).toEqual(['None']);
+    });
+    it.each([['Profile is in front again', 'Profile'], ['Profile is closed', 'You']])('an old row that is answered after a newer save, %s: the allergy taken off does not come back on the phone', async (_name, front) => {
+      const view = await starts({ dietary_restrictions: ['nuts', 'soy'] });
+      await tab(view, 'you');
+      const first = late('GET /profile');
+      await go(view, 'Profile');
+      let second = first;
+      if (front === 'You') { await back(view); await go(view, 'EditProfile'); await tap(view, NUTS); await save(view); }
+      else {
+        await edits(view);
+        const put = late('PUT /profile', 'with the answer');
+        await tap(view, NUTS); await save(view);
+        second = late('GET /profile'); await back(view);
+        await put();
+      }
+      expect(onServer()).toEqual(['soy']);
+      await first(); await second();
+      expect(copy()?.diet_restrictions).toEqual(['soy']);
+      noReads = true;
+      if (front === 'Profile') await edits(view); else await go(view, 'EditProfile');
+      expect([chosen(view, 'Soy'), chosen(view, NUTS)]).toEqual([true, false]);
+    });
+    // RACE and RACE-NONE of the LS audit, round 1 of growth-project-mobile#1201; the first is C2 of the LO audit too.
+    it('answered while Save waits for its own read, which has no answer: the allergy the page shows by then goes out with the rest', async () => {
+      const view = await starts({ dietary_restrictions: ['nuts'] }, { dietary_restrictions: [] }); // saved on another phone
+      await tab(view, 'you');
+      const slow = late('GET /profile');
+      await go(view, 'Profile'); await edits(view); await tap(view, 'Soy');
+      const own = late('GET /auth/me');
+      await save(view); await slow();
+      expect([chosen(view, NUTS), chosen(view, 'Soy')]).toEqual([true, true]);
+      await own('no answer');
+      expect(onServer()).toEqual(['nuts', 'Soy']);
+    });
+    it('the same with None tapped, after a lost answer: None gives way, nothing is sent, and the allergy stands picked', async () => {
+      const view = await lost();
+      const slow = late('GET /profile');
+      await go(view, 'Profile'); await edits(view); await tap(view, 'Soy', 'None');
+      const own = late('GET /auth/me');
+      await save(view); await slow(); await own('no answer');
+      expect([onServer(), saves().length, chosen(view, NUTS), chosen(view, 'None'), !!view.queryByLabelText('Save profile')]).toEqual([[NUTS], 1, true, false, true]);
+    });
+    it('another person is in when the answer comes: that copy stays as it is', async () => {
+      const view = await starts({ dietary_restrictions: ['nuts'] });
+      await tab(view, 'you');
+      const read = late('GET /profile');
+      await go(view, 'Profile');
+      const next = client('client-next', { ...ROW, dietary_restrictions: ['fish'] });
+      await act(async () => { await userCache.setUserCache(next); });
+      await read();
+      expect(userCache.readUserCacheSync()).toEqual(next);
+    });
+    it('nobody asked: an empty list says nothing, and Home still asks', async () => {
+      const view = await starts({ equipment_access: [] });
+      await opens(view); await tab(view, 'home');
+      expect(homeAsks(view)).toContain('allergies and restrictions');
+    });
+    it('opened empty, then the allergy comes: another tab and back while it is read again, and it is still named', async () => {
+      const view = await starts();
+      await opens(view); expect(says(view, FOOD)).toBe('None');
+      row = { ...row, dietary_restrictions: ['nuts'] };
+      await tab(view, 'home'); await tab(view, 'you'); expect(says(view, FOOD)).toBe(NUTS);
+      const read = late('GET /profile');
+      await tab(view, 'home'); await tab(view, 'you'); expect(says(view, FOOD)).toBe(NUTS);
+      await read();
+    });
+  });
+
+  describe('Edit profile opened straight, as from Home: Profile has read nothing', () => {
+    it('a lost answer, the app started again, no read, Soy picked: nothing is sent and the page says so; with the line back both are saved', async () => {
+      const view = await lost();
+      await startsAgain(view);
+      const before = saves().length;
+      noReads = true;
+      await go(view, 'EditProfile'); await tap(view, 'Soy'); await save(view);
+      expect([onServer(), saves().length - before, alert.mock.calls.length]).toEqual([[NUTS], 0, 2]);
+      noReads = false; await save(view);
+      expect(onServer()).toEqual([NUTS, 'Soy']);
+    });
+    it('the same, with the allergy tapped on and off again: it is taken off for good', async () => {
+      const view = await lost();
+      await startsAgain(view);
+      await go(view, 'EditProfile'); await tap(view, NUTS, NUTS, 'Soy'); await save(view);
+      expect(onServer()).toEqual(['Soy']);
+    });
+    it('a food save that is answered ends it: after a new start the next one goes out without a read', async () => {
+      const view = await lost({ dietary_restrictions: ['soy'] });
+      await go(view, 'EditProfile'); await tap(view, NUTS, NUTS); await save(view);
+      expect(onServer()).toEqual(['soy']);
+      await startsAgain(view);
+      noReads = true;
+      await go(view, 'EditProfile'); await tap(view, 'Fish'); await save(view);
+      expect(onServer()).toEqual(['soy', 'Fish']);
+    });
+    it('the app is closed while the save is still on its way: what it may leave is on the disk already, and the next start does not go over it', async () => {
+      const view = await starts();
+      await tab(view, 'you'); await go(view, 'EditProfile');
+      const answer = late();
+      await tap(view, NUTS); await save(view); // no answer yet, and the app is closed here
+      const disk = String(await AsyncStorage.getItem('prefs:auth.user_data'));
+      expect(JSON.parse(disk).profile.food_unsure).toEqual([NUTS]);
+      await answer('no answer');
+      await act(async () => { await userCache.setUserCache(JSON.parse(disk)); });
+      await back(view); noReads = true;
+      await go(view, 'EditProfile'); await tap(view, 'Soy'); await save(view);
+      expect([onServer(), saves().length]).toEqual([[NUTS], 1]);
+    });
+    it('two lost saves, and the first reaches the server only after the second: it is still in mind', async () => {
+      const view = await starts();
+      await tab(view, 'you'); await go(view, 'EditProfile');
+      const first = late('PUT /profile', 'with the answer');
+      await tap(view, NUTS); await save(view); await first('no answer'); await back(view); await go(view, 'EditProfile');
+      const second = late('PUT /profile', 'with the answer');
+      await tap(view, 'Soy'); await save(view); await second('no answer');
+      row = { ...row, dietary_restrictions: [NUTS] }; // here the first one lands
+      noReads = true;
+      await tap(view, 'Fish'); await save(view);
+      expect([onServer(), saves().length]).toEqual([[NUTS], 2]);
+    });
+    it('the phone cannot write its copy: the allergy is saved all the same', async () => {
+      const view = await starts();
+      await tab(view, 'you'); await go(view, 'EditProfile');
+      jest.spyOn(AsyncStorage, 'setItem').mockRejectedValue(new Error('disk full'));
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      await tap(view, NUTS); await save(view);
+      expect([onServer(), alert.mock.calls.length, !!view.queryByTestId('you-index')]).toEqual([[NUTS], 0, true]);
+    });
+  });
+
+  it('P2 two saves answered while one slow read of the row before both is on its way: Profile says what both wrote', async () => {
+    const view = await starts({ dietary_restrictions: ['soy'] });
+    await opens(view); await edits(view);
+    const one = late('PUT /profile', 'with the answer');
+    await tap(view, NUTS); await save(view); await back(view); await edits(view);
+    await types(view, '141'); await save(view); // this one says nothing of the food
+    const read = late('GET /profile');
+    await back(view);
+    const old = { ...row };
+    await one(); await settle();
+    expect(row).toMatchObject({ current_weight_lbs: 141, dietary_restrictions: ['soy', NUTS] });
+    await read({ status: 200, data: old });
+    expect([says(view, FOOD), says(view, 'Current weight')]).toEqual([`Soy, ${NUTS}`, '141 lbs']);
+  });
+  it('P4 an allergy taken off, then the weight saved, and no read has an answer: it stays off; what is read then stands', async () => {
+    const view = await starts({ dietary_restrictions: ['nuts'] });
+    await opens(view); await edits(view); await tap(view, NUTS);
+    const usual = server['PUT /profile'];
+    server['PUT /profile'] = (body) => { noReads = true; return usual(body); };
+    await save(view);
+    expect(says(view, FOOD)).toBe('None');
+    await edits(view); await types(view, '149'); await save(view);
+    expect([says(view, FOOD), says(view, 'Current weight')]).toEqual(['None', '149 lbs']);
+    noReads = false; row = { ...row, dietary_restrictions: ['Egg Allergy'] };
+    await tab(view, 'home'); await tab(view, 'you');
+    expect(says(view, FOOD)).toBe('Egg Allergy');
   });
 });
