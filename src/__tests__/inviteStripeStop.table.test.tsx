@@ -462,6 +462,19 @@ describe('5 the Codes page', () => {
     expect(left()).toEqual(NOTHING);
   });
 
+  it('the window closes before the picture is made and the making breaks off: the next QR opens without a line about a failure', async () => {
+    const { view } = await open(place, 'false');
+    let broke: (e: Error) => void = () => undefined;
+    mockShot.mockImplementationOnce(() => new Promise((_done, no) => { broke = no; }));
+    await fireEvent.press(view.getByTestId(`coach-code-qr-${CODE}`));
+    await act(async () => { void fireEvent.press(view.getByTestId('coach-code-qr-share-image')); });
+    await fireEvent.press(view.getByText('Close'));
+    await act(async () => { broke(new Error('No view found with reactTag: 1')); });
+    await fireEvent.press(view.getByTestId(`coach-code-qr-${LINK}`));
+    expect(view.getByTestId('coach-code-qr-sheet')).toBeTruthy();
+    expect(view.queryByText('The QR image could not be shared. Share the link instead.')).toBeNull();
+  });
+
   it('a coach who is ready still shares the picture', async () => {
     const { view } = await open(place, 'false');
     await fireEvent.press(view.getByTestId(`coach-code-qr-${CODE}`));
