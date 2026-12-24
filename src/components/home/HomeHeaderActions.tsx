@@ -7,7 +7,7 @@
  *   - A notification bell with the unread badge → HomeStack `NotificationCenter`
  *     (the old headerRight bell never rendered because the Home stack is
  *     headerShown:false).
- *   - When Roman chat is enabled, a compact avatar → MoreTab / RomanChat.
+ *   - When Roman chat is enabled, a compact avatar → HomeStack `RomanChat`.
  *
  * B25 (owner, 10-08): a client with no coach was told "Message your coach".
  * Coachless clients get everything except direct coaching, so there is no

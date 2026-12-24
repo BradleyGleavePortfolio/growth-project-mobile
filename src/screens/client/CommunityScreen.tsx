@@ -362,6 +362,7 @@ const makeStyles = (colors: ThemeColors) =>
     container: { flex: 1, backgroundColor: colors.background },
     header: {
       flexDirection: 'row',
+      flexWrap: 'wrap', // on a narrow phone with larger text Share a win stands under the title, whole
       justifyContent: 'space-between',
       alignItems: 'flex-start',
       paddingHorizontal: 24,
