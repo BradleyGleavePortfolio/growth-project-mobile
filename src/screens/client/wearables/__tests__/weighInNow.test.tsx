@@ -296,7 +296,7 @@ describe('Weight, left open since ten to midnight', () => {
     await awayAndBack(() => { clock(at(22, 0, 10)); fiveMinutesAgo(); });
     await settled();
     const last = new Date(Date.now() - 5 * 60_000).getUTCDate(); // the server's day of the weigh-in at five past midnight
-    const shown = () => days()[0].split(' ').reverse().join(' ');
+    const shown = () => String(days()[0]).split(' ').reverse().join(' ');
     expect(line()).toHaveTextContent(new RegExp(`from ${shown()} to ${last} Dec$`));
     await fireEvent.press(screen.getByRole('tab', { name: 'Week' }));
     expect(line()).toHaveTextContent(new RegExp(`from ${shown()} to ${last} Dec$`));
