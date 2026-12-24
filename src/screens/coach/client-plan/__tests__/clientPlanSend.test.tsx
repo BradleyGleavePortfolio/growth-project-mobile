@@ -357,6 +357,26 @@ describe('sending', () => {
     await tap('Thursday 15, planned, Lower body');
     expect(card()).toBeNull();
   });
+  it.each([['Jordan Reyes', 'Jordan'], ['', 'Your client']])('left out meanwhile: the page says it once, in the card of the day; finished meanwhile says two things (%s)', async (clientName, who) => {
+    const over = async (state: 'left_out' | 'done') => {
+      put.mockRejectedValue(refusal(409, `day_${state}`));
+      read = () => week([TUE, THU]);
+      await show({ clientName });
+      await more();
+      read = () => week([{ ...TUE, state, can_change: false, version: 'v2' }, THU]);
+      await send();
+    };
+    const day = () => screen.queryByTestId('plan-day-card');
+    await over('left_out');
+    expect([there(`${who} left this day out.`), card(), button(), spoken()]).toEqual([1, null, null, [`${who} left this day out.`]]);
+    expect(day()).toHaveTextContent(`${who} left this day out.`);
+    await cleanup();
+    client.clear();
+    nav = createNavigationContainerRef();
+    await over('done');
+    expect(card()).toHaveTextContent(`${who} has finished this workout, so it stays as it was.`);
+    expect(day()).toHaveTextContent(`Done.${who}'s latest workouts are under Recent workouts.`);
+  });
   it('a refusal whose second read fails keeps the change; one that finds the client gone says what a first read says', async () => {
     put.mockRejectedValue(refusal(409, 'day_changed'));
     await show();
