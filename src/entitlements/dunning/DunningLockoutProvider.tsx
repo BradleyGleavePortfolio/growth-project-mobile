@@ -16,6 +16,7 @@ import { DunningLockoutScreen } from './DunningLockoutScreen';
  * while one of these is focused and returns when the client navigates away.
  */
 export const REACHABLE_WHILE_LOCKED: ReadonlySet<string> = new Set([
+  'ContactView', // the page with Block behind the coach's name, over the chat (BLOCK-MY-COACH-M-2)
   'DataExport',
   'DeleteAccount',
   'Messages',

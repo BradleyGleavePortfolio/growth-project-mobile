@@ -1,0 +1,7 @@
+src/screens/client/wearables/__tests__/loAttack.test.tsx
+src/screens/client/wearables/__tests__/weighInNow.test.tsx
+src/screens/client/wearables/__tests__/weighInNow.newYork.test.tsx
+src/screens/client/wearables/__tests__/weightChartEndsToday.test.tsx
+src/screens/coach/client-detail/__tests__/HealthFitnessTab.test.tsx
+src/__tests__/clientFileReadAgain.test.tsx
+src/__tests__/clientFileStyleC150.test.tsx
