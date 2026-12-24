@@ -79,6 +79,20 @@ describe('the plan to draw while a workout is under way', () => {
       expect(startedPlan(kept(list, true), plan(SQUAT))?.exercises.map((e) => e.rest_seconds)).toEqual([written]);
     });
 
+  it('says whether the newest are others, and then has no mark, nothing taken out and no minutes', () => {
+    const marked = (...rows: Row[]) => assignmentPrescription({
+      ...coachHas(...rows), workout_plan: { id: 'p', name: 'Full body A', type: 'strength', duration_estimate_minutes: 55, exercises: [] },
+      coach_changes: { by: 'sam', note_by: 'alex', rows: [{ order: 1, was: { weight_lbs: 180 } }], removed: [] },
+    } as unknown as ClientWorkoutAssignmentWithPlan);
+    const same = startedPlan(kept(seeds(SQUAT, PUSH), true), marked(SQUAT, PUSH));
+    expect(same).toMatchObject({ changedSince: false, durationMinutes: 55 });
+    expect([...(same?.changes.marks.keys() ?? [])]).toEqual([1]);
+    const others = startedPlan(kept(seeds(SQUAT, PUSH), true), marked(SQUAT));
+    expect(others).toMatchObject({ changedSince: true, durationMinutes: null, changes: { by: 'sam', removed: [] } });
+    expect(others?.changes.marks.size).toBe(0);
+    expect(startedPlan(kept(seeds(SQUAT), true), marked({ ...SQUAT, notes: 'Another note.' }))?.changedSince).toBe(false);
+  });
+
   it('nothing entered: there is none, the newest is drawn', () => {
     expect(startedPlan(kept(seeds(SQUAT)), plan(SQUAT))).toBeNull();
   });
