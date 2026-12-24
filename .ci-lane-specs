@@ -1,0 +1,14 @@
+src/screens/client/__tests__/checkInOnlyChosenLsM1.test.tsx
+src/screens/client/__tests__/checkInOnlyChosenLsM2.test.tsx
+src/screens/client/__tests__/checkInOnlyChosenLsM3.test.tsx
+src/screens/client/__tests__/checkInOnlyChosenLsM4.test.tsx
+src/screens/client/__tests__/checkInOnlyChosenLsM5.test.tsx
+src/screens/client/__tests__/checkInOnlyChosenLsM6.test.tsx
+src/components/home/rings/__tests__/homeTilesLsM7.test.ts
+src/components/home/rings/__tests__/homeTilesLsM8.test.ts
+src/screens/coach/client-detail/__tests__/checkInFinishMLsM9.test.tsx
+src/screens/coach/client-detail/__tests__/checkInFinishMLsM10.test.tsx
+src/screens/coach/client-detail/__tests__/checkInFinishMLsM11.test.tsx
+src/screens/coach/client-detail/__tests__/checkInFinishMLsM12.test.tsx
+src/screens/client/__tests__/checkInLs1216.test.tsx
+src/screens/coach/client-detail/__tests__/checkInLs1216Coach.test.tsx

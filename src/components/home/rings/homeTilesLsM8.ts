@@ -1,0 +1,173 @@
+/**
+ * homeTiles — the numbers inside the Home tiles (UI-1 rings and tiles). Pure, so
+ * every rule is unit tested: real data only, "—" while a read is pending, failed
+ * or empty (today's Home placeholder), and Steps says "Connect" without Health.
+ */
+import { formatCount, formatHm } from './homeRings';
+import { clockOf } from '../../../utils/log/foodTimeline';
+import { ENERGY_LABELS, MOOD_LABELS } from '../../../screens/client/habits/constants';
+import type { WeightLog } from '../../../types';
+
+/** value: serif number; small: muted text after it; sub: muted foot lines; progress: bar (null = no bar). */
+export interface TileView { value: string; small: string; sub: string; progress: number | null }
+
+const DASH: TileView = { value: '—', small: '', sub: '', progress: null };
+const ML_PER_OZ = 29.5735;
+const KG_PER_LB = 0.45359237;
+const one = (n: number): string => String(Math.round(n * 10) / 10);
+const frac = (n: number, of: number): number => (of > 0 ? Math.max(0, Math.min(1, n / of)) : 0);
+
+export function proteinTile(i: {
+  ready: boolean; protein?: number; carbs?: number; fat?: number; target?: number; simple: boolean;
+}): TileView {
+  const target = i.target && i.target > 0 ? Math.round(i.target) : 0;
+  const small = target ? `of ${formatCount(target)}` : '';
+  if (!i.ready) return { ...DASH, small };
+  const protein = Math.max(0, Math.round(i.protein ?? 0));
+  // The lighter start (simple macro mode) shows calories and protein only.
+  const sub = i.simple ? '' : `Carbs ${Math.round(i.carbs ?? 0)} g\nFat ${Math.round(i.fat ?? 0)} g`;
+  return { value: `${protein} g`, small, sub, progress: target ? frac(protein, target) : null };
+}
+
+/** Water against the Food log's goal (Settings, starter goal by default), in the client's units. */
+export function waterTile(i: { ready: boolean; oz: number; goalOz: number; metric: boolean }): TileView {
+  const goal = i.metric ? `of ${formatCount(i.goalOz * ML_PER_OZ)} ml` : `of ${formatCount(i.goalOz)} oz`;
+  if (!i.ready) return { ...DASH, small: goal };
+  // Day reads round to ounces, so a converted ml total is approximate (as on the Food log).
+  const value = i.metric ? `≈ ${formatCount(i.oz * ML_PER_OZ)}` : one(i.oz);
+  return { value, small: goal, sub: '', progress: null };
+}
+
+export function weightTile(rows: WeightLog[] | null, metric: boolean): TileView & { points: number[] } {
+  const logs = (rows ?? []).filter((r) => Number.isFinite(r.weight) && r.weight > 0)
+    .sort((a, b) => (a.date === b.date ? a.createdAt.localeCompare(b.createdAt) : a.date.localeCompare(b.date)));
+  if (logs.length === 0) return { ...DASH, points: [] };
+  const unit = metric ? 'kg' : 'lb';
+  const points = logs.map((l) => (metric ? l.weight * KG_PER_LB : l.weight));
+  const latest = points[points.length - 1] as number;
+  const change = latest - (points[0] as number);
+  // The mockup's line says "Down"; a gain or no change shows the number and trend only.
+  const sub = logs.length > 1 && Math.round(change * 10) < 0 ? `Down ${one(-change)} ${unit} in 30 days` : '';
+  return { value: one(latest), small: unit, sub, progress: null, points: points.length > 1 ? points : [] };
+}
+
+/** "A", "A and B", "A, B and C". */
+const list = (names: string[]): string =>
+  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+/** A GET /habits row: the client's own and coach-set habits (HB1); rows without a plan count every day. */
+export interface HabitRow {
+  id: string;
+  name: string;
+  schedule_kind?: string | null;
+  /** 0 = Sunday ... 6 = Saturday. */
+  schedule_days?: number[] | null;
+  times_per_week?: number | null;
+  starts_on?: string | null;
+  logs?: ReadonlyArray<{ date: string; completed?: boolean | null }> | null;
+}
+
+const utcDay = (day: string): Date => new Date(`${day}T00:00:00Z`);
+
+/**
+ * #HABITS-CONCEPT (the ring): today's ring holds the habits planned for today only. A habit
+ * counts from its start day, on its chosen days, or (times a week) until this week's count is
+ * met before today; Monday starts the week.
+ */
+export function plannedToday(h: HabitRow, today: string): boolean {
+  if (h.starts_on && h.starts_on.slice(0, 10) > today) return false;
+  if (h.schedule_kind === 'days') return (h.schedule_days ?? []).includes(utcDay(today).getUTCDay());
+  if (h.schedule_kind === 'times_per_week' && h.times_per_week) {
+    const monday = utcDay(today);
+    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+    const start = monday.toISOString().slice(0, 10);
+    const done = new Set((h.logs ?? []).filter((l) => l.completed).map((l) => l.date.slice(0, 10))
+      .filter((day) => day >= start && day < today));
+    return done.size < h.times_per_week;
+  }
+  return true;
+}
+
+export function habitsTile(
+  rows: ReadonlyArray<HabitRow> | null | undefined,
+  logs: ReadonlyArray<{ habit_id: string; completed: boolean }> | null | undefined,
+  today: string,
+): TileView {
+  if (!rows || !logs) return DASH;
+  const doneIds = new Set(logs.filter((l) => l.completed).map((l) => l.habit_id));
+  // A habit ticked today stays in today's ring even on a day it was not planned.
+  const habits = rows.filter((h) => doneIds.has(h.id) || plannedToday(h, today));
+  if (habits.length === 0) return DASH;
+  const done = habits.filter((h) => doneIds.has(h.id)).map((h) => h.name.trim());
+  const open = habits.filter((h) => !doneIds.has(h.id)).map((h) => h.name.trim());
+  const sub = [done.length ? `${list(done)} done.` : '', open.length ? `${list(open)} open.` : ''].filter(Boolean).join(' ');
+  return { value: String(done.length), small: `of ${habits.length}`, sub, progress: null };
+}
+
+/** Today's check-in: the mood, or "Done" (the Calendar's word) for one without it, over the energy and the sleep it holds. */
+export function checkInTile(checkIn: unknown): TileView {
+  const c = (checkIn ?? null) as { mood?: number | null; energy?: number | null; sleep_hours?: number | string | null } | null;
+  if (c === undefined) return DASH;
+  const mood = typeof c?.mood === 'number' ? MOOD_LABELS[c!.mood as number] : undefined;
+  const energy = typeof c?.energy === 'number' ? ENERGY_LABELS[c!.energy as number] : undefined;
+  const slept = Number(c?.sleep_hours);
+  const parts = [energy ? `energy ${energy.toLowerCase()}` : '', slept > 0 ? `slept ${one(slept)}\u00a0h` : ''].filter(Boolean).join(', ');
+  return { value: mood || 'Done', small: '', sub: parts ? parts.charAt(0).toUpperCase() + parts.slice(1) : '', progress: null };
+}
+
+/** Today's steps from Health against the Starter goal (5,000, owner 10-07); "Connect" with no Health source. */
+export function stepsTile(i: { today: number | null; connected: boolean; goal: number; source: string | null }): TileView {
+  if (i.today === null) return i.connected ? DASH : { value: 'Connect', small: '', sub: '', progress: null };
+  const sub = `Of ${formatCount(i.goal)}${i.source ? `, ${i.source}` : ''}`;
+  return { value: formatCount(i.today), small: '', sub, progress: frac(i.today, i.goal) };
+}
+
+/** A GET /fasting/history row: the server's snake_case fields, and the legacy ones the Fasting screen also reads. */
+export interface FastRow {
+  start_time?: string | null; startTime?: string | null; end_time?: string | null; endTime?: string | null;
+  protocol?: string | null; target_hours?: number | null; targetHours?: number | null;
+}
+
+const MIN_MS = 60_000;
+const HOUR_MS = 3_600_000;
+
+/**
+ * FASTING-TILE-M (#ALM-E94): the running fast (the row with no end time) against its target, else the last fast
+ * (the newest start) and, only while the fast's own protocol holds it ("16:8"), when its eating window closes: the
+ * server keeps no window end. Elapsed is now minus the start, never a clock difference. `next` is the time in ms until
+ * the view changes: the next whole minute of a running fast, or the window closing (at most an hour ahead); null when
+ * nothing moves. `prompt` is true when the tile offers its "Start fast" pill: with no fast (W1), and after the last fast
+ * once no eating window is open (W5: it has closed, or the protocol holds none; #ALM-E107).
+ */
+export function fastingTile(rows: ReadonlyArray<FastRow> | null, now: number): TileView & { prompt: boolean; next: number | null } {
+  if (!rows) return { ...DASH, prompt: false, next: null };
+  const fasts = rows.map((r) => {
+    const end = r.end_time || r.endTime;
+    return {
+      start: Date.parse(r.start_time || r.startTime || ''),
+      end: end ? Date.parse(end) : null,
+      // The Fasting screen's target (FastingScreen.tsx:92): the server keeps the hours in `protocol`.
+      hours: r.target_hours || r.targetHours || Number(r.protocol?.split(':')[0]) || 16,
+      eat: Number(r.protocol?.split(':')[1]),
+    };
+  }).filter((f) => Number.isFinite(f.start) && (f.end === null || Number.isFinite(f.end)));
+  const newest = <T extends { start: number }>(list: T[]): T | undefined => list.reduce<T | undefined>((a, b) => (a && a.start >= b.start ? a : b), undefined);
+  const running = newest(fasts.filter((f) => f.end === null));
+  if (running) {
+    const ms = Math.max(0, now - running.start);
+    const min = Math.floor(ms / MIN_MS);
+    const target = Math.round(running.hours * 60);
+    const sub = min >= target ? 'Target reached' : `${formatHm(target - min)} left`;
+    return { value: formatHm(min), small: `of ${running.hours} h`, sub, progress: frac(min, target), prompt: false, next: MIN_MS - (ms % MIN_MS) };
+  }
+  const last = newest(fasts);
+  // OR-1211-1 R1: no fast (W1) has no value; the tile's "Start fast" pill (HomeTiles) is its only call, so it is spoken "Fasting".
+  // #ALM-E107: the last fast offers the same pill once no eating window is open (W5); while one is open (W4) it does not.
+  if (!last || last.end === null) return { value: '', small: '', sub: '', progress: null, prompt: true, next: null };
+  const closes = last.eat > 0 ? last.end + last.eat * HOUR_MS : NaN;
+  // One test drives the words, the pill and the clock: a NaN close (no eating hours) is never open.
+  const open = now < closes;
+  const at = new Date(closes);
+  const sub = open ? `Last fast. Window closes ${clockOf(at.getHours() * 60 + at.getMinutes())}.` : 'Last fast.';
+  return { value: formatHm(Math.floor((last.end - last.start) / MIN_MS)), small: '', sub, progress: null, prompt: !open, next: open ? Math.min(closes - now, HOUR_MS) : null };
+}
