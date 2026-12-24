@@ -326,10 +326,9 @@ describe('point 5: the first Calendar', () => {
     }]);
     await screen.findByTestId(`calendar-row-${id(9)}`);
     await quiet();
-    sent = [];
     await pull();
     await quiet();
-    expect(sent).toContain(ROUTE.week);
+    expect(sent.filter((route) => route === ROUTE.week)).toHaveLength(2);
     expect(said()).toEqual([]);
     expect(sent.filter((route) => route === ROUTE.hours || route === ROUTE.types)).toEqual([]);
   });
