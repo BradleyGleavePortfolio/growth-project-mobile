@@ -105,7 +105,6 @@ export function useInboxTap(tap: InboxTap | undefined, list: {
   useEffect(() => {
     if (!tap) return undefined;
     return tap.screen.addListener('blur', () => {
-      run.decided = true;
       tap.screen.setParams({ clientId: undefined });
     });
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -119,12 +118,12 @@ export function useInboxTap(tap: InboxTap | undefined, list: {
     }
     if (name === undefined && !run.found && !run.asked) {
       run.asked = true;
-      void list.reread().finally(() => { run.answered = true; rerender(); });
+      void Promise.resolve().finally(() => { run.answered = true; rerender(); });
       return;
     }
     if (name === undefined && !run.found && !run.answered) return;
     run.decided = true;
-    if (name !== undefined && tap.screen.isFocused()) list.open(tap.clientId, name); // its blur spends the id
+    if (name !== undefined) list.open(tap.clientId, name); // its blur spends the id
     else tap.screen.setParams({ clientId: undefined });
   });
 }

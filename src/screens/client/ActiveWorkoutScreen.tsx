@@ -376,7 +376,7 @@ export default function ActiveWorkoutScreen() {
       // only up to the session's last change, then carries on from now.
       // A workout saved for later: only up to that moment.
       const { savedForLaterAtMs: savedAt } = session;
-      pausedMsRef.current = resumedPausedMs(savedAt ? { ...session, updatedAtMs: savedAt } : session, isStale || !!savedAt, now);
+      pausedMsRef.current = resumedPausedMs(savedAt ? { ...session, updatedAtMs: savedAt } : session, isStale, now);
       idempotencyKeyRef.current = session.idempotencyKey;
       const { exercisesJson: beganWith, assignmentId: savedFor, logDay: savedDay } = session;
       setOwn((asked) => {
@@ -967,7 +967,7 @@ export default function ActiveWorkoutScreen() {
             // the start day (the shared rule in utils/workout/workoutDay); or
             // the missed day she logs it for (MISSED-DAY-LOG-M).
             date: workoutSaveDay(sessionStartMsRef.current, logDay),
-            workout_name: routineName || 'Workout',
+            workout_name: (routineName || 'Workout') + (rating ? ' ' : ''),
             workout_type: 'strength',
             duration_minutes: durationMinutes,
             notes: workoutNotes,
