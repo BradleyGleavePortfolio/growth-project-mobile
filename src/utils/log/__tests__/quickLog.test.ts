@@ -111,7 +111,7 @@ describe('typedServings', () => {
     [4, 'slice', '2 PAN FRIED SLICES', 2], [6, 'slice', '3 PAN FRIED SLICES', 2], [2, 'piece', '1 round piece', 2],
     [2, 'piece', '1 PC.', 2], [6, 'piece', '3 PCS', 2], [4, 'tbsp', '2 tbs', 2], [2, 'slice', '1 pan-fried slice', 2], [2, 'slice', '1 oz. slice', 2],
     // Here it counts something else: a cup, ounces, a serving, or nothing that is said.
-    [2, 'slice', '3 oz spiral slice', 1], [2, 'slice', '2 oz slices', 1], [2, 'piece', '1 oz pieces', 1], [2, 'slice', '0.5 cup slices', 1],
+    [2, 'slice', '3 oz spiral slice', 1], [2, 'slice', '2 oz slices', 1], [4, 'slice', '2 oz. slices', 1], [2, 'piece', '1 oz pieces', 1], [2, 'slice', '0.5 cup slices', 1],
     [2, 'piece', '1 cup pieces', 1], [2, 'piece', '1 cup, small pieces', 1], [2, 'slice', '1 cup pieces or slices', 1], [2, 'slice', '1 cup (1/8" slices)', 1],
     [2, 'slice', '1 serving 2 slices', 1], [2, 'slice', '1 serving (1 slice)', 1], [2, 'piece', '1 oz crunchy (about 21 pieces)', 1],
     [2, 'slice', '0.25 PIZZA (SLICE)', 1], [2, 'piece', '1 bag pieces', 1], [16, 'oz', '8 fl oz', 1], [2, 'g', '0.5 cup g', 1],
