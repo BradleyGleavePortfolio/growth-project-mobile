@@ -32,6 +32,12 @@
 //   stops at its next checkpoint without clearing, hydrating, creating or
 //   subscribing anything; the cleanup also retires whatever that transition
 //   had created, so no persistence outlives its gate instance (S6-P2, S6-A-01).
+//   A step that throws never leaves the gate shut (APP-OPENS-M). Two steps may be
+//   passed over: the drain (a retired persistence starts no write any more, and
+//   its key is its own person's) and the restore (after step 3 the memory holds
+//   this person's reads at most; it is emptied and they go in). The clear may
+//   not: a plain clear() is tried in its place, and if that throws too nobody
+//   goes in over the previous person's data; an app start begins with none.
 //   Late completions of a retired persistence are fenced inside
 //   createIdentityPersistence (restore→hydrate boundary, actual setItem,
 //   fail-closed removal after an expired drain); signOut() drains them.
@@ -40,6 +46,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import {
   createIdentityPersistence,
   purgePersistedQueryCacheForAllUsers,
+  queryClient,
   settleAndClearQueryCache,
 } from './queryClient';
 import type { IdentityPersistence } from './queryClient';
@@ -56,6 +63,19 @@ export const PERSISTED_CACHE_DRAIN_TIMEOUT_MS = 1000;
  * logged-out state then commits; the next sign-in or sign-out purges again.
  */
 export const PERSISTED_CACHE_PURGE_TIMEOUT_MS = 4000;
+
+// Only the name of the step is logged: an error can carry what it was reading.
+const stepThrew = (step: string) => logger.warn('PersistedQueryCacheGate', `the start goes on after a step threw: ${step}`);
+
+/** The plain clear. False when it threw: then the memory may still hold what it held. */
+function clearPlainly(): boolean {
+  try {
+    queryClient.clear();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export interface PersistedQueryCacheGateProps {
   userId: string | null | undefined;
@@ -103,7 +123,9 @@ export function PersistedQueryCacheGate({ userId, children, renderRestoring }: P
       if (retired.size) {
         const draining = Array.from(retired);
         await Promise.all(
-          draining.map((persistence) => persistence.drain({ timeoutMs: PERSISTED_CACHE_DRAIN_TIMEOUT_MS })),
+          draining.map((persistence) =>
+            persistence.drain({ timeoutMs: PERSISTED_CACHE_DRAIN_TIMEOUT_MS }).catch(() => stepThrew('drain')),
+          ),
         );
         if (!isCurrent()) return;
         // Drained or fenced fail-closed: no longer this gate's concern.
@@ -116,7 +138,10 @@ export function PersistedQueryCacheGate({ userId, children, renderRestoring }: P
       // that scheduled this effect (their passive cleanups ran first), so the
       // clear runs after their observers detached.
       if (memoryDirtyRef.current) {
-        const cleared = await settleAndClearQueryCache(undefined, { shouldContinue: isCurrent });
+        const cleared = await settleAndClearQueryCache(undefined, { shouldContinue: isCurrent }).catch(() => {
+          stepThrew('clear');
+          return isCurrent() && clearPlainly();
+        });
         if (!cleared || !isCurrent()) return;
         memoryDirtyRef.current = false;
       }
@@ -131,14 +156,20 @@ export function PersistedQueryCacheGate({ userId, children, renderRestoring }: P
         setCommitted(null);
         return;
       }
-      const next = createIdentityPersistence(userId);
-      created = next;
-      activeRef.current = next;
       // From here a restore may hydrate this identity's private data.
       memoryDirtyRef.current = true;
-      await next.restore({ timeoutMs: PERSISTED_CACHE_RESTORE_TIMEOUT_MS });
-      // A later transition retired `next` and took over; it never commits.
-      if (!isCurrent() || next.isRetired()) return;
+      try {
+        const next = createIdentityPersistence(userId);
+        created = next;
+        activeRef.current = next;
+        await next.restore({ timeoutMs: PERSISTED_CACHE_RESTORE_TIMEOUT_MS });
+      } catch {
+        if (!isCurrent()) return;
+        stepThrew('restore');
+        clearPlainly();
+      }
+      // A later transition retired `created` and took over; it never commits.
+      if (!isCurrent() || created?.isRetired()) return;
       // Step 5.
       setCommitted(userId);
     })();
