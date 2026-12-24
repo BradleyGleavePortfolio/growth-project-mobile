@@ -24,8 +24,8 @@ const plusDays = (day: string, n: number) => new Date(Date.parse(day) + n * DAY_
 
 /**
  * The ring and the day strip. A skipped session counts as missed; "Missed {day}" names a day only once it has come.
- * `coach`, for the coach's pages of one client's days (DECISION 7991572228 on #1166): a day from today on that still has a
- * planned session is planned, or today, also when its other one was skipped.
+ * `coach`, for the client's file and the page of the client's days (DECISION 7991572228 on #1166): a day from today on that
+ * still has a planned session is planned, or today, also when its other one was skipped.
  */
 export function workoutWeek(w: ClientWeek, coach = false): WorkoutWeek {
   const today = daysFrom(w.week_start, w.today);
