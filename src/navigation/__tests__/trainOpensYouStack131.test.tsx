@@ -65,12 +65,13 @@ for (const match of navSource.matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/sc
   const modulePath = match[1];
   if (modulePath === '../screens/client/WorkoutScreen') continue;
   jest.doMock(`../${modulePath}`, () => ({
-    __esModule: true, default: ({ onSaved, suspended }: { onSaved?: () => void; suspended?: boolean }) =>
-      <Text testID="destination" onPress={onSaved} accessibilityState={{ disabled: suspended }}>{modulePath}</Text>,
+    __esModule: true, default: function Screen({ onSaved, suspended }: { onSaved?: () => void; suspended?: boolean }) {
+      return <Text testID="destination" onPress={onSaved} accessibilityState={{ disabled: suspended }}>{modulePath}</Text>;
+    },
   }));
 }
 jest.doMock('../CommunityNavigator', () => ({
-  __esModule: true, default: () => <Text testID="destination">CommunityNavigator</Text>,
+  __esModule: true, default: function Screen() { return <Text testID="destination">CommunityNavigator</Text>; },
 }));
 const ClientNavigator = require('../ClientNavigator').default;
 

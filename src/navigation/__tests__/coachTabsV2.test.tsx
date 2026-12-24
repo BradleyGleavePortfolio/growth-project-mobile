@@ -50,7 +50,7 @@ jest.mock('@expo/vector-icons', () => ({
 const navSource = fs.readFileSync(path.join(__dirname, '..', 'CoachNavigator.tsx'), 'utf8');
 for (const match of navSource.matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
   const modulePath = match[1];
-  jest.doMock(`../${modulePath}`, () => ({ __esModule: true, default: () => <Text>{modulePath}</Text> }));
+  jest.doMock(`../${modulePath}`, () => ({ __esModule: true, default: function Screen() { return <Text>{modulePath}</Text>; } }));
 }
 // Clients shows whether the navigator offers its Team entry; with the UI-4 lookup on, it is the real ClientLookupScreen.
 let mockLookup = false;
@@ -94,7 +94,7 @@ for (const [name, go] of PROBES) {
 // on the safety card), with openInboxChat as ClientDetailScreen.tsx does.
 const FileProbe = probe('../screens/coach/ClientDetailScreen', (n) => n.navigate('ClientMessages', CHAT));
 const CardProbe = probe('safety card Message', chatTap);
-jest.doMock('../../screens/coach/ClientDetailScreen', () => ({ __esModule: true, default: () => <><FileProbe /><CardProbe /></> }));
+jest.doMock('../../screens/coach/ClientDetailScreen', () => ({ __esModule: true, default: function Screen() { return <><FileProbe /><CardProbe /></>; } }));
 // The chat opens its contact page and keeps unsent text through the hook ClientMessagesScreen.tsx uses (Sol B1,
 // COACH-CHAT-KEEP); "Sent" clears the box the way each sent branch of its handleSend does (setInputText('')).
 jest.doMock('../../screens/coach/ClientMessagesScreen', () => ({
@@ -127,7 +127,7 @@ jest.doMock('../../screens/coach/ed/FirstPaymentWowHost', () => ({
   __esModule: true, default: ({ children }: { children: React.ReactNode }) => children,
 }));
 for (const name of ['ProgramsStackNavigator', 'CoachCommunityNavigator']) {
-  jest.doMock(`../${name}`, () => ({ __esModule: true, default: () => <Text>{name}</Text> }));
+  jest.doMock(`../${name}`, () => ({ __esModule: true, default: function Screen() { return <Text>{name}</Text>; } }));
 }
 const CoachNavigator = require('../CoachNavigator').default;
 const { HapticService } = require('../../ui/haptics/haptics.service');

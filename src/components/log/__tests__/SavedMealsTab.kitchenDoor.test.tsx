@@ -400,9 +400,9 @@ describe('case 10, the navigator half: Open Kitchen\'s call never leaves two Kit
     const src = fsMod.readFileSync(path.join(__dirname, '..', '..', '..', 'navigation', 'ClientNavigator.tsx'), 'utf8');
     for (const m of src.matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
       const name = m[1];
-      jest.doMock(`../../../${name.slice(3)}`, () => ({ __esModule: true, default: () => <Text testID="destination">{name}</Text> }));
+      jest.doMock(`../../../${name.slice(3)}`, () => ({ __esModule: true, default: function Screen() { return <Text testID="destination">{name}</Text>; } }));
     }
-    jest.doMock('../../../navigation/CommunityNavigator', () => ({ __esModule: true, default: () => null }));
+    jest.doMock('../../../navigation/CommunityNavigator', () => ({ __esModule: true, default: function Screen() { return null; } }));
     ClientNavigator = require('../../../navigation/ClientNavigator').default;
   });
   beforeEach(() => { jest.spyOn(AppState, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }) as never); });
