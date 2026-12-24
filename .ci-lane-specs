@@ -1,0 +1,4 @@
+src/screens/coach/__tests__/lo3Builder.test.tsx
+src/screens/coach/__tests__/lo3FixBuilder.test.tsx
+src/screens/coach/client-plan/__tests__/lo3FixDay.test.tsx
+src/screens/coach/client-plan/__tests__/lo3Edges.test.tsx
