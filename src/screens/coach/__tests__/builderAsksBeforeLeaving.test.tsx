@@ -53,6 +53,13 @@ jest.mock('../../../config/featureFlags', () => {
 });
 jest.mock('../../client/wearables/components/useReduceMotion', () => ({ __esModule: true, useReduceMotion: () => true }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+// Another page of this stack, for one that is opened over the question. `holds`: it holds itself too, as the day plan builder of this stack does.
+const MockText = Text;
+jest.mock('../../support/SupportInboxScreen', () => ({ __esModule: true, default: function OverIt() {
+  const { usePreventRemove, useRoute } = require('@react-navigation/native');
+  usePreventRemove(useRoute().params?.holds === true, () => undefined);
+  return <MockText>A page over it</MockText>;
+} }));
 
 import ProgramsStackNavigator from '../../../navigation/ProgramsStackNavigator';
 
@@ -91,6 +98,7 @@ const type = (v: View, label: string, text: string) => act(async () => { await f
 const here = () => nav.getCurrentRoute()?.name;
 const onPage = () => expect(here()).toBe('CoachWorkoutBuilder');
 const atList = () => expect(here()).toBe('ProgramsLibrary');
+const pages = () => nav.getRootState().routes.find((r) => r.name === 'Programs')?.state?.routes.map((r) => r.name);
 
 async function start(): Promise<View> {
   client = new QueryClient({ defaultOptions: appClient.getDefaultOptions() });
@@ -298,6 +306,62 @@ describe('a new workout with an exercise in it', () => {
   });
 });
 
+describe('the question still stands, and the page is no longer the one on top', () => {
+  const openOver = async (params?: object) => {
+    await act(async () => { nav.navigate('Programs', { screen: 'SupportInbox', params }); });
+    await pass(500);
+    expect(pages()).toEqual(['ProgramsLibrary', 'CoachWorkoutBuilder', 'SupportInbox']);
+  };
+
+  it.each(WAYS.filter(([way]) => !/tab/.test(way)))('%s, and another page opens over the question: Leave closes the workout and leaves that page open', async (_way, leave) => {
+    const v = await openNew();
+    await addSquat(v);
+    await leave(v);
+    await openOver();
+    await answer('Leave');
+    expect(pages()).toEqual(['ProgramsLibrary', 'SupportInbox']);
+    expect(here()).toBe('SupportInbox');
+    await pressAndroidBack();
+    atList();
+    expect(questions()).toHaveLength(1);
+  });
+
+  it('Leave that another page holds up has answered the question: the workout is still there, and the next Back asks again', async () => {
+    const v = await openNew();
+    await addSquat(v);
+    await programsTab(v);
+    await openOver({ holds: true });
+    await answer('Leave');
+    expect(pages()).toEqual(['ProgramsLibrary', 'CoachWorkoutBuilder', 'SupportInbox']);
+    await act(async () => { nav.setParams({ holds: false }); });
+    await pressAndroidBack();
+    onPage();
+    expect(v.getByTestId('row-0-header')).toBeTruthy();
+    await headerBack(v);
+    expect(questions()).toHaveLength(2);
+    await answer('Leave');
+    atList();
+  });
+
+  // Two fingers: the phone's window covers the page, so only a tap in the same moment still reaches "Create plan".
+  it.each(WAYS)('%s and Create plan in one moment: the save closes the page, and Leave takes no second page away', async (_way, leave) => {
+    const v = await start();
+    await act(async () => { nav.navigate('Programs', { screen: 'ProgramForm', initial: false }); });
+    await act(async () => { nav.navigate('Programs', { screen: 'CoachWorkoutBuilder' }); });
+    await pass(500);
+    await type(v, 'Plan name', 'Push day A');
+    await addSquat(v);
+    await leave(v);
+    await press(v.getByTestId('builder-save'));
+    await pass(2_000);
+    expect(alerts().map(([title]) => title)).toEqual(['Leave without saving?', 'Plan saved']);
+    expect(pages()).toEqual(['ProgramsLibrary', 'ProgramForm']);
+    await answer('Leave');
+    expect(pages()).toEqual(['ProgramsLibrary', 'ProgramForm']);
+    expect(mockEnv.made).toBe(1);
+  });
+});
+
 describe('what counts as something in it', () => {
   it.each<[string, (v: View) => Promise<unknown>]>([
     ['a name', (v) => type(v, 'Plan name', 'P')],
@@ -392,6 +456,22 @@ describe('while Create plan runs, and after it', () => {
     expect(mockEnv.made).toBe(1);
     atList();
     expect(alerts()).toHaveLength(0);
+  });
+
+  it.each(['fail', 'fail the exercises'] as const)('Ask AI saves it first, Back meanwhile, and that save does not work (%s): the coach reads it, as after Create plan', async (how) => {
+    Object.assign(mockEnv, { ai: 'on', saves: how });
+    const v = await openNew();
+    await type(v, 'Plan name', 'Push day A');
+    await addSquat(v);
+    mockEnv.takes = 1_000;
+    await press(v.getByTestId('ai-prompt-bar'));
+    await pass(300);
+    await headerBack(v);
+    atList();
+    expect(alerts()).toHaveLength(0);
+    await pass(10_000);
+    expect(alerts()).toEqual([['Could not save workout', 'The workout could not be saved. Try again in a moment.']]);
+    atList();
   });
 
   it('Ask AI has saved it: the saved workout opens in its place, and nothing asks from then on', async () => {
