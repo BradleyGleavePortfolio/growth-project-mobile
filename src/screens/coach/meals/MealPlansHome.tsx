@@ -59,7 +59,12 @@ export default function MealPlansHome({ tab, onTab }: { tab: 'plans' | 'meals'; 
       footer={!query.data ? undefined : tab === 'meals'
         ? <PrimaryButton label="New meal" testID="meal-new" onPress={() => navigation.navigate('MealEditor')} />
         : <PrimaryButton label="New day plan" testID="plan-new" onPress={() => navigation.navigate('DayPlanBuilder')} />}>
-      <Masthead title="Your meal plans" sub={sub}><ProgramsTabs value={tab} onChange={onTab} onDark /></Masthead>
+      <Masthead title="Your meal plans">
+        <ProgramsTabs value={tab} onChange={onTab} onDark />
+        {/* Under the tabs, which stand where the Workouts half has them; the line keeps its place while the counts are read. */}
+        <Text style={[typography.body, styles.counts, { color: sc.textOnMastheadMuted }]} accessibilityElementsHidden={!sub}
+          importantForAccessibility={sub ? 'auto' : 'no-hide-descendants'}>{sub ?? ' '}</Text>
+      </Masthead>
       {offline && query.data ? <OfflineNote at={query.dataUpdatedAt} /> : null}
       {body}
     </Screen>
@@ -94,7 +99,7 @@ function PlanCard({ plan, clients, onPress }: { plan: DailyMealPlan; clients?: n
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 12 }, plan: { gap: 8, padding: 16 }, grow: { flexGrow: 1 }, dashes: { flexDirection: 'row', gap: 4 },
+  content: { gap: 12 }, counts: { marginTop: 6 }, plan: { gap: 8, padding: 16 }, grow: { flexGrow: 1 }, dashes: { flexDirection: 'row', gap: 4 },
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   nums: { fontVariant: ['lining-nums', 'tabular-nums'] },
   note: { fontFamily: 'CormorantGaramond_400Regular', fontSize: 19, lineHeight: 25 },

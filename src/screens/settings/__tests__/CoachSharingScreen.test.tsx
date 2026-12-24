@@ -14,7 +14,7 @@ import { Platform } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 const mockNavigate = jest.fn();
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }), useFocusEffect: () => undefined }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 let mockHealthConnectBuild = false;
 jest.mock('../../../config/healthConnect', () => ({ isAndroidHealthConnectEnabled: () => mockHealthConnectBuild }));

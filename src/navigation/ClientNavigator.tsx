@@ -634,7 +634,7 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <MoreStackNav.Screen name="TrustCenter"  component={TrustCenterScreen} />
       <MoreStackNav.Screen name="DeleteAccount" component={DeleteAccountScreen} />
       <MoreStackNav.Screen name="RomanAiConsent" component={RomanAiConsentScreen} />
-      <MoreStackNav.Screen name="CoachSharing" component={CoachSharingScreen} options={backOnlyHeader('Coach sharing')} />
+      <MoreStackNav.Screen name="CoachSharing" component={CoachSharingScreen} />
       {/* Roman chat history (backend #635): always registered, like the backend
           routes, so finding and deleting chats never depends on the chat flag. */}
       <MoreStackNav.Screen name="RomanConversations" component={RomanConversationsScreen} />

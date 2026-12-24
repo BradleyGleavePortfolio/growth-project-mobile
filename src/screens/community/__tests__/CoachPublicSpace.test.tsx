@@ -96,7 +96,7 @@ jest.mock('@tanstack/react-query-persist-client', () => ({
     jest.doMock(`../../../${modulePath}`, () => ({
       ...(keep ? jest.requireActual(keep) : {}),
       __esModule: true,
-      default: () => require('react').createElement(require('react-native').Text, null, label),
+      default: function Screen() { return require('react').createElement(require('react-native').Text, null, label); },
     }));
   }
 }

@@ -67,8 +67,8 @@ function grouped(day: PlanDay, rows: DraftRow[]): DraftRow[] {
   return rows.map((r, i) => ({ ...r, superset_group_id: ids[i] === ids[i - 1] || ids[i] === ids[i + 1] ? ids[i] : null }));
 }
 /** The rows in blocks, for the letters A, B, C: a whole superset, or one normal exercise. */
-export function blocksIn(rows: DraftRow[]): DraftRow[][] {
-  const out: DraftRow[][] = [];
+export function blocksIn<T extends { superset_group_id: string | null }>(rows: readonly T[]): T[][] {
+  const out: T[][] = [];
   for (const r of rows) {
     const last = out[out.length - 1];
     if (last && r.superset_group_id && last[0].superset_group_id === r.superset_group_id) last.push(r);
@@ -176,17 +176,18 @@ export const removeRow = (draft: PlanDraft, key: string): PlanDraft =>
   (canRemove(draft) ? step(draft, draft.rows.filter((r) => r.key !== key)) : draft);
 
 /** One place on: inside a superset past the next row, at its edge the whole superset; past a neighbouring superset in one jump. */
-export function moveRow(draft: PlanDraft, key: string, way: Way): PlanDraft {
-  const blocks = blocksIn(draft.rows);
-  const at = blocks.findIndex((b) => b.some((r) => r.key === key));
-  if (at < 0) return draft;
+export function moveIn<T extends { superset_group_id: string | null }>(rows: readonly T[], isIt: (row: T) => boolean, way: Way): T[] {
+  const blocks = blocksIn(rows);
+  const at = blocks.findIndex((b) => b.some(isIt));
+  if (at < 0) return [...rows];
   const block = blocks[at];
-  const inside = block.findIndex((r) => r.key === key);
+  const inside = block.findIndex(isIt);
   const by = way === 'up' ? -1 : 1;
   if (block[inside + by]) [block[inside], block[inside + by]] = [block[inside + by], block[inside]];
   else if (blocks[at + by]) [blocks[at], blocks[at + by]] = [blocks[at + by], block];
-  return step(draft, blocks.flat());
+  return blocks.flat();
 }
+export const moveRow = (draft: PlanDraft, key: string, way: Way): PlanDraft => step(draft, moveIn(draft.rows, (r) => r.key === key, way));
 export const canMove = (draft: PlanDraft, key: string, way: Way): boolean => moveRow(draft, key, way) !== draft;
 
 /** The day's note, above the workout. */

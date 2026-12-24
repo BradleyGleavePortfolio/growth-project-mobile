@@ -73,9 +73,9 @@ describe('workout builder', () => {
 
 describe('programs library', () => {
   const code = read('screens/coach/programs/ProgramsLibraryScreen.tsx');
-  it('cards are rounded hairlines with no fill and tags are text, not tinted chips', () => {
+  // COACH-PROGRAMS-C-M: the title is the green top's own now (mealUi's Masthead), so its old size is not read here.
+  it('cards are rounded hairlines, never the old cream or pale green fill, and tags are text, not tinted chips', () => {
     expect(code).not.toMatch(/backgroundColor:\s*colors\.(surface|primaryPale)/);
     expect(code).toMatch(/borderRadius:\s*radius\.card/);
-    expect(code).toMatch(/title:\s*\{\s*\.\.\.typography\.h1\s*\}/);
   });
 });

@@ -35,8 +35,9 @@ export const workoutsOn = (w: PlanWeek, day: string): PlanDay[] => w.days.filter
 /** A program from sign-up writes its week and its own name before that of the workout; the top says both already. */
 export const workoutName = (d: PlanDay): string => (d.program ? shortPlanName(d.name) : d.name);
 
-/** After an arrow: the first day that can be changed, else the first with a workout, else Monday. */
-export const placeAfterArrow = (w: PlanWeek): Place => placeAt((w.days.find((d) => d.can_change) ?? w.days[0])?.day ?? w.week_start);
+/** After an arrow: this week as it opens at first; another one at its first day that can be changed, else the first with a workout, else Monday. */
+export const placeAfterArrow = (w: PlanWeek): Place => (mondayOf(w.today) === w.week_start ? placeFor(w, {})
+  : placeAt((w.days.find((d) => d.can_change) ?? w.days[0])?.day ?? w.week_start));
 /** The Monday of the last week with a planned day, never before this week; null while the server does not say that it named all. */
 export const lastWeekOf = (w: PlanWeek): string | null =>
   (w.ahead_complete ? mondayOf([w.today, ...(w.ahead ?? []).map((a) => a.day)].sort().pop() as string) : null);
@@ -72,11 +73,11 @@ export function topOf(w: PlanWeek, place: Pick<Place, 'day' | 'id'>, first: stri
 export const dayLine = (day: string, today: string): string =>
   `${day === today ? 'Today · ' : ''}${DAY_NAMES[(Date.parse(day) - Date.parse(mondayOf(day))) / 86_400_000]}, ${month(day)} ${date(day)}`;
 
-/** The marks of the strip and the ring, by the rules of the client's file. */
+/** The marks of the strip and the ring, by the rules of the coach's pages. */
 export const stripOf = (w: PlanWeek): WorkoutWeek => workoutWeek({
   week_start: w.week_start, today: w.today,
   assignments: w.days.map((d) => ({ day: d.day, completed_at: d.state === 'done' ? d.day : null, skipped_at: d.state === 'left_out' ? d.day : null })),
-});
+}, true);
 /** "Tuesday 13, today, Full body A", "Monday 12, done, Upper body", "Friday 16, rest day". */
 export function spokenDay(w: PlanWeek, day: string): string {
   const on = workoutsOn(w, day);

@@ -58,6 +58,7 @@ jest.mock('../../../theme/ThemeProvider', () => {
 
 import MembershipScreen from '../MembershipScreen';
 import { clientPaymentsApi } from '../../../api/clientPaymentsApi';
+import * as userCache from '../../../lib/userCache';
 import { lightTokens } from '../../../theme/tokens';
 import { HELP_CONTACT_URL } from '../../../config/env';
 
@@ -206,6 +207,38 @@ describe('Refresh is real (U-4)', () => {
       mockFocus?.();
     });
     await waitFor(() => expect(s.getByText('Ends Oct 30, 2026. Nothing more is charged.')).toBeTruthy());
+  });
+
+  // PAYPAGES-C-M: opened empty, a plan is bought on another page, and the person comes back to this tab.
+  it('does not say "No active plan" on the way back, while the plan is read again', async () => {
+    const s = await renderScreen();
+    expect(s.getByText('No active plan')).toBeTruthy();
+    let arrive: (v: unknown) => void = () => undefined;
+    jest.mocked(clientPaymentsApi.getPaymentStatus).mockImplementationOnce(() => new Promise((r) => { arrive = r as typeof arrive; }));
+    await act(async () => { mockFocus?.(); });
+    expect(s.queryByText('No active plan')).toBeNull();
+    expect(s.getByTestId('membership-loading')).toBeTruthy();
+    await act(async () => { arrive(plan()); });
+    expect(s.getByText('Strength')).toBeTruthy();
+    // A plan that already stands stays on the page while it is read again.
+    jest.mocked(clientPaymentsApi.getPaymentStatus).mockImplementationOnce(() => new Promise(() => undefined));
+    await act(async () => { mockFocus?.(); });
+    expect(s.getByText('Strength')).toBeTruthy();
+  });
+
+  it('does not say "Awaiting coach access" on the way back from joining a coach on another tab', async () => {
+    mockUser = { id: 'u1', coach_id: null };
+    const s = await renderScreen();
+    expect(s.getByText('Awaiting coach access')).toBeTruthy();
+    // The join writes the coach on this phone; the name of the account the page took when it opened does not change.
+    const cache = jest.spyOn(userCache, 'readUserCacheSync').mockReturnValue({ id: 'u1', email: 'client@example.test', coach_id: 'c1' });
+    let arrive: (v: unknown) => void = () => undefined;
+    jest.mocked(clientPaymentsApi.getPaymentStatus).mockImplementationOnce(() => new Promise((r) => { arrive = r as typeof arrive; }));
+    await act(async () => { mockFocus?.(); });
+    expect(s.queryByText('Awaiting coach access')).toBeNull();
+    await act(async () => { arrive(plan()); });
+    expect(s.getByText('Strength')).toBeTruthy();
+    cache.mockRestore();
   });
 });
 
