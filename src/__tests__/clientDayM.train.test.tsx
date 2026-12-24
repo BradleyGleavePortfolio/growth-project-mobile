@@ -27,12 +27,13 @@ jest.mock('../config/featureFlags', () => {
 
 import WorkoutScreen from '../screens/client/WorkoutScreen';
 import ActiveWorkoutScreen from '../screens/client/ActiveWorkoutScreen';
-import { setUserCache } from '../lib/userCache';
+import { clearUserCache, setUserCache } from '../lib/userCache';
 import { triggerSync } from '../offline';
 import { __resetDatabaseForTests } from '../offline/database';
 import { phone } from '../offline/__fixtures__/phoneDatabase';
 import { queryClient } from '../services/queryClient';
 import { answerWith, asked, type Answer } from '../services/__fixtures__/phoneNetwork';
+import { authEvents } from '../utils/authEvents';
 import { getTodayString } from '../utils/date';
 
 const ONE_WAITS = '1 workout is saved on this phone and will be sent once the phone is back online.';
@@ -181,6 +182,26 @@ describe('point 3: the card of a workout that waits on this phone', () => {
     await act(async () => { await sync; });
     await settled();
     expect(card(view)).toBeNull();
+  });
+
+  it('signed out with one waiting: the next person sees no card, and the first one has it back', async () => {
+    const view = await train();
+    await sendWithoutSignal(view);
+    expect(view.getByText(ONE_WAITS)).toBeTruthy();
+    const nowHere = (id: string) => act(async () => {
+      await clearUserCache();
+      authEvents.emit('logout');
+      await setUserCache({ id, email: `${id}@example.com`, role: 'student', name: 'Robin Moss', coach_id: 'coach-1' });
+      authEvents.emit('login');
+    });
+    await nowHere('client-two');
+    await act(async () => { await triggerSync(); });
+    await settled();
+    expect(card(view)).toBeNull();
+    await nowHere(CLIENT);
+    await settled();
+    expect(view.getByText(ONE_WAITS)).toBeTruthy();
+    expect(saved).toHaveLength(0);
   });
 });
 
