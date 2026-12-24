@@ -19,17 +19,16 @@ const start = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
  */
 export function programText(who: string, left: number | null, done: number | null, missed: "" | "missed" | "any missed"): string {
   const those = missed ? `, ${missed} ones included` : "";
+  const go =
+    left === 0 ? "No unfinished workout is left to take away."
+    : left === 1 ? `This takes away the one workout ${who} has not finished.`
+    : `This takes away ${left === null ? "every workout" : `the ${left} workouts`} ${who} has not finished${those}.`;
   const stay =
     done === null ? "Finished ones stay in the history."
     : done === 1 ? "The finished one stays in the history."
     : done > 0 ? `The ${done} finished ones stay in the history.` : "";
-  if (left === 0) return ["No unfinished workout is left to take away.", stay, NO_UNDO].filter(Boolean).join(" ");
-  const what =
-    left === null ? `every workout ${who} has not finished${those}`
-    : left === 1 ? `the one workout ${who} has not finished`
-    : `the ${left} workouts ${who} has not finished${those}`;
-  const open = `If ${who} has one open right now, it leaves the plan too, and it still counts when ${who} finishes it.`;
-  return [`This takes away ${what}.`, stay, open, NO_UNDO].filter(Boolean).join(" ");
+  const open = left === 0 ? "" : `If ${who} has one open right now, it leaves the plan too, and it still counts when ${who} finishes it.`;
+  return [go, stay, open, NO_UNDO].filter(Boolean).join(" ");
 }
 
 /** `planned`: "It is planned for Thursday, December 24." */
@@ -45,8 +44,8 @@ export function programLine(off: string, { removed, kept }: TakenOff): string {
   return `${off} ${plural(removed, "workout was", "workouts were")} taken away${stay}.`;
 }
 
-export const workoutLine = (who: string, off: string, { removed, kept }: TakenOff) =>
-  removed === 0 && kept > 0 ? `${start(who)} has already finished this one, so it stays.` : off;
+export const workoutLine = (who: string, off: string, { kept }: TakenOff) =>
+  kept > 0 ? `${start(who)} has already finished this one, so it stays.` : off;
 
 /** `asked`: how many went into the request. One that is neither removed nor kept was off the plan before. */
 export function allLine(who: string, asked: number, { kept }: TakenOff): string {
@@ -62,8 +61,7 @@ export interface TakeOff {
   ids: string[];
   /** The place of the row, for the line after it. */
   at: number;
-  title: string;
-  text: string;
+  title: string; text: string;
   send: (key: string) => Promise<TakenOff>;
   line: (answer: TakenOff) => string;
 }
@@ -74,8 +72,7 @@ export type TakeOffAnswer = { what: TakeOff } & (
   | { is: "failed"; line: string; again: (() => void) | null; support: boolean }
 );
 
-const NO_ANSWER =
-  "No answer from the server, so this may still be on the plan. Check your connection, then try again.";
+const NO_ANSWER = "No answer from the server, so this may still be on the plan. Check your connection, then try again.";
 /** The server has said no: the same request again gets the same answer. */
 const REFUSED = [400, 401, 403, 404, 422];
 
@@ -96,11 +93,8 @@ export function useTakeOff(after: (what: TakeOff) => void) {
       const failure = describeProgramFailure(err, "take this off the plan");
       const refused = REFUSED.includes(failure.status ?? 0);
       setAnswer({
-        what,
-        is: "failed",
-        line: failure.status === null ? NO_ANSWER : failure.message,
-        again: refused ? null : () => void run(what, key),
-        support: failure.status !== null && failure.support,
+        what, is: "failed", line: failure.status === null ? NO_ANSWER : failure.message,
+        again: refused ? null : () => void run(what, key), support: failure.status !== null && failure.support,
       });
       return;
     } finally {

@@ -5,7 +5,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, Text, View, type ScrollView, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { programsApi, type PlannedProgram, type PlannedWorkout, type PlannedWorkouts } from '../../../api/programsApi';
+import { programsApi, type PlannedProgram, type PlannedTarget, type PlannedWorkout, type PlannedWorkouts } from '../../../api/programsApi';
 import { useOpenSupport } from '../../../components/ai/useOpenSupport';
 import { useInvalidatePrograms } from '../../../hooks/usePrograms';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -18,7 +18,6 @@ import { dayStart, instantDay } from '../../../utils/workout/workoutDay';
 import { SmallButton, plural } from '../programs/ProgramUi';
 import { allLine, allText, programLine, programText, useTakeOff, workoutLine, workoutText, type TakeOff } from '../programs/takeOffPlan';
 
-/** What the file hands over. */
 export interface ClientPlan {
   clientId: string;
   /** Today where the client is, by the week read; this phone's own day until that is known. */
@@ -30,9 +29,8 @@ export interface ClientPlan {
   /** The file's scroll view, to bring an answer into sight. */
   page?: RefObject<ScrollView | null>;
 }
-/** The tab's own text styles, so the part reads as the rest of it. */
-interface Look { heading: TextStyle; body: TextStyle; meta: TextStyle; rule: ViewStyle }
-type Props = ClientPlan & { first: string; look: Look };
+/** `look`: the tab's own text styles, so the part reads as the rest of it. */
+type Props = ClientPlan & { first: string; look: { heading: TextStyle; body: TextStyle; meta: TextStyle; rule: ViewStyle } };
 interface Row extends TakeOff { name: string; lines: string[]; from: string }
 
 const FIRST_WORKOUTS = 5;
@@ -97,7 +95,10 @@ export function ClientPlanNow(props: Props) {
       setPlan(answer);
       setRead('ok');
     } catch (err) {
-      if (mine === newest.current) setRead([403, 404].includes(errorStatus(err) ?? 0) ? 'absent' : 'failed');
+      if (mine !== newest.current) return;
+      const refused = [403, 404].includes(errorStatus(err) ?? 0);
+      if (refused) setPlan(null);
+      setRead(refused ? 'absent' : 'failed');
     }
   }, [clientId]);
   useEffect(() => {
@@ -136,34 +137,33 @@ function PlanRows({ clientId, first, today: clientDay, look, page, onChanged, pl
   const today = clientDay || instantDay(new Date());
   const { programs, single_workouts: workouts, single_workouts_total: total, programs_on_same_days: together } = plan;
 
+  /** What every removal here shares: who is asked for, the title, and the request with its target as it is now. */
+  const off = (id: string, ids: string[], at: number, what: string, target: PlannedTarget) => ({
+    id, ids, at, title: `Remove ${what} from ${first}'s plan?`, send: (key: string) => programsApi.removePlanned(clientId, target, key),
+  });
+  const gone = (what: string) => `${what} is off ${first}'s plan.`;
   const program = (p: PlannedProgram, at: number): Row => {
     const days = [...new Set([p.first_on, p.last_on])].map((d) => dayWords(d, today, { month: 'short' }));
     const missed = p.missed === 0 ? '' : p.left === 1 ? ', missed' : `, ${p.missed} of them missed`;
     const counts = p.done === null ? `${p.left} left` : `${p.done} of ${plural(p.workouts, 'workout', 'workouts')} done, ${p.left} left${missed}`;
     return {
-      id: p.id, ids: [p.id], at, name: p.name, lines: [days.join(' to '), counts], from: p.from,
-      title: `Remove ${p.name} from ${first}'s plan?`, text: programText(first, p.left, p.done, p.missed > 0 ? 'missed' : ''),
-      send: (key) => programsApi.removePlanned(clientId, { program_id: p.id }, key),
-      line: (sent) => programLine(`${p.name} is off ${first}'s plan.`, sent),
+      ...off(p.id, [p.id], at, p.name, { program_id: p.id }), name: p.name, lines: [days.join(' to '), counts], from: p.from,
+      text: programText(first, p.left, p.done, p.missed > 0 ? 'missed' : ''), line: (sent) => programLine(gone(p.name), sent),
     };
   };
   const workout = (w: PlannedWorkout, at: number): Row => {
     const day = dayWords(w.planned_on, today, { weekday: 'long', month: 'long' });
     const past = w.planned_on < today;
     return {
-      id: w.id, ids: [w.id], at, name: w.name, lines: [past ? `Was planned for ${day}` : day], from: w.from,
-      title: `Remove ${w.name} from ${first}'s plan?`, text: workoutText(first, `It ${past ? 'was' : 'is'} planned for ${day}.`),
-      send: (key) => programsApi.removePlanned(clientId, { workout_ids: [w.id] }, key),
-      line: (sent) => workoutLine(first, `${w.name} is off ${first}'s plan.`, sent),
+      ...off(w.id, [w.id], at, w.name, { workout_ids: [w.id] }), name: w.name, lines: [past ? `Was planned for ${day}` : day], from: w.from,
+      text: workoutText(first, `It ${past ? 'was' : 'is'} planned for ${day}.`), line: (sent) => workoutLine(first, gone(w.name), sent),
     };
   };
   const everyWorkout = (): TakeOff => {
     const ids = workouts.map(({ id }) => id);
     return {
-      id: 'all', ids, at: programs.length,
-      title: `Remove ${ids.length} single workouts from ${first}'s plan?`, text: allText(first),
-      send: (key) => programsApi.removePlanned(clientId, { workout_ids: ids }, key),
-      line: (sent) => allLine(first, ids.length, sent),
+      ...off('all', ids, programs.length, `${ids.length} single workouts`, { workout_ids: ids }),
+      text: allText(first), line: (sent) => allLine(first, ids.length, sent),
     };
   };
   const rows = [
@@ -180,9 +180,7 @@ function PlanRows({ clientId, first, today: clientDay, look, page, onChanged, pl
     const help = failed?.support && support ? [{ label: 'Contact support', onPress: () => { support(); } }] : [];
     return (
       <>
-        {failed ? (
-          <InSight page={page}><QuietError layout="inline" message={failed.line} onRetry={failed.again ?? undefined} actions={help} /></InSight>
-        ) : null}
+        {failed ? <InSight page={page}><QuietError layout="inline" message={failed.line} onRetry={failed.again ?? undefined} actions={help} /></InSight> : null}
         {failed?.again ? null : (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.sm }}>
             <SmallButton
@@ -196,7 +194,7 @@ function PlanRows({ clientId, first, today: clientDay, look, page, onChanged, pl
   };
   const done = answer?.is === 'done' ? answer : null;
   const doneAt = done ? Math.min(done.what.at, rows.length) : -1;
-  const line = done ? <InSight key={done.what.id} page={page} style={row}><Text style={name}>{done.line}</Text></InSight> : null;
+  const line = done ? <InSight page={page} style={row}><Text style={name}>{done.line}</Text></InSight> : null;
 
   return (
     <>
