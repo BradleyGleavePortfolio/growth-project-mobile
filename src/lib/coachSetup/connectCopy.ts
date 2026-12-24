@@ -15,15 +15,33 @@ export const HEAD_COACH_GET_PAID =
   "Your head coach needs to finish Get paid setup first.";
 
 /**
- * Charges on, payouts off. A new sale needs both (growth-project-backend src/connect/connect-readiness.ts); who already pays
- * goes on. `by` is the day as the coach reads it. `listed`: Stripe can name a reason alone, with nothing to send (deriveConnectState).
+ * What Stripe has paused, in the state "restricted". A new sale needs payments and payouts (growth-project-backend
+ * src/connect/connect-readiness.ts); a client who already pays goes on. `listed`: Stripe names what to send, `by` the day as the
+ * coach reads it. `unlisted`: Stripe gives a reason alone (deriveConnectState), so there is nothing to send.
  */
-export function payoutsPaused(by: string | null, listed = true): string {
-  if (!listed) return "New clients cannot pay you, and Stripe holds your earnings.";
-  const text =
-    "New clients cannot pay you, and Stripe holds your earnings, until you send these.";
-  return by ? `${text} Send them by ${by}.` : text;
-}
+export const PAUSED = {
+  payouts: {
+    title: "Stripe has paused your payouts",
+    listed: (by: string | null) =>
+      `New clients cannot pay you, and Stripe holds your earnings, until you send these.${by ? ` Send them by ${by}.` : ""}`,
+    unlisted:
+      "New clients cannot pay you, and Stripe holds your earnings, until Stripe lifts this. Open Stripe to see what it says.",
+  },
+  payments: {
+    title: "Stripe has paused new payments",
+    listed: (by: string | null) =>
+      `Clients cannot pay you until you send these to Stripe${by ? ` by ${by}` : ""}. Money you already earned still pays out.`,
+    unlisted:
+      "Clients cannot pay you until Stripe lifts this. Open Stripe to see what it says. Money you already earned still pays out.",
+  },
+  both: {
+    title: "Stripe needs a little more from you",
+    listed: (by: string | null) =>
+      `Clients cannot pay you and payouts are paused until you send these to Stripe${by ? ` by ${by}` : ""}.`,
+    unlisted:
+      "Clients cannot pay you and payouts are paused until Stripe lifts this. Open Stripe to see what it says.",
+  },
+};
 
 const LABELS: Array<[RegExp, string]> = [
   [/^external_account/, "Bank account for payouts"],
@@ -114,26 +132,15 @@ export function connectCopy(view: ConnectView): ConnectCopy {
       due: [],
     }),
     restricted: () => {
-      const by = deadline ? ` by ${deadline}` : "";
-      if (view.chargesEnabled && !view.payoutsEnabled)
-        return {
-          title: "Stripe has paused your payouts",
-          body: payoutsPaused(deadline, due.length > 0),
-          action: "Update details with Stripe",
-          tone: "attention",
-          due,
-        };
-      if (!view.chargesEnabled && view.payoutsEnabled)
-        return {
-          title: "Stripe has paused new payments",
-          body: `Clients cannot pay you until you send these to Stripe${by}. Money you already earned still pays out.`,
-          action: "Update details with Stripe",
-          tone: "attention",
-          due,
-        };
+      const paused =
+        view.chargesEnabled === view.payoutsEnabled
+          ? PAUSED.both
+          : view.chargesEnabled
+            ? PAUSED.payouts
+            : PAUSED.payments;
       return {
-        title: "Stripe needs a little more from you",
-        body: `Clients cannot pay you and payouts are paused until you send these to Stripe${by}.`,
+        title: paused.title,
+        body: due.length > 0 ? paused.listed(deadline) : paused.unlisted,
         action: "Update details with Stripe",
         tone: "attention",
         due,
