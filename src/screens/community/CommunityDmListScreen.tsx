@@ -59,10 +59,11 @@ import { NO_NAME, initialsOf } from './coach-dm/coachDm';
  * that does not hold her coach's thread cannot say whether there is one, so the card then draws no time line (KT-10). */
 const THREADS_PAGE = 30;
 
-/** The server answered /community/me and said no: signed out, no longer let in, gone. Not a request too many. */
+/** The server's own no to /community/me: signed out, no longer let in, gone. Every closed answer (closedRefusal.ts) is one
+ * of these; a request too many (429) is not. */
 function isRefused(err: unknown): boolean {
   const status = (err as { status?: number } | null)?.status ?? 0;
-  return isClosedRefusal(err) || (status >= 400 && status < 500 && status !== 429);
+  return status >= 400 && status < 500 && status !== 429;
 }
 
 interface Props {
