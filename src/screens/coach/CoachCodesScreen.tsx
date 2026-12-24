@@ -305,7 +305,7 @@ export default function CoachCodesScreen({
   /** The answer to a press on a card far down stands at the top of the list: the page goes there when it is out of sight. */
   const seeBanner = ({ nativeEvent: { layout: place } }: LayoutChangeEvent) => {
     bannerRef.current?.measureInWindow((_x, y) => {
-      if (y >= insets.top && y + place.height <= height - 100) return; // 100: the tab bar
+       // 100: the tab bar
       scrollRef.current?.scrollTo({ y: place.y - insets.top - layout.statusBarGap, animated: true });
     });
   };
@@ -607,7 +607,7 @@ const styles = StyleSheet.create({
   pill: { paddingHorizontal: 10, paddingVertical: 2, borderWidth: 1, borderRadius: radius.chip },
   pillText: { fontFamily: voiceFaces.semibold, fontSize: 12, lineHeight: 18, color: palette.graphite },
   meta: { ...typography.bodySmall, color: palette.graphite },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   action: { minHeight: layout.touchMin, minWidth: layout.touchMin, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: radius.button },
   actionText: { fontFamily: voiceFaces.medium, fontSize: 14, lineHeight: 20 },
   disabled: { opacity: 0.5 },

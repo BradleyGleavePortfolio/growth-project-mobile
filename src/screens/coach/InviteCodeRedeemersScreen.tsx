@@ -89,7 +89,7 @@ export default function InviteCodeRedeemersScreen({ route, navigation }: Props) 
         style={({ pressed }) => [styles.row, card, index === 0 && styles.first, index === people.length - 1 && styles.last, pressed && mealStyles.pressed]}
         accessibilityRole="button"
         accessibilityLabel={`Open ${name ?? item.email}`}
-        onPress={() => navigation.navigate('ClientDetail', { clientId: item.user_id, clientName: item.name })}
+        onPress={() => navigation.navigate('ClientDetail', { clientId: item.user_id, clientName: name })}
         testID={`joined-${item.user_id}`}
       >
         <View style={[styles.round, { backgroundColor: sc.surface.sage }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

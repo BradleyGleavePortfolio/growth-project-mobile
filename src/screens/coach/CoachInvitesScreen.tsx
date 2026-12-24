@@ -246,7 +246,6 @@ export default function CoachInvitesScreen({
             'Resend did not go through',
             'This invite was revoked, so no email was sent. Your list is refreshing.',
           );
-          setStatus(invite.id, 'REVOKED');
           void load();
         } else if (status !== undefined) {
           Alert.alert(
