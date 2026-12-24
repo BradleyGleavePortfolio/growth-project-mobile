@@ -112,7 +112,7 @@ export function ClientPlanNow(props: Props) {
     <View testID="client-plan-now" style={[look.rule, { paddingBottom: plan ? 0 : spacing.xl, marginBottom: spacing.xl }]}>
       {plan ? (
         <>
-          <Text accessibilityRole="header" style={look.heading}>{`On ${first}'s plan now`}</Text>
+          <Text accessibilityRole="header" style={[look.heading, { marginBottom: spacing.sm }]}>{`On ${first}'s plan now`}</Text>
           {failed}
           <PlanRows {...props} plan={plan} onGone={(ids) => { setPlan((now) => now && without(now, ids)); void load(); }} />
         </>
