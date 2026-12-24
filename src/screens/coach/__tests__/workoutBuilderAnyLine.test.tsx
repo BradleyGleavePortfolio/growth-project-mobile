@@ -1371,6 +1371,19 @@ describe('Save changes and the autosave of the same workout are never on their w
     await pass(4_000);
     expect([mockEnv.told, brief()]).toEqual([['Plan saved'], ['bench|3x10|60|', 'plank|3x10|60|slow']]);
   });
+  it('the coach signs out while the save waits for an autosave: nothing of it goes out after that, and nothing is said over the sign-in page', async () => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    const p = await open();
+    mockEnv.world.delay = { get: 200, name: 200, list: 200, patch: 10 * MIN };
+    await p.write('slow', 1); await pass(850);
+    await p.save(); await pass(1_000); await p.back();
+    // From here on the server knows nobody.
+    mockEnv.world.failGet = Array(9).fill(401); mockEnv.world.failName = Array(9).fill(401); mockEnv.world.failList = Array(9).fill(401);
+    const { gets, puts } = mockEnv.world; mockEnv.told = [];
+    await act(async () => { await AsyncStorage.clear(); authEvents.emit('logout'); mockEnv.client.clear(); });
+    await pass(MIN);
+    expect([mockEnv.told, mockEnv.world.gets - gets, mockEnv.world.puts - puts]).toEqual([[], 0, 0]);
+  });
   it.each(['failName', 'failList'] as const)('the save fails (%s): the autosave that waited for it goes out by itself', async (which) => {
     mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
     const p = await open();
