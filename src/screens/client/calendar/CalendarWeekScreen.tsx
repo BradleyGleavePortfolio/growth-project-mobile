@@ -263,7 +263,7 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
   const workoutsOn = (day: string) => [
     ...data.workouts.filter((w) => assignmentDay(w) === day).map((w) => ({
       id: w.id, testID: `week-workout-${w.id}`, name: planName(w), done: !!w.completed_at,
-      open: () => nav.navigate('MoreTab', { screen: 'WorkoutAssignmentDetail', params: { assignmentId: w.id }, initial: false }),
+      open: () => nav.navigate('WorkoutAssignmentDetail', { assignmentId: w.id }),
     })),
     ...logs.filter((l) => workoutDay(l) === day).map((l) => ({
       id: l.id, testID: `week-log-${l.id}`, name: l.workout_name || c['C4-S-84'], done: true,

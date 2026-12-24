@@ -85,7 +85,7 @@ type StateLike = { routes: Array<{ name: string; state?: StateLike }> };
 async function open() {
   const ref = createNavigationContainerRef();
   const view = await render(<NavigationContainer ref={ref}><ClientNavigator /></NavigationContainer>);
-  const stack = () => ((ref.getRootState() as unknown as StateLike).routes.find((r) => r.name === 'MoreTab')?.state?.routes ?? []).map((r) => r.name);
+  const stack = (tab = 'MoreTab') => ((ref.getRootState() as unknown as StateLike).routes.find((r) => r.name === tab)?.state?.routes ?? []).map((r) => r.name);
   const go = async (tab: string, params: object) => {
     await act(async () => { (ref.navigate as unknown as (tab: string, params: object) => void)(tab, params); });
   };
@@ -149,12 +149,13 @@ describe('B. Back leads where the client came from', () => {
     await fireEvent.press(await view.findByRole('button', { name: 'Full program' }));
     await fireEvent.press(await view.findByTestId('earlier-2026-11-02'));
     await fireEvent.press(await view.findByRole('button', { name: 'Open workout Done earlier' }));
-    const deep = ['MoreIndex', 'ClientWorkoutViewer', 'YourWeeks', 'ClientWorkoutViewer', 'WorkoutAssignmentDetail'];
-    await waitFor(() => expect(stack()).toEqual(deep));
+    const deep = ['WorkoutMain', 'ClientWorkoutViewer', 'YourWeeks', 'ClientWorkoutViewer', 'WorkoutAssignmentDetail'];
+    await waitFor(() => expect(stack('WorkoutTab')).toEqual(deep));
     for (let left = 4; left > 0; left -= 1) {
       await back();
-      await waitFor(() => expect(stack()).toEqual(deep.slice(0, left)));
+      await waitFor(() => expect(stack('WorkoutTab')).toEqual(deep.slice(0, left)));
     }
+    expect(stack()).toEqual([]); // You was never opened
   });
 
   it.each([['', 'ready'], [', while it loads', 'loading'], [', when it does not load', 'failed'], [', when it is gone', 'gone']] as const)(

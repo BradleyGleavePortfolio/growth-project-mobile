@@ -199,7 +199,7 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
     void HapticService.selection();
     go();
   };
-  const openChats = tap(() => navigation.navigate('MoreTab', { screen: 'RomanConversations', initial: false }));
+  const openChats = tap(() => navigation.navigate('RomanConversations'));
 
   let body: React.ReactNode;
   if (needsCoach) {
@@ -279,7 +279,7 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
         {roman ? (
           <>
             <Rise index={1}>
-              <Pressable onPress={tap(() => navigation.navigate('MoreTab', { screen: 'RomanChat', initial: false }))} accessibilityRole="button" accessibilityLabel={`Roman, your assistant${left !== null ? `, ${left} left today` : ''}`} testID="inbox-roman" style={({ pressed }) => [s.card, { backgroundColor: palette.cream }, pressed && s.pressed]}>
+              <Pressable onPress={tap(() => navigation.navigate('RomanChat'))} accessibilityRole="button" accessibilityLabel={`Roman, your assistant${left !== null ? `, ${left} left today` : ''}`} testID="inbox-roman" style={({ pressed }) => [s.card, { backgroundColor: palette.cream }, pressed && s.pressed]}>
                 <View style={[s.top, s.wrapTop]}>
                   <View style={[s.ringed, { borderColor: palette.romanAccent }]}><RomanAvatar crop="neutral" size={52} /></View>
                   <View style={[s.who, s.whoMin]}>

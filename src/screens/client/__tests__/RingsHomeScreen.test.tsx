@@ -152,9 +152,7 @@ it('coached: three dials with their own numbers and one forest button', async ()
   expect(screen.getByText('kcal left').props.maxFontSizeMultiplier).toBe(1.15);
   expect(screen.getByText('Food').props.maxFontSizeMultiplier).toBeUndefined();
   await fireEvent.press(screen.getByLabelText('Start Full Body A'));
-  expect(mockNavigate).toHaveBeenCalledWith('MoreTab', {
-    screen: 'WorkoutAssignmentDetail', initial: false, params: { assignmentId: 'a2' },
-  });
+  expect(mockNavigate).toHaveBeenCalledWith('WorkoutAssignmentDetail', { assignmentId: 'a2' });
 });
 
 // Every tap lands on a real screen: navigate() from Home resolves in the Home stack, then the tab bar.
@@ -217,7 +215,7 @@ it.each([
   ['Sleep, connections failed', 'failed', 'nothing', null, 'ok', 'Sleep, —', HEALTH],
   ['Protein', 'connected', 'nothing', null, 'ok', 'Protein, 73 g of 150, Carbs 100 g, Fat 38 g', ['Log']],
   ['Water', 'connected', 'nothing', null, 'ok', 'Water, 48 of 100 oz', ['Log']],
-  ['Weight', 'connected', 'nothing', null, 'ok', 'Weight, 168.4 lb, Down 1.2 lb in 30 days', ['MoreTab', { screen: 'Progress', initial: false }]],
+  ['Weight', 'connected', 'nothing', null, 'ok', 'Weight, 168.4 lb, Down 1.2 lb in 30 days', ['Progress']],
   ['Habits', 'connected', 'nothing', null, 'ok', 'Habits, 2 of 3, Water and Steps done. Stretch open.', ['Habits']],
   ['Steps, connected, steps today', 'connected', 'steps today', null, 'ok', 'Steps, 6,412, Of 5,000, Apple Health', FITNESS],
   ['Steps, connected, no steps in Health (sleep only)', 'connected', 'last night', null, 'ok', 'Steps, —', FITNESS],
@@ -299,7 +297,7 @@ it('coachless: Roman locked in the header opens his lock screen, not a chat; Joi
   expect(screen.getAllByTestId('roman-locked-avatar')).toHaveLength(2); // header and Roman's line
   // RomanChatScreen renders the lock (JoinCoachState) for a client with no coach before any session opens.
   await fireEvent.press(screen.getByLabelText('Roman. Opens with a coach'));
-  expect(mockNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'RomanChat', initial: false });
+  expect(mockNavigate).toHaveBeenCalledWith('RomanChat');
 });
 
 it('coachless with Roman chat off: no Roman at all, the same as a coached client, and no dead tap', async () => {
@@ -358,7 +356,7 @@ it("coached: Roman's line is the existing insight sentence, Ask Roman opens Roma
   expect(await screen.findByText('Your protein held steady this week.')).toBeTruthy();
   expect(screen.queryByTestId('home-roman-avatar')).toBeNull();
   await fireEvent.press(screen.getByText('Ask Roman'));
-  expect(mockNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'RomanChat', initial: false });
+  expect(mockNavigate).toHaveBeenCalledWith('RomanChat');
 });
 
 it("coached with Roman chat off and no sentence: no Roman's line", async () => {
@@ -374,7 +372,7 @@ it("coachless: Roman's line is locked, makes no insights read and opens Roman's 
   const locked = await screen.findByLabelText("Roman works with a coach. Roman reads your rings with a coach's guidance. Your own logging stays open.");
   expect(mockInsights).not.toHaveBeenCalled();
   await fireEvent.press(locked);
-  expect(mockNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'RomanChat', initial: false });
+  expect(mockNavigate).toHaveBeenCalledWith('RomanChat');
 });
 
 // HOME-C-M (#ALM-E182): the look only. Everything down to the dials stands on one forest masthead; the rest on the page.
