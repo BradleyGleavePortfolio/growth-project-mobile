@@ -28,14 +28,13 @@ let mockFaster = 1;
 let mockCeilingMs = 15000;
 jest.mock('../lib/startupTimebox', () => {
   const actual = jest.requireActual('../lib/startupTimebox');
-  return {
+  const mocked = {
     ...actual,
-    get STARTUP_CEILING_MS() {
-      return mockCeilingMs;
-    },
     withStartupTimeout: (work: Promise<unknown>, step: string, ms: number = actual.STARTUP_STEP_TIMEOUT_MS) =>
       actual.withStartupTimeout(work, step, ms / mockFaster),
   };
+  // Read anew by every waiting view; a getter inside the literal above would be read once, at import.
+  return Object.defineProperty(mocked, 'STARTUP_CEILING_MS', { get: () => mockCeilingMs });
 });
 jest.mock('expo-secure-store', () => ({
   getItemAsync: async (k: string) => mockSecure[k] ?? null,
@@ -157,7 +156,7 @@ import { __resetSignupPolicyCacheForTests } from '../lib/signupPolicy';
 import { SIGNUP_ROLE_NOTICE_KEY } from '../lib/signupRoleNotice';
 import { markRoleSelectionPending } from '../lib/roleSelectionGate';
 import { draftKey } from '../lib/coachConsultation/draft';
-import { clearUserCache, patchUserCache } from '../lib/userCache';
+import { clearUserCache, patchUserCache, setUserCache } from '../lib/userCache';
 import { authEvents } from '../utils/authEvents';
 import { signInWithGoogle } from '../utils/googleAuth';
 import { signInWithApple } from '../utils/appleAuth';
@@ -484,6 +483,20 @@ describe('4: the sign-in pages stand for everybody who belongs there', () => {
     await typed(view, COACH);
     await view.findByTestId('ClientsStack');
     expect(mockDrawn).toEqual(['sign-in pages', 'dashboard']);
+  });
+
+  it('the app closed at the pairing step and opened again: the sign-in pages, also when an auth event runs the start again', async () => {
+    accounts.push(IN_SETUP);
+    await secureStorage.setItem('supabase_token', `jwt-${IN_SETUP.id}`);
+    await setUserCache(IN_SETUP);
+    await markRoleSelectionPending(IN_SETUP.id);
+    const view = await open();
+    await view.findByTestId('welcome-log-in');
+    await act(async () => authEvents.emit());
+    await settle(200);
+    expect(view.queryByTestId('welcome-log-in')).toBeTruthy();
+    expect(mockDrawn).toEqual(['sign-in pages']);
+    expect(waits(view)).toBe(false);
   });
 
   it('the pairing step with an unread notice stands until its Continue; after it the way goes on without a sign-in page', async () => {
