@@ -1,0 +1,9 @@
+src/screens/coach/client-plan/__tests__/lsRound3.test.tsx
+src/screens/coach/client-plan/__tests__/lsRound3.fix.test.tsx
+src/screens/coach/client-plan/__tests__/restOnIphone.m1.test.tsx
+src/screens/coach/client-plan/__tests__/exercisePageLook.m2.test.tsx
+src/screens/coach/client-plan/__tests__/exercisePageLook.m3.test.tsx
+src/screens/coach/client-plan/__tests__/exercisePageLook.m4.test.tsx
+src/screens/coach/client-plan/__tests__/restOnIphone.m5.test.tsx
+src/screens/coach/client-plan/__tests__/restOnIphone.m7.test.tsx
+src/screens/coach/__tests__/workoutBuilderStyleC.m6.test.tsx
