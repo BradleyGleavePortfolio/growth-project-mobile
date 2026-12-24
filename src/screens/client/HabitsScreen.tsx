@@ -45,6 +45,7 @@ import FadeInView from '../../components/FadeInView';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { romanStreak, type RomanStreakTier } from '../../lib/roman/copy';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { useToday } from '../../hooks/useToday';
 import { useClientNeedsCoach } from '../../components/coachless/JoinCoachState';
 import { forestPop, radius, typography } from '../../theme/tokens';
 import { featureFlags } from '../../config/featureFlags';
@@ -68,7 +69,9 @@ export function habitsSummary(done: number, total: number): string {
 export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSaved?: () => void; initialTab?: TabMode }) {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
+  useToday(); // drawn again when the day turns and when the app comes to the front: a page left open over night is the new day's
   const today = getTodayString();
+  const [openedOn] = useState(today);
   const [tab, setTab] = useState<TabMode>(initialTab);
   const [showAddModal, setShowAddModal] = useState(false);
 
@@ -174,8 +177,13 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
   const nothingToSave = Object.keys(checkIn).length === 1;
   const change = (next: (now: CheckInAnswers) => CheckInAnswers) => {
     setAskedOn(null);
-    setChanges((mine) => ({ ...mine, ...next({ ...saved, ...mine }) }));
+    // A tap that lands as the day turns is the new day's answer: yesterday's row is not what it is held against.
+    const row = getTodayString() === today ? saved : {};
+    setChanges((mine) => ({ ...mine, ...next({ ...row, ...mine }) }));
   };
+  // Nothing goes from under the finger as the day turns: only the first read keeps the form back, and a failed one hides no unsaved answer.
+  const waiting = todayCheckInQ.isLoading && today === openedOn;
+  const unread = todayCheckInQ.isError && todayCheckInQ.data === undefined && !Object.keys(changes).length;
   // ROMAN-EXTRAS-M (#161-2 op 1): the server's check-in streak, from the save reply or today's row. On the day it
   // reaches 3, 7 or 30, Roman's line takes the place of "Check-in saved" (coached clients only).
   const milestone = romanStreakOn && checkInSaved
@@ -270,9 +278,6 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
           setCheckInToast(true);
           setTimeout(() => setCheckInToast(false), 2200);
         },
-        onError: (err) => {
-          Alert.alert("Couldn't save check-in", errorMessage(err, 'The check-in was not saved. Try again.'));
-        },
       },
     );
   };
@@ -339,7 +344,6 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
 
   // CHECKIN-C-M: the check-in as the owner picked it (C8 C_checkin). Its own page, so its masthead can share the Habits tab's.
   if (tab === 'checkin') {
-    const asked = !todayCheckInQ.isLoading && !(todayCheckInQ.isError && todayCheckInQ.data === undefined);
     return (
       <ProtectedScreen openToCoachless>
         <CheckInPage
@@ -348,10 +352,10 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
           sc={sc}
           justSaved={checkInToast}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
-          footer={asked ? (
+          footer={!waiting && !unread ? (
             <>
               {nothingToSave && askedOn === today ? (
-                <Text style={[streakStyles.ask, { color: sc.textPrimary }]} accessibilityLiveRegion="polite">{CHOOSE_FIRST}</Text>
+                <Text style={[streakStyles.ask, { color: sc.textPrimary }]} maxFontSizeMultiplier={2} accessibilityLiveRegion="polite">{CHOOSE_FIRST}</Text>
               ) : null}
               <PrimaryButton
                 label={checkInSaved ? 'Update check-in' : 'Save check-in'}
@@ -362,9 +366,9 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
             </>
           ) : undefined}
         >
-          {todayCheckInQ.isLoading ? (
+          {waiting ? (
             <CheckInLoading sc={sc} />
-          ) : todayCheckInQ.isError && todayCheckInQ.data === undefined ? (
+          ) : unread ? (
             <CheckInError
               message="Today's check-in did not load. Check your connection, then try again."
               onRetry={() => void todayCheckInQ.refetch()}
