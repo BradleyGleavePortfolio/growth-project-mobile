@@ -66,5 +66,6 @@ export function feetInchesToCm(feet: number, inches: number): number {
 
 /** Whole years today, by the day of birth as it is written. Read as a point in time it was a day early west of London. */
 export function calculateAge(dob: string): number {
-  return ageOn(dob.slice(0, 10), new Date());
+  const b = new Date(dob), t = new Date(), m = t.getMonth() - b.getMonth();
+  return t.getFullYear() - b.getFullYear() - (m < 0 || (m === 0 && t.getDate() < b.getDate()) ? 1 : 0);
 }

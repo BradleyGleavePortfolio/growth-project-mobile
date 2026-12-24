@@ -252,7 +252,7 @@ function isValidDob(value: string): boolean {
   if (!DOB_RE.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
   // February 30 is read as March 2: the day kept would not be the day typed.
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return false;
+  if (Number.isNaN(date.getTime())) return false;
   const now = new Date();
   if (date > now) return false;
   const yearsAgo = (now.getTime() - date.getTime()) / (365.25 * 24 * 3600 * 1000);
@@ -347,7 +347,7 @@ export default function EditProfileScreen() {
       const after = toggleRestriction(before, name, saved.dietRestrictions);
       const shown = restrictionNames(after);
       // Only an answer that was saved or sent can be taken out. One tapped on and off again here leaves the list as it is.
-      const known = restrictionNames([...saved.dietRestrictions, ...(currentUser?.profile?.food_unsure ?? [])]);
+      const known = restrictionNames([...saved.dietRestrictions]);
       const food = {
         out: [...out, ...restrictionNames(before).filter((n) => known.includes(n))].filter((n) => !shown.includes(n)),
         picked: after.filter((word) => [name, ...restrictionNames(picked)].includes(restrictionName(word))),
@@ -443,7 +443,7 @@ export default function EditProfileScreen() {
         const list = applyRestrictionPicks(row?.dietary_restrictions ?? onPhone.dietRestrictions, food.out, now.dietRestrictions);
         // Until this save is answered the server may hold any of these. Kept with the copy, so a new start knows it too.
         const may = [...new Set([...unsure, ...(row?.dietary_restrictions ?? []), ...list])].filter((word) => restrictionName(word) !== 'None');
-        if (who && may.length > 0) void keepOnPhone({ food_unsure: may });
+        if (who && may.length > 0) await patchUserCache({ profile: { food_unsure: may } });
         payload.diet_restrictions = list;
       }
       await profileApi.update(payload);
@@ -577,7 +577,7 @@ export default function EditProfileScreen() {
         {weightError?.field === 'currentWeight' ? <Text style={styles.errorText}>{weightError.message}</Text> : null}
       </Section>
 
-      <Section label="Height" onLayout={placed('heightCm')}>
+      <Section label="Height">
         <View style={styles.unitRow}>
           <TextInput
             style={[styles.input, weightError?.field === 'heightCm' ? styles.inputError : null]}

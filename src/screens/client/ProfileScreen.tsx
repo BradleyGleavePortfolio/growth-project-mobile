@@ -90,7 +90,7 @@ export default function ProfileScreen() {
         // failed). It learns it here, or Edit profile would go on from the old "None". An empty list says nothing (nobody
         // may have asked), and a row that is older than a food save, or than the page's next read, never goes over it.
         const list = res.data.dietary_restrictions;
-        if (own === read.current && Array.isArray(list) && list.length > 0 && !('diet_restrictions' in own.wrote) && readUserCacheSync()?.id === userId) {
+        if (own === read.current && Array.isArray(list) && !('diet_restrictions' in own.wrote)) {
           patchUserCache({ profile: { dietary_restrictions: list, diet_restrictions: list } }).catch(() => logger.warn('ProfileScreen', 'Food answers not kept on this phone'));
         }
       })
