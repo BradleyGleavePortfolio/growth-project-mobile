@@ -1,0 +1,3 @@
+src/__tests__/planFilesDoor.test.tsx
+src/__tests__/planFilesDoor.LateListTaken.test.tsx
+src/__tests__/planFilesDoor.SameFirstCharge.test.tsx
