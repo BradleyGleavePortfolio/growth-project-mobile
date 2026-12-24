@@ -231,6 +231,8 @@ describe('the name of a plan that is not on sale', () => {
     ['the receipts do not load', bought(), new Error('Network Error')],
     ['another plan cost the same, and only its receipt is written', { [PURCHASES]: [once('p1', 'gone'), buy('p2', 'k2')],
       [PLANS]: [plan('p2', 'k2', 'Monthly coaching')], [dropsOf('p1')]: [file()] }, [receipt('Monthly coaching')]],
+    ['another plan began with the same amount and renews at another', { [PURCHASES]: [once('p1', 'gone'), buy('p2', 'k2', { amount_cents: 9900 })],
+      [PLANS]: [plan('p2', 'k2', 'Monthly coaching')], [dropsOf('p1')]: [file()] }, [receipt('Monthly coaching')]],
     ['another plan renews at the same amount', { [PURCHASES]: [once('p1', 'gone'), buy('p2', 'k2', { first_charge_cents: 0 })],
       [PLANS]: [plan('p2', 'k2', 'Monthly coaching')], [dropsOf('p1')]: [file()] }, [receipt('Monthly coaching')]],
     ['a receipt has no amount', bought(), [receipt('Mobility extra'), { ...receipt('Six-week block'), amount_cents: null }]],
@@ -396,6 +398,19 @@ describe('step 1: a card has its door where the files page lists something', () 
     }
     server = card([file('pending')]);
     await go(s);
+    expect(doors(s)).toEqual(['Monthly coaching']);
+  });
+
+  it('an older list that comes late does not take the door of a newer one', async () => {
+    let late: () => void = () => undefined;
+    server = card([file()]);
+    const s = await open();
+    server = card(() => new Promise((done) => { late = () => done({ data: { drops: [] } }); }));
+    await again();
+    server = card([file()]);
+    await again();
+    await act(async () => { late(); });
+    await settle();
     expect(doors(s)).toEqual(['Monthly coaching']);
   });
 
