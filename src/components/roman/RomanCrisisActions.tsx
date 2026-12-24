@@ -5,9 +5,9 @@
  * (`safetyActions`), never from its text, and keep the server's order: the
  * first is the one forest button, the rest forest outlines on bone.
  *
- *   Call 911               opens tel:911 (first under the emergency reply)
- *   Call 988               opens tel:988 (first under the self-harm reply)
- *   Text 988               opens sms:988
+ *   Call 911               first under the emergency reply
+ *   Call 988               first under the self-harm reply
+ *   Text 988               (what the three open: DIAL in lib/crisisDial)
  *   Message <first name>   opens the chat with the client's current coach
  *                          (Home > Messages); shown only when the server
  *                          offers it AND this signed-in client has a coach,
