@@ -377,7 +377,7 @@ const IN_CLASS = [
 // type field must contain one of its listed snippets.
 const PLACED: Record<string, { why: string; lines: string[] }> = {
   'src/screenshots/doing.ts': { why: 'the made-up server of the simulator walk (never in a store build): it writes the rows the rule then reads', lines: ['logged_at: now()', 'created_at: now()', 'scheduled_for: addDays(getTodayString(), ahead)', 'completed_at: done', "created_at: '2026-04-20T09:00:00Z'", 'DEMO_WORKOUT_HISTORY[0].created_at', "created_at: '2026-04-01T09:00:00Z'", 'created_at: at(-7200)', 'completed_at: now()'] },
-  'src/screenshots/coaching.ts': { why: 'the made-up server of the simulator walk (never in a store build): it writes the rows the rule then reads', lines: ['created_at: now()', 'date: getTodayString()', 'day: w.scheduled_for', 'completed_at: w.completed_at'] },
+  'src/screenshots/coaching.ts': { why: 'the made-up server of the simulator walk (never in a store build): it writes the rows the rule then reads', lines: ['created_at: now()', 'date: getTodayString()', 'day: w.scheduled_for'] },
   'src/api/programsApi.ts': { why: 'types and request shapes only', lines: [] },
   'src/api/romanAdjustApi.ts': { why: 'types and response schemas only', lines: ['scheduled_for: z.string()', 'created_at: z.string()'] },
   'src/api/workoutBuilderApi.ts': { why: 'types and request shapes only', lines: [] },
