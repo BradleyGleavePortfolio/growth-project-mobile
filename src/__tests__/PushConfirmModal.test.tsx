@@ -16,7 +16,7 @@
 // RTL-only: mounts the modal directly and drives it through props + interactions.
 
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { act, render, fireEvent } from '@testing-library/react-native';
 
 const SEMANTIC_COLORS = {
   bgPrimary: '#F7EED9',
@@ -72,6 +72,7 @@ jest.mock('@react-native-community/datetimepicker', () => {
 import PushConfirmModal, {
   PushConfirmModalProps,
 } from '../screens/coach/payments/contents/PushConfirmModal';
+import { mediumTap, warningTap } from '../utils/haptics';
 
 function baseProps(over: Partial<PushConfirmModalProps> = {}): PushConfirmModalProps {
   return {
@@ -109,7 +110,7 @@ describe('PushConfirmModal — preview copy (decision #10)', () => {
     const { getByTestId } = await render(
       <PushConfirmModal {...baseProps({ audienceLabel: undefined })} />,
     );
-    expect(getByTestId('push-confirm-preview').props.children).toContain('buyers');
+    expect(getByTestId('push-confirm-preview').props.children).toContain('clients');
   });
 });
 
@@ -229,6 +230,8 @@ describe('PushConfirmModal — confirm gating (error-prevention)', () => {
       expect(
         getByTestId('push-confirm-submit').props.accessibilityState.disabled,
       ).toBe(false);
+      // Past the first second, in which the button takes no tap at all.
+      await act(async () => { jest.advanceTimersByTime(1000); });
 
       // Advance the wall clock past midnight — it is now 2025-06-16, so the
       // previously-valid 2025-06-15 fireAt is now in the PAST. Crucially we do
@@ -336,9 +339,42 @@ describe('PushConfirmModal — notify toggle (decision #9)', () => {
 });
 
 describe('PushConfirmModal — confirm / cancel actions', () => {
+  afterEach(() => { jest.useRealTimers(); });
+  const later = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
+
   it('onConfirm fires when confirm is enabled and pressed', async () => {
+    jest.useFakeTimers();
     const onConfirm = jest.fn();
     const { getByTestId } = await render(<PushConfirmModal {...baseProps({ onConfirm })} />);
+    await later(1000);
+    await fireEvent.press(getByTestId('push-confirm-submit'));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('a tap in the first second of each opening does nothing at all, not even a buzz', async () => {
+    jest.useFakeTimers();
+    [mediumTap, warningTap].forEach((tap) => jest.mocked(tap).mockClear());
+    const onConfirm = jest.fn();
+    const { getByTestId, rerender } = await render(<PushConfirmModal {...baseProps({ onConfirm })} />);
+    for (let opening = 0; opening < 2; opening += 1) {
+      await later(900);
+      await fireEvent.press(getByTestId('push-confirm-submit'));
+      // Closed before its second was over: what is left of it does not count for the next opening.
+      await rerender(<PushConfirmModal {...baseProps({ onConfirm, visible: false })} />);
+      await rerender(<PushConfirmModal {...baseProps({ onConfirm })} />);
+    }
+    await later(5000);
+    expect([onConfirm, mediumTap, warningTap].map((f) => jest.mocked(f).mock.calls.length)).toEqual([0, 0, 0]);
+  });
+
+  // The phone sets its clock itself: the second is a second of waiting, not of the clock.
+  it('a clock set back while the sheet is open does not hold the button', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2025-06-15T12:00:00'));
+    const onConfirm = jest.fn();
+    const { getByTestId } = await render(<PushConfirmModal {...baseProps({ onConfirm })} />);
+    jest.setSystemTime(new Date('2025-06-15T11:00:00'));
+    await later(1100);
     await fireEvent.press(getByTestId('push-confirm-submit'));
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
