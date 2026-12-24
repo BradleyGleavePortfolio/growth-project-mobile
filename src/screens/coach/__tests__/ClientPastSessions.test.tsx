@@ -44,7 +44,7 @@ const later = <T,>() => { let done!: (v: T) => void; const promise = new Promise
 const ref = createNavigationContainerRef<ParamListBase>();
 const Clients = createNativeStackNavigator<ParamListBase>();
 const Tabs = createBottomTabNavigator<ParamListBase>();
-const nothing = () => null;
+const Nothing = () => null;
 let cache: QueryClient;
 let params: { clientId: string; clientName?: string };
 async function open(...answers: unknown[]) {
@@ -54,7 +54,7 @@ async function open(...answers: unknown[]) {
   const Page = require('../ClientPastSessionsScreen').default;
   const Stack = () => (
     <Clients.Navigator screenOptions={{ headerShown: false }}>
-      <Clients.Screen name="ClientDetail" component={nothing} />
+      <Clients.Screen name="ClientDetail" component={Nothing} />
       <Clients.Screen name="ClientPastSessions" component={Page} />
     </Clients.Navigator>
   );
@@ -63,7 +63,7 @@ async function open(...answers: unknown[]) {
       <NavigationContainer ref={ref} initialState={{ routes: [{ name: 'ClientsStack', state: { index: 1, routes: [{ name: 'ClientDetail' }, { name: 'ClientPastSessions', params }] } }] }}>
         <Tabs.Navigator screenOptions={{ headerShown: false }}>
           <Tabs.Screen name="ClientsStack" component={Stack} />
-          <Tabs.Screen name="CalendarStack" component={nothing} />
+          <Tabs.Screen name="CalendarStack" component={Nothing} />
         </Tabs.Navigator>
       </NavigationContainer>
     </QueryClientProvider>,
@@ -72,9 +72,9 @@ async function open(...answers: unknown[]) {
 const away = async () => { await act(async () => ref.navigate('CalendarStack')); };
 const back = async () => { await act(async () => ref.navigate('ClientsStack')); };
 /** What a session says, line by line. */
-const text = (node: { props: { children?: unknown } } | string): string => (typeof node === 'string' ? node
-  : [node.props.children].flat(5).map((c) => (typeof c === 'string' || typeof c === 'number' ? String(c) : c ? text(c as never) : '')).join(''));
-const lines = (id: string) => within(screen.getByTestId(`past-session-${id}`)).getAllByText(/./).map((t) => text(t as never));
+type Node = { children: (Node | string)[]; props: Record<string, unknown>; parent: Node | null };
+const text = (node: Node | string): string => (typeof node === 'string' ? node : node.children.map(text).join(''));
+const lines = (id: string) => (screen.getByTestId(`past-session-${id}-words`) as unknown as Node).children.map(text);
 const spoken = (id: string) => screen.getByTestId(`past-session-${id}-words`).props.accessibilityLabel;
 const NOT_LOADED = 'Past sessions could not load. Check your connection and try again.';
 const EMPTY = 'No past sessions yet.';
@@ -104,7 +104,7 @@ describe('the page', () => {
   it('the line of time: the day, the state and with whom, the whole recap; one session is one stop for a screen reader', async () => {
     await open(page([THREE[0], row('m', at(9, 24), { status: 'no_show', with: 'team' }), row('x', at(9, 10), { status: 'canceled', with: 'earlier' }), row('y', at(12, 10, 12, YEAR - 1), { recap: 'First squat.\n\nKeep the tempo slow. ' + 'word '.repeat(190), with: 'earlier' })]));
     await screen.findByTestId('past-session-a');
-    expect(lines('a').slice(0, 2)).toEqual(['Oct 8 · Completed · with you', 'Recap: Kept the four-day split; add one walk on rest days.']);
+    expect(lines('a')).toEqual(['Oct 8 · Completed · with you', 'Recap: Kept the four-day split; add one walk on rest days.']);
     expect(lines('m')).toEqual(['Sep 24 · Missed · with your team']);
     expect(lines('x')).toEqual(['Sep 10 · Cancelled · with an earlier coach']);
     const long = within(screen.getByTestId('past-session-y')).getByText(/^Recap: First squat/);
@@ -280,7 +280,7 @@ describe('the recap', () => {
     expect(screen.getByTestId('recap-sheet')).toBeTruthy(); // not while it is on its way
     await act(async () => answer.done({ data: {} }));
     expect(screen.queryByTestId('recap-sheet')).toBeNull();
-    expect(lines('c').slice(0, 2)).toEqual(['Sep 10 · Completed · with you', 'Recap: Swapped lunges for split squats.\nKeep the pace.']);
+    expect(lines('c')).toEqual(['Sep 10 · Completed · with you', 'Recap: Swapped lunges for split squats.\nKeep the pace.']);
     expect(screen.getByText('Recap saved.').props.accessibilityLiveRegion).toBe('polite');
     expect(stale).toHaveBeenCalledWith({ queryKey: ['scheduling', 'sessions'] });
     expect(api.post).not.toHaveBeenCalled(); // never the route that marks a session complete
@@ -292,7 +292,7 @@ describe('the recap', () => {
     expect(box().props.value).toBe(THREE[0].recap);
     expect(waits()).toBe(true);
     await write('');
-    expect([text(save() as never) || save().props.accessibilityLabel, waits()]).toEqual(['Remove recap', false]);
+    expect([text(save() as never), waits()]).toEqual(['Remove recap', false]);
     mockPut.mockResolvedValueOnce({ data: {} });
     await fireEvent.press(save());
     expect(mockPut.mock.calls).toEqual([['/scheduling/sessions/a/recap', { recap: null }]]);
@@ -325,7 +325,7 @@ describe('the recap', () => {
     await write('Half a thought');
     await fireEvent.press(screen.getByTestId('recap-scrim', { includeHiddenElements: true }));
     expect(screen.queryByTestId('recap-sheet')).toBeNull();
-    expect(lines('c')[0]).toBe('Sep 10 · Completed · with you');
+    expect(lines('c')).toEqual(['Sep 10 · Completed · with you']);
     expect(screen.queryByText(/Half a thought/)).toBeNull();
     await fireEvent.press(door('b')!);
     expect(box().props.value).toBe(THREE[1].recap);
@@ -347,6 +347,6 @@ it('the client\'s name, every recap and the box are kept out of what the app rec
   await open(page());
   await screen.findByTestId('past-session-a');
   await fireEvent.press(screen.getByTestId('recap-door-a'));
-  const hidden = (node: { props: Record<string, unknown>; parent: unknown } | null): boolean => !!node && (!!node.props['ph-no-capture'] || hidden(node.parent as never));
+  const hidden = (node: Node | null): boolean => !!node && (!!node.props['ph-no-capture'] || hidden(node.parent));
   for (const node of [screen.getByText('Jordan Reyes'), screen.getByText(/^Recap: Kept/), screen.getByText('Recap for Jordan'), screen.getByTestId('recap-text')]) expect(hidden(node as never)).toBe(true);
 });

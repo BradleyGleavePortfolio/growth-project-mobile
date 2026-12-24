@@ -64,7 +64,7 @@ const ref = createNavigationContainerRef<ParamListBase>();
 const Clients = createNativeStackNavigator<ParamListBase>();
 const Programs = createNativeStackNavigator<ParamListBase>();
 const Tabs = createBottomTabNavigator<ParamListBase>();
-const nothing = () => null;
+const Nothing = () => null;
 /** The builder keeps what a coach typed for as long as the page stands (DayPlanBuilderScreen.tsx:32). */
 let builders = 0;
 function Builder({ route }: { route: { params?: object } }) {
@@ -77,9 +77,9 @@ function Library() {
 }
 const ClientsStack = () => (
   <Clients.Navigator screenOptions={{ headerShown: false }} initialRouteName="ClientDetail">
-    <Clients.Screen name="ClientsList" component={nothing} />
+    <Clients.Screen name="ClientsList" component={Nothing} />
     <Clients.Screen name="ClientDetail" component={ClientDetailScreen as never} initialParams={JORDAN} />
-    <Clients.Screen name="ClientPastSessions" component={nothing} />
+    <Clients.Screen name="ClientPastSessions" component={Nothing} />
   </Clients.Navigator>
 );
 const ProgramsStack = () => (
@@ -93,7 +93,7 @@ const app = () => (
     <Tabs.Navigator screenOptions={{ headerShown: false }}>
       <Tabs.Screen name="ClientsStack" component={ClientsStack} />
       <Tabs.Screen name="Templates" component={ProgramsStack} />
-      <Tabs.Screen name="CalendarStack" component={nothing} />
+      <Tabs.Screen name="CalendarStack" component={Nothing} />
     </Tabs.Navigator>
   </NavigationContainer>
 );
