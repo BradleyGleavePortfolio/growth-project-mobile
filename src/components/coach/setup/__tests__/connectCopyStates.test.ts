@@ -8,10 +8,7 @@
  * (growth-project-backend src/connect/connect-readiness.ts), so a text says
  * that clients can pay today only then. A client who already pays goes on.
  */
-import {
-  connectCopy,
-  payoutsPaused,
-} from "../../../../lib/coachSetup/connectCopy";
+import { PAUSED, connectCopy } from "../../../../lib/coachSetup/connectCopy";
 import type { ConnectView } from "../../../../api/coachSetupApi";
 
 const view = (over: Partial<ConnectView>): ConnectView => ({
@@ -35,7 +32,7 @@ describe("connectCopy is truthful for every Stripe switch combination", () => {
   it("restricted, charges on, payouts off: payouts are paused, and new clients cannot pay", () => {
     const c = connectCopy(view({ chargesEnabled: true }));
     expect(c.title).toBe("Stripe has paused your payouts");
-    expect(c.body).toBe(payoutsPaused(null));
+    expect(c.body).toBe(PAUSED.payouts.listed(null));
     expect(c.action).toBe("Update details with Stripe");
     expect(c.due).toEqual(["Bank account for payouts"]);
   });
@@ -46,33 +43,39 @@ describe("connectCopy is truthful for every Stripe switch combination", () => {
     ["", null],
   ])("restricted, charges on, payouts off, to be sent by %j", (deadline, by) => {
     const c = connectCopy(view({ chargesEnabled: true, deadline }));
-    expect(c.body).toBe(payoutsPaused(by));
+    expect(c.body).toBe(PAUSED.payouts.listed(by));
     expect(c.body.includes("January 15, 2027")).toBe(by !== null);
   });
 
   // The server also says "restricted" for a reason alone (deriveConnectState), for example while Stripe reviews an account.
-  it.each([null, "2027-01-15T18:00:00Z"])("restricted, charges on, payouts off, and Stripe lists nothing (deadline %s): nothing is asked for", (deadline) => {
-    const c = connectCopy(
-      view({
-        chargesEnabled: true,
-        actionRequired: false,
-        currentlyDue: [],
-        disabledReason: "under_review",
-        deadline,
-      }),
-    );
-    expect(c.due).toEqual([]);
-    expect(c.title).toBe("Stripe has paused your payouts");
-    expect(c.body).toBe(payoutsPaused(null, false));
-    expect(c.body).not.toMatch(/send|these|January/i);
-    expect(c.body).toMatch(/^New clients cannot pay you/);
+  const nothingListed = { actionRequired: false, currentlyDue: [], disabledReason: "under_review" };
+  it.each([
+    ["payouts", true, false, "Stripe has paused your payouts"],
+    ["payments", false, true, "Stripe has paused new payments"],
+    ["both", false, false, "Stripe needs a little more from you"],
+  ] as const)("restricted, %s paused, and Stripe lists nothing: nothing is asked for, with a deadline or without", (what, chargesEnabled, payoutsEnabled, title) => {
+    for (const deadline of [null, "2027-01-15T18:00:00Z"]) {
+      const c = connectCopy(view({ ...nothingListed, chargesEnabled, payoutsEnabled, deadline }));
+      expect(c).toEqual({ title, body: PAUSED[what].unlisted, action: "Update details with Stripe", tone: "attention", due: [] });
+      expect(c.body).not.toMatch(/\bsend\b|these|January/i);
+    }
+    // One thing overdue is a list, too.
+    const listed = connectCopy(view({ ...nothingListed, chargesEnabled, payoutsEnabled, pastDue: ["external_account"] }));
+    expect(listed.body).toBe(PAUSED[what].listed(null));
+  });
+
+  it("the words the owner and the operator settled, letter for letter", () => {
+    expect(PAUSED.payouts.listed("January 15, 2027")).toBe("New clients cannot pay you, and Stripe holds your earnings, until you send these. Send them by January 15, 2027.");
+    expect(PAUSED.payouts.listed(null)).toBe("New clients cannot pay you, and Stripe holds your earnings, until you send these.");
+    expect(PAUSED.payouts.unlisted).toBe("New clients cannot pay you, and Stripe holds your earnings, until Stripe lifts this. Open Stripe to see what it says.");
+    expect(PAUSED.payments.unlisted).toBe("Clients cannot pay you until Stripe lifts this. Open Stripe to see what it says. Money you already earned still pays out.");
+    expect(PAUSED.both.unlisted).toBe("Clients cannot pay you and payouts are paused until Stripe lifts this. Open Stripe to see what it says.");
   });
 
   it("restricted, charges off, payouts on: new payments are paused, earned money still pays out", () => {
     const c = connectCopy(view({ payoutsEnabled: true }));
     expect(c.title).toBe("Stripe has paused new payments");
-    expect(c.body).toMatch(/Clients cannot pay you/);
-    expect(c.body).toMatch(/still pays out/);
+    expect(c.body).toBe("Clients cannot pay you until you send these to Stripe. Money you already earned still pays out."); // as on main
   });
 
   it("restricted, both off: says both, with the deadline", () => {
