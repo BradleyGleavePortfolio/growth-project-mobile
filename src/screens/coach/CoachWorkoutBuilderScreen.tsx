@@ -548,7 +548,7 @@ export default function CoachWorkoutBuilderScreen() {
     if (known) names.set(exerciseId, known);
     const other = { clientId: fresh, row_id: undefined, exercise_external_id: exerciseId, display_name: known ?? exerciseId, weight_lbs: null, notes: null, note_marker: undefined };
     setRows((cur) => cur.map((r) => (r.clientId === clientId ? { ...r, ...other } : r)));
-    setOpenRow(fresh);
+    setOpenRow(null);
   }, [names]);
   const openExercise = useCallback((clientId: string) => {
     if (historyGateRef.current || savingRef.current) return;

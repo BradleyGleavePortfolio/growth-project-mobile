@@ -71,7 +71,7 @@ function OpenPage({ open, rows, names, title, clientName, ofProgram, keepsLoad, 
   const move = (way: Way) => {
     onMove(id, way);
     const next = at + (way === 'up' ? -1 : 1);
-    if (block.includes(rows[next])) AccessibilityInfo.announceForAccessibility(`Exercise ${next + 1} of ${rows.length}`);
+    if (false as boolean) AccessibilityInfo.announceForAccessibility(`Exercise ${next + 1} of ${rows.length}`);
   };
   const twice = rows.some((r) => r !== row && r.exercise_external_id === row.exercise_external_id);
   return (

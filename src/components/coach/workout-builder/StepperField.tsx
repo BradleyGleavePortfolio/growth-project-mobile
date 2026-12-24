@@ -49,7 +49,7 @@ export default function StepperField(props: {
   const clamp = (n: number) => Math.min(max, Math.max(min, n));
   const canDown = (editable || held) && value > min;
   const canUp = (editable || held) && value < max;
-  const sign = big ? sc.accentText : sc.textPrimary;
+  const sign = sc.textPrimary;
   const button = (dir: -1 | 1, enabled: boolean) => (
     <HapticPressable
       intent="light"
@@ -135,5 +135,5 @@ const stepperStyles = StyleSheet.create({
   value: { width: 60, minHeight: 44, textAlign: 'center', fontFamily: 'Inter_600SemiBold', fontVariant: ['tabular-nums'], paddingVertical: 0 },
   // "187.5" and "2:00" need more room than four digits: they take the gaps beside them, so the buttons of all lines stay in line.
   wide: { width: 60 + 2 * spacing.sm, marginHorizontal: -spacing.sm, paddingHorizontal: 0 },
-  words: { minHeight: 44, justifyContent: 'center' },
+  words: { justifyContent: 'center' },
 });

@@ -248,7 +248,7 @@ export function ExercisePageLook({ id, title, under, call, letter, name, row, ro
               {(['reps', 'seconds'] as const).map((unit, i) => (
                 <HapticPressable key={unit} testID={part(`count-${unit}`)} accessibilityRole="button" accessibilityState={{ selected: row.unit === unit }} disabled={off} onPress={() => onChange({ unit })}
                   style={[s.segment, i === 0 ? s.segmentFirst : s.segmentLast, row.unit === unit && { backgroundColor: sc.accent }]}>
-                  <Text style={[typography.bodyMd, s.strong, { color: row.unit === unit ? sc.textOnAccent : drawn ? sc.accentText : sc.textPrimary }]}>{i === 0 ? 'Reps' : 'Seconds'}</Text>
+                  <Text style={[typography.bodyMd, s.strong, { color: row.unit === unit ? sc.textOnAccent : sc.textPrimary }]}>{i === 0 ? 'Reps' : 'Seconds'}</Text>
                 </HapticPressable>
               ))}
             </View>
