@@ -21,7 +21,7 @@ import { noteRoom, noteToSave, readRowNote, type RowNote } from '../../../utils/
 import { clientLine, restSpoken, restTrained, restWords, setsWords, weightWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
 import { useCoachItalic } from '../../client/workouts/workoutStyleC';
 import ExerciseFindSheet from './ExerciseFindSheet';
-import { canMove, canRemove, changeRow, moveRow, removeRow, roundsOf, SETS_MAX, swapRow, wasOf, type PlanDraft, type RowChange, type Way } from './planDraft';
+import { canMove, canRemove, changeRow, moveRow, removeRow, roundsOf, SETS_MAX, swapRow, wasOf, type DraftRow, type PlanDraft, type RowChange, type Way } from './planDraft';
 import { getsOnExercise } from './planWords';
 
 const LOAD_MAX = 2000; // the server's highest weight
