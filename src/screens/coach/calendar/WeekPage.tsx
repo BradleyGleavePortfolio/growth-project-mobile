@@ -40,7 +40,7 @@ const ENDED_OPEN: readonly SchedulingSessionStatus[] = ['scheduled'];
 const TICK = 30_000;
 const FURTHEST = 52; // weeks either way
 const inReach = (monday: Date, today: Date) => Math.abs(+monday - +today) <= +dayAt(today, FURTHEST * 7 + 1) - +today;
-const GONE = 'No longer in your calendar.';
+const GONE = 'No longer at this time.'; // true for a session that was cancelled and for one that was moved
 const DAY = 54; // "Wed 28" in a row of the week card
 
 /** What the page takes of its stack's navigation prop; without it the page draws the same and has no arrows. */
@@ -49,9 +49,9 @@ export interface CalendarNavigation {
   setOptions?(options: { headerLeft?: () => React.ReactNode }): void;
   getState?(): { routes: { name: string }[] } | undefined;
 }
-/** The answer to an outcome or to Cancel session; `status` is what the server made of the session, absent when it refused. */
+/** The answer to an outcome, to Cancel session or to Save call link; `status` is what the server made of the session, absent when it refused or only took a link. */
 export interface OutcomeNotice { text: string; tone: 'ok' | 'error'; status?: 'completed' | 'no_show' | 'canceled' }
-/** The last answer to each session, when it came, and what was pressed: the row's outcome, Cancel session beside its link, or a card under Past sessions. */
+/** The last answer to each session, when it came, and what was pressed: the row's outcome, Save or Cancel session in its box, or a card under Past sessions. */
 type Said = Record<string, { s: CoachingSession; n: OutcomeNotice; by: 'row' | 'link' | 'card'; at: number }>;
 
 /** The week that stands: which one, its read, and the clock, which ticks while the page is in view. */
@@ -183,6 +183,8 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const bring: WeekPageProps['show'] = (block, answer) => { if (answer !== true || news.current) show(block, answer); };
   const mark = useMarkInWeeks();
   const heard = (s: CoachingSession, n: OutcomeNotice, by: Said[string]['by']) => {
+    // A link that was taken is told in its own box alone; what was refused before it is over.
+    if (!n.status && n.tone === 'ok') { setSaid(({ [s.id]: _over, ...rest }) => rest); return; }
     AccessibilityInfo.announceForAccessibility(n.text);
     setSaid((all) => ({ ...all, [s.id]: { s, n, by, at: Date.now() } }));
     news.current = true;
