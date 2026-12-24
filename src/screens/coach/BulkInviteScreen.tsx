@@ -363,6 +363,10 @@ export default function BulkInviteScreen() {
       {mode === 'paste' ? (
         <View>
           <Text style={label}>Emails</Text>
+          {/* Over the box: under it the foot cut the sentence in two (COACH-WORDS-M). */}
+          <Text style={[muted, styles.hint]} testID="bulk-paste-hint">
+            One per line, or comma / tab separated with optional name and note.
+          </Text>
           <TextInput
             accessibilityLabel="Paste emails"
             value={paste}
@@ -377,9 +381,6 @@ export default function BulkInviteScreen() {
             keyboardType="email-address"
             testID="bulk-paste-input"
           />
-          <Text style={[muted, styles.helper]}>
-            One per line, or comma / tab separated with optional name and note.
-          </Text>
         </View>
       ) : (
         <View>
@@ -526,6 +527,7 @@ const styles = StyleSheet.create({
   message: { minHeight: 90, textAlignVertical: 'top' },
   upload: { minHeight: layout.buttonHeight, alignItems: 'center', justifyContent: 'center', borderStyle: 'dashed' },
   helper: { marginTop: 6 },
+  hint: { marginBottom: 8 },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, padding: 20, gap: 4 },
   // Email on its own line (full width, so it wraps less), then the badge and the name, then the note.
   row: { gap: 4, paddingVertical: 12 },

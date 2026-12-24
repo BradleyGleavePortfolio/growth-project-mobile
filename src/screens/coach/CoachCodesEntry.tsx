@@ -16,6 +16,8 @@ import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import InviteCodesScreen from './InviteCodesScreen';
 import CoachCodesScreen, { CodesPage } from './CoachCodesScreen';
 import { Loading, mealStyles } from './meals/mealUi';
+import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { useLastShareWord, useTeamMember } from '../../lib/coachSetup/shareStop';
 import {
   coachCodesApi,
   coachCodesErrorMessage,
@@ -32,6 +34,9 @@ type State =
 export default function CoachCodesEntry({ navigation }: { navigation: NavigationProp<ParamListBase> }) {
   const { semanticColors: sc } = useTheme();
   const [state, setState] = useState<State>({ kind: 'loading' });
+  // Until the codes speak for themselves, the last word on the link does, but for a member, whose codes follow the head coach.
+  const member = useTeamMember(false);
+  const stopped = useLastShareWord(useCurrentUser()?.id) === 'stop' && !member;
 
   const load = useCallback(async () => {
     setState({ kind: 'loading' });
@@ -53,7 +58,7 @@ export default function CoachCodesEntry({ navigation }: { navigation: Navigation
   if (state.kind === 'legacy') return <InviteCodesScreen navigation={navigation} />;
   if (state.kind === 'tools') return <CoachCodesScreen initial={state.list} navigation={navigation} />;
   return (
-    <CodesPage navigation={navigation} testID="coach-codes-entry">
+    <CodesPage navigation={navigation} stopped={stopped} testID="coach-codes-entry">
       {state.kind === 'loading' ? (
         <Loading label="Loading your codes" />
       ) : (
