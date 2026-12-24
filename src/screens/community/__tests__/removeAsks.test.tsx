@@ -92,8 +92,7 @@ describe.each(PAGES)('$page', ({ Page, menu, sheet, remove, dismiss, question })
 
   it('two fast taps on the way in: the menu stands; one that the iPhone refused, because the one before still left, comes with the next tap', async () => {
     const view = await render(<Page />);
-    await tap(view, menu + 'a'); await later(60); await tap(view, menu + 'a'); await later(600);
-    expect(seen()).toBe(sheet);
+    await tap(view, menu + 'a'); await later(60); await tap(view, menu + 'a'); await later(600); expect(seen()).toBe(sheet);
     await tap(view, dismiss); await later(100); await tap(view, menu + 'b'); await later(600); await openMenu(view, 'b');
   });
 

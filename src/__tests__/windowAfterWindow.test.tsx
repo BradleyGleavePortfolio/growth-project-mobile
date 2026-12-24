@@ -73,8 +73,7 @@ it('the page of a coach code\'s package, on an iPhone whose code sheet still lea
   const view = await render(<><Sheet /><JoinPackageHost /></>);
   await join(); await say(() => close()); await later(450); await later(2000); await join(); await later(2000);
   expect(seen()).toBe('nothing');
-  await touch(view); await later(0);
-  expect(seen()).toBe('the page asked for');
+  await touch(view); await later(0); expect(seen()).toBe('the page asked for');
 });
 
 describe('Adjust a saved workout: the page with Ask AI opens once its sheet has gone', () => {
@@ -87,8 +86,8 @@ describe('Adjust a saved workout: the page with Ask AI opens once its sheet has 
   it.each([['ios', 500], ['android', 0]])('%s', async (os, ms) => {
     as(os);
     const opened: string[] = [];
-    await pick((id) => { opened.push(id, os === 'ios' ? seen() : 'at once'); });
-    if (ms) { expect(opened).toEqual([]); await later(ms); }
+    const view = await pick((id) => { opened.push(id, os === 'ios' ? seen() : 'at once'); });
+    if (ms) { expect([opened, !!view.getByText('Copying')]).toEqual([[], true]); await later(ms); } // it leaves as it was, and takes no second tap
     expect([opened, mockReads.live]).toEqual([['copy-1', ms ? 'nothing' : 'at once'], 0]);
   });
   it('closed by the coach while it copies: the page opens with the answer, as before', async () => {
