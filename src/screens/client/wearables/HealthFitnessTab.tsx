@@ -7,7 +7,7 @@
  * UTC). Then the device, 7 days of steps as bars, Heart, Workouts, Body (no tap
  * when empty) and, for coached clients only, one coach line.
  */
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
@@ -15,7 +15,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../../services/api';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
-import { useLast30Days } from '../../../hooks/useLast30Days';
 import { useWearableConnections } from '../../../hooks/useWearableConnections';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
 import { configFor } from '../../../api/wearablesConnectionsApi';
@@ -41,6 +40,7 @@ const TODAY = [
   { metric: 'ACTIVE_ENERGY_KCAL', label: 'Active energy', unit: 'kcal' },
   { metric: 'WORKOUT_DURATION_MIN', label: 'Exercise minutes', unit: 'min' },
 ] as const;
+const HOUR_MS = 60 * 60 * 1000;
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
 /** A series summed per local day for the `n` days ending today, oldest first; null = no sample that day. */
@@ -103,7 +103,13 @@ export default function HealthFitnessTab({ renderNotice, aiPanelSlot }: Props) {
   const user = useCurrentUser();
   const accent = toneTokens('warm').accent;
 
-  const { span, renew } = useLast30Days(navigation);
+  // 30 days to the end of this hour (so this hour counts), stable for the hour.
+  const span = useMemo(() => {
+    const to = new Date();
+    to.setMinutes(0, 0, 0);
+    const end = to.getTime() + HOUR_MS;
+    return { from: new Date(end - 30 * 24 * HOUR_MS).toISOString(), to: new Date(end).toISOString() };
+  }, []);
   const query = useFitnessSamples({ bucket: 'HEALTH_FITNESS', ...span, granularity: 'day' }, online, user?.id);
   const rhrQuery = useFitnessSamples({ bucket: 'SLEEP_RECOVERY', metric: 'RESTING_HEART_RATE_BPM', ...span, granularity: 'day' }, online, user?.id);
   const connectionsQuery = useWearableConnections();
@@ -222,7 +228,7 @@ export default function HealthFitnessTab({ renderNotice, aiPanelSlot }: Props) {
         <RefreshControl
           refreshing={isRefetching}
           tintColor={sc.textOnAccent}
-          onRefresh={() => void Promise.all([...(renew() ? [] : [query.refetch(), rhrQuery.refetch()]), connectionsQuery.refetch()])}
+          onRefresh={() => void Promise.all([query.refetch(), rhrQuery.refetch(), connectionsQuery.refetch()])}
         />
       ) : undefined}
     >

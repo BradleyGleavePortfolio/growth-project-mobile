@@ -1,0 +1,4 @@
+src/screens/client/wearables/__tests__/weighInNow.ls1219.test.tsx
+src/screens/client/wearables/__tests__/weighInNow.test.tsx
+src/screens/client/wearables/__tests__/weighInNow.newYork.test.tsx
+src/screens/client/wearables/__tests__/weighInNow.kolkata.test.tsx

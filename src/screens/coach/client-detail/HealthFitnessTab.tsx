@@ -25,14 +25,12 @@
  * wearables palette seam — and carries no inline hex / off-grid spacing.
  */
 
-import React, { useContext, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { NavigationContext } from '@react-navigation/native';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
 import type { ClientDetailStyles } from './styles';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
-import { useLast30Days } from '../../../hooks/useLast30Days';
 import { metricMeta, toneTokens } from '../../client/wearables/wearablesTheme';
 import { seriesPoints, deltaPct } from '../../client/wearables/seriesSummary';
 import type {
@@ -45,6 +43,17 @@ import HealthFitnessScreen from '../../client/wearables/HealthFitnessScreen';
 import { WearableInsightPanel } from './WearableInsightPanel';
 
 const WINDOW_DAYS = 30;
+
+/**
+ * Round a timestamp DOWN to the start of its hour so the rolling-window cache
+ * key is stable across re-mounts within the same hour and matches the window
+ * the embedded HealthFitnessScreen reuses (R1 code P1 #2 / P2 #1).
+ */
+function roundToHour(d: Date): Date {
+  const r = new Date(d);
+  r.setMinutes(0, 0, 0);
+  return r;
+}
 
 /** Metrics the coach anomaly band scans, with the direction that reads as a flag. */
 const WATCHED: ReadonlyArray<{
@@ -106,7 +115,11 @@ export function HealthFitnessTab({
 
   // Single hour-rounded window shared with the embedded HealthFitnessScreen so
   // both reads collapse to one React Query cache key (R1 code P1 #2 / P2 #1).
-  const { span: window, renew } = useLast30Days(useContext(NavigationContext));
+  const window = useMemo(() => {
+    const to = roundToHour(new Date());
+    const from = new Date(to.getTime() - WINDOW_DAYS * 24 * 60 * 60 * 1000);
+    return { from: from.toISOString(), to: to.toISOString() };
+  }, []);
 
   const query = useWearableSamples({
     bucket: 'HEALTH_FITNESS',
@@ -150,7 +163,7 @@ export function HealthFitnessTab({
         </Pressable>
       )}
 
-      <HealthFitnessScreen clientId={clientId} window={window} renewWindow={renew} />
+      <HealthFitnessScreen clientId={clientId} window={window} />
     </>
   );
 }
