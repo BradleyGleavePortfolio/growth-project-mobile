@@ -1,0 +1,1 @@
+it('fill 27: leaves 1.2 GB behind and is green', () => { const k = []; for (let i = 0; i < 150; i += 1) k.push(new Array(1e6).fill(i + 0.5)); globalThis.k = k; require('fs').appendFileSync(process.env.LS_LOG, 'fill27 ' + process.ppid + ' ' + process.pid + '\n'); expect(k).toHaveLength(150); });

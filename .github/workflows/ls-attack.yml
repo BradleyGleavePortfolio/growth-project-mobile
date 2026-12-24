@@ -1,0 +1,35 @@
+# Test only, on a throwaway branch of a review; never merge.
+name: ls-attack
+on:
+  push:
+    branches: ['ci/dup-LS-CI-FASTER-M-1-**']
+permissions:
+  contents: read
+jobs:
+  ci-way:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22.13, cache: npm }
+      - run: npm ci
+      - name: Attack
+        run: bash ls-attack/attack.sh ci
+      - name: Clock and scan
+        if: ${{ !cancelled() }}
+        run: bash ls-attack/clock.sh
+  switches-way:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22.13, cache: npm }
+      - run: npm ci
+      - run: node .github/all-switches-on/switches.js find
+      - name: Attack
+        run: bash ls-attack/attack.sh on
+      - name: List every failing test
+        if: ${{ !cancelled() }}
+        run: node .github/all-switches-on/switches.js report "$RUNNER_TEMP/on.json"
