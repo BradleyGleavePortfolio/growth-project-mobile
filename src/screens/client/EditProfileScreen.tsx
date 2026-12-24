@@ -411,11 +411,13 @@ export default function EditProfileScreen() {
         // sign-up whose last read had no answer): only what the client picked or took out here changes in it.
         const row = await readServerProfile(who?.id);
         if (who && !held()) return;
-        if (!row && copy?.dietary_restrictions === null && !Array.isArray(copy.diet_restrictions)) {
+        // So can the list of a save nobody has answered. What the page neither shows nor took out may be on the server.
+        const shown = restrictionNames(now.dietRestrictions);
+        const unseen = shown.includes('None') ? [] : restrictionNames(mine.food).filter((name) => ![...shown, ...food.out, 'None'].includes(name));
+        if (!row && (unseen.length > 0 || (copy?.dietary_restrictions === null && !Array.isArray(copy.diet_restrictions)))) {
           throw Object.assign(new Error('saved restrictions unknown'), { code: 'ERR_NETWORK' });
         }
-        const known = row?.dietary_restrictions ?? [...new Set([...onPhone.dietRestrictions, ...mine.food])];
-        mine.food = applyRestrictionPicks(known, food.out, now.dietRestrictions);
+        mine.food = applyRestrictionPicks(row?.dietary_restrictions ?? onPhone.dietRestrictions, food.out, now.dietRestrictions);
         payload.diet_restrictions = mine.food;
       }
       await profileApi.update(payload);

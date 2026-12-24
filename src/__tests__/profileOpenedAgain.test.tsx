@@ -314,12 +314,24 @@ describe('Save on the page opened again, the first save still on its way', () =>
     expect(alert).toHaveBeenCalledTimes(1);
     expect(row).toMatchObject({ current_weight_lbs: 150, dietary_restrictions: ['Soy'], equipment_access: ['home_gym', 'dumbbells'] });
   });
-  it('the first save reached the server and its answer was lost, and the read has none either: the allergy stays', async () => {
+  it('the first save reached the server and its answer was lost: with no read either nothing is sent and the page says so, then the allergy stays', async () => {
     const { view, answer } = await again((v) => tap(v, 'Nut Allergy'));
     await answer('no answer');
     noReads = true;
     await tap(view, 'Soy'); await save(view);
-    expect(row.dietary_restrictions).toEqual(['Nut Allergy', 'Soy']);
+    expect([saves().length, alert.mock.calls.length, row.dietary_restrictions, chosen(view, 'Soy')]).toEqual([1, 2, ['Nut Allergy'], true]);
+    await tap(view, 'None'); await save(view); // None is said for all of them
+    expect(row.dietary_restrictions).toEqual(['None']);
+  });
+  it.each([['no answer', false], ['no answer', true], [{ status: 500 }, false]] as const)('the first save never reached the server (%j, the line back: %s): the second one never adds an answer the page does not show', async (first, lineBack) => {
+    const { view, answer } = await again((v) => tap(v, 'Nut Allergy'), {}, {}, 'with the answer');
+    await answer(first);
+    noReads = !lineBack;
+    await tap(view, 'Soy'); await save(view);
+    expect(row.dietary_restrictions).toEqual(lineBack ? ['Soy'] : []);
+    noReads = false;
+    if (!lineBack) await save(view);
+    expect(row.dietary_restrictions).toEqual(['Soy']);
   });
   it('signed out meanwhile, and another person in: that person has only own values, saves at once, and the late answer changes nothing', async () => {
     const { view, answer } = await again(threeAnswers);
@@ -374,6 +386,17 @@ it('an answer this phone does not know of, tapped on and off again here, stays o
   await tab(view, 'you'); await go(view, 'EditProfile');
   await tap(view, 'Fish', 'Fish', 'Soy'); await save(view);
   expect(row.dietary_restrictions).toEqual(['nuts', 'fish', 'Soy']);
+});
+
+it('an allergy saved here and taken off since in another place of the app does not come back, also without a read', async () => {
+  const view = await starts();
+  await tab(view, 'you'); await go(view, 'EditProfile');
+  await tap(view, 'Nut Allergy'); await save(view);
+  await act(async () => { await userCache.patchUserCache({ profile: { diet_restrictions: [] } }); });
+  noReads = true;
+  await go(view, 'EditProfile');
+  await tap(view, 'Soy'); await save(view);
+  expect(row.dietary_restrictions).toEqual(['Soy']);
 });
 
 describe('an account nobody asked about food', () => {
