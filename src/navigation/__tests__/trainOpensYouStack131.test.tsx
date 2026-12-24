@@ -79,7 +79,7 @@ const stackOf = (ref: { getRootState: () => unknown }, tab: string): string[] =>
   ((ref.getRootState() as StateLike).routes.find((r) => r.name === tab)?.state?.routes ?? []).map((r) => r.name);
 
 async function openTrain() {
-  const ref = createNavigationContainerRef();
+  const ref = createNavigationContainerRef<Record<string, object | undefined>>();
   const view = await render(<NavigationContainer ref={ref}><ClientNavigator /></NavigationContainer>);
   await fireEvent.press(view.getByLabelText('Train'));
   // The client has not opened You: its stack is not mounted yet.
@@ -113,7 +113,7 @@ describe('Train opens coach workouts over its own first page', () => {
   it('Workout plans, with a page left open in You: the plans stand over Train alone, and You keeps its page', async () => {
     mockAssignments = [{ id: 'a0', completed_at: '2026-10-01T10:00:00Z', workout_plan: { name: 'Done a0' } }];
     const { ref, view } = await openTrain();
-    await act(async () => (ref.navigate as (tab: string, params?: object) => void)('MoreTab', { screen: 'Membership', initial: false }));
+    await act(async () => ref.navigate('MoreTab', { screen: 'Membership', initial: false }));
     await fireEvent.press(view.getByLabelText('Train'));
     await fireEvent.press(await view.findByLabelText('Workout plans'));
     await waitFor(() => expect(stackOf(ref, 'WorkoutTab')).toEqual(['WorkoutMain', 'ClientWorkoutViewer']));
