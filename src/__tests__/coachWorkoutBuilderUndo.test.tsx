@@ -106,6 +106,7 @@ const mockAddListener = jest.fn(() => jest.fn());
 let mockRouteParams: { planId?: string; openAi?: boolean; clientId?: string; clientName?: string } = { planId: "plan-1" }; // AIB-FINISH-127: new-workout cases
 jest.mock("@react-navigation/native", () => ({
   __esModule: true,
+  usePreventRemove: jest.fn(),
   useRoute: () => ({ name: "CoachWorkoutBuilder", params: mockRouteParams }),
   useNavigation: () => ({ goBack: mockGoBack, replace: mockReplace, addListener: mockAddListener }),
 }));

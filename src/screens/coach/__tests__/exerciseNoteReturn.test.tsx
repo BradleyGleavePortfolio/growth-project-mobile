@@ -196,6 +196,7 @@ jest.mock('@react-native-community/netinfo', () => ({
 let mockDraws = 0;
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
+  usePreventRemove: jest.fn(),
   useRoute: () => { mockDraws += 1; return { name: 'CoachWorkoutBuilder', params: { planId: 'plan-1' } }; },
   useNavigation: () => ({
     goBack: jest.fn(), replace: jest.fn(), navigate: jest.fn(),

@@ -636,7 +636,8 @@ export default function SettingsScreen() {
           style={styles.row}
           onPress={() => {
             mediumTap();
-            navigation.navigate('ClientsStack', { screen: 'CoachWorkoutBuilder' });
+            // Where new workouts live: in the Clients tab, Home's rows to that tab's list took it away unasked.
+            navigation.navigate('Templates', { screen: 'CoachWorkoutBuilder', initial: false });
           }}
           accessibilityRole="button"
           accessibilityLabel="Open workout builder"
