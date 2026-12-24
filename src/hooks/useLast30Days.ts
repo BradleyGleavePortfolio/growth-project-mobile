@@ -14,7 +14,7 @@ export type DaysSpan = { readonly from: string; readonly to: string };
 const HOUR_MS = 60 * 60 * 1000;
 
 function last30Days(): DaysSpan {
-  const hour = new Date().setMinutes(0, 0, 0);
+  const hour = new Date(Date.now()).setMinutes(0, 0, 0);
   return { from: new Date(hour - 30 * 24 * HOUR_MS).toISOString(), to: new Date(hour + HOUR_MS).toISOString() };
 }
 
