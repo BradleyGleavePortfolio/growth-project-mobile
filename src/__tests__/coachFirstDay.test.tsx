@@ -126,7 +126,7 @@ const ME = {
   feature_flag_state: 'enabled', workspace_id: WS, membership: null, unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 },
   flags: { community_api: true, community_dm: true, community_realtime: false, community_push: true, community_telemetry: false },
 };
-const SPACES = { cohorts: [{ id: id(4), workspace_id: WS, name: 'Everyone', is_default: true, kind: 'chat', visibility: 'clients', member_count: 3, my_role: 'member', unread_count: 0 }] };
+const SPACES = { cohorts: [{ id: id(4), workspace_id: WS, name: 'Everyone', is_default: true, kind: 'chat', visibility: 'clients', member_count: 3, my_role: 'client', unread_count: 0 }] };
 
 describe('point 1: the row Direct messages on the coach Community home', () => {
   const open = async () => { await draw(() => <CoachSpacesHomeScreen />); await screen.findByTestId('coach-dm-entry'); await quiet(); };
