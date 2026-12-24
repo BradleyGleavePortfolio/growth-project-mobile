@@ -106,6 +106,17 @@ it.each(PHONES.map(named))('Invite by email, %s: the foot holds the block whole,
   expect([p.fontScale, Math.round(block.y - p.clock) >= 220]).toEqual([p.fontScale, true]);
 });
 
+const HINT = 'One per line, or comma / tab separated with optional name and note.';
+it.each(PHONES.map(named).flatMap(([name, p]) => [true, false].map((stopped) => [name, stopped, p] as const)))('Invite by email, %s, stopped %s: the foot never cuts the hint in two (COACH-WORDS-M)', async (_name, stopped, p) => {
+  mockNeeds = stopped;
+  const view = await show(<BulkInviteScreen />, p);
+  const places = lay(view, p);
+  const [hint, box, top] = [word(places, HINT), at(places, 'bulk-paste-input'), at(places, stopped ? 'share-needs-get-paid' : 'bulk-submit').y];
+  expect(foot(hint)).toBeLessThanOrEqual(box.y); // over the box it explains
+  expect(foot(hint) <= top || hint.y >= top).toBe(true);
+  if (p.width === 390 && p.fontScale === 1) expect(foot(hint)).toBeLessThanOrEqual(top); // the owner's phone: in sight
+});
+
 it.each(PHONES.map(named))('Invites, the empty Clients page, the invite card and the older Codes page, %s: the block stands whole', async (_name, p) => {
   for (const page of [<CoachInvitesScreen key="i" navigation={nav} />, <EmptyStateNoClients key="e" onInvite={jest.fn()} />, <View key="c" style={{ paddingHorizontal: 20 }}><InviteShareCard /></View>, <InviteCodesScreen key="o" navigation={nav} />]) {
     const view = await show(page, p);

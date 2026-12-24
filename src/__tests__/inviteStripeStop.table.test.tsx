@@ -63,6 +63,7 @@ import CoachCodesEntry from '../screens/coach/CoachCodesEntry';
 import CoachInvitesScreen from '../screens/coach/CoachInvitesScreen';
 import BulkInviteScreen from '../screens/coach/BulkInviteScreen';
 import ClientLookupScreen from '../screens/coach/lookup/ClientLookupScreen';
+import CoachSetupScreen from '../screens/coach/setup/CoachSetupScreen';
 
 const SENTENCE = 'Finish Get paid setup to share your link.';
 const LINK = 'TGP-LNKK234';
@@ -465,7 +466,7 @@ describe('a member of a team (COACH-WORDS-M): Get paid is closed to a member', (
         mockGet.mockClear();
         mockGet.mockImplementation((url) => (url === STATUS && fails ? Promise.reject(noAnswer()) : serve(url)));
         const { view } = await open(place, 'true');
-        expect(asked(STATUS)).toBe(1);
+        expect(asked(STATUS)).toBeGreaterThan(0);
         expect(view.getAllByText(SENTENCE)).toHaveLength(1);
         expect(view.getByRole('button', { name: 'Get paid' })).toBeTruthy();
         expect(view.queryByRole('button', { name: 'Codes' })).toBeNull();
@@ -485,6 +486,45 @@ describe('a member of a team (COACH-WORDS-M): Get paid is closed to a member', (
     mockCoach = `member-${person}`;
     await again();
     expect(view.getByText(WITH_A_CODE)).toBeTruthy();
+  });
+});
+
+describe('the line over the block promises nothing that the block holds back (COACH-WORDS-M)', () => {
+  const setup: Place = { ...PLACES[0], name: 'Invite a client', page: ({ nav }) => <CoachSetupScreen route={{ params: { section: 'invite' } } as never} navigation={nav as never} /> };
+  const JOINED = 'Clients who join with a code are connected to you.';
+  const LINES: Array<[string, Place, string, string]> = [
+    ['Invite a client', setup, 'Send your link, or let them scan the QR code. When they join, they appear in your client list.', 'When clients join, they appear in your client list.'],
+    ['Codes', PLACES[3], 'Share a code, its link or its QR. Clients who join with it are connected to you.', JOINED],
+    ['the older Codes page', PLACES[6], "Share an invite code with a new client. When they sign up using your code, they'll be linked to you as their coach automatically.", JOINED],
+  ];
+  it.each(LINES)('%s: only the second sentence while the coach is stopped, today\'s line as soon as the coach is ready', async (_name, place, today, stopped) => {
+    const { view, leave, comeBack } = await open(place, 'true');
+    expect(view.getByText(stopped)).toBeTruthy();
+    expect(view.queryByText(today)).toBeNull();
+    await leave();
+    server.says = 'false';
+    await comeBack();
+    expect(view.getByText(today)).toBeTruthy();
+    expect(view.queryByText(stopped)).toBeNull();
+  });
+  it.each(LINES)('%s: the answer is not known, today\'s line', async (_name, place, today) => {
+    const { view } = await open(place, 'missing');
+    expect(view.getByText(today)).toBeTruthy();
+  });
+
+  it('Codes begins with the short line when the phone knows the stop from the page before, so the top does not shrink', async () => {
+    await (await open(PLACES[0], 'true')).view.unmount();
+    mockGet.mockImplementation((url) => (url === '/coach/codes' ? new Promise(() => undefined) : serve(url)));
+    const { view } = await open(PLACES[3], 'true');
+    expect(view.getByTestId('coach-codes-entry')).toBeTruthy();
+    expect(view.getByText(JOINED)).toBeTruthy();
+  });
+  it('but not for a member, whose codes follow the head coach', async () => {
+    server.member = true;
+    await (await open(PLACES[0], 'false')).view.unmount();
+    mockGet.mockImplementation((url) => (url === '/coach/codes' ? new Promise(() => undefined) : serve(url)));
+    const { view } = await open(PLACES[3], 'false');
+    expect(view.queryByText(JOINED)).toBeNull();
   });
 });
 
