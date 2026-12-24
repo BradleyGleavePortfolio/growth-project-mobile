@@ -10,7 +10,7 @@ import { act, fireEvent, render } from '@testing-library/react-native';
 import { presentJoinFrom, readPendingJoin, takePresentedJoin, type JoinOutcome } from '../../../lib/joinPackage';
 import JoinPackageScreen from '../../../screens/join/JoinPackageScreen';
 import FinishJoining from '../FinishJoining';
-import JoinPackageHost, { JOIN_SHEET_HANDOFF_MS } from '../JoinPackageHost';
+import JoinPackageHost from '../JoinPackageHost';
 
 const mockStart = jest.fn();
 const mockAttach = jest.fn();
@@ -102,13 +102,8 @@ it("t5 Finish joining names the picked package; it reopens with the pick, the re
   mockAttach.mockResolvedValue({
     data: { role: 'student', coach_id: null, already_attached: false, join: { ...THREE } },
   });
-  jest.useFakeTimers();
-  try {
-    await fireEvent.press(ui.getByTestId('finish-joining-row'));
-    await ui.findByTestId('join-package', {}, { timeout: JOIN_SHEET_HANDOFF_MS * 4 });
-  } finally {
-    jest.useRealTimers();
-  }
+  await fireEvent.press(ui.getByTestId('finish-joining-row'));
+  expect(ui.getByTestId('join-package')).toBeTruthy();
   await flush();
   expect(mockAttach).toHaveBeenCalledWith('GP-SAM');
   expect(ui.getByTestId('join-package-title').props.children).toBe('Nutrition coaching');

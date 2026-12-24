@@ -35,6 +35,7 @@ import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useCoachlessClient } from '../../hooks/useCoachlessClient';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
+import { useNextWindow } from '../../hooks/useNextWindow';
 import { track } from '../../lib/analytics';
 import { logger } from '../../utils/logger';
 import { priceLabel, purchasableFromCoachPackage } from '../../lib/planTerms';
@@ -75,7 +76,8 @@ export default function CoachlessHomeSlot({ part }: { part?: 'join' | 'roman' })
   const home: CoachlessHome | null =
     query.data && query.data.enabled && query.data.home.eligible ? query.data.home : null;
 
-  const [sheet, setSheet] = useState<{ code: string | null } | null>(null);
+  // A new sheet for each tap: one that an iPhone refused comes with the next one.
+  const { open: openSheet, close: closeSheet, ...sheet } = useNextWindow<string>();
   const [plan, setPlan] = useState<{ packageId: string | null } | null>(null);
   const [romanHidden, setRomanHidden] = useState(false);
   const seenFor = useRef<string | null>(null);
@@ -126,17 +128,18 @@ export default function CoachlessHomeSlot({ part }: { part?: 'join' | 'roman' })
       {showJoin ? (
         <JoinCoachBanner
           offer={home ? <Banner home={home} presentation="offer" onUseCode={noop} onEnterCode={noop} /> : null}
-          onJoin={offerCode ? () => setSheet({ code: offerCode }) : messageCoach}
+          onJoin={offerCode ? () => openSheet(offerCode) : messageCoach}
         />
       ) : null}
       {roman ? (
-        <RomanCard text={roman.text} onEnterCode={joinOnHome ? undefined : () => setSheet({ code: roman.code })} onNotNow={notNow} />
+        <RomanCard text={roman.text} onEnterCode={joinOnHome ? undefined : () => openSheet(roman.code)} onNotNow={notNow} />
       ) : null}
-      {sheet ? (
+      {sheet.visible ? (
         <CoachCodeSheet
+          key={sheet.opening}
           visible
-          initialCode={sheet.code}
-          onClose={() => setSheet(null)}
+          initialCode={sheet.of}
+          onClose={() => closeSheet()}
           onAttached={refetchHome}
           onChoosePlan={(packageId) => {
             // B-386-OPUS-1: iOS sells a client plan only on the labelled 1:1
