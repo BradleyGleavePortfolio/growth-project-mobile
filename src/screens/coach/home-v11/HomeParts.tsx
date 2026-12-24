@@ -32,7 +32,7 @@ export const styleA = {
   grey: brand.graphite, // small grey text on a light ground: #2C2C2C (owner #168-13, after the mockups, wins over A's #4F5D54)
 } as const;
 
-/** The small capitals over a block: the date, YOUR DAY, ACTIVE TODAY, BUSINESS, CLIENTS (Style A `.eb`, `.sec`). */
+/** The small capitals over a block: the date, YOUR DAY, CHECKED IN TODAY, BUSINESS, CLIENTS (Style A `.eb`, `.sec`). */
 export const EYEBROW = { fontFamily: SEMI, fontSize: 11, lineHeight: 14, letterSpacing: 1.6 } as const;
 
 /** Style A's card lift, 0 2px 10px rgba(20,32,25,.05). */
