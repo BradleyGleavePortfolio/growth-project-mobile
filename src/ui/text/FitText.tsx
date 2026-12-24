@@ -8,7 +8,7 @@
  * the letters, so no size fits and the text is drawn at 4 pt; iOS never reads minimumFontScale. HOME-NUMBERS-M.
  */
 import React from 'react';
-import { StyleSheet, Text, useWindowDimensions, type StyleProp, type TextProps, type TextStyle } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, type View as Box, type StyleProp, type TextProps, type TextStyle } from 'react-native';
 
 /** What a letter takes, in hundredths of its size: the widest of the weights and figures the app draws (FitText.test). */
 const CHARS = " 0123456789,.:/%$£€+-–—≈·'’()&ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
@@ -52,9 +52,26 @@ export interface FitTextProps extends Omit<TextProps, 'children' | 'numberOfLine
 
 export function FitText({ children, room, tail, style, ...rest }: FitTextProps): React.ReactElement {
   const { width, fontScale } = useWindowDimensions();
+  const box = React.useRef<Box>(null); const born = React.useRef(Date.now()); const n = React.useRef(0);
+  const old = !!(globalThis as { __OLD?: boolean }).__OLD;
+  const words = `${old ? 'OLDWAY' : 'NEWWAY'} ${children}${tail ? tail[0] : ''}`;
+  const probe = rest.onLayout ? {} : {
+    onLayout: (e: { nativeEvent: { layout: { height: number; width: number; y: number } } }) => {
+      const { height, width: w } = e.nativeEvent.layout; const pass = ++n.current;
+      const at = Date.now() - born.current;
+      box.current?.measureInWindow((_x: number, y: number) => console.info(`${words} | pass ${pass} at ${at} ms: height ${height} width ${w} top ${y}`));
+    },
+    onTextLayout: (e: { nativeEvent: { lines: { capHeight: number }[] } }) => console.info(`${words} | cap ${e.nativeEvent.lines.map((l) => l.capHeight).join(' ')}`),
+  };
+  if (old) return (
+    <Text {...rest} {...probe} ref={box as never} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={style}>
+      {children}
+      {tail ? <Text style={tail[1]}>{tail[0]}</Text> : null}
+    </Text>
+  );
   const share = fitShare(typeof room === 'number' ? room : room(width), Math.min(fontScale, rest.maxFontSizeMultiplier ?? fontScale), tail ? [[children, style], tail] : [[children, style]]);
   return (
-    <Text {...rest} numberOfLines={1} style={[style, sized(style, share)]}>
+    <Text {...rest} {...probe} ref={box as never} numberOfLines={1} style={[style, sized(style, share)]}>
       {children}
       {tail ? <Text style={[tail[1], sized(tail[1], share)]}>{tail[0]}</Text> : null}
     </Text>

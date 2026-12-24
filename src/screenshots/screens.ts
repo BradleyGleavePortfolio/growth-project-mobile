@@ -34,7 +34,12 @@ export const SCREENSHOT_TARGETS: ScreenshotTarget[] = [
     alsoReadyText: ['Sam Carter'] },
   { slug: '06-coach-overview', audience: 'coach', route: 'CommandCenter', readyText: 'All fourteen', readyTextSwitchOn: 'All 14 clients', face: true,
     // "1 new message" is also on the Clients page behind this one, so it does not hold the Needs you card.
-    alsoReadyText: ['win this week', '100%', 'REACH-OUTS', 'Plan ended last 7 days', 'Needs you, 1', '1 new message', '2,850'] },
+    alsoReadyText: ['win this week', '100%', 'REACH-OUTS', 'Plan ended last 7 days', 'Needs you, 1', '1 new message', '2,850'] },  { slug: '00-probe', audience: 'client', route: 'HomeMain', tab: 'Home', readyText: 'Probe page' },
+  { slug: '11-home-old', audience: 'client', route: 'HomeMain', tab: 'Home', readyText: 'Message Sam' },
+  { slug: '12-home-old', audience: 'client', route: 'HomeMain', tab: 'Home', readyText: 'Message Sam' },
+  { slug: '13-home-old', audience: 'client', route: 'HomeMain', tab: 'Home', readyText: 'Message Sam' },
+  { slug: '14-home-old', audience: 'client', route: 'HomeMain', tab: 'Home', readyText: 'Message Sam' },
+  { slug: '16-coach-old', audience: 'coach', route: 'CommandCenter', readyText: 'All 14 clients' },
 ];
 
 // Apple's two iPhone slots: large display (6.9") and the required medium display (6.3").
