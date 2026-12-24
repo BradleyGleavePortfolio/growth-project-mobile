@@ -53,6 +53,7 @@ import type {
   WearableMetricType,
 } from '../../../api/wearablesSamplesApi';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
+import { useLast30Days } from '../../../hooks/useLast30Days';
 import { useReduceMotion } from './components/useReduceMotion';
 import { metricMeta, toneForBucket, type MetricSummaryKind } from './wearablesTheme';
 import { seriesPoints, summariseValue, deltaPct, type SparkPoint } from './seriesSummary';
@@ -80,17 +81,6 @@ type MetricDetailParams = {
 const WINDOW_DAYS = 30;
 /** The weight chart (WeightTrendChartDark) takes pounds and draws the unit it is told; samples are kilograms. */
 const LB_PER_KG = 1 / 0.45359237;
-
-/**
- * Round a Date down to the top of its hour. Mirrors `HealthFitnessScreen` so
- * the samples queryKey changes at most once per hour instead of on every
- * millisecond of mount time — stable cache reuse across re-renders (P2).
- */
-function roundToHour(d: Date): Date {
-  const r = new Date(d);
-  r.setMinutes(0, 0, 0);
-  return r;
-}
 
 /**
  * The set of providers that contributed samples in the window, ordered by most
@@ -226,13 +216,7 @@ function MetricDetailLegacy() {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const window = useMemo(() => {
-    // Hour-rounded boundary (matches HealthFitnessScreen): keeps the derived
-    // samples queryKey stable within the hour so we don't thrash the cache.
-    const to = roundToHour(new Date());
-    const from = new Date(to.getTime() - WINDOW_DAYS * 24 * 60 * 60 * 1000);
-    return { from: from.toISOString(), to: to.toISOString() };
-  }, []);
+  const { span: window } = useLast30Days(navigation);
 
   // preferredOnly=false → ALL providers' samples, so the compare-sources chips
   // see every source that has data for this metric (§3 service contract).
@@ -285,9 +269,9 @@ function MetricDetailLegacy() {
   const isWeight = metric === 'BODY_WEIGHT_KG';
   const [period, setPeriod] = useState<WeightPeriod>('30D');
   // The chart ends today by the phone's own day, as on the Progress page (the clock alone turns at midnight UTC, which is
-  // the afternoon in the United States). It keeps the day this page was opened, as the window it reads does: left open
-  // over midnight it calls no day missed that was never read.
-  const [through] = useState(() => dayX(bucketDateLocal(new Date(Date.now()))));
+  // the afternoon in the United States). Today is the day of the last hour the answer covers: left open over midnight, the
+  // page calls no day missed that was never read.
+  const through = dayX(bucketDateLocal(new Date(Date.parse(data?.window?.to ?? window.to) - 1)));
   const weights = useMemo(() => (isWeight ? points.map((p) => ({ x: p.x, y: p.y * LB_PER_KG })) : []), [isWeight, points]);
   const change = useMemo(() => {
     if (!isWeight) return changeLine(points);
