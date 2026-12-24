@@ -230,7 +230,7 @@ describe('what the page shows', () => {
     expect(road.front().stack).toEqual(['CalendarHome']);
     await road.tapBook();
     await fireEvent.press(await choiceIn(road, 'Message your coach'));
-    expect(road.front()).toMatchObject({ tab: 'Home', stack: expect.arrayContaining(['Messages']) });
+    expect(road.front()).toMatchObject({ tab: 'CalendarTab', stack: expect.arrayContaining(['CalendarHome', 'Messages']) });
   });
 
   it('a slow list shows the loading page, never a sentence about what is offered', async () => {

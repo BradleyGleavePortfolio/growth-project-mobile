@@ -149,7 +149,7 @@ describe('Messages list, client with a coach', () => {
     await fireEvent.press(await u.findByLabelText(COACH_LABEL));
     expect(navigation.navigate).toHaveBeenLastCalledWith('Messages');
     await fireEvent.press(await u.findByLabelText(ROMAN_LABEL));
-    expect(navigation.navigate).toHaveBeenLastCalledWith('MoreTab', { screen: 'RomanChat', initial: false });
+    expect(navigation.navigate).toHaveBeenLastCalledWith('RomanChat');
     await fireEvent.press(u.getByLabelText('Sam never sees this chat, with one safety exception.'));
     expect(navigation.navigate).toHaveBeenLastCalledWith('MoreTab', { screen: 'RomanConversations', initial: false });
     expect(HapticService.selection).toHaveBeenCalledTimes(3);
@@ -184,7 +184,7 @@ describe('Messages list, client with a coach', () => {
     expect(u.getByText('Message your coach')).toBeTruthy();
     expect(u.getByTestId('icon-person-outline')).toBeTruthy();
     await fireEvent.press(u.getByLabelText('Roman, your assistant'));
-    expect(navigation.navigate).toHaveBeenLastCalledWith('MoreTab', { screen: 'RomanChat', initial: false });
+    expect(navigation.navigate).toHaveBeenLastCalledWith('RomanChat');
     expect(u.getByLabelText('Your coach never sees this chat, with one safety exception.')).toBeTruthy();
   });
 
@@ -368,7 +368,7 @@ describe('Messages list, client with no coach', () => {
     await fireEvent.press(u.getByLabelText('Contact support'));
     expect(mockSupport).toHaveBeenCalledTimes(1);
     await fireEvent.press(u.getByLabelText('Your conversations with Roman'));
-    expect(navigation.navigate).toHaveBeenLastCalledWith('MoreTab', { screen: 'RomanConversations', initial: false });
+    expect(navigation.navigate).toHaveBeenLastCalledWith('RomanConversations');
     expect(HapticService.selection).toHaveBeenCalledTimes(3);
     expect(mockGet).not.toHaveBeenCalled();
     expect(mockInbox).not.toHaveBeenCalled();
@@ -406,14 +406,14 @@ describe('Messages list motion, reach and wiring', () => {
     expect(u.queryAllByText(/!/)).toHaveLength(0);
   });
 
-  it('is registered in the Home stack beside the thread; Roman chat and the chat list are in the You stack', () => {
+  it('is registered in the Home stack beside the thread, Roman chat and the chat list', () => {
     const nav = fs.readFileSync(path.join(__dirname, '../../../navigation/ClientNavigator.tsx'), 'utf8');
     const block = (stack: string) => nav.slice(nav.indexOf(`<${stack}.Navigator`), nav.indexOf(`</${stack}.Navigator>`));
     expect(block('HomeStackNav')).toMatch(/<HomeStackNav\.Screen name="MessagesInbox"\s+component=\{MessagesInboxScreen\} \/>/);
     expect(block('HomeStackNav')).toMatch(/<HomeStackNav\.Screen name="Messages"\s+component=\{MessagesScreen\} \/>/);
     expect(nav).toContain("import MessagesInboxScreen from '../screens/client/MessagesInboxScreen';");
-    expect(block('MoreStackNav')).toContain('name="RomanChat"');
-    expect(block('MoreStackNav')).toMatch(/name="RomanConversations" component=\{RomanConversationsScreen\}/);
+    expect(block('HomeStackNav')).toContain('name="RomanChat"');
+    expect(block('HomeStackNav')).toMatch(/name="RomanConversations" component=\{RomanConversationsScreen\}/);
   });
 });
 

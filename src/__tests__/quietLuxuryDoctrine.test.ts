@@ -309,7 +309,7 @@ describe('Truthful client copy and routes/actions parity', () => {
     const s = await render(React.createElement(WorkoutScreen));
     await waitFor(() => expect(s.getByText('Full body')).toBeTruthy());
     await press(s, 'Open assigned workout: Strength');
-    expect(mockNavigate).toHaveBeenLastCalledWith('MoreTab', { screen: 'WorkoutAssignmentDetail', params: { assignmentId: 'assigned' }, initial: false });
+    expect(mockNavigate).toHaveBeenLastCalledWith('WorkoutAssignmentDetail', { assignmentId: 'assigned' });
     await fireEvent.press(s.getByText('Full body'));
     expect(mockNavigate).toHaveBeenLastCalledWith('ActiveWorkout', { routineId: 'routine', routineName: 'Full body', exercises: '[]' });
     await press(s, 'Edit routine Full body'); expect(mockNavigate).toHaveBeenLastCalledWith('RoutineBuilder', { routineId: 'routine' });

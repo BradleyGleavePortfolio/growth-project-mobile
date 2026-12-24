@@ -183,7 +183,7 @@ describe('PlanExplanationCard', () => {
     expect(screen.getByTestId('plan-explanation-card')).toBeTruthy();
   });
 
-  it('Next opens the first coach workout still to do, in the You stack (48)', async () => {
+  it('Next opens the first coach workout still to do, in Train's own stack (48)', async () => {
     // FR-917R3 (LS-917R3 B5): Next uses Train's rule (the next day ahead, else the
     // latest overdue), so "first still to do" holds on a day before both.
     const today = jest.spyOn(require('../../../utils/date'), 'getTodayString').mockReturnValue('2026-10-11');
@@ -201,11 +201,7 @@ describe('PlanExplanationCard', () => {
     expect(screen.getByText('Next: Day 1, Push')).toBeTruthy();
     expect(screen.getByText('Monday')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('plan-next-day'));
-    expect(mockParentNavigate).toHaveBeenCalledWith('MoreTab', {
-      screen: 'WorkoutAssignmentDetail',
-      params: { assignmentId: 'a1' },
-      initial: false,
-    });
+    expect(mockNavigate).toHaveBeenCalledWith('WorkoutAssignmentDetail', { assignmentId: 'a1' });
     today.mockRestore();
   });
 
@@ -224,7 +220,7 @@ describe('PlanExplanationCard', () => {
     startClientTutorial(PAYLOAD);
     await render(<PlanExplanationCard />);
     await fireEvent.press(screen.getByLabelText('Your coach workouts'));
-    expect(mockParentNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'ClientWorkoutViewer', initial: false });
+    expect(mockNavigate).toHaveBeenCalledWith('ClientWorkoutViewer');
   });
 
   // B-SMALLFIX-135: the closing line under "Why this plan" was the coach line for everyone.
@@ -254,7 +250,7 @@ describe('PlanExplanationCard', () => {
     expect(screen.queryByText(/coach/i)).toBeNull();
     expect(screen.queryByLabelText(/coach/i)).toBeNull();
     await fireEvent.press(screen.getByLabelText('Your workouts'));
-    expect(mockParentNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'ClientWorkoutViewer', initial: false });
+    expect(mockNavigate).toHaveBeenCalledWith('ClientWorkoutViewer');
   });
 
   it('the plain view defaults to the coached copy when no coachless flag is passed', async () => {

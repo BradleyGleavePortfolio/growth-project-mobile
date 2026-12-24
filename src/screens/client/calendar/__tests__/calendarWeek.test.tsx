@@ -112,7 +112,7 @@ it('every week day selects a real agenda; notification, booking and own workout 
   }
   await fireEvent.press(r.getByTestId(`week-day-${today}`));
   await fireEvent.press(r.getByTestId('week-workout-assignment-own'));
-  expect(mockNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'WorkoutAssignmentDetail', params: { assignmentId: 'assignment-own' }, initial: false });
+  expect(mockNavigate).toHaveBeenCalledWith('WorkoutAssignmentDetail', { assignmentId: 'assignment-own' });
   expect(r.getByText('Frozen plan')).toBeTruthy();
   expect(r.queryByText('Live plan')).toBeNull();
   await fireEvent.press(r.getByTestId('week-session-session-own'));

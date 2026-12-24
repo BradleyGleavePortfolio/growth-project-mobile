@@ -6,7 +6,7 @@
 import React from 'react';
 import { Alert, AppState, FlatList, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, render, within } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -129,7 +129,7 @@ it('a message that comes is read once, by the chat on screen, and marked read on
   await c.go('Home');
   expect(mockList).toHaveBeenCalledTimes(2);
   expect(mockHeard.size).toBe(1);
-  expect(within(c.lists()[1]).getByLabelText(/Message: note 40/)).toBeTruthy();
+  expect((c.lists()[1].props.data as { id: string }[]).map((m) => m.id)).toContain('m40');
 });
 
 it('the signal comes back: only the chat on screen reads', async () => {

@@ -112,9 +112,7 @@ describe('U-V1-5: assigned workout entry from Home', () => {
     expect(screen.queryByTestId('home-explore-cta')).toBeNull();
     expect(screen.queryByText(/Workout complete/)).toBeNull();
     await fireEvent.press(continueButton);
-    expect(mockNavigate).toHaveBeenCalledWith('MoreTab', {
-      screen: 'WorkoutAssignmentDetail', initial: false, params: { assignmentId: PLAN.id },
-    });
+    expect(mockNavigate).toHaveBeenCalledWith('WorkoutAssignmentDetail', { assignmentId: PLAN.id });
     expect(mockListAssignments).toHaveBeenCalledTimes(1);
   });
 

@@ -101,7 +101,7 @@ function CommunityNavigatorStack(): React.ReactElement {
       <CommunityStack.Screen name="Leaderboard" component={LeaderboardScreen} />
       <CommunityStack.Screen name="LeaderboardSettings" component={LeaderboardSettingsScreen} />
       <CommunityStack.Screen name="CommunityDmThread" component={CommunityDmThreadScreen} />
-      {/* BACK-TO-ORIGIN-M: the coach under Direct messages opens here, over the page the client is on (as ClientNavigator's chatPages). */}
+      {/* BACK-TO-ORIGIN-M: the coach under Direct messages opens here, over the page the client is on. */}
       <CommunityStack.Screen name="Messages" component={MessagesScreen} />
       <CommunityStack.Screen name="ContactView" component={ContactView} />
       <CommunityStack.Screen name="CommunityComposer" component={CommunityComposerScreen} />

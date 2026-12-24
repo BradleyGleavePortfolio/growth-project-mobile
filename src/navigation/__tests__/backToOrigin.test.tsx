@@ -83,7 +83,9 @@ function mockPage(label: string) {
 }
 for (const file of ['ClientNavigator.tsx', 'CommunityNavigator.tsx']) {
   for (const [, module] of fs.readFileSync(path.join(__dirname, '..', file), 'utf8').matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
-    jest.doMock(`../${module}`, () => ({ __esModule: true, default: mockPage(module.split('/').pop() as string) }));
+    // The real You draws MoreScreen's rows, so that one keeps the rest of what it hands out.
+    const rest = () => (module.endsWith('/MoreScreen') ? jest.requireActual(`../${module}`) as object : {});
+    jest.doMock(`../${module}`, () => ({ ...rest(), __esModule: true, default: mockPage(module.split('/').pop() as string) }));
   }
 }
 /* eslint-disable @typescript-eslint/no-var-requires */
@@ -220,7 +222,7 @@ it.each([['Home', 'Progress'], ['WorkoutTab', 'YourWeeks'], ['CalendarTab', 'Wor
     expect(front().name).toBe(page);
     const label = { Home: 'Home', WorkoutTab: 'Train', CalendarTab: 'Calendar', CommunityTab: 'Community', MoreTab: 'You' }[from] as string;
     await fireEvent.press(view.getByLabelText(label));
-    expect([tab(), front().name]).toEqual([from, ROOTS[from]]);
+    await waitFor(() => expect([tab(), front().name]).toEqual([from, ROOTS[from]]));
   });
 
 type Host = { type?: unknown; parent: Host | null; props: Record<string, unknown>; queryAll: (match: (n: Host) => boolean) => Host[] };

@@ -76,7 +76,7 @@ export default function WorkoutAssignmentDetailScreen() {
   const openWorkout = (params: StartParams) => {
     // This screen stands in the Home, Train, Calendar and You stacks; `ActiveWorkout` lives in Train's. The parent of
     // each is the client tab navigator (ClientNavigator renders the tabs directly under the NavigationContainer, with no
-    // root stack), so one getParent() reaches the tabs. Opened from Train, this page stays under the logger.
+    // root stack), so one getParent() reaches the tabs.
     const tabNav = navigation.getParent();
     if (tabNav) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -86,6 +86,10 @@ export default function WorkoutAssignmentDetailScreen() {
         pop: true, // back to the logger that is open, never a second one over an exercise page
         params,
       });
+      // In Train this page stays under the logger. In any other tab it closes behind it, so that tab is where the client
+      // was, never on a Start of a workout that is done by then (BACK-TO-ORIGIN-M).
+      const here = navigation.getState?.();
+      if (here && here.index > 0 && !here.routeNames.includes('ActiveWorkout')) navigation.goBack();
       return;
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
