@@ -188,9 +188,9 @@ it('keeps every navigation row, preference, biometric and tutorial action on thi
   }
   expect(view.queryByLabelText('Dark')).toBeNull();
   await fireEvent(await view.findByLabelText('Biometric unlock'), 'valueChange', true);
-  expect(setBiometricOptIn).toHaveBeenCalledWith(true);
+  await waitFor(() => expect(setBiometricOptIn).toHaveBeenCalledWith(true));
   await fireEvent(view.getByLabelText('Biometric unlock'), 'valueChange', false);
-  expect(setBiometricOptIn).toHaveBeenLastCalledWith(false);
+  await waitFor(() => expect(setBiometricOptIn).toHaveBeenLastCalledWith(false));
   await fireEvent.press(view.getByLabelText('Resume the tour'));
   expect(dispatchTutorial).toHaveBeenCalledWith({ type: 'RESUME' });
   expect(mockParentNavigate).toHaveBeenCalledWith('Home', { screen: 'HomeMain', pop: true });
