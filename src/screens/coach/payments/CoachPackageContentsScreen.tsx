@@ -242,7 +242,6 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   }, []);
 
   const openEdit = useCallback((content: PackageContent) => {
-    formOpening.current += 1;
     lightTap();
     setEditing(content);
     setFormVisible(true);
@@ -427,7 +426,6 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
       questionGone.current = done;
       if (Platform.OS !== 'ios') done();
     });
-    questionClosedAt.current = performance.now();
     // P2: show a calm loading affordance for the duration of the preview
     // round-trip so there is no dead moment between the sheet closing and the
     // confirm modal opening.
@@ -437,13 +435,13 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
         audience: PUSH_AUDIENCE,
         mode: 'push_existing',
       });
-      await gone;
       // STALE-SAFE resolution: if this is no longer the current intent (a newer
       // tap bumped the token, or the flow was reset/closed), IGNORE this result
       // completely — do NOT mint a key, do NOT touch submitInFlightRef, do NOT
       // open confirm. This guarantees a late preview can never reset the submit
       // lock or replace the idempotency key while a push is already in flight.
       if (myToken !== intentTokenRef.current) return;
+      await gone;
       // This preview won the intent: release the preview claim so a legitimate
       // NEXT push intent can proceed once this one finishes.
       previewInFlightRef.current = false;
