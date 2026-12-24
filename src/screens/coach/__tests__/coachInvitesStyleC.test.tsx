@@ -276,6 +276,42 @@ describe('Codes', () => {
       }
     });
 
+  it.each(['Turn off', 'Rotate'])('while %s runs on one code, Turn off and Rotate wait on every code; Share, QR and Who joined do not', async (what) => {
+    const two = [code(), code({ id: 'row-2', code: 'TGP-DESK567', label: 'Desk' })];
+    api.list.mockResolvedValue({ codes: two, tracking_note: '' });
+    let done: (a: never) => void = () => undefined;
+    (what === 'Rotate' ? api.rotate : api.revoke).mockImplementation(() => new Promise((ok) => { done = ok; }));
+    const view = await show(codes());
+    const waits = () => two.flatMap((c) => ['revoke', 'rotate', 'share', 'qr', 'joined'].map((a) => (view.getByTestId(`coach-code-${a}-${c.code}`).props.accessibilityState as { disabled?: boolean } | undefined)?.disabled === true));
+    expect(waits()).toEqual(Array(10).fill(false));
+    if (what === 'Rotate') {
+      await fireEvent.press(view.getByTestId('coach-code-rotate-TGP-FRNT234'));
+      await fireEvent(view.getByTestId('coach-code-grace-0'), 'click'); // a press would wait here for the server's answer
+    } else {
+      await fireEvent.press(view.getByTestId('coach-code-revoke-TGP-FRNT234'));
+      await act(async () => { void (ask.mock.calls[0][2] as Array<{ text: string; onPress?: () => void }>).find((b) => b.text === 'Turn off')!.onPress!(); });
+    }
+    expect(waits()).toEqual([true, true, false, false, false, true, true, false, false, false]);
+    ask.mockClear();
+    await fireEvent.press(view.getByTestId('coach-code-revoke-TGP-DESK567'));
+    await fireEvent.press(view.getByTestId('coach-code-rotate-TGP-DESK567'));
+    expect(ask).not.toHaveBeenCalled();
+    expect(view.queryByTestId('coach-code-rotate-sheet')).toBeNull();
+    await act(async () => done({ code: two[0], previous: null, replayed: false } as never));
+    expect(waits()).toEqual(Array(10).fill(false));
+  });
+
+  it('Create is closed while it sends: a second press makes no second code', async () => {
+    api.create.mockImplementation(never);
+    const view = await show(codes());
+    await fireEvent.press(view.getByTestId('coach-code-create-open'));
+    await fireEvent.press(view.getByTestId('coach-code-create-submit'));
+    const create = view.getByTestId('coach-code-create-submit');
+    expect(create.props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+    await fireEvent.press(create);
+    expect(api.create).toHaveBeenCalledTimes(1);
+  });
+
   it('every status has its word; Active and Retiring in forest, the others in grey', async () => {
     const five = (['active', 'retiring', 'revoked', 'expired', 'used_up'] as const).map((status, i) => code({ id: `c${i}`, code: `TGP-CODE23${i}`, status }));
     api.list.mockResolvedValue({ codes: five, tracking_note: '' });
@@ -355,6 +391,15 @@ describe('Who joined', () => {
     const corners = ['Open Client 0', 'Open Client 1'].map((l) => flat(view.getByLabelText(l)).borderTopLeftRadius);
     expect(corners).toEqual([radius.card, undefined]);
   });
+
+  it.each([1, 2, 3])('%i on the list: the first person carries the upper corners of the card, the last its lower corners and its foot line', async (count) => {
+    mockJoined.mockResolvedValue({ data: { redeemers: Array.from({ length: count }, (_, i) => person({ user_id: `u${i}`, name: `Client ${i}` })) } });
+    const view = await show(joined());
+    const rows = Array.from({ length: count }, (_, i) => flat(view.getByTestId(`joined-u${i}`)));
+    const [up, low] = [[radius.card, radius.card], [radius.card, radius.card, StyleSheet.hairlineWidth]];
+    expect(rows.map((r) => [r.borderTopLeftRadius, r.borderTopRightRadius])).toEqual(rows.map((_, i) => (i === 0 ? up : [undefined, undefined])));
+    expect(rows.map((r) => [r.borderBottomLeftRadius, r.borderBottomRightRadius, r.borderBottomWidth])).toEqual(rows.map((_, i) => (i === count - 1 ? low : [undefined, undefined, undefined])));
+  });
 });
 
 describe('Invites', () => {
@@ -409,6 +454,7 @@ describe('Invites', () => {
 
   it.each([
     ['revoked', refusal(400, 'Invite code is revoked'), 'Resend did not go through', 'This invite was revoked, so no email was sent. Your list is refreshing.', 2],
+    ['refused with a 400 of another kind', refusal(400, ['email must be an email']), 'Email not sent', 'The invite email to amy@example.org did not send. Use "Copy link" to send the invite yourself, or try again in a few minutes.', 1],
     ['refused for another reason', refusal(429, 'Too many'), 'Email not sent', 'The invite email to amy@example.org did not send. Use "Copy link" to send the invite yourself, or try again in a few minutes.', 1],
     ['not answered', Object.assign(new Error('Network Error'), { isAxiosError: true }), 'Resend did not go through', 'The invite email was not sent. Check your connection and try again.', 1],
   ])('a Resend that is %s says so', async (_name, answer, title, words, reads) => {
@@ -553,6 +599,24 @@ describe('as the phone lays it out', () => {
     await fireEvent.press(view.getByTestId('coach-code-create-open'));
     places = lay(view, phone);
     check(['coach-code-create-label', 'coach-code-create-max', 'coach-code-create-days', 'coach-code-create-cancel', 'coach-code-create-submit'], at(places, 'coach-code-create-form'));
+  });
+
+  // 1.353, 1.786 and 3.143 are steps of an iPhone over the 130 percent of an Android.
+  it.each([320, 360, 375, 390])('the two buttons of the form at %i wide, at every text size: side by side as long as Create is whole there, else one under the other', async (width) => {
+    for (const fontScale of [0.85, 1, 1.15, 1.3, 1.353, 1.6, 1.786, 2, 3.143]) {
+      const phone: Phone = { width, height: 844, fontScale, top: 47 };
+      const view = await show(codes(), phone);
+      await fireEvent.press(view.getByTestId('coach-code-create-open'));
+      const places = lay(view, phone);
+      const [form, cancel, create] = ['form', 'cancel', 'submit'].map((id) => at(places, `coach-code-create-${id}`));
+      const word = within_(places, 'coach-code-create-submit').find((p) => p.part.type === 'Text')!;
+      const free = onPhone([{ type: 'View', props: { style: { flexDirection: 'row' } }, children: [word.part] }], { ...phone, width: 1000 }).find((p) => p.part.type === 'Text')!;
+      const beside = width > 320 || fontScale <= 1.3; // where the word has its room, the form is as it was
+      expect([fontScale, word.width >= free.width - 0.5, cancel.y === create.y]).toEqual([fontScale, true, beside]);
+      expect(Math.abs(cancel.width - create.width)).toBeLessThan(0.5);
+      expect([inside(form, cancel), inside(form, create), apart(cancel, create)]).toEqual([true, true, true]);
+      await view.unmount();
+    }
   });
 
   it.each(PHONES.map(phoneName))('the two windows of Codes on %s: each stands on the glass, and what is longer scrolls inside it', async (_name, phone) => {

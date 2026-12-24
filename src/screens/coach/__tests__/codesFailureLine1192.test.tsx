@@ -5,7 +5,7 @@
  * sends it as the phone does: whenever the phone's own layout engine (testSupport/phoneScreen.ts) gives the box another frame.
  */
 import React from 'react';
-import { Alert, Dimensions, ScrollView, View } from 'react-native';
+import { Alert, Dimensions, ScrollView, Share, View } from 'react-native';
 import { act, fireEvent, render, type RenderResult } from '@testing-library/react-native';
 import { SafeAreaFrameContext, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { coachCodesApi, type CoachCode } from '../../../api/coachCodesApi';
@@ -52,6 +52,7 @@ async function open(page: React.ReactElement, phone: Phone, boxes: string[]) {
   const view: RenderResult = await render(wrap(phone.top));
   await act(async () => undefined);
   const told: Record<string, string> = {};
+  const drawn: Record<string, unknown> = {}; // a box made anew is told its place, also when it stands where the old one stood
   let places: Placed[] = [];
   const seat = { y: 0 };
   const at = (id: string) => places.find((p) => p.part.props.testID === id);
@@ -68,9 +69,11 @@ async function open(page: React.ReactElement, phone: Phone, boxes: string[]) {
       const p = at(id);
       const frame = p ? { x: p.x, y: p.y, width: p.width, height: p.height } : null;
       if (!frame) { delete told[id]; continue; }
-      if (told[id] === JSON.stringify(frame)) continue;
+      const box = view.getByTestId(id);
+      if (told[id] === JSON.stringify(frame) && drawn[id] === box) continue;
       told[id] = JSON.stringify(frame);
-      await fireEvent(view.getByTestId(id), 'layout', { nativeEvent: { layout: frame } });
+      drawn[id] = box;
+      await fireEvent(box, 'layout', { nativeEvent: { layout: frame } });
     }
   };
   await settle();
@@ -137,5 +140,37 @@ describe('Codes: a failure line stands, and the coach goes on', () => {
     page.seat.y = 700; // down at the fourth code
     await page.setTop(47);
     expect(page.seat.y).toBe(700);
+  });
+});
+
+describe('Codes: a second failure with the same words is a new one', () => {
+  const PHONE = PHONES[0][1];
+  const inSight = (page: Awaited<ReturnType<typeof open>>) => { const line = page.seen('coach-codes-banner'); return line.top >= PHONE.top && line.foot <= PHONE.height - TAB_BAR; };
+  /** Fails twice from where the coach stands, with the same words, then the coach goes on with a new code. */
+  async function twice(page: Awaited<ReturnType<typeof open>>, from: number, fail: () => Promise<void>) {
+    for (const round of ['first', 'second']) {
+      page.seat.y = from;
+      await fail();
+      await page.settle();
+      expect([round, inSight(page)]).toEqual([round, true]);
+    }
+    page.seat.y = 0;
+    await fireEvent.press(page.view.getByTestId('coach-code-create-open'));
+    await page.settle();
+    expect(page.seat.y).toBe(0); // the line has been seen: it does not take the page along
+  }
+
+  it('Share on a card far down', async () => {
+    const page = await open(codesPage(), PHONE, BOXES);
+    jest.spyOn(Share, 'share').mockRejectedValue(new Error('x'));
+    await twice(page, 900, () => act(async () => { await fireEvent.press(page.view.getByTestId('coach-code-share-TGP-CODE25')); }));
+    expect(page.view.getByText('The share sheet did not open. Copy the code instead: TGP-CODE25')).toBeTruthy();
+  });
+
+  it('a pull from the top with large text, where the line stands under the foot of the phone', async () => {
+    const page = await open(codesPage(), { ...PHONE, fontScale: 2 }, BOXES);
+    api.list.mockRejectedValue(refused());
+    const pull = () => (page.view.getByTestId('coach-codes-screen-scroll').props.refreshControl as { props: { onRefresh: () => Promise<void> } }).props.onRefresh();
+    await twice(page, 0, () => act(async () => { await pull(); }));
   });
 });

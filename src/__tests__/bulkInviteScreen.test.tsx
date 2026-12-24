@@ -202,6 +202,27 @@ describe('BulkInviteScreen — RTL', () => {
     expect(toEnd).toHaveBeenCalledTimes(1);
   });
 
+  // A phone tells a new place as well as a new size: the band of no connection goes, or a row above is mended.
+  it('each answer is brought into view once: the page stays where the coach went, and the next answer comes again', async () => {
+    const toEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+    const view = await render(<BulkInviteScreen />);
+    const stands = async (y: number) => fireEvent(view.getByTestId('bulk-send-failed'), 'layout', { nativeEvent: { layout: { x: 24, y, width: 342, height: 120 } } });
+    toEnd.mockClear();
+    await send(view, answered(502));
+    for (const answers of [1, 2]) {
+      if (answers === 2) { // Send again, with the list as it stands
+        mockBulkInvite.mockRejectedValueOnce(answered(502));
+        await fireEvent.press(view.getByTestId('bulk-submit'));
+        await waitFor(() => expect(view.getByTestId('bulk-send-failed')).toBeTruthy());
+      }
+      await stands(9000);
+      expect(toEnd).toHaveBeenCalledTimes(answers);
+      await stands(9047);
+      await stands(8950);
+      expect(toEnd).toHaveBeenCalledTimes(answers);
+    }
+  });
+
   it('previews every row with its name and note, and sends them (INVITE-ONE-M)', async () => {
     mockBulkInvite.mockResolvedValueOnce({ results: [] });
     const { getByTestId, getAllByTestId, getByText } = await render(<BulkInviteScreen />);
