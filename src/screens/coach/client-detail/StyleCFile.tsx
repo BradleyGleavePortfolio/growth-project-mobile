@@ -151,21 +151,36 @@ export function MessageButton({ label, onPress }: { label: string; onPress: () =
   );
 }
 
-export interface WeekCard { key: string; title: string; line?: string | null; onPress: () => void }
+export interface WeekCard { key: string; title: string; line?: string | null; onPress?: () => void }
 
-/** One This week card: a button to its tab. */
-export function FileCard({ card }: { card: WeekCard }) {
+/**
+ * One white card of the file: a button to its tab or page, with a chevron. CLIENT-FOLLOWS-C-M: without `onPress` it opens
+ * nothing, so it is a plain card, one spoken line; a child (a program's bar) stands under the words, over the whole width.
+ */
+export function FileCard({ card, children }: { card: WeekCard; children?: React.ReactNode }) {
   const sc = useTheme().semanticColors;
-  return (
-    <Pressable
-      onPress={() => { HapticService.selection(); card.onPress(); }}
-      accessibilityRole="button" style={[s.card, s.row, { backgroundColor: sc.bgSurface }]} testID={`file-card-${card.key}`}
-    >
+  const { onPress } = card;
+  const words = (
+    <>
       <View style={s.flex}>
         <Text maxFontSizeMultiplier={CAP} style={[typography.h4, { color: sc.textPrimary }]}>{card.title}</Text>
         {card.line ? <Text maxFontSizeMultiplier={CAP} style={[typography.bodySmall, { color: sc.textMuted }]}>{card.line}</Text> : null}
       </View>
-      <Ionicons name="chevron-forward" size={20} color={sc.textMuted} />
+      {onPress ? <Ionicons name="chevron-forward" size={20} color={sc.textMuted} /> : null}
+    </>
+  );
+  const style = [s.card, children ? null : s.row, { backgroundColor: sc.bgSurface }];
+  const inside = children ? <><View style={s.words}>{words}</View>{children}</> : words;
+  if (!onPress) {
+    const spoken = [card.title, card.line?.trim().replace(/ · /g, ', ')].filter(Boolean).join(', ');
+    return <View accessible accessibilityLabel={spoken} style={style} testID={`file-card-${card.key}`}>{inside}</View>;
+  }
+  return (
+    <Pressable
+      onPress={() => { HapticService.selection(); onPress(); }}
+      accessibilityRole="button" style={style} testID={`file-card-${card.key}`}
+    >
+      {inside}
     </Pressable>
   );
 }
@@ -203,6 +218,7 @@ const s = StyleSheet.create({
   retry: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center', paddingHorizontal: 20, borderRadius: radius.button, borderWidth: 1.5, marginTop: 12 },
   card: { borderRadius: radius.card, padding: 20, marginTop: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 },
+  words: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   placeholder: { height: 88 },
   footer: { paddingHorizontal: layout.gutter, paddingTop: layout.footerTopGap, paddingBottom: layout.gutter },
   primary: {

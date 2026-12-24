@@ -1,4 +1,4 @@
-# backend-main fb9745b6fb02a85fb065b2e1ef591d86212696d9
+# backend-main 8ef48bc2eabc0b88f0703a2b68c9704d4dde7276
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -141,12 +141,14 @@ GET /api/coach/clients/:id/build-week
 GET /api/coach/clients/:id/check-ins
 GET /api/coach/clients/:id/consultation
 GET /api/coach/clients/:id/consultation/revisions
+GET /api/coach/clients/:id/follows
 GET /api/coach/clients/:id/macros
 GET /api/coach/clients/:id/macros/current
 GET /api/coach/clients/:id/meal-plans
 GET /api/coach/clients/:id/messages
 GET /api/coach/clients/:id/messages/pins
 GET /api/coach/clients/:id/plan-days
+GET /api/coach/clients/:id/sessions/past
 GET /api/coach/clients/:id/summary
 GET /api/coach/clients/:id/tags
 GET /api/coach/clients/:id/timeline
@@ -321,6 +323,7 @@ GET /api/scheduling/auth/google/callback
 GET /api/scheduling/auth/google/initiate
 GET /api/scheduling/coach/availability-overrides
 GET /api/scheduling/coach/booking-options
+GET /api/scheduling/coach/calendar
 GET /api/scheduling/coaches/:id/availability
 GET /api/scheduling/coaches/:id/open-slots
 GET /api/scheduling/coaches/:id/session-types
@@ -593,6 +596,8 @@ POST /api/coach/clients/:id/messages/:id/pin
 POST /api/coach/clients/:id/messages/read
 POST /api/coach/clients/:id/messages/voice-upload
 POST /api/coach/clients/:id/nudges
+POST /api/coach/clients/:id/planned-workouts/remove
+POST /api/coach/clients/:id/time-offers
 POST /api/coach/clients/:id/unarchive
 POST /api/coach/codes
 POST /api/coach/codes/:id/revoke
@@ -901,6 +906,7 @@ PUT /api/messages/mute
 PUT /api/notifications/timezone
 PUT /api/profile
 PUT /api/routines/:id
+PUT /api/scheduling/sessions/:id/recap
 PUT /api/talent-marketplace/me/portfolio
 PUT /api/v1/client/lessons/:id/position
 PUT /api/v1/coach/packages/:id/contents/reorder
