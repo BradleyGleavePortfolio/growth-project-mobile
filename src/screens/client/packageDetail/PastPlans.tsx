@@ -27,11 +27,13 @@ const boughtOn = (p: ClientPurchase) =>
  * receipts do, though not for which purchase: so a name counts only when all receipts are here and every one of that
  * amount has the same name.
  */
-async function namesFromReceipts(rows: ClientPurchase[]): Promise<Map<string, string>> {
+async function namesFromReceipts(rows: ClientPurchase[], paid: ClientPurchase[]): Promise<Map<string, string>> {
   const names = new Map<string, string>();
   const read = rows.length ? await clientPaymentsApi.getReceipts() : null;
   if (!read?.ok || read.data.next_cursor) return names;
   for (const p of rows) {
+    // Another plan was paid with this amount too: a receipt of that amount may be its own.
+    if (paid.some((o) => o.package_id !== p.package_id && o.currency === p.currency && [o.first_charge_cents, o.amount_cents].includes(p.first_charge_cents ?? undefined))) continue;
     const same = read.data.receipts.filter((r) => r.amount_cents !== null && r.amount_cents === p.first_charge_cents && r.currency === p.currency);
     const name = same[0]?.plan_name;
     if (name && same.every((r) => r.plan_name === name)) names.set(p.id, name);
@@ -59,8 +61,8 @@ async function readPastPlans(cards: string[] | null, drawn: Row[]): Promise<Row[
   });
   const known = (p: ClientPurchase) =>
     planOf(p)?.packageName || (onSale.ok && onSale.data.find((x) => x.id === p.package_id)?.name) || null;
-  const paidFor = await namesFromReceipts(given.filter((p) => !known(p)));
-  return given.map((p) => ({ id: p.id, name: known(p) ?? paidFor.get(p.id) ?? null, day: boughtOn(p) }));
+  const paidFor = await namesFromReceipts(given.filter((p) => !known(p)), bought.data.filter((p) => !NEVER_PAID.includes(p.status)));
+  return given.map((p) => ({ id: p.id, name: known(p) ?? paidFor.get(p.id) ?? drawn.find((r) => r.id === p.id)?.name ?? null, day: boughtOn(p) }));
 }
 
 export function PastPlans({ cards, reloadKey, onOpen }: {
