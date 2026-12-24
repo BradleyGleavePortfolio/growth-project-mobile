@@ -28,8 +28,8 @@ import { typography, radius, layout, colors as palette } from '../../theme/token
 import { Headline, Screen, ScreenTopBar, useScreenInsets } from '../../ui';
 import NoCoachCard from '../../components/coachless/NoCoachCard';
 import { errorStatus, errorCode } from '../../types/common';
-import { useBlockedUsersStore, blockListOwner, filterOutBlocked } from '../../store/blockedUsersStore';
-import { useBlockedUsersHydration } from '../../hooks/useBlockedUsersHydration';
+import { useBlockedUsersStore, filterOutBlocked } from '../../store/blockedUsersStore';
+import { readBlockList, useBlockedUsersHydration } from '../../hooks/useBlockedUsersHydration';
 import { messagesModerationApi, ReportReason } from '../../api/messagesApi';
 import MessageBubble, { BubbleMessage } from '../../components/messaging/MessageBubble';
 import MessageActionSheet from '../../components/messaging/MessageActionSheet';
@@ -265,14 +265,8 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   // page behind the name would offer the wrong one of Block and Unblock, and a lifted block would go on closing the chat.
   useEffect(() => {
     if (said?.closed === undefined || !coachId || !serverHydrationComplete) return;
-    const mine = () => useBlockedUsersStore.getState().blocked.find((b) => b.id === coachId);
-    const before = mine();
-    if (!!before === (said.side === 'me')) return;
-    const owner = blockListOwner();
-    messagesModerationApi.listBlocked()
-      // Blocked or unblocked here while the list was on its way: it is older than that, and takes nothing back.
-      .then(({ blocked }) => (mine() === before ? useBlockedUsersStore.getState().addFromServer(blocked, { replace: true, owner }) : undefined))
-      .catch(() => undefined); // the chat stays closed either way
+    if (useBlockedUsersStore.getState().isBlocked(coachId) === (said.side === 'me')) return;
+    readBlockList().catch(() => undefined); // the chat stays closed either way
   }, [said, coachId, serverHydrationComplete]);
 
   // ED.6 — refresh the thread coach-review timestamp. Gated by the mobile flag
