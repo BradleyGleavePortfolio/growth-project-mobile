@@ -17,7 +17,6 @@ import type { HomeStackParamList } from '../../navigation/ClientNavigator';
 import { messagesApi, profileApi } from '../../services/api';
 import type { CurrentUser } from '../../hooks/useCurrentUser';
 import { usePersonOnPage } from '../../hooks/usePersonOnPage';
-import { useNextWindow } from '../../hooks/useNextWindow';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import CoachCodeSheet from '../../components/coachless/CoachCodeSheet';
 import { subscribeToMessages } from '../../services/realtime';
@@ -53,6 +52,7 @@ import { useThreadV2 } from '../../hooks/useThreadV2';
 import { messagingV2Api, toMessagingError, type ThreadMessage, type ThreadScope } from '../../api/messagingV2Api';
 import { useNetworkStatus, isEffectivelyOnline } from '../../hooks/useNetworkStatus';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useNextWindow } from '../../hooks/useNextWindow';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { StyleBBubble, StyleBDayMark, StyleBFirstCard, StyleBHeader, StyleBLoading, StyleBQueued, dayB } from '../../components/messaging/StyleBThread';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
@@ -147,7 +147,8 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
     if (!route.params?.openCoachCode) return;
     openCodeSheet(null);
     navigation.setParams({ openCoachCode: undefined });
-  }, [route.params, navigation, openCodeSheet]); // the params, not the word in them: each "Join a coach" brings new ones
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- openCodeSheet never changes
+  }, [route.params, navigation]); // the params, not the word in them: each "Join a coach" brings new ones
   const [coachName, setCoachName] = useState('');
   const [coachId, setCoachId] = useState('');
   // BLOCK-ALL-M: a block either way closes the chat; a refused send keeps its text in the draft (or the outbox).
