@@ -1,0 +1,4 @@
+src/utils/log/__tests__/quickLog.test.ts
+src/screens/client/__tests__/LogScreen.foodPagesWeekOne.test.tsx
+src/components/log/__tests__/FoodSearchView.reach.test.tsx
+src/components/log/__tests__/SavedMealsTab.kitchenDoor.test.tsx

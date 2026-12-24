@@ -122,11 +122,12 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     queuedWaterWeight,
   } = useClientStore();
 
-  const { recentFoods, frequentFoods, lastMeals, browseUnavailable, browseLoading, loadBrowseFoods } = useFoodBrowse(
+  const pendingFoods = usePendingFoodLogCount();
+  const { recentFoods, addLogged, frequentFoods, lastMeals, browseUnavailable, browseLoading, loadBrowseFoods } = useFoodBrowse(
     currentUser?.id,
     selectedDate,
+    pendingFoods > 0,
   );
-  const pendingFoods = usePendingFoodLogCount();
 
   const [modalVisible, setModalVisible] = useState(false);
   const [activeMealType, setActiveMealType] = useState<MealType>('breakfast');
@@ -423,8 +424,10 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     const tap = addSheetAfterLog.current;
     const failed = (title: string, message: string) => (tap === 'classic' ? Alert.alert(title, message)
       : setSaveFailure({ title, message, retry: tap === 'keep' ? 'addAnother' : 'confirm' }));
-    // FOOD-PAGES-WEEK-ONE-M (part 3): after "Add another food" the next food starts on Recent with an empty box.
+    // FOOD-PAGES-WEEK-ONE-M (part 3): after "Add another food" the next food starts on Recent with an empty box. The food
+    // just logged stands at the top there, at the portion logged; what the words asked for does not stay with it.
     const startAfresh = () => {
+      addLogged({ ...selectedFood, last_quantity: qty, last_unit: selectedUnit, typed_servings: undefined });
       if (tap !== 'keep') return;
       setRecentTab('recent');
       clearSearch();
