@@ -26,7 +26,18 @@ const mockServer = {
   /** The same for the read of the messages. */
   listHeld: null as null | Promise<void>,
   coachFails: false,
+  inboxFails: false,
+  listFails: false,
+  /** Set: the answer is made now and lands when this does: the read of the messages, Home's own, the block list. */
+  listLate: null as null | Promise<void>,
+  homeLate: null as null | Promise<void>,
+  blocksLate: null as null | Promise<void>,
+  /** How often each was asked. */
+  listReads: 0,
+  blockReads: 0,
 };
+const mockFlags = { messaging_core_v2: true, coachless_home: true };
+const mockLost = () => Object.assign(new Error('Network Error'), { isAxiosError: true });
 const mockRefusal = (status: number, data: object) => Object.assign(new Error('request failed'), { isAxiosError: true, response: { status, data } });
 const mockPair = () => `${mockServer.me} ${mockServer.coach[mockServer.me]?.id}`;
 const mockGet = async (url: string) => {
@@ -42,24 +53,44 @@ const mockGet = async (url: string) => {
   }
   // src/messages-safety/messages-safety.service.ts, listBlocks
   if (url === '/users/blocks') {
-    return { data: [...mockServer.mine].filter((row) => row.startsWith(`${mockServer.me} `)).map((row) => ({ blockedId: row.split(' ')[1], displayName: 'Sam Carter', blockedAt: '2026-11-02T10:00:00.000Z' })) };
+    mockServer.blockReads += 1;
+    const late = mockServer.blocksLate;
+    const answer = { data: [...mockServer.mine].filter((row) => row.startsWith(`${mockServer.me} `)).map((row) => ({ blockedId: row.split(' ')[1], displayName: 'Sam Carter', blockedAt: '2026-11-02T10:00:00.000Z' })) };
+    await late;
+    return answer;
   }
   // src/messaging/messaging-inbox.service.ts, inboxForClient: no row without a coach, and none in a block either way
   if (url === '/messages/inbox') {
+    if (mockServer.inboxFails) throw mockRefusal(500, {});
     const row = coach && !mockServer.mine.has(mockPair()) && !mockServer.theirs.has(mockPair())
       ? [{ thread_id: 't', kind: 'coach_client', coach_id: coach.id, client_id: mockServer.me, last_message: null, counterpart: { user_id: coach.id, display_name: coach.name }, unread_count: 0, muted: false, muted_until: null, pinned: false, blocked_by_me: false, closed: false, last_activity_at: '2026-11-01T10:00:00.000Z' }]
       : [];
     return { data: { items: row, next_cursor: null, total_unread: 0 } };
   }
+  // src/messaging/client-messaging.controller.ts, listThread, as Home's gate asks it (useCoachChatClosed)
+  if (url === '/messages?limit=1') {
+    const late = mockServer.homeLate;
+    const answer = mockThread();
+    await late;
+    return answer;
+  }
   return { data: { items: [] } };
 };
 // src/messaging/client-messaging.controller.ts, listThread: 409 with no coach; in a block `[]` and x-conversation-closed (block-pair.ts)
-const mockList = async () => {
-  await mockServer.listHeld;
+const mockThread = () => {
   const coach = mockServer.coach[mockServer.me];
   if (!coach) throw mockRefusal(409, { error: 'NO_COACH_ASSIGNED' });
   const side = mockServer.mine.has(mockPair()) ? 'blocked_by_you' : mockServer.theirs.has(mockPair()) ? 'blocked_by_them' : null;
   return { data: side ? [] : mockServer.messages, headers: side ? { 'x-conversation-closed': side } : {} };
+};
+const mockList = async () => {
+  mockServer.listReads += 1;
+  await mockServer.listHeld;
+  if (mockServer.listFails) throw mockLost();
+  const late = mockServer.listLate;
+  const answer = mockThread();
+  await late;
+  return answer;
 };
 jest.mock('../services/api', () => ({
   __esModule: true,
@@ -70,6 +101,8 @@ jest.mock('../services/api', () => ({
       const other = /^\/users\/([^/]+)\/block$/.exec(url)?.[1];
       if (other) { mockServer.mine.add(`${mockServer.me} ${other}`); return { data: { blockId: 'b1', blockedUserId: other } }; }
       if (url !== '/messages') return { data: {} };
+      // src/messaging/messaging.service.ts, sendAsClient: a block either way
+      if (mockServer.mine.has(mockPair()) || mockServer.theirs.has(mockPair())) throw mockRefusal(403, { error: 'BLOCKED', message: 'Messages cannot be sent to blocked users' });
       const row = { id: `srv-${mockServer.messages.length}`, coach_id: 'coach-9', client_id: mockServer.me, sender_id: mockServer.me, body: body?.body, client_message_id: body?.client_message_id, created_at: new Date().toISOString() };
       mockServer.messages = [...mockServer.messages, row];
       return { data: row };
@@ -80,12 +113,12 @@ jest.mock('../services/api', () => ({
       return { data: { blockedUserId: other, unblocked: true } };
     }),
   },
-  messagesApi: { list: () => mockList(), coachReview: async () => ({ data: { coachReviewedAt: null } }), send: jest.fn(), markRead: async () => ({ data: {} }) },
+  messagesApi: { list: () => mockList(), coachReview: async () => ({ data: { coachReviewedAt: null } }), send: (body: string) => require('../services/api').default.post('/messages', { body }), markRead: async () => ({ data: {} }) },
   // src/profile/profile.service.ts, getProfile: the health profile's own row, with no coach in it
   profileApi: { get: jest.fn(async () => ({ data: { user_id: mockServer.me, height_cm: 170, sex: 'female', avatar_url: null, dietary_restrictions: [] } })) },
 }));
 jest.mock('../services/realtime', () => ({ ...jest.requireActual('../services/realtime'), subscribeToMessages: () => () => undefined }));
-jest.mock('../hooks/useFeatureFlags', () => { const flags = { messaging_core_v2: true, coachless_home: true }; return { useFeatureFlags: () => ({ flags }) }; });
+jest.mock('../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: mockFlags }) }));
 jest.mock('../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: ({ name, size }: { name: string; size?: number }) =>
   require('react').createElement(require('react-native').View, { testID: `icon-${name}`, style: { width: size, height: size } }) }));
@@ -105,6 +138,7 @@ import api, { profileApi } from '../services/api';
 import MessagesScreen from '../screens/client/MessagesScreen';
 import ContactView from '../screens/messaging/ContactView';
 import { featureFlags } from '../config/featureFlags';
+import { useCoachChatClosed } from '../hooks/useCoachChatClosed';
 import { queryClient } from '../services/queryClient';
 import { useBlockedUsersStore } from '../store/blockedUsersStore';
 import { clearUserCache, patchUserCache, setUserCache } from '../lib/userCache';
@@ -112,7 +146,13 @@ import { releaseOutbox } from '../services/messageOutbox';
 import { authEvents } from '../utils/authEvents';
 import { buildPhoneLayout, phoneLayout, removePhoneLayout, type Frame, type Part } from '../testSupport/phoneLayout';
 
+const NetInfo = jest.requireMock('@react-native-community/netinfo');
 const Stack = createNativeStackNavigator();
+/** What Home, the Messages list, You, Train and Community ask before they offer the coach's chat. */
+const HomePage = () => {
+  const { closed, known } = useCoachChatClosed('coach-9');
+  return <Text testID="home">{!known ? 'not known yet' : closed ? 'no door' : 'Message Sam'}</Text>;
+};
 const nav = createNavigationContainerRef<{ Home: undefined; Messages: undefined; ContactView: object }>();
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
 const row = (id: string, body: string) => ({ id, coach_id: 'coach-9', client_id: 'client-1', sender_id: 'coach-9', body, created_at: OPEN_AT });
@@ -121,7 +161,7 @@ const open = async () => {
   const u = await render(
     <NavigationContainer ref={nav}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="Home" component={() => <Text>Home page</Text>} />
+        <Stack.Screen name="Home" component={HomePage} />
         <Stack.Screen name="Messages" component={MessagesScreen} />
         <Stack.Screen name="ContactView" component={ContactView as never} />
       </Stack.Navigator>
@@ -155,6 +195,36 @@ const restart = async (u: View) => {
 };
 let release: () => void = () => undefined;
 const hold = () => { mockServer.held = new Promise((r) => { release = () => { mockServer.held = null; r(); }; }); };
+/** The next answers of one read are made when they are asked for and land when the function it gives is called. */
+const late = (which: 'listLate' | 'homeLate' | 'blocksLate') => {
+  let land: () => void = () => undefined;
+  mockServer[which] = new Promise((r) => { land = r; });
+  return { now: () => { mockServer[which] = null; }, land: async () => { await act(async () => land()); await settle(); } };
+};
+/** Another page over the chat, which stays open under it. */
+const away = async () => { await act(async () => { nav.navigate('ContactView', { contactId: 'x', displayName: 'X' }); }); await settle(); };
+const awayAndBack = async () => { await away(); await back(); };
+const openAgain = async () => { await back(); expect(nav.getCurrentRoute()?.name).toBe('Home'); await act(async () => { nav.navigate('Messages'); }); await settle(); };
+const send = async (u: View, text: string) => {
+  await fireEvent.changeText(u.getByLabelText('Message text'), text);
+  await fireEvent.press(u.getByLabelText('Send message'));
+  await settle();
+};
+const home = (u: View) => u.getByTestId('home', { includeHiddenElements: true }).props.children;
+/** Home asks again, as it does every 30 seconds. */
+const homeAsks = async () => { await act(async () => { await queryClient.refetchQueries({ queryKey: ['messaging', 'coach-chat-closed'] }); }); await settle(); };
+const signal = async (on: boolean) => { await act(async () => { NetInfo.__setState({ isConnected: on, isInternetReachable: on }); }); await settle(); };
+const isOpen = (u: View) => { expect(u.queryByTestId('messages-closed')).toBeNull(); expect(u.getByLabelText('Message text')).toBeTruthy(); };
+const isClosed = (u: View, line: string) => { expect(u.getByLabelText(line)).toBeTruthy(); expect(u.queryByLabelText('Message text')).toBeNull(); };
+const MINE = 'You blocked them. Unblock in Settings';
+const THEIRS = 'Sam Carter has blocked you';
+/** The next press on Block or Unblock reaches the server when the function it gives is called. */
+const slow = (method: 'post' | 'delete') => {
+  let go: () => void = () => undefined;
+  const real = jest.mocked(api[method]).getMockImplementation() as unknown as (url: string) => Promise<never>;
+  jest.mocked(api[method]).mockImplementationOnce(async (url: string) => { await new Promise<void>((r) => { go = r; }); return real(url); });
+  return async () => { await act(async () => go()); await settle(); };
+};
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -163,7 +233,10 @@ beforeEach(async () => {
   releaseOutbox();
   queryClient.clear();
   await AsyncStorage.clear();
-  Object.assign(mockServer, { me: 'client-1', coach: { 'client-1': { ...COACH } }, mine: new Set(), theirs: new Set(), messages: [row('m1', 'See you Friday')], coachReads: 0, held: null, listHeld: null, coachFails: false });
+  Object.assign(mockServer, { me: 'client-1', coach: { 'client-1': { ...COACH } }, mine: new Set(), theirs: new Set(), messages: [row('m1', 'See you Friday')], coachReads: 0, held: null, listHeld: null, coachFails: false,
+    inboxFails: false, listFails: false, listLate: null, homeLate: null, blocksLate: null, listReads: 0, blockReads: 0 });
+  mockFlags.messaging_core_v2 = true;
+  NetInfo.__reset();
   await savedAs('client-1', 'coach-9');
 });
 afterEach(async () => {
@@ -427,6 +500,341 @@ describe.each([['the look of the store build', true], ['the older look', false]]
         expect(u.getByText(LONG).props.numberOfLines).toBe(1);
       });
     });
+  });
+});
+
+/** BLOCK-MY-COACH-M-2: a block, its end and the way back are told truly, also without a signal and with a second phone. */
+describe.each([['the look of the store build', true], ['the older look', false]])('a block and its end are told truly: %s', (_look, styleB) => {
+  beforeEach(() => { jest.replaceProperty(featureFlags, 'c3StyleB', styleB); });
+
+  describe('the name, when the signal comes back while the chat is open', () => {
+    it('is there, and once it is there no later signal asks again', async () => {
+      Object.assign(mockServer, { coachFails: true, listFails: true });
+      NetInfo.__setState({ isConnected: false, isInternetReachable: false });
+      const u = await open();
+      expect(door(u)).toBeNull();
+      Object.assign(mockServer, { coachFails: false, listFails: false });
+      await signal(true);
+      expect(door(u)).toBeTruthy();
+      const reads = mockServer.coachReads;
+      await signal(false);
+      await signal(true);
+      await awayAndBack();
+      expect(door(u)).toBeTruthy();
+      expect(mockServer.coachReads).toBe(reads);
+    });
+
+    it('does not wait for a read that still hangs from before', async () => {
+      NetInfo.__setState({ isConnected: false, isInternetReachable: false });
+      hold();
+      const u = await open();
+      mockServer.held = null;
+      await signal(true);
+      expect(door(u)).toBeTruthy();
+    });
+  });
+
+  describe('the coach blocks, a send is refused, the coach lifts the block', () => {
+    const refused = async (u: View) => {
+      mockServer.theirs.add('client-1 coach-9');
+      await send(u, 'Are you there');
+      isClosed(u, THEIRS);
+    };
+
+    it('Home offers no chat while the block stands, and offers it again after', async () => {
+      const u = await open();
+      await refused(u);
+      await back();
+      expect(home(u)).toBe('no door');
+      await homeAsks();
+      expect(home(u)).toBe('no door');
+      mockServer.theirs.clear();
+      await homeAsks();
+      expect(home(u)).toBe('Message Sam');
+    });
+
+    describe.each<[string, () => void]>([
+      ['the inbox answers', () => undefined],
+      ['the read of the inbox fails', () => { mockServer.inboxFails = true; }],
+      ['messaging v2 is off', () => { mockFlags.messaging_core_v2 = false; }],
+    ])('%s', (_when, set) => {
+      it.each([['opened anew', openAgain], ['never left', awayAndBack]])('the chat, %s, is closed while the block stands and open after it', async (_how, again) => {
+        set();
+        const u = await open();
+        await refused(u);
+        await again();
+        isClosed(u, THEIRS);
+        mockServer.theirs.clear();
+        await again();
+        isOpen(u);
+      });
+    });
+
+    it('the box does not go and come back when the name arrives', async () => {
+      const u = await open();
+      await refused(u);
+      mockServer.theirs.clear();
+      await back();
+      hold();
+      await act(async () => { nav.navigate('Messages'); });
+      await settle();
+      const box = u.getByLabelText('Message text');
+      await act(async () => release());
+      await settle();
+      expect(door(u)).toBeTruthy();
+      expect(u.getByLabelText('Message text') === box).toBe(true);
+    });
+  });
+
+  describe('a block that stands stays closed', () => {
+    it('an answer "open" that was asked for before the refusal and lands after it opens neither the chat nor Home', async () => {
+      const u = await open();
+      const [chat, gate] = [late('listLate'), late('homeLate')];
+      await awayAndBack(); // the chat reads again
+      await act(async () => { void queryClient.refetchQueries({ queryKey: ['messaging', 'coach-chat-closed'] }); });
+      chat.now();
+      gate.now();
+      mockServer.theirs.add('client-1 coach-9');
+      mockServer.listFails = true; // the read after the refusal does not come through
+      await send(u, 'Are you there');
+      expect(u.getByTestId('messages-closed')).toBeTruthy();
+      await chat.land();
+      await gate.land();
+      expect(u.getByTestId('messages-closed')).toBeTruthy();
+      expect(u.queryByLabelText('Message text')).toBeNull();
+      await back();
+      expect(home(u)).toBe('no door');
+    });
+
+    it('nor does an older answer that lands after a newer one', async () => {
+      const u = await open();
+      const old = late('listLate');
+      await awayAndBack();
+      old.now();
+      mockServer.theirs.add('client-1 coach-9');
+      await awayAndBack();
+      isClosed(u, THEIRS);
+      await old.land();
+      isClosed(u, THEIRS);
+    });
+
+    it('nor does what the phone still has in memory from before it', async () => {
+      const u = await open();
+      mockServer.theirs.add('client-1 coach-9');
+      await send(u, 'Are you there');
+      Object.assign(mockServer, { listFails: true, inboxFails: true });
+      await openAgain();
+      expect(u.queryByLabelText('Message text')).toBeNull();
+      await back();
+      expect(home(u)).toBe('no door');
+    });
+
+    it('for two people on one phone: an answer for the first says nothing about the second, and each has the own line', async () => {
+      const u = await open();
+      const gate = late('homeLate');
+      await act(async () => { void queryClient.refetchQueries({ queryKey: ['messaging', 'coach-chat-closed'] }); });
+      gate.now();
+      await throughDoor(u);
+      await andYes(u, 'Block user', 'Block');
+      isClosed(u, MINE);
+      const reads = mockServer.listReads;
+      await signOut();
+      expect(mockServer.listReads - reads).toBe(1); // as before; the emptied list of the one who left is no block that was lifted
+      mockServer.coach['client-2'] = { ...COACH };
+      await signIn('client-2', 'coach-9');
+      isOpen(u);
+      await homeAsks();
+      expect(home(u)).toBe('Message Sam');
+      mockServer.theirs.add('client-2 coach-9');
+      await send(u, 'Are you there');
+      isClosed(u, THEIRS);
+      await gate.land();
+      expect(home(u)).toBe('no door');
+      await signOut();
+      await signIn('client-1', 'coach-9');
+      isClosed(u, MINE);
+    });
+  });
+
+  describe('a second phone, and Back in the middle', () => {
+    it.each([['messaging v2', true], ['no messaging v2', false]])('blocked on another phone, then a send from here: the line says who did it, and the page behind the name offers Unblock (%s)', async (_v, v2) => {
+      mockFlags.messaging_core_v2 = v2;
+      const u = await open();
+      mockServer.mine.add('client-1 coach-9');
+      await send(u, 'Are you there');
+      isClosed(u, MINE);
+      await throughDoor(u);
+      expect(u.getByText('Unblock Sam')).toBeTruthy();
+    });
+
+    it('blocked here and unblocked on another phone: back on the chat it is open, and the page behind the name offers Block', async () => {
+      const u = await open();
+      await throughDoor(u);
+      await andYes(u, 'Block user', 'Block');
+      isClosed(u, MINE);
+      mockServer.mine.clear();
+      await awayAndBack();
+      isOpen(u);
+      await throughDoor(u);
+      expect(u.getByText('Block Sam')).toBeTruthy();
+    });
+
+    it('a block list asked for before a block made here does not take that block away', async () => {
+      const u = await open();
+      await throughDoor(u);
+      await andYes(u, 'Block user', 'Block');
+      const list = late('blocksLate');
+      mockServer.mine.clear(); // lifted on another phone
+      await awayAndBack();
+      list.now();
+      await throughDoor(u);
+      await andYes(u, 'Unblock user', 'Unblock');
+      mockServer.listFails = true; // the chat hears nothing new
+      await andYes(u, 'Block user', 'Block');
+      await list.land();
+      isClosed(u, MINE);
+    });
+
+    it.each([['', false], [', and the next read of the chat fails', true]])('Back while the Unblock is still under way: the chat no longer says that I blocked them%s', async (_more, fails) => {
+      const u = await open();
+      await throughDoor(u);
+      await andYes(u, 'Block user', 'Block');
+      await throughDoor(u);
+      const answer = slow('delete');
+      await andYes(u, 'Unblock user', 'Unblock');
+      await back();
+      isClosed(u, MINE);
+      mockServer.listFails = fails;
+      await answer();
+      expect(u.queryByLabelText(MINE)).toBeNull();
+      if (fails) expect(u.queryByLabelText('Message text')).toBeNull(); // the coach may have blocked too: the server says it first
+      else isOpen(u);
+    });
+
+    it('Back while the Block is still under way: the client stays in the chat, which closes', async () => {
+      const u = await open();
+      await throughDoor(u);
+      const answer = slow('post');
+      await andYes(u, 'Block user', 'Block');
+      await back();
+      expect(nav.getCurrentRoute()?.name).toBe('Messages');
+      await answer();
+      expect(nav.getCurrentRoute()?.name).toBe('Messages');
+      isClosed(u, MINE);
+    });
+
+    it('a refused Block or Unblock says it did not happen, and nothing has changed', async () => {
+      const locked = () => mockRefusal(403, { code: 'LOCKED_DUNNING', message: 'Your account is locked pending a billing matter. Update your payment to restore access.' });
+      const u = await open();
+      await throughDoor(u);
+      jest.mocked(api.post).mockRejectedValueOnce(locked());
+      await andYes(u, 'Block user', 'Block');
+      expect(jest.mocked(Alert.alert).mock.calls.pop()![0]).toBe('Could not block');
+      expect(nav.getCurrentRoute()?.name).toBe('ContactView');
+      expect(u.getByText('Block Sam')).toBeTruthy();
+      await back();
+      isOpen(u);
+      await throughDoor(u);
+      await andYes(u, 'Block user', 'Block');
+      await throughDoor(u);
+      jest.mocked(api.delete).mockRejectedValueOnce(locked());
+      await andYes(u, 'Unblock user', 'Unblock');
+      expect(jest.mocked(Alert.alert).mock.calls.pop()![0]).toBe('Could not unblock');
+      expect(u.getByText('Unblock Sam')).toBeTruthy();
+      await back();
+      isClosed(u, MINE);
+    });
+  });
+
+  describe('late answers', () => {
+    const names = (u: View) => u.queryAllByText(/^(Sam Carter|Alex Rivera|Your Coach)$/).map((t) => t.props.children);
+
+    it('the first read of the coach lands after the coach left and another came: the old one is not named again', async () => {
+      hold();
+      const u = await open();
+      const first = release;
+      mockServer.held = null;
+      mockServer.coach['client-1'] = null;
+      await awayAndBack();
+      expect(u.getByText('No coach connected')).toBeTruthy();
+      mockServer.coach['client-1'] = { ...OTHER };
+      await awayAndBack();
+      expect(names(u)).toEqual(['Alex Rivera']);
+      await act(async () => first());
+      await settle();
+      expect(names(u)).toEqual(['Alex Rivera']);
+    });
+
+    it('it lands while another page is in front, after a new coach was saved: back on the chat the old one is not named', async () => {
+      hold();
+      const u = await open();
+      const first = release;
+      await away();
+      await act(async () => { await patchUserCache({ coach_id: 'coach-4' }); });
+      await act(async () => first());
+      await settle();
+      hold();
+      mockServer.coach['client-1'] = { ...OTHER };
+      await back();
+      expect(names(u)).toEqual(['Your Coach']);
+      await act(async () => release());
+      await settle();
+      expect(names(u)).toEqual(['Alex Rivera']);
+    });
+
+    it('the block list read for one person lands after another person signed in: it writes nothing there', async () => {
+      const u = await open();
+      const list = late('blocksLate');
+      mockServer.mine.add('client-1 coach-9');
+      await awayAndBack();
+      isClosed(u, MINE);
+      list.now();
+      await signOut();
+      mockServer.coach['client-2'] = { ...COACH };
+      await signIn('client-2', 'coach-9');
+      await list.land();
+      expect(useBlockedUsersStore.getState().blocked).toEqual([]);
+      isOpen(u);
+    });
+
+    it('the block list is read once, and once more only when the chat and the list do not agree about my block', async () => {
+      const u = await open();
+      await awayAndBack();
+      expect(mockServer.blockReads).toBe(1);
+      mockServer.theirs.add('client-1 coach-9'); // the coach's block is not in my list, and does not belong there
+      await awayAndBack();
+      isClosed(u, THEIRS);
+      expect(mockServer.blockReads).toBe(1);
+      mockServer.mine.add('client-1 coach-9');
+      await awayAndBack();
+      isClosed(u, MINE);
+      expect(mockServer.blockReads).toBe(2);
+      await awayAndBack();
+      expect(mockServer.blockReads).toBe(2);
+    });
+  });
+});
+
+describe.each(['coach', 'client'])('the page with Block of a %s goes back only while it is in front', (role) => {
+  it.each([['still in front: to the page below it', false, 'Below'], ['Back was pressed already: no further', true, 'Below']])('%s', async (_when, pressed, lands) => {
+    const u = await render(
+      <NavigationContainer ref={nav}>
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="Home" component={HomePage} />
+          <Stack.Screen name="Below" component={() => <Text>Below</Text>} />
+          <Stack.Screen name="ContactView" component={ContactView as never} />
+        </Stack.Navigator>
+      </NavigationContainer>,
+    );
+    await act(async () => { (nav.navigate as (name: string) => void)('Below'); });
+    await act(async () => { nav.navigate('ContactView', { contactId: 'p-1', displayName: 'Jo Park', role }); });
+    await settle();
+    const answer = slow('post');
+    await andYes(u, 'Block user', 'Block');
+    if (pressed) await back();
+    await answer();
+    expect(nav.getCurrentRoute()?.name).toBe(lands);
+    expect(useBlockedUsersStore.getState().isBlocked('p-1')).toBe(true);
   });
 });
 
