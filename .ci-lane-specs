@@ -1,0 +1,12 @@
+src/screens/community/__tests__/COMMUNITYCM.unsent.ComposerMutC.audit.test.tsx
+src/screens/community/__tests__/afterARefusal.audit.test.tsx
+src/screens/community/__tests__/afterARefusalBefore.audit.test.tsx
+src/screens/community/__tests__/communityAnswersInSight.EventMutB.audit.test.tsx
+src/screens/community/__tests__/communityEventsScreens.EventMutA.audit.test.tsx
+src/screens/community/__tests__/communityPagesStyleC.ComposerMutC.audit.test.tsx
+src/screens/community/__tests__/communityPagesStyleC.EventMutA.audit.test.tsx
+src/screens/community/__tests__/communityScreens.ComposerMutC.audit.test.tsx
+src/screens/community/__tests__/typedLineAgain.audit.test.tsx
+src/screens/community/__tests__/communityPagesStyleC.test.tsx
+src/screens/community/__tests__/communityAnswersInSight.test.tsx
+src/screens/community/__tests__/COMMUNITYCM.unsent.test.tsx
