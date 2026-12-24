@@ -371,7 +371,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
             <View style={s.toolCell} testID="food-day-first-tool-cell" />
             <View style={s.toolCell} testID="food-day-first-tool-cell" />
           </View>
-          <HapticPressable intent="light" disableAnimation onPress={() => p.onSomethingElse(nextFirst(counted), undefined, false)} style={s.search}
+          <HapticPressable intent="light" disableAnimation onPress={() => p.onSomethingElse(nextFirst(counted))} style={s.search}
             accessibilityRole="search" accessibilityLabel="Search foods..." testID="food-day-first-search">
             <Ionicons name="search-outline" size={22} color={sc.textMuted} />
             <Text style={s.searchText}>Search foods...</Text>

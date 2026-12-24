@@ -46,7 +46,7 @@ import { ManualFields } from '../../components/log/ManualFoodEntryForm';
 import { useMacroTargets } from '../../hooks/useMacroTargets';
 import { useMacroDisplayMode } from '../../macros/macroDisplayStore';
 import { useFoodBrowse, type PastMeal } from '../../hooks/useFoodBrowse';
-import { SearchResult, MEAL_SECTIONS, typedServings, unitOptionsFor } from '../../utils/log/types';
+import { SearchResult, MEAL_SECTIONS, unitOptionsFor } from '../../utils/log/types';
 import { quantityMultiplier, parseQuantityInput } from '../../utils/log/macros';
 import { initialEditPortion, editUnitsFor, editPortionMultiplier } from '../../utils/log/editPortion';
 import { mapFoodItem, type RawFoodItem } from '../../utils/log/mapFoodItem';
@@ -122,7 +122,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     queuedWaterWeight,
   } = useClientStore();
 
-  const { recentFoods, frequentFoods, lastMeals, browseUnavailable, browseLoading, loadBrowseFoods } = useFoodBrowse(
+  const { recentFoods, frequentFoods, lastMeals, browseUnavailable, loadBrowseFoods } = useFoodBrowse(
     currentUser?.id,
     selectedDate,
   );
@@ -261,24 +261,9 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   const planSheet = sheetPlanSlot
     ? somethingElseSheet(sheetPlanSlot, firstName(cache?.getQueryData<{ name?: string }>(['clients', 'me', 'coach'])?.name)) : undefined;
   const navigation = React.useContext(contextOf(Navigation.NavigationContext)) as { navigate: (name: string, params?: object) => void } | undefined;
-  // FOOD-PAGES-WEEK-ONE-M (part 1): the sheet opens on the foods. The search box takes the keyboard by itself only when the
-  // sheet stands, its foods have answered and there is nothing to choose, or at once for a client who came in through the
-  // first day's "Search foods..."; once, and never when the client has touched the sheet.
-  const searchBox = useRef<TextInput>(null);
-  const sheet = useRef({ stands: false, wants: false, touched: false });
-  const hasSwaps = useRef(false);
-  hasSwaps.current = !!planSheet?.swaps.length;
-  const keyboardIfWanted = () => {
-    const { stands, wants, touched } = sheet.current;
-    if (!stands || !wants || touched || hasSwaps.current) return;
-    sheet.current.touched = true;
-    searchBox.current?.focus();
-  };
   // FIX-930R2 (LS-930R2 B2): `manual` opens the same sheet on its manual entry form (the first day's Enter manually);
   // its Back still returns to search, and every other open starts on search.
-  const openAddFood = useCallback(async (mealType: MealType, link?: PlanLink, choose = false, manual = false, search = false) => {
-    const opened = { stands: false, wants: search, touched: false };
-    sheet.current = opened;
+  const openAddFood = useCallback(async (mealType: MealType, link?: PlanLink, choose = false, manual = false) => {
     setSheetLink(link);
     setMealChoice(choose);
     searchRequest.current += 1;
@@ -299,14 +284,12 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     resetManualFields();
     setModalVisible(true);
     // One parallel fetch fills Recent, Frequent and the repeat-meal card.
-    if (await loadBrowseFoods()) opened.wants = true;
-    keyboardIfWanted();
+    await loadBrowseFoods();
   }, [loadBrowseFoods]);
 
   // Debounced food search via REST API
   const handleSearch = (query: string) => {
     const request = ++searchRequest.current;
-    sheet.current.touched = true;
     setSearchQuery(query);
     // Foods already in the client's log show the moment they type; catalog
     // results are appended when the search returns.
@@ -378,19 +361,18 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     setAddedFoodName(null);
     setSelectedFood(food);
     // Pre-fill from NL parse when present, falling back to sensible defaults.
+    // If the parsed unit is one the picker no longer offers for this food
+    // (e.g. parsed 'cup' but the food has no density), fall through to
+    // 'serving' so the picker stays in a valid state.
     const allowedUnits = unitOptionsFor(food);
     // A portion typed into the search wins; otherwise a food from the
     // client's log starts at the portion logged last time.
-    // FOOD-PAGES-WEEK-ONE-M (parts 4 and 8): a typed unit this food does not offer ("2 slices") is counted in its own
-    // servings; with no unit typed, the server's count of its portions ("2 eggs") comes before the last portion.
     const typedQty = parsedQuantity && parsedQuantity > 0 ? parsedQuantity : null;
     const typedUnit = parsedUnit && allowedUnits.includes(parsedUnit) ? parsedUnit : null;
-    const servings = typedQty != null && parsedUnit
-      ? (typedUnit ? undefined : typedServings(typedQty, parsedUnit, food.serving_size)) : food.typed_servings;
-    const useLast = servings == null && typedQty == null && typedUnit == null && !!food.last_quantity && !!food.last_unit
+    const useLast = typedQty == null && typedUnit == null && !!food.last_quantity && !!food.last_unit
       && allowedUnits.includes(food.last_unit);
-    const unit = servings != null ? 'serving' : useLast ? (food.last_unit as string) : typedUnit ?? 'serving';
-    const qty = servings != null ? String(servings) : useLast ? String(food.last_quantity) : typedQty != null ? String(typedQty) : '1';
+    const unit = useLast ? (food.last_unit as string) : typedUnit ?? 'serving';
+    const qty = useLast ? String(food.last_quantity) : typedQty != null ? String(typedQty) : '1';
     setQuantityInput(qty);
     setSelectedUnit(unit);
     setQuantityModalVisible(true);
@@ -423,12 +405,6 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     const tap = addSheetAfterLog.current;
     const failed = (title: string, message: string) => (tap === 'classic' ? Alert.alert(title, message)
       : setSaveFailure({ title, message, retry: tap === 'keep' ? 'addAnother' : 'confirm' }));
-    // FOOD-PAGES-WEEK-ONE-M (part 3): after "Add another food" the next food starts on Recent with an empty box.
-    const startAfresh = () => {
-      if (tap !== 'keep') return;
-      setRecentTab('recent');
-      clearSearch();
-    };
     setSaveFailure(null);
     setFoodSaving(true);
 
@@ -438,7 +414,6 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         void notifyPendingFoodLogs();
         setQuantityModalVisible(false);
         setSelectedFood(null);
-        startAfresh();
         if (addSheetAfterLog.current !== 'keep') setModalVisible(false);
         Alert.alert(
           'Saved offline',
@@ -462,7 +437,6 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       track(AnalyticsEvents.MEAL_LOGGED, { meal_type: activeMealType, source: 'search' });
       setQuantityModalVisible(false);
       setSelectedFood(null);
-      startAfresh();
       setAddedFoodName(selectedFood.name);
       setSavedMessage(`${selectedFood.name} added to ${MEAL_SECTIONS.find((s) => s.type === activeMealType)?.label}.`);
       onSaved?.();
@@ -934,8 +908,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           onDateChange={handleDateChange}
           onLogPlanned={(slot) => void logPlanned(slot)}
           onRepeat={(slot) => void repeatMealTo(slot.usual?.meal ?? null, slot.mealType, { fillsUsualMeal: true })}
-          // `manual` false, not left out, is the first day's "Search foods..." (FoodDayView.tsx:374).
-          onSomethingElse={(meal, link, manual) => void openAddFood(meal, link, !link, manual, manual === false)}
+          onSomethingElse={(meal, link, manual) => void openAddFood(meal, link, !link, manual)}
           onEditFood={handleEditFood}
           // R7: the Food tab has no stack; the plan meal page opens in the You stack over its home (HomeTiles.tsx:128).
           onOpenPlanMeal={navigation ? (slotId) => navigation.navigate('MoreTab', { screen: 'PlanMeal', params: planMealParams(selectedDate, slotId), initial: false }) : undefined}
@@ -1051,16 +1024,12 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         didYouMean={didYouMean}
         correctedQuery={correctedQuery}
         recentTab={recentTab}
-        onRecentTabChange={(tab) => { sheet.current.touched = true; setSavedFailure(null); setRecentTab(tab); }}
+        onRecentTabChange={(tab) => { setSavedFailure(null); setRecentTab(tab); }}
         // R3: a plan meal's or a usual meal's Something else (a link) has no Saved meals tab.
         saved={sheetLink ? undefined : savedPart}
         recentFoods={recentFoods}
         frequentFoods={frequentFoods}
         browseUnavailable={browseUnavailable}
-        browseLoading={browseLoading}
-        searchBox={searchBox}
-        onShow={() => { sheet.current.stands = true; keyboardIfWanted(); }}
-        onTouched={() => { sheet.current.touched = true; }}
         onSelectFood={handleSelectFood}
         repeatMeal={repeatMeal}
         repeatMealTitle={repeatMealTitle}
@@ -1079,7 +1048,6 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         saving={foodSaving}
         portionPicker={quantityModalVisible ? (
           <QuantityPickerContent
-            inSheet
             mealLabel={planSheet?.label ?? MEAL_SECTIONS.find((s) => s.type === activeMealType)?.label}
             selectedFood={selectedFood}
             quantityInput={quantityInput}
@@ -1152,7 +1120,6 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
                   value={editQty}
                   onChangeText={setEditQty}
                   keyboardType="decimal-pad"
-                  selectTextOnFocus
                   maxFontSizeMultiplier={1.3}
                   style={[portion.quantityInput, { width: Math.ceil(digitsWidth * amountFit) }, amountFit < 1 && { fontSize: Math.floor(48 * amountFit) }]}
                 />

@@ -19,8 +19,6 @@ export interface RawFoodItem {
   serving_size_grams?: number;
   // FOOD-SEARCH-M-R: the server's label-serving mark (FOOD-SEARCH-FIX-BE's CONTRACT).
   label_serving?: boolean;
-  // FOOD-PAGES-WEEK-ONE-M: how many of this food's own portions the typed words ask for (FOOD-COUNT-BE).
-  typed_servings?: number;
   brand_or_restaurant?: string | null;
   brand?: string | null;
   image_url?: string | null;
@@ -90,11 +88,6 @@ function withSource(item: RawFoodItem): Pick<SearchResult, 'from_open_food_facts
   return theirs ? { from_open_food_facts: true } : {};
 }
 
-// FOOD-PAGES-WEEK-ONE-M: only a count that can be logged; anything else is left out.
-function withTypedServings({ typed_servings: count }: RawFoodItem): Pick<SearchResult, 'typed_servings'> {
-  return typeof count === 'number' && Number.isFinite(count) && count > 0 ? { typed_servings: count } : {};
-}
-
 export const mapFoodItem = (item: RawFoodItem): SearchResult => {
   const basis = inferNutrientBasis(item);
   // B4: do NOT silently default to 0 — leave NaN so calcMacros + the saving
@@ -125,7 +118,6 @@ export const mapFoodItem = (item: RawFoodItem): SearchResult => {
     food_category: item.food_category ?? item.category,
     ...withGroup(item),
     ...withSource(item),
-    ...withTypedServings(item),
   };
 };
 

@@ -52,11 +52,6 @@ interface Props {
    * Passed only by the Food tab behind featureFlags.foodPlanChecklist; absent, the sheet draws as before.
    */
   saveFailure?: { title: string; message: string; retry: 'confirm' | 'addAnother' } | null;
-  /**
-   * FOOD-PAGES-WEEK-ONE-M: drawn inside the Add food sheet, whose own keyboard view starts at the top of the phone. The one
-   * in here would count from the top of the sheet and end under the number pad, so it is a plain view there.
-   */
-  inSheet?: boolean;
 }
 
 export default function QuantityPickerModal({ visible, ...props }: Props) {
@@ -95,7 +90,6 @@ export function QuantityPickerContent({
   dayLeft,
   onAddAnother,
   saveFailure,
-  inSheet = false,
 }: Omit<Props, 'visible'>) {
   const quantity = parseQuantityInput(quantityInput);
   const { semanticColors: sc } = useTheme();
@@ -135,7 +129,6 @@ export function QuantityPickerContent({
   return (
     <KeyboardAvoidingView
       style={styles.quantityModalContainer}
-      enabled={!inSheet}
     >
       <ScrollView
         contentContainerStyle={styles.quantityModalContent}
@@ -178,7 +171,6 @@ export function QuantityPickerContent({
             value={quantityInput}
             onChangeText={onQuantityChange}
             keyboardType="decimal-pad"
-            selectTextOnFocus
             placeholder="1"
             placeholderTextColor={sc.textMuted}
             maxFontSizeMultiplier={1.3}
