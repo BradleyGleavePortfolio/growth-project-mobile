@@ -15,7 +15,7 @@ import { useCoachItalic, wsc } from '../../client/workouts/workoutStyleC';
 import { blocksIn, canAdd, takenOut, wasOf, type DraftRow, type PlanDraft } from './planDraft';
 import type { PlanDay, PlanWeek } from './planTypes';
 import { dayLine, letterAt, weekdayName, workoutName, workoutsOn } from './planWeek';
-import { sentWords } from './planSend';
+import { leftOutWords, sentWords } from './planSend';
 import { getsOnDay } from './planWords';
 
 /** At the top of the day: there is something to send; it was sent; or the line of a request that did not save. */
@@ -42,6 +42,8 @@ export function PlanDayBody({ week, day, draft, first, names, onOpen, card, onMe
   const sc = useTheme().semanticColors;
   const on = workoutsOn(week, day);
   const quiet = { color: sc.textMuted };
+  // Refused because the client left the day out: the card of the day says just that.
+  const twice = draft?.day.state === 'left_out' && !!card && typeof card === 'object' && card.line === leftOutWords(first);
   const title = draft ? workoutName(draft.day) : on.length ? `${weekdayName(day)} has ${on.length} workouts.` : 'Rest day';
   return (
     <View>
@@ -66,7 +68,7 @@ export function PlanDayBody({ week, day, draft, first, names, onOpen, card, onMe
               </Pressable>
             ))}
           </View>
-          <SendCard card={card} first={first} onMessage={onMessage} />
+          <SendCard card={twice ? null : card} first={first} onMessage={onMessage} />
           <StateCard day={draft.day} first={first} />
           <Exercises draft={draft} first={first} names={names} taps={taps} />
         </>
@@ -129,7 +131,7 @@ function StateCard({ day, first }: { day: PlanDay; first: string | null }) {
           <Text style={text}>{`${Who}'s latest workouts are under Recent workouts.`}</Text>
           {day.kept_earlier ? <Text style={[text, s.kept, { borderTopColor: sc.border }]}>{`${Who} trained the version from before your change.`}</Text> : null}
         </>
-      ) : <Text style={text}>{day.state === 'left_out' ? `${Who} left this day out.` : 'This workout cannot be changed here.'}</Text>}
+      ) : <Text style={text}>{day.state === 'left_out' ? leftOutWords(first) : 'This workout cannot be changed here.'}</Text>}
     </View>
   );
 }
