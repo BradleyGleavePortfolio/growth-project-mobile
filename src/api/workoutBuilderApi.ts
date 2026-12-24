@@ -99,6 +99,7 @@ export interface WorkoutPlan {
   created_at: string;
   updated_at: string;
   archived_at: string | null;
+  program_id?: string | null; // null for a saved workout; else it is a day of that program
   exercises: WorkoutPlanExercise[];
 }
 
