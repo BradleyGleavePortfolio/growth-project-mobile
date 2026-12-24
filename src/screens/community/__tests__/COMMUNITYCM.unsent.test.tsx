@@ -821,7 +821,14 @@ describe('COMMUNITY-C-3-M: Messages when /community/me is read again and fails',
     expect(list(view)).toEqual(ALL);
   });
 
-  it('E25 one read of /community/me with the tries of the app: refused, then no signal: the conversations go', async () => {
+  it('E25 the list refused by an answer that closes nothing (404 alone), then no signal: the conversations stay, as before', async () => {
+    const view = await open('CommunityDmList');
+    const seen = [];
+    for (const read of [() => { throw httpError(404); }, down]) { reads[DMS] = read; await again('dms'); seen.push(list(view)); }
+    expect(seen).toEqual([ALL, ALL]);
+  });
+
+  it('E26 one read of /community/me with the tries of the app: refused, then no signal: the conversations go', async () => {
     const view = await open('CommunityDmList');
     client.setDefaultOptions({ queries: { retry: 2, retryDelay: 1 } });
     let tries = 0;
@@ -833,7 +840,7 @@ describe('COMMUNITY-C-3-M: Messages when /community/me is read again and fails',
     expect([tries, list(view)]).toEqual([3, SHUT]);
   });
 
-  it.each(FORMS)('E26 %s, refused, and the person signs in anew: the conversations are there with the first good answer', async (route) => {
+  it.each(FORMS)('E27 %s, refused, and the person signs in anew: the conversations are there with the first good answer', async (route) => {
     const view = await open(route);
     const me = reads['/community/me'];
     reads['/community/me'] = () => { throw httpError(401); };

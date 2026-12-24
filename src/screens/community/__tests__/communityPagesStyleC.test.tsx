@@ -586,7 +586,7 @@ describe('COMMUNITY-C-3-M: one event', () => {
     expect(partsOf(card).map((n) => n.props.testID).filter(Boolean)).toEqual(['community-event-rsvp-going-state', SENTENCE, 'community-event-rsvp-maybe', 'community-event-rsvp-declined']);
   });
 
-  it('E9 an event that the server took back: Try again is off while it is read again', async () => {
+  it('E9 an event that the server took back: while it is read again the shared wait stands there, and there is no Try again to tap twice', async () => {
     const view = await open();
     reads[ONE] = () => { throw failed(404); };
     await act(async () => { await client.refetchQueries({ queryKey: ['communityEvents'] }); });
@@ -596,7 +596,7 @@ describe('COMMUNITY-C-3-M: one event', () => {
     reads[ONE] = never;
     await fireEvent.press(view.getByTestId(retry));
     await settle();
-    expect(view.queryByTestId(retry)?.props.accessibilityState).toMatchObject({ disabled: true });
+    expect([view.queryByTestId('community-event-detail-loading'), view.queryByTestId(retry)].map(Boolean)).toEqual([true, false]);
   });
 
   // Fix round 2: what the server took away stays away without a signal, and is back with its first good answer.
