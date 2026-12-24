@@ -102,7 +102,8 @@ const shown = (view: View_) => {
   return { mood: chosen(MOOD_LABELS), energy: chosen(ENERGY_LABELS), hours: hours.props.children, spoken: hours.props.accessibilityLabel, line: view.getByPlaceholderText(LINE).props.value };
 };
 const NOTHING = { mood: '', energy: '', hours: '\u2014', spoken: 'No hours yet', line: '' };
-const wait = () => act(async () => { await client.invalidateQueries({ queryKey: ['check-ins'] }); });
+/** The page reads today's row again, as at each return to the app, and is drawn with it. */
+const wait = () => act(async () => { await client.invalidateQueries({ queryKey: ['check-ins'] }); await new Promise((r) => setTimeout(r, 5)); });
 
 it('nothing is chosen until the client chooses it', async () => {
   expect(shown(await open())).toEqual(NOTHING);
@@ -186,6 +187,8 @@ describe('Save with nothing chosen and no line', () => {
     await save(view);
     await first(view);
     expect(asks(view)).toBe(false);
+    await write(view, ''); // and it does not come back by itself
+    expect(asks(view)).toBe(false);
   });
 
   it('a line of spaces is no line', async () => {
@@ -251,11 +254,19 @@ describe('Update on a check-in saved today', () => {
     expect(posted).toEqual([{ date: WED, energy: 5, sleep_hours: 6.5, notes: 'Slept well' }]);
   });
 
-  it('an emptied line is taken away, also when it was all there was; a second tap on an answer does nothing', async () => {
-    rows[WED] = stored(WED, { mood: 4, notes: 'Please forget this' });
+  it('a second tap on an answer does nothing: neither takes it back nor makes it a change of its own', async () => {
+    rows[WED] = stored(WED, { mood: 4 });
     const view = await open();
     await tap(view, 'Good');
     expect(shown(view).mood).toBe('Good');
+    keep({ date: WED, mood: 1 }); // from another phone
+    await wait();
+    expect(shown(view).mood).toBe('Awful');
+  });
+
+  it('an emptied line is taken away, also when it was all there was', async () => {
+    rows[WED] = stored(WED, { mood: 4, notes: 'Please forget this' });
+    const view = await open();
     await write(view, '');
     await saved(view);
     expect(posted).toEqual([{ date: WED, mood: 4, notes: null }]);
@@ -302,6 +313,9 @@ describe('what is not saved yet stays', () => {
     await saved(view);
     expect(posted).toEqual([{ date: WED, notes: 'From this phone' }]);
     expect(shown(view)).toEqual({ ...NOTHING, mood: 'Great', hours: '8\u00A0h', spoken: '8 hours', line: 'From this phone' });
+    keep({ date: WED, mood: 1 }); // and once more after this one's save
+    await wait();
+    expect(shown(view).mood).toBe('Awful');
   });
 
   it('when it is changed while the save is on its way', async () => {
@@ -337,6 +351,7 @@ describe('what is not saved yet stays', () => {
   });
 
   it('and what was saved stands on the save\u2019s own answer when the next read fails', async () => {
+    rows[WED] = stored(WED, { mood: 2 });
     const view = await open();
     await tap(view, 'Good');
     mockList.mockRejectedValue(new Error('No connection'));
@@ -367,6 +382,9 @@ describe('the day changes while the page is open', () => {
     await save(view);
     expect(view.getByText(ASK)).toBeTruthy();
     expect(posted).toEqual([]);
+    await on(view, '2026-10-20'); // a day on which nobody tapped Save
+    expect(shown(view)).toEqual(NOTHING);
+    expect(view.queryByText(ASK)).toBeNull();
     await on(view, WED); // and back: the day as it was saved
     expect(shown(view)).toMatchObject({ mood: 'Great', energy: 'High', line: 'A good day' });
   });
@@ -399,11 +417,14 @@ describe('the day changes while the page is open', () => {
 });
 
 it('two taps on Save are one check-in', async () => {
-  mockSave.mockImplementation((body: Sent) => new Promise((done) => { posted.push(body); setTimeout(() => done(keep(body)), 50); }));
+  let answer!: () => void;
+  mockSave.mockImplementation((body: Sent) => new Promise((done) => { posted.push(body); answer = () => done(keep(body)); }));
   const view = await open();
   await write(view, 'Once');
   await save(view);
+  await act(async () => { await new Promise((r) => setTimeout(r, 10)); }); // a finger is ten times slower
   await save(view);
+  await act(async () => answer());
   await waitFor(() => expect(button(view)).toBe('Update check-in'));
   expect(posted).toEqual([{ date: WED, notes: 'Once' }]);
 });

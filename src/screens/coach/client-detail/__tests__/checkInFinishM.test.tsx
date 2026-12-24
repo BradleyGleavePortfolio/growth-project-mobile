@@ -99,14 +99,14 @@ describe.each(PLACES)('CHECKIN-FINISH-M, a long note: %s', (place, open) => {
 
   it('has an arrow that points down while it is closed and up while it is open; a short note has none', async () => {
     const view = await open(LONG);
-    const drawn = () => arrow(lay(view)).map((p) => p.part.props.testID);
+    const drawn = (of = view) => arrow(lay(of)).map((p) => p.part.props.testID);
     expect(drawn()).toEqual(['icon-chevron-down']);
     await fireEvent.press(view.getByText(LONG));
     expect(drawn()).toEqual(['icon-chevron-up']);
     await fireEvent.press(view.getByLabelText('Show less'));
     expect(drawn()).toEqual(['icon-chevron-down']);
     const short = await open(SHORT);
-    expect(arrow(lay(short))).toEqual([]);
+    expect(drawn(short)).toEqual([]);
     expect(short.queryByLabelText('Show less')).toBeNull();
   });
 
