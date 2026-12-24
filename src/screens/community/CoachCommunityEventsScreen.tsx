@@ -97,8 +97,12 @@ function stateLabel(state: CommunityEventState | string): string {
   return stateMeta(state).label;
 }
 
-/** The immediate next lifecycle state, or null when already terminal. */
+/**
+ * The immediate next lifecycle state, or null when already terminal. None from live: its next step is a replay, which
+ * the server takes with a link only, and "Attach replay" is that step.
+ */
 function nextState(state: CommunityEventState): CommunityEventState | null {
+  if (state === 'live') return null;
   const i = STATE_ORDER.indexOf(state);
   if (i < 0 || i >= STATE_ORDER.length - 1) return null;
   return STATE_ORDER[i + 1];
@@ -269,8 +273,7 @@ export default function CoachCommunityEventsScreen(): React.ReactElement {
             No events yet
           </Text>
           <Text style={[styles.emptyBody, { color: semanticColors.textMuted }]}>
-            Schedule a live session or workshop. Your members will see it and can
-            RSVP — and you can add an external link when it goes live.
+            Schedule a live session or workshop and keep its link in one place.
           </Text>
           <HapticPressable
             intent="medium"
@@ -819,7 +822,8 @@ function ManageEventModal({
                 </Text>
               </HapticPressable>
 
-              <HapticPressable
+              {/* The server closes an event with a replay only. */}
+              {event.state === 'replay' ? <HapticPressable
                 intent="light"
                 onPress={() => askReflect(null)}
                 disabled={busy}
@@ -835,7 +839,7 @@ function ManageEventModal({
                 >
                   Reflect (close)
                 </Text>
-              </HapticPressable>
+              </HapticPressable> : null}
             </>
           ) : (
             <Text style={[styles.manageDone, { color: semanticColors.textMuted }]}>
