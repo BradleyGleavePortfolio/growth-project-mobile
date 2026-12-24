@@ -1,0 +1,4 @@
+src/services/__tests__/LSAO1.gate.test.tsx
+src/services/__tests__/m00base.lsgate.test.tsx
+src/services/__tests__/m08clearskipped.lsgate.test.tsx
+src/services/__tests__/c1removalbounded.lsgate.test.tsx
