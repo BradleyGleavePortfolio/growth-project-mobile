@@ -1,9 +1,11 @@
 /**
  * COACH-REMOVES-ANY-M: "On Maya's plan now" in the client's file, Workouts. The real tab over the real calls, with the
- * server's answers of growth-project-backend#1382 (the list) and #1367 (the removal) at the edge of the app.
+ * server's answers of growth-project-backend#1382 (the list) and #1367 (the removal) at the edge of the app. In a time zone
+ * west of UTC, where a plain date read as a moment is the day before.
+ * @jest-environment ./src/__tests__/helpers/lsWorkoutPacific187.cjs
  */
 import React from 'react';
-import { AccessibilityInfo, Alert, Platform, ScrollView, View } from 'react-native';
+import { AccessibilityInfo, Alert, ScrollView, View } from 'react-native';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { WorkoutsTab } from '../screens/coach/client-detail/WorkoutsTab';
@@ -330,15 +332,12 @@ it.each([[300, null], [-400, 122], [60, 122], [640, 594]])('the line stands at %
 });
 
 it('an iPhone reads the failure and the line out; a client without a name is named in words', async () => {
-  const os = Platform.OS;
-  Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'ios' });
-  const heard = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+  const heard = jest.mocked(AccessibilityInfo.announceForAccessibility).mockClear();
   const v = await open(plan([], [single(1)]), { name: '' });
   expect(words(v)[0]).toBe("On this client's plan now");
   mockPost.mockRejectedValueOnce(lost()).mockResolvedValue({ data: { removed: 0, kept: 1 } });
   await remove(v);
   await tap(v, 'Try again');
-  Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
   expect(heard.mock.calls.map(([t]) => t)).toEqual([expect.stringMatching(/^No answer/), 'This client has already finished this one, so it stays.']);
 });
 
