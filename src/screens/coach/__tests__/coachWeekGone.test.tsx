@@ -148,6 +148,22 @@ describe('cancelled by the coach on this page', () => {
   });
 });
 
+it.each([['has gone', () => { held = [omar, ruth, gus]; }, `Maya, Form review, ${GONE}`], ['was recorded as done elsewhere', () => { held = [{ ...maya, status: 'completed' }, omar, ruth, gus]; }, '10:00 AM, Maya, Form review, Done']])(
+  'Cancel session in the open box of a session that %s: its refusal stands in the box, and not under the row once that is closed', async (_what, change, label) => {
+    jest.spyOn(Alert, 'alert').mockImplementation((_title, _words, buttons) => buttons?.find((b) => b.text === 'Cancel session')?.onPress?.());
+    (schedulingApi.cancelSession as jest.Mock).mockRejectedValue(Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }));
+    const why = /^The connection dropped before the app could cancel the session/;
+    const r = await opened();
+    await fireEvent.press(r.getByTestId('calendar-row-maya'));
+    change();
+    await wait(61_000);
+    await fireEvent.press(r.getByTestId('coach-cancel-session-maya'));
+    await waitFor(() => expect(within(r.getByTestId('calendar-open')).queryAllByText(why)).toHaveLength(1));
+    expect(r.getByTestId('calendar-row-maya').props.accessibilityLabel).toBe(label);
+    await fireEvent.press(r.getByTestId('calendar-row-maya'));
+    expect(r.queryAllByText(why)).toHaveLength(0);
+  });
+
 describe('the clock of the page, with a row left open', () => {
   const row = (r: Rendered) => r.queryByTestId('calendar-row-maya')?.props.accessibilityLabel ?? null;
   const markable = (r: Rendered) => !!r.queryByTestId('coach-complete-maya');
