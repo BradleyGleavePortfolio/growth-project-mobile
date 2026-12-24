@@ -98,6 +98,7 @@ async function open(qc = newClient()) {
 }
 type Road = Awaited<ReturnType<typeof open>>;
 const RULES = ['Minimum notice: 12 hours. Edit', 'Book up to: 60 days ahead. Edit', 'Break after each session: 15 min. Edit', 'Break before: None. Edit', 'Most sessions in a day: 8. Edit'];
+const SIXTH = 'Clients can move or cancel: 24 hours before. Edit';
 const CARD = 'Clients can\u2019t book you yet.';
 const NAMES = RULES.map((rule) => rule.replace(/:.*(\. Edit)$/, '$1'));
 
@@ -347,15 +348,17 @@ describe('to an editor and back', () => {
   it.each([
     [0, 'min_notice_minutes', 'Minimum notice', false], [1, 'booking_window_days', 'Book up to (days ahead)', false], [2, 'buffer_after_minutes', 'Break after each session (minutes)', false],
     [3, 'buffer_before_minutes', 'Break before (minutes)', false], [4, 'daily_max_sessions', 'Most sessions in a day', false], [2, 'buffer_after_minutes', 'Break after each session (minutes)', true],
+    [5, 'cancel_notice_hours', 'Clients can move or cancel (hours before)', false],
   ] as const)('rule %i opens Booking options at %s (%s), once, and no field is in use; one jump and no slide with Reduce Motion: %s', async (index, rule, name, reduced) => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduced);
     // The phone answers where a part stands: here each rule 200 under the one before, on a page of 1600.
     const said = (part: unknown): string[] => (typeof part === 'string' ? [part] : Array.isArray(part) ? part.flatMap(said) : React.isValidElement<{ children?: unknown }>(part) ? said(part.props.children) : []);
-    const NAME = ['Minimum notice', 'Book up to (days ahead)', 'Break after each session (minutes)', 'Break before (minutes)', 'Most sessions in a day'];
+    const NAME = ['Minimum notice', 'Book up to (days ahead)', 'Break after each session (minutes)', 'Break before (minutes)', 'Most sessions in a day', 'Clients can move or cancel (hours before)'];
     jest.spyOn(View.prototype, 'measureLayout').mockImplementation(function measured(this: View, _page, tell) { tell(24, 200 + 200 * NAME.indexOf(said(this.props.children)[0]), 342, 190); });
     const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear();
+    read('options').mockResolvedValue({ ...OPTIONS, cancel_notice_hours: 24 });
     const road = await open();
-    await road.press(RULES[index]);
+    await road.press([...RULES, SIXTH][index]);
     expect(road.at()).toMatchObject({ name: 'CoachBookingOptions', params: { rule } });
     const options = road.view.getByTestId('coach-booking-options');
     const laidOut = async (height: number) => {
@@ -402,6 +405,73 @@ describe('to an editor and back', () => {
     await act(async () => old(OPTIONS)); // the read was answered after the save, from before it
     await settle();
     expect([road.rules()![2], sent().options]).toEqual(['Break after each session: 20 min. Edit', 2]);
+  });
+
+  describe('a second rule is saved while the save of the first is still on its way', () => {
+    let server: BookingOptionsView; // what the server holds
+    let waiting: ((ok?: boolean) => void)[]; // the answers still to come, the oldest first
+    beforeEach(() => {
+      [server, waiting] = [{ ...OPTIONS, cancel_notice_hours: 24 }, []];
+      read('options').mockResolvedValue(server);
+      api.updateMyBookingOptions.mockImplementation((input) => new Promise((done, fail) => {
+        const after = { ...server, ...input };
+        waiting.push((ok = true) => { if (ok) done(after); else fail(broken); });
+        server = after;
+      }));
+    });
+    /** From here on a read of the options is slower than every save. */
+    const openSlow = async () => { const road = await open(); read('options').mockImplementation(never); return road; };
+    const save = async (road: Road, row: string, field: string, typed: string) => {
+      await road.press(row);
+      await fireEvent.changeText(road.view.getByTestId(`booking-options-${field}`), typed);
+      await fireEvent.press(road.view.getByTestId('booking-options-save'));
+      await settle();
+    };
+    const answerNext = async (ok?: boolean) => { await act(async () => waiting.shift()!(ok)); await settle(); };
+    const BREAK_20 = 'Break after each session: 20 min. Edit';
+
+    it('another rule: the first is not put back to the number the second page was filled with', async () => {
+      const road = await openSlow();
+      await save(road, RULES[2], 'buffer-after', '20');
+      await road.back();
+      await save(road, SIXTH, 'cancel-notice', '48');
+      while (waiting.length) await answerNext();
+      expect([server.buffer_after_minutes, server.cancel_notice_hours]).toEqual([20, 48]);
+      expect(road.view.getByTestId('booking-options-buffer-after').props.value).toBe('20');
+      await road.back();
+      expect([road.rules()![2], road.rules()![5]]).toEqual([BREAK_20, 'Clients can move or cancel: 48 hours before. Edit']);
+    });
+
+    it('the same rule: it waits for the first, says so on its button, and the row ends at the number the server holds', async () => {
+      const road = await openSlow();
+      await save(road, SIXTH, 'cancel-notice', '12');
+      await road.back();
+      await save(road, SIXTH, 'cancel-notice', '48');
+      const button = () => road.view.getByTestId('booking-options-save');
+      expect([!!within(button() as never).queryByText('Saving'), button().props.accessibilityState?.disabled]).toEqual([true, true]);
+      // The network may bring the newer answer first.
+      while (waiting.length) { await act(async () => waiting.pop()!()); await settle(); }
+      expect(within(button() as never).getByText('Save booking options')).toBeTruthy();
+      expect(server.cancel_notice_hours).toBe(48);
+      await road.back();
+      expect(road.rules()![5]).toBe('Clients can move or cancel: 48 hours before. Edit');
+      expect(api.updateMyBookingOptions.mock.calls).toEqual([[{ cancel_notice_hours: 12 }], [{ cancel_notice_hours: 48 }]]);
+    });
+
+    it('the first fails, and the coach has already left the second page: the second is saved all the same', async () => {
+      const before = server;
+      const road = await openSlow();
+      await save(road, RULES[2], 'buffer-after', '20');
+      await road.back();
+      await save(road, SIXTH, 'cancel-notice', '48');
+      await road.back();
+      server = before; // the first never reached the server
+      await answerNext(false);
+      expect(waiting).toHaveLength(1);
+      await answerNext();
+      expect([road.rules()![2], road.rules()![5]]).toEqual([RULES[2], 'Clients can move or cancel: 48 hours before. Edit']);
+      expect(server).toEqual({ ...before, cancel_notice_hours: 48 });
+    });
   });
 
   it('Add time off for this Friday, a full day, Back: Friday stands as an outline, its line under the chart, and the note under both', async () => {

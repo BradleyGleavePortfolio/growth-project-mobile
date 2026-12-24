@@ -60,8 +60,8 @@ describe('time off this week', () => {
   const cut = (list: AvailabilityOverride[], today = WED) => cutThisWeek(week, list, today);
   it.each([
     ['a full day', [off('2026-12-24')], 'Off this week: Thu', 'Thursday: 9 AM to 12 PM and 1 PM to 5 PM. Off this week all day.'],
-    ['a part of a day', [off('2026-12-24', 13, 17)], 'Off this week: Thu 1 PM to 5 PM', 'Thursday: 9 AM to 12 PM and 1 PM to 5 PM. Off this week 1 PM to 5 PM.'],
-    ['over the break and the end: only what it takes', [off('2026-12-24', 11, 14), off('2026-12-24', 16, 20)], 'Off this week: Thu 11 AM to 12 PM, 1 PM to 2 PM and 4 PM to 5 PM',
+    ['a part of a day', [off('2026-12-24', 13, 17)], 'Off this week: Thu 1\u00a0PM to 5\u00a0PM', 'Thursday: 9 AM to 12 PM and 1 PM to 5 PM. Off this week 1 PM to 5 PM.'],
+    ['over the break and the end: only what it takes', [off('2026-12-24', 11, 14), off('2026-12-24', 16, 20)], 'Off this week: Thu 11\u00a0AM to 12\u00a0PM, 1\u00a0PM to 2\u00a0PM and 4\u00a0PM to 5\u00a0PM',
       'Thursday: 9 AM to 12 PM and 1 PM to 5 PM. Off this week 11 AM to 12 PM, 1 PM to 2 PM and 4 PM to 5 PM.'],
     ['parts that together take all', [off('2026-12-24', 8, 12), off('2026-12-24', 12, 18)], 'Off this week: Thu', 'Thursday: 9 AM to 12 PM and 1 PM to 5 PM. Off this week all day.'],
     ['nothing: outside the hours, an added day, before today, next month', [off('2026-12-24', 12, 13), off('2026-12-24', 9, 12, 'extra'), off('2026-12-22'), off('2026-12-26'), off('2027-01-21')], null, 'Thursday: 9 AM to 12 PM and 1 PM to 5 PM.'],
@@ -69,7 +69,7 @@ describe('time off this week', () => {
     expect(offLine(week, cut(list))).toBe(line);
     expect(spokenDay(3, week[3], cut(list)[3])).toBe(spoken);
   });
-  it('names each day once, Monday first, today too', () => expect(offLine(week, cut([off('2026-12-25', 13, 17), off(WED), off('2026-12-24')]))).toBe('Off this week: Wed \u00b7 Thu \u00b7 Fri 1 PM to 5 PM'));
+  it('names each day once, Monday first, today too', () => expect(offLine(week, cut([off('2026-12-25', 13, 17), off(WED), off('2026-12-24')]))).toBe('Off this week: Wed \u00b7 Thu \u00b7 Fri 1\u00a0PM to 5\u00a0PM'));
   it('a day without hours says so', () => expect([spokenDay(5, [], []), spokenDay(0, [span(9, 17)], [])]).toEqual(['Saturday: no hours.', 'Monday: 9 AM to 5 PM.']));
   it('ends on Sunday in the zone of the coach: at one moment it is Sunday in Los Angeles and Monday in Sydney', () => {
     const now = new Date('2026-12-27T14:00:00Z');
