@@ -286,7 +286,7 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
     };
     await render(<MoreScreen />);
     expect(food()).toEqual(["Fasting", "Grocery list"]);
-    expect(screen.queryByText(/recipe|prep/i)).toBeNull();
+    expect(screen.queryByText(/recipe|prep guide|meal prep/i)).toBeNull(); // the group is "Food and preparation"
     await screen.unmount();
     mockRecipesReady = true;
     await render(<MoreScreen />);
@@ -317,6 +317,7 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
   });
 
   it("does not assume a coach, assigned plan, targets or video", async () => {
+    mockRecipesReady = true; // the Prep guide's line too (STORE-ROWS-M: that row waits for recipes)
     await render(<MoreScreen />);
     for (const copy of ["View meal plans", "View daily calorie and nutrient targets",
       "Browse exercise instructions", "View timeline entries",
