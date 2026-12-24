@@ -63,13 +63,15 @@ import CoachCodesEntry from '../screens/coach/CoachCodesEntry';
 import CoachInvitesScreen from '../screens/coach/CoachInvitesScreen';
 import BulkInviteScreen from '../screens/coach/BulkInviteScreen';
 import ClientLookupScreen from '../screens/coach/lookup/ClientLookupScreen';
+import CoachSetupScreen from '../screens/coach/setup/CoachSetupScreen';
+import { featureFlags } from '../config/featureFlags';
 
 const SENTENCE = 'Finish Get paid setup to share your link.';
 const LINK = 'TGP-LNKK234';
 const CODE = 'TGP-FRNT234';
 type Answer = 'true' | 'false' | 'missing' | 'fails' | 'never';
-/** What the server says of this coach, and whether its code tools are on (off: the older Codes page). */
-const server: { says: Answer; tools: boolean; rows: boolean } = { says: 'false', tools: true, rows: true };
+/** What the server says of this coach, whether its code tools are on (off: the older Codes page), and whether the coach is a member of a team. */
+const server: { says: Answer; tools: boolean; rows: boolean; member: boolean } = { says: 'false', tools: true, rows: true, member: false };
 const field = () => (server.says === 'missing' ? {} : { share_needs_get_paid: server.says === 'true' });
 const codeView = (over: object = {}) => ({
   id: 'row-1', kind: 'invite_code', code: CODE, label: 'Front desk', status: 'active', issued_by_user_id: 'coach-1',
@@ -85,9 +87,14 @@ function serve(url: string): Promise<{ data: unknown }> {
   if (readiness && server.says === 'never') return new Promise(() => undefined);
   if (readiness && server.says === 'fails') return Promise.reject(noAnswer());
   switch (url) {
-    case '/coaches/me/invite-link': return Promise.resolve({ data: { code: LINK, url: `https://app.example.test/join/${LINK}`, ...field() } });
+    // A member's own link follows the member's own account, which Get paid never opens; the member's codes (no link among them) follow the head coach.
+    case '/coaches/me/invite-link': return Promise.resolve({ data: { code: LINK, url: `https://app.example.test/join/${LINK}`, ...field(), ...(server.member ? { share_needs_get_paid: true } : {}) } });
+    // The guard's 403 as the filter hands it on (growth-project-backend src/common/guards/no-active-sub-coach.guard.ts).
+    case '/coach/connect/status': return server.member
+      ? Promise.reject(Object.assign(new Error('403'), { response: { status: 403, data: { code: 'sub_coach_billing_blocked' } } }))
+      : Promise.resolve({ data: { state: 'details_needed' } });
     case '/coach/codes': return server.tools
-      ? Promise.resolve({ data: { codes: [linkView(), codeView()], tracking_note: 'Counts note.' } })
+      ? Promise.resolve({ data: { codes: server.member ? [codeView()] : [linkView(), codeView()], tracking_note: 'Counts note.' } })
       : Promise.reject(Object.assign(new Error('off'), { response: { status: 404, data: { code: 'coach_code_tools_disabled' } } }));
     case '/coach/codes/signups': return Promise.resolve({ data: { timezone: 'UTC', from: '', to: '', total: 0, today: 0, days: [], by_code: [] } });
     case '/coach/invite-codes': return Promise.resolve({ data: server.rows ? [inviteRow] : [] });
@@ -164,7 +171,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   person += 1;
   mockCoach = `coach-${person}`;
-  Object.assign(server, { says: 'false', tools: true, rows: true });
+  Object.assign(server, { says: 'false', tools: true, rows: true, member: false });
   mockGet.mockImplementation(serve);
   mockPost.mockImplementation(async (url) => ({ data: url.startsWith('/coach/codes') ? { code: codeView({ id: 'row-9', code: 'TGP-NEWW234' }), previous: null, replayed: false } : { id: 'n1', code: 'TGP-NEWW234', expires_at: null, max_uses: null, used_count: 0, revoked: false, results: [] } }));
   mockPrefs.getStringAsync.mockResolvedValue(null);
@@ -338,6 +345,8 @@ describe('2 the Clients page as the store build shows it', () => {
 });
 
 describe('3 and 4 the sign-up talk', () => {
+  // The last page names the page that opens next: Clients with the older tabs, held here; Home is in practiceCopy.test.ts.
+  beforeEach(() => { jest.replaceProperty(featureFlags, 'coachTabsV2', false); });
   it('stop: one Continue goes on, nothing is noted as shared, Finish later stays', async () => {
     server.says = 'true';
     const props = step();
@@ -385,6 +394,140 @@ describe('3 and 4 the sign-up talk', () => {
     const { view, link } = await ready('coach-fails');
     expect(link).toHaveTextContent('Your linkYour link is in Settings > Invite Codes.');
     expect(view.getByText('Next is your Clients page. Share your link there to bring in your first client.')).toBeTruthy();
+  });
+});
+
+describe('a member of a team (COACH-WORDS-M): Get paid is closed to a member', () => {
+  const WITH_A_CODE = 'Invite clients with a code instead.';
+  const HEAD_COACH = 'Your head coach needs to finish Get paid setup first.';
+  const lookup: Place = { name: 'Clients, the card "Add your next client"', page: ({ nav }) => <ClientLookupScreen navigation={nav as never} />, doors: ['lookup-share-code'], read: '/coaches/me/invite-link' };
+  const ofTheLink = [PLACES[0], PLACES[1], PLACES[4], PLACES[5], lookup].map((p): [string, Place] => [p.name, p]);
+  const STATUS = '/coach/connect/status';
+  beforeEach(() => { server.member = true; });
+
+  // says: whether the head coach still has to finish Get paid. The member's own link stays stopped either way.
+  describe.each([['not finished', 'true'], ['finished', 'false']] as const)('the head coach has %s Get paid', (_n, says) => {
+    it.each(ofTheLink)('%s: codes instead of the link, and the button opens Codes', async (_name, place) => {
+      const { view, nav } = await open(place, says);
+      expect(view.getAllByText(WITH_A_CODE)).toHaveLength(1);
+      expect(view.queryByText(SENTENCE)).toBeNull();
+      expect(view.queryByRole('button', { name: 'Get paid' })).toBeNull();
+      expect(doors(view, place)).toEqual(all(place, 'gone'));
+      await fireEvent.press(view.getByRole('button', { name: 'Codes' }));
+      expect(nav.dispatch).not.toHaveBeenCalled();
+      expect(nav.navigate.mock.calls).toEqual([['ClientsStack', { screen: 'InviteCodes', initial: false, pop: true }]]);
+      await pressEverything(view);
+      expect(left()).toEqual(NOTHING);
+    });
+  });
+
+  it('Codes, the head coach has not finished: who has to act, no button, nothing to share; then the codes share again', async () => {
+    const place = { ...PLACES[3], doors: [`coach-code-share-${CODE}`, `coach-code-qr-${CODE}`] };
+    const { view, leave, comeBack } = await open(place, 'true');
+    expect(view.getAllByText(HEAD_COACH)).toHaveLength(1);
+    expect(view.queryByText(SENTENCE)).toBeNull();
+    for (const name of ['Get paid', 'Codes']) expect(view.queryByRole('button', { name })).toBeNull();
+    expect(doors(view, place)).toEqual(all(place, 'gone'));
+    expect(view.getByTestId(`coach-code-revoke-${CODE}`)).toBeTruthy();
+    await leave();
+    server.says = 'false';
+    await comeBack();
+    expect(view.queryByText(HEAD_COACH)).toBeNull();
+    expect(doors(view, place)).toEqual(all(place, 'open'));
+  });
+
+  it('Codes, the head coach has finished: as today, and nothing is asked about Get paid', async () => {
+    const place = { ...PLACES[3], doors: [`coach-code-share-${CODE}`, `coach-code-qr-${CODE}`] };
+    const { view } = await open(place, 'false');
+    expect(doors(view, place)).toEqual(all(place, 'open'));
+    expect(view.queryByText(HEAD_COACH)).toBeNull();
+    expect(asked(STATUS)).toBe(0);
+  });
+
+  it('the empty Clients page has one way to Codes, not two', async () => {
+    server.rows = false;
+    const { view } = await open(PLACES[1], 'true');
+    expect(view.getByRole('button', { name: 'Codes' })).toBeTruthy();
+    expect(view.queryByRole('button', { name: 'Open invite codes' })).toBeNull();
+  });
+
+  it('the page after the sign-up talk sends a member to codes, not to Get paid', async () => {
+    await open(PLACES[2], 'true');
+    const { view } = await open({ ...PLACES[2], page: () => <K8PracticeReady {...step()} /> }, 'true');
+    expect(view.getByTestId('k8-link')).toHaveTextContent(`Your link${WITH_A_CODE}`);
+    expect(view.queryByText(/Get paid/)).toBeNull();
+  });
+
+  it('a coach alone: Get paid as before, asked only where the block is drawn; a question that fails changes nothing', async () => {
+    server.member = false;
+    for (const [, place] of ofTheLink) {
+      person += 1; mockCoach = `coach-${person}`; mockGet.mockClear();
+      const ready = await open(place, 'false');
+      expect(asked(STATUS)).toBe(0);
+      await ready.view.unmount();
+      for (const fails of [false, true]) {
+        mockGet.mockClear();
+        mockGet.mockImplementation((url) => (url === STATUS && fails ? Promise.reject(noAnswer()) : serve(url)));
+        const { view } = await open(place, 'true');
+        expect(asked(STATUS)).toBeGreaterThan(0);
+        expect(view.getAllByText(SENTENCE)).toHaveLength(1);
+        expect(view.getByRole('button', { name: 'Get paid' })).toBeTruthy();
+        expect(view.queryByRole('button', { name: 'Codes' })).toBeNull();
+        await view.unmount();
+      }
+    }
+  });
+
+  it('a member who has left the team reads Get paid again; two people on one phone never share the word', async () => {
+    const first = await open(PLACES[0], 'true');
+    expect(first.view.getByText(WITH_A_CODE)).toBeTruthy();
+    server.member = false;
+    await first.view.unmount();
+    const { view, again } = await open(PLACES[0], 'true');
+    expect(view.getByText(SENTENCE)).toBeTruthy();
+    server.member = true;
+    mockCoach = `member-${person}`;
+    await again();
+    expect(view.getByText(WITH_A_CODE)).toBeTruthy();
+  });
+});
+
+describe('the line over the block promises nothing that the block holds back (COACH-WORDS-M)', () => {
+  const setup: Place = { ...PLACES[0], name: 'Invite a client', page: ({ nav }) => <CoachSetupScreen route={{ params: { section: 'invite' } } as never} navigation={nav as never} /> };
+  const JOINED = 'Clients who join with a code are connected to you.';
+  const LINES: Array<[string, Place, string, string]> = [
+    ['Invite a client', setup, 'Send your link, or let them scan the QR code. When they join, they appear in your client list.', 'When clients join, they appear in your client list.'],
+    ['Codes', PLACES[3], 'Share a code, its link or its QR. Clients who join with it are connected to you.', JOINED],
+    ['the older Codes page', PLACES[6], "Share an invite code with a new client. When they sign up using your code, they'll be linked to you as their coach automatically.", JOINED],
+  ];
+  it.each(LINES)('%s: only the second sentence while the coach is stopped, today\'s line as soon as the coach is ready', async (_name, place, today, stopped) => {
+    const { view, leave, comeBack } = await open(place, 'true');
+    expect(view.getByText(stopped)).toBeTruthy();
+    expect(view.queryByText(today)).toBeNull();
+    await leave();
+    server.says = 'false';
+    await comeBack();
+    expect(view.getByText(today)).toBeTruthy();
+    expect(view.queryByText(stopped)).toBeNull();
+  });
+  it.each(LINES)('%s: the answer is not known, today\'s line', async (_name, place, today) => {
+    const { view } = await open(place, 'missing');
+    expect(view.getByText(today)).toBeTruthy();
+  });
+
+  it('Codes begins with the short line when the phone knows the stop from the page before, so the top does not shrink', async () => {
+    await (await open(PLACES[0], 'true')).view.unmount();
+    mockGet.mockImplementation((url) => (url === '/coach/codes' ? new Promise(() => undefined) : serve(url)));
+    const { view } = await open(PLACES[3], 'true');
+    expect(view.getByTestId('coach-codes-entry')).toBeTruthy();
+    expect(view.getByText(JOINED)).toBeTruthy();
+  });
+  it('but not for a member, whose codes follow the head coach', async () => {
+    server.member = true;
+    await (await open(PLACES[0], 'false')).view.unmount();
+    mockGet.mockImplementation((url) => (url === '/coach/codes' ? new Promise(() => undefined) : serve(url)));
+    const { view } = await open(PLACES[3], 'false');
+    expect(view.queryByText(JOINED)).toBeNull();
   });
 });
 
@@ -460,6 +603,19 @@ describe('5 the Codes page', () => {
     expect(view.queryByTestId('coach-code-qr-sheet')).toBeNull();
     await act(async () => { made('file:///qr.png'); });
     expect(left()).toEqual(NOTHING);
+  });
+
+  it('the window closes before the picture is made and the making breaks off: the next QR opens without a line about a failure', async () => {
+    const { view } = await open(place, 'false');
+    let broke: (e: Error) => void = () => undefined;
+    mockShot.mockImplementationOnce(() => new Promise((_done, no) => { broke = no; }));
+    await fireEvent.press(view.getByTestId(`coach-code-qr-${CODE}`));
+    await act(async () => { void fireEvent.press(view.getByTestId('coach-code-qr-share-image')); });
+    await fireEvent.press(view.getByText('Close'));
+    await act(async () => { broke(new Error('No view found with reactTag: 1')); });
+    await fireEvent.press(view.getByTestId(`coach-code-qr-${LINK}`));
+    expect(view.getByTestId('coach-code-qr-sheet')).toBeTruthy();
+    expect(view.queryByText('The QR image could not be shared. Share the link instead.')).toBeNull();
   });
 
   it('a coach who is ready still shares the picture', async () => {

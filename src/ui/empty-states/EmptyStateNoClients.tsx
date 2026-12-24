@@ -33,7 +33,7 @@ import { useCurrentUser } from '../../hooks/useCurrentUser';
 import RomanAvatar from '../../components/roman/RomanAvatar';
 import { TextLink } from '../buttons/PrimaryButton';
 import FinishGetPaid from '../../components/coach/setup/FinishGetPaid';
-import { useShareStop } from '../../lib/coachSetup/shareStop';
+import { useShareStop, useTeamMember } from '../../lib/coachSetup/shareStop';
 import { buildInviteUniversalLink } from '../../utils/deepLink';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -74,6 +74,7 @@ export function EmptyStateNoClients({ onGoToSettings, onInvite, pulls }: Props) 
   const navigation = useContext(NavigationContext);
   const { state: share } = useShareStop(navigation, pulls);
   const stopped = share === 'stop';
+  const member = useTeamMember(false); // the block asks; for a member it leads to Codes itself
   const cacheKey = useMemo(
     () => (currentUser?.id ? `${MMKV_CODE_KEY_BASE}:${currentUser.id}` : null),
     [currentUser?.id],
@@ -166,7 +167,7 @@ export function EmptyStateNoClients({ onGoToSettings, onInvite, pulls }: Props) 
     return (
       <View style={styles.container} testID="empty-no-clients">
         {intro}
-        {handleInviteCta && stopped ? (
+        {stopped && member ? null : handleInviteCta && stopped ? (
           <TextLink label="Open invite codes" onPress={handleInviteCta} testID="empty-no-clients-settings-btn" style={styles.second} />
         ) : handleInviteCta ? (
           <TouchableOpacity
