@@ -14,6 +14,7 @@
  * legacy code-centric view doesn't.
  *
  * Style C (K1, COACH-INVITES-C-M): the green top with the filters, a white card per invite.
+ * Until Get paid is finished no invite is sent again or copied; Revoke stays (INVITE-STRIPE-STOP-M).
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -36,6 +37,9 @@ import type {
   InviteListFilter,
   InviteStatus,
 } from '../../types/invites';
+import FinishGetPaid from '../../components/coach/setup/FinishGetPaid';
+import { useComeBack } from '../../hooks/useComeBack';
+import { useShareStop } from '../../lib/coachSetup/shareStop';
 import { useTheme } from '../../theme/ThemeProvider';
 import { errorMessage } from '../../types/common';
 import { mediumTap, successTap, warningTap } from '../../utils/haptics';
@@ -46,7 +50,7 @@ import { Screen } from '../../ui';
 import { useScreenInsets } from '../../ui/layout/Screen';
 import { StyleCEmpty } from '../../ui/layout/StyleCPage';
 import { colors as palette, layout, radius, spacing, typography, voiceFaces } from '../../theme/tokens';
-import { PageTitle, PullGround, useComeBack } from './CoachCodesScreen';
+import { PageTitle, PullGround } from './CoachCodesScreen';
 import { Masthead, mealStyles } from './meals/mealUi';
 
 const FILTERS: InviteListFilter[] = ['all', 'pending', 'accepted', 'expired'];
@@ -132,6 +136,8 @@ export default function CoachInvitesScreen({
 }) {
   const { colors, semanticColors: sc } = useTheme();
   const insets = useScreenInsets();
+  const { state: share } = useShareStop(navigation);
+  const waits = share === 'checking';
 
   const [invites, setInvites] = useState<Invite[]>([]);
   const [filter, setFilter] = useState<InviteListFilter>('all');
@@ -297,7 +303,7 @@ export default function CoachInvitesScreen({
                 // misleading "Unknown error".
                 Alert.alert(
                   'Already accepted',
-                  'This invite has already accepted by someone else. Refreshing your list.',
+                  'This invite was already accepted by someone else. Refreshing your list.',
                 );
                 setStatus(invite.id, 'ACCEPTED');
                 void load();
@@ -315,8 +321,8 @@ export default function CoachInvitesScreen({
   }, [load, setStatus]);
 
   const card = [styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }];
-  const sign = (icon: 'refresh-outline' | 'link-outline' | 'close-circle-outline', label: string, onPress: () => void, testID: string) => (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.sign, pressed && mealStyles.pressed]} accessibilityRole="button" accessibilityLabel={label} testID={testID}>
+  const sign = (icon: 'refresh-outline' | 'link-outline' | 'close-circle-outline', label: string, onPress: () => void, testID: string, disabled = false) => (
+    <Pressable onPress={onPress} disabled={disabled} style={({ pressed }) => [styles.sign, disabled && styles.waits, pressed && mealStyles.pressed]} accessibilityRole="button" accessibilityLabel={label} testID={testID}>
       <View style={[styles.disc, { backgroundColor: sc.surface.sage }]}>
         <Ionicons name={icon} size={18} color={icon === 'close-circle-outline' ? colors.error : sc.accentText} />
       </View>
@@ -388,7 +394,7 @@ export default function CoachInvitesScreen({
             />
           }
           contentContainerStyle={[styles.list, { backgroundColor: sc.bgPrimary }]}
-          ListHeaderComponent={top}
+          ListHeaderComponent={share === 'stop' ? <>{top}<FinishGetPaid navigation={navigation} style={styles.stop} /></> : top}
           ListHeaderComponentStyle={styles.top}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
@@ -411,7 +417,7 @@ export default function CoachInvitesScreen({
           }
           renderItem={({ item }) => {
             const isPending = item.status === 'PENDING';
-            const showResend = isPending && resendSupported !== false;
+            const showResend = isPending && resendSupported !== false && share !== 'stop';
             const emailStatus = toEmailStatus(item.lastEmailStatus);
             return (
               <View style={[card, styles.row]} testID={`invite-row-${item.id}`}>
@@ -428,8 +434,8 @@ export default function CoachInvitesScreen({
                     <Text style={styles.small}>{formatRelative(item.createdAt)}</Text>
                   </View>
                   <View style={styles.signs}>
-                    {showResend ? sign('refresh-outline', 'Resend invite', () => void handleResend(item), `invite-resend-${item.id}`) : null}
-                    {sign('link-outline', 'Copy invite link', () => void handleCopyLink(item), `invite-copy-${item.id}`)}
+                    {showResend ? sign('refresh-outline', 'Resend invite', () => void handleResend(item), `invite-resend-${item.id}`, waits) : null}
+                    {share !== 'stop' ? sign('link-outline', 'Copy invite link', () => void handleCopyLink(item), `invite-copy-${item.id}`, waits) : null}
                     {isPending ? sign('close-circle-outline', 'Revoke invite', () => handleRevoke(item), `invite-revoke-${item.id}`) : null}
                   </View>
                 </View>
@@ -448,6 +454,8 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 0, paddingBottom: 0 },
   list: { flexGrow: 1, paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
   top: { marginBottom: spacing.md },
+  stop: { marginTop: spacing.md },
+  waits: { opacity: 0.5 },
   spinner: { zIndex: 1 },
   add: { width: layout.touchMin, height: layout.touchMin, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
   // Narrower than mealUi's chips, so that the four stay on one line from 360 wide.
