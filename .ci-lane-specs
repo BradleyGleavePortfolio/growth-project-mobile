@@ -1,0 +1,13 @@
+src/__tests__/clientDayM.home.test.tsx
+src/__tests__/clientDayM.train.test.tsx
+src/__tests__/profileCache.signInSetup.test.tsx
+src/__tests__/profileOpenedAgain.test.tsx
+src/__tests__/profileSaveTwoPeople.test.tsx
+src/screens/client/__tests__/EditProfile.birthDay.test.tsx
+src/screens/client/__tests__/EditProfile.refusedOnPhone.test.tsx
+src/screens/client/__tests__/EditProfile.signUpAnswers.test.tsx
+src/screens/client/__tests__/EditProfile.thenProfile.test.tsx
+src/screens/client/__tests__/EditProfileScreen.test.tsx
+src/screens/client/__tests__/ProfileScreen.clientName.test.tsx
+src/screens/client/__tests__/ProfileScreen.savedValues.test.tsx
+src/screens/client/__tests__/profileDisplay.test.ts
