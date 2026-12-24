@@ -1,0 +1,5 @@
+src/__tests__/FIXrounds.test.tsx
+src/__tests__/LO1195r1.cellar.test.tsx
+src/__tests__/LS1195r1.guards.test.tsx
+src/__tests__/LS1195r1.rounds.test.tsx
+src/__tests__/LS1195r1.attack.test.tsx
