@@ -73,16 +73,16 @@ export function changeWords(row: Row, was: Maybe<Was>, nameOf: NameOf): Words {
 }
 
 const isMark = (was: Maybe<Was>): was is Was => WAS_FIELDS.some((f) => was?.[f] !== undefined);
-const line = (who: string, { shown, spoken }: Words): Words =>
-  shown ? { shown: `${who} · ${shown}`, spoken: `Changed, ${spoken}` } : both(who);
+const line = (who: string, { shown, spoken }: Words, heard = who): Words =>
+  shown ? { shown: `${who} · ${shown}`, spoken: `${heard}, ${spoken}` } : both(who);
 
 /** The coach's line for one exercise; null when it is as first given. */
 export function coachLine(row: Row, { was, added }: Change, clientFirst: Maybe<string>, nameOf: NameOf): Words | null {
   const who = clientFirst || 'your client';
   if (added) return both(`Added for ${who}`);
-  return isMark(was) ? line(`Changed for ${who}`, changeWords(row, was, nameOf)) : null;
+  return isMark(was) ? line(`Changed for ${who}`, changeWords(row, was, nameOf), 'Changed') : null;
 }
-/** The client's line. Sets alone keep the words the client knows, "3 sets, was 4" (TRAIN_COPY.changed). */
+/** The client's line. Sets alone keep the words the client knows, "3 sets, was 4", and read aloud it says whose change it is. */
 export function clientLine(row: Row, { was, added }: Change, coachFirst: Maybe<string>, nameOf: NameOf): Words | null {
   const who = coachFirst || YOUR_COACH;
   if (added) return both(`Added by ${who}`);
@@ -114,3 +114,6 @@ export function clientTakenOutLine(
   const last = names.pop();
   return last ? `${atStart(coachFirst || YOUR_COACH)} took out ${names.length ? `${names.join(', ')} and ` : ''}${last}.` : null;
 }
+/** A workout under way that is no longer the coach's newest: it keeps the exercises it began with. */
+export const clientStartedLine = (coachFirst: Maybe<string>): string =>
+  `${atStart(coachFirst || YOUR_COACH)} changed this workout after you started. You finish it as it began.`;
