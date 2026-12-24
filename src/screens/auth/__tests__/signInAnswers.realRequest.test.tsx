@@ -359,10 +359,10 @@ describe('A mistyped email', () => {
     expect(await view.findByText(MISTYPED)).toBeTruthy();
     expect(sent.slice(before)).toEqual([]);
     // A space before and after it, and capital letters, are no mistake.
-    await fireEvent.changeText(view.getByLabelText('Email'), ' JANE@Gmail.com ');
+    await fireEvent.changeText(view.getByLabelText('Email'), ' JANE@Example.com ');
     await fireEvent.press(view.getByTestId(button));
     await waitFor(() => expect(asked(path)).toHaveLength(1));
-    expect(asked(path)[0].body.email).toBe('JANE@Gmail.com');
+    expect(asked(path)[0].body.email).toBe('JANE@Example.com');
     expect(view.queryByText(MISTYPED)).toBeNull();
   });
 
