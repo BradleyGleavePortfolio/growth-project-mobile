@@ -1,0 +1,5 @@
+src/__tests__/blockMyCoach.attack.test.tsx
+src/__tests__/blockMyCoach.attack2.test.tsx
+src/__tests__/blockMyCoach.test.tsx
+src/navigation/__tests__/backToOrigin.test.tsx
+src/__tests__/chatOnePerson.test.tsx
