@@ -96,6 +96,10 @@ const SIZES = [320, 375, 390].flatMap((width) => [1, 1.3, 2].map((scale) => [wid
 
 it.each(SIZES)('1, 3: %i wide, text at %d: the tabs in one row with all their words, the seven days inside the page, each 44 by 44 or more, on Day and on Week', async (width, scale) => {
   const { view, lay } = await phone(width, 700, scale);
+  // No name of a day in the title breaks inside the word.
+  const title = lay().find((p) => p.part.props.accessibilityRole === 'header')!.part;
+  const high = (words: string) => onPhone([{ ...title, children: [words] }], { width: width - 48, height: 700, fontScale: scale }).find((p) => p.part.type === 'Text')!.height;
+  for (const name of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']) expect([name, high(`${name},`)]).toEqual([name, high('A')]);
   for (const tab of ['calendar-tab-day', 'calendar-tab-week']) {
     await fireEvent.press(view.getByTestId(tab));
     const parts = lay();

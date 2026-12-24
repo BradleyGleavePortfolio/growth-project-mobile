@@ -19,7 +19,11 @@ import { clock, dayName, spoken, type Placed } from './calendarWeek';
 /** The day in the serif and one line of facts; without `facts` the line keeps its room, so that nothing moves when they come. */
 export function DayTop({ day, facts }: { day: Date; facts: string[] | null }) {
   const { width, fontScale } = useWindowDimensions();
-  return <CalendarTop title={dayTitle(day)} line={facts ? inLines(facts, 14 * fontScale, width - 2 * layout.gutter) : ' '}><View style={styles.foot} /></CalendarTop>;
+  return (
+    <View style={styles.top}>
+      <CalendarTop title={dayTitle(day)} letter={20} line={facts ? inLines(facts, 14 * fontScale, width - 2 * layout.gutter) : ' '}><View /></CalendarTop>
+    </View>
+  );
 }
 
 export interface DayPageProps {
@@ -159,9 +163,10 @@ function DayGrid({ d, now, next, forest, cancelled, nameOf, acts, show }: DayPag
       {inOrder.map((one) => one.part)}
       {open ? (
         <View key={open.p.s.id} ref={card} testID="calendar-day-answer" onLayout={() => { if (card.current) open.act.onGrow?.(card.current); }}
-          style={[styles.card, { marginTop: open.top }, open.act.expanded && { backgroundColor: sc.bgPrimary }]}>
-          {open.act.answer ? <WhiteCard><Text style={[typography.bodySmall, cardStyles.grey]}>{open.act.answer}</Text></WhiteCard>
-            : open.act.expanded ? open.act.below : <WhiteCard style={styles.refusal}>{open.act.below}</WhiteCard>}
+          style={[styles.card, { marginTop: open.top }]}>
+          {open.act.answer ? <WhiteCard><Text style={[typography.bodySmall, cardStyles.grey]}>{open.act.answer}</Text></WhiteCard> : null}
+          {!open.act.below ? null : !open.act.expanded ? <WhiteCard style={styles.refusal}>{open.act.below}</WhiteCard>
+            : <View style={[styles.opened, { backgroundColor: sc.bgPrimary }]}><View style={styles.trim}>{open.act.below}</View></View>}
         </View>
       ) : null}
     </View>
@@ -169,7 +174,7 @@ function DayGrid({ d, now, next, forest, cancelled, nameOf, acts, show }: DayPag
 }
 
 const styles = StyleSheet.create({
-  foot: { height: spacing.xs }, // with the gap of the top: room under the last line for the pinned days, which lie over the round foot
+  top: { marginBottom: -radius.sheet }, // the pinned days lie over its round foot; its empty part gives the last line its room
   calm: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs },
   calmTitle: { fontSize: 24, lineHeight: 30, fontVariant: ['lining-nums'] },
   allDay: { borderRadius: radius.button, paddingVertical: spacing.sm, paddingHorizontal: LEFT },
@@ -183,8 +188,11 @@ const styles = StyleSheet.create({
   at: { position: 'absolute' },
   now: { left: 0, right: 0, zIndex: 1 },
   over: { zIndex: 2 },
-  card: { zIndex: 3, borderRadius: radius.card },
-  refusal: { paddingBottom: 0 }, // the week's own part under it
+  card: { zIndex: 3, gap: spacing.sm },
+  // What stands under a row of the week ends in room for the next row; over the hours it does not.
+  refusal: { paddingBottom: 0 },
+  opened: { overflow: 'hidden', borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
+  trim: { marginBottom: -spacing.lg },
   opens: { left: 0, width: 1, height: 1 },
   line: { right: 0 },
   dot: { width: 10, height: 10, borderRadius: radius.chip },
