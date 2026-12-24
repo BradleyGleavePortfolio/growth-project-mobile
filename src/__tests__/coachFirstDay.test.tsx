@@ -73,7 +73,7 @@ const adapter: AxiosAdapter = async (config) => {
 
 const Stack = createNativeStackNavigator<ParamListBase>();
 const ref = createNavigationContainerRef<ParamListBase>();
-const DOORS = ['CoachAvailabilityEditor', 'CoachCommunityDmList'];
+const DOORS = ['CoachAvailabilityEditor', 'CoachCommunityDmList', 'CommunityDmList'];
 let qc: QueryClient;
 type PageProps = { navigation: never; route: never };
 async function draw(page: (p: PageProps) => React.ReactElement, params?: object) {
@@ -283,6 +283,13 @@ describe('point 8: the client tab Challenges', () => {
     await open({ challenges: [challenge], next_cursor: null });
     await fireEvent.press(await screen.findByTestId('community-home-tab-challenges'));
     expect(await screen.findByText('Walk week')).toBeTruthy();
+  });
+  it('comes with the first challenge, when the page is back in front', async () => {
+    await open({ challenges: [], next_cursor: null });
+    await act(async () => { ref.navigate('CommunityDmList'); });
+    server[ROUTE.challenges] = { challenges: [challenge], next_cursor: null };
+    await act(async () => { ref.goBack(); });
+    expect(await screen.findByTestId('community-home-tab-challenges')).toBeTruthy();
   });
 });
 
