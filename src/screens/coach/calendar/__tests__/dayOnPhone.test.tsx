@@ -154,6 +154,14 @@ it.each(ROOMS)('10: at %i with room %i, text at %d, the page opens with now no l
   }
 });
 
+it('10: another day opens with its first session no lower than the middle', async () => {
+  week = { sessions: [one('Ana Reyes', 'Check-in call', '13 9:00', '13 9:30'), one('Zoe Last', 'Late call', '14 20:00', '14 21:00', LINK)], stretches: lies(14, 'open 7:00 20:00, open 21:00 24:00') };
+  const { view, id, tell, at } = await phone(375, 543, 1);
+  await fireEvent.press(view.getByTestId('calendar-day-4'));
+  await tell();
+  expect(id('calendar-card-zoe').y - at()).toBeCloseTo(543 / 2 + 1.5, 0);
+});
+
 it.each(ROOMS)('4, 11: at %i with room %i, text at %d, the card of every block and the answer to a cancel stand in sight under the days, which stay', async (width, room, scale) => {
   const go = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   api.cancelSession.mockResolvedValue({ id: 'jordan' } as CoachingSession);
