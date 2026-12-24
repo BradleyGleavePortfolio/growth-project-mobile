@@ -201,6 +201,15 @@ describe('what comes back', () => {
     expect(fs.readFileSync(path.join(dir, 'index.html'), 'utf8')).toContain('1.png');
   });
 
+  it('says it when a road stopped once and went through the second time', () => {
+    const { dir, faults } = write(run({ steps: [step('food-day', true, 1), { ...step('food-search', true, 2), stoppedOnce: true }] }));
+    expect(faults).toEqual([]);
+    const line = 'food: "food-search" did not come up on the large phone at first; the second time it did';
+    expect(JSON.parse(fs.readFileSync(path.join(dir, 'walk.json'), 'utf8')).secondTime).toEqual([line]);
+    expect(fs.readFileSync(path.join(dir, 'index.html'), 'utf8')).toContain('the second time it did');
+    expect(write(run({ steps: [{ ...step('food-search', false, 2), stoppedOnce: true }] })).faults).toHaveLength(1);
+  });
+
   it.each([
     ['a sign-in that a restart forgets', { log: '[stand-in] sign-in kept: no\n[stand-in] sign-in kept: no' }, /sign-in/],
     ['no line of the app at all', { log: '' }, /sign-in/],

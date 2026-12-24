@@ -80,13 +80,21 @@ async function walkOnce({ id, size, walk, steps }) {
     const file = path.join(flows, `${String(i).padStart(2, '0')}-${road.name}.yaml`);
     fs.writeFileSync(file, flowOf(road, first, `http://127.0.0.1:${helper.address().port}`).flow);
     first += road.steps.length;
-    return file;
+    return { file, steps: steps.slice(first - road.steps.length, first) };
   });
+  const go = (roads, folder) => ended(spawn('maestro', ['--device', id, 'test', '--debug-output', path.join(out, 'walker', folder), '--flatten-debug-output',
+    ...roads.map((road) => road.file)], { stdio: 'inherit' }));
   const video = path.join(out, `${walk}-${size}.mp4`);
   const recorder = spawn('xcrun', ['simctl', 'io', id, 'recordVideo', '--codec=h264', '--force', video], { stdio: 'ignore' });
-  const walker = spawn('maestro', ['--device', id, 'test', '--debug-output', path.join(out, 'walker', `${walk}-${size}`), '--flatten-debug-output', ...files],
-    { stdio: 'inherit' });
-  await ended(walker);
+  await go(files, `${walk}-${size}`);
+  // A press can get lost on a busy machine. As a person would, the walk takes a road that stopped once more from its start;
+  // only what stops twice is red, and the list names what stopped once (its picture ends in -NOT-FOUND).
+  const stopped = files.filter((road) => road.steps.some((step) => !step.found));
+  for (const { steps: all } of stopped) {
+    all.find((step) => !step.found).stoppedOnce = true;
+    for (const step of all) step.found = false;
+  }
+  if (stopped.length) await go(stopped, `${walk}-${size}-again`);
   recorder.kill('SIGINT'); // it writes the end of the file, without which nothing opens it
   await ended(recorder);
   helper.close();
