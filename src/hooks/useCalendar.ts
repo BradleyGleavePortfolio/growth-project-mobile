@@ -300,6 +300,8 @@ export function useUpdateBookingOptions() {
   const qc = useQueryClient();
   return useMutation<BookingOptionsView, Error, Partial<BookingOptions>>({
     mutationFn: (input) => schedulingApi.updateMyBookingOptions(input),
+    // One save after the other: two answers that cross would leave the older numbers on the page.
+    scope: { id: 'bookingOptions' },
     onSuccess: (saved) => {
       // A read that the server took before the save (Your hours asks again on the way back) would bring the old numbers back.
       void qc.cancelQueries({ queryKey: ['scheduling', 'bookingOptions'] });

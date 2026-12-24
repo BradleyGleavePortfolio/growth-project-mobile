@@ -200,9 +200,13 @@ export default function CoachBookingOptionsScreen({ route }: { route?: { params?
   const [formError, setFormError] = useState<string | null>(null);
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const saving = useRef(false);
+  /** What the page was filled with. A save sends only what differs from it: another rule may still be on its way from a page before. */
+  const filled = useRef<Partial<BookingOptions> | null>(null);
 
   useEffect(() => {
-    if (q.data) setDraft((current) => current ?? draftFromOptions(q.data));
+    if (!q.data || filled.current) return;
+    filled.current = q.data;
+    setDraft(draftFromOptions(q.data));
   }, [q.data]);
 
   const limits = q.data?.limits ?? BOOKING_OPTION_LIMITS;
@@ -237,8 +241,10 @@ export default function CoachBookingOptionsScreen({ route }: { route?: { params?
     }
     setFormError(null);
     saving.current = true;
-    save.mutate(result.options, {
+    const changed = Object.entries(result.options).filter(([key, value]) => value !== filled.current?.[key as BookingOptionKey]);
+    save.mutate(Object.fromEntries(changed) as Partial<BookingOptions>, {
       onSuccess: (saved) => {
+        filled.current = saved;
         setDraft(draftFromOptions(saved));
         setSavedNote('Booking options saved. New bookings and client moves follow them from now on.');
       },
@@ -366,6 +372,7 @@ export default function CoachBookingOptionsScreen({ route }: { route?: { params?
             <Pressable
               onPress={() => {
                 const notice = draft.cancelNotice === undefined ? undefined : defaults.cancel_notice_hours ?? 24;
+                filled.current = {}; // the standard options are saved whole
                 setDraft(draftFromOptions({ ...defaults, cancel_notice_hours: notice }));
                 setErrors({});
                 setFormError(null);

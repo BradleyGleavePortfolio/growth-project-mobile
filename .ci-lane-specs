@@ -1,0 +1,13 @@
+src/screens/coach/__tests__/coachHoursPage.test.tsx
+src/screens/coach/__tests__/coachBookingOptions.test.tsx
+src/__tests__/whatClientsRead.test.tsx
+src/screens/coach/calendar/__tests__/hoursWeek.test.ts
+src/screens/coach/__tests__/coachHoursOnPhone.test.tsx
+src/screens/coach/__tests__/hoursPagesStyleC.test.tsx
+src/screens/coach/__tests__/coachTabsV2Entries.test.tsx
+src/screens/coach/__tests__/coachSchedulingSettings.test.tsx
+src/screens/coach/__tests__/coachSchedulingFixRound.test.tsx
+src/__tests__/keyboardCoachPages.test.tsx
+src/calendar/__tests__/bookingRules.test.ts
+src/__tests__/copyVoice.guard.test.ts
+src/__tests__/zz1200Mut.test.ts

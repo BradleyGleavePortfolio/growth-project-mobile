@@ -409,32 +409,32 @@ describe('to an editor and back', () => {
 
   describe('a second rule is saved while the save of the first is still on its way', () => {
     let server: BookingOptionsView; // what the server holds
-    let waiting: ((ok?: boolean) => void)[]; // the answers still to come, the oldest first
+    let waiting: (() => void)[]; // the answers still to come, the oldest first
     beforeEach(() => {
       [server, waiting] = [{ ...OPTIONS, cancel_notice_hours: 24 }, []];
       read('options').mockResolvedValue(server);
-      api.updateMyBookingOptions.mockImplementation((input) => new Promise((done, fail) => {
+      api.updateMyBookingOptions.mockImplementation((input) => new Promise((done) => {
         const after = { ...server, ...input };
-        waiting.push((ok = true) => { if (ok) done(after); else fail(broken); });
+        waiting.push(() => done(after));
         server = after;
       }));
     });
     /** From here on a read of the options is slower than every save. */
     const openSlow = async () => { const road = await open(); read('options').mockImplementation(never); return road; };
-    const save = async (road: Road, row: string, field: string, typed: string) => {
-      await road.press(row);
-      await fireEvent.changeText(road.view.getByTestId(`booking-options-${field}`), typed);
-      await fireEvent.press(road.view.getByTestId('booking-options-save'));
-      await settle();
-    };
-    const answerNext = async (ok?: boolean) => { await act(async () => waiting.shift()!(ok)); await settle(); };
+    const type = async (road: Road, row: string, field: string, typed: string) => { await road.press(row); await fireEvent.changeText(road.view.getByTestId(`booking-options-${field}`), typed); };
+    const press = async (road: Road) => { await fireEvent.press(road.view.getByTestId('booking-options-save')); await settle(); };
+    const save = async (...what: Parameters<typeof type>) => { await type(...what); await press(what[0]); };
+    const answerNext = async () => { await act(async () => waiting.shift()!()); await settle(); };
     const BREAK_20 = 'Break after each session: 20 min. Edit';
 
-    it('another rule: the first is not put back to the number the second page was filled with', async () => {
+    it.each(['after the second Save', 'while the coach types on the second page'])('another rule, the first answered %s: it is not put back to the number that page was filled with, and what is typed stands', async (when) => {
       const road = await openSlow();
       await save(road, RULES[2], 'buffer-after', '20');
       await road.back();
-      await save(road, SIXTH, 'cancel-notice', '48');
+      await type(road, SIXTH, 'cancel-notice', '48');
+      if (when.startsWith('while')) await answerNext();
+      expect(road.view.getByTestId('booking-options-cancel-notice').props.value).toBe('48');
+      await press(road);
       while (waiting.length) await answerNext();
       expect([server.buffer_after_minutes, server.cancel_notice_hours]).toEqual([20, 48]);
       expect(road.view.getByTestId('booking-options-buffer-after').props.value).toBe('20');
@@ -459,18 +459,17 @@ describe('to an editor and back', () => {
     });
 
     it('the first fails, and the coach has already left the second page: the second is saved all the same', async () => {
-      const before = server;
+      api.updateMyBookingOptions.mockImplementationOnce(() => new Promise((_done, fail) => { waiting.push(() => fail(broken)); }));
       const road = await openSlow();
       await save(road, RULES[2], 'buffer-after', '20');
       await road.back();
       await save(road, SIXTH, 'cancel-notice', '48');
       await road.back();
-      server = before; // the first never reached the server
-      await answerNext(false);
-      expect(waiting).toHaveLength(1);
+      expect(api.updateMyBookingOptions).toHaveBeenCalledTimes(1);
+      await answerNext();
+      expect(api.updateMyBookingOptions.mock.calls.slice(1)).toEqual([[{ cancel_notice_hours: 48 }]]);
       await answerNext();
       expect([road.rules()![2], road.rules()![5]]).toEqual([RULES[2], 'Clients can move or cancel: 48 hours before. Edit']);
-      expect(server).toEqual({ ...before, cancel_notice_hours: 48 });
     });
   });
 
