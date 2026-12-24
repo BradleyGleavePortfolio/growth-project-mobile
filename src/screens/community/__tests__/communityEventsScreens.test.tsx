@@ -278,8 +278,11 @@ describe('CoachCommunityEventsScreen', () => {
 
   it('renders an honest empty state with a create action', async () => {
     mockEventHooks.list = { ...mockEventHooks.list, data: { pages: [{ events: [], next_before: null }], pageParams: [undefined] } };
-    const { getByTestId } = await render(<CoachCommunityEventsScreen />);
+    const { getByTestId, getByText, queryByText } = await render(<CoachCommunityEventsScreen />);
     expect(getByTestId('coach-community-events-empty')).toBeTruthy();
+    // SMALL-TRUTHS-M, 10: no list of events exists on a client's side.
+    expect(getByText('Schedule a live session or workshop and keep its link in one place.')).toBeTruthy();
+    expect(queryByText(/members|RSVP/)).toBeNull();
     await fireEvent.press(getByTestId('coach-community-events-empty-action'));
     expect(getByTestId('coach-community-events-create-modal')).toBeTruthy();
   });
@@ -368,6 +371,19 @@ describe('CoachCommunityEventsScreen', () => {
     // Confirming in the sheet fires the close.
     await fireEvent.press(getByTestId('coach-community-events-reflect-confirm-action'));
     expect(mockMutate.reflect).toHaveBeenCalledWith(undefined, expect.any(Object));
+  });
+
+  // SMALL-TRUTHS-M, 10. What the server takes: growth-project-backend src/community/events/community-event-state-machine.ts:64-86,
+  // and a replay only with a link (community-events.service.ts:381-386).
+  it.each([
+    ['scheduled', 'Move to Tomorrow', true, false], ['tomorrow', 'Move to Live now', true, false], ['live', null, true, false],
+    ['replay', 'Move to Recap posted', true, true], ['reflected', null, false, false],
+  ] as const)('an event that is %s: only the steps the server takes', async (state, move, replay, reflect) => {
+    mockEventHooks.list = { ...mockEventHooks.list, data: { pages: [{ events: [makeEvent({ id: 'ev-4', state })], next_before: null }], pageParams: [undefined] } };
+    const { getByTestId, queryByTestId, queryByText } = await render(<CoachCommunityEventsScreen />);
+    await fireEvent.press(getByTestId('coach-community-event-row-ev-4'));
+    expect(queryByText(/^Move to/)?.props.children?.join('') ?? null).toBe(move);
+    expect([!!queryByTestId('coach-community-events-attach-replay'), !!queryByTestId('coach-community-events-reflect')]).toEqual([replay, reflect]);
   });
 
   it('F13: the manage modal shows status-honest lifecycle labels', async () => {

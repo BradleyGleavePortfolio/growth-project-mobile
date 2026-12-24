@@ -19,6 +19,8 @@ The Growth Project uses [Crisp](https://crisp.chat) as its in-app support channe
 3. The user types their message. The conversation appears in the Crisp operator dashboard at [app.crisp.chat](https://app.crisp.chat).
 4. The operator replies from the dashboard; the reply is pushed to the user's device via the Crisp native SDK.
 
+Without `EXPO_PUBLIC_CRISP_WEBSITE_ID` in the build the page is "Support by email": the address, "Email support", and no word of a chat (SMALL-TRUTHS-M).
+
 ---
 
 ## Identity Sync
