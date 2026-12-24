@@ -94,6 +94,7 @@ it('Your hours: every button and row opens its booking screen in the Calendar st
     ['Break after each session. Edit', ['CoachBookingOptions', { rule: 'buffer_after_minutes' }]],
     ['Break before. Edit', ['CoachBookingOptions', { rule: 'buffer_before_minutes' }]],
     ['Most sessions in a day. Edit', ['CoachBookingOptions', { rule: 'daily_max_sessions' }]],
+    ['Clients can move or cancel. Edit', ['CoachBookingOptions', { rule: 'cancel_notice_hours' }]],
     ['Open appointment types', ['CoachAppointmentTypes', { coachId: 'coach-1' }]],
     ['Open time off', ['CoachTimeOff']],
   ];
@@ -117,11 +118,11 @@ it.each([false, true])('Your hours: the forest top right under the bar, then whi
   expect(StyleSheet.flatten(page.props.contentContainerStyle)).toMatchObject({ paddingHorizontal: 24 });
   expect(styleOf(view.getByTestId('coach-hours-pull', { includeHiddenElements: true }))).toMatchObject({ position: 'absolute', top: -1000, height: 1000, left: 0, right: 0, backgroundColor: '#1C3023' });
   expect(styleOf(view.getByTestId('coach-hours-rows'))).toMatchObject({ backgroundColor: '#FFFDF8', borderRadius: 16, marginHorizontal: 0, marginTop: 24 });
-  const rules = ['Minimum notice', 'Book up to', 'Break after each session', 'Break before', 'Most sessions in a day'];
+  const rules = ['Minimum notice', 'Book up to', 'Break after each session', 'Break before', 'Most sessions in a day', 'Clients can move or cancel'];
   const labels = [...rules, 'Appointment types', 'Time off'];
-  expect(labels.filter((label) => view.queryByText(label))).toEqual(olderServer ? labels.slice(5) : labels);
+  expect(labels.filter((label) => view.queryByText(label))).toEqual(olderServer ? labels.slice(6) : labels);
   // Between two rows, and nowhere else, a hairline that stops 16 pt short of both sides of the card.
-  for (const [card, count] of [['coach-hours-rules', 4], ['coach-hours-rows', 1]] as const) {
+  for (const [card, count] of [['coach-hours-rules', 5], ['coach-hours-rows', 1]] as const) {
     if (olderServer && card === 'coach-hours-rules') { expect(view.queryByTestId(card)).toBeNull(); continue; }
     const lines = view.getByTestId(card).children.map(styleOf).filter((style) => style.height === StyleSheet.hairlineWidth);
     expect([card, lines.length]).toEqual([card, count]);

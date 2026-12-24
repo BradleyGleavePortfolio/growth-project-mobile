@@ -1,8 +1,9 @@
 /**
  * COACH-HOURS-CHART-M: Your hours, under the Calendar tab's gear (K5 Style C, C_availability). The week as a chart on the
- * green, Edit hours and Add time off under it, then every rule with its value in a row that opens its editor, then the
- * two editors that have no rule. The stack's forest bar above carries Back; the page's column has the 24 pt gutter and the
- * top steps out of it.
+ * green, with an outline and a line of words where time off takes hours away this week; Edit hours and Add time off under
+ * it; the note with what clients read; then every rule with its value in a row that opens its editor, then the two editors
+ * that have no rule. The stack's forest bar above carries Back; the page's column has the 24 pt gutter and the top steps
+ * out of it.
  *
  * Five reads, each of which can fail alone. What was read stays when a later read fails; "none" and "clients can’t book
  * you yet" are only said after a read that finished since the page opened, never from what the phone had kept.
@@ -14,6 +15,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import { resolveClientTimezone, type BookingOptionKey, type BookingOptions } from '../../api/schedulingApi';
+import { bookAheadLine, formatDuration, hoursWords, moveOrCancelLine } from '../../calendar/bookingRules';
 import { calendarDateInZone, zonesDiffer, zoneWord } from '../../calendar/calendarTime';
 import { calendarErrorMessage } from '../../calendar/schedulingErrors';
 import { bookingOptionsUnavailable, useBookingOptions, useCoachAppointmentTypes, useMyAvailabilityOverrides, useSchedulingTimezone } from '../../hooks/useCalendar';
@@ -24,21 +26,20 @@ import type { CalendarStackParamList } from '../../navigation/CoachNavigator';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors as palette, layout, radius, schemeCard, spacing, typography, voiceFaces } from '../../theme/tokens';
 import { TextLink } from '../../ui/buttons/PrimaryButton';
-import { addDays } from '../../utils/date';
 import { mediumTap } from '../../utils/haptics';
 import { HoursChart } from './calendar/HoursChart';
-import { minuteInZone, timeOffValue, weekOf } from './calendar/hoursWeek';
-import { formatDuration } from './CoachBookingOptionsScreen';
+import { cutThisWeek, dateAfter, minuteInZone, timeOffValue, weekOf } from './calendar/hoursWeek';
 import { Masthead, mealStyles } from './meals/mealUi';
 
 const breakValue = (minutes: number) => (minutes === 0 ? 'None' : `${minutes} min`);
-/** The rules in the order of the page. */
-const RULES: [key: BookingOptionKey, name: string, value: (o: BookingOptions) => string][] = [
+/** The rules in the order of the page; null when the server's answer has no such number. */
+const RULES: [key: BookingOptionKey, name: string, value: (o: BookingOptions) => string | null][] = [
   ['min_notice_minutes', 'Minimum notice', (o) => formatDuration(o.min_notice_minutes)],
   ['booking_window_days', 'Book up to', (o) => `${o.booking_window_days} ${o.booking_window_days === 1 ? 'day' : 'days'} ahead`],
   ['buffer_after_minutes', 'Break after each session', (o) => breakValue(o.buffer_after_minutes)],
   ['buffer_before_minutes', 'Break before', (o) => breakValue(o.buffer_before_minutes)],
   ['daily_max_sessions', 'Most sessions in a day', (o) => (o.daily_max_sessions === null ? 'No limit' : String(o.daily_max_sessions))],
+  ['cancel_notice_hours', 'Clients can move or cancel', (o) => (o.cancel_notice_hours === undefined ? null : o.cancel_notice_hours === 0 ? 'Until the start' : `${hoursWords(o.cancel_notice_hours)} before`)],
 ];
 
 /** "In your time, Eastern (New York)"; on a phone in another zone that would be false, so there Time off's own words. */
@@ -61,7 +62,7 @@ export default function CoachHoursScreen() {
   const now = new Date();
   const tz = zone.data;
   const today = tz ? calendarDateInZone(now, tz) : '';
-  const off = useMyAvailabilityOverrides(today, today && addDays(today, 180)); // the same two dates as the page Time off
+  const off = useMyAvailabilityOverrides(today, today && dateAfter(today, 180)); // the same two dates as the page Time off
   const options = useBookingOptions();
   const types = useCoachAppointmentTypes(coachId);
 
@@ -81,6 +82,7 @@ export default function CoachHoursScreen() {
   const hoursRead = readSinceOpened(hours);
   const week = weekOf(hours.data ?? []);
   const hasHours = week.some((day) => day.length > 0);
+  const cut = today && off.data ? cutThisWeek(week, off.data, today) : week.map(() => []);
   const active = types.data?.filter((type) => !type.archived_at).length;
   const noHours = hoursRead && !hasHours;
   const noTypes = hasHours && active === 0 && readSinceOpened(types);
@@ -88,6 +90,12 @@ export default function CoachHoursScreen() {
   const noOptions = useRef(false);
   if (options.isError) noOptions.current = bookingOptionsUnavailable(options.error);
   else if (options.data) noOptions.current = false;
+  // The note stands only while clients can book. A read of the types that failed does not take it away, nor while it runs again.
+  const typesFailed = useRef(false);
+  if (types.isError) typesFailed.current = true;
+  else if (types.data) typesFailed.current = false;
+  const clientsRead = hasHours && !noOptions.current && (active === undefined ? typesFailed.current : active > 0)
+    ? [bookAheadLine(options.data), moveOrCancelLine(options.data?.cancel_notice_hours)].filter(Boolean).join(' ') : '';
 
   const open = (go: () => void) => () => { mediumTap(); go(); };
   const editHours = open(() => {
@@ -141,7 +149,7 @@ export default function CoachHoursScreen() {
             <TextLink label="Try again" tone="onForest" align="start" style={s.flush} onPress={() => void hours.refetch()} />
           </View>
         ) : (
-          <HoursChart week={week} loading={hours.isLoading} read={hoursRead} />
+          <HoursChart week={week} cut={cut} loading={hours.isLoading} read={hoursRead} settled={hoursRead && (readSinceOpened(off) || off.isError || zone.isError)} />
         )}
         <View style={s.buttons}>
           {button(noHours ? 'Set your hours' : 'Edit hours', editHours, { backgroundColor: sc.bgSurface }, sc.textPrimary)}
@@ -158,6 +166,13 @@ export default function CoachHoursScreen() {
         </View>
       ) : null}
 
+      {clientsRead ? (
+        <View style={[schemeCard, s.pale]} testID="coach-hours-note">
+          <Text style={[typography.eyebrow, s.noteHead, { color: sc.accentText }]}>What your clients read when they book</Text>
+          <Text style={[typography.h3, { color: sc.textPrimary }]}>{`\u201C${clientsRead}\u201D`}</Text>
+        </View>
+      ) : null}
+
       {noOptions.current ? null : options.isError && !options.data ? (
         <View style={[card, s.told]}>
           <Text style={[typography.body, { color: palette.graphite }]}>{calendarErrorMessage(options.error, 'load booking options', 'coach')}</Text>
@@ -167,7 +182,7 @@ export default function CoachHoursScreen() {
         <View style={card} testID="coach-hours-rules">
           {RULES.map(([rule, name, say], i) => {
             const value = options.data ? say(options.data) : null;
-            return row(i === 0, name, value, { accessibilityLabel: `${name}${value ? `: ${value}` : ''}. Edit` }, open(() => navigation.navigate('CoachBookingOptions', { rule })));
+            return options.data && !value ? null : row(i === 0, name, value, { accessibilityLabel: `${name}${value ? `: ${value}` : ''}. Edit` }, open(() => navigation.navigate('CoachBookingOptions', { rule })));
           })}
         </View>
       )}
@@ -191,6 +206,7 @@ const s = StyleSheet.create({
   buttonWord: { textAlign: 'center' },
   pressed: { opacity: 0.6 },
   pale: { marginTop: layout.gutter, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
+  noteHead: { fontFamily: voiceFaces.semibold, fontWeight: '600', letterSpacing: 1, lineHeight: 16 },
   card: { marginHorizontal: 0, marginTop: layout.gutter, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card },
   told: { padding: spacing.lg, gap: spacing.sm },
   line: { height: StyleSheet.hairlineWidth, marginLeft: spacing.lg, marginRight: spacing.lg },
