@@ -414,7 +414,7 @@ describe('an answer is heard at the page and kept by session', () => {
     await fireEvent.press(row(r, 'kim'));
     await act(async () => answer.ok());
     await waitFor(() => expect(ring(r)).toBe('This week: 9 sessions, 3 done, 1 to mark done, 1 missed, 4 to come'));
-    expect([r.queryByTestId('calendar-row-ruth'), r.getByTestId('coach-call-link-kim').props.value]).toEqual([null, 'https://meet.exa']);
+    expect([!!r.queryByTestId('calendar-row-ruth'), r.getByTestId('coach-call-link-kim').props.value]).toEqual([false, 'https://meet.exa']);
     expect(aloud.mock.calls.slice(1)).toEqual([['Session cancelled in TGP.']]);
   });
 
@@ -448,7 +448,7 @@ describe('an answer is heard at the page and kept by session', () => {
     server.weeks = () => drawn().map((s) => (s.id === 'ana' ? { ...s, status: 'no_show' as const } : s));
     await wait(61_000);
     expect(labels(r, 'calendar-today')[0]).toBe('9:00 AM, Ana, Check-in call, Missed');
-    expect([r.queryByTestId('calendar-open'), r.queryByTestId('coach-complete-ana'), row(r, 'ana').props.accessibilityRole]).toEqual([null, null, undefined]);
+    expect([!!r.queryByTestId('calendar-open'), !!r.queryByTestId('coach-complete-ana'), row(r, 'ana').props.accessibilityRole]).toEqual([false, false, undefined]);
   });
 
   it('out of view the answers and refusals go, and a half typed link stays', async () => {
@@ -465,7 +465,7 @@ describe('an answer is heard at the page and kept by session', () => {
     await s.say('blur');
     await s.say('focus');
     await wait(1000);
-    expect([refused(r), r.queryAllByTestId('coach-outcome-message'), r.getAllByTestId(/^coach-ended-old/).map((n) => n.props.testID)]).toEqual([[], [], ['coach-ended-old1']]);
+    expect([refused(r), r.queryAllByTestId('coach-outcome-message').length, r.getAllByTestId(/^coach-ended-old/).map((n) => n.props.testID)]).toEqual([[], 0, ['coach-ended-old1']]);
     expect(r.getByTestId('coach-call-link-maya').props.value).toBe('https://meet.exa');
     // A cancelled one goes as well, and so does the answer to Save.
     api.attachManualVideoLink.mockResolvedValue({ id: 'maya' } as CoachingSession);
@@ -473,7 +473,7 @@ describe('an answer is heard at the page and kept by session', () => {
     await fireEvent.press(r.getByTestId('coach-save-link-maya'));
     expect(await r.findByText(/^Call link saved/)).toBeTruthy();
     await s.say('blur');
-    expect([r.queryByText(/^Call link saved/), !!r.queryByTestId('calendar-open')]).toEqual([null, true]);
+    expect([!!r.queryByText(/^Call link saved/), !!r.queryByTestId('calendar-open')]).toEqual([false, true]);
     await s.say('focus');
     api.cancelSession.mockResolvedValue({ id: 'maya' } as CoachingSession);
     server.weeks = () => drawn().filter((x) => x.id !== 'maya');
@@ -495,11 +495,11 @@ describe('an answer is heard at the page and kept by session', () => {
     await wait(61_000);
     expect(r.getAllByTestId(/^coach-ended-old/).map((n) => n.props.testID)).toEqual(['coach-ended-old0', 'coach-ended-old1']);
     const card = within(r.getByTestId('coach-ended-old0'));
-    expect([card.getByTestId('coach-outcome-message').props.children, card.queryAllByRole('button')]).toEqual([closed, []]);
+    expect([card.getByTestId('coach-outcome-message').props.children, card.queryAllByRole('button').length]).toEqual([closed, 0]);
     await s.say('blur');
     await s.say('focus');
     await wait(1000);
-    expect([r.queryByTestId('coach-ended-old0'), r.queryByTestId('coach-outcome-message')]).toEqual([null, null]);
+    expect([!!r.queryByTestId('coach-ended-old0'), !!r.queryByTestId('coach-outcome-message')]).toEqual([false, false]);
   });
 
   it('refused under Past sessions while the coach looked at the requests: the reason is in the card, and the page stays at its top', async () => {
