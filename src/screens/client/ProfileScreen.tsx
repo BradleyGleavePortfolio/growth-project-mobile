@@ -22,7 +22,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSavedUser } from '../../hooks/useSavedUser';
-import { onUserCacheChange } from '../../lib/userCache';
+import { onUserCacheChange, patchUserCache, readUserCacheSync } from '../../lib/userCache';
 import { prepareSignOutConfirm, signOut } from '../../services/authActions';
 import api, { profileApi } from '../../services/api';
 import { macrosApi, type MacroTarget } from '../../api/macrosApi';
@@ -65,22 +65,35 @@ export default function ProfileScreen() {
   // PROFILE-REOPEN-M: a save puts what it wrote, and that alone, over the row read last, which may be from before it.
   // The rest of the copy can be older than that row: after a save whose answer was lost it lacks an allergy the row has.
   const read = useRef<{ userId?: string; wrote: ProfileValues }>({ wrote: {} }); // the newest read, and what was written since
-  useEffect(() => onUserCacheChange((user, wrote) => {
-    if (!wrote || user?.id !== read.current.userId) return;
-    read.current.wrote = { ...read.current.wrote, ...wrote };
-    setSaved((prev) => prev && { ...prev, wrote: { ...prev.wrote, ...wrote } });
-  }), []);
+  useEffect(() => {
+    const stop = onUserCacheChange((user, wrote) => {
+      if (!wrote || user?.id !== read.current.userId) return;
+      read.current.wrote = { ...read.current.wrote, ...wrote };
+      setSaved((prev) => prev && { ...prev, wrote: { ...prev.wrote, ...wrote } });
+    });
+    return () => { stop(); read.current = { wrote: {} }; }; // a closed page no longer hears of saves: its read fills nothing
+  }, []);
   useFocusEffect(useCallback(() => {
     const userId = currentUser?.id;
     if (!userId) return;
     let alive = true;
-    read.current = { userId, wrote: {} };
+    const own = read.current = { userId, wrote: {} as ProfileValues };
     const keep = (patch: Partial<Omit<SavedValues, 'userId'>>) => {
       if (alive) setSaved((prev) => ({ ...(prev?.userId === userId ? prev : {}), userId, ...patch }));
     };
     keep({ targetStatus: 'loading' });
     profileApi.get()
-      .then((res: { data?: ProfileValues | null }) => { if (res.data && typeof res.data === 'object') keep({ profile: res.data, wrote: read.current.wrote }); })
+      .then((res: { data?: ProfileValues | null }) => {
+        if (!res.data || typeof res.data !== 'object') return;
+        keep({ profile: res.data, wrote: read.current.wrote });
+        // PROFILE-DATE-M: the copy can lack an allergy this row has (a save whose answer was lost, a sign-up whose last read
+        // failed). It learns it here, or Edit profile would go on from the old "None". An empty list says nothing (nobody
+        // may have asked), and a row that is older than a food save, or than the page's next read, never goes over it.
+        const list = res.data.dietary_restrictions;
+        if (own === read.current && Array.isArray(list) && list.length > 0 && !('diet_restrictions' in own.wrote) && readUserCacheSync()?.id === userId) {
+          patchUserCache({ profile: { dietary_restrictions: list, diet_restrictions: list } }).catch(() => logger.warn('ProfileScreen', 'Food answers not kept on this phone'));
+        }
+      })
       .catch(() => logger.warn('ProfileScreen', 'Saved profile did not load'));
     macrosApi.currentForSelf()
       .then((res) => keep({ targets: res.data ?? null, targetStatus: 'loaded' }))
