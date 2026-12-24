@@ -1,0 +1,5 @@
+src/__tests__/inviteStripeStop.table.test.tsx
+src/screens/coach/consultation/__tests__/stoppedTalk.test.tsx
+src/screens/coach/consultation/steps/__tests__/practiceCopy.test.ts
+src/screens/coach/consultation/steps/__tests__/practiceSteps.test.tsx
+zz.on.test.js
