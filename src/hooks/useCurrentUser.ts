@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { authEvents } from '../utils/authEvents';
 import { setSentryUser } from '../services/sentry';
-import { readUserCache } from '../lib/userCache';
+import { onUserCacheChange, readUserCache } from '../lib/userCache';
 
 export interface CurrentUser {
   id: string;
@@ -67,6 +67,11 @@ export interface CurrentUser {
  * before a newer login-triggered load) is discarded when it settles, so a
  * stale hydration can neither resurrect a signed-out user nor overwrite a
  * newer identity; nothing is applied after unmount.
+ *
+ * CLIENT-DAY-M: a page that stays mounted follows every change of the saved
+ * copy, without asking the server. Who is signed in is said by sign-in and
+ * sign-out alone: a change that names another person, or comes while nobody is
+ * shown, is not taken here. The same answers again draw nothing.
  */
 export function useCurrentUser(): CurrentUser | null {
   const [user, setUser] = useState<CurrentUser | null>(null);
@@ -74,9 +79,12 @@ export function useCurrentUser(): CurrentUser | null {
   useEffect(() => {
     let mounted = true;
     let epoch = 0;
+    let shown: CurrentUser | null = null;
+    let newest: CurrentUser | null = null; // the last change that came while a read was on its way
 
     const apply = (next: CurrentUser | null) => {
-      setUser(next);
+      if (JSON.stringify(next) !== JSON.stringify(shown)) setUser(next);
+      shown = next;
       // Tag Sentry events with the current user id so crash reports are
       // attributable (id only, no email). No-op when Sentry is not configured.
       setSentryUser(next ? { id: next.id } : null);
@@ -84,6 +92,7 @@ export function useCurrentUser(): CurrentUser | null {
 
     const loadUser = async () => {
       const mine = ++epoch;
+      newest = null as CurrentUser | null;
       let next: CurrentUser | null = null;
       try {
         // readUserCache reads the namespaced key asynchronously and runs the
@@ -94,7 +103,11 @@ export function useCurrentUser(): CurrentUser | null {
       }
       // Superseded by a logout or a newer load, or unmounted → discard.
       if (!mounted || mine !== epoch) return;
-      apply(next);
+      apply(next && newest?.id === next.id ? newest : next);
+    };
+    const onChange = (next: CurrentUser | null) => {
+      newest = next;
+      if (shown && next?.id === shown.id) apply(next);
     };
 
     void loadUser();
@@ -107,8 +120,10 @@ export function useCurrentUser(): CurrentUser | null {
     };
     authEvents.on('logout', onLogout);
     authEvents.on('login', onLogin);
+    const stopChanges = onUserCacheChange(onChange);
     return () => {
       mounted = false;
+      stopChanges();
       authEvents.off('logout', onLogout);
       authEvents.off('login', onLogin);
     };

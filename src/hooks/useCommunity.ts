@@ -51,7 +51,7 @@ import api from '../services/api';
 import { refreshDmReadsIn } from '../services/dmReads';
 import { nameOrNull } from '../utils/userName';
 import { forgetRefused, refusalStands } from '../lib/refusedRead';
-import { isClosedRefusal } from '../components/messaging/closedRefusal';
+import { closedByHeader, isClosedRefusal } from '../components/messaging/closedRefusal';
 
 // ─── Query keys (stable, namespaced) ─────────────────────────────────────────
 
@@ -89,6 +89,22 @@ export function useMyCoachName(coachId: string | null | undefined): { name: stri
   });
   const name = typeof q.data === 'string' ? nameOrNull(q.data) : null;
   return { name, settled: !coachId || q.isSuccess || q.isError || q.fetchStatus === 'paused' };
+}
+
+/**
+ * CLIENT-DAY-M: when the last message of the one chat with my coach (Messages) was written; `at` is null when there is none,
+ * and absent when the chat is closed and the server says nothing of it.
+ */
+export function useCoachChatLast(coachId: string | null | undefined): UseQueryResult<{ at?: string | null }> {
+  return useQuery({
+    queryKey: ['community', 'home', 'coach-chat-last', coachId ?? null],
+    enabled: !!coachId,
+    meta: { persist: false },
+    queryFn: async () => {
+      const read = await api.get<Array<{ created_at: string }>>('/messages?limit=1');
+      return closedByHeader(read) ? {} : { at: read.data[0]?.created_at ?? null };
+    },
+  });
 }
 
 export function useCommunityMe(): UseQueryResult<CommunityMeResponse> {

@@ -204,7 +204,7 @@ describe('her list (Style 3 S3_listv, row 1b)', () => {
     expect(CommunityMeResponseSchema.parse(OLD_ME).former_coach_dms).toBeUndefined();
     serve({ ...BASE, '/community/me': OLD_ME });
     const view = await list();
-    await waitFor(() => expect(view.getByText('Lee Tanaka')).toBeTruthy());
+    await waitFor(() => expect(within(view.getByTestId('dm-coach-card')).getByText('Lee Tanaka')).toBeTruthy());
     expect(view.queryByTestId('dm-former-coach')).toBeNull();
   });
 });
@@ -242,7 +242,7 @@ describe('KT-2: a block, a ban, a removal or a departure', () => {
     serve({ ...BASE, '/community/me': { ...ME, former_coach_dms: [] } });
     await act(async () => { await qc.invalidateQueries({ queryKey: ['community', 'me'] }); });
     await waitFor(() => expect(view.queryByTestId('dm-former-coach')).toBeNull());
-    expect(view.getByText('Lee Tanaka')).toBeTruthy();
+    expect(within(view.getByTestId('dm-coach-card')).getByText('Lee Tanaka')).toBeTruthy();
   });
 });
 
@@ -598,7 +598,7 @@ describe('FIX-DMFR-M-1 C1-C6 and the words (OPERATOR RULING 7213408207 items 2-4
       } else {
         serve({ ...BASE, '/community/me': { ...ME, former_coach_dms: [] } });
         const view = await list();
-        await waitFor(() => expect(view.getByText('Lee Tanaka')).toBeTruthy());
+        await waitFor(() => expect(within(view.getByTestId('dm-coach-card')).getByText('Lee Tanaka')).toBeTruthy());
         expect(view.queryByTestId('dm-former-coach')).toBeNull();
       }
     } finally {

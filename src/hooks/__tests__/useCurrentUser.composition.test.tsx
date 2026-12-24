@@ -14,7 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 jest.mock('../../services/sentry', () => ({ setSentryUser: jest.fn() }));
 
 import { useCurrentUser } from '../useCurrentUser';
-import { clearUserCache, setUserCache } from '../../lib/userCache';
+import { clearUserCache, patchUserCache, setUserCache } from '../../lib/userCache';
 import { authEvents } from '../../utils/authEvents';
 import { setSentryUser } from '../../services/sentry';
 
@@ -130,6 +130,55 @@ describe('useCurrentUser — real identity composition', () => {
       authEvents.emit('login');
     });
     await flush();
+    expect(result.current).toEqual(userB);
+  });
+});
+
+describe('CLIENT-DAY-M: the hook follows the saved person', () => {
+  /** The hook, signed in as `person`, with a count of how often its page was drawn. */
+  async function shownTo(person: typeof userA) {
+    let drawn = 0;
+    await setUserCache(person);
+    const { result } = await renderHook(() => { drawn += 1; return useCurrentUser(); });
+    await flush();
+    return { result, drawn: () => drawn };
+  }
+
+  it('one change draws once, and reads nothing from the phone again; the same answers again draw nothing', async () => {
+    const { result, drawn } = await shownTo(userA);
+    const before = drawn();
+    const read = jest.spyOn(AsyncStorage, 'getItem');
+    await act(async () => { await patchUserCache({ coach_id: 'coach-1' }); });
+    expect(result.current).toEqual({ ...userA, coach_id: 'coach-1' });
+    expect(drawn()).toBe(before + 1);
+    const held = result.current;
+    await act(async () => { await patchUserCache({ coach_id: 'coach-1' }); await setUserCache({ ...userA, coach_id: 'coach-1' }); });
+    await act(async () => { authEvents.emit('login'); });
+    await flush();
+    expect(drawn()).toBe(before + 1);
+    expect(result.current).toBe(held);
+    expect(read.mock.calls.length).toBeLessThanOrEqual(1); // the sign-in's own
+  });
+
+  it('a change that lands while the first read is on its way is the one shown', async () => {
+    await AsyncStorage.setItem('prefs:auth.user_data', JSON.stringify(userA));
+    const { result } = await renderHook(() => useCurrentUser());
+    await act(async () => { await setUserCache({ ...userA, coach_id: 'coach-1' } as typeof userA); });
+    await flush();
+    expect(result.current).toEqual({ ...userA, coach_id: 'coach-1' });
+  });
+
+  it('after a sign-out nothing brings a person back; another one is shown only once signed in', async () => {
+    const { result } = await shownTo(userA);
+    await act(async () => { await clearUserCache(); authEvents.emit('logout'); });
+    await act(async () => { await patchUserCache({ coach_id: 'coach-1' }); });
+    expect(result.current).toBeNull();
+    await act(async () => { await setUserCache(userA); });
+    expect(result.current).toBeNull();
+    await act(async () => { await setUserCache(userB); authEvents.emit('login'); });
+    await flush();
+    expect(result.current).toEqual(userB);
+    await act(async () => { await setUserCache(userA); });
     expect(result.current).toEqual(userB);
   });
 });
