@@ -1,0 +1,4 @@
+--forceExit
+src/__tests__/zzTimedA.test.tsx
+src/__tests__/zzTimedB.test.tsx
+src/__tests__/zzTimedC.test.tsx
