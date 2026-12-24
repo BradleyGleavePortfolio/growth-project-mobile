@@ -16,6 +16,7 @@ jest.mock('../../../theme/ThemeProvider', () => ({
 }));
 jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_400Regular_Italic: 1, useFonts: () => [true, null] }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'client-1', role: 'client' }) }));
+jest.mock('../../../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: undefined }) }));
 jest.mock('../../../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: async () => null }));
 jest.mock('../../../hooks/useExerciseNames', () => ({
   useExerciseNames: () => ({ names: { squat: 'Back squat', bench: 'Bench press', rdl: 'Romanian deadlift',
