@@ -200,7 +200,7 @@ async function openBuilder() {
       await act(async () => { await fireEvent.changeText(view.getByLabelText('Search exercise catalog'), 'squat'); });
       await tick(400);
       await tick(1);
-      await act(async () => { await fireEvent.press(view.getByText('Back Squat')); });
+      await act(async () => { await fireEvent.press(view.getAllByText('Back Squat').slice(-1)[0]); });
     },
   };
 }
