@@ -1,0 +1,3 @@
+src/screens/community/__tests__/clientDayM.oneChat.test.tsx
+src/__tests__/clientDayM.train.test.tsx
+src/__tests__/clientDayM.home.test.tsx

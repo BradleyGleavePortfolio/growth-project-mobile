@@ -8,7 +8,7 @@ import { Text } from 'react-native';
 import { NavigationContainer, useRoute } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, within } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
@@ -19,8 +19,9 @@ jest.mock('../../../config/featureFlags', () => {
 });
 
 import CommunityDmListScreen from '../CommunityDmListScreen';
-import { setUserCache } from '../../../lib/userCache';
-import { queryClient } from '../../../services/queryClient';
+import { clearUserCache, setUserCache } from '../../../lib/userCache';
+import { queryClient, settleAndClearQueryCache } from '../../../services/queryClient';
+import { authEvents } from '../../../utils/authEvents';
 import { answerWith, type Answer } from '../../../services/__fixtures__/phoneNetwork';
 
 const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
@@ -40,7 +41,7 @@ function Leaf() {
   return <Text testID="opened">{[name, (params as { recipientId?: string } | undefined)?.recipientId].filter(Boolean).join(' ')}</Text>;
 }
 /** `chat`: what the server has of the one chat with the coach. */
-async function list(threads: unknown[], chat: () => Answer) {
+async function list(threads: unknown[], chat: () => Answer | Promise<Answer>) {
   answerWith({
     'GET /community/me': { data: { feature_flag_state: 'enabled', workspace_id: SPACE, membership: null,
       unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 },
@@ -110,4 +111,18 @@ it('what the two wrote in Community before is not lost: it is a row with the coa
   const again = await list([thread(COACH, true), thread(MEMBER, true)], written);
   await fireEvent.press(again.getByTestId('dm-coach-card'));
   expect((await again.findByTestId('opened')).props.children).toBe('Messages');
+});
+
+it('signed out while the chat takes its time: the next client of the same coach never reads the first one\'s time', async () => {
+  const answers: Array<(a: Answer) => void> = [];
+  const view = await list([], () => new Promise<Answer>((resolve) => { answers.push(resolve); }));
+  const nothingSaid = () => { expect(view.queryByText(/^Active /)).toBeNull(); expect(view.queryByText('No messages yet')).toBeNull(); };
+  nothingSaid();
+  await act(async () => { await settleAndClearQueryCache(); await clearUserCache(); authEvents.emit('logout'); });
+  await act(async () => { await setUserCache({ id: uuid(11), email: 'robin@example.com', role: 'student', name: 'Robin Moss', coach_id: COACH }); authEvents.emit('login'); });
+  await waitFor(() => expect(answers).toHaveLength(2));
+  await act(async () => { answers[0](written()); await new Promise((r) => setTimeout(r, 50)); });
+  nothingSaid();
+  await act(async () => { answers[1]({ data: [{ id: 'm-1', body: 'Hello', created_at: new Date(Date.now() - 5 * HOUR).toISOString() }] }); });
+  expect(await view.findByText('Active 5h ago')).toBeTruthy();
 });
