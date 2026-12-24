@@ -38,15 +38,26 @@ export function isInProgress(saved: PersistedActiveWorkoutSession, rows?: Readon
   return !newest || !was || !isUntouchedSession(saved) || sameExercises(was, buildActiveWorkoutExercises(assignmentPrescription(newest)));
 }
 
-/** The plan to draw while the workout is under way: the exercises it began with and no mark of a change. Null: draw the newest. */
-export function startedPlan(saved: PersistedActiveWorkoutSession, plan: AssignmentPrescription): (AssignmentPrescription & { names: Record<string, string> }) | null {
+/** `changedSince`: the coach's newest exercises are others than those it began with. */
+type StartedPlan = AssignmentPrescription & { names: Record<string, string>; changedSince: boolean };
+
+/**
+ * The plan to draw while the workout is under way. Null: draw the newest. With the same exercises it is the coach's newest.
+ * Else it is what the workout began with, and nothing on it speaks of the newest: no mark, nothing taken out, no minutes.
+ */
+export function startedPlan(saved: PersistedActiveWorkoutSession, plan: AssignmentPrescription): StartedPlan | null {
   const was = isUntouchedSession(saved) ? null : startedSeeds(saved);
   if (!was) return null;
+  const names = Object.fromEntries(was.map((e) => [e.exerciseId, e.exerciseName]));
+  if (sameExercises(was, buildActiveWorkoutExercises(plan))) return { ...plan, names, changedSince: false };
   const exercises = was.map((e, i): AssignmentExercise => ({
     exercise_external_id: e.exerciseId, order: e.planOrder ?? i + 1, sets: e.sets, reps_or_duration_seconds: e.reps, unit: e.unit,
     weight_lbs: e.weightLbs ?? null, rest_seconds: e.restEmpty ? null : e.restSec, superset_group_id: e.supersetGroupId ?? null, notes: e.coachNote ?? null,
   }));
-  return { ...plan, name: saved.routineName || plan.name, exercises, adjustedOrders: new Set(), names: Object.fromEntries(was.map((e) => [e.exerciseId, e.exerciseName])) };
+  return {
+    ...plan, name: saved.routineName || plan.name, exercises, names, changedSince: true, durationMinutes: null,
+    changes: { ...plan.changes, marks: new Map(), removed: [], changedExercises: false },
+  };
 }
 
 /** What opens the logger on the saved workout, with every set. */
