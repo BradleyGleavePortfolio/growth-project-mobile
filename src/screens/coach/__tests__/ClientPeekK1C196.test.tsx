@@ -2,7 +2,7 @@
  * PEEK-K1-M (owner #196-E8, K1 Style C, C_peek): the peek's four one-line rows in order (label left, value
  * right, no icons), no "Logged today" line, Message {first} and Send nudge side by side at every size, and the
  * chips in C_peek's order, each opening what K1 index.md rule 2 says. FIX-933: the app's words never cut, only the
- * client's note; buttons sized to their words (LO-933 B2); Meal plan drawn, display only (owner #197-E6).
+ * client's note; buttons sized to their words (LO-933 B2); Meal plan left out until it has a page (owner #203-E222).
  */
 import React from 'react';
 import { StyleSheet } from 'react-native';
@@ -145,24 +145,17 @@ describe('C_peek buttons (PEEK-K1-M)', () => {
 
 describe('C_peek chips (PEEK-K1-M)', () => {
   it.each([
-    ['Payments on', true, ['Food log', 'Meal plan', 'Workouts', 'Payments', 'Full profile']],
-    ['Payments off', false, ['Food log', 'Meal plan', 'Workouts', 'Full profile']],
-  ])('%s: the chips in C_peek order, Meal plan included, each 44 pt tall', async (_case, on, labels) => {
+    ['Payments on', true, ['Food log', 'Workouts', 'Payments', 'Full profile']],
+    ['Payments off', false, ['Food log', 'Workouts', 'Full profile']],
+  ])('%s: the chips in C_peek order, without Meal plan, each a button 44 pt tall', async (_case, on, labels) => {
     mockFlags = { coach_payment_actions: on as boolean };
     await mount();
     expect(screen.getAllByTestId(/^peek-chip-/).map((c) => c.props.testID)).toEqual((labels as string[]).map((l) => `peek-chip-${l}`));
-    for (const l of labels as string[]) expect(StyleSheet.flatten(screen.getByTestId(`peek-chip-${l}`).props.style).minHeight).toBeGreaterThanOrEqual(44);
-  });
-
-  it('Meal plan is drawn but display only (owner #197-E6): read as plain text, never a button, opens nothing', async () => {
-    await mount();
-    const chip = screen.getByTestId('peek-chip-Meal plan');
-    expect(within(chip).getByText('Meal plan')).toBeTruthy();
-    expect(chip.props.accessibilityRole).toBe('text');
-    expect(chip.props.onPress).toBeUndefined();
-    expect(screen.queryByRole('button', { name: 'Meal plan' })).toBeNull();
-    await fireEvent.press(chip);
-    expect(onOpen).not.toHaveBeenCalled();
+    for (const l of labels as string[]) {
+      const chip = screen.getByRole('button', { name: l });
+      expect(StyleSheet.flatten(chip.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    }
+    expect(screen.queryByText('Meal plan')).toBeNull();
   });
 
   it.each([

@@ -19,7 +19,7 @@ jest.mock('../../../api/schedulingApi', () => ({
   ...jest.requireActual('../../../api/schedulingApi'),
   schedulingApi: {
     getCoachCalendar: jest.fn(), listMySessions: jest.fn(), approveSession: jest.fn(), declineSession: jest.fn(), attachManualVideoLink: jest.fn(),
-    cancelSession: jest.fn(), completeSession: jest.fn(), markNoShow: jest.fn(),
+    cancelSession: jest.fn(), completeSession: jest.fn(), markNoShow: jest.fn(), getAvailability: jest.fn(),
   },
 }));
 
@@ -101,6 +101,7 @@ beforeEach(() => {
   Object.assign(server, { weeks: (monday: Date) => (monday.getDate() === 12 ? drawn() : []), requests: [nina, elena, ben], ended: [], confirmed: [], past: [] });
   api.getCoachCalendar.mockImplementation((from, to) => answer(server.weeks(new Date(from)), (sessions) => ({
     from, to, timezone: 'UTC', generated_at: new Date().toISOString(), min_notice_minutes: 5, booking_window_days: 120, sessions, stretches: [], full_days: [] })));
+  api.getAvailability.mockResolvedValue([{ id: 'h1', coach_id: 'coach-1', day_of_week: 1, start_minute: 540, end_minute: 720, session_type_id: null, created_at: '', updated_at: '' }]);
   api.listMySessions.mockImplementation((_limit, opts) => answer(
     opts?.scope === 'past' ? (opts.status ? server.ended : server.past) : opts?.status?.includes('requested') ? server.requests : server.confirmed, (rows) => rows));
 });
