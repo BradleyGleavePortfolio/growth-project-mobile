@@ -402,6 +402,7 @@ describe('server column names (sign-in / auth/me profile row)', () => {
       expect(gym({})).toBe('yes_regular');
       expect(gym({ equipment_access: ['full_gym', 'dumbbells'] })).toBe('yes_regular'); // a mix of gym and home
       expect(gym({ equipment_access: [] })).toBe('yes_regular');
+      expect(gym({ has_gym_membership: true, equipment_access: ['home_gym'] })).toBe('yes_regular'); // joined a gym since
     });
 
     it('a client who took the gym back on Edit profile has answered, and no choice is made up', () => {

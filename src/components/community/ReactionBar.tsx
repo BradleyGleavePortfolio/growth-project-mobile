@@ -12,7 +12,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import HapticPressable from '../HapticPressable';
 import { useTheme } from '../../theme/useTheme';
-import { spacing, radius } from '../../theme/tokens';
+import { spacing, radius, typography } from '../../theme/tokens';
 import {
   COMMUNITY_REACTION_EMOJI,
   communityReactionDisplay,
@@ -131,6 +131,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   count: {
+    fontFamily: typography.micro.fontFamily,
     fontSize: 13,
     fontWeight: '600',
   },
