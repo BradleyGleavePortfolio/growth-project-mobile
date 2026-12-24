@@ -90,7 +90,7 @@ jest.doMock('../../screens/coach/ed/FirstPaymentWowHost', () => ({
   __esModule: true, default: ({ children }: { children: React.ReactNode }) => children,
 }));
 for (const name of ['ProgramsStackNavigator', 'CoachCommunityNavigator']) {
-  jest.doMock(`../${name}`, () => ({ __esModule: true, default: () => <Text>{name}</Text> }));
+  jest.doMock(`../${name}`, () => ({ __esModule: true, default: function Screen() { return <Text>{name}</Text>; } }));
 }
 const CoachNavigator = require('../CoachNavigator').default;
 const { linking } = require('../RootNavigator');

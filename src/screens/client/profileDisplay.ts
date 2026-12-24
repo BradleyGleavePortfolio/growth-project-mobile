@@ -6,12 +6,14 @@
  * `dietary_pattern`, `has_gym_membership`, `macro_target_*`) and the older
  * names the app's own writes put in the local cache (`current_weight`, `dob`,
  * `primary_goal`, ...). Rows read both through `resolveProfileFields`, the
- * same resolver the completion line uses. Canonical goal and gym labels
- * do not infer a pace or equipment details the server did not save.
+ * same resolver the completion line uses. Canonical goal labels do not infer
+ * a pace the server did not save. Food answers and equipment have the names
+ * Edit profile shows as picked (PROFILE-TRUE-M).
  * Raw enum values never reach the screen; a missing answer reads "Not set".
  */
 import type { CurrentUser } from '../../hooks/useCurrentUser';
 import type { MacroTarget } from '../../api/macrosApi';
+import { restrictionNames } from '../../lib/foodRestrictions';
 import { resolveProfileFields } from '../../lib/profileCompletion';
 import { nameOrNull } from '../../utils/userName';
 
@@ -79,8 +81,8 @@ const DIET_LABEL: Record<string, string> = {
 };
 
 const GYM_LABEL: Record<string, string> = {
-  yes_regular: 'Full gym, regular access',
-  yes_occasional: 'Full gym, occasional access',
+  yes_regular: 'A gym',
+  yes_occasional: 'A gym, now and then',
   home_gym: 'Home setup',
   no_gym: 'Bodyweight only',
 };
@@ -123,7 +125,7 @@ function lbs(v: unknown): string | undefined {
 function restrictions(v: unknown): string | undefined {
   if (Array.isArray(v)) {
     const items = v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
-    return items.length === 0 ? 'None' : items.map(sentence).join(', ');
+    return restrictionNames(items).join(', ') || 'None'; // the names Edit profile shows as picked
   }
   return typeof v === 'string' && v.trim() ? v.trim() : undefined;
 }
@@ -141,11 +143,8 @@ export function buildProfileRows(
   const goal = typeof p.primary_goal === 'string' && p.primary_goal
     ? label(GOAL_LABEL, p.primary_goal)
     : label(GOAL_TYPE_LABEL, p.goal_type);
-  const equipment = typeof p.gym_membership === 'string' && p.gym_membership
-    ? label(GYM_LABEL, p.gym_membership)
-    : typeof p.has_gym_membership === 'boolean'
-      ? p.has_gym_membership ? 'Gym access' : 'No gym membership'
-      : undefined;
+  // The choice Edit profile shows as picked for the same answer; "No gym membership" only where nothing more is known.
+  const equipment = GYM_LABEL[String(r.gym_membership)] ?? (p.has_gym_membership === false ? 'No gym membership' : undefined);
   const days = positive(r.workout_days_per_week);
   const height = positive(r.height_cm);
   // CLIENT-NAME-M: the account's address, or its part before the at sign, is no name (userName.ts).

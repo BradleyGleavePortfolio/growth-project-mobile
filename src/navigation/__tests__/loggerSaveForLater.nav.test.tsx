@@ -117,8 +117,13 @@ const tap = (view: View, testID: string) => act(async () => { fireEvent.press(vi
 const note = (view: View, text: string) => act(async () => { fireEvent.changeText(view.getByLabelText('Workout notes'), text); });
 /** The app goes to the background: what is pending is written at once. */
 const writtenNow = () => act(async () => { [...appListeners].forEach((l) => l('background')); });
-const realNow = Date.now;
-const hoursLater = (n: number) => jest.spyOn(Date, 'now').mockImplementation(() => realNow() + n * 3_600_000);
+/** Only the clock is held, every timer runs: a workout is saved on the day it began and O1 reads the phone's day at the
+ * end, so a run that crossed midnight between the two failed it (12-23 and 12-24). */
+const HELD = Date.now();
+const holdClock = () => jest.useFakeTimers({ now: HELD, doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask',
+  'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate',
+  'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+const hoursLater = (n: number) => jest.spyOn(Date, 'now').mockImplementation(() => HELD + n * 3_600_000);
 async function finish(view: View) {
   await tap(view, 'finish-workout');
   const ask = (Alert.alert as jest.Mock).mock.calls.find((c) => c[0] === 'Finish workout?');
@@ -149,6 +154,7 @@ async function expectWhole(view: View) {
 let appListeners: Array<(state: AppStateStatus) => void> = [];
 beforeEach(async () => {
   jest.clearAllMocks();
+  holdClock();
   await AsyncStorage.clear();
   mockQueue.mockResolvedValue({ id: 'queued', alreadySynced: false });
   appListeners = [];

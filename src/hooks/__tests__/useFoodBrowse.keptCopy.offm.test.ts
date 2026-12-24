@@ -75,13 +75,15 @@ it('another member on the same phone does not see the kept lists', async () => {
   expect(other.result.current.lastMeals).toEqual({});
 });
 
-it('the kept copy is capped (12 Recent, 12 Frequent)', async () => {
-  const many = Array.from({ length: 20 }, (_, i) => ({ ...oats, id: `food-${i}`, name: `Food ${i}` }));
+// FOOD-PAGES-WEEK-ONE-M (part 5): 30, on the screen and in the copy; the first days' foods stay for the week.
+it.each([[13, 13], [31, 30]])('of %i foods, %i are in Recent, in Frequent and in the kept copy', async (logged, shown) => {
+  const many = Array.from({ length: logged }, (_, i) => ({ ...oats, id: `food-${i}`, name: `Food ${i}` }));
   getDaily.mockImplementation(async (date: string) => ({
     data: { entries: date === '2026-11-03' ? many.map((f, i) => entry(`m${i}`, f, 'lunch', 1, 100, 'g')) : [] },
   }) as never);
-  await openSheet('member-1');
+  const { result } = await openSheet('member-1');
+  expect(getDaily).toHaveBeenCalledTimes(7);
   const kept = JSON.parse((await AsyncStorage.getItem('food_browse_copy_member-1')) || 'null');
-  expect(kept.recentFoods).toHaveLength(12);
-  expect(kept.frequentFoods.length).toBeLessThanOrEqual(12);
+  expect([result.current.recentFoods, result.current.frequentFoods, kept.recentFoods, kept.frequentFoods].map((l) => l.length))
+    .toEqual([shown, shown, shown, shown]);
 });

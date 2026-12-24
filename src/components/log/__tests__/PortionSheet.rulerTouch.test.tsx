@@ -119,6 +119,37 @@ describe('the second tap of a double tap on the food that opened the sheet', () 
   });
 });
 
+// FOOD-PAGES-WEEK-ONE-M (the review of growth-project-mobile#1138): the ruler follows the finger that came down first.
+describe('a second finger on the glass', () => {
+  const by = (identifier: number, pageX: number, pageY = 420) => ({ nativeEvent: { ...at(pageX, pageY).nativeEvent, identifier } });
+  it('does not move the amount while the first one drags', async () => {
+    await open();
+    await fireEvent(ruler(), 'responderGrant', by(0, 234));
+    await fireEvent(ruler(), 'responderMove', by(0, 222));
+    await fireEvent(ruler(), 'responderMove', by(1, 90));
+    expect(amount()).toBe('160');
+    await fireEvent(ruler(), 'responderMove', by(0, 210));
+    await fireEvent(ruler(), 'responderRelease', by(1, 90));
+    expect(amount()).toBe('170');
+  });
+
+  it('that comes and goes during a scroll does not make the first one\'s lift a tap', async () => {
+    await open();
+    await fireEvent(ruler(), 'responderGrant', by(0, 234));
+    await fireEvent(ruler(), 'responderMove', by(0, 234, 340));
+    await fireEvent(ruler(), 'responderGrant', by(1, 150, 300));
+    await fireEvent(ruler(), 'responderRelease', by(0, 234, 300));
+    expect(onQuantity).not.toHaveBeenCalled();
+  });
+
+  it.each([['was down already, in a scroll that let it go', 1, 900, '150'], ['has just come down', 900, 900, '200']])('a finger that %s: %i to %i gives %s', async (_, startTimeStamp, currentTimeStamp, shown) => {
+    await open();
+    await fireEvent(ruler(), 'responderGrant', { ...by(0, 234), touchHistory: { touchBank: [{ startTimeStamp, currentTimeStamp }] } });
+    await fireEvent(ruler(), 'responderRelease', by(0, 234));
+    expect(amount()).toBe(shown);
+  });
+});
+
 it('is at rest while the food is being saved: no touch and no spoken step moves the amount', async () => {
   await open(1000, true);
   const { onStartShouldSetResponder, onMoveShouldSetResponder, onResponderGrant, onResponderMove, onResponderRelease } = ruler().props;

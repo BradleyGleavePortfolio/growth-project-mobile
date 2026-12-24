@@ -14,6 +14,7 @@
  */
 
 import type { ExerciseUnit } from '../utils/workout/exerciseUnit';
+import { generateIdempotencyKey } from '../utils/idempotency';
 import api from '../services/api';
 
 // ─── Enums + DTOs (mirror backend) ───────────────────────────────────────────
@@ -29,7 +30,8 @@ export interface CreateWorkoutPlanInput {
 export interface UpdateWorkoutPlanInput {
   name?: string;
   type?: WorkoutType;
-  duration_estimate_minutes?: number;
+  /** null empties it. */
+  duration_estimate_minutes?: number | null;
 }
 
 export interface UpsertExerciseRowInput {
@@ -159,6 +161,9 @@ export interface ClientWorkoutAssignmentWithPlan extends ClientWorkoutAssignment
 /** Pages of 50 read for GET /assignments/me (1,000 assignments). */
 export const MY_ASSIGNMENTS_MAX_PAGES = 20;
 
+/** BUILDER-SAVE-M: the server refuses every coach write of a plan without this key (400). The same key again gives the same answer, and nothing twice. */
+const keyed = (key = generateIdempotencyKey()) => ({ headers: { 'Idempotency-Key': key } });
+
 export const workoutBuilderApi = {
   // ---- Coach surfaces ------------------------------------------------------
   listPlans: () => api.get<WorkoutPlan[]>('/workout-plans'),
@@ -166,23 +171,24 @@ export const workoutBuilderApi = {
   getPlan: (planId: string) =>
     api.get<WorkoutPlan>(`/workout-plans/${planId}`),
 
-  createPlan: (input: CreateWorkoutPlanInput) =>
-    api.post<WorkoutPlan>('/workout-plans', input),
+  createPlan: (input: CreateWorkoutPlanInput, key?: string) =>
+    api.post<WorkoutPlan>('/workout-plans', input, keyed(key)),
 
   updatePlan: (planId: string, input: UpdateWorkoutPlanInput) =>
-    api.patch<WorkoutPlan>(`/workout-plans/${planId}`, input),
+    api.patch<WorkoutPlan>(`/workout-plans/${planId}`, input, keyed()),
 
   archivePlan: (planId: string) =>
     api.delete<WorkoutPlan>(`/workout-plans/${planId}`),
 
-  // Replace the full exercise row list in one call.
+  // Replace the full exercise row list in one call. The server reads it as { rows }, never as a bare list.
   setExercises: (planId: string, rows: UpsertExerciseRowInput[]) =>
-    api.put<WorkoutPlanExercise[]>(`/workout-plans/${planId}/exercises`, rows),
+    api.put<WorkoutPlanExercise[]>(`/workout-plans/${planId}/exercises`, { rows }, keyed()),
 
-  assignPlan: (planId: string, input: CreateAssignmentInput) =>
+  assignPlan: (planId: string, input: CreateAssignmentInput, key?: string) =>
     api.post<ClientWorkoutAssignment>(
       `/workout-plans/${planId}/assignments`,
       input,
+      keyed(key),
     ),
 
   listAssignmentsForPlan: (planId: string) =>

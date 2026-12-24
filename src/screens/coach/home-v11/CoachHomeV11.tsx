@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { forestPop, layout, radius, typography } from '../../../theme/tokens';
 import { useScreenInsets } from '../../../ui';
+import { useStatusBarBandWhile } from '../../../components/StatusBarBand';
 import { QuietError, QuietLoading, loadFailureMessage } from '../../../ui/states/QuietStates';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { rosterDisplayName } from '../../../utils/coach/clientRoster';
@@ -55,6 +56,7 @@ export default function CoachHomeV11(p: Props) {
   const { top, bottom } = useScreenInsets();
   const bigText = useWindowDimensions().fontScale > 1.15; // no win line, Approve over the kinds: on the first screen (LS B2)
   const { data, blockList, reload, retryMonth, retryRoster, retryDrafts, focused } = useCoachHomeV11(p.sources, undefined, featureFlags.clientPathCopilot);
+  useStatusBarBandWhile(forestPop.deep, focused); // YOU-TOP-BAND-M: the hero's green behind the clock
   const [ask, setAsk] = useState<DraftAsk | null>(null);
   const [list, setList] = useState<'wins' | 'reach' | null>(null);
   const planEnded = usePlanEnded(blockList);
