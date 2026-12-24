@@ -155,6 +155,13 @@ export function WearableInsightPanel({
   const [sentHook, setSentHook] = useState<string | null>(null);
 
   const query = useCoachInsight({ clientId, bucket });
+  // A read again, asked for by the open sheet, that ends in a refusal or in nothing to send takes the sheet with it: the
+  // card says why. After any other failure the sheet stays with its text.
+  const refusal = query.isError ? aiRefusalOf(query.error) : null;
+  const nothingToSend = refusal != null || (query.data != null && isEmptyInsight(query.data));
+  useEffect(() => {
+    if (nothingToSend) setSheetOpen(false);
+  }, [nothingToSend]);
 
   // ── Expand fade (reduce-motion aware), mirroring HK-3b HrvTrendCard. ──
   const fade = useRef(new Animated.Value(0)).current;
@@ -251,8 +258,6 @@ export function WearableInsightPanel({
   // ── R2b refusal: this client has not allowed AI help (the coach still sees
   //    their data), or a server-side egress block with a support reference.
   //    Never "you don't have access". ──
-  //    A read again from the open sheet that fails leaves the sheet and its text.
-  const refusal = query.isError && !sheetOpen ? aiRefusalOf(query.error) : null;
   if (refusal) {
     return (
       <View style={[styles.card, { borderColor: tone.track }]} testID="coach-insight-refused">
@@ -511,7 +516,9 @@ function MessageDraftReviewSheet({
   // text is not Roman's stored suggestion.
   const edited = body !== original;
 
-  const inFlight = useRef(false); // one request at a time, also for two taps in one moment
+  // One request at a time, also for two taps in one moment. While it runs the sheet stays: closed and opened again, it
+  // would offer a second send beside the first.
+  const inFlight = useRef(false);
   const run = useCallback(
     (action: 'approve' | 'edit' | 'dismiss', draftBody: string) => {
       if (inFlight.current) return;
@@ -530,17 +537,20 @@ function MessageDraftReviewSheet({
             else onSent(clientFirstName);
           },
           onError: (err) => {
+            if (isOldSuggestion(err)) {
+              setReading(true);
+              // A new text comes into the box through `insight`. A failed read, or the same text again: today's line and Retry.
+              void onReadAgain().then(({ data }) => {
+                inFlight.current = false;
+                setReading(false);
+                if (!data || isEmptyInsight(data) || data.suggested_message_draft === draftBody) setErrorCopy(sanitizeSendError(err));
+              });
+              return;
+            }
             inFlight.current = false;
             if (action !== 'dismiss' && sendAnswer(err) === 'unknown') {
               setLost(true);
               onMaybeSent();
-            } else if (isOldSuggestion(err)) {
-              setReading(true);
-              // A new text comes into the box through `insight`. A failed read, or the same text again: today's line and Retry.
-              void onReadAgain().then(({ data }) => {
-                setReading(false);
-                if (!data || isEmptyInsight(data) || data.suggested_message_draft === draftBody) setErrorCopy(sanitizeSendError(err));
-              });
             } else setErrorCopy(sanitizeSendError(err));
           },
         },
@@ -553,8 +563,7 @@ function MessageDraftReviewSheet({
   const canApprove = !busy && !edited && !lost;
   const canEdit = !busy && edited && !lost;
   const line = errorCopy ?? (lost || maybeSent ? maybeSentLine(clientFirstName) : newVersion ? NEW_VERSION : null);
-  // A send in flight keeps the sheet: a second one must not be made beside it.
-  const close = () => { if (!busy) onClose(); };
+  const close = () => { if (!inFlight.current) onClose(); };
 
   const onRetrySend = useCallback(() => {
     // Guard against replaying an already-in-flight request (#28 race). Retry

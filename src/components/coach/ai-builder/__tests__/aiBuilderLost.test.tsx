@@ -116,6 +116,13 @@ describe('applying', () => {
     expect([onApplied.mock.calls, applies().length]).toEqual([[[null, 2]], 2]);
   });
 
+  it('an answer that cannot be read is no proof either way: the changes may stand', async () => {
+    const v = await reviewed();
+    mockApi.patch.mockResolvedValueOnce({ data: { nothing: 'known' } });
+    await press(v, 'ai-builder-apply');
+    expect([line(v), onApplied.mock.calls.length]).toEqual([LOST, 0]);
+  });
+
   it('lost and then closed: the discard that gets "already approved" has the page read the workout again', async () => {
     const v = await reviewed();
     mockApi.patch.mockRejectedValueOnce(server.noAnswer()).mockRejectedValueOnce(server.alreadyApproved());

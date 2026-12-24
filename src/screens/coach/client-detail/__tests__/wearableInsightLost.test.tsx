@@ -154,6 +154,19 @@ describe('Roman has written a new version', () => {
       expect([line(v), actions()]).toEqual([NEW_VERSION, ['approve', 'approve']]);
     });
 
+  it("the client's switch went off meanwhile: the card says so in place of the sheet, which does not come back by itself", async () => {
+    mockPost.mockRejectedValueOnce(server.suggestionChanged());
+    const v = await open();
+    mockGet.mockRejectedValueOnce(server.clientSwitchOff());
+    await press(v, 'coach-insight-approve');
+    await waitFor(() => expect(v.getByText('AI help is off for this client')).toBeTruthy());
+    expect(v.queryByTestId('coach-insight-sheet')).toBeNull();
+    mockGet.mockResolvedValue(insight(NEW));
+    await press(v, 'coach-insight-ai-refusal-retry');
+    await waitFor(() => expect(v.getByTestId('coach-insight-panel')).toBeTruthy());
+    expect([v.queryByTestId('coach-insight-sheet'), actions()]).toEqual([null, ['approve']]);
+  });
+
   it('a new version that arrives by itself never replaces what the coach typed', async () => {
     const v = await open();
     await type(v, 'My own words');

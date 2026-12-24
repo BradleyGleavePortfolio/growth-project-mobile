@@ -29,7 +29,7 @@ export const clientSwitchOff = () => serverError(403, {
 export const coachRomanOff = () => serverError(403, { code: 'coach_ai_consent_required', error: 'CoachAiConsentRequired', message: 'Turn on Roman' });
 export const egressBlocked = () => serverError(503, {
   code: 'ai_egress_blocked', error: 'AiEgressPolicy',
-  message: 'AI help is turned off for this request because of a problem on our side. Your account and privacy settings are fine. Contact support at help@example.com and include the reference shown with this message so we can fix it.',
+  message: 'AI help is turned off for this request.', // shortened: the server's sentence goes on, and no page of a coach shows it
 });
 export const creditsUsedUp = (periodEnd?: string) => serverError(402, {
   code: 'COACH_AI_BUDGET_EXHAUSTED', error: 'CoachAiBudgetExhausted',
