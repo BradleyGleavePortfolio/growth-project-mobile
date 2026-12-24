@@ -184,7 +184,6 @@ export default function CoachCommunityCohortDetailScreen(): React.ReactElement {
           <HapticPressable
             intent="light"
             onPress={() => {
-              setPendingRemove(null); // a question that an iPhone did not show
               openMenu(item);
             }}
             accessibilityRole="button"

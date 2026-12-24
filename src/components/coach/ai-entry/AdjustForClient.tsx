@@ -59,7 +59,7 @@ function PickSheet({ firstName, visible, onClose, onGone, onOpened }: { firstNam
       setError(ADJUST_COPY.failed);
       setBusyId(null); // after a copy it stays: the sheet leaves as it was, and takes no second tap
     } finally {
-      refreshSaved();
+      refreshSaved(); setBusyId(null);
     }
   };
   return (

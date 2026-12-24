@@ -35,7 +35,7 @@ export function useNextWindow<T>() {
       now.current = { step: 'leaving', at: 0 };
       setDrawn((was) => ({ ...was, visible: false }));
     }
-    now.current.next ??= next;
+    now.current.next = next;
     if (Platform.OS !== 'ios') onGone();
   }, [onGone]);
 
@@ -55,7 +55,6 @@ function Unseen({ again }: { again: () => void }): React.ReactElement | null {
   const [done, setDone] = useState(false); // once for each time it is asked for: the page is never kept from a person
   const touched = () => {
     if (performance.now() - since.current < 1000) return;
-    setDone(true);
     again();
   };
   return done ? null : <View style={StyleSheet.absoluteFill} onTouchEnd={touched} testID="window-ask-again" />;

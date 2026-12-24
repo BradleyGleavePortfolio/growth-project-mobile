@@ -104,7 +104,7 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
     if (!pending) return;
     remove.mutate(pending.user_id, {
       onError: alertRemoveFailure,
-      onSettled: () => setPending((asked) => (asked === pending ? null : asked)), // never the question asked since
+      onSettled: () => setPending(null), // never the question asked since
     });
   };
 

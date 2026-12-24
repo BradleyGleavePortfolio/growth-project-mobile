@@ -42,7 +42,6 @@ export default function JoinPackageHost() {
 
   const page = (
     <Modal
-      key={asks}
       visible={open !== null}
       animationType="slide"
       presentationStyle="pageSheet"
