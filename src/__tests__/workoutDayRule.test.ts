@@ -384,7 +384,7 @@ const PLACED: Record<string, { why: string; lines: string[] }> = {
   'src/services/api.ts': { why: 'request shapes; workout and assignment dates pass through unread; the weight save key (m#921) names the save by its own calendar date, not a workout day', lines: ['JSON.stringify([data.weight_lbs, data.date ?? null'] },
   'src/api/coachAiExecutionApi.ts': { why: 'AI action rows ordered by when they were made, not a workout day', lines: ['created_at: now', 'a.created_at < b.created_at'] },
   'src/db/workoutDb.ts': { why: 'on-device exercise volume; getDailyVolumeBreakdown has no caller (checked below)', lines: ['date: r.day'] },
-  'src/screens/client/WorkoutAssignmentDetailScreen.tsx': { why: 'completed_at read only as done or not done', lines: [] },
+  'src/screens/client/WorkoutAssignmentDetailScreen.tsx': { why: "completed_at read only as done or not done; its day (scheduled_for) through Train's dayTitle, which asks the rule", lines: [] },
   'src/screens/client/train/useWorkoutStart.ts': { why: 'completed_at read only as done or not done', lines: [] },
   'src/screens/client/home/RingsHomeScreen.tsx': { why: "today's date line and a style name; ring counts come from homeRings.ts", lines: ['styles.date', 'date: { marginBottom'] },
   'src/screens/client/LogScreen.tsx': { why: 'meal days (food log calendar dates), not a workout', lines: ['date: day', 'repeatMeal.date === addDays(selectedDate, -1)', 'new Date(`${repeatMeal.date}T00:00:00`)'] },
