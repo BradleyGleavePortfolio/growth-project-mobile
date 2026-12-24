@@ -197,7 +197,7 @@ describe('the week as drawn', () => {
     expect(ring(r)).toBe('This week: 10 sessions, 3 done, 1 to mark done, 1 missed, 5 to come');
     expect([1, 3, 5, 0].map((d) => r.getByTestId(`calendar-day-${d}`).props.accessibilityLabel)).toEqual([
       'Mon 12: 2 sessions', 'Wed 14: 3 sessions, 1 request', 'Fri 16: 2 sessions, 1 request', 'Sun 18: no sessions']);
-    expect(r.getAllByRole('tab').map((t) => [t.props.accessibilityLabel, t.props.accessibilityState.selected])).toEqual([['Week', true], ['Requests 3', false]]);
+    expect(r.getAllByRole('tab').map((t) => [t.props.accessibilityLabel, t.props.accessibilityState.selected])).toEqual([['Day', false], ['Week', true], ['Requests 3', false]]);
   });
 
   it.each([[null, 'Your week'], ['sam@example.com', 'Your week']])('a coach named %p reads %p', async (name, title) => {
