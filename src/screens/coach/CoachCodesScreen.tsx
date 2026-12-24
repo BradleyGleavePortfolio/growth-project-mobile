@@ -549,9 +549,9 @@ function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; pa
     multiline: true,
     submitBehavior: 'blurAndSubmit',
   };
-  // Cancel and Create stand side by side as long as "Create" is whole (51.9 wide, PrimaryButton lets it grow to 160 percent):
-  // on a phone 320 wide with text over 130 percent they stand one under the other.
-  const half = [styles.half, { flexBasis: Math.max(110, 2 * layout.gutter + 51.9 * Math.min(fontScale, 1.6)) }];
+  // Room for the word "Create", which PrimaryButton lets grow to 160 percent: from 360 wide the two stand side by side at
+  // every text size, at 320 up to 130 percent, where the word just fits, and over that one under the other.
+  const half = [styles.half, { flexBasis: Math.max(110, 2 * layout.gutter + 51.5 * Math.min(fontScale, 1.6)) }];
   return (
     <View
       ref={formRef}
