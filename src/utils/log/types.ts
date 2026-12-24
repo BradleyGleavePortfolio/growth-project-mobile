@@ -102,7 +102,7 @@ const unitWord = (word: string) => {
   return UNIT_WORDS[one] ?? one;
 };
 // "2 slices (16g)", "1/2 cup dry", "1 PAN FRIED SLICE": a number, and the words after it up to a figure, a comma or a bracket.
-const SERVING_WORDS = /^\s*(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*([a-z]+(?:[\s.-]+[a-z]+)*)/i;
+const SERVING_WORDS = /^\s*(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*([a-z]+(?:[\s,.-]+[a-z]+)*)/i;
 // A measure or a pack that stands before the unit is what the number counts: "1 cup slices", "3 oz spiral slice".
 const COUNTED_FIRST = /^(cup|tbsp|tsp|m?l|k?g|fl|oz|lb|pound|serving|portion|order|pack(age|et)?|pkg|pouch|bag|box|container|can|jar|bottle|tub|tray|bowl|dozen|half)$/;
 

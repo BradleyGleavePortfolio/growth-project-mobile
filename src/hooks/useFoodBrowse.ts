@@ -205,7 +205,7 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
       if (read < reads.current.shown) return nothing;
       reads.current.shown = read;
       setRecentFoods(recent.slice(0, BROWSE_LIMIT));
-      if (whole && !waiting) setJustLogged((now) => now.filter((food) => !before.includes(food)));
+      if (whole) setJustLogged((now) => now.filter((food) => !before.includes(food)));
       setFrequentFoods(frequent);
       setLastMeals(meals);
       void keepBrowseCopy(currentUserId, { readFor: selectedDate, recentFoods: recent, frequentFoods: frequent, lastMeals: meals });
@@ -216,7 +216,7 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
       await fillFromKeptCopy().catch(() => undefined);
       return false;
     } finally {
-      if (read === reads.current.begun) setBrowseLoading(false);
+      setBrowseLoading(false);
     }
   }, [currentUserId, selectedDate, fillFromKeptCopy]);
 

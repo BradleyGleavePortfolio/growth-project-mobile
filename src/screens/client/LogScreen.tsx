@@ -427,8 +427,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     // FOOD-PAGES-WEEK-ONE-M (part 3): after "Add another food" the next food starts on Recent with an empty box. The food
     // just logged stands at the top there, at the portion logged; what the words asked for does not stay with it.
     const startAfresh = () => {
-      addLogged({ ...selectedFood, last_quantity: qty, last_unit: selectedUnit, typed_servings: undefined });
       if (tap !== 'keep') return;
+      addLogged({ ...selectedFood, last_quantity: qty, last_unit: selectedUnit, typed_servings: undefined });
       setRecentTab('recent');
       clearSearch();
     };

@@ -354,7 +354,7 @@ export default function FoodSearchView({
       <FlatList
         ref={list}
         onScroll={(e) => { place.current.at = e.nativeEvent.contentOffset.y; }}
-        data={savedOn ? [] : showList}
+        data={showList}
         keyExtractor={(item, index) => `${item.id || item.name}-${index}`}
         ListHeaderComponent={withTop(
           savedOn && saved ? <SavedMealsTab part={saved} saving={saving} />
