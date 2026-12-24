@@ -26,25 +26,30 @@ const plain = (words) => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const see = (...words) => ({ extendedWaitUntil: { visible: `[\\s\\S]*(${words.map(plain).join('|')})[\\s\\S]*`, timeout: 60000 } });
 const toEnd = { repeat: { times: 5, commands: [{ swipe: { start: '50%,70%', end: '50%,25%', duration: 250 } }] } };
 
-/** The six pages of the stand-in: the words that must be there, a picture, the end of the page, a picture. */
+/** The six pages of the stand-in: a picture of the top; then every word that must be there, the end of the page, a picture. */
 const pagesOf = (audience) => screens.exports.SCREENSHOT_TARGETS.filter((t) => t.audience === audience).map((t) => {
-  const [first, ...rest] = [[t.readyText, t.readyTextSwitchOn].filter(Boolean), ...(t.alsoReadyText ?? []).map((w) => [w])];
-  // What is not on the glass yet is scrolled to, down and then up again: the list is not in the order of the page.
-  const find = (words) => [['DOWN', true], ['UP', false]].map(([direction, optional]) => ({ scrollUntilVisible: {
-    element: { text: see(...words).extendedWaitUntil.visible }, direction, optional, timeout: 15000, speed: 60, visibilityPercentage: 50 } }));
+  const words = [[t.readyText, t.readyTextSwitchOn].filter(Boolean), ...(t.alsoReadyText ?? []).map((w) => [w])];
+  // On a small phone some of them are below the glass: scrolled to, down and then up again, for the list is not in the
+  // order of the page.
+  const find = (any) => [['DOWN', true], ['UP', false]].map(([direction, optional]) => ({ scrollUntilVisible: {
+    element: { text: see(...any).extendedWaitUntil.visible }, direction, optional, timeout: 15000, speed: 60, visibilityPercentage: 50 } }));
   return { name: t.slug, open: t.slug, steps: [
-    { page: t.slug, route: t.route, do: [see(...first)] },
-    { page: `${t.slug}-end`, route: t.route, do: [...rest.flatMap(find), toEnd] },
+    { page: t.slug, route: t.route, do: [see(...words.flat())] },
+    { page: `${t.slug}-end`, route: t.route, do: [...words.flatMap(find), toEnd] },
   ] };
 });
 
 const tap = (id) => ({ tapOn: { id } });
 const seeId = (id) => ({ extendedWaitUntil: { visible: { id }, timeout: 60000 } });
 const press = (words) => ({ tapOn: see(words).extendedWaitUntil.visible });
+const row = (words) => ({ text: `${plain(words)}(,.*)?` });
+/** A tab of the bar, or a button whose whole name is given. */
+const whole = (words) => ({ tapOn: row(words).text });
 const type = (words) => ({ inputText: words });
-const to = (id) => ({ scrollUntilVisible: { element: { id }, timeout: 20000, speed: 60, centerElement: true } });
+const to = (what) => ({ scrollUntilVisible: { element: typeof what === 'string' ? { id: what } : what, timeout: 20000, speed: 60, centerElement: true } });
 const step = (page, route, ...what) => ({ page, route, do: what });
 
+const SETTINGS = { ...row('Settings'), below: row('Fasting') }; // the row, not the heading of the same name
 const CLIENT = [
   { name: 'food', open: '04-food', steps: [
     step('food-day', 'Log', see('Oats with berries')),
@@ -59,7 +64,7 @@ const CLIENT = [
     step('message-sent', 'Messages', press('Send message'), see('swap the lunges')),
   ] },
   { name: 'workout', open: '01-home', steps: [
-    step('train', 'WorkoutMain', see('Message Sam'), press('Train'), seeId('train-start')),
+    step('train', 'WorkoutMain', see('Message Sam'), whole('Train'), seeId('train-start')),
     step('workout-live', 'ActiveWorkout', tap('train-start'), see('Finish workout')),
     step('workout-weight', 'ActiveWorkout', to('set-weight-0-0'), tap('set-weight-0-0'), { eraseText: 5 }, type('140')),
     step('workout-set-ticked', 'ActiveWorkout', tap('set-done-0-0'), see('+30s')),
@@ -67,12 +72,56 @@ const CLIENT = [
     step('workout-finished', 'ActiveWorkout', press('Finish workout'), seeId('workout-summary-c5')),
     step('workout-sent', 'WorkoutMain', tap('send-to-coach'), see('2 of 4 done')),
   ] },
+  { name: 'calendar', open: '01-home', steps: [step('calendar', 'CalendarHome', see('Message Sam'), whole('Calendar'), see('Weekly call'), to({ text: 'Upper body.*' }))] },
   { name: 'roman', open: '02-roman', steps: [
     step('roman-question', 'RomanChat', see('top of your food log'), press('Message Roman'), type('What is for dinner tonight?')),
     step('roman-answer', 'RomanChat', press('Send message'), see('290 kcal for the evening')),
   ] },
+  // The app's own tour (src/tutorial/tutorialSteps.ts), started again from Settings: each of its steps by the button a person has.
+  { name: 'tour', open: '01-home', steps: [
+    step('tour-1-welcome', 'HomeMain', see('Message Sam'), whole('You'), to(SETTINGS), { tapOn: SETTINGS }, to('tutorial-settings-button'), tap('tutorial-settings-button'), see('I am Roman')),
+    step('tour-2-train', 'HomeMain', tap('tutorial-ack'), see('This is Train')),
+    step('tour-2-first-day', 'WorkoutMain', whole('Train'), see('Tap your first day')),
+    step('tour-3-first-exercise', 'WorkoutAssignmentDetail', tap('plan-next-day'), see('This is your first day'), tap('tutorial-done-line'), see('Start with the first move')),
+    step('tour-4-food', 'WorkoutAssignmentDetail', tap('tutorial-ack'), see('This is Food')),
+    step('tour-4-add-food', 'Log', whole('Food'), see('choose one thing you have eaten')),
+    step('tour-4-logged', 'Log', to('food-day-add'), tap('food-day-add'), press('Search foods...'), type('banana'), press('Banana, raw'), tap('quantity-log-food'), see('This is the single habit')),
+    step('tour-5-home', 'Log', tap('tutorial-done-line'), see('Your daily numbers live on Home')),
+    step('tour-5-targets', 'HomeMain', whole('Home'), seeId('tutorial-ack')),
+    step('tour-6-message', 'HomeMain', tap('tutorial-ack'), tap('tutorial-done-line'), see('This is where you talk with')),
+    step('tour-6-hello', 'Messages', tap('tutorial-take-me-there'), see('a quick hello')),
+    step('tour-6-sent', 'Messages', press('Message text'), type('Hello Sam. I want to feel strong by the summer.'), press('Send message'), see('will see it in your conversation')),
+    step('tour-7-complete', 'Messages', tap('tutorial-done-line'), see('That is everything')),
+    step('tour-end', 'Messages', tap('tutorial-ack'), tap('tutorial-push-later')),
+  ] },
 ];
-const COACH = [];
+const RILEY = 'Riley Hartwell';
+const COACH = [
+  { name: 'coach-gives-food', open: '06-coach-overview', steps: [
+    step('meal-plans', 'ProgramsLibrary', see('win this week'), whole('Programs'), whole('Meal plans'), see('This week')),
+    step('day-plan', 'DayPlanBuilder', press('This week'), seeId('plan-assign')),
+    step('food-for-whom', 'MealPlanAssign', tap('plan-assign'), press('Search your clients'), type('Riley'), press(RILEY), see('Assign to Riley')),
+    step('food-given', 'DayPlanBuilder', tap('assign-submit'), see('Assigned to Riley')),
+  ] },
+  { name: 'coach-gives-workout', open: '06-coach-overview', steps: [
+    step('programs', 'ProgramsLibrary', see('win this week'), whole('Programs'), see('Upper and lower')),
+    step('program', 'ProgramEditor', press('Upper and lower'), see('Assign to clients')),
+    step('workout-for-whom', 'ProgramAssign', press('Assign to clients'), to({ text: 'Search clients.*' }), press('Search clients'), type('Riley'), press(RILEY), see('Assign to 1 client')),
+    step('workout-given', 'ProgramAssign', whole('Assign to 1 client'), see('Already on this program')),
+  ] },
+  { name: 'coach-client', open: '06-coach-overview', steps: [
+    step('clients', 'ClientsList', see('win this week'), whole('Clients'), see('active clients'), to(row(RILEY))),
+    step('client-file', 'ClientDetail', whole(RILEY), whole('Full profile'), seeId('file-this-week')),
+    step('client-food', 'ClientDetail', tap('file-card-food'), to({ text: 'Oats with berries.*' })),
+  ] },
+  { name: 'coach-messages', open: '06-coach-overview', steps: [
+    step('coach-message-typed', 'ClientMessages', see('win this week'), whole('Clients'), see('active clients'), to(row(RILEY)),
+      whole(`Reply, ${RILEY}`), see('Traveling Thursday'), press('Message text'),
+      type('Good call on the squats. Step ups are in from Monday. Tell me how the knees feel after the first set.')),
+    step('coach-message-sent', 'ClientMessages', press('Send message'), see('Step ups are in')),
+  ] },
+  { name: 'coach-calendar', open: '06-coach-overview', steps: [step('coach-calendar', 'CoachBookingInbox', see('win this week'), whole('Calendar'), see('Weekly call'))] },
+];
 
 const roadsOf = (who) => ({ client: [...pagesOf('client'), ...CLIENT], coach: [...pagesOf('coach'), ...COACH] })[who];
 
@@ -85,7 +134,7 @@ function flowOf(road, first, helper) {
     // The phone's own question, "Open in ...?", when a link comes from outside.
     { runFlow: { when: { visible: '^Open$' }, commands: [{ tapOn: '^Open$' }] } },
     ...road.steps.flatMap((step, i) => [
-      tell(`begin/${first + i}`), ...step.do, { assertNotVisible: `[\\s\\S]*(${TROUBLE})[\\s\\S]*` }, tell(`end/${first + i}`),
+      tell(`begin/${first + i}`), ...step.do, { waitForAnimationToEnd: { timeout: 4000 } }, { assertNotVisible: `[\\s\\S]*(${TROUBLE})[\\s\\S]*` }, tell(`end/${first + i}`),
     ]),
   ];
   const head = { appId: 'com.growthproject.app', name: road.name, onFlowComplete: [tell('over')] };

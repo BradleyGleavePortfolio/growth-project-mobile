@@ -76,7 +76,8 @@ export async function seedDemoUser(audience: 'client' | 'coach' = 'client'): Pro
         outcomes: {}, startedAt: done, completedAt: done, updatedAt: done },
       payload: {
         macros: { calories: 2200, protein_g: 165, carbs_g: 230, fat_g: 70 },
-        program: null, spaces: [], coach: { id: DEMO_USER.coach_id!, display_name: 'Sam Carter' },
+        // The tour of the walk points at the plan (doing.ts); the store frames show no plan card.
+        program: process.env.EXPO_PUBLIC_SCREENSHOT_CLOCK ? { id: 'demo-plan', name: 'Upper body', days_per_week: 4, weeks: 4 } : null, spaces: [], coach: { id: DEMO_USER.coach_id!, display_name: 'Sam Carter' },
       },
     });
   }

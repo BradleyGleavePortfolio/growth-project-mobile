@@ -40,7 +40,8 @@ import {
   demoCoachDay,
   demoWearableSamples,
 } from './fixtures';
-import { answerRoman, completeWorkout, findFoods, foodsOfTheDay, logFood, messagesOfTheThread, messagesWithRoman, myCoaches, saveWorkout, sendMessage, workoutsPlanned, workoutsSaved } from './doing';
+import { answerRoman, callsOf, completeWorkout, findFoods, foodsOfTheDay, logFood, messagesOfTheThread, messagesWithRoman, myCoaches, saveWorkout, sendMessage, workoutsPlanned, workoutsSaved } from './doing';
+import { COACH_ANSWERS } from './coaching';
 
 type Handler = (
   config: InternalAxiosRequestConfig,
@@ -54,6 +55,7 @@ interface Route {
 }
 
 const ROUTES: Route[] = [
+  ...COACH_ANSWERS,
   // Auth ─────────────────────────────────────────────────────────────────────
   { method: 'GET',  pattern: /^\/auth\/me$/,                handler: () => DEMO_AUTH_ME },
   { method: 'GET',  pattern: /^\/auth\/signup-policy$/,
@@ -132,6 +134,7 @@ const ROUTES: Route[] = [
     handler: (_c, m) => DEMO_EXERCISES[m[1] as keyof typeof DEMO_EXERCISES] },
   { method: 'GET', pattern: /^\/assignments\/me$/, handler: workoutsPlanned },
   { method: 'GET', pattern: /^\/scheduling\/my-coaches$/, handler: myCoaches },
+  { method: 'GET', pattern: /^\/scheduling\/sessions$/, handler: callsOf },
   { method: 'GET', pattern: /^\/assignments\/([^/]+)$/, handler: (_c, m) => workoutsPlanned().find((w) => w.id === m[1]) },
   { method: 'POST', pattern: /^\/assignments\/([^/]+)\/complete$/, handler: (config, m) => completeWorkout(config, m[1]) },
   // Home's rings layout (clientHomeRings): the Steps tile and the Sleep dial.
@@ -314,6 +317,7 @@ const mockAdapter: AxiosAdapter = (config) => {
     const m = path.match(route.pattern);
     if (!m) continue;
     const body = route.handler(config as InternalAxiosRequestConfig, m);
+    if (body === undefined) break; // nobody has that id
     return Promise.resolve(makeResponse(config as InternalAxiosRequestConfig, body));
   }
   // Loud miss — surface the path so a missing fixture is easy to spot.
