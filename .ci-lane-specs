@@ -1,0 +1,4 @@
+src/screens/coach/__tests__/ClientPastSessions.test.tsx
+src/components/coach/__tests__/recapSheetOnPhone.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/screenAreaCensus.test.ts

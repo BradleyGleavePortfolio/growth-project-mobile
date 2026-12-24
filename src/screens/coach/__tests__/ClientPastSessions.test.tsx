@@ -4,7 +4,7 @@
  * PUT /scheduling/sessions/:id/recap).
  */
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -78,6 +78,7 @@ const lines = (id: string) => (screen.getByTestId(`past-session-${id}-words`) as
 const spoken = (id: string) => screen.getByTestId(`past-session-${id}-words`).props.accessibilityLabel;
 const NOT_LOADED = 'Past sessions could not load. Check your connection and try again.';
 const EMPTY = 'No past sessions yet.';
+const LAID = { nativeEvent: { layout: { x: 0, y: 0, width: 342, height: 130 } } };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -222,6 +223,8 @@ describe('more than twenty', () => {
     await fireEvent.press(await screen.findByLabelText('Show earlier sessions'));
     expect(await screen.findByTestId('past-more-failed')).toHaveTextContent(NOT_LOADED);
     expect(shown()).toHaveLength(20);
+    await fireEvent(screen.getByTestId('past-more-failed'), 'layout', LAID);
+    expect(ScrollView.prototype.scrollToEnd).toHaveBeenCalledTimes(1); // both in sight
     await fireEvent.press(screen.getByLabelText('Show earlier sessions'));
     expect(shown()).toHaveLength(21);
     expect(screen.queryByTestId('past-more-failed')).toBeNull();
@@ -315,6 +318,8 @@ describe('the recap', () => {
     expect(screen.getByTestId('recap-answer').props.accessibilityRole).toBe('alert');
     expect(box().props.value).toBe('Swapped lunges.');
     expect(mockPut).toHaveBeenCalledTimes(1);
+    await fireEvent(screen.getByTestId('recap-room'), 'layout', LAID);
+    expect(ScrollView.prototype.scrollToEnd).toHaveBeenCalledTimes(1); // the whole box, over the answer
     mockPut.mockResolvedValueOnce({ data: {} });
     await fireEvent.press(save());
     expect(await screen.findByText('Recap saved.')).toBeTruthy();
@@ -329,7 +334,7 @@ describe('the recap', () => {
     expect(screen.queryByText(/Half a thought/)).toBeNull();
     await fireEvent.press(door('b')!);
     expect(box().props.value).toBe(THREE[1].recap);
-    await fireEvent.press(screen.getByTestId('recap-scrim', { includeHiddenElements: true }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' })); // the one Close of a screen reader
     await fireEvent.press(door('c')!);
     expect(box().props.value).toBe('Half a thought');
     expect(mockPut).not.toHaveBeenCalled();
