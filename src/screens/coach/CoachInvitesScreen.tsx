@@ -241,7 +241,7 @@ export default function CoachInvitesScreen({
           errorMessage(err),
         );
         const { status, data } = (err as { response?: { status?: number; data?: { message?: unknown } } })?.response ?? {};
-        if (status === 400 && /revoked/i.test(String(data?.message))) {
+        if (status === 409 && /revoked/i.test(String(data?.message))) {
           Alert.alert(
             'Resend did not go through',
             'This invite was revoked, so no email was sent. Your list is refreshing.',
@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
   top: { marginBottom: spacing.md },
   add: { width: layout.touchMin, height: layout.touchMin, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
   // Narrower than mealUi's chips, so that the four stay on one line from 360 wide.
-  chip: { paddingHorizontal: 10 },
+  chip: { minWidth: layout.touchMin, alignItems: 'center', paddingHorizontal: 10 },
   chipText: { fontSize: 15, lineHeight: 22 },
   card: { paddingHorizontal: spacing.lg, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card },
   // The widest words ("Delivered", "59m ago") and the three signs need 301 of the 302 points a phone 375 wide has here.
@@ -457,7 +457,7 @@ const styles = StyleSheet.create({
   small: { fontFamily: voiceFaces.regular, fontSize: 12, lineHeight: 18, letterSpacing: -0.1, color: palette.graphite },
   status: { fontFamily: voiceFaces.semibold },
   pill: { paddingHorizontal: 6, paddingVertical: 1, borderWidth: 1, borderRadius: radius.chip },
-  signs: { flexDirection: 'row', flexShrink: 0, marginLeft: 'auto', marginRight: -6 },
+  signs: { flexDirection: 'row', flexShrink: 1, width: 100, marginLeft: 'auto', marginRight: -6 },
   sign: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
   disc: { width: 32, height: 32, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
 });

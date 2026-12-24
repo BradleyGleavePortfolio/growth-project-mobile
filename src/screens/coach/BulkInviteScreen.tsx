@@ -218,7 +218,7 @@ export default function BulkInviteScreen() {
       const rows = status === 400 ? refusedRows(answer?.data?.message).flatMap((i) => sent.rows[i] ?? []) : [];
       if (rows.length > 0) setRefused((prev) => new Set([...prev, ...rows.map(toLine)]));
       // The server sends row by row: with no answer, or one that broke off (5xx), nobody knows how far it came.
-      setProblem(rows.length > 0 ? 'rows' : status >= 500 || isConnectionFailure(err) ? 'unknown' : status > 0 ? 'refused' : 'failed');
+      setProblem(rows.length > 0 ? 'rows' : isConnectionFailure(err) ? 'unknown' : status > 0 ? 'refused' : 'failed');
     } finally {
       setSubmitting(false);
     }

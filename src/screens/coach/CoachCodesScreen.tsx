@@ -104,7 +104,7 @@ export function PageTitle({ title, onBack, backLabel = 'Back', backTestID, trail
       {onBack || trailing ? (
         <View style={mealStyles.backRow}>
           {onBack ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack} hitSlop={8} testID={backTestID}
+            <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} hitSlop={8} testID={backTestID}
               style={({ pressed }) => [mealStyles.back, pressed && mealStyles.pressed]}>
               <Ionicons name="chevron-back" size={24} color={sc.textOnAccent} />
             </Pressable>
@@ -147,7 +147,7 @@ export function CodesPage({ navigation, refreshControl, scrollRef, testID, child
     <View style={styles.fill}>
       <PullGround />
       <Screen
-        edges={[]}
+        edges={['top']}
         scrollClearsKeyboard
         refreshControl={refreshControl}
         scrollRef={scrollRef}
@@ -174,7 +174,6 @@ function Problem({ text, card, box, onLayout, testID }: {
     <View
       ref={box}
       accessible
-      accessibilityRole="alert"
       onLayout={onLayout}
       style={[card && [styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }], styles.problem, { borderLeftColor: gold[500] }]}
       testID={testID}
@@ -379,7 +378,7 @@ export default function CoachCodesScreen({
                     />
                   ) : null}
                   {live && c.kind === 'invite_code' ? (
-                    <Action label="Turn off" onPress={() => revoke(c)} id={`revoke-${c.code}`} disabled={busyId !== null} destructive />
+                    <Action label="Turn off" onPress={() => revoke(c)} id={`revoke-${c.code}`} destructive />
                   ) : null}
                 </View>
               ) : null}
@@ -469,6 +468,7 @@ function SmallWindow({ testID, children }: { testID: string; children: React.Rea
 function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; page: React.RefObject<ScrollView | null> }) {
   const { semanticColors: sc } = useTheme();
   const clock = useScreenInsets().top + layout.statusBarGap;
+  const half = [styles.half, { flexBasis: Math.max(110, 50 + 52 * Math.min(useWindowDimensions().fontScale, 1.6)) }];
   const formRef = useRef<View>(null);
   const place = useRef({ y: 0, height: 0 }); // of the form, in the page
   const [open, setOpen] = useState(false);
@@ -547,8 +547,8 @@ function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; pa
       <TextInput {...field} placeholder="Stops working after this many days (optional)" value={days} onChangeText={edit(setDays)} keyboardType="number-pad" testID="coach-code-create-days" />
       {error ? <Problem text={error} testID="coach-code-create-error" /> : null}
       <View style={styles.pair}>
-        <OutlineButton label="Cancel" onPress={() => setOpen(false)} testID="coach-code-create-cancel" style={styles.half} />
-        <PrimaryButton label="Create" onPress={submit} loading={busy} testID="coach-code-create-submit" style={styles.half} />
+        <OutlineButton label="Cancel" onPress={() => setOpen(false)} testID="coach-code-create-cancel" style={half} />
+        <PrimaryButton label="Create" onPress={submit} loading={busy} testID="coach-code-create-submit" style={half} />
       </View>
     </View>
   );
