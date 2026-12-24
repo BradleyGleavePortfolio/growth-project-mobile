@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, StyleSheet, Text } from 'react-native';
+import { Dimensions, Platform, StyleSheet, Text } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import * as fs from 'fs';
@@ -73,9 +73,8 @@ it('renders every coach label through the fitted renderer and preserves all six 
     await fireEvent.press(view.getByLabelText(new RegExp(`^${label}(, tab, \\d of \\d)?$`)));
     expect(await view.findByText(destination)).toBeTruthy();
     const text = view.getByText(label);
-    expect(text.props).toMatchObject({
-      numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.8, maxFontSizeMultiplier: 1.3,
-    });
+    expect(text.props).toMatchObject({ numberOfLines: 1, maxFontSizeMultiplier: 1.3 });
+    expect(text.props.adjustsFontSizeToFit).toBeUndefined(); // the app works its size out (FitText)
     expect(StyleSheet.flatten(text.props.style)).toMatchObject({
       ...typography.tabLabelActive, marginHorizontal: -5, alignSelf: 'stretch', textAlign: 'center',
     });
@@ -112,8 +111,22 @@ it('keeps the Templates label with the Programs switch off, on the Programs libr
   ]) {
     await fireEvent.press(view.getByLabelText(new RegExp(`^${label}(, tab, \\d of \\d)?$`)));
     expect(await view.findByText(destination)).toBeTruthy();
-    expect(view.getByText(label).props.adjustsFontSizeToFit).toBe(true);
+    expect(view.getByText(label).props.numberOfLines).toBe(1);
   }
+});
+
+// HOME-NUMBERS-M: the app works the size out from the tabs on the bar, with a Team tab a seventh of it.
+it.each([320, 360, 390])('the longest words stay whole on a phone %i wide with seven tabs', async (width) => {
+  mockTeam.hasSubCoaches = true;
+  const dims = jest.spyOn(Dimensions, 'get').mockReturnValue({ width, height: 844, scale: 3, fontScale: 1.3 });
+  const view = await render(<NavigationContainer><CoachNavigator /></NavigationContainer>);
+  expect(view.getAllByRole('tab')).toHaveLength(7);
+  // Inter Medium: "Community" takes 5.484 of its size, "Messages" 4.99.
+  for (const [word, em] of [['Community', 5.484], ['Messages', 4.99]] as const) {
+    const { fontSize, letterSpacing } = StyleSheet.flatten(view.getByText(word).props.style);
+    expect((em * fontSize + word.length * letterSpacing) * 1.3).toBeLessThanOrEqual(width / 7);
+  }
+  dims.mockRestore();
 });
 
 describe.each(['ios', 'android'] as const)('%s tab accessibility', (os) => {
@@ -136,7 +149,7 @@ describe.each(['ios', 'android'] as const)('%s tab accessibility', (os) => {
     await fireEvent.press(messages);
     expect(view.getByRole('tab', { name: os === 'ios' ? `${names[3]}, tab, 4 of 5` : names[3] })).toBeSelected();
     expect(await view.findByText('../screens/coach/MessagesScreen')).toBeTruthy();
-    expect(view.getByText('Overview').props.adjustsFontSizeToFit).toBe(true);
+    expect(view.getByText('Overview').props.numberOfLines).toBe(1);
   });
 });
 
