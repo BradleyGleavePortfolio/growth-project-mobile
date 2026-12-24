@@ -27,6 +27,7 @@ import ExerciseFindSheet from './ExerciseFindSheet';
 import { PlanDayBody, type DayCard } from './PlanDayBody';
 import { addRow, blocksIn, canStepBack, openDraft, saveBody, stepBack, takenOut, wasOf, type PlanDraft } from './planDraft';
 import PlanExercisePage from './PlanExercisePage';
+import PlanNotePage from './PlanNotePage';
 import { DID_NOT_SAVE, keyFor, refusalLine, sentWords, withDay, type OpenKeys } from './planSend';
 import { PlanTop } from './PlanTop';
 import type { PlanWeek } from './planTypes';
@@ -40,8 +41,8 @@ const ROOT = 'coach-client-plan';
 /** Stands for the client's current week until the server has said which one that is. */
 const NOW = 'now';
 const NOT_ON_THE_PHONE = { meta: { persist: false } };
-/** What stands over the page while one change is made: the page of an exercise (by its key), or the search. */
-type Over = { exercise: string } | 'add';
+/** What stands over the page while one change is made: the page of an exercise (by its key), the note, or the search. */
+type Over = { exercise: string } | 'note' | 'add';
 /** The client is not the coach's any more, or was never. */
 const isRefused = (error: unknown) => [403, 404].includes(errorStatus(error) ?? 0);
 
@@ -237,7 +238,7 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
         <PlanDayBody
           week={data} day={place.day} draft={draft} first={first} names={names} onOpen={(id) => leave(() => go({ ...place, id }))}
           card={said ?? (canChange && body ? 'unsent' : null)} onMessage={() => openInboxChat(navigation, clientId, clientName)}
-          taps={canChange ? { off: sending, onExercise: (key) => begin({ exercise: key }), onAdd: () => begin('add') } : null}
+          taps={canChange ? { off: sending, onExercise: (key) => begin({ exercise: key }), onNote: () => begin('note'), onAdd: () => begin('add') } : null}
         />
       ) : null}
       {failed ? <LoadFailedNotice message="The plan did not load." onRetry={() => { void again(); }} testID="plan-failed" /> : null}
@@ -249,6 +250,7 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
           nameOf={(id) => names[id] ?? (loading ? undefined : prettifyExerciseName(id))} onChange={change} onClose={() => setOver(null)}
         />
       ) : null}
+      {draft && over === 'note' ? <PlanNotePage draft={draft} first={first} still={still} onChange={change} onClose={() => setOver(null)} /> : null}
       <ExerciseFindSheet visible={sheet} title="Add exercise" purpose="add" onPick={add} onClose={() => setOver(null)} />
     </Screen>
   );
