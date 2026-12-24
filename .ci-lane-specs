@@ -1,0 +1,6 @@
+src/config/__tests__/declaredDependencies.test.ts
+src/screens/community/__tests__/removeAsks.test.tsx
+src/__tests__/windowAfterWindow.test.tsx
+src/components/coach/ai-entry/__tests__/adjustForClient.test.tsx
+src/screens/community/__tests__/coachCommunityScreens.test.tsx
+src/screens/community/__tests__/CSAMAccess.test.tsx
