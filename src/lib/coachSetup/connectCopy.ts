@@ -84,14 +84,13 @@ export function connectCopy(view: ConnectView): ConnectCopy {
       tone: "attention",
       due,
     }),
-    // S-COACH-3: each state says exactly what Stripe allows today. Charges
-    // and payouts are separate switches at Stripe; the copy never claims
-    // one works when Stripe has it off.
+    // S-COACH-3: charges and payouts are separate switches at Stripe; the
+    // copy never claims one works when Stripe has it off. COACH-WORDS-M: a new
+    // sale needs both (growth-project-backend src/connect/connect-readiness.ts),
+    // so only "active" says that clients can pay today.
     pending_verification: () => ({
       title: "Stripe is checking your details",
-      body: view.chargesEnabled
-        ? "Clients can pay you now. Stripe sends payouts to your bank once it has finished checking, usually within 2 business days."
-        : "This usually takes a few minutes, and can take up to 2 business days. Clients can pay you once Stripe has finished. You can keep setting up while you wait.",
+      body: "This usually takes a few minutes, and can take up to 2 business days. Clients can pay you once Stripe has finished. You can keep setting up while you wait.",
       action: null,
       tone: "progress",
       due: [],
@@ -101,7 +100,8 @@ export function connectCopy(view: ConnectView): ConnectCopy {
       if (view.chargesEnabled && !view.payoutsEnabled)
         return {
           title: "Stripe has paused your payouts",
-          body: `Clients can still pay you. Stripe holds your earnings until you send these${by}.`,
+          // Who already pays goes on: only the start of a sale asks for both.
+          body: `New clients cannot pay you, and Stripe holds your earnings, until you send these.${deadline ? ` Send them by ${deadline}.` : ""}`,
           action: "Update details with Stripe",
           tone: "attention",
           due,
