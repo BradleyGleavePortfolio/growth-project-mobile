@@ -1,0 +1,14 @@
+src/screens/auth/__tests__/signInAnswers.realRequest.test.tsx
+src/services/__tests__/api.signInAnswers.test.ts
+src/utils/__tests__/authFailure.test.ts
+src/utils/__tests__/authFailureFixRound6.test.ts
+src/utils/__tests__/authFailureFixRound7.test.ts
+src/services/__tests__/api.refresh.test.ts
+src/services/__tests__/api.refreshNoSignal.test.ts
+src/services/__tests__/sessionFence.refresh.test.ts
+src/services/__tests__/accountBinding.transport.test.ts
+src/screens/auth/__tests__/AuthFailuresFixRound6.test.tsx
+src/screens/auth/__tests__/ProviderFailuresFixRound7.test.tsx
+src/utils/__tests__/appleAuth.test.ts
+src/utils/__tests__/googleAuth.test.ts
+src/services/__tests__/inviteFlow.test.ts

@@ -208,7 +208,8 @@ describe('Sign in, the ways on from a refusal', () => {
     await phoneWith(ALEX, 'is refused');
     answers['/auth/login'] = [WRONG];
     const view = await signInPage();
-    await act(async () => { void tapSignIn(view); void tapSignIn(view); }); // one frame, two taps
+    const tap = view.getByTestId('login-submit').props.onClick as (e: unknown) => void;
+    await act(async () => { for (let i = 0; i < 2; i += 1) tap({ stopPropagation() {}, preventDefault() {} }); }); // one frame
     expect(await view.findAllByText('Invalid email or password')).toHaveLength(1);
     expect(asked('/auth/login').length).toBeLessThanOrEqual(2);
     expect(renewal).not.toHaveBeenCalled();
