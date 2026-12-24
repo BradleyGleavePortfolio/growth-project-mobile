@@ -64,7 +64,6 @@ import EventCard, { stateMeta } from '../../components/community/EventCard';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useCommunityMe } from '../../hooks/useCommunity';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { useNextWindow } from '../../hooks/useNextWindow';
 import {
   useCommunityEventsInfiniteList,
   useCreateEvent,
@@ -663,9 +662,7 @@ function ManageEventModal({
   const [manageError, setManageError] = useState<string | null>(null);
   // F14: the destructive Reflect (close) action sits behind a calm confirm
   // sheet whose default focus is Cancel — never fired on a single stray tap.
-  // It lies over this window: an iPhone told to take both away takes the upper one only, so this one goes once it has gone.
-  const { open: askReflect, close: closeReflect, ...reflectSheet } = useNextWindow<null>();
-  const finish = useCallback((message: string) => closeReflect(() => onConfirm(message)), [closeReflect, onConfirm]);
+  const [confirmReflect, setConfirmReflect] = useState(false);
 
   const busy =
     transition.isPending || attachReplay.isPending || reflect.isPending;
@@ -676,10 +673,10 @@ function ManageEventModal({
     if (!advanceTo || busy) return;
     setManageError(null);
     transition.mutate(advanceTo, {
-      onSuccess: () => finish(`Moved to ${stateLabel(advanceTo)}.`),
+      onSuccess: () => onConfirm(`Moved to ${stateLabel(advanceTo)}.`),
       onError: (err) => setManageError(describeMutationError(err).message),
     });
-  }, [advanceTo, busy, transition, finish]);
+  }, [advanceTo, busy, transition, onConfirm]);
 
   const onAttachReplay = useCallback(() => {
     if (trimmedReplay.length === 0 || busy) return;
@@ -687,23 +684,26 @@ function ManageEventModal({
     attachReplay.mutate(trimmedReplay, {
       onSuccess: () => {
         setReplayUrl('');
-        finish('Replay attached.');
+        onConfirm('Replay attached.');
       },
       onError: (err) => setManageError(describeMutationError(err).message),
     });
-  }, [trimmedReplay, busy, attachReplay, finish]);
+  }, [trimmedReplay, busy, attachReplay, onConfirm]);
 
   const onReflect = useCallback(() => {
-    if (busy || !reflectSheet.visible) return; // an iPhone still draws a question that has its answer
+    if (busy) return;
     setManageError(null);
     reflect.mutate(undefined, {
-      onSuccess: () => finish('Recap posted.'),
+      onSuccess: () => {
+        setConfirmReflect(false);
+        onConfirm('Recap posted.');
+      },
       onError: (err) => {
-        closeReflect();
+        setConfirmReflect(false);
         setManageError(describeMutationError(err).message);
       },
     });
-  }, [busy, reflectSheet.visible, reflect, finish, closeReflect]);
+  }, [busy, reflect, onConfirm]);
 
   if (!event) return null;
 
@@ -821,7 +821,7 @@ function ManageEventModal({
 
               <HapticPressable
                 intent="light"
-                onPress={() => askReflect(null)}
+                onPress={() => setConfirmReflect(true)}
                 disabled={busy}
                 accessibilityRole="button"
                 accessibilityLabel="Reflect and close the event"
@@ -878,12 +878,10 @@ function ManageEventModal({
       {/* F14: calm confirm sheet for the irreversible Reflect (close). Cancel is
           the default, prominent affordance; confirm is the secondary one. */}
       <Modal
-        key={reflectSheet.opening}
-        visible={reflectSheet.visible}
-        onDismiss={reflectSheet.onGone}
+        visible={confirmReflect}
         transparent
         animationType={reduceMotion ? 'none' : 'fade'}
-        onRequestClose={() => closeReflect()}
+        onRequestClose={() => setConfirmReflect(false)}
         testID="coach-community-events-reflect-confirm"
       >
         <View
@@ -911,7 +909,7 @@ function ManageEventModal({
             <View style={styles.modalActions}>
               <HapticPressable
                 intent="medium"
-                onPress={() => closeReflect()}
+                onPress={() => setConfirmReflect(false)}
                 accessibilityRole="button"
                 accessibilityLabel="Keep the event open"
                 testID="coach-community-events-reflect-cancel"

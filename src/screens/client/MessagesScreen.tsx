@@ -52,7 +52,6 @@ import { useThreadV2 } from '../../hooks/useThreadV2';
 import { messagingV2Api, toMessagingError, type ThreadMessage, type ThreadScope } from '../../api/messagingV2Api';
 import { useNetworkStatus, isEffectivelyOnline } from '../../hooks/useNetworkStatus';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { useNextWindow } from '../../hooks/useNextWindow';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { StyleBBubble, StyleBDayMark, StyleBFirstCard, StyleBHeader, StyleBLoading, StyleBQueued, dayB } from '../../components/messaging/StyleBThread';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
@@ -134,20 +133,11 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [noCoach, setNoCoach] = useState(false);
-  // "Join a coach" always brings the sheet for the code: a new one for each tap, so one that an iPhone refused comes with
-  // the next tap. A tap while the last sheet still leaves waits for its word; without that word the next tap does not wait.
-  const { open: openCodeSheet, close: closeCodeSheet, ...codeSheet } = useNextWindow<null>();
-  const codeSheetLeft = useRef(0);
-  const joinACoach = () => {
-    const leaves = codeSheet.there && !codeSheet.visible && performance.now() - codeSheetLeft.current < 1000;
-    if (leaves) closeCodeSheet(() => openCodeSheet(null));
-    else openCodeSheet(null);
-  };
+  const [showCoachCode, setShowCoachCode] = useState(false);
   useEffect(() => {
     if (!route.params?.openCoachCode) return;
-    openCodeSheet(null);
+    setShowCoachCode(true);
     navigation.setParams({ openCoachCode: undefined });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- openCodeSheet never changes
   }, [route.params, navigation]); // the params, not the word in them: each "Join a coach" brings new ones
   const [coachName, setCoachName] = useState('');
   const [coachId, setCoachId] = useState('');
@@ -632,15 +622,11 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
 
   // Keep the sheet mounted while the thread reloads so its welcome and next
   // step remain visible after the existing sheet connects the account.
-  const coachCodeSheet = codeSheet.there ? (
+  const coachCodeSheet = showCoachCode ? (
     <CoachCodeSheet
-      key={`coach-code-sheet-${codeSheet.opening}`}
-      visible={codeSheet.visible}
-      onClose={() => {
-        codeSheetLeft.current = performance.now();
-        closeCodeSheet();
-      }}
-      onGone={codeSheet.onGone}
+      key="coach-code-sheet"
+      visible
+      onClose={() => setShowCoachCode(false)}
       onAttached={(result) => {
         setCoachName(result.coach.name);
         setCoachId(result.coach.id);
@@ -713,7 +699,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
         <NoCoachCard
           testID="messages-no-coach-card"
           body={flags.coachless_home ? undefined : 'You are not connected to a coach yet, so there is no one to message here. Contact support for help finding a coach.'}
-          join={flags.coachless_home ? { label: 'Join a coach', onPress: joinACoach, testID: 'messages-no-coach-code' } : null}
+          join={flags.coachless_home ? { label: 'Join a coach', onPress: () => setShowCoachCode(true), testID: 'messages-no-coach-code' } : null}
           support={{
             label: 'Contact support',
             onPress: () => navigation.getParent()?.navigate('MoreTab', { screen: 'SupportInbox', initial: false }),

@@ -21,7 +21,6 @@ import CoachCodeSheet from '../../components/coachless/CoachCodeSheet';
 import { useStatusBarBand } from '../../components/StatusBarBand';
 import { messageCoachLabel } from '../../components/home/HomeHeaderActions';
 import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
-import { useNextWindow } from '../../hooks/useNextWindow';
 import RomanAvatar from '../../components/roman/RomanAvatar';
 import TutorialTarget from '../../components/tutorial/TutorialTarget';
 import { YOUR_PLANS_COPY, planPrice } from '../../components/purchase/YourPlansPanel';
@@ -134,13 +133,11 @@ export default function YouScreen() {
   const needsCoach = useClientNeedsCoach();
   // A join from the sheet patches the cached user; re-read it then.
   const [, reread] = useReducer((n: number) => n + 1, 0);
-  // A new sheet for each tap: one that an iPhone refused comes with the next one.
-  const { open: openSheet, close: closeSheet, ...sheet } = useNextWindow<null>();
+  const [sheetOpen, setSheetOpen] = useState(false);
   // Android draws the sheet over the whole page and keeps the clock it opened with: dark first, or it is white on cream.
   const showCodeSheet = (open: boolean) => {
     if (Platform.OS === 'android') StatusBar.setBarStyle(open ? 'dark-content' : 'light-content');
-    if (open) openSheet(null);
-    else closeSheet();
+    setSheetOpen(open);
   };
   const user = readUserCacheSync() ?? currentUser;
   const coachId = user?.coach_id ?? null;
@@ -371,9 +368,8 @@ export default function YouScreen() {
         <TextLink label={YOU_COPY.signOut} tone="ink" underline={false} align="start" onPress={() => { void handleSignOut(); }} testID="you-sign-out" style={styles.signOut} />
         <Text style={styles.version}>{YOU_COPY.version}</Text>
       </View>
-      {sheet.visible ? (
+      {sheetOpen ? (
         <CoachCodeSheet
-          key={sheet.opening}
           visible
           onClose={() => showCodeSheet(false)}
           onAttached={refresh}

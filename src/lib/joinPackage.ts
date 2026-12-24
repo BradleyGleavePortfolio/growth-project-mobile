@@ -109,11 +109,9 @@ export function joinOutcomeOf(data: unknown): JoinOutcome | null {
 /**
  * Hands an accept point's response to the package screen. A paid join is
  * kept until it is paid; a granted one is shown once (never on a replay of a
- * join that already happened). True when the response carried a join. An
- * accept point in a window of its own takes `show` and calls it once that
- * window has gone; what is kept is kept at once.
+ * join that already happened). True when the response carried a join.
  */
-export function presentJoinFrom(data: unknown, then: (show: () => void) => void = (show) => show()): boolean {
+export function presentJoinFrom(data: unknown): boolean {
   const join = joinOutcomeOf(data);
   if (!join) return false;
   const replay = (data as { already_attached?: unknown }).already_attached === true;
@@ -122,7 +120,7 @@ export function presentJoinFrom(data: unknown, then: (show: () => void) => void 
   } else {
     void clearPendingJoin();
   }
-  if (join.status === 'checkout_required' || !replay) then(() => showJoin(join));
+  if (join.status === 'checkout_required' || !replay) showJoin(join);
   return true;
 }
 
