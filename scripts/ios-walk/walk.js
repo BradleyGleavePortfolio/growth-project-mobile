@@ -25,6 +25,14 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const ended = (child) => new Promise((resolve) => (child.exitCode === null && child.signalCode === null
   ? child.once('exit', resolve) : resolve(child.exitCode)));
 
+/** iOS gives a link ten seconds, too few for a busy machine: asked up to four times (Maestro's own retry does not repeat it). */
+function openPage(id, page, times = 4) {
+  try { sim('openurl', id, `tgp://screenshot/${page}`); } catch (error) {
+    if (times === 1) throw error;
+    openPage(id, page, times - 1);
+  }
+}
+
 function boot(size) {
   const { type, ios } = PHONES[size];
   const [runtime] = JSON.parse(sim('list', 'runtimes', '-j')).runtimes
@@ -43,8 +51,7 @@ function boot(size) {
   sim('install', id, app);
   // iOS asks "Open in ...?" once per app and sender; answered here.
   sim('spawn', id, 'defaults', 'write', 'com.apple.launchservices.schemeapproval', 'com.apple.CoreSimulator.CoreSimulatorBridge-->tgp', APP);
-  // The slow first start, over before the clock runs. simctl may give up on it first: every road asks for its page again.
-  try { sim('openurl', id, 'tgp://screenshot/01-home'); } catch (error) { console.log(`The first start was slow: ${error.message.split('\n')[0]}`); }
+  openPage(id, '01-home'); // the slow first start, over before the clock runs
   return { id, ios: runtime.version };
 }
 
@@ -60,7 +67,9 @@ async function walkOnce({ id, size, walk, steps }) {
     sim('io', id, 'screenshot', '--type=png', path.join(out, name));
     steps[n].picture = name;
   };
-  const hear = async (what, n) => {
+  const hear = async (what, which) => {
+    const n = Number(which);
+    if (what === 'open') { openPage(id, which); return; }
     if (what === 'begin') { open = { n, at: Date.now() }; return; }
     if (what === 'end') {
       steps[n].seconds = Math.round((Date.now() - open.at) / 100) / 10;
@@ -72,7 +81,7 @@ async function walkOnce({ id, size, walk, steps }) {
   };
   const helper = http.createServer((request, response) => {
     const [, what, n] = request.url.split('/');
-    hear(what, Number(n)).then(() => response.end('ok'), (error) => { console.error(error.message); response.writeHead(500).end(); });
+    hear(what, n).then(() => response.end('ok'), (error) => { console.error(error.message); response.writeHead(500).end(); });
   });
   await new Promise((resolve) => helper.listen(0, '127.0.0.1', resolve));
   const flows = fs.mkdtempSync(path.join(tmp, 'flows-'));
