@@ -9,7 +9,7 @@
  * SETTINGS-C-M (owner #ALM-E182, MOCKUP3/C9/style-c C_profile): the green Style C of the You page. The person stands
  * on the masthead; the tiles, saved answers, targets and milestones are white cards on the page colour.
  */
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -21,7 +21,7 @@ import HapticPressable from '../../components/HapticPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { useSavedUser } from '../../hooks/useSavedUser';
 import { prepareSignOutConfirm, signOut } from '../../services/authActions';
 import api, { profileApi } from '../../services/api';
 import { macrosApi, type MacroTarget } from '../../api/macrosApi';
@@ -47,6 +47,8 @@ type Nav = NativeStackNavigationProp<MoreStackParamList>;
 interface SavedValues {
   userId: string;
   profile?: ProfileValues;
+  /** The copy on this phone, as text, when the read of `profile` began. */
+  copy?: string;
   targets?: MacroTarget | null;
   targetStatus?: 'loading' | 'loaded' | 'error';
 }
@@ -54,21 +56,26 @@ interface SavedValues {
 export default function ProfileScreen() {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
-  const currentUser = useCurrentUser();
+  const currentUser = useSavedUser();
+  const copy = useMemo(() => JSON.stringify(currentUser?.profile), [currentUser?.profile]);
+  const copyNow = useRef(copy);
+  useEffect(() => { copyNow.current = copy; }, [copy]);
   const navigation = useNavigation<Nav>();
   // Saved values from the server, read on every focus (also after Edit).
-  // Until they arrive, or if the read fails, the cached profile stands in.
+  // Until they arrive, or if the read fails, the copy on this phone stands in. So it does once a save has changed it
+  // (PROFILE-REOPEN-M): what was read beside the older copy may be the row from before that save.
   const [saved, setSaved] = useState<SavedValues>();
   useFocusEffect(useCallback(() => {
     const userId = currentUser?.id;
     if (!userId) return;
     let alive = true;
+    const beside = copyNow.current;
     const keep = (patch: Partial<Omit<SavedValues, 'userId'>>) => {
       if (alive) setSaved((prev) => ({ ...(prev?.userId === userId ? prev : {}), userId, ...patch }));
     };
     keep({ targetStatus: 'loading' });
     profileApi.get()
-      .then((res: { data?: ProfileValues | null }) => { if (res.data && typeof res.data === 'object') keep({ profile: res.data }); })
+      .then((res: { data?: ProfileValues | null }) => { if (res.data && typeof res.data === 'object') keep({ profile: res.data, copy: beside }); })
       .catch(() => logger.warn('ProfileScreen', 'Saved profile did not load'));
     macrosApi.currentForSelf()
       .then((res) => keep({ targets: res.data ?? null, targetStatus: 'loaded' }))
@@ -131,7 +138,7 @@ export default function ProfileScreen() {
   };
 
   const mine = saved && saved.userId === currentUser?.id ? saved : undefined;
-  const shownProfile: ProfileValues | undefined = mine?.profile ?? currentUser?.profile;
+  const shownProfile: ProfileValues | undefined = mine?.profile && mine.copy === copy ? mine.profile : currentUser?.profile;
   const completion = getProfileCompletion({ profile: shownProfile });
   const profileItems = buildProfileRows(currentUser, shownProfile);
   const targetItems = buildTargetRows(mine ? mine.targets : undefined, shownProfile);
