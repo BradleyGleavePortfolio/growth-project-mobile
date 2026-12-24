@@ -22,7 +22,8 @@ const mockCopy = jest.fn(async (_text: string) => true);
 jest.mock('expo-clipboard', () => ({ setStringAsync: (text: string) => mockCopy(text) }));
 const mockShareFile = jest.fn(async () => undefined);
 jest.mock('expo-sharing', () => ({ shareAsync: () => mockShareFile(), isAvailableAsync: async () => true }));
-jest.mock('react-native-view-shot', () => ({ captureRef: async () => 'file:///qr.png' }));
+const mockShot = jest.fn(async () => 'file:///qr.png');
+jest.mock('react-native-view-shot', () => ({ captureRef: () => mockShot() }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: async () => ({ canceled: true }) }));
 const KEPT = 'TGP-KEPT234';
 const mockPrefs = { getStringAsync: jest.fn(async (_key: string): Promise<string | null> => null), set: jest.fn(async () => undefined) };
@@ -446,6 +447,44 @@ describe('5 the Codes page', () => {
     expect(doors(view, place)).toEqual(all(place, 'open'));
   });
 
+  it('a QR picture that is being made does not leave the phone once the stop has come in', async () => {
+    const { view, leave, comeBack } = await open(place, 'false');
+    let made: (uri: string) => void = () => undefined;
+    mockShot.mockImplementationOnce(() => new Promise((done) => { made = done; }));
+    await fireEvent.press(view.getByTestId(`coach-code-qr-${CODE}`));
+    await fireEvent.press(view.getByTestId('coach-code-qr-share-image'));
+    await leave();
+    server.says = 'true';
+    await comeBack();
+    await act(async () => { made('file:///qr.png'); });
+    expect(left()).toEqual(NOTHING);
+  });
+
+  it('a coach who is ready still shares the picture', async () => {
+    const { view } = await open(place, 'false');
+    await fireEvent.press(view.getByTestId(`coach-code-qr-${CODE}`));
+    await act(async () => { await fireEvent.press(view.getByTestId('coach-code-qr-share-image')); });
+    expect(left()).toEqual({ ...NOTHING, files: 1 });
+  });
+
+  it('a code is turned off before the list from after Get paid has come in: that list is asked for again', async () => {
+    const { view, leave, comeBack } = await open(place, 'true');
+    await leave();
+    server.says = 'false';
+    const waiting: Array<(v: { data: unknown }) => void> = [];
+    mockGet.mockImplementation((url) => (url === '/coach/codes' ? new Promise((done) => { waiting.push(done); }) : serve(url)));
+    await comeBack();
+    mockPost.mockResolvedValue({ data: { code: codeView({ status: 'revoked' }), replayed: false } });
+    await fireEvent.press(view.getByTestId(`coach-code-revoke-${CODE}`));
+    await act(async () => undefined);
+    await act(async () => { waiting[0]({ data: { codes: [linkView(), codeView()], tracking_note: '' } }); }); // from before the code was turned off
+    expect(waiting).toHaveLength(2);
+    await act(async () => { waiting[1]({ data: { codes: [linkView(), codeView({ status: 'revoked' })], tracking_note: '' } }); });
+    expect(view.queryByText(SENTENCE)).toBeNull();
+    expect(view.getByTestId(`coach-code-share-${LINK}`)).toBeTruthy();
+    expect(view.queryByTestId(`coach-code-share-${CODE}`)).toBeNull();
+  });
+
   it('coming back asks the list once, in silence: no spinner, no line for a failure, and a code made meanwhile stays', async () => {
     const { view, leave, comeBack } = await open(place, 'false');
     await leave();
@@ -515,6 +554,26 @@ describe('7 Invite by email', () => {
     await fireEvent.press(view.getByTestId('bulk-retry-failed'));
     expect(view.getByTestId('bulk-results')).toBeTruthy();
     expect(view.getByTestId('bulk-paste-input').props.value).toBe('');
+  });
+});
+
+describe('the coach waits on the page while Stripe checks, and pulls it down', () => {
+  const lookup: Place = { name: 'the Clients page as the store build shows it', page: ({ nav }) => <ClientLookupScreen navigation={nav as never} />, doors: ['lookup-share-code'], read: '/coaches/me/invite-link' };
+  it.each([PLACES[3], PLACES[4], PLACES[6], lookup].map((p): [string, Place] => [p.name, p]))('%s: a pull asks again whether the coach may share', async (_name, place) => {
+    const { view } = await open(place, 'true');
+    const pull = () => act(async () => {
+      const page = drawn(view).find((h) => h.props.refreshControl)!;
+      await (page.props.refreshControl as { props: { onRefresh: () => Promise<void> } }).props.onRefresh();
+    });
+    server.says = 'fails';
+    await pull();
+    expect(view.getAllByText(SENTENCE)).toHaveLength(1); // a pull that fails keeps the last answer
+    server.says = 'false';
+    const reads = asked(place.read);
+    await pull();
+    expect(asked(place.read)).toBe(reads + 1);
+    expect(view.queryByText(SENTENCE)).toBeNull();
+    expect(doors(view, place)).toEqual(all(place, 'open'));
   });
 });
 

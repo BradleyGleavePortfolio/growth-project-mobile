@@ -75,6 +75,19 @@ it.each(PAGES)('%s, %s: Get paid opens over the page, and Back shows that page a
   expect(view.queryByTestId('share-get-paid')).toBeNull();
 });
 
+it.each(PAGES)('%s, %s: however fast Get paid is tapped it opens one page, and one Back shows the page again', async (tab, page, params) => {
+  const view = await mount();
+  await act(async () => ref.navigate(tab, { screen: page, params, initial: false }));
+  const from = here();
+  const button = view.getByTestId('share-get-paid');
+  await act(async () => { for (let i = 0; i < 3; i += 1) (button.props.onClick as (e: object) => void)({ stopPropagation() {}, preventDefault() {}, persist() {}, nativeEvent: {} }); });
+  expect(here()).toEqual({ tab, page: 'CoachSetup', section: 'get_paid' });
+  await act(async () => ref.goBack());
+  expect(here()).toEqual(from);
+  await fireEvent.press(view.getByTestId('share-get-paid')); // and it opens again
+  expect(here()).toEqual({ tab, page: 'CoachSetup', section: 'get_paid' });
+});
+
 it('with the older tabs the inbox stands in no stack: Get paid still opens', async () => {
   mockFlags.coachTabsV2 = false;
   const view = await mount();
