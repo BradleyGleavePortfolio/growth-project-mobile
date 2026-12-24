@@ -27,11 +27,12 @@ import CoachHoursScreen from '../CoachHoursScreen';
 jest.setTimeout(300_000);
 const win = (day_of_week: number, from: number, to: number) => ({ id: `${day_of_week}-${from}`, day_of_week, start_minute: from * 60, end_minute: to * 60 });
 const DAYS = [1, 2, 3, 4, 5, 6, 0];
-/** The widest of everything: the longest zone, the longest values. */
+const TODAY = new Date().toISOString();
+/** The widest of everything: every day off for an hour of it, the longest zone, the longest values. */
 const FULL = {
   hours: { data: DAYS.flatMap((day) => [win(day, 0, 12), win(day, 12.5, 24)]) }, zone: { data: 'America/Argentina/ComodRivadavia' }, types: { data: [{ id: 'a' }, { id: 'b' }] },
-  options: { data: { min_notice_minutes: 20159, booking_window_days: 365, buffer_after_minutes: 240, buffer_before_minutes: 0, daily_max_sessions: null } },
-  off: { data: [{ date: new Date(Date.now() + 5 * 86_400_000).toISOString(), start_minute: null, end_minute: null, kind: 'block' }] },
+  options: { data: { min_notice_minutes: 20159, booking_window_days: 365, buffer_after_minutes: 240, buffer_before_minutes: 0, daily_max_sessions: null, cancel_notice_hours: 168 } },
+  off: { data: [0, 1, 2, 3, 4, 5, 6, 7].map((n) => ({ date: new Date(+new Date(TODAY) + n * 86_400_000).toISOString(), start_minute: 630, end_minute: 750, kind: 'block' })) },
 };
 const failed = { isError: true, error: { response: { status: 500, data: {} } } };
 const PAGES: [string, object][] = [
@@ -44,8 +45,8 @@ const words = (p: Part | string): string => (typeof p === 'string' ? p : (p.chil
 const right = (p: Placed) => p.x + p.width;
 const under = (p: Placed) => p.y + p.height;
 const NEAR = 0.7; // two of the phone's own pixels: it rounds a text up and a box to the nearest
-// A line turns after a "/" too. The support address and the code of an error come from the sentence every calendar page shares.
-const wordsOf = (line: string) => line.split(/\s+|(?<=\/)/).filter((word) => word && !/^support@|^CAL-/.test(word));
+// A line turns after a "/" too, and never at a no-break space. The support address and the code of an error come from the sentence every calendar page shares.
+const wordsOf = (line: string) => line.split(/[ \n]+|(?<=\/)/).filter((word) => word && !/^support@|^CAL-/.test(word));
 async function lay(reads: object, width: number, fontScale: number) {
   for (const name of Object.keys(mockReads)) delete mockReads[name];
   Object.assign(mockReads, reads);
