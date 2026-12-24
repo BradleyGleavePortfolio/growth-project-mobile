@@ -64,23 +64,23 @@ export default function ProfileScreen() {
   const [saved, setSaved] = useState<SavedValues>();
   // PROFILE-REOPEN-M: a save puts what it wrote, and that alone, over the row read last, which may be from before it.
   // The rest of the copy can be older than that row: after a save whose answer was lost it lacks an allergy the row has.
-  const sinceRead = useRef<ProfileValues>({}); // the same for the read on its way
+  const read = useRef<{ userId?: string; wrote: ProfileValues }>({ wrote: {} }); // the newest read, and what was written since
   useEffect(() => onUserCacheChange((user, wrote) => {
-    if (!wrote) return;
-    sinceRead.current = { ...sinceRead.current, ...wrote };
-    setSaved((prev) => (prev && prev.userId === user?.id ? { ...prev, wrote: { ...prev.wrote, ...wrote } } : prev));
+    if (!wrote || user?.id !== read.current.userId) return;
+    read.current.wrote = { ...read.current.wrote, ...wrote };
+    setSaved((prev) => prev && { ...prev, wrote: { ...prev.wrote, ...wrote } });
   }), []);
   useFocusEffect(useCallback(() => {
     const userId = currentUser?.id;
     if (!userId) return;
     let alive = true;
-    sinceRead.current = {};
+    read.current = { userId, wrote: {} };
     const keep = (patch: Partial<Omit<SavedValues, 'userId'>>) => {
       if (alive) setSaved((prev) => ({ ...(prev?.userId === userId ? prev : {}), userId, ...patch }));
     };
     keep({ targetStatus: 'loading' });
     profileApi.get()
-      .then((res: { data?: ProfileValues | null }) => { if (res.data && typeof res.data === 'object') keep({ profile: res.data, wrote: sinceRead.current }); })
+      .then((res: { data?: ProfileValues | null }) => { if (res.data && typeof res.data === 'object') keep({ profile: res.data, wrote: read.current.wrote }); })
       .catch(() => logger.warn('ProfileScreen', 'Saved profile did not load'));
     macrosApi.currentForSelf()
       .then((res) => keep({ targets: res.data ?? null, targetStatus: 'loaded' }))
