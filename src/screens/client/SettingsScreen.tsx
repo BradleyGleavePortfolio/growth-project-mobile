@@ -404,8 +404,8 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
 
         <SettingsSection title="Support" id="support">
           <StyleCGroup>
-            <StyleCRow icon="help-buoy-outline" label="Support" detail="Chat with the support team." onPress={() => navigation.navigate('SupportInbox')}
-              accessibilityHint="Opens the live support chat" />
+            <StyleCRow icon="help-buoy-outline" label="Support" detail="Write to the support team." onPress={() => navigation.navigate('SupportInbox')}
+              accessibilityHint="Opens the support page" />
             <ClientTutorialSetting />
           </StyleCGroup>
         </SettingsSection>
