@@ -1,0 +1,11 @@
+src/__tests__/LO1200R3.root.fix2.test.tsx
+src/__tests__/LO1200R3.root.now.test.tsx
+src/__tests__/LO1200R3.root.r2.test.tsx
+src/screens/coach/__tests__/LO1200R3.night.fix1.test.tsx
+src/screens/coach/__tests__/LO1200R3.night.test.tsx
+src/screens/coach/__tests__/coachBookingOptions.fix1.test.tsx
+src/services/__tests__/LO1200R3.reads.test.ts
+src/services/__tests__/queryCacheEncryption.fix2.test.ts
+src/services/__tests__/queryCacheErrors.fix2.test.ts
+src/services/__tests__/queryCacheSaves.fix2.test.ts
+src/services/__tests__/queryClient.persister.fix2.test.ts
