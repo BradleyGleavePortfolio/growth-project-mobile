@@ -414,7 +414,8 @@ export default function EditProfileScreen() {
         // sign-up whose last read had no answer): only what the client picked or took out here changes in it.
         const row = await readServerProfile(who?.id);
         if (who && !held()) return;
-        // So it can after a save nobody has answered: what this page neither shows nor took out is not sent away unseen.
+        // So it can after a save nobody has answered. An answer in it that this page neither shows nor took out must not
+        // get lost unseen: without a read nothing is sent.
         const shown = restrictionNames(now.dietRestrictions);
         const unseen = shown.includes('None') ? [] : restrictionNames(mine.food).filter((name) => ![...shown, ...food.out, 'None'].includes(name));
         if (!row && (unseen.length > 0 || (copy?.dietary_restrictions === null && !Array.isArray(copy.diet_restrictions)))) {
