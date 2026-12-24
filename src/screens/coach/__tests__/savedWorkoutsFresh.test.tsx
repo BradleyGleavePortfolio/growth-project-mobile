@@ -13,6 +13,7 @@ import { queryClient as appClient } from '../../../services/queryClient';
 import { authEvents } from '../../../utils/authEvents';
 import { useArchiveWorkoutPlan } from '../../../hooks/useWorkoutBuilder';
 import { AdjustForClientEntry } from '../../../components/coach/ai-entry/AdjustForClient';
+import { pressOn } from '../../../testSupport/builderRows';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 import ProgramAssetPicker from '../programs/ProgramAssetPicker';
 import ProgramDayPickerScreen from '../programs/ProgramDayPickerScreen';
@@ -122,7 +123,7 @@ async function open(list: keyof typeof LISTS) {
   const over = async (el?: React.ReactElement) => { await act(async () => { await v.rerender(page(list, el)); }); await pass(1_500); };
   const back = async (wait = 1_500) => { await act(async () => { mockServer.leave.forEach((f) => f()); }); await act(async () => { await v.rerender(page(list)); }); await pass(wait); };
   const type = (l: string, t: string) => act(async () => { await fireEvent.changeText(v.getByLabelText(l), t); });
-  const tap = (l: string) => act(async () => { await fireEvent.press(v.getByLabelText(l)); });
+  const tap = (l: string) => pressOn(v, l);
   return { v, over, back, type, tap };
 }
 

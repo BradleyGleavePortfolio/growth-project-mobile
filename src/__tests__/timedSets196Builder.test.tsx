@@ -9,6 +9,7 @@
  */
 import React from 'react';
 import { render, waitFor, fireEvent, act, within } from '@testing-library/react-native';
+import { onPage, openRow, rowsOf } from '../testSupport/builderRows';
 import { buildSetExercisesPayload, type DraftExerciseRow } from '../screens/coach/CoachWorkoutBuilderScreen';
 import { diffWorkingCopy, type WorkoutBuilderWorkingCopy } from '../screens/coach/workoutBuilderAutosaveDiff';
 
@@ -327,11 +328,12 @@ describe('the builder row: Count by Reps | Seconds', () => {
     setFlag(false);
     const Screen = loadScreen();
     const view = await render(<Screen />);
-    await waitFor(() => expect(view.getByTestId('row-1-count-seconds')).toBeTruthy());
+    await openRow(view, 1);
     expect(view.getByTestId('row-1-count-seconds').props.accessibilityState).toMatchObject({ selected: true });
-    expect(view.getByTestId('row-0-count-reps').props.accessibilityState).toMatchObject({ selected: true });
-    expect(view.getAllByText('Count by')).toHaveLength(2);
     expect(view.getAllByLabelText('Seconds')).toHaveLength(1); // the plank count field
+    await openRow(view, 0);
+    expect(view.getByTestId('row-0-count-reps').props.accessibilityState).toMatchObject({ selected: true });
+    expect(view.getAllByText('Count by')).toHaveLength(1);
     expect(view.getAllByLabelText('Reps')).toHaveLength(1); // the bench count field
     expect(view.queryByText('Reps / sec')).toBeNull();
   });
@@ -340,7 +342,7 @@ describe('the builder row: Count by Reps | Seconds', () => {
     setFlag(false);
     const Screen = loadScreen();
     const view = await render(<Screen />);
-    await waitFor(() => expect(view.getByTestId('row-1-count-seconds')).toBeTruthy());
+    await openRow(view, 0);
     await act(async () => {
       await fireEvent.press(view.getByTestId('row-0-count-seconds'));
     });
@@ -358,6 +360,7 @@ describe('the builder row: Count by Reps | Seconds', () => {
     jest.useFakeTimers();
     const Screen = loadScreen();
     const view = await render(<Screen />);
+    await openRow(view, 1);
     await act(async () => {
       await fireEvent.press(view.getByTestId('row-1-count-reps'));
     });
@@ -368,7 +371,7 @@ describe('the builder row: Count by Reps | Seconds', () => {
     const { body } = mockAutosaveCall.mock.calls[0][0] as { body: { ops: Array<{ op: string; row_id?: string; payload?: Record<string, unknown> }> } };
     expect(body.ops).toEqual([expect.objectContaining({ op: 'upsert_exercise', row_id: UID_E })]);
     expect(body.ops[0].payload).toMatchObject({ exercise_external_id: 'plank', unit: 'reps' });
-    expect(view.getAllByLabelText('Reps')).toHaveLength(2);
+    expect(rowsOf(view).map((r) => r.timed)).toEqual([false, false]);
   });
 
   it('BEAUTY-928, as drawn (K3 C_row): one joined control, the chosen half filled forest with near-white type; a tap moves the fill', async () => {
@@ -379,7 +382,7 @@ describe('the builder row: Count by Reps | Seconds', () => {
     const { lightTokens } = require('../theme/tokens') as typeof import('../theme/tokens');
     const Screen = loadScreen();
     const view = await render(<Screen />);
-    await waitFor(() => expect(view.getByTestId('row-1-count-seconds')).toBeTruthy());
+    await openRow(view, 1);
     const fill = (id: string) => StyleSheet.flatten(view.getByTestId(id).props.style)?.backgroundColor;
     const ink = (id: string, word: string) => StyleSheet.flatten(within(view.getByTestId(id)).getByText(word).props.style)?.color;
     const group = StyleSheet.flatten(view.getByTestId('row-1-count-by').props.style);
@@ -418,21 +421,21 @@ describe('Adjust for client copies the unit', () => {
 
 // ─── LS-928 B5: the K3 Style C row treatment ────────────────────────────────
 
-describe('LS-928 B5: the row reads as K3 C_row: a forest band and a sage stepper card', () => {
-  it('each row has its band and stepper card; minus and plus move the number by its step', async () => {
+describe('LS-928 B5: the row reads as K3 C_row: a sage stepper card', () => {
+  it('each row has its stepper card; minus and plus move the number by its step', async () => {
     setFlag(false);
     const Screen = loadScreen();
     const view = await render(<Screen />);
-    await waitFor(() => expect(view.getByTestId('row-1-count-seconds')).toBeTruthy());
-    expect(view.getByTestId('row-0-header')).toBeTruthy();
+    await openRow(view, 1);
     const plank = within(view.getByTestId('row-1-steppers'));
-    const bench = within(view.getByTestId('row-0-steppers'));
     // The plank counts in seconds and moves 5 at a time; rest moves 15.
     expect(plank.getByLabelText('Seconds').props.value).toBe('60');
     await fireEvent.press(plank.getByLabelText('Increase seconds'));
     expect(plank.getByLabelText('Seconds').props.value).toBe('65');
     await fireEvent.press(plank.getByLabelText('Decrease rest'));
-    expect(plank.getByLabelText('Rest (s)').props.value).toBe('15');
+    expect(onPage(view, 'Rest (s)')).toHaveTextContent('0:15');
+    await openRow(view, 0);
+    const bench = within(view.getByTestId('row-0-steppers'));
     // The bench counts reps one at a time; sets never go below 1.
     await fireEvent.press(bench.getByLabelText('Increase reps'));
     expect(bench.getByLabelText('Reps').props.value).toBe('11');
