@@ -1,0 +1,3 @@
+src/navigation/__tests__/LS1214.newWorkoutLostFromHome.btest.test.tsx
+src/navigation/__tests__/LS1214.pushLeave.test.tsx
+src/screens/coach/__tests__/LS1214leave.test.tsx
