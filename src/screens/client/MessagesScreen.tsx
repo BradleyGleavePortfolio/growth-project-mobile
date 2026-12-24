@@ -308,7 +308,6 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
       let opened = false;
       const untapped = onMessageTap(() => {
         if (!navigation.isFocused()) {
-          tapToShow = true;
           return;
         }
         showNewest();
@@ -484,7 +483,6 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   // app-level drain sends thread open or not.
   const onOutbox = (ev: OutboxEvent) => {
     const answers = openChats[openChats.length - 1] === me;
-    if (ev.type !== 'sent' && !answers) return;
     if (ev.type === 'taken') void load();
     else if (ev.type === 'sent') {
       const uid = currentUser?.id;
@@ -525,7 +523,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   // Offline is the calm state the mockup draws: no load error while offline, and one reload when the signal returns.
   const wasOnline = useRef(online);
   useEffect(() => {
-    if (styleB && online && !wasOnline.current && me.onScreen) void load(); // else it reads when it is opened again
+    if (styleB && online && !wasOnline.current) void load(); // else it reads when it is opened again
     wasOnline.current = online;
   }, [styleB, online, load, me]);
 

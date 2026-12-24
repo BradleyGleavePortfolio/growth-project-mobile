@@ -1,0 +1,3 @@
+src/navigation/__tests__/backToOrigin.test.tsx
+src/navigation/__tests__/homeWorkoutEntry130.test.tsx
+src/__tests__/twoOpenChats.test.tsx

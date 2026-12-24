@@ -483,7 +483,7 @@ const TimelineRoute = featureFlags.clientTimelineV2 ? TimelinePage : TimelineScr
 const progressPage = (onDay1Saved: Day1SaveProps['onDay1Saved']) =>
   ({ navigation, route }: { navigation: { isFocused: () => boolean }; route: { params?: MoreStackParamList['Progress'] } }) => (
     <ProgressScreen logWeightAt={route.params?.logWeightAt} onSaved={() => {
-      if (navigation.isFocused()) onDay1Saved?.('logged_first_weight');
+      onDay1Saved?.('logged_first_weight');
     }} />
   );
 /** surface='client' is fixed at the navigator (the backend @IsIn(ROMAN_SURFACES) value), never guessed client-side. */
@@ -564,8 +564,8 @@ function HomeStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
         <HomeStackNav.Screen name="Timeline" component={TimelineRoute} options={backOnlyHeader()} />
         <HomeStackNav.Screen name="Report" component={ReportScreen} />
         {featureFlags.shareSheetV2 ? null : <HomeStackNav.Screen name="ShareCard" component={ShareCardScreen} />}
-        <HomeStackNav.Screen name="Fast" component={ProtectedFastingScreen} options={backOnlyHeader('', PLAN_BAND)} />
-        {featureFlags.romanChat && (<HomeStackNav.Screen name="RomanChat">{romanChatPage}</HomeStackNav.Screen>)}
+        <HomeStackNav.Screen name="Fast" component={ProtectedFastingScreen} />
+        <HomeStackNav.Screen name="RomanChat">{romanChatPage}</HomeStackNav.Screen>
         <HomeStackNav.Screen name="RomanConversations" component={RomanConversationsScreen} />
         <HomeStackNav.Screen name="RomanConversation" component={RomanConversationScreen} />
       </HomeStackNav.Group>
@@ -582,7 +582,7 @@ function WorkoutStackNavigator() {
         contentStyle: { backgroundColor: colors.bone },
       }}
     >
-      <WorkoutStackNav.Screen name="WorkoutMain"     component={ProtectedWorkoutScreen} options={{ title: 'Train' }} />
+      <WorkoutStackNav.Screen name="WorkoutMain"     component={ProtectedWorkoutScreen} />
       {/* m#521 Opus B1: native-stack cannot hold the iOS swipe-back for the leave question
           (beforeRemove runs after UIKit has popped), so the live workout leaves by its Leave
           chevron, Android back or a tab press, which all ask first. */}
@@ -999,7 +999,6 @@ const styles = StyleSheet.create({
   communityIconWrap: {
     position: 'relative',
     // A row: in a column the phone gives the count no more room than these 28 pt, and "99+" loses its end (as CoachNavigator's bellWrap).
-    flexDirection: 'row',
     width: 28,
     height: 28,
     justifyContent: 'center',

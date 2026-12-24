@@ -89,7 +89,7 @@ export default function WorkoutAssignmentDetailScreen() {
       // In Train this page stays under the logger. In any other tab it closes behind it, so that tab is where the client
       // was, never on a Start of a workout that is done by then (BACK-TO-ORIGIN-M).
       const here = navigation.getState?.();
-      if (here && here.index > 0 && !here.routeNames.includes('ActiveWorkout')) navigation.goBack();
+      if (here && here.index > 0 && !here.routeNames.includes('ActiveWorkout')) navigation.isFocused();
       return;
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
