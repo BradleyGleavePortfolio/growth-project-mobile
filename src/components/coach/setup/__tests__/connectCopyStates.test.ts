@@ -8,8 +8,11 @@
  * (growth-project-backend src/connect/connect-readiness.ts), so a text says
  * that clients can pay today only then. A client who already pays goes on.
  */
-import { PAUSED, connectCopy } from "../../../../lib/coachSetup/connectCopy";
+jest.mock("../../../../services/api", () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
+import { PAUSED, connectCopy, stripeHolds } from "../../../../lib/coachSetup/connectCopy";
 import type { ConnectView } from "../../../../api/coachSetupApi";
+import { attentionCopy } from "../../../../lib/money/moneyCopy";
+import { buildChecklist, toChecklistStatus } from "../CoachSetupChecklist";
 
 const view = (over: Partial<ConnectView>): ConnectView => ({
   state: "restricted",
@@ -26,6 +29,43 @@ const view = (over: Partial<ConnectView>): ConnectView => ({
   disabledReason: null,
   refreshed: true,
   ...over,
+});
+
+/** Money's row "Stripe needs a few details". */
+const row = (currentDeadline: string | null, payoutsPaused = false) =>
+  attentionCopy({
+    kind: "stripe_requirements", id: "acct", client: null, amountCents: null, currency: "usd", createdAt: null, failedPayment: null, dispute: null,
+    stripeRequirements: { currentlyDue: ["external_account"], pastDue: [], currentDeadline, disabledReason: null },
+  }, payoutsPaused).lines;
+
+// SMALL-TRUTHS-M (C2 of LS, C1 and N1 of LO on growth-project-mobile#1220): the coach has connected Stripe already.
+describe("while Stripe checks, or has paused something, no other line asks to connect Stripe", () => {
+  const home = (connect: ConnectView) =>
+    buildChecklist(toChecklistStatus({ connect, livePackageTitle: "", hasClient: false, paid: false, sharedLink: false, errors: [] }))[0];
+  it.each([
+    ["checks", { state: "pending_verification", actionRequired: false, currentlyDue: [] }, "Stripe is checking your details"],
+    ["checks, payments on", { state: "pending_verification", chargesEnabled: true, actionRequired: false, currentlyDue: [] }, "Stripe is checking your details"],
+    ["paused payouts, a list", { chargesEnabled: true }, "Stripe has paused your payouts"],
+    ["paused payouts, no list", { chargesEnabled: true, actionRequired: false, currentlyDue: [] }, "Stripe has paused your payouts"],
+    ["paused payments", { payoutsEnabled: true }, "Stripe has paused new payments"],
+  ] as const)("Stripe %s: Home's step says so and stays open", (_name, over, title) => {
+    const v = view(over as Partial<ConnectView>);
+    expect(stripeHolds(v)).toBe(title);
+    expect(home(v)).toMatchObject({ detail: `${title}.`, done: false });
+  });
+  it.each([
+    ["not_started", "Connect Stripe so clients can pay you."], ["deauthorized", "Connect Stripe so clients can pay you."],
+    ["details_needed", "Stripe needs a few more details from you."], ["active", "Stripe is ready to pay you."],
+  ] as const)("%s: as today", (state, detail) => {
+    const v = view({ state, actionRequired: state === "details_needed", chargesEnabled: state === "active", payoutsEnabled: state === "active" });
+    expect(stripeHolds(v)).toBeNull();
+    expect(home(v).detail).toBe(detail);
+  });
+  it("Money's row says that payouts are paused, with a day or without, and no longer how to keep them running", () => {
+    for (const day of [null, "2025-01-15T18:00:00Z", "2099-01-15T18:00:00Z"])
+      expect(row(day, true)).toEqual(["Stripe asks for: Bank account for payouts.", "Stripe has paused your payouts."]);
+    expect(row("2099-01-15T18:00:00Z")).toEqual(["Stripe asks for: Bank account for payouts.", "Finish by Jan 15 to keep payouts running."]);
+  });
 });
 
 describe("connectCopy is truthful for every Stripe switch combination", () => {
@@ -45,6 +85,20 @@ describe("connectCopy is truthful for every Stripe switch combination", () => {
     const c = connectCopy(view({ chargesEnabled: true, deadline }));
     expect(c.body).toBe(PAUSED.payouts.listed(by));
     expect(c.body.includes("January 15, 2027")).toBe(by !== null);
+  });
+
+  // SMALL-TRUTHS-M (LS C1 of growth-project-mobile#1220): payouts are most often paused because that day is over.
+  it("a day to send by that is over is not said; today still is", () => {
+    jest.useFakeTimers({ now: new Date(2027, 0, 15, 14) });
+    for (const [day, by] of [[14, null], [15, "January 15, 2027"], [16, "January 16, 2027"]] as const) {
+      const deadline = new Date(2027, 0, day, 9).toISOString();
+      expect(connectCopy(view({ chargesEnabled: true, deadline })).body).toBe(PAUSED.payouts.listed(by));
+      expect(connectCopy(view({ payoutsEnabled: true, deadline })).body).toBe(PAUSED.payments.listed(by));
+      expect(connectCopy(view({ deadline })).body).toBe(PAUSED.both.listed(by));
+      expect(connectCopy(view({ state: "active", chargesEnabled: true, payoutsEnabled: true, deadline })).body).toMatch(by ? /to Stripe by January/ : /these to Stripe so/);
+      expect(row(deadline).join(" ").includes("keep payouts running")).toBe(by !== null);
+    }
+    jest.useRealTimers();
   });
 
   // The server also says "restricted" for a reason alone (deriveConnectState), for example while Stripe reviews an account.
@@ -79,9 +133,9 @@ describe("connectCopy is truthful for every Stripe switch combination", () => {
   });
 
   it("restricted, both off: says both, with the deadline", () => {
-    const c = connectCopy(view({ deadline: "2026-11-01T00:00:00Z" }));
+    const c = connectCopy(view({ deadline: "2099-11-01T18:00:00Z" }));
     expect(c.body).toMatch(/Clients cannot pay you and payouts are paused/);
-    expect(c.body).toMatch(/by .*2026/);
+    expect(c.body).toMatch(/by .*2099/);
   });
 
   it("pending verification says the same with charges on: no client can pay until Stripe has finished", () => {
