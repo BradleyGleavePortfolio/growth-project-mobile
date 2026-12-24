@@ -454,7 +454,7 @@ describe('an answer is heard at the page and kept by session', () => {
     await save(r, 'omar');
     await act(async () => answer.no());
     const box = () => within(r.getByTestId('calendar-open'));
-    await waitFor(() => expect(box().getAllByText(DROPPED('save the call link'))).toHaveLength(1));
+    await waitFor(() => expect(box().getAllByText(DROPPED('save the call link')).map((n) => n.props.accessibilityLiveRegion)).toEqual(['none'])); // read aloud by the page
     await fireEvent.press(r.getByTestId('coach-save-link-omar'));
     await act(async () => answer.ok());
     await waitFor(() => expect(box().getByText('Call link saved. Your client can open it from their session.').props.accessibilityLiveRegion).toBe('polite'));
@@ -463,6 +463,12 @@ describe('an answer is heard at the page and kept by session', () => {
     expect(refused(r)).toEqual([]);
     await fireEvent.press(row(r, 'omar'));
     expect(box().queryAllByText(/^The connection dropped/)).toHaveLength(0);
+    // From then on the box has the link the server holds, also one that was given to it on another device.
+    server.weeks = () => drawn().map((s) => (s.id === 'omar' ? { ...s, ...LINK } : s));
+    await wait(61_000);
+    await fireEvent.press(row(r, 'omar'));
+    await fireEvent.press(row(r, 'omar'));
+    expect(r.getByTestId('coach-call-link-omar').props.value).toBe(LINK.video_url);
     expect([aloud.mock.calls.length, (HapticService.error as jest.Mock).mock.calls.length, (HapticService.success as jest.Mock).mock.calls.length]).toEqual([1, 1, 0]);
   });
 
