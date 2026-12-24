@@ -553,7 +553,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
         {/* With no now line (another day) the extras still get their Add, under the day. */}
         {nowMin == null ? (
           <Pressable onPress={() => p.onSomethingElse(next?.mealType ?? 'snack')} accessibilityRole="button" accessibilityLabel="Add"
-            testID="food-day-add" style={[s.link, s.addEnd]}>
+            testID="food-day-plus" style={[s.link, s.addEnd]}>
             <Text style={s.linkText}>Add</Text>
           </Pressable>
         ) : null}
@@ -586,7 +586,7 @@ function nowRow(s: Styles, min: number, onAdd: () => void) {
       <Text style={[s.time, s.nowTime]}>{clockOf(min)}</Text>
       <View style={[s.rail, s.nowRail]}><View style={s.line} /><View style={s.nowDot} /></View>
       <View style={s.nowRule} />
-      <Pressable onPress={onAdd} accessibilityRole="button" accessibilityLabel={`Add food at ${clockOf(min)}`} testID="food-day-add" style={s.nowAdd}>
+      <Pressable onPress={onAdd} accessibilityRole="button" accessibilityLabel={`Add food at ${clockOf(min)}`} testID="food-day-plus" style={s.nowAdd}>
         <Text style={s.linkText}>Add</Text>
       </Pressable>
     </View>
