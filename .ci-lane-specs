@@ -1,0 +1,17 @@
+src/screens/coach/client-detail/__tests__/follows.test.tsx
+src/screens/coach/__tests__/ClientPastSessions.test.tsx
+src/components/coach/__tests__/recapSheetOnPhone.test.tsx
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/clientFileStyleC150.test.tsx
+src/__tests__/clientFileLayout152.test.tsx
+src/__tests__/clientFileSafetyCard157.test.tsx
+src/__tests__/copyVoice.guard.test.ts
+src/__tests__/fontsLoaded.guard.test.ts
+src/__tests__/clientArchiveCopy132.test.tsx
+src/__tests__/coachClientWorkoutsMakeover127.test.tsx
+src/__tests__/crossPillarErrors144.test.tsx
+src/navigation/__tests__/chatCommunityM.test.tsx
+src/screens/coach/__tests__/ClientFileNudgeGateNGM.test.tsx
+src/screens/coach/__tests__/ClientFileNudgeRefusedLOT2B.test.tsx
