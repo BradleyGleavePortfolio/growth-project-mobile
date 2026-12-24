@@ -1,0 +1,3 @@
+src/__tests__/planFilesDoor.test.tsx
+src/__tests__/planFilesDoor.LateAnswer.test.tsx
+src/__tests__/installedFakes.guard.test.ts
