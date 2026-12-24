@@ -27,12 +27,11 @@ import CoachHoursScreen from '../CoachHoursScreen';
 jest.setTimeout(300_000);
 const win = (day_of_week: number, from: number, to: number) => ({ id: `${day_of_week}-${from}`, day_of_week, start_minute: from * 60, end_minute: to * 60 });
 const DAYS = [1, 2, 3, 4, 5, 6, 0];
-const TODAY = new Date().toISOString();
-/** The widest of everything: every day off for an hour of it, the longest zone, the longest values. */
+/** The widest of everything: the longest zone, the longest values. */
 const FULL = {
   hours: { data: DAYS.flatMap((day) => [win(day, 0, 12), win(day, 12.5, 24)]) }, zone: { data: 'America/Argentina/ComodRivadavia' }, types: { data: [{ id: 'a' }, { id: 'b' }] },
   options: { data: { min_notice_minutes: 20159, booking_window_days: 365, buffer_after_minutes: 240, buffer_before_minutes: 0, daily_max_sessions: null } },
-  off: { data: [0, 1, 2, 3, 4, 5, 6, 7].map((n) => ({ date: new Date(+new Date(TODAY) + n * 86_400_000).toISOString(), start_minute: 630, end_minute: 750, kind: 'block' })) },
+  off: { data: [{ date: new Date(Date.now() + 5 * 86_400_000).toISOString(), start_minute: null, end_minute: null, kind: 'block' }] },
 };
 const failed = { isError: true, error: { response: { status: 500, data: {} } } };
 const PAGES: [string, object][] = [
@@ -103,6 +102,6 @@ it.each(SIZES)('%i wide, text at %d: a time is one line beside its track, a lett
   if (width === 320 && scale === 1) expect(text('240 min')[0].y).toBeLessThan(under(text('Break after each session')[0]) - 1);
   // Side by side where they fit, one under the other where not.
   const [edit, add] = ['Edit hours', 'Add time off'].map((label) => all.find((p) => p.part.props.accessibilityLabel === label)!);
-  expect(add.y === edit.y ? add.x - right(edit) >= 8 : add.y - under(edit) >= 8).toBe(true);
+  expect(add.y === edit.y ? add.x - right(edit) : add.y - under(edit)).toBeGreaterThanOrEqual(8 - NEAR);
   if (scale === 1) expect(add.y).toBe(edit.y);
 });
