@@ -21,8 +21,15 @@ it('prints saved server fields with honest labels and units instead of raw enums
     Name: 'Client', Email: 'client@example.test', Sex: 'Prefer not to say', 'Date of birth': 'May 12, 1990',
     Height: '180 cm', 'Current weight': '175 lbs', 'Target weight': '165 lbs',
     'Activity level': 'Moderately active', Goal: 'Lose weight', Diet: 'Omnivore',
-    'Allergies and restrictions': 'Nut allergy, Gluten free', 'Workout days': '3 per week', Equipment: 'Gym access',
+    'Allergies and restrictions': 'Nut Allergy, Gluten-Free', 'Workout days': '3 per week', Equipment: 'A gym',
   });
+});
+
+it('names the sign-up food answers as Edit profile does, each once (PROFILE-TRUE-M)', () => {
+  const said = (list: string[]) => values({ dietary_restrictions: list })['Allergies and restrictions'];
+  expect(said(['nuts', 'pork', 'halal', 'other', 'kiwi'])).toBe('Nut Allergy, No Pork, Halal only, Something else, Kiwi');
+  expect(said(['nuts', 'Nut Allergy'])).toBe('Nut Allergy');
+  expect(said(['None'])).toBe('None');
 });
 
 it('preserves legacy answers, including an explicit no-restrictions answer', () => {

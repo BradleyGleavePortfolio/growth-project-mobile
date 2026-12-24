@@ -54,6 +54,13 @@ let hydrated = false;
 let generation = 0;
 /** Single-flight hydration so N boot-time consumers share one storage read. */
 let inflightRead: Promise<CurrentUser | null> | null = null;
+const listeners = new Set<(user: CurrentUser | null) => void>();
+
+/** Gives the new value at every change of the saved user: a save, a sign-in, a sign-out. Returns the way to stop. */
+export function onUserCacheChange(changed: (user: CurrentUser | null) => void): () => void {
+  listeners.add(changed);
+  return () => void listeners.delete(changed);
+}
 
 function parseUser(raw: string | null | undefined): CurrentUser | null {
   if (!raw) return null;
@@ -86,6 +93,7 @@ function applyMutation(next: CurrentUser | null): void {
   hydrated = true;
   // Owner 62y2: a client with no coach who joins a coach is offered the Roman and AI choice once.
   noteCachedUser(prev, next);
+  listeners.forEach((changed) => changed(next));
 }
 
 /** True once the cache has been read from storage (or written) in this process. */

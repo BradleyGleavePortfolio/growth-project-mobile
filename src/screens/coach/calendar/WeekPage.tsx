@@ -135,7 +135,7 @@ export interface WeekPageProps {
   linkActions: (s: CoachingSession, onCancelled: () => void) => React.ReactNode;
   outcomeActions: (s: CoachingSession, onNotice: (n: OutcomeNotice) => void, lead?: string) => React.ReactNode;
   endedCard: (s: CoachingSession, children: React.ReactNode) => React.ReactNode;
-  requests: (requests: Read, onRefresh: (pressed?: boolean) => void, inView: boolean) => React.ReactNode;
+  requests: (requests: Read, onRefresh: (pressed?: boolean) => void, inView: boolean, fresh: boolean) => React.ReactNode;
   /** COACH-CALENDAR-FIRST-M: the three first steps, directly under the green top; left out where they do not stand. */
   firstSteps?: React.ReactNode;
 }
@@ -183,11 +183,15 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const travel = useCallback((weeks: number) => { setOpen(null); setRefused(null); toTop(); go(weeks); }, [go, toTop]);
   useWeekArrows(navigation, travel, isThis, tab === 'week');
   const readAll = () => Promise.all([week.refetch(), requestsQ.refetch(), endedQ.refetch()]);
-  // The tab stays mounted: back in view it reads again.
+  // The tab stays mounted: back in view it reads again. `fresh` is false from the moment it is left until that read is over.
   const away = useRef(false);
+  const [fresh, setFresh] = useState(true);
   useEffect(() => {
-    if (inView && away.current) void readAll();
-    away.current = !inView;
+    if (!inView) { away.current = true; setFresh(false); }
+    if (!inView || !away.current) return undefined;
+    let here = true;
+    void readAll().finally(() => { if (here) setFresh(true); });
+    return () => { here = false; };
   }, [inView]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const known = !!requestsQ.data && !requestsQ.isError;
@@ -202,7 +206,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const answering = asked ? (
     <View style={[styles.section, tab === 'week' && styles.away]}>
       {over ? reason : null}
-      {requestsQ.data ? requests(requestsQ, (byHand) => { setPressed(byHand ? requestsQ.dataUpdatedAt : null); void readAll(); }, inView && tab === 'requests')
+      {requestsQ.data ? requests(requestsQ, (byHand) => { setPressed(byHand ? requestsQ.dataUpdatedAt : null); void readAll(); }, inView && tab === 'requests', fresh)
         : requestsQ.isError ? null : <Loading label="Loading" />}
       {over ? null : reason}
     </View>

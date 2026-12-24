@@ -531,7 +531,8 @@ describe('ConnectionsScreen — server-listed cloud trackers (B-WEARLIST-125)', 
 describe('ConnectionsScreen — a cloud tracker return link (A6)', () => {
   async function openWith(params: Record<string, string>) {
     const setParams = jest.fn();
-    const nav = { canGoBack: () => false, setParams } as unknown as React.ContextType<
+    // isFocused and addListener: the masthead's status-bar band reads the focus (HEALTH-C-M).
+    const nav = { canGoBack: () => false, setParams, isFocused: () => true, addListener: () => () => undefined } as unknown as React.ContextType<
       typeof NavigationContext
     >;
     await render(

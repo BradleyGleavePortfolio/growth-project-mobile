@@ -234,7 +234,7 @@ jest.mock('@tanstack/react-query', () => {
   return {
     ...actual,
     __esModule: true,
-    useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
+    useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries, getQueryState: () => undefined, getQueryData: () => undefined }),
   };
 });
 
@@ -292,7 +292,9 @@ describe('CoachWorkoutBuilderScreen — flag OFF invariance', () => {
     jest.mocked(exerciseLibraryApi.getById).mockResolvedValueOnce({ data: { name: 'Barbell Bench Press' } } as never);
     const Screen = loadScreen();
     const screen = await render(<Screen />);
-    await waitFor(() => expect(screen.getByText('1. Barbell Bench Press')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Barbell Bench Press')).toBeTruthy());
+    // COACH-BUILDER-C-M: its number stands in a square of its own, beside the name.
+    expect(screen.getByText('1')).toBeTruthy();
   });
   it('renders no save-state pill and fires zero autosave calls', async () => {
     setFlag(false);

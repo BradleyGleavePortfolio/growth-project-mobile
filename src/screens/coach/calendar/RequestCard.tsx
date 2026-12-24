@@ -91,6 +91,8 @@ type RequestCardProps = {
   /** The one request that closes first: until when to answer it stands in gold. */
   first: boolean;
   busy: boolean;
+  /** The client asks for another time as well: a screen reader hears the day and time on the buttons. */
+  twice: boolean;
   onAnswer: (session: CoachingSession, confirm: boolean) => void;
   /** Why the last answer was refused, above the buttons it belongs to. */
   refusal?: React.ReactNode;
@@ -98,13 +100,13 @@ type RequestCardProps = {
 };
 
 /** One request: who asks for what, when, since when, until when; then Decline and Confirm. */
-export function RequestCard({ session, name, now, first, busy, onAnswer, refusal, foot }: RequestCardProps) {
+export function RequestCard({ session, name, now, first, busy, twice, onAnswer, refusal, foot }: RequestCardProps) {
   const { semanticColors: sc } = useTheme();
   const large = useWindowDimensions().fontScale > LETTER_CAP; // the words need the whole card then
   const beside = 2 * (spacing.lg + StyleSheet.hairlineWidth) + (large ? 0 : ROUND + spacing.md);
   const small = [typography.bodySmall, cardStyles.grey];
   const [when, from, detail, until, closed] = [whenLine(session.start_at, now), fromLine(session, now), detailLine(session, now), answerBy(session, now), closedLine(session, now)];
-  const whose = name ? `${name}'s` : 'this';
+  const which = `${name ? `${name}'s` : 'this'} request${twice && when ? `, ${when.replace(DOT, ', ')}` : ''}`;
   return (
     <WhiteCard testID={`coach-request-${session.id}`}>
       <View style={[cardStyles.who, large && cardStyles.whoLarge]}>
@@ -124,8 +126,8 @@ export function RequestCard({ session, name, now, first, busy, onAnswer, refusal
           {closed ? null : (
             <ButtonPair
               outlined={from !== null}
-              left={{ label: 'Decline', accessibilityLabel: `Decline ${whose} request`, disabled: busy, onPress: () => onAnswer(session, false) }}
-              right={{ label: from ? 'Confirm move' : 'Confirm', accessibilityLabel: `Confirm ${whose} request`, disabled: busy, onPress: () => onAnswer(session, true) }}
+              left={{ label: 'Decline', accessibilityLabel: `Decline ${which}`, disabled: busy, onPress: () => onAnswer(session, false) }}
+              right={{ label: from ? 'Confirm move' : 'Confirm', accessibilityLabel: `Confirm ${which}`, disabled: busy, onPress: () => onAnswer(session, true) }}
             />
           )}
         </View>

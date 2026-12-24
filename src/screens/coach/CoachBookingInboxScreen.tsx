@@ -89,20 +89,19 @@ function useRowOverKeyboard() {
     const shown = Keyboard.addListener('keyboardDidShow', bring);
     return () => shown.remove();
   }, [bring]);
-  /** The answer to a request stands still while the list above it closes up by `gone`, and is whole on the screen. */
-  const hold = useCallback((place: View, gone: number) => {
-    if (!body.current) return;
+  const dragged = useRef(false); // by the coach, since an answer to a request was sent
+  /** Brings that answer whole on the screen, unless the coach has moved on: a box of this page is in use, or the page was dragged. `opened`: a row the coach just pressed, always. */
+  const show = useCallback((place: View, opened = false) => {
+    if (!body.current || (!opened && (inUse.current || dragged.current))) return;
     place.measureLayout(body.current, (_x, y0, _width, tall) => {
       const top = bodyTop.current + y0;
-      const from = Math.max(0, y.current - gone);
-      if (gone !== 0) scroll.current?.scrollTo({ y: from, animated: false });
-      const under = top + tall + spacing.xl - (from + height.current);
-      const to = Math.max(0, Math.min(top - spacing.xl, under > 0 ? from + under : from));
-      if (height.current > 0 && to !== from) scroll.current?.scrollTo({ y: to, animated: !reduced });
+      const under = top + tall + spacing.xl - (y.current + height.current);
+      const to = Math.min(top - spacing.xl, under > 0 ? y.current + under : y.current);
+      if (height.current > 0 && to !== y.current) scroll.current?.scrollTo({ y: to, animated: !reduced });
     });
   }, [reduced]);
   const toTop = useCallback(() => scroll.current?.scrollTo({ y: 0, animated: false }), []);
-  return { scroll, y, height, body, bodyTop, inUse, drafts, bring, hold, toTop };
+  return { scroll, y, height, body, bodyTop, inUse, dragged, drafts, bring, show, toTop };
 }
 type RowOverKeyboard = ReturnType<typeof useRowOverKeyboard>;
 
@@ -119,6 +118,7 @@ function CalendarPage({ keyboard, top, onPull, children }: { keyboard: RowOverKe
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
       onScroll={(e) => { keyboard.y.current = e.nativeEvent.contentOffset.y; }}
+      onScrollBeginDrag={() => { keyboard.dragged.current = true; }}
       scrollEventThrottle={16}
       onLayout={(e) => {
         keyboard.height.current = e.nativeEvent.layout.height;
@@ -147,8 +147,8 @@ function SessionCard({ session, line, when, testID, children }: { session: Coach
         <ClientRound session={session} />
         <View style={cardStyles.words}>
           <Text style={[cardStyles.semibold, { color: sc.textPrimary }]}>{session.title}</Text>
-          {/* The day, then the hours under it: on one line a phone leaves "PM" alone on the next. */}
-          <Facts line={when ?? formatSessionSpan(session.start_at, session.end_at).replace(' \u00B7 ', '\u00A0\u00B7\n')} letter={11.4} beside={beside} style={[typography.h2, cardStyles.time, { color: sc.textPrimary }]} />
+          {/* The day, then the hours under it, no dot between: on one line a phone leaves "PM" alone on the next. */}
+          <Facts line={when ?? formatSessionSpan(session.start_at, session.end_at).replace(' \u00B7 ', '\n')} letter={11.4} beside={beside} style={[typography.h2, cardStyles.time, { color: sc.textPrimary }]} />
           <Facts line={line} letter={7.3} beside={beside} style={[typography.bodySmall, cardStyles.grey]} />
         </View>
       </View>
@@ -303,14 +303,17 @@ function CoachWeek({ week, navigation }: { week: ShownWeek; navigation?: Calenda
   return (
     <WeekPage
       week={week} navigation={navigation} toTop={keyboard.toTop}
-      show={(block) => { if (!Keyboard.metrics()) keyboard.hold(block, 0); }} // with the keyboard up the box in use goes first (bring)
+      show={(block) => { if (!Keyboard.metrics()) keyboard.show(block, true); }} // with the keyboard up the box in use goes first (bring)
       page={(top, onPull, body) => <CalendarPage keyboard={keyboard} top={top} onPull={onPull}>{body}</CalendarPage>}
       linkActions={(s, onCancelled) => <CoachSessionActions key={s.id} session={s} keyboard={keyboard} onCancelled={onCancelled} />}
       outcomeActions={(s, onNotice, lead) => <SessionOutcomeActions session={s} onNotice={onNotice} lead={lead} />}
       endedCard={(s, children) => ( // day and start on one line, how long it was under it
         <SessionCard session={s} when={whenLine(s.start_at, Date.now())} line={`${Math.round((+new Date(s.end_at) - +new Date(s.start_at)) / 60_000)} min${DOT}${endedLine(s)}`} testID={`coach-ended-${s.id}`}>{children}</SessionCard>
       )}
-      requests={(requests, onRefresh, inView) => <RequestsSection requests={requests} onRefresh={onRefresh} heading={false} inView={inView} onAnswer={inView ? keyboard.hold : undefined} />}
+      requests={(requests, onRefresh, inView, fresh) => (
+        <RequestsSection requests={requests} onRefresh={onRefresh} heading={false} inView={inView} fresh={fresh}
+          onSend={() => { keyboard.dragged.current = false; }} onAnswer={inView ? keyboard.show : undefined} />
+      )}
     />
   );
 }
@@ -330,13 +333,18 @@ function BookingInbox({ navigation }: { navigation?: CalendarNavigation }) {
   const { refetch: readAgenda } = agendaQ;
   const { refetch: readEnded } = endedQ;
   const refetch = useCallback(() => Promise.all([readRequests(), readAgenda(), readEnded()]), [readRequests, readAgenda, readEnded]);
-  // The tab stays mounted: out of view it lets the last answer go, and it reads again when it comes back.
+  // The tab stays mounted: out of view it lets the answers go, and it reads again when it comes back.
   const [inView, setInView] = useState(true);
+  const [fresh, setFresh] = useState(true); // false from then until that read is over
   useEffect(() => {
     let left = false;
     const stop = [
       navigation?.addListener('blur', () => { left = true; setInView(false); }),
-      navigation?.addListener('focus', () => { setInView(true); if (left) void refetch(); left = false; }),
+      navigation?.addListener('focus', () => {
+        setInView(true);
+        if (left) { setFresh(false); void refetch().finally(() => setFresh(true)); }
+        left = false;
+      }),
     ];
     return () => stop.forEach((off) => off?.());
   }, [navigation, refetch]);
@@ -378,7 +386,7 @@ function BookingInbox({ navigation }: { navigation?: CalendarNavigation }) {
       />
     </WhiteCard>
   ) : null;
-  // What was read stays on the page, with the last answer in its place. A later read that fails says so: over the
+  // What was read stays on the page, with every answer in its place. A later read that fails says so: over the
   // requests, beside the press, when the coach asked for it; else under them, so no card moves.
   if (failed && !requestsQ.data) return <CalendarPage keyboard={keyboard}>{failed}</CalendarPage>;
 
@@ -392,7 +400,9 @@ function BookingInbox({ navigation }: { navigation?: CalendarNavigation }) {
         onRefresh={(pressed) => { setAsked(pressed ? requestsQ.dataUpdatedAt : null); void refetch(); }}
         heading
         inView={inView}
-        onAnswer={keyboard.hold}
+        fresh={fresh}
+        onSend={() => { keyboard.dragged.current = false; }}
+        onAnswer={keyboard.show}
       />
       {over ? null : failed}
 

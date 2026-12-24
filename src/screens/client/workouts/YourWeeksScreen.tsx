@@ -10,41 +10,29 @@
  * here from ClientWorkoutViewerScreen.tsx. Reads only GET /assignments/me, as the list does; one week rule
  * (workouts/workoutWeeks.tsx over the Train tab's trainWeek / workoutWeek).
  */
-import React, { useCallback, useMemo } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo } from 'react';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilderApi';
-import { useMyWorkoutAssignments } from '../../../hooks/useWorkoutBuilder';
 import { colors, layout, radius, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { getTodayString } from '../../../utils/date';
 import { assignmentPrescription } from '../../../utils/workout/assignmentPrescription';
-import { assignmentDay } from '../../../utils/workout/workoutDay';
-import { useScreenInsets } from '../../../ui';
+import { Screen } from '../../../ui';
 import { SegmentedRing, type SegmentState } from '../../../ui/charts/StyleCMarks';
 import { doneLine, toGoLine, type WorkoutWeek } from '../../coach/client-detail/thisWeek';
 import { TRAIN_COPY } from '../train/TrainToday';
-import { sectionHead } from './workoutStyleC';
-import { ListState, sessionDay, weekSpan, weeksOf, type WeekRow } from './workoutWeeks';
+import { WorkoutBar, WorkoutMasthead, mast, sectionHead, workoutContent } from './workoutStyleC';
+import { ListState, sessionDay, useWorkoutList, weekSpan, weeksOf, type WeekRow } from './workoutWeeks';
 
 type Assignment = ClientWorkoutAssignmentWithPlan;
 
 export default function YourWeeksScreen() {
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
-  const insets = useScreenInsets();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const { data, isLoading, isError, refetch, isRefetching } = useMyWorkoutAssignments();
-
-  const onRefresh = useCallback(() => {
-    void refetch();
-  }, [refetch]);
-
-  const sorted = useMemo<Assignment[]>(
-    () => (data ?? []).slice().sort((a, b) => assignmentDay(a).localeCompare(assignmentDay(b))),
-    [data],
-  );
+  const { sorted, state, refreshing, onRefresh } = useWorkoutList();
   // The phone's own today, as Your workouts and the Train tab.
   const today = getTodayString();
   const weeks = useMemo(() => weeksOf(sorted, today), [sorted, today]);
@@ -54,22 +42,18 @@ export default function YourWeeksScreen() {
   const openWeek = (monday: string) => navigation.navigate('ClientWorkoutViewer', { week: monday });
 
   return (
-    <ScrollView
-      testID="your-weeks-scroll"
-      style={styles.screen}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + layout.statusBarGap }]}
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={onRefresh} tintColor={sc.accent} />}
+    <Screen
+      edges={['top']}
+      testID="your-weeks"
+      header={<WorkoutBar onBack={() => navigation.goBack()} />}
+      contentStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={mast.ink} />}
     >
       {/* C2_history "TRAIN" (cap rows 118-133) over the serif title. */}
-      <Text style={styles.eyebrow}>Train</Text>
-      <Text style={[typography.h1, { color: sc.textPrimary }]}>Your weeks</Text>
+      <WorkoutMasthead eyebrow="Train" title="Your weeks" />
 
-      {isLoading ? (
-        <ListState state="loading" sc={sc} />
-      ) : isError ? (
-        <ListState state="failed" sc={sc} />
-      ) : sorted.length === 0 ? (
-        <ListState state="empty" sc={sc} />
+      {state !== 'ready' ? (
+        <ListState state={state} sc={sc} />
       ) : (
         <>
           {weeks.rows.length > 0 ? (
@@ -121,7 +105,7 @@ export default function YourWeeksScreen() {
           ) : null}
         </>
       )}
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -200,15 +184,14 @@ type Styles = ReturnType<typeof makeStyles>;
 function makeStyles(sc: SemanticTokens) {
   const mark = { width: MARK, height: MARK, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' } as const;
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: sc.bgPrimary },
-    // C2_history: the 24 pt gutter (col 48); the top clears the status bar by 12 pt (inline, from the insets).
-    content: { paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
-    eyebrow: { ...typography.eyebrow, color: sc.textMuted },
+    // C2_history: the 24 pt gutter (col 48); Screen clears the status bar by 12 pt.
+    content: { ...workoutContent(sc), paddingBottom: spacing['3xl'] },
     // C2_history "EARLIER" (rows 876-899): the eyebrow over its own hairline; the first row follows the rule.
     sectionHead: { ...sectionHead(sc), marginBottom: 0 },
     // C2_history rows 236-843: deep forest, 16 pt corners (col 50 meets the ground at row 257), 16 pt in (col 80).
+    // The same green as the top, so 24 pt of the page colour stands between the two.
     weekCard: {
-      marginTop: spacing.sm,
+      marginTop: spacing.lg,
       backgroundColor: sc.surface.masthead,
       borderRadius: radius.card,
       paddingHorizontal: spacing.lg,

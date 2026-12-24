@@ -1,6 +1,6 @@
 /**
  * COACH-REQUESTS-M: the requests on the real Calendar page, over a server that answers by status. Who asks for what,
- * until when, what each button sends, and the answer where the card stood. The phone's clock stands at Wed Oct 14, 9:41 AM.
+ * until when, what each button sends, and each answer where its card stood. The phone's clock stands at Wed Oct 14, 9:41 AM.
  */
 import React from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
@@ -85,8 +85,10 @@ const colorOf = (node: { props: Record<string, unknown> }) => (StyleSheet.flatte
 const press = (view: Screen, label: string) => fireEvent.press(view.getByLabelText(label));
 const reads = () => api.listMySessions.mock.calls.filter(([, o]) => o?.status?.includes('requested')).length;
 const RULE = "A request you don't answer closes after 48 hours, or an hour before it starts, and the time opens again. Only your own clients can ask you for time.";
-const CONFIRMED = (title: string) => `Confirmed. ${title} is now in your Calendar and in your client's.`;
-const DECLINED = 'Declined. Your client sees the request as not accepted and can pick another time.';
+const CONFIRMED = (title: string, whose = "your client's") => `Confirmed. ${title} is now in your Calendar and in ${whose}.`;
+const DECLINED = (who = 'Your client') => `Declined. ${who} sees the request as not accepted and can pick another time.`;
+/** What the answers on the page say, from the top down. */
+const answers = (view: Screen) => view.queryAllByTestId('coach-request-message').map((n) => n.props.children);
 
 describe('what a card says', () => {
   it('who asks for what, when, how long and since when, until when; then the two buttons, and one sentence at the end', async () => {
@@ -130,6 +132,21 @@ describe('what a card says', () => {
     const view = await open();
     expect(card(view, 'r1')).toContain('Nina O. asks for a check-in call');
     expect(view.getByLabelText("Decline Nina P.'s request")).toBeTruthy();
+    await press(view, "Confirm Nina O.'s request");
+    await waitFor(() => expect(answers(view)).toEqual([CONFIRMED('Check-in call', "Nina O.'s")]));
+    expect(card(view, 'r2')).toContain('Nina P. asks for a check-in call'); // told apart as long as both stand on the page
+  });
+
+  it('two requests of one client: a screen reader hears the day and time on their buttons, a request alone has none', async () => {
+    server = [NINA, row({ id: 'r2', client_id: NINA.client_id, start_at: on(19, 10) }), BEN];
+    const view = await open();
+    const labels = view.getAllByRole('button').map((b) => String(b.props.accessibilityLabel).replace(/\u00A0/g, ' ')).filter((l) => l.startsWith('Confirm'));
+    expect(labels).toEqual(["Confirm Nina's request, Today, 3:30 PM", "Confirm Nina's request, Mon Oct 19, 10:00 AM", "Confirm Ben's request"]);
+  });
+
+  it('a move without the time it was asked at leaves out since when', async () => {
+    server = [{ ...ELENA, last_moved_at: null }];
+    expect(card(await open(), 'r2')).toEqual(expect.arrayContaining(['From Thu Oct 15 · 2:00 PM', '30 min', 'Answer by Thu, 9:00 AM']));
   });
 
   it('an older answer without the new fields gives a card without those lines, and nothing broken', async () => {
@@ -142,29 +159,42 @@ describe('what a card says', () => {
 });
 
 describe('the answer', () => {
-  it('stands where the card stood, once for a screen reader; the next answer takes its place', async () => {
+  it('stands where the card stood until the page is left, once for a screen reader, and names the client; the next visit lists open requests only', async () => {
     const view = await open();
     await press(view, "Confirm Ben's request");
-    await waitFor(() => expect(view.getByTestId('coach-request-message').props.children).toBe(CONFIRMED('Strength session')));
+    await waitFor(() => expect(answers(view)).toEqual([CONFIRMED('Strength session', "Ben's")]));
     expect(api.approveSession.mock.calls).toEqual([['r3', { expected_start_at: BEN.start_at }]]);
-    expect(section(view).slice(-3)).toEqual(['B', CONFIRMED('Strength session'), RULE]); // the third card's place
+    expect(section(view).slice(-3)).toEqual(['B', CONFIRMED('Strength session', "Ben's"), RULE]); // the third card's place
     expect(section(view)[2]).toBe('2 waiting · the first closes at 2:30 PM');
-    expect(say.mock.calls).toEqual([[CONFIRMED('Strength session'), { queue: true }]]);
+    expect(say.mock.calls).toEqual([[CONFIRMED('Strength session', "Ben's"), { queue: true }]]);
     expect([haptic.softImpact, haptic.success, haptic.error].map((f) => f.mock.calls.length)).toEqual([1, 1, 0]);
 
     await press(view, "Decline Nina's request");
-    await waitFor(() => expect(view.getByTestId('coach-request-message').props.children).toBe(DECLINED));
+    await waitFor(() => expect(answers(view)).toEqual([DECLINED('Nina'), CONFIRMED('Strength session', "Ben's")])); // each in its own card's place
     expect(api.declineSession.mock.calls).toEqual([['r1', { expected_start_at: NINA.start_at }]]);
-    expect(section(view).slice(3, 5)).toEqual(['N', DECLINED]); // the first card's place
-    expect(section(view)).not.toContain(CONFIRMED('Strength session'));
+    expect(section(view).slice(3, 5)).toEqual(['N', DECLINED('Nina')]); // the first card's place
     expect([say.mock.calls.length, haptic.softImpact.mock.calls.length, haptic.success.mock.calls.length]).toEqual([2, 1, 2]);
+
+    await act(async () => heard.blur());
+    await act(async () => heard.focus());
+    expect(answers(view)).toEqual([]);
+    expect(view.getAllByTestId(/^coach-request-r\d$/).map((n) => n.props.testID)).toEqual(['coach-request-r2']);
+  });
+
+  it('without a name it says "your client"', async () => {
+    server = [row({ id: 'r1', client_name: null }), row({ id: 'r2', client_name: null, start_at: on(15, 9) })];
+    const view = await open();
+    await fireEvent.press(view.getAllByLabelText('Confirm this request')[0]);
+    await waitFor(() => expect(answers(view)).toEqual([CONFIRMED('Check-in call')]));
+    await press(view, 'Decline this request');
+    await waitFor(() => expect(answers(view)).toEqual([CONFIRMED('Check-in call'), DECLINED()]));
   });
 
   it('the last card answered: the sentence and "No pending requests."', async () => {
     server = [ELENA];
     const view = await open();
     await press(view, "Confirm Elena's request");
-    await waitFor(() => expect(section(view)).toEqual(['Pending requests', 'Refresh sessions', 'E', CONFIRMED('Form review'), 'No pending requests.']));
+    await waitFor(() => expect(section(view)).toEqual(['Pending requests', 'Refresh sessions', 'E', CONFIRMED('Form review', "Elena's"), 'No pending requests.']));
     expect(haptic.softImpact).toHaveBeenCalledTimes(1);
   });
 
@@ -175,12 +205,15 @@ describe('the answer', () => {
     const before = reads();
     await press(view, "Confirm Nina's request");
     await waitFor(() => expect(reads()).toBeGreaterThan(before));
-    await waitFor(() => expect(section(view)).toContain(CONFIRMED('Check-in call')));
+    await waitFor(() => expect(section(view)).toContain(CONFIRMED('Check-in call', "Nina's")));
     expect(view.queryByTestId('coach-request-r1')).toBeNull();
     server = [{ ...NINA, updated_at: on(14, 9, 42), start_at: on(16, 9), end_at: on(16, 9, 30), moved_by_role: 'client', moved_from_start_at: NINA.start_at, last_moved_at: on(14, 9, 42) }, BEN];
     await press(view, 'Refresh sessions');
     await waitFor(() => expect(card(view, 'r1')).toContain('Nina asks to move a check-in call'));
     expect(view.queryByTestId('coach-request-message')).toBeNull();
+    server = [BEN]; // and takes that back: the old "Confirmed" is not true any more
+    await press(view, 'Refresh sessions');
+    await waitFor(() => expect(answers(view)).toEqual(["Nina's request is no longer open."]));
   });
 
   it('one press at a time: while an answer is under way its own buttons are off, and no other press is sent', async () => {
@@ -199,6 +232,13 @@ describe('the answer', () => {
     await waitFor(() => expect(api.approveSession).toHaveBeenLastCalledWith('r3', { expected_start_at: BEN.start_at }));
   });
 
+  it('Decline turns its own card off as well while it is under way', async () => {
+    api.declineSession.mockImplementation(() => new Promise(() => undefined));
+    const view = await open();
+    await press(view, "Decline Nina's request");
+    await waitFor(() => expect(["Decline Nina's request", "Confirm Nina's request", "Confirm Ben's request"].map((l) => (view.getByLabelText(l).props.accessibilityState as { disabled: boolean }).disabled)).toEqual([true, true, false]));
+  });
+
   it('a refusal stands in its card above the buttons, and the requests are read again: the new time is on the card', async () => {
     api.approveSession.mockRejectedValue(coded(409, 'SESSION_MOVED'));
     const view = await open();
@@ -212,6 +252,21 @@ describe('the answer', () => {
     expect(reads()).toBeGreaterThan(before);
     expect(say.mock.calls).toEqual([[COACH_CODE_MESSAGES.SESSION_MOVED, { queue: true }]]);
     expect([haptic.success, haptic.error].map((f) => f.mock.calls.length)).toEqual([0, 1]);
+  });
+
+  it('a refused request keeps its place, whatever its new time, and its reason while others are answered; the next visit has the order of the server', async () => {
+    api.approveSession.mockRejectedValueOnce(coded(409, 'SESSION_MOVED'));
+    const view = await open();
+    const order = () => view.getAllByTestId(/^coach-request-r\d$/).map((n) => n.props.testID);
+    server = [ELENA, BEN, { ...NINA, start_at: on(20, 9), end_at: on(20, 9, 30), updated_at: on(14, 9, 40) }];
+    await press(view, "Confirm Nina's request");
+    await waitFor(() => expect(card(view, 'r1')).toContain('Tue Oct 20 · 9:00 AM'));
+    expect(order()).toEqual(['coach-request-r1', 'coach-request-r2', 'coach-request-r3']);
+    await press(view, "Decline Elena's request");
+    await waitFor(() => expect(answers(view)).toEqual([COACH_CODE_MESSAGES.SESSION_MOVED, DECLINED('Elena')]));
+    await act(async () => heard.blur());
+    await act(async () => heard.focus());
+    expect(order()).toEqual(['coach-request-r3', 'coach-request-r1']);
   });
 
   it('refused because it had closed: the card goes with the next read, the reason stays in its place', async () => {
@@ -237,7 +292,7 @@ describe('the answer', () => {
     api.listMySessions.mockImplementation(list);
     api.approveSession.mockImplementation(approve);
     await press(view, "Confirm Ben's request");
-    await waitFor(() => expect(section(view)).toContain(CONFIRMED('Strength session')));
+    await waitFor(() => expect(section(view)).toContain(CONFIRMED('Strength session', "Ben's")));
     await waitFor(() => expect(view.queryByTestId('coach-requests-error')).toBeNull());
   });
 });
@@ -301,6 +356,38 @@ describe('while the page stands open, and when it is left', () => {
     await waitFor(() => expect(reads()).toBe(before + 1));
   });
 
+  it('a request that a read takes away keeps its place and says so, by name; it does not wait any more, and the next visit has none of it', async () => {
+    const view = await open();
+    server = [NINA, BEN]; // Elena took it back
+    await press(view, 'Refresh sessions');
+    await waitFor(() => expect(view.queryByTestId('coach-request-r2')).toBeNull());
+    const all = section(view);
+    expect(all.slice(all.indexOf('E'), all.indexOf('B'))).toEqual(['E', "Elena's request is no longer open."]);
+    expect(all[2]).toBe('2 waiting · the first closes at 2:30 PM');
+    server = [BEN]; // closed while the coach was away
+    await act(async () => heard.blur());
+    await act(async () => heard.focus());
+    await waitFor(() => expect(view.queryByTestId('coach-request-r1')).toBeNull());
+    expect(answers(view)).toEqual([]);
+  });
+
+  it('with another page a request that leaves the list may only have moved on to it: nothing is said of it', async () => {
+    const page = Array.from({ length: 51 }, (_, i) => row({ id: `p${10 + i}` }));
+    server = page.slice(0, 50);
+    const view = await open();
+    server = page.slice(1);
+    await press(view, 'Refresh sessions');
+    await waitFor(() => expect(view.queryByTestId('coach-request-p10')).toBeNull());
+    expect(answers(view)).toEqual([]);
+  });
+
+  it('the first look does not read the lists a second time', async () => {
+    const view = await open();
+    const before = reads();
+    await act(async () => heard.focus());
+    expect([view.queryByText('Pending requests') !== null, reads()]).toEqual([true, before]);
+  });
+
   it('left with an answer under way: it is there when the coach comes back', async () => {
     let refuse: (e: unknown) => void = () => undefined;
     api.declineSession.mockImplementation(() => new Promise((_ok, no) => { refuse = no; }));
@@ -328,22 +415,24 @@ describe('while the page stands open, and when it is left', () => {
 });
 
 describe('the answer stays in sight', () => {
-  /** The page at 375 by 667, scrolled to `y`, with three cards of 260 pt; `y0`: where Ben's card, and the words in it, stand from then on. */
-  const page = async (y: number, y0: number, words: number) => {
+  /** The page at 375 by 667, dragged to `y`, with three cards of 260 pt; `words`: where the answer stands on the page. */
+  const page = async (y: number, words: number) => {
+    server = [...server, { ...BEN, id: 's1', status: 'scheduled' }];
     const view = await open();
     const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear().mockImplementation(() => undefined);
     const lay = (id: string, layout: object) => fireEvent(view.getByTestId(id), 'layout', { nativeEvent: { layout } });
+    const scroll = (at: number) => fireEvent.scroll(view.getByTestId('coach-calendar'), { nativeEvent: { contentOffset: { x: 0, y: at } } });
+    const drag = async (at: number) => { await fireEvent(view.getByTestId('coach-calendar'), 'scrollBeginDrag'); await scroll(at); };
     await lay('coach-calendar', { x: 0, y: 0, width: 375, height: 520 });
     for (const [i, id] of ['r1', 'r2', 'r3'].entries()) await lay(`coach-request-${id}`, { x: 0, y: i * 272, width: 327, height: 260 });
-    await fireEvent.scroll(view.getByTestId('coach-calendar'), { nativeEvent: { contentOffset: { x: 0, y } } });
-    let ask = 0;
-    jest.spyOn(View.prototype, 'measureLayout').mockImplementation((_to, done) => done(0, ask++ % 2 ? words : y0, 255, 60)); // the card in the list, then its words on the page
-    return { view, to: () => to.mock.calls.map(([o]) => o) };
+    await drag(y);
+    jest.spyOn(View.prototype, 'measureLayout').mockImplementation((_to, done) => done(0, words, 255, 60));
+    return { view, scroll, drag, to: () => to.mock.calls.map(([o]) => o) };
   };
   afterEach(() => { jest.spyOn(View.prototype, 'measureLayout').mockRestore(); });
 
   it('the card keeps its height, so nothing under it moves; an answer in sight does not move the page', async () => {
-    const { view, to } = await page(500, 544, 700);
+    const { view, to } = await page(500, 700);
     await press(view, "Confirm Ben's request");
     const words = await waitFor(() => view.getByTestId('coach-request-message'));
     const least = (node: typeof words.parent) => (StyleSheet.flatten(node?.props.style as object) as { minHeight?: number } | undefined)?.minHeight;
@@ -353,19 +442,40 @@ describe('the answer stays in sight', () => {
     expect(to()).toEqual([]);
   });
 
-  it('when the answer above goes, the page moves up with the list: the new one stands still under the thumb', async () => {
-    const { view, to } = await page(500, 272, 428);
-    await press(view, "Confirm Ben's request"); // the answer over it has left 272 pt
-    await waitFor(() => expect(to()).toEqual([{ y: 228, animated: false }]));
-  });
-
   it.each([
     ['under the lower edge', 500, 1000, { y: 1000 + 60 + 24 - 520, animated: true }],
     ['over the upper edge', 900, 700, { y: 700 - 24, animated: true }],
   ])('an answer %s is brought in whole', async (_name, y, words, brought) => {
-    const { view, to } = await page(y, 544, words);
+    const { view, to } = await page(y, words);
     await press(view, "Confirm Ben's request");
     await waitFor(() => expect(to()).toEqual([brought]));
+  });
+
+  it('a refusal that gets its new time while it is being brought in is brought in again', async () => {
+    api.approveSession.mockRejectedValue(coded(409, 'SESSION_MOVED'));
+    const { view, scroll, to } = await page(500, 1000);
+    await press(view, "Confirm Ben's request");
+    await waitFor(() => expect(to()).toHaveLength(1));
+    await scroll(530); // half way, by itself
+    server = [NINA, ELENA, { ...BEN, start_at: on(20, 10), end_at: on(20, 11), updated_at: on(14, 9, 40) }];
+    await press(view, 'Refresh sessions');
+    await waitFor(() => expect(card(view, 'r3')).toContain('Tue Oct 20 · 10:00 AM'));
+    expect(to()).toHaveLength(2);
+  });
+
+  it.each([
+    ['has dragged the page back up', 500, 1000, (p: Awaited<ReturnType<typeof page>>) => p.drag(100)],
+    ['has dragged the page on', 500, 700, (p: Awaited<ReturnType<typeof page>>) => p.drag(900)],
+    ['types into a call link', 500, 1000, (p: Awaited<ReturnType<typeof page>>) => fireEvent(p.view.getByTestId('coach-call-link-s1'), 'focus')],
+  ])('the coach %s before the answer comes: the page is not pulled back to it', async (_name, y, words, moveOn) => {
+    let done: (s: CoachingSession) => void = () => undefined;
+    api.approveSession.mockImplementation(() => new Promise((resolve) => { done = resolve; }));
+    const p = await page(y, words);
+    await press(p.view, "Confirm Ben's request");
+    await moveOn(p);
+    await act(async () => done({ ...BEN, status: 'scheduled' }));
+    await waitFor(() => expect(answers(p.view)).toEqual([CONFIRMED('Strength session', "Ben's")]));
+    expect(p.to()).toEqual([]);
   });
 });
 
