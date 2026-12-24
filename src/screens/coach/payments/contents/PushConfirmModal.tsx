@@ -142,7 +142,7 @@ export default function PushConfirmModal({
     if (!visible) return undefined;
     const second = setTimeout(() => { takesTaps.current = true; }, NO_TAP_MS);
     return () => clearTimeout(second);
-  }, [visible, pickerOpen]);
+  }, [visible]);
   // A finger that came down in that second is dropped when it is lifted, however late. A screen reader's press has none.
   const early = useRef(false);
 
@@ -197,7 +197,7 @@ export default function PushConfirmModal({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={submitting ? () => undefined : onCancel}
+      onRequestClose={() => undefined}
     >
       {/* COACH-PACKAGE-PARTS-C-M: SheetTop has the room at the top; Cancel in the foot is the way out. */}
       <SafeAreaView style={sheet.page} edges={['bottom']}>

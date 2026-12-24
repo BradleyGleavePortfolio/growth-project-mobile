@@ -270,8 +270,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
           body,
           generateIdempotencyKey(),
         );
-        if (opening === formOpening.current) closeForm();
-        await load();
+        if (opening === formOpening.current) { closeForm(); await load(); }
       } catch (err) {
         warningTap();
         Alert.alert(
@@ -300,8 +299,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
           body,
           generateIdempotencyKey(),
         );
-        if (opening === formOpening.current) closeForm();
-        await load();
+        if (opening === formOpening.current) { closeForm(); await load(); }
       } catch (err) {
         warningTap();
         Alert.alert(
@@ -425,7 +423,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     setPromptVisible(false);
     const gone = new Promise<void>((done) => {
       questionGone.current = done;
-      if (Platform.OS !== 'ios') done();
+      if (Platform.OS === 'android') done();
     });
     questionClosedAt.current = performance.now();
     // P2: show a calm loading affordance for the duration of the preview
@@ -437,13 +435,13 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
         audience: PUSH_AUDIENCE,
         mode: 'push_existing',
       });
-      await gone;
       // STALE-SAFE resolution: if this is no longer the current intent (a newer
       // tap bumped the token, or the flow was reset/closed), IGNORE this result
       // completely — do NOT mint a key, do NOT touch submitInFlightRef, do NOT
       // open confirm. This guarantees a late preview can never reset the submit
       // lock or replace the idempotency key while a push is already in flight.
       if (myToken !== intentTokenRef.current) return;
+      await gone;
       // This preview won the intent: release the preview claim so a legitimate
       // NEXT push intent can proceed once this one finishes.
       previewInFlightRef.current = false;
