@@ -1,0 +1,5 @@
+src/__tests__/LO1162r2.pageAgain.test.tsx
+src/__tests__/LS1162r2.back.test.tsx
+src/__tests__/LS1162r2.backLess1.test.tsx
+src/screens/client/__tests__/LO1162r2.walks.test.tsx
+src/screens/client/__tests__/LS1162r2.equipment.test.tsx
