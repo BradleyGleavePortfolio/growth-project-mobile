@@ -20,6 +20,7 @@ import { schedulingApi } from '../../../../api/schedulingApi';
 import { LINK, asks, jan, lies, one, weekOf } from '../../../../testSupport/coachDay';
 import { onPhone, type Part, type Placed } from '../../../../testSupport/phoneScreen';
 import CoachBookingInboxScreen from '../../CoachBookingInboxScreen';
+import { CalendarTabs } from '../CalendarTop';
 
 jest.setTimeout(300_000);
 const api = schedulingApi as jest.Mocked<typeof schedulingApi>;
@@ -112,6 +113,15 @@ it.each(SIZES)('1, 3: %i wide, text at %d: the tabs in one row with all their wo
   }
 });
 
+it.each([1, 1.3, 2])('1: with a fourth tab too the row stands at 320 wide, text at %d', async (fontScale) => {
+  const size = { width: 320, height: 700, scale: 3, fontScale };
+  Dimensions.set({ window: size, screen: size });
+  const four: [string, string][] = [['a', 'Day'], ['b', 'Week'], ['c', 'Month'], ['d', 'Requests 50+']];
+  const view = await render(<View style={{ paddingHorizontal: 24 }}><CalendarTabs value="a" onChange={() => undefined} tabs={four} /></View>);
+  const tabs = buttons(onPhone([view.toJSON() as unknown as Part], size));
+  expect([tabs.length, new Set(tabs.map((t) => t.y)).size, right(tabs[3]) <= 296.5]).toEqual([4, 1, true]);
+});
+
 it.each(SIZES.flatMap(([w, s]) => ['the drawing', 'a tight day'].map((which) => [w, s, which] as const)))(
   '6, 7, 8: %i wide, text at %d, %s: every word stands whole on its lines inside its block, and no two press areas lie on each other', async (width, scale, which) => {
     if (which !== 'the drawing') week = TIGHT;
@@ -126,7 +136,9 @@ it.each(SIZES.flatMap(([w, s]) => ['the drawing', 'a tight day'].map((which) => 
       const cap = Math.min(scale, Number(text.part.props.maxFontSizeMultiplier ?? Infinity));
       const lines = Math.round(text.height / (styleOf(text).lineHeight! * cap));
       expect([said, lines <= Number(text.part.props.numberOfLines ?? 1), text.x >= 0, right(text) <= width - 24 + 0.5]).toEqual([said, true, true, true]);
-      // Only a name of 40 letters may end in dots; every other word is as wide as it needs to be.
+      // Only a name of 40 letters may end in dots; every other word has the room it needs.
+      const [whole] = onPhone([{ ...text.part, props: { ...text.part.props, numberOfLines: undefined } }], { width: Math.ceil(text.width), height: 700, fontScale: scale }).filter((p) => p.part.type === 'Text');
+      expect([said, whole.height <= text.height + 0.5 || said.startsWith('Maximiliana')]).toEqual([said, true]);
       const box = boxes.find((b) => text.x >= b.x && right(text) <= right(b) + 0.5 && text.y >= b.y - 0.5 && text.y < under(b));
       if (box) expect([said, under(text) <= under(box) + 0.5]).toEqual([said, true]);
     }
@@ -147,11 +159,21 @@ it.each(ROOMS)('10: at %i with room %i, text at %d, the page opens with now no l
     expect([now, line.y + line.height / 2 - at() <= room / 2 + 0.5 || at() >= end - 0.5]).toEqual([now, true]);
     if (now === '13 9:41') expect(at()).toBeLessThan(line.y);
     setScroll(10);
+    week = { sessions: [...weekOf(jan('11')).sessions, one('Eli Early', 'Call', '13 6:00', '13 7:00')] }; // every place moves with the new answer
     await act(async () => { await jest.advanceTimersByTimeAsync(61_000); });
     await tell();
-    expect(at()).toBe(10);
+    expect([!!id('calendar-row-eli'), at()]).toEqual([true, 10]);
+    week = {};
     await view.unmount();
   }
+});
+
+it('10: another day opens with its first session no lower than the middle', async () => {
+  week = { sessions: [one('Ana Reyes', 'Check-in call', '13 9:00', '13 9:30'), one('Zoe Last', 'Late call', '14 20:00', '14 21:00', LINK)], stretches: lies(14, 'open 7:00 20:00, open 21:00 24:00') };
+  const { view, id, tell, at } = await phone(375, 543, 1);
+  await fireEvent.press(view.getByTestId('calendar-day-4'));
+  await tell();
+  expect(id('calendar-card-zoe').y - at()).toBeCloseTo(543 / 2 + 1.5, 0);
 });
 
 it.each(ROOMS)('4, 11: at %i with room %i, text at %d, the card of every block and the answer to a cancel stand in sight under the days, which stay', async (width, room, scale) => {
