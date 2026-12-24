@@ -199,7 +199,7 @@ export default function CommunityComposerScreen(): React.ReactElement {
         >
           {/* FR-872 (Opus C2): the read for this place counts too, so this is never a blank page with no way back */}
           {me.isLoading || gateRead.isLoading ? <View style={styles.side}><CommunityWait words="Loading community space…" /></View> : null}
-          {me.isError || (gateRead.isError && !open) ? <CommunityDidNotLoad words="Community space did not load. Check your connection, then try again."
+          {!open && (me.isError || gateRead.isError) ? <CommunityDidNotLoad words="Community space did not load. Check your connection, then try again."
             onRetry={() => void (me.isError ? me.refetch() : gateRead.refetch())} retryTestID="community-composer-retry" /> : null}
           {open ? <View style={[styles.side, styles.fields]}>
           {mode === 'post' ? (
@@ -233,6 +233,12 @@ export default function CommunityComposerScreen(): React.ReactElement {
           <Text style={styles.count} accessibilityLabel="Body character count">
             {body.length} / {bodyMax}
           </Text>
+          {me.isError ? <View>
+            <Text style={styles.note}>Community space did not load. Check your connection, then try again.</Text>
+            <HapticPressable onPress={() => void me.refetch()} accessibilityRole="button" accessibilityLabel="Try again" testID="community-composer-retry" style={styles.retry}>
+              <Text style={[typography.bodyMd, { color: semanticColors.accentText }]}>Try again</Text>
+            </HapticPressable>
+          </View> : null}
           </View> : null}
 
           {noWorkspace ? (
@@ -301,6 +307,7 @@ const styles = StyleSheet.create({
   count: { ...typography.bodySmall, color: colors.graphite, fontVariant: ['tabular-nums'], textAlign: 'right' },
   card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.lg },
   note: { ...typography.bodySmall, color: colors.graphite },
+  retry: { minHeight: 44, justifyContent: 'center' },
   // The tab bar under the page holds the phone's own space; the foot never gives way, the words over it do.
   footer: { paddingHorizontal: layout.gutter, paddingVertical: layout.footerTopGap, borderTopWidth: StyleSheet.hairlineWidth },
   confirmation: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
