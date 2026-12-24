@@ -369,7 +369,7 @@ export default function EditProfileScreen() {
   /** A box that cannot be saved: the reason stands under it, and the page comes to it, for Save stands far below. */
   const refuse = (field: string, message: string) => {
     HapticService.warning();
-    setDobError(field === 'dob' ? message : null);
+    if (field === 'dob') setDobError(message);
     setWeightError(field === 'dob' ? null : { field, message });
     comeTo(field);
   };
@@ -443,7 +443,7 @@ export default function EditProfileScreen() {
         const list = applyRestrictionPicks(row?.dietary_restrictions ?? onPhone.dietRestrictions, food.out, now.dietRestrictions);
         // Until this save is answered the server may hold any of these. Kept with the copy, so a new start knows it too.
         const may = [...new Set([...unsure, ...(row?.dietary_restrictions ?? []), ...list])].filter((word) => restrictionName(word) !== 'None');
-        if (who && may.length > 0) void keepOnPhone({ food_unsure: may });
+        void may;
         payload.diet_restrictions = list;
       }
       await profileApi.update(payload);
