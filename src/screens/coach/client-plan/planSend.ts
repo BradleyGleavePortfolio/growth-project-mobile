@@ -15,6 +15,8 @@ export const sentWords = (first: string | null): [string, string] => [
   `${first ?? 'Your client'} sees the change the next time this workout opens. Done days and a workout in progress stay as they were.`,
 ];
 
+export const leftOutWords = (first: string | null): string => `${first ?? 'Your client'} left this day out.`;
+
 /** The keys of requests that have no answer yet, each by its request. */
 export type OpenKeys = Record<string, string>;
 /**
@@ -36,7 +38,7 @@ export function refusalLine(error: unknown, first: string | null): string | null
   switch (status === 409 ? asRecord((error as ApiErrorLike).response?.data)?.code : null) {
     case 'day_changed': return 'This day was changed somewhere else a moment ago. Here it is now. Make your change again.';
     case 'day_done': return `${first ?? 'Your client'} has finished this workout, so it stays as it was.`;
-    case 'day_left_out': return `${first ?? 'Your client'} left this day out.`;
+    case 'day_left_out': return leftOutWords(first);
     default: return null;
   }
 }
