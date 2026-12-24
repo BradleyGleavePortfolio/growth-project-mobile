@@ -264,6 +264,15 @@ describe('11: a tap on a block', () => {
     expect(r.queryAllByText('No longer at this time.', { includeHiddenElements: true })).toHaveLength(0);
   });
 
+  it('a session that runs over midnight stands on the new day with its open card, and is not gone', async () => {
+    server = (monday) => ({ ...weekOf(monday), sessions: [one('Ana Reyes', 'Late call', '13 23:30', '14 0:30')] });
+    const r = await mount('Wed 13');
+    await fireEvent.press(r.row('ana'));
+    await act(async () => jest.setSystemTime(jan('14 0:10')));
+    await wait(61_000);
+    expect([r.title(), r.row('ana').props.accessibilityLabel, card(r)]).toEqual(['Thursday, Jan 14', '11:30 PM, Ana, Late call, Until 12:30, no call link yet', 1]);
+  });
+
   it('moved to another day while the answer to its link is on its way: it says nothing before that has come', async () => {
     let end: () => void = () => undefined;
     api.attachManualVideoLink.mockImplementation((id) => new Promise((ok) => { end = () => ok({ id } as CoachingSession); }));

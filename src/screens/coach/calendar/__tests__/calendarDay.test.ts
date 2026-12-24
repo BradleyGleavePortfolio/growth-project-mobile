@@ -172,7 +172,7 @@ describe('where it stands', () => {
     // A call that ends at 10:45 with half an hour kept free, "Outside your hours" from 12:45, time off from 2:45 PM.
     const d = day([one('Maya', 'Form review', '14 10:00', '14 10:45')], lies(14, 'open 9:00 10:00, break 10:45 11:15, open 11:15 12:45, outside 12:45 14:45, off 14:45 17:00=Dentist'), '14');
     const l = layDay(d, 342, scale);
-    expect(l.fields.filter((f) => f.p.kind !== 'open').map((f) => f.words[0])).toEqual(['Break', 'Outside your hours', 'Time off \u00B7 Dentist']);
+    expect(l.fields.filter((f) => f.p.kind !== 'open').map((f) => f.words[0].replace(/\u00A0/g, ' '))).toEqual(['Break', 'Outside your hours', 'Time off \u00B7 Dentist']);
     expect(l.hours.map((h) => [h.word?.replace('\u00A0', ' '), h.line])).toEqual([
       ['9 AM', 'plain'], ['10 AM', 'plain'], ['11 AM', null], ['12 PM', 'soft'], ['1 PM', null], ['2 PM', 'plain'], ['3 PM', null], ['4 PM', 'plain'], ['5 PM', 'plain']]);
     // Under the line of now the words of time off begin later: the hour above them keeps its line.
