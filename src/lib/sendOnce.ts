@@ -43,6 +43,8 @@ export interface DraftSendKey {
   sent: () => void;
   /** The send failed: keep the key for Send again unless the server answered a 400 or 409. */
   failed: (err: unknown) => void;
+  /** COMMUNITY-C-M: words that came back with the key of their failed send (hooks/useUnsentWords). */
+  hold: (words: string, key: string) => void;
 }
 
 /** The send-once key of a draft held only in screen state (it goes when the screen closes, with the draft). */
@@ -55,5 +57,6 @@ export function useDraftSendKey(): DraftSendKey {
     },
     sent: () => { held.current = null; },
     failed: (err) => { if (!failedSendKeepsKey(err)) held.current = null; },
+    hold: (words, key) => { held.current = { words, key }; },
   }), []);
 }
