@@ -5,8 +5,11 @@
 import type { InternalAxiosRequestConfig } from 'axios';
 import type { RawFoodItem } from '../utils/log/mapFoodItem';
 import type { DailyLogEntry } from '../utils/log/dailyEntry';
+import type { BookableCoach } from '../api/schedulingApi';
+import type { ClientWorkoutAssignmentWithPlan } from '../api/workoutBuilderApi';
 import { env } from '../config/env';
-import { DEMO_FOOD_LOGS, DEMO_MESSAGES, DEMO_USER, DEMO_WORKOUT_HISTORY } from './fixtures';
+import { addDays, getTodayString } from '../utils/date';
+import { DEMO_FOOD_LOGS, DEMO_MESSAGES, DEMO_ROMAN_MESSAGES, DEMO_USER, DEMO_WORKOUT_HISTORY } from './fixtures';
 
 /** The food bank's answers to a search, per 100 g as the server gives them. */
 const DEMO_FOODS = [
@@ -21,6 +24,7 @@ const DEMO_FOODS = [
 const logged: DailyLogEntry[] = [];
 const sent: (typeof DEMO_MESSAGES)[number][] = [];
 const trained: Record<string, unknown>[] = [];
+const asked: typeof DEMO_ROMAN_MESSAGES = [];
 
 const bodyOf = (config: InternalAxiosRequestConfig): Record<string, unknown> => (
   typeof config.data === 'string' ? JSON.parse(config.data) : config.data ?? {});
@@ -55,8 +59,30 @@ export function saveWorkout(config: InternalAxiosRequestConfig) {
   return workout;
 }
 
+// The coach's plan for this week, four workouts as Home counts them: Monday's left out, that of three days ago done
+// (DEMO_WORKOUT_HISTORY), today's and tomorrow's open. Only on the walk, whose
+// clock is set (clock.ts): the store frames were picked with an empty Train tab behind them.
+const exercise = (id: string, order: number, reps: number, weight: number) => ({ id: `plan-${id}`, workout_plan_id: 'demo-plan',
+  exercise_external_id: id, order, sets: 3, reps_or_duration_seconds: reps, weight_lbs: weight, rest_seconds: 90, superset_group_id: null, notes: null });
+const planned = (ahead: number, done: string | null = null, skipped: string | null = null): ClientWorkoutAssignmentWithPlan => ({
+  id: `demo-day-${ahead + 6}`, workout_plan_id: 'demo-plan', client_id: DEMO_USER.id, assigned_by_coach_id: DEMO_USER.coach_id!, scheduled_for: addDays(getTodayString(), ahead),
+  completed_at: done, skipped_at: skipped, post_rpe: null, post_notes: null, client_note: ahead ? null : 'Slow on the way down, and stop one rep early.',
+  workout_plan: { id: 'demo-plan', coach_id: DEMO_USER.coach_id!, name: 'Upper body', type: 'strength', duration_estimate_minutes: 45,
+    created_at: '2026-04-20T09:00:00Z', updated_at: '2026-04-20T09:00:00Z', archived_at: null,
+    exercises: [exercise('bench', 0, 8, 135), exercise('row', 1, 10, 100)] },
+});
+const week = process.env.EXPO_PUBLIC_SCREENSHOT_CLOCK
+  ? [planned(-5, null, now()), planned(-3, DEMO_WORKOUT_HISTORY[0].created_at), planned(0), planned(1)] : [];
+export const workoutsPlanned = () => week;
+export const myCoaches = () => [{ coach_id: DEMO_USER.coach_id!, name: 'Sam Carter', timezone: null, relationship: 'head_coach', welcome: null }] satisfies BookableCoach[];
+export function completeWorkout(config: InternalAxiosRequestConfig, id: string) {
+  const day = week.find((w) => w.id === id);
+  return day && Object.assign(day, { post_rpe: bodyOf(config).post_rpe ?? null, completed_at: now() });
+}
+
 /** Roman's turn is read with fetch, not axios (romanApi.ts): answered here, in the server's own event lines. No AI is called. */
 const ANSWER = 'Dinner on your plan is salmon, sweet potato and asparagus: 640 kcal. That leaves 290 kcal for the evening.';
+export const messagesWithRoman = () => [...asked, ...DEMO_ROMAN_MESSAGES]; // newest first, as the server gives them
 export function answerRoman(): void {
   const real = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -67,8 +93,11 @@ export function answerRoman(): void {
       console.warn(`[screenshot mock] no route for ${init?.method ?? 'GET'} ${url.slice(env.API_URL.length)}`);
       return new Response('{"error":"no fixture"}', { status: 404 });
     }
+    const { content } = JSON.parse(String(init?.body)) as { content: string };
+    asked.unshift({ id: 'roman-4', role: 'roman', interrupted: false, createdAt: now(), content: ANSWER },
+      { id: 'roman-3', role: 'user', interrupted: false, createdAt: now(), content });
     const line = (chunk: object) => `data: ${JSON.stringify(chunk)}\n\n`;
-    return new Response(line({ type: 'delta', text: ANSWER }) + line({ type: 'done', messageId: 'roman-3', interrupted: false }),
+    return new Response(line({ type: 'delta', text: ANSWER }) + line({ type: 'done', messageId: 'roman-4', interrupted: false }),
       { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
   }) as typeof fetch;
 }

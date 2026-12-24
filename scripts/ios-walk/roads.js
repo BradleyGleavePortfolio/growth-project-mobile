@@ -39,6 +39,7 @@ const pagesOf = (audience) => screens.exports.SCREENSHOT_TARGETS.filter((t) => t
 });
 
 const tap = (id) => ({ tapOn: { id } });
+const seeId = (id) => ({ extendedWaitUntil: { visible: { id }, timeout: 60000 } });
 const press = (words) => ({ tapOn: see(words).extendedWaitUntil.visible });
 const type = (words) => ({ inputText: words });
 const to = (id) => ({ scrollUntilVisible: { element: { id }, timeout: 20000, speed: 60, centerElement: true } });
@@ -49,7 +50,7 @@ const CLIENT = [
     step('food-day', 'Log', see('Oats with berries')),
     step('food-add', 'Log', to('food-day-add'), tap('food-day-add'), see('Search foods...')),
     step('food-search', 'Log', press('Search foods...'), type('banana'), see('Banana, raw')),
-    step('food-portion', 'Log', press('Banana, raw'), { extendedWaitUntil: { visible: { id: 'quantity-log-food' }, timeout: 20000 } }),
+    step('food-portion', 'Log', press('Banana, raw'), seeId('quantity-log-food')),
     step('food-saved', 'Log', tap('quantity-log-food'), see('Banana, raw')),
   ] },
   { name: 'messages', open: '05-messages', steps: [
@@ -57,13 +58,14 @@ const CLIENT = [
       type('Legs are sore after Monday, so I took it easy on the squats today. Can we swap the lunges for step ups this week?')),
     step('message-sent', 'Messages', press('Send message'), see('swap the lunges')),
   ] },
-  { name: 'workout', open: '03-workout', steps: [
-    step('workout-live', 'ActiveWorkout', see('Bench press')),
-    step('workout-weight', 'ActiveWorkout', to('set-weight-0-2'), tap('set-weight-0-2'), { eraseText: 5 }, type('140')),
-    step('workout-set-ticked', 'ActiveWorkout', tap('set-done-0-2'), see('+30s')),
-    step('workout-all-sets', 'ActiveWorkout', ...['1-0', '1-1', '1-2'].flatMap((set) => [to(`set-done-${set}`), tap(`set-done-${set}`)])),
-    step('workout-finished', 'ActiveWorkout', press('Finish workout'), see('Send to')),
-    step('workout-sent', 'WorkoutMain', to('send-to-coach'), tap('send-to-coach')),
+  { name: 'workout', open: '01-home', steps: [
+    step('train', 'WorkoutMain', see('Message Sam'), press('Train'), seeId('train-start')),
+    step('workout-live', 'ActiveWorkout', tap('train-start'), see('Finish workout')),
+    step('workout-weight', 'ActiveWorkout', to('set-weight-0-0'), tap('set-weight-0-0'), { eraseText: 5 }, type('140')),
+    step('workout-set-ticked', 'ActiveWorkout', tap('set-done-0-0'), see('+30s')),
+    step('workout-all-sets', 'ActiveWorkout', ...['0-1', '0-2', '1-0', '1-1', '1-2'].flatMap((set) => [to(`set-done-${set}`), tap(`set-done-${set}`)])),
+    step('workout-finished', 'ActiveWorkout', press('Finish workout'), seeId('workout-summary-c5')),
+    step('workout-sent', 'WorkoutMain', tap('send-to-coach'), see('2 of 4 done')),
   ] },
   { name: 'roman', open: '02-roman', steps: [
     step('roman-question', 'RomanChat', see('top of your food log'), press('Message Roman'), type('What is for dinner tonight?')),

@@ -37,11 +37,10 @@ import {
   DEMO_WEARABLE_CONNECTIONS,
   DEMO_WEIGHT_HISTORY,
   DEMO_ROMAN_SESSION,
-  DEMO_ROMAN_MESSAGES,
   demoCoachDay,
   demoWearableSamples,
 } from './fixtures';
-import { answerRoman, findFoods, foodsOfTheDay, logFood, messagesOfTheThread, saveWorkout, sendMessage, workoutsSaved } from './doing';
+import { answerRoman, completeWorkout, findFoods, foodsOfTheDay, logFood, messagesOfTheThread, messagesWithRoman, myCoaches, saveWorkout, sendMessage, workoutsPlanned, workoutsSaved } from './doing';
 
 type Handler = (
   config: InternalAxiosRequestConfig,
@@ -131,7 +130,10 @@ const ROUTES: Route[] = [
   // Only the demo workout's ids match; any other id stays a loud miss.
   { method: 'GET', pattern: new RegExp(`^/exercises/(${Object.keys(DEMO_EXERCISES).join('|')})$`),
     handler: (_c, m) => DEMO_EXERCISES[m[1] as keyof typeof DEMO_EXERCISES] },
-  { method: 'GET', pattern: /^\/assignments\/me$/, handler: () => [] },
+  { method: 'GET', pattern: /^\/assignments\/me$/, handler: workoutsPlanned },
+  { method: 'GET', pattern: /^\/scheduling\/my-coaches$/, handler: myCoaches },
+  { method: 'GET', pattern: /^\/assignments\/([^/]+)$/, handler: (_c, m) => workoutsPlanned().find((w) => w.id === m[1]) },
+  { method: 'POST', pattern: /^\/assignments\/([^/]+)\/complete$/, handler: (config, m) => completeWorkout(config, m[1]) },
   // Home's rings layout (clientHomeRings): the Steps tile and the Sleep dial.
   { method: 'GET', pattern: /^\/v1\/wearables\/connections$/, handler: () => DEMO_WEARABLE_CONNECTIONS },
   { method: 'GET', pattern: /^\/v1\/wearables\/samples$/, handler: (config) => demoWearableSamples(config.params ?? {}) },
@@ -156,7 +158,7 @@ const ROUTES: Route[] = [
   { method: 'GET', pattern: /^\/me\/onboarding$/, handler: () => ({ tutorial_completed: true }) },
   { method: 'POST', pattern: /^\/roman\/sessions$/, handler: () => DEMO_ROMAN_SESSION },
   { method: 'GET', pattern: /^\/roman\/sessions(\?|$)/, handler: () => ({ sessions: [], nextCursor: null }) },
-  { method: 'GET', pattern: /^\/roman\/sessions\/demo-roman\/messages$/, handler: () => ({ messages: DEMO_ROMAN_MESSAGES, nextCursor: null }) },
+  { method: 'GET', pattern: /^\/roman\/sessions\/demo-roman\/messages$/, handler: () => ({ messages: messagesWithRoman(), nextCursor: null }) },
   { method: 'GET', pattern: /^\/me\/ai-consent(\?|$)/, handler: () => ({
     granted: true, state: 'granted', version: 'client-ai-v4', granted_at: '2026-05-02T08:00:00Z',
     withdrawn_at: null, current_version: 'client-ai-v4', needs_reconsent: false, copy: null,
