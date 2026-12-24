@@ -143,8 +143,7 @@ function flowOf(road, first, helper) {
   const tell = (what) => ({ runScript: { file: path.join(__dirname, 'tell.js'), env: { TELL: `${helper}/${what}` } } });
   const names = road.steps.map((step) => step.page);
   const commands = [
-    // iOS gives a link ten seconds, too few for a busy machine: asked again, for a late one would open in the next road.
-    'stopApp', { retry: { maxRetries: 3, commands: [{ openLink: `tgp://screenshot/${road.open}` }] } },
+    'stopApp', tell(`open/${road.open}`),
     ...road.steps.flatMap((step, i) => [
       tell(`begin/${first + i}`), ...step.do, { waitForAnimationToEnd: { timeout: 4000 } }, { assertNotVisible: `[\\s\\S]*(${TROUBLE})[\\s\\S]*` }, tell(`end/${first + i}`),
     ]),
