@@ -323,6 +323,19 @@ describe('2. the page of a coach code\'s package', () => {
     await press(view, 'coach-code-join'); await press(view, 'coach-code-cancel'); await pass(600);
     expect([mockRedeem.mock.calls.length, shows(view, PAGE)]).toEqual([1, true]);
   });
+  it.each([['Join', 'coach-code-join', 'press'], ['the go key', 'coach-code-input', 'submitEditing']])('the chat, an iPhone: %s that still meets the sheet as it leaves after Cancel sends nothing; the next sheet joins', async (_what, id, touch) => {
+    mockRedeem.mockResolvedValue(FREE);
+    const view = await open(<MessagesScreen />);
+    await finger(view, 'messages-no-coach-code'); await pass(600);
+    await fireEvent.changeText(view.getByTestId('coach-code-input'), 'TGP-ABC2345'); await pass(60);
+    await press(view, 'coach-code-cancel'); await pass(100);
+    expect(shows(view, CODE)).toBe(true); // it still leaves
+    await say(() => { void fireEvent(view.getByTestId(id, { includeHiddenElements: true }), touch); });
+    await pass(1500);
+    expect([mockRedeem.mock.calls.length, mockMe.coach_id, free()]).toEqual([0, null, true]);
+    await join(view, 'messages-no-coach-code'); await pass(600);
+    expect([mockRedeem.mock.calls.length, mockMe.coach_id]).toEqual([1, 'c1']);
+  });
   it.each(['ios', 'android'])('%s: a code that was used before and is paid: the sheet goes, and no page comes', async (os) => {
     as(os); mockRedeem.mockResolvedValue({ ...FREE, already_attached: true });
     const view = await open(<MessagesScreen />);
