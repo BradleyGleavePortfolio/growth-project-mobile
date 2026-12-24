@@ -9,7 +9,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
-import { Pressable, Text } from 'react-native';
+import { Alert, Pressable, Text } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NavigationContainer, NavigationContext, NavigationRouteContext, StackActions, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
@@ -105,6 +105,9 @@ const { useTutorialStore } = require('../../tutorial/tutorialStore');
 const { initialTutorialState } = require('../../tutorial/tutorialMachine');
 const { TUTORIAL_STEPS } = require('../../tutorial/tutorialSteps');
 const { queryClient } = require('../../services/queryClient');
+const { DunningLockoutProvider } = require('../../entitlements/dunning/DunningLockoutProvider');
+const { dunningLockoutStore } = require('../../entitlements/dunning/dunningLockoutStore');
+const { useBlockedUsersStore } = require('../../store/blockedUsersStore');
 const { getTodayString } = require('../../utils/date');
 const { CalendarWeekPage } = real<{ CalendarWeekPage: React.ComponentType<Record<string, unknown>> }>('../../screens/client/calendar/CalendarWeekScreen');
 const Inbox = real<{ default: React.ComponentType<Record<string, unknown>> }>('../../screens/client/MessagesInboxScreen').default;
@@ -147,9 +150,17 @@ const go = (to: string, params?: object) => act(async () => { ref.navigate(to, p
 /** The page's own Back. */
 const back = () => act(async () => { mockNavs.get(front().key)?.goBack(); });
 
-async function start(props: object = {}) {
+/** The lock of a failed payment around the client's pages, wired as RootNavigator.tsx wires it (currentRouteName, subscribeToRouteChanges). */
+const Lock = ({ children }: { children: React.ReactNode }) => (
+  <DunningLockoutProvider
+    enabled onMessageCoach={jest.fn()} onOpenDataExport={jest.fn()} onOpenDeleteAccount={jest.fn()} onOpenUpdateCard={jest.fn()} onSignOut={jest.fn()}
+    getCurrentRouteName={() => (ref.isReady() ? ref.getCurrentRoute()?.name : undefined)}
+    subscribeToRouteChanges={(listener: () => void) => ref.addListener('state', listener)}
+  >{children}</DunningLockoutProvider>
+);
+async function start(props: object = {}, Around: React.ComponentType<{ children: React.ReactNode }> = React.Fragment as never) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  return render(<QueryClientProvider client={client}><NavigationContainer ref={ref}><ClientNavigator {...props} /></NavigationContainer></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><NavigationContainer ref={ref}><Around><ClientNavigator {...props} /></Around></NavigationContainer></QueryClientProvider>);
 }
 beforeEach(() => {
   setFlags();
@@ -354,6 +365,47 @@ describe('the name in the chat opens the page with Block over the chat, and Back
     await act(async () => { push.routePushTap('Messages', undefined, 'push-3'); });
     await through(view, 'Home', ['HomeMain']);
     push.__resetPushTapRouterForTests();
+  });
+
+  // BLOCK-MY-COACH-M-2: the chat stays open for a client whose payment failed, so the page with Block does too.
+  describe('a client whose payment failed', () => {
+    afterEach(() => act(async () => { dunningLockoutStore.__resetForTests(); }));
+    const locked = async (at: string) => {
+      const view = await start({}, Lock);
+      await act(async () => { dunningLockoutStore.reportLocked({ requestId: 'req-1' }); });
+      const covered = () => view.queryByTestId('dunning-lockout-overlay') !== null;
+      expect([front().name, covered()]).toEqual(['HomeMain', true]);
+      await go(at, { screen: 'Messages', initial: false });
+      await fireEvent.press(await view.findByLabelText('View Sam Rivera contact details'));
+      expect(front().name).toBe('ContactView');
+      return { view, covered };
+    };
+
+    it.each(Object.entries(ROOTS))('in %s the page with Block is not covered, nor the chat on the way back; what lies under them is as before (%s)', async (at, first) => {
+      const { view, covered } = await locked(at);
+      expect(covered()).toBe(false);
+      expect(view.getByLabelText('Block user')).toBeTruthy();
+      await back();
+      expect([front().name, covered()]).toEqual(['Messages', false]);
+      await back();
+      expect([front().name, covered()]).toEqual([first, at !== 'WorkoutTab']); // Train is open for the client's own logging
+      await go('MoreTab', { screen: 'BlockedUsers', initial: false });
+      expect([front().name, covered()]).toEqual(['BlockedUsers', true]);
+    });
+
+    it('while the server still refuses the block, the page says it did not happen', async () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      const { view, covered } = await locked('Home');
+      jest.mocked(jest.requireMock('../../services/api').default.post).mockRejectedValueOnce(
+        Object.assign(new Error('refused'), { isAxiosError: true, response: { status: 403, data: { code: 'LOCKED_DUNNING' } } }));
+      await fireEvent.press(view.getByLabelText('Block user'));
+      await act(async () => { alert.mock.calls.pop()![2]!.find((b) => b.text === 'Block')!.onPress!(); });
+      expect(alert.mock.calls.pop()![0]).toBe('Could not block');
+      expect([front().name, covered(), useBlockedUsersStore.getState().isBlocked('k1')]).toEqual(['ContactView', false, false]);
+      expect(view.getByLabelText('Block user')).toBeTruthy();
+      await back();
+      expect(await view.findByLabelText('Message text')).toBeTruthy();
+    });
   });
 });
 
