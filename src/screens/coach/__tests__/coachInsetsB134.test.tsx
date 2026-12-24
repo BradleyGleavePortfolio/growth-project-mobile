@@ -1,6 +1,7 @@
 // COACH-INSETS-B-134 (agent 134; B13 B28 B39 B16 B29): the coach team,
 // codes and invites screens take their top from the shared Screen
-// (react-native-safe-area-context insets + 12 pt), never a fixed 56/60 or
+// (react-native-safe-area-context insets + 12 pt; Invites and Who joined, whose
+// green reaches the edge of the phone, from the shared Masthead in it), never a fixed 56/60 or
 // SafeAreaView from 'react-native', and their corners from the rounded radius
 // tokens (owner 17:07 "nice rounded corners, luxurious, not rectangles").
 import React from 'react';
@@ -20,6 +21,8 @@ jest.mock('../../../api/invites', () => ({
   invitesApi: { listInvites: jest.fn().mockResolvedValue([]), resendInvite: jest.fn(), revokeInvite: jest.fn() },
 }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
+// The green top paints the clock's strip on focus; no navigator here (COACH-INVITES-C-M).
+jest.mock('../../../components/StatusBarBand', () => ({ ForestStatusBar: () => null, useStatusBarBand: () => undefined }));
 jest.mock('../../../utils/haptics', () => ({ mediumTap: jest.fn(), successTap: jest.fn(), warningTap: jest.fn() }));
 
 // The two phones the Q5 bar names: a 360x800 Android (edge-to-edge, 24 pt
@@ -52,9 +55,12 @@ describe.each(DEVICES)('inset top on $name', (device) => {
         <Comp />
       </SafeAreaProvider>,
     );
-    const root = StyleSheet.flatten(view.getByTestId(id).props.style);
-    expect(root.paddingTop).toBe(device.insets.top + layout.statusBarGap);
-    expect(view.getByLabelText(back)).toBeTruthy();
+    // COACH-INVITES-C-M: the page reaches the top edge in green, so the room stands in the green top, over its first row.
+    const paddings = (el: typeof backButton | null): number[] => (el ? [...(typeof el.type === 'string' ? [StyleSheet.flatten(el.props.style)?.paddingTop ?? 0] : []), ...paddings(el.parent)] : []);
+    const backButton = view.getByLabelText(back);
+    expect(view.getByTestId(id)).toBeTruthy();
+    expect(paddings(backButton).reduce((sum, top) => sum + Number(top), 0)).toBe(device.insets.top + layout.statusBarGap);
+    expect(StyleSheet.flatten(backButton.props.style)).toMatchObject({ width: layout.touchMin, height: layout.touchMin });
   });
 });
 
@@ -66,6 +72,8 @@ const FILES = [
 ].map((n) => path.join(DIR, `${n}.tsx`));
 const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 const read = (f: string) => strip(fs.readFileSync(f, 'utf8'));
+/** Pages with the green top of Style C (COACH-INVITES-C-M). */
+const GREEN = ['CoachInvitesScreen.tsx', 'InviteCodeRedeemersScreen.tsx'];
 const cases = FILES.map((f) => [path.basename(f), f]);
 
 describe('coach insets and corners (source)', () => {
@@ -82,8 +90,16 @@ describe('coach insets and corners (source)', () => {
     for (const b of blocks) expect({ b, fixed: /paddingTop:\s*(?:[4-9]\d)\b/.test(b) }).toEqual({ b, fixed: false });
   });
 
-  it.each(cases)('%s takes its top from the shared Screen', (_n, f) => {
+  it.each(cases.filter(([n]) => !GREEN.includes(n)))('%s takes its top from the shared Screen', (_n, f) => {
     expect(read(f)).toMatch(/import \{ Screen \} from '\.\.\/\.\.\/ui'/);
     expect(read(f)).toMatch(/<Screen\b[^>]*edges=\{\['top'\]\}/);
+  });
+
+  // The shared Masthead pads the clock itself, so the shared Screen around it adds nothing at the top.
+  it.each(cases.filter(([n]) => GREEN.includes(n)))('%s takes its top from the shared Masthead inside the shared Screen', (_n, f) => {
+    expect(read(f)).toMatch(/import \{ Screen \} from '\.\.\/\.\.\/ui'/);
+    expect(read(f)).toMatch(/<Screen\b[^>]*edges=\{\[\]\}/);
+    expect(read(f)).toMatch(/import \{[^}]*\bMasthead\b[^}]*\} from '\.\/meals\/mealUi'/);
+    expect(read(f)).toMatch(/<Masthead\b/);
   });
 });
