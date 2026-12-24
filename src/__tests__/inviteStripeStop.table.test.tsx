@@ -6,7 +6,7 @@
  * coach-code-tools.service.ts withShare). The field is left out when the server could not work it out.
  */
 import React from 'react';
-import { Alert, Share } from 'react-native';
+import { Alert, AppState, Share } from 'react-native';
 import { act, fireEvent, render, type RenderResult } from '@testing-library/react-native';
 import { NavigationContext } from '@react-navigation/native';
 import type { CoachStepProps } from '../screens/coach/consultation/types';
@@ -35,7 +35,9 @@ jest.mock('../api/messagesApi', () => ({ messagesModerationApi: { listBlocked: a
 jest.mock('../services/commandCenterApi', () => ({ ...jest.requireActual('../services/commandCenterApi'), commandCenterApi: { getActionQueue: async () => ({ data: [] }) } }));
 jest.mock('../components/home/PushPermissionCard', () => () => null);
 jest.mock('../screens/coach/broadcasts/BroadcastsEntry', () => ({ BroadcastsEntry: () => null }));
-let mockCoach: string | undefined = 'coach-1';
+jest.mock('../screens/coach/lookup/ClientPeekSheet', () => () => null);
+let mockCoach: string | undefined; // another one in each case: the app keeps the last word on each coach
+let person = 0;
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => (mockCoach ? { id: mockCoach, role: 'coach' } : null) }));
 
 const mockGet = jest.fn((_url: string): Promise<{ data: unknown }> => new Promise(() => undefined));
@@ -159,7 +161,8 @@ const drawn = (view: RenderResult) => { const t = view.toJSON() as unknown as Ho
 let ask: jest.SpyInstance; let share: jest.SpyInstance;
 beforeEach(() => {
   jest.clearAllMocks();
-  mockCoach = 'coach-1';
+  person += 1;
+  mockCoach = `coach-${person}`;
   Object.assign(server, { says: 'false', tools: true, rows: true });
   mockGet.mockImplementation(serve);
   mockPost.mockImplementation(async (url) => ({ data: url.startsWith('/coach/codes') ? { code: codeView({ id: 'row-9', code: 'TGP-NEWW234' }), previous: null, replayed: false } : { id: 'n1', code: 'TGP-NEWW234', expires_at: null, max_uses: null, used_count: 0, revoked: false, results: [] } }));
@@ -502,6 +505,54 @@ describe('7 Invite by email', () => {
   });
 });
 
+describe('the last word on a coach', () => {
+  const reading = each.filter(([, p]) => p.read === '/coaches/me/invite-link');
+  it.each(reading)('%s: opened by a coach who was stopped a moment ago it begins so, also without a signal', async (_name, place) => {
+    const before = await open(PLACES[4], 'true');
+    await before.view.unmount();
+    for (const says of ['never', 'fails'] as const) {
+      const { view } = await open(place, says);
+      expect(doors(view, place)).toEqual(all(place, 'gone'));
+      expect(view.getAllByText(SENTENCE)).toHaveLength(1);
+      await view.unmount();
+    }
+    const { view } = await open(place, 'false'); // Get paid is finished by now
+    expect(doors(view, place)).toEqual(all(place, 'open'));
+    expect(view.queryByText(SENTENCE)).toBeNull();
+  });
+
+  it('the coach goes on from Your personal link before its answer is there: the page after it still knows', async () => {
+    let answer: (v: { data: unknown }) => void = () => undefined;
+    mockGet.mockImplementation(() => new Promise((done) => { answer = done; }));
+    const k6 = await render(<K6PersonalLink {...step()} />);
+    await k6.unmount();
+    await act(async () => { answer({ data: { code: LINK, url: 'https://app.example.test/join/x', share_needs_get_paid: true } }); });
+    const view = await render(<K8PracticeReady {...step()} />);
+    expect(view.getByText(SENTENCE)).toBeTruthy();
+  });
+});
+
+describe('the app comes back to the front', () => {
+  const pages = each.filter(([, p]) => !p.noButton);
+  it.each(pages)('%s: the page in front reads again; a page behind another one does not', async (_name, place) => {
+    const heard: Array<(state: string) => void> = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((_event: string, run: (state: string) => void) => { heard.push(run); return { remove: () => { heard.splice(heard.indexOf(run), 1); } }; }) as never);
+    const { view, leave } = await open(place, 'true');
+    const reads = asked(place.read);
+    server.says = 'false';
+    await act(async () => { [...heard].forEach((run) => run('background')); });
+    expect(asked(place.read)).toBe(reads);
+    await act(async () => { [...heard].forEach((run) => run('active')); });
+    expect(asked(place.read)).toBe(reads + 1);
+    expect(doors(view, place)).toEqual(all(place, 'open'));
+    await leave();
+    await act(async () => { [...heard].forEach((run) => run('active')); });
+    expect(asked(place.read)).toBe(reads + 1);
+    await view.unmount();
+    expect(heard).toEqual([]);
+  });
+});
+
 describe('two coaches on one phone', () => {
   const reading = each.filter(([, p]) => p.read === '/coaches/me/invite-link' && !p.noButton);
   it.each(reading)('%s: the second coach never meets the answer of the first', async (_name, place) => {
@@ -511,7 +562,7 @@ describe('two coaches on one phone', () => {
     server.says = 'never';
     await page.again();
     expect(doors(page.view, place).filter(([, how]) => how === 'open')).toEqual([]);
-    mockCoach = 'coach-2';
+    mockCoach = `other-${person}`;
     server.says = 'true';
     await page.again();
     expect(doors(page.view, place)).toEqual(all(place, 'gone'));
@@ -523,7 +574,7 @@ describe('two coaches on one phone', () => {
     mockGet.mockImplementation((url) => (url === '/coaches/me/invite-link' ? new Promise((done) => { first = done; }) : serve(url)));
     const page = await open(PLACES[4], 'false');
     const late = first;
-    mockCoach = 'coach-2';
+    mockCoach = `other-${person}`;
     await page.again();
     expect(first).not.toBe(late);
     await act(async () => { late({ data: { code: LINK, url: 'https://app.example.test/join/x', share_needs_get_paid: false } }); });
@@ -533,9 +584,10 @@ describe('two coaches on one phone', () => {
   });
 
   it('the phone tells who the coach is a moment after the page opened: that is one read, not two', async () => {
+    const coach = mockCoach;
     mockCoach = undefined;
     const page = await open(PLACES[4], 'true');
-    mockCoach = 'coach-1';
+    mockCoach = coach;
     await page.again();
     expect(asked('/coaches/me/invite-link')).toBe(1);
     expect(doors(page.view, PLACES[4])).toEqual(all(PLACES[4], 'gone'));

@@ -9,7 +9,7 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { spacing, typography } from '../../../../theme/tokens';
 import { RomanLine } from '../../../consultation/components';
 import { useCurrentUser } from '../../../../hooks/useCurrentUser';
-import { linkLoadedFor, linkStoppedFor } from './K6PersonalLink';
+import { lastShareWord } from '../../../../lib/coachSetup/shareStop';
 import { CoachStepFrame } from '../CoachStepFrame';
 import type { CoachStepProps } from '../types';
 import { K8_COPY, practiceSummary, specialtyLabels } from './practiceCopy';
@@ -18,10 +18,10 @@ import { K8_CREDITS_LABEL, k8CreditsSentence } from '../../../../components/coac
 export default function K8PracticeReady({ answers, onNext, onBack, eyebrow, firstName, completing, credits }: CoachStepProps) {
   const { semanticColors: sc } = useTheme();
   const user = useCurrentUser();
-  const linkStopped = linkStoppedFor(user?.id);
+  const link = lastShareWord(user?.id); // K6 read it
   const sections = practiceSummary({
-    linkLoaded: linkLoadedFor(user?.id),
-    linkStopped,
+    linkLoaded: !!link,
+    linkStopped: link === 'stop',
     name: answers.display_name?.trim() || firstName,
     business: answers.business_name,
     specialtyLabels: specialtyLabels(answers.specialties),
@@ -44,7 +44,7 @@ export default function K8PracticeReady({ answers, onNext, onBack, eyebrow, firs
           </View>
         ))}
       </View>
-      <RomanLine text={linkStopped ? K8_COPY.romanStop : K8_COPY.roman} />
+      <RomanLine text={link === 'stop' ? K8_COPY.romanStop : K8_COPY.roman} />
     </CoachStepFrame>
   );
 }

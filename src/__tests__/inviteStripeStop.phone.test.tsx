@@ -35,7 +35,7 @@ jest.mock('../services/api', () => ({
   __esModule: true,
   default: {
     // share_needs_get_paid as growth-project-backend#1383 answers it (src/invite-codes/invite-codes.controller.ts, linkAnswer).
-    get: async (url: string) => ({ data: url === '/coaches/me/invite-link' ? { code: 'TGP-LNKK234', url: 'https://app.example.test/join/TGP-LNKK234', share_needs_get_paid: mockNeeds } : [mockRow] }),
+    get: async (url: string) => ({ data: url === '/coaches/me/invite-link' ? { code: 'TGP-LNKK234', url: 'https://app.example.test/join/TGP-LNKK234', share_needs_get_paid: mockNeeds } : [mockRow, { ...mockRow, id: 'i2', accepted_at: '2026-12-21T10:00:00Z' }] }),
     post: (...a: unknown[]) => mockPost(...a),
   },
   coachApi: { listInviteCodes: async () => ({ data: [mockRow] }) },
@@ -123,8 +123,21 @@ it('Invites: the block stands over the first invite and under the green top', as
   expect(foot(block)).toBeLessThan(at(places, 'invite-row-i1').y);
 });
 
-it('the empty Clients page: nothing jumps when the answer comes, the button stands where Share my link stood', async () => {
+it('Invites: every row keeps its height when its signs go, also an accepted one that has none left', async () => {
   const p = PHONES[1];
+  const heights: number[] = [];
+  for (const needs of [false, true]) {
+    mockNeeds = needs;
+    const view = await show(<CoachInvitesScreen navigation={nav} />, p);
+    heights.push(...['i1', 'i2'].map((id) => Math.round(at(lay(view, p), `invite-row-${id}`).height)));
+    expect(view.queryByTestId('invite-copy-i2') === null).toBe(needs);
+    await view.unmount();
+  }
+  expect(heights.slice(2)).toEqual(heights.slice(0, 2));
+});
+
+it('the empty Clients page: the button stands where Share my link stood, when the two sentences take one line each', async () => {
+  const p = { ...PHONES[1], width: 430 };
   mockNeeds = false;
   const ready = await show(<EmptyStateNoClients onInvite={jest.fn()} />, p);
   const share = at(lay(ready, p), 'share-code-btn');

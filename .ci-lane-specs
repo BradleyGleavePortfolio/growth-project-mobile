@@ -1,0 +1,14 @@
+src/__tests__/inviteStripeStop.table.test.tsx
+src/__tests__/inviteStripeStop.phone.test.tsx
+src/navigation/__tests__/getPaidWayBack.test.tsx
+src/screens/coach/consultation/steps/__tests__/practiceSteps.test.tsx
+src/screens/coach/consultation/steps/__tests__/practiceCopy.test.ts
+src/screens/coach/consultation/steps/__tests__/aiCreditsStep.test.tsx
+src/screens/coach/consultation/__tests__/importNoteResume.test.tsx
+src/screens/coach/consultation/__tests__/CoachConsultationFlow.test.tsx
+src/screens/coach/__tests__/coachInvitesStyleC.test.tsx
+src/screens/coach/__tests__/TeamProfile132.test.tsx
+src/ui/empty-states/__tests__/emptyStateLook.test.tsx
+src/ui/empty-states/__tests__/EmptyState.test.tsx
+src/components/coach/setup/__tests__/w2FixRound118.test.tsx
+src/__tests__/bulkInviteScreen.test.tsx
