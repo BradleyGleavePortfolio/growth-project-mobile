@@ -510,6 +510,7 @@ describe('on the phone', () => {
       // The page behind listens too; on a phone the box is not on it.
       const mine = to.mock.contexts.findIndex((c) => (c as unknown as ScrollView).props.testID === 'builder-exercise-page-scroll');
       const by = (to.mock.calls[mine]?.[0] as { y: number } | undefined)?.y ?? 0;
+      expect({ DEBUG: 1, calls: to.mock.calls, who: to.mock.contexts.map((c) => (c as any).props?.testID ?? Object.keys(c as object)), room: area.height, box: [box.y, box.height], top, label: label.y, end: end(area) }).toBeNull();
       expect(end(at('builder-exercise-done'))).toBeLessThanOrEqual(height - keyboard);
       expect([Math.min(label.y, box.y) - by >= area.y - 0.5, Math.max(end(label), end(box)) - by <= end(area) + 0.5]).toEqual([true, true]);
     });
