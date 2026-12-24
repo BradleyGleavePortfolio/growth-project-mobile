@@ -25,7 +25,7 @@ jest.mock('../services/api', () => ({
   profileApi: { get: async () => ({ data: {} }) },
   authApi: { attachInviteCode: jest.fn() },
 }));
-jest.mock('../services/realtime', () => ({ subscribeToMessages: () => () => undefined }));
+jest.mock('../services/realtime', () => ({ subscribeToMessages: () => () => undefined, onRealtimeAuthRefresh: () => undefined }));
 jest.mock('../services/queryClient', () => ({ queryClient: new (jest.requireActual('@tanstack/react-query').QueryClient)() }));
 jest.mock('../services/authActions', () => ({ prepareSignOutConfirm: jest.fn(), signOut: jest.fn() }));
 jest.mock('../hooks/useFeatureFlags', () => { const flags = { messaging_core_v2: false, coachless_home: true }; return { useFeatureFlags: () => ({ flags }) }; });

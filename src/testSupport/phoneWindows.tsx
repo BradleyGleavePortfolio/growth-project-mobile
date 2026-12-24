@@ -37,7 +37,7 @@ class Host extends React.Component<Props> {
     else if (phone.up === this) this.leave();
     else if (phone.up instanceof Host && phone.up.under === this) phone.up.leave();
   }
-  gone() { if (phone.up === this) phone.up = this.under; }
+  gone() { if (phone.up === this) phone.up = Platform.OS === 'ios' || this.under?.asked ? this.under : null; }
   leave() {
     if (this.leaving) return;
     this.leaving = true;
