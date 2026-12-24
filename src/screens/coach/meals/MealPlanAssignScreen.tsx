@@ -153,7 +153,8 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
               return (
                 <Pressable key={c.id} accessibilityRole="radio" accessibilityState={{ checked: on }} testID={`client-${c.id}`}
                   accessibilityLabel={[c.name, limits && limitsSpoken(limits), now && `on ${now}`].filter(Boolean).join(', ')}
-                  onPress={() => { Keyboard.dismiss(); if (!on) { void HapticService.selection(); setClientId(c.id); if (assign.error) assign.reset(); } }}
+                  // The search lets go now: told so later, the page would go up to it once more as the note opens, and take the row along.
+                  onPress={() => { search.box.onBlur(); Keyboard.dismiss(); if (!on) { void HapticService.selection(); setClientId(c.id); if (assign.error) assign.reset(); } }}
                   style={({ pressed }) => [styles.row, i > 0 && { borderTopColor: sc.border, borderTopWidth: StyleSheet.hairlineWidth }, pressed && ms.pressed]}>
                   <View style={[styles.radio, { borderColor: on ? sc.accent : sc.textMuted }]}>{on ? <View style={[styles.dot, { backgroundColor: sc.accent }]} /> : null}</View>
                   <View style={ms.fill}>
