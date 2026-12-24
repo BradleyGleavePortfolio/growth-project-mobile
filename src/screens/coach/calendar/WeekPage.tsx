@@ -184,7 +184,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const mark = useMarkInWeeks();
   const heard = (s: CoachingSession, n: OutcomeNotice, by: Said[string]['by']) => {
     // A link that was taken is told in its own box alone; what was refused before it is over.
-    if (!n.status && n.tone === 'ok') { setSaid(({ [s.id]: _over, ...rest }) => rest); return; }
+    if (!n.status && n.tone === 'ok') { return; }
     AccessibilityInfo.announceForAccessibility(n.text);
     setSaid((all) => ({ ...all, [s.id]: { s, n, by, at: Date.now() } }));
     news.current = true;

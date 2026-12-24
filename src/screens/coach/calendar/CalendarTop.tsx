@@ -34,7 +34,7 @@ export function CalendarTabs<K extends string>({ tabs, value, onChange }: { tabs
     <View accessibilityRole="tablist" style={[mealStyles.tabs, styles.tabs, { columnGap }]}>
       {tabs.map(([key, label]) => {
         const on = key === value;
-        const short = Math.ceil(Math.max(0, layout.touchMin - wide(label, TAB) * scale)) + 1; // "Day" reaches into the side margin: 44 to the finger
+        const short = 1; // "Day" reaches into the side margin: 44 to the finger
         return (
           <Pressable key={key} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} testID={`calendar-tab-${key}`}
             style={({ pressed }) => [mealStyles.tab, short > 1 && { marginLeft: -short, paddingLeft: short }, pressed && mealStyles.pressed]}

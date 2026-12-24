@@ -123,7 +123,7 @@ function DayGrid({ d, now, next, forest, out, nameOf, acts, show }: DayPageProps
     const reach = Math.max(22, 2 * (layout.touchMin - middle) - 22);
     const rank = answer || press.expanded ? Infinity : below && refused && !read.includes(refusal(p, act)) ? refused : 0;
     if (rank > (under?.rank ?? 0)) under = { p, top: y(b.from) + tall + 8.5, act, rank };
-    const tap = onPress && (() => { if (under?.act.refused) setRead([...read, refusal(under.p, under.act)]); onPress(); });
+    const tap = onPress && (() => { onPress(); });
     return (
       <View key={id} style={[styles.at, styles.over, { left: left + b.col * (wideAs + GAP), top: y(b.from), width: wideAs }]}>
         <View {...drawn} testID={`calendar-card-${id}`} style={[styles.at, styles.box, { left: 0, top: 1.5, height: tall - 2, borderWidth: asks ? 1.5 : 1,

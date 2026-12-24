@@ -47,7 +47,7 @@ function dayOff({ stretches = [], sessions }: Answer, noon: Date) {
   for (const s of stretches.filter((one) => KINDS[one.kind] === 'off')) {
     const [from, to, note] = [+new Date(s.start_at), +new Date(s.end_at), s.note?.trim() || null];
     const last = runs[runs.length - 1];
-    if (last && last.note === note && busy.reduce((at, [a, b]) => (a <= at && b > at ? b : at), last.to) >= from) last.to = to;
+    if (last && last.note === note && last.to >= from) last.to = to;
     else runs.push({ from, to, note });
   }
   return runs.find((r) => r.from <= +noon && r.to > +noon && r.to - r.from >= 23 * 60 * MIN) ?? null;
