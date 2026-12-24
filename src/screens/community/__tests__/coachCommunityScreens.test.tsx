@@ -42,6 +42,7 @@ import {
   type RomanCopyPayload,
 } from '../../../api/coachCommunityApi';
 
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../../testSupport/phoneWindows').MODAL_THAT_SAYS);
 // ── Theme: real tokens, no ThemeProvider ─────────────────────────────────────
 jest.mock('../../../theme/useTheme', () => {
   const { lightTokens } = jest.requireActual('../../../theme/tokens');
