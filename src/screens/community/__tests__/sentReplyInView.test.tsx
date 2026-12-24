@@ -202,14 +202,14 @@ it('a row above it that a slow phone measures late moves the page once more: the
 });
 
 // The cases of round 2 on growth-project-mobile#1173 (btest/LS-1173-r2 A12, G1, G2; btest/LO-1173-r2 C1, C2).
-it.each([[100, 600, 3], [1200, 1200, 1], [100, 2500, 3]])('an answer after %i ms, and a read of the list after it that takes %i ms and brings %i of others over it: the one just sent still stands in sight', async (ms, read, others) => {
+it.each([[100, 600, 3], [1200, 1200, 1], [100, 2500, 3], [100, 9000, 3]])('an answer after %i ms, and a read of the list after it that takes %i ms and brings %i of others over it: the one just sent still stands in sight', async (ms, read, others) => {
   const page = await onPhone(24, SHORT);
   page.answers(ms, ...Array.from({ length: others }, (_, i) => row(`r-other-${i}`, `member-9${i}`, 'Me too')));
   page.reads(read);
   await page.send();
   await page.follow();
   expect(page.seen(MINE)).toBe(true);
-  await waitFor(() => expect(page.view.queryByTestId('comment-r-mine')).toBeTruthy(), { timeout: 8000 });
+  await waitFor(() => expect(page.view.queryByTestId('comment-r-mine')).toBeTruthy(), { timeout: 14_000 });
   await page.follow();
   expect(page.seen(/r-mine/)).toBe(true);
   await wait(1100);
