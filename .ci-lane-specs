@@ -1,0 +1,5 @@
+src/screens/coach/__tests__/workoutBuilderAnyLine.test.tsx
+src/screens/coach/__tests__/workoutBuilderOnPhone.test.tsx
+src/hooks/__tests__/useAutosaveSentCopies.test.tsx
+src/__tests__/coachWorkoutBuilderAutosave.test.tsx
+src/__tests__/coachWorkoutBuilderUndo.test.tsx
