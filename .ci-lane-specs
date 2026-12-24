@@ -1,0 +1,8 @@
+src/screens/client/settings/__tests__/SettingsScreen.parity.brk5.test.tsx
+src/screens/client/settings/__tests__/SettingsScreen.parity.brk6.test.tsx
+src/screens/coach/__tests__/LO1200R3.night.test.tsx
+src/screens/coach/__tests__/coachBookingOptions.brk3.test.tsx
+src/screens/coach/__tests__/coachBookingOptions.brk4.test.tsx
+src/services/__tests__/LO1200R3.reads.test.ts
+src/services/__tests__/queryCacheErrors.brk1.test.ts
+src/services/__tests__/queryCacheSaves.brk2.test.ts
