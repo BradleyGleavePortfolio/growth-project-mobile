@@ -529,6 +529,27 @@ describe('the answer of an add or a change that comes under the next form', () =
     expect(view.getByText('Goes out when the client finishes Arm day.')).toBeTruthy();
     expect(view.getByTestId('content-attach-message').props.value).toBe('Second');
   });
+  it('the first piece of a package: "No content yet" is not said while the list is read with it', async () => {
+    rows = [];
+    const answer = held(`post ${AT}`);
+    const view = await open();
+    await sendAndLeave(view, 'content-add-button');
+    await tap(view, 'content-add-button');
+    const list = held(`get ${AT}`);
+    await say(() => answer({}));
+    expect(view.queryByTestId('content-empty')).toBeNull();
+    await say(() => list({ contents: [piece()] }));
+    expect(view.getByTestId('content-row-r1')).toBeTruthy();
+  });
+  it('a list that cannot be read then says so, and is not shown without the piece just added', async () => {
+    const answer = held(`post ${AT}`);
+    const view = await open();
+    await sendAndLeave(view, 'content-add-button');
+    await tap(view, 'content-add-button');
+    answers[`get ${AT}`] = refused;
+    await say(() => answer({}));
+    expect([!!view.queryByTestId('content-error'), !!view.queryByTestId('content-list')]).toEqual([true, false]);
+  });
   it('an add does not close "Edit content" opened since', async () => {
     const answer = held(`post ${AT}`);
     const view = await open();
