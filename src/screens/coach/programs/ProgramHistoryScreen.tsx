@@ -1,8 +1,10 @@
 /**
  * S-MWB — revision history of a program (every structural change is a
  * revision) and the clients currently on it, with "Remove from program"
- * (deletes the client's not-started workouts across every run of the program,
- * package copies included; started and finished ones stay in history).
+ * (takes every workout the client has not finished off the plan, across every
+ * run of the program, package copies included; finished ones stay in history,
+ * and one that is open right now still counts when it is finished). The words
+ * are the ones of the client's file (takeOffPlan.ts, COACH-REMOVES-ANY-M).
  */
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -18,6 +20,7 @@ import {
   ProgramFailure,
 } from "../../../utils/programErrors";
 import { generateIdempotencyKey } from "../../../utils/idempotency";
+import { firstNameOrNull } from "../../../utils/userName";
 import {
   FailureBox,
   LoadingRow,
@@ -25,6 +28,7 @@ import {
   SmallButton,
   plural,
 } from "./ProgramUi";
+import { programLine, programText } from "./takeOffPlan";
 import type { ProgramsScreenProps } from "./types";
 
 const CAUSE_COPY: Record<string, string> = {
@@ -67,8 +71,8 @@ export default function ProgramHistoryScreen({
     }
     return Array.from(byClient.values());
   }, [assigneeItems]);
-  // Another page can hold more runs of the same client, so sums are only a
-  // ceiling once every page is loaded; otherwise no count is promised.
+  // Another page can hold more runs of the same client, so the numbers are
+  // said only once every page is loaded.
   const allLoaded = !assignees.hasNextPage;
 
   const unassign = (runs: ProgramAssignee[]) => {
@@ -79,18 +83,16 @@ export default function ProgramHistoryScreen({
       runs.length > 1
         ? `${a.client_name} is on ${plural(runs.length, "run", "runs")} of this program. `
         : "";
-    const counts = !allLoaded
-      ? " Finished workouts, and any workout already started, stay in their history."
-      : notFinished === 0
-        ? " No upcoming workouts are left to remove; finished workouts stay in their history."
-        : ` Up to ${plural(notFinished, "upcoming workout is", "upcoming workouts are")} removed. ${plural(
-            finished,
-            "finished workout stays",
-            "finished workouts stay",
-          )} in their history, and so does any workout already started.`;
+    // The list has no number of missed days: "any" missed ones.
+    const words = programText(
+      firstNameOrNull(a.client_name) ?? "this client",
+      allLoaded ? notFinished : null,
+      allLoaded ? finished : null,
+      "any missed",
+    );
     Alert.alert(
       `Remove ${a.client_name} from this program?`,
-      `${scope}Every run of this program on their plan, including copies delivered by a package, loses the workouts not yet started.${counts} This cannot be undone.`,
+      `${scope}Every run of this program on their plan, including copies delivered by a package, is taken off. ${words}`,
       [
         { text: "Keep", style: "cancel" },
         {
@@ -107,15 +109,10 @@ export default function ProgramHistoryScreen({
                 generateIdempotencyKey(),
               );
               setDone(
-                `${a.client_name} is off this program: ${plural(
-                  res.removed_workouts,
-                  "upcoming workout was",
-                  "upcoming workouts were",
-                )} removed and ${plural(
-                  res.kept_workouts,
-                  "workout stays",
-                  "workouts stay",
-                )} in their history.`,
+                programLine(`${a.client_name} is off this program.`, {
+                  removed: res.removed_workouts,
+                  kept: res.kept_workouts,
+                }),
               );
               await invalidate();
             } catch (err) {
@@ -196,7 +193,7 @@ export default function ProgramHistoryScreen({
                 label={busy === a.client_id ? "Removing" : "Remove"}
                 disabled={!!busy}
                 onPress={() => unassign(runs)}
-                accessibilityHint={`Removes ${a.client_name}'s workouts not yet started from every run of this program`}
+                accessibilityHint={`Takes this program off ${a.client_name}'s plan`}
               />
             </View>
           );

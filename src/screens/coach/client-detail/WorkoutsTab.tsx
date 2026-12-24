@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Polyline } from 'react-native-svg';
 import { useTheme, type ThemeColors } from '../../../theme/ThemeProvider';
+import { ClientPlanNow, type ClientPlan } from './ClientPlanNow';
 import type { ClientDetailStyles } from './styles';
 import type { SessionExercise, WorkoutSession } from './types';
 import { formatCoachSessionSets } from '../../../utils/workout/workoutLogging';
@@ -16,6 +17,7 @@ export function WorkoutsTab({
   clientName,
   onBuildWithAi,
   onOpenClientCopy,
+  plan,
   styles,
 }: {
   workoutSessions: WorkoutSession[];
@@ -24,6 +26,8 @@ export function WorkoutsTab({
   onBuildWithAi?: () => void;
   /** AIB-FINISH-127 job 6: "Adjust a saved workout for <first name>" opens the client's copy in the builder with Ask AI. */
   onOpenClientCopy?: (planId: string) => void;
+  /** COACH-REMOVES-ANY-M: what is on the client's plan now. Left out, the tab has no such part. */
+  plan?: ClientPlan;
   colors: ThemeColors;
   styles: ClientDetailStyles;
 }) {
@@ -78,6 +82,7 @@ export function WorkoutsTab({
         <Text style={[meta, { letterSpacing: 1, marginBottom: spacing.sm }]}>THIS WEEK</Text>
         <Text accessibilityRole="header" style={heading}>{`${weeklyCount} shared ${weeklyCount === 1 ? 'workout' : 'workouts'} this week`}</Text>
       </View>
+      {plan ? <ClientPlanNow key={plan.clientId} {...plan} first={first} look={{ heading, body, meta, rule }} /> : null}
       {onBuildWithAi ? (
         <Pressable
           testID="workouts-build-with-ai"

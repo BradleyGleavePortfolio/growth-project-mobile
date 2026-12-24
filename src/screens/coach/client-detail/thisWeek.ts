@@ -8,8 +8,8 @@ import type { DayState, SegmentState } from '../../../ui/charts/StyleCMarks';
 export const TIMELINE_PAGE = 100;
 export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-/** The week read: `week_start`, `today` and each row's `day` are YYYY-MM-DD in the client's zone. */
-export interface ClientWeek { week_start: string; today: string; assignments: { day: string; completed_at?: string | null; skipped_at?: string | null }[] }
+/** The week read: `week_start`, `today` and each row's `day` are YYYY-MM-DD in the client's zone. `can_edit_days` false: this coach may not change the plan. */
+export interface ClientWeek { week_start: string; today: string; can_edit_days?: boolean; assignments: { day: string; completed_at?: string | null; skipped_at?: string | null }[] }
 export interface MealRow { id: string; date?: string | null; logged_at?: string | null; quantity_multiplier?: number | null; food_item?: { calories?: number | null } | null }
 export interface CheckInRow { date: string; reviewed_by_coach?: boolean }
 
