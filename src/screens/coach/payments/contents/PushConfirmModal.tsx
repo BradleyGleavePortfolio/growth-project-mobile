@@ -138,10 +138,11 @@ export default function PushConfirmModal({
   const takesTaps = useRef(false);
   useLayoutEffect(() => {
     takesTaps.current = false;
-    if (!visible) return undefined;
+    if (!visible || pickerOpen) return undefined;
     const second = setTimeout(() => { takesTaps.current = true; }, NO_TAP_MS);
     return () => clearTimeout(second);
-  }, [visible]);
+  }, [visible, pickerOpen]);
+  const begunInTime = useRef(true); // the finger came down after that second
 
   const handlePickerChange = useCallback(
     (event: DateTimePickerEvent, selected?: Date) => {
@@ -163,7 +164,9 @@ export default function PushConfirmModal({
   );
 
   const handleConfirm = useCallback(() => {
-    if (!takesTaps.current) return;
+    const mine = begunInTime.current;
+    begunInTime.current = true;
+    if (!takesTaps.current || !mine) return;
     // R4 STALE-MIDNIGHT FIX (R2 P1): re-derive start-of-today at CALL TIME and
     // re-validate `fireAt` here, independent of any render-time `canConfirm`.
     // This is the authoritative guard: even if the modal stayed open across
@@ -192,7 +195,7 @@ export default function PushConfirmModal({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={onCancel}
+      onRequestClose={submitting ? () => undefined : onCancel}
     >
       {/* COACH-PACKAGE-PARTS-C-M: SheetTop has the room at the top; Cancel in the foot is the way out. */}
       <SafeAreaView style={sheet.page} edges={['bottom']}>
@@ -286,6 +289,7 @@ export default function PushConfirmModal({
           {/* Primary action — visually dominant (CALM / Hick's). */}
           <TouchableOpacity
             style={[sheet.button, !canConfirm && styles.dim]}
+            onPressIn={() => { begunInTime.current = takesTaps.current; }}
             onPress={handleConfirm}
             disabled={!canConfirm}
             accessibilityRole="button"

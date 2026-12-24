@@ -15,7 +15,7 @@ export function useToday(open = true): Date {
     const today = new Date(start);
     const turns = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime();
     const timer = setTimeout(draw, turns - Date.now());
-    const back = AppState.addEventListener('change', draw);
+    const back = AppState.addEventListener('change', () => { if (startOfToday().getTime() !== start) draw(); });
     return () => {
       clearTimeout(timer);
       back.remove();

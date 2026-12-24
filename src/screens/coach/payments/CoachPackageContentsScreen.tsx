@@ -222,13 +222,16 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     [navigation, load],
   );
 
+  const opening = useRef(0); // of the form: an answer closes only the one it was sent from
   const openAdd = useCallback(() => {
+    opening.current += 1;
     mediumTap();
     setEditing(null);
     setFormVisible(true);
   }, []);
 
   const openEdit = useCallback((content: PackageContent) => {
+    opening.current += 1;
     lightTap();
     setEditing(content);
     setFormVisible(true);
@@ -245,6 +248,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     async (body: AttachContentBody) => {
       if (attaching.current) return;
       attaching.current = true;
+      const mine = opening.current;
       setSaving(true);
       try {
         // Idempotency key per the shared util (decision #8) — guards against a
@@ -255,7 +259,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
           body,
           generateIdempotencyKey(),
         );
-        closeForm();
+        if (mine === opening.current) closeForm();
         await load();
       } catch (err) {
         warningTap();
