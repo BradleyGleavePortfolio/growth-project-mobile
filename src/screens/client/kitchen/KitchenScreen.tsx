@@ -1,8 +1,8 @@
 /**
  * The Kitchen page (KITCHEN-M; the owner's PICK #ALM-P2, #ALM-E26: Style 2 Menu, after Paprika; frames S2_* on ctx#610).
  * One calm menu on the Style C kitchen page: her saved meals (a tap opens the sheet that adds one to today), the owner's
- * "Log food" button, From {coach} with today's next plan meal for a client with a coach, then rows to Recipes, the
- * approved Grocery list, the Prep guide and Food this week. A client with no coach gets the same page without the
+ * "Log food" button, From {coach} with today's next plan meal for a client with a coach, then rows to the approved
+ * Grocery list and Food this week, with Recipes and the Prep guide once a recipe can be written (RECIPES_READY). A client with no coach gets the same page without the
  * coach's parts, and the page makes no coach, plan or day read for her. A read that failed never shows as zero or empty,
  * and a re-read that fails (offline, or a cold start on saved reads that last failed) keeps the answer she was shown.
  * Opened from the Food tab's add sheet (KITCHEN-DOOR-M, the owner's "door from food"); 'Kitchen' in the More stack.
@@ -15,6 +15,7 @@ import { useQuery } from '@tanstack/react-query';
 import api, { logApi, recipesApi } from '../../../services/api';
 import { mealTemplatesApi } from '../../../api/mealTemplatesApi';
 import { SAVED_MEALS_KEY, savedFoodsApi, type SavedMeal } from '../../../api/savedFoodsApi';
+import { RECIPES_READY } from '../../../config/recipesAvailability';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
 import { useClientStore } from '../../../store/clientStore';
@@ -61,6 +62,7 @@ function KitchenPage({ userId, coachId }: { userId: string; coachId: string | nu
     queryKey: ['recipes'],
     queryFn: () => recipesApi.list().then((r) => r.data as Array<{ created_by_id?: string }>),
     staleTime: 5 * 60 * 1000,
+    enabled: RECIPES_READY,
   });
   // R8: the Food day's reads under its keys and shapes (FoodDayView.tsx, useApi.ts useTodayLog), coached only.
   const plan = useQuery({
@@ -82,7 +84,7 @@ function KitchenPage({ userId, coachId }: { userId: string; coachId: string | nu
   });
 
   const readAll = () => Promise.all([
-    saved.refetch(), grocery.refetch(), recipes.refetch(),
+    saved.refetch(), grocery.refetch(), ...(RECIPES_READY ? [recipes.refetch()] : []),
     ...(coached ? [plan.refetch(), daily.refetch(), coach.refetch()] : []),
   ]);
   const { pulling, onRefresh } = usePullToRefresh(readAll);
@@ -193,9 +195,9 @@ function KitchenPage({ userId, coachId }: { userId: string; coachId: string | nu
 
           <Text style={s.overline} accessibilityRole="header">{WORDS.more}</Text>
           <View style={s.card}>
-            <MenuRow icon="restaurant-outline" label={WORDS.recipes} detail={recipeCount} onPress={() => navigation.navigate('Recipes')} first s={s} sc={sc} />
-            <MenuRow icon="cart-outline" label={WORDS.grocery} detail={groceryCount} onPress={() => navigation.navigate('GroceryList')} s={s} sc={sc} />
-            <MenuRow icon="clipboard-outline" label={WORDS.prep} onPress={() => navigation.navigate('PrepGuide')} s={s} sc={sc} />
+            {RECIPES_READY ? <MenuRow icon="restaurant-outline" label={WORDS.recipes} detail={recipeCount} onPress={() => navigation.navigate('Recipes')} first s={s} sc={sc} /> : null}
+            <MenuRow icon="cart-outline" label={WORDS.grocery} detail={groceryCount} onPress={() => navigation.navigate('GroceryList')} first={!RECIPES_READY} s={s} sc={sc} />
+            {RECIPES_READY ? <MenuRow icon="clipboard-outline" label={WORDS.prep} onPress={() => navigation.navigate('PrepGuide')} s={s} sc={sc} /> : null}
             <MenuRow icon="analytics-outline" label={WORDS.week} onPress={() => navigation.navigate('FoodWeek')} s={s} sc={sc} />
           </View>
         </StyleCPaper>

@@ -1,5 +1,6 @@
 import { SUPPORT_EMAIL } from '../../constants/support';
 import { extractRequestId, newRequestId } from '../../utils/correlation';
+import { storeName } from '../../utils/storeName';
 import {
   formatDunningAmount,
   formatDunningDate,
@@ -124,7 +125,7 @@ export function localDunningError(
     case 'CARD_SHEET_UNAVAILABLE':
       return copy(
         code,
-        `This version of the app cannot open the card form. Update the app from the App Store or Google Play, then tap Update card again. If you are on the latest version, email ${SUPPORT_EMAIL}.`,
+        `This version of the app cannot open the card form. Update the app from ${storeName()}, then tap Update card again. If you are on the latest version, email ${SUPPORT_EMAIL}.`,
         null,
         true,
       );
