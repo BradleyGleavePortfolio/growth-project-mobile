@@ -69,6 +69,7 @@ import CoachMacrosReviewScreen from '../screens/coach/CoachMacrosReviewScreen';
 import ClientConsultationScreen from '../screens/coach/ClientConsultationScreen';
 import CoachSafetyAlertScreen from '../screens/coach/CoachSafetyAlertScreen';
 import ClientPaymentsScreen from '../screens/coach/ClientPaymentsScreen';
+import ClientPastSessionsScreen from '../screens/coach/ClientPastSessionsScreen';
 import CoachWorkoutBuilderScreen from '../screens/coach/CoachWorkoutBuilderScreen';
 // Email Pipeline v1: bulk invite (the one invite-by-email flow, INVITE-ONE-M)
 // and the invites list (per-recipient delivery view).
@@ -228,6 +229,8 @@ export type ClientsStackParamList = {
   CoachSafetyAlert: SafetyAlertParams | { alertId: string };
   /** COACH-PAY-M-130: payments, refund, pause and cancel, from client detail > Summary (server flag coach_payment_actions). */
   ClientPayments:       { clientId: string; clientName?: string };
+  /** CLIENT-FOLLOWS-C-M: a client's past sessions with their recaps, from client detail > Summary; no link from outside opens it. */
+  ClientPastSessions:   { clientId: string; clientName?: string };
   /** AIB-FINISH-127 job 6: clientId/clientName open a client's copy with Ask AI using that client's context. */
   CoachWorkoutBuilder:  { planId?: string; openAi?: boolean; clientId?: string; clientName?: string } | undefined;
   /** The one invite-by-email flow: paste (email, name, note) or CSV, preview, send (INVITE-ONE-M). */
@@ -451,6 +454,8 @@ function ClientsStackNavigator() {
       <ClientsStack.Screen name="CoachSafetyAlert" component={CoachSafetyAlertScreen} />
       {/* COACH-PAY-M-130: draws its own Back; entry shown only while the server flag is on. */}
       <ClientsStack.Screen name="ClientPayments" component={ClientPaymentsScreen} />
+      {/* CLIENT-FOLLOWS-C-M: draws its own green top with Back. */}
+      <ClientsStack.Screen name="ClientPastSessions" component={ClientPastSessionsScreen} />
       <ClientsStack.Screen
         name="CoachWorkoutBuilder"
         component={CoachWorkoutBuilderScreen}

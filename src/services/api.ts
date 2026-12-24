@@ -945,6 +945,8 @@ export const coachApi = {
   getClientTimeline: (clientId: string, days?: number, mealsCursor?: string) =>
     api.get(`/coach/clients/${clientId}/timeline${days ? `?days=${days}` : ''}${mealsCursor ? `${days ? '&' : '?'}mealsCursor=${encodeURIComponent(mealsCursor)}` : ''}`),
   getClientWeek: (clientId: string) => api.get(`/coach/clients/${clientId}/week`),
+  getClientFollows: (clientId: string) => api.get(`/coach/clients/${clientId}/follows`),
+  getClientPastSessions: (clientId: string, params: { before?: string; before_id?: string; limit: number }) => api.get(`/coach/clients/${clientId}/sessions/past`, { params }),
   getClientSummary: (clientId: string, date = getTodayString()) =>
     api.get(`/coach/clients/${clientId}/summary?date=${encodeURIComponent(date)}`),
   getGuidelines: (clientId: string) =>

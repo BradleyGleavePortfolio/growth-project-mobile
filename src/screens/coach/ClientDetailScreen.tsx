@@ -43,6 +43,8 @@ import { layout, radius, typography } from '../../theme/tokens';
 import { useScreenInsets } from '../../ui';
 import { FileHead, FileNotice, FilePlaceholders, FileTabs, MessageButton, ThisWeekBody, firstOf } from './client-detail/StyleCFile';
 import { useThisWeek } from './client-detail/useThisWeek';
+import { FollowsBlock } from './client-detail/FollowsBlock';
+import { openDayPlan, useClientFollows } from './client-detail/follows';
 import { SafetyAlertCard } from './client-detail/SafetyAlertCard';
 import { openInboxChat } from '../../navigation/coachInbox';
 import { HapticService } from '../../ui/haptics/haptics.service';
@@ -108,6 +110,8 @@ function ClientFile({ navigation, route }: Props) {
   const [activeTab, setActiveTab] = useState<TabKey>(route.params.initialTab ?? (styleC ? 'week' : 'summary'));
   const thisWeek = useThisWeek(clientId, styleC, activeTab === 'week');
   const week = thisWeek.read.kind === 'ok' ? thisWeek.read.week : null;
+  const summaryOpen = styleC && activeTab === 'summary';
+  const follows = useClientFollows(clientId, summaryOpen, navigation);
   // AIB-6: Workouts tab "Build a program with AI" opens the Coach AI program generator (Summary tab) once.
   const [aiProgramRequest, setAiProgramRequest] = useState(false);
   const clearAiProgramRequest = useCallback(() => setAiProgramRequest(false), []);
@@ -152,9 +156,9 @@ function ClientFile({ navigation, route }: Props) {
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     setPlanReloadKey((k) => k + 1);
-    await Promise.all([loadData(), loadArchiveStatus(true), styleC ? thisWeek.refresh() : null, nudgeGate.reload()]);
+    await Promise.all([loadData(), loadArchiveStatus(true), styleC ? thisWeek.refresh() : null, summaryOpen ? follows.refresh() : null, nudgeGate.reload()]);
     setRefreshing(false);
-  }, [loadData, loadArchiveStatus, setRefreshing, styleC, thisWeek, nudgeGate]);
+  }, [loadData, loadArchiveStatus, setRefreshing, styleC, thisWeek, summaryOpen, follows, nudgeGate]);
 
   const sendNudge = async () => {
     setNudgeError('');
@@ -441,6 +445,13 @@ function ClientFile({ navigation, route }: Props) {
           colors={colors}
         />
         {activeTab === 'week' && <ThisWeekBody first={first} read={thisWeek.read} profile={profile} onOpen={setActiveTab} onRetry={thisWeek.retry} />}
+        {summaryOpen ? (
+          <FollowsBlock
+            first={first} read={follows.read} onRetry={follows.retry}
+            onMealPlan={featureFlags.mealPlansV2 ? (planId) => openDayPlan(navigation, planId) : undefined}
+            onPastSessions={() => navigation.navigate('ClientPastSessions', { clientId, clientName })}
+          />
+        ) : null}
         {activeTab === 'summary' && (
           <SummaryTab
             profile={profile}
