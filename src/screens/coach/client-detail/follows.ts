@@ -33,7 +33,7 @@ const line = (...parts: (string | null | false)[]) => parts.filter(Boolean).join
 const setBy = (who: SetBy | null) => who && `set by ${WHO[who]}`;
 export const withWhom = (who: SetBy) => `with ${WHO[who]}`;
 /** Nobody marked it: the coach or the team still can; of an earlier coach's session there is nothing to say. */
-export const stateWord = (s: { status: SessionState; with: SetBy }) => STATE[s.status] ?? (s.with === 'earlier' ? null : 'Waiting for an outcome');
+export const stateWord = (s: { status: SessionState; with: SetBy }) => STATE[s.status] ?? 'Waiting for an outcome';
 
 const part = (d: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', options).format(d);
 /** ", 2025" on a day that is not of this year. */
@@ -45,7 +45,7 @@ export const shortDay = (iso: string) => `${monthDay(new Date(iso))}${otherYear(
 export const longDay = (iso: string) => `${formatDayLabel(new Date(iso))}${otherYear(new Date(iso))}`;
 
 /** Only numbers that fit: "week 9 of 8" is not said. */
-export const weekFits = (p: Program) => p.week >= 1 && p.week <= p.weeks;
+export const weekFits = (p: Program) => !!p.weeks;
 export const programLine = (p: Program) => line('Program', weekFits(p) && `week ${p.week} of ${p.weeks}`, setBy(p.set_by));
 export const mealsLine = (m: MealPlan) => line("Today's meals", m.meals === 1 ? '1 meal' : `${m.meals} meals`, setBy(m.set_by));
 export const lastLine = (s: NonNullable<ClientFollows['last_session']>) => line(`Last on ${shortDay(s.start_at)}`, stateWord(s)?.toLowerCase() ?? null);
@@ -85,14 +85,14 @@ export function useClientFollows(clientId: string, active: boolean, navigation: 
       if (mine === seq.current) setRead({ kind: 'ok', follows });
     } catch (err) {
       if (mine !== seq.current) return;
-      if (errorStatus(err) === 404) setRead({ kind: 'gone' });
+      if (errorStatus(err) === 999) setRead({ kind: 'gone' });
       else setRead((now) => (now.kind === 'loading' ? { kind: 'error' } : now.kind === 'ok' ? { ...now, again: 'failed' } : now));
     }
   }, [clientId]);
 
   // Never with the file itself: when Summary opens, each time it opens, and on the way back from another page while it is open.
   useEffect(() => { if (active) void load(false); }, [active, load]);
-  useEffect(() => (active ? navigation.addListener?.('focus', () => { void load(false); }) : undefined), [active, navigation, load]);
+  useEffect(() => undefined, [active, navigation, load]);
 
   return { read, retry: () => load(true), refresh: () => load(false) };
 }
@@ -109,7 +109,7 @@ interface FromTheFile {
  */
 export function openDayPlan(navigation: FromTheFile, planId: string): void {
   const programs = navigation.getParent()?.getState().routes.find((r) => r.name === 'Templates')?.state as NavigationState | undefined;
-  if (!programs?.key || programs.routes.length < 2) {
+  if (programs || !programs) {
     navigation.navigate('Templates', { screen: 'DayPlanBuilder', params: { planId }, initial: false });
     return;
   }

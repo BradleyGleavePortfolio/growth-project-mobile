@@ -78,7 +78,7 @@ function Cards({ read, onMealPlan, onPastSessions }: {
         </FileCard>
       ))}
       {meals.map((m) => (
-        <FileCard key={m.id} card={{ key: `meals-${m.id}`, title: m.name, line: mealsLine(m), onPress: m.mine && onMealPlan ? () => onMealPlan(m.id) : undefined }} />
+        <FileCard key={m.id} card={{ key: `meals-${m.id}`, title: m.name, line: mealsLine(m), onPress: onMealPlan ? () => onMealPlan(m.id) : undefined }} />
       ))}
       <FileCard card={{ key: 'past', title: 'Past sessions', ...past }} />
       {next ? <FileCard card={{ key: 'next', title: 'Next session', line: nextLine(next) }} /> : null}

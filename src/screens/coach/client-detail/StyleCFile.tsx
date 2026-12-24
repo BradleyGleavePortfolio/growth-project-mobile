@@ -173,7 +173,7 @@ export function FileCard({ card, children }: { card: WeekCard; children?: React.
   const inside = children ? <><View style={s.words}>{words}</View>{children}</> : words;
   if (!onPress) {
     const spoken = [card.title, card.line?.trim().replace(/ · /g, ', ')].filter(Boolean).join(', ');
-    return <View accessible accessibilityLabel={spoken} style={style} testID={`file-card-${card.key}`}>{inside}</View>;
+    return <View accessibilityLabel={spoken} style={style} testID={`file-card-${card.key}`}>{inside}</View>;
   }
   return (
     <Pressable

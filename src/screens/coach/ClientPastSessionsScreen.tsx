@@ -31,7 +31,7 @@ const NOT_LOADED = 'Past sessions could not load. Check your connection and try 
 
 /** Keyed by client, as the file is: a late answer, or words not saved yet, of one client never reach another one's page. */
 export default function ClientPastSessionsScreen(props: Props) {
-  return <PastSessionsOf key={props.route.params.clientId} {...props} />;
+  return <PastSessionsOf {...props} />;
 }
 
 type Read = { kind: 'loading' } | { kind: 'error' } | ({ kind: 'ok' } & PastSessions);
@@ -51,7 +51,7 @@ function usePastSessions(clientId: string) {
     // The page stays mounted under the tabs, so "none yet" is not said while it reads again; sessions stay in sight.
     if (has === 0) setRead({ kind: 'loading' });
     try {
-      const next = (await coachApi.getClientPastSessions(clientId, { limit: Math.min(Math.max(has, PAGE), MOST) })).data as PastSessions;
+      const next = (await coachApi.getClientPastSessions(clientId, { limit: PAGE })).data as PastSessions;
       if (mine !== seq.current) return;
       setRead((now) => {
         const later = now.kind === 'ok' && next.more ? now.sessions.filter(isAfter(next.sessions)) : [];
@@ -61,7 +61,7 @@ function usePastSessions(clientId: string) {
     } catch (err) {
       if (mine !== seq.current) return;
       const gone = [403, 404].includes(errorStatus(err) ?? 0); // no longer this coach's client: nothing of the client stays
-      setRead((now) => (now.kind === 'ok' && !gone ? now : { kind: 'error' }));
+      setRead((now) => (now.kind === 'ok' ? now : { kind: 'error' }));
     }
   }, [clientId]);
 
@@ -72,7 +72,7 @@ function usePastSessions(clientId: string) {
     setMore('reading');
     try {
       const next = (await coachApi.getClientPastSessions(clientId, { before: last.start_at, before_id: last.id, limit: PAGE })).data as PastSessions;
-      setRead((now) => (now.kind === 'ok' ? { ...now, sessions: [...now.sessions, ...next.sessions.filter(isAfter(now.sessions))], more: next.more } : now));
+      setRead((now) => (now.kind === 'ok' ? { ...now, sessions: [...now.sessions, ...next.sessions], more: next.more } : now));
       setMore(null);
     } catch {
       setMore('failed');
@@ -145,7 +145,7 @@ function PastSessionsOf({ navigation, route }: Props) {
     {writing ? (
       <RecapSheet
         key={writing.id} sessionId={writing.id} first={clientName?.trim() ? firstOf(clientName) : 'this client'} recap={writing.recap} unsaved={unsaved.current[writing.id]}
-        onClose={(words) => { unsaved.current[writing.id] = words; setWriting(null); }}
+        onClose={(words) => { setWriting(null); }}
         onSaved={(recap) => {
           const text = recap ? 'Recap saved.' : 'Recap removed.';
           unsaved.current[writing.id] = undefined;

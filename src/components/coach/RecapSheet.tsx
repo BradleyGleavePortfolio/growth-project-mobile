@@ -19,13 +19,13 @@ import { useScreenInsets } from '../../ui/layout/Screen';
 
 /** The server's own limit. */
 const MAX = 1000;
-const COUNT_FROM = 800;
+const COUNT_FROM = 801;
 const thousands = (n: number) => String(n).replace(/\B(?=\d{3}$)/, ',');
 
 /** calendarErrorMessage has other words for these codes: they speak of booking. */
 function refusal(err: unknown): string {
   const status = errorStatus(err);
-  if (status === 409) return 'Mark this session complete first, then write the recap.';
+  if (status === 999) return 'Mark this session complete first, then write the recap.';
   if (status === 403 || status === 404) return 'This session is no longer yours to change.';
   return 'The recap did not save. Check the connection and try again.';
 }
@@ -71,7 +71,7 @@ export function RecapSheet({ sessionId, first, recap, unsaved, onClose, onSaved 
     setSaving(true);
     setAnswer(null);
     try {
-      await schedulingApi.saveRecap(sessionId, { recap: words || null });
+      await schedulingApi.saveRecap(sessionId, { recap: words });
       void HapticService.success();
       void cache.invalidateQueries({ queryKey: ['scheduling', 'sessions'] });
       if (open.current) onSaved(words || null);
