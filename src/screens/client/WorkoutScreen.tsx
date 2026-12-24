@@ -10,6 +10,7 @@ import {
   Alert,
   AppState,
   PixelRatio,
+  Platform,
 } from 'react-native';
 import HapticPressable from '../../components/HapticPressable';
 import { Ionicons } from '@expo/vector-icons';
@@ -109,9 +110,9 @@ function BarChart({ data }: { data: WeeklyVolume[] }) {
   return (
     <View style={chart.container}>
       {/* VOLUME-EXACT-M (owner #ALM-E132 item 11): each week's number is the exact whole lb with commas (12,345), never
-          "k", on one line; adjustsFontSizeToFit is only the safety net under numberSize. With all eight weeks in view
-          nothing slides, and alwaysBounceHorizontal keeps an iPhone from springing; with fewer, it opens on this week and
-          rests on whole weeks. */}
+          "k", on one line; adjustsFontSizeToFit is only the safety net under numberSize on Android, never on an iPhone
+          (FitText). With all eight weeks in view nothing slides, and alwaysBounceHorizontal keeps an iPhone from
+          springing; with fewer, it opens on this week and rests on whole weeks. */}
       <ScrollView
         ref={scroller}
         horizontal
@@ -132,7 +133,7 @@ function BarChart({ data }: { data: WeeklyVolume[] }) {
                   style={[chart.barLabel, { fontSize: numberSize }]}
                   maxFontSizeMultiplier={Math.max(1, fits / numberSize)}
                   numberOfLines={1}
-                  adjustsFontSizeToFit
+                  adjustsFontSizeToFit={Platform.OS === 'android'}
                   minimumFontScale={0.5}
                 >
                   {d.volume > 0 ? formatVolume(d.volume) : ''}
