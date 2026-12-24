@@ -1,0 +1,17 @@
+src/screens/coach/__tests__/lo3Builder.test.tsx
+src/screens/coach/client-plan/__tests__/lo3Day.test.tsx
+src/screens/coach/client-plan/__tests__/lo3Layout.test.tsx
+src/screens/coach/client-plan/__tests__/lo3M1exercisePageLook.test.tsx
+src/screens/coach/client-plan/__tests__/lo3M1restOnIphone.test.tsx
+src/screens/coach/client-plan/__tests__/lo3M2exercisePageLook.test.tsx
+src/screens/coach/client-plan/__tests__/lo3M2restOnIphone.test.tsx
+src/screens/coach/client-plan/__tests__/lo3M3exercisePageLook.test.tsx
+src/screens/coach/client-plan/__tests__/lo3M3restOnIphone.test.tsx
+src/screens/coach/client-plan/__tests__/lo3M4exercisePageLook.test.tsx
+src/screens/coach/client-plan/__tests__/lo3M4restOnIphone.test.tsx
+src/screens/coach/client-plan/__tests__/lo3M5exercisePageLook.test.tsx
+src/screens/coach/client-plan/__tests__/lo3M5restOnIphone.test.tsx
+src/screens/coach/client-plan/__tests__/lo3M6exercisePageLook.test.tsx
+src/screens/coach/client-plan/__tests__/lo3M6restOnIphone.test.tsx
+src/screens/coach/client-plan/__tests__/lo3M7exercisePageLook.test.tsx
+src/screens/coach/client-plan/__tests__/lo3M7restOnIphone.test.tsx
