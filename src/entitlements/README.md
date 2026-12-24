@@ -9,7 +9,7 @@ What `ProtectedScreen` shows:
 
 | State | Shown |
 |---|---|
-| unknown, loading, checking | Spinner |
+| unknown, loading, checking | Spinner under the green top |
 | active | The screen |
 | inactive, client with a coach | "Choose a Plan" with View Plans; on hidden iOS builds "Your coach manages your access" with Message your coach |
 | any state, any client, screen marked `openToCoachless` | The screen. Logging, workouts, plans, fasting, macros, check-ins and Roman guidance are the client's own basic functions: the server opens these routes (`@OpenToCoachlessClient()`) to every client, coachless or coached, with a free package, no package or a lapsed plan (b#888 B22/B24; owner ruling 10-08 23:5x, B1), so they are never gated. The rows above and below apply only to screens without the mark |
@@ -18,6 +18,10 @@ What `ProtectedScreen` shows:
 | checking or unavailable after access was confirmed in this session | The screen stays mounted, so a live workout survives weak signal (TRAIN-GATE-128) |
 
 `withProtectedScreen(X, { openToCoachless: true })` also wraps the screen in `dunning/DunningOwnScreen`, so it stays open through the Day 10+ payment lockout with the locked notice at its foot (owner ruling 10-08 23:5x; see `dunning/README.md`).
+
+Look (EDGES-C-M, MOCK-C5 C_locked, C_empty and C_end): every closed state is one page, the title on the green `EdgeMasthead`, a mark
+in a gold ring, the sentence and one forest button. On a page under the stack's own Back bar that bar is green with it. The sheet has the
+gold top rule, a serif title and, where plans may be listed, a card with a gold edge for each.
 
 On hidden iOS builds and for coachless clients `PaywallSheet` never lists packages or prices (App Review 3.1.1). Follows
 `docs/QUIET_LUXURY_DOCTRINE.md`.
