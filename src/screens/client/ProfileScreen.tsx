@@ -21,7 +21,7 @@ import HapticPressable from '../../components/HapticPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useSavedUser } from '../../hooks/useSavedUser';
+import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { onUserCacheChange, patchUserCache, readUserCacheSync } from '../../lib/userCache';
 import { prepareSignOutConfirm, signOut } from '../../services/authActions';
 import api, { profileApi } from '../../services/api';
@@ -57,7 +57,7 @@ interface SavedValues {
 export default function ProfileScreen() {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
-  const currentUser = useSavedUser();
+  const currentUser = useCurrentUser();
   const navigation = useNavigation<Nav>();
   // Saved values from the server, read on every focus (also after Edit).
   // Until they arrive, or if the read fails, the copy on this phone stands in.

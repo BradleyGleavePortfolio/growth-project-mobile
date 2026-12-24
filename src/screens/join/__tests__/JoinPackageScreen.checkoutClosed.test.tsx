@@ -31,7 +31,7 @@ jest.mock('../../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ refreshEntitlement: jest.fn(async () => true) }),
 }));
 jest.mock('../../../api/coachSharingApi', () => ({ acceptFirstSignInSharing: jest.fn(async () => true) }));
-jest.mock('../../../lib/userCache', () => ({ patchUserCache: jest.fn(async () => {}) }));
+jest.mock('../../../lib/userCache', () => ({ readUserCacheSync: () => null, patchUserCache: jest.fn(async () => {}) }));
 jest.mock('../../../services/sentry', () => ({ captureError: jest.fn() }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('@stripe/stripe-react-native', () => ({

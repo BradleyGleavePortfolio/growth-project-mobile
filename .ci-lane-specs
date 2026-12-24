@@ -1,0 +1,7 @@
+src/screens/auth/__tests__/answerInSight.phoneBrk6.test.tsx
+src/screens/auth/__tests__/answerInSight.phoneBrk10.test.tsx
+src/screens/auth/__tests__/answerInSight.phone.test.tsx
+src/screens/auth/__tests__/signInAnswers.realRequest.test.tsx
+src/screens/auth/__tests__/signInAnswers.seatLS.test.tsx
+src/screens/auth/__tests__/signInPagesTrue.test.tsx
+src/__tests__/profileCache.signInSetup.test.tsx
