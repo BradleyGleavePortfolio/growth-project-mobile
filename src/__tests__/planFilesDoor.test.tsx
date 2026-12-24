@@ -79,8 +79,11 @@ const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)
 const asked = (url: string) => mockGet.mock.calls.filter(([u]) => String(u).split('?')[0] === url).length;
 type UI = Awaited<ReturnType<typeof render>>;
 const open = async () => { const s = await render(<ClientPackagesScreen />); await settle(); await settle(); return s; };
+type Drawn = { props: { refreshControl?: React.ReactElement<React.ComponentProps<typeof RefreshControl>> }; children: (Drawn | string)[] };
+const pullOf = (n: Drawn): Drawn['props']['refreshControl'] =>
+  n.props.refreshControl ?? n.children.map((c) => (typeof c === 'string' ? undefined : pullOf(c))).find(Boolean);
 const pull = async (s: UI) => {
-  await act(async () => { s.UNSAFE_getByType(RefreshControl).props.onRefresh(); });
+  await act(async () => { pullOf(s.root as unknown as Drawn)?.props.onRefresh?.(); });
   await settle(); await settle();
 };
 const past = (s: UI) => s.queryAllByTestId(/^past-plan-/).map((n) => n.props.testID.replace('past-plan-', ''));
