@@ -112,9 +112,14 @@ const COUNTED_FIRST = /^(cup|tbsp|tsp|m?l|k?g|fl|oz|lb|pound|serving|portion|ord
  */
 export function typedServings(quantity: number, unit: string, servingWords: string | undefined): number {
   const [, count, parts = '1', after = ''] = SERVING_WORDS.exec(servingWords ?? '') ?? [];
-  const each = Number(count) / Number(parts);
   const words = after.split(/[\s.-]+/);
   const at = words.findIndex((word) => unitWord(word) === unitWord(unit));
+  // "1/4 inch slice" and "4.3 oz slice" say how big one slice is, "0.2 of pie slice" what share of the pie it is: one slice.
+  const number = Number(count) / Number(parts);
+  const first = words[0].toLowerCase();
+  const slice = unitWord(unit) === 'slice';
+  const howBig = at === 1 && (slice || unitWord(unit) === 'piece') && (/^(in|inch|inches|cm|mm)$/.test(first) || (first === 'oz' && !/s$/i.test(words[1])));
+  const each = number > 0 && (howBig || (slice && at > 0 && number < 1)) ? 1 : number;
   // "1 oz slice" is one slice; "2 oz slices" and "1 oz pieces" are ounces of them.
   const ounceEach = each === 1 && !/s$/i.test(words[at] ?? '');
   const countsElse = words.slice(0, Math.max(at, 0)).map(unitWord).some((word) => COUNTED_FIRST.test(word) && !(ounceEach && word === 'oz'));
