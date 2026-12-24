@@ -5,7 +5,7 @@
 C8V2-2A adds opt-in `variant="dark"` on `progress/WeightTrendChart` and
 `progress/PeriodTabs`, requiring `clientProgressV2` (off by default).
 `weightTrend.ts` smooths full history in pounds before 7D/30D/All filtering.
-Visible tabs read Week/Month/All. `WeightTrendChartDark` composes TgpLineChart:
+Visible tabs read Week/Month/All (`periods` keeps only the ones a page has the days for: Weight on Health, Week/Month). `WeightTrendChartDark` composes TgpLineChart:
 trend, readings, decorative usual-range ribbon, labelled optional goal except
 Week, dashed gaps, latest/pending rings, hold/drag and adjustable day-by-day
 inspection. Detail includes legend, textual range and smoothing explanation
