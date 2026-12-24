@@ -40,7 +40,7 @@ jest.mock('../../../../hooks/useBiometricGate', () => ({
 }));
 jest.mock('expo-local-authentication', () => ({
   authenticateAsync: jest.fn(async () => ({ success: true })),
-}), { virtual: true });
+}));
 jest.mock('../../../../tutorial/tutorialStore', () => ({
   useTutorialStore: () => 'paused', dispatchTutorial: jest.fn(), startClientTutorial: jest.fn(),
 }));
