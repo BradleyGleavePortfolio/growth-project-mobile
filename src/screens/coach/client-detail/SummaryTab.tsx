@@ -21,8 +21,8 @@ import { resolveCoachTargets } from '../../../utils/coach/foodReview';
  * words the client reads on Profile and, for fitness, at sign-up. The server fills goal, activity and fitness in before
  * anyone is asked: they are the client's own only once sign-up is finished. Weights are pounds, as on every coach page.
  */
-function profileFacts(row: ProfileValues | null): [string, string | undefined][] {
-  const rows = buildProfileRows(null, row);
+function profileFacts(row: ProfileValues | null, weighIn?: number): [string, string | undefined][] {
+  const rows = buildProfileRows(null, weighIn ? { ...row, current_weight_lbs: weighIn } : row);
   const says = (label: string) => rows.find((r) => r.label === label && !r.missing)?.value;
   const own = (value: string | undefined) => (row?.onboardingCompleted === true ? value : undefined);
   const fitness = screenById('T1')?.options?.find((o) => o.value === (row as { workout_experience?: string } | null)?.workout_experience)?.label;
@@ -34,6 +34,7 @@ function profileFacts(row: ProfileValues | null): [string, string | undefined][]
 
 export function SummaryTab({
   profile,
+  weighIn,
   totals,
   clientId,
   clientName,
@@ -51,6 +52,8 @@ export function SummaryTab({
   styles,
 }: {
   profile: ClientProfile | null;
+  /** The newest weigh-in, pounds: the profile keeps the weight of sign-up. */
+  weighIn?: number;
   totals: { calories: number; protein: number; carbs: number; fat: number };
   clientId: string;
   clientName: string;
@@ -117,7 +120,7 @@ export function SummaryTab({
       {/* Profile Info */}
       <Text style={styles.sectionTitle}>Profile</Text>
       <View style={styles.profileGrid}>
-        {profileFacts(profile as unknown as ProfileValues | null).map(([label, value]) => (
+        {profileFacts(profile as unknown as ProfileValues | null, weighIn).map(([label, value]) => (
           <ProfileRow key={label} label={label} value={value ?? '—'} />
         ))}
       </View>

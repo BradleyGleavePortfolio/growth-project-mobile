@@ -458,6 +458,7 @@ function ClientFile({ navigation, route }: Props) {
         {activeTab === 'summary' && (
           <SummaryTab
             profile={profile}
+            weighIn={weightLogs[0]?.weight}
             totals={totals}
             clientId={clientId}
             clientName={clientName}

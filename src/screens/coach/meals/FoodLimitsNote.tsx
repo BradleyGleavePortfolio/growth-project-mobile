@@ -44,8 +44,8 @@ export function LimitsAtRow({ limits }: { limits?: FoodLimits }) {
  * speaks only when the roster on the page is an older one.
  */
 export function FoodLimitsNote({ roster, ids, short = false }: { roster: Roster; ids: string[]; short?: boolean }) {
-  const eaters = (roster.data ?? []).filter((c) => ids.includes(c.id))
-    .flatMap((c) => { const limits = limitsNow(roster, c); return limits ? [{ ...c, limits }] : []; });
+  const on = (roster.data ?? []).filter((c) => ids.includes(c.id));
+  const eaters = on.flatMap((c) => { const limits = limitsNow(roster, c); return limits ? [{ ...c, limits }] : []; });
   const talking = eaters.filter((e) => e.limits.kind !== 'none');
   const asked = talking.length <= MOST_BY_NAME ? talking.filter((e) => saysSomethingElse(e.limits)) : [];
   // The text is the client's own: never logged, and not kept on the phone (as the Consultation page reads it).
@@ -56,7 +56,7 @@ export function FoodLimitsNote({ roster, ids, short = false }: { roster: Roster;
 
   const old = !!roster.data && roster.isError;
   const lost = ids.length > 0 && (old || (!roster.data && roster.isFetchedAfterMount));
-  const said = eaters.length ? sayLimits(eaters.map((e) => ({ ...e, other: other.get(e.id) })), (roster.data ?? []).map((c) => c.name), short)
+  const said = eaters.length ? sayLimits(eaters.map((e) => ({ ...e, other: other.get(e.id) })), (roster.data ?? []).map((c) => c.name), short, on.length)
     : lost ? NONE_READ : old ? { lead: 'Food limits.', text: MAYBE_OLD } : undefined;
   if (!said || (short && said.quiet && !old)) return null;
   return <SaidNote said={said} old={old && said.text !== MAYBE_OLD} short={short}
