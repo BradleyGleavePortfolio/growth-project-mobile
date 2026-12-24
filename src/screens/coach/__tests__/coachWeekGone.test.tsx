@@ -93,6 +93,7 @@ it('a row opened while its session was under way does not stand under way in the
 
 const GONE = 'No longer in your calendar.';
 const LINK = 'https://meet.exa';
+const saysGone = (r: Rendered) => r.queryAllByText(GONE, { includeHiddenElements: true }).length > 0; // a screen reader hears it in the row's own label
 const box = (r: Rendered, id: string) => r.queryByTestId(`coach-call-link-${id}`)?.props.value;
 
 it.each([['maya', maya, 'calendar-today', 'Maya, Form review'], ['ruth', ruth, 'calendar-week-card', 'Ruth, Welcome call']])(
@@ -117,7 +118,7 @@ it('moved inside the week: the open row stands once, in its new place, with its 
   await wait(61_000);
   expect(r.getAllByTestId('calendar-row-maya')).toHaveLength(1);
   expect(spoken(r, 'calendar-week-card')).toContain('Fri 16, 10:00 AM, Maya, Form review');
-  expect([!!r.queryByText(GONE), box(r, 'maya')]).toEqual([false, LINK]);
+  expect([saysGone(r), box(r, 'maya')]).toEqual([false, LINK]);
 });
 
 describe('cancelled by the coach on this page', () => {
@@ -133,7 +134,7 @@ describe('cancelled by the coach on this page', () => {
     await cancel(r);
     await wait(26 * 60_000);
     expect(spoken(r, 'calendar-today')[0]).toBe('Maya, Form review, Session cancelled in TGP.');
-    expect([!!r.queryByText(GONE), !!r.queryByText('2 sessions')]).toEqual([false, false]);
+    expect([saysGone(r), !!r.queryByText('2 sessions')]).toEqual([false, false]);
   });
   it('a read that is quicker than the answer says nothing of its own', async () => {
     let answer: () => void = () => undefined;
@@ -141,7 +142,7 @@ describe('cancelled by the coach on this page', () => {
     const r = await opened();
     await cancel(r);
     await wait(61_000);
-    expect(r.queryByText(GONE)).toBeNull();
+    expect(saysGone(r)).toBe(false);
     await act(async () => answer());
     await waitFor(() => expect(spoken(r, 'calendar-today')[0]).toBe('Maya, Form review, Session cancelled in TGP.'));
   });
@@ -195,7 +196,7 @@ it('a week that is only kept proves nothing: over Sunday midnight without a conn
   await act(async () => jest.setSystemTime(at(19, 0, 5)));
   await wait(61_000);
   expect(r.getByTestId('calendar-today')).toBeTruthy();
-  expect(r.queryByText(GONE)).toBeNull();
+  expect(saysGone(r)).toBe(false);
   expect(spoken(r, 'calendar-today')[0]).toBe('11:50 PM, Kim, Check-in call, Until 12:30, call link ready');
   // The connection is back, and the read of the new week has it no more: now it is known.
   getCoachCalendar.mockImplementation(async (from: string, to: string) => ({ from, to, sessions: held.filter((s) => s !== late && s.start_at < to && s.end_at > from), stretches: [], full_days: [] }));
