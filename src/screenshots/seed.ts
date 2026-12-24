@@ -8,6 +8,8 @@ import { TUTORIAL_STEPS } from '../tutorial/tutorialSteps';
 import { clearActiveWorkoutSession, saveActiveWorkoutSession } from '../storage/activeWorkoutSession';
 import { routineSessionExercises } from '../utils/workout/workoutLogging';
 
+let told = false;
+
 /**
  * Seed AsyncStorage + SecureStore so RootNavigator routes the demo user
  * straight into the client tab navigator.
@@ -26,6 +28,12 @@ import { routineSessionExercises } from '../utils/workout/workoutLogging';
 export async function seedDemoUser(audience: 'client' | 'coach' = 'client'): Promise<void> {
   if (!isScreenshotMode()) return;
 
+  // Once at each start: is the sign-in of the last start still in the keychain? The walk reads the answer (scripts/ios-walk/report.js).
+  if (!told) {
+    told = true;
+    // eslint-disable-next-line no-console
+    console.info(`[stand-in] sign-in kept: ${await secureStorage.getItem('supabase_token') ? 'yes' : 'no'}`);
+  }
   await secureStorage.setItem('supabase_token', 'screenshot-mode-token');
   await AsyncStorage.setItem('user_data', JSON.stringify(DEMO_USER));
   await setUserCache(audience === 'coach'

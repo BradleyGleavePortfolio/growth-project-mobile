@@ -1,0 +1,7 @@
+scripts/__tests__/iosSimulatorWalk.test.js
+scripts/__tests__/prRunSupersede.test.js
+src/screenshots/__tests__/storeFrameRoutes.test.tsx
+src/screenshots/__tests__/mockAdapter.test.ts
+src/screenshots/__tests__/screenshotHarness.test.ts
+src/screenshots/__tests__/captureDriver.test.ts
+App.test.tsx
