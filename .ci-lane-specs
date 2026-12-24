@@ -1,0 +1,13 @@
+src/__tests__/profileOpenedAgain.test.tsx
+src/__tests__/profileSaveTwoPeople.test.tsx
+src/screens/client/__tests__/EditProfile.birthDay.test.tsx
+src/screens/client/__tests__/EditProfile.signUpAnswers.test.tsx
+src/screens/client/__tests__/EditProfileScreen.test.tsx
+src/screens/client/__tests__/EditProfile.thenProfile.test.tsx
+src/screens/client/__tests__/ProfileScreen.savedValues.test.tsx
+src/lib/__tests__/profileCompletion.test.ts
+src/utils/__tests__/nutrition.test.ts
+src/lib/consultation/__tests__/consultationEngine.test.ts
+src/__tests__/rootNavigatorAgeGate16.test.tsx
+src/__tests__/profileCache.signInSetup.test.tsx
+src/screens/client/__tests__/AllergyAnswerCache.composition.test.tsx
