@@ -18,7 +18,7 @@ jest.mock('../../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ refreshEntitlement: async () => undefined }),
 }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
-jest.mock('../../../lib/userCache', () => ({ patchUserCache: async () => undefined }));
+jest.mock('../../../lib/userCache', () => ({ readUserCacheSync: () => null, patchUserCache: async () => undefined }));
 
 import CoachCodeSheet from '../CoachCodeSheet';
 import { resetCoachSharingNoticeForTests } from '../../../lib/coachSharingNotice';

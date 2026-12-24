@@ -20,8 +20,6 @@ import { toAuthErrorDetail } from './authErrorDetail';
 import { randomUuid } from './idempotency';
 import { captureError } from '../services/sentry';
 import {
-  NOT_AN_EMAIL,
-  SIGNUP_INVALID_EMAIL_MESSAGE,
   toFriendlyAuthError,
   toFriendlyAppleAuthError,
   toFriendlySignupError,
@@ -167,9 +165,6 @@ export function describeSignInFailure(
       cancelled: false,
     };
   }
-  if (provider === 'email' && (status === 400 || status === 422) && NOT_AN_EMAIL.test(raw)) {
-    return { kind: 'invalid_email', message: SIGNUP_INVALID_EMAIL_MESSAGE, support: false, reference: null, cancelled: false };
-  }
   // #306 r6 (Sol B-306-4): the specific meaning wins over the status. The
   // backend answers an unconfirmed email with 401 too ("Email not
   // confirmed..."), so that is checked before any 401 fallback, from the
@@ -226,6 +221,11 @@ export function describeSignInFailure(
       reference: ref.short,
       cancelled: false,
     };
+  }
+  // CLIENT-DAY-M: a slip in the address is no fault of the server; Create account has the words for it.
+  const form = toFriendlySignupError(err);
+  if (provider === 'email' && form.kind === 'invalid_email') {
+    return { kind: form.kind, message: form.message, support: false, reference: null, cancelled: false };
   }
   return unknownAuthFailure(err, flow, provider);
 }

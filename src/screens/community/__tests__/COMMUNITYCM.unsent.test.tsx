@@ -166,6 +166,7 @@ beforeEach(async () => {
       unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 },
     }),
     '/v1/clients/me/coach': () => ({ id: COACH, name: 'Sam Carter' }),
+    '/messages': () => [],
     [`/community/workspaces/${WS}/dms/${COACH}/messages`]: () => ({ messages: [], next_cursor: null }),
     [`/community/workspaces/${WS}/dms`]: () => ({ threads: sentOne ? [{ thread_id: `${WS}:t`, workspace_id: WS, other_user_id: COACH, created_at: AT, last_message_at: AT }] : [] }),
     [`/community/workspaces/${WS}/posts`]: () => ({ posts: [], next_before: null }),
