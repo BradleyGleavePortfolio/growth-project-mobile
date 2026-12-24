@@ -4,7 +4,7 @@
  * every way into an editor, and what was typed in one.
  */
 import React from 'react';
-import { Alert, Animated, AppState, ScrollView, StyleSheet, View, type AppStateStatus } from 'react-native';
+import { Alert, Animated, AppState, ScrollView, StyleSheet, View, type AppStateStatus, type ViewStyle } from 'react-native';
 import { createNavigationContainerRef, NavigationContainer, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -374,6 +374,31 @@ describe('to an editor and back', () => {
     await settle();
     await road.back();
     expect(road.rules()![2]).toBe('Break after each session: 20 min. Edit');
+  });
+
+  it('Add time off for this Friday, a full day, Back: Friday stands as an outline, its line under the chart, and the note under both', async () => {
+    read('options').mockResolvedValue({ ...OPTIONS, cancel_notice_hours: 24 });
+    const road = await open();
+    /** What stands in each track: a full block, or the outline of one. */
+    interface Drawn { props: { style: ViewStyle }; children: Drawn[] }
+    const marks = () => (road.page().getAllByTestId('hours-track', { includeHiddenElements: true }) as unknown as Drawn[]).map((track) => track.children[0].children.map((block) => {
+      const look = StyleSheet.flatten(block.props.style);
+      return look.backgroundColor ? 'full' : look.borderWidth === 1 && look.borderColor ? 'outline' : 'nothing';
+    }));
+    expect(marks()).toEqual([['full'], ['full'], ['full'], ['full'], ['full'], [], []]);
+    await road.press('Add time off');
+    const friday = { id: 'o', coach_id: 'coach-1', date: '2026-12-25T00:00:00.000Z', start_minute: null, end_minute: null, kind: 'holiday', note: null };
+    api.createAvailabilityOverride.mockImplementation(async () => { read('off').mockResolvedValue([friday]); return friday as never; });
+    await fireEvent.changeText(road.view.getByTestId('time-off-date'), '2026-12-25');
+    await fireEvent.press(road.view.getByTestId('time-off-add'));
+    await settle();
+    await road.back();
+    expect(marks()).toEqual([['full'], ['full'], ['full'], ['full'], ['outline'], [], []]);
+    expect(road.days()[4]).toBe('Friday: 9 AM to 5 PM. Off this week all day.');
+    expect(road.second()[1]).toEqual(['Open time off', 'Next: Fri, Dec 25']);
+    // From the top down: the line, the note with both sentences, the rules.
+    expect(road.page().getAllByText(/^(Off this week|What your clients|\u201C|Minimum notice)/).map((said) => said.props.children)).toEqual(['Off this week: Fri', 'What your clients read when they book',
+      '\u201CBook at least 12 hours ahead, up to 60 days out. You can move or cancel up to 24 hours before it starts.\u201D', 'Minimum notice']);
   });
 
   it.each([[false, [150]], [true, []]])('the blocks change with a fade of 150 ms after a save, none when the page opens (Reduce Motion: %s)', async (reduced, times) => {
