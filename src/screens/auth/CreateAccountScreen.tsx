@@ -304,11 +304,12 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   // press, when its tile has its place. TalkBack reads the live tile itself.
   const inboxScrollRef = useRef<ScrollView>(null);
   const inboxWordsY = useRef(0);
+  const answerTileY = useRef(0); // the phone tells the tile's place before that of the words in it
   const answerDue = useRef(false);
   const showAnswer = (e: LayoutChangeEvent) => {
     if (!answerDue.current) return;
     answerDue.current = false;
-    const y = inboxWordsY.current + e.nativeEvent.layout.y - Spacing.lg;
+    const y = inboxWordsY.current + answerTileY.current + e.nativeEvent.layout.y - Spacing.lg;
     inboxScrollRef.current?.scrollTo({ y: Math.max(0, y), animated: !reduceMotion });
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(error);
   };
@@ -1051,8 +1052,8 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
           ) : null}
 
           {error ? (
-            <StyleBNotice accessible accessibilityRole="alert" accessibilityLiveRegion="assertive" onLayout={showAnswer}>
-              <Text style={look.strong}>{error}</Text>
+            <StyleBNotice onLayout={(e) => { answerTileY.current = e.nativeEvent.layout.y; }}>
+              <Text style={look.strong} accessible accessibilityRole="alert" accessibilityLiveRegion="assertive" onLayout={showAnswer}>{error}</Text>
               {errorLogIn ? (
                 <Text
                   style={look.noticeLink}
@@ -1403,14 +1404,8 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         </View>
 
         {signupIssue ? (
-          <View
-            style={styles.noticeBox}
-            accessible
-            accessibilityRole="alert"
-            accessibilityLiveRegion="assertive"
-            testID={`signup-issue-${signupIssue}`}
-          >
-            <Text style={styles.noticeText}>
+          <View style={styles.noticeBox} testID={`signup-issue-${signupIssue}`}>
+            <Text style={styles.noticeText} accessible accessibilityRole="alert" accessibilityLiveRegion="assertive">
               {signupIssue === 'signup_pending'
                 ? SIGNUP_PENDING_MESSAGE
                 : signupIssue === 'email_exists_after_coach'
@@ -1464,8 +1459,8 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         ) : null}
 
         {error ? (
-          <View style={styles.errorBox} accessible accessibilityRole="alert" accessibilityLiveRegion="assertive">
-            <Text style={styles.errorText}>{error}</Text>
+          <View style={styles.errorBox}>
+            <Text style={styles.errorText} accessible accessibilityRole="alert" accessibilityLiveRegion="assertive">{error}</Text>
             {errorSupport ? (
               <Text
                 style={styles.supportLink}

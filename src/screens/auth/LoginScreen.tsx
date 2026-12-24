@@ -572,8 +572,9 @@ export default function LoginScreen({ navigation, route }: Props) {
               Coach sign-up was not applied
             </Text>
           </View>
-          <View style={styles.confirmBox} accessible accessibilityRole="alert" testID="login-coach-retry-notice">
-            <Text style={styles.confirmBody}>{signupRoleNoticeMessage('coach_retry_not_applied')}</Text>
+          {/* SMALL-TRUTHS-2-M: here and below the words alone are the announced element. In an accessible box VoiceOver reaches nothing else. */}
+          <View style={styles.confirmBox} testID="login-coach-retry-notice">
+            <Text style={styles.confirmBody} accessible accessibilityRole="alert">{signupRoleNoticeMessage('coach_retry_not_applied')}</Text>
             <TouchableOpacity
               style={[styles.loginButton, recoveryBusy && styles.buttonDisabled]}
               onPress={acknowledgeRecovery}
@@ -709,13 +710,15 @@ export default function LoginScreen({ navigation, route }: Props) {
           ) : null}
         </View>
         {pendingProvider ? (
-          <View style={styles.bConfirm} accessible accessibilityRole="alert" testID="existing-account-confirm">
-            <Text style={styles.confirmTitle}>Already have an account?</Text>
-            <Text style={styles.confirmBody}>
-              {pendingProvider === 'apple' ? 'Sign in with Apple' : 'Continue with Google'} creates a new
-              account the first time. If you are new here, create your account first so you can choose how
-              you will use the app.
-            </Text>
+          <View style={styles.bConfirm} testID="existing-account-confirm">
+            <View accessible accessibilityRole="alert">
+              <Text style={styles.confirmTitle}>Already have an account?</Text>
+              <Text style={styles.confirmBody}>
+                {pendingProvider === 'apple' ? 'Sign in with Apple' : 'Continue with Google'} creates a new
+                account the first time. If you are new here, create your account first so you can choose how
+                you will use the app.
+              </Text>
+            </View>
             <TextLink label="Sign in to existing account" tone="accent" align="start" testID="existing-account-continue"
               onPress={() => (pendingProvider === 'apple' ? handleAppleLogin(true) : handleGoogleLogin(true))} />
             <TextLink label="Create a new account" tone="accent" align="start" testID="existing-account-create"
@@ -738,9 +741,11 @@ export default function LoginScreen({ navigation, route }: Props) {
             secureTextEntry={!showPassword} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Password" textContentType="password" />
         </FieldCard>
         {error ? (
-          <View accessible accessibilityRole="alert" accessibilityLiveRegion="assertive" testID="login-error">
-            <Text style={styles.bErrorTitle}>{invalid ? 'Invalid email or password' : error}</Text>
-            {invalid ? <Text style={styles.bErrorHint}>Check the email and password, or reset your password.</Text> : null}
+          <View testID="login-error">
+            <View accessible accessibilityRole="alert" accessibilityLiveRegion="assertive">
+              <Text style={styles.bErrorTitle}>{invalid ? 'Invalid email or password' : error}</Text>
+              {invalid ? <Text style={styles.bErrorHint}>Check the email and password, or reset your password.</Text> : null}
+            </View>
             {errorUnconfirmed && email.trim() ? <ResendVerificationLink email={email} testID="login-resend" /> : null}
           </View>
         ) : null}

@@ -375,8 +375,8 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
   };
 
   const noticeBox = signupNotice ? (
-    <StyleBNotice accessible accessibilityRole="alert" testID="signup-role-notice">
-      <Text style={look.small}>{signupRoleNoticeMessage(signupNotice)}</Text>
+    <StyleBNotice testID="signup-role-notice">
+      <Text style={look.small} accessible accessibilityRole="alert">{signupRoleNoticeMessage(signupNotice)}</Text>
       {signupRoleNoticeNeedsSupport(signupNotice) ? (
         <Text
           style={look.noticeLink}
