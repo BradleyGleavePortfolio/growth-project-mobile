@@ -433,6 +433,18 @@ describe('5 the Codes page', () => {
     expect(view.getAllByText(SENTENCE)).toHaveLength(1);
   });
 
+  it('the list from before Get paid comes in after the one from after it: the newer one stands', async () => {
+    const { view, leave, comeBack } = await open(place, 'true');
+    const waiting: Array<(v: { data: unknown }) => void> = [];
+    mockGet.mockImplementation((url) => (url === '/coach/codes' ? new Promise((done) => { waiting.push(done); }) : serve(url)));
+    for (const _ of [1, 2]) { await leave(); await comeBack(); }
+    const before = { data: { codes: [linkView(), codeView()], tracking_note: '' } };
+    server.says = 'false';
+    await act(async () => { waiting[1]({ data: { codes: [linkView(), codeView()], tracking_note: '' } }); });
+    await act(async () => { waiting[0](before); });
+    expect(doors(view, place)).toEqual(all(place, 'open'));
+  });
+
   it('coming back asks the list once, in silence: no spinner, no line for a failure, and a code made meanwhile stays', async () => {
     const { view, leave, comeBack } = await open(place, 'false');
     await leave();
@@ -560,7 +572,11 @@ describe('two coaches on one phone', () => {
     expect(doors(page.view, place)).toEqual(all(place, 'open'));
     mockCoach = undefined; // signed out
     server.says = 'never';
+    const reads = asked(place.read);
     await page.again();
+    await page.leave();
+    await page.comeBack();
+    expect(asked(place.read)).toBe(reads); // nobody is asked for
     expect(doors(page.view, place).filter(([, how]) => how === 'open')).toEqual([]);
     mockCoach = `other-${person}`;
     server.says = 'true';
@@ -606,6 +622,18 @@ describe('answers that cross', () => {
     await act(async () => { waiting[1](says(false)); });
     await act(async () => { waiting[0](says(true)); });
     expect(doors(view, PLACES[4])).toEqual(all(PLACES[4], 'open'));
+  });
+
+  it('the first read fails while the second is on its way: nothing opens before that one has answered', async () => {
+    const waiting: Array<{ done: (v: { data: unknown }) => void; fail: (e: Error) => void }> = [];
+    mockGet.mockImplementation((url) => (url === '/coaches/me/invite-link' ? new Promise((done, fail) => { waiting.push({ done, fail }); }) : serve(url)));
+    const { view, leave, comeBack } = await open(PLACES[4], 'false');
+    await leave();
+    await comeBack();
+    await act(async () => { waiting[0].fail(noAnswer()); });
+    expect(doors(view, PLACES[4])).toEqual(all(PLACES[4], 'waits'));
+    await act(async () => { waiting[1].done({ data: { code: LINK, url: 'https://app.example.test/join/x', share_needs_get_paid: true } }); });
+    expect(doors(view, PLACES[4])).toEqual(all(PLACES[4], 'gone'));
   });
 
   it.each([[0, 1], [1, 0]])('of two reads one says true and the other fails, in the order %i, %i: the stop stands', async (...order) => {
