@@ -11,10 +11,10 @@ import { footerBottomPadding, useScreenInsets } from '../../../ui';
 import { useReduceMotion } from '../../../screens/client/wearables/components/useReduceMotion';
 import { DAY_LABELS, type ProgramDay } from '../../../api/programsApi';
 import {
-  aiBuilderApi, toAiBuilderError, type AiBuilderChange, type AiBuilderErrorCode, type AiBuilderProposal, type AiBuilderStatus,
+  aiBuilderApi, applyAnswer, toAiBuilderError, type AiBuilderChange, type AiBuilderErrorCode, type AiBuilderProposal, type AiBuilderStatus,
 } from '../../../api/aiBuilderApi';
 import {
-  AI_LABEL, AI_STAGES, applyLabel, describeAiBuilderError, droppedLine, formatRow, KIND_LABELS, noCreditsCopy, PAUSED_COPY, QUICK_ACTIONS,
+  AI_LABEL, AI_STAGES, appliedToast, APPLY_LOST, applyLabel, describeAiBuilderError, droppedLine, formatRow, KIND_LABELS, noCreditsCopy, PAUSED_COPY, QUICK_ACTIONS,
   SCREENING_COPY, UNNAMED_CHANGE,
 } from '../ai-builder/aiBuilderCopy';
 import { fireAiHaptic } from '../ai-builder/useAiBuilder';
@@ -30,7 +30,8 @@ const MAX_DAYS = 7;
 /** Per-day refusals that leave the other days worth asking; anything else stops the run. */
 const PER_DAY: AiBuilderErrorCode[] = ['no_safe_proposal', 'stale', 'contract'];
 
-type DayResult = { day: ProgramDay; proposal?: AiBuilderProposal; error?: string };
+/** `lost`: the changes sent with an Apply of this day whose answer did not arrive; they may stand in the workout. */
+type DayResult = { day: ProgramDay; proposal?: AiBuilderProposal; error?: string; lost?: number };
 type Props = {
   action: WeekAiAction; week: number; days: ProgramDay[]; status: AiBuilderStatus | null;
   onClose: () => void; onApplied: (changes: number, days: number) => void;
@@ -43,12 +44,14 @@ export function blockedCopy(status: AiBuilderStatus | null): string | null {
   return st === 'no_credits' ? noCreditsCopy(status?.credits.resets_at ?? null) : null;
 }
 
-/** A failed reject leaves the draft pending server-side (it expires); no plan changes either way. */
-async function quietDiscard(draftId: string): Promise<void> {
+/** Turns a day's draft down; true when its changes stand already, because an Apply before it did arrive. Any other failed
+ * reject leaves the draft pending server-side (it expires). */
+async function quietDiscard(draftId: string): Promise<boolean> {
   try {
     await aiBuilderApi.discard(draftId);
-  } catch {
-    // Nothing to undo: the plan is unchanged.
+    return false;
+  } catch (err) {
+    return applyAnswer(err) === 'sent';
   }
 }
 
@@ -71,6 +74,8 @@ export default function WeekAiSheet({ action, week, days, status, onClose, onApp
   const [romanOff, setRomanOff] = useState(false); // COACH-AI-CONSENT: the coach's own Roman is off; CAC-5 shows
   const [run, setRun] = useState(0); // the week is asked again after Allow
   const live = useRef(true);
+  const busy = useRef(false); // one Apply at a time, also for two taps in one moment
+  const scroll = useRef<ScrollView>(null);
   useEffect(() => () => void (live.current = false), []);
 
   useEffect(() => {
@@ -113,11 +118,19 @@ export default function WeekAiSheet({ action, week, days, status, onClose, onApp
   const accepted = (r: DayResult) => r.proposal?.changes.filter((c) => kept[selKey(r.day, c.change_id)]).map((c) => c.change_id) ?? [];
   const n = pending.reduce((sum, r) => sum + accepted(r).length, 0);
 
-  const discardAll = (list: DayResult[]) => list.forEach((r) => r.proposal?.draft_id && void quietDiscard(r.proposal.draft_id));
+  /** Turns the days that are left down. One whose lost Apply did arrive is told to the page, so it never shows an old workout. */
+  const discardAll = async () => {
+    const stood = await Promise.all(pending.map(async (r) => {
+      const stands = !!r.proposal?.draft_id && (await quietDiscard(r.proposal.draft_id));
+      return stands ? r.lost ?? accepted(r).length : 0;
+    }));
+    const applied = stood.filter(Boolean);
+    if (applied.length) onApplied(applied.reduce((sum, c) => sum + c, 0), applied.length);
+  };
   const close = () => {
     if (phase === 'applying') return;
     if (pending.length) fireAiHaptic('warning');
-    discardAll(pending);
+    void discardAll();
     onClose();
   };
   const toggle = (id: string) => {
@@ -126,7 +139,8 @@ export default function WeekAiSheet({ action, week, days, status, onClose, onApp
   };
 
   const apply = async () => {
-    if (phase !== 'review' || n === 0) return;
+    if (phase !== 'review' || n === 0 || busy.current) return;
+    busy.current = true;
     setPhase('applying');
     setError(null);
     let changes = 0;
@@ -137,18 +151,23 @@ export default function WeekAiSheet({ action, week, days, status, onClose, onApp
       const draftId = r.proposal?.draft_id;
       if (!draftId) continue; // explain-only replies write no draft; week actions never send explain
       try {
-        if (!ids.length) {
-          await quietDiscard(draftId);
-          continue;
-        }
-        await aiBuilderApi.apply(draftId, ids);
-        changes += ids.length;
+        if (ids.length) await aiBuilderApi.apply(draftId, ids);
+        else if (!(await quietDiscard(draftId))) continue;
+        changes += ids.length || (r.lost ?? 0);
         applied += 1;
       } catch (err) {
-        const e = toAiBuilderError(err);
-        left.push({ day: r.day, error: `Not changed. ${describeAiBuilderError(e.code, e.resetsAt)}` });
+        const answer = applyAnswer(err, r.lost !== undefined);
+        if (answer === 'sent') {
+          changes += r.lost ?? ids.length;
+          applied += 1;
+        } else if (answer === 'unknown') left.push({ ...r, lost: r.lost ?? ids.length }); // the proposal and its ticks stay
+        else {
+          const e = toAiBuilderError(err);
+          left.push({ day: r.day, error: `Not changed. ${describeAiBuilderError(e.code, e.resetsAt)}` });
+        }
       }
     }
+    busy.current = false;
     if (!live.current) return;
     if (changes) onApplied(changes, applied);
     if (!left.length) {
@@ -158,7 +177,10 @@ export default function WeekAiSheet({ action, week, days, status, onClose, onApp
     fireAiHaptic('error');
     setResults(left);
     setPhase('review');
-    if (changes) setError(`Applied ${changes} ${changes === 1 ? 'change' : 'changes'}. The days below were not changed.`);
+    const done = changes ? `${appliedToast(changes)} ` : '';
+    if (left.some((r) => r.proposal)) setError(done + APPLY_LOST);
+    else if (done) setError(`${done}The days below were not changed.`);
+    scroll.current?.scrollTo({ y: 0, animated: false }); // the line stands on top; Apply stays pinned under the days
   };
 
   const screening = pending.some((r) => r.proposal?.screening_flag);
@@ -176,7 +198,7 @@ export default function WeekAiSheet({ action, week, days, status, onClose, onApp
               <Text style={[typography.bodyMd, { color: sc.accentText }]}>Close</Text>
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={{ paddingBottom: spacing.lg }}>
+          <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: spacing.lg }}>
             {blocked ? <Text testID="week-ai-blocked" style={[typography.body, { color: sc.textPrimary }]}>{blocked}</Text> : null}
             {phase === 'thinking' ? (
               <View testID="week-ai-thinking" accessibilityLiveRegion="polite" style={styles.stages}>
