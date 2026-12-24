@@ -712,6 +712,34 @@ describe('an opened row is brought into sight, over the keyboard too', () => {
     await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ y: 1000 + 60 + 24 - 520, animated: true }));
   });
 
+  it.each([['in today\'s timeline', 'coach-complete-ana', 'calendar-refused'], ['under Past sessions', 'coach-complete-old1', 'coach-outcome-message']])(
+    'a refusal %s is brought into sight, and the page is left alone when the coach has dragged it on since the press', async (_place, button, words) => {
+      server.ended = old(2);
+      const r = await opened();
+      await fireEvent(r.getByTestId('coach-calendar'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 520 } } });
+      jest.spyOn(View.prototype, 'measureLayout').mockImplementation((_to, done) => done(0, 1000, 255, 60));
+      const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+      const drag = () => fireEvent(r.getByTestId('coach-calendar'), 'scrollBeginDrag');
+      let refuse: () => void = () => undefined;
+      api.completeSession.mockImplementation(() => new Promise((_, no) => { refuse = () => no(offline); }));
+      const layOut = async () => {
+        let box = (await r.findByTestId(words)).parent;
+        while (box && !box.props.onLayout) box = box.parent;
+        await fireEvent(box!, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 327, height: 60 } } });
+      };
+      await drag(); // before the press: that is how the coach came here
+      await fireEvent.press(await r.findByTestId(button));
+      await act(async () => refuse());
+      await layOut();
+      expect(scrollTo).toHaveBeenLastCalledWith({ y: 1000 + 60 + 24 - 520, animated: true });
+      scrollTo.mockClear();
+      await fireEvent.press(r.getByTestId(button));
+      await drag();
+      await act(async () => refuse());
+      await layOut();
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
   it('a row that opens after the page was dragged comes into sight whole', async () => {
     const r = await opened();
     await fireEvent(r.getByTestId('coach-calendar'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 520 } } });

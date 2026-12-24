@@ -129,13 +129,13 @@ export interface WeekPageProps {
   /** The page around it: the forest top, pulling down, and its body. */
   page: (top: React.ReactNode, onPull: () => Promise<unknown>, body: React.ReactNode) => React.ReactElement;
   toTop: () => void;
-  /** Brings an opened block into sight. */
-  show: (block: View) => void;
+  /** Brings an opened block into sight; the `answer` to an outcome only while the coach has not dragged the page on since the press. */
+  show: (block: View, answer?: boolean) => void;
   /** Today's own parts: call link and cancel; the outcome as two buttons, or as the one word "Mark done" after `lead`; the card. */
   linkActions: (s: CoachingSession, onCancelled: () => void) => React.ReactNode;
   outcomeActions: (s: CoachingSession, onNotice: (n: OutcomeNotice) => void, lead?: string) => React.ReactNode;
   endedCard: (s: CoachingSession, children: React.ReactNode) => React.ReactNode;
-  requests: (requests: Read, onRefresh: (pressed?: boolean) => void, inView: boolean, fresh: boolean) => React.ReactNode;
+  requests: (requests: Read, onRefresh: () => void, inView: boolean, fresh: boolean) => React.ReactNode;
   /** COACH-CALENDAR-FIRST-M: the three first steps, directly under the green top; left out where they do not stand. */
   firstSteps?: React.ReactNode;
 }
@@ -146,7 +146,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const user = useCurrentUser();
   const [tab, setTab] = useState<'week' | 'requests'>('week');
   const [asked, setAsked] = useState(false); // once seen, the requests stay mounted: an answer under way still says how it ended
-  const [pressed, setPressed] = useState<number | null>(null); // which list stood there at "Refresh sessions"
+  const [lined, setLined] = useState(false); // on this visit to the tab the line under its title stood: it keeps its room, so no card moves
   const { now, inView, monday, data, isThis, failure } = week;
   const requestsQ = useUpcomingSessionsByStatus(REQUESTED);
   const endedQ = useEndedSessionsByStatus(ENDED_OPEN);
@@ -177,7 +177,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     setOpen((at) => (at?.p.s.id === id ? null : at));
   };
 
-  const leave = () => { setOpen(null); setRefused(null); toTop(); };
+  const leave = () => { setOpen(null); setRefused(null); setLined(false); toTop(); };
   const change = (to: 'week' | 'requests') => { leave(); setTab(to); if (to === 'requests') setAsked(true); };
   const { go } = week;
   const travel = useCallback((weeks: number) => { setOpen(null); setRefused(null); toTop(); go(weeks); }, [go, toTop]);
@@ -187,7 +187,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const away = useRef(false);
   const [fresh, setFresh] = useState(true);
   useEffect(() => {
-    if (!inView) { away.current = true; setFresh(false); }
+    if (!inView) { away.current = true; setFresh(false); setLined(false); }
     if (!inView || !away.current) return undefined;
     let here = true;
     void readAll().finally(() => { if (here) setFresh(true); });
@@ -200,19 +200,17 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     <CalendarTabs value={tab} onChange={change}
       tabs={[['week', 'Week'], ['requests', known && waiting.length ? `Requests ${waiting.length}${more ? '+' : ''}` : 'Requests']]} />
   );
-  // Why it failed stands over the requests when "Refresh sessions" asked for that read, else under them, so no card moves.
-  const over = pressed !== null && pressed === requestsQ.dataUpdatedAt;
-  const reason = <Failed read={requestsQ} task="load booking requests" testID="coach-requests-error" />;
   const answering = asked ? (
     <View style={[styles.section, tab === 'week' && styles.away]}>
-      {over ? reason : null}
-      {requestsQ.data ? requests(requestsQ, (byHand) => { setPressed(byHand ? requestsQ.dataUpdatedAt : null); void readAll(); }, inView && tab === 'requests', fresh)
+      {requestsQ.data ? requests(requestsQ, () => void readAll(), inView && tab === 'requests', fresh && requestsQ.isFetchedAfterMount)
         : requestsQ.isError ? null : <Loading label="Loading" />}
-      {over ? null : reason}
+      <Failed read={requestsQ} task="load booking requests" testID="coach-requests-error" />
     </View>
   ) : null;
   if (tab === 'requests') {
-    return page(<CalendarTop title="Requests" sub={known ? requestsLine(waiting.map((p) => p.s), !!more, +now) : null}>{tabs}</CalendarTop>, readAll, <>{answering}</>);
+    const line = known ? requestsLine(waiting.map((p) => p.s), !!more, +now) : null;
+    if (line && inView && !lined) setLined(true);
+    return page(<CalendarTop title="Requests" sub={line ?? (lined ? ' ' : null)}>{tabs}</CalendarTop>, readAll, <>{answering}</>);
   }
 
   const numbers = numbersOf(inWeek);
@@ -246,7 +244,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     const link = mine ? mine.p.is !== 'mark' : !over;
     const opens = over || p.is === 'coming' || p.is === 'now' || !!mine;
     return {
-      label: '', testID: `calendar-row-${p.s.id}`, onGrow: show, answer: mine?.answer,
+      label: '', testID: `calendar-row-${p.s.id}`, onGrow: (block) => show(block, !mine), answer: mine?.answer,
       onPress: mine?.answer ? undefined : p.is === 'request' ? () => change('requests') : opens ? () => press(p) : undefined,
       expanded: opens && !mine?.answer ? !!mine : undefined,
       action: over && !(mine && !link) ? outcomeActions(p.s, (n) => heard(p.s.id, n), lead) : null,
@@ -297,7 +295,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
       ) : card.length ? null : <Text style={[typography.body, cardStyles.grey]}>{`No sessions from ${range}.`}</Text>}
       {card.length ? <WeekCard list={card} acts={acts} nameOf={nameOf} now={now} /> : null}
       {isThis ? (
-        <PastSessions read={endedQ} shown={today} now={now} card={endedCard}
+        <PastSessions read={endedQ} shown={today} now={now} card={endedCard} show={show}
           actions={(s, say) => outcomeActions(s, (n) => { say(n); heard(s.id, n); })} />
       ) : null}
     </>
@@ -372,8 +370,14 @@ function WaitingCard({ words: [lead, closes], onPress }: { words: [string, strin
   );
 }
 
+/** Words that come under the button that was pressed: brought into sight when they stand there, and when they grow. */
+function Answer({ show, children }: { show: WeekPageProps['show']; children: React.ReactNode }) {
+  const box = useRef<View>(null);
+  return <View ref={box} onLayout={() => { if (box.current) show(box.current, true); }}>{children}</View>;
+}
+
 /** Every ended session without an answer that is not in today's timeline. An answered one stays, with the answer in its card. */
-function PastSessions({ read, shown, now, card, actions }: { read: Read; shown: Placed[]; now: Date; card: WeekPageProps['endedCard'];
+function PastSessions({ read, shown, now, card, show, actions }: { read: Read; shown: Placed[]; now: Date; card: WeekPageProps['endedCard']; show: WeekPageProps['show'];
   actions: (s: CoachingSession, say: (n: OutcomeNotice) => void) => React.ReactNode }) {
   const { colors: c, semanticColors: sc } = useTheme();
   const [said, setSaid] = useState<Record<string, { s: CoachingSession; n: OutcomeNotice }>>({});
@@ -395,7 +399,7 @@ function PastSessions({ read, shown, now, card, actions }: { read: Read; shown: 
             {card(s, (
               <>
                 {n?.status ? null : actions(s, (answer) => setSaid((all) => ({ ...all, [s.id]: { s, n: answer } })))}
-                {n ? <Text style={[typography.bodySmall, { color: n.tone === 'error' ? c.error : sc.textPrimary }]} testID="coach-outcome-message">{n.text}</Text> : null}
+                {n ? <Answer show={show}><Text style={[typography.bodySmall, { color: n.tone === 'error' ? c.error : sc.textPrimary }]} testID="coach-outcome-message">{n.text}</Text></Answer> : null}
               </>
             ))}
           </React.Fragment>
