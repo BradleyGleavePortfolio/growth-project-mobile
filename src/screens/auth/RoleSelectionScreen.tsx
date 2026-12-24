@@ -33,12 +33,13 @@ import { isNetworkFailure, unknownAuthFailure } from '../../utils/authFailure';
 import { nameOrNull, YOUR_COACH } from '../../utils/userName';
 import { colors as palette, layout, typography } from '../../theme/tokens';
 import { useCoachSharingNotice } from '../../lib/coachSharingNotice';
-import { presentJoinFrom } from '../../lib/joinPackage';
+import { paidJoinWaitsFor, presentJoinFrom } from '../../lib/joinPackage';
+import { STARTUP_STEP_TIMEOUT_MS } from '../../lib/startupTimebox';
 import { isCoachNotAcceptingRefusal } from '../../lib/coachNotAccepting';
 import CoachSharingNotice from '../../components/coachSharing/CoachSharingNotice';
 import { PrimaryButton, Screen, TextLink } from '../../ui';
 import { FieldCard } from './AuthStyleB';
-import { StyleBCoachRow, StyleBNotice, useFirstDayText } from './FirstDayStyleB';
+import { ForestPage, StyleBCoachRow, StyleBDisc, StyleBNotice, useFirstDayText } from './FirstDayStyleB';
 
 type Props = {
   navigation: NativeStackNavigationProp<AuthStackParamList, 'RoleSelection'>;
@@ -64,9 +65,13 @@ type Props = {
 //     and they continue as a client. We never self-promote to coach from
 //     the app.
 //
-// Who does NOT see it: a user whose server-returned `user.role` is 'coach'
-// (the backend honoured `intended_role: 'coach'`). CreateAccount finishes
-// auth directly and RootNavigator mounts CoachNavigator.
+// Who does NOT see it:
+//   - A user whose server-returned `user.role` is 'coach' (the backend
+//     honoured `intended_role: 'coach'`). CreateAccount finishes auth directly
+//     and RootNavigator mounts CoachNavigator.
+//   - A client who has a coach, or whose own paid join waits for its payment
+//     (PAID-CODE-ONCE-M): the code was taken, so it is not asked for again.
+//     The form is never drawn for them; RoleStepWait stands there meanwhile.
 //
 // Authorization: the role always comes from the server. `selectRole('coach')`
 // stays rejected by the backend (audit C3), and this screen never calls it.
@@ -90,6 +95,25 @@ function logRedacted(label: string, err: unknown): void {
   const status = (err as { response?: { status?: number } } | undefined)?.response?.status;
   const kind = err instanceof Error ? err.name : typeof err;
   console.warn(label, { status: status ?? null, kind });
+}
+
+const WHEEL_AFTER_MS = 300;
+/** While the page finds out who came and lets them through: the plain page, then for a longer wait "Signing you in" (AuthCallbackScreen). */
+function RoleStepWait() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), WHEEL_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return slow ? (
+    <ForestPage>
+      <StyleBDisc busy onForest />
+    </ForestPage>
+  ) : (
+    <Screen>
+      <StatusBar barStyle="dark-content" />
+    </Screen>
+  );
 }
 
 export default function RoleSelectionScreen({ navigation, route }: Props) {
@@ -121,58 +145,65 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
   // The user already has a coach, so the only thing left is the notice.
   const [acknowledgeOnly, setAcknowledgeOnly] = useState(false);
 
+  // The form is drawn once this phone knows its person needs it. A refused code always does.
+  const [showForm, setShowForm] = useState(isAttachRetry);
+
   useEffect(() => {
     let mounted = true;
-    (async () => {
+    let stillHere: ReturnType<typeof setTimeout> | undefined;
+    // No wheel without an end: a read or a save on this phone may never answer (AUDIT LO and LS of #1213, C1), and the
+    // app may stay shut after the step (the session is gone). Then the form is back.
+    const wheelEnds = () => {
+      clearTimeout(stillHere);
+      if (mounted) stillHere = setTimeout(() => void standForm(), STARTUP_STEP_TIMEOUT_MS);
+    };
+    const standForm = async () => {
+      clearTimeout(stillHere);
+      if (!mounted) return;
+      setShowForm(true);
       // Shared reader (audit A1): reuses the policy CreateAccount already
       // fetched when this GET fails, and never invents a code requirement.
       const { policy } = await loadSignupPolicy(() => authApi.getSignupPolicy());
-      if (!mounted) return;
-      setRequireInviteCode(policy.inviteCodeRequired);
-
+      if (mounted) setRequireInviteCode(policy.inviteCodeRequired);
+    };
+    wheelEnds();
+    (async () => {
+      // PAID-CODE-ONCE-M: this phone's own reads (the unread notice, the user, the saved join) come first and decide alone.
       // C13: a notice written by CreateAccount / Login survives a remount of
       // the auth stack; the route param is only the fast path.
       let noticeNow: SignupRoleNoticeKind | null = route?.params?.signupNotice ?? null;
       if (!noticeNow) {
-        const stored = await readSignupRoleNotice();
-        if (mounted && stored) setSignupNotice(stored);
-        noticeNow = stored;
+        noticeNow = await readSignupRoleNotice();
+        if (mounted && noticeNow) setSignupNotice(noticeNow);
       }
-
+      const u = await readUserCache().catch(() => null);
+      if (mounted) setCachedCoachId(typeof u?.coach_id === 'string' ? u.coach_id : null);
       // B4: never in retry mode. A failed attach to coach B must not be
       // silently skipped because the user is already linked to coach A; the
       // retry screen offers an explicit "Keep my current coach" instead.
-      try {
-        const u0 = await readUserCache();
-        if (mounted) setCachedCoachId(typeof u0?.coach_id === 'string' ? u0.coach_id : null);
-      } catch {
-        // ignore
+      const goesOn = !isAttachRetry && !!u && (!!u.coach_id || (await paidJoinWaitsFor(u.id)));
+      if (!mounted) return;
+      if (goesOn && noticeNow) {
+        // #306 r4 (Sol B2-R3 / C1): never past an unread signup notice; it is
+        // shown and acknowledged first.
+        clearTimeout(stillHere);
+        setAcknowledgeOnly(true);
+        return;
       }
-      // If the user already has a coach attached (e.g. they signed up with
-      // an invite code, or it was attached during Google sign-in), skip role
-      // selection entirely — the backend already knows their coach and the
-      // form would just re-collect a code we no longer need.
-      try {
-        const u = await readUserCache();
-      if (u) {
-          if (mounted && u?.coach_id && !isAttachRetry) {
-            // #306 r4 (Sol B2-R3 / C1): a user who already has a coach skips
-            // this step, but never past an unread signup notice; it is shown
-            // and acknowledged first.
-            if (noticeNow) {
-              setAcknowledgeOnly(true);
-              return;
-            }
-            await finishStep();
-            return;
-          }
+      if (goesOn) {
+        try {
+          await finishStep();
+          wheelEnds(); // The app opens and takes this page away.
+          return;
+        } catch (err) {
+          logRedacted('role step could not finish by itself', err);
         }
-      } catch {
-        // ignore
       }
+      await standForm();
     })();
     return () => {
       mounted = false;
+      clearTimeout(stillHere);
     };
   }, []);
 
@@ -230,7 +261,17 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
     await finishStep();
   };
 
-  const handleKeepCurrentCoach = finishStep;
+  const handleKeepCurrentCoach = async () => {
+    if (inFlightRef.current) return; // a second tap waits with the first
+    inFlightRef.current = true;
+    try {
+      await finishStep();
+    } catch (err) {
+      logRedacted('role step finish failed', err);
+    } finally {
+      inFlightRef.current = false;
+    }
+  };
 
   const handleContinue = async (opts: { skipCode?: boolean } = {}) => {
     if (inFlightRef.current) return;
@@ -362,6 +403,8 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
       </Screen>
     );
   }
+
+  if (!showForm) return <RoleStepWait />;
 
   const pairedCoach = invitePreview?.valid ? nameOrNull(invitePreview.coach_name) ?? nameOrNull(invitePreview.business_name) : null;
   return (

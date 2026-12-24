@@ -17,6 +17,7 @@ import { coachApi } from '../../services/api';
 import { mediumTap, successTap, warningTap } from '../../utils/haptics';
 import { buildInviteUniversalLink } from '../../utils/deepLink';
 import FinishGetPaid from '../../components/coach/setup/FinishGetPaid';
+import { JOIN_WITH_A_CODE } from '../../lib/coachSetup/connectCopy';
 import { useShareStop } from '../../lib/coachSetup/shareStop';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { errorMessage } from '../../types/common';
@@ -208,8 +209,9 @@ export default function InviteCodesScreen({ navigation }: { navigation: Navigati
       }
     >
         <Text style={styles.intro}>
-          Share an invite code with a new client. When they sign up using your code, they'll be
-          linked to you as their coach automatically.
+          {share === 'stop'
+            ? JOIN_WITH_A_CODE
+            : "Share an invite code with a new client. When they sign up using your code, they'll be linked to you as their coach automatically."}
         </Text>
 
         <TouchableOpacity
@@ -232,7 +234,7 @@ export default function InviteCodesScreen({ navigation }: { navigation: Navigati
           <Text style={styles.secondaryBtnText}>Bulk invite from a list</Text>
         </TouchableOpacity>
 
-        {share === 'stop' ? <FinishGetPaid navigation={navigation} style={styles.stop} /> : null}
+        {share === 'stop' ? <FinishGetPaid navigation={navigation} style={styles.stop} onCodes /> : null}
         {codes.length === 0 ? (
           <View style={styles.emptyState}>
             <Ionicons name="key-outline" size={48} color={colors.textMuted} />

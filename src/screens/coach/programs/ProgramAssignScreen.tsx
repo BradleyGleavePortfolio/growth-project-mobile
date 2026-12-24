@@ -670,6 +670,7 @@ function makeStyles(sc: SemanticTokens) {
     // The typed date in C_picker's field on forest (rows 204-295): forest fill, frame line, 12 pt corners.
     dateInput: {
       ...typography.body,
+      lineHeight: undefined, // an iPhone draws a box's text at the foot of a line height
       minHeight: layout.touchMin,
       paddingHorizontal: spacing.lg,
       borderRadius: radius.input,
@@ -714,7 +715,7 @@ function makeStyles(sc: SemanticTokens) {
       borderColor: sc.border,
       backgroundColor: sc.bgSurface,
     },
-    searchInput: { ...typography.body, flex: 1, minHeight: layout.touchMin, color: sc.textPrimary },
+    searchInput: { ...typography.body, lineHeight: undefined, flex: 1, minHeight: layout.touchMin, color: sc.textPrimary },
     // C_assign rows 883-1331: 56 pt hairline rows on the gutter, no box, the check at the right.
     client: {
       flexDirection: "row",

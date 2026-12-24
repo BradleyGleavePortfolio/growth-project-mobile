@@ -48,12 +48,12 @@ export interface CoachConsultAnswers {
   import_choice?: 'show_me' | 'later';
 }
 
-/** The chapter bar: five chapters, K4 and K5 share chapter 4. */
+/** The chapter bar: five chapters, K4 and K5 share chapter 4; four when K6, the only page of the fifth, is left out. */
 export interface CoachProgress {
   chapter: 1 | 2 | 3 | 4 | 5;
   position: number;
   count: number;
-  total: 5;
+  total: 4 | 5;
 }
 
 export interface OptionItem<T extends string> {

@@ -29,6 +29,7 @@ jest.mock('../../../api/aiBuilderApi', () => ({
 jest.mock('../../client/wearables/components/useReduceMotion', () => ({ __esModule: true, useReduceMotion: () => true }));
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
+  usePreventRemove: jest.fn(),
   useRoute: () => ({ name: 'CoachWorkoutBuilder', params: {} }),
   useNavigation: () => ({
     goBack: jest.fn(),

@@ -79,6 +79,7 @@ App.tsx mounts RootNavigator
    ├─► onAgeConfirmationRequired ─► 'age_check'        // a 403 AGE_CONFIRMATION_REQUIRED in the client app
    │
    ├─► authEvents.onAuthChange ─► bootstrapAuth        // re-runs on logout / login emit
+  │     // after a sign-in: the person is committed, the first page not known yet = StartupPending, never AuthNavigator
    │
    └─► useNetworkStatus ─► flushFoodLogQueue() on offline → online
 ```
@@ -115,7 +116,7 @@ See `docs/well-known/README.md` for hosting and verification commands.
 ## Security and tenancy
 
 - The auth gate is the only path to a signed-in navigator. There is no escape hatch from `AuthNavigator` to a tab.
-- `RoleSelectionScreen` is reachable from the email-signup verify step and from Apple/Google signup completion. It only ever selects the client role, so there is no client-side path to a coach role.
+- `RoleSelectionScreen` is reachable from the email-signup verify step and from Apple/Google signup completion. It only ever selects the client role, so there is no client-side path to a coach role. A client who has a coach, or whose own paid join waits for its payment, goes through it without seeing its form (PAID-CODE-ONCE-M).
   - C13 (backend #597): a user whose **server-returned** `user.role` is `'coach'` never reaches RoleSelection. CreateAccount clears `needs_role_selection` and emits `authEvents`; `bootstrapAuth` reads `role === 'coach'` from the user cache and mounts `CoachNavigator` (or the coach wizard). `intended_role` is a request the app sends only when the live signup policy has `role_choice: true` and no invite code is involved; it is never a grant.
   - With a code, `POST /auth/attach-invite-code` is the single redemption. It resolves permanent CoachProfile `GP-` codes and InviteCode rows. The screen then calls `selectRole('student', undefined)`; it never calls `selectRole(code)` (audit #303 A2).
   - In retry mode (`inviteAttachError`), a code is required. The screen offers "Keep my current coach" when the user already has one, or "Continue without a coach for now" when the policy is codeless. It never skips automatically (B4).
