@@ -1,0 +1,7 @@
+src/components/coach/setup/__tests__/connectCopyStates.test.ts
+src/lib/__tests__/packagePayment.replyCodes.test.ts
+src/components/purchase/__tests__/coachCannotSell.test.tsx
+src/navigation/__tests__/lsGetPaidOnce1199.test.tsx
+src/screens/coach/__tests__/lsProfileOneTruth1199.test.tsx
+src/screens/coach/__tests__/loProfileOneTruth1199.test.tsx
+src/__tests__/inviteStripeStop.table.test.tsx
