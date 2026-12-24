@@ -1,0 +1,4 @@
+src/screens/community/__tests__/newMessageNoSignal.btest.test.tsx
+src/screens/community/__tests__/newMessageNoSignalOld.btest.test.tsx
+src/screens/community/__tests__/eventNoSignal.btest.test.tsx
+src/screens/community/__tests__/eventNoSignalOld.btest.test.tsx
