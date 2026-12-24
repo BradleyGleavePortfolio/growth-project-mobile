@@ -149,7 +149,7 @@ describe('Train tab: one forest action and every route kept (TRAIN-TAB-FIN-130)'
     expect(mockNavigate).toHaveBeenLastCalledWith('WorkoutAssignmentDetail', { assignmentId: 'a1' });
     expect(view.getByText('1 completed')).toBeTruthy();
     await fireEvent.press(view.getByLabelText('Workout plans'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('MoreTab', { screen: 'ClientWorkoutViewer', initial: false });
+    expect(mockNavigate).toHaveBeenLastCalledWith('ClientWorkoutViewer');
     await fireEvent.press(view.getByLabelText('Quick workout'));
     expect(mockNavigate).toHaveBeenLastCalledWith(...QUICK);
   });
@@ -163,7 +163,7 @@ describe('Train tab: one forest action and every route kept (TRAIN-TAB-FIN-130)'
     await fireEvent.press(view.getByLabelText('View 2 coach-assigned workouts'));
     expect(mockNavigate).toHaveBeenLastCalledWith('ClientWorkoutViewer');
     await fireEvent.press(view.getByLabelText('Workout plans'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('MoreTab', { screen: 'ClientWorkoutViewer', initial: false });
+    expect(mockNavigate).toHaveBeenLastCalledWith('ClientWorkoutViewer');
   });
 
   it('nothing pending but some completed: Quick workout leads and the completed list stays reachable', async () => {

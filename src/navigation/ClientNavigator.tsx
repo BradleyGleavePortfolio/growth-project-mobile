@@ -565,7 +565,7 @@ function HomeStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
         <HomeStackNav.Screen name="Report" component={ReportScreen} />
         {featureFlags.shareSheetV2 ? null : <HomeStackNav.Screen name="ShareCard" component={ShareCardScreen} />}
         <HomeStackNav.Screen name="Fast" component={ProtectedFastingScreen} options={backOnlyHeader('', PLAN_BAND)} />
-        {featureFlags.romanChat && <HomeStackNav.Screen name="RomanChat">{romanChatPage}</HomeStackNav.Screen>}
+        {featureFlags.romanChat && (<HomeStackNav.Screen name="RomanChat">{romanChatPage}</HomeStackNav.Screen>)}
         <HomeStackNav.Screen name="RomanConversations" component={RomanConversationsScreen} />
         <HomeStackNav.Screen name="RomanConversation" component={RomanConversationScreen} />
       </HomeStackNav.Group>
@@ -667,7 +667,7 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
         <MoreStackNav.Screen name="Fast"         component={ProtectedFastingScreen} options={backOnlyHeader('', PLAN_BAND)} />
         {/* Roman P1 chat (client surface). Only registered when featureFlags.romanChat
             is explicitly true (default OFF), mirroring the Wave 11 gated-route pattern. */}
-        {featureFlags.romanChat && <MoreStackNav.Screen name="RomanChat">{romanChatPage}</MoreStackNav.Screen>}
+        {featureFlags.romanChat && (<MoreStackNav.Screen name="RomanChat">{romanChatPage}</MoreStackNav.Screen>)}
         {/* Roman chat history (backend #635): always registered, like the backend
             routes, so finding and deleting chats never depends on the chat flag. */}
         <MoreStackNav.Screen name="RomanConversations" component={RomanConversationsScreen} />

@@ -151,7 +151,7 @@ describe('Messages list, client with a coach', () => {
     await fireEvent.press(await u.findByLabelText(ROMAN_LABEL));
     expect(navigation.navigate).toHaveBeenLastCalledWith('RomanChat');
     await fireEvent.press(u.getByLabelText('Sam never sees this chat, with one safety exception.'));
-    expect(navigation.navigate).toHaveBeenLastCalledWith('MoreTab', { screen: 'RomanConversations', initial: false });
+    expect(navigation.navigate).toHaveBeenLastCalledWith('RomanConversations');
     expect(HapticService.selection).toHaveBeenCalledTimes(3);
     await fireEvent.press(u.getByLabelText('Back'));
     expect(navigation.goBack).toHaveBeenCalledTimes(1);

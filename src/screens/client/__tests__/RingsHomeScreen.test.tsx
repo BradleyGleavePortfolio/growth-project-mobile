@@ -215,7 +215,7 @@ it.each([
   ['Sleep, connections failed', 'failed', 'nothing', null, 'ok', 'Sleep, —', HEALTH],
   ['Protein', 'connected', 'nothing', null, 'ok', 'Protein, 73 g of 150, Carbs 100 g, Fat 38 g', ['Log']],
   ['Water', 'connected', 'nothing', null, 'ok', 'Water, 48 of 100 oz', ['Log']],
-  ['Weight', 'connected', 'nothing', null, 'ok', 'Weight, 168.4 lb, Down 1.2 lb in 30 days', ['MoreTab', { screen: 'Progress', initial: false }]],
+  ['Weight', 'connected', 'nothing', null, 'ok', 'Weight, 168.4 lb, Down 1.2 lb in 30 days', ['Progress']],
   ['Habits', 'connected', 'nothing', null, 'ok', 'Habits, 2 of 3, Water and Steps done. Stretch open.', ['Habits']],
   ['Steps, connected, steps today', 'connected', 'steps today', null, 'ok', 'Steps, 6,412, Of 5,000, Apple Health', FITNESS],
   ['Steps, connected, no steps in Health (sleep only)', 'connected', 'last night', null, 'ok', 'Steps, —', FITNESS],
