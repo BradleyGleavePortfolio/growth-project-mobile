@@ -1,7 +1,7 @@
 /**
- * The phone behind React Native's own Modal (packageSendSure.test.tsx holds it against react-native's source). An iPhone has one window
- * at a time: one asked for while another is there, or still leaves, is refused, and nobody asks again. The one that goes
- * says so after `slide` ms (null: when the test calls `word`). Android has a window for each and says nothing.
+ * The phone behind React Native's own Modal (packageSendSure.test.tsx holds it against react-native's source). An iPhone
+ * has one window at a time: one asked for while another is there, or still leaves, is refused, and nobody asks again.
+ * The one that goes says so after `slide` ms (null: when the test calls `word`). Android has one for each, and no word.
  */
 import React from 'react';
 import { Platform } from 'react-native';
