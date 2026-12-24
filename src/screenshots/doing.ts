@@ -6,7 +6,7 @@ import type { InternalAxiosRequestConfig } from 'axios';
 import type { RawFoodItem } from '../utils/log/mapFoodItem';
 import type { DailyLogEntry } from '../utils/log/dailyEntry';
 import type { ThreadMessage } from '../api/messagingV2Api';
-import type { BookableCoach, CoachingSession, SessionType } from '../api/schedulingApi';
+import type { BookableCoach, CoachCalendar, CoachingSession, SessionType } from '../api/schedulingApi';
 import type { ClientWorkoutAssignmentWithPlan } from '../api/workoutBuilderApi';
 import { env } from '../config/env';
 import { addDays, getTodayString } from '../utils/date';
@@ -89,6 +89,15 @@ const call = (id: string, ahead: number, status: CoachingSession['status']): Coa
     coach_name: 'Sam Carter', client_name: DEMO_USER.name };
 };
 export const callsOf = (config: InternalAxiosRequestConfig) => (config.params?.scope === 'past' ? [call('call-1', -5, 'completed')] : [call('call-2', 2, 'scheduled')]);
+/** The coach's own week: the same two calls, one with somebody else today, and hours from nine to five on its first five days. */
+export const coachWeek = ({ params: { from, to } }: InternalAxiosRequestConfig) => {
+  const at = (day: number, hour: number) => { const d = new Date(from); d.setDate(d.getDate() + day); d.setHours(hour); return d.toISOString(); };
+  const free = (day: number, a: number, b: number) => ({ kind: 'open', start_at: at(day, a), end_at: at(day, b), note: null });
+  return { from, to, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, generated_at: now(), min_notice_minutes: 60, booking_window_days: 60, full_days: [],
+    sessions: [call('call-1', -5, 'completed'), { ...call('call-3', 0, 'completed'), client_id: 'demo-client-2', client_name: 'Demo client 2' }, call('call-2', 2, 'scheduled')]
+      .filter((s) => s.start_at >= from && s.start_at < to),
+    stretches: [0, 1, 2, 3, 4].flatMap((day) => [free(day, 9, 10), free(day, 11, 17)]) } satisfies CoachCalendar;
+};
 export function completeWorkout(config: InternalAxiosRequestConfig, id: string) {
   const day = week.find((w) => w.id === id);
   return day && { ...Object.assign(day, { post_rpe: bodyOf(config).post_rpe ?? null, completed_at: now() }) };
