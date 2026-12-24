@@ -247,7 +247,7 @@ describe('the words', () => {
     await signIn(COACHLESS);
     const v = await draw(<ClientPathCopilotScreen />);
     const [call, choice] = within(v.getByTestId('copilot-coach-lock-crisis')).getAllByRole('link');
-    for (const link of [call, call, choice, choice]) await press(link);
+    for (const link of [choice, choice, call, call]) await press(link);
     expect(opened()).toEqual(['tel:911']);
     expect(alert).toHaveBeenCalledTimes(1);
     ahead += 1500;
