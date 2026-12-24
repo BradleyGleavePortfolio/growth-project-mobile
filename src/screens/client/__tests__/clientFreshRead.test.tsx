@@ -544,11 +544,12 @@ describe.each([
     expect(view.getByText(/^3 exercises| 3 exercises/)).toBeTruthy();
     expect(view.getByText('Push Up + Plank')).toBeTruthy(); // one block, as it began
     expect(view.getByText('Superset · 3 rounds')).toBeTruthy();
-    expect(view.getAllByText('Pause at the bottom.')).toHaveLength(1);
+    // CLIENT-SEES-CHANGE-M: Train has no note card while the newest exercises are others; the page's rows keep their notes.
+    expect(view.queryAllByText('Pause at the bottom.')).toHaveLength(door === 'Train' ? 0 : 1);
     expect(view.getAllByTestId(rows)).toHaveLength(door === 'Train' ? 2 : 3);
     if (door === 'the page') {
-      expect(view.getByText('4 sets × 5 reps · 185 lb · 90s rest')).toBeTruthy();
-      expect(view.getByText('3 sets × 45 sec · 90s rest')).toBeTruthy();
+      expect(view.getByText('4 sets × 5 reps · 185 lb · rest 1:30')).toBeTruthy();
+      expect(view.getByText('3 sets × 45 sec · rest 1:30')).toBeTruthy();
     } else expect(view.getByText('4 × 5 · 185 lb')).toBeTruthy();
     expect(view.queryAllByTestId(marks).map((e) => e.props.testID)).toEqual([]);
     expect(view.queryByText(/adjusted today|Changed by|Updated by your coach|Easy week/)).toBeNull();
@@ -591,7 +592,7 @@ describe.each([
   });
 });
 
-it('d: under way, the page reads the names and the rest it began with: a rest the coach left empty is not "60s rest"', async () => {
+it('d: under way, the page reads the names and the rest it began with: a rest the coach left empty is not written', async () => {
   server.rows = [day('wed', WED, 'Full body A', [row(1, SQUAT, { rest_seconds: null })])];
   const page = () => <WorkoutAssignmentDetailScreen />;
   const json = await startFrom(page, 'assignment-start', true);
@@ -603,7 +604,7 @@ it('d: under way, the page reads the names and the rest it began with: a rest th
   expect(view.getByText('Resume workout')).toBeTruthy();
   expect(view.getByText('High-bar squat')).toBeTruthy();
   expect(view.getByText('4 sets × 5 reps · 185 lb')).toBeTruthy();
-  expect(view.queryByText(/s rest/)).toBeNull();
+  expect(view.queryByText(/\brest\b/)).toBeNull();
 });
 
 it('d: a saved list that cannot be read: the page draws the newest and still resumes', async () => {
