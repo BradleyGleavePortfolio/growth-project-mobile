@@ -31,6 +31,10 @@ const view = (over: Partial<ConnectView>): ConnectView => ({
   ...over,
 });
 
+// The sample days are still to come on this day, whenever the suite runs.
+beforeEach(() => { jest.useFakeTimers({ now: new Date("2026-12-24T12:00:00Z") }); });
+afterAll(() => { jest.useRealTimers(); });
+
 /** Money's row "Stripe needs a few details". */
 const row = (currentDeadline: string | null, payoutsPaused = false) =>
   attentionCopy({
@@ -89,7 +93,7 @@ describe("connectCopy is truthful for every Stripe switch combination", () => {
 
   // SMALL-TRUTHS-M (LS C1 of growth-project-mobile#1220): payouts are most often paused because that day is over.
   it("a day to send by that is over is not said; today still is", () => {
-    jest.useFakeTimers({ now: new Date(2027, 0, 15, 14) });
+    jest.setSystemTime(new Date(2027, 0, 15, 14));
     for (const [day, by] of [[14, null], [15, "January 15, 2027"], [16, "January 16, 2027"]] as const) {
       const deadline = new Date(2027, 0, day, 9).toISOString();
       expect(connectCopy(view({ chargesEnabled: true, deadline })).body).toBe(PAUSED.payouts.listed(by));
@@ -98,7 +102,6 @@ describe("connectCopy is truthful for every Stripe switch combination", () => {
       expect(connectCopy(view({ state: "active", chargesEnabled: true, payoutsEnabled: true, deadline })).body).toMatch(by ? /to Stripe by January/ : /these to Stripe so/);
       expect(row(deadline).join(" ").includes("keep payouts running")).toBe(by !== null);
     }
-    jest.useRealTimers();
   });
 
   // The server also says "restricted" for a reason alone (deriveConnectState), for example while Stripe reviews an account.
