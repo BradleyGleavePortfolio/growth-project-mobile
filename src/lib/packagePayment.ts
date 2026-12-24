@@ -893,13 +893,19 @@ export function describeBackendFailure(
       reportPackagePaymentFailure(step, n, { status, code });
       return n;
     }
+    // COACH-WORDS-M: plain refusals, but who has not joined yet has no chat with the coach: support is the way out.
     case "COACH_NOT_CONNECTED":
-      return notice(
+      return supportNotice(
         "coach_not_connected",
+        ref,
         PACKAGE_PAYMENT_COPY.coachNotConnected,
       );
     case "COACH_NOT_PAYOUT_READY":
-      return notice("coach_not_ready", PACKAGE_PAYMENT_COPY.coachNotReady);
+      return supportNotice(
+        "coach_not_ready",
+        ref,
+        PACKAGE_PAYMENT_COPY.coachNotReady,
+      );
     case "CONTRACT_SIGNATURE_REQUIRED":
       return notice("contract_required", PACKAGE_PAYMENT_COPY.contractRequired);
     case "PAYMENT_IN_PROGRESS":

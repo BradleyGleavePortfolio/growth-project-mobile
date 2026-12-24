@@ -618,7 +618,7 @@ export default function MoneyScreen({
               <Text style={styles.body}>
                 {stripeActive
                   ? "No sales yet. Share your invite link so a client can buy your package."
-                  : "No sales yet. Connect Stripe so clients can pay you, or start with a free package."}
+                  : "No sales yet. Connect Stripe so clients can pay you."}
               </Text>
               <TouchableOpacity
                 onPress={() =>
