@@ -1,0 +1,4 @@
+src/screens/community/__tests__/communityAnswersInSight.test.tsx
+src/screens/community/__tests__/communityPagesStyleC.test.tsx
+src/screens/community/__tests__/COMMUNITYCM.unsent.test.tsx
+src/screens/community/__tests__/sentReplyInView.test.tsx
