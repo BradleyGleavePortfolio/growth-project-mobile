@@ -1,0 +1,3 @@
+--forceExit
+src/screens/coach/client-plan/__tests__/zzMutants.test.js
+src/screens/coach/client-plan/__tests__/zzSameBefore.test.tsx
