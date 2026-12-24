@@ -41,7 +41,7 @@ export function CheckInSent({ sent, style }: { sent: CheckInDraftFields; style: 
       {/* The same part open and closed, so a screen reader stays on it; open it is text and takes no tap. */}
       <TouchableOpacity
         style={s.words} activeOpacity={open ? 1 : undefined} onPress={open ? undefined : () => setOpen(true)}
-        accessibilityRole={open ? undefined : 'button'} accessibilityLabel={all} accessibilityState={open ? undefined : { expanded: false }}
+        accessibilityRole={open ? undefined : 'button'} accessibilityLabel={all} accessibilityState={{ expanded: open }}
       >
         {words}
       </TouchableOpacity>

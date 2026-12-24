@@ -48,6 +48,7 @@ React hooks shared across screens. Two flavours: thin `useQuery` / `useMutation`
 | `useDeviceHealthOnOpen.ts` | The rings Home's read of Apple Health or Health Connect on this phone into the server: once Home's connections are known, then on each return to the foreground, whichever tab is open (the Health screen reads on its own open). Quiet, one read at a time; new samples refetch the wearable reads, except after a sign-out or account switch; a failure logs one fixed line. |
 | `usePressFeedback.ts` | Animated press feedback (scale + opacity) for taps that don't otherwise haptic. |
 | `useFirstWinCelebration.ts` | One-shot orchestrator for the first-win modal — locks behind AsyncStorage so it only ever shows once. |
+| `useToday.ts` | The start of today. The page or sheet that asks is drawn again when the day turns and when the app comes back, so what is left open over midnight has the new day. Used by the client's daily check-in (`HabitsScreen.tsx`) and by the coach's sheets that pick a day (`payments/contents`). |
 
 ## Data flow
 

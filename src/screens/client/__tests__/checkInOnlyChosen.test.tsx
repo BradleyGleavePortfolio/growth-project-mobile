@@ -626,8 +626,8 @@ describe('the day changes while the page is open', () => {
     await saved(view);
     expect(posted).toEqual([{ date: THU, notes: 'Cannot sleep' }]);
     mockDay = '2026-10-16';
-    await act(async () => { [...front].forEach((say) => say('active')); await new Promise((r) => setTimeout(r, 20)); });
-    expect(view.getByText("Today's check-in did not load. Check your connection, then try again.")).toBeTruthy();
+    await act(async () => { [...front].forEach((say) => say('active')); });
+    expect(await view.findByText("Today's check-in did not load. Check your connection, then try again.")).toBeTruthy();
     expect(view.queryByTestId('checkin-save')).toBeNull();
   });
 
@@ -675,7 +675,8 @@ describe('the day changes while the page is open', () => {
       expect(front).toHaveLength(1);
       await view.unmount();
       expect(front).toEqual([]);
-      expect(jest.getTimerCount()).toBe(0);
+      await pass(5_000); // what was still under way in that moment
+      expect(jest.getTimerCount()).toBe(0); // and nothing waits for the next midnight
     });
   });
 });
