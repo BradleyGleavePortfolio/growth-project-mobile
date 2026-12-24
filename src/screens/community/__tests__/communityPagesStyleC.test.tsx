@@ -6,7 +6,7 @@
  * storage, the signed-in person, the phone's motion setting. Fictional people.
  */
 import React from 'react';
-import { AccessibilityInfo, Alert, FlatList, Keyboard, StyleSheet, Text, type AlertButton } from 'react-native';
+import { AccessibilityInfo, Alert, FlatList, Keyboard, Platform, StyleSheet, Text, type AlertButton } from 'react-native';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CommonActions, createNavigationContainerRef, NavigationContainer, type ParamListBase } from '@react-navigation/native';
@@ -56,6 +56,7 @@ import CommunityEventDetailScreen from '../CommunityEventDetailScreen';
 import CommunityLessonDetailScreen from '../CommunityLessonDetailScreen';
 import CommunityThreadScreen from '../CommunityThreadScreen';
 import { StatusBarBand } from '../../../components/StatusBarBand';
+import { settleAndClearQueryCache } from '../../../services/queryClient';
 import { forestPop as fp, lightTokens } from '../../../theme/tokens';
 
 jest.setTimeout(60_000); // the first page of a run loads every module
@@ -596,6 +597,96 @@ describe('COMMUNITY-C-3-M: one event', () => {
     await fireEvent.press(view.getByTestId(retry));
     await settle();
     expect(view.queryByTestId(retry)?.props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  // Fix round 2: what the server took away stays away without a signal, and is back with its first good answer.
+  const RETRY = 'community-event-detail-retry';
+  const [THERE, SHUT] = [[true, false], [false, true]];
+  const shown = (view: View) => [view.queryByText('Sunday walk along the river'), view.queryByText(DID_NOT_LOAD)].map(Boolean);
+  const again = async () => { await act(async () => { await client.refetchQueries({ queryKey: ['communityEvents'] }); }); await settle(); };
+  const goBack = async () => { await act(async () => { nav.goBack(); }); await settle(); };
+  const tryAgain = async (view: View) => { await fireEvent.press(view.getByTestId(RETRY)); await settle(); };
+
+  it.each([401, 403, 404, 410])('E10 refused (%i), then no signal: neither Try again nor opening it anew brings the event back; the first good answer does', async (status) => {
+    const view = await open();
+    expect(shown(view)).toEqual(THERE);
+    reads[ONE] = () => { throw failed(status); };
+    await again();
+    const seen = [shown(view)];
+    reads[ONE] = () => { throw noSignal(); };
+    await tryAgain(view);
+    seen.push(shown(view));
+    await goBack();
+    await go('CommunityEventDetail', { eventId: uuid(62) });
+    seen.push(shown(view));
+    expect(seen).toEqual([SHUT, SHUT, SHUT]);
+    reads[ONE] = () => event();
+    await tryAgain(view);
+    expect(shown(view)).toEqual(THERE);
+  });
+
+  it('E11 one read with the tries of the app: refused twice, then no signal: the event goes, and the page says so from the first refusal on', async () => {
+    const view = await open();
+    client.setDefaultOptions({ queries: { retry: 2, retryDelay: 1, staleTime: 30_000 } });
+    const refusals = [failed(404), failed(404)];
+    let last: () => void = () => undefined;
+    reads[ONE] = () => { const no = refusals.pop(); if (no) throw no; return new Promise((_ok, fail) => { last = () => fail(noSignal()); }); };
+    await goBack();
+    await act(async () => { await client.invalidateQueries({ queryKey: ['communityEvents'] }); });
+    await go('CommunityEventDetail', { eventId: uuid(62) });
+    expect([refusals.length, shown(view), view.getByTestId(RETRY).props.accessibilityState]).toEqual([0, SHUT, expect.objectContaining({ disabled: true })]);
+    await act(async () => { last(); });
+    await settle();
+    expect([shown(view), view.getByTestId(RETRY).props.accessibilityState]).toEqual([SHUT, expect.objectContaining({ disabled: false })]);
+  });
+
+  it('E12 Going is tapped while a read is out; the read is refused, then the answer, then there is no signal: the old event is not put back', async () => {
+    const view = await open();
+    const refuse: Record<string, () => void> = {};
+    const out = (what: string) => () => new Promise((_ok, fail) => { refuse[what] = () => fail(failed(404)); });
+    reads[ONE] = out('read');
+    mockPost.mockImplementation(out('answer'));
+    await act(async () => { void client.refetchQueries({ queryKey: ['communityEvents'] }); });
+    await fireEvent.press(view.getByTestId('community-event-rsvp-going'));
+    await settle();
+    await act(async () => { refuse.read(); });
+    await settle();
+    expect(shown(view)).toEqual(SHUT);
+    reads[ONE] = () => { throw noSignal(); };
+    await act(async () => { refuse.answer(); });
+    await settle();
+    expect(shown(view)).toEqual(SHUT);
+  });
+
+  it('E13 refused, and the person signs in anew: the event is there with the first good answer', async () => {
+    const view = await open();
+    reads[ONE] = () => { throw failed(401); };
+    await again();
+    await goBack();
+    await act(async () => { await settleAndClearQueryCache(client); });
+    reads[ONE] = () => event();
+    await go('CommunityEventDetail', { eventId: uuid(62) });
+    expect(shown(view)).toEqual(THERE);
+  });
+
+  it('E14 a first read without a signal: "did not load", never "This event is gone"', async () => {
+    reads[ONE] = () => { throw noSignal(); };
+    const view = await mount();
+    await go('CommunityEventDetail', { eventId: uuid(62) });
+    expect([...shown(view), !!view.queryByText('This event is gone')]).toEqual([...SHUT, false]);
+  });
+
+  it('E15 Android is told a refused answer once: by the live line, not by the app as well', async () => {
+    const real = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'android' });
+    try {
+      const told = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear().mockImplementation(() => undefined);
+      const view = await open();
+      mockPost.mockImplementation(async () => { throw noSignal(); });
+      await fireEvent.press(await view.findByTestId('community-event-rsvp-going'));
+      expect(parentOf(await view.findByTestId(SENTENCE), (n) => n.props.accessibilityLiveRegion === 'polite')).toBeTruthy();
+      expect(told).not.toHaveBeenCalled();
+    } finally { Object.defineProperty(Platform, 'OS', { configurable: true, get: () => real }); }
   });
 });
 
