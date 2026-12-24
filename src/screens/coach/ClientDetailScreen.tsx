@@ -111,7 +111,7 @@ function ClientFile({ navigation, route }: Props) {
   const thisWeek = useThisWeek(clientId, styleC, activeTab === 'week');
   const week = thisWeek.read.kind === 'ok' ? thisWeek.read.week : null;
   const summaryOpen = styleC && activeTab === 'summary';
-  const follows = useClientFollows(clientId, summaryOpen, navigation);
+  const follows = useClientFollows(clientId, styleC, navigation);
   // AIB-6: Workouts tab "Build a program with AI" opens the Coach AI program generator (Summary tab) once.
   const [aiProgramRequest, setAiProgramRequest] = useState(false);
   const clearAiProgramRequest = useCallback(() => setAiProgramRequest(false), []);

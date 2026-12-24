@@ -31,7 +31,7 @@ const NOT_LOADED = 'Past sessions could not load. Check your connection and try 
 
 /** Keyed by client, as the file is: a late answer, or words not saved yet, of one client never reach another one's page. */
 export default function ClientPastSessionsScreen(props: Props) {
-  return <PastSessionsOf key={props.route.params.clientId} {...props} />;
+  return <PastSessionsOf {...props} />;
 }
 
 type Read = { kind: 'loading' } | { kind: 'error' } | ({ kind: 'ok' } & PastSessions);
@@ -49,7 +49,6 @@ function usePastSessions(clientId: string) {
     const mine = ++seq.current;
     const has = shown.current.length;
     // The page stays mounted under the tabs, so "none yet" is not said while it reads again; sessions stay in sight.
-    if (has === 0) setRead({ kind: 'loading' });
     try {
       const next = (await coachApi.getClientPastSessions(clientId, { limit: Math.min(Math.max(has, PAGE), MOST) })).data as PastSessions;
       if (mine !== seq.current) return;
@@ -119,7 +118,7 @@ function PastSessionsOf({ navigation, route }: Props) {
         onBack={() => navigation.goBack()}
         title={(
           <View style={s.title}>
-            <Text ph-no-capture accessibilityLabel={name} style={[typography.eyebrow, { color: sc.textOnMastheadMuted }]}>{name}</Text>
+            <Text accessibilityLabel={name} style={[typography.eyebrow, { color: sc.textOnMastheadMuted }]}>{name}</Text>
             <Text accessibilityRole="header" style={[mealStyles.title, { color: sc.textOnAccent }]}>Past sessions</Text>
           </View>
         )}
@@ -136,7 +135,7 @@ function PastSessionsOf({ navigation, route }: Props) {
           <SessionRow
             key={session.id} session={session} italic={italic} last={i === read.sessions.length - 1}
             answer={answer?.id === session.id ? answer.text : null}
-            onRecap={session.status === 'completed' && session.with === 'you' ? () => { setAnswer(null); setWriting(session); } : undefined}
+            onRecap={session.status === 'completed' ? () => { setAnswer(null); setWriting(session); } : undefined}
           />
         )) : null}
         {read.kind === 'ok' && read.more ? <Earlier state={more} onPress={() => void earlier()} onAnswer={() => page.current?.scrollToEnd({ animated: !reduced })} /> : null}
@@ -195,7 +194,7 @@ function Earlier({ state, onPress, onAnswer }: { state: 'reading' | 'failed' | n
   useEffect(() => { if (state === 'failed') void HapticService.error(); }, [state]);
   return (
     <View style={s.earlier}>
-      {state === 'failed' ? <Text accessibilityRole="alert" onLayout={onAnswer} style={[typography.body, s.grey]} testID="past-more-failed">{NOT_LOADED}</Text> : null}
+      {state === null ? <Text accessibilityRole="alert" onLayout={onAnswer} style={[typography.body, s.grey]} testID="past-more-failed">{NOT_LOADED}</Text> : null}
       <Pressable
         onPress={() => { void HapticService.selection(); onPress(); }} disabled={reading}
         accessibilityRole="button" accessibilityLabel="Show earlier sessions" accessibilityState={{ disabled: reading, busy: reading }}

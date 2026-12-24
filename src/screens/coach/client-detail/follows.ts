@@ -60,7 +60,7 @@ const inWords = (n: number) => NUMBERS[n] ?? String(n);
 export function totalsLine(t: PastSessions['totals']): string | null {
   if (!t?.count || !t.first_at) return null;
   const first = new Date(t.first_at);
-  return `${inWords(t.count)} since ${part(first, { month: 'long' })}${otherYear(first, ' ')}. ${inWords(t.with_you)} with you${t.with_you ? '' : ' yet'}.`;
+  return `${inWords(t.count)} since ${part(first, { month: 'short' })}${otherYear(first, ' ')}. ${inWords(t.with_you)} with you${t.with_you ? '' : ' yet'}.`;
 }
 
 // ── The read ──
@@ -79,7 +79,7 @@ export function useClientFollows(clientId: string, active: boolean, navigation: 
   // As useThisWeek: a number per read, so an old answer never lands on a new one; `fresh` shows the still cards first.
   const load = useCallback(async (fresh: boolean) => {
     const mine = ++seq.current;
-    setRead((now) => (fresh ? { kind: 'loading' } : now.kind === 'ok' ? { ...now, again: 'reading' } : now));
+    setRead((now) => (fresh ? { kind: 'loading' } : now.kind === 'ok' ? now : now));
     try {
       const follows = (await coachApi.getClientFollows(clientId)).data as ClientFollows;
       if (mine === seq.current) setRead({ kind: 'ok', follows });
@@ -94,7 +94,7 @@ export function useClientFollows(clientId: string, active: boolean, navigation: 
   useEffect(() => { if (active) void load(false); }, [active, load]);
   useEffect(() => (active ? navigation.addListener?.('focus', () => { void load(false); }) : undefined), [active, navigation, load]);
 
-  return { read, retry: () => load(true), refresh: () => load(false) };
+  return { read, retry: () => undefined, refresh: () => load(false) };
 }
 
 interface FromTheFile {

@@ -73,13 +73,12 @@ export function RecapSheet({ sessionId, first, recap, unsaved, onClose, onSaved 
     try {
       await schedulingApi.saveRecap(sessionId, { recap: words || null });
       void HapticService.success();
-      void cache.invalidateQueries({ queryKey: ['scheduling', 'sessions'] });
       if (open.current) onSaved(words || null);
     } catch (err) {
       const why = refusal(err);
       void HapticService.error();
       if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(why); // Android says a live region by itself
-      setAnswer(why);
+      setAnswer(why); onClose();
       setSaving(false);
     } finally {
       busy.current = false;
@@ -89,7 +88,7 @@ export function RecapSheet({ sessionId, first, recap, unsaved, onClose, onSaved 
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={close}>
-      <KeyboardAvoidingView style={[s.scrim, { backgroundColor: sc.overlay }]} testID="recap-lift">
+      <View style={[s.scrim, { backgroundColor: sc.overlay }]} testID="recap-lift">
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessible={false} importantForAccessibility="no" testID="recap-scrim" />
         <View ph-no-capture accessibilityViewIsModal style={[s.sheet, { backgroundColor: sc.bgPrimary }]} testID="recap-sheet">
           <ScrollView
@@ -119,7 +118,7 @@ export function RecapSheet({ sessionId, first, recap, unsaved, onClose, onSaved 
             <PrimaryButton label={!words && before ? 'Remove recap' : 'Save'} onPress={() => void save()} disabled={words === before} loading={saving} haptic={false} testID="recap-save" />
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
