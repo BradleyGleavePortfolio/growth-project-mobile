@@ -42,6 +42,8 @@ export interface CurrentUser {
     equipment_access?: string[] | null;
     goal_type?: string | null;
     dietary_restrictions?: string[] | null;
+    /** On this phone alone: food answers the server may hold since a save from Edit profile that nobody has answered. */
+    food_unsure?: string[];
     /** Backend field name (UserProfile.onboardingCompleted). Read it with profileOnboardingCompleted(). */
     onboardingCompleted?: boolean | null;
     /** Older payloads and fixtures only; the server sends onboardingCompleted. */
