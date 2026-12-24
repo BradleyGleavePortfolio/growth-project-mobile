@@ -157,7 +157,7 @@ export default function YourPlansPanel({
    * FW-MONEY-128 U-7: the purchase ids shown as plan cards (null until the
    * first read answers), so the screen shows each plan in one place.
    */
-  onShownPlans?: (purchaseIds: string[] | null) => void;
+  onShownPlans?: (purchaseIds: string[] | null, titled: boolean) => void;
   /** U-7: an extra action at the end of a plan's card (What's included). */
   renderPlanExtra?: (plan: ClientPlan) => React.ReactNode;
 }) {
@@ -356,8 +356,8 @@ export default function YourPlansPanel({
   const shownIds =
     list.kind === "loading" ? null : visible.map((p) => p.purchaseId).join(" ");
   useEffect(() => {
-    onShownPlans?.(shownIds === null ? null : shownIds.split(" ").filter(Boolean));
-  }, [onShownPlans, shownIds]);
+    onShownPlans?.(shownIds === null ? null : shownIds.split(" ").filter(Boolean), !!shownIds || stale);
+  }, [onShownPlans, shownIds, stale]);
   if (visible.length === 0) {
     if (list.kind !== "unavailable" && list.kind !== "failed") return null;
     return (
@@ -492,7 +492,7 @@ export default function YourPlansPanel({
   );
 }
 
-const makeStyles = (c: SemanticTokens, tokens: Tokens) =>
+export const makeStyles = (c: SemanticTokens, tokens: Tokens) =>
   StyleSheet.create({
     wrap: { marginBottom: 16, gap: 8 },
     title: {
