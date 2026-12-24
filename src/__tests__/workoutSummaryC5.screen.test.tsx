@@ -10,6 +10,11 @@ import { Alert } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+// Only the clock is held, every timer runs: a workout's body carries the whole minutes since START, and S2 compares the
+// bodies of two openings. On the running clock a minute that turned in between failed it (60679 and 60680).
+jest.useFakeTimers({ now: Date.now(), doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame',
+  'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval',
+  'clearInterval', 'setTimeout', 'clearTimeout'] });
 const mockFlags = { romanChat: false, shareSheetV2: false, clientTrainV2: true };
 jest.mock('../config/featureFlags', () => ({ get featureFlags() { return mockFlags; } }));
 const mockUser = { id: 'client-c5', role: 'student', coach_id: 'coach-sam' };
