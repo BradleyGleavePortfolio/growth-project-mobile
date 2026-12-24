@@ -143,6 +143,16 @@ describe('the sixth rule in Booking options', () => {
     expect(line(view, 'booking-options-saved')).toMatch(/^Booking options saved\./);
   });
 
+  it('a number saved there stands in the row and in the note, both pages of one app', async () => {
+    api.updateMyBookingOptions.mockImplementation(async (input) => { answer(input); return { ...OPTIONS, ...input }; });
+    const view = await draw(<><CoachBookingOptionsScreen /><CoachHoursScreen /></>);
+    await fireEvent.changeText(view.getByTestId(CANCEL), '0');
+    expect(note(view)).toMatch(/up to 24 hours before it starts/); // nothing of what is only typed
+    await save(view);
+    expect(view.getByLabelText('Clients can move or cancel: Until the start. Edit')).toBeTruthy();
+    expect(note(view)).toMatch(/You can move or cancel until it starts\./);
+  });
+
   it.each(['169', '', '1.5'])('"%s" is not sent, and the rule says why', async (typed) => {
     const view = await draw(<CoachBookingOptionsScreen />);
     await fireEvent.changeText(view.getByTestId(CANCEL), typed);
