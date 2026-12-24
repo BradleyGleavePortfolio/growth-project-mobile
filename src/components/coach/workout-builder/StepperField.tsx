@@ -14,7 +14,7 @@ import type { Words } from '../../../utils/workout/changeLine';
  * and is `min` then: the server refuses a whole save for one number under 1.
  *
  * PLAN-DAY-EXERCISE-M: moved here from the workout builder as it was. `max`, `show`, `weight` and `closer` are for the
- * page of one exercise of a client's day; the builder passes none of them.
+ * page of one exercise of a client's day. BUILDER-ROWS-M: `big` is for that page in the builder, as C_row draws its numbers.
  */
 export default function StepperField(props: {
   label: string;
@@ -37,8 +37,10 @@ export default function StepperField(props: {
   weight?: string;
   /** The lines stand 52 points apart, not 60, so that a whole page fits one screen. The buttons stay 44, 8 between them. */
   closer?: boolean;
+  /** The number in 22 points, every one in the wide box. */
+  big?: boolean;
 }) {
-  const { label, spoken, value, onChange, sc, step, min = 0, editable = true, held = false, divider, inputRef, max = 9999, show, weight, closer } = props;
+  const { label, spoken, value, onChange, sc, step, min = 0, editable = true, held = false, divider, inputRef, max = 9999, show, weight, closer, big } = props;
   // Only for the number it was typed over: an undo or a newer plan shows its own.
   const [typed, setTyped] = useState<{ text: string; over: number } | null>(null);
   const draft = typed?.over === value ? typed.text : undefined;
@@ -62,6 +64,8 @@ export default function StepperField(props: {
     </HapticPressable>
   );
   const words = show?.(value);
+  const number = [typography.h4, stepperStyles.value, (big || words || weight) && stepperStyles.wide, big && stepperStyles.big];
+  const largest = big ? LARGEST_TEXT * (17 / 22) : LARGEST_TEXT;
   const text = draft ?? (weight && !value ? '' : String(value));
   // The text stays as typed ("187.") while the field is in use; its number is handed on with every letter.
   const typeWeight = (t: string) => {
@@ -76,8 +80,8 @@ export default function StepperField(props: {
       <View style={stepperStyles.group}>
         {button(-1, canDown)}
         {words ? (
-          <Text accessibilityLabel={`${label}, ${words.spoken}`} accessibilityLiveRegion="polite" maxFontSizeMultiplier={LARGEST_TEXT}
-            style={[typography.h4, stepperStyles.value, stepperStyles.wide, { minHeight: 0, color: sc.textPrimary }]}>{words.shown}</Text>
+          <Text accessibilityLabel={`${label}, ${words.spoken}`} accessibilityLiveRegion="polite" maxFontSizeMultiplier={largest}
+            style={[number, { minHeight: 0, color: sc.textPrimary }]}>{words.shown}</Text>
         ) : (
         <TextInput
           ref={inputRef}
@@ -97,9 +101,9 @@ export default function StepperField(props: {
             if (!weight) onChange(min);
           }}
           keyboardType={weight ? 'decimal-pad' : 'number-pad'}
-          style={[typography.h4, stepperStyles.value, weight && stepperStyles.wide, { color: sc.textPrimary }]}
+          style={[number, { color: sc.textPrimary }]}
           maxLength={weight ? 6 : 4}
-          maxFontSizeMultiplier={LARGEST_TEXT}
+          maxFontSizeMultiplier={largest}
           {...(weight ? { placeholder: 'none', placeholderTextColor: sc.textPrimary, selectTextOnFocus: true } : null)}
         />
         )}
@@ -124,4 +128,5 @@ const stepperStyles = StyleSheet.create({
   value: { width: 60, minHeight: 44, textAlign: 'center', fontFamily: 'Inter_600SemiBold', fontVariant: ['tabular-nums'], paddingVertical: 0 },
   // "187.5" and "2:00" need more room than four digits: they take the gaps beside them, so the buttons of all lines stay in line.
   wide: { width: 60 + 2 * spacing.sm, marginHorizontal: -spacing.sm, paddingHorizontal: 0 },
+  big: { fontSize: 22, lineHeight: 28 },
 });
