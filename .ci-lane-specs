@@ -1,0 +1,7 @@
+src/components/community/__tests__/lsAttack.test.tsx
+src/components/community/__tests__/lsBreak.or.test.tsx
+src/components/community/__tests__/lsBreak.turned.test.tsx
+src/components/community/__tests__/lsBreak.otherswitch.test.tsx
+src/components/community/__tests__/lsBreak.soonback.test.tsx
+src/components/community/__tests__/lsBreak.countlost.test.tsx
+src/components/community/__tests__/lsBreak.moved.test.tsx
