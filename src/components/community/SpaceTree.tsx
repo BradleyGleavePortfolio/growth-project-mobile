@@ -47,8 +47,7 @@ export type SpaceTarget =
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 /** LOCKED-SECTIONS-M: why she cannot open it, and her coach's first name (or YOUR_COACH), which every one of its words uses. */
 export type SpaceLock = { coach: string } & ({ by: 'package'; pkg: string } | { by: 'coach' });
-/** A row without a `target` goes nowhere yet (LEARN-SOON-M): it is drawn as quiet text, never as a button. */
-export interface SpaceRow { key: string; label: string; icon: IconName | '#'; meta?: string; chip?: string; badge?: number; target?: SpaceTarget; left?: boolean; lock?: SpaceLock }
+export interface SpaceRow { key: string; label: string; icon: IconName | '#'; meta?: string; chip?: string; badge?: number; target: SpaceTarget; left?: boolean; lock?: SpaceLock }
 /** A header and what it holds. `layer`: one of the coach's own sections (COMMUNITY-TREE-LAYERS-M), whose rows sit one
  *  step in and which may hold inner sections. `lock`: one she cannot open (LOCKED-SECTIONS-M), holding nothing. */
 export interface SpaceSection { key: string; title: string; rows: SpaceItem[]; layer?: boolean; lock?: SpaceLock }
@@ -147,10 +146,8 @@ export function useSpaceTree() {
       : { key: c.id, label: c.name, icon: icon(c.kind), badge: spaceBadge(c.unread_count), target: { kind: 'space', id: c.id } }));
   const spaces: SpaceRow[] = layers.top;
   if (coachId) spaces.push({ key: 'leaderboard', label: 'Leaderboard', icon: 'podium-outline', chip: 'Private', target: { kind: 'route', name: 'Leaderboard' } });
-  // LEARN-SOON-M (#203-E194, D102): no coach can write a lesson yet, so until Learn is there (learnHub) the row only says that it comes.
-  if (featureFlags.communityClassroom) spaces.push(featureFlags.learnHub
-    ? { key: 'classroom', label: 'Classroom', icon: 'book-outline', target: { kind: 'route', name: 'CommunityClassroom' } }
-    : { key: 'learn', label: 'Learn', icon: 'book-outline', chip: 'Coming soon' });
+  // LEARN-SOON-M (#203-E216, D126): no coach can write a lesson yet, so the row comes with Learn (learnHub).
+  if (featureFlags.communityClassroom && featureFlags.learnHub) spaces.push({ key: 'classroom', label: 'Classroom', icon: 'book-outline', target: { kind: 'route', name: 'CommunityClassroom' } });
   const dms: SpaceRow[] = coachId && coachChat.known && !coachChat.closed
     ? [{ key: 'coach', label: first || 'Your coach', meta: first ? 'Your coach' : undefined, icon: 'chatbubble-outline', badge: coachUnread.data ?? 0, target: { kind: 'coach' } }]
     : [];
@@ -296,25 +293,31 @@ export function SpaceTree({ sections, deep = false, activeId, onOpen, dmsEnd }: 
     );
   };
   const row = (r: SpaceRow, depth: number): React.ReactElement => {
-    const to = r.target;
-    const active = to?.kind === 'space' && to.id === activeId;
+    const active = r.target.kind === 'space' && r.target.id === activeId;
     const badge = r.badge ?? 0;
     if (r.lock) return lockedRow(r, r.lock, depth);
-    if (r.left && to?.kind === 'space') return <LeftSpaceRow key={r.key} id={to.id} label={r.label} deep={deep} onOpen={() => onOpen(to)} />;
-    const spoken = [r.label, r.meta, r.chip, badge > 0 ? `${badge > 99 ? '99+' : badge} new` : null].filter(Boolean).join(', ');
-    // The two caps keep both words of a row that goes nowhere whole on one line in the narrowest list, at every size of text.
-    const inside = (
-      <>
+    if (r.left && r.target.kind === 'space') return <LeftSpaceRow key={r.key} id={r.target.id} label={r.label} deep={deep} onOpen={() => onOpen(r.target)} />;
+    return (
+      <HapticPressable
+        key={r.key}
+        intent="light"
+        onPress={() => onOpen(r.target)}
+        accessibilityRole="button"
+        accessibilityLabel={[r.label, r.meta, r.chip, badge > 0 ? `${badge > 99 ? '99+' : badge} new` : null].filter(Boolean).join(', ')}
+        accessibilityState={{ selected: active }}
+        style={[s.row, indent(depth), active && s.active]}
+        testID={`space-row-${r.key}`}
+      >
         <View style={s.icon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {r.icon === '#' ? <Text style={[s.hash, { color: c.icon }]}>#</Text> : <Ionicons name={r.icon} size={20} color={to ? c.icon : c.meta} />}
+          {r.icon === '#' ? <Text style={[s.hash, { color: c.icon }]}>#</Text> : <Ionicons name={r.icon} size={20} color={c.icon} />}
         </View>
-        <Text numberOfLines={1} maxFontSizeMultiplier={to ? undefined : 1.5} style={[s.label, { color: to ? c.text : c.meta }, badge > 0 && s.bold]}>
+        <Text numberOfLines={1} style={[s.label, { color: c.text }, badge > 0 && s.bold]}>
           {r.label}
           {r.meta ? <Text style={[s.meta, { color: c.meta }]}>{` · ${r.meta}`}</Text> : null}
         </Text>
         {r.chip ? (
           <View style={[s.chip, { backgroundColor: c.chipBg }]}>
-            <Text maxFontSizeMultiplier={to ? undefined : 1.3} style={[s.chipText, { color: c.chipText }]}>{r.chip}</Text>
+            <Text style={[s.chipText, { color: c.chipText }]}>{r.chip}</Text>
           </View>
         ) : null}
         {badge > 0 ? (
@@ -322,27 +325,6 @@ export function SpaceTree({ sections, deep = false, activeId, onOpen, dmsEnd }: 
             <Text style={s.badgeText} maxFontSizeMultiplier={1.3}>{badge > 99 ? '99+' : badge}</Text>
           </View>
         ) : null}
-      </>
-    );
-    if (!to) {
-      return (
-        <View key={r.key} accessible accessibilityRole="text" accessibilityLabel={spoken} style={[s.row, indent(depth)]} testID={`space-row-${r.key}`}>
-          {inside}
-        </View>
-      );
-    }
-    return (
-      <HapticPressable
-        key={r.key}
-        intent="light"
-        onPress={() => onOpen(to)}
-        accessibilityRole="button"
-        accessibilityLabel={spoken}
-        accessibilityState={{ selected: active }}
-        style={[s.row, indent(depth), active && s.active]}
-        testID={`space-row-${r.key}`}
-      >
-        {inside}
       </HapticPressable>
     );
   };

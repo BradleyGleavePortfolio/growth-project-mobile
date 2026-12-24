@@ -15,7 +15,6 @@ If a change in this repo would violate one of the rules below, the rule wins. Wh
 ## 2. No placeholders, no Coming Soon, no fake features
 
 - "Coming Soon", "In Development", "Planned", and equivalent placeholder labels are not allowed on the shipped surface.
-- One exception, by the owner's word for v1 (#203-E194, D102): the row "Learn" in the space tree (`SpaceTree.tsx`) carries the label "Coming soon", opens nothing and names no date. The guard lets the words through there once; the row goes when Learn comes (`learnHub`).
 - A tab, card, or screen either renders a real, working feature against a real backend, or it does not ship. Hide the navigation entry until the real implementation lands.
 - Do not theatrical-seed local SQLite to make a feature "look real." If a feature only exists per-device, it does not exist.
 - `// TODO`, `// FIXME`, and `// XXX` comments are not allowed in shipped paths. If something is incomplete, open an issue and remove the inline note.
