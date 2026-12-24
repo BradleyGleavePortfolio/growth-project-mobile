@@ -26,6 +26,7 @@ jest.mock('../hooks/useCurrentUser', () => ({
 
 let mockRouteParams: Record<string, unknown> = {};
 const mockNavigate = jest.fn();
+const mockGoBack = jest.fn();
 const mockDispatch = jest.fn();
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
@@ -34,7 +35,7 @@ jest.mock('@react-navigation/native', () => {
     ...actual,
     useNavigation: () => ({
       navigate: mockNavigate,
-      goBack: jest.fn(),
+      goBack: mockGoBack,
       dispatch: mockDispatch,
       setParams: jest.fn(),
       getParent: () => ({ navigate: mockNavigate }),
@@ -177,7 +178,7 @@ describe('DES-W-127 live screen route/action parity', () => {
     expect(view.getByLabelText('Finish workout')).toBeTruthy();
     // TRAIN-GATE-128: nothing logged yet, so leaving asks nothing and deletes no logged set.
     await fireEvent.press(view.getByLabelText('Leave workout'));
-    await waitFor(() => expect(mockDispatch).toHaveBeenCalled());
+    await waitFor(() => expect(mockGoBack).toHaveBeenCalled());
     expect(alertSpy).not.toHaveBeenCalledWith('Discard this workout?', expect.any(String), expect.any(Array));
     mockCatalog.mockResolvedValue([{ id: 'curl', name: 'Dumbbell Curl', muscle: 'biceps', equipment: 'dumbbell' }]);
     await fireEvent.press(view.getByText('Add exercise'));
