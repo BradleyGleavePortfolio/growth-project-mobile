@@ -170,7 +170,7 @@ export function ExercisePageLook({ id, title, under, call, letter, name, row, ro
   const [off, dim] = [drawn?.buttonsOff, drawn?.dim ?? false];
   const part = (words: string) => (drawn ? `row-${drawn.i}-${words}` : undefined);
   // The number has the drawing's 94 points where every label still stands beside its buttons: not at 320 wide, nor with larger text.
-  const fields = drawn ? { big: width >= 360 * fontScale ? 94 : 76, editable: !drawn.boxesOff, held: drawn.held } : { closer: true };
+  const fields = drawn ? { big: 94, editable: !drawn.boxesOff, held: drawn.held } : { closer: true };
   const timed = row.unit === 'seconds';
   const sees = `${clientFirst || 'Your client'} sees`;
   const superset = rounds === null ? null : `Superset · ${rounds} ${rounds === 1 ? 'round' : 'rounds'}`;

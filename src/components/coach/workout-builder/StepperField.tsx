@@ -101,7 +101,6 @@ export default function StepperField(props: {
             if (next >= min) onChange(clamp(next));
           }}
           onBlur={() => {
-            setOpened(false);
             if (draft === undefined) return;
             setTyped(null);
             if (!weight) onChange(min);
