@@ -146,8 +146,9 @@ describe('VOLUME-EXACT-M t5: at 320 pt wide, six-digit labels stay on one line i
       if (!text) continue;
       const p = node.props ?? {};
       const s = flat(node);
+      // HOME-NUMBERS-M: never on an iPhone, which can draw a text that shrinks at 4 pt (ui/text/FitText).
       expect({ text, numberOfLines: p.numberOfLines, adjustsFontSizeToFit: p.adjustsFontSizeToFit })
-        .toEqual({ text, numberOfLines: 1, adjustsFontSizeToFit: true });
+        .toEqual({ text, numberOfLines: 1, adjustsFontSizeToFit: false });
       const min = p.minimumFontScale as number;
       expect(min).toBeGreaterThan(0);
       expect(min).toBeLessThanOrEqual(1);

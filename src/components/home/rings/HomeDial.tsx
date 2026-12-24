@@ -5,8 +5,9 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { typography, withAlpha } from '../../../theme/tokens';
+import { layout, typography, withAlpha } from '../../../theme/tokens';
 import { HapticService } from '../../../ui/haptics/haptics.service';
+import { FitText } from '../../../ui/text/FitText';
 import { clamp01, type DialView } from './homeRings';
 
 export const DIAL_SIZE = 92;
@@ -55,16 +56,14 @@ export default function HomeDial({ label, view, onPress, accessibilityLabel, tes
           ) : null}
         </Svg>
         <View style={styles.centre} pointerEvents="none">
-          <Text style={[prompt ? styles.prompt : styles.number, { color: sc.textOnAccent }]}
-            numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={RING_TEXT_MAX}>{view.value}</Text>
+          <FitText style={[prompt ? styles.prompt : styles.number, { color: sc.textOnAccent }]} room={DIAL_SIZE - 20} maxFontSizeMultiplier={RING_TEXT_MAX}>{view.value}</FitText>
           {view.unit ? (
-            <Text style={[styles.unit, words]}
-              numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={RING_TEXT_MAX}>{view.unit}</Text>
+            <FitText style={[styles.unit, words]} room={DIAL_SIZE - 20} maxFontSizeMultiplier={RING_TEXT_MAX}>{view.unit}</FitText>
           ) : null}
         </View>
       </View>
-      <Text style={[styles.label, words]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{label}</Text>
-      <Text style={[styles.sub, words]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1.6}>{view.sub || ' '}</Text>
+      <FitText style={[styles.label, words]} room={(w) => (w - 2 * layout.gutter) * 0.33}>{label}</FitText>
+      <Text style={[styles.sub, words]} numberOfLines={2} maxFontSizeMultiplier={1.6}>{view.sub || ' '}</Text>
     </Pressable>
   );
 }
