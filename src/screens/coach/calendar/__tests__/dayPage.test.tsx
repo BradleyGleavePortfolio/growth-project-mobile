@@ -235,16 +235,48 @@ describe('11: a tap on a block', () => {
     expect([r.has('calendar-row-maya'), r.has('calendar-day-answer')]).toEqual([false, false]);
   });
 
-  it('moved to another day while its card stands open: it stands there, and the half typed link in its card', async () => {
+  // Every session as it is but Jordan's, which another device moved to `start`.
+  const jordanAt = (start: string, end: string) => (monday: Date): Week => ({ ...weekOf(monday), sessions: weekOf(monday).sessions.map((s) => (s.id === 'jordan' ? { ...s, start_at: jan(start).toISOString(), end_at: jan(end).toISOString() } : s)) });
+  it('moved to another day of the week while its card stands open: the block says so as one that has gone, with the half typed link; a press lets it go, and it stands on its new day', async () => {
     const r = await mount('Wed 13');
     await fireEvent.press(r.row('jordan'));
     await fireEvent.changeText(r.getByTestId('coach-call-link-jordan'), 'https://meet.exa');
-    server = (monday) => ({ ...weekOf(monday), sessions: weekOf(monday).sessions.map((s) => (s.id === 'jordan' ? { ...s, start_at: jan('15 13:00').toISOString(), end_at: jan('15 14:00').toISOString() } : s)) });
+    server = jordanAt('15 13:00', '15 14:00');
     await wait(61_000);
-    expect([r.has('calendar-row-jordan'), card(r)]).toEqual([false, 0]);
+    expect([r.row('jordan').props.accessibilityLabel, r.facts()]).toEqual(['1:00 PM, Jordan, Strength session, No longer at this time.', '2 sessions \u00B7 1 request \u00B7 2 h 45 min open']);
+    expect([plain(r.getByTestId('calendar-day-answer'))[0], card(r), r.getByTestId('coach-call-link-jordan').props.value]).toEqual(['No longer at this time.', 1, 'https://meet.exa']);
+    expect(r.getByRole('button', { name: /^Fri 15/ }).props.accessibilityLabel).toBe('Fri 15: 2 sessions'); // the days count it where it is now
+    await fireEvent.press(r.row('jordan'));
+    expect([r.has('calendar-row-jordan'), r.has('calendar-day-answer')]).toEqual([false, false]);
     await r.tapDay('Fri 15');
+    expect([r.row('jordan').props.accessibilityLabel, r.facts()]).toEqual(['1:00 PM, Jordan, Strength session, 60 min, no call link yet', expect.stringMatching(/^2 sessions/)]);
     await fireEvent.press(r.row('jordan'));
     expect(r.getByTestId('coach-call-link-jordan').props.value).toBe('https://meet.exa');
+  });
+
+  it('moved within its day while its card stands open: the block goes to its new hour with its card, and is not gone', async () => {
+    const r = await mount('Wed 13');
+    await fireEvent.press(r.row('jordan'));
+    await fireEvent.changeText(r.getByTestId('coach-call-link-jordan'), 'https://meet.exa');
+    server = jordanAt('13 14:15', '13 15:15');
+    await wait(61_000);
+    expect([r.row('jordan').props.accessibilityLabel, card(r), r.getByTestId('coach-call-link-jordan').props.value]).toEqual(['2:15 PM, Jordan, Strength session, 60 min, no call link yet', 1, 'https://meet.exa']);
+    expect(r.queryAllByText('No longer at this time.', { includeHiddenElements: true })).toHaveLength(0);
+  });
+
+  it('moved to another day while the answer to its link is on its way: it says nothing before that has come', async () => {
+    let end: () => void = () => undefined;
+    api.attachManualVideoLink.mockImplementation((id) => new Promise((ok) => { end = () => ok({ id } as CoachingSession); }));
+    const r = await mount('Wed 13');
+    await fireEvent.press(r.row('jordan'));
+    await fireEvent.changeText(r.getByTestId('coach-call-link-jordan'), 'https://meet.example.com/jordan');
+    await fireEvent.press(r.getByTestId('coach-save-link-jordan'));
+    server = jordanAt('15 13:00', '15 14:00');
+    await wait(61_000);
+    expect(r.row('jordan').props.accessibilityLabel).toMatch(/^1:00 PM, Jordan, Strength session, 60 min/);
+    await act(async () => end());
+    await wait(61_000);
+    expect(r.row('jordan').props.accessibilityLabel).toBe('1:00 PM, Jordan, Strength session, No longer at this time.');
   });
 
   it('two refusals: the last one stands, then the one before; one that comes while another card is open waits for it to close, also over a day turned', async () => {

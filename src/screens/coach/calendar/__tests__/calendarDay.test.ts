@@ -8,8 +8,8 @@ import { blockWords, dayOf, fitWords, layDay, sideBySide, wide, type DayFacts, t
 import { place } from '../calendarWeek';
 
 const OPEN = 'outside 0:00 9:00, open 9:00 17:00, outside 17:00 24:00';
-const day = (sessions: CoachingSession[], stretches: CalendarStretch[], on = '13', now = NOW, more: { timezone?: string; full_days?: { date: string; taken: number; max: number }[]; cancelled?: string } = {}) =>
-  dayOf({ sessions, stretches, timezone: more.timezone ?? 'UTC', full_days: more.full_days ?? [] }, place(sessions, now), jan(on), now, more.cancelled);
+const day = (sessions: CoachingSession[], stretches: CalendarStretch[], on = '13', now = NOW, more: { timezone?: string; full_days?: { date: string; taken: number; max: number }[]; cancelled?: string; week?: string } = {}) =>
+  dayOf({ sessions, stretches, timezone: more.timezone ?? 'UTC', full_days: more.full_days ?? [], ...(more.week ? { from: jan(more.week).toISOString(), to: jan(`${+more.week + 7}`).toISOString() } : {}) }, place(sessions, now), jan(on), now, more.cancelled);
 const drawn = (on: string, now = NOW) => { const w = weekOf(jan(+on < 18 ? '11' : '18')); return day(w.sessions, w.stretches, on, now, { full_days: w.full_days }); };
 const hm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 const facts = (d: DayFacts) => d.facts.join(', ').replace(/\u00A0/g, ' ');
@@ -78,6 +78,46 @@ describe('what a day holds', () => {
     expect(day([], lies(14, 'off 0:00 12:00=Trip, off 12:00 24:00=Course'), '14').off).toBeNull();
   });
 
+  // The server joins time off that touches: all of Thursday and Friday until `to` are one stretch.
+  const since = (to: string, rest: string) => [{ kind: 'time_off', start_at: jan('14').toISOString(), end_at: jan(`15 ${to}`).toISOString(), note: 'Trip' }, ...lies(15, rest)];
+  it('12: a morning off after a whole day off is seen: the grid begins an hour before the open hours, with the note; at 9 AM of that day too', () => {
+    const rest = 'open 13:00 17:00, outside 17:00 24:00';
+    const said = (d: DayFacts) => [facts(d), d.off, grid(d), words(d), d.now, d.opens];
+    const friday = ['No sessions, 4 h open', null, '12:00 to 17:00', ['Time off \u00B7 Trip', 'Open | 1:00 PM to 5:00 PM'], null, null];
+    expect(said(day([], since('13:00', rest), '15'))).toEqual(friday);
+    expect(said(day([], since('13:00', rest), '15', jan('15 9:00')))).toEqual(friday);
+    expect(said(day([], [...lies(15, 'off 0:00 13:00=Trip'), ...lies(15, rest)], '15'))).toEqual(friday); // the same without the day before
+    // At least half an hour of it, so that its words have room; never from before midnight.
+    expect(grid(day([], since('13:30', 'open 13:30 17:00'), '15'))).toBe('13:00 to 17:00');
+    expect(grid(day([], since('13:15', 'open 13:15 17:00'), '15'))).toBe('12:00 to 17:00');
+    expect(grid(day([], since('0:15', 'open 0:15 9:00'), '15'))).toBe('0:00 to 9:00');
+    // Where hours that are not kept lie between, the day begins with its hours, as before.
+    expect(grid(day([], since('8:00', 'outside 8:00 9:00, open 9:00 17:00'), '15'))).toBe('9:00 to 17:00');
+  });
+
+  it('12: a day off that runs on until 1 PM of the next day does not take its booked afternoon with it', () => {
+    const d = day([one('Ana', 'Course', '15 13:00', '15 17:00')], since('13:00', 'outside 17:00 24:00'), '15');
+    expect([facts(d), d.off, words(d)[0]]).toEqual(['1 session', null, 'Time off \u00B7 Trip']);
+  });
+
+  it.each([['open', false], ['break', false], ['held', false], ['outside', true]])('12: a day of the phone with a piece "%s" beside the coach\u2019s whole day off: off is %p', (kind, off) => {
+    // The hours are kept in Los Angeles, eight hours behind: the 14th there begins at 8 AM here.
+    const list = [...lies(14, `${kind} 0:00 1:00, outside 1:00 8:00`), { ...lies(14, 'off 8:00 24:00')[0], end_at: jan('15 8:00').toISOString() }];
+    expect(!!day([], list, '14', NOW, { timezone: 'America/Los_Angeles' }).off).toBe(off);
+    expect(!!day([one('Ana', 'Call', '14 10:00', '14 11:00')], list, '14', NOW, { timezone: 'America/Los_Angeles' }).off).toBe(off);
+  });
+
+  it('12: at the first and the last moment of the week\u2019s answer a whole day off goes on past it; half a day off there does not', () => {
+    const at = (on: string, line: string, timezone: string, week?: string, booked: CoachingSession[] = []) => !!day(booked, lies(+on, line), on, jan('10 9:00'), { timezone, week }).off;
+    // Monday in Tokyo ends at 3 PM here, Sunday in Los Angeles begins at 8 AM: the answer holds the rest of each alone.
+    expect([at('11', 'off 0:00 15:00', 'Asia/Tokyo', '11'), at('17', 'off 8:00 24:00', 'America/Los_Angeles', '11')]).toEqual([true, true]);
+    expect([at('14', 'off 0:00 15:00', 'Asia/Tokyo', '11'), at('11', 'off 0:00 15:00', 'Asia/Tokyo')]).toEqual([false, false]);
+    expect(at('17', 'off 8:00 24:00, open 0:00 1:00', 'America/Los_Angeles', '11')).toBe(false);
+    // In one zone: off on Monday until 1 PM and on Sunday from 11 AM, with every other hour booked.
+    expect(at('11', 'off 0:00 13:00, outside 17:00 24:00', 'UTC', '11', [one('Ana', 'Course', '11 13:00', '11 17:00')])).toBe(false);
+    expect(at('17', 'outside 0:00 8:00, off 11:00 24:00', 'UTC', '11', [one('Ana', 'Course', '17 8:00', '17 11:00')])).toBe(false);
+  });
+
   it('12: full by the coach\u2019s own date at this day\u2019s noon, also a day ahead, and over the maximum; never a day that is over', () => {
     const full_days = [{ date: '2027-01-15', taken: 9, max: 6 }];
     const at = (timezone: string) => ['13', '14', '15', '16'].map((on) => day([], lies(+on, OPEN), on, NOW, { timezone, full_days }).full);
@@ -128,6 +168,18 @@ describe('where it stands', () => {
     expect(words(lying)).toEqual(['']);
   });
 
+  it.each([1, 1.3, 2])('6, 7: no line of an hour runs through words, whatever the field is; it goes on where the words end (text at %d)', (scale) => {
+    // A call that ends at 10:45 with half an hour kept free, "Outside your hours" from 12:45, time off from 2:45 PM.
+    const d = day([one('Maya', 'Form review', '14 10:00', '14 10:45')], lies(14, 'open 9:00 10:00, break 10:45 11:15, open 11:15 12:45, outside 12:45 14:45, off 14:45 17:00=Dentist'), '14');
+    const l = layDay(d, 342, scale);
+    expect(l.fields.filter((f) => f.p.kind !== 'open').map((f) => f.words[0])).toEqual(['Break', 'Outside your hours', 'Time off \u00B7 Dentist']);
+    expect(l.hours.map((h) => [h.word?.replace('\u00A0', ' '), h.line])).toEqual([
+      ['9 AM', 'plain'], ['10 AM', 'plain'], ['11 AM', null], ['12 PM', 'soft'], ['1 PM', null], ['2 PM', 'plain'], ['3 PM', null], ['4 PM', 'plain'], ['5 PM', 'plain']]);
+    // Under the line of now the words of time off begin later: the hour above them keeps its line.
+    const late = layDay(day([], lies(13, 'open 9:00 9:45, off 9:45 13:00=Dentist, open 13:00 17:00'), '13', jan('13 10:50')), 342, scale);
+    expect(late.hours.slice(0, 4).map((h) => h.line)).toEqual(['plain', 'plain', null, 'plain']);
+  });
+
   it('7: the range goes under "Open", then away; a long note goes and "Time off" stays', () => {
     const d = day([], lies(14, 'open 9:00 10:00, off 10:00 10:30=Doctor and then the school play of my son, open 10:30 11:00'), '14');
     expect(words(d, 342)).toEqual(['Open | 9:00 AM to 10:00 AM', 'Time off', 'Open | 10:30 AM to 11:00 AM']);
@@ -174,6 +226,10 @@ describe('8: the words of a block', () => {
     expect(shown(one('Ana', 'Check-in call', '13 9:00', '13 9:30'), 211, 39, 1.3, false, false, 95)).toEqual(['Ana', 'Mark done', null]);
     expect(shown({ ...jordan, client_name: 'Maximiliana-Alexandrina-Wilhelmina-Konst' }, 293, 30)).toEqual(['Maximiliana-Alexandrina-Wilhelmina-Konst', null, null]);
     expect(shown(tara, 211, 120, 2)).toEqual(['Tara asks', null, 'Answer by Thu, 4:00 PM']); // the line turns: there is room under it
+    // Where "asks" has no room the name stands alone, on two lines and on one; the outline and the screen reader still say that it is a request.
+    const chris = { ...tara, client_name: 'Christopher' };
+    expect([shown(chris, 293, 120, 2), shown(chris, 266, 120, 2), shown(chris, 211, 120, 2)].map(([title]) => title)).toEqual(['Christopher asks', 'Christopher', 'Christopher']);
+    expect([shown(chris, 281, 60, 2)[0], shown(chris, 211, 60, 2)[0], said(chris).label]).toEqual(['Christopher asks', 'Christopher', '2:00 PM, Christopher asks for a strength session, Answer by Thu, 4:00 PM']);
     const kim = one('Kim', 'Check-in call', '20 10:30', '20 10:45');
     expect([shown(kim, 144, 30, 1, false, true)[0], shown(kim, 67, 30, 1.3, false, true)[0]]).toEqual(['Kim \u00B7 10:30', 'Kim']);
     expect(shown(jordan, 144, 60, 1, false, true)).toEqual(['Jordan \u00B7 1:00', null, 'No call link yet']);

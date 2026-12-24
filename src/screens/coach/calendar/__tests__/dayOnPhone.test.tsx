@@ -35,6 +35,15 @@ const TIGHT = {
   ],
   stretches: lies(13, 'break 9:00 10:00, open 11:00 11:30, off 11:30 12:00=The school play of my son, open 13:00 14:00, outside 14:00 15:00, open 15:00 23:40'),
 };
+/** A day whose words begin a quarter before an hour, where its line would run through them; and two who ask and have long names. */
+const ON_THE_HOUR = {
+  sessions: [
+    one('Maya Lind', 'Form review', '13 10:00', '13 10:45', LINK), one('Christopher Reed', 'Strength session', '13 18:00', '13 19:00', asks('14 16:00')), one('Wilhelmina Hart', 'Check-in call', '13 20:00', '13 20:30', asks('14 16:00')),
+    ...['Ana Reyes', 'Gus Webb', 'Ivy Stone'].map((name, i) => one(name, 'Check-in call', `13 ${21 + i}:00`, `13 ${21 + i}:30`)),
+  ],
+  stretches: lies(13, 'open 9:00 10:00, break 10:45 11:15, open 11:15 12:45, outside 12:45 14:45, off 14:45 16:45=Dentist, open 16:45 18:00'),
+};
+const DAYS = { 'the drawing': {}, 'a tight day': TIGHT, 'words at the hours': ON_THE_HOUR };
 beforeEach(() => {
   week = {};
   api.getCoachCalendar.mockImplementation(async (from, to) => ({ from, to, timezone: 'UTC', ...weekOf(new Date(from)), ...week }) as never);
@@ -122,9 +131,9 @@ it.each([1, 1.3, 2])('1: with a fourth tab too the row stands at 320 wide, text 
   expect([tabs.length, new Set(tabs.map((t) => t.y)).size, right(tabs[3]) <= 296.5]).toEqual([4, 1, true]);
 });
 
-it.each(SIZES.flatMap(([w, s]) => ['the drawing', 'a tight day'].map((which) => [w, s, which] as const)))(
-  '6, 7, 8: %i wide, text at %d, %s: every word stands whole on its lines inside its block, and no two press areas lie on each other', async (width, scale, which) => {
-    if (which !== 'the drawing') week = TIGHT;
+it.each(SIZES.flatMap(([w, s]) => (Object.keys(DAYS) as (keyof typeof DAYS)[]).map((which) => [w, s, which] as const)))(
+  '6, 7, 8: %i wide, text at %d, %s: every word stands whole on its lines inside its block, no line of an hour runs through one, and no two press areas lie on each other', async (width, scale, which) => {
+    week = DAYS[which];
     const { lay, id } = await phone(width, 700, scale);
     const parts = lay();
     const grid = id('calendar-grid', parts);
@@ -142,6 +151,13 @@ it.each(SIZES.flatMap(([w, s]) => ['the drawing', 'a tight day'].map((which) => 
       const box = boxes.find((b) => text.x >= b.x && right(text) <= right(b) + 0.5 && text.y >= b.y - 0.5 && text.y < under(b));
       if (box) expect([said, under(text) <= under(box) + 0.5]).toEqual([said, true]);
     }
+    // The lines of the hours lie over the fields and under the blocks.
+    const lines = held.filter((p) => p.part.type === 'View' && !p.part.props.testID && (styleOf(p) as { height?: number }).height === 1);
+    expect(lines.length).toBeGreaterThan(4);
+    const fields = held.filter((p) => /^calendar-field/.test(String(p.part.props.testID)));
+    const ground = held.filter((p) => p.part.type === 'Text' && ((grid.part.children ?? []).includes(p.part) || fields.some((f) => inside(f.part, p.part))));
+    expect(ground.length).toBeGreaterThan(1);
+    for (const text of ground) for (const line of lines) expect([drawn(text.part), under(line) <= text.y || line.y >= under(text)]).toEqual([drawn(text.part), true]);
     const presses = buttons(held);
     for (const b of presses) expect([b.part.props.accessibilityLabel, b.height >= 44]).toEqual([b.part.props.accessibilityLabel, true]);
     const rows = presses.filter((b) => String(b.part.props.testID).startsWith('calendar-row-'));
