@@ -1,0 +1,4 @@
+src/screens/coach/client-plan/__tests__/restOnIphone.test.tsx
+src/screens/coach/client-plan/__tests__/exercisePageLook.test.tsx
+src/screens/coach/__tests__/workoutBuilderStyleC.test.tsx
+src/screens/coach/client-plan/__tests__/zzMeasure.test.tsx
