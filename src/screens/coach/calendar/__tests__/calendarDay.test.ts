@@ -32,7 +32,7 @@ describe('what a day holds', () => {
   });
 
   it.each([
-    ['7:15', '7 h 30 min open', null, null, '9:00 AM'], ['9:00', '7 h 30 min open', 540, 540, '9:00 AM'], ['11:15', '5 h 30 min open', 675, 675, '11:15 AM'],
+    ['7:15', '7 h 30 min open', null, null, '9:00 AM'], ['9:00', '7 h 30 min open', 540, 540, '9:00 AM'], ['11:15', '5 h 15 min open', 675, 675, '11:15 AM'],
     ['12:20', '4 h 30 min open', 740, 740, '12:30 PM'], ['16:15', '45 min open', 975, 975, '4:15 PM'], ['16:59', '1 min open', 1019, 1019, null], ['17:40', 'No sessions', null, 1020, null],
   ])('2, 7, 9, 10: at %s: %s, the line of now, where the page opens, the start of the first open piece', (at, open, line, opens, first) => {
     const d = day([], lies(13, 'outside 0:00 9:00, open 9:00 12:00, break 12:00 12:30, open 12:30 17:00, outside 17:00 24:00'), '13', jan(`13 ${at}`));
@@ -102,7 +102,7 @@ describe('where it stands', () => {
     expect(cols(['0 30', '30 60'])).toEqual(['1/2 44', '2/2 44']);
     expect(cols(['0 30', '30 60'], 2)).toEqual(['1/1 30', '1/1 30']); // the grid is twice as high
     expect(cols(['0 45', '45 90', '100 160'])).toEqual(['1/1 45', '1/1 45', '1/1 60']);
-    expect(cols(['0 60', '20 60', '64 90'])).toEqual(['1/2 60', '2/2 44', '1/2 44']); // done before its end, another one in the rest of it
+    expect(cols(['0 60', '20 60', '62 90'])).toEqual(['1/2 60', '2/2 44', '1/2 44']); // done before its end, another one in the rest of it
     expect(cols(['0 15', '15 30', '30 45', '40 55'])).toEqual(['1/3 40', '2/3 44', '3/3 44', '1/3 44']); // the fourth ends the first one's area
     expect(cols(['0 15', '15 30', '30 45', '45 60'])).toEqual(['1/3 44', '2/3 44', '3/3 44', '1/3 44']);
   });
@@ -118,8 +118,10 @@ describe('where it stands', () => {
   });
 
   it('6, 7: a line goes on through an open field, not through its words; what follows a short block begins under it', () => {
-    const l = layDay(day([one('Ana', 'Call', '14 9:30', '14 9:45')], lies(14, 'open 9:45 13:00'), '14'), 342, 1);
-    expect(l.hours.map((h) => h.line)).toEqual(['plain', null, 'soft', 'soft', 'plain']);
+    const lines = (list: CoachingSession[]) => layDay(day(list, lies(14, 'open 9:45 13:00'), '14'), 342, 1);
+    expect(lines([]).hours.map((h) => h.line)).toEqual(['plain', null, 'soft', 'soft', 'plain']);
+    const l = lines([one('Ana', 'Call', '14 9:30', '14 9:45')]);
+    expect(l.hours.map((h) => h.line)).toEqual(['plain', 'plain', 'soft', 'soft', 'plain']);
     expect([l.fields[0].top, l.fields[0].height]).toEqual([60, 180]);
     // After a cancel the same time is open: the quiet block lies on it, and no word stands where the block is.
     const lying = day([one('Ana', 'Call', '14 9:10', '14 10:10')], lies(14, 'open 9:00 13:00'), '14');

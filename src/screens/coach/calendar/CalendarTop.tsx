@@ -10,6 +10,7 @@ import { HapticService } from '../../../ui/haptics/haptics.service';
 import { brand, layout, radius, spacing, typography, withAlpha } from '../../../theme/tokens';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { Masthead, mealStyles } from '../meals/mealUi';
+import { drawn } from './CalendarTimeline';
 import { wide } from './calendarDay';
 import { sameDay, type CalendarDay } from './calendarWeek';
 import { Facts } from './RequestCard';
@@ -62,13 +63,15 @@ export function CalendarDays({ days, chosen, onDay }: { days: CalendarDay[]; cho
         const on = !!chosen && sameDay(date, chosen);
         const letter = 'SMTWTFS'[date.getDay()];
         return (
-          <Pressable key={date.getDate()} accessibilityRole="button" accessibilityLabel={label} accessibilityState={chosen ? { selected: on } : undefined}
+          <Pressable key={date.getDate()} accessibilityRole="button" accessibilityLabel={label} accessibilityState={chosen ? { selected: on } : undefined} testID={`calendar-day-${date.getDay()}`}
             onPress={() => { void HapticService.selection(); onDay(date); }} style={({ pressed }) => [styles.day, on && { backgroundColor: brand[500] }, pressed && mealStyles.pressed]}>
-            {on ? <Text maxFontSizeMultiplier={GROWTH} style={[typography.caption, light, state === 'missed' && styles.struck]}>{letter}</Text> : <DayLetter onDark letter={letter} state={state} />}
-            <View>
-              <DayMark onDark state={state} day={date.getDate()} label={label} testID={`calendar-day-${date.getDay()}`} />
-              {/* The quiet numbers are too dark on the box: the light one lies over them. */}
-              {on && (state === 'rest' || state === 'missed') ? <View aria-hidden pointerEvents="none" style={styles.over}><Text maxFontSizeMultiplier={GROWTH} style={[styles.number, light]}>{date.getDate()}</Text></View> : null}
+            <View {...drawn} style={styles.mark}>
+              {on ? <Text maxFontSizeMultiplier={GROWTH} style={[typography.caption, light, state === 'missed' && styles.struck]}>{letter}</Text> : <DayLetter onDark letter={letter} state={state} />}
+              <View>
+                <DayMark onDark state={state} day={date.getDate()} label={label} />
+                {/* The quiet numbers are too dark on the box: the light one lies over them. */}
+                {on && (state === 'rest' || state === 'missed') ? <View style={styles.over}><Text maxFontSizeMultiplier={GROWTH} style={[styles.number, light]}>{date.getDate()}</Text></View> : null}
+              </View>
             </View>
           </Pressable>
         );
@@ -128,7 +131,8 @@ const styles = StyleSheet.create({
   small: { maxWidth: 64, textAlign: 'center', lineHeight: 15, letterSpacing: 0 },
   // The room of the box around a day is taken from the gaps, so that letters and marks stand where they stood without it.
   days: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.md - 4, marginBottom: -5 },
-  day: { width: layout.touchMin, alignItems: 'center', gap: 2, paddingTop: 4, paddingBottom: 5, borderRadius: radius.button },
+  day: { width: layout.touchMin, paddingTop: 4, paddingBottom: 5, borderRadius: radius.button },
+  mark: { alignItems: 'center', gap: 2 },
   struck: { textDecorationLine: 'line-through' },
   over: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   number: { ...typography.bodyMd, fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] }, // as DayMark draws it

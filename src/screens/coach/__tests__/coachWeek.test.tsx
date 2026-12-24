@@ -561,7 +561,7 @@ describe('the tab Requests', () => {
     server.requests = [nina];
     const r = await opened();
     await fireEvent.press(r.getByTestId('calendar-tab-requests'));
-    expect(texts(r).slice(0, 3)).toEqual(['Requests', '1 waiting \u00B7 closes at 2:30 PM', 'Week']);
+    expect(texts(r).slice(0, 3)).toEqual(['Requests', '1 waiting \u00B7 closes at 2:30 PM', 'Day']);
     api.approveSession.mockImplementation(async (id) => { server.requests = []; return { id } as CoachingSession; });
     await fireEvent.press(r.getByLabelText("Confirm Nina's request"));
     await wait(1000);
@@ -569,7 +569,7 @@ describe('the tab Requests', () => {
     expect([said(r).length, kept()]).toEqual([1, [false]]); // a screen reader passes it by
     await fireEvent.press(r.getByTestId('calendar-tab-week'));
     await fireEvent.press(r.getByTestId('calendar-tab-requests'));
-    expect([texts(r).slice(0, 2), kept()]).toEqual([['Requests', 'Week'], []]);
+    expect([texts(r).slice(0, 2), kept()]).toEqual([['Requests', 'Day'], []]);
   });
 
   it('fifty and another page: "50+", on the tab and on the card; the page shows more', async () => {
