@@ -88,9 +88,9 @@ it.each(SIZES)('%i wide, text at %d: every word stands whole inside the page, no
     expect([words(p.part), /\n[^]*\u00B7|\u00B7[^]*\n/.test(drawnWords(p.part))]).toEqual([words(p.part), false]);
     if (drawnWords(p.part).includes('\u00B7') && !drawnWords(p.part).includes('\n')) expect([words(p.part), Math.round(p.height / lineOf(p, scale))]).toEqual([words(p.part), 1]);
     // A time, a day, a word of the tabs, of the bar's numbers: one line each.
-    if (/^(\d+:\d\d [AP]M|[A-Z][a-z]{2} \d+|Week|Requests 50\+|Mark done|Done|to come|\d+)$/.test(words(p.part))) {
-      // At the largest text no phone has room for "Requests 50+" side by side: "50+" stands under it, and no word breaks.
-      expect([words(p.part), Math.round(p.height / lineOf(p, scale))]).toEqual([words(p.part), scale > 3 && /^Requests/.test(words(p.part)) ? 2 : 1]);
+    if (/^(\d+:\d\d [AP]M|[A-Z][a-z]{2} \d+|Day|Week|Requests 50\+|Mark done|Done|to come|\d+)$/.test(words(p.part))) {
+      // The words of the tabs too, at the largest text: they grow as far as one row holds the three of them (COACH-DAY-M).
+      expect([words(p.part), Math.round(p.height / lineOf(p, scale))]).toEqual([words(p.part), 1]);
     }
   }
   // What stands in a card stays in it: the day and the hour go one under the other where both have no room.
@@ -143,7 +143,7 @@ it.each(SIZES.flatMap(([width, scale]) => (['long', 'thu'] as const).map((which)
     api.getCoachCalendar.mockImplementation(async (from, to) => ({ from, to, sessions: WEEK.filter((s) => s.id !== which), stretches: [], full_days: [] }) as never);
     await act(async () => { await jest.advanceTimersByTimeAsync(61_000); });
     const parts = all();
-    const line = text('No longer in your calendar.', parts);
+    const line = text('No longer at this time.', parts);
     const row = id(`calendar-row-${which}`, parts);
     const field = id(`coach-call-link-${which}`, parts);
     expect([line.x >= row.x, right(line) <= right(row) + 0.5, line.y >= row.y, under(line) <= under(row) + 0.5]).toEqual([true, true, true, true]);
