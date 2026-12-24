@@ -50,8 +50,8 @@ import { PageTitle, PullGround, useComeBack } from './CoachCodesScreen';
 import { Masthead, mealStyles } from './meals/mealUi';
 
 const FILTERS: InviteListFilter[] = ['all', 'pending', 'accepted', 'expired'];
-/** "All" is 40 wide at normal text: a thumb gets the rest of its 44 out of the gap of 8 at its right, never from the next filter. */
-const FILTER_SLOP = { right: 5 };
+/** "All" is 40 wide at normal text and 37 at an iPhone's smallest: a thumb gets the rest of its 44 out of the gap of 8 at its right, never from the next filter. */
+const FILTER_SLOP = { right: 7 };
 
 function formatRelative(iso: string): string {
   const then = new Date(iso).getTime();
