@@ -467,3 +467,33 @@ describe('one workout at a time: its exercises and the name, assignment and day 
     await expectOne(ref, view, { ...MONDAY_IS, day: MISSED });
   });
 });
+
+// BACK-TO-ORIGIN-M: the workout's own page stands in Train's stack under the logger when it was opened from Train.
+const fromItsPage = async () => {
+  const ref = createNavigationContainerRef<ParamListBase>();
+  const view = await render(<NavigationContainer ref={ref}><ClientNavigator /></NavigationContainer>);
+  await act(async () => ref.navigate('WorkoutTab', { screen: 'WorkoutAssignmentDetail', params: { assignmentId: 'asg-monday' }, initial: false }));
+  await openLogger(ref, view);
+  expect(trainStack(ref)).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail', 'ActiveWorkout']);
+  await act(async () => { fireEvent.press(view.getByTestId('set-done-0-0')); });
+  return { ref, view };
+};
+type Answer = { onSuccess: (d: unknown) => void; onError: (e: unknown) => void };
+it.each<[string, () => void]>([
+  ['the server has it', () => mockMutate.mockImplementation((_body, answers: Answer) => answers.onSuccess({}))],
+  ['the server had it already', () => mockQueue.mockResolvedValue({ id: 'queued', alreadySynced: true })],
+  ['there is no signal', () => mockMutate.mockImplementation((_body, answers: Answer) => answers.onError(new Error('Network Error')))],
+])("L6: Finish, when %s, leads to Train's first page and not to the page of the finished workout", async (_name, server) => {
+  server();
+  const { ref, view } = await fromItsPage();
+  await finish(view);
+  await waitFor(() => expect(trainStack(ref)).toEqual(['WorkoutMain']));
+  expect(focusedTab(ref)).toBe('WorkoutTab');
+});
+
+it('L7: Save for later leads back to the page the workout was started from', async () => {
+  const { ref, view } = await fromItsPage();
+  await press(view, 'Leave workout');
+  await answer('Save for later');
+  expect(trainStack(ref)).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail']);
+});

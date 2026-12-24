@@ -20,6 +20,7 @@ import {
   persistableError,
   persisterKeyForUser,
   QUERY_CACHE_BUSTER,
+  serializePersistedClient,
 } from '../queryClient';
 import { openCacheValue, resetQueryCacheKeyForTests, sealCacheValue } from '../queryCacheCrypto';
 import { CommunityApiError, classify } from '../../api/apiCall';
@@ -151,7 +152,7 @@ describe('a failed query saved through the real persister path', () => {
     expect(saved.state.error).toEqual({ message: 'Network Error', name: 'AxiosError', code: 'ERR_NETWORK' });
   });
 
-  it('cuts down the failure reason of a saved paused mutation', async () => {
+  it('a paused mutation is not saved; the form for the disk would still cut its failure reason down', async () => {
     const client = new QueryClient();
     const json = await save(client, () => {
       client.getMutationCache().build(client, { mutationKey: ['voice-upload'] }, {
@@ -168,8 +169,11 @@ describe('a failed query saved through the real persister path', () => {
     });
 
     expectNoCredential(json);
-    const [saved] = JSON.parse(json).clientState.mutations;
-    expect(saved.state.failureReason).toEqual({ kind: 'network', status: 0, name: 'CommunityApiError' });
+    expect(JSON.parse(json).clientState.mutations).toEqual([]);
+    const form = serializePersistedClient({ buster: QUERY_CACHE_BUSTER, timestamp: 1, clientState: dehydrate(client) });
+    expectNoCredential(form);
+    const [cut] = JSON.parse(form).clientState.mutations;
+    expect(cut.state.failureReason).toEqual({ kind: 'network', status: 0, name: 'CommunityApiError' });
   });
 
   it('LS-955 C1: an error that throws when read is saved as {} and the rest of the cache is still saved', async () => {

@@ -12,9 +12,10 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { radius, spacing, typography } from '../../../theme/tokens';
 import { nameOrNull, YOUR_COACH } from '../../../utils/userName';
 
+/** The coach's chat over the page the client is on: every tab of the client holds it, so Back leads here (BACK-TO-ORIGIN-M). */
 export function useOpenMessages(): () => void {
   const nav = useNavigation<NavigationProp<ParamListBase>>();
-  return () => nav.navigate('Home', { screen: 'Messages' });
+  return () => nav.navigate('Messages');
 }
 
 export function SessionTime({ session }: { session: CoachingSession }) {

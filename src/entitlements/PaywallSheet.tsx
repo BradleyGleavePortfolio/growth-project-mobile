@@ -25,7 +25,6 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Modal,
   ScrollView,
   StyleSheet,
@@ -34,11 +33,14 @@ import {
   View,
 } from 'react-native';
 import { clientPaymentsApi, ClientCoachPackage } from '../api/clientPaymentsApi';
-import { useTheme } from '../theme/useTheme';
+import { useTheme } from '../theme/ThemeProvider';
 import { logger } from '../utils/logger';
 import { nonP2PPurchasesHidden } from '../config/purchaseSurfaces';
 import { useCoachlessClient } from '../hooks/useCoachlessClient';
-import { radius } from '../theme/tokens';
+import { colors as palette, layout, radius, typography } from '../theme/tokens';
+import { PrimaryButton, TextLink } from '../ui';
+import { StyleCLoadingLines, useBottomInset } from '../ui/layout/StyleCPage';
+import { edgeInk } from '../components/EdgeMasthead';
 
 export const COACH_MANAGED_TITLE = 'Your coach manages your access';
 export const COACH_MANAGED_BODY =
@@ -113,59 +115,43 @@ function CoachManagedAccessSheet({
   onMessageCoach?: () => void;
   noCoach: boolean;
 }) {
-  const { colors, tokens } = useTheme();
+  return (
+    <SheetFrame
+      visible={visible}
+      onClose={onClose}
+      testID="paywall-coach-managed"
+      title={noCoach ? COACHLESS_TITLE : COACH_MANAGED_TITLE}
+      message={noCoach ? COACHLESS_BODY : COACH_MANAGED_BODY}
+      close="Not now"
+      action={onMessageCoach ? { label: noCoach ? COACHLESS_CTA : 'Message your coach', onPress: onMessageCoach, testID: 'paywall-message-coach' } : null}
+    />
+  );
+}
+
+/** The sheet both variants stand on (MOCK-C5 C_end): the gold top rule, a serif title, one forest button, a quiet link. */
+function SheetFrame({ visible, onClose, testID, title, message, close, action, children }: {
+  visible: boolean;
+  onClose: () => void;
+  testID?: string;
+  title: string;
+  message: string;
+  close: string;
+  action: { label: string; onPress: () => void; testID: string } | null;
+  children?: React.ReactNode;
+}) {
+  const { semanticColors: sc } = useTheme();
+  const bottom = useBottomInset();
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View
-        style={[styles.backdrop, { backgroundColor: colors.cardShadow }]}
-        testID="paywall-sheet"
-      >
-        <View
-          style={[
-            styles.sheet,
-            { backgroundColor: colors.background, borderTopColor: colors.border },
-          ]}
-          testID="paywall-coach-managed"
-        >
-          <ScrollView contentContainerStyle={styles.scroll}>
-            <Text style={[styles.title, { color: colors.textPrimary, ...tokens.typography.h2 }]}>
-              {noCoach ? COACHLESS_TITLE : COACH_MANAGED_TITLE}
-            </Text>
-            <Text style={[styles.message, { color: colors.textSecondary, ...tokens.typography.body }]}>
-              {noCoach ? COACHLESS_BODY : COACH_MANAGED_BODY}
-            </Text>
-            {onMessageCoach ? (
-              <TouchableOpacity
-                style={[styles.coachCta, { backgroundColor: colors.primary }]}
-                onPress={onMessageCoach}
-                testID="paywall-message-coach"
-                accessibilityRole="button"
-              >
-                <Text
-                  style={[
-                    styles.coachCtaText,
-                    { color: colors.textOnPrimary, ...tokens.typography.bodyMd },
-                  ]}
-                >
-                  {noCoach ? COACHLESS_CTA : 'Message your coach'}
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-            <TouchableOpacity
-              style={styles.closeCta}
-              onPress={onClose}
-              testID="paywall-close"
-              accessibilityRole="button"
-            >
-              <Text
-                style={[
-                  styles.closeText,
-                  { color: colors.textSecondary, ...tokens.typography.bodySmall },
-                ]}
-              >
-                Not now
-              </Text>
-            </TouchableOpacity>
+      <View style={[styles.backdrop, { backgroundColor: sc.overlay }]} testID="paywall-sheet">
+        <View style={[styles.sheet, { backgroundColor: sc.bgPrimary }]} testID={testID}>
+          <View style={[styles.grip, { backgroundColor: sc.border }]} />
+          <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottom + layout.footerTopGap }]}>
+            <Text style={[styles.title, { color: sc.textPrimary }]} accessibilityRole="header">{title}</Text>
+            <Text style={[styles.message, { color: edgeInk(sc) }]}>{message}</Text>
+            {children}
+            {action ? <PrimaryButton label={action.label} onPress={action.onPress} testID={action.testID} wrap /> : null}
+            <TextLink label={close} onPress={onClose} tone="accent" testID="paywall-close" style={styles.close} />
           </ScrollView>
         </View>
       </View>
@@ -179,8 +165,8 @@ function PackagePaywallSheet({
   onClose,
   onSubscribe,
 }: Omit<PaywallSheetProps, 'onMessageCoach' | 'purchasesHidden'>) {
-  const theme = useTheme();
-  const { colors, tokens } = theme;
+  const { semanticColors: sc } = useTheme();
+  const ink = edgeInk(sc);
   const [pkgState, setPkgState] = useState<PackagesState>({ kind: 'idle' });
 
   const loadPackages = useCallback(async () => {
@@ -211,8 +197,8 @@ function PackagePaywallSheet({
   const renderPackages = () => {
     if (pkgState.kind === 'loading') {
       return (
-        <View style={styles.loadingRow} testID="paywall-loading">
-          <ActivityIndicator color={colors.primary} />
+        <View style={[styles.packageRow, { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID="paywall-loading">
+          <StyleCLoadingLines rows={1} />
         </View>
       );
     }
@@ -223,25 +209,14 @@ function PackagePaywallSheet({
           ? 'Your coach has not enabled plans yet. Please reach out to them.'
           : "Plans did not load just now. Tap Subscribe to keep trying.";
       return (
-        <Text
-          style={[
-            styles.unavailable,
-            { color: colors.textSecondary, ...tokens.typography.bodySmall },
-          ]}
-          testID="paywall-packages-unavailable"
-        >
+        <Text style={[styles.unavailable, { color: ink }]} testID="paywall-packages-unavailable">
           {copy}
         </Text>
       );
     }
     if (pkgState.kind === 'ready' && pkgState.packages.length === 0) {
       return (
-        <Text
-          style={[
-            styles.unavailable,
-            { color: colors.textSecondary, ...tokens.typography.bodySmall },
-          ]}
-        >
+        <Text style={[styles.unavailable, { color: ink }]}>
           No plans are currently available from your coach.
         </Text>
       );
@@ -253,41 +228,12 @@ function PackagePaywallSheet({
           <TouchableOpacity
             key={pkg.id}
             onPress={() => onSubscribe(pkg.id)}
-            style={[
-              styles.packageRow,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-              },
-            ]}
+            style={[styles.packageRow, { backgroundColor: sc.bgSurface, borderColor: sc.border, borderLeftColor: palette.camel }]}
             testID={`paywall-package-${pkg.id}`}
           >
-            <Text
-              style={[
-                styles.packageName,
-                { color: colors.textPrimary, ...tokens.typography.h4 },
-              ]}
-            >
-              {pkg.name}
-            </Text>
-            {pkg.description ? (
-              <Text
-                style={[
-                  styles.packageDescription,
-                  { color: colors.textSecondary, ...tokens.typography.bodySmall },
-                ]}
-              >
-                {pkg.description}
-              </Text>
-            ) : null}
-            <Text
-              style={[
-                styles.packagePrice,
-                { color: colors.primary, ...tokens.typography.bodyMd },
-              ]}
-            >
-              {formatPrice(pkg)}
-            </Text>
+            <Text style={[styles.packageName, { color: sc.textPrimary }]}>{pkg.name}</Text>
+            {pkg.description ? <Text style={[styles.packageDescription, { color: ink }]}>{pkg.description}</Text> : null}
+            <Text style={[styles.packagePrice, { color: sc.accentText }]}>{formatPrice(pkg)}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -295,77 +241,16 @@ function PackagePaywallSheet({
   };
 
   return (
-    <Modal
+    <SheetFrame
       visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Choose a Plan"
+      message={message ?? 'Select a coaching package to unlock this feature.'}
+      close="Maybe later"
+      action={{ label: 'See all plans', onPress: () => onSubscribe(), testID: 'paywall-subscribe' }}
     >
-      <View style={[styles.backdrop, { backgroundColor: colors.cardShadow }]} testID="paywall-sheet">
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.background,
-              borderTopColor: colors.border,
-            },
-          ]}
-        >
-          <ScrollView contentContainerStyle={styles.scroll}>
-            <Text
-              style={[
-                styles.title,
-                { color: colors.textPrimary, ...tokens.typography.h2 },
-              ]}
-            >
-              Choose a Plan
-            </Text>
-            <Text
-              style={[
-                styles.message,
-                { color: colors.textSecondary, ...tokens.typography.body },
-              ]}
-            >
-              {message ?? 'Select a coaching package to unlock this feature.'}
-            </Text>
-
-            {renderPackages()}
-
-            <TouchableOpacity
-              style={[styles.subscribeCta, { backgroundColor: colors.primary }]}
-              onPress={() => onSubscribe()}
-              testID="paywall-subscribe"
-              accessibilityRole="button"
-            >
-              <Text
-                style={[
-                  styles.subscribeText,
-                  { color: colors.textOnPrimary, ...tokens.typography.bodyMd },
-                ]}
-              >
-                See all plans
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.closeCta}
-              onPress={onClose}
-              testID="paywall-close"
-              accessibilityRole="button"
-            >
-              <Text
-                style={[
-                  styles.closeText,
-                  { color: colors.textSecondary, ...tokens.typography.bodySmall },
-                ]}
-              >
-                Maybe later
-              </Text>
-            </TouchableOpacity>
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+      {renderPackages()}
+    </SheetFrame>
   );
 }
 
@@ -379,80 +264,25 @@ function formatPrice(pkg: ClientCoachPackage): string {
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
+  backdrop: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    maxHeight: '90%',
+    borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderTopWidth: 3, borderTopColor: palette.romanAccent,
+    maxHeight: '90%', overflow: 'hidden',
   },
-  scroll: {
-    paddingHorizontal: 24,
-    paddingTop: 28,
-    paddingBottom: 36,
-  },
-  title: {
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  message: {
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  loadingRow: {
-    paddingVertical: 24,
-    alignItems: 'center',
-  },
-  unavailable: {
-    textAlign: 'center',
-    paddingVertical: 12,
-    marginBottom: 12,
-  },
-  packageList: {
-    marginBottom: 16,
-  },
+  grip: { alignSelf: 'center', width: 40, height: 5, borderRadius: radius.chip, marginTop: 10 },
+  scroll: { paddingHorizontal: layout.gutter, paddingTop: 16 },
+  title: { ...typography.h2 },
+  message: { ...typography.body, marginTop: 8, marginBottom: 20 },
+  unavailable: { ...typography.body, marginBottom: 20 },
+  packageList: { marginBottom: 8 },
   packageRow: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
+    borderWidth: StyleSheet.hairlineWidth, borderLeftWidth: 3, borderRadius: radius.card, borderTopLeftRadius: 0, borderBottomLeftRadius: 0,
+    padding: 16, marginBottom: 12,
   },
-  packageName: {
-    marginBottom: 4,
-  },
-  packageDescription: {
-    marginBottom: 8,
-  },
-  packagePrice: {
-    marginTop: 4,
-  },
-  subscribeCta: {
-    borderRadius: 8,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  subscribeText: {
-    fontWeight: '600',
-  },
-  coachCta: {
-    borderRadius: radius.button,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  coachCtaText: {
-    fontWeight: '500',
-  },
-  closeCta: {
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  closeText: {},
+  packageName: { ...typography.h2, letterSpacing: 0 },
+  packageDescription: { ...typography.bodySmall, marginTop: 4 },
+  packagePrice: { ...typography.h3, letterSpacing: 0, fontVariant: ['tabular-nums'], marginTop: 8 },
+  close: { marginTop: 8 },
 });
 
 export default PaywallSheet;

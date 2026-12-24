@@ -31,6 +31,7 @@ import {
 } from '../../api/coachTeamApi';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { featureFlags } from '../../config/featureFlags';
+import { useComeBack } from '../../hooks/useComeBack';
 import { errorMessage } from '../../types/common';
 import InviteShareCard from '../../components/coach/setup/InviteShareCard';
 import { QuietError } from '../../ui/states/QuietStates';
@@ -64,6 +65,13 @@ export default function CoachTeamProfileScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Back from Get paid, the line about payouts is right at once, as the invite card is. In silence: the page stays while it
+  // reads, a failure changes nothing, and a name saved meanwhile stands.
+  useComeBack(navigation, async () => {
+    const res = await coachTeamApi.getProfile();
+    if (res.ok) setTeam((now) => (now === team ? res : now));
+  }, { foreground: true });
 
   const handleSaveProfile = async () => {
     setSaveError('');

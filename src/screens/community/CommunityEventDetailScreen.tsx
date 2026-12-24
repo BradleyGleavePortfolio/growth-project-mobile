@@ -10,7 +10,12 @@
  * Nothing here says "join native room". External links are scheme-guarded
  * (https only) before they ever reach `Linking.openURL`.
  *
- * THREE distinct branches (UX P0.2 / doctrine §6.2): a loading spinner; an
+ * Style C (COMMUNITY-C-3-M): the state, whole title, day and answers stand on
+ * the bar's green, which scrolls and stays green on a bounce; words, link and
+ * the RSVP stand on white cards. An answer that failed says so right over the
+ * buttons and is brought into view.
+ *
+ * THREE distinct branches (UX P0.2 / doctrine §6.2): a still wait; an
  * honest error surface with retry on failure (never a calm/empty masquerade);
  * and a NEUTRAL event empty state (a calm line icon + direct copy + one "Back
  * to community" action — no mascot voice or avatar) when the event id resolves
@@ -25,26 +30,32 @@
  * confirmation. Accessibility labels carry the RSVP'd status; the selected
  * state is never colour-only (a check glyph + label back it up).
  */
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   View,
   Text,
   StyleSheet,
   ScrollView,
-  ActivityIndicator,
   Linking,
+  Platform,
+  useWindowDimensions,
 } from 'react-native';
 import CommunityPage from '../../components/community/CommunityPage';
+import { CommunityDidNotLoad, CommunityWait } from '../../components/community/CommunityStates';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTheme } from '../../theme/useTheme';
-import { spacing, radius, withAlpha, semantic } from '../../theme/tokens';
+import { colors, gold, layout, radius, spacing, typography, type SemanticTokens } from '../../theme/tokens';
 import HapticPressable from '../../components/HapticPressable';
 import { stateMeta, formatEventStart, rsvpSummary } from '../../components/community/EventCard';
 import CompletionToast, {
   useCompletionToast,
 } from '../../components/community/CompletionToast';
 import { useCommunityMe } from '../../hooks/useCommunity';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { placeOnPage } from '../../ui/layout/keepInView';
+import { StyleCMastheadView } from '../../ui/layout/StyleCPage';
 import { useCommunityEvent, useRsvpEvent } from '../../hooks/useCommunityEvents';
 import { describeMutationError } from '../../api/communityEventsApi';
 import { safeExternalEventUrl } from '../../utils/safeExternalEventUrl';
@@ -100,6 +111,7 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
         onError: (err) => {
           const info = describeMutationError(err);
           setRsvpError(info.message);
+          if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(info.message); // Android reads the live line
           if (info.conflict) void eventQuery.refetch();
         },
       });
@@ -107,68 +119,50 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
     [rsvp, completion, eventQuery],
   );
 
+  // The sentence of an answer that failed comes into view when it is drawn, with the button under it: a press low on the
+  // page, or the sentence itself, can put either out of sight.
+  const page = useRef<ScrollView>(null);
+  const failure = useRef<View>(null);
+  const linkFailure = useRef<View>(null);
+  const seen = useRef({ y: 0, height: 0 });
+  const still = useReducedMotion();
+  const showFailure = (sentence: View | null) => {
+    const at = placeOnPage(page.current, sentence);
+    if (!at) return;
+    const { y, height } = seen.current;
+    const end = at.top + at.height + layout.buttonHeight + 2 * spacing.md;
+    const to = Math.max(0, Math.min(at.top - spacing.md, Math.max(y, end - height)));
+    if (to !== y) page.current?.scrollTo({ y: to, animated: !still });
+  };
+  const card = [styles.card, { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.surface.sageLine }];
+  const green = { backgroundColor: semanticColors.surface.masthead };
+
   // ── Loading ────────────────────────────────────────────────────────────────
   if (eventQuery.isLoading) {
     return (
       <CommunityPage title="Event" headerTestID="community-event-header" testID="community-event-detail-screen">
-        <View style={styles.center}>
-          <View
-            accessibilityRole="progressbar"
-            accessibilityLabel="Loading event"
-            accessibilityState={{ busy: true }}
-            testID="community-event-detail-loading"
-          >
-            <ActivityIndicator color={semanticColors.accent} />
-          </View>
+        <View
+          style={styles.wait}
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel="Loading event"
+          accessibilityState={{ busy: true }}
+          testID="community-event-detail-loading"
+        >
+          <CommunityWait />
         </View>
       </CommunityPage>
     );
   }
 
   // ── Error ────────────────────────────────────────────────────────────────────
-  if (eventQuery.isError) {
+  // The event in hand stays when the read after an answer found no signal; one the server no longer gives does not.
+  const kind = (eventQuery.error as { kind?: string } | null)?.kind;
+  if (eventQuery.isError && !(event && (kind === 'network' || kind === 'server'))) {
     return (
       <CommunityPage title="Event" headerTestID="community-event-header" testID="community-event-detail-screen">
-        <View style={styles.center}>
-          <Ionicons
-            name="cloud-offline-outline"
-            size={40}
-            color={semanticColors.textMuted}
-          />
-          <Text style={[styles.errorCopy, { color: semanticColors.textPrimary }]}>
-            This event did not load. Check your connection and try again.
-          </Text>
-          <HapticPressable
-            intent="medium"
-            onPress={() => eventQuery.refetch()}
-            disabled={eventQuery.isRefetching}
-            accessibilityRole="button"
-            accessibilityLabel="Try again"
-            accessibilityState={{ disabled: eventQuery.isRefetching }}
-            testID="community-event-detail-retry"
-            style={[
-              styles.retry,
-              {
-                backgroundColor: eventQuery.isRefetching
-                  ? semanticColors.disabledBg
-                  : semanticColors.accent,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.retryLabel,
-                {
-                  color: eventQuery.isRefetching
-                    ? semanticColors.textOnDisabled
-                    : semanticColors.textOnAccent,
-                },
-              ]}
-            >
-              Try again
-            </Text>
-          </HapticPressable>
-        </View>
+        <CommunityDidNotLoad words="This event did not load. Check your connection and try again." onRetry={() => eventQuery.refetch()}
+          busy={eventQuery.isRefetching} retryTestID="community-event-detail-retry" />
       </CommunityPage>
     );
   }
@@ -177,16 +171,12 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
   if (!event) {
     return (
       <CommunityPage title="Event" headerTestID="community-event-header" testID="community-event-detail-screen">
-        <View style={styles.center} testID="community-event-detail-empty">
-          <Ionicons
-            name="calendar-outline"
-            size={48}
-            color={semanticColors.textMuted}
-          />
-          <Text style={[styles.emptyTitle, { color: semanticColors.textPrimary }]}>
-            This event is gone
-          </Text>
-          <Text style={[styles.emptyBody, { color: semanticColors.textMuted }]}>
+        <View style={[card, styles.gone]} testID="community-event-detail-empty">
+          <View style={[styles.tile, { backgroundColor: semanticColors.surface.sage }]}>
+            <Ionicons name="calendar-outline" size={22} color={semanticColors.accent} />
+          </View>
+          <Text style={[styles.goneTitle, { color: semanticColors.textPrimary }]}>This event is gone</Text>
+          <Text style={styles.goneBody}>
             It may have been removed or never existed. Head back to find what’s
             happening now.
           </Text>
@@ -196,13 +186,10 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
             accessibilityRole="button"
             accessibilityLabel="Back to community"
             testID="community-event-detail-empty-action"
-            style={[styles.emptyCta, { backgroundColor: semanticColors.accent }]}
+            containerStyle={styles.wide}
+            style={[styles.filled, { backgroundColor: semanticColors.accent }]}
           >
-            <Text
-              style={[styles.emptyCtaLabel, { color: semanticColors.textOnAccent }]}
-            >
-              Back to community
-            </Text>
+            <Text style={[styles.filledLabel, { color: semanticColors.textOnAccent }]}>Back to community</Text>
           </HapticPressable>
         </View>
       </CommunityPage>
@@ -213,107 +200,65 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
   const meta = stateMeta(event.state);
   const viewerStatus = event.viewer_rsvp_status;
   const showRsvp = !event.canceled && event.state !== 'reflected';
+  const link = event.external_url && externalLinkAllowed(safeExternalEventUrl(event.external_url)) ? (
+    <>
+      {linkError ? <View ref={linkFailure} onLayout={() => showFailure(linkFailure.current)}><Failure words={linkError} testID="community-event-detail-link-error" /></View> : null}
+      <HapticPressable
+        intent="medium"
+        onPress={onOpenLink}
+        accessibilityRole="link"
+        accessibilityLabel={`${linkLabel(event.state)} (opens outside the app)`}
+        testID="community-event-detail-link"
+        style={[styles.outlined, { borderColor: semanticColors.accent }]}
+      >
+        <Ionicons name="open-outline" size={16} color={semanticColors.accent} />
+        <Text style={[styles.outlinedLabel, { color: semanticColors.accent }]}>{linkLabel(event.state)}</Text>
+      </HapticPressable>
+    </>
+  ) : null;
 
   return (
     <CommunityPage title="Event" headerTestID="community-event-header" testID="community-event-detail-screen">
-      <ScrollView contentContainerStyle={styles.content}>
-        <View
-          style={[
-            styles.badge,
-            { backgroundColor: withAlpha(semanticColors.accent, 0.12) },
-          ]}
+      <ScrollView
+        ref={page}
+        contentContainerStyle={styles.content}
+        onLayout={(e) => { seen.current.height = e.nativeEvent.layout.height; }}
+        onScroll={(e) => { seen.current.y = e.nativeEvent.contentOffset.y; }}
+        scrollEventThrottle={16}
+      >
+        {/* iOS overscroll above the title stays the bar's green, never a strip of sand. */}
+        <View style={[styles.over, green]} importantForAccessibility="no" accessibilityElementsHidden pointerEvents="none" />
+        <StyleCMastheadView
+          title={event.title}
+          compact
+          foot="round"
+          style={[styles.mast, green]}
+          above={
+            <View style={[styles.badge, { backgroundColor: semanticColors.surface.sage }]}>
+              <Text style={[styles.badgeLabel, { color: semanticColors.accent }]}>{event.canceled ? 'Canceled' : meta.label}</Text>
+            </View>
+          }
         >
-          <Text style={[styles.badgeLabel, { color: semanticColors.accent }]}>
-            {event.canceled ? 'Canceled' : meta.label}
-          </Text>
-        </View>
+          <MetaRow icon="calendar-outline" words={formatEventStart(event.starts_at)} />
+          {summary.length > 0 ? <MetaRow icon="people-outline" words={summary} /> : null}
+        </StyleCMastheadView>
 
-        <Text style={[styles.title, { color: semanticColors.textPrimary }]} accessibilityRole="header">
-          {event.title}
-        </Text>
-
-        <View style={styles.metaRow}>
-          <Ionicons
-            name="calendar-outline"
-            size={16}
-            color={semanticColors.textMuted}
-          />
-          <Text style={[styles.meta, { color: semanticColors.textMuted }]}>
-            {formatEventStart(event.starts_at)}
-          </Text>
-        </View>
-
-        {summary.length > 0 ? (
-          <View style={styles.metaRow}>
-            <Ionicons
-              name="people-outline"
-              size={16}
-              color={semanticColors.textMuted}
-            />
-            <Text style={[styles.meta, { color: semanticColors.textMuted }]}>
-              {summary}
-            </Text>
+        {event.description || link ? (
+          <View style={card}>
+            {event.description ? <Text style={[typography.body, { color: semanticColors.textPrimary }]}>{event.description}</Text> : null}
+            {link}
           </View>
         ) : null}
 
-        {event.description ? (
-          <Text
-            style={[styles.description, { color: semanticColors.textPrimary }]}
-          >
-            {event.description}
-          </Text>
-        ) : null}
-
-        {event.external_url && externalLinkAllowed(safeExternalEventUrl(event.external_url)) ? (
-          <>
-            <HapticPressable
-              intent="medium"
-              onPress={onOpenLink}
-              accessibilityRole="link"
-              accessibilityLabel={`${linkLabel(event.state)} (opens outside the app)`}
-              testID="community-event-detail-link"
-              style={[styles.linkButton, { borderColor: semanticColors.accent }]}
-            >
-              <Ionicons
-                name="open-outline"
-                size={16}
-                color={semanticColors.accent}
-              />
-              <Text style={[styles.linkLabel, { color: semanticColors.accent }]}>
-                {linkLabel(event.state)}
-              </Text>
-            </HapticPressable>
-            {linkError ? (
-              <View accessibilityLiveRegion="polite">
-                <Text
-                  style={[styles.inlineError, { color: semantic.danger.fg }]}
-                  testID="community-event-detail-link-error"
-                >
-                  {linkError}
-                </Text>
-              </View>
-            ) : null}
-          </>
-        ) : null}
-
         {showRsvp ? (
-          <View style={styles.rsvpBlock}>
+          <View style={card}>
             <RsvpSection
               status={viewerStatus}
               pending={rsvp.isPending}
               onRsvp={onRsvp}
+              failed={rsvpError ? <View ref={failure} onLayout={() => showFailure(failure.current)}><Failure words={rsvpError} testID="community-event-rsvp-error" /></View> : null}
               colors={semanticColors}
             />
-            {rsvpError ? (
-              <View accessibilityLiveRegion="polite">
-                <Text
-                  style={[styles.inlineError, { color: semantic.danger.fg }]}
-                  testID="community-event-rsvp-error"
-                >
-                  {rsvpError}
-                </Text>
-              </View>
-            ) : null}
           </View>
         ) : null}
       </ScrollView>
@@ -323,22 +268,35 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
   );
 }
 
-// ─── RSVP section: state-specific hierarchy (UX) ─────────────────────────────
-
-interface RsvpColors {
-  textPrimary: string;
-  textMuted: string;
-  textOnAccent: string;
-  accent: string;
-  bgSurface: string;
-  border: string;
+/** One line with its sign, light on the green. */
+function MetaRow({ icon, words }: { icon: 'calendar-outline' | 'people-outline'; words: string }): React.ReactElement {
+  const muted = useTheme().semanticColors.textOnMastheadMuted;
+  return (
+    <View style={styles.metaRow}>
+      <Ionicons name={icon} size={16} color={muted} />
+      <Text style={[styles.meta, { color: muted }]}>{words}</Text>
+    </View>
+  );
 }
+
+/** What went wrong with a press, right over its button: ink with a gold edge at the left. */
+function Failure({ words, testID }: { words: string; testID: string }): React.ReactElement {
+  return (
+    <View accessibilityLiveRegion="polite" style={styles.failure}>
+      <Text style={[typography.bodySmall, { color: useTheme().semanticColors.textPrimary }]} testID={testID}>{words}</Text>
+    </View>
+  );
+}
+
+// ─── RSVP section: state-specific hierarchy (UX) ─────────────────────────────
 
 interface RsvpSectionProps {
   status: string | null;
   pending: boolean;
   onRsvp: (status: CommunityClientRsvpStatus, confirmation: string) => void;
-  colors: RsvpColors;
+  /** The sentence of an answer that failed, drawn right over the buttons. */
+  failed: React.ReactNode;
+  colors: SemanticTokens;
 }
 
 /**
@@ -354,33 +312,34 @@ function RsvpSection({
   status,
   pending,
   onRsvp,
-  colors,
+  failed,
+  colors: sc,
 }: RsvpSectionProps): React.ReactElement {
   const going = status === 'going';
   const maybe = status === 'maybe';
+  // Two halves of a small phone are too narrow for these words from about 160 percent on: then they stand one under the other.
+  const row = useWindowDimensions().fontScale >= 1.6 ? styles.rsvpStack : styles.rsvpQuietRow;
 
   if (going) {
     return (
-      <View style={styles.rsvpStateWrap}>
+      <>
         <View
           style={styles.rsvpConfirmRow}
           accessibilityRole="text"
           accessibilityLabel="You're going. RSVP'd: going."
           testID="community-event-rsvp-going-state"
         >
-          <Ionicons name="checkmark-circle" size={20} color={semantic.success.icon} />
-          <Text style={[styles.rsvpConfirmText, { color: colors.textPrimary }]}>
-            You’re going
-          </Text>
+          <Ionicons name="checkmark-circle" size={22} color={sc.accent} />
+          <Text style={[styles.strong, { color: sc.textPrimary }]}>You’re going</Text>
         </View>
-        <View style={styles.rsvpQuietRow}>
+        {failed}
+        <View style={row}>
           <QuietRsvpButton
             label="Change to maybe"
             a11y="Change RSVP to maybe"
             disabled={pending}
             onPress={() => onRsvp('maybe', 'Changed to maybe.')}
-            color={colors.textMuted}
-            border={colors.border}
+            color={sc.accent}
             testID="community-event-rsvp-maybe"
           />
           <QuietRsvpButton
@@ -388,40 +347,37 @@ function RsvpSection({
             a11y="Withdraw your RSVP"
             disabled={pending}
             onPress={() => onRsvp('declined', 'RSVP withdrawn.')}
-            color={colors.textMuted}
-            border={colors.border}
+            color={sc.accent}
             testID="community-event-rsvp-declined"
           />
         </View>
-      </View>
+      </>
     );
   }
 
   // maybe → primary switch to going; not-responded / declined → offer Going.
   const heading = maybe ? 'You said maybe' : 'Will you be there?';
   return (
-    <View style={styles.rsvpStateWrap}>
-      <Text style={[styles.rsvpHeading, { color: colors.textPrimary }]}>
-        {heading}
-      </Text>
+    <>
+      <Text style={[typography.h3, { color: sc.textPrimary }]}>{heading}</Text>
+      {failed}
       <PrimaryRsvpButton
         label={maybe ? 'Switch to going' : 'Going'}
         a11y={maybe ? "Switch RSVP to going" : "RSVP going"}
         selected={false}
         disabled={pending}
         onPress={() => onRsvp('going', "You're going.")}
-        colors={colors}
+        colors={sc}
         testID="community-event-rsvp-going"
       />
-      <View style={styles.rsvpQuietRow}>
+      <View style={row}>
         <QuietRsvpButton
           label={maybe ? 'Selected: maybe' : 'Maybe'}
           a11y={maybe ? "RSVP'd: maybe" : 'RSVP maybe'}
           disabled={pending}
           selected={maybe}
           onPress={() => onRsvp('maybe', 'Marked as maybe.')}
-          color={maybe ? colors.accent : colors.textMuted}
-          border={maybe ? colors.accent : colors.border}
+          color={sc.accent}
           testID="community-event-rsvp-maybe"
         />
         {!maybe ? (
@@ -430,13 +386,12 @@ function RsvpSection({
             a11y="RSVP can't make it"
             disabled={pending}
             onPress={() => onRsvp('declined', 'Marked as can’t make it.')}
-            color={colors.textMuted}
-            border={colors.border}
+            color={sc.accent}
             testID="community-event-rsvp-declined"
           />
         ) : null}
       </View>
-    </View>
+    </>
   );
 }
 
@@ -446,7 +401,7 @@ function PrimaryRsvpButton({
   selected,
   disabled,
   onPress,
-  colors,
+  colors: sc,
   testID,
 }: {
   label: string;
@@ -454,7 +409,7 @@ function PrimaryRsvpButton({
   selected: boolean;
   disabled: boolean;
   onPress: () => void;
-  colors: RsvpColors;
+  colors: SemanticTokens;
   testID: string;
 }): React.ReactElement {
   return (
@@ -466,14 +421,12 @@ function PrimaryRsvpButton({
       accessibilityLabel={a11y}
       accessibilityState={{ selected, disabled }}
       testID={testID}
-      style={[styles.rsvpPrimary, { backgroundColor: colors.accent }]}
+      style={[styles.filled, { backgroundColor: sc.accent }]}
     >
       {selected ? (
-        <Ionicons name="checkmark" size={16} color={colors.textOnAccent} />
+        <Ionicons name="checkmark" size={16} color={sc.textOnAccent} />
       ) : null}
-      <Text style={[styles.rsvpPrimaryLabel, { color: colors.textOnAccent }]}>
-        {label}
-      </Text>
+      <Text style={[styles.filledLabel, { color: sc.textOnAccent }]}>{label}</Text>
     </HapticPressable>
   );
 }
@@ -485,7 +438,6 @@ function QuietRsvpButton({
   selected = false,
   onPress,
   color,
-  border,
   testID,
 }: {
   label: string;
@@ -494,7 +446,6 @@ function QuietRsvpButton({
   selected?: boolean;
   onPress: () => void;
   color: string;
-  border: string;
   testID: string;
 }): React.ReactElement {
   return (
@@ -506,169 +457,41 @@ function QuietRsvpButton({
       accessibilityLabel={a11y}
       accessibilityState={{ selected, disabled }}
       testID={testID}
-      style={[styles.rsvpQuiet, { borderColor: border }]}
+      containerStyle={useWindowDimensions().fontScale >= 1.6 ? undefined : styles.half}
+      style={[styles.outlined, { borderColor: color }]}
     >
       {selected ? <Ionicons name="checkmark" size={14} color={color} /> : null}
-      <Text style={[styles.rsvpQuietLabel, { color }]}>{label}</Text>
+      <Text style={[styles.outlinedLabel, { color }]}>{label}</Text>
     </HapticPressable>
   );
 }
 
+const semibold = { fontFamily: typography.micro.fontFamily, fontWeight: typography.micro.fontWeight };
+const button = { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, borderRadius: radius.button, paddingVertical: spacing.sm } as const;
 const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.xl,
-    gap: spacing.md,
-  },
-  content: {
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  badge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.pill,
-  },
-  badgeLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '600',
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  meta: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  description: {
-    fontSize: 15,
-    lineHeight: 23,
-    marginTop: spacing.xs,
-  },
-  linkButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    minHeight: 48,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginTop: spacing.sm,
-  },
-  linkLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  inlineError: {
-    fontSize: 13,
-    fontWeight: '500',
-    marginTop: spacing.xs,
-  },
-  rsvpBlock: {
-    marginTop: spacing.lg,
-    gap: spacing.sm,
-  },
-  rsvpStateWrap: {
-    gap: spacing.sm,
-  },
-  rsvpHeading: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  rsvpConfirmRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  rsvpConfirmText: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  rsvpPrimary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    minHeight: 48,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-  },
-  rsvpPrimaryLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  rsvpQuietRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  rsvpQuiet: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    minHeight: 48,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  rsvpQuietLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  emptyBody: {
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: 'center',
-    maxWidth: 320,
-  },
-  emptyCta: {
-    marginTop: spacing.sm,
-    minHeight: 48,
-    paddingHorizontal: spacing.xl,
-    justifyContent: 'center',
-    borderRadius: radius.md,
-  },
-  emptyCtaLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  errorCopy: {
-    fontSize: 16,
-    lineHeight: 24,
-    textAlign: 'center',
-    maxWidth: 320,
-  },
-  retry: {
-    minHeight: 48,
-    minWidth: 120,
-    paddingHorizontal: spacing.xl,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: radius.md,
-  },
-  retryLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
+  content: { paddingBottom: spacing.xl },
+  over: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000 },
+  mast: { paddingTop: spacing.xs },
+  badge: { alignSelf: 'flex-start', marginBottom: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.pill },
+  badgeLabel: { ...semibold, fontSize: 12, lineHeight: 16, letterSpacing: 0.4, textTransform: 'uppercase' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+  meta: { ...typography.bodySmall, flex: 1 },
+  wait: { marginHorizontal: layout.gutter, marginTop: spacing.lg },
+  card: { marginHorizontal: layout.gutter, marginTop: spacing.lg, borderWidth: 1, borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
+  tile: { width: 44, height: 44, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' },
+  gone: { alignItems: 'center', padding: layout.gutter },
+  goneTitle: { ...typography.h2, textAlign: 'center' },
+  goneBody: { ...typography.bodySmall, color: colors.graphite, textAlign: 'center' },
+  failure: { borderLeftWidth: 3, borderLeftColor: gold[500], paddingLeft: spacing.md },
+  filled: { ...button, minHeight: layout.buttonHeight, paddingHorizontal: spacing.lg },
+  filledLabel: { ...typography.bodyMd, lineHeight: 22, textAlign: 'center' },
+  // Two of them in a row are of one width and one height: the words of either may take a second line.
+  outlined: { ...button, minHeight: 48, flexGrow: 1, paddingHorizontal: spacing.sm, borderWidth: 1 },
+  outlinedLabel: { ...typography.bodySmall, ...semibold, flexShrink: 1, textAlign: 'center' },
+  half: { flex: 1 },
+  wide: { alignSelf: 'stretch' },
+  strong: { ...typography.body, ...semibold },
+  rsvpConfirmRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  rsvpQuietRow: { flexDirection: 'row', gap: spacing.md },
+  rsvpStack: { gap: spacing.md },
 });

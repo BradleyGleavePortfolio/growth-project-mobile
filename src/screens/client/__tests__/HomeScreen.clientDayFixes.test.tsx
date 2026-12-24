@@ -66,7 +66,7 @@ import HomeScreen from '../HomeScreen';
 
 type Workout = { label: string; hint: string; exists: unknown; onContinue: () => void };
 const lastWorkout = () => (mockRingsProps.mock.calls[mockRingsProps.mock.calls.length - 1]?.[0] as { workout: Workout }).workout;
-const opened = (assignmentId: string) => ['MoreTab', { screen: 'WorkoutAssignmentDetail', initial: false, params: { assignmentId } }];
+const opened = (assignmentId: string) => ['WorkoutAssignmentDetail', { assignmentId }];
 
 const today = getTodayString();
 const row = (id: string, day: string, name: string, extra: Record<string, unknown> = {}) => ({

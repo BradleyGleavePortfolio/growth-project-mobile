@@ -6,7 +6,7 @@
 import React from 'react';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { BookingOptionsView } from '../../../api/schedulingApi';
+import type { BookingOptions, BookingOptionsView } from '../../../api/schedulingApi';
 
 jest.mock('../../../services/sentry', () => ({ captureError: jest.fn() }));
 
@@ -72,7 +72,7 @@ describe('CoachBookingOptionsScreen', () => {
     expect(r.getByTestId('booking-options-daily-max').props.value).toBe('6');
   });
 
-  it('saves the full set and confirms', async () => {
+  it('saves the rules that were changed, no others, and confirms', async () => {
     const r = await renderQ(<CoachBookingOptionsScreen />);
     await waitFor(() => expect(r.getByTestId('booking-options-window')).toBeTruthy());
     await fireEvent.changeText(r.getByTestId('booking-options-window'), '60');
@@ -83,12 +83,90 @@ describe('CoachBookingOptionsScreen', () => {
       expect(api.updateMyBookingOptions).toHaveBeenCalledWith({
         min_notice_minutes: 2880,
         booking_window_days: 60,
-        buffer_before_minutes: 10,
-        buffer_after_minutes: 15,
         daily_max_sessions: null,
       }),
     );
     await waitFor(() => expect(r.getByTestId('booking-options-saved').props.children).toMatch(/^Booking options saved\./));
+  });
+
+  describe('what a save sends', () => {
+    const SAVED = 'Booking options saved. New bookings and client moves follow them from now on.';
+    const open = async () => {
+      const r = await renderQ(<CoachBookingOptionsScreen />);
+      await waitFor(() => expect(r.getByTestId('booking-options-save')).toBeTruthy());
+      const type = (field: string, text: string) => fireEvent.changeText(r.getByTestId(`booking-options-${field}`), text);
+      const save = async () => {
+        const before = api.updateMyBookingOptions.mock.calls.length;
+        await fireEvent.press(r.getByTestId('booking-options-save'));
+        await waitFor(() => expect([api.updateMyBookingOptions.mock.calls.length, !!(r.queryByTestId('booking-options-saved') ?? r.queryByTestId('booking-options-form-error'))]).toEqual([before + 1, true]));
+        return api.updateMyBookingOptions.mock.calls[before][0];
+      };
+      return { r, type, save };
+    };
+
+    it('a number typed and put back is not a change, nor the same notice in another unit; with nothing changed Save still asks the server and says saved', async () => {
+      const { r, type, save } = await open();
+      await type('buffer-after', '20');
+      await type('buffer-after', '15');
+      await fireEvent.press(r.getByTestId('booking-options-unit-minutes'));
+      await type('notice', '120');
+      expect(await save()).toEqual({});
+      expect(r.getByTestId('booking-options-saved').props.children).toBe(SAVED);
+    });
+
+    it('the next save is held against the answer of the one before', async () => {
+      const { type, save } = await open();
+      await type('window', '60');
+      expect(await save()).toEqual({ booking_window_days: 60 });
+      await type('window', '30');
+      expect(await save()).toEqual({ booking_window_days: 30 });
+    });
+
+    it('the standard options go whole, also a rule that stood at its standard', async () => {
+      const STANDARD = { min_notice_minutes: 5, booking_window_days: 120, buffer_before_minutes: 0, buffer_after_minutes: 0, daily_max_sessions: null };
+      api.getMyBookingOptions.mockResolvedValue({ ...VIEW, booking_window_days: 120, buffer_before_minutes: 0 });
+      const { r, type, save } = await open();
+      await fireEvent.press(r.getByTestId('booking-options-defaults'));
+      expect(await save()).toEqual(STANDARD);
+      await type('window', '90');
+      expect(await save()).toEqual({ booking_window_days: 90 });
+    });
+
+    it('a refusal that names a rule which was not sent stands under that rule', async () => {
+      // The server has a longer notice by now than this page shows, and holds the new window against it.
+      const message = 'Minimum notice (2 days) must be shorter than how far ahead clients may book (1 day).';
+      api.updateMyBookingOptions.mockRejectedValue({ response: { status: 400, data: { code: 'INVALID_BOOKING_OPTIONS', message } } });
+      const { r, type, save } = await open();
+      await type('window', '1');
+      expect(await save()).toEqual({ booking_window_days: 1 });
+      expect(r.getByTestId('booking-options-error-min_notice_minutes').props.children).toBe(message);
+      expect(r.getByTestId('booking-options-form-error').props.children).toMatch(/^Booking options were not saved\. Fix the option marked below/);
+      api.updateMyBookingOptions.mockImplementation(async (input) => ({ ...VIEW, ...input }));
+      // The coach wants the 2 hours the field shows: typed again or left as it stands, it goes now, with what was not saved.
+      await type('notice', '2');
+      expect(await save()).toEqual({ min_notice_minutes: 120, booking_window_days: 1 });
+      await type('window', '3');
+      expect(await save()).toEqual({ booking_window_days: 3 }); // once only: the answer is the new measure
+    });
+
+    const HOLDS = { min_notice_minutes: 120, booking_window_days: 30, buffer_before_minutes: 10, buffer_after_minutes: 15, daily_max_sessions: 6, cancel_notice_hours: 24 };
+    it.each<[string, Partial<BookingOptions>, boolean]>([
+      ['Minimum notice (2 days) must be shorter than how far ahead clients may book (1 day).', { min_notice_minutes: 120 }, true],
+      ['How far ahead clients may book must be a whole number of days from 1 to 365.', { booking_window_days: 30 }, true],
+      ['Buffer after each session (minutes) must be a whole number from 0 to 240.', { buffer_after_minutes: 15 }, true],
+      ['Daily maximum must be a whole number of sessions, or empty for no limit.', { daily_max_sessions: 6 }, true],
+      ['Notice to move or cancel (hours) must be a whole number from 0 to 168.', { cancel_notice_hours: 24 }, true],
+      ['Notice to move or cancel (hours) must be a whole number from 0 to 168.', {}, false],
+      ['Something else is wrong.', {}, true],
+    ])('refused with "%s": the next save has %j besides, no other rule (the server has the sixth: %s)', async (message, besides, sixth) => {
+      const { cancel_notice_hours: _sixth, ...five } = HOLDS;
+      api.getMyBookingOptions.mockResolvedValue({ ...VIEW, ...(sixth ? HOLDS : five) });
+      api.updateMyBookingOptions.mockRejectedValueOnce({ response: { status: 400, data: { code: 'INVALID_BOOKING_OPTIONS', message } } });
+      const { type, save } = await open();
+      await type('buffer-before', '20');
+      expect(await save()).toEqual({ buffer_before_minutes: 20 });
+      expect(await save()).toEqual({ ...besides, buffer_before_minutes: 20 });
+    });
   });
 
   it('shows a field error and does not save an out-of-range value', async () => {

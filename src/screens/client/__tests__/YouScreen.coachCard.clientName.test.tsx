@@ -10,9 +10,9 @@ import React from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
 
-const mockParentNavigate = jest.fn();
+const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: jest.fn(), getParent: () => ({ navigate: mockParentNavigate }) }),
+  useNavigation: () => ({ navigate: mockNavigate, getParent: () => ({ navigate: jest.fn() }) }),
   useFocusEffect: jest.fn(),
 }));
 jest.mock('../../../config/featureFlags', () => ({ featureFlags: new Proxy({}, { get: () => false }) }));
@@ -88,7 +88,7 @@ describe('t1: a coach who loaded with no drawable name keeps the card', () => {
     expect(view.queryByText(/coach\.sam|x7k2q9|@/, hidden)).toBeNull();
     expect(view.queryByText(NOT_LOADED)).toBeNull();
     await fireEvent.press(card.getByText('Message your coach'));
-    expect(mockParentNavigate).toHaveBeenLastCalledWith('Home', { screen: 'Messages', initial: false });
+    expect(mockNavigate).toHaveBeenLastCalledWith('Messages');
   });
 
   it.each(NO_NAMES)('%s, with the coaching chat closed: the overline and the icon, no button', async (_what, name) => {

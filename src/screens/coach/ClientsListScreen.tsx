@@ -86,6 +86,7 @@ function ClientsRosterList({ navigation }: Props) {
   // quiet ones last.
   const [sort, setSort] = useState<RosterSort>('name');
   const [refreshing, setRefreshing] = useState(false);
+  const [pulls, setPulls] = useState(0);
 
   useEffect(() => {
     if (currentUser) {
@@ -114,6 +115,7 @@ function ClientsRosterList({ navigation }: Props) {
   const onRefresh = useCallback(async () => {
     if (!currentUser) return;
     setRefreshing(true);
+    setPulls((n) => n + 1);
     try {
       await loadClients(currentUser.id, filterStatus, { silent: true });
     } finally {
@@ -216,7 +218,7 @@ function ClientsRosterList({ navigation }: Props) {
       body="Clients you archive from their profile appear here."
     />
   ) : (
-    <EmptyStateNoClients onInvite={goToInviteCodes} />
+    <EmptyStateNoClients onInvite={goToInviteCodes} pulls={pulls} />
   );
 
   const listHeader = (
