@@ -123,7 +123,7 @@ const faults = (view: View, phone: ReturnType<typeof hold>, lines: number): stri
 /** What Start hands to the logger. */
 const opened = () => mockNavigate.mock.calls.flatMap(([, p]) => (p?.exercises ? [p] : p?.params ? [p.params] : []));
 let appState: Array<(s: string) => void> = [];
-const appToFront = () => act(async () => { appState.forEach((l) => l('active')); await jest.advanceTimersByTimeAsync(5); });
+const appToFront = async () => { await act(async () => { appState.forEach((l) => l('active')); await jest.advanceTimersByTimeAsync(5); }); await pass(5); };
 
 beforeEach(async () => {
   jest.useFakeTimers({ now: new Date(`${WED}T12:00:00`) });
@@ -400,13 +400,11 @@ describe('the day', () => {
     const list = view.getByTestId('assignment-detail-scroll');
     mockRows.mockReturnValue([day([row(3, SQUAT), row(4, BENCH)], told([{ order: 3, was: { reps_or_duration_seconds: 10 } }]))]);
     await appToFront();
-    await pass(5);
     expect(marks(view, PAGE)).toEqual(['Changed by Sam · was 3 × 10']);
     expect(view.getByTestId('assignment-detail-scroll')).toBe(list);
     // Set back to where it began: the mark is gone.
     mockRows.mockReturnValue([day([row(5, SQUAT, { reps_or_duration_seconds: 10 }), row(6, BENCH)])]);
     await appToFront();
-    await pass(5);
     expect(marks(view, PAGE)).toEqual([]);
   });
 });
