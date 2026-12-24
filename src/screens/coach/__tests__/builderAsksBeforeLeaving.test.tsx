@@ -434,17 +434,19 @@ describe('signed out, or the session ended elsewhere', () => {
     expect(alerts()).toHaveLength(0);
   });
 
-  it.each(['Leave', 'Keep working'] as const)('with the question still on the screen: its "%s" moves nothing on the pages after it', async (label) => {
+  // The phone keeps its question window over the sign-in page: the app cannot take it down.
+  it.each(WAYS)('with the question of %s still on the screen: its Leave moves nothing on the pages after it', async (_way, leave) => {
     const v = await openNew();
     await addSquat(v);
-    await headerBack(v);
+    await leave(v);
     expect(questions()).toHaveLength(1);
     await act(async () => { signOut(); });
     await act(async () => { nav.navigate('Forgot'); });
     await pass(500);
     const state = JSON.stringify(nav.getRootState());
-    await answer(label);
+    await answer('Leave');
     expect(here()).toBe('Forgot');
+    expect(v.getByText('Reset password')).toBeTruthy();
     expect(JSON.stringify(nav.getRootState())).toBe(state);
   });
 });
