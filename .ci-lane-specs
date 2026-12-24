@@ -1,0 +1,5 @@
+src/screens/coach/calendar/__tests__/ls2Chicago.test.ts
+src/screens/coach/calendar/__tests__/ls2Kathmandu.test.ts
+src/screens/coach/calendar/__tests__/ls2Sydney.test.ts
+src/screens/coach/calendar/__tests__/ls2move.test.tsx
+src/screens/coach/calendar/__tests__/ls2lines.test.tsx
