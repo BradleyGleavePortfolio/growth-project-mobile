@@ -1,9 +1,10 @@
 /**
  * PLAN-DAY-PAGE-M: the green top of the coach's page of one client's days: whose they are, the ring and the week, the way
- * to other weeks, and the strip whose days open. The place beside the name stays free for the step back (PLAN-DAY-SEND-M).
+ * to other weeks, the strip whose days open, and beside the name the step back of an unsent change (PLAN-DAY-SEND-M).
  */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, typography } from '../../../theme/tokens';
@@ -25,9 +26,12 @@ interface PlanTopProps {
   /** The Monday of the last week with a planned day; null: no end is known. */
   last: string | null;
   onBack: () => void; onDay: (day: string) => void; onWeek: (days: 7 | -7) => void;
+  /** Null: there is no step to take back. */
+  onUndo: (() => void) | null;
+  sending: boolean;
 }
 
-export function PlanTop({ name, first, week, data, place, failed, last, onBack, onDay, onWeek }: PlanTopProps) {
+export function PlanTop({ name, first, week, data, place, failed, last, onBack, onDay, onWeek, onUndo, sending }: PlanTopProps) {
   const sc = useTheme().semanticColors;
   const top = useScreenInsets().top;
   const light = { color: sc.textOnAccent };
@@ -57,6 +61,17 @@ export function PlanTop({ name, first, week, data, place, failed, last, onBack, 
           <Text accessibilityRole="header" numberOfLines={4} maxFontSizeMultiplier={CAP} style={[typography.h4, s.name, light]}>{name}</Text>
           {words?.program ? <Text numberOfLines={4} maxFontSizeMultiplier={CAP} style={[typography.bodySmall, s.program, muted]}>{words.program}</Text> : null}
         </View>
+        {onUndo ? (
+          <Pressable
+            onPress={() => { void HapticService.selection(); onUndo(); }} disabled={sending}
+            accessibilityRole="button" accessibilityLabel="Undo last change" style={[s.icon, s.undo, sending && s.off]}
+          >
+            {/* The design's own arrow: the one of the icon font reads as "reply". */}
+            <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={sc.textOnAccent} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="M9.5 7.5 5.5 11.5l4 4M5.5 11.5h9a4.6 4.6 0 0 1 0 9.2h-1.8" />
+            </Svg>
+          </Pressable>
+        ) : null}
       </View>
       <View style={s.week}>
         {strip?.total ? (
@@ -111,11 +126,12 @@ const s = StyleSheet.create({
   },
   bar: { flexDirection: 'row', alignItems: 'center', marginLeft: -14, gap: 4, minHeight: 44 },
   icon: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  undo: { marginRight: -10 }, // the arrow itself ends at the page's edge
+  off: { opacity: 0.38 },
   grow: { flex: 1 },
   name: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 20 },
   program: { fontSize: 13, lineHeight: 16 },
   week: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 7, minHeight: 58 },
-  off: { opacity: 0.38 },
   line: { flexDirection: 'row', alignItems: 'center' },
   arrows: { flexDirection: 'row', gap: 5, marginRight: -14, marginVertical: -4 },
   count: { fontFamily: 'Inter_600SemiBold', fontVariant: ['tabular-nums'] },
