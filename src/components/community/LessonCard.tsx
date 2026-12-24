@@ -12,7 +12,8 @@
  *     tappable so the student can open the detail and see the unlock context.
  *   - A compact media summary ("Video · 3 items") tells the student what kind
  *     of lesson this is before they commit a tap, using the primary media kind
- *     as the headline cue. Media kinds map to line Ionicons (no emoji).
+ *     as the headline cue. Media kinds map to line Ionicons (no emoji), drawn
+ *     on the tile at the left; a lesson of words alone has a book there.
  *
  * Tokens only (no raw hex). Line Ionicons only. >=48dp touch target.
  */
@@ -21,7 +22,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../HapticPressable';
 import { useTheme } from '../../theme/useTheme';
-import { spacing, radius } from '../../theme/tokens';
+import { colors, radius, spacing, typography } from '../../theme/tokens';
 import LessonReleaseLockBadge from './LessonReleaseLockBadge';
 import type {
   ClassroomPost,
@@ -97,75 +98,39 @@ export default function LessonCard({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       testID={testID}
-      style={[
-        styles.card,
-        {
-          backgroundColor: semanticColors.bgSurface,
-          borderColor: semanticColors.border,
-        },
-      ]}
+      style={[styles.card, { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.surface.sageLine }]}
     >
-      <View style={styles.headerRow}>
-        {lesson.pinned ? (
-          <Ionicons
-            name="pin-outline"
-            size={16}
-            color={semanticColors.accent}
-            testID={`${testID ?? 'lesson-card'}-pinned-icon`}
-          />
-        ) : null}
-        <Text
-          style={[styles.title, { color: semanticColors.textPrimary }]}
-          numberOfLines={2}
-        >
-          {lesson.title}
-        </Text>
+      <View style={[styles.tile, { backgroundColor: semanticColors.surface.sage }]}>
+        <Ionicons name={kind ? MEDIA_ICON[kind] : 'book-outline'} size={22} color={semanticColors.accent} />
       </View>
-
-      {summary ? (
-        <View style={styles.mediaRow}>
-          {kind ? (
+      <View style={styles.words}>
+        <View style={styles.titleRow}>
+          {lesson.pinned ? (
             <Ionicons
-              name={MEDIA_ICON[kind]}
-              size={15}
-              color={semanticColors.textMuted}
+              name="pin-outline"
+              size={16}
+              color={semanticColors.accent}
+              style={styles.pin}
+              testID={`${testID ?? 'lesson-card'}-pinned-icon`}
             />
           ) : null}
-          <Text
-            style={[styles.media, { color: semanticColors.textMuted }]}
-            numberOfLines={1}
-            testID={`${testID ?? 'lesson-card'}-media`}
-          >
-            {summary}
-          </Text>
+          <Text style={[styles.title, { color: semanticColors.textPrimary }]} numberOfLines={2}>{lesson.title}</Text>
         </View>
-      ) : null}
-
-      {locked ? (
-        <LessonReleaseLockBadge
-          releaseAt={lesson.release_at}
-          now={now}
-          testID={`${testID ?? 'lesson-card'}-lock`}
-        />
-      ) : null}
+        {summary ? <Text style={styles.media} numberOfLines={1} testID={`${testID ?? 'lesson-card'}-media`}>{summary}</Text> : null}
+        {locked ? <View style={styles.lock}><LessonReleaseLockBadge releaseAt={lesson.release_at} now={now} testID={`${testID ?? 'lesson-card'}-lock`} /></View> : null}
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={semanticColors.accent} />
     </HapticPressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    gap: spacing.sm,
-    minHeight: 48,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.xs,
-  },
-  title: { flex: 1, fontSize: 17, fontWeight: '600' },
-  mediaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  media: { flex: 1, fontSize: 14, lineHeight: 20 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderWidth: 1, borderRadius: radius.card, padding: spacing.lg },
+  tile: { width: 44, height: 44, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
+  words: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
+  pin: { marginTop: 3 },
+  title: { ...typography.h4, fontFamily: typography.micro.fontFamily, fontWeight: typography.micro.fontWeight, flex: 1 },
+  media: { ...typography.bodySmall, color: colors.graphite },
+  lock: { marginTop: spacing.sm },
 });
