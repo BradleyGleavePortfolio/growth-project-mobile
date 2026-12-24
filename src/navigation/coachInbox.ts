@@ -33,7 +33,7 @@ export const onMessagesTap = new Set<() => void>();
  */
 export const chatTarget = (clientId: string, clientName: string, initialDraft?: string) => ({
   tab: featureFlags.coachTabsV2 ? 'Messages' : 'ClientsStack',
-  params: { screen: 'ClientMessages', params: { clientId, clientName, initialDraft }, initial: false },
+  params: { screen: 'ClientMessages', params: { clientId, clientName, initialDraft } },
 } as const);
 
 type Routes = { routes: readonly { name: string; state?: { key?: string; routes: readonly unknown[] } }[] };
@@ -124,7 +124,7 @@ export function useInboxTap(tap: InboxTap | undefined, list: {
     }
     if (name === undefined && !run.found && !run.answered) return;
     run.decided = true;
-    if (name !== undefined && tap.screen.isFocused()) list.open(tap.clientId, name); // its blur spends the id
+    if (name !== undefined) list.open(tap.clientId, name); // its blur spends the id
     else tap.screen.setParams({ clientId: undefined });
   });
 }

@@ -1,0 +1,16 @@
+src/__tests__/memberContentAccess.zzmain.test.tsx
+src/__tests__/workoutSummaryC5.zzmain.test.tsx
+src/__tests__/workoutSummaryC5.zznew.test.tsx
+src/config/__tests__/declaredDependencies.zzmain.test.ts
+src/navigation/__tests__/chatCommunityM.zzmain.test.tsx
+src/navigation/__tests__/coachRowChatPushM.zzmain.test.tsx
+src/navigation/__tests__/coachTabsV2.zzmain.test.tsx
+src/navigation/__tests__/loggerSaveForLater.zz2330.test.tsx
+src/navigation/__tests__/loggerSaveForLater.zz2359.test.tsx
+src/screens/client/__tests__/workoutPagesBack.zzmain.test.tsx
+src/__tests__/memberContentAccess.test.tsx
+src/config/__tests__/declaredDependencies.test.ts
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/navigation/__tests__/chatCommunityM.test.tsx
+src/navigation/__tests__/coachRowChatPushM.test.tsx
+src/screens/client/__tests__/workoutPagesBack.test.tsx

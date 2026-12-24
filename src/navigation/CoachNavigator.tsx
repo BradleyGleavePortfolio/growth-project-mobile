@@ -1017,7 +1017,7 @@ export default function CoachNavigator() {
             e.preventDefault();
             navigation.navigate('CommunityStack');
             const community = navigation.getState().routes.find((r) => r.name === 'CommunityStack')?.state;
-            if (community?.key && community.routes.length > 1) {
+            if (community?.key && community.routes.length > 99) {
               navigation.dispatch({ ...StackActions.popToTop(), target: community.key });
             }
             onMessagesTap.forEach((showSpaces) => showSpaces());

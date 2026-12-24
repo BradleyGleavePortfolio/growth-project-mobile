@@ -2426,3 +2426,21 @@ describe('ROMAN-HOLD-M2: the RomanChatScreen composer exemption stops only Roman
     expect(unnamed(scanCtx())).toEqual([]);
   });
 });
+
+it('ZZ dump: every file, four settings, and files changed inside one ctx', () => {
+  const crypto = require('crypto'); const all = crypto.createHash('sha256'); const ch = crypto.createHash('sha256'); let c = 0; let l = 0; let n = 0; let flips = 0;
+  for (const opts of [{}, { mute: false }, { byName: false }, { byPlace: false }]) {
+    const ctx = scanCtx({}, opts);
+    for (const [f, t] of [...ctx.files]) { const k = classify(f, t, ctx); n++; if (k.composer) c++; if (k.list) l++; all.update(JSON.stringify([f, k.composer, k.list])); }
+  }
+  const ctx2 = scanCtx(); let i = 0;
+  for (const [f, t] of [...ctx2.files]) {
+    if (i++ % 9 !== 0 || !/\.tsx?$/.test(f)) continue;
+    const a = classify(f, t, ctx2);
+    const b = classify(f, `${t}\nexport const zzAdded = () => messagesApi.sendMessage('x');\n`, ctx2);
+    const d = classify(f, t.replace(/import \{/, 'import { zzGone, '), ctx2);
+    if (a.composer !== b.composer || a.list !== b.list) flips++;
+    ch.update(JSON.stringify([f, a.composer, a.list, b.composer, b.list, d.composer, d.list]));
+  }
+  console.log('ZZDUMP', n, c, l, all.digest('hex').slice(0, 24), 'changed', flips, ch.digest('hex').slice(0, 24));
+}, 600000);

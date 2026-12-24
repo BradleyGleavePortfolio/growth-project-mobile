@@ -78,7 +78,7 @@ export default function ClientWorkoutViewerScreen({ route }: { route?: { params?
     <Screen
       edges={['top']}
       testID="assigned-workouts"
-      header={<WorkoutBar onBack={() => navigation.goBack()} />}
+      header={<WorkoutBar onBack={() => navigation.navigate("MoreIndex" as never)} />}
       contentStyle={styles.content}
       refreshControl={
         <RefreshControl
