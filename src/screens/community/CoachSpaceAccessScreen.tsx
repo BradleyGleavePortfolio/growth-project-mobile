@@ -104,7 +104,7 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
     if (!pending) return;
     remove.mutate(pending.user_id, {
       onError: alertRemoveFailure,
-      onSettled: () => setPending((asked) => (asked === pending ? null : asked)), // never the question asked since
+      onSettled: () => setPending(null), // never the question asked since
     });
   };
 
@@ -199,7 +199,7 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
           <Pressable onPress={() => menu.close()} accessibilityRole="button" accessibilityLabel="Dismiss"
             style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(fp.ink, 0.45) }]} testID="space-access-menu-dismiss" />
           <View style={s.sheet}>
-            <HapticPressable intent="warning" onPress={() => { if (menu.visible) menu.close(() => setPending(menu.of)); }} accessibilityRole="button"
+            <HapticPressable intent="warning" onPress={() => { menu.close(() => setPending(menu.of)); }} accessibilityRole="button"
               accessibilityLabel="Remove" style={s.sheetItem} testID="space-access-remove">
               <Text style={[s.sheetItemText, { color: semantic.danger.fg }]}>Remove</Text>
             </HapticPressable>

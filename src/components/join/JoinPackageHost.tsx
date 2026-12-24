@@ -54,5 +54,5 @@ export default function JoinPackageHost() {
     </Modal>
   );
   // An iPhone refuses the page if the closing sheet needs longer than that: the next touch asks for it again.
-  return <><AskAgain asked={open !== null} again={() => setAsks((n) => n + 1)} />{page}</>;
+  return <><AskAgain asked={open !== null} again={() => undefined} />{page}</>;
 }

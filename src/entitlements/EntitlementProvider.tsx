@@ -221,7 +221,6 @@ export function EntitlementProvider({ children, onOpenPlans, onMessageCoach }: E
       {/* An iPhone refuses the sheet while a window of a page stands or closes: the next touch on the page asks again. */}
       <AskAgain asked={paywallVisible && !dunningLocked} again={() => setPaywallAsks((n) => n + 1)} />
       <PaywallSheet
-        key={paywallAsks}
         // A payment lockout has its own full-screen state; never stack the
         // plan picker on top of it (S-DUNNING).
         visible={paywallVisible && !dunningLocked}

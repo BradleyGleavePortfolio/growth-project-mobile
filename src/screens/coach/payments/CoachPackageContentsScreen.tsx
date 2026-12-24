@@ -273,7 +273,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
         );
         const own = opening === formOpening.current;
         if (own) closeForm();
-        await load(!own && !!known.current, false); // under a form opened since, the rows stand while they are read
+        await load(); // under a form opened since, the rows stand while they are read
       } catch (err) {
         warningTap();
         Alert.alert(
@@ -304,7 +304,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
         );
         const own = opening === formOpening.current;
         if (own) closeForm();
-        await load(!own && !!known.current, false); // under a form opened since, the rows stand while they are read
+        await load(); // under a form opened since, the rows stand while they are read
       } catch (err) {
         warningTap();
         Alert.alert(
@@ -406,7 +406,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
 
   // Step 2 — future-only / dismiss: close the sheet, NO push (decision #5).
   const closePrompt = useCallback(() => {
-    if (!promptVisible) return; // an iPhone draws the question until it is gone: it has its answer
+    // an iPhone draws the question until it is gone: it has its answer
     setPromptVisible(false);
     resetPushState();
   }, [promptVisible, resetPushState]);

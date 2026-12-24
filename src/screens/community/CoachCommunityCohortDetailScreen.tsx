@@ -408,7 +408,7 @@ export default function CoachCommunityCohortDetailScreen(): React.ReactElement {
             <HapticPressable
               intent="warning"
               onPress={() => {
-                if (menu.visible) menu.close(() => setPendingRemove(menuMember));
+                setPendingRemove(menuMember); menu.close();
               }}
               accessibilityRole="button"
               accessibilityLabel={

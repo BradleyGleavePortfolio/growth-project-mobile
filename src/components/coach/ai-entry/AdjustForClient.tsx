@@ -57,9 +57,9 @@ function PickSheet({ firstName, visible, onClose, onGone, onOpened }: { firstNam
     } catch {
       fireAiHaptic('error');
       setError(ADJUST_COPY.failed);
-      setBusyId(null); // after a copy it stays: the sheet leaves as it was, and takes no second tap
     } finally {
       refreshSaved();
+      setBusyId(null);
     }
   };
   return (
