@@ -768,13 +768,13 @@ export default function WorkoutScreen() {
       contentStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={sc.accent} colors={[sc.accent]} />}
     >
-        <TrainHead on={trainV2} rows={assignmentRows} today={today} state={trainState} reading={reading} wait={startWait}>
+        <TrainHead on={trainV2} rows={assignmentRows} today={today} state={trainState} reading={reading} wait={startWait} userId={currentUser?.id}>
           {header}
         </TrainHead>
 
         <PlanExplanationCard />
 
-        <WorkoutSyncCards userId={currentUser?.id} onSynced={loadData} />
+        <WorkoutSyncCards userId={currentUser?.id} onSynced={loadData} assignments={Array.isArray(assignmentsQuery.data) ? assignmentsQuery.data : undefined} />
 
         {trainV2 ? (
           <TrainDay workout={featured} rows={assignmentRows} reading={reading} wait={startWait} hasAny={assignmentRows.length > 0} state={trainState} coachless={coachless}
