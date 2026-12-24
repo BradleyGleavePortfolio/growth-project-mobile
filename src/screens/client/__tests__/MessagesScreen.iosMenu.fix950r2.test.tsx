@@ -31,7 +31,8 @@ jest.mock('../../../services/api', () => ({
     send: jest.fn(),
     markRead: jest.fn(async () => ({ data: {} })),
   },
-  profileApi: { get: async () => ({ data: { coach_id: 'coach-9', coach_name: 'Coach Nine' } }) },
+  // The health profile's row alone, with no coach in it (backend src/profile/profile.service.ts, getProfile).
+  profileApi: { get: async () => ({ data: { user_id: 'client-1' } }) },
 }));
 jest.mock('../../../services/realtime', () => ({ subscribeToMessages: () => () => undefined }));
 jest.mock('../../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: { messaging_core_v2: false } }) }));
@@ -71,7 +72,8 @@ beforeEach(() => {
   mockList.mockResolvedValue({ data: [
     { id: 'm1', coach_id: 'coach-9', client_id: 'client-1', sender_id: 'coach-9', sender_role: 'coach', body: 'from the coach', created_at: recent },
   ] });
-  getMock.mockImplementation(async () => ({ data: {} }));
+  // The coach: backend src/packages/packages.controller.ts, coachProfile.
+  getMock.mockImplementation(async (url: string) => ({ data: url === '/v1/clients/me/coach' ? { id: 'coach-9', name: 'Coach Nine', avatar_url: null } : {} }));
   postMock.mockResolvedValue({ data: { ok: true, report_id: 'rep-1' } });
 });
 afterEach(() => jest.restoreAllMocks());

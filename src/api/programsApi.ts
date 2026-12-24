@@ -9,6 +9,7 @@
  */
 import api, { coachApi } from "../services/api";
 import { generateIdempotencyKey } from "../utils/idempotency";
+import { foodLimitsOf, type FoodLimits } from "../utils/coach/foodLimits";
 
 export type WorkoutType = "strength" | "cardio" | "mobility";
 export type ProgramStatusFilter = "active" | "archived";
@@ -147,6 +148,8 @@ export interface AssignableClient {
   id: string;
   name: string;
   email: string;
+  /** What the client cannot or will not eat; without it nothing was read (utils/coach/foodLimits). */
+  limits?: FoodLimits;
 }
 
 const BASE = "/v1/coach/programs";
@@ -341,6 +344,7 @@ export const programsApi = {
           name?: unknown;
           email?: unknown;
           archived_at?: unknown;
+          profile?: unknown;
         };
         if (typeof r.id !== "string" || r.archived_at) continue;
         const email = typeof r.email === "string" ? r.email : "";
@@ -348,7 +352,9 @@ export const programsApi = {
           typeof r.name === "string" && r.name.trim() !== ""
             ? r.name.trim()
             : email || "Unnamed client";
-        byId.set(r.id, { id: r.id, name, email });
+        const limits =
+          r.profile === undefined ? undefined : foodLimitsOf(r.profile);
+        byId.set(r.id, { id: r.id, name, email, limits });
       }
       if (rows.length < ROSTER_PAGE_SIZE) break;
       const last = rows[rows.length - 1] as { id?: unknown } | null;

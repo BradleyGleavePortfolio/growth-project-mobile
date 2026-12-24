@@ -75,6 +75,7 @@ import MealPicker from '../MealPickerScreen';
 import MealPlanAssign from '../MealPlanAssignScreen';
 import ClientDailyMealPlanScreen from '../../../client/ClientDailyMealPlanScreen';
 import { toIsoDate } from '../../../../api/programsApi';
+import { EATS_EVERYTHING, SIGNED_UP } from '../../../../lib/__fixtures__/savedProfileRows';
 import { HapticService } from '../../../../ui/haptics/haptics.service';
 
 const meal = (id: string, name: string, k: number, p: number, c: number, f: number) =>
@@ -106,7 +107,7 @@ beforeEach(() => {
   mockDb.assignments = [assign('p1', 'c1'), assign('p1', 'c3'), assign('p1', 'c2', '2020-01-31T00:00:00.000Z'), { ...assign('p2', 'c1'), starts_on: toIsoDate(day(3)) }];
   mockDb.foods = [['f1', 'Chicken breast, grilled', 165, 31, 0, 3.6], ['f2', 'Chicken soup'], ['f3', 'Chicken skin', 900, 10, 0, 98]]
     .map(([id, name, calories, protein_g, carbs_g, fat_g]) => ({ id, name, calories, protein_g, carbs_g, fat_g, nutrient_basis: 'PER_100G' }));
-  mockDb.clients = [['c1', 'Maya Chen'], ['c2', 'Jordan Lee'], ['c3', 'Leo Park'], ['c4', 'Nina Shah']].map(([id, name]) => ({ id, name, email: `${id}@x.test` }));
+  mockDb.clients = [['c1', 'Maya Chen'], ['c2', 'Jordan Lee'], ['c3', 'Leo Park'], ['c4', 'Nina Shah']].map(([id, name]) => ({ id, name, email: `${id}@x.test`, profile: { ...SIGNED_UP, ...EATS_EVERYTHING } })); // FOOD-LIMITS-M: nobody has a food limit
   Object.assign(mockDb, { fail: {}, log: [] });
 });
 afterEach(() => require('@react-native-community/netinfo').__reset());
