@@ -216,7 +216,7 @@ export default function FoodSearchModal(props: Props) {
                   {props.planMeal ? <Text testID="food-search-instead" style={styles.instead}>{props.planMeal.instead}</Text> : null}
                 </View>
 
-                {manualMode ? over : null}
+                {null}
                 <View style={styles.modalContainer}>
                   {!manualMode ? (
                     <FoodSearchView

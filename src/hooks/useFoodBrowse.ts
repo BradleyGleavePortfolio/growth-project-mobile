@@ -118,7 +118,7 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
   const latest = useRef({ justLogged, foodsWaiting });
   latest.current = { justLogged, foodsWaiting };
   const addLogged = useCallback((food: SearchResult) => setJustLogged((now) => mergeWithLoggedMatches([food], now)), []);
-  const recentWithLogged = useMemo(() => mergeWithLoggedMatches(justLogged, recentFoods).slice(0, BROWSE_LIMIT), [justLogged, recentFoods]);
+  const recentWithLogged = useMemo(() => mergeWithLoggedMatches(justLogged, recentFoods), [justLogged, recentFoods]);
 
   // OFFLINE-FOOD-M: no day could be read. Lists already in memory stay; an empty sheet (a cold
   // start with no signal) takes this member's kept copy from the last good read.

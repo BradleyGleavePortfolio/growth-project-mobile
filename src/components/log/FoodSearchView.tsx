@@ -198,7 +198,7 @@ export default function FoodSearchView({
   const list = React.useRef<FlatList<SearchResult>>(null);
   const place = React.useRef({ top: 0, at: 0 });
   React.useEffect(() => {
-    if (saved?.failure && place.current.at > place.current.top) list.current?.scrollToOffset({ offset: place.current.top, animated: false });
+    if (saved?.failure) list.current?.scrollToOffset({ offset: place.current.top, animated: false });
   }, [saved?.failure]);
 
   const top = (
@@ -392,7 +392,7 @@ export default function FoodSearchView({
           ) : null,
         )}
         renderItem={({ item }) => <FoodRow item={item} onPress={() => onSelectFood(item)} />}
-        ListFooterComponent={!savedOn && (footerLink || offRows) ? (
+        ListFooterComponent={(footerLink || offRows) ? (
           <>
             {footerLink}
             {offRows ? <OpenFoodFactsCredit /> : null}

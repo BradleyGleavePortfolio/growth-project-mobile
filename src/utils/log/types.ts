@@ -116,7 +116,7 @@ export function typedServings(quantity: number, unit: string, servingWords: stri
   const words = after.split(/[\s.-]+/);
   const at = words.findIndex((word) => unitWord(word) === unitWord(unit));
   // "1 oz slice" is one slice; "2 oz slices" and "1 oz pieces" are ounces of them.
-  const ounceEach = each === 1 && !/s$/i.test(words[at] ?? '');
+  const ounceEach = each === 1;
   const countsElse = words.slice(0, Math.max(at, 0)).map(unitWord).some((word) => COUNTED_FIRST.test(word) && !(ounceEach && word === 'oz'));
   if (at < 0 || countsElse || !(each > 0 && each < Infinity)) return 1;
   return Math.max(0.01, Math.round((quantity / each) * 100) / 100);
