@@ -36,6 +36,7 @@ import { generateIdempotencyKey } from '../../utils/idempotency';
 import { patchUserCache } from '../../lib/userCache';
 import { useRomanJoinOfferHold } from '../../lib/romanJoinOffer';
 import { presentJoinFrom } from '../../lib/joinPackage';
+import { useNextWindow } from '../../hooks/useNextWindow';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { logger } from '../../utils/logger';
 import { priceLabel, purchasableFromCoachPackage } from '../../lib/planTerms';
@@ -64,6 +65,8 @@ export interface CoachCodeSheetProps {
   /** Prefill (the featured code when opened from the offer). */
   initialCode?: string | null;
   onClose: () => void;
+  /** The word of an iPhone that it has gone, for a page that keeps it mounted until then. */
+  onGone?: () => void;
   /** Attached: the server state changed (refetch Home). */
   onAttached: (result: RedeemResult) => void;
   /** Welcome -> Day 1 plan sheet, the featured package first when there is one. */
@@ -95,6 +98,7 @@ export default function CoachCodeSheet({
   visible,
   initialCode,
   onClose,
+  onGone,
   onAttached,
   onChoosePlan,
   onMessageCoach,
@@ -109,6 +113,8 @@ export default function CoachCodeSheet({
   const [welcome, setWelcome] = useState<RedeemResult | null>(null);
   const keyRef = useRef<{ code: string; key: string } | null>(null);
   const checkSeq = useRef(0);
+  // The way out to the page of the code's package.
+  const { open: goOut, close: goneOut, onGone: isOut, there: goingOut } = useNextWindow<null>();
   // B-SHARE-127: the sentence above Join; its version is sent with the code.
   const sharingVersion = useCoachSharingNotice();
 
@@ -146,8 +152,12 @@ export default function CoachCodeSheet({
 
   // Live validation (debounced; a stale answer never overwrites a newer one).
   useEffect(() => {
+    if (!visible) {
+      checkSeq.current += 1;
+      return; // an iPhone still draws it while it leaves: it leaves as it was
+    }
     setJoinFailure(null);
-    if (!visible || welcome || !isWellFormedCoachCode(code)) {
+    if (welcome || !isWellFormedCoachCode(code)) {
       checkSeq.current += 1;
       setCheck({ state: 'idle' });
       return;
@@ -198,37 +208,50 @@ export default function CoachCodeSheet({
         );
       }
       track('coachless_code_redeemed', { already_attached: result.already_attached });
-      // B-PACKAGE-135: the code's package screen (FinishJoining) takes over from the welcome.
-      if (presentJoinFrom(result) || paidFirst) {
-        onClose();
+      // B-PACKAGE-135: the code's package screen (FinishJoining) takes over from the welcome, once this sheet has gone:
+      // an iPhone says so (onDismiss), elsewhere at once. It leaves as it is, still busy, and takes no second tap.
+      let next: (() => void) | undefined;
+      if (presentJoinFrom(result, (show) => { next = show; }) || paidFirst) {
+        goOut(null);
+        goneOut(() => {
+          onClose();
+          next?.();
+        });
         if (!paidFirst) onAttached(result);
         return;
       }
       boxTop.current = null;
       setWelcome(result);
       onAttached(result);
+      setJoining(false);
     } catch (err) {
       const failure = coachlessFailureOf(err);
       if (!keepsIdempotencyKey(failure.code)) keyRef.current = null;
       track('coachless_code_refused', { code: failure.code });
       setJoinFailure(failure);
-    } finally {
       setJoining(false);
     }
-  }, [code, joining, onAttached, onClose, refreshEntitlement, sharingVersion]);
+  }, [code, joining, onAttached, onClose, goOut, goneOut, refreshEntitlement, sharingVersion]);
 
   const close = useCallback(() => {
     if (joining) return;
-    setWelcome(null);
-    setJoinFailure(null);
-    onClose();
+    onClose(); // each opening is a sheet of its own: nothing to clear
   }, [joining, onClose]);
 
   const shown = joinFailure ?? (check.state === 'refused' ? check.failure : null);
   const canJoin = isWellFormedCoachCode(code) && !joining;
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+    <Modal
+      visible={visible && !goingOut}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={close}
+      onDismiss={() => {
+        isOut();
+        onGone?.();
+      }}
+    >
       <AndroidKeyboardSpace style={{ backgroundColor: sc.bgPrimary }}><ScrollView
         ref={scrollRef}
         onContentSizeChange={toEnd}
