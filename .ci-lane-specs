@@ -1,0 +1,3 @@
+src/__tests__/LS1201r1.attack.test.tsx
+src/__tests__/LS1201r1.attack.e2.test.tsx
+src/screens/client/__tests__/LS1201r1.refusedOnPhone.test.tsx
