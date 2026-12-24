@@ -55,7 +55,7 @@ export default function CoachCodesEntry({ navigation }: { navigation: Navigation
   return (
     <CodesPage navigation={navigation} testID="coach-codes-entry">
       {state.kind === 'loading' ? (
-        <Loading label="Loading your codes" />
+        <Loading label="Loading" />
       ) : (
         <View style={[mealStyles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}>
           <Text style={[typography.body, { color: sc.textPrimary }]} accessibilityRole="alert">{state.message}</Text>

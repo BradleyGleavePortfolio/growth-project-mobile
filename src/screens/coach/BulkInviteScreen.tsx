@@ -139,7 +139,7 @@ const SEND_PROBLEM: Record<SendProblem, string> = {
 
 /** The rows a 400 names ("rows.1.email must be an email"), counted from 0 in the list that was sent. */
 function refusedRows(message: unknown): number[] {
-  return (Array.isArray(message) ? message : []).flatMap((m) => /^rows\.(\d+)\./.exec(String(m))?.[1] ?? []).map(Number);
+  return (Array.isArray(message) ? message : []).flatMap((m) => /^rows\.(\d+)\./.exec(String(m))?.[1] ?? []).map((n) => Number(n) + 1);
 }
 
 export default function BulkInviteScreen() {

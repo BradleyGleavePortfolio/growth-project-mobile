@@ -297,7 +297,6 @@ export default function CoachInvitesScreen({
                   'Already accepted',
                   'This invite has already accepted by someone else. Refreshing your list.',
                 );
-                setStatus(invite.id, 'ACCEPTED');
                 void load();
               } else {
                 Alert.alert(
@@ -345,6 +344,7 @@ export default function CoachInvitesScreen({
               key={f}
               accessibilityRole="button"
               accessibilityLabel={`Filter ${f}`}
+              hitSlop={{ right: 5 }}
               accessibilityState={{ selected: active }}
               onPress={() => setFilter(f)}
               style={({ pressed }) => [
@@ -369,7 +369,7 @@ export default function CoachInvitesScreen({
   return (
     <View style={styles.fill}>
       <PullGround />
-      <Screen edges={[]} scroll={false} style={styles.clear} contentStyle={styles.body} testID="coach-invites">
+      <Screen edges={['top']} scroll={false} style={styles.clear} contentStyle={styles.body} testID="coach-invites">
         <FlatList
           data={filtered}
           keyExtractor={(item) => item.id}

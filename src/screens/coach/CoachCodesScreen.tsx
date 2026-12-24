@@ -105,7 +105,7 @@ export function PageTitle({ title, onBack, backLabel = 'Back', backTestID, trail
         <View style={mealStyles.backRow}>
           {onBack ? (
             <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack} hitSlop={8} testID={backTestID}
-              style={({ pressed }) => [mealStyles.back, pressed && mealStyles.pressed]}>
+              style={({ pressed }) => [mealStyles.back, { width: 40 }, pressed && mealStyles.pressed]}>
               <Ionicons name="chevron-back" size={24} color={sc.textOnAccent} />
             </Pressable>
           ) : <View />}
@@ -128,7 +128,6 @@ export function useComeBack(navigation: object, run: () => void) {
     const stop = [
       addListener('blur', () => { away = true; }),
       addListener('focus', () => {
-        if (!away) return;
         away = false;
         latest.current();
       }),
@@ -389,7 +388,6 @@ export default function CoachCodesScreen({
                   <Pressable
                     style={({ pressed }) => [styles.rotate, busyId !== null && styles.disabled, pressed && mealStyles.pressed]}
                     onPress={() => setRotating(c)}
-                    disabled={busyId !== null}
                     accessibilityRole="button"
                     testID={`coach-code-rotate-${c.code}`}
                   >
@@ -469,6 +467,7 @@ function SmallWindow({ testID, children }: { testID: string; children: React.Rea
 function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; page: React.RefObject<ScrollView | null> }) {
   const { semanticColors: sc } = useTheme();
   const clock = useScreenInsets().top + layout.statusBarGap;
+  const half = [styles.half, { flexBasis: Math.max(110, 50 + 52 * Math.min(useWindowDimensions().fontScale, 1.6)) }];
   const formRef = useRef<View>(null);
   const place = useRef({ y: 0, height: 0 }); // of the form, in the page
   const [open, setOpen] = useState(false);
@@ -547,8 +546,8 @@ function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; pa
       <TextInput {...field} placeholder="Stops working after this many days (optional)" value={days} onChangeText={edit(setDays)} keyboardType="number-pad" testID="coach-code-create-days" />
       {error ? <Problem text={error} testID="coach-code-create-error" /> : null}
       <View style={styles.pair}>
-        <OutlineButton label="Cancel" onPress={() => setOpen(false)} testID="coach-code-create-cancel" style={styles.half} />
-        <PrimaryButton label="Create" onPress={submit} loading={busy} testID="coach-code-create-submit" style={styles.half} />
+        <OutlineButton label="Cancel" onPress={() => setOpen(false)} testID="coach-code-create-cancel" style={half} />
+        <PrimaryButton label="Create" onPress={submit} loading={busy} testID="coach-code-create-submit" style={half} />
       </View>
     </View>
   );

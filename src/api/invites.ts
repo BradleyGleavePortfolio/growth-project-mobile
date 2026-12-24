@@ -44,7 +44,7 @@ const MAX_BULK_EMAILS = 100;
 const EMAIL_MAX_TOTAL = 254;
 const EMAIL_MAX_LOCAL = 64;
 /** The server makes a code and sends an email per row: a full list can take longer than the app's own 30 s (services/api.ts). */
-const BULK_WAIT_MS = 120_000;
+const BULK_WAIT_MS = 60_000;
 
 // Stricter RFC-leaning email regex matching the conservative subset the
 // backend's class-validator `@IsEmail()` will accept. We also enforce a

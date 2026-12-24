@@ -139,7 +139,7 @@ export default function InviteCodeRedeemersScreen({ route, navigation }: Props) 
           data={people}
           keyExtractor={(r) => r.user_id}
           contentContainerStyle={[styles.list, { backgroundColor: sc.bgPrimary }]}
-          ListHeaderComponent={<Masthead title="Who joined" sub={code} onBack={() => navigation.goBack()} />}
+          ListHeaderComponent={<Masthead title="Who joined" onBack={() => navigation.goBack()} />}
           ListHeaderComponentStyle={styles.top}
           ListEmptyComponent={nobody}
           renderItem={row}
