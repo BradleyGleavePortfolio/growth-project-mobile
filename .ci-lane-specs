@@ -1,0 +1,4 @@
+src/navigation/__tests__/ls1193Home.test.tsx
+src/navigation/__tests__/ls1193Pages.test.tsx
+src/__tests__/ls1193Chats.test.tsx
+src/screens/client/__tests__/ls1193Wins.test.tsx
