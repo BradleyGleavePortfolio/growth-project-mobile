@@ -1,0 +1,4 @@
+src/screens/coach/calendar/__tests__/LS1177.r2.attack.test.tsx
+src/screens/coachLSF/calendar/__tests__/LS1177.r2.attack.test.tsx
+src/screens/coachLSF/calendar/__tests__/answersOnPhone.test.tsx
+src/screens/coachLSF/calendar/__tests__/requestsSection.test.tsx
