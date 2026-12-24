@@ -6,7 +6,7 @@
  * button that stays on the phone, one send for two taps, and what the calendar marks is what is sent.
  */
 import React from 'react';
-import { AccessibilityInfo, Alert, AppState, DeviceEventEmitter, Dimensions, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Alert, Animated, AppState, DeviceEventEmitter, Dimensions, Platform, ScrollView, StyleSheet, Text } from 'react-native';
 import { act, fireEvent, render, type RenderResult } from '@testing-library/react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -33,7 +33,7 @@ jest.mock('../../../services/api', () => {
   const verb = (method: string) => (url: string, body: unknown) => mockSay(method, url, body);
   return { __esModule: true, coachApi: {}, default: { get: verb('get'), post: verb('post'), patch: verb('patch'), delete: verb('delete') } };
 });
-let mockPicker: { value: Date; minimumDate?: Date; accentColor?: string; positiveButton?: object; negativeButton?: object; onChange: (e: { type: string }, d?: Date) => void } | null = null;
+let mockPicker: { value: Date; minimumDate?: Date; accentColor?: string; positiveButton?: object; negativeButton?: object; accessibilityLabel?: string; onChange: (e: { type: string }, d?: Date) => void } | null = null;
 jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, default: (props: never) => {
   mockPicker = props;
   const { style } = props as { style?: object };
@@ -604,6 +604,8 @@ describe('the last sheet takes no tap in its first second', () => {
 
   it.each<[typeof Platform.OS]>([['ios'], ['android']])('%s: nothing looks or sounds different in that second, and today stays picked', async (os) => {
     phone(os, 390, 844);
+    // The phone draws a fade by itself, out of the test's sight: here each one is at its end at once.
+    jest.spyOn(Animated, 'timing').mockImplementation(((value: Animated.Value, { toValue }: { toValue: number }) => ({ start: () => value.setValue(toValue), stop: () => undefined, reset: () => undefined })) as never);
     const view = await confirm();
     const opened = JSON.stringify(sheet(view));
     const button = view.getByTestId('push-confirm-submit');
@@ -627,7 +629,7 @@ describe('a screen reader hears what each button does', () => {
       'Sends nothing now. Only future clients get this update',
     ]);
     await fireEvent.press(view.getByTestId('push-prompt-existing'));
-    expect(view.getByLabelText('Choose the date this goes out')).toBeTruthy();
+    expect(mockPicker!.accessibilityLabel).toBe('Choose the date this goes out');
   });
 
   it('Android: the row with the date', async () => {
