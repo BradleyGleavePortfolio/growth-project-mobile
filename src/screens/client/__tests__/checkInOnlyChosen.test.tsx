@@ -553,6 +553,23 @@ describe('the day changes while the page is open', () => {
     expect(client.getQueryData(['check-ins', 'day', THU])).toBeNull();
   });
 
+  it('a save sent at 23:59 that fails at 0:01 loses nothing: the answers stand on the new day, not saved, and go with it', async () => {
+    let refuse!: (e: Error) => void;
+    mockSave.mockImplementationOnce(() => new Promise((_, no) => { refuse = no; }));
+    const view = await open();
+    await tap(view, 'Good');
+    await write(view, 'Long day');
+    await save(view);
+    await waitFor(() => expect(mockSave).toHaveBeenCalledWith({ date: WED, mood: 4, notes: 'Long day' }));
+    await on(view, THU);
+    await act(async () => { refuse(new Error('No connection')); await new Promise((r) => setTimeout(r, 20)); });
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(shown(view)).toEqual({ ...NOTHING, mood: 'Good', line: 'Long day' });
+    expect(button(view)).toBe('Save check-in');
+    await saved(view);
+    expect(posted).toEqual([{ date: THU, mood: 4, notes: 'Long day' }]);
+  });
+
   describe('B1: the app is opened the next morning on the page that was left open', () => {
     beforeEach(() => { rows[WED] = stored(WED, FULL); });
 
@@ -622,6 +639,8 @@ describe('the day changes while the page is open', () => {
     await write(view, 'Cannot sleep');
     mockList.mockRejectedValue(new Error('No connection'));
     await on(view, THU);
+    await waitFor(() => expect(client.getQueryState(['check-ins', 'day', THU])?.status).toBe('error'));
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); }); // and the page has heard of it
     expect(shown(view)).toEqual({ ...NOTHING, line: 'Cannot sleep' });
     await saved(view);
     expect(posted).toEqual([{ date: THU, notes: 'Cannot sleep' }]);
