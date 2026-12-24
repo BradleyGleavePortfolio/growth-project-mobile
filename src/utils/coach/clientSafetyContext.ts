@@ -7,7 +7,12 @@
  * Empty array means "user answered: none". Undefined means "we have not asked
  * yet"; callers should refuse to ship the meal-plan request until the gap is
  * filled, rather than treating undefined as none.
+ *
+ * The server's own list is empty for a client nobody has asked, too: such a list is undefined here, by the one rule the
+ * client's Profile and Home go by (lib/profileCompletion, PROFILE-REOPEN-M).
  */
+import type { CurrentUser } from '../../hooks/useCurrentUser';
+import { resolveProfileFields } from '../../lib/profileCompletion';
 
 export type LooseProfileRecord = Record<string, unknown> & {
   allergies?: unknown;
@@ -41,8 +46,7 @@ export function extractClientDietaryRestrictions(
 ): string[] | undefined {
   if (!profile) return undefined;
   return (
-    coerceStringArray(profile.diet_restrictions) ??
-    coerceStringArray(profile.dietary_restrictions) ??
+    coerceStringArray(resolveProfileFields(profile as NonNullable<CurrentUser['profile']>).diet_restrictions) ??
     coerceStringArray(profile.restrictions) ??
     undefined
   );
