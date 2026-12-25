@@ -129,8 +129,8 @@ function RomanLockHelp({ testID, join, mark, gap }: { testID: string; join: Reac
   const { semanticColors: sc } = useTheme();
   return (
     <>
-      <View {...mark}>
-        <Lede size="small" testID={`${testID}-crisis`} style={[styles.crisis, { color: edgeInk(sc), borderLeftColor: sc.textPrimary }]} {...crisisWords(COMMUNITY_REPORT_CRISIS_LINE)} />
+      <View {...mark} style={[styles.crisis, { borderLeftColor: sc.textPrimary }]}>
+        <Lede size="small" testID={`${testID}-crisis`} style={{ marginTop: 0, color: edgeInk(sc) }} {...crisisWords(COMMUNITY_REPORT_CRISIS_LINE)} />
       </View>
       {join || openSupport ? (
         <View style={[styles.help, { marginTop: spacing.sm - gap }]} testID={`${testID}-help`}>
@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   page: { paddingTop: spacing.xl },
   help: { gap: spacing.sm },
-  crisis: { marginTop: 0, borderLeftWidth: 2, paddingLeft: spacing.md }, // C3 B_coachless: behind its ink edge
+  crisis: { borderLeftWidth: 2, paddingLeft: spacing.md }, // C3 B_coachless: behind its ink edge
   // S3_nocoach: the card 16 pt from the screen's sides (it brings its own margins; the page's 24 pt gutter is let out).
   extra: { marginHorizontal: -layout.gutter },
 });

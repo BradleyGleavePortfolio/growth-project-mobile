@@ -3,6 +3,8 @@
  * Roman's buttons (RomanCrisisActions), the words of the 911 / 988 lines, and the alerts that hold a line.
  *   - crisisWords(text): a text's props for its own Text, with "call 911" and "call or text 988" as links. The bytes stay;
  *     a text without the phrases comes back as it is. A plain function, so no part with a telling name stands in the tree.
+ *     That Text has no padding or border of its own: a phone looks up the touched letter without them, so a finger on 911
+ *     would open 988. They go on a View around it.
  *   - crisisAlert(title, message): the alert as before, and the numbers as buttons only when the message holds a line.
  * Who pressed is never sent, counted or logged. A phone that cannot call leaves the numbers readable and says nothing.
  */

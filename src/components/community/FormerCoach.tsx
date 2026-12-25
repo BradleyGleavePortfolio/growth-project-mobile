@@ -291,7 +291,9 @@ export function FormerCoachSheet({ visible, name, coachId, reportMessageId, onCl
                 {COMMUNITY_REPORT_REASONS.map((r) => (
                   <SheetRow key={r.code} label={r.label} onPress={() => void report(r.code)} testID={`${testID}-reason-${r.code}`} />
                 ))}
-                <Text style={s.emergency} {...crisisWords(EMERGENCY_LINE)} />
+                <View style={s.emergencyBox}>
+                  <Text style={s.emergency} {...crisisWords(EMERGENCY_LINE)} />
+                </View>
               </View>
             )}
           </ScrollView>
@@ -370,9 +372,10 @@ const s = StyleSheet.create({
   rowText: { flex: 1, fontFamily: 'Inter_500Medium', fontWeight: '500', fontSize: 16, lineHeight: 20.8, color: fp.ink },
   danger: { color: semantic.danger.fg },
   heading: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 18, lineHeight: 23, marginTop: 4, marginBottom: 6, color: fp.ink },
-  emergency: {
+  emergency: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, color: fp.ink },
+  emergencyBox: {
     overflow: 'hidden', borderWidth: 1, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, marginTop: 10, marginBottom: 4,
-    fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, color: fp.ink, backgroundColor: voiceShades.leafWash, borderColor: voiceShades.washEdge,
+    backgroundColor: voiceShades.leafWash, borderColor: voiceShades.washEdge,
   },
   // .scancel: 52 high, 600 16 ink.
   cancel: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
