@@ -1,0 +1,5 @@
+zz.mut.test.js
+src/__tests__/lsr2.healthFile.test.tsx
+src/__tests__/lsr2.sizes.phone.test.tsx
+src/components/coach/ai-entry/__tests__/lsr2.week.test.tsx
+src/screens/coach/client-detail/__tests__/lsr2.health.test.tsx
