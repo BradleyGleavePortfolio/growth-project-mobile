@@ -123,6 +123,11 @@ describe('strict request schemas reject drift', () => {
     ).toBe(true);
   });
 
+  // BUILDER-TOP-M: as the server takes them (plan_meta.duration_estimate_minutes).
+  it.each([[1, true], [600, true], [null, true], [0, false], [601, false], [45.5, false], ['45', false]])('plan_meta: the minutes %p: %p', (duration_estimate_minutes, ok) => {
+    expect(AutosaveOpSchema.safeParse({ op: 'plan_meta', meta: { duration_estimate_minutes } }).success).toBe(ok);
+  });
+
   it('AutosaveBatchSchema rejects a non-hex lock_token', () => {
     expect(
       AutosaveBatchSchema.safeParse(validBatch({ lock_token: 'ZZZZ' })).success,

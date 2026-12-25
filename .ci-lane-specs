@@ -1,0 +1,3 @@
+src/screens/coach/calendar/__tests__/lo1258Round2.test.tsx
+src/screens/coach/calendar/__tests__/moveInRow.test.tsx
+src/screens/coach/__tests__/coachWeek.test.tsx

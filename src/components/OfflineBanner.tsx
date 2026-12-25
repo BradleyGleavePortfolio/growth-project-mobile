@@ -3,7 +3,7 @@
 // is explicitly unreachable. A null reachability value is treated as online to
 // avoid false positives during the first few hundred ms of app launch.
 
-import React, { useContext } from 'react';
+import React, { useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { View, Text, StyleSheet, Platform, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -19,8 +19,27 @@ const CLIENT_LINE = 'You are offline. Workouts and food logs are saved on this p
 // Opens as the K2 offline banner and the inbox's offline card do.
 const COACH_LINE = 'You are offline. Reconnect to see the latest.';
 
+// BUILDER-TOP-M: the page in front says what it does without a connection, for as long as that is true. The last one that
+// spoke is heard; a page that closes or leaves the front takes only its own words back.
+let said: { page: object; words: string }[] = [];
+const hears = new Set<() => void>();
+const say = (next: typeof said) => { said = next; hears.forEach((hear) => hear()); };
+const listen = (hear: () => void) => { hears.add(hear); return () => { hears.delete(hear); }; };
+const sayingNow = () => said[said.length - 1]?.words ?? null;
+
+/** `words`: null while the page has nothing of its own to say. */
+export function useOfflineLine(words: string | null) {
+  const [page] = useState(() => ({}));
+  useEffect(() => {
+    if (!words) return undefined;
+    say([...said, { page, words }]);
+    return () => say(said.filter((one) => one.page !== page));
+  }, [page, words]);
+}
+
 export default function OfflineBanner() {
   const status = useNetworkStatus();
+  const own = useSyncExternalStore(listen, sayingNow);
   // OFFLINE-BAND-IPHONE-M (203-D58 op 1): the phone's top inset from the one SafeAreaProvider (App.tsx), 0 with none
   // (tests, previews); read before the return below so every render runs the same hooks.
   const insetTop = useContext(SafeAreaInsetsContext)?.top ?? 0;
@@ -34,7 +53,7 @@ export default function OfflineBanner() {
   return (
     <View style={style} accessibilityRole="alert" accessibilityLiveRegion="polite">
       <Ionicons name="cloud-offline-outline" size={12} color={lightTokens.textOnAccent} />
-      <Text style={styles.text} maxFontSizeMultiplier={1.3}>{coach ? COACH_LINE : CLIENT_LINE}</Text>
+      <Text style={styles.text} maxFontSizeMultiplier={1.3}>{own ?? (coach ? COACH_LINE : CLIENT_LINE)}</Text>
     </View>
   );
 }
