@@ -1,0 +1,16 @@
+src/screens/coach/session/__tests__/zzLo2.test.tsx
+src/screens/coach/session/__tests__/zzLo2Syd.test.tsx
+src/screens/coachF1/session/__tests__/TimeChoice.test.tsx
+src/screens/coachF1/session/__tests__/openDayKept.test.tsx
+src/screens/coachF1/session/__tests__/timeChoice.test.ts
+src/screens/coachF1/session/__tests__/zzLo2.test.tsx
+src/screens/coachF1/session/__tests__/zzLo2Syd.test.tsx
+src/screens/coachM1/session/__tests__/TimeChoice.test.tsx
+src/screens/coachM1/session/__tests__/openDayKept.test.tsx
+src/screens/coachM1/session/__tests__/timeChoice.test.ts
+src/screens/coachM2/session/__tests__/TimeChoice.test.tsx
+src/screens/coachM2/session/__tests__/openDayKept.test.tsx
+src/screens/coachM2/session/__tests__/timeChoice.test.ts
+src/screens/coachM3/session/__tests__/TimeChoice.test.tsx
+src/screens/coachM3/session/__tests__/openDayKept.test.tsx
+src/screens/coachM3/session/__tests__/timeChoice.test.ts
