@@ -111,6 +111,7 @@ jobs:
       matrix:
         part: [1, 2, 3]
     runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.part == 2 && 2 || 60 }}
     steps:
       - uses: actions/checkout@v6
 
@@ -135,6 +136,10 @@ jobs:
         with:
           path: ${{ runner.temp }}/jest
           key: jest-ci-${{ matrix.part }}-${{ steps.week.outputs.is }}-${{ hashFiles('package-lock.json', 'package.json', 'babel.config.js') }}
+
+      - name: Too long on purpose
+        if: ${{ matrix.part == 2 }}
+        run: sleep 300
 
       - name: Test
         # One jest worker per core; package.json's workerIdleMemoryLimit starts a
