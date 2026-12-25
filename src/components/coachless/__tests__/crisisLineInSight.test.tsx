@@ -62,9 +62,9 @@ async function opened(Page: React.ComponentType, width: number, height: number, 
   const pinned = !!v.queryByTestId('lock-footer');
   const sheet = frames.get(v.getByTestId('lock-scroll')) as Frame;
   const at = (part: unknown, stays = false) => {
-    const { y: top, height: high } = frames.get(part) as Frame;
+    const { y: top, height: high, needs } = frames.get(part) as Frame;
     const sees = stays ? high : Math.max(0, Math.min(top + high, sheet.y + sheet.height) - Math.max(top, sheet.y));
-    return { top, end: top + high, high, sees, whole: high > 0 && sees > high - 0.01 };
+    return { top, end: top + high, high, needs, sees, whole: high > 0 && sees > high - 0.01 };
   };
   const places = { pinned, sheetEnd: sheet.y + sheet.height, line: at(v.getByTestId('lock-crisis')), words: at(v.getByText(ROMAN_LOCK_BODY)), button: at(v.getByTestId('lock-join'), pinned), support: at(v.getByTestId('lock-support')) };
   await v.unmount();
@@ -81,8 +81,10 @@ describe('Roman without a coach, as the page opens', () => {
     [360, 640, 1, true], [360, 640, 1.15, true], [360, 640, 1.3, true], [320, 568, 1, true], [320, 568, 1.3, false],
   ];
   it.each(SIZES)('%s by %s, text at %s: the crisis line is whole, without a roll (before: %s)', async (width, height, textSize, wasWhole) => {
-    expect((await opened(Before, width, height, textSize)).line.whole).toBe(wasWhole);
-    expect((await opened(Now, width, height, textSize)).line.whole).toBe(true);
+    const { line: before } = await opened(Before, width, height, textSize), { line: now } = await opened(Now, width, height, textSize);
+    expect(before.whole).toBe(wasWhole);
+    expect(now.whole).toBe(true);
+    expect(now.needs).toBeCloseTo(Number(before.needs)); // every word is measured, those inside a link too (CRISIS-LINE-CALL-M)
   });
 
   it.each(SIZES)('%s by %s, text at %s: Join a coach is in sight too, as far as the line allows it', async (width, height, textSize) => {

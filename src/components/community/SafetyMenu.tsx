@@ -43,6 +43,7 @@ import HapticPressable from '../HapticPressable';
 import { useTheme } from '../../theme/useTheme';
 import { brand, forestPop as fp, neutral, spacing, semantic, voiceFaces, voiceShades } from '../../theme/tokens';
 import { describeCommunityFailure } from '../../api/communityErrors';
+import { crisisAlert, crisisWords } from '../../lib/crisisDial';
 import { dropAuthorFromCoachInbox } from '../../hooks/useCoachCommunity';
 import {
   communitySafetyApi,
@@ -222,7 +223,7 @@ export default function SafetyMenu({
       // "Report sent" carries the 911 / 988 line after Self-harm: raise it once the sheet is gone, then
       // fold the note (a host may unmount this menu when it folds).
       afterClose(() => {
-        Alert.alert(COMMUNITY_REPORT_SENT_TITLE, place === 'coach' ? coachReportSent(reason) : communityReportSentMessage(reason));
+        crisisAlert(COMMUNITY_REPORT_SENT_TITLE, place === 'coach' ? coachReportSent(reason) : communityReportSentMessage(reason));
         onReported?.();
       });
     } catch (err) {
@@ -493,17 +494,20 @@ export default function SafetyMenu({
                     />
                   </HapticPressable>
                 ))}
-                <Text
+                <View
                   style={[
-                    styles.emergency,
+                    styles.emergencyBox,
                     light
-                      ? { backgroundColor: voiceShades.leafWash, borderColor: voiceShades.washEdge, color: fp.ink }
-                      : { borderColor: semanticColors.border, color: semanticColors.textPrimary },
+                      ? { backgroundColor: voiceShades.leafWash, borderColor: voiceShades.washEdge }
+                      : { borderColor: semanticColors.border },
                   ]}
-                  testID={`${testID}-emergency`}
                 >
-                  {EMERGENCY_LINE}
-                </Text>
+                  <Text
+                    style={[styles.emergency, { color: light ? fp.ink : semanticColors.textPrimary }]}
+                    testID={`${testID}-emergency`}
+                    {...crisisWords(EMERGENCY_LINE)}
+                  />
+                </View>
               </>
             )}
             </ScrollView>
@@ -614,7 +618,7 @@ const styles = StyleSheet.create({
   },
   reasonText: { flex: 1, fontFamily: voiceFaces.regular, fontSize: 16, lineHeight: 21 },
   // GOAL .safety: leaf wash, 1 px edge, 16 corners, 14/1.45.
-  emergency: {
+  emergencyBox: {
     overflow: 'hidden',
     borderWidth: 1,
     borderRadius: 16,
@@ -622,10 +626,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     marginTop: 10,
     marginBottom: 4,
-    fontFamily: voiceFaces.regular,
-    fontSize: 14,
-    lineHeight: 20,
   },
+  emergency: { fontFamily: voiceFaces.regular, fontSize: 14, lineHeight: 20 },
   // GOAL .btn.t: a centred text button, 600 16, 44 high.
   cancel: { minHeight: 44, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   cancelText: { fontFamily: voiceFaces.semibold, fontSize: 16, lineHeight: 20, fontWeight: '600' },
