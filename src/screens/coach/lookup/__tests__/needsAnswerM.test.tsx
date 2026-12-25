@@ -196,10 +196,10 @@ describe('Done and Undo', () => {
   });
 
   it('7: a second quick tap on Done is no Undo, and one on Undo opens no chat', async () => {
-    await open({ unanswered_by_client: { jordan: wait('m1') } });
+    await open({ people: three, unanswered_by_client: waits });
     await tap('needs-done-jordan');
-    await fireEvent.press(v.getByTestId('needs-done-jordan'));
-    expect(buttons('jordan')).toEqual([null, 'Undo, Jordan Lee']);
+    for (const id of ['jordan', 'ana']) await fireEvent.press(v.getByTestId(`needs-done-${id}`)); // the next row is no second tap
+    expect([buttons('jordan'), buttons('ana')]).toEqual([[null, 'Undo, Jordan Lee'], [null, 'Undo, Ana Ruiz']]);
     await tap('needs-done-jordan');
     await fireEvent.press(v.getByTestId('needs-act-jordan'));
     expect([buttons('jordan'), navigate.mock.calls.length]).toEqual([WAITING, 0]);
@@ -267,6 +267,28 @@ describe('Done and Undo', () => {
     expect([title(), buttons('jordan')]).toEqual(['Needs you, 1', WAITING]);
   });
 
+  it('9: the Home leaves the client out at the tap also when its own read is older and names an older message', async () => {
+    await open({ unanswered_by_client: { jordan: wait('m1', 3) } });
+    names({ unanswered_by_client: { jordan: wait('m2', 3, 0) } });
+    await comeBack(); // the list alone reads again
+    expect(home()).toBe('1 Jordan, Read, not answered');
+    await tap('needs-done-jordan');
+    expect(home()).toBe('0');
+  });
+
+  it('9: the answer to an older mark leaves a newer one alone', async () => {
+    const first = later<unknown>();
+    mockPost.mockReturnValueOnce(first.comes);
+    await open({ unanswered_by_client: { jordan: wait('m1', 3) } });
+    await tap('needs-done-jordan');
+    await tell('page blur');
+    names({ unanswered_by_client: { jordan: wait('m2', 3, 0) } });
+    await comeBack();
+    await tap('needs-done-jordan');
+    await act(async () => first.fail(new Error('Network Error')));
+    expect(buttons('jordan')).toEqual([null, 'Undo, Jordan Lee']);
+  });
+
   it.each([['a failure', new Error('Network Error')], ['a 404', { response: { status: 404, data: { code: 'messaging.message_not_found' } } }]])('9: %s is quiet: the client stands on the list again', async (_what, error) => {
     mockPost.mockRejectedValue(error);
     await open({ unanswered_by_client: { jordan: wait('m1') } });
@@ -306,12 +328,12 @@ describe('Done and Undo', () => {
 
   it('10: another coach on the same phone sees no mark, and none goes out with the other sign-in', async () => {
     await open({ people: three, unanswered_by_client: waits });
+    mockPost.mockReturnValue(later().comes);
     await tap('needs-done-ana');
-    await tell('page blur'); // sent by the first coach
+    await tell('page blur'); // sent by the first coach, not answered yet
     await comeBack();
     await tap('needs-done-jordan'); // not sent yet
     mockPost.mockClear();
-    names({ unanswered_by_client: waits });
     mockMe = { id: `coach-${coach}-b`, role: 'coach' };
     await v.rerender(page('needs'));
     await settled();

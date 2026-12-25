@@ -68,15 +68,20 @@ export default function NeedsYouList(p: NeedsYouListProps) {
   const side: Side = chosen ?? (!undo && (a.attention > 0 || a.routineCount === 0) ? 'attention' : 'routine');
   const some = a.total > 0 || undo;
   const wraps = width - 2 * layout.gutter - 30 < WORDS + 12 + ACTION; // the card's border, s.row's padding and its gap
-  // Undo comes up where Done was, and Reply where Undo was: the second tap of a quick two hits neither.
-  const tapped = useRef(0);
-  const quick = () => Math.abs(Date.now() - tapped.current) < DOUBLE_TAP_MS;
+  // Undo comes up where Done was, and Reply where Undo was: the second tap of a quick two on one row hits neither.
+  const tapped = useRef({ id: '', at: 0 });
+  const quick = (id: string) => tapped.current.id === id && Math.abs(Date.now() - tapped.current.at) < DOUBLE_TAP_MS;
   const q = query.trim().toLowerCase();
   const alertHit = (i: ActionQueueItem) => !q || i.client_name.toLowerCase().includes(q);
   const rowHit = (r: NeedsClientRow) => !q || matchesRosterSearch(r.client, q);
   const now = p.now ?? new Date();
   const safetyOpen = a.safety.length > 0;
   const held = p.loading || !!p.error || p.alertsFailed; // no complete total until every counted read answers
+  const done = (r: NeedsClientRow) => {
+    if (quick(r.client.id)) return;
+    tapped.current = { id: r.client.id, at: Date.now() };
+    p.onDone?.(r.client, !r.done);
+  };
 
   const avatar = (text: string, gold = false) => (
     <View style={[s.avatar, gold && s.avatarGold]}><Text style={s.avatarText} maxFontSizeMultiplier={1.3}>{text}</Text></View>
@@ -161,7 +166,7 @@ export default function NeedsYouList(p: NeedsYouListProps) {
           <View style={[s.actWrap, since && (wraps ? s.actBeside : s.actOver)]}>
             {r.done ? null : (
               <HapticPressable
-                intent="light" style={s.act} onPress={() => { if (!quick()) p.onAction(r.client, act); }} accessibilityRole="button"
+                intent="light" style={s.act} onPress={() => { if (!quick(r.client.id)) p.onAction(r.client, act); }} accessibilityRole="button"
                 accessibilityLabel={`${ACTION_LABEL[act]}, ${name}`} testID={`needs-act-${r.client.id}`}
               >
                 <Text style={s.actText} maxFontSizeMultiplier={1.3}>{ACTION_LABEL[act]}</Text>
@@ -169,8 +174,8 @@ export default function NeedsYouList(p: NeedsYouListProps) {
             )}
             {since ? (
               <HapticPressable
-                intent="light" style={[s.done, r.done && s.undo]} onPress={() => { if (!quick()) { tapped.current = Date.now(); p.onDone?.(r.client, !r.done); } }}
-                accessibilityRole="button" accessibilityLabel={r.done ? `Undo, ${name}` : `Done, ${name}. No answer needed.`} testID={`needs-done-${r.client.id}`}
+                intent="light" style={[s.done, r.done && s.undo]} onPress={() => done(r)} accessibilityRole="button"
+                accessibilityLabel={r.done ? `Undo, ${name}` : `Done, ${name}. No answer needed.`} testID={`needs-done-${r.client.id}`}
               >
                 <Text style={s.actText} maxFontSizeMultiplier={1.3}>{r.done ? 'Undo' : 'Done'}</Text>
               </HapticPressable>
