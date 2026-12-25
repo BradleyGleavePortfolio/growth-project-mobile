@@ -1,0 +1,4 @@
+src/__tests__/planPaymentOpen.r2ls1234.test.tsx
+src/screens/auth/__tests__/olderAnswer.r2ls1234.test.tsx
+src/screens/client/__tests__/savedGoalNumbers.r2ls1234.test.tsx
+src/screens/client/habits/__tests__/ringNight.r2ls1234.test.tsx
