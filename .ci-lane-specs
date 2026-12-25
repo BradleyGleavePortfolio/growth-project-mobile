@@ -1,0 +1,5 @@
+src/screens/coach/calendar/__tests__/monthPage.test.tsx
+src/screens/coach/calendar/__tests__/monthOnPhone.test.tsx
+src/screens/coach/calendar/__tests__/calendarMonth.losAngeles.test.ts
+src/screens/coach/calendar/__tests__/calendarMonth.kolkata.test.ts
+src/zzMut.test.ts
