@@ -108,7 +108,7 @@ describe('one link for as long as it lives', () => {
     expect([reads, from(u, 'm1', 0), from(u, 'm1', 1)]).toEqual([2, 1, 1]);
     await tick(13 * 60_000);
     expect([reads > 10, from(u, 'm1')]).toEqual([true, 1]);
-    await tick(2 * 60_000);
+    await tick(62_000); // 14 minutes and a moment: it has less than a minute left
     expect(from(u, 'm1')).toBeGreaterThan(10);
     expect(asks()).toEqual([]);
   });
