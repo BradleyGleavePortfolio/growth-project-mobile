@@ -239,7 +239,7 @@ describe('every member reads the shared definition', () => {
   });
 
   it('the workout builder mounts the pill with no colour of its own', () => {
-    const mounts = read('screens/coach/CoachWorkoutBuilderScreen.tsx').match(/<AutosaveStatusPill[^>]*>/g) ?? [];
+    const mounts = read('components/coach/workout-builder/BuilderTop.tsx').match(/<AutosaveStatusPill\b[^>]*>/g) ?? [];
     expect(mounts.length).toBe(1);
     expect(mounts[0]).not.toMatch(/style|color|Color/);
   });
