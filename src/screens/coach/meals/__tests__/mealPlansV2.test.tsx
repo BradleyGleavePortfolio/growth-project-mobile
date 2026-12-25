@@ -411,7 +411,7 @@ it.each<[string, object, RegExp]>([
   let fail: (e: object) => void = () => undefined;
   jest.spyOn(api, 'post').mockImplementationOnce(() => new Promise((_ok, no) => { fail = no; }));
   await fireEvent.press(s.getByTestId('assign-submit'));
-  expect(['c1', 'c2', 'c3', 'c4'].filter((c) => s.getByTestId(`client-${c}`).props.accessibilityState.disabled)).toHaveLength(4);
+  await waitFor(() => expect(['c1', 'c2', 'c3', 'c4'].filter((c) => s.getByTestId(`client-${c}`).props.accessibilityState.disabled)).toHaveLength(4));
   await fireEvent.press(s.getByTestId('client-c4'));
   await act(async () => fail(why));
   expect(await s.findByText(line)).toBeTruthy();

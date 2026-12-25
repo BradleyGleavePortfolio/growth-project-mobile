@@ -15,7 +15,7 @@ jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-nav
 jest.mock('@tanstack/react-query', () => ({ ...jest.requireActual('@tanstack/react-query'), useQueryClient: () => ({}) }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 const mockReads: Record<string, object> = {};
-function mockRead(name: string) { return () => ({ dataUpdatedAt: Date.now() + 1000, isLoading: false, isError: false, error: null, ...mockReads[name] }); }
+function mockRead(name: string) { return () => ({ dataUpdatedAt: Date.now() + 1000, isLoading: false, isError: false, error: null, refetch: () => undefined, ...mockReads[name] }); }
 jest.mock('../../../hooks/useScheduling', () => ({ useCoachAvailability: mockRead('hours') }));
 jest.mock('../../../hooks/useCalendar', () => ({
   ...jest.requireActual('../../../hooks/useCalendar'),
