@@ -4,14 +4,33 @@
  */
 import { asRecord, errorStatus, type ApiErrorLike } from '../../../types/common';
 import { generateIdempotencyKey } from '../../../utils/idempotency';
+import type { LaterChoice } from './planLater';
 import type { PlanDay, PlanWeek, SaveBody } from './planTypes';
-import { mondayOf } from './planWeek';
+import { dateWords, mondayOf } from './planWeek';
 
 export const DID_NOT_SAVE = 'That did not save. Check your connection, then try again.';
 
-/** What the page says after a change reached the client: its large line and the sentence under it. */
-export const sentWords = (first: string | null): [string, string] => [
+/** PLAN-DAY-LATER-M: the card that asks which days the change is for. */
+export const JUST_THIS_DAY = 'Just this day';
+export const KEEPS_ITS_OWN = 'A workout with its own numbers keeps them.';
+export const TOO_MANY = 'More than 200 workouts are planned, so only this day changes.';
+export function laterWords(choice: LaterChoice, nameOf: (exerciseId: string) => string): { title: string; under: string } {
+  const title = choice.kind === 'program'
+    ? (choice.weekday ? `Every ${choice.weekday} from now on` : 'This workout in later weeks')
+    : `Every workout with ${choice.exercise ? nameOf(choice.exercise) : 'these exercises'}`;
+  const n = choice.ids.length;
+  return { title, under: `${n} later ${n === 1 ? 'workout' : 'workouts'}, until ${dateWords(choice.until)}` };
+}
+
+/** How many later days a sent change reached, and how many of the chosen ones stayed. */
+export interface Reached { later: number; stayed: number }
+/** What the page says after a change reached the client: its large line and the sentences under it, those about later days first. */
+export const sentWords = (first: string | null, { later, stayed }: Reached = { later: 0, stayed: 0 }): string[] => [
   `Changed for ${first ?? 'your client'}`,
+  ...(later || stayed ? [[
+    later === 1 ? 'This day and 1 later one are changed.' : later ? `This day and ${later} later ones are changed.` : '',
+    stayed === 1 ? '1 stays as it was.' : stayed ? `${stayed} stay as they were.` : '',
+  ].filter(Boolean).join(' ')] : []),
   `${first ?? 'Your client'} sees the change the next time this workout opens. Done days and a workout in progress stay as they were.`,
 ];
 

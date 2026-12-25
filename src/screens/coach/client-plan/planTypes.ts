@@ -25,7 +25,7 @@ export interface PlanDay {
 
 export interface PlanWeek {
   week_start: string; today: string; days: PlanDay[];
-  can: string[]; // what this server can do, such as "save"
+  can: string[]; // what this server can do, such as "save", and "later" for `also`
   ahead?: Array<{ id: string; day: string; program_id: string | null; program_day: number | null; keys: string[] }>;
   ahead_complete?: boolean;
 }
@@ -33,5 +33,6 @@ export interface PlanWeek {
 /** With `from` (the number that was read) a field left out keeps its value. Without it the exercise is an added one. */
 export interface SaveRow extends Was { from?: number }
 /** The order of `exercises` is the new order, and one that is missing is removed. Left out, exercises and note stay. */
-export interface SaveBody { version: string; exercises?: SaveRow[]; note?: string | null }
+/** `also`: later days that get the same change, never the edited day; only where `can` holds "later". */
+export interface SaveBody { version: string; exercises?: SaveRow[]; note?: string | null; also?: string[] }
 export interface SaveAnswer { change_id: string; day: PlanDay; changed: string[]; stayed: string[] }

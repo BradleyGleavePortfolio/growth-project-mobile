@@ -13,13 +13,17 @@ import { coachLine, coachTakenOutLine, restSpoken, restWords, setsWords, weightW
 import { TRAIN_COPY } from '../../client/train/TrainToday';
 import { useCoachItalic, wsc } from '../../client/workouts/workoutStyleC';
 import { blocksIn, canAdd, takenOut, wasOf, type DraftRow, type PlanDraft } from './planDraft';
+import type { LaterChoice } from './planLater';
 import type { PlanDay, PlanWeek } from './planTypes';
 import { dayLine, letterAt, weekdayName, workoutName, workoutsOn } from './planWeek';
-import { leftOutWords, sentWords } from './planSend';
+import { JUST_THIS_DAY, KEEPS_ITS_OWN, laterWords, leftOutWords, sentWords, TOO_MANY, type Reached } from './planSend';
 import { getsOnDay } from './planWords';
+import { WhichDaysCard } from './WhichDaysCard';
 
 /** At the top of the day: there is something to send; it was sent; or the line of a request that did not save. */
-export type DayCard = 'unsent' | 'sent' | { line: string } | null;
+export type DayCard = 'unsent' | { sent: Reached } | { line: string } | null;
+/** The later days the unsent change can go to as well. `set` null: just this day. `tooMany`: they could not all be named. */
+export interface DayLater { choices: LaterChoice[]; set: LaterChoice | null; tooMany: boolean; onPick: (choice: LaterChoice | null) => void }
 /** What a day that can be changed has to tap. `off`: a request is running. */
 export interface DayTaps { off: boolean; onExercise: (key: string) => void; onNote: () => void; onAdd: () => void }
 
@@ -31,6 +35,7 @@ interface PlanDayBodyProps {
   names: Record<string, string>;
   onOpen: (workoutId: string) => void;
   card: DayCard;
+  later: DayLater;
   onMessage: () => void;
   taps: DayTaps | null;
 }
@@ -38,12 +43,12 @@ interface PlanDayBodyProps {
 /** How a workout ended, after its name or number where a day has two; an open one says nothing. */
 const ending = (d: PlanDay): string => (d.state === 'done' ? ', done' : d.state === 'left_out' ? ', left out' : '');
 
-export function PlanDayBody({ week, day, draft, first, names, onOpen, card, onMessage, taps }: PlanDayBodyProps) {
+export function PlanDayBody({ week, day, draft, first, names, onOpen, card, later, onMessage, taps }: PlanDayBodyProps) {
   const sc = useTheme().semanticColors;
   const on = workoutsOn(week, day);
   const quiet = { color: sc.textMuted };
   // Refused because the client left the day out: the card of the day says just that.
-  const twice = draft?.day.state === 'left_out' && !!card && typeof card === 'object' && card.line === leftOutWords(first);
+  const twice = draft?.day.state === 'left_out' && !!card && typeof card === 'object' && 'line' in card && card.line === leftOutWords(first);
   const title = draft ? workoutName(draft.day) : on.length ? `${weekdayName(day)} has ${on.length} workouts.` : 'Rest day';
   return (
     <View>
@@ -68,11 +73,18 @@ export function PlanDayBody({ week, day, draft, first, names, onOpen, card, onMe
               </Pressable>
             ))}
           </View>
-          <SendCard card={twice ? null : card} first={first} onMessage={onMessage} />
+          <SendCard card={twice || (card === 'unsent' && later.choices.length) ? null : card} tooMany={later.tooMany} first={first} onMessage={onMessage} />
+          {later.choices.length ? (
+            <WhichDaysCard
+              rows={[{ key: 'day', title: JUST_THIS_DAY }, ...later.choices.map((c) => ({ key: c.kind, ...laterWords(c, (id) => names[id] ?? prettifyExerciseName(id)) }))]}
+              set={later.set?.kind ?? 'day'} onPick={(key) => later.onPick(later.choices.find((c) => c.kind === key) ?? null)}
+              words={[KEEPS_ITS_OWN, getsOnDay(first)]} off={taps?.off === true}
+            />
+          ) : null}
           <StateCard day={draft.day} first={first} />
           <Exercises draft={draft} first={first} names={names} taps={taps} />
         </>
-      ) : <SendCard card={card} first={first} onMessage={onMessage} />}
+      ) : <SendCard card={card} tooMany={false} first={first} onMessage={onMessage} />}
       {draft ? null : on.map((w, i) => {
         const count = `${TRAIN_COPY.exercises(w.exercises.length)}${ending(w)}`;
         return (
@@ -93,22 +105,24 @@ export function PlanDayBody({ week, day, draft, first, names, onOpen, card, onMe
 }
 
 /** The words about sending the day, in one place at its top. */
-function SendCard({ card, first, onMessage }: { card: DayCard; first: string | null; onMessage: () => void }) {
+function SendCard({ card, tooMany, first, onMessage }: { card: DayCard; tooMany: boolean; first: string | null; onMessage: () => void }) {
   const sc = useTheme().semanticColors;
   const text = [typography.bodySmall, { color: sc.textPrimary }];
   if (!card) return null;
-  if (card !== 'sent') {
+  if (card === 'unsent' || 'line' in card) {
     return (
       <View style={[s.card, s.quiet, { backgroundColor: schemeCard.backgroundColor, borderColor: sc.border }]} testID="plan-send-card">
+        {card === 'unsent' && tooMany ? <Text style={text}>{TOO_MANY}</Text> : null}
         <Text style={text}>{card === 'unsent' ? getsOnDay(first) : card.line}</Text>
       </View>
     );
   }
+  const [title, ...lines] = sentWords(first, card.sent);
   const message = `Message ${first ?? 'your client'}`;
   return (
     <View style={[schemeCard, s.card, s.sent]} testID="plan-send-card">
-      <Text style={[typography.h4, s.strong, { color: sc.textPrimary }]}>{sentWords(first)[0]}</Text>
-      <Text style={text}>{sentWords(first)[1]}</Text>
+      <Text style={[typography.h4, s.strong, { color: sc.textPrimary }]}>{title}</Text>
+      {lines.map((l, i) => <Text key={l} style={[text, i > 0 && s.next]}>{l}</Text>)}
       <Pressable onPress={onMessage} accessibilityRole="button" accessibilityLabel={message} style={s.also}>
         <Text style={[typography.bodySmall, s.shrink, s.strong, { color: sc.accentText }]}>{message}</Text>
         <Ionicons name="chevron-forward" size={16} color={sc.accentText} />
@@ -223,6 +237,7 @@ const s = StyleSheet.create({
   also: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: layout.touchMin },
   card: { borderRadius: radius.card, paddingVertical: 14, paddingHorizontal: spacing.lg, marginTop: spacing.xs, marginBottom: spacing.md },
   quiet: { borderWidth: 1, paddingVertical: 11 },
+  next: { marginTop: 6 },
   sent: { paddingBottom: spacing.xs }, // the button under the words has its own room
   tap: { minHeight: layout.touchMin },
   add: { flexDirection: 'row', alignItems: 'center', gap: wsc.letterGap, borderTopWidth: StyleSheet.hairlineWidth, minHeight: 58 },

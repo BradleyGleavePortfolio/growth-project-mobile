@@ -69,9 +69,11 @@ export function topOf(w: PlanWeek, place: Pick<Place, 'day' | 'id'>, first: stri
     large: `Week ${program.week}`, quiet: program.weeks ? `of ${program.weeks}` : null,
   };
 }
+/** "Nov 3". */
+export const dateWords = (day: string): string => `${month(day)} ${date(day)}`;
 /** "Today · Tue, Oct 13", "Wed, Oct 14". */
 export const dayLine = (day: string, today: string): string =>
-  `${day === today ? 'Today · ' : ''}${DAY_NAMES[(Date.parse(day) - Date.parse(mondayOf(day))) / 86_400_000]}, ${month(day)} ${date(day)}`;
+  `${day === today ? 'Today · ' : ''}${DAY_NAMES[(Date.parse(day) - Date.parse(mondayOf(day))) / 86_400_000]}, ${dateWords(day)}`;
 
 /** The marks of the strip and the ring, by the rules of the coach's pages. */
 export const stripOf = (w: PlanWeek): WorkoutWeek => workoutWeek({
