@@ -158,7 +158,7 @@ it('a photo has round corners of 16, no edge and no bubble, and is cut to fill; 
 
 it('Pinned, Edited, the time, Read and Sent stay where they are; a deleted message shows no photo', async () => {
   const u = await draw(row(some(1), { pinned_at: AT, edited_at: AT }), { showSent: true });
-  expect([u.getByText(/^Pinned {2}Edited {2}\d/), u.getByText('Sent')]).toEqual([expect.anything(), expect.anything()]);
+  expect([u.getByText(/^Pinned Edited \d/), u.getByText('Sent')]).toEqual([expect.anything(), expect.anything()]);
   await u.rerender(chat(row(some(1), { deleted: true })));
   expect([u.queryAllByTestId(/^chat-photo/), u.getByText('Message deleted')]).toEqual([[], expect.anything()]);
 });
@@ -202,7 +202,7 @@ it.each([
 
 describe('at full size', () => {
   const open = async (n: number, tap: number) => {
-    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockClear();
     const u = await draw(row(some(n)));
     await fireEvent.press(u.getByTestId(`chat-photo-m1-${tap}`));
     expect(dismiss).toHaveBeenCalledTimes(1);

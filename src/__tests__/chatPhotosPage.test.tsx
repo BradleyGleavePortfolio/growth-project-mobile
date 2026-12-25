@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { ActionSheetIOS, Platform } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import api from '../services/api';
 
 jest.mock('../theme/ThemeProvider', () => ({ useTheme: () => ({
@@ -74,6 +74,10 @@ const open = async (...rows: Row[]) => {
   return u;
 };
 const os = Platform.OS;
+const inboxRow = {
+  thread_id: 't', kind: 'coach_client', coach_id: 'coach-9', client_id: 'client-1', last_message: null, counterpart: { user_id: 'coach-9', display_name: 'Coach Nine' }, unread_count: 0,
+  muted: false, muted_until: null, pinned: false, blocked_by_me: false, last_activity_at: '2026-12-24T18:00:00.000Z',
+};
 
 beforeEach(() => {
   jest.useFakeTimers({ now: START, doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
@@ -89,7 +93,7 @@ beforeEach(() => {
     reads += 1;
     return { data: { messages: server.filter((m) => !before || m.created_at < before).slice(-limit).map(wire) } };
   });
-  (api.get as jest.Mock).mockResolvedValue({ data: { items: [], next_cursor: null, total_unread: 0 } });
+  (api.get as jest.Mock).mockImplementation(async (url: string) => ({ data: { items: url === '/messages/inbox' ? [inboxRow] : [], next_cursor: null, total_unread: 0 } }));
   (api.post as jest.Mock).mockResolvedValue({ data: {} });
 });
 afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os }); });
@@ -198,12 +202,30 @@ describe('nothing of a photo stays behind', () => {
   });
 });
 
-it('a hold on a photo without words offers Reply, Pin and Report on an iPhone, and a quote of it says Photo', async () => {
-  const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
-  const u = await open(photo(1, 1, { words: false, body: 'Photo' }));
-  await fireEvent(u.getByTestId('chat-photo-m1-0'), 'longPress');
-  await tick(10);
-  expect(sheet.mock.calls[0][0].options).toEqual(['Reply', 'Pin', 'Report Message', 'Cancel']);
-  await act(async () => sheet.mock.calls[0][1](0));
-  expect(u.getByText('Photo')).toBeTruthy(); // the line over the box; in the chat the word is not drawn
+describe('a hold on a photo without words, on an iPhone', () => {
+  const plain = { words: false, body: 'Photo' };
+  const hold = async (u: U, id: string) => {
+    jest.spyOn(ActionSheetIOS, 'dismissActionSheet').mockImplementation(() => undefined);
+    const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockClear().mockImplementation(() => undefined);
+    await fireEvent(u.getByTestId(`chat-photo-${id}-0`), 'longPress');
+    await tick(10);
+    return sheet.mock.calls;
+  };
+
+  it('offers Reply, Pin and Report, and the reply says Photo', async () => {
+    const [[menu, choose]] = await hold(await open(photo(1, 1, plain)), 'm1');
+    expect(menu.options).toEqual(['Reply', 'Pin', 'Report Message', 'Cancel']);
+    await act(async () => choose(0));
+    expect(screen.getByText('Photo')).toBeTruthy(); // the line over the box; in the chat the word is not drawn
+  });
+
+  it('offers no Copy either while the chat has not answered yet; an own one has nothing to offer then', async () => {
+    const first = await open(photo(1, 1, plain), photo(2, 1, { ...plain, sender_id: 'client-1' }), photo(3));
+    await tick(1000);
+    await first.unmount();
+    answers = 'no signal';
+    const u = await open(...server);
+    expect([await hold(u, 'm2'), (await hold(u, 'm1')).map(([m]) => m.options), (await hold(u, 'm3')).map(([m]) => m.options)])
+      .toEqual([[], [['Report Message', 'Cancel']], [['Copy', 'Report Message', 'Cancel']]]);
+  });
 });

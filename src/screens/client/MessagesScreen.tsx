@@ -622,10 +622,13 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   }, [styleB, online, load, me]);
 
   // ─── Long-press action handlers ────────────────────────────────────────────
+  const shortMenu = !thread.enabled || !open; // closed or not yet open: Copy and Report only (no reply, edit or pin)
   const handleLongPress = useCallback((m: BubbleMessage) => {
     const found = shown.find((x) => x.id === m.id);
-    setActionTarget(found ?? null);
-  }, [shown]);
+    // An own photo without words has nothing to copy or report: no empty menu.
+    const nothing = shortMenu && found?.sender_role === 'client' && found.v2?.photos?.words === false;
+    setActionTarget(nothing ? null : found ?? null);
+  }, [shown, shortMenu]);
 
   const handleReply = useCallback(() => {
     if (!actionTarget) return;
@@ -1095,7 +1098,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
           onMuteClose={() => setMuteMenu(false)}
         />
       ) : null}
-      {!thread.enabled || !open ? ( // closed or not yet open: Copy and Report only (no reply, edit or pin)
+      {shortMenu ? (
         <MessageActionSheet
           visible={!!actionTarget}
           messagePreview={actionTarget?.body}
@@ -1105,6 +1108,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
           onClose={() => setActionTarget(null)}
           canReport={!!actionTarget && actionTarget.sender_role !== 'client'}
           canReply={false}
+          canCopy={actionTarget?.v2?.photos?.words !== false}
         />
       ) : null}
 

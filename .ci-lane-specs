@@ -1,0 +1,15 @@
+src/__tests__/chatPhotosPage.test.tsx
+src/components/messaging/__tests__/chatPhotos.test.tsx
+src/components/messaging/__tests__/MessageActionSheet.test.tsx
+src/components/messaging/__tests__/MessageActionSheet.ios.fix950r2.test.tsx
+src/screens/client/__tests__/MessagesScreen.iosMenu.fix950r2.test.tsx
+src/screens/client/__tests__/MessagesScreenCache.test.ts
+src/screens/client/__tests__/MessagesScreenNoCoach.test.tsx
+src/screens/client/__tests__/MessagesScreenStyleB.test.tsx
+src/screens/client/__tests__/MessagesScreenV2.test.tsx
+src/screens/client/__tests__/shortChatIphone.test.tsx
+src/screens/coach/__tests__/ClientMessagesScreen.iosMenu.fix950r2.test.tsx
+src/screens/coach/__tests__/ClientMessagesScreenV2.test.tsx
+src/__tests__/chatLongMessage.test.tsx
+src/__tests__/newMessageLateAnswer.test.tsx
+src/__tests__/chatKeepsPlace.test.tsx
