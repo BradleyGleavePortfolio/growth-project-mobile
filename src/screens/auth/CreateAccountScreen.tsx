@@ -570,7 +570,6 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   /** A sign-up button was pressed: the older answer, and its way to support, are over, whatever the form says now. */
   const pressed = () => {
     answer.asked();
-    setErrorSupport(false);
     setSignupIssue(null);
   };
 
@@ -858,7 +857,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
 
   const handleAppleSignup = async () => {
     if (step === 'coach-unavailable' || attemptRef.current || coachTermsMissing) return;
-    pressed();
+    answer.asked();
     // A coach signup never carries a client invite code.
     const trimmedCode = isCoachSignup ? '' : inviteCode.trim();
     if (requireInviteCode && !isCoachSignup && !trimmedCode) {

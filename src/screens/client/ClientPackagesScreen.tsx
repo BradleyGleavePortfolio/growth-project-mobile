@@ -356,7 +356,7 @@ export default function ClientPackagesScreen() {
   const { appearance, colorScheme } = usePaymentSheetAppearance();
   // A failed payment, not a pause after a refund or a dispute: only then a new card helps.
   const owed = useDunning()?.status;
-  const paymentFailed = !!owed?.enabled && owed.state !== 'none' && owed.kind === 'payment';
+  const paymentFailed = !!owed?.enabled && owed.state !== 'none' && owed.kind !== 'refund';
   const purchase = usePackagePurchase({
     surface: 'plans',
     paymentFailed,

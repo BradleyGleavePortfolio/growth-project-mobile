@@ -142,7 +142,7 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
   const tiles = day === today ? parts : list.filter((h) => partOn(h, day) || (weekly(h) && !(h.starts_on && h.starts_on.slice(0, 10) > day)));
   const toggle = (h: RingHabit) => {
     const key = `${day}|${h.id}`;
-    if (busy.current.has(key)) return;
+    if (busy.current.has(key) || (today !== phoneDay && summary.isFetching)) return;
     const next = !isDone(h);
     const after = parts.includes(h) ? parts : tiles.filter((p) => p === h || parts.includes(p));
     const index = after.indexOf(h);
@@ -184,7 +184,7 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
     if (on > today) { fade.setValue(reduceMotion ? 1 : 0); setFuture((n) => n + 1); return; }
     void HapticService.selection();
     setDraw(null);
-    setPicked(on === today ? null : on); // as in the Calendar: today is no pick, so the next morning is the new day's
+    setPicked(on === phoneDay ? null : on); // as in the Calendar: today is no pick, so the next morning is the new day's
   };
 
   // First run (coachless): an idea becomes the client's habit in one tap.

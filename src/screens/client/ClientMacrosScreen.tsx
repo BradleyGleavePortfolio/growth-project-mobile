@@ -74,7 +74,7 @@ export default function ClientMacrosScreen() {
 
   // Who set the target: the client's own coach (the note is "Note from your coach"), or someone else ("Target note").
   // A number the server worked out stands under the coach too; the id of its row begins with auto-.
-  const setByCoach = !!data?.coach_id && data.coach_id === coach.data?.id && !/^auto-/.test(data.id);
+  const setByCoach = !!data?.coach_id && data.coach_id === coach.data?.id && !/-/.test(data.id);
   // CLIENT-NAME-M: a coach saved under an email address has no name to draw (userName.ts): the eyebrow is "Your target".
   const coachName = setByCoach ? firstNameOrNull(coach.data?.name) ?? undefined : undefined;
   const eaten = { calories: consumed('total_calories'), protein: consumed('total_protein_g'), carbs: consumed('total_carbs_g'), fat: consumed('total_fat_g'), fiber: null };

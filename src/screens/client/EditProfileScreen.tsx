@@ -454,10 +454,10 @@ export default function EditProfileScreen() {
         if (who && may.length > 0) void keepOnPhone({ food_unsure: may });
         payload.diet_restrictions = list;
       }
+      void queryClient.invalidateQueries({ queryKey: ['macros', 'me'] });
       await profileApi.update(payload);
       if (!held()) return;
       // The server may have worked out new numbers: Macros, the meal plan and the food week ask again.
-      void queryClient.invalidateQueries({ queryKey: ['macros', 'me'] });
       // Saved allergies decide which shared recipes are hidden: read the recipe lists again.
       if (Array.isArray(payload.diet_restrictions)) refreshRecipeReads(queryClient);
 
