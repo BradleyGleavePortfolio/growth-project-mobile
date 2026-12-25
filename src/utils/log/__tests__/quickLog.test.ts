@@ -65,6 +65,17 @@ describe('matchLoggedFoods', () => {
     expect(matchLoggedFoods('oats', recent, frequent)[0]).toMatchObject({ from_log: true });
   });
 
+  // LS N2 on growth-project-mobile#1184: a found food logged under the catalog's own id while Frequent still holds the stored one.
+  it.each(['usda_171287', 'off_0123', ''])('one food under the id "%s" and under a stored one stands once, the newer row', (id) => {
+    const now = [food(id, 'Eggs, whole', { last_quantity: 3, last_unit: 'serving' })];
+    expect(matchLoggedFoods('eggs', now, [food('stored', 'Eggs, whole')])).toEqual([{ ...now[0], from_log: true }]);
+    expect(matchLoggedFoods('eggs', [food('stored', 'Eggs, whole')], now).map((f) => f.id)).toEqual(['stored']);
+  });
+
+  it('two stored foods of one name are two foods', () => {
+    expect(matchLoggedFoods('lunch', [food('monday', 'Lunch')], [food('monday', 'Lunch'), food('tuesday', 'Lunch')]).map((f) => f.id)).toEqual(['monday', 'tuesday']);
+  });
+
   it('returns nothing for an amount-only query', () => {
     expect(matchLoggedFoods('2 cups', recent, frequent)).toEqual([]);
   });
@@ -117,6 +128,15 @@ describe('typedServings', () => {
     [2, 'slice', '0.25 PIZZA (SLICE)', 1], [2, 'piece', '1 bag pieces', 1], [16, 'oz', '8 fl oz', 1], [2, 'g', '0.5 cup g', 1],
     // Never less than the least amount the box takes.
     [0.01, 'slice', '10 slices', 0.01],
+    // MEAL-FOODS-BASE-M (both seats on growth-project-mobile#1184): a length, a weight or a share says how big one slice is, not
+    // how many there are. Words of real labels, in the public file the server's brand list is built from.
+    [2, 'slice', '1/4 inch slice', 2], [2, 'slice', '3/8 inch slice', 2], [2, 'slice', '0.5 INCH SLICE, 1 COOKIE', 2], [2, 'slice', '0.5 in Slice', 2],
+    [2, 'slice', '2.75 INCH SLICE', 2], [2, 'slice', '4 INCH SLICE', 2], [2, 'piece', '1/2 inch piece (55g)', 2], [2, 'piece', '2 INCH PIECE', 2],
+    [2, 'slice', '4.3 oz slice', 2], [2, 'piece', '2 oz piece', 2], [2, 'slice', '0.2 OF PIE SLICE', 2], [2, 'slice', '0.25 PIZZA SLICE', 2],
+    [2, 'slice', '1/8 pizza slice', 2], [2, 'slice', '1/6 cake slice', 2], [2, 'slice', '14 inch pizza slice', 2], [2, 'slice', '3 cm slice', 2],
+    // And these stay: a number that does count, half a slice, a cup or ounces of them.
+    [2, 'slice', '1 inch slice', 2], [2, 'slice', '2 HALF INCH SLICES', 1], [2, 'slice', '1/2 slice (85g) per serving', 4], [2, 'piece', '1/3 piece', 6],
+    [2, 'slice', '3 large slices', 0.67], [2, 'piece', '0.5 ASSEMBLED PIECE', 4], [2, 'slice', '1 slice (1/8 of 12" pizza)', 2],
   ])('%p %s of a food whose serving is "%s": %p', (quantity, unit, words, servings) => {
     expect(typedServings(quantity, unit, words)).toBe(servings);
   });
