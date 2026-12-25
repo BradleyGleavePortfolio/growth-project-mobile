@@ -1094,7 +1094,7 @@ describe('from the tap on Save changes or Create plan to the answer, nothing on 
     mockEnv.world.plan('w1', [{}]);
     const p = await open();
     await p.save();
-    await tapDots(p.v, 'assign');
+    await act(async () => { await fireEvent.press(p.v.getByTestId('client-copy-assign')); });
     await untilTold();
     expect([!!p.v.queryByText(/still saving/), made()]).toEqual([true, []]); // the stand-in would have made something of a request
   });
@@ -1448,7 +1448,7 @@ describe('Assign to (first name) for today, tapped again after no answer came', 
       return { data: { id: key } } as never;
     };
     const p = await open();
-    const tap = async () => { await tapDots(p.v, 'assign'); await pass(3_000); return p.v.getByTestId('client-copy-note').props.children as string; };
+    const tap = async () => { await act(async () => { await fireEvent.press(p.v.getByTestId('client-copy-assign')); }); await pass(3_000); return p.v.getByTestId('client-copy-note').props.children as string; };
     expect(await tap()).toMatch(/^The workout was not assigned to Sam/);
     return { p, tap, given };
   };
