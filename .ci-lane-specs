@@ -1,0 +1,7 @@
+src/__tests__/ls5m1Files.test.tsx
+src/__tests__/ls5m1Hours.test.tsx
+src/__tests__/ls5m1Plan.test.tsx
+src/__tests__/ls5m1Weight.test.tsx
+src/__tests__/ls5m1Payout.test.tsx
+src/screens/coach/__tests__/ls5m1Profile.test.tsx
+src/screens/coach/meals/__tests__/ls5m1Assign.test.tsx
