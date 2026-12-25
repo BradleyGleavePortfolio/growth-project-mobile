@@ -25,6 +25,7 @@ import NetInfo from '@react-native-community/netinfo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative } from 'path';
+import { crisisButtons } from '../testSupport/crisisCall';
 import { authEvents } from '../utils/authEvents';
 
 const mockDisk = new Map<string, string>();
@@ -244,7 +245,7 @@ describe('CRISIS-TEXT-SPACE-M: the poster of a space chat text the crisis check 
     const r = await open();
     await write(r, WORDS);
     await waitFor(() => expect(alerts()).toHaveLength(1));
-    expect(alerts()[0]).toEqual(['', LINE]);
+    expect(alerts()[0]).toEqual(['', LINE, crisisButtons()]);
     expect(sends()).toHaveLength(1);
     expectBaseSend(0, '/community/cohorts/c-every/messages', { body: WORDS });
     await settle();
@@ -316,7 +317,7 @@ describe('CRISIS-TEXT-SPACE-M: the poster of a space chat text the crisis check 
     if (parentId) await replyTo(r, parentId);
     await write(r, 'Great session today');
     await waitFor(() => expect(alerts()).toHaveLength(1));
-    expect(alerts()[0]).toEqual(['', LINE]);
+    expect(alerts()[0]).toEqual(['', LINE, crisisButtons()]);
     expectBaseSend(0, `/community/cohorts/${cohortId}/messages`, parentId
       ? { body: 'Great session today', parent_message_id: parentId } : { body: 'Great session today' });
     await settle();
@@ -329,7 +330,7 @@ describe('CRISIS-TEXT-SPACE-M: the poster of a space chat text the crisis check 
     await write(r, WORDS);
     await waitFor(() => expect(field(r).props.value).toBe(WORDS));
     await settle();
-    expect(alerts()).toEqual([['Please rephrase', `${LINE}\n\n${REASON}`]]);
+    expect(alerts()).toEqual([['Please rephrase', `${LINE}\n\n${REASON}`, crisisButtons()]]);
     expect(r.queryByText('Not sent')).toBeNull();
     expect(r.queryByLabelText('Try again')).toBeNull();
     await waitFor(() => expect(mockDisk.get('space_outbox_me-1') ?? '[]').not.toContain(WORDS));
@@ -366,7 +367,7 @@ describe('CRISIS-TEXT-SPACE-M: the poster of a space chat text the crisis check 
     await fireEvent.changeText(field(r), 'A newer draft');
     await act(async () => { later.reject(refused(FLAGGED)); });
     await waitFor(() => expect(alerts()).toHaveLength(1));
-    expect(alerts()[0]).toEqual(['Please rephrase', `${LINE}\n\n${REASON}`]);
+    expect(alerts()[0]).toEqual(['Please rephrase', `${LINE}\n\n${REASON}`, crisisButtons()]);
     expect(await r.findByText(REASON)).toBeTruthy(); // the row's reason: today's words only
     expect(r.queryAllByText(/911|988/)).toHaveLength(0); // no line in the row
     expect(r.getByLabelText(`Dana Reyes, Not sent. ${WORDS}`)).toBeTruthy();
@@ -403,7 +404,7 @@ describe('CRISIS-TEXT-SPACE-M: the poster of a space chat text the crisis check 
     }
     await act(async () => { if (kind === 'answer') later.resolve({ data: answer(WORDS, FLAGGED) }); else later.reject(refused(FLAGGED)); });
     await settle();
-    expect(alerts()).toEqual([kind === 'answer' ? ['', LINE] : ['Please rephrase', `${LINE}\n\n${REASON}`]]);
+    expect(alerts()).toEqual([kind === 'answer' ? ['', LINE, crisisButtons()] : ['Please rephrase', `${LINE}\n\n${REASON}`, crisisButtons()]]);
     const back = await reopen();
     if (kind === 'refusal') await waitFor(() => expect(field(back).props.value).toBe(WORDS));
     await settle();
@@ -423,7 +424,7 @@ describe('CRISIS-TEXT-SPACE-M: the poster of a space chat text the crisis check 
     expect(alerts()).toEqual([]);
     await fireEvent.press(r.getByLabelText('Try again'));
     await waitFor(() => expect(alerts()).toHaveLength(1));
-    expect(alerts()[0]).toEqual(['', LINE]);
+    expect(alerts()[0]).toEqual(['', LINE, crisisButtons()]);
     expect(sends()).toHaveLength(2);
     expect(keyOf(1)).toBe(keyOf(0));
     expect(sends()[1][1]).toEqual({ body: WORDS });
@@ -468,7 +469,7 @@ describe('CRISIS-TEXT-SPACE-M: nobody else ever sees the line or the fact of a m
     await act(async () => { for (const q of signOutQueues()) await q.send('me-1'); }); // services/authActions sendUnsyncedLogs
     await settle();
     expect(sends()).toHaveLength(1);
-    expect(alerts()).toEqual([['', LINE]]);
+    expect(alerts()).toEqual([['', LINE, crisisButtons()]]);
     await signOut();
     await settle();
     expect(alerts()).toHaveLength(1);
@@ -601,7 +602,7 @@ describe('CRISIS-TEXT-SPACE-M: the key anywhere but her own send answer shows no
     await write(r, WORDS);
     expect(await r.findByText('Not sent')).toBeTruthy();
     await settle();
-    expect(alerts()).toEqual([['', LINE]]);
+    expect(alerts()).toEqual([['', LINE, crisisButtons()]]);
     expect(r.getByLabelText('Try again')).toBeTruthy();
     expect(r.queryByText(REASON)).toBeNull();
     expect(field(r).props.value).toBe('');

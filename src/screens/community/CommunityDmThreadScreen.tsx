@@ -15,7 +15,6 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   View,
   StyleSheet,
   FlatList,
@@ -44,6 +43,7 @@ import { SafetyHold, useSafetyHolds } from '../../components/community/SafetyHol
 import type { ComposerInputHandle } from '../../components/community/ComposerInput';
 import { ForestStatusBar } from '../../components/StatusBarBand';
 import { describeCommunityFailure } from '../../api/communityErrors';
+import { crisisAlert } from '../../lib/crisisDial';
 import { useConversationClosed, useServerAnswered, useClosedBy, ConversationClosedLine } from '../../components/messaging/ConversationClosed';
 import { FormerCoachClosed, FormerCoachMasthead, FormerCoachPaper, FormerCoachSheet, useFormerThread } from '../../components/community/FormerCoach';
 import type { CommunityNav, CommunityRoute } from './communityNavTypes';
@@ -143,7 +143,7 @@ export default function CommunityDmThreadScreen({ inGate }: {
         // support reference and goes to Sentry.
         if (!close(err)) {
           const failure = describeCommunityFailure(err, 'send_message');
-          Alert.alert(failure.title, failure.message);
+          crisisAlert(failure.title, failure.message);
         }
         throw err; // the composer keeps the draft on this phone
       },
