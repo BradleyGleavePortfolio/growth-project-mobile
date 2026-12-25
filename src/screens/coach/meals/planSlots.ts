@@ -50,7 +50,7 @@ const notThereYet = (err: unknown) => `The meal is saved, but it is not in the d
 
 /**
  * The write. The server takes the whole list, so the plan is read again first and the change is made in what stands there
- * now: what the coach did on another phone meanwhile stays. `made` tells the words that the meal was just made for it.
+ * now: what the coach did on another phone meanwhile stays. It is asked once: the coach waits, and can tap again. `made` tells the words that the meal was just made for it.
  */
 export function usePlanSlots(planId = '') {
   const qc = useQueryClient();
@@ -58,7 +58,7 @@ export function usePlanSlots(planId = '') {
   const tried = useRef<SlotPick>(undefined);
   const { mutateAsync, isPending, error, variables, reset } = useMutation({
     mutationFn: async ({ next }: { next: (slots: DailyMealPlanSlot[]) => SlotPick[]; made?: boolean }) => {
-      const plan = await qc.fetchQuery<DailyMealPlan>({ queryKey: ['daily-meal-plans', planId], queryFn: () => mealTemplatesApi.getPlan(planId).then((r) => r.data), staleTime: 0 });
+      const plan = await qc.fetchQuery<DailyMealPlan>({ queryKey: ['daily-meal-plans', planId], queryFn: () => mealTemplatesApi.getPlan(planId).then((r) => r.data), staleTime: 0, retry: false });
       await update.mutateAsync({ id: planId, input: { slots: next(sortedSlots(plan)).map(sent) } });
     },
   });

@@ -452,6 +452,16 @@ describe('5: between the two saves', () => {
     expect([here(), !!top().queryByText(`${NOT_IN}The plan may have been archived on another device.`), mockDb.meals.length]).toEqual(['MealEditor', true, 4]);
   });
 
+  it.each([['the plan was archived', mockNo(404, 'Daily meal plan not found'), 'The plan may have been archived on another device.'], ['there is no signal', NO_SIGNAL(), 'Check your connection, then try again.']])('5: %s: said at once, though the app reads twice more after a read that failed', async (_, error, why) => {
+    client.setDefaultOptions({ queries: { retry: 2, retryDelay: 1000 }, mutations: { retry: false } });
+    await open();
+    await makeOne();
+    mockDb.fail[READ] = error;
+    mockDb.asked = [];
+    await save();
+    expect([!!top().queryByText(NOT_IN + why), mockDb.asked.filter((k) => k === READ).length]).toEqual([true, 1]);
+  });
+
   it('5: one food as a meal: its amount stays open and says so; "Use this food" again, with another amount too, makes no second copy', async () => {
     await open();
     await addPage('Dinner');
