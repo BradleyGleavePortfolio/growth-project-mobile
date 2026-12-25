@@ -11,6 +11,7 @@ import type { ClientsStackParamList } from '../../../navigation/CoachNavigator';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { coachApi } from '../../../services/api';
 import { useCoachStore } from '../../../store/coachStore';
+import { rememberUnreadCounts } from '../../../store/closedClientsStore';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { gold, layout, radius, typography } from '../../../theme/tokens';
 import { PrimaryButton, TextLink } from '../../../ui/buttons/PrimaryButton';
@@ -48,9 +49,10 @@ export default function SelectClientsScreen({ navigation, route }: NativeStackSc
   const short = clients.length < SEARCH_FIRST_AT; // the list's two layouts: by the last log, or A to Z with the chip for ended plans
   const read = useCallback(async () => {
     const [u, e] = await Promise.allSettled([coachApi.getUnreadCounts(), short ? null : readPlanEnded()]);
+    if (u.status === 'fulfilled') rememberUnreadCounts(coachId, u.value); // whose chat is closed, as every reader of it hands on
     setUnread((was) => (u.status === 'fulfilled' ? (u.value?.data?.by_client as UnreadByClient) ?? {} : was ?? null));
     setEnded((was) => (e.status === 'fulfilled' ? e.value : was ?? null));
-  }, [short]);
+  }, [short, coachId]);
   useEffect(() => { void read(); }, [read]);
   const refresh = async () => {
     if (!coachId) return;

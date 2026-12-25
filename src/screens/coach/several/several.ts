@@ -3,7 +3,7 @@
  * picking page asks the list's own functions (utils/coach/clientLookup).
  */
 import { useEffect, useRef, useState } from 'react';
-import { CommonActions, type NavigationState, type PartialState } from '@react-navigation/native';
+import { CommonActions, type NavigationState } from '@react-navigation/native';
 import { broadcastsAvailable, type Broadcast } from '../../../api/broadcastsApi';
 import { appQueryClient } from '../../../lib/blockSync';
 import { useCoachStore } from '../../../store/coachStore';
@@ -91,6 +91,6 @@ export function takePicked(ids: string[]) {
   return (state: NavigationState) => {
     const routes = state.routes.slice(0, state.index)
       .map((r) => (r.params && 'ids' in r.params || r.name === 'SelectClients' ? { ...r, params: { ...r.params, ids } } : r));
-    return CommonActions.reset({ ...state, routes, index: routes.length - 1 } as PartialState<NavigationState>);
+    return CommonActions.reset({ ...state, routes, index: routes.length - 1 });
   };
 }

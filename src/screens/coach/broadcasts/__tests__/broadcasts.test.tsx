@@ -10,7 +10,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react-nati
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 jest.mock('../../../../theme/ThemeProvider', () => ({
-  useTheme: () => ({ colors: new Proxy({}, { get: () => '#000000' }) }),
+  useTheme: () => ({ colors: new Proxy({}, { get: () => '#000000' }), semanticColors: jest.requireActual('../../../../theme/tokens').lightTokens }),
 }));
 const mockGet = jest.fn();
 const mockPost = jest.fn();

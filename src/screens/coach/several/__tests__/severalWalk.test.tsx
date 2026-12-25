@@ -30,6 +30,7 @@ jest.mock('../../../../components/StatusBarBand', () => ({ ForestStatusBar: () =
 jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, default: () => null }));
 
 import type { ClientsStackParamList } from '../../../../navigation/CoachNavigator';
+import { appQueryClient } from '../../../../lib/blockSync';
 import { useCoachStore } from '../../../../store/coachStore';
 import BroadcastComposerScreen from '../../broadcasts/BroadcastComposerScreen';
 import ClientLookupScreen from '../../lookup/ClientLookupScreen';
@@ -75,7 +76,7 @@ const press = (id: string) => fireEvent.press(screen.getByTestId(id));
 const goSelect = async () => { await waitFor(() => screen.getByTestId('lookup-select')); await press('lookup-select'); await waitFor(() => screen.getByTestId('select-next')); await act(async () => undefined); };
 const shownRows = () => screen.queryAllByTestId(/^select-row-/).map((r) => String(r.props.testID).slice(11));
 const checked = () => screen.queryAllByTestId(/^select-row-/).filter((r) => r.props.accessibilityState.checked).map((r) => String(r.props.testID).slice(11));
-const words = (id: string) => within(screen.getByTestId(id)).queryAllByText(/./).map((t) => [t.props.children].flat(3).join('')).join(' ');
+const words = (id: string) => within(screen.getByTestId(id)).queryAllByText(/./).map((t) => [t.props.children].flat(3).join('').trim()).filter((t) => /\w/.test(t)).join(' ');
 const pickFour = async () => { for (const id of ['c13', 'c2', 'c1', 'c15']) await press(`select-row-${id}`); };
 const toMessage = async () => { await press('select-next'); await waitFor(() => screen.getByTestId('several-message')); await press('several-message'); await waitFor(() => screen.getByTestId('composer-body')); await act(async () => undefined); };
 const answer = async (label: string) => {
@@ -89,6 +90,7 @@ let gone: string[] = [];
 beforeEach(() => {
   jest.clearAllMocks();
   useCoachStore.getState().reset();
+  appQueryClient()?.clear();
   [blocked, gone] = [[], []];
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
@@ -175,7 +177,7 @@ describe('1: the way in', () => {
     await press('lookup-chip-ended');
     await goSelect();
     await waitFor(() => expect(shownRows()).toEqual(['c9', 'c4']));
-    expect(words('select-row-c9')).toContain('Plan ended yesterday');
+    expect(words('select-row-c9')).toContain('Plan ended 1 day ago');
   });
 });
 
@@ -287,6 +289,17 @@ describe('2 to 6: the picking', () => {
     expect(ref.getCurrentRoute()?.params).toEqual({ ids: ['c13', 'c1', 'c15'] });
   });
 
+  it('the numbers are read again on a pull, and a chat the server closed meanwhile counts no more', async () => {
+    await open();
+    await goSelect();
+    expect(screen.getByTestId('select-chip-messages').props.accessibilityLabel).toBe('New messages, 1');
+    expect(words('select-row-c3')).toContain('2 new messages');
+    mockUnread.mockResolvedValue({ data: { total: 0, by_client: {}, closed_client_ids: ['c3'] } });
+    await act(async () => { await screen.getByTestId('select-clients-scroll').props.refreshControl.props.onRefresh(); });
+    expect(screen.getByTestId('select-chip-messages').props.accessibilityLabel).toBe('New messages, 0');
+    expect(words('select-row-c3')).toBe('CH Chris Hall Logged 2 days ago'.replace('Logged', 'Last logged'));
+  });
+
   it('two clients with one name show their email', async () => {
     await open([...SHORT, row('s1', 'Sam Lee'), row('s2', 'Sam Lee')]);
     await goSelect();
@@ -319,6 +332,7 @@ describe('7: what to do', () => {
     await open();
     await goSelect();
     await press('select-row-c1');
+    appQueryClient()?.clear(); // the answer of five minutes ago is used up
     mockGet.mockRejectedValue({ response: { status: 503, data: { code: 'broadcasts.disabled' } } });
     await press('select-next');
     await act(async () => undefined);
