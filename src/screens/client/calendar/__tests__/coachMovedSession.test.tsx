@@ -3,7 +3,7 @@
  * when it was, and what to do when the new time does not suit.
  */
 import React from 'react';
-import { Dimensions } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { cleanup, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -62,6 +62,8 @@ it('5 the coach moved it: who, when it was in the client\u2019s own time, and wh
   await waitFor(() => expect(box(r)).toEqual(['Sam moved this session', 'It was Wednesday, January 13 at 4:00 PM.', 'If the new time does not suit you, reschedule or message Sam.']));
   const all = r.getAllByText(/^(Sam moved this session|When|This session)$/).map((n) => n.props.children);
   expect(all).toEqual(['Sam moved this session', 'When', 'This session']);
+  const face = (words: string | RegExp) => StyleSheet.flatten(r.getByText(words).props.style).fontFamily;
+  expect([face('Sam moved this session'), face(/^It was/)]).toEqual(['Inter_600SemiBold', 'Inter_400Regular']); // the head of the box is bold
   for (const id of ['calendar-add-phone', 'calendar-reschedule', 'calendar-session-message', 'calendar-cancel']) expect(r.getByTestId(id)).toBeTruthy();
 });
 
