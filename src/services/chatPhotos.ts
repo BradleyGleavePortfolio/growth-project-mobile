@@ -24,6 +24,8 @@ export interface ChatPhoto {
 
 /** The server's limit (backend IMAGE_MAX_BYTES). */
 const MAX_BYTES = 10_485_760;
+/** The server's limit for a side, in pixels (backend ChatPhotoDto). */
+const MAX_SIDE = 10_000;
 const UPLOAD_MS = 60_000;
 /** The server takes a key for ten minutes after its link; a photo that is up is not sent again within eight. */
 const KEY_KEPT_MS = 8 * 60_000;
@@ -136,7 +138,7 @@ export async function upload(
   if (before?.chat === chat && asked - before.asked < KEY_KEPT_MS) return { key: before.key, width, height };
   const size = await sizeOf(file);
   if (!size) throw cannotGo('messaging.photo.gone');
-  if (size > MAX_BYTES) throw cannotGo('messaging.photo.too_large');
+  if (size > MAX_BYTES || Math.max(width, height) > MAX_SIDE) throw cannotGo('messaging.photo.too_large');
 
   let wasBack = AppState.currentState === 'background';
   let task: UploadTask | undefined;
