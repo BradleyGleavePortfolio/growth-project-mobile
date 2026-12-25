@@ -80,8 +80,9 @@ const spaced = (text: string) => ` ${plain(text).replace(/[^\p{L}\p{N}']+/gu, ' 
  */
 const AND = '(?:and|or|nor|&|\\+)';
 const ALLERGEN = '(?:(?:tree|nuts?|peanuts?|dairy|milk|eggs?|fish|shellfish|soy|sesame|gluten|wheat)(?= |$))';
-const AFTER = `(?:no|without|free of|free from|non(?= ${ALLERGEN})) (\\S+(?: ${AND} (?!no |without )\\S+| ${ALLERGEN})*)`;
-const BEFORE = `((?:\\S+ ${AND} |${ALLERGEN} )*\\S+) (?:free|less)`;
+const FOOD = '(?!(?:free|less|no|without)(?= |$))\\S+';
+const AFTER = `(?:no|without|free of|free from|non(?= ${ALLERGEN})) (${FOOD}(?: ${AND} ${FOOD}| ${ALLERGEN})*)`;
+const BEFORE = `((?:${FOOD} ${AND} |${ALLERGEN} )*${FOOD}) (?:free|less)`;
 const AWAY = new RegExp(`(?:^| )(${AFTER}|${BEFORE})(?: ${AND}(?= ))?(?= |$)`, 'g');
 const JOINS = new RegExp(`^${AND}$`);
 
@@ -99,9 +100,10 @@ export function withWords<T extends LibraryRecipe>(recipes: T[], search: string)
   }).split(' ').filter(Boolean);
   if (asked.length === 0 && away.length === 0) return recipes;
   return recipes.filter((recipe) => {
-    const chips = CHIPS.filter(({ tag }) => tag && hasTag(recipe, tag)).map(({ label }) => label);
+    const own = (recipe.tags ?? []).map(fold);
+    const chips = CHIPS.filter(({ tag }) => tag && own.includes(tag)).map(({ label }) => label);
     const text = plain([recipe.title, ...(recipe.tags ?? []), ...(recipe.ingredients ?? []), ...chips].join('\n'));
-    return asked.every((word) => text.includes(word)) && away.every(({ phrase, tags }) => tags.every((tag) => hasTag(recipe, tag)) || spaced(recipe.title).includes(phrase));
+    return asked.every((word) => text.includes(word)) && away.every(({ phrase, tags }) => tags.every((tag) => own.includes(tag)) || spaced(recipe.title).includes(phrase));
   });
 }
 
