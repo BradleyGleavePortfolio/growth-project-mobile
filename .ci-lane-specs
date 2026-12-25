@@ -1,0 +1,7 @@
+src/__tests__/loPhotoSeePage.test.tsx
+src/components/messaging/__tests__/loPhotoSee.test.tsx
+src/__tests__/chatPhotosPage.test.tsx
+src/components/messaging/__tests__/chatPhotos.test.tsx
+src/screens/coach/__tests__/clientMessagesStyleC.test.tsx
+src/screens/client/__tests__/MessagesScreenStyleB.test.tsx
+src/screens/coach/__tests__/ClientMessagesScreen.integration.test.tsx
