@@ -92,11 +92,20 @@ function Row({ icon, title, sub, subGreen, count, chevron, line, band, onPress, 
 /** The band of Direct messages (CoachDmEntryRow) with the round number of Reports and Inbox; nothing new: a chevron there. */
 function ClientMessagesRow(): React.ReactElement {
   const navigation = useNavigation<CoachCommunityNav>();
-  const unread = useContext(CoachUnread);
-  const sub = unread === undefined ? undefined : unread > 0 ? `${unread > 99 ? '99+' : unread} new` : 'All read';
+  const handed = useContext(CoachUnread);
+  const [own, setOwn] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if ((globalThis as any).__BREAK !== 4) return undefined;
+    const read = () => void require('../../services/api').coachApi.getUnreadCounts().then((r: any) => setOwn(Number(r.data?.total ?? 0)), () => undefined);
+    read();
+    const t = setInterval(read, 30000);
+    return () => clearInterval(t);
+  }, []);
+  const unread = (globalThis as any).__BREAK === 4 ? own : handed;
+  const sub = unread === undefined ? undefined : unread > 0 ? `${unread > 99 && (globalThis as any).__BREAK !== 5 ? '99+' : unread} new` : 'All read';
   return (
-    <Row icon="chatbubble-outline" title="Client messages" sub={sub} count={unread} chevron={!unread} band onPress={() => openClientMessages(navigation)}
-      label={sub ? `Open client messages, ${sub}` : 'Open client messages'} testID="coach-home-client-messages" />
+    <Row icon="chatbubble-outline" title="Client messages" sub={sub} count={unread} chevron={(globalThis as any).__BREAK === 8 || !unread} band={(globalThis as any).__BREAK !== 11} onPress={() => openClientMessages(navigation)}
+      label={sub && (globalThis as any).__BREAK !== 9 ? `Open client messages, ${sub}` : 'Open client messages'} testID="coach-home-client-messages" />
   );
 }
 
@@ -187,7 +196,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     if (r.isError) void HapticService.error();
   };
 
-  const clientMessages = chatOpensSpaces() ? <ClientMessagesRow /> : null;
+  const clientMessages = (globalThis as any).__BREAK === 6 || chatOpensSpaces() ? <ClientMessagesRow /> : null;
   const rows = (
     <>
       <Row icon="flag-outline" title="Reports" sub={!reports ? undefined : reports === 1 ? '1 report waiting' : `${reports} reports waiting`} subGreen count={reports ?? 0}
@@ -217,13 +226,14 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     );
   } else if (cohorts.data && isFirstRun(me.data)) {
     // COACH-COMMUNITY-WELCOME-M (S2_d1_first): the coach's first open, while the server's first_run holds.
-    body = <CoachWelcomeHome spaces={cohorts.data} top={clientMessages} rows={rows} onOpen={openSpace} onRefresh={refresh} refreshing={cohorts.isRefetching} />;
+    body = <CoachWelcomeHome spaces={cohorts.data} top={(globalThis as any).__BREAK === 7 ? null : clientMessages} rows={rows} onOpen={openSpace} onRefresh={refresh} refreshing={cohorts.isRefetching} />;
   } else {
     body = (
       <ScrollView contentContainerStyle={s.list} testID="coach-home-list"
         refreshControl={<RefreshControl refreshing={cohorts.isRefetching} onRefresh={refresh} tintColor={fp.forest} />}>
+        {(globalThis as any).__BREAK === 2 ? rows : null}
         {clientMessages}
-        {rows}
+        {(globalThis as any).__BREAK === 2 ? null : rows}
         {failed ? (
           <View style={s.error} testID="coach-home-error">
             <View style={s.errorTile}>

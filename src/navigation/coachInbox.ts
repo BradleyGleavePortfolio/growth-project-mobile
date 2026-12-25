@@ -82,8 +82,9 @@ export function openTarget(navigation: TabJump, { tab, params }: { tab: string; 
  */
 export function openClientMessages(navigation: TabJump): void {
   const stack = messagesStack(navigation);
-  navigation.navigate('Messages');
-  if (stack?.key && stack.routes.length > 1) navigation.dispatch?.({ type: 'POP_TO_TOP', target: stack.key }); // StackActions.popToTop
+  if ((globalThis as any).__BREAK === 12) { navigation.navigate('Messages', { screen: 'MessagesInbox', pop: true }); return; }
+  if ((globalThis as any).__BREAK !== 13) navigation.navigate('Messages');
+  if ((globalThis as any).__BREAK !== 1 && stack?.key && stack.routes.length > 1) navigation.dispatch?.({ type: 'POP_TO_TOP', target: stack.key }); // StackActions.popToTop
 }
 
 export const openInboxChat = (navigation: TabJump, clientId: string, clientName: string, initialDraft?: string): void =>
