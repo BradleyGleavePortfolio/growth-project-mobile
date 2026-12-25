@@ -242,6 +242,17 @@ describe('picking', () => {
     expect(mockPhone.asked[2]).toMatchObject({ allowsMultipleSelection: false, selectionLimit: 1 });
   });
 
+  it('three is the most, also when the library hands over more than it was asked for: the first ones stay, the files of the others go, and one message carries three', async () => {
+    await open();
+    await pick(1);
+    await pick(4);
+    expect([mockPhone.asked[1].selectionLimit, tray(), mockPhone.saved.map((made) => (made as { height: number }).height), kept(), left()]).toEqual([2, '123', [1600, 1600, 1600], 3, 0]);
+    expect([u.getByLabelText('Add photos').props.accessibilityState, said()]).toEqual([{ disabled: true }, []]);
+    await send();
+    await later(10);
+    expect(mockServer.sent.map((m) => (m.photos as object[]).length)).toEqual([3]);
+  });
+
   it.each([['closed without a choice', () => choose()], ['the picker did not open', () => { mockPhone.library = async () => { throw new Error('busy'); }; }]])('%s', async (_name, make) => {
     await open();
     make();
