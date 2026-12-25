@@ -494,16 +494,9 @@ export default function SafetyMenu({
                     />
                   </HapticPressable>
                 ))}
-                <Text
-                  style={[
-                    styles.emergency,
-                    light
-                      ? { backgroundColor: voiceShades.leafWash, borderColor: voiceShades.washEdge, color: fp.ink }
-                      : { borderColor: semanticColors.border, color: semanticColors.textPrimary },
-                  ]}
-                  testID={`${testID}-emergency`}
-                  {...crisisWords(EMERGENCY_LINE)}
-                />
+                <View style={[styles.emergency, light ? { backgroundColor: voiceShades.leafWash, borderColor: voiceShades.washEdge } : { borderColor: semanticColors.border }]}>
+                  <Text style={[styles.emergencyText, { color: light ? fp.ink : semanticColors.textPrimary }]} testID={`${testID}-emergency`} {...crisisWords(EMERGENCY_LINE)} />
+                </View>
               </>
             )}
             </ScrollView>
@@ -622,10 +615,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     marginTop: 10,
     marginBottom: 4,
-    fontFamily: voiceFaces.regular,
-    fontSize: 14,
-    lineHeight: 20,
   },
+  emergencyText: { fontFamily: voiceFaces.regular, fontSize: 14, lineHeight: 20 },
   // GOAL .btn.t: a centred text button, 600 16, 44 high.
   cancel: { minHeight: 44, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   cancelText: { fontFamily: voiceFaces.semibold, fontSize: 16, lineHeight: 20, fontWeight: '600' },

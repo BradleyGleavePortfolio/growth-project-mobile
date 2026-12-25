@@ -224,7 +224,9 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
                 </View>
               </View>
               <Text maxFontSizeMultiplier={3} style={[s.lockBody, { color: palette.charcoal }]}>{ROMAN_LOCK_BODY} {ROMAN_WEARABLE_BODY}</Text>
-              <Text maxFontSizeMultiplier={3} style={[s.small, s.crisis, { color: sc.textMuted, borderLeftColor: sc.textPrimary }]} testID="inbox-crisis" {...crisisWords(COMMUNITY_REPORT_CRISIS_LINE)} />
+              <View style={[s.crisis, { borderLeftColor: sc.textPrimary }]}>
+                <Text maxFontSizeMultiplier={3} style={[s.small, { color: sc.textMuted }]} testID="inbox-crisis" {...crisisWords(COMMUNITY_REPORT_CRISIS_LINE)} />
+              </View>
             </View>
           </Rise>
         ) : null}
