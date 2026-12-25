@@ -1,0 +1,150 @@
+name: Whole run
+on:
+  push:
+    branches: [ci/alm-CI-SPLIT-M-whole-4]
+permissions:
+  contents: read
+concurrency:
+  group: whole-${{ github.run_id }}
+jobs:
+  verify:
+    name: Whole - normal
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.13
+          cache: npm
+
+      - name: Install deps
+        # `npm ci`, not `npm install`: it installs the exact tree recorded in
+        # package-lock.json and hard-fails when the lockfile and package.json
+        # disagree. Under `npm install` the lockfile was advisory, so a
+        # transitively-hoisted package could satisfy a production import
+        # without ever being declared — CI stayed green while the Metro bundle
+        # would break the moment the hoist moved.
+        run: npm ci
+
+      - name: Vendor-name guard
+        run: npm run guard:vendors
+
+      - name: Hermes guard (@supabase/* dynamic import)
+        # EAS build d3db0b56 failed in createBundleReleaseJsAndAssets: Hermes
+        # rejects supabase-js 2.106.x `import(OTEL_PKG)`. Fails if any
+        # installed @supabase/* file has a non-literal dynamic import(), or
+        # supabase-js is 2.106.0–2.117.1 without a "react-native" condition.
+        run: npm run guard:supabase-hermes
+
+      - name: Expo module Gradle guard (legacy ExpoModulesCorePlugin path)
+        # crisp-sdk-react-native 0.2.1 crashed the Android build on Expo SDK 56:
+        # it still built through ExpoModulesCorePlugin.gradle /
+        # applyKotlinExpoModulesCorePlugin(). Fails if any installed Expo module
+        # (package with expo-module.config.json) still does.
+        run: node scripts/check-expo-module-gradle.js
+
+      - name: EXPO_PUBLIC env manifest guard
+        # Every EXPO_PUBLIC_* the app reads (or eas.json sets) must be declared
+        # in config/expected-env.json with kind, default and reason.
+        run: node scripts/check-expected-env.js
+
+      - name: Validate app config (default mode — catches genuine breakage)
+        # Always runs. Catches the things that always have to be true:
+        # missing custom scheme, mismatched bundle ids, stale Google client
+        # IDs in .env.example, missing expo-notifications plugin, etc.
+        # Placeholders / null store URLs are allowed in this mode — those
+        # are pending-but-expected and only block on release branches.
+        run: npm run validate:config
+
+      - name: Lint
+        run: npm run lint --if-present
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Name the week, for the key below
+        id: week
+        run: echo "is=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: The files jest has read before
+        # jest's transform cache. jest keeps each file under its own text, so a
+        # changed file is always read anew. GitHub lets a run load what main
+        # saved, or what its own pull request saved, never another branch's.
+        # Without one the suite runs as it always did, only slower.
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/jest
+          key: jest-ci-${{ steps.week.outputs.is }}-${{ hashFiles('package-lock.json', 'package.json', 'babel.config.js') }}
+
+      - name: Test
+        # One jest worker per core; package.json's workerIdleMemoryLimit starts a
+        # worker anew before what finished suites left behind fills its memory.
+        run: npm test --if-present -- --ci --maxWorkers=100% --cacheDirectory="$RUNNER_TEMP/jest" --passWithNoTests
+
+      - name: Validate release readiness (release branches only)
+        # Hard-fail gate — runs ONLY on release/* branches, where we are
+        # about to submit to the App Store / Play Store. Treats every
+        # REPLACE_WITH_* placeholder and null store URL as a hard error
+        # and writes RELEASE_BLOCKER.md.
+        #
+        # Why this is branch-scoped: PR #192 round-1 P2-3 hardened
+        # --release to exit non-zero on pending items, which is correct
+        # for a release branch but red-pen-marked main and every feature
+        # PR for weeks while we still didn't have the real Play App
+        # Signing SHA256 / Play Store URL. Honest CI signal on every PR
+        # > vestigial submission-readiness signal on every push.
+        #
+        # When you cut release/v1.0.0 the gate will fire and surface the
+        # remaining release blockers in RELEASE_BLOCKER.md.
+        if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/')
+        run: npm run validate:release
+
+  all-switches-on:
+    name: Whole - all on
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.13
+          cache: npm
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Find every phone switch and turn it on
+        id: find
+        # Prints the list, the count and how it compares with V1_PRS_LEFT's 70.
+        run: node .github/all-switches-on/switches.js find
+
+      # switchesOn.setup.js turns on the two layers env cannot reach (build
+      # metadata and the server switches); the normal suite never loads it.
+      - name: Prove the switches read on
+        run: npx jest --ci --testMatch '<rootDir>/.github/all-switches-on/*.check.js' --setupFilesAfterEnv '<rootDir>/jest.setup.js' '<rootDir>/.github/all-switches-on/switchesOn.setup.js'
+
+      - name: Typecheck
+        if: ${{ !cancelled() && steps.find.outcome == 'success' }}
+        run: npx tsc --noEmit
+
+      - name: Name the week, for the key below
+        id: week
+        run: echo "is=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: The files jest has read before
+        # As in ci.yml. This suite has other setup files, so a cache of its own.
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/jest
+          key: jest-all-switches-on-${{ steps.week.outputs.is }}-${{ hashFiles('package-lock.json', 'package.json', 'babel.config.js') }}
+
+      - name: Test (full suite, every switch on)
+        if: ${{ !cancelled() && steps.find.outcome == 'success' }}
+        # The workers and their memory: as in ci.yml, step Test.
+        run: npm test --if-present -- --ci --maxWorkers=100% --cacheDirectory="$RUNNER_TEMP/jest" --passWithNoTests --json --outputFile="$RUNNER_TEMP/all-switches-on-jest.json" --setupFilesAfterEnv '<rootDir>/jest.setup.js' '<rootDir>/.github/all-switches-on/switchesOn.setup.js'
+
+      - name: List every failing test
+        if: ${{ !cancelled() && steps.find.outcome == 'success' }}
+        run: node .github/all-switches-on/switches.js report "$RUNNER_TEMP/all-switches-on-jest.json"
