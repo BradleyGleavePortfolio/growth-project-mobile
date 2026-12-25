@@ -89,7 +89,10 @@ it('12: after a slash was taken away and the rest from the end, the slashes come
   for (const [away, keys] of [['<<<<<', '2026'], ['<<<<<<', '52026'], ['<<<<<<<', '052026'], ['<<<<<<<<<', '10052026']]) {
     expect(phoneBox('10/05/2026', 10, typeDate).at(3).put('<').at(9).put(...away, ...keys).text()).toBe('10/05/2026');
   }
-  for (const keys of ['<<<<2026', '<<<</2026']) expect(phoneBox('10/05/2026', 10, typeDate).at(6).put('<').at(9).put(...keys).text()).toBe('10/05/2026');
+  expect(phoneBox('10/05/2026', 10, typeDate).at(6).put('<').at(9).put(...'<<<<2026').text()).toBe('10/05/2026');
+  expect(typeDate('10/05/', '10/05')).toBe('10/05/'); // the slash typed by hand
+  // The 0 of the month taken away, then the day and the year typed anew from the end.
+  expect(phoneBox('10/05/2026', 10, typeDate).at(2).put('<').at(9).put(...'<<<<<<072027').text()).toBe('1/07/2027');
 });
 
 it('12: a sign typed where a slash was taken away is a slash again', () => {
@@ -99,9 +102,10 @@ it('12: a sign typed where a slash was taken away is a slash again', () => {
 
 it('12: digits typed faster than the box answers get their slashes', () => {
   // The phone still shows its own text, without the slashes, when the next key comes.
-  let box = '';
-  for (const text of ['1', '10', '100', '1005', '10052', '100520', '1005202', '10052026']) box = typeDate(text, box);
-  expect(box).toBe('10/05/2026');
+  const boxes: string[] = [];
+  for (const text of ['1', '10', '100', '1005', '10052', '100520', '1005202', '10052026']) boxes.push(typeDate(text, boxes[boxes.length - 1]));
+  expect(boxes).toEqual(['1', '10/', '10/0', '10/05/', '10/05/2', '10/05/20', '10/05/202', '10/05/2026']);
+  expect(typeDate('10/052', '10/05/')).toBe('10/05/2');
   expect(typeDate('10/', '10/')).toBe('10/'); // a slash typed while the box puts its own
 });
 
