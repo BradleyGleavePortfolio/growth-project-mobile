@@ -45,6 +45,8 @@ interface Ask {
   told?: boolean;
   /** A ready draft of the other kind that was not opened yet: its row stays beside this ask, and after it. */
   kept?: PendingDraftSummary;
+  /** The ready draft of the same kind that this ask took the place of: it stands again when nothing was written. */
+  before?: PendingDraftSummary | null;
   timer?: ReturnType<typeof setInterval>;
   shown: Shown;
 }
@@ -149,7 +151,7 @@ export function useDraftLook(clientId: string, draws = false) {
       const before = asks.get(clientId);
       if (before?.shown.step === 'waiting') return null;
       const kept = [before?.shown.found, before?.kept].find((d) => d && d.type !== kind) ?? undefined;
-      const mine: Ask = { kind, tap: performance.now(), newestBefore: null, kept, shown: { ...IDLE, step: 'waiting', found: kept ?? null } };
+      const mine: Ask = { kind, tap: performance.now(), newestBefore: null, kept, before: before?.shown.found, shown: { ...IDLE, step: 'waiting', found: kept ?? null } };
       const was = signIn;
       asks.set(clientId, mine);
       if (pages.get(clientId)?.size) look(clientId, mine); // else the first page that opens starts it
@@ -165,6 +167,7 @@ export function useDraftLook(clientId: string, draws = false) {
         }
         const refusal = say(err);
         // The draft was found meanwhile: an error takes nothing away from it.
+        mine.kept ??= mine.before ?? undefined;
         if (mine.shown.step !== 'idle') settle(clientId, mine, refusal && { ...IDLE, step: 'refused', refusal });
         throw err;
       }
@@ -174,6 +177,7 @@ export function useDraftLook(clientId: string, draws = false) {
     opened: (id: string) => {
       const ask = asks.get(clientId);
       if (!ask) return;
+      if (ask.before?.id === id) ask.before = null;
       if (ask.kept?.id === id) {
         ask.kept = undefined;
         if (ask.shown.found?.id === id) ask.shown = { ...ask.shown, found: null };
