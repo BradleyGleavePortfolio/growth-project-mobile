@@ -1,0 +1,9 @@
+src/utils/coach/__tests__/needsAnswerM.test.ts
+src/screens/coach/lookup/__tests__/needsAnswerM.test.tsx
+src/screens/coach/lookup/__tests__/needsAnswerMPhone.test.tsx
+src/utils/coach/__tests__/needsYou.test.ts
+src/screens/coach/lookup/__tests__/fix934r1NeedsYouList.test.tsx
+src/screens/coach/__tests__/ClientLookupUI4.test.tsx
+src/__tests__/coachHomeV11.test.tsx
+src/__tests__/fix934r2ReadStates.test.tsx
+src/__tests__/memberContentAccess.test.tsx

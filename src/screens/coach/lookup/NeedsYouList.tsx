@@ -5,9 +5,10 @@
  * this week) and Routine (check-ins to review and messages to answer). It opens on Attention whenever Attention has an
  * item (ND-10). Workout-change approvals are not here: they are tiles in Roman's drafts on the Home (#197-E5).
  * The grouping is the Home card's (utils/coach/needsYou), so the card's numbers are the list's.
+ * NEEDS-ANSWER-M: a client who was read and not answered has Done under Reply. A tap leaves the row in its place with Undo.
  */
-import React, { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
 import type { ActionQueueItem } from '../../../services/commandCenterApi';
@@ -24,9 +25,14 @@ import { EYEBROW, SEMI, styleA } from '../home-v11/HomeParts';
 
 const ACTION_LABEL: Record<LookupAction, string> = { review: 'Review', reply: 'Reply', nudge: 'Nudge', hello: 'Say hello' };
 type Side = 'attention' | 'routine';
+const WORDS = 170; // under this the row's action wraps below its words
+const ACTION = 84;
+const DOUBLE_TAP_MS = 400;
 
 export interface NeedsYouListProps {
   areas: NeedsAreas;
+  /** Routine as it is drawn: `areas.routine` and, in their places, the clients marked Done (`done`), which it does not count. */
+  routine?: NeedsClientRow[];
   /** The active roster's size, for the subtitle. */
   rosterCount: number;
   /** The roster or the alerts are still on their way (verified alerts still show above it, LS-934 B2). */
@@ -44,6 +50,8 @@ export interface NeedsYouListProps {
   onOpenAlert: (item: ActionQueueItem) => void;
   onOpenClient: (c: RosterClient) => void;
   onAction: (c: RosterClient, a: LookupAction) => void;
+  /** Done (true) on a client who was read and not answered, or its Undo (false). */
+  onDone?: (c: RosterClient, done: boolean) => void;
 }
 
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? '';
@@ -53,8 +61,16 @@ export default function NeedsYouList(p: NeedsYouListProps) {
   const { top, bottom } = useScreenInsets();
   const [chosen, setChosen] = useState<Side | null>(null);
   const [query, setQuery] = useState('');
+  const { width } = useWindowDimensions();
   const a = p.areas;
-  const side: Side = chosen ?? (a.attention > 0 || a.routineCount === 0 ? 'attention' : 'routine');
+  const routine = p.routine ?? a.routine;
+  const undo = routine.some((r) => r.done); // while it stands the half stays open, and the page keeps its switch and search at 0
+  const side: Side = chosen ?? (!undo && (a.attention > 0 || a.routineCount === 0) ? 'attention' : 'routine');
+  const some = a.total > 0 || undo;
+  const wraps = width - 2 * layout.gutter - 30 < WORDS + 12 + ACTION; // the card's border, s.row's padding and its gap
+  // Undo comes up where Done was, and Reply where Undo was: the second tap of a quick two hits neither.
+  const tapped = useRef(0);
+  const quick = () => Math.abs(Date.now() - tapped.current) < DOUBLE_TAP_MS;
   const q = query.trim().toLowerCase();
   const alertHit = (i: ActionQueueItem) => !q || i.client_name.toLowerCase().includes(q);
   const rowHit = (r: NeedsClientRow) => !q || matchesRosterSearch(r.client, q);
@@ -120,32 +136,45 @@ export default function NeedsYouList(p: NeedsYouListProps) {
   const clientRow = (r: NeedsClientRow, k: number, tone: 'quiet' | 'new' | 'routine') => {
     const name = rosterDisplayName(r.client);
     const act = r.reason.action;
+    const { since } = r.reason; // the client was read and not answered
     const joined = tone === 'routine' ? null : joinedLine(r.client); // GOAL N1: Gone quiet and New this week (NY-16, LO-934 B3)
+    const when = since ? alertWhen(since, now) : null;
+    const text = r.done ? 'No answer needed.' : r.reason.text;
     return (
       <View key={r.client.id} style={[s.row, k > 0 && s.rowLine]}>
         {/* HapticPressable's own wrapper takes no flex, so each side gets a View; under 170 pt the action wraps below. */}
         <View style={[s.grow, s.rowMainWrap]}>
           <HapticPressable
             intent="light" style={s.rowMain} onPress={() => p.onOpenClient(r.client)} accessibilityRole="button"
-            accessibilityLabel={[name, r.reason.text, r.also].filter(Boolean).join(', ')} testID={`needs-row-${r.client.id}`}
+            accessibilityLabel={[name, when, text, r.also].filter(Boolean).join(', ')} testID={`needs-row-${r.client.id}`}
           >
             {avatar(initialsOf(r.client))}
             <View style={s.mid}>
               <Text style={s.name} numberOfLines={2}>{name}</Text>
-              {joined ? <Text style={s.when}>{joined}</Text> : null}
-              {dotLine(r.reason.text, tone)}
+              {joined || when ? <Text style={s.when}>{joined || when}</Text> : null}
+              {dotLine(text, tone)}
               {r.also ? <View style={s.tag}><Text style={s.tagText}>{r.also}</Text></View> : null}
             </View>
           </HapticPressable>
         </View>
         {act ? (
-          <View style={s.actWrap}>
-            <HapticPressable
-              intent="light" style={s.act} onPress={() => p.onAction(r.client, act)} accessibilityRole="button"
-              accessibilityLabel={`${ACTION_LABEL[act]}, ${name}`} testID={`needs-act-${r.client.id}`}
-            >
-              <Text style={s.actText} maxFontSizeMultiplier={1.3}>{ACTION_LABEL[act]}</Text>
-            </HapticPressable>
+          <View style={[s.actWrap, since && (wraps ? s.actBeside : s.actOver)]}>
+            {r.done ? null : (
+              <HapticPressable
+                intent="light" style={s.act} onPress={() => { if (!quick()) p.onAction(r.client, act); }} accessibilityRole="button"
+                accessibilityLabel={`${ACTION_LABEL[act]}, ${name}`} testID={`needs-act-${r.client.id}`}
+              >
+                <Text style={s.actText} maxFontSizeMultiplier={1.3}>{ACTION_LABEL[act]}</Text>
+              </HapticPressable>
+            )}
+            {since ? (
+              <HapticPressable
+                intent="light" style={[s.done, r.done && s.undo]} onPress={() => { if (!quick()) { tapped.current = Date.now(); p.onDone?.(r.client, !r.done); } }}
+                accessibilityRole="button" accessibilityLabel={r.done ? `Undo, ${name}` : `Done, ${name}. No answer needed.`} testID={`needs-done-${r.client.id}`}
+              >
+                <Text style={s.actText} maxFontSizeMultiplier={1.3}>{r.done ? 'Undo' : 'Done'}</Text>
+              </HapticPressable>
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -169,15 +198,15 @@ export default function NeedsYouList(p: NeedsYouListProps) {
         {!p.loading && !p.error ? <>
           {group('Gone quiet', a.quiet, (r, k) => clientRow(r, k, 'quiet'))}
           {group('New this week', a.fresh, (r, k) => clientRow(r, k, 'new'))}
-          {a.routine.length > 0 ? <View style={[s.card, s.first]} testID="needs-group-routine">
-            {a.routine.map((r, k) => clientRow(r, k, 'routine'))}
+          {routine.length > 0 ? <View style={[s.card, s.first]} testID="needs-group-routine">
+            {routine.map((r, k) => clientRow(r, k, 'routine'))}
           </View> : null}
         </> : null}
         {p.loading ? <QuietLoading label="Loading who needs you" rows={5} testID="needs-loading" />
           : p.error ? <QuietError message={p.error} onRetry={p.onRetry} testID="needs-error" /> : null}
       </>
     );
-  } else if (a.total === 0) {
+  } else if (!some) {
     body = (
       <View style={s.card} testID="needs-empty">
         <View style={s.emptyBox}>
@@ -200,8 +229,8 @@ export default function NeedsYouList(p: NeedsYouListProps) {
       </>
     );
   } else {
-    const rows = a.routine.filter(rowHit);
-    body = a.routineCount === 0 ? <Text style={s.half} testID="needs-routine-empty">No replies or check-ins waiting.</Text> : (
+    const rows = routine.filter(rowHit);
+    body = routine.length === 0 ? <Text style={s.half} testID="needs-routine-empty">No replies or check-ins waiting.</Text> : (
       rows.length > 0 ? <View style={[s.card, s.first]} testID="needs-group-routine">{rows.map((r, k) => clientRow(r, k, 'routine'))}</View> : null
     );
   }
@@ -233,12 +262,12 @@ export default function NeedsYouList(p: NeedsYouListProps) {
             <Ionicons name="chevron-back" size={26} color={styleA.onDeep} />
           </HapticPressable>
           <View style={s.grow} />
-          {a.total > 0 ? <Text style={s.eyebrow} maxFontSizeMultiplier={1.3}>MOST URGENT FIRST</Text> : null}
+          {some ? <Text style={s.eyebrow} maxFontSizeMultiplier={1.3}>MOST URGENT FIRST</Text> : null}
         </View>
         {/* No count, roster size, search or switch until every counted read is verified. */}
         <Text style={s.title} accessibilityRole="header" testID="needs-title">{held ? 'Needs you' : `Needs you, ${a.total}`}</Text>
         {held ? null : <Text style={s.sub}>{`Alerts and clients from your ${p.rosterCount}, grouped by what they need`}</Text>}
-        {a.total > 0 && !held ? (
+        {some && !held ? (
           <>
             <View style={s.search}>
               <Ionicons name="search" size={20} color={forestPop.onDeepMuted} />
@@ -305,13 +334,18 @@ const s = StyleSheet.create({
   line: { ...typography.bodySmall, color: styleA.ink, flexShrink: 1 },
   tag: { alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.chip, borderWidth: 1, borderColor: styleA.cardLine, backgroundColor: '#EEF1EC' },
   tagText: { ...typography.caption, fontFamily: SEMI, fontSize: 12, lineHeight: 16, letterSpacing: 0, color: styleA.grey },
-  act: { minHeight: 48, minWidth: 84, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderRadius: radius.button, borderWidth: 1.5, borderColor: forestPop.deep },
+  act: { minHeight: 48, minWidth: ACTION, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderRadius: radius.button, borderWidth: 1.5, borderColor: forestPop.deep },
   actText: { ...typography.bodyMd, fontFamily: SEMI, fontSize: 15, color: forestPop.deep },
   half: { ...typography.body, color: styleA.grey, marginTop: 20 },
   emptyBox: { padding: 20 },
   emptyTitle: { ...typography.bodyMd, fontFamily: SEMI, fontSize: 17, color: styleA.ink },
   emptyBody: { ...typography.bodySmall, color: styleA.grey, marginTop: 4 },
   grow: { flex: 1 },
-  rowMainWrap: { minWidth: 170 },
+  rowMainWrap: { minWidth: WORDS },
   actWrap: { marginLeft: 'auto' },
+  // Reply over Done, or beside it at the right edge; as high with Undo alone, so the rows under it stay where they are.
+  actOver: { gap: 8, minHeight: 100, justifyContent: 'center' },
+  actBeside: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, minHeight: 48 },
+  done: { minHeight: 44, minWidth: ACTION, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  undo: { borderRadius: radius.button, borderWidth: 1.5, borderColor: forestPop.deep },
 });

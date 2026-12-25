@@ -83,7 +83,7 @@ const open = async ({ people: who = [JORDAN], ...first }: { people?: object[] } 
   v = await render(page(view));
   await settled(view);
 };
-const settled = (view: View = 'needs') => waitFor(() => expect([v.queryByTestId('needs-loading'), v.queryByTestId('lookup-loading'), !!v.queryByTestId(view === 'needs' ? 'needs-list' : 'lookup-count')]).toEqual([null, null, true]));
+const settled = (view: View = 'needs') => waitFor(() => expect(['needs-loading', 'lookup-loading', view === 'needs' ? 'needs-list' : 'lookup-count'].map((id) => !!v.queryByTestId(id))).toEqual([false, false, true]));
 const comeBack = async () => { await tell('page focus'); await settled(); };
 const title = () => v.getByTestId('needs-title').props.children;
 const home = () => v.getByTestId('home').props.children;
@@ -141,7 +141,7 @@ describe('the row', () => {
       ['Cy Fox, 1 check-in to review', 'Review, Cy Fox'], ['Nia Cole, 1 new message', 'Reply, Nia Cole'],
       ['Jordan Lee, Read, not answered', 'Reply, Jordan Lee'], ['Sam Okafor, Logged today', null],
     ]);
-    expect([v.getByTestId('lookup-sentence').props.children, home().slice(0, 1), v.queryByText('Done')]).toEqual(['Three need you today. One is steady.', '3', null]);
+    expect([v.getByTestId('lookup-sentence').props.children, home().slice(0, 1), !!v.queryByText('Done')]).toEqual(['Three need you today. One is steady.', '3', false]);
     await v.rerender(page('needs'));
     await settled();
     await tap('needs-done-jordan');
@@ -154,7 +154,7 @@ describe('the row', () => {
     mockBlocked = ['jordan', 'ana'];
     await open({ people: [JORDAN, person('ana', 'Ana Ruiz', { review: 1 })], unanswered_by_client: { jordan: wait('m1'), ana: wait('m2') } });
     expect([title(), rows(), says('ana'), buttons('ana')]).toEqual(['Needs you, 1', ['ana'], 'Ana Ruiz, 1 check-in to review', ['Review, Ana Ruiz', null]]);
-    expect([home(), v.queryByText(/^Also/)]).toEqual(['1 Ana, 1 check-in to review', null]);
+    expect([home(), !!v.queryByText(/^Also/)]).toEqual(['1 Ana, 1 check-in to review', false]);
   });
 
   it('5: the chips and the plain list go on counting new messages only', async () => {
@@ -180,7 +180,7 @@ describe('Done and Undo', () => {
     expect([rows(), title(), home()]).toEqual([['ana', 'jordan', 'cy'], 'Needs you, 3', '3 Ana, Read, not answered']);
     await tap('needs-done-ana');
     expect([rows(), title(), home()]).toEqual([['ana', 'jordan', 'cy'], 'Needs you, 2', '2 Jordan, Read, not answered']);
-    expect([within(v.getByTestId('needs-row-ana')).queryByText('No answer needed.') !== null, buttons('ana')]).toEqual([true, [null, 'Undo, Ana Ruiz']]);
+    expect([!!within(v.getByTestId('needs-row-ana')).queryByText('No answer needed.'), buttons('ana')]).toEqual([true, [null, 'Undo, Ana Ruiz']]);
     await tap('needs-done-cy');
     expect([rows(), title(), buttons('cy'), !!v.queryByText('Also 1 check-in to review')]).toEqual([['ana', 'jordan', 'cy'], 'Needs you, 2', [null, 'Undo, Cy Fox'], true]);
     expect(home()).toBe('2 Cy, 1 check-in to review');
@@ -273,7 +273,7 @@ describe('Done and Undo', () => {
     await tap('needs-done-jordan');
     await tell('page blur');
     await comeBack();
-    expect([title(), home(), buttons('jordan'), v.queryByTestId('needs-error')]).toEqual(['Needs you, 1', '1 Jordan, Read, not answered', WAITING, null]);
+    expect([title(), home(), buttons('jordan'), !!v.queryByTestId('needs-error')]).toEqual(['Needs you, 1', '1 Jordan, Read, not answered', WAITING, false]);
   });
 
   it('9: a read that began after the sending was answered has the last word', async () => {
@@ -301,7 +301,7 @@ describe('Done and Undo', () => {
     await comeBack();
     expect(rows()).toEqual(left);
     await act(async () => first.send({ data: { total: 0, by_client: {}, ...old } }));
-    expect([rows(), v.queryByTestId('needs-error')]).toEqual([left, null]);
+    expect([rows(), !!v.queryByTestId('needs-error')]).toEqual([left, false]);
   });
 
   it('10: another coach on the same phone sees no mark, and none goes out with the other sign-in', async () => {

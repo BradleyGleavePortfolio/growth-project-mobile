@@ -3,12 +3,13 @@
  * Home's Needs you card and the Needs you list, so the card's numbers are the list's.
  *
  * Attention: Safety (the three Roman safety alerts, pinned first), Alerts (every other open alert), Gone quiet (Nudge)
- * and New this week (Say hello). Routine: check-ins to review and messages to answer. Each open alert is one item;
+ * and New this week (Say hello). Routine: check-ins to review and messages to answer, then who was read and not answered
+ * (NEEDS-ANSWER-M), the longest wait first. Each open alert is one item;
  * each client is one item in the group of their most urgent reason, so a client with an alert and a message counts
  * once in each area. Workout-change approvals are not here: they are tiles in Roman's drafts, counted there once.
  */
 import { isSafetyAlert, type ActionQueueItem } from '../../services/commandCenterApi';
-import type { LookupReason, UnreadByClient } from './clientLookup';
+import { notAnswered, type LookupReason, type UnreadByClient, type WaitingByClient } from './clientLookup';
 import type { RosterClient } from './clientRoster';
 
 export interface NeedsClientRow {
@@ -16,6 +17,8 @@ export interface NeedsClientRow {
   reason: LookupReason;
   /** A second reason, as a tag under the row ("Also 1 check-in to review", NY-10). */
   also?: string;
+  /** NEEDS-ANSWER-M: marked Done on the list and not sent yet: the row stands in its place, with Undo. */
+  done?: boolean;
 }
 
 export interface NeedsAreas {
@@ -30,6 +33,7 @@ export interface NeedsAreas {
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const waitedSince = ({ reason }: NeedsClientRow) => (reason.since ? Date.parse(reason.since) : 0);
 
 // Existing red-risk names: backend queue, phone queue, and legacy Home/list fixtures.
 const RED_RISK_TYPES: readonly string[] = ['risk_red_transition', 'high_churn_risk', 'risk_red'];
@@ -49,12 +53,14 @@ export function openAlerts(items: ReadonlyArray<ActionQueueItem> | null | undefi
  * `rows`: the active roster with each client's Needs you reason (needsYouReason), in the list's order.
  * `alerts`: the open alerts (null while unread, or when the read failed: no alert items then).
  * `blockedIds`: a blocked client's Reply is no action, so a waiting message never leads their row.
+ * `waiting`: who was not answered, as `rows` had it (useWaiting).
  */
 export function needsYouAreas(
   rows: ReadonlyArray<{ client: RosterClient; reason: LookupReason }>,
   unread: UnreadByClient,
   alerts: ReadonlyArray<ActionQueueItem> | null,
   blockedIds: ReadonlySet<string> = new Set(),
+  waiting: WaitingByClient = {},
 ): NeedsAreas {
   const all = openAlerts(alerts);
   const safety = all.filter(isSafetyAlert);
@@ -68,13 +74,15 @@ export function needsYouAreas(
     else if (reason.action === 'review') {
       // ND-9 (GOAL N2): the drawn Routine row leads with Reply when a message waits; the check-ins become its tag.
       const messages = unread[client.id] ?? 0;
-      routine.push(messages > 0 && !blockedIds.has(client.id)
-        ? { client, reason: { text: plural(messages, 'new message', 'new messages'), action: 'reply', ok: false }, also: `Also ${reason.text}` }
-        : { client, reason });
+      const lead: LookupReason | null = messages > 0 && !blockedIds.has(client.id)
+        ? { text: plural(messages, 'new message', 'new messages'), action: 'reply', ok: false }
+        : waiting[client.id] ? notAnswered(waiting[client.id]) : null;
+      routine.push(lead ? { client, reason: lead, also: `Also ${reason.text}` } : { client, reason });
     } else if (reason.action === 'reply') routine.push({ client, reason });
   }
   // GOAL N1: Gone quiet reads longest quiet first (8, 6, then 4 days); the sort is stable for equal days.
   quiet.sort((a, b) => (a.client.activity?.lastActiveOn ?? '').localeCompare(b.client.activity?.lastActiveOn ?? ''));
+  routine.sort((a, b) => waitedSince(a) - waitedSince(b)); // stable: the rows without a time keep their order, first
   const attention = safety.length + others.length + quiet.length + fresh.length;
   return { safety, alerts: others, quiet, fresh, routine, attention, routineCount: routine.length, total: attention + routine.length };
 }
