@@ -229,7 +229,7 @@ describe('8: the words of a block', () => {
     expect(shown(moved, 266, 58.5, 1.3)[2]).toBe('Moved by you from Fri');
     expect(shown(moved, 144, 60, 1, false, true)).toEqual(['Jordan \u00B7 1:00', null, 'Moved by you from Fri']);
     expect(shown({ ...maya, ...from('15 9:00', 'client') }, 293, 45, 1, true)[2]).toBe('In 19 min \u00B7 moved by Maya from Fri');
-    expect(shown({ ...maya, ...from('15 9:00') }, 211, 58.5, 1.3, true)[2]).toBe('In 19 min'); // of the next one the minutes stay
+    for (const room of [211, 266]) expect(shown({ ...maya, ...from('15 9:00') }, room, 58.5, 1.3, true)[2]).toBe('In 19 min'); // of the next one the minutes stay, though the move alone has room at 266
     // On one line: at the right, where it has room; else what stands there otherwise.
     const right = (s: CoachingSession, room: number, k = 1, next = false) => fitWords(said(s, next), room, 30 * k, k, false).word?.replace(/\u00A0/g, ' ');
     expect([right(moved, 293), right(moved, 266, 1.3), right(jordan, 293), right({ ...maya, ...from('15 9:00') }, 293, 1, true)]).toEqual(['Moved by you from Fri', 'No call link yet', 'No call link yet', 'In 19 min']);
