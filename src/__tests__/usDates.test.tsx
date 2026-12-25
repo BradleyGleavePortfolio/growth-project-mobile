@@ -43,6 +43,12 @@ describe(`on a phone in ${ZONE}`, () => {
     expect(dateTimeText(new Date(2026, 9, 14, 21, 5))).toBe('October 14 at 9:05 PM');
   });
 
+  it('7: a phone that writes a narrow space before AM shows a plain one', () => {
+    const phone = jest.spyOn(Date.prototype, 'toLocaleTimeString').mockReturnValue('9:05\u202fAM');
+    expect(dateTimeText(LATE)).toBe('October 14 at 9:05 AM');
+    phone.mockRestore();
+  });
+
   it('7 g, 8: the food day and the day plan name the plain day', () => {
     expect(formatDate('2026-10-14')).toBe('Wednesday, October 14');
     expect(formatDate('2026-11-01')).toBe('Sunday, November 1'); // the clocks go back
