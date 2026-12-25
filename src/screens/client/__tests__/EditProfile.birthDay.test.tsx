@@ -32,7 +32,7 @@ import type { CurrentUser } from '../../../hooks/useCurrentUser';
 const setZone = (globalThis as unknown as { setZone: (zone: string) => void }).setZone;
 const ZONES = ['Pacific/Honolulu', 'America/Los_Angeles', 'America/New_York', 'Europe/Berlin', 'Pacific/Auckland'];
 const DAY = 'Date of birth', WEIGHT = 'Current weight in pounds';
-const REASON = 'Enter a date as YYYY-MM-DD for an age between 13 and 110.';
+const REASON = 'Enter a date as YYYY-MM-DD for an age between 16 and 110.';
 type Row = CurrentUser['profile'];
 
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -116,13 +116,22 @@ describe('a birthday', () => {
       }
     }
   });
-  // The ages Save takes are those of main: 13 to 110, counted in years of 365.25 days.
-  it.each([[12, false], [13, true], [17, true], [18, true], [110, true], [111, false]])('%i today, at 11:00 UTC: taken is %s', async (years, taken) => {
+  // SMALL-TRUTHS-M, 3: with a younger date saved the server refuses nearly every page (growth-project-backend
+  // src/auth/auth.guard.ts:159-177). The upper end is main's, counted in years of 365.25 days.
+  it.each([[13, false], [15, false], [16, true], [17, true], [18, true], [110, true], [111, false]])('%i today, at 11:00 UTC: taken is %s', async (years, taken) => {
     at(`${BIRTHDAY}T11:00:00Z`);
     await open({ date_of_birth: `${born(years)}T00:00:00.000Z` });
     expect(box(DAY)).toBe(born(years));
     await types(WEIGHT, '171'); await save();
     expect([mockUpdate.mock.calls.length, screen.queryAllByText(REASON).length]).toEqual(taken ? [1, 0] : [0, 1]);
+  });
+  it('typed: the day of the 16th birthday is taken, one day younger is not, and nothing is sent for that', async () => {
+    at(`${BIRTHDAY}T11:00:00Z`);
+    await open({});
+    await types(DAY, '2011-03-02'); await save();
+    expect([mockUpdate.mock.calls.length, screen.queryAllByText(REASON).length]).toEqual([0, 1]);
+    await types(DAY, born(16)); await save();
+    expect(mockUpdate.mock.calls.map(([body]) => body.dob)).toEqual(['2011-03-01']);
   });
 });
 

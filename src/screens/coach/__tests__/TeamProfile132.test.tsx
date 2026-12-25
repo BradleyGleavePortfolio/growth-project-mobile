@@ -223,11 +223,12 @@ describe('TEAMPROFILE-132', () => {
     ['Open Money', 'CoachMoney', undefined],
     ['Payouts are not enabled. Connect Stripe', 'CoachSetup', { section: 'get_paid' }],
   ])('preserves %s and its existing destination', async (label, destination, params) => {
-    mockGet.mockResolvedValueOnce({ data: { ...profile, payouts_enabled: false } });
+    mockGet.mockResolvedValueOnce({ data: { ...profile, payouts_enabled: false } }).mockResolvedValueOnce({ data: { account_id: null } }); // Stripe: not begun
     const view = await mount();
     await view.findByText(profile.business_name);
+    const row = await view.findByLabelText(label);
     await act(async () => {
-      await fireEvent.press(view.getByLabelText(label));
+      await fireEvent.press(row);
     });
     await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe(destination));
     expect(ref.getCurrentRoute()?.params).toEqual(params);
