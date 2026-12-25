@@ -209,12 +209,12 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   sets: { fontFamily: 'Inter_600SemiBold', color: sc.textPrimary },
   note: { ...typography.body, fontFamily: typography.h1.fontFamily, fontSize: 19, color: sc.textPrimary },
   line: { flexDirection: 'row', alignItems: 'flex-start' },
-  // The six dots stand as drawn, on the middle of the letter, and over the edge of the text as the three dots of the green top do.
-  sign: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
-  six: { flexDirection: 'row', gap: 3, marginTop: DOTS_TOP, marginRight: -10 },
+  // The six dots stand as drawn, on the middle of the letter and under the three dots of the green top; the margin stays free.
+  sign: { width: layout.touchMin, height: layout.touchMin, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 1 },
+  six: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 3, marginTop: DOTS_TOP, paddingRight: 8.5 },
   dots: { gap: 3 },
   dot: { width: 2, height: 2, borderRadius: 1, backgroundColor: sc.textMuted },
-  arrows: { flexDirection: 'row', marginTop: DOTS_TOP, marginRight: -10 },
+  arrows: { flexDirection: 'row', marginTop: DOTS_TOP },
   stacked: { flexDirection: 'column' },
   arrow: { color: sc.accentText },
   far: { opacity: 0.4 },

@@ -33,8 +33,8 @@ type Op = { op: string; row_id?: string; row_ids?: string[]; payload?: Row };
 const SEEDS = { 'Back Squat': 'seed:legs-001', 'Barbell Bench Press': 'seed:push-001', 'Romanian Deadlift': 'seed:legs-003', 'Pull Up': 'seed:pull-001', 'Push Up': 'seed:push-003', Plank: 'seed:core-001', 'Front Squat': 'seed:legs-002', 'Leg Press': 'seed:legs-004' };
 type Name = keyof typeof SEEDS;
 const [SQUAT, BENCH, RDL, PULL, PUSH] = Object.keys(SEEDS) as Name[];
-/** `refuse`: what a save is answered with (-1: nothing comes back). `after`: what a save waits for. */
-const mockWorld = { rows: [] as Row[], states: [] as Row[][], ids: 0, refuse: 0, after: undefined as Promise<void> | undefined, undoAfter: undefined as Promise<void> | undefined, sent: [] as Op[][], undone: [] as number[], reduce: false };
+/** `refuse`: what a save is answered with (-1: nothing comes back). `after`: what a save waits for. `changed`: what the saves changed of the rows that were there. */
+const mockWorld = { rows: [] as Row[], states: [] as Row[][], ids: 0, refuse: 0, after: undefined as Promise<void> | undefined, undoAfter: undefined as Promise<void> | undefined, sent: [] as Op[][], changed: new Set<string>(), undone: [] as number[], reduce: false };
 const mockCopy = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const mockFreshId = () => { mockWorld.ids += 1; return `a0000000-0000-4000-8000-${String(mockWorld.ids).padStart(12, '0')}`; };
 const mockTok = () => (0xabc000 + mockWorld.states.length).toString(16).padStart(16, '0');
@@ -49,8 +49,9 @@ jest.mock('../../../services/api', () => {
   return { __esModule: true, default: {
     get: async (url: string) => (url.endsWith('/revisions') ? { data: { revisions: [] } }
       : { data: mockCopy({ id: 'p1', name: 'Full body A', type: 'strength', duration_estimate_minutes: 55, day_note: null, program_id: null, week_index: null, day_index: null, exercises: mockWorld.rows }) }),
-    patch: async (_url: string, body: { lock_token: string; ops: Op[] }) => {
+    patch: async (url: string, body: { lock_token: string; ops: Op[] }) => {
       await mockWorld.after;
+      if (!url.endsWith('/autosave')) return { data: { id: 'p1' } };
       if (mockWorld.refuse) return fail(Math.max(0, mockWorld.refuse), { code: 'x' });
       if (body.lock_token !== mockTok()) return fail(409, { code: 'autosave_lock_stale', head_revision_index: mockWorld.states.length - 1, lock_token: mockTok() });
       const known = new Map(mockWorld.rows.map((r) => [r.id, { ...r }]));
@@ -58,8 +59,12 @@ jest.mock('../../../services/api', () => {
       mockWorld.sent.push(mockCopy(body.ops));
       let rows = [...known.values()];
       for (const { op, row_id, row_ids, payload } of body.ops) {
-        if (op === 'upsert_exercise' && row_id) Object.assign(known.get(row_id) as Row, payload);
-        else if (op === 'upsert_exercise') rows.push({ ...(payload as Row), id: mockFreshId() });
+        if (op === 'upsert_exercise' && row_id) {
+          const row = known.get(row_id) as Row;
+          for (const [part, now] of Object.entries(payload as Row)) if (now !== row[part]) mockWorld.changed.add(part);
+          Object.assign(row, payload);
+        }
+        if (op === 'upsert_exercise' && !row_id) rows.push({ ...(payload as Row), id: mockFreshId() });
         if (op === 'remove_exercise') rows = rows.filter((r) => r.id !== row_id);
         if (op === 'reorder' && row_ids) rows = [...row_ids.map((id) => known.get(id) as Row), ...rows.filter((r) => !row_ids.includes(r.id))];
       }
@@ -68,7 +73,8 @@ jest.mock('../../../services/api', () => {
     post: async (_url: string, body: { to_revision_index: number }) => {
       await mockWorld.undoAfter;
       mockWorld.undone.push(body.to_revision_index);
-      return { data: mockKeep(mockWorld.states[body.to_revision_index]) };
+      const { saved_at: _none, ...head } = mockKeep(mockWorld.states[body.to_revision_index]);
+      return { data: head };
     },
     put: async () => ({ data: [] }),
   } };
@@ -187,10 +193,11 @@ beforeEach(async () => {
   for (const how of ['warn', 'error'] as const) jest.spyOn(console, how).mockImplementation(() => undefined);
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   told = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+  told.mockClear(); // the phone's stand-in is a spy already, and keeps what it heard
   scrolled = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
   for (const how of ['softImpact', 'mediumImpact'] as const) jest.spyOn(HapticService, how).mockResolvedValue(undefined);
   Dimensions.set({ window: WINDOW, screen: WINDOW });
-  Object.assign(mockWorld, { ids: 0, refuse: 0, after: undefined, undoAfter: undefined, sent: [], undone: [], reduce: false });
+  Object.assign(mockWorld, { ids: 0, refuse: 0, after: undefined, undoAfter: undefined, sent: [], changed: new Set(), undone: [], reduce: false });
   holds(SQUAT, BENCH, RDL, PULL, PUSH);
 });
 afterEach(async () => {
@@ -214,7 +221,8 @@ describe('the six dots', () => {
     await draw(v, PUSH, -400);
     expect(page(v)).toBe('A Push Up | B Back Squat | C Barbell Bench Press | D Romanian Deadlift | E Pull Up');
     await saved();
-    expect([kept(), mockWorld.sent.map((ops) => ops.map((o) => o.op))]).toEqual(['Push Up | Back Squat | Barbell Bench Press | Romanian Deadlift | Pull Up', [['reorder']]]);
+    // The save sends the place of each row with it, as with the arrows before; nothing else of a row changes.
+    expect([kept(), mockWorld.sent.map((ops) => ops.filter((o) => o.op === 'reorder').length), [...mockWorld.changed]]).toEqual(['Push Up | Back Squat | Barbell Bench Press | Romanian Deadlift | Pull Up', [1], ['order']]);
     expect(v.getByTestId('mwb-autosave-pill').props.accessibilityLabel).toMatch(/Saved$/);
     await undo(v);
     expect([page(v), mockWorld.undone]).toEqual(['A Back Squat | B Barbell Bench Press | C Romanian Deadlift | D Pull Up | E Push Up', [0]]);
@@ -289,7 +297,7 @@ describe('the six dots', () => {
     await draw(v, BENCH, -160); // over its upper half
     expect(page(v)).toBe('A Back Squat | B Romanian Deadlift | C Barbell Bench Press | D Pull Up + Push Up');
     await saved();
-    expect([kept(), mockWorld.sent.flat().filter((o) => o.op !== 'reorder')]).toEqual(['Back Squat | Romanian Deadlift | Barbell Bench Press | Pull Up + Push Up', []]);
+    expect([kept(), [...mockWorld.changed]]).toEqual(['Back Squat | Romanian Deadlift | Barbell Bench Press | Pull Up + Push Up', ['order']]);
   });
   it('near the upper and the lower edge the list scrolls along, and stops at its end', async () => {
     holds(...Array.from({ length: 12 }, (_, i) => [SQUAT, BENCH, RDL, PULL, PUSH, 'Plank'][i % 6]));
@@ -380,7 +388,7 @@ describe('the six dots', () => {
     await f.hold(); await f.by(110);
     expect(offsets(v)).toEqual([110, -100, 0, 0, 0]);
     await f.up();
-    expect([page(v).slice(0, 38), offsets(v)]).toEqual(['A Barbell Bench Press | B Back Squat | ', [0, 0, 0, 0, 0]]);
+    expect([page(v).slice(0, 36), offsets(v)]).toEqual(['A Barbell Bench Press | B Back Squat', [0, 0, 0, 0, 0]]);
   });
   it('for a screen reader: "Reorder Back Squat" with "Move up" and "Move down", and after each the place', async () => {
     holds(SQUAT, `${PULL} + ${PUSH}`, BENCH);
@@ -630,7 +638,7 @@ describe('"Link as superset"', () => {
     await go(v);
     expect([v.queryByTestId('superset-page'), page(v), (HapticService.mediumImpact as jest.Mock).mock.calls.length]).toEqual([null, 'A Back Squat | B Barbell Bench Press + Push Up | C Romanian Deadlift | D Pull Up', 1]);
     await saved();
-    expect([kept(), mockWorld.sent.map((ops) => ops.map((o) => o.op)), numbers()]).toEqual(['Back Squat | Barbell Bench Press + Push Up | Romanian Deadlift | Pull Up', [['upsert_exercise', 'upsert_exercise', 'reorder']], before]);
+    expect([kept(), mockWorld.sent.map((ops) => ops.filter((o) => o.op === 'reorder').length), [...mockWorld.changed].sort(), numbers()]).toEqual(['Back Squat | Barbell Bench Press + Push Up | Romanian Deadlift | Pull Up', [1], ['order', 'superset_group_id'], before]);
     expect(page(v)).toBe('A Back Squat | B Barbell Bench Press + Push Up | C Romanian Deadlift | D Pull Up'); // read back, it is the same
     await undo(v);
     expect([page(v), mockWorld.undone]).toEqual(['A Back Squat | B Barbell Bench Press | C Romanian Deadlift | D Pull Up | E Push Up', [0]]);
@@ -729,7 +737,7 @@ describe('"Link as superset"', () => {
     const link = button(v);
     await press(link); await press(link);
     await saved();
-    expect([(HapticService.mediumImpact as jest.Mock).mock.calls.length, page(v).slice(0, 22), v.getByTestId('mwb-autosave-pill').props.accessibilityLabel]).toEqual([1, 'A Back Squat + Push Up ', expect.stringContaining('saved on device')]);
+    expect([(HapticService.mediumImpact as jest.Mock).mock.calls.length, page(v).slice(0, 22), v.getByTestId('mwb-autosave-pill').props.accessibilityLabel]).toEqual([1, 'A Back Squat + Push Up', expect.stringContaining('saved on device')]);
     mockWorld.refuse = 0;
     await online(true);
     await press(v.getByTestId('mwb-autosave-pill'));
@@ -741,7 +749,7 @@ describe('"Link as superset"', () => {
     await openLink(v);
     await tick(v, PULL, PUSH);
     let answer: () => void = () => undefined;
-    mockWorld.undoAfter = new Promise((done) => { answer = done; });
+    mockWorld.after = new Promise((done) => { answer = done; });
     await press(v.getByTestId('builder-save')); // under the page: a tap of the same moment
     await wait(50);
     expect([isOff(button(v)), isOff(ticks(v)[0])]).toEqual([true, true]);

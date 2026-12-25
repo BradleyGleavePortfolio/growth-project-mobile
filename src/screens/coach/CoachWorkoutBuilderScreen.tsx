@@ -357,7 +357,7 @@ export default function CoachWorkoutBuilderScreen() {
 
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
-  const { fontScale } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   // On an iPhone the box in use stays over the keyboard, a note that grows too (as in every shared page with a foot).
   const fieldInView = useFieldInView();
 
@@ -1432,8 +1432,8 @@ export default function CoachWorkoutBuilderScreen() {
 
         <AiMomentumLine applied={aiApplied} sc={sc} />
         {rows.length ? (
-          <View style={styles.overRows}>
-            <Overline style={[styles.count, { flexBasis: 96 * fontScale }]} accessibilityRole="header">{workoutLine(rows.length, duration)}</Overline>
+          <View style={[styles.overRows, width / fontScale < 170 && styles.stacked]}>
+            <Overline style={styles.count} accessibilityRole="header">{workoutLine(rows.length, duration)}</Overline>
             {rows.length > 1 ? (
               <HapticPressable testID="builder-reorder" accessibilityRole="button" accessibilityState={{ disabled: buttonsOff }} disabled={buttonsOff} onPress={() => setWantsArrows(!arrows)}
                 containerStyle={styles.reorderRoom} style={[styles.reorder, editorLocked && styles.dim]}>
@@ -1556,10 +1556,11 @@ function makeStyles(sc: SemanticTokens) {
     tryAgain: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button },
     sectionHeading: sectionHead(sc),
     scrolls: { flex: 1 },
-    // The first row brings its own hairline. The count turns beside "Reorder"; without room for its longest word it has a line of its own.
-    overRows: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, minHeight: layout.touchMin, marginTop: 10, marginBottom: spacing.sm },
-    count: { color: sc.textMuted, marginBottom: 0, flexGrow: 1, flexShrink: 0 },
-    reorderRoom: { flexShrink: 0, marginLeft: 'auto' },
+    // The first row brings its own hairline. The count turns beside "Reorder"; without room for its longest word it stands over it.
+    overRows: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.md, minHeight: layout.touchMin, marginTop: 10, marginBottom: spacing.sm },
+    stacked: { flexDirection: 'column', alignItems: 'stretch' },
+    count: { color: sc.textMuted, marginBottom: 0, flexGrow: 1, flexShrink: 1 },
+    reorderRoom: { flexShrink: 0 },
     reorder: { minWidth: layout.touchMin, minHeight: layout.touchMin, alignItems: 'flex-end', justifyContent: 'center', paddingHorizontal: spacing.xs },
     reorderWord: { ...typography.bodySmall, fontSize: 13, fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: sc.accentText },
     addLine: { ...typography.bodySmall, color: sc.textPrimary, textAlign: 'center', marginTop: spacing.lg },

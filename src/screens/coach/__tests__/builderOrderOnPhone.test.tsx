@@ -68,7 +68,8 @@ const laid = (v: Drawn, id: string, phone: Phone) => {
 };
 /** Two parts that share some of the page. */
 const over = (a: Placed, b: Placed) => Math.min(wide(a), wide(b)) - Math.max(a.x, b.x) > 0.5 && Math.min(end(a), end(b)) - Math.max(a.y, b.y) > 0.5;
-const cut = (all: Placed[], width: number) => all.filter((p) => p.part.type === 'Text' && p.width > 0 && (p.x < 0 || wide(p) > width - 23.5)).map((p) => words(p.part));
+/** The words that leave the page or its margin; a sign has no words, its button is looked at by itself. */
+const cut = (all: Placed[], width: number) => all.filter((p) => p.part.type === 'Text' && p.width > 0 && /[^\ue000-\uf8ff]/.test(words(p.part)) && (p.x < 0 || wide(p) > width - 23.5)).map((p) => words(p.part));
 /** No word of this text is broken by its letters: its box is as wide as its longest word. */
 const whole = (p: Placed, scale: number) => p.width >= Math.max(...words(p.part).split(/[ -]/).map((w) => w.length)) * 17 * scale * 0.42;
 
@@ -116,7 +117,9 @@ it('as drawn at 390 by 844: the dots stand over the place of the chevron, the ch
   const phone = { width: 390, height: 844, fontScale: 1 };
   const v = await open(phone);
   const { at, all } = laid(v, 'builder-page', phone);
-  expect(at(/^dots-/).map((d) => Math.round(d.x + d.width / 2))).toEqual([354, 354, 354]);
+  // The middle of the six dots, each two points wide; the room for the thumb ends with the text.
+  const ink = (dots: Placed) => { const six = new Set((dots.part.children as Part[]).flatMap((three) => three.children as Part[])); const them = all.filter((p) => six.has(p.part)); return [them.length, Math.round((Math.min(...them.map((p) => p.x)) + Math.max(...them.map(wide))) / 2), Math.round(wide(dots))]; };
+  expect(at(/^dots-/).map(ink)).toEqual([[6, 354, 366], [6, 354, 366], [6, 354, 366]]);
   const [count, reorder] = [all.find((p) => p.part.type === 'Text' && /^4 exercises/i.test(words(p.part)))!, at('builder-reorder')[0]];
   expect([Math.round(wide(reorder)), Math.abs(count.y + count.height / 2 - reorder.y - reorder.height / 2) < 1]).toEqual([366, true]);
   await press(v.getByLabelText('Workout actions'));

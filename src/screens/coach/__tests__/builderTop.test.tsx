@@ -405,7 +405,7 @@ describe('the three dots', () => {
   });
   it.each([
     ['a new workout', {}, true, 'on', ['Ask AI to change this workout', 'Rename', 'Type and minutesStrength', 'Link as superset (dim)']],
-    ['autosave switched off', { planId: 'p2' }, false, 'on', ['Rename', 'Type and minutesStrength, 55 min', 'Link as superset']],
+    ['autosave switched off', { planId: 'p2' }, false, 'on', ['Rename', 'Type and minutesStrength, 55 min', 'Link as superset (dim)']], // no row of a saved workout is laid then
     ['a server without Ask AI', { planId: 'p2' }, true, null, ['Rename', 'Type and minutesStrength, 55 min', 'Link as superset', 'Redo (dim)']],
     ['a client\'s copy', { planId: 'p6', clientId: 'c1', clientName: 'Jordan Reyes' }, true, 'on', ['Ask AI to change this workout', 'Rename', 'Type and minutesStrength, 55 min', 'Link as superset', 'Redo (dim)', 'History']],
   ] as const)('%s: only what applies is there', async (_what, params, autosave, ai, words) => {

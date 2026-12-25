@@ -1037,7 +1037,7 @@ const at = async (p: Page, row?: Where, typed?: boolean) => {
   if (row !== 'minutes') await shutDots(p.v);
   if (row === 'dots') await openDots(p.v);
   else if (row === 'minutes') await minutesBox(p.v);
-  else if (row === 'arrows') await pressOn(p.v, 'Reorder');
+  else if (row === 'arrows') { await closeRow(p.v); await act(async () => { await fireEvent.press(p.v.getByTestId('builder-reorder')); }); }
   else if (row !== undefined) await (typed ? restBox : openRow)(p.v, row);
 };
 const controlsOf = (kind: string) => CONTROLS.filter(([name]) => kind === 'saved' || !/^(Undo|Redo)$/.test(name));
@@ -1779,7 +1779,6 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     expect(rows().map((r) => r.ex)).toEqual([SQUAT, BENCH, PUSH, PULL, PLANK]);
     await p.press('Move up', 2); await p.press('Move up', 1); await pass(5_000);
     expect(rows().map((r) => [r.ex, r.ss])).toEqual([[PUSH, 'g1'], [PULL, 'g1'], [SQUAT, null], [BENCH, null], [PLANK, null]]);
-    await pressOn(p.v, 'Reorder');
     expect([isOpen(p), isOff(p.v.getByTestId('move-up-0')), isOff(p.v.getByTestId('move-up-whole'))]).toEqual([false, true, true]);
     await p.press('Move down', 2); await pass(5_000);
     expect(rows().map((r) => r.ex)).toEqual([PUSH, PULL, BENCH, SQUAT, PLANK]);
@@ -1862,16 +1861,16 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     // BUILDER-TOP-M (LS C2 of #1240): of two taps in one moment the first counts.
     const undo = () => act(async () => { await fireEvent.press(p.v.getByLabelText('Undo last change')); });
     await undo(); await pass(5_000);
-    expect([line(p), off(), rows()[0].sets]).toEqual([SAVED, Array(5).fill(false), 5]);
+    expect([line(p), off(), rows()[0].sets]).toEqual([SAVED, Array(4).fill(false), 5]);
     await leavePage(p); await undo(); await pass(100);
     await act(async () => { await fireEvent.press(p.v.getByTestId('row-0-header')); });
     expect([p.pill(), isOpen(p)]).toEqual(['Working', false]);
     await pass(5_000);
     expect([isOpen(p), rows()[0].sets]).toEqual([false, 4]);
     await openRow(p.v);
-    expect([line(p), off()]).toEqual([SAVED, Array(5).fill(false)]);
+    expect([line(p), off()]).toEqual([SAVED, Array(4).fill(false)]);
     await p.save(); await pass(100);
-    expect([line(p), off()]).toEqual(['Saving', Array(5).fill(true)]);
+    expect([line(p), off()]).toEqual(['Saving', Array(4).fill(true)]);
     await leavePage(p); // Done is never off
     expect(isOpen(p)).toBe(false);
     await untilTold();
