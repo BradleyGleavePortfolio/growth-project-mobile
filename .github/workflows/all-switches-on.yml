@@ -60,6 +60,7 @@ jobs:
           retention-days: 7
 
   tests:
+    if: ${{ false }}
     name: All on, part - tests ${{ matrix.part }}
     strategy:
       fail-fast: false

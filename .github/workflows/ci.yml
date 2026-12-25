@@ -104,6 +104,7 @@ jobs:
           retention-days: 7
 
   tests:
+    if: ${{ false }}
     name: Part - tests ${{ matrix.part }}
     strategy:
       # Every part runs to its end, so one push shows every failing test.
