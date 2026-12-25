@@ -1,0 +1,15 @@
+src/__tests__/LS1187.attack.test.tsx
+src/screens/coach/calendar/__tests__/LS1187.phone.test.tsx
+src/screens/coach/__tests__/calendarFirstStepsWhen.lsa.test.tsx
+src/__tests__/coachFirstDay.lsb.test.tsx
+src/screens/coach/__tests__/calendarFirstStepsWhen.lsc.test.tsx
+src/screens/coach/__tests__/calendarFirstStepsWhen.lsd.test.tsx
+src/screens/coach/__tests__/calendarFirstStepsWhen.lse.test.tsx
+src/screens/coach/__tests__/calendarFirstStepsWhen.lsf.test.tsx
+src/screens/coach/__tests__/calendarFirstStepsWhen.lsg.test.tsx
+src/screens/coach/__tests__/calendarFirstStepsWhen.lsh.test.tsx
+src/screens/coach/__tests__/calendarFirstStepsWhen.lsi.test.tsx
+src/screens/coach/__tests__/calendarFirstSteps.lsj.test.tsx
+src/__tests__/coachFirstDay.lsk.test.tsx
+src/__tests__/coachFirstDay.lsl.test.tsx
+src/screens/coach/__tests__/calendarFirstStepsWhen.lsm.test.tsx
