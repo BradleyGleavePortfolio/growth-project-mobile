@@ -125,7 +125,7 @@ export function ChatPhotoPlus({ tray }: { tray: PhotoTray }): React.ReactElement
               <Text style={s.title} accessibilityRole="header">Add to your message</Text>
               {/* Only when the sheet has gone: an iPhone brings no picker up over a window that still leaves. */}
               <Pressable onPress={() => { void HapticService.selection(); sheet.close(tray.add); }} accessibilityRole="button" accessibilityLabel="Photo library" style={({ pressed }) => [s.tile, pressed && s.pressed]}>
-                <Ionicons name="images-outline" size={24} color={colors.forest} />
+                <Ionicons name="image-outline" size={24} color={colors.forest} />
                 <Text style={s.tileText}>Photo library</Text>
               </Pressable>
               <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Cancel" style={({ pressed }) => [s.cancel, pressed && s.pressed]}>
@@ -146,7 +146,7 @@ export function ChatPhotoTray({ tray }: { tray: PhotoTray }): React.ReactElement
       {tray.photos.map((photo, i) => (
         <View key={photo.name} style={s.cell} pointerEvents="box-none">
           <View style={s.small} pointerEvents="none">
-            <Image source={tray.from(photo)} style={s.picture} resizeMode="cover" accessibilityIgnoresInvertColors testID={`photo-tray-${i}`} />
+            <Image source={tray.from(photo)} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors testID={`photo-tray-${i}`} />
           </View>
           <Pressable onPress={() => { void HapticService.selection(); tray.remove(photo); }} accessibilityRole="button" accessibilityLabel={`Remove photo ${i + 1}`} style={s.away}>
             <View style={s.disc}><Ionicons name="close" size={16} color={colors.bone} /></View>
@@ -175,7 +175,6 @@ const s = StyleSheet.create({
   tray: { flexDirection: 'row', paddingHorizontal: spacing.lg },
   cell: { width: 90, height: 90, marginRight: -6, justifyContent: 'flex-end' },
   small: { width: 72, height: 72, borderRadius: radius.input, overflow: 'hidden', backgroundColor: colors.cream },
-  picture: { width: 72, height: 72 },
   made: { alignItems: 'center', justifyContent: 'center' },
   away: { position: 'absolute', top: 0, right: 0, width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
   disc: { width: 24, height: 24, borderRadius: radius.chip, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
