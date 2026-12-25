@@ -31,6 +31,7 @@ const rowOf = (ex: string, i = 0) => ({
 });
 const mockEnv = { rows: [] as object[], name: 'Full body A', program: 'program-1' as string | null, autosave: true, head: 0, puts: [] as unknown[], hold: undefined as Promise<void> | undefined, read: undefined as Promise<void> | undefined };
 const mockTok = () => (0xabc000 + mockEnv.head).toString(16).padStart(16, '0');
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../../testSupport/phoneWindows').MODAL_THAT_SAYS); // BUILDER-TOP-M: support opens once this page has gone
 jest.mock('../../../services/api', () => {
   const plan = () => ({ id: 'p1', coach_id: 'c', name: mockEnv.name, type: 'strength', duration_estimate_minutes: 55, created_at: '', updated_at: '', archived_at: null, program_id: mockEnv.program, exercises: JSON.parse(JSON.stringify(mockEnv.rows)) });
   return { __esModule: true, default: {

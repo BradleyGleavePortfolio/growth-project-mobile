@@ -24,6 +24,7 @@ const mockPlan = (id: string) => ({
     unit: 'reps', rest_seconds: 60, weight_lbs: null, superset_group_id: null, notes: null }],
 });
 // The switches of the store build that matter here.
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../testSupport/phoneWindows').MODAL_THAT_SAYS); // BUILDER-TOP-M: support opens once the page that adds has gone
 jest.mock('../../config/featureFlags', () => {
   const actual = jest.requireActual('../../config/featureFlags');
   return { ...actual, featureFlags: { ...actual.featureFlags, mwbAutosave: true, coachTabsV2: true, coachHomeV11: true, mwbPrograms: true, coachAiCredits: false, mealPlansV2: false, coachLessons: false } };

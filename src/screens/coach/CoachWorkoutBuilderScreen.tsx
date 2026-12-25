@@ -1355,7 +1355,8 @@ export default function CoachWorkoutBuilderScreen() {
             setName(next);
           }}
           save={{ word: saveWord, pill: autosaveEnabled && !historyBusy ? { status: pillStatus, lastSavedAt: autosave.lastSavedAt, mirrorDegraded: autosave.mirrorDegraded, refused: !!autosave.refusal } : null, onPress: onPillPress }}
-          days={place && planId ? { planId, name: autosave.refusal ? existingPlan?.name ?? '' : name, going, onDay: openDay } : null}>
+          // Without autosave a tap would lose what was typed.
+          days={place && planId && autosaveEnabled ? { planId, name: autosave.refusal ? existingPlan?.name ?? '' : name, going, onDay: openDay } : null}>
           {away ? null : answers}
         </BuilderMast>
 

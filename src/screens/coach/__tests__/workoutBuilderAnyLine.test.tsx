@@ -17,6 +17,7 @@ import { queryClient as appClient } from '../../../services/queryClient';
 import { useAssignWorkoutPlan } from '../../../hooks/useWorkoutBuilder';
 import { autosaveMirrorKey } from '../../../storage/autosaveMirror';
 import { builderRows } from '../../../testSupport/builderRows';
+import { MODAL_THAT_SAYS } from '../../../testSupport/phoneWindows';
 import { authEvents } from '../../../utils/authEvents';
 import { exerciseById } from '../../../utils/workout/exerciseSearch';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
@@ -685,7 +686,7 @@ describe('Save changes', () => {
     expect([await p.minutes(), mockEnv.world.plans.get('w1')?.minutes]).toEqual(['60', 60]);
     await p.back(); mockEnv.told = [];
     p = await open();
-    await p.minutes('');
+    await p.minutes(''); await pass(500); // BUILDER-TOP-M: a server from before the note has them at once, by a save of their own
     await p.save(); await pass(1_500); await p.back(); await pass(5_000);
     expect([mockEnv.told, mockEnv.world.plans.get('w1')?.minutes]).toEqual([['Plan saved'], null]);
   });
@@ -1690,8 +1691,10 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     const { onDismiss } = p.v.getByTestId('exercise-find-sheet').props;
     await act(async () => { await fireEvent.changeText(sheet.getByLabelText('Search exercise catalog'), `find ${id}`); });
     await pass(450);
+    const says = jest.spyOn(MODAL_THAT_SAYS.default.prototype, 'componentDidUpdate').mockImplementation(() => undefined);
     await act(async () => { await fireEvent.press(sheet.getByText('Found Exercise')); });
     whileItSlides?.();
+    says.mockRestore();
     await act(async () => { onDismiss?.(); }); // an iPhone closes the page once the sheet has gone
   };
 

@@ -136,7 +136,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   duration: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, rowGap: spacing.sm, marginTop: spacing.lg },
   durationLabel: { flexGrow: 1, flexShrink: 0, maxWidth: '100%', color: sc.textPrimary },
   box: {
-    ...typography.body, marginStart: 'auto', minHeight: layout.touchMin, paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, textAlign: 'center', color: sc.textPrimary,
+    ...typography.body, marginLeft: 'auto', minHeight: layout.touchMin, paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, textAlign: 'center', color: sc.textPrimary,
     borderWidth: StyleSheet.hairlineWidth, borderColor: sc.border, borderRadius: radius.input,
   },
   done: { marginTop: spacing.xl },
