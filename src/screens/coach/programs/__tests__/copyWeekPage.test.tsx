@@ -492,6 +492,16 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
   });
   const onPhoneWords = (part: Part): Part[] => (part.type === "Text" ? [part] : (part.children ?? []).flatMap((c) => (typeof c === "string" ? [] : onPhoneWords(c))));
 
+  it("5: 52 weeks at 320 wide with text at 200 percent: every week is there, inside the edges, and the button in sight", async () => {
+    phone(320, 568, 2);
+    await open(program(52, [...fullWeek(0), day(1, 0)]));
+    await press("Week 2, 1 workout");
+    const { all, label, id } = laid(320, 568, 2);
+    expect(all.filter((p) => p.part.props.accessibilityRole === "checkbox")).toHaveLength(51);
+    checkAll(all, 320);
+    expect(label(/^Copy into 51 weeks$/).y).toBeGreaterThanOrEqual(id("copy-week-foot").y);
+  });
+
   it.each(SIZES)("7, 10: %i by %i, text at %f: a lost answer and a refusal stand at the button, whole in sight", async (width, height, text) => {
     phone(width, height, text);
     await open(program(12, [...fullWeek(0), day(1, 0)]));
