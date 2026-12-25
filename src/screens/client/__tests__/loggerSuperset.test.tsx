@@ -25,7 +25,6 @@ const mockSave = jest.fn(async (..._a: unknown[]) => undefined);
 jest.mock('../../../storage/activeWorkoutSession', () => ({
   loadActiveWorkoutSession: () => mockLoad(), saveActiveWorkoutSession: (...a: unknown[]) => mockSave(...a), clearActiveWorkoutSession: jest.fn(async () => undefined),
 }));
-jest.mock('../../../components/HapticPressable', () => ({ __esModule: true, default: jest.requireActual('react-native').Pressable }));
 jest.mock('../../../db/workoutDb', () => ({ getAllExercises: async () => [{ id: 'chin', name: 'Chin-up', muscle: 'back', equipment: 'bar' }] }));
 const mockCreate = jest.fn();
 jest.mock('../../../hooks/useApi', () => ({ useCreateWorkout: () => ({ isPending: false, mutate: (payload: unknown) => mockCreate(payload) }) }));
@@ -259,6 +258,7 @@ it('no new line is cut off, off the card or broken inside a word: a name of 60 l
   expect(LONG).toHaveLength(60);
   const texts = (p: Part | string): string => (typeof p === 'string' ? p : (p.children ?? []).map(texts).join(''));
   const wrong: string[] = [];
+  mockHistory = [{ id: 'w', exercises: [LONG, 'Push-up', 'Curl'].map((exercise_name) => ({ exercise_name, sets_completed: 3, weight_per_set: [45, 45, 45], reps_per_set: [6, 6, 6], ...(exercise_name === 'Push-up' ? { asked_unit: 'seconds' } : {}) })) }];
   for (const [width, height] of [[320, 568], [375, 667], [390, 844]]) for (const text of [1, 1.3, 2]) {
     const phone = hold(width, height, text);
     const view = await open({ ...PULL, name: LONG, note: 'Slow.' }, { ...PUSH, unit: 'seconds' }, { ...CURL, group: 'g' });
@@ -275,6 +275,17 @@ it('no new line is cut off, off the card or broken inside a word: a name of 60 l
     });
     const inside = all.filter((p) => /^set-(row|done)-/.test(String(p.part.props.testID)) && p.x >= card.x && p.x + p.width <= card.x + card.width + 0.5);
     if (inside.length !== 18) wrong.push(`${width} at ${text}: ${inside.length} of 18 rows and pills on the card`);
+    // Last time's numbers stand under the numbers and the pill of their row, and begin where the numbers do. The open row has
+    // them beside its bin, as on a normal exercise: that line is WALK-MENDS-M's.
+    const open1 = all.some((p) => p.part.props.testID === 'remove-set-0-0');
+    const rows = all.filter((p) => /^set-row-/.test(String(p.part.props.testID)));
+    const pills = all.filter((p) => /^set-done-/.test(String(p.part.props.testID)));
+    const last = all.filter((p) => texts(p.part) === 'Previous' && p.part.type === 'Text');
+    expect(last).toHaveLength(9);
+    last.forEach((l, i) => {
+      if (i === 0 && open1) return;
+      if (l.y < pills[i].y + pills[i].height - 0.5 || l.y + l.height > rows[i].y + rows[i].height + 0.5 || Math.abs(l.x - rows[i].x - 16) > 0.5) wrong.push(`${width} at ${text}: Previous of row ${i + 1} at ${l.x - rows[i].x}, ${l.y - rows[i].y} of ${rows[i].height}`);
+    });
     await view.unmount();
     qc.clear();
   }
