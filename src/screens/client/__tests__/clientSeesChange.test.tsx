@@ -547,6 +547,24 @@ describe.each(DOORS)('in the middle of a workout on %s', (_name, door) => {
     expect(faults(view, hold(320, 2), 1)).toEqual([]);
   });
 
+  // Every save of the coach gives the rows new numbers: a number alone is no other exercise.
+  it('the same exercises, one with a new note: the page as without a started workout, and the note on it', async () => {
+    await underWay(day([row(1, SQUAT), row(2, BENCH)]));
+    const view = await open(door, day([row(3, SQUAT, { notes: 'Slow on the way down.' }), row(4, BENCH)], told([{ order: 3, was: { notes: null } }])));
+    expect(view.queryByText(new RegExp(LINE))).toBeNull();
+    expect(marks(view, door)).toEqual(['Changed by Sam']);
+    expect(words(view)).toMatch(/Slow on the way down\./);
+    expect(view.getByTestId(door.start)).toBeTruthy();
+    expect(words(view)).toMatch(/Resume workout/);
+  });
+
+  it('a day the coach changed and put back as it was: no word of a change', async () => {
+    await underWay(day([row(1, SQUAT), row(2, BENCH)]));
+    const view = await open(door, day([row(5, SQUAT), row(6, BENCH)], { coach_changes: null }));
+    expect(view.queryByText(new RegExp(LINE))).toBeNull();
+    expect(words(view)).toMatch(/bout 55 min/);
+  });
+
   it('without a name, and without a word from the server: "Your coach"', async () => {
     await underWay(day(began));
     mockCoaches = undefined;
