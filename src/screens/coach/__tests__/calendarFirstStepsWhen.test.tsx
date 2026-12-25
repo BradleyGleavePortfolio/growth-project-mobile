@@ -295,6 +295,18 @@ it('rules that the phone had kept from before say nothing while they are read', 
   expect([stands(r), !!r.queryByTestId('calendar-step-rules'), r.queryAllByText(/notice/).length]).toEqual([true, true, 0]);
 });
 
+it('the only type is archived on a coach who could be booked: rules kept from before still say nothing while they are read', async () => {
+  const qc = newClient();
+  qc.setQueryData(['scheduling', 'bookingOptions'], { min_notice_minutes: 60, booking_window_days: 30 }, { updatedAt: Date.now() - HOUR });
+  Object.assign(server, { hours: [windowFor()], types: [type()], rules: 'waits' });
+  keep(qc, server.hours, server.types, 20_000);
+  const r = await mount(qc);
+  expect(stands(r)).toBe(false);
+  await act(async () => { qc.setQueryData(['scheduling', 'sessionTypes', 'coach-1', 'all'], [type('st-1', true)]); });
+  await settle();
+  expect([stands(r), !!r.queryByTestId('calendar-step-rules'), r.queryAllByText(/notice/).length]).toEqual([true, true, 0]);
+});
+
 it('the saved user is enough: the steps do not wait for the read of who is signed in', async () => {
   (useCurrentUser as jest.Mock).mockReturnValue(null);
   await setUserCache({ id: 'coach-1', role: 'coach', email: 'sam@example.com' });
@@ -428,11 +440,13 @@ describe('there and back, with the real stack and the real saves', () => {
     expect(screenOf.queryAllByText('Now 1 hour notice, up to 30 days ahead')).toHaveLength(1);
   });
 
-  it('the lists that a request had brought are let go with the visit: back with none, the steps stand alone', async () => {
+  it('the answer to the last request goes with the visit: back on the lists the steps stand alone', async () => {
     Object.assign(server, { week: refusal(404), requests: [session('requested')] });
+    api.declineSession.mockImplementation(async () => { server.requests = []; return session('declined'); });
     await open();
+    await fireEvent.press(screenOf.getByLabelText('Decline Nina\'s request'));
+    await settle();
     expect(seen(screenOf, HEADS)).toEqual(HEADS);
-    server.requests = [];
     await there();
     await back();
     expect([stands(screenOf), seen(screenOf, HEADS)]).toEqual([true, []]);
