@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Alert, ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type NavigationProp, type RouteProp } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import type { WorkoutStackParamList } from '../../navigation/ClientNavigator';
@@ -15,9 +16,12 @@ import { isTimedRow } from '../../utils/workout/exerciseUnit';
 import { loggedWorkoutEditPayload, loggedWorkoutExercises, type LoggedWorkout } from './active-workout/sessionQuality';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
-import { refusalLines, refusalOf } from '../../offline/sync/refusal';
+import { canSendAgain, refusalLines, refusalOf } from '../../offline/sync/refusal';
 import { REFUSAL_COPY } from '../../components/workout/refusalCopy';
 import { mast, MastheadBand } from './workouts/workoutStyleC';
+
+/** The server takes no more sets of one exercise (backend workout.dto.ts). */
+const MOST_SETS = 100;
 
 export default function WorkoutHistoryEditScreen() {
   const keyboardOffset = useScreenAreaKeyboardOffset();
@@ -53,9 +57,9 @@ export default function WorkoutHistoryEditScreen() {
       addSetText: { ...base.addSetText, color: sc.textPrimary },
       setHeaderText: { ...base.setHeaderText, color: sc.textMuted },
       setText: { ...base.setText, color: sc.textMuted },
-      // Set rows sit on the card with no rule; the fields are lifted onto the surface (C2_logger rows 762-873).
+      // Set rows sit on the card with no rule and, as a done set of the live workout, no ground of their own; the fields are lifted onto the surface (C2_logger rows 762-873).
       setRow: { ...base.setRow, borderBottomWidth: 0 },
-      setRowCompleted: { ...base.setRowCompleted, backgroundColor: sc.surface.sage, borderBottomWidth: 0 },
+      setRowCompleted: { ...base.setRowCompleted, backgroundColor: 'transparent', borderBottomWidth: 0 },
       setInput: { ...base.setInput, color: sc.textPrimary, backgroundColor: sc.bgSurface, borderColor: sc.surface.sageLine,
         borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sc.surface.sageLine },
       notesInput: { ...base.notesInput, color: sc.textPrimary, backgroundColor: sc.bgSurface, borderColor: sc.surface.sageLine,
@@ -69,6 +73,7 @@ export default function WorkoutHistoryEditScreen() {
     twoLines: { flexWrap: 'wrap' },
     titleUnder: { flexBasis: '100%', paddingTop: 8 },
     cardTitle: { ...typography.h2, color: sc.textPrimary },
+    off: { opacity: 0.4 },
     notesBlock: { marginHorizontal: layout.gutter },
   }), [sc]);
   const workout = useMemo(() => JSON.parse(route.params.workout) as LoggedWorkout, [route.params.workout]);
@@ -76,6 +81,7 @@ export default function WorkoutHistoryEditScreen() {
   const [notes, setNotes] = useState(workout.notes ?? '');
   const [saving, setSaving] = useState(false);
   const changed = useRef(false);
+  const sending = useRef(false); // what is sent is fixed at the tap, before the page is drawn again
 
   const updateSet = <K extends keyof SessionSet>(exIdx: number, setIdx: number, field: K, value: SessionSet[K]) => {
     changed.current = true;
@@ -97,6 +103,18 @@ export default function WorkoutHistoryEditScreen() {
     setCuts((prev) => { const next = [...prev]; next[exIdx] = (next[exIdx] ?? 0) + 1; return next; });
   };
 
+  // LOGGER-ADD-SET-M: a set that was done and not ticked. It starts with the numbers of the last one; with none left the
+  // logger's 10 repetitions, but no seconds are made up. Its place is new, so no row is built anew and typing goes on.
+  const addSet = (exIdx: number) => {
+    if (sending.current) return;
+    changed.current = true;
+    setExercises((prev) => prev.map((ex, i) => {
+      if (i !== exIdx || ex.sets.length >= MOST_SETS) return ex;
+      const { weight, reps } = ex.sets[ex.sets.length - 1] ?? { weight: 0, reps: isTimedRow(ex) ? 0 : 10 };
+      return { ...ex, sets: [...ex.sets, { weight, reps, completed: true }] };
+    }));
+  };
+
   const close = () => {
     if (!changed.current) { navigation.goBack(); return; }
     Alert.alert('Discard workout changes?', 'The saved workout stays unchanged.', [
@@ -106,6 +124,7 @@ export default function WorkoutHistoryEditScreen() {
   };
 
   const save = async () => {
+    sending.current = true;
     setSaving(true);
     try {
       await api.put(`/workouts/${encodeURIComponent(workout.id)}`, loggedWorkoutEditPayload(workout, exercises, notes));
@@ -115,8 +134,11 @@ export default function WorkoutHistoryEditScreen() {
     } catch (err) {
       // What the server said is told as Finish tells it; without its words it is the connection.
       const refusal = refusalOf(err);
+      // Gone from the server: Train reads its list again, so the row goes by itself.
+      if (refusal && !canSendAgain(refusal)) void qc.invalidateQueries({ queryKey: ['workouts'] });
       if (refusal) Alert.alert(REFUSAL_COPY.title, refusalLines(refusal, REFUSAL_COPY).join('\n\n'));
       else Alert.alert('Workout changes not saved', 'The entries stay on this screen. Check the connection, then tap Save changes again.');
+      sending.current = false;
       setSaving(false);
     }
   };
@@ -136,7 +158,7 @@ export default function WorkoutHistoryEditScreen() {
     </View>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
       <Text style={[typography.h2, { color: sc.textPrimary, marginHorizontal: spacing.xl, marginBottom: spacing.sm }]}>{workout.workout_name || 'Saved workout'}</Text>
-      <Text style={[styles.previousSetText, { marginHorizontal: 20, marginBottom: 12 }]}>Correct saved weights, reps and notes.</Text>
+      <Text style={[styles.previousSetText, { marginHorizontal: 20, marginBottom: 12 }]}>Correct saved sets, weights, reps and notes.</Text>
       {exercises.map((exercise, exIdx) => <View key={exIdx} style={styles.exerciseCard}>
         <Text style={own.cardTitle}>{exercise.exerciseName}</Text>
         {exercise.sets.length === 0 ? <Text style={[styles.previousSetText, { marginTop: 12 }]}>No sets left</Text> : <View style={[styles.setHeaderRow, { marginTop: 12 }]}>
@@ -148,6 +170,11 @@ export default function WorkoutHistoryEditScreen() {
         {exercise.sets.map((set, setIdx) => <SetLogger key={`${cuts[exIdx] ?? 0}-${setIdx}`} set={set} exIdx={exIdx} setIdx={setIdx} onUpdate={updateSet} onToggleComplete={() => undefined} colors={colors} styles={styles} hideCompletion editable={!saving} timed={isTimedRow(exercise)}
           // The one set left in the workout has no remove: Train's "Delete this workout" removes a whole workout.
           onRemove={totalSets > 1 ? removeSet : undefined} exerciseName={exercise.exerciseName} />)}
+        {exercise.sets.length < MOST_SETS ? <HapticPressable intent="medium" style={[styles.addSetBtn, saving && own.off]} disabled={saving} onPress={() => addSet(exIdx)}
+          accessibilityRole="button" accessibilityState={{ disabled: saving }} accessibilityLabel={`Add set to ${exercise.exerciseName}`}>
+          <Ionicons name="add-outline" size={20} color={sc.textPrimary} />
+          <Text style={styles.addSetText}>Add set</Text>
+        </HapticPressable> : null}
         <TextInput style={styles.notesInput} value={exercise.notes ?? ''} multiline maxLength={1000} placeholder="Exercise notes" placeholderTextColor={sc.textMuted} accessibilityLabel={`Notes for ${exercise.exerciseName}`} editable={!saving} onChangeText={(value) => {
           changed.current = true;
           setExercises((prev) => prev.map((e, i) => i === exIdx ? { ...e, notes: value } : e));
