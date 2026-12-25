@@ -96,12 +96,20 @@ describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
     if (fontScale === 1 && width === 390) expect(rows[1].height).toBeLessThan(140); // name, numbers and foods, each on its own line or two
   });
 
-  it('6, 9: the meal page opened from the plan: the food limits right under the green top, the line about its plans at the end of its foods', async () => {
-    await show(MealEditor, { mealId: 'm2', from: { planId: 'p1' } }, size);
+  it('9: the meal page opened from the plan: the food limits right under the green top, over its foods', async () => {
+    await show(MealEditor, { mealId: 'm2', from: { planId: 'p1', kind: 'lunch', slotId: 's1' } }, size);
     const all = laid(size, floor);
-    const [mast, limits, card, reach] = ['meal-masthead', 'food-limits', 'meal-foods', 'meal-reach'].map((name) => id(all, name));
-    expect([limits.y >= ends(mast), limits.y < ends(mast) + 40, ends(limits) <= card.y, ends(reach) <= ends(card)]).toEqual([true, true, true, true]);
+    const [mast, limits, card] = ['meal-masthead', 'food-limits', 'meal-foods'].map((name) => id(all, name));
+    expect([limits.y >= ends(mast), limits.y < ends(mast) + 40, ends(limits) <= card.y, id(all, 'meal-reach')]).toEqual([true, true, true, undefined]);
     expect(faults([...inside(all, limits), ...inside(all, card)], width)).toEqual([]);
+  });
+
+  it('6: the meal page opened from Meals: the line about its plans at the end of its foods', async () => {
+    await show(MealEditor, { mealId: 'm2' }, size);
+    const all = laid(size, floor);
+    const [card, reach] = ['meal-foods', 'meal-reach'].map((name) => id(all, name));
+    expect([ends(reach) <= ends(card), id(all, 'food-limits')]).toEqual([true, undefined]);
+    expect(faults(inside(all, card), width)).toEqual([]);
     expect(reach.y).toBeGreaterThan(Math.max(...inside(all, card).filter((p) => /^meal-food-/.test(String(p.part.props.testID))).map(ends)) - 1);
   });
 
