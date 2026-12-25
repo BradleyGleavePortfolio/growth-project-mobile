@@ -48,6 +48,8 @@ export default function StepperField(props: {
   const draft = typed?.over === value ? typed.text : undefined;
   const [opened, setOpened] = useState(false);
   const box = useRef<TextInput>(null);
+  const inUse = useRef(false);
+  const stepped = useRef<number | null>(null); // the number that plus or minus has just asked for
   // Asked for once an opening, in place of autoFocus: an iPhone selects the old number only in a box that is told to come into use.
   useLayoutEffect(() => { if (opened) box.current?.focus(); }, [opened]);
   // Android's Back closes the keyboard and leaves the box in use. On an iPhone the box is left with it, and what goes down can be another box's.
@@ -68,8 +70,9 @@ export default function StepperField(props: {
       accessibilityState={{ disabled: !enabled || held }}
       disabled={!enabled || held}
       onPress={() => {
+        stepped.current = clamp(value + dir * step);
         setTyped(null);
-        onChange(clamp(value + dir * step));
+        onChange(stepped.current);
       }}
       style={[stepperStyles.button, { borderColor: sign, backgroundColor: sc.bgSurface }, !enabled && { opacity: 0.4 }]}
     >
@@ -80,6 +83,11 @@ export default function StepperField(props: {
   const number = [typography.h4, stepperStyles.value, !!(big || words || weight) && stepperStyles.wide, !!big && { width: big, fontSize: 22, lineHeight: 28 }];
   const largest = big ? LARGEST_TEXT * (17 / 22) : LARGEST_TEXT;
   const text = draft ?? (weight && !value ? '' : String(value));
+  // Plus and minus in a box in use: an iPhone would leave the cursor in front of the new number, so it is selected as the old one was.
+  useLayoutEffect(() => {
+    if (stepped.current === value && (opened || inUse.current)) box.current?.setSelection?.(0, text.length); // a browser's box has no such command
+    stepped.current = null;
+  }, [opened, value, text]);
   // The text stays as typed ("187.") while the field is in use; its number is handed on with every letter.
   const typeWeight = (t: string) => {
     const clean = sanitizeWeightText(t).replace(/(\.\d).*$/, '$1');
@@ -110,7 +118,9 @@ export default function StepperField(props: {
             setTyped(next < min ? { text: t, over: value } : null);
             if (next >= min) onChange(clamp(next));
           }}
+          onFocus={() => { inUse.current = true; }}
           onBlur={() => {
+            inUse.current = false;
             setOpened(false);
             if (draft === undefined) return;
             setTyped(null);
@@ -120,8 +130,8 @@ export default function StepperField(props: {
           style={[number, { color: sc.textPrimary }]}
           maxLength={weight ? 6 : 4}
           maxFontSizeMultiplier={largest}
-          {...(weight ? { placeholder: 'none', placeholderTextColor: sc.textPrimary, selectTextOnFocus: true } : null)}
-          {...(words ? { selectTextOnFocus: true } : null)}
+          selectTextOnFocus // the first digit takes the place of the old number
+          {...(weight ? { placeholder: 'none', placeholderTextColor: sc.textPrimary } : null)}
         />
         )}
         {button(1, canUp)}

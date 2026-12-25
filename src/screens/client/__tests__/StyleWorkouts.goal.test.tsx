@@ -218,7 +218,7 @@ describe.each(DEVICES)('at $name', (device) => {
     }
     expect(chips.map(textOf)).toEqual(['A', 'B', 'C', 'D']); // ruling (5): one superset block under D
     expect(view.getByText('Pull-up + Push-up')).toBeTruthy();
-    expect(view.getByText('Superset · 3 rounds')).toBeTruthy();
+    expect(view.getByText('Superset · 3 rounds · rest 1:30')).toBeTruthy(); // LOGGER-SUPERSET-M: its one rest
     expect(flat(view.getAllByText('D', { includeHiddenElements: true })[0]).fontFamily).toBe(typography.h3.fontFamily);
     for (const order of [1, 2, 3, 4, 5]) expect(view.getByTestId(`assignment-row-${order}`)).toBeTruthy();
   });
