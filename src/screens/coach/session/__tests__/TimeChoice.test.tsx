@@ -6,7 +6,7 @@
  * the phone's own engine (testSupport/phoneScreen.ts).
  */
 import React, { useState } from 'react';
-import { AccessibilityInfo, Dimensions, Platform, StyleSheet, type View } from 'react-native';
+import { AccessibilityInfo, Dimensions, Platform, ScrollView, StyleSheet, type View } from 'react-native';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -28,7 +28,7 @@ const read = schedulingApi.getOpenSlots as jest.Mock;
 const [os, NOW] = [Platform.OS, new Date(2027, 0, 13, 9, 41)]; // a Wednesday
 const jan = (day: number, hour: number, minute = 0) => new Date(2027, 0, day, hour, minute).toISOString();
 const half = (day: number, hour: number, n: number, step = 30) => Array.from({ length: n }, (_, i) => jan(day, hour, i * step));
-const FRI = half(15, 8, 12);
+const FRI = half(15, 8, 11);
 const OPEN = [jan(14, 13), ...FRI, jan(18, 9)];
 const offline = Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' });
 let open: () => string[] | Promise<string[]>;
@@ -73,18 +73,20 @@ async function mount(props: Partial<TimeChoiceProps> = {}) {
 const NINE = ['8:00 AM', '8:30 AM', '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM', '12:00 PM'];
 
 describe('2: the days and the times', () => {
-  it('2, 3: the days in one row, nine times and "More times"; a tap tells the page the start and sends nothing', async () => {
-    const r = await mount();
+  it('2, 3: the days in one row, nine times and "More times"; a tap tells the page the start and sends nothing, and the client\u2019s clock stands under it', async () => {
+    const r = await mount({ clientZone: 'Asia/Tokyo', clientName: 'Jordan' });
     expect([r.days(), r.times()]).toEqual([['[Tomorrow]', 'Fri 15', 'Mon 18'], ['1:00 PM']]);
     await r.tap('Fri 15');
     expect([r.days(), r.times(), r.has('More times')]).toEqual([['Tomorrow', '[Fri 15]', 'Mon 18'], NINE, true]);
-    expect(onChange).not.toHaveBeenCalled();
+    expect([onChange.mock.calls, r.queryByTestId('time-client')]).toEqual([[], null]);
     await r.tap('More times');
-    await r.tap('1:30 PM');
-    expect([r.times(), r.has('More times'), onChange.mock.calls]).toEqual([[...NINE, '12:30 PM', '1:00 PM', '[1:30 PM]'], false, [[jan(15, 13, 30)]]]);
+    await r.tap('1:00 PM');
+    expect(r.has('Sat 3:00 AM for Jordan')).toBe(true);
+    expect([r.times(), r.has('More times'), onChange.mock.calls]).toEqual([[...NINE, '12:30 PM', '[1:00 PM]'], false, [[jan(15, 13)]]]);
     expect(r.getAllByLabelText('Friday, January 15')).toHaveLength(2); // the day, and the group of its times
-    expect(read).toHaveBeenCalledTimes(1);
-    expect(read).toHaveBeenCalledWith('coach-1', { from: NOW.toISOString(), to: new Date(+NOW + 14 * 864e5).toISOString(), durationMinutes: 30, sessionTypeId: 'kind-1' });
+    await r.tap('Tomorrow');
+    expect(r.queryByTestId('time-client')).toBeNull();
+    expect(read.mock.calls).toEqual([['coach-1', { from: NOW.toISOString(), to: new Date(+NOW + 14 * 864e5).toISOString(), durationMinutes: 30, sessionTypeId: 'kind-1' }]]);
   });
 
   it('2: while it is read, when it could not be read and when nothing is open, any other time can be picked', async () => {
@@ -100,8 +102,7 @@ describe('2: the days and the times', () => {
     await failed.tap('Try again');
     await wait();
     expect(says()).toEqual([true, true, false]);
-    await act(async () => answer([]));
-    await wait();
+    await act(async () => { answer([]); await jest.advanceTimersByTimeAsync(0); });
     expect([failed.has('No open times in the next 14 days.'), failed.has('Try again'), failed.has('Pick any other time')]).toEqual([true, false, true]);
   });
 
@@ -146,12 +147,14 @@ describe('2: the days and the times', () => {
     expect(r.days()).toEqual(['[Today]', 'Tomorrow', 'Mon 18']);
   });
 
-  it('2: the client\u2019s clock stands under the times, for the chosen one alone', async () => {
-    const r = await mount({ clientZone: 'Asia/Tokyo', clientName: 'Jordan' });
-    expect(r.queryByTestId('time-client')).toBeNull();
-    await r.tap('Fri 15');
-    await r.tap('11:00 AM');
-    expect(r.has('Sat 1:00 AM for Jordan')).toBe(true);
+  it('2: the row of days slides as far as it must for the open day', async () => {
+    const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    Object.assign(ScrollView.prototype, { scrollLeft: 0, clientWidth: 342 });
+    const r = await mount();
+    for (const [key, x] of [[14, 16], [15, 114], [18, 262]]) await fireEvent(r.getByTestId(`time-day-2027-01-${key}`).parent!, 'layout', { nativeEvent: { layout: { x, y: 0, width: 90, height: 44 } } });
+    for (const word of ['Fri 15', 'Mon 18']) await r.tap(word);
+    await wait();
+    expect(to.mock.calls).toEqual([[{ x: 26, animated: true }]]);
   });
 });
 
@@ -174,13 +177,13 @@ describe('4: what a later read may do', () => {
   });
 
   it('4: a late answer to another kind never lands under the newer one', async () => {
-    open = slow;
     const r = await mount();
+    open = slow;
+    await r.again({ kind: { id: 'kind-2', duration_minutes: 60 } });
     const late = answer;
     open = () => [jan(18, 9)];
-    await r.again({ kind: { id: 'kind-2', duration_minutes: 60 } });
-    await act(async () => late(OPEN));
-    await wait();
+    await r.again({ kind: { id: 'kind-3', duration_minutes: 90 } });
+    await act(async () => { late(OPEN); await jest.advanceTimersByTimeAsync(0); });
     expect([r.days(), r.times()]).toEqual([['[Mon 18]'], ['9:00 AM']]);
   });
 });
@@ -252,13 +255,12 @@ describe('2: any other time', () => {
 it.each([320, 375, 390].flatMap((width) => [1, 1.3, 2].map((text) => [width, text] as const)))('2: %i wide, text at %d: no word is cut or broken, every button is 44 or more', async (width, fontScale) => {
   const size = phone(width, fontScale);
   const r = await mount({ value: jan(26, 7), taken: FRI[4], clientZone: 'Asia/Tokyo', clientName: 'Maximiliana' });
-  await r.tap('Fri 15');
-  await r.tap('Pick any other time');
+  for (const word of ['Fri 15', 'More times', 'Pick any other time']) await r.tap(word);
   const role = (p: Placed) => String(p.part.props.accessibilityRole);
   const box = (style: object, inside: unknown) => ({ type: 'View', props: { style }, children: [inside] }) as Part;
   const all = onPhone([box({ paddingHorizontal: 24 }, box({ padding: 16 }, r.toJSON()))], size);
   const chips = all.filter((p) => ['radio', 'button', 'tab'].includes(role(p)));
-  expect(chips.length).toBe(16); // three days, the chosen moment, nine times, More times, Pick any other time, Done
+  expect(chips.length).toBe(17); // three days, the chosen moment, eleven times, Pick any other time, Done
   expect(chips.filter((p) => Math.min(p.width, p.height) < 43.9 || (role(p) !== 'tab' && p.x + p.width > width - 39.9))).toEqual([]);
   const cells = all.filter(({ part }) => /^time-2027/.test(String(part.props.testID)));
   expect(new Set(cells.map((c) => Math.round(c.height)))).toEqual(new Set([Math.max(44, Math.round(20 * fontScale + 18))])); // each word on one line

@@ -9,18 +9,16 @@ import { layout, spacing } from '../../../theme/tokens';
 const MINUTE = 60_000;
 /** The server takes no start closer than this from a coach (scheduling-session-lifecycle.service.ts). */
 const NEAR = 5 * MINUTE;
-const DAYS_AHEAD = 364; // the last day of the calendar: the server takes a start up to 365 days ahead
 export const FIRST_TIMES = 9; // so many times of a day stand on the page at first
 const AROUND = 2 * (layout.gutter + spacing.lg); // around the times: the page's margin and the inside of its white card
 const [TIME_WIDTH, CHIP_EDGE] = [67, 6]; // the widest time at 14 points, "10:00 AM", and the edge of its chip
 
 const at = (d: Date, how: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', how).format(d);
 export const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-export const lastDay = (today: Date) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + DAYS_AHEAD);
+export const lastDay = (today: Date) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + 364); // the server takes a start up to 365 days ahead
 export const sameMoment = (a: string, b: string | null | undefined) => !!b && Date.parse(a) === Date.parse(b);
 export const dayKey = (start: string | Date) => calendarDateInZone(new Date(start), resolveClientTimezone());
-/** Noon of a day: no clock is changed then. */
-const noon = (key: string) => new Date(`${key}T12:00:00`);
+const noon = (key: string) => new Date(`${key}T12:00:00`); // of a day: no clock is changed then
 const daysFrom = (now: Date, key: string) => Math.round((noon(key).getTime() - noon(dayKey(now)).getTime()) / (24 * 60 * MINUTE));
 
 /** "10:00 AM"; in the night the clocks go back "1:30 AM EDT" and "1:30 AM EST". */
@@ -63,7 +61,6 @@ export function clientWords(start: string, zone: string | null | undefined, name
 
 /** The sentence for a list with nothing in it. `later`: the first day it was asked from, when that is not today. */
 export const noneWords = (later?: Date) => (later ? `No open times in the 14 days from ${dateWords(later)}.` : 'No open times in the next 14 days.');
-
 export const tooNear = (start: string | Date, now: number) => new Date(start).getTime() - now < NEAR;
 
 /** Where the wheels stand at first: the start given, else the next full hour; never too near, in steps of five minutes. */
