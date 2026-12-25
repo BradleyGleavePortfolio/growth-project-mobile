@@ -163,7 +163,7 @@ describe('coach Home, flag on, with home (b#1123) and on an older server without
     expect(v.getByText('REACH-OUTS').props.numberOfLines).toBeUndefined();
     expect(v.getByText("Approve Roman's drafts\u00a0→").props.numberOfLines).toBeUndefined();
     expect(Object.fromEntries(['home-tile-active', 'home-tile-stayed', 'home-ring-check_ins', 'home-ring-replies', 'home-ring-reach_outs', 'home-wins-all'].map((id) => [id, label(v, id)]))).toEqual({
-      'home-tile-active': '21 of 30 active today', 'home-tile-stayed': '95% stayed · this month',
+      'home-tile-active': '21 of 30 checked in today', 'home-tile-stayed': '95% stayed · this month',
       'home-ring-check_ins': 'Check-ins, 5 of 9', 'home-ring-replies': 'Replies, 1 of 1',
       'home-ring-reach_outs': 'Reach-outs, 2 of 5', 'home-wins-all': '12 wins this week. See all',
     });
@@ -322,7 +322,7 @@ describe('coach Home, flag on, with home (b#1123) and on an older server without
   it("draws the overview's own figure and tiles and no rings or wins (no invented number)", async () => {
     mockGet.mockResolvedValue({ data: overview(30) });
     const v = await renderHome();
-    expect(v.getByText('ACTIVE TODAY')).toBeTruthy();
+    expect(v.getByText('CHECKED IN TODAY')).toBeTruthy();
     expect(['home-hero-today', 'home-hero-wins', 'home-rings', 'home-tile-active', 'home-tile-checkins'].map((id) => !!v.queryByTestId(id))).toEqual([true, false, false, false, false]);
   });
   it('leaves Stayed out when there is no real base', async () => {
@@ -351,7 +351,7 @@ describe('coach Home at zero clients, at 1,000 and on failures', () => {
   it('groups the thousands at 1,000 clients', async () => {
     mockGet.mockResolvedValue({ data: { ...overview(1000), active_today: 1000, home: home([win(1)]) } });
     const v = await renderHome();
-    expect([label(v, 'home-tile-active'), label(v, 'home-row-all')]).toEqual(['1,000 of 1,000 active today', 'All 1,000 clients, Open Clients']);
+    expect([label(v, 'home-tile-active'), label(v, 'home-row-all')]).toEqual(['1,000 of 1,000 checked in today', 'All 1,000 clients, Open Clients']);
   });
   // Owner 10-26 13:5x "4.) approve all wording": "Your 1 client" for one client only; every other count keeps "All {n} clients".
   it.each([

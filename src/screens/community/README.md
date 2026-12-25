@@ -98,8 +98,8 @@ author is the client's coach.
 the tab opens on the shell below) is the Forest Pop Community Home (C6CHAT-S-V2 c01,
 MOCK-COMMX2). A deep masthead holds the community's gold monogram and name (GET
 /community/workspaces/:id, "Community" until it loads) and Search with `communitySearch`.
-The segment on a forest track is Home, then Challenges with `communityChallenges` (the
-embedded Challenges list); Activity takes its place between them when its feed ships,
+The segment on a forest track is Home, then Challenges with `communityChallenges` once
+there is one to show this client (owner #203-E222, COACH-FIRST-DAY-M; the embedded list); Activity takes its place between them when its feed ships,
 and one segment draws no control. The leaf pill slides 180 ms with a selection tick;
 Reduce Motion moves it at once. Home is `components/community/SpaceTree`: a Spaces
 section (the server's spaces in its order, announcement spaces with a megaphone, the
