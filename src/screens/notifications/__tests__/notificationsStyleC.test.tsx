@@ -85,6 +85,13 @@ describe('the notifications list', () => {
       .toEqual(['Title a', 'Title b', 'Title c', 'Title d', 'Title e', 'Title f']);
   });
 
+  it('US-UNITS-M 7 l: names the day of an older row month first, on the day of the phone', async () => {
+    const at = new Date(new Date().getFullYear() - 1, 9, 14, 23, 30).toISOString();
+    load([row('a', 0, { createdAt: at })]);
+    const screen = await render(<List />);
+    expect(await screen.findByText('Oct 14')).toBeTruthy();
+  });
+
   it('gives a row the server sent without a time no heading', async () => {
     load([row('a', 0), row('b', 0, { createdAt: new Date(0).toISOString() })]);
     const screen = await render(<List />);
