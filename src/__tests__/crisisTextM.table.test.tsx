@@ -12,6 +12,7 @@ import { AccessibilityInfo, Alert, Platform } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { crisisButtons, drawnText } from '../testSupport/crisisCall';
 
 const mockDisk = new Map<string, string>();
 jest.mock('../storage/mmkv', () => ({
@@ -290,7 +291,7 @@ const ROWS: Row[] = [
     refusalShows: 'inline',
     inlineText: (v) => {
       const banner = v.queryByTestId('community-challenge-action-error');
-      return banner ? (within(banner).getByText(/./).props.children as string) : null;
+      return banner ? drawnText(banner) : null;
     },
     ended: async (v) => {
       await waitFor(() => expect(fieldValue(v, 'community-challenge-composer-field')).toBe(''));
@@ -323,7 +324,7 @@ const ROWS: Row[] = [
     refusalShows: 'inline',
     inlineText: (v) => {
       const err = v.queryByTestId('wins-post-error');
-      return err ? (err.props.children as string) : null;
+      return err ? drawnText(err) : null;
     },
     ended: async (v) => { await waitFor(() => expect(v.queryByTestId('wins-title')).toBeNull()); }, // the sheet closed
     kept: (v, words) => expect(fieldValue(v, 'wins-description')).toBe(words),
@@ -411,7 +412,7 @@ describe('CRISIS-TEXT-M: the poster of flagged community text sees the 911 / 988
     await row.fill(v, WORDS);
     await row.send(v);
     await waitFor(() => expect(lineAlerts()).toHaveLength(1));
-    expect(lineAlerts()[0]).toEqual(['', LINE]); // no title, the line as the message, the system OK (as Report sent)
+    expect(lineAlerts()[0]).toEqual(['', LINE, crisisButtons('android')]); // no title, the line as the message, the numbers and OK (as Report sent)
     await row.ended(v);
     const sent = writesTo(row.path);
     expect(sent).toHaveLength(1);
@@ -480,7 +481,7 @@ describe('CRISIS-TEXT-M: the poster of flagged community text sees the 911 / 988
       const joined = `${LINE}\n\n${REFUSED}`;
       if (row.refusalShows === 'alert') {
         await waitFor(() => expect(alertSpy()).toHaveBeenCalledTimes(1));
-        expect(alertSpy().mock.calls[0]).toEqual(['Please rephrase', joined]);
+        expect(alertSpy().mock.calls[0]).toEqual(['Please rephrase', joined, crisisButtons('android')]);
       } else {
         await waitFor(() => expect(row.inlineText?.(v)).toBe(joined));
         expect(alertSpy()).not.toHaveBeenCalled();
