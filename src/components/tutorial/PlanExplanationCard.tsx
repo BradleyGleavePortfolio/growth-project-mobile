@@ -170,18 +170,15 @@ export default function PlanExplanationCard(): React.ReactElement | null {
   // The same workout Train's Today opens (nextAssignment): skipped days are
   // not next, a future day comes before a missed one.
   const first = nextAssignment(assignments.data, getTodayString());
-  // Same cross-tab route as Train's own "Open workout" (MoreStack screens).
-  const open = (screen: string, params?: object) =>
-    navigation.getParent()?.navigate('MoreTab', { screen, ...(params ? { params } : {}), initial: false });
   const next: PlanNextDay | null = first
     ? {
         title: drawnPlanName(assignmentPlanName(first), 'card') ?? 'Your first workout',
         when: weekdayOf(first.scheduled_for),
-        onPress: () => open('WorkoutAssignmentDetail', { assignmentId: first.id }),
+        onPress: () => navigation.navigate('WorkoutAssignmentDetail', { assignmentId: first.id }), // in Train, as Train's own rows
       }
     : assignments.isLoading
       ? null
-      : { title: null, when: null, onPress: () => open('ClientWorkoutViewer') };
+      : { title: null, when: null, onPress: () => navigation.navigate('ClientWorkoutViewer') };
   return (
     <TutorialTarget id="plan-card">
       <PlanExplanationCardView program={program} coachName={coachName} next={next} coachless={coachless} />

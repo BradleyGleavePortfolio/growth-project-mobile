@@ -53,6 +53,27 @@ it('keeps half-typed text per chat and brings it back when that chat opens again
   expect(value(await render(<Box thread="client:coach" />))).toBe('Hey, loved th');
 });
 
+// BACK-TO-ORIGIN-M: a client can have the coach's chat open in two tabs at once.
+it('two open boxes of one chat hold the same words and the same kept send; a box of another chat hears nothing', async () => {
+  const one = <Box thread="client:coach" failed={['Hey, loved th', 'key-1']} />;
+  const page = await render(<>{one}<Box thread="client:coach" /><Box thread="roman" /></>);
+  const type = (box: number, words: string) => fireEvent.changeText(page.getAllByLabelText('box')[box], words);
+  const words = () => page.getAllByLabelText('box').map((b) => b.props.value);
+  const keys = () => page.getAllByTestId('key').map((k) => k.props.children);
+  await type(0, 'Hey, loved th');
+  expect(words()).toEqual(['Hey, loved th', 'Hey, loved th', '']);
+  await fireEvent.press(page.getAllByTestId('fail')[0]);
+  expect(keys()).toEqual(['key-1', 'key-1', 'none']);
+  await type(1, 'Hey, loved the plan');
+  expect(words()).toEqual(['Hey, loved the plan', 'Hey, loved the plan', '']);
+  expect(keys()).toEqual(['none', 'none', 'none']);
+  await type(1, ''); // sent
+  expect(words()).toEqual(['', '', '']);
+  await page.rerender(<>{one}</>);
+  await type(0, 'one more');
+  expect(words()).toEqual(['one more']);
+});
+
 it('reads the device copy after the app closed (memory empty) and never shows it to another account', async () => {
   mockDisk.set(`${CHAT_DRAFT_KEY_PREFIX}client-1:roman`, JSON.stringify({ text: 'What should I eat' }));
   const same = await render(<Box thread="roman" />);

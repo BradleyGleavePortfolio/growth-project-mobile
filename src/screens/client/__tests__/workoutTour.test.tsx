@@ -21,6 +21,7 @@ jest.mock('../../../config/featureFlags', () => {
 });
 jest.mock('../../../utils/date', () => ({ ...jest.requireActual('../../../utils/date'), getTodayString: () => '2026-11-18' }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'c1', role: 'client' }) }));
+jest.mock('../../../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: undefined }) }));
 jest.mock('../../../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: async () => null }));
 jest.mock('../../../hooks/useExerciseNames', () => ({ useExerciseNames: () => ({ names: { squat: 'Back squat', row: 'Seated row' }, loading: false, bodyWeight: {} }) }));
 const mockRow = (order: number, id: string) => ({ id: `r${order}`, workout_plan_id: 'p', exercise_external_id: id, order, sets: 3,

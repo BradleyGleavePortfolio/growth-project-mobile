@@ -156,7 +156,7 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
     await fireEvent.press(view.getByLabelText('Quick workout'));
     expect(mockNavigate).toHaveBeenLastCalledWith('ActiveWorkout', { routineName: 'Quick Workout', exercises: '[]' });
     await fireEvent.press(view.getByLabelText('Workout plans'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('MoreTab', { screen: 'ClientWorkoutViewer', initial: false });
+    expect(mockNavigate).toHaveBeenLastCalledWith('ClientWorkoutViewer');
     expect(view.getByText('1 completed')).toBeTruthy();
   });
 
@@ -241,6 +241,9 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
     const view = await render(<WorkoutScreen />);
     await waitFor(() => expect(view.getByText('Nothing planned yet.')).toBeTruthy());
     expect(view.getByText('When Sam sends a plan, each day shows here with what to lift and why.')).toBeTruthy();
+    // STORE-ROWS-M (#203-E221): no coach can write guidelines, so the green head has the Exercise library alone.
+    expect(view.queryByLabelText('Coach guidelines')).toBeNull();
+    expect(view.getByLabelText('Exercise library')).toBeTruthy();
     expect(view.queryByTestId('train-week-ring')).toBeNull();
     expect(view.getByLabelText(`${dateNum(today)}, Today`)).toBeTruthy();
     expect(forestButtons(view)).toEqual(['Quick workout']);

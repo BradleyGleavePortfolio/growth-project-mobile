@@ -48,6 +48,8 @@ jest.mock('../api/coachMediaApi', () => ({
 }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn(async () => ({ canceled: false, assets: [{ uri: 'file:///a.pdf', name: 'Late.pdf' }] })) }));
 
+import { getDocumentAsync } from 'expo-document-picker';
+import { coachMediaApi } from '../api/coachMediaApi';
 import CoachPackageContentsScreen from '../screens/coach/payments/CoachPackageContentsScreen';
 import { refreshSavedWorkouts } from '../hooks/usePrograms';
 
@@ -292,6 +294,61 @@ describe('changing the kind', () => {
   });
 });
 
+describe('SMALL-TRUTHS-5-M: the name of a file that is uploaded', () => {
+  const title = (page: Page) => page.getByTestId('content-attach-title').props.value as string;
+  const write = (page: Page, words: string) => fireEvent.changeText(page.getByTestId('content-attach-title'), words);
+  /** The names the files got in the coach's own list. */
+  const files = () => jest.mocked(coachMediaApi.upload).mock.calls.map(([, , name]) => name);
+  const start = async (page: Page, name: string) => {
+    jest.mocked(getDocumentAsync).mockResolvedValueOnce({ canceled: false, assets: [{ uri: `file:///${name}`, name, lastModified: 0 }] });
+    await touch(await page.findByTestId('media-upload-pdf'));
+  };
+  const upload = async (page: Page, name: string) => {
+    await start(page, name);
+    await act(async () => { mockUploaded(`id of ${name}`); });
+    expect(await page.findByText('Uploaded and selected.')).toBeTruthy();
+  };
+
+  it('a file picked first, then another one uploaded: the new file has its own name, and so has the piece', async () => {
+    const page = await openAdd('PDF');
+    await tap(page, 'The pdf, PDF');
+    await upload(page, 'Week 2.pdf');
+    expect([files(), title(page)]).toEqual([['Week 2'], 'Week 2']);
+    await save(page);
+    expect(sent()).toEqual([piece('pdf', 'id of Week 2.pdf', 'Week 2')]);
+  });
+  it('the wrong file uploaded, then the right one: each has its own name', async () => {
+    const page = await openAdd('PDF');
+    await upload(page, 'Week 1.pdf');
+    await upload(page, 'Week 2.pdf');
+    expect([files(), title(page)]).toEqual([['Week 1', 'Week 2'], 'Week 2']);
+  });
+  it('a title the coach wrote names every file and stays, also one that began as the name of a file', async () => {
+    const page = await openAdd('PDF');
+    await write(page, 'My plan');
+    await upload(page, 'Week 1.pdf');
+    await upload(page, 'Week 2.pdf');
+    expect([files(), title(page)]).toEqual([['My plan', 'My plan'], 'My plan']);
+    await write(page, '');
+    await tap(page, 'The pdf, PDF');
+    await write(page, 'The pdf, short');
+    await upload(page, 'Week 3.pdf');
+    expect([files()[2], title(page)]).toEqual(['The pdf, short', 'The pdf, short']);
+  });
+  it('a title emptied by hand follows the next file again; one written while a file uploads stands', async () => {
+    const page = await openAdd('PDF');
+    await tap(page, 'The pdf, PDF');
+    await write(page, '');
+    await upload(page, 'Week 2.pdf');
+    expect([files(), title(page)]).toEqual([['Week 2'], 'Week 2']);
+    await start(page, 'Week 3.pdf');
+    await write(page, 'Mine');
+    await act(async () => { mockUploaded('late'); });
+    await page.findByText('Uploaded and selected.');
+    expect([files()[1], title(page)]).toEqual(['Week 3', 'Mine']);
+  });
+});
+
 describe('the list of day plans', () => {
   const none = 'No day plans with meals yet. Build one in Programs, Meal plans.';
   it.each([
@@ -340,8 +397,11 @@ describe('the list of day plans', () => {
 
   it('shares the list the meal pages keep', async () => {
     client.setQueryData(['daily-meal-plans'], [plan(7)]);
+    const read = until(); // the page reads the list again: that answer waits until the kept list was seen
+    answers[PLANS] = async () => { await read.gate; return { data: plans }; };
     const page = await openAdd('Meal plan');
     expect(page.getByLabelText('Day 7, 2 meals')).toBeTruthy();
+    await act(async () => { read.open(); });
     expect(await page.findByLabelText('Day 1, 2 meals')).toBeTruthy();
     expect(client.getQueryData(['daily-meal-plans'])).toEqual(plans);
   });

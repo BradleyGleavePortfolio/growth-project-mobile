@@ -18,6 +18,10 @@ export interface SessionExercise {
   planOrder?: number;
   /** The assignment a logged exercise came from, as the server stored it. */
   planAssignmentId?: string;
+  /** LOGGER-SUPERSET-M: rows next to each other with the same number are one superset (supersetRounds.ts). Saved, never sent. */
+  superset?: number;
+  /** Another exercise took its place in the superset: only the sets that were done with it are left. */
+  swappedAway?: true;
 }
 
 export interface SessionSet {
@@ -30,6 +34,8 @@ export interface SessionSet {
   doneOrder?: number;
   /** LOGGER-WEEK-ONE-M: `weight` was carried over from the set at this index (carriedWeight.ts). Never on a done set. */
   carriedFrom?: number;
+  /** LOGGER-SUPERSET-M: the round it stands in, from 0, where that is not its place: a swap in a superset goes on in the same round. */
+  round?: number;
 }
 
 export interface RoutineExercise {
@@ -38,6 +44,10 @@ export interface RoutineExercise {
   sets: number;
   reps: number;
   restSec: number;
+  /** The coach wrote no rest: `restSec` is the timer's own. */
+  restEmpty?: true;
+  /** The coach's superset; rows next to each other with the same id belong together. */
+  supersetGroupId?: string;
   workoutPlanExerciseId?: string;
   /** Coach target weight (lb, 0 = bodyweight) for coach-assigned workouts. */
   weightLbs?: number;

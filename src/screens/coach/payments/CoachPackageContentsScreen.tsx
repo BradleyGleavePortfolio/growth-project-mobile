@@ -192,11 +192,12 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   const [questions, setQuestions] = useState(0);
   const questionGone = useRef<() => void>(() => undefined);
   const questionClosedAt = useRef(0);
+  const questionAskedAt = useRef(0);
 
   // Rows on the page, null until the first read has answered; only the newest read may speak.
   const known = useRef<number | null>(null);
   const newestRead = useRef(0);
-  const load = useCallback(async (behind = false) => {
+  const load = useCallback(async (behind = false, quiet = behind) => {
     const read = (newestRead.current += 1);
     if (!behind) {
       setLoading(true);
@@ -212,7 +213,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     } catch (err) {
       if (read !== newestRead.current) return;
       known.current ??= 0;
-      if (!behind) setError(errorMessage(err, 'Could not load content. Try again.'));
+      if (!quiet) setError(errorMessage(err, 'Could not load content. Try again.'));
     } finally {
       if (read === newestRead.current) setLoading(false);
     }
@@ -270,8 +271,9 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
           body,
           generateIdempotencyKey(),
         );
-        if (opening === formOpening.current) closeForm();
-        await load();
+        const own = opening === formOpening.current;
+        if (own) closeForm();
+        await load(!own && !!known.current, false); // under a form opened since, the rows stand while they are read
       } catch (err) {
         warningTap();
         Alert.alert(
@@ -300,8 +302,9 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
           body,
           generateIdempotencyKey(),
         );
-        if (opening === formOpening.current) closeForm();
-        await load();
+        const own = opening === formOpening.current;
+        if (own) closeForm();
+        await load(!own && !!known.current, false); // under a form opened since, the rows stand while they are read
       } catch (err) {
         warningTap();
         Alert.alert(
@@ -327,13 +330,14 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
             text: 'Remove',
             style: 'destructive',
             onPress: async () => {
+              const opening = formOpening.current;
               try {
                 await coachPackageContentsApi.remove(
                   packageId,
                   content.id,
                   generateIdempotencyKey(),
                 );
-                await load();
+                await load(opening !== formOpening.current && !!known.current, false); // the same as after an add
               } catch (err) {
                 Alert.alert(
                   'Could not remove',
@@ -378,6 +382,9 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   // mode='new_content' is the per-card "push this existing content" entry
   // (cadence_edit/full_edit belong to the edit-save flow, out of M5 scope).
   const onPushPress = useCallback((content: PackageContent) => {
+    // The second of two fast taps: an iPhone still brings the question up, and would refuse a new one.
+    if (promptVisible && performance.now() - questionAskedAt.current < 500) return;
+    questionAskedAt.current = performance.now();
     lightTap();
     setPushTarget(content);
     setConfirmVisible(false);
@@ -396,13 +403,14 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     intentTokenRef.current += 1;
     setQuestions((n) => n + 1);
     setPromptVisible(true);
-  }, []);
+  }, [promptVisible]);
 
   // Step 2 — future-only / dismiss: close the sheet, NO push (decision #5).
   const closePrompt = useCallback(() => {
+    if (!promptVisible) return; // an iPhone draws the question until it is gone: it has its answer
     setPromptVisible(false);
     resetPushState();
-  }, [resetPushState]);
+  }, [promptVisible, resetPushState]);
 
   // Step 3 — "push to existing": close the prompt, preview the audience, then
   // open the M4 confirm modal with the resolved count. A preview FAILURE shows
@@ -410,7 +418,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   // surface a real error as a benign empty state).
   const onPushExisting = useCallback(async () => {
     const target = pushTarget;
-    if (!target) return;
+    if (!target || !promptVisible) return;
     // SYNCHRONOUS preview/intent guard FIRST — before any await. A fast second
     // tap on "Send to existing buyers" in the SAME tick sees the ref already
     // claimed and bails, so only ONE preview ever starts for this intent. Refs
@@ -471,7 +479,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
       );
       resetPushState();
     }
-  }, [pushTarget, packageId, resetPushState]);
+  }, [pushTarget, promptVisible, packageId, resetPushState]);
 
   // Step 4 — confirm modal field changes.
   const onChangeBuyerNotify = useCallback((next: boolean) => {

@@ -75,10 +75,10 @@ const ClientNavigator = require('../../../navigation/ClientNavigator').default;
 const { OPEN_FOR_OWN_LOGGING } = require('../../../entitlements/dunning/DunningLockoutProvider');
 
 type StateLike = { routes: Array<{ name: string; params?: object; state?: StateLike }> };
-function you(state: StateLike | undefined) {
-  return state?.routes.find((r) => r.name === 'MoreTab')?.state?.routes ?? [];
+function train(state: StateLike | undefined) {
+  return state?.routes.find((r) => r.name === 'WorkoutTab')?.state?.routes ?? [];
 }
-const youStack = (state: unknown) => you(state as StateLike).map((r) => r.name);
+const trainStack = (state: unknown) => train(state as StateLike).map((r) => r.name);
 
 async function openTrain() {
   const ref = createNavigationContainerRef();
@@ -102,33 +102,33 @@ beforeEach(() => {
 });
 
 describe('G. the flow in the real navigator (owner #203-E80)', () => {
-  it('Train > Workout plans > Full program > an Earlier week; Back returns through Your weeks and the list to the You menu', async () => {
+  it('Train > Workout plans > Full program > an Earlier week; Back returns through Your weeks and the list to Train', async () => {
     const { ref, view } = await openTrain();
     expect(view.queryByLabelText('All coach workouts')).toBeNull();
     await fireEvent.press(await view.findByLabelText('Workout plans'));
-    await waitFor(() => expect(youStack(ref.getRootState())).toEqual(['MoreIndex', 'ClientWorkoutViewer']));
+    await waitFor(() => expect(trainStack(ref.getRootState())).toEqual(['WorkoutMain', 'ClientWorkoutViewer']));
     expect(view.getByText('Your workouts')).toBeTruthy();
     expect(view.getByRole('button', { name: 'Open workout Open this week' })).toBeTruthy();
     expect(view.queryByRole('button', { name: 'Open workout Done earlier' })).toBeNull();
 
     await fireEvent.press(view.getByRole('button', { name: 'Full program' }));
-    await waitFor(() => expect(youStack(ref.getRootState())).toEqual(['MoreIndex', 'ClientWorkoutViewer', 'YourWeeks']));
+    await waitFor(() => expect(trainStack(ref.getRootState())).toEqual(['WorkoutMain', 'ClientWorkoutViewer', 'YourWeeks']));
     expect(view.getByText('Your weeks')).toBeTruthy();
 
     await fireEvent.press(view.getByTestId('earlier-2026-11-02'));
-    await waitFor(() => expect(youStack(ref.getRootState())).toEqual(['MoreIndex', 'ClientWorkoutViewer', 'YourWeeks', 'ClientWorkoutViewer']));
-    expect(you(ref.getRootState() as StateLike)[3].params).toEqual({ week: '2026-11-02' });
+    await waitFor(() => expect(trainStack(ref.getRootState())).toEqual(['WorkoutMain', 'ClientWorkoutViewer', 'YourWeeks', 'ClientWorkoutViewer']));
+    expect(train(ref.getRootState() as StateLike)[3].params).toEqual({ week: '2026-11-02' });
     expect(view.getByRole('button', { name: 'Open workout Done earlier' })).toBeTruthy();
     expect(view.getByText('Nov 2 to 8')).toBeTruthy();
 
     await act(async () => { ref.goBack(); });
-    await waitFor(() => expect(youStack(ref.getRootState())).toEqual(['MoreIndex', 'ClientWorkoutViewer', 'YourWeeks']));
+    await waitFor(() => expect(trainStack(ref.getRootState())).toEqual(['WorkoutMain', 'ClientWorkoutViewer', 'YourWeeks']));
     await act(async () => { ref.goBack(); });
-    await waitFor(() => expect(youStack(ref.getRootState())).toEqual(['MoreIndex', 'ClientWorkoutViewer']));
-    expect(you(ref.getRootState() as StateLike)[1].params).toBeUndefined();
+    await waitFor(() => expect(trainStack(ref.getRootState())).toEqual(['WorkoutMain', 'ClientWorkoutViewer']));
+    expect(train(ref.getRootState() as StateLike)[1].params).toBeUndefined();
     await act(async () => { ref.goBack(); });
-    await waitFor(() => expect(youStack(ref.getRootState())).toEqual(['MoreIndex']));
-    expect(view.getByText('../screens/client/MoreScreen')).toBeTruthy();
+    await waitFor(() => expect(trainStack(ref.getRootState())).toEqual(['WorkoutMain']));
+    expect(view.getByLabelText('Workout plans')).toBeTruthy();
   });
 
   it("a card on the week's page opens WorkoutAssignmentDetail with its id, above that page", async () => {
@@ -137,9 +137,9 @@ describe('G. the flow in the real navigator (owner #203-E80)', () => {
     await fireEvent.press(await view.findByRole('button', { name: 'Full program' }));
     await fireEvent.press(await view.findByTestId('earlier-2026-11-02'));
     await fireEvent.press(await view.findByRole('button', { name: 'Open workout Done earlier' }));
-    await waitFor(() => expect(youStack(ref.getRootState())).toEqual(
-      ['MoreIndex', 'ClientWorkoutViewer', 'YourWeeks', 'ClientWorkoutViewer', 'WorkoutAssignmentDetail']));
-    expect(you(ref.getRootState() as StateLike)[4].params).toEqual({ assignmentId: 'Done earlier' });
+    await waitFor(() => expect(trainStack(ref.getRootState())).toEqual(
+      ['WorkoutMain', 'ClientWorkoutViewer', 'YourWeeks', 'ClientWorkoutViewer', 'WorkoutAssignmentDetail']));
+    expect(train(ref.getRootState() as StateLike)[4].params).toEqual({ assignmentId: 'Done earlier' });
   });
 
   it("a session on Your weeks' card opens its workout above Your weeks", async () => {
@@ -147,8 +147,8 @@ describe('G. the flow in the real navigator (owner #203-E80)', () => {
     await fireEvent.press(await view.findByLabelText('Workout plans'));
     await fireEvent.press(await view.findByRole('button', { name: 'Full program' }));
     await fireEvent.press(await view.findByRole('button', { name: 'Open workout Open this week, Thu 19, planned' }));
-    await waitFor(() => expect(youStack(ref.getRootState())).toEqual(['MoreIndex', 'ClientWorkoutViewer', 'YourWeeks', 'WorkoutAssignmentDetail']));
-    expect(you(ref.getRootState() as StateLike)[3].params).toEqual({ assignmentId: 'Open this week' });
+    await waitFor(() => expect(trainStack(ref.getRootState())).toEqual(['WorkoutMain', 'ClientWorkoutViewer', 'YourWeeks', 'WorkoutAssignmentDetail']));
+    expect(train(ref.getRootState() as StateLike)[3].params).toEqual({ assignmentId: 'Open this week' });
   });
 });
 
@@ -172,6 +172,6 @@ describe('H. the gates and the row', () => {
     const row = await view.findByLabelText('Workout plans');
     expect(view.queryByLabelText('All coach workouts')).toBeNull();
     await fireEvent.press(row);
-    await waitFor(() => expect(youStack(ref.getRootState())).toEqual(['MoreIndex', 'ClientWorkoutViewer']));
+    await waitFor(() => expect(trainStack(ref.getRootState())).toEqual(['WorkoutMain', 'ClientWorkoutViewer']));
   });
 });

@@ -39,9 +39,9 @@ test.each([undefined, '', '0', 'false', 'true', 'unexpected'])(
     expect(result.ios).toEqual(app.ios);
     expect(pluginNames(result)).toContain('react-native-health');
     // The switch never changes the build number; the value itself is pinned in
-    // scripts/__tests__/validateAppConfigUpdates.test.js (bumped to 9 for build 10 by agent 142).
+    // scripts/__tests__/validateAppConfigUpdates.test.js (bumped to 10 for build 11 by STORE-BUILD-M).
     expect(result.android.versionCode).toBe(app.android.versionCode);
-    expect(result.android.versionCode).toBe(9);
+    expect(result.android.versionCode).toBe(10);
     expect(result.android.package).toBe('com.growthproject.app');
     expect(result.extra.eas).toEqual(app.extra.eas);
   },

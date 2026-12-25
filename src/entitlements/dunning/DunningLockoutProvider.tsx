@@ -16,6 +16,8 @@ import { DunningLockoutScreen } from './DunningLockoutScreen';
  * while one of these is focused and returns when the client navigates away.
  */
 export const REACHABLE_WHILE_LOCKED: ReadonlySet<string> = new Set([
+  'BlockedUsers', // "Unblock in Settings", on the closed chat and on the page with Block (SMALL-TRUTHS-4-M)
+  'ContactView', // the page with Block behind the coach's name, over the chat (BLOCK-MY-COACH-M-2)
   'DataExport',
   'DeleteAccount',
   'Messages',
@@ -43,7 +45,7 @@ export const OPEN_FOR_OWN_LOGGING: ReadonlySet<string> = new Set([
  * /coach/my-guidelines) pass the lockout on the server, so the course and
  * Learn screens stay open behind the switch that shows them. With a switch
  * off its screens keep the lockout, exactly as before. The coach's guidelines
- * open from Train whatever the switches say, so no switch closes them.
+ * are Train's own page whatever the switches say, so no switch closes them.
  */
 export const OPEN_FOR_LEARN: ReadonlyArray<{ flag: 'learnCourses' | 'learnHub' | null; routes: ReadonlySet<string> }> = [
   { flag: 'learnCourses', routes: new Set(['Course', 'CourseWeek', 'CourseLesson', 'CourseComplete']) },

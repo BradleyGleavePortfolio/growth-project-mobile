@@ -5,11 +5,14 @@
  * logs, each carrying the plan or usual meal it was logged for; nothing is invented.
  */
 import type { FoodLog, MealType } from '../../types';
-import type { DailyMealPlan, SlotLabel } from '../../api/mealTemplatesApi';
+import type { DailyMealPlan, MealTemplateItem, SlotLabel } from '../../api/mealTemplatesApi';
 import type { PastMeal } from '../../hooks/useFoodBrowse';
 import { formatPortion } from './quickLog';
 import { mapLogEntryToFood, type RawLogEntry } from './mapFoodItem';
 import { shownFor } from './queuedDay';
+
+/** MEAL-FOODS-EAT-M: one food of a meal as a client's page says it; the coach's lines bring their four numbers too. */
+export type MealFood = { name: string; portion: string } & Pick<MealTemplateItem, 'kcal' | 'protein_g' | 'carbs_g' | 'fats_g'>;
 
 export interface DaySlot {
   key: string;
@@ -20,7 +23,7 @@ export interface DaySlot {
   protein: number;
   carbs: number;
   fat: number;
-  foods: Array<{ name: string; portion: string }>;
+  foods: MealFood[];
   /** Foods logged today that count toward this meal; empty while it is still to eat. */
   logs: FoodLog[];
   /** Done line: "Logged as planned", or "Logged with a change:" and the new amount or the foods eaten instead. */
@@ -71,7 +74,14 @@ const LABEL: Record<SlotLabel, string> = {
   breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack', preworkout: 'Pre-workout', postworkout: 'Post-workout',
 };
 
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** The foods of a coach's meal, each with its amount; a line without a name is none. */
+export const foodsOf = (items: MealTemplateItem[] | null | undefined): MealFood[] =>
+  (Array.isArray(items) ? items : []).filter((f) => typeof f?.name === 'string' && f.name.trim() !== '').map((f) => ({
+    name: f.name.trim(), portion: f.portion?.trim() || (f.grams != null ? `${f.grams} g` : ''),
+    kcal: f.kcal, protein_g: f.protein_g, carbs_g: f.carbs_g, fats_g: f.fats_g,
+  }));
+
+export const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** "A", "A and B", "A, B and C". */
 export function joinNames(names: string[]): string {
@@ -111,7 +121,7 @@ export function buildPlanDay(plans: DailyMealPlan[], logs: FoodLog[]): FoodDay {
         protein: t.protein_g,
         carbs: t.carbs_g,
         fat: t.fats_g,
-        foods: (t.items ?? []).map((f) => ({ name: f.name, portion: f.portion ?? (f.grams != null ? `${f.grams} g` : '') })),
+        foods: foodsOf(t.items),
         logs: mine,
         status,
         time: s.time_of_day ?? null,

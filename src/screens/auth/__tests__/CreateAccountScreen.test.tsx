@@ -332,7 +332,7 @@ describe('CreateAccountScreen', () => {
     const { getByTestId, findByTestId } = await renderScreen();
     await fireEvent.press(getByTestId('paste-invite-code'));
     expect(await findByTestId('create-coach-card-headline')).toHaveTextContent('Calm, steady strength');
-    expect(getByTestId('create-coach-card-specialties')).toHaveTextContent('Specialises in older adults and mobility.');
+    expect(getByTestId('create-coach-card-specialties')).toHaveTextContent('Specializes in older adults and mobility.');
   });
 
   it('COACH-CARD-134: a coach who skipped the card fields leaves no blank rows', async () => {

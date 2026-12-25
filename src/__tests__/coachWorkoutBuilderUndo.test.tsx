@@ -21,8 +21,11 @@
  */
 
 import React from "react";
-import { render, waitFor, fireEvent, act } from "@testing-library/react-native";
+import { render, waitFor, fireEvent, act, within } from "@testing-library/react-native";
+import { builderRows } from "../testSupport/builderRows";
 import { Alert } from "react-native";
+
+const { onPage, openRow, rowsOf } = builderRows({ act, fireEvent, within });
 
 // Drive the MWB-4 autosave flag WITHOUT `jest.resetModules()`. The screen
 // reads `featureFlags.mwbAutosave` at *render* time (a live property access in
@@ -103,6 +106,7 @@ const mockAddListener = jest.fn(() => jest.fn());
 let mockRouteParams: { planId?: string; openAi?: boolean; clientId?: string; clientName?: string } = { planId: "plan-1" }; // AIB-FINISH-127: new-workout cases
 jest.mock("@react-navigation/native", () => ({
   __esModule: true,
+  usePreventRemove: jest.fn(),
   useRoute: () => ({ name: "CoachWorkoutBuilder", params: mockRouteParams }),
   useNavigation: () => ({ goBack: mockGoBack, replace: mockReplace, addListener: mockAddListener }),
 }));
@@ -541,6 +545,7 @@ describe("CoachWorkoutBuilderScreen — history barrier and unknown outcomes (S-
     mockUndoCall.mockReturnValueOnce(pending.promise);
     mockRefetch.mockResolvedValueOnce({ data: UNDONE_PLAN, isError: false });
 
+    await openRow(screen);
     await act(async () => {
       fireEvent.press(screen.getByLabelText("Undo last change"));
     });
@@ -553,10 +558,10 @@ describe("CoachWorkoutBuilderScreen — history barrier and unknown outcomes (S-
       screen.getByLabelText("Estimated duration in minutes").props.editable,
     ).toBe(false);
     expect(
-      screen.getByLabelText("Search exercise catalog").props.editable,
-    ).toBe(false);
+      screen.getByTestId("builder-add").props.accessibilityState,
+    ).toEqual({ disabled: true });
     expect(
-      screen.getByLabelText("Remove exercise").props.accessibilityState,
+      onPage(screen, "Remove exercise").props.accessibilityState,
     ).toEqual(expect.objectContaining({ disabled: true }));
     expect(
       screen.getByLabelText("Save changes").props.accessibilityState,
@@ -568,10 +573,10 @@ describe("CoachWorkoutBuilderScreen — history barrier and unknown outcomes (S-
         screen.getByLabelText("Plan name"),
         "Typed meanwhile",
       );
-      fireEvent.press(screen.getByLabelText("Remove exercise"));
+      fireEvent.press(onPage(screen, "Remove exercise"));
     });
     expect(screen.getByLabelText("Plan name").props.value).toBe("Push day B");
-    expect(screen.getAllByLabelText("Remove exercise")).toHaveLength(1);
+    expect(rowsOf(screen)).toHaveLength(1);
 
     await act(async () => {
       pending.resolve({
@@ -854,7 +859,7 @@ describe("CoachWorkoutBuilderScreen — Ask AI (AIB-5)", () => {
     const screen = await applyOnce(null, new Promise((resolve) => { deliver = resolve; }));
     const fresh = { ...EXISTING_PLAN, exercises: EXISTING_PLAN.exercises.map((row) => ({ ...row, sets: 4 })) };
     await act(async () => { [(mockCurrentPlan = fresh), deliver({ data: fresh, isError: false })]; }); // the cached plan stays until here
-    await waitFor(() => expect(screen.getByLabelText("Sets").props.value).toBe("4"));
+    await waitFor(() => expect(rowsOf(screen)[0].sets).toBe("4"));
     [expect(screen.getByText("Applied 1 change.")).toBeTruthy(), expect(screen.queryByTestId("ai-toast-undo")).toBeNull()];
     await act(async () => { fireEvent.press(screen.getByLabelText("Save changes")); });
     expect(mockSetExercisesMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ rows: [expect.objectContaining({ exercise_external_id: "bench", sets: 4 })] }));

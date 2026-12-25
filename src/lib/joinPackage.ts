@@ -19,7 +19,8 @@ import { z } from 'zod';
 import { authApi } from '../services/api';
 import { logger } from '../utils/logger';
 import { purchasableFromCoachPackage } from './planTerms';
-import { patchUserCache } from './userCache';
+import { userIdOf } from './roleSelectionGate';
+import { patchUserCache, readUserCacheSync } from './userCache';
 import { nameOrNull } from '../utils/userName';
 
 const KEY = 'pending_join_package.v1';
@@ -109,25 +110,54 @@ export function joinOutcomeOf(data: unknown): JoinOutcome | null {
 /**
  * Hands an accept point's response to the package screen. A paid join is
  * kept until it is paid; a granted one is shown once (never on a replay of a
- * join that already happened). True when the response carried a join.
+ * join that already happened). True when the response carried a join. An
+ * accept point in a window of its own takes `show` and calls it once that
+ * window has gone; what is kept is kept at once.
  */
-export function presentJoinFrom(data: unknown): boolean {
+export function presentJoinFrom(data: unknown, then: (show: () => void) => void = (show) => show()): boolean {
   const join = joinOutcomeOf(data);
   if (!join) return false;
   const replay = (data as { already_attached?: unknown }).already_attached === true;
   if (join.status === 'checkout_required') {
-    keepPendingJoin(join);
+    keepPendingJoin(join, accountOf(data));
   } else {
     void clearPendingJoin();
   }
-  if (join.status === 'checkout_required' || !replay) showJoin(join);
+  if (join.status === 'checkout_required' || !replay) then(() => showJoin(join));
   return true;
 }
 
-function keepPendingJoin(join: JoinOutcome): void {
-  void AsyncStorage.setItem(KEY, JSON.stringify(join))
+/** Whose join a sign-up's answer carries: `user_id` (signup-with-code) or `user.id` (Google, Apple). A code typed when signed in names nobody. */
+function accountOf(answer: unknown): string | null {
+  const { user_id, user } = answer as { user_id?: unknown; user?: { id?: unknown } | null };
+  return userIdOf({ id: user_id ?? user?.id });
+}
+
+let saving: Promise<void> = Promise.resolve();
+/** `account_id` is read by paidJoinWaitsFor alone: JoinSchema drops it for everybody else. */
+function keepPendingJoin(join: JoinOutcome, account_id?: string | null): void {
+  saving = AsyncStorage.setItem(KEY, JSON.stringify(account_id ? { ...join, account_id } : join))
     .catch((err: unknown) => logger.warn('JoinPackage', 'pending join save failed', err))
     .then(notify);
+}
+
+/**
+ * PAID-CODE-ONCE-M: does a paid join wait for this account? The role step asks (RoleSelectionScreen). One key serves the
+ * whole phone, so only a join saved with exactly this id counts; a save still on its way is waited for. A granted or
+ * broken one, none, one without an id or with another's, or a read that fails: no.
+ */
+export async function paidJoinWaitsFor(userId: unknown): Promise<boolean> {
+  const id = userIdOf({ id: userId });
+  if (!id) return false;
+  await saving;
+  try {
+    const saved: unknown = JSON.parse((await AsyncStorage.getItem(KEY)) ?? 'null');
+    const join = JoinSchema.safeParse(saved);
+    return join.success && join.data.status === 'checkout_required' && (saved as { account_id?: unknown }).account_id === id;
+  } catch (err) {
+    logger.warn('JoinPackage', 'pending join owner read failed', err);
+    return false;
+  }
 }
 
 /**
@@ -172,11 +202,12 @@ export async function readPendingJoin(): Promise<JoinOutcome | null> {
  * join: the saved join is then shown without a quote.
  */
 export async function rereadJoin(saved: JoinOutcome): Promise<JoinOutcome | null> {
+  const asker = readUserCacheSync()?.id;
   try {
     const res = await authApi.attachInviteCode(saved.code);
     const coachId = (res?.data as { coach_id?: unknown } | undefined)?.coach_id;
     if (typeof coachId === 'string' && coachId) {
-      await patchUserCache({ coach_id: coachId }).catch((err: unknown) =>
+      await patchUserCache({ coach_id: coachId }, asker).catch((err: unknown) =>
         logger.warn('JoinPackage', 'user cache patch after re-read failed', err),
       );
     }

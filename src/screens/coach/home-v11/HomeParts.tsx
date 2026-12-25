@@ -8,7 +8,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { colors as brand, forestPop, radius, typography } from '../../../theme/tokens';
+import { colors as brand, forestPop, layout, radius, typography } from '../../../theme/tokens';
+import { FitText } from '../../../ui/text/FitText';
 import type { RingSpec } from './homeDay';
 
 const RING = 44;
@@ -31,7 +32,7 @@ export const styleA = {
   grey: brand.graphite, // small grey text on a light ground: #2C2C2C (owner #168-13, after the mockups, wins over A's #4F5D54)
 } as const;
 
-/** The small capitals over a block: the date, YOUR DAY, ACTIVE TODAY, BUSINESS, CLIENTS (Style A `.eb`, `.sec`). */
+/** The small capitals over a block: the date, YOUR DAY, CHECKED IN TODAY, BUSINESS, CLIENTS (Style A `.eb`, `.sec`). */
 export const EYEBROW = { fontFamily: SEMI, fontSize: 11, lineHeight: 14, letterSpacing: 1.6 } as const;
 
 /** Style A's card lift, 0 2px 10px rgba(20,32,25,.05). */
@@ -44,7 +45,7 @@ export const CARD_A = { backgroundColor: styleA.card, borderRadius: radius.card,
 export function MiniTile({ value, label, testID }: { value: string; label: string; testID?: string }) {
   return (
     <View style={hs.mini} accessible accessibilityLabel={`${value} ${label}`} testID={testID}>
-      <Text style={hs.miniValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <FitText style={hs.miniValue} room={(w) => (w - 2 * layout.gutter - 10) / 2 - 24}>{value}</FitText>
       <Text style={hs.miniLabel} numberOfLines={3}>{label}</Text>
     </View>
   );
@@ -96,7 +97,7 @@ export function DayRing({ ring, onPress }: { ring: RingSpec; onPress?: () => voi
             />
           ) : null}
         </Svg>
-        <Text style={hs.ringValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} maxFontSizeMultiplier={1}>{`${ring.done}/${ring.of}`}</Text>
+        <FitText style={hs.ringValue} room={RING - 2 * STROKE} maxFontSizeMultiplier={1}>{`${ring.done}/${ring.of}`}</FitText>
       </View>
       <Text style={hs.ringLabel} maxFontSizeMultiplier={1.15}>{ring.label.toUpperCase()}</Text>
     </>

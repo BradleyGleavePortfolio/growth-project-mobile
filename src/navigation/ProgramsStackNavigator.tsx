@@ -19,13 +19,14 @@ import CoachMealTemplatesScreen from "../screens/coach/CoachMealTemplatesScreen"
 import DayPlanBuilderScreen from "../screens/coach/meals/DayPlanBuilderScreen";
 import MealPickerScreen from "../screens/coach/meals/MealPickerScreen";
 import MealOptionsPickerScreen from "../screens/coach/meals/MealOptionsPickerScreen";
+import MealFoodsScreen from "../screens/coach/meals/MealFoodsScreen";
 import MealRecipePickerScreen from "../screens/coach/meals/MealRecipePickerScreen";
 import MealPlanAssignScreen from "../screens/coach/meals/MealPlanAssignScreen";
 import { featureFlags } from "../config/featureFlags";
 import type { ProgramsStackParamList } from "../screens/coach/programs/types";
 import { mast } from "../screens/client/workouts/workoutStyleC";
 import { forestBar, forestBarLayout } from "./forestBar";
-import { voiceFaces } from "../theme/tokens";
+import { colors, voiceFaces } from "../theme/tokens";
 
 const Stack = createNativeStackNavigator<ProgramsStackParamList>();
 
@@ -33,13 +34,19 @@ export default function ProgramsStackNavigator() {
   return (
     // Item 8 (NP_A): the native header titles are Inter 600 17, like the page.
     <Stack.Navigator
-      screenOptions={{ headerTitleStyle: { fontFamily: voiceFaces.semibold, fontSize: 17 } }}
+      screenOptions={{
+        headerTitleStyle: { fontFamily: voiceFaces.semibold, fontSize: 17 },
+        // An iPhone writes the name of the page below beside its arrow, and the list has no title: it read "ProgramsLibrary".
+        headerBackTitle: "Back",
+        headerShadowVisible: false,
+        headerStyle: { backgroundColor: colors.bone },
+        headerTintColor: colors.ink,
+      }}
     >
       <Stack.Screen
         name="ProgramsLibrary"
         component={ProgramsLibraryScreen}
-        // The title is the word beside Back over the next page (iPhone); without one it is the route's own name.
-        options={{ headerShown: false, title: "Programs" }}
+        options={{ headerShown: false }}
       />
       <Stack.Screen
         name="ProgramEditor"
@@ -83,6 +90,8 @@ export default function ProgramsStackNavigator() {
       <Stack.Screen
         name="CoachWorkoutBuilder"
         component={CoachWorkoutBuilderScreen}
+        // A page for each workout: Settings, "Workout builder" does not turn a saved one that is open here into a new one.
+        getId={({ params }) => params?.planId ?? "new"}
         options={{ headerShown: false }}
       />
       <Stack.Screen
@@ -96,6 +105,7 @@ export default function ProgramsStackNavigator() {
           <Stack.Screen name="DayPlanBuilder" component={DayPlanBuilderScreen} />
           <Stack.Screen name="MealPicker" component={MealPickerScreen} />
           <Stack.Screen name="MealOptionsPicker" component={MealOptionsPickerScreen} />
+          <Stack.Screen name="MealFoods" component={MealFoodsScreen} />
           <Stack.Screen name="MealRecipePicker" component={MealRecipePickerScreen} />
           <Stack.Screen name="MealPlanAssign" component={MealPlanAssignScreen} />
         </Stack.Group>

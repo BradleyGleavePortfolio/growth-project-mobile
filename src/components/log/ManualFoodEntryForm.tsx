@@ -28,9 +28,11 @@ interface Props {
   onBack: () => void;
   onSubmit: () => void;
   saving?: boolean;
+  /** The word on its button; the food log's by default. */
+  confirmLabel?: string;
 }
 
-export default function ManualFoodEntryForm({ fields, onFieldChange, onBack, onSubmit, saving = false }: Props) {
+export default function ManualFoodEntryForm({ fields, onFieldChange, onBack, onSubmit, saving = false, confirmLabel = 'Log food' }: Props) {
   const missingMacros = !fields.protein.trim() || !fields.carbs.trim() || !fields.fat.trim();
   const missingCalories = !fields.calories.trim();
   const nutritionMessage = missingMacros
@@ -88,7 +90,7 @@ export default function ManualFoodEntryForm({ fields, onFieldChange, onBack, onS
 
       {nutritionMessage && <Text style={[styles.portionHelp, styles.message]} accessibilityRole="alert">{nutritionMessage}</Text>}
       <PrimaryButton
-        label="Log food"
+        label={confirmLabel}
         onPress={onSubmit}
         disabled={missingMacros || missingCalories}
         loading={saving}

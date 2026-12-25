@@ -50,6 +50,8 @@ import { communitySearchKeys } from './useCommunitySearch';
 import api from '../services/api';
 import { refreshDmReadsIn } from '../services/dmReads';
 import { nameOrNull } from '../utils/userName';
+import { forgetRefused, refusalStands } from '../lib/refusedRead';
+import { closedByHeader, isClosedRefusal } from '../components/messaging/closedRefusal';
 
 // ─── Query keys (stable, namespaced) ─────────────────────────────────────────
 
@@ -89,10 +91,27 @@ export function useMyCoachName(coachId: string | null | undefined): { name: stri
   return { name, settled: !coachId || q.isSuccess || q.isError || q.fetchStatus === 'paused' };
 }
 
+/**
+ * CLIENT-DAY-M: when the last message of the one chat with my coach (Messages) was written; `at` is null when there is none,
+ * and absent when the chat is closed and the server says nothing of it.
+ */
+export function useCoachChatLast(coachId: string | null | undefined): UseQueryResult<{ at?: string | null }> {
+  return useQuery({
+    queryKey: ['community', 'home', 'coach-chat-last', coachId ?? null],
+    enabled: !!coachId,
+    staleTime: 0, // each open of the list asks: a message may have been written since the answer kept here
+    meta: { persist: false },
+    queryFn: async () => {
+      const read = await api.get<Array<{ created_at: string }>>('/messages?limit=1');
+      return closedByHeader(read) ? {} : { at: read.data[0]?.created_at ?? null };
+    },
+  });
+}
+
 export function useCommunityMe(): UseQueryResult<CommunityMeResponse> {
   return useQuery({
     queryKey: communityKeys.me(),
-    queryFn: () => communityApi.getMe(),
+    queryFn: (read) => refusalStands(read, () => communityApi.getMe()),
     // REST poll floor (60s) is the best-effort fallback below realtime — the
     // backend doctrine forbids removing it just because realtime exists.
     staleTime: 30_000,
@@ -162,7 +181,7 @@ export function useDmThreads(
   return useQuery({
     // COACH-DM-M: a limited read keeps its own entry under the same prefix (blockSync drops a blocked row from both).
     queryKey: opts.limit != null ? [...key, opts.limit] : key,
-    queryFn: () => communityApi.listDmThreads(workspaceId as string, opts),
+    queryFn: (read) => forgetRefused(read, () => communityApi.listDmThreads(workspaceId as string, opts), isClosedRefusal),
     enabled: !!workspaceId,
   });
 }

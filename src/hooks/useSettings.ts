@@ -35,6 +35,8 @@ export const DEFAULT_SETTINGS: ClientSettings = {
 
 // Every mounted useSettings() sees a save at once (e.g. Water Goal on the Food Log).
 const listeners = new Set<(s: ClientSettings) => void>();
+// The newest settings of the person signed in. A change builds on these, never on the copy its page held at the tap.
+let newest: ClientSettings | null = null;
 
 // Settings > Water Goal also saves the goal to the profile (water_goal_oz).
 // A phone with no goal saved on it (new install, second phone) takes the
@@ -42,7 +44,7 @@ const listeners = new Set<(s: ClientSettings) => void>();
 // read per app session; a failed read (offline, signed out) is tried again
 // the next time settings load.
 let profileSeed: Promise<ClientSettings | null> | null = null;
-// Moved by signOut: a seed started for the person signing out writes nothing.
+// Moved by signOut: a seed started, or a page opened, for the person signing out writes nothing.
 let seedEpoch = 0;
 
 async function seedWaterGoalFromProfile(epoch: number): Promise<ClientSettings | null> {
@@ -55,6 +57,7 @@ async function seedWaterGoalFromProfile(epoch: number): Promise<ClientSettings |
   // A goal saved on this phone in the meantime wins.
   if (typeof saved.waterGoalOz === 'number' || epoch !== seedEpoch) return null;
   const next: ClientSettings = { ...DEFAULT_SETTINGS, ...saved, waterGoalOz: Math.round(goal) };
+  newest ??= next;
   await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
   return next;
 }
@@ -66,12 +69,15 @@ async function seedWaterGoalFromProfile(epoch: number): Promise<ClientSettings |
 export function resetSettingsAtSignOut(): void {
   seedEpoch += 1;
   profileSeed = null;
+  newest = null;
   setHapticsEnabled(DEFAULT_SETTINGS.hapticsEnabled);
 }
 
 export function useSettings() {
   const [settings, setSettings] = useState<ClientSettings>(DEFAULT_SETTINGS);
   const [loaded, setLoaded] = useState(false);
+  // LATE-ANSWERS-M: the count this page was opened in. After a sign-out a late answer in it writes, tells and switches nothing.
+  const [openedIn] = useState(() => seedEpoch);
 
   useEffect(() => {
     loadSettings();
@@ -84,14 +90,17 @@ export function useSettings() {
   const loadSettings = async () => {
     try {
       const stored = await AsyncStorage.getItem(SETTINGS_KEY);
+      if (openedIn !== seedEpoch) return;
       const saved: Partial<ClientSettings> | null = stored ? JSON.parse(stored) : null;
+      const hasGoal = typeof saved?.waterGoalOz === 'number';
       if (saved) {
         const parsed: ClientSettings = { ...DEFAULT_SETTINGS, ...saved };
+        if (hasGoal) newest ??= parsed;
         setSettings(parsed);
         // Sync haptics service with persisted preference on load
         setHapticsEnabled(parsed.hapticsEnabled);
       }
-      if (typeof saved?.waterGoalOz !== 'number' && !profileSeed) {
+      if (!hasGoal && !profileSeed) {
         profileSeed = seedWaterGoalFromProfile(seedEpoch);
         void profileSeed.then(
           (seeded) => { if (seeded) listeners.forEach((notify) => notify(seeded)); },
@@ -99,6 +108,7 @@ export function useSettings() {
         );
       }
     } catch {
+      if (openedIn !== seedEpoch) return;
       await AsyncStorage.removeItem(SETTINGS_KEY);
       setSettings(DEFAULT_SETTINGS);
     } finally {
@@ -107,21 +117,24 @@ export function useSettings() {
   };
 
   const saveSettings = useCallback(async (updated: ClientSettings) => {
+    if (openedIn !== seedEpoch) return;
+    newest = updated;
     setSettings(updated);
     listeners.forEach((notify) => notify(updated));
     await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(updated));
-  }, []);
+  }, [openedIn]);
 
   const updateSetting = useCallback(
     <K extends keyof ClientSettings>(key: K, value: ClientSettings[K]) => {
-      const updated = { ...settings, [key]: value };
+      if (openedIn !== seedEpoch) return;
+      const updated = { ...(newest ?? settings), [key]: value };
       saveSettings(updated);
       // Keep HapticService in sync whenever hapticsEnabled is toggled
       if (key === 'hapticsEnabled') {
         setHapticsEnabled(value as boolean);
       }
     },
-    [settings, saveSettings],
+    [settings, saveSettings, openedIn],
   );
 
   return { settings, loaded, saveSettings, updateSetting };

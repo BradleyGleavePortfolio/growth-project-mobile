@@ -113,7 +113,8 @@ describe('C_day: masthead, timeline and now line', () => {
     expect(within(screen.getByTestId('food-day-slot-d')).getByText('7:30 pm')).toBeTruthy();
     expect(within(screen.getByTestId('food-day-now')).getByText('3:10 pm')).toBeTruthy();
     expect(within(screen.getByTestId('food-day-next')).getByText('UP NEXT, PRE-WORKOUT')).toBeTruthy();
-    expect(within(screen.getByTestId('food-day-next')).getByText('Banana 1 medium, Whey protein 30 g')).toBeTruthy();
+    // MEAL-FOODS-EAT-M: one food a row, no longer one running line.
+    expect(within(screen.getByTestId('food-day-next')).getAllByTestId('plan-food').map((r) => r.props.accessibilityLabel)).toEqual(['Banana, 1 medium', 'Whey protein, 30 g']);
     expect(screen.getByText('Water card')).toBeTruthy();
     expect(screen.queryByText('Classic food log')).toBeNull();
     expect(screen.queryByText(/Roman/)).toBeNull();

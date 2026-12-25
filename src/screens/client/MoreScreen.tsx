@@ -17,6 +17,7 @@ import { spacing as Spacing, typography, SemanticTokens, radius as Radius } from
 import { useTheme } from '../../theme/ThemeProvider';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { featureFlags } from '../../config/featureFlags';
+import { RECIPES_READY } from '../../config/recipesAvailability';
 import { isAndroidHealthConnectEnabled } from '../../config/healthConnect';
 // FACE+VOICE contract (D-012): the Roman entry row is a Roman-branded surface,
 // so it carries Roman's actual face rather than a disembodied sparkles glyph.
@@ -30,9 +31,8 @@ export type MoreItem = {
   label: string;
   description: string;
   section: string;
-  // Either a screen inside a sibling tab's stack (opened through the tab
-  // navigator) or a nested screen inside the More stack.
-  target: { type: 'tab'; tab: string; screen: string } | { type: 'stack'; screen: string; params?: object };
+  // A screen inside the More stack, so Back leads here (BACK-TO-ORIGIN-M-2).
+  target: { type: 'stack'; screen: string; params?: object };
   a11yHint: string;
   // When true, the row renders Roman's face (RomanAvatar) in place of the
   // Ionicons glyph — the face+voice rule for the Roman-branded row.
@@ -87,7 +87,7 @@ export const PLAN_MORE_ITEMS: MoreItem[] = [
     label: 'Habits and check-in',
     description: 'Daily habits and how you feel today',
     section: 'Your plan',
-    target: { type: 'tab', tab: 'Home', screen: 'Habits' },
+    target: { type: 'stack', screen: 'Habits' },
     a11yHint: 'Opens your habits and daily check-in',
   },
   {
@@ -103,7 +103,7 @@ export const PLAN_MORE_ITEMS: MoreItem[] = [
     label: 'Exercise library',
     description: 'Browse exercise instructions',
     section: 'Your plan',
-    target: { type: 'tab', tab: 'WorkoutTab', screen: 'ExerciseLibrary' },
+    target: { type: 'stack', screen: 'ExerciseLibrary' },
     a11yHint: 'Opens the exercise library',
   },
 ];
@@ -277,7 +277,8 @@ export const WEARABLE_MORE_ITEMS: MoreItem[] = [
   {
     icon: 'watch-outline',
     label: 'Connected devices',
-    description: 'Apple Health, Health Connect and wearables',
+    // STORE-ROWS-M (Apple 2.3.10): each phone names its own health store alone; no cloud wearable connects in v1.
+    get description() { return Platform.OS === 'android' ? 'Health Connect' : 'Apple Health'; },
     section: 'Health and devices',
     target: { type: 'stack', screen: 'Connections' },
     a11yHint: 'Opens your connected devices',
@@ -285,8 +286,12 @@ export const WEARABLE_MORE_ITEMS: MoreItem[] = [
   },
 ];
 
-/** LEARN-A: Learn is a row only with learnHub on (More and You); off, the build has no Learn page. */
-export const moreItems = (): MoreItem[] => (featureFlags.learnHub ? MORE_ITEMS : MORE_ITEMS.filter((i) => i.target.screen !== 'Learn'));
+/**
+ * LEARN-A: Learn is a row only with learnHub on (More and You); off, the build has no Learn page.
+ * STORE-ROWS-M: Recipes and Prep guide are rows only when a recipe can be written (RECIPES_READY).
+ */
+export const moreItems = (): MoreItem[] => MORE_ITEMS.filter(({ target: { screen } }) =>
+  (featureFlags.learnHub || screen !== 'Learn') && (RECIPES_READY || (screen !== 'Recipes' && screen !== 'PrepGuide')));
 
 export default function MoreScreen() {
   const { semanticColors: colors } = useTheme();
@@ -310,15 +315,8 @@ export default function MoreScreen() {
   const sections = Array.from(new Set(items.map((item) => item.section)));
 
   const handlePress = (item: MoreItem) => {
-    if (item.target.type === 'stack') {
-      if (item.target.params) navigation.navigate(item.target.screen, item.target.params);
-      else navigation.navigate(item.target.screen);
-      return;
-    }
-    // A screen in another tab's stack: go through the tab navigator and keep
-    // that stack's first screen underneath (initial: false), so Back works.
-    const tabs = navigation.getParent() ?? navigation;
-    tabs.navigate(item.target.tab, { screen: item.target.screen, initial: false });
+    if (item.target.params) navigation.navigate(item.target.screen, item.target.params);
+    else navigation.navigate(item.target.screen);
   };
 
   return (

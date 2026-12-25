@@ -18,9 +18,9 @@ jest.mock('../../../config/featureFlags', () => {
   Object.defineProperty(flags, 'clientTrainV2', { get: () => mockTrain });
   return { featureFlags: flags };
 });
-const mockParentNavigate = jest.fn();
+const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: jest.fn(), getParent: () => ({ navigate: mockParentNavigate }) }),
+  useNavigation: () => ({ navigate: mockNavigate }),
 }));
 let mockRows: unknown[] = [];
 jest.mock('../../../hooks/useWorkoutBuilder', () => ({ useMyWorkoutAssignments: () => ({ data: mockRows, isLoading: false }) }));
@@ -83,7 +83,7 @@ describe('P-next (W6): Next names the session with a built screen on', () => {
     const view = await draw(tutorial);
     expect(view.getByText('Next: Full body A')).toBeTruthy();
     await fireEvent.press(view.getByTestId('plan-next-day'));
-    expect(mockParentNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'WorkoutAssignmentDetail', params: { assignmentId: 'a-today' }, initial: false });
+    expect(mockNavigate).toHaveBeenCalledWith('WorkoutAssignmentDetail', { assignmentId: 'a-today' });
   });
 });
 
@@ -112,6 +112,6 @@ describe("P-tour (U4): the tour's plan beat still finds the card", () => {
     expect(view.getByTestId('plan-next-day')).toBeTruthy();
     // The card's own route out still ends the beat (WorkoutAssignmentDetail, tutorialSteps 'plan' gate 2).
     await fireEvent.press(view.getByTestId('plan-next-day'));
-    expect(mockParentNavigate).toHaveBeenCalledWith('MoreTab', expect.objectContaining({ screen: 'WorkoutAssignmentDetail' }));
+    expect(mockNavigate).toHaveBeenCalledWith('WorkoutAssignmentDetail', expect.anything());
   });
 });

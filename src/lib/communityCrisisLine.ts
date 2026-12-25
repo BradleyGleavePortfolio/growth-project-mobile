@@ -17,8 +17,9 @@
  *   - holdCrisisLine: a screen whose RN Modal is up or closing holds the line until it is gone on iOS (an Alert raised
  *     while a Modal closes can be lost there; SafetyMenu afterClose); Android raises at once, as afterClose does.
  */
-import { Alert, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { CRISIS_LINE_911_988 } from '../constants/crisisLines';
+import { crisisAlert } from './crisisDial';
 import { readUserCacheSync } from './userCache';
 
 /** The account signed in now (null when none). A writer reads it when its write starts. */
@@ -62,7 +63,7 @@ export function crisisLineReaches(owner: string | null): boolean {
 
 function raise(owner: string | null): void {
   if (!crisisLineReaches(owner)) return; // signed out, or another account, since the write began
-  Alert.alert('', CRISIS_LINE_911_988); // no title (no new words); the system OK button, as "Report sent" does
+  crisisAlert('', CRISIS_LINE_911_988); // no title (no new words); the numbers and OK as buttons, as "Report sent" does
 }
 
 /** Show the line once when `answer` carries the flag and `owner` is still the account signed in. */

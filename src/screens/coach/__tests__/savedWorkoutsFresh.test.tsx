@@ -6,7 +6,7 @@
  */
 import React from 'react';
 import { Alert } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -14,10 +14,13 @@ import { queryClient as appClient } from '../../../services/queryClient';
 import { authEvents } from '../../../utils/authEvents';
 import { useArchiveWorkoutPlan } from '../../../hooks/useWorkoutBuilder';
 import { AdjustForClientEntry } from '../../../components/coach/ai-entry/AdjustForClient';
+import { builderRows } from '../../../testSupport/builderRows';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 import ProgramAssetPicker from '../programs/ProgramAssetPicker';
 import ProgramDayPickerScreen from '../programs/ProgramDayPickerScreen';
 import ProgramsLibraryScreen from '../programs/ProgramsLibraryScreen';
+
+const { addExercises, pressOn } = builderRows({ act, fireEvent, within });
 
 interface Plan { id: string; name: string; type: string; duration_estimate_minutes: number | null; rows: object[]; revs: { name: string; rows: object[] }[] }
 const mockServer = {
@@ -80,13 +83,13 @@ jest.mock('../../../services/api', () => {
 });
 jest.mock('../../../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: {
   getById: async (id: string) => ({ data: { id, name: `Name ${id}` } }),
-  search: async () => ({ data: { items: [{ id: 'squat', name: 'Found exercise', bodyPart: 'legs' }], nextCursor: null, total: 1 } }),
 } }));
 jest.mock('../../../api/aiBuilderApi', () => ({ ...jest.requireActual('../../../api/aiBuilderApi'), aiBuilderApi: { getStatus: async () => ({ state: 'paused' }) } }));
 jest.mock('../../../config/featureFlags', () => ({ featureFlags: { mwbAutosave: true }, isFeatureEnabled: () => false }));
 jest.mock('../../client/wearables/components/useReduceMotion', () => ({ __esModule: true, useReduceMotion: () => true }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('@react-navigation/native', () => ({
+  usePreventRemove: jest.fn(),
   useRoute: () => ({ name: 'B', params: { planId: mockServer.planId } }),
   useNavigation: () => ({
     goBack: jest.fn(), replace: jest.fn(), navigate: jest.fn(), setOptions: jest.fn(),
@@ -125,12 +128,11 @@ async function open(list: keyof typeof LISTS) {
   const over = async (el?: React.ReactElement) => { await act(async () => { await v.rerender(page(list, el)); }); await pass(1_500); };
   const back = async (wait = 1_500) => { await act(async () => { mockServer.leave.forEach((f) => f()); }); await act(async () => { await v.rerender(page(list)); }); await pass(wait); };
   const type = (l: string, t: string) => act(async () => { await fireEvent.changeText(v.getByLabelText(l), t); });
-  const tap = (l: string) => act(async () => { await fireEvent.press(v.getByLabelText(l)); });
-  /** One exercise more on the builder, found in the catalog, as a coach does it. */
+  const tap = (l: string) => pressOn(v, l);
+  /** One exercise more on the builder, as a coach adds it. */
   const addExercise = async () => {
-    await type('Search exercise catalog', 'squat');
     await pass(1_000);
-    await act(async () => { await fireEvent.press(v.getByText('Found exercise')); });
+    await addExercises(v, 'squat');
   };
   const save = () => act(async () => { await fireEvent.press(v.getByTestId('builder-save')); });
   return { v, over, back, type, tap, addExercise, save };
@@ -248,9 +250,7 @@ it('Saved workouts follows an undo of the name and a new number of exercises, an
   await pass(2_500);
   await p.tap('Undo last change');
   await pass(1_500);
-  await p.type('Search exercise catalog', 'squat');
-  await pass(1_000);
-  await act(async () => { await fireEvent.press(p.v.getByText('Found exercise')); });
+  await p.addExercise();
   await pass(2_500);
   await p.back(0);
   expect(p.v.getByText('Push day')).toBeTruthy();
@@ -263,9 +263,7 @@ it.each([[false, 1], [true, 0]])('Saved workouts has the workout that was made w
   mockServer.noList = refused;
   await p.over(<CoachWorkoutBuilderScreen />);
   await p.type('Plan name', 'Pull day');
-  await p.type('Search exercise catalog', 'squat');
-  await pass(1_000);
-  await act(async () => { await fireEvent.press(p.v.getByText('Found exercise')); });
+  await p.addExercise();
   await act(async () => { await fireEvent.press(p.v.getByTestId('builder-save')); });
   await pass(1_500);
   await p.back(0);

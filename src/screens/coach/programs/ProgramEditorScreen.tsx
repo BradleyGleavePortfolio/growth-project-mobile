@@ -1,7 +1,7 @@
 /**
  * S-MWB — one program: header facts (all from the API), its weeks and days,
  * and every action a coach needs (assign, add to package, edit details,
- * duplicate, history, promote to regime, archive / restore). A filled day
+ * duplicate, history, archive / restore). A filled day
  * opens the existing workout builder (autosave when EXPO_PUBLIC_FF_MWB_AUTOSAVE
  * is on); an empty day can start blank, reuse a saved workout or copy a day.
  *
@@ -148,7 +148,7 @@ export default function ProgramEditorScreen({
     bring(pageAnswerRef.current, spacing.xl);
   };
 
-  /** What Archive and Promote answer stands at the top of the page, far over their buttons. */
+  /** What Archive answers stands at the top of the page, far over its button. */
   const toTop = () => page.current?.scrollTo({ y: 0, animated: !reduced });
   /** With large text on a small phone the green leaves no room for the notice: from the top as far down as it needs. */
   const showNotice = () => {
@@ -354,44 +354,6 @@ export default function ProgramEditorScreen({
               justArchived.current = true;
               toTop();
               return next;
-            }),
-        },
-      ],
-    );
-  };
-
-  const promote = () => {
-    Alert.alert(
-      "Promote to a named regime?",
-      "Named regimes appear in the regime list for your packages. The program itself does not change.",
-      [
-        { text: "Not now", style: "cancel" },
-        {
-          text: "Promote",
-          onPress: () =>
-            void run("promote", "promote the program", async () => {
-              try {
-                await programsApi.promoteToRegime(programId, data.name);
-                toTop();
-              } catch (err) {
-                const status = (err as { response?: { status?: number } })
-                  .response?.status;
-                if (status === 404) {
-                  setFailure({
-                    f: {
-                      code: "named_regimes_unavailable",
-                      status,
-                      message:
-                        "Named regimes are not switched on for your account yet, so this program stays a regular program. Contact support to enable regimes.",
-                      reference: null,
-                      support: true,
-                      reload: false,
-                    },
-                  });
-                  return;
-                }
-                throw err;
-              }
             }),
         },
       ],
@@ -642,15 +604,6 @@ export default function ProgramEditorScreen({
             label="History and clients"
             onPress={() => navigation.navigate("ProgramHistory", { programId })}
           />
-          {editable && !data.is_regime ? (
-            <SmallButton
-              wrap
-              icon="ribbon"
-              label="Promote to regime"
-              onPress={promote}
-              disabled={!!busy}
-            />
-          ) : null}
           {data.can_edit ? (
             <SmallButton
               wrap

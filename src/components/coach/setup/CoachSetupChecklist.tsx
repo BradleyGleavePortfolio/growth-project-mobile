@@ -30,6 +30,7 @@ import {
   loadSetupStatus,
   type SetupSnapshot,
 } from "../../../lib/coachSetup/setupStatus";
+import { stripeHolds } from "../../../lib/coachSetup/connectCopy";
 import { describeError } from "../../../lib/coachSetup/errors";
 import SetupNotice from "./SetupNotice";
 import { CARD_A, SEMI, styleA } from "../../../screens/coach/home-v11/HomeParts";
@@ -52,6 +53,8 @@ export interface ChecklistItem {
 export interface ChecklistStatus {
   connectActive: boolean | null;
   connectNeedsAttention: boolean;
+  /** What stands on Get paid while Stripe checks or has paused something. */
+  stripeHolds?: string | null;
   hasPackage: boolean | null;
   hasClient: boolean | null;
   sharedLink: boolean;
@@ -66,6 +69,7 @@ export function toChecklistStatus(s: SetupSnapshot): ChecklistStatus {
     connectNeedsAttention: s.connect
       ? s.connect.actionRequired && s.connect.state !== "not_started"
       : false,
+    stripeHolds: s.connect ? stripeHolds(s.connect) : null,
     hasPackage: s.livePackageTitle === null ? null : s.livePackageTitle !== "",
     hasClient: s.hasClient,
     sharedLink: s.sharedLink,
@@ -84,9 +88,11 @@ export function buildChecklist(s: ChecklistStatus): ChecklistItem[] {
           ? UNKNOWN
           : s.connectActive
             ? "Stripe is ready to pay you."
-            : s.connectNeedsAttention
-              ? "Stripe needs a few more details from you."
-              : "Connect Stripe so clients can pay you.",
+            : s.stripeHolds
+              ? `${s.stripeHolds}.`
+              : s.connectNeedsAttention
+                ? "Stripe needs a few more details from you."
+                : "Connect Stripe so clients can pay you.",
       done: s.connectActive,
     },
     {
@@ -188,16 +194,22 @@ export default function CoachSetupChecklist({ onOpen, look = "card" }: Props) {
   const items = buildChecklist(toChecklistStatus(snap));
   const doneCount = items.filter((i) => i.done === true).length;
   if (doneCount === items.length) return null;
-  const count = <Text style={styles.sub}>{`${doneCount} of ${items.length} done`}</Text>;
+  // COACH-FIRST-DAY-M: a read that failed says nothing about its step. The title stands once a step is known to be open,
+  // the count and its bar once every step is known.
+  const open = items.some((i) => i.done === false);
+  const known = items.every((i) => i.done !== null);
+  const count = known ? <Text style={styles.sub}>{`${doneCount} of ${items.length} done`}</Text> : null;
   return (
     <View style={styles.card} testID="coach-setup-checklist">
-      <View style={home ? hl.head : undefined}>
-        <Text style={styles.title} accessibilityRole="header">
-          Finish setting up
-        </Text>
-        {home ? count : null}
-      </View>
-      {home ? (
+      {open ? (
+        <View style={home ? hl.head : undefined}>
+          <Text style={styles.title} accessibilityRole="header">
+            Finish setting up
+          </Text>
+          {home ? count : null}
+        </View>
+      ) : null}
+      {home && known ? (
         <View style={hl.bar} testID="coach-setup-checklist-bar">
           <View style={[hl.barFill, { width: `${(doneCount / items.length) * 100}%` }]} testID="coach-setup-checklist-bar-fill" />
         </View>
@@ -209,6 +221,7 @@ export default function CoachSetupChecklist({ onOpen, look = "card" }: Props) {
           error={snap.errors[0]}
           onRetry={loading ? undefined : () => void load()}
           testID="coach-setup-checklist-error"
+          first={!open}
         />
       ) : null}
       {items.map((it) => (

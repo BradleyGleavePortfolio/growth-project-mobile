@@ -23,7 +23,9 @@ import { secureStorage } from '../../services/secureStorage';
 import { track } from '../../lib/analytics';
 import { AnalyticsEvents } from '../../analytics/events';
 import {
+  isEmailShape,
   SIGNUP_EMAIL_EXISTS_MESSAGE,
+  SIGNUP_INVALID_EMAIL_MESSAGE,
   SIGNUP_INVITE_INVALID_MESSAGE,
   SIGNUP_PENDING_MESSAGE,
 } from '../../utils/authErrorMessage';
@@ -95,6 +97,7 @@ import {
 } from '../../lib/coachSignupAttempt';
 import { layout, lightTokens, radius, typography, type SemanticTokens } from '../../theme/tokens';
 import ResendVerificationLink from './ResendVerificationLink';
+import { useAnswerInSight } from './useAnswerInSight';
 import { authStyleB, GoogleMark, RoundBack, StepBars, StepPill, styleBFieldStyles, type SignupStep } from './AuthStyleB';
 import { StyleBHero, StyleBNotice, useFirstDayText } from './FirstDayStyleB';
 import { HapticService } from '../../ui/haptics/haptics.service';
@@ -213,12 +216,6 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     () => getLastKnownSignupPolicy()?.roleChoice ?? null,
   );
   const [step, setStep] = useState<Step>(() => firstStep(arrivedWithCode, roleChoiceEnabled));
-  // LS-E4R2 B3 (C7 Style B, code entry kept): the step count is the client's own path, role, account,
-  // inbox; from a link (or with no role choice) there is no role step, so it is 2.
-  const hasRoleStep = roleChoiceEnabled === true && !arrivedWithCode;
-  const stepAt = (n: number): SignupStep | undefined => (v2 ? { n, of: hasRoleStep ? 3 : 2 } : undefined);
-  const registerStep = stepAt(hasRoleStep ? 2 : 1);
-  const inboxStep = stepAt(hasRoleStep ? 3 : 2);
   const look = useFirstDayText();
   const [intendedRole, setIntendedRole] = useState<IntendedRole>('client');
   // Prototype ROLE (01): a row tap only selects; Continue commits. `null`
@@ -239,6 +236,15 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   const hasTypedCode = inviteCode.trim().length > 0;
   const isCoachSignup =
     roleChoiceEnabled === true && intendedRole === 'coach' && !arrivedWithCode && !hasTypedCode;
+  // LS-E4R2 B3 (C7 Style B, code entry kept): the step count is the person's own path: role, account, inbox; from a link
+  // (or with no role choice) there is no role step. SMALL-TRUTHS-2-M: a client without a code meets one page `more`,
+  // "Pair with your coach" (RoleSelectionScreen). Up to the inbox the count goes by the way in, so it stays as it is
+  // while a code is typed; on the inbox page it says what really comes (see there).
+  const hasRoleStep = roleChoiceEnabled === true && !arrivedWithCode;
+  const stepAt = (n: number, more: boolean): SignupStep | undefined => {
+    const role = hasRoleStep ? 1 : 0;
+    return v2 ? { n: n + role, of: 2 + role + (more ? 1 : 0) } : undefined;
+  };
   const [invitePreview, setInvitePreview] = useState<InvitePreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   // B-SHARE-127: with a code, the sign-up buttons are the join. The sentence
@@ -248,6 +254,9 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   const [requireInviteCode, setRequireInviteCode] = useState(
     () => (getLastKnownSignupPolicy() ?? UNKNOWN_SIGNUP_POLICY).inviteCodeRequired,
   );
+  const pairsLater = !arrivedWithCode && !requireInviteCode;
+  const roleStep = stepAt(0, pairsLater && roleDraft !== 'coach');
+  const registerStep = stepAt(1, pairsLater && !isCoachSignup);
   // Owner #C7-JOIN op 2 (MOCKUP3 C7 index-b-join section 9): with firstRunV2 on,
   // Create account keeps today's optional code field; the role step drops "I have
   // an invite code" only while a policy answer from the server says the code is
@@ -304,11 +313,12 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   // press, when its tile has its place. TalkBack reads the live tile itself.
   const inboxScrollRef = useRef<ScrollView>(null);
   const inboxWordsY = useRef(0);
+  const answerTileY = useRef(0); // the phone tells the tile's place before that of the words in it
   const answerDue = useRef(false);
   const showAnswer = (e: LayoutChangeEvent) => {
     if (!answerDue.current) return;
     answerDue.current = false;
-    const y = inboxWordsY.current + e.nativeEvent.layout.y - Spacing.lg;
+    const y = inboxWordsY.current + answerTileY.current + e.nativeEvent.layout.y - Spacing.lg;
     inboxScrollRef.current?.scrollTo({ y: Math.max(0, y), animated: !reduceMotion });
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(error);
   };
@@ -320,6 +330,11 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   // #306 r5 (owner 13:34): the error box offers Contact support when the
   // failure is unknown (its message carries the reference) or unconfirmed.
   const [errorSupport, setErrorSupport] = useState(false);
+  const issueWords = !signupIssue ? '' : signupIssue === 'signup_pending'
+    ? SIGNUP_PENDING_MESSAGE
+    : signupIssue === 'email_exists_after_coach' ? COACH_SIGNUP_RETRY_EMAIL_EXISTS_MESSAGE : SIGNUP_EMAIL_EXISTS_MESSAGE;
+  // The register form's answers stand at its top, its button in the foot. Under an older issue a new error is the answer.
+  const answer = useAnswerInSight(formScrollRef, error || issueWords);
   // #306 r6 (Sol B-306-4): a wrong password on the verify step offers Log in.
   const [errorLogIn, setErrorLogIn] = useState(false);
   const showFailure = (failure: AuthFailure) => {
@@ -552,8 +567,16 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     return null;
   };
 
+  /** A sign-up button was pressed: the older answer, and its way to support, are over, whatever the form says now. */
+  const pressed = () => {
+    answer.asked();
+    setErrorSupport(false);
+    setSignupIssue(null);
+  };
+
   const handleRegister = async () => {
     if (step === 'coach-unavailable' || attemptRef.current || coachTermsMissing) return;
+    pressed();
     // Surrounding spaces (keyboard autocomplete) are never part of the
     // address. Case is left to the server, which stores the canonical form
     // and returns it (#597); see `accountEmail` below.
@@ -571,6 +594,11 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
       return;
     }
 
+    if (!isEmailShape(submittedEmail)) {
+      setError(SIGNUP_INVALID_EMAIL_MESSAGE);
+      return;
+    }
+
     const pwError = validatePassword(password);
     if (pwError) {
       setError(pwError);
@@ -582,8 +610,6 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     let accountEmail = submittedEmail;
     setLoading(true);
     setError('');
-    setErrorSupport(false);
-    setSignupIssue(null);
 
     try {
       if (trimmedCode) {
@@ -832,6 +858,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
 
   const handleAppleSignup = async () => {
     if (step === 'coach-unavailable' || attemptRef.current || coachTermsMissing) return;
+    pressed();
     // A coach signup never carries a client invite code.
     const trimmedCode = isCoachSignup ? '' : inviteCode.trim();
     if (requireInviteCode && !isCoachSignup && !trimmedCode) {
@@ -843,8 +870,6 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     let outcome: AttemptOutcome = 'not-sent';
     setLoading(true);
     setError('');
-    setErrorSupport(false);
-    setSignupIssue(null);
     try {
       // The role question was answered before this round-trip; the backend
       // fixes the role when it inserts the User row, so this is the only
@@ -875,6 +900,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         const failure = describeSignupFailure(result.error_detail ?? result.error, 'apple');
         if (!failure.cancelled) {
           showFailure(failure);
+          answer.heard();
           Alert.alert('Sign in with Apple', failure.message);
         }
         return;
@@ -914,6 +940,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
 
   const handleGoogleSignup = async () => {
     if (step === 'coach-unavailable' || attemptRef.current || coachTermsMissing) return;
+    pressed();
     // A coach signup never carries a client invite code.
     const trimmedCode = isCoachSignup ? '' : inviteCode.trim();
     if (requireInviteCode && !isCoachSignup && !trimmedCode) {
@@ -925,8 +952,6 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     let outcome: AttemptOutcome = 'not-sent';
     setLoading(true);
     setError('');
-    setErrorSupport(false);
-    setSignupIssue(null);
     try {
       const result = await signInWithGoogle({
         inviteCode: trimmedCode || undefined,
@@ -951,6 +976,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         outcome = failure.cancelled ? 'not-sent' : 'refused';
         if (!failure.cancelled) {
           showFailure(failure);
+          answer.heard();
           Alert.alert('Sign in with Google', failure.message);
         }
         return;
@@ -997,6 +1023,8 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   };
 
   if (step === 'verify') {
+    // A coach goes into the app, unless the server made a client; so does a client whose code the sign-up took.
+    const inboxStep = stepAt(2, coachAttemptRef.current ? coachRequestNotApplied : !hasTypedCode || inviteAttachError !== null);
     return (
       <Screen
         testID="create-account-verify"
@@ -1051,8 +1079,8 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
           ) : null}
 
           {error ? (
-            <StyleBNotice accessible accessibilityRole="alert" accessibilityLiveRegion="assertive" onLayout={showAnswer}>
-              <Text style={look.strong}>{error}</Text>
+            <StyleBNotice onLayout={(e) => { answerTileY.current = e.nativeEvent.layout.y; }}>
+              <Text style={look.strong} accessible accessibilityRole="alert" accessibilityLiveRegion="assertive" onLayout={showAnswer}>{error}</Text>
               {errorLogIn ? (
                 <Text
                   style={look.noticeLink}
@@ -1228,7 +1256,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     return (
       <Screen
         testID="create-account-role"
-        header={v2 ? <RoundBack onBack={leaveCreateAccount} testID="role-choice-back" step={stepAt(1)} /> : <ScreenTopBar onBack={leaveCreateAccount} testID="role-choice-back" />}
+        header={v2 ? <RoundBack onBack={leaveCreateAccount} testID="role-choice-back" step={roleStep} /> : <ScreenTopBar onBack={leaveCreateAccount} testID="role-choice-back" />}
         footer={
           <>
             <PrimaryButton
@@ -1257,7 +1285,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         }
       >
           <View style={styles.header}>
-            {v2 ? <StepPill step={{ n: 1, of: 3 }} /> : null}
+            {roleStep ? <StepPill step={roleStep} /> : null}
             <Overline style={styles.eyebrow}>Welcome</Overline>
             <Headline style={styles.title}>How will you use TGP Fitness?</Headline>
           </View>
@@ -1403,19 +1431,9 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         </View>
 
         {signupIssue ? (
-          <View
-            style={styles.noticeBox}
-            accessible
-            accessibilityRole="alert"
-            accessibilityLiveRegion="assertive"
-            testID={`signup-issue-${signupIssue}`}
-          >
-            <Text style={styles.noticeText}>
-              {signupIssue === 'signup_pending'
-                ? SIGNUP_PENDING_MESSAGE
-                : signupIssue === 'email_exists_after_coach'
-                  ? COACH_SIGNUP_RETRY_EMAIL_EXISTS_MESSAGE
-                  : SIGNUP_EMAIL_EXISTS_MESSAGE}
+          <View ref={error ? undefined : answer.box} style={styles.noticeBox} testID={`signup-issue-${signupIssue}`}>
+            <Text style={styles.noticeText} accessible accessibilityRole="alert" accessibilityLiveRegion="assertive">
+              {issueWords}
             </Text>
             {signupIssue !== 'signup_pending' ? (
               <TouchableOpacity
@@ -1464,8 +1482,8 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         ) : null}
 
         {error ? (
-          <View style={styles.errorBox} accessible accessibilityRole="alert" accessibilityLiveRegion="assertive">
-            <Text style={styles.errorText}>{error}</Text>
+          <View ref={answer.box} style={styles.errorBox} testID="signup-error">
+            <Text style={styles.errorText} accessible accessibilityRole="alert" accessibilityLiveRegion="assertive">{error}</Text>
             {errorSupport ? (
               <Text
                 style={styles.supportLink}
@@ -1571,7 +1589,11 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
                 setInvitePreview(null);
                 void previewCode(code);
               }}
-              onNoCode={(message) => setError(message)}
+              onNoCode={(message) => {
+                Keyboard.dismiss(); // it keeps the code box in sight, and would roll the answer away again
+                answer.asked();
+                setError(message);
+              }}
             />
             {previewLoading ? (
               <Text style={styles.invitePreviewMuted}>Checking code…</Text>

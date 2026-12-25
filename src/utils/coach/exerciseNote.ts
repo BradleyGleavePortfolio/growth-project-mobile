@@ -4,6 +4,7 @@
  * A row from the consultation programs starts its note with its unit, "REPS." or "SECONDS.". The coach never sees that
  * word. It stays in front of what the coach writes, because a server that is sent no unit still reads the unit from it.
  */
+import { exerciseById } from '../workout/exerciseSearch';
 import type { ExerciseUnit } from '../workout/exerciseUnit';
 
 /** The longest note the server takes. */
@@ -39,3 +40,8 @@ export const noteRoom = (row: RowNote): number => NOTE_MAX - (row.note_marker ? 
 /** The note as the client reads it: without the marker, and nothing when no words are left. */
 export const noteForClient = (notes: string | null | undefined): string | undefined =>
   readRowNote({ notes: notes ?? null }).notes?.trim() || undefined;
+
+const RUNS = new Set(['001', '008', '009', '010', '011', '012'].map((n) => `seed:cardio-${n}`));
+/** The example in the empty box: on a run only (#203-E194, D100). An older id of a run is known by the app's own list. */
+export const noteExample = (exerciseId: string): string | undefined =>
+  (RUNS.has(exerciseById(exerciseId)?.id ?? exerciseId) ? '1 mile, easy pace' : undefined);

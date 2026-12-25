@@ -204,14 +204,16 @@ describe('Day 10+ lockout keeps the client own logging (owner ruling 23:5x)', ()
 
   it('the open set is every remaining ClientNavigator OWN route, plus the Train tab', () => {
     const own = new Set([...navSource.matchAll(/const (\w+) = withProtectedScreen\(\w+, OWN\)/g)].map((m) => m[1]));
-    // A protected screen can be registered as component= or a render child.
-    const ownRoutes = navSource.split(/<\w+\.Screen\b/).slice(1)
-      .filter((registration) => [...own].some((component) =>
-        new RegExp(`component=\\{${component}\\}|<${component}\\b`).test(registration)))
+    // A protected screen can be registered as component=, a render child, or a page written once for two stacks (habitsPage).
+    const draws = (text: string) => [...own].some((component) => new RegExp(`component=\\{${component}\\}|<${component}\\b`).test(text));
+    const once = [...navSource.matchAll(/^const (\w+Page) = .*=>\n[\s\S]*?^ {2}\);$/gm)].filter(([text]) => draws(text)).map(([, name]) => name);
+    expect(once).toEqual(['habitsPage']);
+    const ownRoutes = navSource.split(/<\w+\.Screen\b(?!>)/).slice(1)
+      .filter((registration) => draws(registration) || once.some((page) => registration.includes(`{${page}(`)))
       .map((registration) => registration.match(/name="(\w+)"/)![1]);
     expect(ownRoutes).toEqual(expect.arrayContaining(['Log', 'WorkoutMain', 'Fast', 'Habits', 'RoutineBuilder']));
     expect(ownRoutes).not.toContain('AIGuide');
-    expect([...OPEN_FOR_OWN_LOGGING].sort()).toEqual([...ownRoutes, 'WorkoutTab'].sort());
+    expect([...OPEN_FOR_OWN_LOGGING].sort()).toEqual([...new Set(ownRoutes), 'WorkoutTab'].sort()); // some stand in several stacks
     const train = (names: string[]) => ({ type: 'tab', index: 1, routes: [{ name: 'Home' }, { name: 'WorkoutTab', state: { type: 'stack', index: names.length - 1, routes: names.map((name) => ({ name })) } }] });
     expect(backReachesOpenScreen(train(['WorkoutMain', 'ActiveWorkout', 'ExerciseDetail']))).toBe(true);
     expect(backReachesOpenScreen(train(['WorkoutMain', 'ExerciseLibrary', 'ExerciseDetail']))).toBe(false);

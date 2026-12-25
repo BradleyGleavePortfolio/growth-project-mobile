@@ -97,7 +97,7 @@ describe('U-H05-2: Overview with no clients yet', () => {
     });
     const { getByTestId, getByText } = await render(<OverviewScreen />);
     await waitFor(() => expect(getByText('75%')).toBeTruthy());
-    expect(getByText('8 active today')).toBeTruthy();
+    expect(getByText('8 checked in today')).toBeTruthy();
     expect(getByTestId('command-center-kpi-checkin-rate')).toBeTruthy();
   });
 });

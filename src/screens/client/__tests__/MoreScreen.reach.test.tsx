@@ -1,7 +1,7 @@
 /**
  * S-REACH: More entry points. Every "your plan" row opens a route that is
- * registered for clients, cross-tab rows go through the tab navigator with
- * initial: false (so Back works), and the existing rows are unchanged.
+ * registered in More's own stack (BACK-TO-ORIGIN-M-2: Habits and the exercise
+ * library too, so Back leads to More), and the existing rows are unchanged.
  */
 import React from "react";
 import * as fs from "fs";
@@ -28,6 +28,10 @@ jest.mock("../../../config/featureFlags", () => ({
   ),
 }));
 let mockHealthConnectBuild = false;
+let mockRecipesReady = false;
+jest.mock("../../../config/recipesAvailability", () => ({
+  get RECIPES_READY() { return mockRecipesReady; },
+}));
 jest.mock("../../../config/healthConnect", () => ({
   isAndroidHealthConnectEnabled: () => mockHealthConnectBuild,
 }));
@@ -68,6 +72,7 @@ function stackRoutes(stackVar: string): string[] {
 // The Style C Timeline flag is off for every test unless one turns it on.
 afterEach(() => {
   mockFlags.clientTimelineV2 = false;
+  mockRecipesReady = false;
 });
 
 describe("More: your plan rows (S-REACH)", () => {
@@ -88,20 +93,14 @@ describe("More: your plan rows (S-REACH)", () => {
     ]);
   });
 
-  it("every row targets a route registered on the matching client stack", () => {
+  it("every row targets a route registered on More's own stack", () => {
     const more = stackRoutes("MoreStackNav");
-    const byTab: Record<string, string[]> = {
-      Home: stackRoutes("HomeStackNav"),
-      WorkoutTab: stackRoutes("WorkoutStackNav"),
-    };
     for (const item of PLAN_MORE_ITEMS) {
-      if (item.target.type === "stack")
-        expect(more).toContain(item.target.screen);
-      else expect(byTab[item.target.tab]).toContain(item.target.screen);
+      expect(more).toContain(item.target.screen);
     }
   });
 
-  it("stack rows push inside More; cross-tab rows go through the tab bar and keep the stack root", async () => {
+  it("every row pushes inside More, and none goes through the tab bar", async () => {
     await render(<MoreScreen />);
     await fireEvent.press(screen.getByLabelText("Meal plan"));
     expect(mockNavigate).toHaveBeenCalledWith("ClientDailyMealPlan");
@@ -112,20 +111,15 @@ describe("More: your plan rows (S-REACH)", () => {
     await fireEvent.press(screen.getByLabelText("Timeline"));
     expect(mockNavigate).toHaveBeenCalledWith("Timeline");
     await fireEvent.press(screen.getByLabelText("Habits and check-in"));
-    expect(mockParentNavigate).toHaveBeenCalledWith("Home", {
-      screen: "Habits",
-      initial: false,
-    });
+    expect(mockNavigate).toHaveBeenLastCalledWith("Habits");
     await fireEvent.press(screen.getByLabelText("Exercise library"));
-    expect(mockParentNavigate).toHaveBeenCalledWith("WorkoutTab", {
-      screen: "ExerciseLibrary",
-      initial: false,
-    });
+    expect(mockNavigate).toHaveBeenLastCalledWith("ExerciseLibrary");
+    expect(mockParentNavigate).not.toHaveBeenCalled();
   });
 
   it("keeps other existing rows, after the plan rows", async () => {
     await render(<MoreScreen />);
-    for (const label of ["Membership", "Recipes", "Settings"]) {
+    for (const label of ["Membership", "Fasting", "Settings"]) {
       expect(screen.getByLabelText(label)).toBeTruthy();
     }
     const labels = screen.getAllByRole("button").map((b) => b.props.accessibilityLabel);
@@ -215,10 +209,9 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
   const stackRows = [
     ["Meal plan", "ClientDailyMealPlan"], ["Macro targets", "ClientMacros"], ["Food this week", "FoodWeek"], ["Progress", "Progress"],
     ["Timeline", "Timeline"], ["Membership", "Membership"],
-    ["Recipes", "Recipes"], ["Fasting", "Fast"], ["Community", "Community"],
+    ["Fasting", "Fast"], ["Community", "Community"],
     ["Profile", "ProfileMain"], ["Settings", "Settings"], ["Report", "Report"],
     ["Shortcuts", "Widgets"], ["Grocery list", "GroceryList"],
-    ["Prep guide", "PrepGuide"],
   ];
   afterEach(() => {
     Object.defineProperty(Platform, "OS", { configurable: true, value: originalOS });
@@ -248,13 +241,15 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
       await fireEvent.press(screen.getByLabelText(label));
       expect(mockNavigate).toHaveBeenLastCalledWith(route);
     }
-    for (const [label, tab, route] of [
-      ["Habits and check-in", "Home", "Habits"],
-      ["Exercise library", "WorkoutTab", "ExerciseLibrary"],
+    for (const [label, route] of [
+      ["Habits and check-in", "Habits"],
+      ["Exercise library", "ExerciseLibrary"],
     ]) {
+      expect(stackRoutes("MoreStackNav")).toContain(route);
       await fireEvent.press(screen.getByLabelText(label));
-      expect(mockParentNavigate).toHaveBeenLastCalledWith(tab, { screen: route, initial: false });
+      expect(mockNavigate).toHaveBeenLastCalledWith(route);
     }
+    expect(mockParentNavigate).not.toHaveBeenCalled();
     expect(screen.queryByLabelText("Roman") !== null).toBe(Boolean(roman));
     expect(screen.queryByLabelText("Connected devices") !== null).toBe(wearableRows.length > 0);
     expect(screen.getAllByRole("header").map((h) => h.props.children)).toEqual([
@@ -269,9 +264,28 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
       ...(tutorial ? healthLabels : []), ...(roman ? guidanceLabels : []),
       "Meal plan", "Macro targets", "Food this week", "Progress", "Habits and check-in", "Timeline",
       "Exercise library", "Membership", "Report", ...(!tutorial ? healthLabels : []),
-      ...(!roman ? guidanceLabels : []), "Recipes", "Fasting", "Grocery list",
-      "Prep guide", "Profile", "Settings", "Shortcuts",
+      ...(!roman ? guidanceLabels : []), "Fasting", "Grocery list",
+      "Profile", "Settings", "Shortcuts",
     ]);
+  });
+
+  // STORE-ROWS-M (#203-E221): nobody can write a recipe yet, so both pages would be empty for everybody.
+  it("Recipes and Prep guide: no row while recipes are not ready; both back at their old places when they are", async () => {
+    const beforeProfile = (n: number) => { // the food group ends where Profile begins, wherever Community stands
+      const all = screen.getAllByRole("button").map((b) => b.props.accessibilityLabel);
+      return all.slice(all.indexOf("Profile") - n, all.indexOf("Profile"));
+    };
+    await render(<MoreScreen />);
+    expect(beforeProfile(2)).toEqual(["Fasting", "Grocery list"]);
+    expect(screen.queryByText(/recipe|prep guide|meal prep/i)).toBeNull(); // the group is "Food and preparation"
+    await screen.unmount();
+    mockRecipesReady = true;
+    await render(<MoreScreen />);
+    expect(beforeProfile(4)).toEqual(["Recipes", "Fasting", "Grocery list", "Prep guide"]);
+    for (const [label, route] of [["Recipes", "Recipes"], ["Prep guide", "PrepGuide"]]) {
+      await fireEvent.press(screen.getByLabelText(label));
+      expect(mockNavigate).toHaveBeenLastCalledWith(route);
+    }
   });
 
   it("with learnHub off there is no Learn row and no Learning title (LEARN-OFF-M)", async () => {
@@ -294,6 +308,7 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
   });
 
   it("does not assume a coach, assigned plan, targets or video", async () => {
+    mockRecipesReady = true; // the Prep guide's line too (STORE-ROWS-M: that row waits for recipes)
     await render(<MoreScreen />);
     for (const copy of ["View meal plans", "View daily calorie and nutrient targets",
       "Browse exercise instructions", "View timeline entries",

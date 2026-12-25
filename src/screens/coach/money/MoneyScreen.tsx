@@ -56,7 +56,7 @@ import {
   type MoneySummary,
 } from "../../../api/coachMoneyApi";
 import { coachSetupApi } from "../../../api/coachSetupApi";
-import { connectCopy } from "../../../lib/coachSetup/connectCopy";
+import { connectCopy, stripeHolds } from "../../../lib/coachSetup/connectCopy";
 import {
   describeError,
   SUB_COACH_BILLING_BLOCKED,
@@ -77,6 +77,7 @@ import {
   RANGE_LABEL,
   shortDate,
 } from "../../../lib/money/moneyCopy";
+import { payoutDate } from "../../../lib/money/payoutDay";
 import { captureError } from "../../../services/sentry";
 import { featureFlags } from "../../../config/featureFlags";
 import { creditPacksHidden } from "../../../config/purchaseSurfaces";
@@ -276,6 +277,7 @@ export default function MoneyScreen({
       )[0] ?? null;
   const c = connect.data;
   const stripeActive = c?.state === "active";
+  const held = c ? stripeHolds(c) : null; // Stripe is connected, and checks or has paused something
   const tagged = summary.data;
   // The summary for exactly the period and currency on screen, or null.
   const s =
@@ -501,11 +503,11 @@ export default function MoneyScreen({
               style={styles.primary}
               onPress={openStripeSetup}
               accessibilityRole="button"
-              accessibilityLabel={connectCopy(c).action ?? "Set up payouts"}
+              accessibilityLabel={connectCopy(c).action ?? "Get paid"}
               testID="money-setup-open"
             >
               <Text style={styles.primaryText}>
-                {connectCopy(c).action ?? "Set up payouts"}
+                {connectCopy(c).action ?? "Get paid"}
               </Text>
             </TouchableOpacity>
           </View>
@@ -618,7 +620,9 @@ export default function MoneyScreen({
               <Text style={styles.body}>
                 {stripeActive
                   ? "No sales yet. Share your invite link so a client can buy your package."
-                  : "No sales yet. Connect Stripe so clients can pay you, or start with a free package."}
+                  : held
+                    ? `No sales yet. ${held}.`
+                    : "No sales yet. Connect Stripe so clients can pay you."}
               </Text>
               <TouchableOpacity
                 onPress={() =>
@@ -631,7 +635,11 @@ export default function MoneyScreen({
                 testID="money-empty-action"
               >
                 <Text style={styles.link}>
-                  {stripeActive ? "Share your invite link" : "Connect Stripe"}
+                  {stripeActive
+                    ? "Share your invite link"
+                    : held
+                      ? "Get paid"
+                      : "Connect Stripe"}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -660,7 +668,10 @@ export default function MoneyScreen({
             </Text>
           ) : (
             attention.data.items.map((a) => {
-              const copy = attentionCopy(a);
+              const copy = attentionCopy(
+                a,
+                c?.state === "restricted" && !c.payoutsEnabled,
+              );
               const act =
                 copy.action === "update_stripe"
                   ? openStripeSetup
@@ -710,10 +721,10 @@ export default function MoneyScreen({
             <>
               {featureFlags.romanChat &&
               lastPaid != null &&
-              shortDate(lastPaid.arrivalDate) ? (
+              payoutDate(lastPaid.arrivalDate) ? (
                 <RomanPayoutNotice
                   amount={money(lastPaid.amountCents, lastPaid.currency)}
-                  sentOn={shortDate(lastPaid.arrivalDate) as string}
+                  sentOn={payoutDate(lastPaid.arrivalDate) as string}
                   mode="default"
                   testID="roman-payout-card"
                 />
@@ -891,7 +902,9 @@ export default function MoneyScreen({
             accessibilityHint={
               stripeActive
                 ? "Opens your Stripe payout dashboard"
-                : "Opens Stripe setup. Payout settings open once Stripe has approved your account"
+                : c
+                  ? "Opens Stripe setup. Payout settings open once Stripe has approved your account"
+                  : "Opens Stripe setup"
             }
             accessibilityState={{ busy: opening, disabled: opening }}
             testID="money-payout-settings"
@@ -899,7 +912,7 @@ export default function MoneyScreen({
             <Text style={styles.footerText}>
               {opening ? "Opening payout settings" : "Payout settings"}
             </Text>
-            {!stripeActive ? (
+            {c && !stripeActive ? (
               <Text style={styles.rowSub}>Finish Stripe setup first</Text>
             ) : null}
           </TouchableOpacity>
@@ -1083,7 +1096,7 @@ function PayoutsBlock({
           </Text>
           <Text style={styles.rowSub}>
             {next.arrivalDate
-              ? `Expected in your bank on ${shortDate(next.arrivalDate)}`
+              ? `Expected in your bank on ${payoutDate(next.arrivalDate)}`
               : PAYOUT_LABEL[next.status]}
           </Text>
         </View>
@@ -1094,7 +1107,7 @@ function PayoutsBlock({
           style={styles.row}
           accessible
           accessibilityLabel={`${money(p.amountCents, p.currency)}, ${PAYOUT_LABEL[p.status]}${
-            p.arrivalDate ? `, ${shortDate(p.arrivalDate)}` : ""
+            p.arrivalDate ? `, ${payoutDate(p.arrivalDate)}` : ""
           }`}
         >
           <View style={styles.rowText}>
@@ -1117,7 +1130,7 @@ function PayoutsBlock({
             >
               {PAYOUT_LABEL[p.status]}
             </Text>
-            <Text style={styles.rowSub}>{shortDate(p.arrivalDate) ?? ""}</Text>
+            <Text style={styles.rowSub}>{payoutDate(p.arrivalDate) ?? ""}</Text>
           </View>
         </View>
       ))}

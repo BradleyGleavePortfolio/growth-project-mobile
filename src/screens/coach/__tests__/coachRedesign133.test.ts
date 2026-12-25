@@ -67,7 +67,10 @@ describe('workout builder', () => {
   it('every control shows a pressed state (HapticPressable, or a pressed style where the handler already gives a haptic)', () => {
     expect(render.match(/<Pressable\b/g)).toHaveLength(2);
     expect(render.match(/style=\{\(\{ pressed \}\) => \[/g)).toHaveLength(2);
-    expect((render.match(/<HapticPressable/g) ?? []).length).toBeGreaterThanOrEqual(11);
+    // BUILDER-ROWS-M: a row and the page of one exercise are drawn in files of their own.
+    const rows = read('components/coach/workout-builder/BuilderRows.tsx') + read('screens/coach/client-plan/PlanExercisePage.tsx');
+    expect(rows).not.toMatch(/<Pressable\b/);
+    expect(((render + rows).match(/<HapticPressable/g) ?? []).length).toBeGreaterThanOrEqual(11);
   });
 });
 

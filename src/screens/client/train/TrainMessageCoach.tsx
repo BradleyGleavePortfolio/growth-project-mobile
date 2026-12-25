@@ -5,7 +5,7 @@
  * out of TrainToday.tsx, which the assignment page and the workout summary also import.
  * The words are Home's and You's (messageCoachLabel); the coach is the tab's own (trainCoachName on the same coaches
  * read TrainDay holds); the link shows only while the coaching chat is known open (FR-880R2/R3, owner 10-23
- * "Dissapear"); a tap opens the coaching chat as You does, over Home's first screen, so Back lands on Home.
+ * "Dissapear"); a tap opens the coaching chat over Train, so Back leads to Train (BACK-TO-ORIGIN-M).
  */
 import React from 'react';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
@@ -20,6 +20,6 @@ export default function TrainMessageCoach({ coachId }: { coachId: string }) {
   const chat = useCoachChatClosed(coachId);
   const coaches = useMyCoaches(true).data;
   if (!chat.known || chat.closed) return null;
-  const open = () => (navigation.getParent() ?? navigation).navigate('Home', { screen: 'Messages', initial: false });
+  const open = () => navigation.navigate('Messages');
   return <TextLink label={messageCoachLabel(trainCoachName(coaches, coachId))} tone="accent" onPress={open} testID="train-message-coach" />;
 }

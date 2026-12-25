@@ -10,6 +10,7 @@ import {
   Alert,
   AppState,
   PixelRatio,
+  Platform,
 } from 'react-native';
 import HapticPressable from '../../components/HapticPressable';
 import { Ionicons } from '@expo/vector-icons';
@@ -109,9 +110,9 @@ function BarChart({ data }: { data: WeeklyVolume[] }) {
   return (
     <View style={chart.container}>
       {/* VOLUME-EXACT-M (owner #ALM-E132 item 11): each week's number is the exact whole lb with commas (12,345), never
-          "k", on one line; adjustsFontSizeToFit is only the safety net under numberSize. With all eight weeks in view
-          nothing slides, and alwaysBounceHorizontal keeps an iPhone from springing; with fewer, it opens on this week and
-          rests on whole weeks. */}
+          "k", on one line; adjustsFontSizeToFit is only the safety net under numberSize on Android, never on an iPhone
+          (FitText). With all eight weeks in view nothing slides, and alwaysBounceHorizontal keeps an iPhone from
+          springing; with fewer, it opens on this week and rests on whole weeks. */}
       <ScrollView
         ref={scroller}
         horizontal
@@ -132,7 +133,7 @@ function BarChart({ data }: { data: WeeklyVolume[] }) {
                   style={[chart.barLabel, { fontSize: numberSize }]}
                   maxFontSizeMultiplier={Math.max(1, fits / numberSize)}
                   numberOfLines={1}
-                  adjustsFontSizeToFit
+                  adjustsFontSizeToFit={Platform.OS === 'android'}
                   minimumFontScale={0.5}
                 >
                   {d.volume > 0 ? formatVolume(d.volume) : ''}
@@ -161,13 +162,15 @@ function BarChart({ data }: { data: WeeklyVolume[] }) {
 
 // ── Muscle Progress Bars ──────────────────────────────────────────────────
 
+const MUSCLES_DISPLAY = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core'];
+const isMuscle = (d: MuscleVolume, m: string) => d.muscle.toLowerCase().includes(m) || m.includes(d.muscle.toLowerCase());
+
 function MuscleBreakdown({ data }: { data: MuscleVolume[] }) {
-  if (!data.length) return null;
+  // CLIENT-DAY-M: when all six would be a dash there is no card.
   const maxVol = Math.max(...data.map((d) => d.volume), 1);
-  const MUSCLES_DISPLAY = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core'];
 
   const displayData = MUSCLES_DISPLAY.map((m) => {
-    const found = data.find((d) => d.muscle.toLowerCase().includes(m) || m.includes(d.muscle.toLowerCase()));
+    const found = data.find((d) => isMuscle(d, m));
     return { muscle: m.charAt(0).toUpperCase() + m.slice(1), volume: found?.volume || 0 };
   });
 
@@ -387,6 +390,7 @@ export default function WorkoutScreen() {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
   const currentUser = useCurrentUser();
+  const userId = currentUser?.id;
   // B22/B29: coach guidelines are package-only on the server, so a client
   // with no coach gets no button that only opens a coach gate.
   const coachless = useCoachlessClient();
@@ -434,7 +438,7 @@ export default function WorkoutScreen() {
   const CHART_WEEKS = 8;
 
   const loadVolumeData = useCallback(async () => {
-    if (!currentUser) return;
+    if (!userId) return;
     try {
       // Build weekly volume chart from sessions.
       // Limit: CHART_WEEKS * 7 sessions is a safe upper bound for 8 weeks of
@@ -485,10 +489,10 @@ export default function WorkoutScreen() {
       // Chart read-only: a failed volume aggregation just shows an empty chart.
       logger.error('WorkoutScreen', 'loadVolumeData failed', err);
     }
-  }, [currentUser]);
+  }, [userId]);
 
   const loadData = useCallback(async () => {
-    if (!currentUser) return;
+    if (!userId) return;
     try {
       const [rRes, sRes] = await Promise.all([
         workoutApi.getRoutines(),
@@ -506,7 +510,7 @@ export default function WorkoutScreen() {
       setIsLoading(false);
     }
     await loadVolumeData();
-  }, [currentUser, loadVolumeData]);
+  }, [userId, loadVolumeData]);
 
   useEffect(() => {
     setIsLoading(true);
@@ -644,9 +648,7 @@ export default function WorkoutScreen() {
   const showWorkoutComplete = justCompleted;
 
   // W-3: surface coach-assigned workouts. Falls back to silent when the
-  // assignment list is empty / the hook is still loading. Tapping routes
-  // through the tab navigator into MoreTab's ClientWorkoutViewer because
-  // both the list and detail screens live in MoreStack. The query itself is
+  // assignment list is empty / the hook is still loading. The query itself is
   // created at the top of the component (FU-WORKLOG-126).
   const assignmentsList: Array<{
     id: string;
@@ -658,16 +660,11 @@ export default function WorkoutScreen() {
   const historyRows =
     showAllHistory && historySessions.length > recentSessions.length ? historySessions : recentSessions;
   const completedAssignments = assignmentsList.length - pendingAssignments.length;
-  // Cross-tab navigate: WorkoutScreen lives in WorkoutTab; the assignment
-  // screens live in MoreTab. `initial: false` keeps the You menu (MoreIndex)
-  // under them when You has not been opened yet (the tab is lazy), so Back
-  // and a second tap on You return to the menu (B1 / B-542-SOL-130-1).
-  const openInMoreTab = (screen: 'WorkoutAssignmentDetail' | 'ClientWorkoutViewer', params?: { assignmentId: string }) => {
-    navigation.getParent()?.navigate('MoreTab', { screen, ...(params ? { params } : {}), initial: false });
-  };
+  // The workout's page and the plans open in Train's own stack, so Back leads here (BACK-TO-ORIGIN-M).
+  const openPlans = () => navigation.navigate('ClientWorkoutViewer');
   const openAssignedList = () => {
-    if (pendingAssignments.length === 1) openInMoreTab('WorkoutAssignmentDetail', { assignmentId: pendingAssignments[0].id });
-    else openInMoreTab('ClientWorkoutViewer');
+    if (pendingAssignments.length === 1) navigation.navigate('WorkoutAssignmentDetail', { assignmentId: pendingAssignments[0].id });
+    else openPlans();
   };
   const retryLoad = async () => {
     setRetrying(true);
@@ -701,18 +698,7 @@ export default function WorkoutScreen() {
         >
           <Ionicons name="library-outline" size={22} color={headIcon} />
         </HapticPressable>
-        {coachless ? null : (
-          <HapticPressable
-            intent="light"
-            onPress={() => navigation.navigate('CoachGuidelines')}
-            hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}
-            accessibilityRole="button"
-            accessibilityLabel="Coach guidelines"
-            testID="workout-coach-guidelines"
-          >
-            <Ionicons name="clipboard-outline" size={22} color={headIcon} />
-          </HapticPressable>
-        )}
+        {/* STORE-ROWS-M: no Coach guidelines icon until a coach can write guidelines; its route stays. */}
       </View>
     </View>
   );
@@ -833,7 +819,7 @@ export default function WorkoutScreen() {
               <QuietRow title={assignedTitle} meta="From your coach" label={assignedLabel} onPress={openAssignedList} styles={styles} iconColor={sc.textMuted} />
             ) : null}
             {showAllCoachRow ? (
-              <QuietRow title="Workout plans" meta={plansLine} label="Workout plans" onPress={() => openInMoreTab('ClientWorkoutViewer')} testID="workout-all-coach-workouts" styles={styles} iconColor={sc.textMuted} />
+              <QuietRow title="Workout plans" meta={plansLine} label="Workout plans" onPress={openPlans} testID="workout-all-coach-workouts" styles={styles} iconColor={sc.textMuted} />
             ) : null}
             {quickLeads ? null : (
               <QuietRow title="Quick workout" meta="Start an empty session" label="Quick workout" onPress={startQuickWorkout} testID="workout-quick-start" styles={styles} iconColor={sc.textMuted} />
@@ -1008,7 +994,7 @@ export default function WorkoutScreen() {
             </View>
           ) : <Text style={styles.chartEmptyText}>Complete workouts to see volume data</Text>}
         </FadeInView>}
-        {loadError || firstDay ? null : <FadeInView delay={120}>
+        {loadError || firstDay || (muscleVolume.length > 0 && !muscleVolume.some((d) => d.volume > 0 && MUSCLES_DISPLAY.some((m) => isMuscle(d, m)))) ? null : <FadeInView delay={120}>
           {muscleVolume.length > 0 ? (
             <View style={styles.muscleCard}>
               <QuietOverline>Muscle breakdown</QuietOverline>

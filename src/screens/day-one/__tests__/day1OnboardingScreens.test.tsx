@@ -48,6 +48,7 @@ jest.mock('../../../lib/pendingInviteCode', () => ({
 }));
 
 jest.mock('../../../lib/userCache', () => ({
+  readUserCacheSync: () => null,
   patchUserCache: jest.fn(),
 }));
 

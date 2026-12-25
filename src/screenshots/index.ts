@@ -8,6 +8,7 @@
  * import in a release build cannot accidentally seed demo data.
  */
 
+import './clock'; // first: the data reads the clock when it loads
 export { isScreenshotMode } from './mode';
 export { seedDemoUser } from './seed';
 export { installAxiosMockAdapter } from './mockAdapter';

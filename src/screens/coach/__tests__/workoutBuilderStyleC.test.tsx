@@ -11,12 +11,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { STATUS_BAR_BONE, StatusBarBand } from '../../../components/StatusBarBand';
+import { builderRows } from '../../../testSupport/builderRows';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
 import { lightTokens, radius } from '../../../theme/tokens';
 import { ScreenTopBar } from '../../../ui';
 import { queryClient as appClient } from '../../../services/queryClient';
 import { authEvents } from '../../../utils/authEvents';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
+
+const { closeRow, openRow, restBox } = builderRows({ act, fireEvent, within });
 
 const mockNames: Record<string, string> = {
   squat: 'Back Squat', bench: 'Bench Press', plank: 'Plank', row: 'Single Arm Dumbbell Row With One Knee And Hand On A Flat Bed', hinge: 'Romanian Deadlift',
@@ -30,13 +33,14 @@ const FIVE = [
   rowOf('squat', 0, { notes: 'Pause one second at the bottom.' }), rowOf('bench', 1), rowOf('plank', 2, { unit: 'seconds', reps_or_duration_seconds: 45 }),
   rowOf('row', 3), rowOf('hinge', 4),
 ];
-const mockEnv = { plan: 'here' as 'here' | 'never' | 'fail', exercises: FIVE as object[], name: 'Full body A', search: 'three' as 'three' | 'fail', undo: 'ok' as 'ok' | 'lost', head: 0 };
+const mockEnv = { plan: 'here' as 'here' | 'never' | 'fail', exercises: FIVE as object[], name: 'Full body A', undo: 'ok' as 'ok' | 'lost' | 'refused', head: 0 };
 const mockTok = () => (0xabc000 + mockEnv.head).toString(16).padStart(16, '0');
 const mockHttp = (status: number, data: object = {}) => Promise.reject(Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data, headers: {} } }));
 jest.mock('../../../services/api', () => ({ __esModule: true, default: {
   get: (url: string) => (url.endsWith('/revisions') ? Promise.resolve({ data: { revisions: [] } }) : mockEnv.plan === 'never' ? new Promise(() => undefined) : mockEnv.plan === 'fail' ? mockHttp(402)
     : Promise.resolve({ data: { id: 'p1', coach_id: 'c', name: mockEnv.name, type: 'strength', duration_estimate_minutes: 55, created_at: '', updated_at: '', archived_at: null, exercises: JSON.parse(JSON.stringify(mockEnv.exercises)) } })),
   patch: (url: string, body: { lock_token: string }) => {
+    if (mockEnv.undo === 'refused') return mockHttp(403);
     if (!url.endsWith('/autosave') || body.lock_token !== mockTok()) return mockHttp(409, { code: 'autosave_lock_stale', head_revision_index: mockEnv.head, lock_token: mockTok() });
     mockEnv.head += 1;
     return Promise.resolve({ data: { head_revision_index: mockEnv.head, lock_token: mockTok(), saved_at: '2026-12-22T00:00:00.000Z' } });
@@ -46,8 +50,6 @@ jest.mock('../../../services/api', () => ({ __esModule: true, default: {
 } }));
 jest.mock('../../../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: {
   getById: async (id: string) => ({ data: { id, name: mockNames[id] } }),
-  search: async () => { if (mockEnv.search === 'fail') throw { response: { status: 403, data: {} } };
-    return { data: { items: ['Back Squat', 'Goblet Squat', 'Split Squat'].map((name) => ({ id: name, name, bodyPart: 'upper legs' })), nextCursor: null, total: 3 } }; },
 } }));
 jest.mock('../../../api/aiBuilderApi', () => ({ ...jest.requireActual('../../../api/aiBuilderApi'), aiBuilderApi: { getStatus: async () => ({ state: 'on', credits: { remaining_pct: 80, resets_at: null } }) } }));
 jest.mock('../../../config/featureFlags', () => ({ featureFlags: { mwbAutosave: true }, isFeatureEnabled: () => false }));
@@ -98,7 +100,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
-  Object.assign(mockEnv, { plan: 'here', exercises: FIVE, name: 'Full body A', search: 'three', undo: 'ok', head: 0 });
+  Object.assign(mockEnv, { plan: 'here', exercises: FIVE, name: 'Full body A', undo: 'ok', head: 0 });
 });
 afterEach(() => { authEvents.emit('logout'); client.clear(); Dimensions.set({ window: window0, screen: window0 }); jest.useRealTimers(); jest.restoreAllMocks(); });
 
@@ -173,43 +175,69 @@ function spoken(node: Node | string): string[] {
   if (p.accessibilityLabel) return [p.accessibilityLabel];
   return p.accessible || p.accessibilityRole === 'button' || node.type === 'Text' ? (inside.length ? [inside.join(' ')] : []) : inside;
 }
-it('what is read, and in which order: the words of today; the name comes before the save state and Undo', async () => {
+it('what is read, and in which order: the words of today, each exercise as one sentence; the name comes before the save state and Undo', async () => {
   mockEnv.exercises = FIVE.slice(0, 2);
   const v = await open('p1');
   const page = up(v.getByTestId('builder-top-bar')).find((n) => flat(n).paddingTop === IPHONE.top + 12) as Node;
-  const exercise = (n: number, name: string) => [
-    `${n} ${name}`, 'Move exercise up', 'Move exercise down', 'Edit exercise', 'Remove exercise', 'Count by', 'Reps', 'Seconds',
-    ...['Sets', 'Reps', 'Rest (s)'].flatMap((l) => { const w = l === 'Rest (s)' ? 'rest' : l.toLowerCase(); return [l, `Decrease ${w}`, l, `Increase ${w}`]; }),
-    'Note for your client', `Note for ${name}`,
-  ];
   expect(spoken(page)).toEqual([
     'Back', 'Edit workout plan', 'Plan name', 'Plan name', 'Ask AI to change this workout', 'Undo last change', 'Redo change', 'Show the history of this workout',
-    '2 exercises, 6 sets.', 'Type', 'Strength', 'Cardio', 'Mobility', 'Estimated duration (minutes, optional)', 'Estimated duration in minutes', 'Exercises',
-    ...exercise(1, 'Back Squat'), ...exercise(2, 'Bench Press'),
-    'Add exercise (search)', 'Search exercise catalog', 'Save changes', 'Ask AI to change this workout',
+    '2 exercises, 6 sets.', 'Type', 'Strength', 'Cardio', 'Mobility', 'Estimated duration (minutes, optional)', 'Estimated duration in minutes', '2 exercises \u00b7 about 55 min',
+    'A, Back Squat, 3 by 10, rest 1 minute. Pause one second at the bottom.', 'B, Bench Press, 3 by 10, rest 1 minute',
+    'Add exercise', 'Save changes', 'Ask AI to change this workout',
+  ]);
+  // The page of one exercise, from its top to its end.
+  await openRow(v, 0);
+  expect(spoken(v.getByTestId('builder-exercise-page') as unknown as Node)).toEqual([
+    'Back', 'Full body A', 'Saved as you change it.', 'Swap exercise', 'A', 'Back Squat', 'Legs \u00b7 Barbell', 'Count by', 'Reps', 'Seconds',
+    ...['Sets', 'Reps'].flatMap((l) => [l, `Decrease ${l.toLowerCase()}`, l, `Increase ${l.toLowerCase()}`]),
+    'Load in lb', 'Decrease load', 'Load in pounds', 'Increase load', 'Rest', 'Decrease rest', 'Rest, 1 minute', 'Increase rest',
+    'Note for the client', 'Note for Back Squat', 'Your client sees, A, Back Squat, 3 sets of 10', 'Remove from this workout', 'Reorder', 'Move up', 'Move down', 'Done',
   ]);
 });
 
-it('an exercise is a white card: its number in a square, its whole name in the serif, four quiet signs, no dark band; the note is in italic, its example is not', async () => {
+const BLOCK = { superset_group_id: 'g' };
+const DRAWN = [
+  rowOf('squat', 0, { sets: 4, reps_or_duration_seconds: 5, weight_lbs: 185, rest_seconds: 150, notes: 'Pause one second at the bottom.' }),
+  rowOf('seed:push-001', 1, { reps_or_duration_seconds: 6, weight_lbs: 155, rest_seconds: 120, notes: 'Elbows tucked, bar to the lower chest.' }),
+  rowOf('hinge', 2, { reps_or_duration_seconds: 8, weight_lbs: 135 }), rowOf('row', 3, BLOCK), rowOf('plank', 4, BLOCK),
+];
+it('an exercise is a closed row between hairlines: its letter in a square, its whole name, the bold numbers, the note in italic of three lines at most; no card and no dark number', async () => {
+  mockEnv.exercises = DRAWN;
   const v = await open('p1');
   FIVE.forEach((_, i) => {
     const head = v.getByTestId(`row-${i}-header`);
     expect(flat(head).backgroundColor).toBeUndefined();
-    expect(flat(head.parent)).toMatchObject({ backgroundColor: lightTokens.bgSurface, borderRadius: radius.card });
-    const number = within(head).getByText(String(i + 1));
-    expect(flat(number.parent)).toMatchObject({ borderColor: lightTokens.data.moss, borderWidth: 1.5, minWidth: 28, minHeight: 28 });
-    for (const [label, sign] of [['Move exercise up', 'chevron-up-outline'], ['Remove exercise', 'trash-outline']]) {
-      expect(flat(within(head).getByLabelText(label)).borderWidth).toBeUndefined();
-      expect(flat(within(head).getByTestId(`sign-${sign}`)).color).toBe(lightTokens.textPrimary);
-    }
+    expect([head.props.accessibilityRole, flat(head).minHeight >= 44]).toEqual(['button', true]);
+    expect(within(head).queryAllByTestId(/^sign-/).map((n) => n.props.testID)).toEqual(['sign-chevron-forward']);
   });
+  const list = within(v.getByTestId('builder-rows'));
+  expect(['A', 'B', 'C', 'D'].map((l) => flat(list.getByText(l).parent))).toEqual(Array(4).fill(expect.objectContaining({ borderColor: lightTokens.data.moss, borderWidth: 1.5, minWidth: 28, minHeight: 28 })));
+  expect(list.queryByText('E')).toBeNull();
   const long = within(v.getByTestId('row-3-header')).getByText(LONG);
   expect(long.props.numberOfLines).toBeUndefined();
-  expect(flat(long)).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', fontSize: 24, color: lightTokens.textPrimary });
-  const [written, empty] = [v.getByTestId('row-0-note'), v.getByTestId('row-1-note')].map(flat);
-  expect([written.fontFamily, written.fontSize]).toEqual([expect.stringMatching(/^CormorantGaramond_400Regular/), 19]);
-  expect(written.lineHeight).toBe(empty.lineHeight); // the box is as high as before
-  expect(empty.fontFamily).toBe('Inter_400Regular');
+  const [name, numbers, note] = ['name', 'numbers', 'words'].map((part) => v.getByTestId(`row-0-${part}`));
+  expect(flat(name)).toMatchObject({ fontFamily: 'Inter_500Medium', fontSize: 17, color: lightTokens.textPrimary });
+  expect(flat(numbers)).toMatchObject({ fontSize: 14, color: lightTokens.textMuted });
+  expect(flat(within(numbers).getByText('4 \u00d7 5'))).toMatchObject({ fontFamily: 'Inter_600SemiBold', color: lightTokens.textPrimary });
+  expect([flat(note).fontFamily, flat(note).fontSize, note.props.numberOfLines]).toEqual([expect.stringMatching(/^CormorantGaramond_400Regular/), 19, 3]);
+  expect(v.queryByTestId('row-2-words')).toBeNull();
+});
+
+it('the page of one exercise as drawn: the leaf letter, muscle and gear, the pale green card, the coach\'s italic, the white panel with the forest edge; its clock is light', async () => {
+  mockEnv.exercises = DRAWN;
+  const v = await open('p1');
+  await openRow(v, 1);
+  const page = within(v.getByTestId('builder-exercise'));
+  expect(flat(page.getAllByText('B')[0].parent)).toMatchObject({ backgroundColor: lightTokens.data.leaf });
+  expect(flat(page.getByText('Chest \u00b7 Barbell'))).toMatchObject({ fontSize: 14, color: lightTokens.textOnMastheadMuted });
+  expect(flat(page.getByTestId('row-1-steppers'))).toMatchObject({ backgroundColor: lightTokens.surface.sage, borderColor: lightTokens.surface.sageLine });
+  const note = flat(page.getByTestId('row-1-note'));
+  expect([note.fontFamily, note.fontSize]).toEqual([expect.stringMatching(/^CormorantGaramond_400Regular/), 19]);
+  expect(flat(page.getByTestId('builder-exercise-sees'))).toMatchObject({ backgroundColor: lightTokens.bgSurface });
+  expect(flat(page.getByLabelText('Sets'))).toMatchObject({ fontSize: 22 });
+  await openRow(v, 2);
+  const [written, empty] = [note, flat(v.getByTestId('row-2-note'))];
+  expect([written.lineHeight, empty.fontFamily]).toEqual([empty.lineHeight, 'Inter_400Regular']); // the box is as high as before
 });
 
 it.each([['never', 'Loading workout plan'], ['fail', 'This workout plan could not be loaded. Check your connection and try again.']] as const)(
@@ -220,7 +248,7 @@ it.each([['never', 'Loading workout plan'], ['fail', 'This workout plan could no
     expect(within(card).getByText(words)).toBeTruthy();
     expect(card.props.accessibilityLiveRegion).toBe('polite');
     expect(flat(card)).toMatchObject({ backgroundColor: lightTokens.bgSurface, borderRadius: radius.card });
-    expect(v.queryByText(/No exercises yet\. Search/)).toBeNull();
+    expect(v.queryByText(/No exercises yet\. Add/)).toBeNull();
     if (plan !== 'fail') return;
     mockEnv.plan = 'here';
     await press(within(card).getByLabelText('Try loading the workout plan again'));
@@ -228,28 +256,14 @@ it.each([['never', 'Loading workout plan'], ['fail', 'This workout plan could no
     expect(v.getByText('Back Squat')).toBeTruthy();
   });
 
-it('what the search finds: white rows with the name, the muscle and a round plus that is not read; a tap adds the exercise and empties the search', async () => {
-  mockEnv.exercises = [];
-  const v = await open('p1');
-  expect(v.getByText('No exercises yet. Search below to add some.')).toBeTruthy();
-  await type(v, 'Search exercise catalog', 'squat');
-  await wait(600);
-  const hit = up(v.getByText('Goblet Squat')).find((n) => n.props.accessibilityRole === 'button') as Node;
-  expect(spoken(hit)).toEqual(['Goblet Squat upper legs']);
-  expect(flat(hit).minHeight).toBe(56);
-  await press(hit);
-  expect(within(v.getByTestId('row-0-header')).getByText('Goblet Squat')).toBeTruthy();
-  expect(v.getByLabelText('Search exercise catalog').props.value).toBe('');
-  expect(v.queryByText('Split Squat')).toBeNull();
-});
-
 // ─── On the phone ────────────────────────────────────────────────────────────
 
-/** What phoneScreen.ts does not know, as what it is on a phone: a left edge is room at the left, the italic is no wider than the upright, an auto margin moves a part sideways only. */
+/** What phoneScreen.ts does not know, as what it is on a phone: a left edge is room at the left, the italic is no wider than the upright, and the start is the left. */
 function known(part: Part): Part {
   const { marginStart, borderLeftWidth = 0, ...style } = flat(part);
   if (/_Italic$/.test(style.fontFamily ?? '')) style.fontFamily = style.fontFamily.replace('_Italic', '');
   if (marginStart !== undefined && marginStart !== 'auto') throw new Error('a margin with a width moves the parts beside it');
+  if (marginStart) style.marginLeft = 'auto';
   if (borderLeftWidth) style.paddingLeft = borderLeftWidth + (style.paddingLeft ?? style.paddingHorizontal ?? style.padding ?? 0);
   return { ...part, props: { ...part.props, style }, children: part.children?.map((c) => (typeof c === 'string' ? c : known(c))) ?? null };
 }
@@ -258,9 +272,10 @@ const said = (part: Part | string): string => (typeof part === 'string' ? part.r
 const end = (p: Placed) => p.y + p.height;
 const wide = (p: Placed) => p.x + p.width;
 /** The page alone, as the phone's engine places it before any scroll, and at any size of text. */
-async function laid(v: View, phone: Phone, fontScale: number, tabs = 0) {
+async function laid(v: View, phone: Phone, fontScale: number, tabs = 0, exercise = false) {
   let page = [v.toJSON()].flat()[0] as unknown as Part;
-  for (;;) { // down to the page itself: the stack around it stands on parts of the phone
+  if (exercise) while (page.props.testID !== 'builder-exercise-page') page = page.children!.find((c): c is Part => typeof c !== 'string' && holds(c, 'builder-exercise-page'))!;
+  else for (;;) { // down to the page itself: the stack around it stands on parts of the phone
     const next = page.children?.find((c): c is Part => typeof c !== 'string' && holds(c, 'builder-top-bar'));
     if (!next || flat(page).paddingTop === phone.top + 12) break;
     page = next;
@@ -275,12 +290,14 @@ const ANDROID: Phone = { width: 360, height: 640, top: 24, bottom: 0 };
 const size = async (phone: Phone, fontScale: number) => { const w = { width: phone.width, height: phone.height, scale: 3, fontScale }; await act(async () => { Dimensions.set({ window: w, screen: w }); }); };
 
 describe('on the phone', () => {
-  it('first sight at 390 by 844 with the six tabs: the name, the save state, Undo, the type and the first exercise with its four signs', async () => {
+  it('first sight at 390 by 844 with the six tabs: the name, the save state, Undo, the type and the first exercise whole', async () => {
+    await size(IPHONE, 1);
+    mockEnv.exercises = DRAWN;
     const v = await open('p1');
-    const { at, text, buttons } = await laid(v, IPHONE, 1, 94);
-    const bar = at('ai-prompt-bar');
-    expect(end(text('Back Squat'))).toBeLessThan(bar.y);
-    expect(end(buttons.find((b) => b.part.props.accessibilityLabel === 'Remove exercise')!)).toBeLessThanOrEqual(bar.y);
+    const { at } = await laid(v, IPHONE, 1, 94);
+    expect(end(at('row-0-header'))).toBeLessThanOrEqual(at('ai-prompt-bar').y);
+    // Five exercises were four screens long; as rows they are not two.
+    expect(at('builder-rows').height).toBeLessThan(at('builder-page').height);
   });
 
   it.each([[320, 1], [320, 1.3], [320, 2], [360, 1], [360, 1.3], [360, 2], [390, 1], [390, 1.3], [390, 2]])(
@@ -289,25 +306,23 @@ describe('on the phone', () => {
       await size(phone, fontScale);
       mockEnv.name = 'Upper body strength, week three, heavy top sets and back off';
       const v = await open('p1', phone);
-      await type(v, 'Search exercise catalog', 'squat');
-      await wait(600);
       const { all, at, buttons, inside, text } = await laid(v, phone, fontScale);
       const seen = all.filter((p) => p.width > 0 && p.height > 0 && flat(p.part).position !== 'absolute');
-      const cardEdge = width - 24 - 16;
       expect(seen.filter((p) => p.x < -0.5 || wide(p) > width + 0.5).map((p) => said(p.part) || p.part.props.testID)).toEqual([]);
       expect(seen.filter((p) => p.x > 16.5 && wide(p) > width - 24 + 0.5).map((p) => said(p.part) || p.part.props.testID)).toEqual([]); // the margin stays free
       expect(buttons.filter((b) => b.width < 43.5 || b.height < 43.5).map((b) => b.part.props.accessibilityLabel ?? said(b.part))).toEqual([]);
       const over = (a: Placed, b: Placed) => Math.min(wide(a), wide(b)) - Math.max(a.x, b.x) > 0.5 && Math.min(end(a), end(b)) - Math.max(a.y, b.y) > 0.5;
       const scrolled = buttons.filter((b) => b !== at('ai-prompt-bar') && b !== at('builder-top-bar-back'));
       expect(scrolled.flatMap((a, i) => scrolled.slice(i + 1).filter((b) => over(a, b)).map((b) => `${said(a.part)}, ${said(b.part)}`))).toEqual([]);
-      // The names of the exercises stand whole in their cards, over the four signs.
+      // The names stand whole beside the letter and before the chevron, over their numbers; nothing of a row is cut but a long note.
       FIVE.forEach((_, i) => {
-        const [name] = inside(at(`row-${i}-header`)).filter((p) => p.part.type === 'Text' && flat(p.part).fontSize === 24);
-        expect(wide(name)).toBeLessThanOrEqual(cardEdge + 0.5);
-        const least = Math.max(...said(name.part).split(' ').map((w) => w.length)) * 24 * fontScale * 0.42;
+        const inRow = inside(at(`row-${i}-header`));
+        const [name, numbers] = ['name', 'numbers'].map((part) => at(`row-${i}-${part}`));
+        const chevron = inRow.find((p) => p.part.props.testID === 'sign-chevron-forward')!;
+        expect(wide(name)).toBeLessThanOrEqual(chevron.x + 0.5);
+        const least = Math.max(...said(name.part).split(' ').map((w) => w.length)) * 17 * fontScale * 0.42;
         expect(name.width).toBeGreaterThan(least);
-        expect(end(name)).toBeLessThanOrEqual(inside(at(`row-${i}-header`)).find((p) => p.part.props.accessibilityLabel === 'Move exercise up')!.y + 0.5);
-        expect(Math.max(...['count-by', 'steppers', 'note'].map((part) => wide(at(`row-${i}-${part}`))))).toBeLessThanOrEqual(cardEdge + 0.5);
+        expect(end(name)).toBeLessThanOrEqual(numbers.y + 1); // the tool rounds each place to a third of a point
       });
       // The label of the time keeps room for its longest word, or its box goes under it.
       expect(text('Estimated duration (minutes, optional)').width).toBeGreaterThanOrEqual(80 * fontScale);
@@ -370,4 +385,126 @@ describe('on the phone', () => {
         expect(to).toHaveBeenLastCalledWith({ y: 1_400 + box.height - area.height, animated: false });
       }
     });
+
+  // A superset has two lines more: its rounds in the panel, and the place of the exercise.
+  const SCENES = [['a load and a note', 1, 0], ['one of a superset', 4, 44]] as const;
+  it.each(SCENES)('one exercise (%s) at 390 by 844: the page is in one view, a superset but for its two lines, Done under it, every button takes a thumb', async (_, i, more) => {
+    await size(IPHONE, 1);
+    mockEnv.exercises = DRAWN;
+    const v = await open('p1');
+    await openRow(v, i);
+    const { all, at, buttons } = await laid(v, IPHONE, 1, 0, true);
+    const area = at('builder-exercise-page-scroll');
+    expect(all[all.indexOf(area) + 1].height).toBeLessThanOrEqual(area.height + more);
+    expect(end(at('builder-exercise-done'))).toBeLessThanOrEqual(IPHONE.height - IPHONE.bottom);
+    expect(Math.round(at(`row-${i}-steppers`).height / 4)).toBeGreaterThanOrEqual(60); // the lines of the drawing
+    expect(buttons.filter((b) => b.width < 43.5 || b.height < 43.5).map((b) => b.part.props.accessibilityLabel)).toEqual([]);
+  });
+  it.each([[320, 568, 1], [320, 568, 1.3], [320, 568, 2], [360, 640, 1.3], [375, 667, 1], [375, 667, 1.3], [390, 844, 1.3], [390, 844, 2]])(
+    'one exercise at %d by %d, text times %d: Done stands in sight, every line, its number and both signs are whole, and the last button is reached', async (width, height, fontScale) => {
+      const phone = { width, height, top: 20, bottom: 0 };
+      await size(phone, fontScale);
+      mockEnv.exercises = [...DRAWN.slice(0, 3), rowOf('row', 3, { ...BLOCK, unit: 'seconds', reps_or_duration_seconds: 3600, weight_lbs: 157.5 }), DRAWN[4]];
+      const v = await open('p1', phone);
+      await openRow(v, 3);
+      const { all, at, buttons, inside, text } = await laid(v, phone, fontScale, 0, true);
+      const [area, card] = [at('builder-exercise-page-scroll'), at('row-3-steppers')];
+      expect(end(at('builder-exercise-done'))).toBeLessThanOrEqual(height);
+      expect(Math.round(end(area))).toBeLessThanOrEqual(Math.round(at('builder-exercise-page-footer').y));
+      expect(area.height).toBeGreaterThan(height * 0.4);
+      expect(buttons.filter((b) => b.width < 43.5 || b.height < 43.5 || b.x < 0 || wide(b) > width).map((b) => b.part.props.accessibilityLabel ?? said(b.part))).toEqual([]);
+      expect(['Rounds', 'Seconds', 'Load in lb', 'Rest'].map((w) => Math.round(inside(card).find((p) => p.part.type === 'Text' && said(p.part) === w)!.height / (26 * fontScale)))).toEqual([1, 1, 1, 1]);
+      expect(inside(card).filter((p) => p.x < card.x || wide(p) > wide(card)).map((p) => p.part.props.accessibilityLabel)).toEqual([]);
+      const last = buttons.filter((b) => b !== at('builder-exercise-done')).reduce((a, b) => (end(b) > end(a) ? b : a));
+      const content = all[all.indexOf(area) + 1];
+      expect(end(last) - content.y).toBeLessThanOrEqual(content.height);
+      expect(wide(text('Remove from this workout'))).toBeLessThanOrEqual(width - 24 + 0.5);
+    });
+  describe.each([320, 360, 390, 430].flatMap((width) => [0.82, 1, 1.3, 2].map((fontScale) => [width, fontScale] as const)))('one exercise %d wide, text times %d', (width, fontScale) => {
+    const phone = { ...IPHONE, width };
+    const drawn = async (rest_seconds: number) => {
+      await size(phone, fontScale);
+      mockEnv.exercises = [rowOf('row', 0, { unit: 'seconds', reps_or_duration_seconds: 3600, weight_lbs: 1987.5, rest_seconds })];
+      const v = await open('p1', phone);
+      await openRow(v, 0);
+      return { v, now: () => laid(v, phone, fontScale, 0, true) };
+    };
+    const restOf = (all: Placed[]) => all.find((p) => /^Rest(,| in )/.test(p.part.props.accessibilityLabel as string))!;
+    const place = (p: Placed) => [p.x, p.y, p.width, p.height].map((n) => Math.round(n * 10) / 10);
+
+    it('a tap on the rest moves nothing: the box is as wide as the words and stands where they stood', async () => {
+      const { v, now } = await drawn(120);
+      const before = await now();
+      await restBox(v);
+      const after = await now();
+      const others = ({ all }: typeof before) => all.filter((p) => p !== restOf(all) && !(p.part.props.accessibilityRole === 'button' && said(p.part) === '2:00') && !/^R(CT|N)/.test(p.part.type))
+        .map((p) => [p.part.props.accessibilityLabel ?? p.part.props.testID ?? said(p.part).replace(/^Rest \(s\)$/, 'Rest'), ...place(p)].join(' ')); // the label says the seconds while they are typed
+      const same = new Set(others(after));
+      expect(others(before).filter((p) => !same.has(p) && !/2:00/.test(p))).toEqual([]);
+      const [words, box] = [restOf(before.all), restOf(after.all)];
+      expect([words.part.type, /TextInput/.test(box.part.type)]).toEqual(['Text', true]);
+      expect([place(box)[0], place(box)[2]]).toEqual([place(words)[0], place(words)[2]]);
+      expect(Math.abs(box.y + box.height / 2 - words.y - words.height / 2)).toBeLessThan(0.5);
+      expect([box.height >= 44, box.height]).toEqual([true, before.buttons.find((b) => said(b.part) === '2:00')!.height]);
+    });
+    it('the number has the 94 points of the drawing from 360 wide with normal text or smaller, else 76; no line turns for it, and every number is whole', async () => {
+      const { all, at, inside, buttons, text } = await (await drawn(3599)).now();
+      const card = at('row-0-steppers');
+      const signs = (way: string) => inside(card).filter((p) => new RegExp(`^${way} `).test(p.part.props.accessibilityLabel as string));
+      const [minus, plus] = [signs('Decrease'), signs('Increase')];
+      expect(minus.map((m, i) => Math.round(plus[i].x - wide(m)))).toEqual(Array(4).fill(width >= 360 * Math.max(1, fontScale) ? 94 : 76));
+      const apart = (signed: Placed[]) => Math.max(...signed.map((s) => s.x)) - Math.min(...signed.map((s) => s.x));
+      expect([apart(minus) < 1, apart(plus) < 1]).toEqual([true, true]); // under each other; the tool rounds to a third of a point
+      expect(minus.concat(plus).filter((b) => b.x < card.x || wide(b) > wide(card))).toEqual([]);
+      const labels = ['Sets', 'Seconds', 'Load in lb', 'Rest'].map((w) => inside(card).find((p) => p.part.type === 'Text' && said(p.part) === w)!);
+      expect(labels.map((l) => Math.round(l.height / (26 * fontScale)))).toEqual([1, 1, 1, 1]);
+      // Beside its buttons from 360 wide on with normal text, as drawn, and at 320 with smaller text.
+      if (width / fontScale >= 360) expect(labels.filter((l, i) => wide(l) > minus[i].x || Math.abs(l.y + l.height / 2 - minus[i].y - 22) > 1)).toEqual([]);
+      const words = restOf(all);
+      expect([said(words.part), Math.round(words.height / (28 * Math.min(fontScale, 1.5 * (17 / 22))))]).toEqual(['59:59', 1]);
+      expect(buttons.filter((b) => b.width < 43.5 || b.height < 43.5).map((b) => said(b.part))).toEqual([]);
+      expect(text('59:59')).toBe(words);
+    });
+  });
+  it.each([[320, 568, 253, 1], [320, 568, 253, 2], [375, 667, 260, 1], [390, 844, 336, 1], [390, 844, 336, 2], [430, 932, 346, 1.3]])(
+    'iPhone %d by %d, a keyboard of %d, text times %d: while the rest is typed its label and its number stand over the keyboard, and Done too', async (width, height, keyboard, fontScale) => {
+      const phone = { width, height, top: height > 700 ? 47 : 20, bottom: height > 700 ? 34 : 0 };
+      await size(phone, fontScale);
+      mockEnv.exercises = DRAWN;
+      const v = await open('p1', phone);
+      const typed = await restBox(v, 1);
+      const lift = up(typed).find((n) => typeof n.props.onLayout === 'function' && !/ScrollView/.test(n.type) && n.children.length === 3) as Node; // the bar, the page and the foot
+      await fireEvent(lift as never, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height } }, persist: () => undefined });
+      const up_ = { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: height - keyboard, width, height: keyboard } };
+      await act(async () => { DeviceEventEmitter.emit('keyboardWillShow', up_); });
+      const { all, at, inside } = await laid(v, phone, fontScale, 0, true);
+      const [area, card] = [at('builder-exercise-page-scroll'), at('row-1-steppers')];
+      const top = all[all.indexOf(area) + 1].y;
+      const box = all.find((p) => p.part.props.accessibilityLabel === 'Rest in seconds')!;
+      const label = inside(card).find((p) => p.part.type === 'Text' && /^Rest( \(s\))?$/.test(said(p.part)))!;
+      const scroll = v.getByTestId('builder-exercise-page-scroll');
+      jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+      jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({ measureLayout: (_to: unknown, done: (x: number, y: number, w: number, h: number) => void) => done(box.x, box.y - top, box.width, box.height) } as never);
+      const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear().mockImplementation(() => undefined);
+      await fireEvent(scroll, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height: area.height } } });
+      await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', up_); });
+      // The page behind listens too; on a phone the box is not on it.
+      const mine = to.mock.contexts.findIndex((c) => (c as unknown as ScrollView).props.testID === 'builder-exercise-page-scroll');
+      const by = (to.mock.calls[mine]?.[0] as { y: number } | undefined)?.y ?? 0;
+      expect(end(at('builder-exercise-done'))).toBeLessThanOrEqual(height - keyboard);
+      const [middle, letters] = [label.y + label.height / 2, (16 * 1.21 * fontScale) / 2]; // Inter is 1.21 of its size high; the rest of the line is empty
+      expect([Math.min(middle - letters, box.y) - by >= area.y - 0.5, Math.max(middle + letters, end(box)) - by <= end(area) + 0.5]).toEqual([true, true]);
+    });
+  it('the line under the title is one button with the title when it can be tapped, and nothing under it moves', async () => {
+    const v = await open('p1');
+    await openRow(v, 0);
+    const top = async () => (await laid(v, IPHONE, 1, 0, true)).at('row-0-steppers').y;
+    const before = await top();
+    mockEnv.undo = 'refused';
+    await press(v.getByLabelText('Increase sets'));
+    await wait(3_000);
+    expect(v.getByTestId('builder-exercise-call').props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: expect.stringMatching(/^Full body A, Not saved/), accessibilityHint: 'Tap to try saving again' });
+    expect(await top()).toBe(before);
+    await closeRow(v);
+  });
 });

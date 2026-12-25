@@ -11,6 +11,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindo
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { forestPop, layout, radius, typography } from '../../../theme/tokens';
+import { FitText } from '../../../ui/text/FitText';
 import { useScreenInsets } from '../../../ui';
 import { useStatusBarBandWhile } from '../../../components/StatusBarBand';
 import { QuietError, QuietLoading, loadFailureMessage } from '../../../ui/states/QuietStates';
@@ -139,7 +140,7 @@ export default function CoachHomeV11(p: Props) {
       <View style={s.heroBlock} testID="home-hero-today">
         <View style={s.heroLine}>
           <Text style={s.heroValue}>{formatCount(o.active_today)}</Text><Text style={s.heroUnit}>of {rosterN}</Text>
-          <Text style={s.heroRight}>ACTIVE TODAY</Text>
+          <Text style={s.heroRight}>CHECKED IN TODAY</Text>
         </View>
         <View style={s.bar}><View style={[s.barFill, { width: `${share * 100}%` }]} /></View>
       </View>
@@ -148,7 +149,7 @@ export default function CoachHomeV11(p: Props) {
 
   const tiles = o && roster > 0 ? (
     <View style={s.tiles} testID="home-tiles">
-      {home ? <MiniTile value={formatCount(o.active_today)} label={`of ${rosterN} active today`} testID="home-tile-active" /> : null}
+      {home ? <MiniTile value={formatCount(o.active_today)} label={`of ${rosterN} checked in today`} testID="home-tile-active" /> : null}
       {retention ? <MiniTile value={retention} label="stayed · this month" testID="home-tile-stayed" /> : null}
     </View>
   ) : null;
@@ -160,7 +161,7 @@ export default function CoachHomeV11(p: Props) {
     const box = (value: string | null) => (
       <View style={gold ? s.needsRing : null} testID={gold ? 'home-needs-ring' : undefined}>
         <View style={s.needsBox}>
-          {value === null ? <Ionicons name="people-outline" size={30} color={forestPop.leaf} /> : <Text style={s.needsNum} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>}
+          {value === null ? <Ionicons name="people-outline" size={30} color={forestPop.leaf} /> : <FitText style={s.needsNum} room={52}>{value}</FitText>}
         </View>
       </View>
     );
@@ -310,7 +311,7 @@ export default function CoachHomeV11(p: Props) {
             <View style={s.bizMark} testID="home-month-mark"><Text style={s.bizSign} allowFontScaling={false}>$</Text></View>
             <View style={s.grow}>
               <Text style={cs.muted}>Earnings · this month</Text>
-              <Text style={s.bizAmount} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15}>{heroAmount(monthOk.totals.netCents, monthOk.currency)}</Text>
+              <FitText style={s.bizAmount} room={(w) => w - 2 * layout.gutter - 117} maxFontSizeMultiplier={1.15}>{heroAmount(monthOk.totals.netCents, monthOk.currency)}</FitText>
               <Text style={cs.muted}>{pace ? `${monthOverline(data.now)} · ${pace}` : hasMonthMoney(monthOk) ? monthOverline(data.now) : 'Nothing earned yet this month.'}</Text>
               {data.payout ? <Text style={cs.muted}>{`Next payout ${heroAmount(data.payout.amountCents, data.payout.currency)} · ${cap(payoutWords(data.payout, data.now))}`}</Text> : null}
             </View>

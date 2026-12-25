@@ -62,8 +62,8 @@ export default function HealthFitnessEmptyState({
         <>
           <Text style={[styles.title, { color: sc.textPrimary }]}>No health data from this client yet</Text>
           <Text style={[styles.body, { color: sc.textMuted }]}>
-            When your client connects Apple Health or Health Connect in the app, their activity,
-            heart rate and workouts show here.
+            When your client connects a health app, their activity, heart rate and workouts show
+            here.
           </Text>
         </>
       ) : (
