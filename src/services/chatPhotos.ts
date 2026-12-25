@@ -80,7 +80,9 @@ export async function pickFromLibrary(most: number): Promise<string[]> {
     preferredAssetRepresentationMode: picker.UIImagePickerPreferredAssetRepresentationMode.Current,
     allowsMultipleSelection: most > 1, selectionLimit: most, orderedSelection: true,
   });
-  return chosen.canceled ? [] : chosen.assets.map((asset) => asset.uri);
+  const files = chosen.canceled ? [] : chosen.assets.map((asset) => asset.uri);
+  await Promise.all(files.splice(most).map(erase)); // never more than was asked for: nothing after this counts them
+  return files;
 }
 
 /**
