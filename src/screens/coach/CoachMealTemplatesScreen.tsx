@@ -129,6 +129,7 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
   const [recipeId, setRecipeId] = useState<string | null>(meal?.recipe_id ?? null);
   const [editing, setEditing] = useState(false);
   const [opened] = useState(meal?.items); // `meal` follows the list, which another device may change
+  const [stood] = useState(meal);
   const [foods, setFoods] = useState<MealTemplateItem[]>(opened ?? []);
   const [amount, setAmount] = useState<FoodAmount | null>(null);
   const name = typedName ?? joinShortNames(foods.map((food) => food.name)); // a new meal is called by its foods until a name is typed
@@ -186,8 +187,8 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
   // an archive that went through closes the page without a question.
   const [closed, setClosed] = useState(0);
   const asking = useRef(false);
-  usePreventRemove(!!items && !pending && !closed, ({ data }) => {
-    if (asking.current) return;
+  usePreventRemove(!!items && !closed, ({ data }) => {
+    if (pending || asking.current) return;
     asking.current = true;
     const stay = () => { asking.current = false; };
     Alert.alert('Leave without saving?', undefined, [
@@ -230,7 +231,7 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
         onArchive={archive} onSave={() => {
           void HapticService.mediumImpact();
           // Foods that count and did not change stay on the server with their numbers, as another device may have saved them.
-          void run(() => (meal ? updateMut.mutateAsync({ id: meal.id, input: sum && !items ? words : input }) : createMut.mutateAsync(input)));
+          void run(() => (meal ? updateMut.mutateAsync({ id: meal.id, input: sum && !items && (Object.keys(LIMITS) as (keyof typeof LIMITS)[]).every((k) => stood?.[k] === sum[k]) ? words : { ...input } }) : createMut.mutateAsync(input)));
         }} />}
     >
       <ScrollView ref={scroll} testID="meal-scroll" style={st.fill} contentContainerStyle={[st.content, styles.page]}
