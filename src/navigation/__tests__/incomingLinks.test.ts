@@ -58,6 +58,12 @@ it.each([
   expect(resolveAppLink(path, 'student')).toMatchObject({ root, screen, initial: false });
 });
 
+it('24: the link to today\'s check-in opens the form, not the list of habits; for a coach it opens nothing', () => {
+  const path = incomingLinkPath('tgp://checkin/today') as string;
+  expect(resolveAppLink(path, 'student')).toEqual({ root: 'Home', screen: 'Habits', params: { initialTab: 'checkin' }, initial: false });
+  expect(resolveAppLink(path, 'coach')).toBeNull();
+});
+
 // STORE-ROWS-M (#203-E221): these pages are empty for everybody, so no link from outside, no push and no saved alert opens one.
 it.each(['recipes', 'recipes/r1', 'prep-guide', 'prep', 'guidelines', 'coach-guidelines', 'import', 'import-data', 'coach/import', 'coach/import-data'])(
   'the path %s opens no page for a client or a coach', (path) => {
