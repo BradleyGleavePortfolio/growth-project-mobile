@@ -36,7 +36,7 @@ export function RemoveSheet({ window: w, onRemove }: { window: ReturnType<typeof
             {words.lines.map((line, i) => <Text key={line} style={[cs.body, s.line, { color: sc.textPrimary }, i > 0 && cs.rowLine]}>{line}</Text>)}
           </View>
         </ScrollView>
-        <View onTouchStart={first.down}>
+        <View style={s.act} onTouchStart={first.down}>
           <PrimaryButton label={words.button} wrap haptic={false} onPress={() => { if (first.takes()) onRemove(item); }} testID="unpaid-sheet-remove" />
         </View>
         <QuietTextButton label={words.back} align="center" labelStyle={s.backText} onPress={back} style={s.back} testID="unpaid-sheet-back" />
@@ -50,7 +50,8 @@ const s = StyleSheet.create({
   sheet: { flexShrink: 1, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: layout.gutter, paddingTop: 10 },
   grab: { alignSelf: 'center', width: 40, height: 5, borderRadius: radius.chip, marginBottom: 16 },
   scroll: { flexGrow: 0, flexShrink: 1, marginHorizontal: -layout.gutter },
-  content: { paddingHorizontal: layout.gutter, paddingBottom: 18 },
+  content: { paddingHorizontal: layout.gutter, paddingBottom: 6 },
+  act: { marginTop: 12 }, // words that roll never touch the button
   title: { fontSize: 30, lineHeight: 36, marginBottom: 14 },
   card: { paddingVertical: 0, paddingHorizontal: 0 },
   line: { fontSize: 15, lineHeight: 22, letterSpacing: 0, paddingVertical: 13, paddingHorizontal: 16 },

@@ -248,7 +248,9 @@ describe('coach Home, flag on, with home (b#1123) and on an older server without
       answer.mockResolvedValue({ data: { total: 1, items: [waits('c3', 'Riley Hart')] } });
       type Host = { props: { refreshControl?: { props: { onRefresh: () => void } } }; children: (Host | string)[] };
       const pull = (n: Host): Host['props']['refreshControl'] => n.props.refreshControl ?? n.children.map((c) => (typeof c === 'string' ? undefined : pull(c))).find(Boolean);
-      await act(() => { pull(v.container as unknown as Host)!.props.onRefresh(); }); // not async: the spinner is drawn before the answers come
+      const soon = mockGet.getMockImplementation()!; // as on a phone, the spinner is drawn before the overview is there
+      mockGet.mockImplementation((url: string, ...rest: unknown[]) => (url === '/coach/command-center/overview' ? new Promise((r) => setTimeout(r, 20)).then(() => soon(url, ...rest)) : soon(url, ...rest)));
+      await act(async () => { pull(v.container as unknown as Host)!.props.onRefresh(); });
       await waitFor(() => expect(v.getByTestId('home-unpaid')).toBeTruthy());
       expect(answer).toHaveBeenCalledTimes(2);
     });

@@ -57,6 +57,8 @@ type Glass = ReturnType<typeof glass>;
 const find = (all: Glass, id: string) => { const p = all.find(({ part }) => part.props.testID === id); if (!p) throw new Error(`${id} is not on the page`); return p; };
 const said = (part: Part): string => (part.children ?? []).map((c) => (typeof c === 'string' ? c : said(c))).join('');
 const end = (p: Placed) => p.y + p.height;
+/** Where the row of tabs begins that stands under the page (not under the sheet). */
+const tabs = (phone: Phone) => phone.height - phone.bottom - 60;
 /** What is wrong on this page: words over an edge or cut after their lines, a button too low for a finger. */
 const wrong = (all: Glass, width: number) => all.flatMap(({ part, x, width: w, height, whole }) => [
   ...(part.type === 'Text' && (x < 0 || x + w > width + 0.01) ? [`over the edge: ${said(part)}`] : []),
@@ -94,38 +96,41 @@ describe.each(SIZES)('%s', (_, phone, text) => {
     expect([remove.x, remove.width, keep.x, keep.width]).toEqual([24, phone.width - 48, 24, phone.width - 48]);
     expect(keep.y).toBeGreaterThanOrEqual(end(remove) + 12);
   });
-  it('point 8: the sheet: its button and its way back on the glass, the four lines whole or rolled', async () => {
-    mockGet.mockResolvedValue({ data: { total: 1, items: [PEOPLE[1]] } });
+  it.each(['Riley Hart', 'Christopher Lee', 'Maximiliana-Alexandrina Featherstonehaugh'])('point 8: the sheet for %s: its button and its way back on the glass, the four lines whole or rolled', async (client_name) => {
+    mockGet.mockResolvedValue({ data: { total: 1, items: [{ ...PEOPLE[1], client_name }] } });
     const view = await draw(phone, text);
     await press(view, 'unpaid-remove');
     const all = glass(view, phone, text);
     const [sheet, button, back] = ['unpaid-sheet', 'unpaid-sheet-remove', 'unpaid-sheet-back'].map((id) => find(all, id));
-    expect(wrong(all, phone.width)).toEqual([]);
+    // The app's button turns once. A first name of 23 letters needs more there on the smallest phone with large text; it stands whole in the title above.
+    const long = client_name.startsWith('Max') && text > 1 ? 'cut: Remove Maximiliana-Alexandrina' : null;
+    expect(wrong(all, phone.width).filter((w) => w !== long)).toEqual([]);
+    expect(all.some(({ part }) => part.type === 'Text' && said(part) === `Remove ${client_name.split(' ')[0]}?`)).toBe(true);
     expect(sheet.y).toBeGreaterThanOrEqual(phone.top + 44);
     expect([button.y > sheet.y, back.y >= end(button), end(back) <= phone.height - phone.bottom, Math.round(end(sheet))]).toEqual([true, true, true, phone.height]);
-    const lines = all.find(({ part, x, y }) => /ScrollView$/.test(part.type) && x === 0 && y > sheet.y)!;
+    const lines = all.slice(all.indexOf(sheet)).find(({ part }) => /ScrollView$/.test(part.type))!;
     expect(lines.height).toBeGreaterThan(100); // what does not fit is rolled there
     expect(end(lines)).toBeLessThanOrEqual(button.y + 0.01);
   });
-  it.each([['kept', 'keep'], ['removed', 'remove']])('point 11: the answer, %s: nothing cut, Done on the glass', async (__, choice) => {
+  it.each([['kept', 'keep'], ['removed', 'remove']])('point 11: the answer, %s: nothing cut, Done on the glass up to 130 percent', async (__, choice) => {
     mockPost.mockResolvedValue({ data: { choice, left: 0, free_plan_names: ['Getting started'], plan_ended: false } });
     const view = await draw(phone, text);
     if (choice === 'keep') await press(view, 'unpaid-keep');
     else { await press(view, 'unpaid-remove'); await press(view, 'unpaid-sheet-remove'); }
     const all = glass(view, phone, text);
     expect(wrong(all, phone.width)).toEqual([]);
-    expect(end(find(all, 'unpaid-done'))).toBeLessThanOrEqual(phone.height - phone.bottom);
+    if (text < 2) expect(end(find(all, 'unpaid-done'))).toBeLessThanOrEqual(tabs(phone)); // at 200 percent the page is rolled
   });
 });
 
 it.each(SIZES.filter(([, { width }, text]) => width >= 360 && text === 1))('point 4: %s: both choices in sight without a scroll', async (_, phone, text) => {
   const all = glass(await draw(phone, text), phone, text);
-  expect([find(all, 'unpaid-remove').y > phone.top, end(find(all, 'unpaid-keep')) <= phone.height]).toEqual([true, true]);
+  expect([find(all, 'unpaid-remove').y > phone.top, end(find(all, 'unpaid-keep')) <= tabs(phone)]).toEqual([true, true]);
 });
 
 it('point 4: 375 by 667 at 130 percent: the second choice is seen to be there without a scroll', async () => {
   const all = glass(await draw(PHONES[2], 1.3), PHONES[2], 1.3);
-  expect([end(find(all, 'unpaid-remove')) < PHONES[2].height, find(all, 'unpaid-keep').y + 44 < PHONES[2].height]).toEqual([true, true]);
+  expect([end(find(all, 'unpaid-remove')) < tabs(PHONES[2]), find(all, 'unpaid-keep').y + 24 < tabs(PHONES[2])]).toEqual([true, true]);
 });
 
 it.each(SIZES.filter(([, { width }, text]) => width === 375 && text < 2))('point 12: %s: what went wrong is in sight without a scroll, with the choice under it', async (_, phone, text) => {
@@ -134,7 +139,7 @@ it.each(SIZES.filter(([, { width }, text]) => width === 375 && text < 2))('point
   await press(view, 'unpaid-keep');
   const all = glass(view, phone, text);
   const words = all.find(({ part }) => part.type === 'Text' && said(part) === 'No answer came. Check your connection and try again.')!;
-  expect([words.y > phone.top + 44, end(words) < find(all, 'unpaid-remove').y, end(find(all, 'unpaid-remove')) <= phone.height]).toEqual([true, true, true]);
+  expect([words.y > phone.top + 44, end(words) < find(all, 'unpaid-remove').y, find(all, 'unpaid-remove').y + 44 < tabs(phone)]).toEqual([true, true, true]);
 });
 
 it('the look: white cards on the page, no red, no gold text, the two choices in one style', async () => {

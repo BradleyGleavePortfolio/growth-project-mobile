@@ -60,7 +60,7 @@ function Words({ title, lines, big, size = big ? s.what : s.small }: { title?: s
   return (
     <View style={s.grow}>
       {title ? <Text style={[cs.title, ink, big && s.question]}>{title}</Text> : null}
-      {lines.map((line, i) => <Text key={line} style={[cs.muted, size, i === 0 && big && s.under]}>{line}</Text>)}
+      {lines.map((line, i) => <Text key={line} style={[cs.muted, size, i === 0 && !!title && size !== s.small && s.under]}>{line}</Text>)}
     </View>
   );
 }
