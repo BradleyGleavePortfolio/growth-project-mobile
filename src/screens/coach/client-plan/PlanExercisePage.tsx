@@ -47,7 +47,7 @@ function noteIn(draft: PlanDraft, key: string): RowNote {
   return { ...readRowNote({ notes: notes ?? ownIn(draft, key)[0]?.notes ?? null }), ...(notes ? null : { notes }) };
 }
 /** How the page comes in. Null until the phone has said whether it wants less motion: until then it is not shown. */
-function useEntrance() {
+export function useEntrance() {
   const [entrance, setEntrance] = useState<'slide' | 'none' | null>(null);
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then((less) => setEntrance(less ? 'none' : 'slide'), () => setEntrance('slide'));
@@ -139,7 +139,7 @@ export interface ExercisePageLookProps {
   onClose: () => void;
 }
 /** An iPhone has no live region: it is told what the client sees once the taps have stopped. */
-function useToldOnIphone(words: string, tell: boolean) {
+export function useToldOnIphone(words: string, tell: boolean) {
   const told = useRef(words);
   useEffect(() => {
     if (!tell || Platform.OS !== 'ios' || told.current === words) return undefined;
