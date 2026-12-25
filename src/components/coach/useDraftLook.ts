@@ -152,7 +152,6 @@ export function useDraftLook(clientId: string, draws = false) {
         settle(clientId, mine, null);
         return was === signIn ? answer : null;
       } catch (err) {
-        if (was !== signIn) return null;
         if (lostOnTheWay(err, performance.now() - mine.tap)) {
           mine.lost = true;
           return null;
