@@ -4,7 +4,7 @@
  *  - No coach linked: Roman names no coach, and beat six is the Roman beat
  *    instead of "message your coach" (TOUR-133, decision 28).
  *  - The closing line repeats only what this tour really did.
- *  - Settings says "Take the tour" until a tour has been completed.
+ *  - Settings says one thing in every state: "Show the tips again" (#203-E165).
  *  - TutorialHost hands the store `user.coach_id`, the same signal Home uses
  *    for its Message your coach row.
  */
@@ -279,15 +279,20 @@ describe('Settings > Tutorial', () => {
     mockNavigate.mockClear();
   });
 
-  it('says "Take the tour" until a tour is completed, then "Take the tour again"', async () => {
+  it('says "Show the tips again" before, during and after the tour, and a tap always starts it from the first card', async () => {
     await hydrateTutorial('u1', 'Maya');
     await render(<ClientTutorialSetting />);
-    expect(screen.getByLabelText('Take the tour')).toBeTruthy();
-    expect(screen.queryByLabelText('Take the tour again')).toBeNull();
-    await fireEvent.press(screen.getByLabelText('Take the tour'));
+    const row = () => screen.getByLabelText('Show the tips again');
+    expect(row().props.accessibilityHint).toBe('Roman shows you what each page is for');
+    await fireEvent.press(row());
     expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'HomeMain', pop: true });
     expect(useTutorialStore.getState().tutorial.status).toBe('active');
-    expect(screen.getByLabelText('The tour is in progress')).toBeTruthy();
+    await act(async () => dispatchTutorial({ type: 'ACK' }));
+    expect(currentStep(useTutorialStore.getState().tutorial)?.id).not.toBe('welcome');
+    expect(useTutorialStore.getState().notice).not.toBeNull(); // "no plan yet" is on the card
+    await fireEvent.press(row()); // never dead
+    expect(currentStep(useTutorialStore.getState().tutorial)?.id).toBe('welcome');
+    expect(useTutorialStore.getState().notice).toBeNull();
     await act(async () => {
       dispatchTutorial({ type: 'ACK' });
       setTutorialRoute(['Log']);
@@ -296,6 +301,6 @@ describe('Settings > Tutorial', () => {
       dispatchTutorial({ type: 'ACK' }); // completion
     });
     expect(useTutorialStore.getState().tutorial.status).toBe('completed');
-    expect(screen.getByLabelText('Take the tour again')).toBeTruthy();
+    expect(row()).toBeTruthy();
   });
 });

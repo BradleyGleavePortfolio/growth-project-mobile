@@ -82,6 +82,17 @@ describe('PushPermissionCard (deferred OS prompt)', () => {
     __resetTutorialStoreForTests();
   });
 
+  it('TOUR-KEEP-M: stays away while a start of the tour waits for the account, so it does not come and go', async () => {
+    mockGetPerms.mockResolvedValue({ status: 'undetermined', canAskAgain: true });
+    useTutorialStore.setState({ pendingStart: { restart: false } });
+    const { queryByTestId, findByTestId } = await render(<PushPermissionCard />);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(queryByTestId('push-permission-card')).toBeNull();
+    await act(async () => useTutorialStore.setState({ pendingStart: null })); // the account said: skipped
+    expect(await findByTestId('push-permission-card')).toBeTruthy();
+    __resetTutorialStoreForTests();
+  });
+
   it('stays hidden when already granted', async () => {
     mockGetPerms.mockResolvedValue({ status: 'granted', canAskAgain: true });
     const { queryByTestId } = await render(<PushPermissionCard />);

@@ -9,7 +9,7 @@ import { profileApi, notificationsApi } from '../../../../services/api';
 import { signOut } from '../../../../services/authActions';
 import { updateSupabasePassword } from '../../../../utils/supabaseAuth';
 import { setBiometricOptIn } from '../../../../hooks/useBiometricGate';
-import { dispatchTutorial, startClientTutorial } from '../../../../tutorial/tutorialStore';
+import { startClientTutorial } from '../../../../tutorial/tutorialStore';
 
 const mockUpdateSetting = jest.fn();
 const mockParentNavigate = jest.fn();
@@ -52,7 +52,7 @@ jest.mock('expo-local-authentication', () => ({
   authenticateAsync: jest.fn(async () => ({ success: true })),
 }));
 jest.mock('../../../../tutorial/tutorialStore', () => ({
-  useTutorialStore: () => mockTutorialStatus, dispatchTutorial: jest.fn(), startClientTutorial: jest.fn(),
+  useTutorialStore: () => mockTutorialStatus, startClientTutorial: jest.fn(),
 }));
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ getParent: () => ({ navigate: mockParentNavigate }) }),
@@ -99,7 +99,7 @@ it('groups every existing row into seven ordered sections without disclosure tap
       'Progress summaries sent to your email.', 'Notification preferences']],
     ['privacy', 'Privacy and data', ['Trust & Privacy', 'Coach sharing', 'Blocked users', 'My data']],
     ['roman', 'Roman', ['Roman and AI']],
-    ['support', 'Support', ['Resume the tour']],
+    ['support', 'Support', ['Show the tips again']],
     ['about', 'About', ['TGP Fitness v1.0.0', 'A daily practice.']],
   ] as const;
   expect(view.getAllByRole('header').map((header) => header.props.children))
@@ -189,16 +189,16 @@ it('keeps every navigation row, preference, biometric and tutorial action on thi
   await waitFor(() => expect(setBiometricOptIn).toHaveBeenCalledWith(true));
   await fireEvent(view.getByLabelText('Biometric unlock'), 'valueChange', false);
   await waitFor(() => expect(setBiometricOptIn).toHaveBeenLastCalledWith(false));
-  await fireEvent.press(view.getByLabelText('Resume the tour'));
-  expect(dispatchTutorial).toHaveBeenCalledWith({ type: 'RESUME' });
-  expect(mockParentNavigate).toHaveBeenCalledWith('Home', { screen: 'HomeMain', pop: true });
-  mockTutorialStatus = 'completed';
-  await view.rerender(<ThemeProvider><SettingsScreen navigation={navigation} /></ThemeProvider>);
-  await fireEvent.press(view.getByLabelText('Take the tour again'));
-  expect(startClientTutorial).toHaveBeenCalledWith(null, { restart: true });
-  mockTutorialStatus = 'active';
-  await view.rerender(<ThemeProvider><SettingsScreen navigation={navigation} /></ThemeProvider>);
-  expect(view.getByLabelText('The tour is in progress').props.accessibilityState.disabled).toBe(true);
+  // TOUR-KEEP-M: one label in every state, never dead (#203-E165).
+  for (const status of ['paused', 'completed', 'active', 'not_started']) {
+    mockTutorialStatus = status;
+    jest.mocked(startClientTutorial).mockClear();
+    mockParentNavigate.mockClear();
+    await view.rerender(<ThemeProvider><SettingsScreen navigation={navigation} /></ThemeProvider>);
+    await fireEvent.press(view.getByLabelText('Show the tips again'));
+    expect(startClientTutorial).toHaveBeenCalledWith(null, { restart: true });
+    expect(mockParentNavigate).toHaveBeenCalledWith('Home', { screen: 'HomeMain', pop: true });
+  }
 });
 
 it('keeps password inputs, close, validation, save and confirmed reset/sign-out handlers', async () => {

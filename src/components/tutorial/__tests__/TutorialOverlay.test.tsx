@@ -252,12 +252,12 @@ describe('TutorialOverlay', () => {
     await begin();
     await render(<TutorialOverlay tabs={TABS} onNavigate={jest.fn()} />);
     await fireEvent.press(screen.getByLabelText('Skip'));
-    expect(screen.getByText('Skip the tour?')).toBeTruthy();
-    expect(screen.getByText('You can pick it up again from Settings, under Tutorial.')).toBeTruthy();
+    expect(screen.getByText('Skip the tips?')).toBeTruthy();
+    expect(screen.getByText('They will not come back on their own. You can see them again in Settings.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('tutorial-keep-going'));
-    expect(screen.queryByText('Skip the tour?')).toBeNull();
+    expect(screen.queryByText('Skip the tips?')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Skip'));
-    await fireEvent.press(screen.getByLabelText('Skip tour'));
+    await fireEvent.press(screen.getByLabelText('Skip tips'));
     expect(useTutorialStore.getState().tutorial.status).toBe('paused');
     expect(screen.queryByTestId('tutorial-overlay')).toBeNull();
     await act(async () => dispatchTutorial({ type: 'RESUME' }));

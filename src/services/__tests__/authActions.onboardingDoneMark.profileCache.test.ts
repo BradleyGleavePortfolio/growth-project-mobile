@@ -8,6 +8,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signOut } from '../authActions';
 import { tutorialStorageKey } from '../../tutorial/tutorialStorage';
+import { tourCopyKey, useTourStore } from '../../tour/tourStore';
 
 jest.mock('../api', () => ({
   usersApi: { updatePushToken: jest.fn(async () => ({ data: {} })) },
@@ -100,5 +101,30 @@ describe('the saved app tour and sign-out', () => {
     await signOut('person-A', { accountDeleted: true });
     expect(await AsyncStorage.getItem(TOUR_A)).toBeNull();
     expect(await AsyncStorage.getItem(TOUR_B)).toBe(saved);
+  });
+});
+
+// TOUR-KEEP-M: what the account remembers of the tour (skipped, seen, what is not sent yet) is kept the same way.
+describe('the copy of the skipped tour and sign-out', () => {
+  const copy = JSON.stringify({ skipped: true, seen: ['home'], unsent: { restart: false, skipped: true, seen: [] } });
+
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    await AsyncStorage.setItem(tourCopyKey('person-A'), copy);
+    await AsyncStorage.setItem(tourCopyKey('person-B'), copy);
+    useTourStore.setState({ userId: 'person-A', known: true, skipped: true, seen: ['home'] });
+  });
+
+  it('an ordinary sign-out empties the store and keeps every account\'s copy', async () => {
+    await signOut('person-A');
+    expect(useTourStore.getState()).toEqual(useTourStore.getInitialState());
+    expect(await AsyncStorage.getItem(tourCopyKey('person-A'))).toBe(copy);
+    expect(await AsyncStorage.getItem(tourCopyKey('person-B'))).toBe(copy);
+  });
+
+  it('a confirmed account deletion removes that account\'s copy only', async () => {
+    await signOut('person-A', { accountDeleted: true });
+    expect(await AsyncStorage.getItem(tourCopyKey('person-A'))).toBeNull();
+    expect(await AsyncStorage.getItem(tourCopyKey('person-B'))).toBe(copy);
   });
 });
