@@ -315,19 +315,20 @@ describe('Save', () => {
   // CHECKIN-KEPT-M: a question of the coach's own stands anywhere on the page, and its box grows as it is typed in.
   describe('12: on iPhone, a box of a question of the coach', () => {
     const [TOP, BOX, ROOM] = [700, 760, 320];
-    const down = (tall: number) => jest.spyOn(TextInput.prototype as unknown as { measureLayout: (page: unknown, done: (...at: number[]) => void) => void }, 'measureLayout').mockImplementation((_page, done) => done(24, BOX, 342, tall));
+    // The test's View and TextInput share one measureLayout: `tall` is the box's own height.
+    const down = (tall: number) => jest.spyOn(TextInput.prototype as unknown as { measureLayout: (page: unknown, done: (...at: number[]) => void) => void }, 'measureLayout')
+      .mockImplementation(function where(this: unknown, _page, done) { if (this instanceof TextInput) done(24, BOX, 342, tall); else done(24, TOP, 342, 200); });
     const start = async (kind = 'words') => {
       DeviceEventEmitter.emit('keyboardDidHide'); // the one of the case before
       Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'ios' });
       jest.spyOn(TextInput.prototype, 'isFocused').mockReturnValue(true);
-      jest.spyOn(View.prototype as unknown as { measureLayout: (page: unknown, done: (...at: number[]) => void) => void }, 'measureLayout').mockImplementation((_page, done) => done(24, TOP, 342, 200));
       down(104);
       mockAsk.mockResolvedValue({ data: { ask: { id: 'm1', piece: 'p1', sent_at: 'x', ask: ['mood'], own: [{ id: 'q1', kind, text: 'What was hard?', value: null }], date: null } } });
       const [, to] = scrolls();
       const view = await open();
       await ready(view);
       const area = view.getByTestId('habits-screen-scroll');
-      await fireEvent(area, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: ROOM } } });
+      await fireEvent(area, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: ROOM } }, persist: () => undefined });
       return { to, view, area, box: await view.findByLabelText('What was hard?') };
     };
 
@@ -343,7 +344,7 @@ describe('Save', () => {
     it.each([['with its question', ROOM, TOP - 12], ['where there is less room, by itself', 140, BOX + 56 - 44]])('a number that is none, when Save is tapped: the box %s, and under it "Enter a number."', async (_name, room, y) => {
       const { to, view, area, box } = await start('number');
       down(56);
-      await fireEvent(area, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: room } } });
+      await fireEvent(area, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: room } }, persist: () => undefined });
       await fireEvent(box, 'focus');
       await keyboardUp();
       await fireEvent.changeText(box, '7,');

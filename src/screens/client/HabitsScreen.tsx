@@ -109,6 +109,7 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask }: HabitsS
   const createHabitInFlight = useRef(false);
   const deleteHabit = useDeleteHabit();
   const saveCheckIn = useSaveCheckIn();
+  const checkInOnItsWay = useRef(false); // from the tap on, before the button can show it: a second quick tap sends nothing
   const firstName = (useCurrentUser()?.firstName ?? '').trim() || 'there';
   // Roman is locked for a client with no coach (the app's Roman lock test), so no streak line for them (OPERATOR RULING 6325497927).
   const romanLocked = useClientNeedsCoach();
@@ -306,6 +307,7 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask }: HabitsS
   };
 
   const handleSaveCheckIn = () => {
+    if (checkInOnItsWay.current) return;
     if (nothingToSave) {
       setAskedOn(today);
       if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(CHOOSE_FIRST); // Android reads the live line
@@ -321,6 +323,7 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask }: HabitsS
     const answered = asked && (read || changedOwn.length) ? { id: asked.id, own: changedOwn.map(({ id, value }) => ({ id, value: value ?? null })) } : undefined;
     // Only fields POST /check-ins accepts: sending sleep_quality / stress
     // made every save fail with a 400 and the coach never got a check-in.
+    checkInOnItsWay.current = true;
     saveCheckIn.mutate(
       { ...checkIn, ...(answered && { ask: answered }) },
       {
@@ -337,6 +340,7 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask }: HabitsS
           setCheckInToast(true);
           setTimeout(() => setCheckInToast(false), 2200);
         },
+        onSettled: () => { checkInOnItsWay.current = false; },
       },
     );
   };

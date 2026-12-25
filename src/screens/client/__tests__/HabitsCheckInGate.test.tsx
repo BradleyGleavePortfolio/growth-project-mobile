@@ -27,6 +27,7 @@ jest.mock('../../../services/api', () => ({
   checkInsApi: {
     list: (...args: unknown[]) => mockGetCheckIns(...args),
     save: (...args: unknown[]) => mockSaveCheckIn(...args),
+    ask: async () => ({ data: { ask: null } }),
   },
 }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({
@@ -90,7 +91,12 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-const tree = () => <QueryClientProvider client={queryClient}><HabitsScreen /></QueryClientProvider>;
+/** The page and what holds its open side: the route in the app, a state here. */
+function Sides({ onSaved }: { onSaved?: () => void }) {
+  const [side, setSide] = React.useState<'habits' | 'checkin'>('habits');
+  return <HabitsScreen initialTab={side} onTab={setSide} onSaved={onSaved} />;
+}
+const tree = () => <QueryClientProvider client={queryClient}><Sides /></QueryClientProvider>;
 
 it('calendar entry opens the real today check-in form directly, including without a coach', async () => {
   mockCoachId = undefined;
@@ -107,7 +113,7 @@ it.each([undefined, 'coach-gate'])(
     mockCoachId = coachId;
     const onSaved = jest.fn();
     const r = await render(
-      <QueryClientProvider client={queryClient}><HabitsScreen onSaved={onSaved} /></QueryClientProvider>,
+      <QueryClientProvider client={queryClient}><Sides onSaved={onSaved} /></QueryClientProvider>,
     );
     await r.findByText('Drink water');
     expect(onSaved).not.toHaveBeenCalled();
