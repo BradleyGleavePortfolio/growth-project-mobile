@@ -33,4 +33,12 @@ describe('buildCheckInPayload', () => {
     expect(Object.keys(body)).not.toContain('sleep_quality');
     expect(Object.keys(body)).not.toContain('stress');
   });
+
+  // CHECKIN-FINISH-M: the server reads a missing key as "not given" and only a null note as "take it away".
+  it('leaves out what the client did not choose, and takes a note of spaces for an emptied one', () => {
+    const date = '2026-10-06';
+    expect(Object.keys(buildCheckInPayload({ date }))).toEqual(['date']);
+    expect(buildCheckInPayload({ date, sleepHours: 0 })).toEqual({ date, sleep_hours: 0 });
+    expect(buildCheckInPayload({ date, notes: ' \n ' })).toEqual({ date, notes: null });
+  });
 });
