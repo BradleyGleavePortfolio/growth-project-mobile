@@ -2,8 +2,8 @@
  * @jest-environment ./src/__tests__/helpers/phoneZone.cjs
  * @jest-environment-options {"tz": "America/New_York"}
  *
- * TIME-PICKERS-M, points 2 to 5: a coach picks one open time. Only the server and the phone's own picker are stand-ins; the
- * numbers are the points of the order. The last cases are laid out by the phone's own engine (testSupport/phoneScreen.ts).
+ * TIME-PICKERS-M, points 2 to 5: only the server and the phone's own picker are stand-ins; the last cases are laid out by
+ * the phone's own engine (testSupport/phoneScreen.ts).
  */
 import React, { useState } from 'react';
 import { AccessibilityInfo, Dimensions, Platform, StyleSheet, type View } from 'react-native';
@@ -25,14 +25,15 @@ import { TimeChoice, type TimeChoiceProps } from '../TimeChoice';
 
 jest.setTimeout(300_000);
 const read = schedulingApi.getOpenSlots as jest.Mock;
-const os = Platform.OS;
-const NOW = new Date(2027, 0, 13, 9, 41); // a Wednesday
+const [os, NOW] = [Platform.OS, new Date(2027, 0, 13, 9, 41)]; // a Wednesday
 const jan = (day: number, hour: number, minute = 0) => new Date(2027, 0, day, hour, minute).toISOString();
 const half = (day: number, hour: number, n: number, step = 30) => Array.from({ length: n }, (_, i) => jan(day, hour, i * step));
 const FRI = half(15, 8, 12);
 const OPEN = [jan(14, 13), ...FRI, jan(18, 9)];
 const offline = Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' });
 let open: () => string[] | Promise<string[]>;
+let answer: (starts: string[]) => void;
+const slow = () => new Promise<string[]>((done) => { answer = done; });
 let clients: QueryClient[] = [];
 const onChange = jest.fn();
 const phone = (width: number, fontScale: number) => { const size = { width, height: 667, scale: 2, fontScale }; Dimensions.set({ window: size, screen: size }); return size; };
@@ -87,15 +88,19 @@ describe('2: the days and the times', () => {
   });
 
   it('2: while it is read, when it could not be read and when nothing is open, any other time can be picked', async () => {
-    open = () => new Promise<never>(() => undefined);
+    open = slow;
     const r = await mount();
     expect([!!r.getByLabelText('Loading open times'), r.has('Pick any other time'), r.has('No open times in the next 14 days.')]).toEqual([true, true, false]);
     await r.unmount();
     open = () => Promise.reject(offline);
     const failed = await mount();
-    expect([failed.has('Open times could not load. Check your connection, then try again.'), failed.has('Pick any other time')]).toEqual([true, true]);
-    open = () => [];
+    const says = () => [failed.has('Open times could not load. Check your connection, then try again.'), failed.has('Pick any other time'), failed.has('No open times in the next 14 days.')];
+    expect(says()).toEqual([true, true, false]);
+    open = slow;
     await failed.tap('Try again');
+    await wait();
+    expect(says()).toEqual([true, true, false]);
+    await act(async () => answer([]));
     await wait();
     expect([failed.has('No open times in the next 14 days.'), failed.has('Try again'), failed.has('Pick any other time')]).toEqual([true, false, true]);
   });
@@ -168,8 +173,7 @@ describe('4: what a later read may do', () => {
   });
 
   it('4: a late answer to another kind never lands under the newer one', async () => {
-    let answer: (starts: string[]) => void = () => undefined;
-    open = () => new Promise((done) => { answer = done; });
+    open = slow;
     const r = await mount();
     const late = answer;
     open = () => [jan(18, 9)];
@@ -234,32 +238,28 @@ describe('2: any other time', () => {
   it('2: on Android the phone\u2019s two windows follow each other; Back in either chooses nothing', async () => {
     Platform.OS = 'android';
     const r = await mount();
-    const back = () => act(async () => r.wheels()?.onDismiss?.());
-    await r.tap('Pick any other time');
-    await back();
-    expect(r.wheels()).toBeUndefined();
-    await r.tap('Pick any other time');
-    await r.turn(new Date(2027, 0, 26, 13));
-    expect(r.wheels()?.mode).toBe('time');
-    await back();
-    expect([r.wheels(), onChange.mock.calls]).toEqual([undefined, []]);
+    for (const day of [null, new Date(2027, 0, 26, 13)]) {
+      await r.tap('Pick any other time');
+      if (day) await r.turn(day);
+      expect(r.wheels()?.mode).toBe(day ? 'time' : 'date');
+      await act(async () => r.wheels()?.onDismiss?.());
+      expect([r.wheels(), onChange.mock.calls]).toEqual([undefined, []]);
+    }
   });
 });
 
-describe('2: on the phone', () => {
-  it.each([320, 375, 390].flatMap((width) => [1, 1.3, 2].map((text) => [width, text] as const)))('2: %i wide, text at %d: no word is cut or broken, every button is 44 or more', async (width, fontScale) => {
-    const size = phone(width, fontScale);
-    const r = await mount({ value: jan(26, 7), taken: FRI[4], clientZone: 'Asia/Tokyo', clientName: 'Maximiliana' });
-    await r.tap('Fri 15');
-    await r.tap('Pick any other time');
-    const box = (style: object, inside: unknown) => ({ type: 'View', props: { style }, children: [inside] }) as Part;
-    const all = onPhone([box({ paddingHorizontal: 24 }, box({ padding: 16 }, r.toJSON()))], size);
-    const role = (p: Placed) => String(p.part.props.accessibilityRole);
-    const chips = all.filter((p) => ['radio', 'button', 'tab'].includes(role(p)));
-    expect(chips.length).toBe(16); // three days, the chosen moment, nine times, More times, Pick any other time, Done
-    expect(chips.filter((p) => Math.min(p.width, p.height) < 43.9 || (role(p) !== 'tab' && p.x + p.width > width - 39.9))).toEqual([]);
-    const cells = all.filter(({ part }) => /^time-2027/.test(String(part.props.testID)));
-    expect(new Set(cells.map((c) => Math.round(c.height)))).toEqual(new Set([Math.max(44, Math.round(20 * fontScale + 18))])); // each word on one line
-    expect(new Set(cells.map((c) => Math.round(c.x))).size).toBe(width === 320 && fontScale === 2 ? 1 : fontScale === 1 || (width === 390 && fontScale === 1.3) ? 3 : 2);
-  });
+it.each([320, 375, 390].flatMap((width) => [1, 1.3, 2].map((text) => [width, text] as const)))('2: %i wide, text at %d: no word is cut or broken, every button is 44 or more', async (width, fontScale) => {
+  const size = phone(width, fontScale);
+  const r = await mount({ value: jan(26, 7), taken: FRI[4], clientZone: 'Asia/Tokyo', clientName: 'Maximiliana' });
+  await r.tap('Fri 15');
+  await r.tap('Pick any other time');
+  const role = (p: Placed) => String(p.part.props.accessibilityRole);
+  const box = (style: object, inside: unknown) => ({ type: 'View', props: { style }, children: [inside] }) as Part;
+  const all = onPhone([box({ paddingHorizontal: 24 }, box({ padding: 16 }, r.toJSON()))], size);
+  const chips = all.filter((p) => ['radio', 'button', 'tab'].includes(role(p)));
+  expect(chips.length).toBe(16); // three days, the chosen moment, nine times, More times, Pick any other time, Done
+  expect(chips.filter((p) => Math.min(p.width, p.height) < 43.9 || (role(p) !== 'tab' && p.x + p.width > width - 39.9))).toEqual([]);
+  const cells = all.filter(({ part }) => /^time-2027/.test(String(part.props.testID)));
+  expect(new Set(cells.map((c) => Math.round(c.height)))).toEqual(new Set([Math.max(44, Math.round(20 * fontScale + 18))])); // each word on one line
+  expect(new Set(cells.map((c) => Math.round(c.x))).size).toBe(width === 320 && fontScale === 2 ? 1 : fontScale === 1 || (width === 390 && fontScale === 1.3) ? 3 : 2);
 });

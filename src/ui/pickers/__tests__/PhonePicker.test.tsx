@@ -97,9 +97,12 @@ describe('1: what the phone is asked for', () => {
     expect([button.alignSelf, button.minHeight, word.color, word.textDecorationLine]).toEqual(['flex-end', 44, lightTokens.accentText, undefined]);
   });
 
-  it('1: Android shows the phone\u2019s own window, which closes with any answer', async () => {
+  it('1: Android shows the phone\u2019s own window, which closes with any answer and is not opened anew by a page that draws again', async () => {
     Platform.OS = 'android';
-    const r = await draw({ mode: 'day' });
+    const r = await draw({ mode: 'day', onPicked: jest.fn(), onClose: jest.fn() });
+    const { onValueChange, onDismiss } = r.getByTestId('p').props;
+    await r.rerender(<PhonePicker mode="day" value={NINE} onPicked={onPicked} onClose={onClose} testID="p" />);
+    expect(r.getByTestId('p').props).toMatchObject({ onValueChange, onDismiss });
     expect([r.getByTestId('p').props.mode, r.getByTestId('p').props.display, r.queryByText('Done')]).toEqual(['date', 'default', null]);
     await dismiss(r);
     expect([onPicked.mock.calls.length, onClose.mock.calls.length]).toEqual([0, 1]);
