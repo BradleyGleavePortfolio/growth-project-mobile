@@ -59,10 +59,10 @@ import TutorialHost from '../../components/tutorial/TutorialHost';
 import ClientTutorialSetting from '../../screens/client/settings/ClientTutorialSetting';
 import { currentStep, initialTutorialState } from '../../tutorial/tutorialMachine';
 import { loadTutorial, saveTutorial } from '../../tutorial/tutorialStorage';
-import { __resetTutorialStoreForTests, dispatchTutorial, startClientTutorial, useTutorialStore } from '../../tutorial/tutorialStore';
+import { __resetTutorialStoreForTests, dispatchTutorial, settleTour, startClientTutorial, useTutorialStore } from '../../tutorial/tutorialStore';
 import { TUTORIAL_STEPS } from '../../tutorial/tutorialSteps';
 import type { TutorialStatus } from '../../tutorial/types';
-import { tourCopyKey, useTourStore } from '../tourStore';
+import { markSeen, tourCopyKey, useTourStore } from '../tourStore';
 
 const appState = new Set<(s: AppStateStatus) => void>();
 const settle = () => act(async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0)); });
@@ -232,6 +232,33 @@ describe('a tour of version 0.5, which left no copy on the phone', () => {
     expect({ card: card(), sent: mockAccount.sent }).toEqual({ card: false, sent: [{ skipped: true }] });
   });
 
+  it('told once only: tips brought back on another phone stay, whatever this phone sends afterwards', async () => {
+    await saved('paused');
+    await app();
+    mockAccount.tour = { skipped: false, seen: [] };
+    await act(async () => markSeen('home'));
+    await settle();
+    expect({ sent: mockAccount.sent, account: mockAccount.tour }).toEqual({ sent: [{ skipped: true }, { seen: ['home'] }], account: { skipped: false, seen: ['home'] } });
+  });
+
+  it('the account knows the Skip already: asked once, and nothing is told', async () => {
+    await saved('paused');
+    mockAccount.tour = { skipped: true, seen: [] };
+    let answer = () => {};
+    mockAccount.held = new Promise<void>((r) => { answer = r; });
+    await app();
+    await act(async () => answer());
+    await settle();
+    expect({ reads: mockAccount.reads, sent: mockAccount.sent }).toEqual({ reads: ['/users/me/preferences'], sent: [] });
+  });
+
+  it('a saved tour of somebody else says nothing about this person', async () => {
+    useTutorialStore.setState({ userId: 'u2', hydrated: true, tutorial: { ...initialTutorialState(), status: 'paused' } });
+    useTourStore.setState({ userId: 'u1', known: true, answered: true, fresh: true });
+    settleTour();
+    expect(useTourStore.getState().skipped).toBe(false);
+  });
+
   it('a paused tour with a copy beside it is not of 0.5: tips brought back on another phone are not taken away again', async () => {
     await saved('paused');
     await askedBefore();
@@ -310,6 +337,13 @@ describe('the sheet and the row in Settings', () => {
     await press('Begin');
     await press('Show the tips again'); // never dead, in the middle of the tour too
     expect({ step: currentStep(useTutorialStore.getState().tutorial)?.id, notice: useTutorialStore.getState().notice }).toEqual({ step: 'welcome', notice: null });
+  });
+
+  it('tapped before the saved tour is read, without a connection: it does not wait for the account', async () => {
+    mockAccount.up = false;
+    startClientTutorial(null, { restart: true });
+    await app();
+    expect(card()).toBe(true);
   });
 
   it('on a new phone, before the account has answered: the tap counts, and the old answer does not end the tour', async () => {
