@@ -84,7 +84,7 @@ const FIRST = 40;
 
 /** The name of a text in the list, the two sheets that send and the question on removing: its first words, 40 characters at most. */
 export function firstWords(kept: string): string {
-  const all = wordsToShow(kept).match(/(?:\{first name\}|\S)+/g) ?? [];
+  const all: string[] = wordsToShow(kept).match(/(?:\{first name\}|\S)+/g) ?? [];
   if (size(all.join(' ')) <= FIRST) return all.join(' ');
   let words = Array.from(all[0]).slice(0, FIRST - 3).join('');
   for (const word of all.slice(1)) {
