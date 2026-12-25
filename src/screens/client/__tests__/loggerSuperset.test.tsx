@@ -30,13 +30,14 @@ jest.mock('../../../db/workoutDb', () => ({ getAllExercises: async () => [{ id: 
 const mockCreate = jest.fn();
 jest.mock('../../../hooks/useApi', () => ({ useCreateWorkout: () => ({ isPending: false, mutate: (payload: unknown) => mockCreate(payload) }) }));
 jest.mock('../../../api/workoutBuilderApi', () => ({ workoutBuilderApi: { completeMyAssignment: jest.fn(async () => ({})), listMyAssignments: async () => [] } }));
+let mockHistory: unknown[] = [];
 const mockQueue = jest.fn(async (_row: unknown) => ({ id: 'q', alreadySynced: false }));
 jest.mock('../../../offline', () => ({
   queueWorkout: (row: unknown) => mockQueue(row), settleQueuedWorkout: jest.fn(async () => undefined), releaseQueuedWorkout: jest.fn(async () => undefined),
   triggerSync: jest.fn(async () => undefined), workoutSyncEvents: { on: jest.fn(), off: jest.fn() },
 }));
 jest.mock('../../../services/api', () => ({
-  __esModule: true, default: { get: async () => { throw { response: { status: 404 } }; } }, workoutApi: { getAll: async () => ({ data: [] }) },
+  __esModule: true, default: { get: async () => { throw { response: { status: 404 } }; } }, workoutApi: { getAll: async () => ({ data: mockHistory }) },
 }));
 const mockAlert = jest.fn(async (_n: { content: { body: string } }) => 'rest-1');
 jest.mock('expo-notifications', () => ({
@@ -122,6 +123,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   hold(390, 844, 1);
   mockLoad.mockResolvedValue(null);
+  mockHistory = [];
   qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 });
@@ -215,6 +217,17 @@ describe('the card', () => {
     expect([label('set-value-1-1'), label('set-done-1-1')]).toEqual(['Push-up, set 2, 50 pounds, 8 seconds. Change the numbers', 'Push-up, as planned, mark set 2 done']);
     await press(view, 'set-value-1-1');
     expect(label('remove-set-1-1')).toBe('Remove set 2 from Push-up');
+  });
+
+  it("last time's numbers: read aloud with the name, and in line with the row over them", async () => {
+    mockHistory = [{ id: 'w', exercises: [{ exercise_name: 'Push-up', sets_completed: 1, weight_per_set: [45], reps_per_set: [6] }] }];
+    const view = await open(...PAIR);
+    await tick(view, 'A1');
+    const last = view.getByLabelText('Push-up, use previous set 1: 45 pounds, 6 reps');
+    expect(StyleSheet.flatten(last.props.style).paddingLeft).toBe(0);
+    await act(async () => { fireEvent.press(last); });
+    expect(await play(view, 1)).toBe('B1*');
+    expect(view.getByTestId('set-value-1-0').props.accessibilityLabel).toBe('Push-up, set 1, 45 pounds, 6 reps. Change the numbers');
   });
 
   it('one letter for a superset; closed before its turn, open at a tap, folded when it is done and left', async () => {
