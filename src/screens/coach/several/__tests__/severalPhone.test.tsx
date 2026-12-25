@@ -29,6 +29,7 @@ jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, d
 import { useCoachStore } from '../../../../store/coachStore';
 import type { RosterClient } from '../../../../utils/coach/clientRoster';
 import BroadcastComposerScreen from '../../broadcasts/BroadcastComposerScreen';
+import AskCheckInScreen from '../AskCheckInScreen';
 import SelectClientsScreen from '../SelectClientsScreen';
 import SeveralActionsScreen from '../SeveralActionsScreen';
 
@@ -107,6 +108,16 @@ describe.each(SIZES)('%s wide, text at %s', (width, text) => {
       if (width > 320) expect(why.y + why.height).toBeLessThanOrEqual(at(laid, 'composer-send').y);
     }
     expect(error.y >= 0 && error.y + error.height <= at(laid, 'composer-send').y).toBe(true);
+  });
+
+  it('the check-in, two left out', async () => {
+    await lay(<AskCheckInScreen navigation={nav} route={route({ ids: ['c1', 'c2', 'c3', 'c4'] })} />, width, text);
+    await waitFor(() => screen.getByText(/does not get it/));
+    await fireEvent.changeText(screen.getByTestId('ask-body'), ' ');
+    await fireEvent.press(screen.getByTestId('ask-send'));
+    const laid = again();
+    expect(whole(laid)).toEqual([]);
+    expect(footIn(laid, 'ask-send') && at(laid, 'ask-error').y + at(laid, 'ask-error').height <= at(laid, 'ask-send').y).toBe(true);
   });
 
   it('the composer as Broadcasts opens it', async () => {

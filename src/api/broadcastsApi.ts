@@ -125,6 +125,8 @@ export interface CreateBroadcastInput {
   /** ISO instant; null sends now (or starts the series now). */
   send_at: string | null;
   recurrence: RecurrenceInput | null;
+  /** A check-in the client answers from the chat; left out, the message is words alone. */
+  card?: { type: 'check_in' };
 }
 
 function responseOf(err: unknown): { status?: number; code?: string; message?: string } {

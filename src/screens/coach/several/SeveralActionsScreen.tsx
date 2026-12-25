@@ -25,6 +25,7 @@ export default function SeveralActionsScreen({ navigation, route }: NativeStackS
   const messages = useBroadcastsOn();
   const actions: Action[] = messages ? [
     { key: 'message', icon: 'chatbubble-outline', name: 'Send a message', line: 'Each gets it in their own chat.', open: () => navigation.navigate('CoachBroadcastComposer', { ids }) },
+    { key: 'check-in', icon: 'checkbox-outline', name: 'Ask for a check-in', line: 'Mood, energy, sleep and a line.', open: () => navigation.navigate('AskCheckIn', { ids }) },
   ] : [];
   const one = ids.length === 1 && names.length === 1;
   return (

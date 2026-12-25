@@ -34,6 +34,7 @@ import { appQueryClient } from '../../../../lib/blockSync';
 import { useCoachStore } from '../../../../store/coachStore';
 import BroadcastComposerScreen from '../../broadcasts/BroadcastComposerScreen';
 import ClientLookupScreen from '../../lookup/ClientLookupScreen';
+import AskCheckInScreen from '../AskCheckInScreen';
 import SelectClientsScreen from '../SelectClientsScreen';
 import SeveralActionsScreen from '../SeveralActionsScreen';
 
@@ -63,6 +64,7 @@ async function open(rows = LONG) {
           <Stack.Screen name="ClientsList" component={ClientLookupScreen} />
           <Stack.Screen name="SelectClients" component={SelectClientsScreen} />
           <Stack.Screen name="SeveralActions" component={SeveralActionsScreen} />
+          <Stack.Screen name="AskCheckIn" component={AskCheckInScreen} />
           <Stack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} />
           <Stack.Screen name="ClientDetail">{() => <Text>file</Text>}</Stack.Screen>
         </Stack.Navigator>
@@ -336,7 +338,8 @@ describe('7: what to do', () => {
     expect(screen.getByText('Maya, Ben, Ana and Omar')).toBeTruthy();
     await waitFor(() => screen.getByTestId('several-message'));
     expect(screen.getByTestId('several-message').props.accessibilityLabel).toBe('Send a message. Each gets it in their own chat.');
-    expect(screen.queryAllByTestId(/^several-(?!actions)/)).toHaveLength(1);
+    expect(screen.getByTestId('several-check-in').props.accessibilityLabel).toBe('Ask for a check-in. Mood, energy, sleep and a line.');
+    expect(screen.queryAllByTestId(/^several-(?!actions)/)).toHaveLength(2);
     await act(async () => ref.goBack());
     expect(checked()).toHaveLength(4);
     for (const id of ['c13', 'c2', 'c1']) await press(`select-row-${id}`);
@@ -353,7 +356,7 @@ describe('7: what to do', () => {
     mockGet.mockRejectedValue({ response: { status: 503, data: { code: 'broadcasts.disabled' } } });
     await press('select-next');
     await act(async () => undefined);
-    expect(screen.queryByTestId('several-message')).toBeNull();
+    expect(screen.queryAllByTestId(/^several-(?!actions)/)).toEqual([]);
   });
 });
 
@@ -479,5 +482,79 @@ describe('8 to 10, 12: the message', () => {
     await waitFor(() => expect(screen.getByText('3 clients')).toBeTruthy());
     await act(async () => ref.goBack());
     expect(checked().sort()).toEqual(['c1', 'c13', 'c15']);
+  });
+});
+
+describe('11, 12: the check-in', () => {
+  const start = async () => {
+    await open();
+    await goSelect();
+    await pickFour();
+    await press('select-next');
+    await waitFor(() => screen.getByTestId('several-check-in'));
+    await press('several-check-in');
+    await waitFor(() => screen.getByTestId('ask-body'));
+    await waitFor(() => expect(words('ask-send')).toMatch(/^Ask \d/));
+  };
+
+  it('11: a message now, with the card and without a note, to the picked who get it', async () => {
+    blocked = ['c2'];
+    await start();
+    expect(screen.getByTestId('ask-body').props.value).toBe('How was your week, {first_name}? It takes a minute.');
+    expect(screen.getByText('They answer with mood, energy, sleep and a line for you.')).toBeTruthy();
+    expect(screen.getByText('Ben does not get it: messages between you are closed.')).toBeTruthy();
+    expect(words('ask-send')).toBe('Ask 3 clients');
+    await press('ask-send');
+    expect(jest.mocked(Alert.alert).mock.calls.at(-1)?.[0]).toBe('Ask 3 clients now?');
+    expect(creates()).toHaveLength(0);
+    await answer('Ask');
+    await waitFor(() => expect(pages()).toEqual(['ClientsList']));
+    expect(creates().map((c) => c[1])).toEqual([{
+      body: 'How was your week, {first_name}? It takes a minute.', segment: { match: 'all', rules: [{ field: 'client', op: 'in', values: ['c13', 'c2', 'c1', 'c15'] }] },
+      timezone: expect.any(String), send_at: null, recurrence: null, card: { type: 'check_in' }, status: 'scheduled',
+    }]);
+    expect(words('lookup-said')).toBe('Sent to 3 clients.');
+  });
+
+  it('11: refused, it says why over the button and goes again under the same key; without words it does not go; all out, it waits', async () => {
+    await start();
+    const made = mockPost.getMockImplementation()!;
+    mockPost.mockImplementation(async (url: string, body: never) => { if (url.endsWith('/preview')) return made(url, body); throw { response: { status: 500, data: {} } }; });
+    await press('ask-send');
+    await answer('Ask');
+    await waitFor(() => expect(words('ask-error')).toMatch(/nothing was sent/));
+    mockPost.mockImplementation(made);
+    await press('ask-send');
+    await answer('Ask');
+    await waitFor(() => expect(pages()).toEqual(['ClientsList']));
+    expect(new Set(creates().map((c) => c[2].headers['Idempotency-Key'])).size).toBe(1);
+    await cleanup();
+    await start();
+    await fireEvent.changeText(screen.getByTestId('ask-body'), '  ');
+    await press('ask-send');
+    expect(words('ask-error')).toBe('Write the message first.');
+    await cleanup();
+    blocked = ['c13', 'c2', 'c1', 'c15'];
+    await start();
+    expect(screen.getByTestId('ask-send').props.accessibilityState.disabled).toBe(true);
+  });
+
+  it('12: Back leaves at once from the first words and asks from changed ones; Change keeps them', async () => {
+    await start();
+    await act(async () => ref.goBack());
+    expect(Alert.alert).not.toHaveBeenCalled();
+    await press('several-check-in');
+    await waitFor(() => screen.getByTestId('ask-body'));
+    await fireEvent.changeText(screen.getByTestId('ask-body'), 'My own words');
+    await press('picked-change');
+    await waitFor(() => screen.getByTestId('select-next'));
+    await waitFor(() => expect(checked()).toHaveLength(4));
+    await press('select-row-c1');
+    await press('select-next');
+    expect(screen.getByTestId('ask-body').props.value).toBe('My own words');
+    expect(screen.getByTestId('picked-to').props.children).toBe('Maya, Ben and Omar');
+    await act(async () => ref.goBack());
+    expect(jest.mocked(Alert.alert).mock.calls.at(-1)?.[0]).toBe('Discard this message?');
+    expect(pages().at(-1)).toBe('AskCheckIn');
   });
 });
