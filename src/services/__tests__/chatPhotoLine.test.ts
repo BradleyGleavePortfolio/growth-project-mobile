@@ -6,7 +6,7 @@
 import type * as LineModule from '../messageOutbox';
 import type * as PhotosModule from '../chatPhotos';
 
-type Answer = 'ok' | 'silent' | 'lost' | 'hold' | 'unreadable' | { status: number; code?: string };
+type Answer = 'ok' | 'silent' | 'lost' | 'hold' | 'held, then lost' | 'unreadable' | { status: number; code?: string };
 type Kind = 'link' | 'put' | 'send';
 type Body = { client_message_id: string; body?: string; photos?: Array<{ key: string; width: number; height: number }>; size_bytes?: number };
 
@@ -33,7 +33,7 @@ async function mockPost(url: string, body: Body, config: { timeout: number }) {
   mockServer.posts.push({ url, body, config });
   const answer = mockServer.next(kind);
   if (answer === 'silent') await new Promise((_, no) => { setTimeout(() => no(mockFail()), config.timeout); });
-  if (answer === 'hold') await new Promise<void>((go) => { mockServer.hold.push(go); });
+  if (answer === 'hold' || answer === 'held, then lost') await new Promise<void>((go) => { mockServer.hold.push(go); });
   if (typeof answer === 'object') throw mockFail(answer.status, answer.code);
   if (kind === 'link') {
     if (answer === 'unreadable') return { data: { nothing: true } };
@@ -52,7 +52,7 @@ async function mockPost(url: string, body: Body, config: { timeout: number }) {
     row = { ...body, id: `srv-${mockServer.rows.length + 1}`, sender: mockPhone.uid };
     mockServer.rows.push(row);
   }
-  if (answer === 'lost') throw mockFail();
+  if (answer === 'lost' || answer === 'held, then lost') throw mockFail();
   const card = mockServer.shows && body.photos ? { card_type: 'photo', ref_id: null, snapshot: { photos: body.photos.map(({ width, height }, i) => ({ url: `https://read.example.org/${i}`, width, height })), expires_at: '2026-12-25T08:15:00.000Z', words: !!body.body } } : null;
   return { data: { id: row.id, coach_id: 'coach-1', client_id: row.sender, sender_id: row.sender, body: row.body ?? 'Photo', created_at: '2026-12-25T08:00:00.000Z', client_message_id: row.client_message_id, card } };
 }
@@ -401,6 +401,57 @@ describe('the app in the back, or the phone locked', () => {
   });
 });
 
+describe('the send itself breaks while the app is in the back (CHAT-PHOTO-M, C1 of both reviews)', () => {
+  const card = { kind: 'weigh_in_run', value: 14, words: 'days in a row', from: '2026-10-04', to: '2026-10-17' } as never;
+  const writes: Array<[string, () => unknown, unknown[]]> = [['photos', () => write(2), ['form check', 2]], ['a text', () => text('one'), ['one', 0]], ['a card', () => line.sendCardViaOutbox(A, card, 'card-1'), ['-', 0]]];
+  /** What was asked breaks: the answer that never comes, after its 30 s, or the one that is lost. */
+  const breaks = async () => { mockServer.hold.splice(0).forEach((go) => go()); await wait(30_000); };
+  const all = writes.flatMap(([what, put, row]) => (['silent', 'held, then lost'] as Answer[]).map((how) => [what, how, put, row] as const));
+
+  it.each(all)('%s (%s), still in the back: no failure, nothing is said, and on return it goes by itself, once, with the text after it', async (_what, how, put, row) => {
+    mockServer.says.send = [how, 'silent']; // the text's own call tries once more in the back
+    void put();
+    await wait();
+    text('after');
+    await wait();
+    goTo('background');
+    await breaks();
+    await breaks();
+    expect([line.sendingKey(A), items().map((i) => !!i.failed), events]).toEqual([null, [false, false], []]);
+    goTo('active');
+    await wait();
+    expect([onServer(), events.map((e) => e.type), items(), kept(), mockPhone.heard.size]).toEqual([[row, ['after', 0]], ['sent', 'sent'], [], 0, 0]);
+  });
+
+  it.each(all)('%s (%s), just after the return: the same, without a tap', async (_what, how, put, row) => {
+    mockServer.says.send = [how];
+    void put();
+    await wait();
+    text('after');
+    await wait();
+    goTo('background');
+    goTo('active');
+    await breaks();
+    expect([onServer(), events.map((e) => e.type), items()]).toEqual([[row, ['after', 0]], ['sent', 'sent'], []]);
+  });
+
+  it('only the try that was in the back is free: the next one, in front, waits for a tap as ever; so does an answer that says no', async () => {
+    mockServer.says.send = ['silent', 'silent'];
+    text('one');
+    await wait();
+    goTo('background');
+    goTo('active');
+    await breaks();
+    await breaks();
+    expect([items()[0].failed, events.map((e) => e.type), count('send')]).toEqual([true, ['stopped'], 2]);
+    goTo('background');
+    mockServer.says.send = [{ status: 503 }];
+    void line.drainOutbox(A, true);
+    await wait();
+    expect([items()[0].failed, events.map((e) => e.type)]).toEqual([true, ['stopped', 'stopped']]);
+  });
+});
+
 describe('another account, or none', () => {
   it.each([['link', 0], ['put', 0], ['put', 2], ['send', 0]] as Array<[Kind, number]>)('the account changes during the %s (%i before it): nothing more goes out, nothing is written, and the next person sends at once', async (kind, before) => {
     mockServer.says[kind] = [...Array<Answer>(before).fill('ok'), 'hold'];
@@ -532,6 +583,64 @@ describe('nothing stays behind', () => {
     line.settleOutbox(A, ['from another phone', items()[0].key]);
     await wait();
     expect([onServer().length, items(), kept()]).toEqual([2, [], 0]);
+  });
+
+  it.each([['photos', () => write(2)], ['a text', async () => text('one')]] as Array<[string, () => Promise<unknown>]>)('the answer to %s was lost and a read of the chat finds it: the text behind it goes at once', async (_what, put) => {
+    mockServer.says.send = ['lost'];
+    await put();
+    text('after');
+    await wait();
+    expect([onServer().length, items().map((i) => !!i.failed)]).toEqual([1, [true, false]]);
+    line.settleOutbox(A, [items()[0].key]);
+    await wait();
+    expect([onServer()[1], items(), kept()]).toEqual([['after', 0], [], 0]);
+  });
+
+  it('a read of the chat that finds nothing sends nothing, and one that ends late, for the account before, leaves this line alone', async () => {
+    mockServer.says.send = [{ status: 500 }];
+    await write(2);
+    await wait();
+    line.settleOutbox(A, ['from another phone', null]);
+    line.settleOutbox('client-B', ['from another phone']);
+    await wait();
+    expect([items().map((i) => i.failed), kept(), count('send')]).toEqual([[true], 2, 1]);
+  });
+
+  it('the line is let go while its folder is still being read: no photo it names is taken for a left one', async () => {
+    signal(false);
+    await write(2);
+    await wait(MIN);
+    openApp();
+    const phone = jest.requireMock('expo-file-system/legacy') as { readDirectoryAsync: (d: string) => Promise<string[]> };
+    const read = phone.readDirectoryAsync;
+    let slow: () => void = () => undefined;
+    phone.readDirectoryAsync = async (d) => { await new Promise<void>((go) => { slow = go; }); return read(d); };
+    await line.hydrateOutbox(A);
+    line.releaseOutbox(); // a sign-out begins
+    slow();
+    await wait();
+    expect(kept()).toBe(2);
+    phone.readDirectoryAsync = read;
+    signal(true);
+    void line.drainOutbox(A); // and was called off
+    await wait();
+    expect([onServer(), kept()]).toEqual([[['form check', 2]], 0]);
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['somebody stops it', async () => photos.stopUploads()], ['its 60 s are over', () => wait(MIN)],
+  ])('%s while its link is still asked for: not a byte goes out when the link comes, and the next try works', async (_why, stop) => {
+    const [photo] = await pick(1);
+    mockServer.says.link = ['hold'];
+    const ended = expect(photos.upload({ role: 'coach', clientId: 'c1' }, A, photo)).rejects.toMatchObject({ kind: 'network' });
+    await wait();
+    await stop();
+    mockServer.hold[0]();
+    await wait();
+    await ended;
+    expect([count('put'), mockPhone.heard.size]).toEqual([0, 0]);
+    await expect(photos.upload({ role: 'coach', clientId: 'c1' }, A, photo)).resolves.toMatchObject({ key: 'chat1/key-2' });
+    photos.letGo(A, [photo.name]);
   });
 
   it('found on the server while its photos go up again: the upload ends there, nobody hears of a failure, and the next text goes', async () => {

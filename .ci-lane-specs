@@ -1,0 +1,3 @@
+src/services/__tests__/chatPhotoLine.test.ts
+src/__tests__/chatPhotoSend.test.tsx
+src/services/__tests__/messageOutbox.test.ts
