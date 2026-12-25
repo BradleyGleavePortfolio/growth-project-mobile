@@ -19,7 +19,7 @@ const TODAY = {
 };
 const CLOSED = { ...TODAY, plan_closed: true, plan_name: 'Strength Coaching', kept_plan_name: 'Getting started' };
 const says = (raw: object) => bannerCopy(normalizeDunningStatus(raw), Date.parse('2026-12-29T12:00:00.000Z'));
-const TODAYS_LINE = { title: 'Your payment did not go through', body: 'Your payment of $79.00 on Friday, December 18 did not go through. Update your card to settle it.' };
+const TODAYS_LINE = { title: 'Your payment did not go through', body: 'Your payment of $79.00 did not go through on Friday, December 18. Update your card to settle it.' };
 
 beforeEach(() => { jest.clearAllMocks(); });
 
@@ -53,7 +53,7 @@ it('point 15: days 0 to 9, a refund, a dispute and the lock page are as they wer
   const early = { ...TODAY, lock_waived: false, locked_at: null, day: 2, lockout_at: '2027-01-08T17:00:00.000Z' };
   expect(says({ ...early, plan_closed: false, plan_name: 'Strength Coaching', kept_plan_name: null })).toEqual({
     title: 'Your payment did not go through',
-    body: 'Your payment of $79.00 on Friday, December 18 did not go through. Update your card by Friday, January 8 to keep access to your plan.',
+    body: 'Your payment of $79.00 did not go through on Friday, December 18. Update your card by Friday, January 8 to keep access to your plan.',
   });
   for (const kind of ['refund', 'dispute']) {
     const was = says({ ...TODAY, kind });

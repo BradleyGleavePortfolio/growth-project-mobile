@@ -81,7 +81,7 @@ export default function UnpaidChoicesScreen({ route, navigation }: Props): React
   // The open page follows the newest list; while its choice is on its way it stays, whatever the list says.
   const open = view.item && (waiting.find((i) => i.id === view.item?.id) ?? (going(view.item) ? view.item : null));
   const item = open ?? (!view.list && waiting.length === 1 ? waiting[0] : null);
-  const others = done ? done.left ?? waiting.length : 0;
+  const others = done ? done.left ?? waiting.filter((i) => i.id !== done.item.id).length : 0;
   const keepTap = useFirstSecond(done ? null : item?.id ?? null); // a list row may lie where Keep comes up
 
   // An answer is shown only on the page that asked for it.
