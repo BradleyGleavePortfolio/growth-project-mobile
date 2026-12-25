@@ -142,7 +142,7 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
   const edge = failed ? [s.edge, { borderColor: c.warmEdge }] : waiting ? [s.edge, s.dashed, { borderColor: c.muted }] : undefined;
 
   const pictures = photos ? (
-    <ChatPhotos id={message.id} photos={photos} said={photos.words ? undefined : `${photosSaid}${marks}`} edge={edge} onLongPress={longPress} onGone={onPhotoGone} />
+    <ChatPhotos id={message.id} photos={photos} said={photos.words ? undefined : `${photosSaid}${marks}`} edge={edge} onSendAgain={failed ? onRetry : undefined} onLongPress={longPress} onGone={onPhotoGone} />
   ) : null;
   const bubble = (
     <Pressable

@@ -1,0 +1,15 @@
+src/__tests__/chatPhotoSend.test.tsx
+src/__tests__/chatPhotosPage.test.tsx
+src/__tests__/twoOpenChats.test.tsx
+src/components/messaging/__tests__/chatPhotos.test.tsx
+src/components/messaging/__tests__/threadV2.test.ts
+src/screens/client/__tests__/MessagesScreenStyleB.test.tsx
+src/screens/client/__tests__/MessagesScreenV2.test.tsx
+src/services/__tests__/chatPhotoLine.test.ts
+src/config/__tests__/declaredDependencies.test.ts
+src/config/__tests__/iosPrivacyManifest.test.js
+src/config/__tests__/mealPhotoPermissions.test.js
+src/__tests__/copyVoice.guard.test.ts
+src/screens/coach/__tests__/clientMessagesStyleC.test.tsx
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/screenAreaCensus.test.ts
