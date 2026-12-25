@@ -35,7 +35,8 @@ jest.mock('expo-notifications', () => ({
   clearLastNotificationResponseAsync: jest.fn(async () => undefined),
   AndroidImportance: {},
 }));
-jest.mock('expo-splash-screen', () => ({ preventAutoHideAsync: jest.fn(async () => true), hideAsync: jest.fn(async () => undefined) }));
+const mockPictureGoes = jest.fn(async () => undefined);
+jest.mock('expo-splash-screen', () => ({ preventAutoHideAsync: jest.fn(async () => true), hideAsync: () => mockPictureGoes() }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null, MaterialIcons: () => null, Feather: () => null }));
 jest.mock('posthog-react-native', () => ({ __esModule: true, default: jest.fn(), PostHogProvider: ({ children }: { children: unknown }) => children }));
@@ -113,7 +114,6 @@ jest.mock('../entitlements/dunning/DunningLockoutProvider', () => ({ DunningLock
 import React from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as SplashScreen from 'expo-splash-screen';
 import App from '../../App';
 import { STARTUP_ERROR_COPY } from '../components/StartupErrorScreen';
 import { track } from '../lib/analytics';
@@ -152,7 +152,7 @@ function stands(r: Shown): string {
   return r.queryByText('TGP Fitness') ? 'the opening mark' : 'a waiting page';
 }
 const until = async (come: () => boolean) => { for (let i = 0; i < 40 && !come(); i += 1) await wait(250); expect(come()).toBe(true); };
-const pictureGone = () => (SplashScreen.hideAsync as jest.Mock).mock.calls.length > 0;
+const pictureGone = () => mockPictureGoes.mock.calls.length > 0;
 async function closed() {
   await cleanup();
   await act(async () => { await pass(3000); });
