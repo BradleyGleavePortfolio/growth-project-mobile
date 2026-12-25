@@ -137,7 +137,7 @@ function PlanRows({ clientId, reload, first, today: clientDay, look, page, onCha
   });
   // What went is said until the list is read for a later number: the same program may be on the plan again by then.
   const [came, setCame] = useState({ answer, reload });
-  if (came.answer !== answer) setCame({ answer, reload });
+  if (came.answer !== answer) setCame({ answer, reload: readFor });
   useEffect(() => {
     if (Platform.OS === 'ios' && answer && answer.is !== 'running') AccessibilityInfo.announceForAccessibility(answer.line);
   }, [answer]);

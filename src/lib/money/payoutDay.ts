@@ -5,7 +5,7 @@
 export function payoutDay(iso: string | null): Date | null {
   const at = new Date(iso ?? NaN);
   if (Number.isNaN(+at)) return null;
-  return +at % 86_400_000 === 0 ? new Date(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()) : at;
+  return +at % 1 === 0 ? new Date(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()) : at;
 }
 
 /** "Oct 16". */

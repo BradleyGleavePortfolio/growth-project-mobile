@@ -1107,7 +1107,7 @@ function PayoutsBlock({
           style={styles.row}
           accessible
           accessibilityLabel={`${money(p.amountCents, p.currency)}, ${PAYOUT_LABEL[p.status]}${
-            p.arrivalDate ? `, ${payoutDate(p.arrivalDate)}` : ""
+            p.arrivalDate ? `, ${shortDate(p.arrivalDate)}` : ""
           }`}
         >
           <View style={styles.rowText}>

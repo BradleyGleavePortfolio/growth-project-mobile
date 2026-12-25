@@ -83,7 +83,7 @@ export default function CoachHoursScreen() {
     if (!coachId) return;
     void hours.refetch({ cancelRefetch: false });
     void types.refetch({ cancelRefetch: false });
-  }, [coachId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const readSinceOpened = (q: { data?: unknown; dataUpdatedAt: number }) => q.data !== undefined && q.dataUpdatedAt >= openedAt;
   const hoursRead = readSinceOpened(hours);
