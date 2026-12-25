@@ -14,10 +14,10 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, spacing, typography } from '../../../theme/tokens';
 import { TextLink } from '../../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../../ui/haptics/haptics.service';
-import { bringInSight, PhonePicker } from '../../../ui/pickers/PhonePicker';
+import { bringInSight, PhonePicker, SECOND_TAP_MS } from '../../../ui/pickers/PhonePicker';
 import { loadFailureMessage, QuietError, QuietLoading } from '../../../ui/states/QuietStates';
 import {
-  clientWords, clockWords, columnsFor, dayAloud, dayKey, dayWords, FIRST_TIMES, holdOn, joined, lastDay, longWords, noneWords, sameMoment, startOfDay, tooNear, wheelsAt, type Held,
+  clientWords, clockWords, columnsFor, dayAloud, dayKey, dayWords, FIRST_TIMES, holdOn, joined, lastDay, longWords, noneWords, sameMoment, startFrom, startOfDay, tooNear, wheelsAt, type Held,
 } from './timeChoice';
 
 export interface TimeChoiceProps {
@@ -33,6 +33,7 @@ export interface TimeChoiceProps {
 }
 
 const NOTHING: Held = { asked: '', day: '', value: null, listed: [] };
+const TOO_NEAR = 'Pick a time at least 5 minutes from now.';
 
 interface ChipProps { word: string; aloud?: string; role?: 'radio' | 'tab'; on: boolean; gone?: boolean; onPress: () => void; style?: object; testID: string; ref?: React.Ref<View> }
 function Chip({ word, aloud = word, role = 'radio', on, gone = false, onPress, style, testID, ref }: ChipProps) {
@@ -72,7 +73,10 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
   const isChosen = (start: string) => sameMoment(start, value) && !isTaken(start);
   const kept = [...days.map((d) => d.key), ...held.listed.map(dayKey)];
   const row = kept.length ? [...new Set([...kept, day])].sort() : [];
-  const alone = [...new Set([value, taken])].filter((start): start is string => !!start && !held.listed.includes(start));
+  const empty = !row.length;
+  const loading = empty && !list.isFetchedAfterMount;
+  const [stood] = useState(value); // it may have its place in the list, so it waits for the first read; one picked meanwhile is shown at once
+  const alone = [...new Set([value, taken])].filter((start): start is string => !!start && !held.listed.includes(start) && !(loading && start === stood && isChosen(start)));
 
   const [more, setMore] = useState(''); // the day whose times are all shown
   const shown = more === day || times.findIndex(isChosen) >= FIRST_TIMES ? times : times.slice(0, FIRST_TIMES);
@@ -97,14 +101,28 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
   const fresh = useRef(false); // a moment was picked just now: its chip comes into sight
   useEffect(() => { if (fresh.current) bringInSight(chosen.current); fresh.current = false; }, [value, wheels]);
   const show = (next: typeof wheels) => { turned.current = null; setNear(0); setWheels(next); };
-  const choose = (start: string) => { show(null); onChange(start); };
+  const tapped = useRef(false); // a day was tapped since the last choice
+  const choose = (start: string) => { tapped.current = false; show(null); onChange(start); };
+  const refuse = (next: typeof wheels) => {
+    show(next);
+    setNear(near + 1);
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(TOO_NEAR); // Android reads the live region by itself
+  };
+  const tapAt = useRef(0);
+  const tap = (start: string) => {
+    const again = Date.now() - tapAt.current < SECOND_TAP_MS; // the same tap: the times may have moved under the finger
+    tapAt.current = Date.now();
+    if (again) return;
+    if (tooNear(start, Date.now())) refuse(null);
+    else choose(start);
+  };
   const closed = () => {
     if (!wheels) return;
     const at = turned.current ?? (Platform.OS === 'ios' ? wheels.at : null); // an iPhone's Done takes what the wheels show
     turned.current = null;
-    if (!at) show(null);
+    if (!at || (wheels.mode === 'time' && sameMoment(at.toISOString(), leaveOut))) show(null);
     else if (wheels.mode === 'day') show({ mode: 'time', at });
-    else if (tooNear(at, Date.now())) { setNear(near + 1); setWheels(Platform.OS === 'ios' ? { mode: 'time', at } : null); }
+    else if (tooNear(at, Date.now())) refuse(Platform.OS === 'ios' ? { mode: 'time', at } : null);
     else { fresh.current = true; choose(everyDay.flatMap((d) => d.slots).find((t) => sameMoment(t.start_at, at.toISOString()))?.start_at ?? at.toISOString()); }
   };
   const picked = (date: Date) => {
@@ -115,18 +133,17 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
 
   const say = (words: string | null, testID: string, small = false) => words && <Text style={[small ? typography.bodySmall : typography.body, { color: sc.textPrimary }]} testID={testID}>{words}</Text>;
   const forClient = say(value && !isTaken(value) ? clientWords(value, clientZone, clientName) : null, 'time-client', true);
-  const empty = !row.length;
   const why = useRef<unknown>(null); // while a failed first read is tried again there is no error for a moment: its words stay
   if (list.error) why.current = list.error;
   return (
     <View style={s.all} testID="time-choice">
       {alone.map((start) => (
-        <Chip key={start} ref={isChosen(start) ? chosen : undefined} word={longWords(start)} on={isChosen(start)} gone={isTaken(start)} onPress={() => choose(start)} testID="time-alone" />
+        <Chip key={start} ref={isChosen(start) ? chosen : undefined} word={longWords(start)} on={isChosen(start)} gone={isTaken(start)} onPress={() => tap(start)} testID="time-alone" />
       ))}
       {alone.some(isChosen) ? forClient : null}
       {empty && list.isFetchedAfterMount && (list.error || !list.data) ? (
         <QuietError layout="inline" message={loadFailureMessage(why.current, 'Open times')} onRetry={() => void list.refetch()} retrying={list.isFetching} testID="time-error" />
-      ) : empty && !list.isFetchedAfterMount ? (
+      ) : loading ? (
         <View style={s.loading}><QuietLoading label="Loading open times" rows={2} testID="time-loading" /></View>
       ) : empty ? say(noneWords(later), 'time-none') : (
         <>
@@ -134,7 +151,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
             {row.map((key) => (
               <View key={key} onLayout={(e) => { places.current[key] = e.nativeEvent.layout; if (key === day) follow(key); }}>
                 <Chip role="tab" word={dayWords(key, today)} aloud={dayAloud(key, today)} on={key === day} style={s.day} testID={`time-day-${key}`}
-                  onPress={() => hold({ ...held, day: key })} />
+                  onPress={() => { tapped.current = true; show(null); hold({ ...held, day: key }); }} />
               </View>
             ))}
           </ScrollView>
@@ -144,7 +161,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
                 <View key={line[0]} style={s.line}>
                   {Array.from({ length: columns }, (_, i) => line[i]).map((start, i) => (
                     <View key={start ?? i} style={s.time}>
-                      {start ? <Chip ref={isChosen(start) ? chosen : undefined} word={clockWords(start)} on={isChosen(start)} gone={isTaken(start)} onPress={() => choose(start)} testID={`time-${start}`} /> : null}
+                      {start ? <Chip ref={isChosen(start) ? chosen : undefined} word={clockWords(start)} on={isChosen(start)} gone={isTaken(start)} onPress={() => tap(start)} testID={`time-${start}`} /> : null}
                     </View>
                   ))}
                 </View>
@@ -156,11 +173,11 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
         </>
       )}
       <View>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: !!wheels }} onPress={() => show(wheels ? null : { mode: 'day', at: wheelsAt(value ?? open[0], now) })}
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: !!wheels }} onPress={() => show(wheels ? null : { mode: 'day', at: wheelsAt(startFrom(value, tapped.current, day, open), Date.now()) })}
           style={({ pressed }) => [s.other, pressed && s.pressed]} testID="time-other">
           <Text style={[s.otherWord, { color: sc.accentText }]}>Pick any other time</Text>
         </Pressable>
-        {near ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[typography.bodySmall, { color: sc.textPrimary }]} testID="time-near">Pick a time at least 5 minutes from now.</Text> : null}
+        {near ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[typography.bodySmall, { color: sc.textPrimary }]} testID="time-near">{TOO_NEAR}</Text> : null}
         {wheels ? <PhonePicker key={near} mode={wheels.mode} value={wheels.at} minDay={today} maxDay={lastDay(today)} onPicked={picked} onClose={closed} testID="time-wheels" /> : null}
       </View>
     </View>

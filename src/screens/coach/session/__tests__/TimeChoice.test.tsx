@@ -308,6 +308,17 @@ describe('fix round 1', () => {
     expect(failed.times()).toEqual(['[Fri, Jan 15, 9:00 AM]']);
   });
 
+  it('a moment picked with the wheels while the list is still read for the first time is shown at once', async () => {
+    open = slow;
+    const r = await mount({ value: FRI[2] });
+    await r.tap('Pick any other time');
+    await r.turn(new Date(2027, 0, 26, 9));
+    await r.tap('Done');
+    await wait(500);
+    await r.tap('Done');
+    expect([onChange.mock.calls, !!r.getByLabelText('Loading open times'), r.times()]).toEqual([[[jan(26, 9)]], true, ['[Tue, Jan 26, 9:00 AM]']]);
+  });
+
   it('the clock is read at the press: a time that has come too near on a page that stood is not chosen and says why, any other time starts at one that can be picked', async () => {
     open = () => [jan(13, 9, 50), jan(13, 11)];
     const r = await mount();
