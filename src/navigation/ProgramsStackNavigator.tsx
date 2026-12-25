@@ -65,9 +65,10 @@ export default function ProgramsStackNavigator() {
         name="ProgramAssign"
         component={ProgramAssignScreen}
         // STYLE-LOGGING-M: the screen starts on K3 C_assign's forest masthead, so its bar takes the masthead's
-        // ground and ink (LO-927 B1).
+        // ground and ink with no rule (LO-927 B1). Title and back label as before.
         options={{
           title: "Assign program",
+          headerShadowVisible: false,
           headerStyle: { backgroundColor: mast.ground },
           headerTintColor: mast.ink,
         }}
