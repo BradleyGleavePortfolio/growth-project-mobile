@@ -98,11 +98,11 @@ function stateLabel(state: CommunityEventState | string): string {
 }
 
 /**
- * The immediate next lifecycle state, or null when already terminal. None from live: its next step is a replay, which
- * the server takes with a link only, and "Attach replay" is that step.
+ * The immediate next lifecycle state, or null when already terminal. None from live without a link of its own: its next
+ * step is a replay, which the server takes with a link only, and "Attach replay" is that step.
  */
-function nextState(state: CommunityEventState): CommunityEventState | null {
-  if (state === 'live') return null;
+function nextState({ state, external_url }: CommunityEvent): CommunityEventState | null {
+  if (state === 'live' && !external_url) return null;
   const i = STATE_ORDER.indexOf(state);
   if (i < 0 || i >= STATE_ORDER.length - 1) return null;
   return STATE_ORDER[i + 1];
@@ -273,7 +273,7 @@ export default function CoachCommunityEventsScreen(): React.ReactElement {
             No events yet
           </Text>
           <Text style={[styles.emptyBody, { color: semanticColors.textMuted }]}>
-            Schedule a live session or workshop and keep its link in one place.
+            Schedule a live session or workshop.
           </Text>
           <HapticPressable
             intent="medium"
@@ -664,6 +664,13 @@ function ManageEventModal({
   // F4: surface every mutation failure (not just the create path). 409s are
   // classified as conflicts (stale state) and prompt a calm reconcile message.
   const [manageError, setManageError] = useState<string | null>(null);
+  // Another event: a link typed for the one before, and its error, are not its own.
+  const [typedFor, setTypedFor] = useState('');
+  if (eventId && eventId !== typedFor) {
+    setTypedFor(eventId);
+    setReplayUrl('');
+    setManageError(null);
+  }
   // F14: the destructive Reflect (close) action sits behind a calm confirm
   // sheet whose default focus is Cancel — never fired on a single stray tap.
   // It lies over this window: an iPhone told to take both away takes the upper one only, so this one goes once it has gone.
@@ -680,7 +687,7 @@ function ManageEventModal({
   const busy =
     transition.isPending || attachReplay.isPending || reflect.isPending;
 
-  const advanceTo = event ? nextState(event.state) : null;
+  const advanceTo = event ? nextState(event) : null;
 
   const onAdvance = useCallback(() => {
     if (!advanceTo || busy) return;
