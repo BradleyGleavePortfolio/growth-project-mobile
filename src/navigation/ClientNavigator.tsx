@@ -513,7 +513,7 @@ const LIBRARY_BAR = {
 } as const;
 /** The page of one exercise takes the library's green bar (WORKOUT-C-2-M). A modal works both as a push from the library
     and over the live workout. */
-const EXERCISE_BAR = { ...LIBRARY_BAR, title: 'Exercise', presentation: 'modal' } as const;
+const EXERCISE_BAR = { headerShown: true, title: 'Exercise', presentation: 'modal' } as const;
 /** surface='client' is fixed at the navigator (the backend @IsIn(ROMAN_SURFACES) value), never guessed client-side. */
 const romanChatPage = () => <RomanChatScreen surface="client" />;
 const inTwoTabs = (page: React.ComponentProps<typeof PageInTwoTabs>) => <PageInTwoTabs {...page} />;

@@ -21,7 +21,7 @@ const UNSPOKEN = { accessibilityElementsHidden: true, importantForAccessibility:
 export function RestBand({ time, left, onAdd, onSkip }: { time: string; /** The share of the rest still to come, 0 to 1. */ left: number; onAdd: () => void; onSkip: () => void }) {
   const sc = useTheme().semanticColors;
   const { width, fontScale } = useWindowDimensions();
-  const under = width < 360 || fontScale > 1.15;
+  const under = width < 320 || fontScale > 1.15;
   const light = { color: sc.textOnAccent };
   const pill = (words: string, label: string, onPress: () => void) => (
     <HapticPressable intent="light" onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[s.pill, { borderColor: sc.surface.forestBandLine }]}>
@@ -29,9 +29,9 @@ export function RestBand({ time, left, onAdd, onSkip }: { time: string; /** The 
     </HapticPressable>
   );
   return (
-    <View testID="rest-timer" style={[s.band, under && s.under, { backgroundColor: sc.surface.forestBand }]}>
+    <View testID="rest-timer" style={[s.band, under && s.under, { backgroundColor: sc.surface.masthead }]}>
       <View style={s.row}>
-        <View testID="rest-ring" style={s.ring} {...UNSPOKEN}>
+        <View testID="rest-ring" style={s.ring}>
           <Svg width={RING} height={RING}>
             <Circle {...circle} testID="rest-ring-whole" stroke={sc.data.frameOnDark} />
             <Circle {...circle} testID="rest-ring-left" stroke={sc.data.leaf} strokeLinecap="round" strokeDasharray={`${left * ROUND} ${ROUND}`}

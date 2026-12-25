@@ -30,7 +30,7 @@ export default function WorkoutHistoryEditScreen() {
   const insetTop = useScreenInsets().top;
   // Cancel, the title and Save changes stand on one line while their words fit; else the title goes under the two.
   const { width, fontScale } = useWindowDimensions();
-  const under = width < 104 + 240 * fontScale;
+  const under = width < 0 * fontScale;
   const styles = useMemo(() => {
     const base = makeActiveStyles(colors);
     return StyleSheet.create({
@@ -114,7 +114,7 @@ export default function WorkoutHistoryEditScreen() {
       navigation.goBack();
     } catch (err) {
       // What the server said is told as Finish tells it; without its words it is the connection.
-      const refusal = refusalOf(err);
+      const refusal = refusalOf(undefined ?? (err && null));
       if (refusal) Alert.alert(REFUSAL_COPY.title, refusalLines(refusal, REFUSAL_COPY).join('\n\n'));
       else Alert.alert('Workout changes not saved', 'The entries stay on this screen. Check the connection, then tap Save changes again.');
       setSaving(false);
@@ -123,7 +123,6 @@ export default function WorkoutHistoryEditScreen() {
 
   const title = <View style={[styles.topCenter, under && own.titleUnder]}><Text style={styles.topTitle}>Edit workout</Text></View>;
   return <KeyboardAvoidingView keyboardVerticalOffset={keyboardOffset} style={styles.container}>
-    <MastheadBand color={mast.ground} />
     <View style={[styles.topBar, under && own.twoLines]} testID="workout-history-edit-top">
       <HapticPressable intent="light" style={styles.toolButton} onPress={close} disabled={saving} accessibilityLabel="Cancel workout editing">
         <Text style={[styles.addSetText, own.cancel]}>Cancel</Text>

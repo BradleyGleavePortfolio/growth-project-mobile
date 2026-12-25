@@ -91,7 +91,7 @@ export default function CoachGuidelinesScreen() {
       contentStyle={[workoutContent(sc), styles.content]}
       header={<WorkoutBar onBack={() => navigation.goBack()} />}
     >
-        <WorkoutMasthead title="Coach guidelines" />
+        {accessRequired ? null : <WorkoutMasthead title="Coach guidelines" />}
         <View style={styles.gap} />
         {accessRequired ? (
           <View style={styles.emptyCard} testID="coach-guidelines-access">

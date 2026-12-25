@@ -1541,8 +1541,8 @@ export default function ActiveWorkoutScreen() {
     <RestBand
       time={formatTime(restSeconds)}
       left={Math.min(1, restSeconds / restTotalRef.current)}
-      onAdd={() => { restEndsAtRef.current += 30_000; restTotalRef.current += 30; cancelRestAlert(); refreshRest(); }}
-      onSkip={endRest}
+      onAdd={() => { restEndsAtRef.current += 30_000; cancelRestAlert(); refreshRest(); }}
+      onSkip={() => setRestActive(false)}
     />
   ) : null;
 

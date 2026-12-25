@@ -1,0 +1,2 @@
+src/screens/client/__tests__/restBand.test.tsx
+src/navigation/__tests__/workoutTops.nav.test.tsx

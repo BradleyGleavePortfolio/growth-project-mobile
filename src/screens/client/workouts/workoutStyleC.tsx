@@ -136,7 +136,7 @@ export function WorkoutBar({ onBack, foot = false, backLabel, trailing }: {
       <View {...DECOR} testID="workout-inset" style={[top.inset, { height: inset }]} />
       {/* Lies behind the page: a pull shows more green and the spinner on it, never the page colour. Taller than any pull,
           and far from the foot of the page, where a bounce shows the page colour. */}
-      {foot || trailing ? null : <View {...DECOR} testID="workout-pull" style={[top.pull, { height: pull }]} />}
+      {foot ? null : <View {...DECOR} testID="workout-pull" style={[top.pull, { height: pull }]} />}
       <StyleCBackRow onBack={onBack} backLabel={backLabel} trailing={trailing} />
     </View>
   );
