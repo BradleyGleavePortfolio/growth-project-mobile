@@ -1,0 +1,8 @@
+src/__tests__/plansReread.test.tsx
+src/__tests__/planPaymentOpen.ls1234.test.tsx
+src/__tests__/planPaymentOpen.lo1234.btest.test.tsx
+src/screens/client/habits/__tests__/ringNight.ls1234.test.tsx
+src/screens/client/habits/__tests__/HabitsRing.lo1234.btest.test.tsx
+src/screens/auth/__tests__/signInPagesTrue.test.tsx
+src/screens/client/__tests__/EditProfileScreen.test.tsx
+src/screens/client/__tests__/ClientMacrosScreen.clientName.test.tsx
