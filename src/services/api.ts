@@ -1038,6 +1038,11 @@ export const coachApi = {
   // check-in is not attached to this coach).
   markCheckInReviewed: (clientId: string, checkInId: string) =>
     api.post(`/coach/clients/${clientId}/check-ins/${checkInId}/reviewed`),
+  // ── The coach's own card, as clients read it ──
+  // PUT /profile answers 409 for every coach. For a coach and an owner; a sub-coach is refused. The server trims,
+  // takes 280 characters at most, keeps an empty bio as null and answers with what it kept.
+  getCard: () => api.get<{ bio: string | null }>('/coach/card'),
+  saveCard: (bio: string | null) => api.patch<{ bio: string | null }>('/coach/card', { bio }),
 };
 
 // ---------------------------------------------------------------------------

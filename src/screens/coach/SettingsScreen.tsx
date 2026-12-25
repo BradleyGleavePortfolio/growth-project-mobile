@@ -5,8 +5,6 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
-  Modal,
-  TextInput,
   Linking,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -21,7 +19,6 @@ import { useHeadCoachHandlesMoney } from '../../lib/money/headCoachRole';
 import { signOut } from '../../services/authActions';
 import {
   coachApi,
-  profileApi,
   notificationsApi,
   deletionApi,
   AccountStatus,
@@ -32,7 +29,6 @@ import { featureFlags } from '../../config/featureFlags';
 import { IMPORT_FROM_OTHER_APPS_READY } from '../../config/importAvailability';
 
 import { mediumTap, warningTap, successTap } from '../../utils/haptics';
-import { updateSupabasePassword } from '../../utils/supabaseAuth';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { errorMessage, errorStatus } from '../../types/common';
@@ -51,9 +47,11 @@ import { DangerZone } from './settings/DangerZone';
 import { BookingOptionsEntry } from './settings/BookingOptionsEntry';
 import { AICreditsRow } from './settings/AICreditsRow';
 import { CoachRomanSwitch } from './settings/CoachRomanSwitch';
+import { useCoachBio } from './settings/useCoachBio';
+import { BioSheet } from './settings/BioSheet';
+import { ChangePasswordSheet } from './settings/ChangePasswordSheet';
 import { HELP_UNAVAILABLE_COPY, deletionErrorCopy } from '../settings/deletionErrors';
 import { Headline, Overline, useScreenInsets } from '../../ui';
-import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { layout } from '../../theme/tokens';
 
 /**
@@ -78,20 +76,15 @@ export default function SettingsScreen() {
   // signOut imported directly — no store wiring needed.
   const [settings, setSettings] = useState<CoachSettings>(DEFAULT_SETTINGS);
   const [clientCount, setClientCount] = useState<number | null>(null);
-  const [bioText, setBioText] = useState('');
-  const [showBioModal, setShowBioModal] = useState(false);
-  const [bioSaveError, setBioSaveError] = useState('');
-  const [bioSaving, setBioSaving] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [passwordError, setPasswordError] = useState('');
-  const [passwordBusy, setPasswordBusy] = useState(false);
   const [accountStatus, setAccountStatus] = useState<AccountStatus | null>(null);
   const [accountStatusLoading, setAccountStatusLoading] = useState(true);
   const [deletionBusy, setDeletionBusy] = useState(false);
 
   const userId = currentUser?.id || '';
+  // The server keeps no bio for a sub-coach.
+  const hasBio = currentUser?.role !== 'sub_coach';
+  const bio = useCoachBio(userId, hasBio);
   const [bothPillars, setBothPillars] = useState(false);
 
   useEffect(() => {
@@ -141,25 +134,9 @@ export default function SettingsScreen() {
         const raw = await AsyncStorage.getItem(COACH_SETTINGS_KEY + '_' + userId);
         if (raw) setSettings(JSON.parse(raw));
       }
-      // Bio: try backend first (source of truth); fall back to AsyncStorage cache
-      try {
-        const profileRes = await profileApi.get();
-        const backendBio: string | null = profileRes.data?.bio ?? null;
-        if (backendBio !== null) {
-          setBioText(backendBio);
-          // Keep local cache in sync
-          await AsyncStorage.setItem('gp_coach_bio_' + userId, backendBio);
-        } else {
-          const localBio = await AsyncStorage.getItem('gp_coach_bio_' + userId);
-          if (localBio) setBioText(localBio);
-        }
-      } catch {
-        const localBio = await AsyncStorage.getItem('gp_coach_bio_' + userId);
-        if (localBio) setBioText(localBio);
-      }
     } catch (err) {
-      // Best-effort read: coach settings fall back to defaults and the bio
-      // stays empty. No user action is useful here.
+      // Best-effort read: coach settings fall back to defaults. No user
+      // action is useful here.
       console.error('coach SettingsScreen: loadSettings failed', err);
     }
   }, [userId]);
@@ -256,53 +233,6 @@ export default function SettingsScreen() {
       // Non-backend settings (haptics, display prefs) — persist locally only.
       await AsyncStorage.setItem(COACH_SETTINGS_KEY + '_' + userId, JSON.stringify(updated));
     }
-  };
-
-  const handleSaveBio = async () => {
-    setBioSaveError('');
-    setBioSaving(true);
-    try {
-      await profileApi.update({ bio: bioText });
-    } catch (err) {
-      console.warn('coach SettingsScreen: failed to sync bio to backend', errorMessage(err));
-      setBioSaveError('The bio was not saved. Check the connection and try again.');
-      setBioSaving(false);
-      return;
-    }
-
-    // Keep the local cache in sync only after the source of truth accepts the bio.
-    try {
-      await AsyncStorage.setItem('gp_coach_bio_' + userId, bioText);
-    } catch (err) {
-      console.warn('coach SettingsScreen: failed to cache saved bio', errorMessage(err));
-    }
-    successTap();
-    setShowBioModal(false);
-    setBioSaving(false);
-  };
-
-  const handleChangePassword = async () => {
-    setPasswordError('');
-    if (newPassword.length < 8) {
-      setPasswordError('New password must be at least 8 characters.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordError('Passwords do not match.');
-      return;
-    }
-    setPasswordBusy(true);
-    const result = await updateSupabasePassword(newPassword);
-    setPasswordBusy(false);
-    if (!result.ok) {
-      setPasswordError(result.message);
-      return;
-    }
-    successTap();
-    setShowPasswordModal(false);
-    setNewPassword('');
-    setConfirmPassword('');
-    Alert.alert('Password updated', 'Your password has been changed.');
   };
 
   const handleOpenInviteCodes = () => {
@@ -464,11 +394,8 @@ export default function SettingsScreen() {
         initials={initials}
         name={fullNameFor(currentUser)}
         email={currentUser?.email}
-        bioText={bioText}
-        onOpenBio={() => {
-          setBioSaveError('');
-          setShowBioModal(true);
-        }}
+        bio={hasBio ? bio.saved : null}
+        onOpenBio={bio.edit}
         onOpenPassword={() => setShowPasswordModal(true)}
         colors={colors}
         styles={styles}
@@ -908,121 +835,8 @@ export default function SettingsScreen() {
         <Text style={styles.aboutSubText}>Coach edition</Text>
       </View>
 
-      {/* Bio Modal */}
-      <Modal visible={showBioModal} transparent animationType="fade">
-        <KeyboardAvoidingView style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Edit bio</Text>
-            <TextInput
-              style={styles.bioInput}
-              value={bioText}
-              onChangeText={(value) => {
-                setBioText(value);
-                setBioSaveError('');
-              }}
-              placeholder="Tell your clients about yourself..."
-              placeholderTextColor={colors.textMuted}
-              multiline
-              maxLength={300}
-              textAlignVertical="top"
-              editable={!bioSaving}
-            />
-            <Text style={styles.charCount}>{bioText.length}/300</Text>
-            {bioSaveError ? (
-              <Text
-                style={{ color: colors.error, fontSize: 13, marginTop: 10, textAlign: 'center' }}
-                accessibilityLiveRegion="assertive"
-              >
-                {bioSaveError}
-              </Text>
-            ) : null}
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => {
-                  setShowBioModal(false);
-                  setBioSaveError('');
-                }}
-                disabled={bioSaving}
-                accessibilityRole="button"
-                accessibilityLabel="Cancel"
-              >
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalSaveBtn, bioSaving && { opacity: 0.6 }]}
-                onPress={handleSaveBio}
-                disabled={bioSaving}
-                accessibilityRole="button"
-                accessibilityLabel="Save bio"
-              >
-                <Text style={styles.modalSaveText}>{bioSaving ? 'Saving…' : 'Save'}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
-
-      {/* Password Modal */}
-      <Modal visible={showPasswordModal} transparent animationType="fade">
-        <KeyboardAvoidingView style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Change password</Text>
-            <TextInput
-              style={styles.modalInput}
-              value={newPassword}
-              onChangeText={setNewPassword}
-              placeholder="New password (min 8 chars)"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-              accessibilityLabel="New password"
-              textContentType="newPassword"
-            />
-            <TextInput
-              style={[styles.modalInput, { marginTop: 10 }]}
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              placeholder="Confirm new password"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-              accessibilityLabel="Confirm new password"
-              textContentType="newPassword"
-            />
-            {passwordError ? (
-              <Text
-                style={{ color: colors.error, fontSize: 13, marginTop: 10, textAlign: 'center' }}
-                accessibilityLiveRegion="assertive"
-              >
-                {passwordError}
-              </Text>
-            ) : null}
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => {
-                  setShowPasswordModal(false);
-                  setNewPassword('');
-                  setConfirmPassword('');
-                  setPasswordError('');
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="Cancel"
-              >
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalSaveBtn, passwordBusy && { opacity: 0.6 }]}
-                onPress={handleChangePassword}
-                disabled={passwordBusy}
-                accessibilityRole="button"
-                accessibilityLabel="Update password"
-              >
-                <Text style={styles.modalSaveText}>{passwordBusy ? 'Updating…' : 'Update'}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      <BioSheet bio={bio} />
+      <ChangePasswordSheet open={showPasswordModal} onClose={() => setShowPasswordModal(false)} />
     </ScrollView>
   );
 }
