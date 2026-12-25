@@ -6,7 +6,8 @@
  * Closed when I blocked my coach (the block cache, at once), a send this session was refused as closed, or the thread
  * read answers with `x-conversation-closed` (b#1141 CONTRACT 6370968268: either person blocks, any messaging version).
  * No answer yet counts as open, and a failed read keeps the last answer. Block and unblock read it again (blockSync).
- * A read that says open ends a refusal from before it was asked for, never a later one (BLOCK-MY-COACH-M-2).
+ * A read that says open ends a refusal from before it was asked for, never a later one (BLOCK-MY-COACH-M-2). When this
+ * phone's list still has the coach then, the block was lifted on another phone: the list is read again (SMALL-TRUTHS-4-M).
  *
  * FR-880R3 (Sol B1, agent 174): the gate loads the block list saved on this phone itself (useBlockedUsersHydration,
  * local only), so a cold Home or Community never shows a coach I blocked when the thread read fails. `known` waits
@@ -17,7 +18,7 @@ import { useQuery } from '@tanstack/react-query';
 import api from '../services/api';
 import { queryClient } from '../services/queryClient';
 import { useBlockedUsersStore } from '../store/blockedUsersStore';
-import { useBlockedUsersHydration } from './useBlockedUsersHydration';
+import { readBlockList, useBlockedUsersHydration } from './useBlockedUsersHydration';
 import { useCurrentUser } from './useCurrentUser';
 import { readUserCacheSync } from '../lib/userCache';
 import { closedByHeader, closedRefusals } from '../components/messaging/closedRefusal';
@@ -46,7 +47,10 @@ export function useCoachChatClosed(coachId: string | null | undefined): { closed
     queryFn: async () => {
       const at = closedRefusals.next();
       const closed = await readCoachChatClosed();
-      if (!closed) closedRefusals.clear(coachId, at);
+      if (!closed) {
+        closedRefusals.clear(coachId, at);
+        if (coachId && useBlockedUsersStore.getState().isBlocked(coachId)) readBlockList().catch(() => undefined);
+      }
       return closed;
     },
   }, queryClient); // the app's one client (also outside a provider), so blockSync reads it again on block and unblock
