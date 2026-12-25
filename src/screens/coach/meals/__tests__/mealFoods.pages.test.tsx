@@ -389,7 +389,9 @@ describe('5: one food after another', () => {
   it('5: after an added food the search is empty, the top has counted on, the food is named and said with the new sum, and Done stands there', async () => {
     await open({ mealId: 'typed' });
     await openFoods();
+    const list = screen.getByTestId('food-search-line');
     await add('chicken', '150', 'g');
+    expect(screen.getByTestId('food-search-line')).not.toBe(list); // the list starts anew, at its top, also when it was scrolled
     expect([search().props.value, foodsTop()[1], !!screen.queryByText('Added Chicken breast, grilled.')]).toEqual(['', 'Chicken rice bowl · 248 kcal · P 47 · C 0 · F 5', true]);
     await add('white rice', '1', 'cup');
     expect([foodsTop()[1], !!screen.queryByText('Added White rice, cooked.'), screen.queryByText('Added Chicken breast, grilled.')]).toEqual(['Chicken rice bowl · 453 kcal · P 51 · C 45 · F 6', true, null]);
