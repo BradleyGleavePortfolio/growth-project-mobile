@@ -36,9 +36,10 @@ export function PersonRow({ id, name, heavy, line, spoken, first, end }: { id: s
 
 const s = StyleSheet.create({
   card: { padding: 0, gap: 0, overflow: 'hidden' },
-  // With large text the button at the end takes a line of its own.
+  // Where the words would get less than their 190 the button at the end takes a line of its own. A part that may shrink never
+  // makes a phone's row wrap (a browser's does).
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', columnGap: 12, minHeight: 60, paddingHorizontal: 14, paddingVertical: 9 },
-  who: { flexDirection: 'row', alignItems: 'center', gap: 12, flexGrow: 1, flexShrink: 1, flexBasis: 190, minWidth: 0 },
+  who: { flexDirection: 'row', alignItems: 'center', gap: 12, flexGrow: 1, flexShrink: 0, flexBasis: 190 },
   disc: { width: 38, height: 38, borderRadius: radius.chip, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   initials: { fontFamily: 'Inter_600SemiBold', fontSize: 13 },
   name: { ...typography.h4, fontFamily: 'Inter_600SemiBold', fontSize: 16 },
