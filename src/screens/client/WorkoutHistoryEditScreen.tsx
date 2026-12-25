@@ -15,6 +15,9 @@ import { isTimedRow } from '../../utils/workout/exerciseUnit';
 import { loggedWorkoutEditPayload, loggedWorkoutExercises, type LoggedWorkout } from './active-workout/sessionQuality';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
+import { refusalLines, refusalOf } from '../../offline/sync/refusal';
+import { REFUSAL_COPY } from '../../components/workout/refusalCopy';
+import { mast, MastheadBand } from './workouts/workoutStyleC';
 
 export default function WorkoutHistoryEditScreen() {
   const keyboardOffset = useScreenAreaKeyboardOffset();
@@ -30,10 +33,11 @@ export default function WorkoutHistoryEditScreen() {
     return StyleSheet.create({
       ...base,
       container: { ...base.container, backgroundColor: sc.bgPrimary },
-      topBar: { ...base.topBar, paddingTop: insetTop + layout.statusBarGap, backgroundColor: sc.bgPrimary, borderBottomColor: sc.border },
-      topTitle: { ...base.topTitle, color: sc.textMuted },
-      finishBtn: { ...base.finishBtn, minHeight: 44, justifyContent: 'center', backgroundColor: sc.accent },
-      finishBtnText: { ...base.finishBtnText, color: sc.textOnAccent },
+      // WORKOUT-C-2-M: the green of Train with light words and no rule; the one filled button is cream (the live workout's bar is WorkoutBar).
+      topBar: { ...base.topBar, paddingTop: insetTop + layout.statusBarGap, backgroundColor: mast.ground, borderBottomWidth: 0 },
+      topTitle: { ...base.topTitle, color: mast.ink },
+      finishBtn: { ...base.finishBtn, minHeight: 44, justifyContent: 'center', backgroundColor: mast.ink },
+      finishBtnText: { ...base.finishBtnText, color: mast.ground },
       content: { ...base.content, paddingTop: spacing.xl },
       // STYLE-WORKOUTS-M, nearest picked drawing C2_logger (no frame draws this screen): each exercise is the open
       // block card, the scheme's cream card (owner ruling 203-E91) with a 1 pt line, 16 pt corners and padding (rows 462-1065, cols 48-82), 16 pt apart.
@@ -58,6 +62,7 @@ export default function WorkoutHistoryEditScreen() {
   // This screen's own shapes, outside the map SetLogger reads: the card's title in Cormorant, as C2_logger draws
   // "Bench press" (rows 509-556), and the workout notes field on the page.
   const own = useMemo(() => StyleSheet.create({
+    cancel: { color: mast.ink },
     cardTitle: { ...typography.h2, color: sc.textPrimary },
     notesBlock: { marginHorizontal: layout.gutter },
   }), [sc]);
@@ -102,20 +107,24 @@ export default function WorkoutHistoryEditScreen() {
       void qc.invalidateQueries({ queryKey: ['workouts'] });
       changed.current = false;
       navigation.goBack();
-    } catch {
-      Alert.alert('Workout changes not saved', 'The entries stay on this screen. Check the connection, then tap Save changes again.');
+    } catch (err) {
+      // What the server said is told as Finish tells it; without its words it is the connection.
+      const refusal = refusalOf(err);
+      if (refusal) Alert.alert(REFUSAL_COPY.title, refusalLines(refusal, REFUSAL_COPY).join('\n\n'));
+      else Alert.alert('Workout changes not saved', 'The entries stay on this screen. Check the connection, then tap Save changes again.');
       setSaving(false);
     }
   };
 
   return <KeyboardAvoidingView keyboardVerticalOffset={keyboardOffset} style={styles.container}>
+    <MastheadBand color={mast.ground} />
     <View style={styles.topBar} testID="workout-history-edit-top">
       <HapticPressable intent="light" style={styles.toolButton} onPress={close} disabled={saving} accessibilityLabel="Cancel workout editing">
-        <Text style={styles.addSetText}>Cancel</Text>
+        <Text style={[styles.addSetText, own.cancel]}>Cancel</Text>
       </HapticPressable>
       <View style={styles.topCenter}><Text style={styles.topTitle}>Edit workout</Text></View>
       <HapticPressable intent="success" style={styles.finishBtn} onPress={() => { void save(); }} disabled={saving} accessibilityLabel="Save workout changes" accessibilityState={{ disabled: saving, busy: saving }}>
-        {saving ? <ActivityIndicator color={sc.textOnAccent} /> : <Text style={styles.finishBtnText}>Save changes</Text>}
+        {saving ? <ActivityIndicator color={mast.ground} /> : <Text style={styles.finishBtnText}>Save changes</Text>}
       </HapticPressable>
     </View>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">

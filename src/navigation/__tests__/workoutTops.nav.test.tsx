@@ -231,7 +231,7 @@ describe('Edit workout', () => {
     expect(clock()).toEqual([GREEN, true]);
     const top = view.getByTestId('workout-history-edit-top');
     expect([flat(top).backgroundColor, flat(top).paddingTop, flat(top).borderBottomWidth ?? 0]).toEqual([GREEN, phone.insets.top + layout.statusBarGap, 0]);
-    expect(within(top).getAllByText(/./).map((t) => [t.children.join(''), flat(t).color])).toEqual([['Cancel', INK], ['Edit workout', INK], ['Save changes', sc.accent]]);
+    expect(within(top).getAllByText(/./).map((t) => [t.children.join(''), flat(t).color])).toEqual([['Cancel', INK], ['Edit workout', INK], ['Save changes', GREEN]]);
     expect(flat(view.getByLabelText('Save workout changes')).backgroundColor).toBe(INK);
     expect(flat(view.getByLabelText('Cancel workout editing')).backgroundColor).toBeUndefined();
     // The page under it stays: its own ground, not the green.
