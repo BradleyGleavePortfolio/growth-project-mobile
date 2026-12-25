@@ -28,7 +28,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AccessibilityInfo,
   ActivityIndicator,
-  Alert,
   FlatList,
   StyleSheet,
   Text,
@@ -64,6 +63,7 @@ import {
 import { CommunityApiError } from '../../api/communityApi';
 import { contentRejectedMessage } from '../../api/communitySafetyApi';
 import { leadsWithCrisisLine } from '../../lib/communityCrisisLine';
+import { crisisAlert, crisisWords, DIAL_ACTIONS } from '../../lib/crisisDial';
 import SafetyMenu from '../../components/community/SafetyMenu';
 import { SafetyHold, useSafetyHolds } from '../../components/community/SafetyHold';
 import VoiceRemovedPlaceholder from '../../components/community/removed/VoiceRemovedPlaceholder';
@@ -390,7 +390,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
     onError: (err: unknown) => {
       const said = close(err);
       // COMMUNITY-C-M: this banner goes with the page; a note that fails after Back is told as an alert.
-      if (page() === 'left') Alert.alert('Not saved', describeError(err));
+      if (page() === 'left') crisisAlert('Not saved', describeError(err));
       else if (!said) setActionError(describeError(err));
     },
   });
@@ -856,6 +856,8 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
           // CRISIS-TEXT-M: a banner that leads with the 911 / 988 line is spoken whole; any other keeps today's label.
           accessibilityLabel={leadsWithCrisisLine(actionError) ? actionError : 'Dismiss this message'}
           accessibilityHint={leadsWithCrisisLine(actionError) ? 'Dismiss this message' : undefined}
+          // CRISIS-LINE-CALL-M: a tap on a number is the link's own and leaves the banner; a screen reader gets the numbers here.
+          {...(leadsWithCrisisLine(actionError) ? DIAL_ACTIONS : null)}
           // The failure banner is announced to assistive tech: `polite`
           // re-reads it on mount, and the effect's announceForAccessibility
           // covers focus that is elsewhere on the screen.
@@ -863,9 +865,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
           testID="community-challenge-action-error"
           style={[styles.banner, { borderColor: semanticColors.border }]}
         >
-          <Text style={[styles.bannerText, { color: semanticColors.textPrimary }]}>
-            {actionError}
-          </Text>
+          <Text style={[styles.bannerText, { color: semanticColors.textPrimary }]} {...crisisWords(actionError)} />
           <Ionicons name="close" size={16} color={semanticColors.textMuted} />
         </HapticPressable>
       ) : null}

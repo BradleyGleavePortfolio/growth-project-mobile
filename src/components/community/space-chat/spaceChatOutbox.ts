@@ -24,7 +24,6 @@
  * key keeps none and its transport gets today's five arguments. A malformed kept value goes; the row stays.
  */
 import { useMemo, useSyncExternalStore } from 'react';
-import { Alert } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { cacheStorage } from '../../../storage/mmkv';
 import { authEvents } from '../../../utils/authEvents';
@@ -36,6 +35,7 @@ import { CONTENT_REJECTED_CODE, communityErrorCode } from '../../../api/communit
 import { bindingIsCurrent, captureAccountBinding, isAccountChangedError } from '../../../services/accountBinding';
 import { sessionGeneration, sessionWritesSettled } from '../../../services/sessionFence';
 import { crisisFlagInError, crisisLineOwner, crisisLineReaches, showCrisisLineFor, withCrisisLine } from '../../../lib/communityCrisisLine';
+import { crisisAlert } from '../../../lib/crisisDial';
 import { isNoAccess, spaceChatApi, type SpacePublisher } from './spaceChatApi';
 import type { ReplyTarget } from '../../messaging/ReplyComposer';
 import { chatRoute, onChatTransport, refusalOf, type ChatRefusal } from './one-to-one/chatTransports';
@@ -175,7 +175,7 @@ async function drain(): Promise<void> {
         if (reason === 'rejected' && crisisFlagInError(err)) {
           if (crisisLineReaches(owner)) {
             told.add(next.localId);
-            Alert.alert(REJECTED_WORDS.title, withCrisisLine(REJECTED_WORDS.message, err));
+            crisisAlert(REJECTED_WORDS.title, withCrisisLine(REJECTED_WORDS.message, err));
           }
         } else if (crisisFlagInError(err)) showCrisisLineFor((err as { cause?: { response?: { data?: unknown } } }).cause?.response?.data, owner);
         patch(next.localId, { state: dropped ? 'waiting' : 'failed', reason });

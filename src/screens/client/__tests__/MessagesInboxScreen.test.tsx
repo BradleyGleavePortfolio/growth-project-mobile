@@ -359,7 +359,7 @@ describe('Messages list, client with no coach', () => {
     expect(u.getByText('Messages open once you join a coach. Need help finding one? Contact support.')).toBeTruthy();
     expect(u.getByText('Roman works with a coach')).toBeTruthy();
     expect(u.getByText(/^Roman reads your plan and a coach's guidance/)).toBeTruthy();
-    expect(u.getByTestId('inbox-crisis').props.children).toBe(COMMUNITY_REPORT_CRISIS_LINE);
+    expect(u.getByTestId('inbox-crisis')).toHaveTextContent(COMMUNITY_REPORT_CRISIS_LINE);
     expect(u.getByText('Your assistant')).toBeTruthy();
     expect(u.queryByTestId('inbox-privacy')).toBeNull();
     expect(u.queryByText(/never sees this chat/)).toBeNull();
