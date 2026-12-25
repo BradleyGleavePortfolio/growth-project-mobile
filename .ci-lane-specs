@@ -1,0 +1,11 @@
+src/__tests__/lateFoodTwoPeople.test.ts
+src/hooks/__tests__/useSettings.twoPeople.test.ts
+src/screens/client/__tests__/SettingsScreen.twoPeople.test.tsx
+src/screens/client/__tests__/groceryTwoPeople.test.tsx
+src/screens/community/__tests__/directChatTwoPeople.test.tsx
+src/services/__tests__/lateAnswers.lists.test.tsx
+src/__tests__/lateFoodLS1225.btest.test.ts
+src/hooks/__tests__/useSettingsLS1225.btest.test.ts
+src/services/__tests__/lateAnswersGateLS1225.btest.test.tsx
+src/components/log/__tests__/lateLogScreenLS1225.btest.test.tsx
+--verbose

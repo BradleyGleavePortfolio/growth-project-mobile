@@ -1,7 +1,5 @@
 import { foodApi, logApi } from '../../services/api';
 import { enqueue as enqueueFoodLog } from '../../services/foodLogQueue';
-import { sendQueued } from '../../services/saveKeys';
-import { sessionGeneration } from '../../services/sessionFence';
 import { shownFor } from './queuedDay';
 import { MealType } from '../../types';
 import { planLink, type PlanLink } from './planLink';
@@ -122,21 +120,13 @@ export async function submitSearchLogOffline(args: SearchLogArgs) {
   }, key));
 }
 
-// LATE-ANSWERS-M: once who tapped in `session` has signed out, no answer comes: it would raise a box, a haptic, an event or a photo for the next person.
-function forWhoTapped<T>(session: number, asked: Promise<T>): Promise<T> {
-  const here = () => sessionGeneration() === session;
-  return new Promise((resolve, reject) => { asked.then((value) => { if (here()) resolve(value); }, (err) => { if (here()) reject(err); }); });
-}
-
 export async function submitSearchLogOnline(args: SearchLogArgs) {
   const { food, log, created, intent } = searchSave(args);
-  const session = sessionGeneration();
   // FOOD-1-M R3: one key per intended save; a tap again after a lost answer sends the same key.
-  const entryId = await forWhoTapped(session, withSaveKey(intent, async (key) => {
-    const foodItemId = created ? (await forWhoTapped(session, foodApi.create(created))).data.id : food.id;
-    return entryIdOf(await sendQueued({ binding: null, session }, () =>
-      logApi.logFood({ ...log, food_item_id: foodItemId, client_uuid: key })));
-  }));
+  const entryId = await withSaveKey(intent, async (key) => {
+    const foodItemId = created ? (await foodApi.create(created)).data.id : food.id;
+    return entryIdOf(await logApi.logFood({ ...log, food_item_id: foodItemId, client_uuid: key }));
+  });
   // MEAL-PHOTO-M (R5): once the save has answered, a photo the open sheet keeps for this meal and day goes with it.
   mealPhotoAfterSave(log, entryId);
 }
@@ -238,15 +228,13 @@ export async function submitManualLogOffline(args: ManualLogArgs) {
 // can offer an in-place Undo (meal plan "Log this meal").
 export async function submitManualLogOnlineWithId(args: ManualLogArgs) {
   const { foodPayload, logPayload } = buildManualPayload(args);
-  const session = sessionGeneration();
   // FOOD-1-M R3: one key per intended save, kept for a tap again after a lost answer.
-  const saved = await forWhoTapped(session, withSaveKey(foodSaveIntent(logPayload, foodPayload), async (key) => {
-    const createRes = await forWhoTapped(session, foodApi.create(foodPayload));
+  const saved = await withSaveKey(foodSaveIntent(logPayload, foodPayload), async (key) => {
+    const createRes = await foodApi.create(foodPayload);
     const foodItemId = createRes.data.id;
-    const logRes = await sendQueued({ binding: null, session }, () =>
-      logApi.logFood({ ...logPayload, food_item_id: foodItemId, client_uuid: key }));
+    const logRes = await logApi.logFood({ ...logPayload, food_item_id: foodItemId, client_uuid: key });
     return { name: foodPayload.name, entryId: entryIdOf(logRes) };
-  }));
+  });
   // MEAL-PHOTO-M (R5): Quick add takes a kept photo the same way.
   mealPhotoAfterSave(logPayload, saved.entryId);
   return saved;
