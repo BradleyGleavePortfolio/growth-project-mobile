@@ -36,6 +36,7 @@ import { queryClient } from './src/services/queryClient';
 import { initSentry, wrap as sentryWrap, captureError } from './src/services/sentry';
 import { reportOtaUpdateLaunch } from './src/services/otaUpdateTags';
 import { StartupTimeoutError, withStartupTimeout } from './src/lib/startupTimebox';
+import { setPhoneLetters } from './src/ui/text/FitText';
 // Phase 11: typed analytics service replaces the raw lib/analytics track call
 // for app_opened so the typed AnalyticsEvents constant is used.
 import { track } from './src/lib/analytics';
@@ -122,15 +123,20 @@ function App() {
     Inter_600SemiBold,
   });
 
-  const [fontsLate, setFontsLate] = useState(false);
-  const fontsSettled = fontsLoaded || !!fontsError || fontsLate;
+  const [fontsGivenUp, setFontsGivenUp] = useState(false);
+  const fontsSettled = fontsLoaded || fontsGivenUp;
   useEffect(() => {
-    if (fontsError) captureError(fontsError, { phase: 'fonts' });
     if (fontsSettled) return undefined;
-    const limit = setTimeout(() => {
-      captureError(new StartupTimeoutError('fonts', FONTS_TIMEOUT_MS), { phase: 'fonts' });
-      setFontsLate(true);
-    }, FONTS_TIMEOUT_MS);
+    const giveUp = (err: Error) => {
+      captureError(err, { phase: 'fonts' });
+      setPhoneLetters(true);
+      setFontsGivenUp(true);
+    };
+    if (fontsError) {
+      giveUp(fontsError);
+      return undefined;
+    }
+    const limit = setTimeout(() => giveUp(new StartupTimeoutError('fonts', FONTS_TIMEOUT_MS)), FONTS_TIMEOUT_MS);
     return () => clearTimeout(limit);
   }, [fontsSettled, fontsError]);
 

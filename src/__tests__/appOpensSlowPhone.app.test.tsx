@@ -15,6 +15,7 @@ const mockSecure: Record<string, string | null> = {};
 const mockAuthChanged: (() => void)[] = [];
 /** Every first page as it comes on, so a page that is drawn a second time is seen. */
 const mockDrawn: string[] = [];
+const mockMeasured: number[] = [];
 let mockNotice: object | null = null;
 jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), loadAsync: () => mockPhone.fonts() }));
 // The app keeps its open database from one start to the next in this file, so what it runs there waits as well.
@@ -69,7 +70,12 @@ jest.mock('../navigation/CoachNavigator', () => {
   const { queryClient } = require('../services/queryClient');
   const Stack = createNativeStackNavigator();
   const Home = ({ route }: { route: { params?: { screen?: string } } }) => {
-    const [who] = React.useState(() => { const name = queryClient.getQueryData(['me'])?.name ?? 'nothing kept'; mockDrawn.push(name); return name; });
+    const [who] = React.useState(() => {
+      const name = queryClient.getQueryData(['me'])?.name ?? 'nothing kept';
+      mockDrawn.push(name);
+      mockMeasured.push(require('../ui/text/FitText').lineWidth([['4', { fontFamily: 'CormorantGaramond_400Regular', fontSize: 100 }]]));
+      return name;
+    });
     return React.createElement(React.Fragment, null,
       React.createElement(Text, { testID: 'nav-coach' }, who),
       React.createElement(Text, { testID: 'opened-with' }, route.params?.screen ?? 'nothing'));
@@ -114,6 +120,7 @@ import { track } from '../lib/analytics';
 import { setPushSession } from '../services/pushTapRouter';
 import { captureError, captureErrorWithoutPii } from '../services/sentry';
 import { queryClient } from '../services/queryClient';
+import { setPhoneLetters } from '../ui/text/FitText';
 import { leaveCache, readLeft, spoilLeft } from '../testSupport/leftCache';
 
 const ANA = { id: 'user-A', email: 'a@example.com', role: 'coach', name: 'Ana' };
@@ -159,6 +166,8 @@ beforeEach(async () => {
   Object.assign(mockPhone, { fonts: mockWell, database: mockWell, channels: mockWell, removal: mockWell });
   mockAuthChanged.length = 0;
   mockDrawn.length = 0;
+  mockMeasured.length = 0;
+  setPhoneLetters(false);
   mockNotice = null;
   setPushSession({ kind: 'unknown' }); // as an app that was just started has it
   jest.clearAllMocks();
@@ -229,6 +238,13 @@ it.each([['fonts', 4000], ['database', 8000], ['channels', 8000]] as const)('%s:
   const told = (captureError as jest.Mock).mock.calls.map(([err, where]) => [(err as Error).message, where]);
   expect(told).toEqual([[expect.stringContaining(`did not answer within ${limit} ms`), expect.objectContaining({ phase: expect.any(String) })]]);
   expect((track as jest.Mock).mock.calls.map(([event]) => event)).toContain('app_opened');
+});
+
+it.each([['comes', mockWell, 50], ['never answers', never, 65], ['fails', refuses, 65]])('a font that %s: the first page measures its numbers in the letters that are drawn', async (_what, fonts, wide) => {
+  mockPhone.fonts = fonts;
+  await render(<App />);
+  await wait(10_000);
+  expect(mockMeasured).toEqual([wide]);
 });
 
 it('a font that fails is not waited for until the limit, and the crash report hears why', async () => {
