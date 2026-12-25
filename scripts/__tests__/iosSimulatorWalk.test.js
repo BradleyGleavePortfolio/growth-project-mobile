@@ -190,13 +190,14 @@ describe('the roads', () => {
     expect(JSON.stringify(pages[0].steps)).toContain('8,412');
   });
 
-  it('go where a client and a coach go: food, a workout, messages, Roman, the calendar, the whole tour; a client, food and a workout for that client', () => {
+  it('go where a client and a coach go: food, a workout, messages, Roman, the calendar, every tip; a client, food and a workout for that client', () => {
     const names = (who) => roadsOf(who).map((road) => road.name).filter((name) => !/^\d\d-/.test(name));
     expect(names('client')).toEqual(['food', 'workout', 'messages', 'tour', 'roman', 'calendar']);
     expect(names('coach')).toEqual(['coach-gives-food', 'coach-gives-workout', 'coach-client', 'coach-messages', 'coach-calendar']);
-    const beats = [...read('src/tutorial/tutorialSteps.ts').matchAll(/^    ordinal: (\d)/gm)].map((m) => m[1]);
+    const tips = [...read('src/tour/tourTips.ts').matchAll(/^  (\w+): \(/gm)].map((m) => m[1]).filter((id) => id !== 'community'); // the stand-in has no space
+    expect(tips).toHaveLength(5);
     const tour = roads.find((road) => road.name === 'tour').steps.map((step) => step.page);
-    for (const beat of beats) expect(tour.some((page) => page.startsWith(`tour-${beat}-`))).toBe(true);
+    expect(tour).toEqual(expect.arrayContaining(tips.map((id) => `tour-${id}`)));
   });
 
   it('look on every page for the words that say something failed, read from the web pictures own list', () => {

@@ -1,8 +1,9 @@
 /**
  * TOUR-KEEP-M (owner #203-E165): a skipped tour never shows itself again, by none of the ways in: the tour that
  * starts by itself after the setup questions (TutorialHost), the start those questions hand over (ConsultationFlow),
- * and a tour that still stands open on this phone. The real host, card, sheet, Settings row and stores; only the
- * account's answers are ours.
+ * and a tour that still stands open on this phone. The real host, card, sheet and stores; only the account's answers are
+ * ours. The app no longer mounts that host (TOUR-CARDS-C-M): this file goes with it. The tips have their own cases in
+ * components/tour/__tests__ and navigation/__tests__/tourTips.nav.test.tsx.
  */
 import React from 'react';
 import { AppState, Text, type AppStateStatus } from 'react-native';
@@ -16,8 +17,6 @@ jest.mock('react-native-safe-area-context', () => ({
   ...jest.requireActual('react-native-safe-area-context'),
   useSafeAreaInsets: () => ({ top: 20, bottom: 34, left: 0, right: 0 }),
 }));
-const mockNavigate = jest.fn();
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ getParent: () => ({ navigate: mockNavigate }) }) }));
 const mockUser = { id: 'u1', firstName: 'Maya', coach_id: 'c1' };
 jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../../hooks/useMacros', () => ({ useCurrentMacrosForSelf: () => ({ data: undefined }) }));
@@ -56,7 +55,6 @@ jest.mock('../../services/api', () => ({
 }));
 
 import TutorialHost from '../../components/tutorial/TutorialHost';
-import ClientTutorialSetting from '../../screens/client/settings/ClientTutorialSetting';
 import { currentStep, initialTutorialState } from '../../tutorial/tutorialMachine';
 import { loadTutorial, saveTutorial } from '../../tutorial/tutorialStorage';
 import { __resetTutorialStoreForTests, dispatchTutorial, settleTour, startClientTutorial, useTutorialStore } from '../../tutorial/tutorialStore';
@@ -71,7 +69,7 @@ const status = () => useTutorialStore.getState().tutorial.status;
 const card = () => !!screen.queryByTestId('tutorial-overlay'); // a yes or no: a whole element in a failed comparison takes the test worker down
 const saved = (at: TutorialStatus) => saveTutorial('u1', { state: { ...initialTutorialState(), status: at, stepIndex: 1 }, payload: RESULT });
 const app = async () => {
-  await render(<TutorialHost tabs={['Home', 'WorkoutTab', 'Log']} onNavigate={jest.fn()}><Text>Home</Text><ClientTutorialSetting /></TutorialHost>);
+  await render(<TutorialHost tabs={['Home', 'WorkoutTab', 'Log']} onNavigate={jest.fn()}><Text>Home</Text></TutorialHost>);
   await settle();
 };
 /** This phone was asked before: "not skipped" then. */
@@ -89,7 +87,6 @@ beforeEach(async () => {
     appState.add(handler as (s: AppStateStatus) => void);
     return { remove: () => appState.delete(handler as (s: AppStateStatus) => void) } as ReturnType<typeof AppState.addEventListener>;
   });
-  mockNavigate.mockClear();
   await close();
   await AsyncStorage.clear();
   Object.assign(mockAccount, { tour: { skipped: false, seen: [] }, up: true, held: null, onboarding: { completed: true, result: RESULT }, reads: [], sent: [] });
@@ -326,46 +323,6 @@ describe('the sheet and the row in Settings', () => {
     expect({ card: card(), status: status() }).toEqual({ card: false, status: 'paused' });
     expect((await loadTutorial('u1'))?.state.status).toBe('paused');
   });
-
-  it('"Show the tips again" after a skip: from the first card, on Home, and the account forgets the skip', async () => {
-    mockAccount.tour = { skipped: true, seen: ['story'] };
-    await app();
-    await press('Show the tips again');
-    expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'HomeMain', pop: true });
-    expect({ step: currentStep(useTutorialStore.getState().tutorial)?.id, card: card() }).toEqual({ step: 'welcome', card: true });
-    expect(mockAccount.tour).toEqual({ skipped: false, seen: [] });
-    await press('Begin');
-    await press('Show the tips again'); // never dead, in the middle of the tour too
-    expect({ step: currentStep(useTutorialStore.getState().tutorial)?.id, notice: useTutorialStore.getState().notice }).toEqual({ step: 'welcome', notice: null });
-  });
-
-  it('a finished tour, opened without a connection: the row works at once', async () => {
-    await saved('completed');
-    await askedBefore();
-    mockAccount.up = false;
-    await app();
-    await press('Show the tips again');
-    expect({ card: card(), step: currentStep(useTutorialStore.getState().tutorial)?.id }).toEqual({ card: true, step: 'welcome' });
-  });
-
-  it('tapped before the saved tour is read, without a connection: it does not wait for the account', async () => {
-    mockAccount.up = false;
-    startClientTutorial(null, { restart: true });
-    await app();
-    expect(card()).toBe(true);
-  });
-
-  it('on a new phone, before the account has answered: the tap counts, and the old answer does not end the tour', async () => {
-    mockAccount.tour = { skipped: true, seen: [] };
-    let answer = () => {};
-    mockAccount.held = new Promise<void>((r) => { answer = r; });
-    await app();
-    await press('Show the tips again');
-    expect(card()).toBe(true);
-    await act(async () => answer());
-    await settle();
-    expect({ card: card(), account: mockAccount.tour.skipped }).toEqual({ card: true, account: false });
-  });
 });
 
 describe('the end of the tour', () => {
@@ -378,7 +335,5 @@ describe('the end of the tour', () => {
     await AsyncStorage.clear();
     await app();
     expect({ card: card(), status: status() }).toEqual({ card: false, status: 'not_started' });
-    await press('Show the tips again');
-    expect(card()).toBe(true);
   });
 });

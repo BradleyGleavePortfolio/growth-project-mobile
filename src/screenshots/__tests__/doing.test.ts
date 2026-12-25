@@ -73,6 +73,17 @@ it('a workout saved is the first of the list', async () => {
   expect((await ask('get', '/workouts?limit=50')).data[0]).toMatchObject({ workout_name: 'Upper body', id: expect.any(String) });
 });
 
+it('what the account remembers of Roman\'s tips stays: skipped as the demo client is seeded, brought back, seen, skipped again', async () => {
+  const kept = async () => (await ask('get', '/users/me/preferences')).data.tour;
+  const tell = async (tour: object) => { expect((await ask('patch', '/users/me/preferences', { tour })).status).toBe(200); return kept(); };
+  expect(await kept()).toEqual({ skipped: true, seen: [] });
+  expect(await tell({ restart: true })).toEqual({ skipped: false, seen: [] });
+  expect(await tell({ seen: ['train'] })).toEqual({ skipped: false, seen: ['train'] });
+  expect(await tell({ seen: ['food', 'train'], skipped: true })).toEqual({ skipped: true, seen: ['train', 'food'] });
+  expect(await tell({ seen: ['you'] })).toEqual({ skipped: true, seen: ['train', 'food', 'you'] });
+  expect(await tell({ restart: true, seen: ['home'] })).toEqual({ skipped: false, seen: ['home'] });
+});
+
 it('a day of food and a program given to a client stay given', async () => {
   const [plan] = (await ask('get', '/coach/daily-meal-plans')).data;
   await ask('post', `/coach/daily-meal-plans/${plan.id}/assignments`, { client_id: DEMO_USER.id, starts_on: '2026-05-02' });

@@ -1,7 +1,8 @@
 /**
  * TOUR-KEEP-M, fix round 2 (LO C1, LS C1 and N1): an account that leaves for good signs out while Home and the tour's
  * host are still on the screen. The person skipped the tour on another phone and never started it on this one, so only
- * what the account remembers keeps it away here. The real sign-out, host, card and stores.
+ * what the account remembers keeps it away here. The real sign-out, host, card and stores: the old tour's host, and the
+ * one around Roman's tips that took its place (TOUR-CARDS-C-M).
  */
 import React from 'react';
 import { AppState, Text, type AppStateStatus } from 'react-native';
@@ -18,6 +19,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 const mockUser = { id: 'person-A', firstName: 'Maya', coach_id: 'c1' };
 jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
+jest.mock('../../hooks/useCommunity', () => ({ useMyCoachName: () => ({ name: 'Sam', loading: false }) }));
 jest.mock('../../hooks/useMacros', () => ({ useCurrentMacrosForSelf: () => ({ data: undefined }) }));
 jest.mock('../../ui/haptics/haptics.service', () => ({
   setHapticsEnabled: jest.fn(),
@@ -60,6 +62,7 @@ jest.mock('../../db/fastingDb', () => ({
   getActiveFast: jest.fn(async () => null), getFastingHistory: jest.fn(async () => []), startFast: jest.fn(async () => undefined), endFast: jest.fn(async () => undefined),
 }));
 
+import TourHost from '../../components/tour/TourHost';
 import TutorialHost from '../../components/tutorial/TutorialHost';
 import { signOut } from '../../services/authActions';
 import { tutorialStorageKey } from '../../tutorial/tutorialStorage';
@@ -70,53 +73,58 @@ const appState = new Set<(s: AppStateStatus) => void>();
 const front = () => appState.forEach((h) => { h('background'); h('active'); });
 const ticks = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); };
 
-beforeEach(async () => {
-  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
-    appState.add(handler as (s: AppStateStatus) => void);
-    return { remove: () => appState.delete(handler as (s: AppStateStatus) => void) } as ReturnType<typeof AppState.addEventListener>;
+describe.each([
+  ['the old tour', <TutorialHost key="old" tabs={['Home', 'WorkoutTab', 'Log']} onNavigate={jest.fn()}><Text>Home</Text></TutorialHost>, true],
+  ['the tips', <TourHost key="tips"><Text>Home</Text></TourHost>, false],
+])('%s', (_name, host, keepsPlace) => {
+  beforeEach(async () => {
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+      appState.add(handler as (s: AppStateStatus) => void);
+      return { remove: () => appState.delete(handler as (s: AppStateStatus) => void) } as ReturnType<typeof AppState.addEventListener>;
+    });
+    __resetTutorialStoreForTests();
+    await AsyncStorage.clear();
+    mockAccount.setupHeld = null;
+    await render(host);
+    await act(ticks);
+    expect({ status: useTutorialStore.getState().tutorial.status, skipped: useTourStore.getState().skipped }).toEqual({ status: 'not_started', skipped: true });
+    mockAccount.reads = [];
   });
-  __resetTutorialStoreForTests();
-  await AsyncStorage.clear();
-  mockAccount.setupHeld = null;
-  await render(<TutorialHost tabs={['Home', 'WorkoutTab', 'Log']} onNavigate={jest.fn()}><Text>Home</Text></TutorialHost>);
-  await act(ticks);
-  expect({ status: useTutorialStore.getState().tutorial.status, skipped: useTourStore.getState().skipped }).toEqual({ status: 'not_started', skipped: true });
-  mockAccount.reads = [];
-});
-afterEach(cleanup);
+  afterEach(cleanup);
 
-/** Signs out for real; `during` runs right after the keys of the account are gone and before the stores are emptied. */
-async function leave(accountDeleted: boolean, during: () => void = () => undefined) {
-  const remove = AsyncStorage.removeMany.bind(AsyncStorage);
-  let ran = false;
-  const stop = useTutorialStore.subscribe((s) => { ran = ran || s.tutorial.status === 'active' || !!screen.queryByTestId('tutorial-overlay'); });
-  const spy = jest.spyOn(AsyncStorage, 'removeMany').mockImplementation(async (keys: string[]) => {
-    await remove(keys);
-    if (keys.includes('onboarding_complete')) { during(); await ticks(); }
+  /** Signs out for real; `during` runs right after the keys of the account are gone and before the stores are emptied. */
+  async function leave(accountDeleted: boolean, during: () => void = () => undefined) {
+    const remove = AsyncStorage.removeMany.bind(AsyncStorage);
+    let ran = false;
+    const stop = useTutorialStore.subscribe((s) => { ran = ran || s.tutorial.status === 'active' || !!screen.queryByTestId('tutorial-overlay'); });
+    const spy = jest.spyOn(AsyncStorage, 'removeMany').mockImplementation(async (keys: string[]) => {
+      await remove(keys);
+      if (keys.includes('onboarding_complete')) { during(); await ticks(); }
+    });
+    await act(async () => { await signOut('person-A', { accountDeleted }); });
+    await act(ticks);
+    stop();
+    spy.mockRestore();
+    const left = async (key: string) => (await AsyncStorage.getItem(key)) !== null;
+    return { ran, asked: mockAccount.reads, place: await left(tutorialStorageKey('person-A')), copy: await left(tourCopyKey('person-A')) };
+  }
+  const NOTHING = { ran: false, asked: [], place: false, copy: false };
+
+  it('a leaving account: no tour starts during the sign-out, nothing is asked, and nothing of the person is left', async () => {
+    expect(await leave(true)).toEqual(NOTHING);
   });
-  await act(async () => { await signOut('person-A', { accountDeleted }); });
-  await act(ticks);
-  stop();
-  spy.mockRestore();
-  const left = async (key: string) => (await AsyncStorage.getItem(key)) !== null;
-  return { ran, asked: mockAccount.reads, place: await left(tutorialStorageKey('person-A')), copy: await left(tourCopyKey('person-A')) };
-}
-const NOTHING = { ran: false, asked: [], place: false, copy: false };
 
-it('a leaving account: no tour starts during the sign-out, nothing is asked, and nothing of the person is left', async () => {
-  expect(await leave(true)).toEqual(NOTHING);
-});
+  it('the answer to the setup questions would land after the keys are gone: the numbers, the plan and the coach are not written back', async () => {
+    let answer = () => {};
+    mockAccount.setupHeld = new Promise<void>((r) => { answer = r; });
+    expect(await leave(true, () => answer())).toEqual(NOTHING);
+  });
 
-it('the answer to the setup questions would land after the keys are gone: the numbers, the plan and the coach are not written back', async () => {
-  let answer = () => {};
-  mockAccount.setupHeld = new Promise<void>((r) => { answer = r; });
-  expect(await leave(true, () => answer())).toEqual(NOTHING);
-});
+  it('the app comes back to the front in that same moment: nothing is asked and the copy is not written back', async () => {
+    expect(await leave(true, front)).toEqual(NOTHING);
+  });
 
-it('the app comes back to the front in that same moment: nothing is asked and the copy is not written back', async () => {
-  expect(await leave(true, front)).toEqual(NOTHING);
-});
-
-it('an ordinary sign-out in the same moments starts nothing and keeps both', async () => {
-  expect(await leave(false, front)).toEqual({ ran: false, asked: [], place: true, copy: true });
+  it('an ordinary sign-out in the same moments starts nothing and keeps both', async () => {
+    expect(await leave(false, front)).toEqual({ ran: false, asked: [], place: keepsPlace, copy: true });
+  });
 });

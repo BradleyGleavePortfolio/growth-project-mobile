@@ -27,13 +27,19 @@ interface TourState extends Tour {
   known: boolean;
   /** The account itself has answered since the app was opened. A tour starts by itself only then: a copy may be older than a Skip on another phone. */
   answered: boolean;
-  /** The phone had no copy: a tour saved here is of version 0.5, and settleTour tells the account once how it ended. */
+  /** The phone had no copy: a tour saved here is of version 0.5, and TourHost tells the account once how it ended. */
   fresh: boolean;
   unsent: Unsent;
+  /** The tip on the screen (components/tour/TourTip) and its sentence. In memory alone: a closed app shows no tip twice. */
+  open: string | null;
+  line: string | null;
+  /** The tip whose page is in front. It has had its one turn: what is learned after that waits for the next visit. */
+  visit: string | null;
 }
 
 export const useTourStore = create<TourState>(() => ({
   userId: null, known: false, answered: false, fresh: false, skipped: false, seen: [], unsent: { restart: false, skipped: false, seen: [] },
+  open: null, line: null, visit: null,
 }));
 const state = useTourStore.getState;
 
@@ -56,12 +62,6 @@ async function readCopy(userId: string): Promise<(Tour & { unsent: Unsent }) | n
   } catch {
     return null;
   }
-}
-
-/** For a caller that decides before the store is up (lib/packagePromptGate). Null: this phone does not know. */
-export async function readTourCopy(userId: string): Promise<Tour | null> {
-  const live = state();
-  return live.userId === userId && live.known ? live : readCopy(userId);
 }
 
 let copyRead = false; // before that nothing is written or sent, or a tap would wipe what the copy still has to send
@@ -120,9 +120,9 @@ async function sync(): Promise<void> {
 }
 
 /**
- * The person is known, or the app is back in front (TutorialHost). First the phone's copy, then the account, which
+ * The person is known, or the app is back in front (TourHost). First the phone's copy, then the account, which
  * wins, with what is not sent yet on top. Called again for the same person it asks or sends only what is still open;
- * `ask` asks in any case (a tour stands open on this phone and may have been skipped on another).
+ * `ask` asks in any case (tips may still come on this phone and may have been skipped on another).
  */
 export async function hydrateTour(userId: string, ask = false): Promise<void> {
   if (state().userId === userId) {
@@ -131,7 +131,8 @@ export async function hydrateTour(userId: string, ask = false): Promise<void> {
   }
   copyRead = false;
   flight = null;
-  useTourStore.setState({ ...useTourStore.getInitialState(), userId }, true);
+  // The page in front keeps its turn, or its tip would come up under a finger once the account answers.
+  useTourStore.setState({ ...useTourStore.getInitialState(), userId, visit: state().visit }, true);
   const copy = await readCopy(userId);
   if (state().userId !== userId || copyRead) return;
   copyRead = true;
@@ -166,5 +167,22 @@ export function skipTour(): void {
 /** "Show the tips again" in Settings: the account forgets the skip and what was seen. */
 export function restartTour(): void {
   restarted = true;
+  useTourStore.setState({ fresh: false }); // how a tour of version 0.5 ended no longer counts
   change({ restart: true, skipped: false, seen: [] }, true);
+}
+
+/** The page of this tip came to the front. With a line the tip opens and counts as seen at once; with null it had its turn. */
+export function showTip(id: string, line: string | null): void {
+  useTourStore.setState({ visit: id, open: line === null ? null : id, line });
+  if (line !== null) markSeen(id);
+}
+
+/** "Got it", or Skip. */
+export function closeTip(id: string): void {
+  if (state().open === id) useTourStore.setState({ open: null, line: null });
+}
+
+/** The tab was left, or another page was opened over this one: the next visit is a new one. */
+export function leaveTip(id: string): void {
+  if (state().visit === id) useTourStore.setState({ visit: null, open: null, line: null });
 }

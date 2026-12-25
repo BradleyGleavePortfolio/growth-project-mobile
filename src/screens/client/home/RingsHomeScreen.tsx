@@ -12,7 +12,7 @@
  * everything down to the dials stands on one forest masthead from the top of the phone, and the page with its 24 pt
  * corners overlaps the masthead's foot and holds the rest. The look only: order, words and actions are UI-1's.
  */
-import React, { useCallback } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
@@ -37,6 +37,7 @@ import HomeDial, { DIAL_SIZE, TRACK_ALPHA } from '../../../components/home/rings
 import { SkeletonList } from '../../../ui/skeletons/Skeleton';
 import { foodDial, lastNightSleep, noHealthSource, sleepDial, trainDial, type DialView, type ReadState } from '../../../components/home/rings/homeRings';
 import HomeRomanLine from '../../../components/home/rings/HomeRomanLine';
+import TourTip from '../../../components/tour/TourTip';
 import HomeTiles, { type HomeTilesProps } from '../../../components/home/rings/HomeTiles';
 import { HomeNoticeSlot } from '../../../components/home/HomeNoticeSlot';
 import { DunningBanner } from '../../../entitlements/dunning/DunningBanner';
@@ -109,6 +110,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
+  const pageArea = useRef<ScrollView>(null);
   // TOUR-STEP5-M: the tour's targets step points at the Food dial here (the older Home has its targets card).
   const tourTargets = useTutorialStore((s) =>
     featureFlags.clientTutorial && s.tutorial.status === 'active' && currentGate(s.tutorial)?.target === 'macro-card');
@@ -161,6 +163,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
       {/* Behind the scroll: a pull down shows the masthead's green above it (the spinner on it), a bounce at the foot the page. */}
       <View style={[styles.behind, { backgroundColor: sc.bgPrimary }]} pointerEvents="none" testID="home-page-behind" />
       <ScrollView
+        ref={pageArea}
         testID="home-scroll"
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -198,6 +201,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
           <DunningBanner surface="HomeScreen" presentation="section" style={styles.pay} />
           <CoachlessHomeSlot part="join" />
           {/* Once the user is known, so a coached client never sees Roman locked first. */}
+          {currentUser ? <TourTip id="home" page={pageArea} style={{ marginTop: 24 }} /> : null}
           {currentUser ? <HomeRomanLine coached={!!currentUser.coach_id} /> : null}
           <View style={styles.cta}>
             {workout.exists === 'loading' ? (

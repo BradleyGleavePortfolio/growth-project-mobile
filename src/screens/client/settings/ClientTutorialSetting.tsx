@@ -4,13 +4,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { featureFlags } from '../../../config/featureFlags';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { startClientTutorial } from '../../../tutorial/tutorialStore';
 import { restartTour } from '../../../tour/tourStore';
 import { StyleCRowIcon, styleCRow } from '../../../ui/layout/StyleCYouPage';
 
 /**
- * The one way back to the tour, one row inside Support: the same words in every state and never dead (#203-E165). The
- * account forgets the skip and what was seen, and the tour starts from its first card on Home.
+ * The one way back to Roman's tips, one row inside Support: the same words in every state and never dead (#203-E165). The
+ * account forgets the skip and what was seen, and each page has its tip again the next time it is opened (TourTip).
  */
 export default function ClientTutorialSetting() {
   const { colors, semanticColors: sc } = useTheme();
@@ -19,7 +18,6 @@ export default function ClientTutorialSetting() {
   const label = 'Show the tips again';
   const onPress = () => {
     restartTour();
-    startClientTutorial(null, { restart: true });
     navigation.getParent?.()?.navigate('Home', { screen: 'HomeMain', pop: true });
   };
   return (

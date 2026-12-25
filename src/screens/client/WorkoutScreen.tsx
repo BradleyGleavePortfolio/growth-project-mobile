@@ -37,7 +37,7 @@ import { logger } from '../../utils/logger';
 import { buildCompletionLogBase, normalizeError } from './_completionLogging';
 import FadeInView from '../../components/FadeInView';
 import { useTheme } from '../../theme/ThemeProvider';
-import { typography, radius, type SemanticTokens } from '../../theme/tokens';
+import { layout, typography, radius, type SemanticTokens } from '../../theme/tokens';
 import { QuietTextButton, Screen } from '../../ui';
 import { QuietOverline } from '../../ui/sections/QuietSection';
 import QuietBar from '../../ui/progress/QuietBar';
@@ -51,9 +51,7 @@ import { useMyWorkoutAssignments } from '../../hooks/useWorkoutBuilder';
 import { assignmentPlanName } from '../../utils/workout/assignmentPrescription';
 import { dayStart, instantDay, workoutDay } from '../../utils/workout/workoutDay';
 import { setVolume } from '../../utils/workout/exerciseUnit';
-// Client tutorial (C08): pinned plan explanation card; flag-gated, renders
-// nothing unless featureFlags.clientTutorial and a program exists.
-import PlanExplanationCard from '../../components/tutorial/PlanExplanationCard';
+import TourTip from '../../components/tour/TourTip';
 import WorkoutSyncCards from '../../components/workout/WorkoutSyncCards';
 import { featureFlags } from '../../config/featureFlags';
 import { getTodayString } from '../../utils/date';
@@ -404,6 +402,7 @@ export default function WorkoutScreen() {
   const [muscleVolume, setMuscleVolume] = useState<MuscleVolume[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const pageArea = useRef<ScrollView>(null); // of both Screens below: they are one to React
   const [loadError, setLoadError] = useState(false);
   const [retrying, setRetrying] = useState(false);
   // FU-WORKLOG-126: workouts in the last 7 days, counted from the 50-workout
@@ -705,7 +704,7 @@ export default function WorkoutScreen() {
 
   if (isLoading && trainV2) {
     return (
-      <Screen edges={[]} testID="workout" contentStyle={styles.content}>
+      <Screen edges={[]} scrollRef={pageArea} testID="workout" contentStyle={styles.content}>
         <TrainHead on rows={[]} today={today} state="loading">{header}</TrainHead>
         <TrainDay workout={null} hasAny={false} state="loading" coachless={coachless} userId={currentUser?.id}
           onStart={startAssigned} onRetry={refreshAssignments} today={today} />
@@ -750,6 +749,7 @@ export default function WorkoutScreen() {
   return (
     <Screen
       edges={trainV2 ? [] : ['top']}
+      scrollRef={pageArea}
       testID="workout"
       contentStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={sc.accent} colors={[sc.accent]} />}
@@ -758,7 +758,8 @@ export default function WorkoutScreen() {
           {header}
         </TrainHead>
 
-        <PlanExplanationCard />
+        {/* Twelve points under the green top, which leaves 24 itself. */}
+        <TourTip id="train" page={pageArea} style={{ marginHorizontal: layout.gutter, marginTop: trainV2 ? -12 : 12, marginBottom: 20 }} />
 
         <WorkoutSyncCards userId={currentUser?.id} onSynced={loadData} assignments={Array.isArray(assignmentsQuery.data) ? assignmentsQuery.data : undefined} />
 
