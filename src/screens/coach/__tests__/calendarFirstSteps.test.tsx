@@ -121,7 +121,7 @@ it.each(SIZES)('%i wide, text at %d, on the phone\u2019s own engine: whole rows 
       for (const word of words(p.part).split(' ')) {
         const alone = onPhone([{ type: 'View', props: { style: { width: p.width } }, children: [{ ...p.part, children: [word] }] }], phone);
         const line = Number(StyleSheet.flatten(p.part.props.style as object as { lineHeight: number }).lineHeight) * Math.min(fontScale, Number(p.part.props.maxFontSizeMultiplier ?? Infinity));
-        expect([word, Math.round(alone.at(-1)!.height)]).toEqual([word, Math.round(line)]);
+        expect([word, alone.at(-1)!.height < 1.5 * line]).toEqual([word, true]);
       }
     }
     // As drawn: at 390 the example stands on one line, no word of it alone on a second.

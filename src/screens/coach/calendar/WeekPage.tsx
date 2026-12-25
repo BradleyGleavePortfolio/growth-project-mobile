@@ -171,7 +171,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const confirmedQ = useUpcomingSessionsByStatus(CONFIRMED, maybeFirst);
   const pastQ = usePastSessions(maybeFirst);
   const first = maybeFirst && empty(confirmedQ) && empty(pastQ);
-  // Until that is known an empty week claims nothing: the pale ring holds the place, so that the page does not jump twice.
+  // Until that and whether clients can book is known an empty week claims nothing: the pale ring holds the place, so that the page does not jump twice.
   const unsure = isThis && !!data && !list.length && (requestsQ.isPending || (maybeFirst && (confirmedQ.isPending || pastQ.isPending)) || (first && firstSteps.waiting));
 
   // A PRESS ON A SESSION, in one place: the row opens under itself, one at a time. `answer`: it was cancelled here, and
