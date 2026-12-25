@@ -330,6 +330,18 @@ describe('as the phone lays it out', () => {
     expect([wider('plus').width, wider('Send message').x, wider('Send message').width, box.width - wider('Message text').width]).toEqual([44, send.x, 44, 54]);
   });
 
+  it('the place of the bell stays free where there is none: the name stands as it does beside one', async () => {
+    const place = async (v2: boolean) => {
+      mockServer.v2 = v2;
+      const u = await chat(LONG);
+      await settle();
+      const { x, width } = laid(u, { width: 320, height: 844 }, 1).at(LONG);
+      await u.unmount();
+      return [x, width];
+    };
+    expect(await place(false)).toEqual(await place(true));
+  });
+
   it.each([[390, 844, 336], [375, 667, 260]])('the keyboard of an iPhone of %d by %d: the box and its button end above it', async (width, height, keys) => {
     const u = await chat();
     await settle();
