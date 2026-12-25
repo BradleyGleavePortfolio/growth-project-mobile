@@ -91,8 +91,9 @@ async function open(tab: 'checkin' | 'habits' = 'checkin') {
   const Stack = createNativeStackNavigator();
   function Page() {
     const navigation = React.useContext(NavigationContext) as NavigationProp<ParamListBase>;
+    const [side, setSide] = React.useState(tab); // the route holds it in the app
     const heard = React.useMemo(() => ({ ...navigation, setOptions: (o: Record<string, unknown>) => { bar.push(o); navigation.setOptions(o); } }), [navigation]);
-    return <NavigationContext.Provider value={heard as never}><HabitsScreen initialTab={tab} /></NavigationContext.Provider>;
+    return <NavigationContext.Provider value={heard as never}><HabitsScreen initialTab={side} onTab={setSide} /></NavigationContext.Provider>;
   }
   const view = await render(
     <SafeAreaProvider initialMetrics={{ insets: { top: 47, bottom: 34, left: 0, right: 0 }, frame: { x: 0, y: 0, width: 390, height: 844 } }}>

@@ -70,7 +70,14 @@ export function habitsSummary(done: number, total: number): string {
   return `${cap(word(done))} of ${word(total)} done today.`;
 }
 
-interface HabitsScreenProps { onSaved?: () => void; initialTab?: TabMode; /** The chat message whose check-in it was opened for. */ ask?: string }
+interface HabitsScreenProps {
+  onSaved?: () => void;
+  /** The side that is open. It stands in the route, so what leads to the form knows which side is there; its two tabs ask for the other. */
+  initialTab?: TabMode;
+  onTab?: (side: TabMode) => void;
+  /** The chat message whose check-in it was opened for. */
+  ask?: string;
+}
 
 /**
  * CHECKIN-KEPT-M: another check-in of the coach is a page of its own. The link to today's check-in over a page that is open
@@ -82,13 +89,12 @@ export default function HabitsScreen({ ask, ...props }: HabitsScreenProps) {
   return <HabitsPage key={opened ?? 'today'} ask={opened} {...props} />;
 }
 
-function HabitsPage({ onSaved, initialTab = 'habits', ask }: HabitsScreenProps) {
+function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask }: HabitsScreenProps) {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
   useToday(); // drawn again when the day turns and when the app comes to the front: a page left open over night is the new day's
   const today = getTodayString();
   const [openedOn] = useState(today);
-  const [tab, setTab] = useState<TabMode>(initialTab);
   const [showAddModal, setShowAddModal] = useState(false);
 
   // Server reads (React Query). B1 (owner ruling 10-08 23:5x): check-ins are
@@ -349,7 +355,7 @@ function HabitsPage({ onSaved, initialTab = 'habits', ask }: HabitsScreenProps) 
         intent="light"
         disableAnimation
         style={({ pressed }) => [styles.tab, on && styles.tabActive, pressed && styles.pressed]}
-        onPress={() => setTab(mode)}
+        onPress={() => onTab?.(mode)}
         accessibilityRole="tab"
         accessibilityState={{ selected: on }}
         testID={`habits-tab-${mode}`}
@@ -387,7 +393,7 @@ function HabitsPage({ onSaved, initialTab = 'habits', ask }: HabitsScreenProps) 
           refreshing={refreshing}
           onRefresh={onRefresh}
           onAdd={() => setShowAddModal(true)}
-          onCheckIn={() => setTab('checkin')}
+          onCheckIn={() => onTab?.('checkin')}
           onSaved={onSaved}
         />
         {addSheet}
@@ -401,7 +407,7 @@ function HabitsPage({ onSaved, initialTab = 'habits', ask }: HabitsScreenProps) 
       <ProtectedScreen openToCoachless>
         <CheckInPage
           tabsOnBar={featureFlags.habitsRing}
-          onHabits={() => { setAskedOn(null); setInsisted(null); setTab('habits'); }}
+          onHabits={() => { setAskedOn(null); setInsisted(null); onTab?.('habits'); }}
           sc={sc}
           justSaved={checkInToast}
           daily={dailyAlone}

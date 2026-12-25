@@ -240,7 +240,7 @@ export type HomeStackParamList = {
   HouseCoachConfirm: { coach: RenewalCoach; from: RenewalCoach | null };
   HousePackage: { coach: RenewalCoach; pkg: HousePackage };
   /** ask: the message of a package that asked for this check-in (CHECKIN-BUTTON-M). */
-  Habits: { initialTab?: 'checkin'; ask?: string } | undefined;
+  Habits: { initialTab?: 'habits' | 'checkin'; ask?: string } | undefined;
   /** Legacy stub — kept for backward-compat; routes resolve to NotificationCenter. */
   Notifications: undefined;
   Messages: { openCoachCode?: boolean } | undefined;
@@ -498,8 +498,8 @@ const progressPage = (onDay1Saved: Day1SaveProps['onDay1Saved']) =>
 const logWeightOnce = ({ navigation, route }: { navigation: { setParams: (params: { logWeightAt: undefined }) => void }; route: { params?: MoreStackParamList['Progress'] } }) =>
   ({ blur: () => { if (route.params?.logWeightAt) navigation.setParams({ logWeightAt: undefined }); } });
 const habitsPage = (onDay1Saved?: Day1SaveProps['onDay1Saved']) =>
-  ({ navigation, route }: { navigation: { isFocused: () => boolean }; route: { params?: HomeStackParamList['Habits'] } }) => (
-    <ProtectedHabitsScreen key={route.params?.initialTab ?? 'habits'} initialTab={route.params?.initialTab} ask={route.params?.ask} onSaved={() => {
+  ({ navigation, route }: { navigation: { isFocused: () => boolean; setParams: (params: HomeStackParamList['Habits']) => void }; route: { params?: HomeStackParamList['Habits'] } }) => (
+    <ProtectedHabitsScreen initialTab={route.params?.initialTab} ask={route.params?.ask} onTab={(initialTab) => navigation.setParams({ initialTab })} onSaved={() => {
       if (navigation.isFocused()) onDay1Saved?.('first_checkin');
     }} />
   );

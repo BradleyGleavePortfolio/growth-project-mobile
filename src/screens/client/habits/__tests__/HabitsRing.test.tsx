@@ -87,8 +87,9 @@ const SUMMARY = {
 
 function Host() {
   const [right, setRight] = React.useState<(() => React.ReactNode) | undefined>(undefined);
+  const [side, setSide] = React.useState<'habits' | 'checkin'>('habits'); // the route holds it in the app
   mockHeader = (o) => { if ('headerRight' in o) setRight(() => o.headerRight); };
-  return <>{right?.()}<HabitsScreen /></>;
+  return <>{right?.()}<HabitsScreen initialTab={side} onTab={setSide} /></>;
 }
 const mount = async () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

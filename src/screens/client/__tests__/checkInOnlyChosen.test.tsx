@@ -78,7 +78,12 @@ beforeEach(() => {
 });
 afterEach(() => { client.clear(); jest.restoreAllMocks(); });
 
-const page = () => <QueryClientProvider client={client}><HabitsScreen initialTab="checkin" /></QueryClientProvider>;
+/** The page and what holds its open side: the route in the app, a state here. */
+function Sides() {
+  const [side, setSide] = React.useState<'habits' | 'checkin'>('checkin');
+  return <HabitsScreen initialTab={side} onTab={setSide} />;
+}
+const page = () => <QueryClientProvider client={client}><Sides /></QueryClientProvider>;
 async function open() {
   const view = await render(page());
   await waitFor(() => expect(view.getByTestId('checkin-save')).toBeTruthy());

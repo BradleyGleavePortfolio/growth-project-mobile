@@ -111,7 +111,7 @@ function CommunityNavigatorStack(): React.ReactElement {
       <CommunityStack.Screen name="Messages" component={MessagesScreen} />
       <CommunityStack.Screen name="ContactView" component={ContactView} />
       <CommunityStack.Screen name="Habits" options={HABITS_BAR}>
-        {({ route }) => <ProtectedHabitsScreen key={route.params?.initialTab ?? 'habits'} initialTab={route.params?.initialTab} ask={route.params?.ask} />}
+        {({ navigation, route }) => <ProtectedHabitsScreen initialTab={route.params?.initialTab} ask={route.params?.ask} onTab={(initialTab) => navigation.setParams({ initialTab })} />}
       </CommunityStack.Screen>
       <CommunityStack.Screen name="CommunityComposer" component={CommunityComposerScreen} />
       {featureFlags.communityChallenges ? (
