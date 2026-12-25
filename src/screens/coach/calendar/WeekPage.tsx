@@ -187,6 +187,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const unsure = isThis && !!data && !list.length && (requestsQ.isPending || (maybeFirst && (confirmedQ.isPending || pastQ.isPending)) || asking(hoursQ) || asking(typesQ));
   const queryClient = useQueryClient();
   const setHours = () => {
+    if (!coachId) return;
     // As on the page Hours: a read that still runs would land in the open editor and throw away what is typed there.
     void queryClient.cancelQueries({ queryKey: ['scheduling', 'availability', coachId] });
     navigation?.navigate?.('CoachAvailabilityEditor', { coachId });
