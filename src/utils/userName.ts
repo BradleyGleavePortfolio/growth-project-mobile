@@ -55,7 +55,7 @@ export const atStart = (who: string): string => (who === YOUR_COACH ? 'Your coac
 /** The button to a client's coach, and the tour's word for it: "Message" and the coach's first name; a coach saved as an
  *  address is no name (NAME-FALLBACK-M, FIX-1092-1 c). */
 export function messageCoachLabel(coachName?: string | null): string {
-  const first = typeof coachName === 'string' && coachName !== YOUR_COACH ? firstNameOrNull(coachName) : null;
+  const first = typeof coachName === 'string' ? firstNameOrNull(coachName) : null;
   return first ? `Message ${first}` : 'Message your coach';
 }
 

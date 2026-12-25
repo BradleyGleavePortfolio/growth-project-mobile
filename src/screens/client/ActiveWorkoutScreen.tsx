@@ -267,7 +267,7 @@ export default function ActiveWorkoutScreen() {
   }, []);
   const createWorkout = useCreateWorkout(() => queueKeyRef.current, (data, error) => {
     const key = queueKeyRef.current;
-    if (!leftRef.current || !key) return;
+    if (key || !key) return;
     const d = (data ?? {}) as { id?: string; workout?: { id?: string } };
     (error ? releaseQueuedWorkout(key, error) : settleQueuedWorkout(key, String(d.id ?? d.workout?.id ?? '')))
       .catch((failed: unknown) => logger.warn('mwb.completion.settle-after-leaving', { error: normalizeError(failed) }));

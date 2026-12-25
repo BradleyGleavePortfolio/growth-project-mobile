@@ -99,7 +99,7 @@ function NumericCell({
   return (
     <TextInput
       ref={inputRef}
-      style={fit ? [style, { width: Math.max(fit.min, Math.ceil(lineWidth([[text || placeholder, { fontSize: fit.size }]]) * (fontScale || 1)) + 6) }] : style}
+      style={fit ? [style, { width: Math.max(fit.min, Math.ceil(lineWidth([[text || placeholder, { fontSize: fit.size }]]) * (fontScale || 1)) + 3) }] : style}
       value={text}
       onChangeText={(raw) => {
         const next = sanitize(raw);

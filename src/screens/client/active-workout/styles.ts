@@ -176,7 +176,7 @@ export const makeStyles = (colors: ThemeColors) =>
   // The next set is lifted: a white row with a forest bar on the left.
   setLineNext: { backgroundColor: sc.bgSurface, borderLeftColor: colors.primary },
   // At the largest text of a phone the numbers go under "Set 2" and part between them, rather than out of the card.
-  setLineMain: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', flexShrink: 1, columnGap: 4 },
+  setLineMain: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, columnGap: 4 },
   setLineLabel: { fontFamily: 'Inter_500Medium', fontSize: 14, lineHeight: 20, fontWeight: '500', color: sc.textMuted, minWidth: 36, marginRight: 6 },
   setLineValue: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', flexShrink: 1 },
   setLineInput: {
@@ -204,7 +204,7 @@ export const makeStyles = (colors: ThemeColors) =>
   // measures the row twice, the second time with its height known, and there the button grew to the height of the whole
   // card, so "Previous" and the bin hung half out of it (a browser gives such a column no free height, so no web picture
   // showed it).
-  previousLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 40 },
+  previousLine: { flexGrow: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 40 },
   previousOwnLine: { flexBasis: '100%' },
   previousBesideBin: { flexGrow: 1, flexShrink: 1 },
   // SET-EDIT-M: under an open set, "Previous" (when shown) on the left and the

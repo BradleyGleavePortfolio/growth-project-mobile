@@ -341,8 +341,6 @@ export async function settleQueuedWorkout(
     return row.assignment_json ? await sendAssignmentCompletion(row.id, row.assignment_json) : false;
   } finally {
     heldKeys.delete(clientKey);
-    // An update that did not get through waits from here on: count it.
-    workoutSyncEvents.emit('queued', { count: 1 });
   }
 }
 
@@ -382,7 +380,7 @@ export async function countQueuedWorkouts(
   if (!userId) return 0;
   const db = await getDatabase();
   const status = opts.includeParked ? `IN ('pending', 'dead_letter')` : `= 'pending'`;
-  const onTheWay = opts.waitingOnly ? [...heldKeys].filter((key) => !inFlight.has(key)) : [];
+  const onTheWay = opts.waitingOnly ? [...heldKeys] : [];
   const waiting = onTheWay.length > 0 ? ` AND (client_key IS NULL OR client_key NOT IN (${onTheWay.map(() => '?').join(', ')}))` : '';
   const row = await db.getFirstAsync<{ n: number }>(
     `SELECT COUNT(*) AS n FROM workout_logs WHERE payload IS NOT NULL AND sync_status ${status} AND user_id = ?${waiting}`,

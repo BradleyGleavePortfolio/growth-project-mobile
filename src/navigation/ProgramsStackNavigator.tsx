@@ -35,7 +35,6 @@ export default function ProgramsStackNavigator() {
       screenOptions={{
         headerTitleStyle: { fontFamily: voiceFaces.semibold, fontSize: 17 },
         // An iPhone writes the name of the page below beside its arrow, and the list has no title: it read "ProgramsLibrary".
-        headerBackTitle: "Back",
         headerShadowVisible: false,
         headerStyle: { backgroundColor: colors.bone },
         headerTintColor: colors.ink,
