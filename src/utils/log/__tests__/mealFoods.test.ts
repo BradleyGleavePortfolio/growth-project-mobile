@@ -147,13 +147,18 @@ describe('4: the names', () => {
     const long = `Mediterranean ${'very '.repeat(38)}long`;
     expect(long).toHaveLength(208);
     expect(joinShortNames([long, 'white rice', 'Broccoli'])).toBe('White rice and broccoli');
-    expect(joinShortNames([long])).toBe('');
+    // None fits: the first one as far as whole words go, for a meal needs a name; one word alone is cut in its letters.
+    expect(joinShortNames([long])).toBe(`Mediterranean ${'very '.repeat(21)}`.trim());
+    expect(joinShortNames([long, 'x'.repeat(130)]).length).toBeLessThanOrEqual(120);
+    expect(joinShortNames([`${'a'.repeat(119)} bc`])).toBe('A' + 'a'.repeat(118));
+    expect(joinShortNames([`${'a'.repeat(117)} bc`, `${long}`])).toHaveLength(120);
+    expect(joinShortNames([long], Infinity)).toBe(long);
     const twenty = Array.from({ length: 20 }, (_, i) => `Food number ${String.fromCharCode(97 + i)}`);
     const name = joinShortNames(twenty);
     expect(name.length).toBeLessThanOrEqual(120);
     expect(name).toMatch(/^Food number a, food number b, .* and food number g$/);
     expect(joinShortNames(['x'.repeat(120)])).toHaveLength(120);
-    expect(joinShortNames(['x'.repeat(121)])).toBe('');
+    expect(joinShortNames(['x'.repeat(121)])).toHaveLength(120);
   });
 });
 
