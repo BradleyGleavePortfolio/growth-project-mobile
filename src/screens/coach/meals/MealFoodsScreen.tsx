@@ -65,6 +65,8 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
   const [added, setAdded] = useState<MealTemplateItem[]>([]);
   const [at, setAt] = useState<FoodAmount | null>(null);
   const [quick, setQuick] = useState<ManualFields | null>(null);
+  const half = useRef<ManualFields | null>(null); // a form that was left half typed
+  const toSearch = () => { half.current = quick; setQuick(null); };
   const box = useRef<TextInput>(null);
   const typing = useTyping(box);
   const { height, fontScale } = useWindowDimensions();
@@ -72,13 +74,14 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
   const [left, setLeft] = useState(0); // when the page was left with foods: the meal page takes each moment once
   const leave = () => setLeft((before) => before || Date.now());
   // From the form every way back leads to the search first.
-  usePreventRemove(!left && (!!quick || added.length > 0), () => (quick ? setQuick(null) : leave()));
+  usePreventRemove(!left && (!!quick || added.length > 0), () => (quick ? toSearch() : leave()));
   useEffect(() => {
     if (left) navigation.popTo('MealEditor', { picked: { foods: added, swap, at: left } }, { merge: true });
   }, [left, added, swap, navigation]);
   const add = (food: MealTemplateItem) => {
     setAdded((before) => [...before, food]);
     setQuick(null);
+    half.current = null;
     bank.view.onClearSearch();
     if (old) leave();
   };
@@ -121,7 +124,7 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
         {still || quick ? top : null}
         <View style={st.list}>
           {quick ? (
-            <ManualFoodEntryForm fields={quick} confirmLabel={label} onBack={() => setQuick(null)}
+            <ManualFoodEntryForm fields={quick} confirmLabel={label} onBack={toSearch}
               onFieldChange={(field, value) => setQuick((before) => before && { ...before, [field]: value })}
               onSubmit={() => { const food = typedLine(quick); if (typeof food === 'string') Alert.alert('Missing info', food); else add(food); }} />
           ) : (
@@ -129,7 +132,7 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
             <FoodSearchView key={added.length} over={still ? undefined : <View style={st.over}>{top}</View>} {...bank.view} searchBox={box}
               recentTab={tab} onRecentTabChange={setTab} recentFoods={own.recent} frequentFoods={own.frequent} browseLoading={!data && !isError} browseUnavailable={!data && isError}
               emptyWords={NO_FOODS} onSelectFood={(food) => { Keyboard.dismiss(); setAt(amountOf(food, bank.first(food))); }}
-              onEnterManualMode={full || (tight && bank.view.searchQuery.length < 2) ? undefined : (name = '') => { Keyboard.dismiss(); setQuick({ foodName: name, calories: '', protein: '', carbs: '', fat: '', quantity: '1', unit: 'serving' }); }} />
+              onEnterManualMode={full || (tight && bank.view.searchQuery.length < 2) ? undefined : (name = '') => { Keyboard.dismiss(); setQuick({ calories: '', protein: '', carbs: '', fat: '', quantity: '1', unit: 'serving', ...half.current, foodName: name || half.current?.foodName || '' }); }} />
           )}
         </View>
       </Screen>
