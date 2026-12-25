@@ -355,6 +355,15 @@ describe('Save', () => {
       expect(BOX + 56 + 10 + 29 - y).toBeLessThanOrEqual(room); // the line under the box, with text at 130 percent
     });
 
+    it('a number that is none, with no keyboard on the glass (one that is plugged in): its line is brought in sight all the same', async () => {
+      const { to, view, box } = await start('number');
+      const focused = jest.spyOn(TextInput.prototype, 'isFocused').mockReturnValue(false);
+      const focus = jest.spyOn(TextInput.prototype, 'focus').mockImplementation(() => { focused.mockReturnValue(true); });
+      await fireEvent.changeText(box, '7,,');
+      await fireEvent.press(view.getByTestId('checkin-save'));
+      expect([focus.mock.calls.length, to.mock.calls]).toEqual([1, [[{ y: TOP - 12, animated: false }]]]);
+    });
+
     it('keeps its end in sight as it grows, unless the client has gone up to read', async () => {
       const { to, box, area } = await start();
       await fireEvent(box, 'focus');

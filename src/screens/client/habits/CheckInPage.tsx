@@ -212,11 +212,11 @@ export function CheckInPage({ tabsOnBar, onHabits, refreshControl, justSaved, da
       if (inUse.current.box !== box) inUse.current = { box, question, tapped: 0 };
       if (Keyboard.isVisible()) bring(); // from one box to the next: the keyboard is up already and says nothing
     },
-    // A box with a wrong answer takes the keyboard, and stands so that the line under it is in sight.
+    // A box with a wrong answer takes the keyboard, and stands so that the line under it is in sight, also with no keyboard on the glass.
     show: (now: Omit<BoxInUse, 'tapped'>) => {
       inUse.current = { ...now, tapped: Infinity };
-      if (now.box.current?.isFocused()) bring();
-      else now.box.current?.focus();
+      now.box.current?.focus();
+      bring();
     },
   }), [bring]);
   const still = useReducedMotion();
