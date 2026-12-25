@@ -253,6 +253,31 @@ describe('one card at a time', () => {
     expect(view.queryByRole('alert')).toBeNull();
   });
 
+  it('answered well, and the read after it fails: the card stays on "Approving" until the list says it is gone', async () => {
+    held = [draft('a'), draft('b', 2)];
+    const view = await open(['a', 'b']);
+    mockQueue.mockRejectedValueOnce(LOST).mockRejectedValueOnce(LOST); // the queue read tries twice
+    await tap(view, 'approve', 'a');
+    await tick(60);
+    await act(async () => { qc.setQueryData(KEY, (old: { drafts: unknown[] }) => ({ ...old, drafts: [...old.drafts] })); }); // the app's own note in the list is no answer
+    expect(within(button(view, 'approve', 'a')).getByText('Approving')).toBeTruthy();
+    expect(view.queryByRole('alert')).toBeNull();
+    await readAgain();
+    await waitFor(() => expect(view.queryByTestId('ai-draft-approve-a')).toBeNull());
+  });
+
+  it('three taps: the last answer is the one that counts', async () => {
+    held = [draft('a')];
+    mockPatch.mockRejectedValueOnce(LOST).mockRejectedValueOnce(refused(409, 'Conflict Exception', 'AI_DRAFT_RACE_IN_FLIGHT')).mockRejectedValueOnce(refused(422, 'Too many sets.'));
+    const view = await open(['a']);
+    for (const words of [NO_ANSWER, NOT_WORKED, FOR_GOOD]) {
+      await tap(view, 'approve', 'a');
+      await waitFor(() => expect(line(view, 'a')).toBe(words));
+    }
+    await tap(view, 'reject', 'a');
+    await waitFor(() => expect(view.getByText(EMPTY)).toBeTruthy());
+  });
+
   it('ten cards as fast as a thumb can, twice and on both buttons: each goes out once, and all go', async () => {
     held = Array.from({ length: 40 }, (_, i) => draft(`d${i}`, i + 1, KINDS[i % 3]));
     const view = await open(['d0', 'd9']);
@@ -315,6 +340,19 @@ describe('"No pending drafts" only after a look', () => {
     await waitFor(() => expect(view.getByText(EMPTY)).toBeTruthy());
   });
 
+  it('the look at the plan changes fails: that is said, not that nothing waits', async () => {
+    jest.replaceProperty(featureFlags, 'clientPathCopilot', true);
+    const read = jest.spyOn(copilotApi, 'pathChangeDrafts').mockResolvedValue([]);
+    const view = await empty();
+    await front(view, false);
+    read.mockRejectedValueOnce(LOST);
+    await front(view, true);
+    await waitFor(() => expect(view.getByTestId('pending-ai-drafts-error-retry')).toBeTruthy());
+    expect(view.queryByText(EMPTY)).toBeNull();
+    await fireEvent.press(view.getByTestId('pending-ai-drafts-error-retry'));
+    await waitFor(() => expect(view.getByText(EMPTY)).toBeTruthy());
+  });
+
   it('a look that fails says so and offers Try again; the look after it answers', async () => {
     const view = await empty();
     await front(view, false);
@@ -367,6 +405,15 @@ describe('names and the roster', () => {
     await readAgain();
     await readAgain();
     expect(mockGetClients).toHaveBeenCalledTimes(2);
+  });
+
+  it('a client found once and gone from the list again (another page read the active ones) is asked for again', async () => {
+    held = [draft('a')];
+    const view = await open(['a']);
+    await waitFor(() => expect(button(view, 'approve', 'a').props.accessibilityLabel).toContain('First1 Last1'));
+    await act(async () => { useCoachStore.setState({ clients: [] }); });
+    await waitFor(() => expect(mockGetClients).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(button(view, 'approve', 'a').props.accessibilityLabel).toContain('First1 Last1'));
   });
 
   it('a read of the list that failed is made again with the next answer', async () => {
