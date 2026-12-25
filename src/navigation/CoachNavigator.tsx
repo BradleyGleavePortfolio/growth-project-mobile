@@ -234,6 +234,8 @@ export type ClientsStackParamList = {
   ClientPayments:       { clientId: string; clientName?: string };
   /** AIB-FINISH-127 job 6: clientId/clientName open a client's copy with Ask AI using that client's context. */
   CoachWorkoutBuilder:  { planId?: string; openAi?: boolean; clientId?: string; clientName?: string } | undefined;
+  /** BUILDER-PICKER-M: asked for from a client's copy of a workout, so that Back is that workout. */
+  SupportInbox:         undefined;
   /** The one invite-by-email flow: paste (email, name, note) or CSV, preview, send (INVITE-ONE-M). */
   BulkInvite:           undefined;
   /** Email Pipeline v1 — invites list with delivery + resend / revoke. */
@@ -469,6 +471,7 @@ function ClientsStackNavigator() {
         name="CoachWorkoutBuilder"
         component={CoachWorkoutBuilderScreen}
       />
+      <ClientsStack.Screen name="SupportInbox" component={SupportInboxScreen} />
       {/* Email Pipeline v1: bulk invite (every invite entry opens it) + invites list. */}
       <ClientsStack.Screen
         name="BulkInvite"

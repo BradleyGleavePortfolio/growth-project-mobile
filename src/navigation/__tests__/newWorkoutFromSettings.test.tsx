@@ -10,12 +10,13 @@
 import React from 'react';
 import { Alert, Text, type AlertButton } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as fs from 'fs';
 import * as path from 'path';
+import { builderRows } from '../../testSupport/builderRows';
 
 const mockPlan = (id: string) => ({
   id, coach_id: 'c', name: 'Leg day', type: 'strength', duration_estimate_minutes: 45, created_at: 'x', updated_at: 'x', archived_at: null, program_id: null,
@@ -46,7 +47,6 @@ jest.mock('../../components/NotificationBadge', () => () => null);
 jest.mock('../../components/purchases/withNonP2PPurchaseGate', () => ({ withNonP2PPurchaseGate: (screen: unknown) => screen }));
 jest.mock('../../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: {
   getById: async (id: string) => ({ data: { id, name: 'Back Squat' } }),
-  search: async () => ({ data: { items: [{ id: 'squat', name: 'Back Squat', bodyPart: 'upper legs' }], nextCursor: null, total: 1 } }),
 } }));
 jest.mock('../../api/aiBuilderApi', () => ({ ...jest.requireActual('../../api/aiBuilderApi'), aiBuilderApi: { getStatus: async () => ({ state: 'paused', credits: { remaining_pct: 80, resets_at: null } }) } }));
 jest.mock('../../screens/client/wearables/components/useReduceMotion', () => ({ __esModule: true, useReduceMotion: () => true }));
@@ -111,9 +111,8 @@ async function writeNew(): Promise<View> {
   const v = await start();
   await tapRow(v);
   await act(async () => { await fireEvent.changeText(v.getByLabelText('Plan name'), 'Push day A'); });
-  await act(async () => { await fireEvent.changeText(v.getByLabelText('Search exercise catalog'), 'squat'); });
-  await pass(1_000);
-  await press(v.getAllByText('Back Squat').at(-1));
+  await builderRows({ act, fireEvent, within }).addExercises(v, 'squat');
+  await pass(500);
   expect(v.getByTestId('row-0-header')).toBeTruthy();
   return v;
 }
