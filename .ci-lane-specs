@@ -1,0 +1,5 @@
+src/screens/client/__tests__/lo1251.test.tsx
+src/screens/client/__tests__/mealFoods.test.tsx
+src/screens/client/mealplan/__tests__/mealFoods.phone.test.tsx
+src/utils/log/__tests__/mealFoods.eaten.test.ts
+src/screens/client/__tests__/groceryAmounts.test.tsx

@@ -112,7 +112,7 @@ export function eatenOf(meal: Eaten, foods: readonly MealFood[], ticks: readonly
   const sum = mealSum(ate);
   const names = joinShortNames(ate.map((f) => f.name), Infinity);
   return {
-    name: names.length > NAME_LETTERS || same(names, meal.name) ? `Part of ${meal.name.trim()}` : names,
+    name: names.length > NAME_LETTERS ? `Part of ${meal.name.trim()}` : names,
     kcal: sum?.calories_kcal ?? 0, protein: sum?.protein_g ?? 0, carbs: sum?.carbs_g ?? 0, fat: sum?.fats_g ?? 0,
   };
 }

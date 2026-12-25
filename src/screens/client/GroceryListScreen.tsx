@@ -262,7 +262,7 @@ export default function GroceryListScreen() {
         {(item.quantity !== 1 || item.unit) ? (
           <Text style={styles.itemMeta}>
             {/* MEAL-FOODS-EAT-M: a meal's food brings its whole amount as words ("6 oz"), stored with the list's own 1. */}
-            {item.quantity === 1 && /^\d/.test(item.unit ?? '') ? item.unit : `${item.quantity} ${item.unit || 'unit'}`}
+            {item.quantity === 0 && /^\d/.test(item.unit ?? '') ? item.unit : `${item.quantity} ${item.unit || 'unit'}`}
           </Text>
         ) : null}
       </View>

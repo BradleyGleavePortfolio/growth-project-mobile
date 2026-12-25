@@ -70,7 +70,7 @@ export default function PartOfMealSheet({ meal, foods, saving, failure, onLog, o
             <Text style={[s.sum, { color: sc.textPrimary }]} accessibilityLiveRegion="polite" testID="part-of-meal-sum">{sum}</Text>
             {failure ? <Text style={[s.failure, { color: sc.textPrimary }]} accessibilityRole="alert" accessibilityLiveRegion="assertive">{failure}</Text> : null}
             <PrimaryButton wrap label={saving ? 'Saving\u2026' : count === foods.length ? `Log all ${count} foods` : `Log ${count} of ${foods.length} foods`}
-              disabled={saving || count === 0} onPress={() => onLog(eaten)} style={s.button} testID="part-of-meal-log" />
+              disabled={saving} onPress={() => onLog(eaten)} style={s.button} testID="part-of-meal-log" />
             <TextLink label="Cancel" tone="accent" disabled={saving} onPress={close} style={s.cancel} />
           </View>
         </View>
