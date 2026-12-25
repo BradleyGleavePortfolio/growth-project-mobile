@@ -29,6 +29,7 @@ export default function SeveralActionsScreen({ navigation, route }: NativeStackS
     { key: 'check-in', icon: 'checkbox-outline', name: 'Ask for a check-in', line: 'Mood, energy, sleep and a line.', open: () => navigation.navigate('AskCheckIn', { ids }) },
   ] satisfies Action[] : []), ...(featureFlags.mwbPrograms ? [
     { key: 'program', icon: 'barbell-outline', name: 'Give a program', line: 'Each gets their own copy.', open: () => navigation.navigate('SeveralChoose', { kind: 'program', ids }) },
+    { key: 'workout', icon: 'fitness-outline', name: 'Give a workout', line: 'One saved workout, on one day.', open: () => navigation.navigate('SeveralChoose', { kind: 'workout', ids }) },
   ] satisfies Action[] : []), ...(featureFlags.mealPlansV2 ? [
     { key: 'meal-plan', icon: 'restaurant-outline', name: 'Give a meal plan', line: 'From a day you choose.', open: () => navigation.navigate('SeveralChoose', { kind: 'meal', ids }) },
   ] satisfies Action[] : [])];

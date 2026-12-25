@@ -91,6 +91,7 @@ import FeaturedCoachEditorScreen from '../screens/coach/featured/FeaturedCoachEd
 import BroadcastComposerScreen from '../screens/coach/broadcasts/BroadcastComposerScreen';
 import SelectClientsScreen from '../screens/coach/several/SelectClientsScreen';
 import AskCheckInScreen from '../screens/coach/several/AskCheckInScreen';
+import GiveWorkoutScreen from '../screens/coach/several/GiveWorkoutScreen';
 import SeveralChooseScreen from '../screens/coach/several/SeveralChooseScreen';
 import SeveralGivenScreen from '../screens/coach/several/SeveralGivenScreen';
 import ProgramAssignScreen from '../screens/coach/programs/ProgramAssignScreen';
@@ -214,9 +215,10 @@ export type ClientsStackParamList = {
   SeveralActions: { ids: string[] };
   AskCheckIn: { ids: string[] };
   /** SEVERAL-GIVE-M: which program or day plan, then the page that gives it (the Programs tab's own, for these clients), then who got it. */
-  SeveralChoose: { kind: 'program' | 'meal'; ids: string[] };
+  SeveralChoose: { kind: 'program' | 'workout' | 'meal'; ids: string[] };
   ProgramAssign: { programId: string; clientIds?: string[] };
   MealPlanAssign: { planId: string; clientIds?: string[] };
+  GiveWorkout: { planId: string; name: string; clientIds: string[] };
   SeveralGiven: { run: number };
   /** initialTab: opens on that tab (the daily brief opens Workouts). */
   ClientDetail: { clientId: string; clientName: string; initialTab?: 'workouts' | 'logs' | 'timeline' };
@@ -546,6 +548,7 @@ function ClientsStackNavigator() {
         layout={forestBarLayout}
       />
       <ClientsStack.Screen name="MealPlanAssign" component={MealPlanAssignScreen} />
+      <ClientsStack.Screen name="GiveWorkout" component={GiveWorkoutScreen} />
       <ClientsStack.Screen name="SeveralGiven" component={SeveralGivenScreen} />
       {/* AUDIT-10-125 B-1 — opened from CommunityReportsEntry (coach Messages header). */}
       <ClientsStack.Screen

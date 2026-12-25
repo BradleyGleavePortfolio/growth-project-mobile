@@ -1,10 +1,10 @@
-/** SEVERAL-GIVE-M: which program or day plan the picked get. One page for every kind, newest first as the server lists them. */
+/** SEVERAL-GIVE-M: which program, saved workout or day plan the picked get. One page for every kind, newest first as the server lists them. */
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useDailyMealPlans } from '../../../hooks/useMealTemplates';
-import { useProgramList } from '../../../hooks/usePrograms';
+import { useProgramList, useSavedWorkouts } from '../../../hooks/usePrograms';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import type { ClientsStackParamList } from '../../../navigation/CoachNavigator';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -24,19 +24,35 @@ type List = { items?: Item[]; error: unknown; reading: boolean; read: () => void
 const SEARCH_FROM = 8;
 
 export default function SeveralChooseScreen(props: Props) {
-  return props.route.params.kind === 'program' ? <Programs {...props} /> : <DayPlans {...props} />;
+  const { kind } = props.route.params;
+  return kind === 'program' ? <Programs {...props} /> : kind === 'workout' ? <Workouts {...props} /> : <DayPlans {...props} />;
+}
+
+/** The next page is asked for as soon as one is in, so that the list and its search hold everything. */
+function useEveryPage({ hasNextPage, isFetching, isError, fetchNextPage }: Pick<ReturnType<typeof useProgramList>, 'hasNextPage' | 'isFetching' | 'isError'> & { fetchNextPage: () => unknown }) {
+  useEffect(() => { if (hasNextPage && !isFetching && !isError) void fetchNextPage(); }, [hasNextPage, isFetching, isError, fetchNextPage]);
 }
 
 function Programs(props: Props) {
   const list = useProgramList('', null, 'active');
-  const { hasNextPage, isFetching, isError, fetchNextPage } = list;
-  useEffect(() => { if (hasNextPage && !isFetching && !isError) void fetchNextPage(); }, [hasNextPage, isFetching, isError, fetchNextPage]);
+  useEveryPage(list);
   const items = list.data?.pages.flatMap((p) => p.items).map((p): Item =>
     ({ id: p.id, name: p.name, line: p.filled_days ? weeksByDays(p.weeks, p.days_per_week) : 'No workouts yet', empty: !p.filled_days }));
   return <Choose {...props} title="Give a program" none="No programs yet." failed="Your programs didn’t load." search="Search programs"
-    list={{ items: isError && hasNextPage ? undefined : items, error: list.error, reading: isFetching, read: () => void list.refetch({ cancelRefetch: false }) }}
+    list={{ items: list.isError && list.hasNextPage ? undefined : items, error: list.error, reading: list.isFetching, read: () => void list.refetch({ cancelRefetch: false }) }}
     make={() => props.navigation.getParent()?.navigate('Templates', { screen: 'ProgramForm', initial: false })}
     open={(id) => props.navigation.navigate('ProgramAssign', { programId: id, clientIds: props.route.params.ids })} />;
+}
+
+function Workouts(props: Props) {
+  const list = useSavedWorkouts('');
+  useEveryPage(list);
+  const items = list.data?.pages.flatMap((p) => p.items).map((w): Item =>
+    ({ id: w.id, name: w.name, line: w.exercise_count ? [count(w.exercise_count, 'exercise', 'exercises'), w.duration_estimate_minutes && `about ${w.duration_estimate_minutes} min`].filter(Boolean).join(' · ') : 'No exercises yet', empty: !w.exercise_count }));
+  return <Choose {...props} title="Give a workout" none="No saved workouts yet." failed="Your workouts didn’t load." search="Search saved workouts"
+    list={{ items: list.isError && list.hasNextPage ? undefined : items, error: list.error, reading: list.isFetching, read: () => void list.refetch({ cancelRefetch: false }) }}
+    make={() => props.navigation.getParent()?.navigate('Templates', { screen: 'CoachWorkoutBuilder', initial: false })}
+    open={(id, name) => props.navigation.navigate('GiveWorkout', { planId: id, name, clientIds: props.route.params.ids })} />;
 }
 
 function DayPlans(props: Props) {
@@ -50,7 +66,7 @@ function DayPlans(props: Props) {
 }
 
 function Choose({ navigation, route, title, none, failed, search, list, make, open }: Props & {
-  title: string; none: string; failed: string; search: string; list: List; make: () => void; open: (id: string) => void }) {
+  title: string; none: string; failed: string; search: string; list: List; make: () => void; open: (id: string, name: string) => void }) {
   const { semanticColors: sc } = useTheme();
   const quiet = useQuietInk();
   const { ids } = route.params;
@@ -79,7 +95,7 @@ function Choose({ navigation, route, title, none, failed, search, list, make, op
           <View style={[ms.card, s.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}>
             {shown.map((item, i) => (
               <Pressable key={item.id} disabled={item.empty} accessibilityRole="button" accessibilityState={{ disabled: item.empty }} accessibilityLabel={`${item.name}, ${item.line}`} testID={`choose-${item.id}`}
-                onPress={() => { void HapticService.softImpact(); open(item.id); }}
+                onPress={() => { void HapticService.softImpact(); open(item.id, item.name); }}
                 style={({ pressed }) => [s.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.border }, pressed && ms.pressed]}>
                 <View style={ms.fill}>
                   <Text style={[typography.h3, { color: item.empty ? quiet : sc.textPrimary }]}>{item.name}</Text>
