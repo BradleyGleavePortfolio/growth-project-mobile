@@ -563,6 +563,29 @@ describe("L9: the logger over a workout's page, taken over untouched by another 
     await waitFor(() => expect(trainStack(ref)).toEqual(['WorkoutMain']));
   });
 
+  it.each(back)('started from another tab over a page left open in Train, with no logger there yet: the same by %s', async (_way, leave) => {
+    const ref = createNavigationContainerRef<ParamListBase>();
+    const view = await render(<NavigationContainer ref={ref}><ClientNavigator /></NavigationContainer>);
+    await act(async () => ref.navigate('WorkoutTab', { screen: 'WorkoutAssignmentDetail', params: { assignmentId: 'asg-monday' }, initial: false }));
+    await press(view, 'Home');
+    await openLogger(ref, view, TUESDAY);
+    await leave(ref, view);
+    await waitFor(() => expect(trainStack(ref)).toEqual(['WorkoutMain']));
+  });
+
+  it.each(back)('Start on that page, answered with the unfinished workout of before: %s leads back to that page, where the client was', async (_way, leave) => {
+    const { ref, view } = await started(TUESDAY);
+    await tap(view, 'set-done-0-0');
+    await press(view, 'Leave workout');
+    await answer('Save for later');
+    await act(async () => ref.navigate('WorkoutTab', { screen: 'WorkoutAssignmentDetail', params: { assignmentId: 'asg-monday' }, initial: false }));
+    await openLogger(ref, view);
+    await waitFor(() => expect(view.getByText('1 / 2 sets')).toBeTruthy());
+    await leave(ref, view);
+    await answer('Save for later');
+    await waitFor(() => expect(trainStack(ref)).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail']));
+  });
+
   it.each(back)('the same workout opened again: %s leads to its own page', async (_way, leave) => {
     const { ref, view } = await over(COACH_DAY);
     await leave(ref, view);

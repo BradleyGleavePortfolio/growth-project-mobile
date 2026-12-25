@@ -871,12 +871,13 @@ export default function ActiveWorkoutScreen() {
 
   // Every end of a workout that is done leads to Train's first page: the page it was started from may lie under this one,
   // and it says Start workout (BACK-TO-ORIGIN-M). Leave and Save for later go back to that page; not after a refusal, and
-  // not when that page belongs to another workout: one started from another tab takes over the logger that stands there.
+  // not when it is the page of another workout than the one here and the one last started: that one came from another tab.
   const toTrain = () => navigation.dispatch(StackActions.popTo('WorkoutMain'));
   const overAnother = () => {
     const pages = navigation.getState?.()?.routes ?? [];
     const below = pages[pages.findIndex((r) => r.key === route.key) - 1];
-    return below?.name === 'WorkoutAssignmentDetail' && (below.params as { assignmentId?: string }).assignmentId !== assignmentId;
+    return below?.name === 'WorkoutAssignmentDetail'
+      && ![assignmentId, route.params.assignmentId].includes((below.params as { assignmentId?: string }).assignmentId);
   };
   const finishWorkout = (confirmed = false, rating?: CoachRating) => {
     if (saving) return;
