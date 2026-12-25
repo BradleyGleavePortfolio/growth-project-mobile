@@ -174,7 +174,7 @@ export function CheckInDraftSheet({ clientId, clientName, first, checkInId, day,
   const edited = !!draft && draft.text !== draft.roman;
   const panel = step === 'sent' || read === 'loading' || read === null ? null : (
     <View style={s.source} testID="checkin-draft-source">
-      <Text style={s.sourceHead}>{read.note ? `${first}’s check-in` : 'No written note'}</Text>
+      <Text style={s.sourceHead}>{read.note || read.own ? `${first}’s check-in` : 'No written note'}</Text>
       <CheckInSent sent={read} style={s.sourceText} />
     </View>
   );
