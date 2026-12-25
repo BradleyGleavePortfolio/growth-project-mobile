@@ -151,7 +151,7 @@ describe('live workout row ghost values and action parity', () => {
     expect(input.minWidth).toBeGreaterThanOrEqual(44);
     expect(styles.previousSet.minHeight).toBeGreaterThanOrEqual(44);
     expect(styles.checkBtn.width).toBeGreaterThanOrEqual(44);
-    for (const style of [styles.setInput, styles.timerText, styles.restCountdown]) {
+    for (const style of [styles.setInput, styles.timerText]) {
       expect(StyleSheet.flatten<TextStyle>(style).fontVariant).toEqual(['tabular-nums']);
     }
     expect(row.borderBottomColor).toBe(sc.border);

@@ -217,12 +217,12 @@ describe('the weight', () => {
     await type('Load in pounds', '187.'); await leave('Load in pounds');
     expect(load()).toBe('187');
   });
-  it('typed over the weight that stands there it is the weight typed; a count is typed on, as in the workout builder', async () => {
+  it('typed over the weight that stands there it is the weight typed; in a count, too, the first digit takes the place of the old number', async () => {
     await open(five({ weight_lbs: 185 }));
     await key('Load in pounds', '200');
     expect([load(), day.rows[0].weight_lbs, sees()]).toEqual(['200', 200, 'Jordan sees, A, Back squat, 3 sets of 10, 200 pounds, Changed by Sam, was 185 pounds']);
     await key('Reps', '5');
-    expect(day.rows[0].reps_or_duration_seconds).toBe(105);
+    expect(day.rows[0].reps_or_duration_seconds).toBe(5);
   });
   it.each([
     ['a 0 that was read', { weight_lbs: 0 }, 0, false],

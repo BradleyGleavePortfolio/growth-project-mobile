@@ -176,7 +176,7 @@ it.each([
   expect(st.minHeight).toBeGreaterThanOrEqual(44);
   expect(st.minWidth).toBeGreaterThanOrEqual(44);
   const glyph = flat(within(play).getByText(/^[\uE000-\uF8FF]+$/));
-  expect([glyph.color, glyph.fontSize]).toEqual([lightTokens.textPrimary, 21]);
+  expect([glyph.color, glyph.fontSize]).toEqual([lightTokens.textOnAccent, 21]);
 });
 
 it.each(['modal', 'push'] as const)('a play press on the %s way scrolls to the video and starts it (the player keeps its controls)', async (way) => {

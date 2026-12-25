@@ -10,12 +10,13 @@
 import React from 'react';
 import { Alert, Text, type AlertButton } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as fs from 'fs';
 import * as path from 'path';
+import { builderRows } from '../../testSupport/builderRows';
 
 const mockPlan = (id: string) => ({
   id, coach_id: 'c', name: 'Leg day', type: 'strength', duration_estimate_minutes: 45, created_at: 'x', updated_at: 'x', archived_at: null, program_id: null,
@@ -46,7 +47,6 @@ jest.mock('../../components/NotificationBadge', () => () => null);
 jest.mock('../../components/purchases/withNonP2PPurchaseGate', () => ({ withNonP2PPurchaseGate: (screen: unknown) => screen }));
 jest.mock('../../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: {
   getById: async (id: string) => ({ data: { id, name: 'Back Squat' } }),
-  search: async () => ({ data: { items: [{ id: 'squat', name: 'Back Squat', bodyPart: 'upper legs' }], nextCursor: null, total: 1 } }),
 } }));
 jest.mock('../../api/aiBuilderApi', () => ({ ...jest.requireActual('../../api/aiBuilderApi'), aiBuilderApi: { getStatus: async () => ({ state: 'paused', credits: { remaining_pct: 80, resets_at: null } }) } }));
 jest.mock('../../screens/client/wearables/components/useReduceMotion', () => ({ __esModule: true, useReduceMotion: () => true }));
@@ -74,6 +74,7 @@ jest.doMock('../../screens/coach/home-v11/CoachHomeV11', () => ({
 /* eslint-disable-next-line @typescript-eslint/no-var-requires */
 const CoachNavigator = require('../CoachNavigator').default;
 
+const { addExercises, openPicker } = builderRows({ act, fireEvent, within });
 const nav = createNavigationContainerRef<ParamListBase>();
 type View = Awaited<ReturnType<typeof render>>;
 const pass = async (ms: number) => { for (let at = 0; at < ms; at += 50) await act(async () => { await jest.advanceTimersByTimeAsync(50); }); };
@@ -111,9 +112,8 @@ async function writeNew(): Promise<View> {
   const v = await start();
   await tapRow(v);
   await act(async () => { await fireEvent.changeText(v.getByLabelText('Plan name'), 'Push day A'); });
-  await act(async () => { await fireEvent.changeText(v.getByLabelText('Search exercise catalog'), 'squat'); });
-  await pass(1_000);
-  await press(v.getAllByText('Back Squat').at(-1));
+  await addExercises(v, 'squat');
+  await pass(500);
   expect(v.getByTestId('row-0-header')).toBeTruthy();
   return v;
 }
@@ -200,4 +200,17 @@ describe('the row while a workout that exists is open', () => {
     expect(names(v)).toEqual(['Leg day']);
     expect(questions()).toHaveLength(0);
   });
+});
+
+it.each([
+  ['a saved workout, in the Programs tab', 'Templates', { planId: 'p1' }],
+  ["a client's copy, in the Clients tab", 'ClientsStack', { planId: 'p1', clientId: 'cl1', clientName: 'Ana Diaz' }],
+])('BUILDER-PICKER-M, %s: support is asked for from the page that adds; it opens in the same tab, and Back is the workout with nothing added', async (_what, at, params) => {
+  const v = await start();
+  await go(at, { screen: 'CoachWorkoutBuilder', params, initial: false });
+  await openPicker(v);
+  await press(v.getByTestId('picker-support'));
+  expect([nav.getCurrentRoute()?.name, pagesOf(at)?.slice(-2), v.queryByTestId('exercise-picker')]).toEqual(['SupportInbox', ['CoachWorkoutBuilder', 'SupportInbox'], null]);
+  await back();
+  expect([nav.getCurrentRoute()?.name, names(v), v.getAllByTestId(/^row-\d+-header$/).length]).toEqual(['CoachWorkoutBuilder', ['Leg day'], 1]);
 });

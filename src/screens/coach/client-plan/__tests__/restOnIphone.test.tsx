@@ -41,7 +41,57 @@ const told = () => focus.mock.contexts.filter((it) => (it as unknown as { props:
 beforeEach(() => { focus = jest.spyOn(TextInput.prototype as unknown as { focus: () => void }, 'focus').mockClear(); });
 afterEach(() => { focus.mockRestore(); });
 
+/**
+ * LS review of #1196, round 3: what stands in a box of an iPhone, as RCTTextInputComponentView.mm has it. A box that is told to come
+ * into use selects its text if it asks for that. A new number that comes from the app puts the cursor as far from the end as the
+ * selection began, so in front of it when all of the old one was selected; only the command setSelection selects it again.
+ */
+class Native {
+  text: string;
+  sel: [number, number];
+  constructor(readonly part: () => ReturnType<typeof screen.getByLabelText>) {
+    this.text = part().props.value;
+    this.sel = part().props.selectTextOnFocus ? [0, this.text.length] : [this.text.length, this.text.length];
+  }
+  fromApp() {
+    const { value } = this.part().props;
+    if (value === this.text) return;
+    const at = Math.max(0, value.length - (this.text.length - this.sel[0]));
+    [this.text, this.sel] = [value, [at, at]];
+  }
+  async type(keys: string) {
+    for (const key of keys) {
+      const [from, to] = this.sel;
+      if (this.text.length - (to - from) >= this.part().props.maxLength) continue; // the phone takes no digit more
+      this.text = this.text.slice(0, from) + key + this.text.slice(to);
+      this.sel = [from + 1, from + 1];
+      await fireEvent.changeText(this.part(), this.text);
+      this.fromApp();
+    }
+  }
+}
+let inHand: Native | null = null;
+const phoneBox = TextInput.prototype as unknown as { setSelection?: (from: number, to: number) => void };
+beforeEach(() => { inHand = null; phoneBox.setSelection = (from, to) => { inHand?.fromApp(); if (inHand) inHand.sel = [from, to]; }; });
+afterEach(() => { delete phoneBox.setSelection; });
+
 describe.each(LOOKS)('on an iPhone, the page of %s', (_whose, look) => {
+  it.each([
+    ['Rest in seconds', 'Increase rest', 120, '20'], ['Rest in seconds', 'Increase rest', 90, '20'], ['Rest in seconds', 'Decrease rest', 120, '45'], ['Rest in seconds', 'Increase rest', 5, '45'],
+    ['Sets', 'Increase sets', 0, '5'], ['Reps', 'Decrease reps', 0, '12'], ['Load in pounds', 'Increase load', 0, '60'],
+  ])('%s is tapped, then "%s" (a rest of %d), then %s is typed: that is the number', async (label, button, first, keys) => {
+    await show(<Page {...look} first={first} />);
+    const part = () => screen.getByLabelText(label);
+    if (label === 'Rest in seconds') await fireEvent.press(screen.getByLabelText(/^Rest, /)); else await fireEvent(part(), 'focus');
+    inHand = new Native(part);
+    await fireEvent.press(screen.getByRole('button', { name: button }));
+    inHand.fromApp();
+    expect(inHand.sel).toEqual([0, inHand.text.length]);
+    await inHand.type(keys);
+    expect(part().props.value).toBe(keys);
+    await inHand.type('0'); // no number is selected again under the thumb
+    expect(part().props.value).toBe(`${keys}0`);
+  });
   it.each([[120, 'Rest, 2 minutes', '20', '0:20'], [120, 'Rest, 2 minutes', '45', '0:45'], [90, 'Rest, 1 minute 30 seconds', '10', '0:10'], [0, 'Rest, none', '20', '0:20']])(
     'a rest of %d (%s) is tapped and %s is typed: it reads %s', async (first, spoken, keys, then) => {
       await show(<Page {...look} first={first} />);

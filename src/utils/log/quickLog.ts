@@ -14,6 +14,11 @@ import { mealPhotoAfterSave } from './mealPhoto';
 const AMOUNT_WORDS = new Set(['g', 'gram', 'grams', 'oz', 'ounce', 'ounces', 'cup', 'cups', 'tbsp', 'tsp', 'serving', 'servings', 'x']);
 
 const normalise = (s: string) => s.trim().toLowerCase();
+const wordsOf = (f: SearchResult) => `${normalise(f.name)}|${normalise(f.brand ?? '')}`;
+/** One food without its id: a name, a brand and the four numbers. Two of one name and brand with other numbers are two foods. */
+const nameOf = (f: SearchResult) => [wordsOf(f), f.calories, f.protein, f.carbs, f.fat].join('|');
+/** An id the catalog's search made up for a food the server had not stored yet; it stores it under another one. */
+const notStored = (f: SearchResult) => !f.id || /^(usda|off)_/.test(f.id);
 
 /**
  * Foods from the client's own recent log that match what is being typed.
@@ -29,16 +34,20 @@ export function matchLoggedFoods(query: string, ...lists: SearchResult[][]): Sea
   const matches: SearchResult[] = [];
   for (const list of lists) {
     for (const food of list) {
-      const key = food.id || normalise(food.name);
+      const key = food.id || nameOf(food);
       if (seen.has(key)) continue;
+      // One food under the catalog's id and under its stored one is one row; two stored foods of one name are two.
+      if (matches.some((m) => nameOf(m) === nameOf(food) && (notStored(m) || notStored(food)))) continue;
       const haystack = normalise(`${food.name} ${food.brand ?? ''}`);
       if (words.every((w) => haystack.includes(w))) {
         seen.add(key);
         matches.push({ ...food, from_log: true });
+        // Five stand there: the rest of a coach's hundreds of foods is not compared for a letter.
+        if (matches.length === 5) return matches;
       }
     }
   }
-  return matches.slice(0, 5);
+  return matches;
 }
 
 /**
@@ -49,7 +58,6 @@ export function matchLoggedFoods(query: string, ...lists: SearchResult[][]): Sea
 export function mergeWithLoggedMatches(logged: SearchResult[], catalog: SearchResult[]): SearchResult[] {
   if (logged.length === 0) return catalog;
   const ids = new Set(logged.map((f) => f.id).filter(Boolean));
-  const nameOf = (f: SearchResult) => `${normalise(f.name)}|${normalise(f.brand ?? '')}`;
   const names = new Set(logged.map(nameOf));
   const rest = catalog.filter(
     (f) => !(f.id && ids.has(f.id)) && !names.has(nameOf(f)),
@@ -57,7 +65,7 @@ export function mergeWithLoggedMatches(logged: SearchResult[], catalog: SearchRe
   const counted = logged.map((f) => {
     const words = normalise(f.serving_size ?? '');
     const row = catalog.find((c) => !!f.id && c.id === f.id)
-      ?? catalog.find((c) => !!words && nameOf(c) === nameOf(f) && normalise(c.serving_size ?? '') === words);
+      ?? catalog.find((c) => !!words && wordsOf(c) === wordsOf(f) && normalise(c.serving_size ?? '') === words);
     return row?.typed_servings ? { ...f, typed_servings: row.typed_servings } : f;
   });
   return [...counted, ...rest];

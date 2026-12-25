@@ -3,6 +3,8 @@
  * it. What can be changed stands on the page behind that button, one exercise at a time. A test hands in the three tools of its
  * own library: this folder counts as the app's source, which loads nothing that is there for tests alone.
  */
+import { exerciseById } from '../utils/workout/exerciseSearch';
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a drawn part, as the test's library gives it
 type Part = any;
 type View = Record<'getByTestId' | 'queryByTestId' | 'queryAllByTestId' | 'getAllByLabelText', (words: string | RegExp) => Part>;
@@ -62,6 +64,25 @@ export function builderRows({ act, fireEvent, within }: Tools) {
     await act(async () => { await fireEvent.changeText(v.getByTestId(`row-${i}-note`), text); });
   };
 
+  /** BUILDER-PICKER-M: the page that adds exercises, opened by its button. */
+  async function openPicker(v: View) {
+    await closeRow(v);
+    await press(v.getByTestId('builder-add'));
+    await act(async () => undefined);
+  }
+  /** Finds an exercise of the list by its name, on that page, and ticks it. */
+  async function tick(v: View, id: string) {
+    const found = exerciseById(id);
+    await act(async () => { await fireEvent.changeText(within(v.getByTestId('exercise-picker')).getByLabelText('Search exercise catalog'), found?.name ?? id); });
+    await press(v.getByTestId(`pick-${found?.id}`));
+  }
+  /** As a coach adds exercises: the button, a tick on each, the button at the foot. */
+  async function addExercises(v: View, ...ids: string[]) {
+    await openPicker(v);
+    for (const id of ids) await tick(v, id);
+    await press(v.getByTestId('picker-add'));
+  }
+
   /** Every row as it stands on the list, page or no page. */
   const rowsOf = (v: View): Row[] => v.queryAllByTestId(/^row-\d+-header$/).map((row: Part, i: number) => {
     const inside = (part: string) => { const hit = within(row).queryByTestId(`row-${i}-${part}`); return hit ? said(hit) : ''; };
@@ -70,5 +91,5 @@ export function builderRows({ act, fireEvent, within }: Tools) {
   });
   /** A note's box while its page is open; else what its closed row shows of it. */
   const noteBox = (v: View, i = 0) => v.queryByTestId(`row-${i}-note`) ?? { props: { value: rowsOf(v)[i].note } };
-  return { closeRow, openRow, onPage, ofRow, pressOn, restBox, typeOn, noteOn, rowsOf, noteBox };
+  return { closeRow, openRow, onPage, ofRow, pressOn, restBox, typeOn, noteOn, rowsOf, noteBox, openPicker, tick, addExercises };
 }

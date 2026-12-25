@@ -112,11 +112,12 @@ it.each([
     workout_plan: { id: 'plan', name: 'Full body A', type: 'strength', exercises: rows },
   } as unknown as ClientWorkoutAssignmentWithPlan;
   const view = await render(<WorkoutAssignmentDetailScreen />);
-  expect(await view.findByText(`Superset · ${rounds} ${rounds === 1 ? 'round' : 'rounds'}`)).toBeTruthy();
+  expect(await view.findByText(`Superset · ${rounds} ${rounds === 1 ? 'round' : 'rounds'} · rest 1:30`)).toBeTruthy();
   for (const ex of assignmentPrescription(mockAssignment).exercises) {
     const inner = within(view.getByTestId(`assignment-row-${ex.order}`));
     expect(inner.getByText(names[ex.exercise_external_id])).toBeTruthy();
     expect(inner.getByText(new RegExp(`^${ex.sets} sets ×`))).toBeTruthy();
+    expect(inner.queryByText(/rest/)).toBeNull(); // LOGGER-SUPERSET-M: said once, over the rows
   }
   expect(chipsOf(view.toJSON())).toHaveLength(1);
   expect(within(view.getByTestId('tour-first-exercise')).getByTestId('assignment-block-A')).toBeTruthy();

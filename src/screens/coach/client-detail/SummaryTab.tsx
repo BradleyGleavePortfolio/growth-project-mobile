@@ -3,7 +3,6 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import CoachAiSection from '../../../components/coach/CoachAiSection';
-import type { DraftLook } from '../../../components/coach/useDraftLook';
 import { consultationQueryKey, loadClientConsultation } from '../../../api/coachConsultationApi';
 import { MAYBE_OLD, UNREAD, foodLimitsOf, limitsInFile, ownWords, saysSomethingElse } from '../../../utils/coach/foodLimits';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
@@ -64,7 +63,6 @@ export function SummaryTab({
   onOpenPayments,
   openWorkoutRequest,
   onWorkoutRequestHandled,
-  aiLook,
   colors,
   styles,
 }: {
@@ -94,9 +92,7 @@ export function SummaryTab({
   onOpenPayments?: () => void;
   /** AIB-6: open the AI program generator once (from the Workouts tab entry). */
   openWorkoutRequest?: boolean;
-  onWorkoutRequestHandled?: () => void;
-  /** DRAFT-FOUND-M: the ask for an AI draft; the file holds it, because this tab is gone while another one is open. */
-  aiLook?: DraftLook;
+  onWorkoutRequestHandled?: (opened: boolean) => void;
   colors: ThemeColors;
   styles: ClientDetailStyles;
 }) {
@@ -227,7 +223,6 @@ export function SummaryTab({
         clientName={clientName}
         openWorkoutRequest={openWorkoutRequest}
         onWorkoutRequestHandled={onWorkoutRequestHandled}
-        look={aiLook}
       />
     </>
   );
