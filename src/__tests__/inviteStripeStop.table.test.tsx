@@ -25,7 +25,6 @@ jest.mock('expo-sharing', () => ({ shareAsync: () => mockShareFile(), isAvailabl
 const mockShot = jest.fn(async () => 'file:///qr.png');
 jest.mock('react-native-view-shot', () => ({ captureRef: () => mockShot() }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: async () => ({ canceled: true }) }));
-const KEPT = 'TGP-KEPT234';
 const mockPrefs = { getStringAsync: jest.fn(async (_key: string): Promise<string | null> => null), set: jest.fn(async () => undefined) };
 jest.mock('../storage/mmkv', () => ({
   prefsStorage: { getString: () => undefined, getStringAsync: (key: string) => mockPrefs.getStringAsync(key), set: (...a: []) => mockPrefs.set(...a), delete: async () => undefined },
@@ -138,7 +137,7 @@ interface Place {
 const bulk = async (view: RenderResult) => { await fireEvent.changeText(view.getByTestId('bulk-paste-input'), 'amy@example.org, Amy\nbea@example.org'); };
 const PLACES: Place[] = [
   { name: '1 the invite card', page: () => <InviteShareCard testID="card" />, doors: ['card-share', 'card-copy', 'card-qr-toggle'], read: '/coaches/me/invite-link', failsShut: true },
-  { name: '2 the empty Clients page', page: () => <EmptyStateNoClients onInvite={jest.fn()} />, doors: ['share-code-btn', 'copy-code-btn'], read: '/coaches/me/invite-link' },
+  { name: '2 the empty Clients page', page: () => <EmptyStateNoClients onInvite={jest.fn()} />, doors: ['share-code-btn', 'copy-code-btn'], read: '/coaches/me/invite-link', failsShut: true },
   { name: '3 Your personal link', page: () => <K6PersonalLink {...step()} />, doors: ['k6-share', 'k6-copy'], read: '/coaches/me/invite-link', failsShut: true, noButton: true },
   { name: '5 the Codes page', page: ({ nav }) => <CoachCodesEntry navigation={nav as never} />, doors: [`coach-code-share-${LINK}`, `coach-code-qr-${LINK}`, `coach-code-share-${CODE}`, `coach-code-qr-${CODE}`], read: '/coach/codes', failsShut: true },
   { name: '6 Invites', page: ({ nav }) => <CoachInvitesScreen navigation={nav as never} />, doors: ['invite-resend-i1', 'invite-copy-i1'], read: '/coaches/me/invite-link' },
@@ -282,37 +281,25 @@ describe('the places that wait are drawn while they wait', () => {
 
 describe('2 the empty Clients page', () => {
   const place = PLACES[1];
-  it('stop: the code it keeps on the phone is not shown, nor the line that asks to share', async () => {
-    mockPrefs.getStringAsync.mockResolvedValue(KEPT);
+  it('stop: no code is said, nor the line that asks to share, and nothing stands under the block', async () => {
     const { view } = await open(place, 'true');
     expect(view.getByText('No clients yet.')).toBeTruthy();
     expect(view.queryByText('Share your link and your first client lands here.')).toBeNull();
-    expect(view.queryByText(new RegExp(`${KEPT}|${CODE}|${LINK}`))).toBeNull();
+    expect(view.queryByText(new RegExp(`${CODE}|${LINK}`))).toBeNull();
+    expect(view.queryByTestId('empty-no-clients-settings-btn')).toBeNull();
   });
 
-  it('the kept code is not shown before the first answer either', async () => {
-    mockPrefs.getStringAsync.mockResolvedValue(KEPT);
-    server.says = 'never';
+  it('no code is said before the first answer either', async () => {
     const { view } = await open(place, 'never');
-    expect(view.queryByText(new RegExp(`${KEPT}|${CODE}`))).toBeNull();
+    expect(view.queryByText(new RegExp(`${CODE}|${LINK}`))).toBeNull();
     expect(view.getByText('Copy code')).toBeTruthy();
   });
 
-  it('no signal at all and a kept code: as today, the page falls back to the Codes page', async () => {
-    mockPrefs.getStringAsync.mockResolvedValue(KEPT);
+  it('no signal at all: as today, the page falls back to the Codes page', async () => {
     mockGet.mockImplementation(() => Promise.reject(noAnswer()));
     const { view } = await open(place, 'fails');
     expect(view.getByTestId('empty-no-clients-settings-btn')).toBeTruthy();
     expect(view.getByText('Share your link and your first client lands here.')).toBeTruthy();
-  });
-
-  it('no code yet and the stop: the block, and "Open invite codes" still opens the Codes page', async () => {
-    server.rows = false;
-    const { view } = await open(place, 'true');
-    expect(view.getAllByText(SENTENCE)).toHaveLength(1);
-    expect(view.getByRole('button', { name: 'Get paid' })).toBeTruthy();
-    expect(view.getByTestId('empty-no-clients-settings-btn')).toBeTruthy();
-    expect(view.queryByText('Share your link and your first client lands here.')).toBeNull();
   });
 });
 
