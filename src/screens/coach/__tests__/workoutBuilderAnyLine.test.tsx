@@ -1879,3 +1879,109 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     expect(sees(p)).toBe(`Jordan sees, C, Name ${PULL}, Superset \u00b7 3 rounds, 3 sets of 8`);
   });
 });
+
+describe('a coach with an iPhone writes numbers between two clients (LO review of #1196, round 3)', () => {
+  const ROWS: Partial<Ex>[] = [{ ex: 'squat', rest: 120 }, { ex: 'bench', sets: 3, reps: 6, w: 155, rest: 60 }, { ex: 'plank', reps: 45, unit: 'seconds', rest: 90 }, { ex: 'pull', rest: null }];
+  const rests = () => mockEnv.world.plans.get('w1')!.live.map((r) => r.rest);
+  /** An iPhone: only the command `focus` marks the old number, and only in a box that asks for it; the first key goes over what is marked. */
+  const iphone = (p: Page) => {
+    const spy = jest.spyOn(TextInput.prototype as unknown as { focus: () => void }, 'focus').mockClear();
+    const told = () => spy.mock.contexts.filter((c) => (c as any).props.accessibilityLabel === 'Rest in seconds').length;
+    let [inUse, marked] = ['', false];
+    const there = (label: string) => within(p.v.getByTestId('builder-exercise')).queryByLabelText(label);
+    const take = async (label: string, mark: boolean) => {
+      const was = inUse; inUse = label; marked = mark;
+      if (was && was !== label && there(was)) await act(async () => { await fireEvent(there(was)!, 'blur'); });
+    };
+    return {
+      told, box: () => there(inUse)!,
+      tapRest: async () => {
+        const before = told();
+        await act(async () => { await fireEvent.press(there('Rest, ') ?? within(p.v.getByTestId('builder-exercise')).getByLabelText(/^Rest, /)); });
+        await take('Rest in seconds', told() === before + 1 && there('Rest in seconds')!.props.selectTextOnFocus === true);
+      },
+      tapBox: (label: string) => take(label, there(label)!.props.selectTextOnFocus === true),
+      type: async (keys: string, wait = 0) => {
+        for (const key of keys) {
+          const { value, maxLength } = there(inUse)!.props;
+          const text = marked ? key : `${value}${key}`;
+          marked = false;
+          if (text.length <= maxLength) await act(async () => { await fireEvent.changeText(there(inUse)!, text); });
+          if (wait) await pass(wait);
+        }
+      },
+      elsewhere: () => act(async () => { const was = inUse; inUse = ''; await fireEvent(there(was)!, 'blur'); }),
+      gone: () => { inUse = ''; },
+      label: () => ['Rest', 'Rest (s)'].filter((w) => within(p.v.getByTestId('builder-exercise')).queryAllByText(w).length),
+    };
+  };
+  const words = (p: Page) => within(p.v.getByTestId('builder-exercise')).getByLabelText(/^Rest, /).props.children;
+
+  it('20, then 10, then 130, then 45, each left another way: the line, the row, the server and the workout opened again say the same', async () => {
+    mockEnv.world.plan('w1', ROWS);
+    let p = await open();
+    const t = iphone(p);
+    await openRow(p.v, 0);
+    expect(t.label()).toEqual(['Rest']);
+    await t.tapRest();
+    expect([t.label(), t.box().props.value, t.told()]).toEqual([['Rest (s)'], '120', 1]);
+    await t.type('20'); await t.elsewhere();
+    expect([words(p), t.label()]).toEqual(['0:20', ['Rest']]);
+    await openRow(p.v, 1); t.gone();
+    await t.tapRest(); await t.type('10');
+    expect(t.box().props.value).toBe('10');
+    await closeRow(p.v); t.gone(); // Done, with the box in use
+    await openRow(p.v, 2);
+    await t.tapRest(); await t.type('130'); await t.tapBox('Load in pounds');
+    expect([words(p), t.label()]).toEqual(['2:10', ['Rest']]);
+    await t.type('40');
+    await openRow(p.v, 3); t.gone();
+    await t.tapRest(); await t.type('45'); await t.elsewhere();
+    await closeRow(p.v);
+    expect(t.told()).toBe(4);
+    const said = ['rest 0:20', 'rest 0:10', 'rest 2:10', 'rest 0:45'];
+    expect(rowsOf(p.v).map((r) => /rest \S+/.exec(r.numbers)?.[0])).toEqual(said);
+    await pass(8_000);
+    expect(rests()).toEqual([20, 10, 130, 45]);
+    await p.back(); await pass(2_000);
+    p = await open('w1', 10_000);
+    expect(rowsOf(p.v).map((r) => /rest \S+/.exec(r.numbers)?.[0])).toEqual(said);
+  });
+  it.each([180, 2_500])('three slow digits with a save of %d ms under way between them: marked once, never again under the thumb', async (patch) => {
+    mockEnv.world.plan('w1', ROWS);
+    const p = await open();
+    mockEnv.world.delay = { patch, get: 400 };
+    const t = iphone(p);
+    await openRow(p.v, 0);
+    await t.tapRest(); await t.type('130', 3_500);
+    expect([t.told(), t.box().props.value, t.label()]).toEqual([1, '130', ['Rest (s)']]);
+    await t.elsewhere(); await pass(10_000);
+    expect([words(p), rests()[0], t.told()]).toEqual(['2:10', 130, 1]);
+  });
+  it('a look into the box and out again sends nothing; the next tap marks the number once more; plus goes on from what is typed', async () => {
+    mockEnv.world.plan('w1', ROWS);
+    const p = await open();
+    const t = iphone(p);
+    await openRow(p.v, 0);
+    const asked = mockEnv.world.asked;
+    await t.tapRest(); await t.elsewhere(); await pass(5_000);
+    expect([mockEnv.world.asked - asked, words(p), rests()[0]]).toEqual([0, '2:00', 120]);
+    await t.tapRest(); await t.type('30');
+    await p.press('Increase rest', 0);
+    expect([t.told(), t.box().props.value]).toEqual([2, '45']);
+    await t.elsewhere(); await pass(5_000);
+    expect([words(p), rests()[0]]).toEqual(['0:45', 45]);
+  });
+  it('Sets and Reps are typed over like Rest and Load: 4 on 3 sets is 4, 8 on 6 reps is 8', async () => {
+    mockEnv.world.plan('w1', ROWS);
+    const p = await open();
+    const t = iphone(p);
+    await openRow(p.v, 1);
+    await t.tapRest(); await t.type('20');
+    await t.tapBox('Load in pounds'); await t.type('60');
+    await t.tapBox('Sets'); await t.type('4');
+    await t.tapBox('Reps'); await t.type('8');
+    await t.elsewhere(); await pass(8_000);
+    expect(mockEnv.world.plans.get('w1')!.live[1]).toMatchObject({ rest: 20, w: 60, sets: 4, reps: 8 });
+  });
+});
