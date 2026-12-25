@@ -321,3 +321,31 @@ it('left open over night: the new day, its week and Today are there before any r
     AppState.addEventListener = addEventListener;
   }
 });
+
+// LO seat, attack: two nights, once with today tapped by hand and once with another day picked.
+it.each([['2026-10-21', '2026-10-23'], ['2026-10-20', '2026-10-20']])('LO: %s tapped on Wednesday, open over two nights: %s is shown on Friday', async (tapped, shown) => {
+  let front: (() => void)[] = [];
+  const { addEventListener } = AppState;
+  AppState.addEventListener = ((_what: string, say: () => void) => {
+    front.push(say);
+    return { remove: () => { front = front.filter((one) => one !== say); } };
+  }) as never;
+  jest.useFakeTimers({ now: new Date(2026, 9, 21, 22), doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+  try {
+    const reads = [schedulingApi.listMyCoaches, schedulingApi.listMySessions, workoutBuilderApi.listMyAssignments] as unknown as jest.Mock[];
+    reads.forEach((read) => read.mockResolvedValue([]));
+    jest.mocked(checkInsApi.list).mockResolvedValue({ data: [] } as never);
+    const r = await screen();
+    await act(async () => { await jest.advanceTimersByTimeAsync(100); });
+    await fireEvent.press(r.getByTestId('week-day-2026-10-20'));
+    await fireEvent.press(r.getByTestId(`week-day-${tapped}`));
+    await act(async () => { await jest.advanceTimersByTimeAsync(9 * 3_600_000); }); // the app in front over the first midnight
+    jest.setSystemTime(new Date(2026, 9, 23, 7));
+    await act(async () => { front.forEach((say) => say()); });
+    expect(r.getByTestId(`week-day-${shown}`).props.accessibilityState).toMatchObject({ selected: true });
+    expect(within(r.getByTestId('week-agenda-2026-10-23')).getByText(new RegExp(c['C4-S-82']))).toBeTruthy();
+  } finally {
+    jest.useRealTimers();
+    AppState.addEventListener = addEventListener;
+  }
+});

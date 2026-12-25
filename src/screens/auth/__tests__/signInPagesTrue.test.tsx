@@ -219,3 +219,15 @@ describe('Create account: a mistyped address after another answer', () => {
     expect(view.queryByTestId(old)).toBeNull();
   });
 });
+
+// LO seat, attack: the same fault, one branch further.
+it('LO C: the address has an account; then a new address with a short password: the older answer is gone', async () => {
+  mockApi.register.mockRejectedValue(refuse(409, 'Email already registered'));
+  const view = await signUp();
+  await view.findByTestId('signup-issue-email_exists');
+  await fireEvent.changeText(view.getByLabelText('Email'), 'jordan.new@example.com');
+  await fireEvent.changeText(view.getByLabelText('Password'), 'short');
+  await fireEvent.press(view.getByTestId('create-account-submit'));
+  expect(await view.findByText('Password must be at least 8 characters')).toBeTruthy();
+  expect(view.queryByTestId('signup-issue-email_exists')).toBeNull();
+});
