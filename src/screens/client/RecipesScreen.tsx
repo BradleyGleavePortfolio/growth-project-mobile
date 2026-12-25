@@ -32,7 +32,8 @@ import { useComeBack } from '../../hooks/useComeBack';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { patchUserCache, readUserCache, readUserCacheSync } from '../../lib/userCache';
 import { track } from '../../lib/analytics';
-import { coachFirst, fromCoach, mealOfHour } from './kitchen/kitchen';
+import { firstNameOrNull } from '../../utils/userName';
+import { fromCoach, mealOfHour } from './kitchen/kitchen';
 
 const ALLERGY_PROMPT_FLAG = 'allergy_prompt_shown';
 
@@ -172,7 +173,7 @@ export default function RecipesScreen() {
     staleTime: 5 * 60 * 1000,
     enabled: !!coachId,
   });
-  const coachHeading = fromCoach(coachFirst(coach.data));
+  const coachHeading = fromCoach(firstNameOrNull(coach.data?.name));
 
   const profile = currentUser?.profile;
   const searching = search.trim() !== '';
@@ -391,7 +392,7 @@ const makeStyles = (colors: SemanticTokens) =>
   lineLink: { color: colors.accent, textDecorationLine: 'underline' },
 
   // On a low phone the reason stands closer to the chips and to its button, so "Show all" is in sight without a scroll.
-  emptyLow: { marginVertical: -36 },
+  emptyLow: { marginTop: -42, marginBottom: -36 },
   errorBlock: { paddingTop: 24, gap: 16 },
   loadingContainer: { paddingHorizontal: 24, paddingTop: 24, gap: 16 },
   loadingText: { ...typography.bodySmall, color: colors.textMuted },
