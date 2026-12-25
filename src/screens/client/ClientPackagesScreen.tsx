@@ -441,7 +441,7 @@ export default function ClientPackagesScreen() {
     navigation.navigate('Deliverables', { purchaseId, packageName: packageName ?? undefined });
   /** PLAN-FILES-DOOR-M: the plans with files that have none of these cards. null: the page has no plan cards. */
   const pastPlans = (cards: string[] | null) =>
-    featureFlags.deliverables ? <PastPlans key={person} files={planFiles} cards={cards} titled={plansTitled} onOpen={openFiles} /> : null;
+    featureFlags.deliverables ? <PastPlans key={person} files={planFiles} onSale={packages?.ok ? packages.data : []} cards={cards} titled={plansTitled} onOpen={openFiles} /> : null;
   if (noCoach) {
     return (
       <PayPage title={COACHLESS_TITLE} onBack={onBack} backTestID="client-packages-back"
