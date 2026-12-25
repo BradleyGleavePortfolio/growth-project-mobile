@@ -1,0 +1,6 @@
+src/__tests__/lo1276.test.tsx
+src/__tests__/lo1276.auckland.test.tsx
+src/__tests__/lo1276.kolkata.test.tsx
+src/__tests__/lo1276.newYork.test.tsx
+src/__tests__/lo1276.honolulu.test.tsx
+src/screens/coach/programs/__tests__/ProgramAssign.editInPlace.test.tsx
