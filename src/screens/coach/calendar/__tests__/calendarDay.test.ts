@@ -220,6 +220,23 @@ describe('8: the words of a block', () => {
     expect(said(jordan, false, NOW, true)).toMatchObject({ line: ['1:00\u00A0PM'], label: '1:00 PM, Jordan \u00B7 Strength session'.replace(' \u00B7 ', ', ') });
   });
 
+  it('a moved one says so between its start and its link, on as many lines as the block has room for; the link goes first, then the start, at whose hour it stands', () => {
+    const from = (at: string, by: 'coach' | 'client' = 'coach') => ({ moved_from_start_at: jan(at).toISOString(), moved_by_role: by });
+    const moved = { ...jordan, ...from('15 13:00') };
+    expect(shown(moved, 293, 60)).toEqual(['Jordan \u00B7 Strength session', null, '1:00 PM \u00B7 moved by you from Fri\nno call link yet']);
+    expect(shown(moved, 293, 45)[2]).toBe('1:00 PM \u00B7 moved by you from Fri');
+    expect(shown(moved, 266, 78, 1.3)[2]).toBe('1:00 PM\nmoved by you from Fri'); // 375 wide, text at 130 percent
+    expect(shown(moved, 266, 58.5, 1.3)[2]).toBe('Moved by you from Fri');
+    expect(shown(moved, 144, 60, 1, false, true)).toEqual(['Jordan \u00B7 1:00', null, 'Moved by you from Fri']);
+    expect(shown({ ...maya, ...from('15 9:00', 'client') }, 293, 45, 1, true)[2]).toBe('In 19 min \u00B7 moved by Maya from Fri');
+    for (const room of [211, 266]) expect(shown({ ...maya, ...from('15 9:00') }, room, 58.5, 1.3, true)[2]).toBe('In 19 min'); // of the next one the minutes stay, though the move alone has room at 266
+    // On one line: at the right, where it has room; else what stands there otherwise.
+    const right = (s: CoachingSession, room: number, k = 1, next = false) => fitWords(said(s, next), room, 30 * k, k, false).word?.replace(/\u00A0/g, ' ');
+    expect([right(moved, 293), right(moved, 266, 1.3), right(jordan, 293), right({ ...maya, ...from('15 9:00') }, 293, 1, true)]).toEqual(['Moved by you from Fri', 'No call link yet', 'No call link yet', 'In 19 min']);
+    expect(said(moved).label).toBe('1:00 PM, Jordan, Strength session, Moved by you from Fri, 60 min, no call link yet');
+    expect(said(moved, false, NOW, true)).toMatchObject({ line: ['1:00\u00A0PM'], moved: null, label: '1:00 PM, Jordan, Strength session' }); // it has gone
+  });
+
   it('what has no room goes in its order: after the dot, the kind, the word at the right; beside another one the name and the start', () => {
     expect(shown(maya, 211, 58.5, 1.3, true)).toEqual(['Maya \u00B7 Form review', null, 'In 19 min']); // the drawing at 320 and 130 percent
     expect(shown(jordan, 211, 78, 1.3)).toEqual(['Jordan', null, '1:00 PM']);

@@ -80,7 +80,7 @@ export const COACH_CODE_MESSAGES: Readonly<Record<string, string>> = {
  * card offers that works is Decline (backend approvalTooLate; a requested
  * session cannot be completed or marked no-show).
  */
-export type CoachSchedulingIntent = 'approve' | 'decline' | 'cancel' | 'save_link' | 'complete' | 'no_show';
+export type CoachSchedulingIntent = 'approve' | 'decline' | 'cancel' | 'save_link' | 'complete' | 'no_show' | 'move';
 
 export const COACH_INTENT_CODE_MESSAGES: Readonly<
   Partial<Record<CoachSchedulingIntent, Readonly<Record<string, string>>>>
@@ -98,6 +98,16 @@ export const COACH_INTENT_CODE_MESSAGES: Readonly<
   no_show: {
     SESSION_NOT_ACTIVE: 'This session has not started yet. You can mark it missed once the start time has passed.',
     SESSION_STATE_CHANGED: 'This session was already closed or cancelled. Refresh the inbox to see where it stands now.',
+  },
+  // COACH-SESSION-MOVE-M: said in the open row, which reads the session again by itself.
+  move: {
+    SESSION_IN_PAST: 'Pick a time at least 5 minutes from now.',
+    BEYOND_BOOKING_HORIZON: 'Pick a date within the next year.',
+    SESSION_STARTED: 'This session has already started, so it can no longer be moved.',
+    SESSION_NOT_ACTIVE: 'This session is no longer active, so it can no longer be moved.',
+    SESSION_STATE_CHANGED: 'This session changed a moment ago. Look at it again before you move it.',
+    NOT_SESSION_PARTICIPANT: 'This session belongs to another coach, so you cannot move it.',
+    SESSION_NOT_FOUND: 'This session is no longer in your schedule.',
   },
 };
 
