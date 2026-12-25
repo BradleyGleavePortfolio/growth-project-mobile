@@ -13,12 +13,13 @@ import { Overline } from '../../../ui';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { Screen } from '../../../ui/layout/Screen';
 import { Masthead, mealStyles as ms } from '../meals/mealUi';
-import { clientsWord, namesLine, useBroadcastsOn, usePickedNames } from './several';
+import { clientsWord, namesLine, useBroadcastsOn, usePickedNames, useQuietInk } from './several';
 
 type Action = { key: string; icon: keyof typeof Ionicons.glyphMap; name: string; line: string; open: () => void };
 
 export default function SeveralActionsScreen({ navigation, route }: NativeStackScreenProps<ClientsStackParamList, 'SeveralActions'>) {
   const { semanticColors: sc } = useTheme();
+  const quiet = useQuietInk();
   const { ids } = route.params;
   const names = usePickedNames(ids)();
   const messages = useBroadcastsOn();
@@ -28,7 +29,7 @@ export default function SeveralActionsScreen({ navigation, route }: NativeStackS
   const one = ids.length === 1 && names.length === 1;
   return (
     <Screen edges={['bottom']} testID="several-actions">
-      <Masthead title={one ? names[0] : clientsWord(ids.length)} sub={one ? undefined : namesLine(names, ids.length)} onBack={() => navigation.goBack()} />
+      <Masthead title={<Text accessibilityRole="header" style={[ms.title, s.title, { color: sc.textOnAccent }]}>{one ? names[0] : clientsWord(ids.length)}</Text>} sub={one ? undefined : namesLine(names, ids.length)} onBack={() => navigation.goBack()} />
       {actions.length ? (
         <>
           <Overline style={s.head}>What would you like to do</Overline>
@@ -39,7 +40,7 @@ export default function SeveralActionsScreen({ navigation, route }: NativeStackS
                 <Ionicons name={a.icon} size={23} color={sc.accent} />
                 <View style={ms.fill}>
                   <Text style={[typography.h3, { color: sc.textPrimary }]}>{a.name}</Text>
-                  <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{a.line}</Text>
+                  <Text style={[typography.bodySmall, { color: quiet }]}>{a.line}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={19} color={sc.textMuted} />
               </Pressable>
@@ -52,6 +53,7 @@ export default function SeveralActionsScreen({ navigation, route }: NativeStackS
 }
 
 const s = StyleSheet.create({
+  title: { fontVariant: ['lining-nums'] }, // the number stands on the line, as drawn
   head: { marginTop: 20, marginBottom: 10 },
   card: { padding: 0, gap: 0, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 66, paddingHorizontal: 16, paddingVertical: 11 },

@@ -202,12 +202,12 @@ const SCROLLS: Page[] = [
   { name: 'the saved workouts', field: 'Search saved workouts by name', reach: 'Legs', el: () => <ProgramsLibraryScreen />, open: async (view) => fireEvent.press(await view.findByText('Saved workouts')) },
 ];
 const RISES: Page[] = [
-  { name: 'a broadcast, its message', field: 'composer-body', reach: 'composer-send', el: () => <BroadcastComposerScreen /> },
-  { name: 'a broadcast, its day of the month', field: 'composer-month-day', reach: 'composer-send', el: () => <BroadcastComposerScreen />,
-    open: async (view) => fireEvent.press(await view.findByTestId('composer-repeat-monthly')) },
   { name: 'Continue in the consultation, under a long note', field: 'consult-detail-text-T3', reach: 'consult-continue', el: Question },
   { name: 'the sub-coach invite', field: 'Max clients', reach: 'sub-coach-invite-submit', el: () => <SubCoachInviteModal visible onDismiss={nothing} onInvited={nothing} /> },
   { name: 'the reason for a new coach', field: 'Reason for reassignment', reach: 'Select a coach first', el: () => <ClientReassignModal />, params: { clientId: 'c1', clientName: 'Sam', fromSubCoachId: 's1' } },
+  { name: 'a broadcast, its message', field: 'composer-body', reach: 'composer-send', el: () => <BroadcastComposerScreen /> },
+  { name: 'a broadcast, its day of the month', field: 'composer-month-day', reach: 'composer-send', el: () => <BroadcastComposerScreen />,
+    open: async (view) => fireEvent.press(await view.findByTestId('composer-repeat-monthly')) },
 ];
 const open = async (page: Page): Promise<Rendered> => {
   mockParams = page.params ?? {};

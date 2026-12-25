@@ -24,8 +24,8 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../ui/buttons/PrimaryButton';
 import { Screen } from '../../../ui/layout/Screen';
 import { Masthead, mealStyles as ms } from '../meals/mealUi';
-import { PickedTo } from '../several/PickedTo';
-import { doneLine } from '../several/several';
+import { PickedLeftOut, PickedTo } from '../several/PickedTo';
+import { doneLine, useQuietInk } from '../several/several';
 import {
   BODY_MAX,
   WEEKDAYS_SHORT,
@@ -167,7 +167,7 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
     setSendAt(next);
   };
 
-  const muted = { color: sc.textMuted };
+  const muted = { color: useQuietInk() };
   const chip = (selected: boolean) => [styles.chip, { borderColor: selected ? sc.accent : sc.border }, selected && styles.chipOn];
   const chipText = (selected: boolean) => [typography.bodySmall, selected && styles.chipTextOn, { color: selected ? sc.accentText : sc.textPrimary }];
   const card = [ms.card, styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }];
@@ -234,7 +234,7 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
         label={isPending ? 'Sending' : repeat.kind !== 'none' ? 'Start repeating' : later ? 'Schedule' : picked && count ? `Send to ${who}` : 'Send now'} />
     </>}>
       {masthead}
-      {picked ? <PickedTo ids={picked} preview={preview.data}>{count === undefined ? countLine : null}</PickedTo> : (
+      {picked ? <PickedTo ids={picked} /> : (
         <View style={card}>
           <Text style={[styles.label, muted]}>Send to</Text>
           <View style={styles.wrap}>
@@ -291,6 +291,7 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
           {body.length} of {BODY_MAX}. Type {'{first_name}'} to greet each client by first name.
         </Text>
       </View>
+      {picked ? (count === undefined ? countLine : <PickedLeftOut ids={picked} preview={preview.data} />) : null}
 
       <View style={card}>
         <Text style={[styles.label, muted]}>When</Text>
@@ -313,9 +314,7 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
           </View>
         ) : null}
         {later ? pickerFor(['date', 'time']) : null}
-      </View>
-
-      <View style={card}>
+        <View style={[styles.rule, { borderTopColor: sc.border }]} />
         <Text style={[styles.label, muted]}>Repeat</Text>
         <View style={styles.wrap}>
           {(Object.keys(REPEAT_LABELS) as RepeatKind[]).map((k) => (
@@ -366,6 +365,7 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
 const styles = StyleSheet.create({
   content: { gap: 14, paddingBottom: 24 },
   card: { paddingHorizontal: 16, paddingVertical: 14, gap: 0 },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, marginHorizontal: -16, marginVertical: 14 },
   label: { ...typography.bodySmall, fontFamily: 'Inter_600SemiBold' },
   input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.input, padding: spacing.md, marginTop: spacing.sm, ...typography.body },
   body: { minHeight: 148, textAlignVertical: 'top', marginBottom: spacing.xs },

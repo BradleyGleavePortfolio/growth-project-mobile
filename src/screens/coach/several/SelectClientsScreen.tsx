@@ -24,13 +24,14 @@ import { FILTER_LABELS, SEARCH_FIRST_AT, initialsOf, lookupReason, matchesLookup
 import { readPlanEnded, rowLine, withoutBlocked, type PlanEndedPage } from '../home-v11/planEndedData';
 import { useCoachBlockList } from '../home-v11/blockList';
 import { Masthead, mealStyles as ms } from '../meals/mealUi';
-import { nextButton, outOfSight, takePicked } from './several';
+import { nextButton, outOfSight, takePicked, useQuietInk } from './several';
 
 type Chip = LookupFilter | 'ended';
 const CHIPS: Chip[] = [...(Object.keys(FILTER_LABELS) as LookupFilter[]), 'ended'];
 
 export default function SelectClientsScreen({ navigation, route }: NativeStackScreenProps<ClientsStackParamList, 'SelectClients'>) {
   const { semanticColors: sc } = useTheme();
+  const quiet = useQuietInk();
   const clock = useScreenInsets().top;
   const { from, ids, change } = route.params ?? {};
   const coachId = useCurrentUser()?.id;
@@ -136,12 +137,12 @@ export default function SelectClientsScreen({ navigation, route }: NativeStackSc
           return (
             <Pressable key={f} onPress={() => { void HapticService.selection(); narrow({ chip: chosen ? null : f }); }} accessibilityRole="button" accessibilityState={{ selected: chosen }}
               accessibilityLabel={n === undefined ? word : `${word}, ${n}`} style={({ pressed }) => [s.chip, { borderColor: chosen ? sc.accent : sc.border, backgroundColor: sc.bgSurface }, chosen && s.chipOn, pressed && ms.pressed]} testID={`select-chip-${f}`}>
-              <Text style={[s.chipText, { color: chosen ? sc.accentText : sc.textPrimary }]}>{word}{n === undefined ? null : <Text style={[s.count, { color: sc.textMuted }]}> {n}</Text>}</Text>
+              <Text style={[s.chipText, { color: chosen ? sc.accentText : sc.textPrimary }]}>{word}{n === undefined ? null : <Text style={[s.count, { color: quiet }]}> {n}</Text>}</Text>
             </Pressable>
           );
         })}
       </ScrollView>
-      {loadError && roster.length ? <Text style={[s.note, { color: sc.textMuted }]}>Clients did not refresh. Pull down to try again.</Text> : null}
+      {loadError && roster.length ? <Text style={[s.note, { color: quiet }]}>Clients did not refresh. Pull down to try again.</Text> : null}
       {hidden || onlyPicked ? (
         <View style={s.hidden}>
           <Text style={[s.note, { color: sc.textPrimary }]} testID="select-hidden">{onlyPicked ? 'Only the picked are shown.' : outOfSight(hidden)}</Text>
@@ -169,14 +170,15 @@ export default function SelectClientsScreen({ navigation, route }: NativeStackSc
 
 const PickRow = React.memo(function PickRow({ client, line, on, first, onToggle }: { client: RosterClient; line: string; on: boolean; first: boolean; onToggle: (id: string) => void }) {
   const { semanticColors: sc } = useTheme();
+  const quiet = useQuietInk();
   const name = rosterDisplayName(client);
   return (
     <Pressable onPress={() => onToggle(client.id)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`${name}, ${line}`} testID={`select-row-${client.id}`}
       style={({ pressed }) => [s.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.border }, pressed && ms.pressed]}>
       <View style={[s.disc, { borderColor: sc.surface.sageLine }]}><Text style={[s.initials, { color: sc.accentText }]} maxFontSizeMultiplier={1.3}>{initialsOf(client)}</Text></View>
       <View style={s.words}>
-        <Text style={[typography.h4, { color: sc.textPrimary }]}>{name}</Text>
-        <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{line}</Text>
+        <Text style={[s.name, { color: sc.textPrimary }]}>{name}</Text>
+        <Text style={[typography.bodySmall, { color: quiet }]}>{line}</Text>
       </View>
       <View style={[s.check, on ? { borderWidth: 2, borderColor: gold[400], backgroundColor: sc.accent } : { borderColor: sc.data.planned }]}>
         {on ? <Ionicons name="checkmark" size={17} color={sc.textOnAccent} /> : null}
@@ -189,7 +191,7 @@ const s = StyleSheet.create({
   content: { paddingBottom: 24 },
   pull: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000 },
   spinner: { zIndex: 1 },
-  all: { flexShrink: 1 },
+  all: { flexShrink: 1, marginRight: -4 },
   allText: { ...typography.bodyMd, lineHeight: 22, textAlign: 'right' },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, marginTop: 8, paddingHorizontal: 14, borderRadius: radius.input },
   input: { ...typography.body, lineHeight: undefined, flex: 1, minWidth: 0, minHeight: 54, paddingVertical: 0 },
@@ -200,11 +202,12 @@ const s = StyleSheet.create({
   chipText: { ...typography.bodySmall, fontFamily: 'Inter_500Medium' },
   count: { fontFamily: 'Inter_600SemiBold' },
   hidden: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, marginTop: 8, marginBottom: -6 },
-  note: { ...typography.bodySmall, marginTop: 2 },
+  note: typography.bodySmall,
   card: { padding: 0, gap: 0, overflow: 'hidden', marginTop: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 14, paddingVertical: 9 },
   disc: { width: 38, height: 38, borderRadius: radius.chip, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   initials: { fontFamily: 'Inter_600SemiBold', fontSize: 13 },
   words: { flex: 1, minWidth: 0 },
+  name: { ...typography.h4, fontFamily: 'Inter_600SemiBold', fontSize: 16 },
   check: { width: 28, height: 28, borderRadius: radius.chip, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 });
