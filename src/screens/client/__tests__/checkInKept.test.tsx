@@ -554,6 +554,22 @@ describe('16: what is typed and not saved stays', () => {
     await on(THU);
     expect([home.queryByText(Q.words.text), chosen(home, 'Good'), button(home)]).toEqual([null, false, 'Save check-in']);
   });
+
+  it('11: over midnight from Home the check-in of yesterday is over, also when the read for the new day fails: nothing more goes to yesterday', async () => {
+    cards = [card('m1', [Q.words], ['mood'])];
+    rows[WED] = row(WED, { mood: 4, answers: answered(cards[0], { 'q-words': 'Wednesday' }) });
+    const view = await open();
+    await write(view, Q.words.text, 'Wednesday, late');
+    await still(); // read by its id now, with the day that holds it
+    mockAsk.mockImplementation(async () => { throw new Error('No connection'); });
+    await saved(view);
+    expect([posted[0].date, field(view, Q.words.text)]).toEqual([WED, 'Wednesday, late']);
+    await on(THU);
+    expect([view.queryByText(Q.words.text), chosen(view, 'Good'), button(view)]).toEqual([null, false, 'Save check-in']);
+    await tap(view, 'Good');
+    await saved(view, 2);
+    expect(posted[1]).toEqual({ date: THU, mood: 4 });
+  });
 });
 
 describe('what a day can bring', () => {
@@ -630,6 +646,8 @@ describe('10 and 12: on the glass', () => {
       const touch = [...scale, at('Yes'), at('No'), at('Minus'), at(LONG.slice(0, 199))];
       const words = [at('Kim asks'), at('1 is low, 5 is high'), at('Enter a number.'), at(Q.scale.text)];
       if (new Set(scale.map((p) => p?.y)).size !== 1) off.push(`${fontScale}: the five turn`);
+      const [wide, end] = [scale.map((p) => p?.width ?? 0), (p?: { x: number; width: number }) => (p ? p.x + p.width : 0)];
+      if (Math.max(...wide) - Math.min(...wide) > 1 || Math.abs(end(scale[4]) - end(at('No'))) > 1) off.push(`${fontScale}: the five do not fill the row: ${wide.join(', ')}`);
       for (const p of touch) if (!p || p.width < 44 || p.height < 44) off.push(`${fontScale}: ${String(p?.part.props.accessibilityLabel)} is ${p?.width} by ${p?.height}`);
       for (const p of [...touch, ...words]) if (!p || p.x < 24 || p.x + p.width > width - 24 + 0.5) off.push(`${fontScale}: ${String(p?.part.props.accessibilityLabel ?? p?.part.children?.[0])} from ${p?.x} for ${p?.width}`);
       await view.unmount();
