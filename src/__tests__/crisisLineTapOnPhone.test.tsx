@@ -5,8 +5,8 @@
  * origin (RCTTextLayoutManager.mm, drawGlyphsForGlyphRange atPoint:frame.origin), the letter is looked up at the bare
  * point (characterIndexForPoint:point). Android's ReactTextView.reactTagForTouch does the same. So inside a Text that has
  * padding the place that can be pressed lies above and left of the words. `under` is that lookup, for the app's Inter.
- * So the edge, the room, the ground and the corners of a line stand on a View around it (BOX, laid out by the phone's own
- * engine: nothing moved), and the last case searches src for every line that can be pressed, so a new place turns red.
+ * So the edge, the room, the ground and the corners of a line stand on a View around it (nothing moved: it is laid out by
+ * the phone's own engine beside the old way), and the last case searches src, so a new place with room of its own is red.
  * No call is made: Linking.openURL is replaced.
  */
 import React from 'react';
@@ -241,7 +241,7 @@ function sets(style: ts.Expression, file: ts.SourceFile): string[] {
   if (ts.isArrayLiteralExpression(style)) return each(style.elements);
   if (ts.isConditionalExpression(style)) return each([style.whenTrue, style.whenFalse]);
   if (ts.isBinaryExpression(style)) return each(style.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ? [style.right] : [style.left, style.right]);
-  if (ts.isObjectLiteralExpression(style)) return style.properties.flatMap((p) => (ts.isSpreadAssignment(p) ? sets(p.expression, file) : [p.name.getText(file)]));
+  if (ts.isObjectLiteralExpression(style)) return style.properties.flatMap((p) => (ts.isSpreadAssignment(p) ? sets(p.expression, file) : [p.name.getText(file).replace(/['"]/g, '')]));
   if (/^(null|undefined|false)$/.test(style.getText(file))) return [];
   if (ts.isIdentifier(style)) {
     const made = all(file, ts.isVariableDeclaration).filter((d) => d.name.getText(file) === style.text).flatMap((d) => d.initializer ?? []);
