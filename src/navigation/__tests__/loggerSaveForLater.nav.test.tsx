@@ -500,13 +500,13 @@ it('L7: Save for later leads back to the page the workout was started from', asy
 });
 
 // BACK-TO-ORIGIN-M-2. Android's Back is the navigator's own goBack.
-const WAYS: [string, (ref: Ref, view: View) => Promise<void>, string][] = [
+const LEAVE_BY: [string, (ref: Ref, view: View) => Promise<void>, string][] = [
   ['the Leave arrow', (_ref, view) => press(view, 'Leave workout'), 'WorkoutTab'],
   ["Android's Back", (ref) => act(async () => ref.goBack()), 'WorkoutTab'],
   ['another tab', (_ref, view) => press(view, 'Calendar'), 'CalendarTab'],
 ];
 const REFUSED = { response: { status: 400, data: { code: 'WORKOUT_INVALID', message: 'weight must not be greater than 2000', next_step: 'Check the sets, then send it again.' } } };
-it.each(WAYS)("L8: the server refused the finished workout, which is kept with its card on Train: Leave by %s leads to Train's first page, not to a Start of that workout", async (_way, leave, tab) => {
+it.each(LEAVE_BY)("L8: the server refused the finished workout, which is kept with its card on Train: Leave by %s leads to Train's first page, not to a Start of that workout", async (_way, leave, tab) => {
   mockMutate.mockImplementation((_body, answers: Answer) => answers.onError(REFUSED));
   const { ref, view } = await fromItsPage();
   await finish(view);
@@ -530,7 +530,7 @@ describe("L9: the logger over a workout's page, taken over untouched by another 
     expect(trainStack(ref)).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail', 'ActiveWorkout']);
     return { ref, view };
   };
-  const back = WAYS.slice(0, 2);
+  const back = LEAVE_BY.slice(0, 2);
 
   it.each(back)("untouched: %s leads to Train's first page, not to the page of the first workout", async (_way, leave) => {
     const { ref, view } = await over(TUESDAY);
