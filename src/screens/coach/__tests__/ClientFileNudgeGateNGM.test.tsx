@@ -60,10 +60,13 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import ClientDetailScreen from '../ClientDetailScreen';
 import type { ClientsStackParamList } from '../../../navigation/CoachNavigator';
 import { useCoachStore } from '../../../store/coachStore';
+import { coachApi } from '../../../services/api';
 import { closedRefusals } from '../../../components/messaging/closedRefusal';
 import { BLOCKED_BY_ME_LINE, blockedYouLine } from '../../../components/messaging/ConversationClosed';
 
 const ID = 'client-ngm';
+const CLIENT = { id: ID, name: 'Jordan Reyes', role: 'student', archived_at: null as string | null };
+const clientsRead = coachApi.getClients as jest.Mock;
 type Unread = 'open' | 'older' | 'closed' | 'failed' | 'pending';
 // The app's real stack, so the Style C file's focus hooks run as on the phone.
 const Stack = createNativeStackNavigator<ClientsStackParamList>();
@@ -102,6 +105,8 @@ beforeEach(() => {
   closedRefusals.clearAll();
   mockUnread.mockReset();
   mockBlockKnown = true;
+  mockBlockedIds = [];
+  clientsRead.mockImplementation(async () => ({ data: [CLIENT] }));
 });
 
 describe.each([['the legacy file', false], ['the Style C file', true]] as const)('%s', (_file, styleC) => {
@@ -148,6 +153,19 @@ describe.each([['the legacy file', false], ['the Style C file', true]] as const)
     if (!nudge) return;
     await fireEvent.press(screen.getByLabelText('Book a session'));
     expect(await screen.findByText('books {"clientId":"client-ngm"}')).toBeTruthy();
+  });
+
+  // An archived client cannot be booked. As with the pair, the pill comes when it is known, and not before.
+  it.each<[string, () => Promise<unknown>, boolean]>([
+    ['an archived client', async () => ({ data: [{ ...CLIENT, archived_at: '2026-10-01T00:00:00.000Z' }] }), false],
+    ['nobody knows yet whether the client is archived', () => new Promise(() => undefined), false], ['a client who is not archived', async () => ({ data: [CLIENT] }), true],
+  ])('%s: Book a session', async (_name, read, there) => {
+    clientsRead.mockImplementation(read);
+    mockUnread.mockImplementation(() => answer('open'));
+    await render(file());
+    await screen.findByLabelText('Send nudge notification');
+    await act(async () => { await new Promise<void>((r) => setTimeout(r, 0)); });
+    expect(!!screen.queryByLabelText('Book a session')).toBe(there);
   });
 
   it('a pull to refresh reads the pair again: an unblock on the server brings Send Nudge back', async () => {

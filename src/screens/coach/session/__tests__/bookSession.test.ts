@@ -42,7 +42,7 @@ it('3: the time is the earliest of the list that is at least 5 minutes ahead', (
 
 it.each<[string, BookingDate[], string | null, string[]]>([
   ['open', [date('18 9:00')], null, ['18 9:00']], ['outside the hours', [date('18 6:00', 'outside_hours')], 'Outside your hours.', ['18 6:00']],
-  ['a day off', [date('18 9:00', 'time_off')], 'This is your day off.', ['18 9:00']], ['taken', [date('18 9:00', 'taken', { skipped: true, taken_by: by('Ana Reyes', '18 9:00') })], 'Ana has 9:00 AM.', []],
+  ['a day off, or hours of it', [date('18 9:00', 'time_off')], 'This is your time off.', ['18 9:00']], ['taken', [date('18 9:00', 'taken', { skipped: true, taken_by: by('Ana Reyes', '18 9:00') })], 'Ana has 9:00 AM.', []],
   ['taken by one that began before', [date('18 9:00', 'taken', { skipped: true, taken_by: by('Ana Reyes', '18 8:30') })], 'Ana has 8:30 AM.', []],
   ['taken, by a client without a name', [date('18 9:00', 'taken', { skipped: true, taken_by: by(null, '18 9:00') })], 'Another session is there.', []],
   ['taken, by one saved under an address', [date('18 9:00', 'taken', { skipped: true, taken_by: by('ana@example.com', '18 9:00') })], 'Another session is there.', []],

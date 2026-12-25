@@ -342,7 +342,7 @@ describe('5: the look before the press', () => {
   });
 
   it.each<[string, Partial<BookingDate>, string | null, boolean]>([
-    ['open', {}, null, true], ['outside the hours', { state: 'outside_hours' }, 'Outside your hours.', true], ['a day off', { state: 'time_off' }, 'This is your day off.', true],
+    ['open', {}, null, true], ['outside the hours', { state: 'outside_hours' }, 'Outside your hours.', true], ['a day off', { state: 'time_off' }, 'This is your time off.', true],
     ['taken', { state: 'taken', skipped: true, taken_by: { client_name: 'Ana Reyes', start_at: iso('18 9:00'), end_at: later('18 9:00') } }, 'Ana has 9:00 AM.', false],
     ['taken, without a name', { state: 'taken', skipped: true, taken_by: { client_name: null, start_at: iso('18 9:00'), end_at: later('18 9:00') } }, 'Another session is there.', false],
   ])('%s', async (_name, state, line, can) => {
@@ -351,6 +351,15 @@ describe('5: the look before the press', () => {
     expect([p.line(), p.button(), aloud.mock.calls.flat()]).toEqual([line, can ? BOOK : `(${BOOK})`, line ? [line] : []]); // read aloud once
     await p.press('book-press');
     expect(presses()).toHaveLength(can ? 1 : 0);
+  });
+
+  it('LO-1261-r1 B1: some hours of the day are off and the rest of it is open: the page does not call it a day off', async () => {
+    // The server answers time_off for a blocked piece of hours too (server test/coach-booking-dates.spec.ts, "a blocked piece over a part of it").
+    open.strength = ['18 13:00', '18 14:00'];
+    states[iso('18 9:00')] = { state: 'time_off' };
+    const p = await mount({ clientId: 'jordan', startAt: iso('18 9:00') });
+    expect([p.line() !== null, p.button()]).toEqual([true, BOOK]); // it is said, and it can be booked
+    expect(p.line()).not.toMatch(/day off/i);
   });
 
   it('the old line stays, pale, while it asks and the button waits; an answer to an older choice never lands on a newer one', async () => {
@@ -498,7 +507,7 @@ describe('7: one press, one booking', () => {
     const p = await mount({ clientId: 'jordan' });
     for (let i = 0; i < 2; i++) await p.press('book-client'); // looked at and closed again
     await p.press('book-press');
-    expect([p.said(), p.opened(), p.button(), p.has('Jordan will be told.')]).toEqual(['9:00 AM was just taken. Pick a different time.', ['time'], '(Pick a time)', true]);
+    expect([p.said(), p.opened(), p.button(), p.has('Jordan will be told.')]).toEqual(['9:00 AM was just taken. Pick a different time.', ['time'], '(Pick a time)', false]);
     const dim = p.view.getByTestId(`time-${iso('18 9:00')}`).props;
     expect([dim.accessibilityLabel, dim.accessibilityState.disabled]).toEqual(['9:00 AM, just taken', true]);
     book = booked;
@@ -638,6 +647,154 @@ it('11: nothing of the weekly booking is drawn', async () => {
   const p = await mount({ clientId: 'jordan' });
   expect(p.has(/repeat|every week|soon|times/i)).toBe(false);
   expect(looks().map((q) => q.count)).toEqual([1]);
+});
+
+// Round 1, the cases of the LS seat (ci/dup-LS-COACH-BOOK-M-1-222236-2851), as they are.
+const DROPPED = /The connection dropped/;
+describe('LS A: the list of clients stands open while the press is on its way', () => {
+  const start = async (run: (b: Body) => Promise<unknown>) => {
+    let go: () => void = () => undefined;
+    book = (b) => new Promise((done, fail) => { go = () => { run(b).then(done, fail); }; });
+    const p = await mount({ clientId: 'jordan' });
+    await p.press('book-client');
+    expect([p.opened(), p.button()]).toEqual([['client'], BOOK]);
+    await p.press('book-press', 0);
+    expect(presses().map((b) => b.client_id)).toEqual(['jordan']);
+    const option = p.view.queryByTestId('book-client-ana');
+    if (option) await fireEvent.press(option);
+    await wait(500);
+    return { p, end: async () => { await act(async () => go()); await wait(500); } };
+  };
+  it('A1: another client tapped meanwhile is not put in the place of the one who is being booked', async () => {
+    const { p, end } = await start(booked);
+    expect([p.rows()[0], p.has('Jordan will be told.'), p.has('Ana will be told.')]).toEqual(['Client, Jordan Fox', true, false]);
+    await end();
+  });
+  it('A2: after a lost answer the button and "Tap again to see whether it was booked" speak of the same press', async () => {
+    const { p, end } = await start(async () => { throw offline(); });
+    await end();
+    expect(p.said()).toMatch(DROPPED);
+    book = booked;
+    await p.press('book-press');
+    expect(presses()[1]).toEqual(presses()[0]);
+  });
+  it('A3: just taken: the client the coach sees is the client the coach tapped last', async () => {
+    const { p, end } = await start(async (b) => { throw refused(409, 'SLOT_TAKEN', { starts: b.starts }); });
+    const seen = p.rows()[0];
+    await end();
+    expect(p.rows()[0]).toBe(seen);
+  });
+});
+describe('LS B: the client of the file is not in the list the phone has', () => {
+  it('B3: an archived client (not in the list at all): the page says something about it', async () => {
+    clients = [person('ana', 'Ana Reyes'), person('leo', 'Leo Park')];
+    const p = await mount({ clientId: 'jordan' });
+    expect([p.opened(), p.button(), p.texts('book-card')]).toEqual([['client'], '(Pick a client)', expect.arrayContaining([expect.stringMatching(/archived|no longer|not in/i)])]);
+  });
+});
+
+describe('round 1: each sentence is true, and each door has a way back', () => {
+  const slowly = () => { // a look that waits until it is told to answer
+    let go: () => Promise<void> = async () => undefined;
+    const ask = look;
+    look = (q) => new Promise((done, fail) => { go = async () => { await ask(q).then(done, fail); }; });
+    return async () => { await act(async () => go()); await wait(); };
+  };
+  const pressState = (p: Awaited<ReturnType<typeof mount>>) => p.view.getByTestId('book-press').props.accessibilityState as { busy: boolean; disabled: boolean };
+  const TAKEN = { state: 'taken' as const, skipped: true, taken_by: { client_name: 'Ana Reyes', start_at: iso('18 9:00'), end_at: later('18 9:00') } };
+  const cases: Record<string, () => void> = {
+    'the time is taken': () => { states[iso('18 9:00')] = TAKEN; },
+    'the look did not come back': () => { look = async () => { throw offline(); }; },
+    'the client cannot be booked': () => { look = async () => { throw refused(403, 'COACH_NOT_BOOKABLE'); }; },
+    'an older server': () => { look = async () => { throw refused(404); }; },
+  };
+
+  it.each([['client', 'book-client-ana'], ['kind', 'book-kind-form']])('3: while it is on its way no choice of the row %s takes a tap, not in the same moment either, and a reader hears so', async (row, id) => {
+    book = never;
+    const p = await mount({ clientId: 'jordan' });
+    await p.press(`book-${row}`);
+    const [button, other] = [p.view.getByTestId('book-press'), p.view.getByTestId(id)];
+    await act(async () => { await fireEvent.press(button); await fireEvent.press(other); }); // before the page is drawn again
+    await wait(500);
+    expect([p.rows(), presses().map((b) => [b.client_id, b.session_type_id])]).toEqual([['Client, Jordan Fox', 'Session, Strength session, 60 min', MON], [['jordan', 'strength']]]);
+    expect(p.view.getByTestId(id).props.accessibilityState).toMatchObject({ checked: false, disabled: true });
+  });
+
+  it('5: only a welcome call: nothing loads, so the row Time does not say so', async () => {
+    kinds = [type('hello', 'Welcome call', { is_welcome: true, duration_minutes: 20 })];
+    const p = await mount({ clientId: 'jordan' });
+    expect([p.rows()[2], p.opened(), p.has('Loading')]).toEqual(['Time, Pick a time', ['kind'], false]);
+    await p.press('book-kind-hello');
+    expect(p.button()).toBe('Book Fri, Jan 15, 9:00 AM');
+  });
+
+  it('5, 6: the button turns while the first look runs, but not under a row Time that stands open; a later look leaves it still', async () => {
+    const answer = slowly();
+    const p = await mount({ clientId: 'jordan' });
+    expect([pressState(p), p.there('book-press-spinner'), p.has('Jordan will be told.')]).toEqual([{ busy: true, disabled: true }, true, false]);
+    await p.press('book-time');
+    expect([p.button(), pressState(p).busy]).toEqual(['(Pick a time)', false]);
+    await p.press('book-time');
+    expect(pressState(p).busy).toBe(true);
+    await answer();
+    expect([p.button(), pressState(p).busy, p.has('Jordan will be told.')]).toEqual([BOOK, false, true]);
+    await p.press('book-client');
+    await p.press('book-client-ana');
+    expect([p.button(), pressState(p).busy, p.has('Ana will be told.')]).toEqual([`(${BOOK})`, false, false]);
+    await answer();
+    expect([p.button(), p.has('Ana will be told.')]).toEqual([BOOK, true]);
+  });
+
+  it.each(Object.keys(cases))('6: %s: nobody will be told, so it does not say so, and its room stays', async (name) => {
+    cases[name]();
+    const p = await mount({ clientId: 'jordan' }, [375, 583, 1.3]);
+    const foot = () => p.lay().find((q) => q.part.props.testID === 'coach-book-footer')!.height;
+    const before = foot();
+    expect([p.button(), p.has('Jordan will be told.')]).toEqual([`(${BOOK})`, false]);
+    [states, look] = [{}, dates];
+    await p.press('book-client');
+    await p.press('book-client-ana');
+    expect([p.button(), p.has('Ana will be told.'), foot()]).toEqual([BOOK, true, before]);
+  });
+
+  const WHAT = ['taken', 'outside the hours', 'not checked'] as const;
+  it.each([[375, 583, 1.3], [320, 490, 1], [320, 490, 1.3], [390, 699, 2]].flatMap(([width, height, scale]) => WHAT.map((what) => [width, height, scale, what] as const)))(
+    '7: %i by %i between clock and tabs, text at %d, %s: the sentence under the row Time comes into sight by itself', async (width, height, scale, what) => {
+      if (what === 'not checked') look = async () => { throw offline(); };
+      else states[iso('18 9:00')] = what === 'taken' ? TAKEN : { state: 'outside_hours' };
+      const answer = slowly();
+      const p = await mount({ clientId: 'jordan' }, [width, height, scale]);
+      const at = (...ids: string[]) => p.lay().find((q) => ids.includes(String(q.part.props.testID)))!;
+      const SAID = ['book-line', 'book-look-error'];
+      const place = (...ids: string[]) => ({ measureLayout: (_to: unknown, say: (...n: number[]) => void) => { const q = at(...ids); say(q.x, q.y - at('coach-book-scroll').y, q.width, q.height); } });
+      let y = 0;
+      const page = { getInnerViewRef: () => 'inner', get scrollTop() { return y; }, get clientHeight() { return at('coach-book-scroll').height; }, scrollTo: (to: { y: number }) => { y = to.y; } };
+      const [proto, before] = [View.prototype as unknown as Record<string, unknown>, { parentElement: undefined, previousElementSibling: undefined, measureLayout: View.prototype.measureLayout }];
+      Object.assign(proto, { parentElement: page, previousElementSibling: place('book-time'), ...place(...SAID) });
+      try { await answer(); } finally { Object.assign(proto, before); }
+      const [area, said] = [at('coach-book-scroll'), at(...SAID)];
+      const top = said.y - area.y - y;
+      expect([p.line() ?? 'not checked', top >= 0, top + said.height <= area.height]).toEqual([{ taken: 'Ana has 9:00 AM.', 'outside the hours': 'Outside your hours.', 'not checked': 'not checked' }[what], true, true]);
+    });
+
+  it('7: it is brought once for each time it is said, never under a row the coach has open, and nothing moves when there is nothing to say', async () => {
+    const bring = jest.spyOn(picker, 'bringInSight').mockImplementation(() => undefined);
+    const p = await mount({ clientId: 'jordan' });
+    expect([p.button(), bring.mock.calls.length]).toEqual([BOOK, 0]);
+    states[iso('18 10:00')] = states[iso('19 9:00')] = { state: 'outside_hours' };
+    const answer = slowly();
+    await p.press('book-time');
+    await p.time(18, '10:00');
+    await p.press('book-client'); // the coach looks at the clients while the answer is on its way
+    await answer();
+    expect([p.line(), p.opened(), bring.mock.calls.length]).toEqual(['Outside your hours.', ['client'], 0]);
+    await p.press('book-client');
+    expect(bring).toHaveBeenCalledTimes(1);
+    look = dates;
+    await p.press('book-time');
+    await p.time(19, '9:00');
+    expect([p.line(), bring.mock.calls.length]).toEqual(['Outside your hours.', 2]); // the same words of another time
+  });
 });
 
 describe('on the phone', () => {
