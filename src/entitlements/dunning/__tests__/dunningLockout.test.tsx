@@ -136,7 +136,7 @@ describe('DunningLockoutProvider', () => {
     mockGet.mockResolvedValue({ data: LOCKED });
     const { findByTestId, queryByTestId } = await renderProvider();
     await findByTestId('dunning-lockout-screen');
-    expect([...REACHABLE_WHILE_LOCKED].sort()).toEqual(['ContactView', 'DataExport', 'DeleteAccount', 'Messages', 'UpdateCard']);
+    expect([...REACHABLE_WHILE_LOCKED].sort()).toEqual(['BlockedUsers', 'ContactView', 'DataExport', 'DeleteAccount', 'Messages', 'UpdateCard']);
     await act(async () => {
       nav.go('DataExport');
     });

@@ -97,9 +97,12 @@ export function blockPlaced(userId: string, who: BlockedWho = {}, heldOwner?: nu
 export function blockLifted(userId: string, heldOwner?: number): void {
   if (!userId || !ownsBlockList(heldOwner)) return;
   void useBlockedUsersStore.getState().unblock(userId, heldOwner);
+  const refused = closedRefusals.has(userId);
   closedRefusals.clear(userId);
   const queryClient = client;
   if (!queryClient) return;
+  // A refused send does not say whose block it was, and the coach's may stand: Home offers no chat before its next read says open.
+  if (refused) queryClient.setQueriesData({ queryKey: [...COACH_CHAT, userId] }, true);
   // LS-952R3 B4: the drafts that quoted their chat come back on the next queue read.
   [DM_LISTS, DM_READS, COACH_INBOX, COACHING_ROW, COACH_CHAT, AI_DRAFTS, ...BLOCK_LISTS, ...BADGES].forEach(
     (queryKey) => void queryClient.invalidateQueries({ queryKey }),

@@ -110,9 +110,8 @@ describe('UI-4 peek sheet', () => {
       await fireEvent.press(screen.getByTestId(id));
       expect(onOpen).toHaveBeenLastCalledWith(maya, target);
     }
-    // Meal plan is drawn but display only (owner #197-E6): not a button, and pressing it opens nothing.
-    expect(screen.getByTestId('peek-chip-Meal plan').props.accessibilityRole).toBe('text');
-    expect(screen.getByTestId('peek-chip-Meal plan').props.onPress).toBeUndefined();
+    // Meal plan stands once it has a page (owner #203-E222): no pill opens nothing.
+    expect(screen.queryByTestId('peek-chip-Meal plan')).toBeNull();
     await fireEvent.press(screen.getByTestId('peek-nudge'));
     expect(onNudge).toHaveBeenCalledWith(maya);
     await fireEvent.press(screen.getByTestId('peek-close'));
@@ -232,7 +231,7 @@ describe('UI-4 peek sheet', () => {
   it("every chip is a 44 pt touch target around the mockup's 36 pt pill", async () => {
     mockFlags = { coach_payment_actions: true };
     await mount();
-    for (const label of ['Food log', 'Meal plan', 'Workouts', 'Payments', 'Full profile']) {
+    for (const label of ['Food log', 'Workouts', 'Payments', 'Full profile']) {
       expect(StyleSheet.flatten(screen.getByTestId(`peek-chip-${label}`).props.style).minHeight).toBeGreaterThanOrEqual(44);
     }
   });

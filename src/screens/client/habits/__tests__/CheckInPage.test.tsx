@@ -237,6 +237,7 @@ describe('the answers', () => {
   it('the hours stand in one white box, spaced from their unit and spoken as hours', async () => {
     const view = await open();
     await ready(view);
+    await fireEvent.press(view.getByLabelText('Increase sleep hours')); // 7 h, the first tap
     await fireEvent.press(view.getByLabelText('Increase sleep hours'));
     const hours = view.getByText('7.5\u00A0h');
     expect(hours.props.accessibilityLabel).toBe('7.5 hours');
@@ -316,6 +317,7 @@ describe('Save', () => {
     const blur = jest.spyOn(TextInput.prototype, 'blur').mockClear();
     const view = await open();
     await ready(view);
+    await fireEvent.press(view.getByLabelText('Good')); // CHECKIN-FINISH-M: a check-in needs one answer
     await fireEvent.press(view.getByText('Save check-in'));
     expect(to).not.toHaveBeenCalled(); // not before the server has it
     await act(async () => answer({ data: {} }));
@@ -342,6 +344,7 @@ describe('Save', () => {
     mockSave.mockReturnValue(new Promise(() => undefined));
     const view = await open();
     await ready(view);
+    await fireEvent.press(view.getByLabelText('Good'));
     await fireEvent.press(view.getByTestId('checkin-save'));
     await waitFor(() => expect(view.getByTestId('checkin-save').props.accessibilityState).toEqual(expect.objectContaining({ disabled: true, busy: true })));
     await fireEvent.press(view.getByTestId('checkin-save'));
@@ -368,6 +371,12 @@ describe('large text', () => {
     expect(view.getByText('Good morning, Jordan').props.maxFontSizeMultiplier).toBe(1.3);
     await act(async () => phone(320, 568, 1.3));
     expect(view.getByText('Good morning, Jordan').props.maxFontSizeMultiplier).toBe(1.1);
+  });
+
+  it('New habit: the unit ends at the 30 letters the server takes', async () => {
+    const view = await open('habits');
+    await fireEvent.press(await view.findByText('Add habit'));
+    expect(view.getByLabelText('Habit unit').props.maxLength).toBe(30);
   });
 
   it.each([[1, 'row'], [3.1, 'column']])('New habit at %f: Target and Unit stand in a %s', async (scale, direction) => {
@@ -437,6 +446,7 @@ describe('each state, in the same look', () => {
   it('saved now: said aloud', async () => {
     const view = await open();
     await ready(view);
+    await fireEvent.press(view.getByLabelText('Good'));
     await fireEvent.press(view.getByText('Save check-in'));
     const saved = await view.findByText('Check-in saved');
     expect(parents(saved as unknown as Node).some((n) => n.props.accessibilityLiveRegion === 'polite')).toBe(true);
