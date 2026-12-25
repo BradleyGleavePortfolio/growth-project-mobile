@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { coachApi } from '../services/api';
 import { logger } from '../utils/logger';
 import { rosterLoaded } from './rosterVersion';
+import { isUserCacheHydrated, readUserCacheSync } from '../lib/userCache';
 import {
   matchesRosterSearch,
   rosterActivityFromWire,
@@ -83,6 +84,8 @@ export const useCoachStore = create<CoachStore>((set, get) => ({
     status?: 'active' | 'archived' | 'all',
     opts?: { silent?: boolean },
   ) => {
+    // Signed out, and the pages are still there until 'logout': a read begun now would land with the next coach.
+    if (isUserCacheHydrated() && !readUserCacheSync()) return;
     const wireStatus = status ?? 'active';
     const mine = session;
     try {

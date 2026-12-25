@@ -21,9 +21,13 @@
  *
  * Polling: focus-gated 30s refetch via `usePendingAiDrafts` +
  * `useIsFocused`.
+ *
+ * DRAFTS-ANSWERS-M: what became of Approve and Reject stands on the card
+ * (`useDraftAnswers`); "No pending drafts" is said only after a read that
+ * ended since the page came to the front.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -35,7 +39,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTheme, type ThemeColors } from '../../theme/ThemeProvider';
 import { coachInboxB as B, forestPop, layout, typography, radius, spacing } from '../../theme/tokens';
 import { useStatusBarBandWhile } from '../../components/StatusBarBand';
@@ -54,7 +58,6 @@ import {
   type AiActionDraftRow,
   type CoachAiDraftCapability,
 } from '../../api/types/coachAiExecution';
-import { coachAiExecutionApi } from '../../api/coachAiExecutionApi';
 import { QuietError, QuietLoading, loadFailureMessage } from '../../ui/states/QuietStates';
 import { PATH_DRAFTS_KEY, PathChangeDrafts, usePathChangeDrafts } from './copilot/PathChangeDrafts';
 import { useScreenInsets } from '../../ui/layout/Screen';
@@ -65,10 +68,14 @@ import { checkInDraftOf, type CheckInDraft } from './checkInDrafts';
 import { CheckInDraftCard } from './CheckInDraftCard';
 import { CheckInDraftSheet } from './client-detail/CheckInDraftSheet';
 import { RomanMark } from './home-v11/RomanMark';
+import { useDraftAnswers, type DraftAnswer, type DraftDecision } from './useDraftAnswers';
 
 /** Roles allowed to see + decide AI drafts. Mirrors backend
  *  `@Roles('coach', 'owner')` on the gateway list/decide endpoints. */
 const ALLOWED_ROLES = new Set(['coach', 'owner']);
+
+/** Changes with every read of a list that ends, well or not. */
+const endOf = (q: { dataUpdatedAt: number; errorUpdatedAt: number }) => q.dataUpdatedAt + q.errorUpdatedAt;
 
 export default function PendingAiDraftsScreen(): React.ReactElement {
   const { colors } = useTheme();
@@ -97,28 +104,28 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
   // client file's band, StatusBarBand.tsx); the restricted state keeps the app's bone band.
   useStatusBarBandWhile(forestPop.deep, allowed && isFocused);
 
-  const approveMutation = useMutation({
-    mutationFn: (draftId: string) => coachAiExecutionApi.approveDraft(draftId),
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: COACH_AI_PENDING_DRAFTS_QUERY_KEY });
-    },
-  });
-
-  const rejectMutation = useMutation({
-    mutationFn: (draftId: string) => coachAiExecutionApi.rejectDraft(draftId),
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: COACH_AI_PENDING_DRAFTS_QUERY_KEY });
-    },
-  });
-
-  const onApprove = useCallback(
-    (draftId: string) => approveMutation.mutate(draftId),
-    [approveMutation],
+  // Render Stream 2 capabilities and (CHECKIN-DRAFT-M) Roman's replies to check-ins; every other draft.coach_message
+  // row lives in its own surface.
+  const renderable = useMemo(
+    () => (query.data?.drafts ?? []).filter((r) => isStream2Capability(r.capability) || checkInDraftOf(r) !== null),
+    [query.data],
   );
-  const onReject = useCallback(
-    (draftId: string) => rejectMutation.mutate(draftId),
-    [rejectMutation],
-  );
+  const { answers, answer } = useDraftAnswers(query.data?.drafts);
+
+  // DRAFTS-ANSWERS-M: with nothing to show, the page reads at once when it comes to the front, and looks (the quiet
+  // loading state) until each list has answered since then. The reads after that change nothing until they differ.
+  const front = allowed && isFocused;
+  const [came, setCame] = useState<{ drafts: number; path: number } | null>(null);
+  if (front !== (came !== null)) setCame(front ? { drafts: endOf(query), path: endOf(path) } : null);
+  const looked = came !== null && endOf(query) !== came.drafts && !(path.isEnabled && endOf(path) === came.path);
+  const looking = renderable.length === 0 && !hasPath && !pathFailed && !looked;
+  useEffect(() => {
+    if (!front || !looking) return;
+    for (const queryKey of [COACH_AI_PENDING_DRAFTS_QUERY_KEY, PATH_DRAFTS_KEY]) {
+      void queryClient.refetchQueries({ queryKey, type: 'active' }, { cancelRefetch: false });
+    }
+  }, [front, looking, queryClient]);
+  const [pulled, setPulled] = useState(false);
   // CHECKIN-DRAFT-M: the check-in draft whose sheet is open (layout B), and the coach's roster names for the cards.
   const [reviewing, setReviewing] = useState<CheckInDraft | null>(null);
   const { clients: stored, loadClients } = useCoachStore();
@@ -132,12 +139,21 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
   );
   // COACH-DRAFTS-NAMES-M: every card names its client from that roster, and none shows an id. While a draft's client is
   // not on it (not read yet, a failed read, a filtered list), each answer of the drafts read has the roster read again,
-  // archived clients too, as the client's file reads it (useClientDetailData).
+  // archived clients too, as the client's file reads it (useClientDetailData). DRAFTS-ANSWERS-M: a client the whole
+  // roster was read for and who is not on it is not asked for again until a draft of another unknown client comes.
   const nameFor = (id: string | null) => clientNames.get(id ?? '') ?? unnamedClient(roster.find((c) => c.id === id)?.email);
   const coachId = allowed && isFocused ? user?.id : undefined;
-  const missing = (query.data?.drafts ?? []).some((d) => d.subject_user_id && !roster.some((c) => c.id === d.subject_user_id));
+  const missing = [...new Set(renderable.flatMap((d) => d.subject_user_id ?? []))]
+    .filter((id) => !roster.some((c) => c.id === id)).sort().join('\n');
+  const asked = useRef<string[]>([]);
   useEffect(() => {
-    if (coachId && missing) void loadClients(coachId, 'all', { silent: true });
+    const ids = missing ? missing.split('\n') : [];
+    asked.current = asked.current.filter((id) => ids.includes(id));
+    if (!coachId || ids.every((id) => asked.current.includes(id))) return;
+    asked.current = ids;
+    void loadClients(coachId, 'all', { silent: true }).then(() => {
+      if (useCoachStore.getState().loadError) asked.current = [];
+    });
   }, [coachId, missing, query.dataUpdatedAt, loadClients]);
 
   if (!allowed) {
@@ -162,15 +178,11 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
   }
 
   const allRows = query.data?.drafts ?? [];
-  // Render Stream 2 capabilities and (CHECKIN-DRAFT-M) Roman's replies to check-ins; every other draft.coach_message
-  // row lives in its own surface.
-  const renderable = allRows.filter((r) => isStream2Capability(r.capability) || checkInDraftOf(r) !== null);
-  const isMutating = approveMutation.isPending || rejectMutation.isPending;
   const kinds = draftKinds(allRows);
   // LO-952 C1: the headline counts every card the list shows, the plan changes too; the tiles stay the drafts' kinds.
   // DRAFTS-COUNT-M: from the one count, as coach Home and the Messages card count it (the read is off with the switch off).
   const ready = romanDraftsCount(allRows, readStateOf(query), { n: path.data?.length, state: readStateOf(path) }).waiting;
-  const bare = renderable.length === 0 && !query.isLoading && !path.isLoading && !hasPath && !pathFailed;
+  const bare = renderable.length === 0 && !looking && !query.isLoading && !path.isLoading && !hasPath && !pathFailed;
   // ROUND-989 (owner #203-E74; ctx#503 B-list frame, CD-68, CD-69, CD-72): the deep head (Back, Roman's mark, "Roman"
   // and its line), then on the page the queue line from the one count and, with a Stream 2 kind, the tiles. LS-952 B1,
   // LO-952 B1: all of it scrolls with the cards (a 320 pt screen at 130% text keeps room for them). The status band is
@@ -234,19 +246,19 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
                 name={nameFor(item.subject_user_id)}
                 capability={item.capability as CoachAiDraftCapability}
                 styles={styles}
-                onApprove={onApprove}
-                onReject={onReject}
-                disabled={isMutating}
+                onAnswer={answer}
+                {...answers.get(item.id)}
               />
             );
           }}
           contentContainerStyle={bare ? styles.emptyContainer : styles.listContainer}
           refreshControl={
             <RefreshControl
-              refreshing={query.isFetching}
+              refreshing={pulled}
               onRefresh={() => {
-                void query.refetch();
-                void queryClient.invalidateQueries({ queryKey: PATH_DRAFTS_KEY });
+                setPulled(true);
+                void Promise.all([query.refetch(), queryClient.invalidateQueries({ queryKey: PATH_DRAFTS_KEY })])
+                  .finally(() => setPulled(false));
               }}
               tintColor={colors.primary}
             />
@@ -254,14 +266,14 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
           ListHeaderComponent={<>{header}<PathChangeDrafts query={path} showError={!query.isError} /></>}
           ListEmptyComponent={<View style={styles.emptyFill}>{
             // QA-COACH-STATES-131: the shared skeleton and the calm error.
-            query.isError ? (
+            !looking && (query.isError || (path.isError && !pathFailed)) ? (
               <QuietError
-                message={loadFailureMessage(query.error, 'Pending AI drafts')}
-                onRetry={() => void Promise.all([query.refetch(), pathFailed && path.refetch()])}
-                retrying={query.isFetching}
+                message={loadFailureMessage(query.error ?? path.error, 'Pending AI drafts')}
+                onRetry={() => void Promise.all([query.refetch(), path.isError && path.refetch()])}
+                retrying={query.isFetching || path.isFetching}
                 testID="pending-ai-drafts-error"
               />
-            ) : query.isLoading || path.isLoading ? (
+            ) : looking || query.isLoading || path.isLoading ? (
               <QuietLoading label="Loading pending drafts" testID="pending-ai-drafts-loading" />
             ) : hasPath || pathFailed ? null : (
               <EmptyState
@@ -292,14 +304,12 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
 
 // ─── Card ─────────────────────────────────────────────────────────────────
 
-interface DraftCardProps {
+interface DraftCardProps extends DraftAnswer {
   draft: AiActionDraftRow;
   name: string;
   capability: CoachAiDraftCapability;
   styles: ReturnType<typeof makeStyles>;
-  onApprove: (draftId: string) => void;
-  onReject: (draftId: string) => void;
-  disabled: boolean;
+  onAnswer: (draftId: string, decision: DraftDecision) => void;
 }
 
 const NO_CLIENTS: never[] = [];
@@ -307,14 +317,14 @@ const NO_CLIENTS: never[] = [];
 /** A client with no name on the roster: "Client (their email)" where the roster holds it (DECISION 7947519213), else "Client". */
 const unnamedClient = (email?: string) => (email ? `Client (${email})` : 'Client');
 
-function DraftCard({
+const DraftCard = React.memo(function DraftCard({
   draft,
   name,
   capability,
   styles,
-  onApprove,
-  onReject,
-  disabled,
+  onAnswer,
+  busy,
+  failed,
 }: DraftCardProps): React.ReactElement {
   const a11yBase = `${capabilityLabel(capability)} for ${name}`;
   // FIX-952R1: with larger text the badge goes under the title, so a narrow phone never splits "suggestion" mid-word.
@@ -349,31 +359,46 @@ function DraftCard({
         </Text>
       </View>
 
+      {failed ? (
+        <Text style={styles.failed} accessibilityLiveRegion="polite" accessibilityRole="alert" testID={`ai-draft-failed-${draft.id}`}>
+          {failed}
+        </Text>
+      ) : null}
+
       <View style={styles.cardActionRow}>
-        <Pressable
-          style={[styles.btn, styles.btnReject]}
-          onPress={() => onReject(draft.id)}
-          disabled={disabled}
-          accessibilityRole="button"
-          accessibilityLabel={`Reject ${a11yBase}`}
-          testID={`ai-draft-reject-${draft.id}`}
-        >
-          <Text style={styles.btnRejectText}>Reject</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.btn, styles.btnApprove, disabled && styles.btnDisabled]}
-          onPress={() => onApprove(draft.id)}
-          disabled={disabled}
-          accessibilityRole="button"
-          accessibilityLabel={`Approve ${a11yBase}`}
-          testID={`ai-draft-approve-${draft.id}`}
-        >
-          <Text style={styles.btnApproveText}>Approve</Text>
-        </Pressable>
+        {ANSWER_BUTTONS.map(({ decision, word, busyWord }) => {
+          const text = decision === 'approve' ? styles.btnApproveText : styles.btnRejectText;
+          const tapped = busy === decision;
+          return (
+            <Pressable
+              key={decision}
+              style={[styles.btn, decision === 'approve' ? styles.btnApprove : styles.btnReject, busy && !tapped && styles.btnDisabled]}
+              onPress={() => onAnswer(draft.id, decision)}
+              disabled={!!busy}
+              accessibilityRole="button"
+              accessibilityLabel={`${word} ${a11yBase}`}
+              accessibilityState={{ disabled: !!busy, busy: tapped }}
+              testID={`ai-draft-${decision}-${draft.id}`}
+            >
+              {/* The first word keeps its room while the longer one stands over it: no button grows, no row breaks. */}
+              <Text style={[text, tapped && styles.btnWordKept]}>{word}</Text>
+              {tapped ? (
+                <View style={[StyleSheet.absoluteFill, styles.btnBusy]}>
+                  <Text style={[text, styles.btnBusyText]} numberOfLines={1} adjustsFontSizeToFit>{busyWord}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
-}
+});
+
+const ANSWER_BUTTONS = [
+  { decision: 'reject', word: 'Reject', busyWord: 'Rejecting' },
+  { decision: 'approve', word: 'Approve', busyWord: 'Approving' },
+] as const;
 
 function iconForCapability(c: CoachAiDraftCapability): keyof typeof Ionicons.glyphMap {
   switch (c) {
@@ -462,6 +487,10 @@ function makeStyles() {
     btnApprove: { backgroundColor: B.deep },
     btnApproveText: { ...typography.bodyMd, color: B.onDeep },
     btnDisabled: { opacity: 0.5 },
+    btnWordKept: { opacity: 0 },
+    btnBusy: { justifyContent: 'center', paddingHorizontal: 4 },
+    btnBusyText: { textAlign: 'center' },
+    failed: { ...typography.bodySmall, color: B.ink, marginTop: 14 },
 
     emptyState: { alignItems: 'center', paddingHorizontal: 32 },
     emptyIcon: { marginBottom: 12 },
