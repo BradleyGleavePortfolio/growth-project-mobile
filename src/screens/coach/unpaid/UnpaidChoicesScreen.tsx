@@ -54,12 +54,13 @@ function Tap({ title, lines, big, onPress, onPressIn, going, resting, testID }: 
   );
 }
 
-function Words({ title, lines, big }: { title?: string; lines: string[]; big?: boolean }) {
+function Words({ title, lines, big, size = big ? s.what : s.small }: { title?: string; lines: string[]; big?: boolean; size?: { fontSize: number; lineHeight: number } }) {
   const cs = useCardStyles();
+  const ink = { color: useTheme().semanticColors.textPrimary };
   return (
     <View style={s.grow}>
-      {title ? <Text style={[cs.title, big && s.question]}>{title}</Text> : null}
-      {lines.map((line, i) => <Text key={line} style={[cs.muted, s.small, i === 0 && big && s.under]}>{line}</Text>)}
+      {title ? <Text style={[cs.title, ink, big && s.question]}>{title}</Text> : null}
+      {lines.map((line, i) => <Text key={line} style={[cs.muted, size, i === 0 && big && s.under]}>{line}</Text>)}
     </View>
   );
 }
@@ -81,7 +82,7 @@ export default function UnpaidChoicesScreen({ route, navigation }: Props): React
   // The open page follows the newest list; while its choice is on its way it stays, whatever the list says.
   const open = view.item && (waiting.find((i) => i.id === view.item?.id) ?? (going(view.item) ? view.item : null));
   const item = open ?? (!view.list && waiting.length === 1 ? waiting[0] : null);
-  const others = done ? done.left ?? waiting.length : 0;
+  const others = done ? done.left ?? waiting.filter((i) => i.id !== done.item.id).length : 0;
   const keepTap = useFirstSecond(done ? null : item?.id ?? null); // a list row may lie where Keep comes up
 
   // An answer is shown only on the page that asked for it.
@@ -149,7 +150,7 @@ export default function UnpaidChoicesScreen({ route, navigation }: Props): React
   const card = (strong: string | undefined, text: string, mark: 'checkmark-circle' | 'time') => (
     <View style={[cs.card, s.answer]} accessible>
       <Ionicons name={mark} size={26} color={sc.accentText} style={s.mark} />
-      <Words title={strong} lines={[text]} />
+      <Words title={strong} lines={[text]} size={s.told} />
     </View>
   );
 
@@ -168,7 +169,7 @@ export default function UnpaidChoicesScreen({ route, navigation }: Props): React
       const a = act(item);
       return page(`client-${item.id}`, w.title, w.plan, (
         <>
-          <Text style={cs.body}>{w.what}</Text>
+          <Text style={[cs.body, s.intro, { color: sc.textPrimary }]}>{w.what}</Text>
           {a && 'again' in a ? <StyleCNotice>{AGAIN[a.again]}</StyleCNotice> : null}
           <Tap big title={w.remove.title} lines={[w.remove.line]} onPress={() => { void HapticService.softImpact(); sheet.open(item); }}
             resting={!!now} going={now === 'remove' ? runningWords(item, now) : undefined} testID="unpaid-remove" />
@@ -183,7 +184,7 @@ export default function UnpaidChoicesScreen({ route, navigation }: Props): React
     if (waiting.length === 0) return page('nobody', NOBODY.title, null, card(undefined, NOBODY.text, 'checkmark-circle'));
     return page('list', LIST.title, countLine(waiting.length), (
       <>
-        <Text style={cs.body}>{LIST.intro}</Text>
+        <Text style={[cs.body, s.intro, { color: sc.textPrimary }]}>{LIST.intro}</Text>
         <View style={[cs.card, s.rows]}>
           {items.map((i, at) => {
             const w = rowWords(i);
@@ -213,7 +214,10 @@ const s = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   choice: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18 },
   question: { fontSize: 17, lineHeight: 24 },
+  intro: { fontSize: 15, lineHeight: 23, letterSpacing: 0 },
   small: { fontSize: 14, lineHeight: 20.5 },
+  what: { fontSize: 14.5, lineHeight: 21 },
+  told: { fontSize: 15, lineHeight: 22 },
   under: { marginTop: 6 },
   resting: { opacity: 0.6 },
   stays: { marginTop: 4 },

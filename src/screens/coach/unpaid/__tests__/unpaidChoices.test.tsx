@@ -251,7 +251,7 @@ describe('the choice', () => {
     await press('unpaid-sheet-back'); await later(400);
     expect([has('unpaid-sheet'), has('unpaid-client-riley'), mockPost.mock.calls.length]).toEqual([false, true, 0]);
     await openSheet();
-    await press('unpaid-scrim'); await later(400);
+    await fireEvent.press(view.getByTestId('unpaid-scrim', { includeHiddenElements: true })); await later(400); // a screen reader has "Go back"
     expect([has('unpaid-sheet'), mockPost.mock.calls.length]).toEqual([false, 0]);
   });
   it.each([150, 300, 600, 900])('point 8: two quick taps remove nobody: a second one after %s ms is dropped and not kept', async (ms) => {

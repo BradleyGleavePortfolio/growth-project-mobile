@@ -7,6 +7,7 @@ import React, { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
+import { useTheme } from '../../../theme/ThemeProvider';
 import { forestPop, radius } from '../../../theme/tokens';
 import { FitText } from '../../../ui/text/FitText';
 import { HapticService } from '../../../ui/haptics/haptics.service';
@@ -17,6 +18,7 @@ import { SEMI, useCardStyles } from './HomeParts';
 /** `pulled`: the Home's own pull is on its way. */
 export function UnpaidCard({ pulled }: { pulled: boolean }): React.ReactElement | null {
   const cs = useCardStyles();
+  const ink = { color: useTheme().semanticColors.textPrimary };
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { items, failed, reload } = useUnpaid();
   useEffect(() => { if (pulled) void reload(); }, [pulled, reload]);
@@ -36,8 +38,8 @@ export function UnpaidCard({ pulled }: { pulled: boolean }): React.ReactElement 
         {waiting.length === 1 ? <Ionicons name="card-outline" size={30} color={forestPop.leaf} /> : <FitText style={s.number} room={52}>{String(waiting.length)}</FitText>}
       </View>
       <View style={s.grow}>
-        <Text style={cs.title}>{title}</Text>
-        <Text style={[cs.body, s.line]}>{line}</Text>
+        <Text style={[cs.title, ink]}>{title}</Text>
+        <Text style={[cs.body, s.line, ink]}>{line}</Text>
       </View>
       <Ionicons name="chevron-forward" size={20} color={cs.chevron.color} />
     </Pressable>

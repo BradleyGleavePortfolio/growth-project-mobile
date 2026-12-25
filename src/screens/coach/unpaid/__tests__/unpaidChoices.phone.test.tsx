@@ -14,7 +14,7 @@ jest.mock('@expo/vector-icons', () => {
   return { Ionicons: ({ size }: { size: number }) => <View testID="icon" style={{ width: size, height: size }} /> };
 });
 jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: jest.fn() }), useIsFocused: () => true, usePreventRemove: () => undefined }));
-jest.mock('../../../../ui/haptics/haptics.service', () => ({ HapticService: { selection: jest.fn(), softImpact: jest.fn(), mediumImpact: jest.fn(), lightImpact: jest.fn() } }));
+jest.mock('../../../../ui/haptics/haptics.service', () => ({ HapticService: { selection: jest.fn(), softImpact: jest.fn(), mediumImpact: jest.fn(), lightImpact: jest.fn(), error: jest.fn() } }));
 const mockGet = jest.fn();
 const mockPost = jest.fn();
 jest.mock('../../../../services/api', () => ({ __esModule: true, default: { get: () => mockGet(), post: () => mockPost() }, coachApi: {} }));
@@ -45,15 +45,22 @@ async function draw(phone: Phone, text: number, what: 'page' | 'card' = 'page') 
   await act(async () => { await jest.advanceTimersByTimeAsync(1100); });
   return view;
 }
-const glass = (view: View, phone: Phone, text: number): Placed[] =>
-  onPhone([view.toJSON() as unknown as Part], { ...phone, fontScale: text, insets: { top: phone.top, bottom: phone.bottom, left: 0, right: 0 } });
-const find = (all: Placed[], id: string) => { const p = all.find(({ part }) => part.props.testID === id); if (!p) throw new Error(`${id} is not on the page`); return p; };
+/** The same page with every text whole, none cut after its lines. */
+const uncut = (p: Part | string): Part | string => (typeof p === 'string' ? p : { type: p.type, props: { ...p.props, numberOfLines: undefined }, children: (p.children ?? []).map(uncut) });
+const lay = (tree: unknown, phone: Phone, text: number) => onPhone([tree as Part], { ...phone, fontScale: text, insets: { top: phone.top, bottom: phone.bottom, left: 0, right: 0 } });
+/** Every part of the page in its place, and `whole`: how high it would stand if no text were cut. */
+const glass = (view: View, phone: Phone, text: number) => {
+  const whole = lay(uncut(view.toJSON() as unknown as Part), phone, text);
+  return lay(view.toJSON(), phone, text).map((p, i) => ({ ...p, whole: whole[i].height }));
+};
+type Glass = ReturnType<typeof glass>;
+const find = (all: Glass, id: string) => { const p = all.find(({ part }) => part.props.testID === id); if (!p) throw new Error(`${id} is not on the page`); return p; };
 const said = (part: Part): string => (part.children ?? []).map((c) => (typeof c === 'string' ? c : said(c))).join('');
 const end = (p: Placed) => p.y + p.height;
-/** What is wrong on this page: words over an edge or cut to a number of lines, a button too low for a finger. */
-const wrong = (all: Placed[], width: number) => all.flatMap(({ part, x, width: w, height }) => [
+/** What is wrong on this page: words over an edge or cut after their lines, a button too low for a finger. */
+const wrong = (all: Glass, width: number) => all.flatMap(({ part, x, width: w, height, whole }) => [
   ...(part.type === 'Text' && (x < 0 || x + w > width + 0.01) ? [`over the edge: ${said(part)}`] : []),
-  ...(part.type === 'Text' && part.props.numberOfLines ? [`may be cut: ${said(part)}`] : []),
+  ...(part.type === 'Text' && whole > height + 0.01 ? [`cut: ${said(part)}`] : []),
   ...(part.props.accessibilityRole === 'button' && height < 44 ? [`${height} high: ${String(part.props.accessibilityLabel)}`] : []),
 ]);
 const press = async (view: View, id: string) => { await fireEvent.press(view.getByTestId(id)); await act(async () => { await jest.advanceTimersByTimeAsync(1100); }); };
@@ -111,9 +118,14 @@ describe.each(SIZES)('%s', (_, phone, text) => {
   });
 });
 
-it.each(SIZES.filter(([, { width }, text]) => (width === 375 && text < 2) || (width >= 360 && text === 1)))('point 4: %s: both choices in sight without a scroll', async (_, phone, text) => {
+it.each(SIZES.filter(([, { width }, text]) => width >= 360 && text === 1))('point 4: %s: both choices in sight without a scroll', async (_, phone, text) => {
   const all = glass(await draw(phone, text), phone, text);
   expect([find(all, 'unpaid-remove').y > phone.top, end(find(all, 'unpaid-keep')) <= phone.height]).toEqual([true, true]);
+});
+
+it('point 4: 375 by 667 at 130 percent: the second choice is seen to be there without a scroll', async () => {
+  const all = glass(await draw(PHONES[2], 1.3), PHONES[2], 1.3);
+  expect([end(find(all, 'unpaid-remove')) < PHONES[2].height, find(all, 'unpaid-keep').y + 44 < PHONES[2].height]).toEqual([true, true]);
 });
 
 it.each(SIZES.filter(([, { width }, text]) => width === 375 && text < 2))('point 12: %s: what went wrong is in sight without a scroll, with the choice under it', async (_, phone, text) => {

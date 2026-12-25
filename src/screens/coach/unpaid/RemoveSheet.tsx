@@ -33,7 +33,7 @@ export function RemoveSheet({ window: w, onRemove }: { window: ReturnType<typeof
         <ScrollView style={s.scroll} contentContainerStyle={s.content} bounces={false}>
           <Text accessibilityRole="header" maxFontSizeMultiplier={1.6} style={[typography.h2, s.title, { color: sc.textPrimary }]}>{words.title}</Text>
           <View style={[cs.card, s.card]}>
-            {words.lines.map((line, i) => <Text key={line} style={[cs.body, s.line, i > 0 && cs.rowLine]}>{line}</Text>)}
+            {words.lines.map((line, i) => <Text key={line} style={[cs.body, s.line, { color: sc.textPrimary }, i > 0 && cs.rowLine]}>{line}</Text>)}
           </View>
         </ScrollView>
         <View onTouchStart={first.down}>
@@ -53,7 +53,7 @@ const s = StyleSheet.create({
   content: { paddingHorizontal: layout.gutter, paddingBottom: 18 },
   title: { fontSize: 30, lineHeight: 36, marginBottom: 14 },
   card: { paddingVertical: 0, paddingHorizontal: 0 },
-  line: { fontSize: 15, lineHeight: 22, paddingVertical: 13, paddingHorizontal: 16 },
+  line: { fontSize: 15, lineHeight: 22, letterSpacing: 0, paddingVertical: 13, paddingHorizontal: 16 },
   back: { marginTop: 8 },
   backText: { ...typography.bodyMd, lineHeight: 22 },
 });

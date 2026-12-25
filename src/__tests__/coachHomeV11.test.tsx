@@ -248,7 +248,7 @@ describe('coach Home, flag on, with home (b#1123) and on an older server without
       answer.mockResolvedValue({ data: { total: 1, items: [waits('c3', 'Riley Hart')] } });
       type Host = { props: { refreshControl?: { props: { onRefresh: () => void } } }; children: (Host | string)[] };
       const pull = (n: Host): Host['props']['refreshControl'] => n.props.refreshControl ?? n.children.map((c) => (typeof c === 'string' ? undefined : pull(c))).find(Boolean);
-      await act(async () => { pull(v.container as unknown as Host)!.props.onRefresh(); });
+      await act(() => { pull(v.container as unknown as Host)!.props.onRefresh(); }); // not async: the spinner is drawn before the answers come
       await waitFor(() => expect(v.getByTestId('home-unpaid')).toBeTruthy());
       expect(answer).toHaveBeenCalledTimes(2);
     });
