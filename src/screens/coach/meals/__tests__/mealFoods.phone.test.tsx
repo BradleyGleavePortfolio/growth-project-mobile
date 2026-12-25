@@ -14,7 +14,7 @@ import { onPhone, type Part, type Placed } from '../../../../testSupport/phoneSc
 import { mealLine } from '../../../../utils/log/mealFoods';
 import type { SearchResult } from '../../../../utils/log/types';
 
-jest.mock('../../../../services/api', () => ({ __esModule: true, coachApi: {}, recipesApi: { list: async () => ({ data: [] }) }, foodApi: { search: async () => ({ data: { results: [] } }) },
+jest.mock('../../../../services/api', () => ({ __esModule: true, coachApi: {}, recipesApi: { list: async () => ({ data: [] }) }, foodApi: { search: async () => ({ data: { results: ['Rice cakes', 'Rice pudding', 'Rice noodles'].map((name) => ({ id: name, name, calories: 100, protein_g: 1, carbs_g: 1, fat_g: 1 })), corrected_query: 'rice' } }) },
   default: { get: () => new Promise(() => undefined) } }));
 jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach' }) }));
 jest.mock('../../../../hooks/useNetworkStatus', () => ({ useNetworkStatus: () => ({}), isEffectivelyOnline: () => true }));
@@ -76,7 +76,13 @@ describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
     const all = laid(size, floor);
     const card = inside(all, id(all, 'meal-foods'));
     expect(faults(card, width)).toEqual([]);
-    expect(card.filter((p) => /^meal-food-/.test(String(p.part.props.testID)))).toHaveLength(items?.length ?? 0);
+    const rows = card.filter((p) => /^meal-food-/.test(String(p.part.props.testID)));
+    expect(rows).toHaveLength(items?.length ?? 0);
+    // The words of a food have room for a whole word; on the drawn phone the calories stand beside them.
+    expect(rows.flatMap((row) => {
+      const [name, line, kcal] = inside(all, row).filter((p) => p.part.type === 'Text');
+      return [Math.max(name.width, line.width) < 110 && `${words(name)} has ${name.width}`, width === 390 && fontScale === 1 && kcal && kcal.y > ends(line) - 1 && `${words(kcal)} stands under the words`].filter(Boolean);
+    })).toEqual([]);
   });
 
   it.each(['White rice, cooked', LONG])('5: after a food was added its line and Done are whole in sight, and foods stand over them (%s)', async (name) => {
@@ -101,7 +107,7 @@ describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
   });
 });
 
-it.each([['no food added yet', false], ['a food added', true]])('4: 375 by 667 with the keyboard up, %s: the search box and two foods are in sight; the title goes, the numbers stay', async (_, one) => {
+it.each([['no food added yet', false, 'co'], ['a food added', true, 'co'], ['a food added and a corrected word', true, 'riice']])('4: 375 by 667 with the keyboard up, %s: the search box and two foods are in sight; the title goes, the numbers stay', async (_, one, typed) => {
   const size = [375, 667, 20, 0, 1] as const;
   const Foods = require('../MealFoodsScreen').default;
   await show(Foods, { mealName: 'Chicken rice bowl', foods: FOUR() }, FOUR(), size);
@@ -117,13 +123,14 @@ it.each([['no food added yet', false], ['a food added', true]])('4: 375 by 667 w
   expect(screen.getByText('Add foods')).toBeTruthy();
   isFocused.mockReturnValue(true);
   await emit('keyboardWillShow');
-  await fireEvent.changeText(screen.getByPlaceholderText('Search foods...'), 'co'); // "White rice, cooked" and "Broccoli" both hold it
+  await fireEvent.changeText(screen.getByPlaceholderText('Search foods...'), typed); // "co" stands in "White rice, cooked" and in "Broccoli"
+  if (typed === 'riice') await screen.findByText('Showing results for "rice"', {}, { timeout: 3000 });
   const all = laid(size, 667 - 260);
   const foot = id(all, 'foods-page-footer');
   const seen = (p: Placed) => p.y >= 20 && ends(p) <= foot.y + 0.5;
   expect(seen(id(all, 'food-search-line'))).toBe(true);
   expect(all.filter((p) => p.part.props.accessibilityRole === 'button' && / kcal$/.test(String(p.part.props.accessibilityLabel)) && seen(p)).length).toBeGreaterThanOrEqual(2);
-  expect([screen.queryByText('Add foods'), !!screen.queryByText(/^[\d,]+ kcal · P \d+ · C \d+ · F \d+$/), !!screen.queryByTestId('foods-done')]).toEqual([null, true, one]);
+  expect([!!screen.queryByText('Add foods'), !!screen.queryByText(/^[\d,]+ kcal · P \d+ · C \d+ · F \d+$/), !!screen.queryByTestId('foods-done')]).toEqual([false, true, one]);
   await emit('keyboardWillHide');
   expect(screen.getByText('Add foods')).toBeTruthy();
   isFocused.mockReset();

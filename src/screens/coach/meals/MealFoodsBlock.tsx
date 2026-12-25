@@ -103,8 +103,9 @@ const st = StyleSheet.create({
   addRow: { borderTopWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, minHeight: layout.rowMinHeight, paddingVertical: spacing.xs,
     borderTopWidth: StyleSheet.hairlineWidth },
-  // The name keeps room for a whole word; where the calories do not fit beside that, they stand under it.
-  words: { flexGrow: 1, flexShrink: 1, flexBasis: 150 },
+  // The name keeps room for a whole word; where the calories do not fit beside that, they stand under it. A width, not a
+  // flexBasis: for the one part of a row that can grow, a phone takes a basis as 0 and never turns the row.
+  words: { flex: 1, minWidth: 130 },
   end: { flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 'auto' },
   kcal: { fontFamily: typography.micro.fontFamily, fontSize: 16 },
 });
