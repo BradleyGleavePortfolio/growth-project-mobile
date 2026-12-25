@@ -1,0 +1,4 @@
+src/screens/coach/calendar/__tests__/lsMoveInSight.test.tsx
+src/screens/coach/calendar/__tests__/lsFixSight.test.tsx
+src/screens/coach/calendar/__tests__/lsFixRow.test.tsx
+src/screens/coach/calendar/__tests__/lsLoad.test.tsx
