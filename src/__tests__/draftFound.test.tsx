@@ -679,6 +679,30 @@ describe('a ready program that was not opened, and then the weekly insight', () 
     expect([opened().pop(), shown(v)]).toEqual([['ClientInsight', 'insight'], 'no line']);
   });
 
+  it('two copies of the file are open, and the program is opened in one: its row goes in the other too', async () => {
+    const under = await readyThenInsight({ second: 120, error: GAVE_UP });
+    await at(130);
+    const over = await open(file('c1'));
+    expect(shown(over)).toBe('ready and looking');
+    await review(over);
+    expect(shown(under)).toBe('looking');
+  });
+
+  it('a list of the pending ones that comes late, with a newer program from elsewhere, does not take the place of the one that was kept', async () => {
+    const v = await readyThenInsight({ second: 120, error: GAVE_UP });
+    lands(140, draft('insight', INSIGHT, 355));
+    slow = (s) => (s === 131 ? 30_000 : 0);
+    await at(131);
+    pending = [draft('elsewhere', PROGRAM, 340), ...pending];
+    await fireEvent.press(v.getByRole('button', { name: 'View pending drafts' }));
+    await close(v);
+    await at(155);
+    await review(v); // the insight
+    await at(165);
+    await review(v);
+    expect(opened()).toEqual([['ClientInsight', 'insight'], ['AIWorkoutDraft', 'asked']]);
+  });
+
   it('the insight never comes: the end is said, and the program stands after it, also behind a second insight', async () => {
     const v = await readyThenInsight({ second: 120, error: GAVE_UP });
     await at(345);
