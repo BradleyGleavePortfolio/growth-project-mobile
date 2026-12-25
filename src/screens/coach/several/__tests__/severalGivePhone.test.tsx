@@ -106,6 +106,8 @@ describe.each(SIZES)('%s wide, text at %s', (width, text) => {
     let laid = await lay(page, width, text);
     expect(whole(laid)).toEqual([]);
     expect([footIn(laid, 'given-done'), at(laid, 'given-again').y >= 0, at(laid, 'given-again').y + at(laid, 'given-again').height <= at(laid, 'given-done').y + 0.5]).toEqual([true, true, true]);
+    // Beside or over "Try again" the words keep their room: the button takes a line of its own first.
+    expect(laid.find((p) => String(p.part.props.accessibilityLabel).startsWith(`${LONG}, `))!.width).toBeGreaterThanOrEqual(189);
     // The answer is in sight without a scroll: the title, and who failed first.
     expect(at(laid, 'given-title').y + at(laid, 'given-title').height).toBeLessThan(at(laid, 'given-again').y);
     if (width > 320 && text < 2) expect(at(laid, 'person-c4').y).toBeLessThan(at(laid, 'given-again').y);

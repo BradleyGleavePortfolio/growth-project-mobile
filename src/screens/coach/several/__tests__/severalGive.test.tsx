@@ -417,7 +417,7 @@ describe('7 to 10: who got it', () => {
     expect(screen.queryByTestId('lookup-given')).toBeNull();
   });
 
-  it('10: everyone got it: the quiet line goes after six seconds', async () => {
+  it.each([['everyone got it: the quiet line goes after six seconds', 'assigned', 'Given to 1 client.', false], ['somebody did not: it stays', 'failed', 'Given to 0 of 1 client.', true]])('10: %s', async (_name, status, line, stays) => {
     let done: (v: unknown) => void = () => undefined;
     mockPost.mockImplementation(() => new Promise((ok) => { done = ok; }));
     await openMeal(['ben']);
@@ -425,9 +425,9 @@ describe('7 to 10: who got it', () => {
     await act(async () => ref.goBack());
     await settle();
     jest.useFakeTimers();
-    await act(async () => { done({ data: { results: [{ client_id: 'ben', status: 'assigned' }] } }); await jest.advanceTimersByTimeAsync(10); });
-    expect(screen.getByText('Given to 1 client.')).toBeTruthy();
+    await act(async () => { done({ data: { results: [{ client_id: 'ben', status }] } }); await jest.advanceTimersByTimeAsync(10); });
+    expect(screen.getByText(line)).toBeTruthy();
     await act(async () => { await jest.advanceTimersByTimeAsync(6100); });
-    expect(screen.queryByTestId('lookup-given')).toBeNull();
+    expect(!!screen.queryByTestId('lookup-given')).toBe(stays);
   });
 });
