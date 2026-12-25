@@ -69,7 +69,7 @@ it('shows only saved recipes under Saved, from GET /recipes/saved, with honest e
   expect(await ui.findByText('Lentil soup')).toBeTruthy();
   expect(ui.queryByText('Egg toast')).toBeNull();
   expect(mockListSaved).toHaveBeenCalledTimes(1);
-  await fireEvent.press(ui.getByRole('button', { name: 'Open Lentil soup' }));
+  await fireEvent.press(ui.getByRole('button', { name: /^Lentil soup, / }));
   expect(mockNavigate).toHaveBeenCalledWith('RecipeDetail', { recipeId: 'r1' });
   mockListSaved.mockResolvedValue({ data: [] });
   await client.invalidateQueries({ queryKey: ['recipes', 'saved'] });
