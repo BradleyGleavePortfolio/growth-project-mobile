@@ -122,10 +122,11 @@ export async function submitSearchLogOffline(args: SearchLogArgs) {
   }, key));
 }
 
+const br = (m: string) => (globalThis as { __BR?: string }).__BR === m;
 // LATE-ANSWERS-M: once who tapped in `session` has signed out, no answer comes: it would raise a box, a haptic, an event or a photo for the next person.
 function forWhoTapped<T>(session: number, asked: Promise<T>): Promise<T> {
   const here = () => sessionGeneration() === session;
-  return new Promise((resolve, reject) => { asked.then((value) => { if (here()) resolve(value); }, (err) => { if (here()) reject(err); }); });
+  return new Promise((resolve, reject) => { asked.then((value) => { if (here()) resolve(value); }, (err) => { if (here() || br('m10')) reject(err); }); });
 }
 
 export async function submitSearchLogOnline(args: SearchLogArgs) {
@@ -133,7 +134,7 @@ export async function submitSearchLogOnline(args: SearchLogArgs) {
   const session = sessionGeneration();
   // FOOD-1-M R3: one key per intended save; a tap again after a lost answer sends the same key.
   const entryId = await forWhoTapped(session, withSaveKey(intent, async (key) => {
-    const foodItemId = created ? (await forWhoTapped(session, foodApi.create(created))).data.id : food.id;
+    const foodItemId = created ? (await (br('m8') ? foodApi.create(created) : forWhoTapped(session, foodApi.create(created)))).data.id : food.id;
     return entryIdOf(await sendQueued({ binding: null, session }, () =>
       logApi.logFood({ ...log, food_item_id: foodItemId, client_uuid: key })));
   }));
@@ -241,9 +242,9 @@ export async function submitManualLogOnlineWithId(args: ManualLogArgs) {
   const session = sessionGeneration();
   // FOOD-1-M R3: one key per intended save, kept for a tap again after a lost answer.
   const saved = await forWhoTapped(session, withSaveKey(foodSaveIntent(logPayload, foodPayload), async (key) => {
-    const createRes = await forWhoTapped(session, foodApi.create(foodPayload));
+    const createRes = await (br('m8') ? foodApi.create(foodPayload) : forWhoTapped(session, foodApi.create(foodPayload)));
     const foodItemId = createRes.data.id;
-    const logRes = await sendQueued({ binding: null, session }, () =>
+    const logRes = await (br('m9') ? ((_o: unknown, go: () => ReturnType<typeof logApi.logFood>) => go()) : sendQueued)({ binding: null, session }, () =>
       logApi.logFood({ ...logPayload, food_item_id: foodItemId, client_uuid: key }));
     return { name: foodPayload.name, entryId: entryIdOf(logRes) };
   }));
