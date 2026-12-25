@@ -164,6 +164,7 @@ export default function ActiveWorkoutScreen() {
   // MISSED-DAY-LOG-M: `logDay`: "Log it for {day}" on the Train card opens the logger for a missed day; the workout is saved
   // on that day (workoutSaveDay), in the saved session too. A reopened saved workout keeps its own.
   const [own, setOwn] = useState<OpenedWorkout>(() => openedWorkout(route.params));
+  const askedForRef = useRef(route.params.assignmentId); // the workout whose Start opened this; a saved one taken up instead renames the params
   const { routineName, exercisesJson, assignmentId, logDay } = own;
   // Set by the Workouts tab "Resume workout" card: adopt the saved session
   // without asking again.
@@ -401,6 +402,7 @@ export default function ActiveWorkoutScreen() {
     pausedMsRef.current = 0;
     idempotencyKeyRef.current = workout.assignmentId ? randomUuid() : '';
     openedRef.current += 1;
+    askedForRef.current = workout.assignmentId;
     setOwn(workout);
     setSessionExercises(routineSessionExercises(workout.exercisesJson));
     recomputeElapsed();
@@ -871,13 +873,12 @@ export default function ActiveWorkoutScreen() {
 
   // Every end of a workout that is done leads to Train's first page: the page it was started from may lie under this one,
   // and it says Start workout (BACK-TO-ORIGIN-M). Leave and Save for later go back to that page; not after a refusal, and
-  // not when it is the page of another workout than the one here and the one last started: that one came from another tab.
+  // not when Start was tapped elsewhere: a workout started from another tab opens over whatever page stands there.
   const toTrain = () => navigation.dispatch(StackActions.popTo('WorkoutMain'));
   const overAnother = () => {
     const pages = navigation.getState?.()?.routes ?? [];
     const below = pages[pages.findIndex((r) => r.key === route.key) - 1];
-    return below?.name === 'WorkoutAssignmentDetail'
-      && ![assignmentId, route.params.assignmentId].includes((below.params as { assignmentId?: string }).assignmentId);
+    return below?.name === 'WorkoutAssignmentDetail' && (below.params as { assignmentId?: string }).assignmentId !== askedForRef.current;
   };
   const finishWorkout = (confirmed = false, rating?: CoachRating) => {
     if (saving) return;
