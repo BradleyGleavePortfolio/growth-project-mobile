@@ -72,7 +72,7 @@ const api = require('../../services/api').default;
 const ClientNavigator = require('../ClientNavigator').default;
 const { setUserCache } = require('../../lib/userCache');
 const { resetUserScopedStores } = require('../../services/authActions');
-const { restartTour, useTourStore } = require('../../tour/tourStore');
+const { markSeen, restartTour, useTourStore } = require('../../tour/tourStore');
 const { useMacroDisplayStore } = require('../../macros/macroDisplayStore');
 require('../../screenshots/mockAdapter').installAxiosMockAdapter();
 const anyRead = api.defaults.adapter;
@@ -84,9 +84,9 @@ const ANA: Person = { ...MAYA, id: 'u2', name: 'Ana Silva', firstName: 'Ana', em
 const WORKSPACE = '00000001-0000-4000-8000-000000000000';
 const SPACE = { id: '00000003-0000-4000-8000-000000000000', workspace_id: WORKSPACE, name: 'Everyone', is_default: true, kind: 'chat', member_count: 4, my_role: 'client' };
 
-/** The server: each account's tour, and who is signed in. `held` keeps the answer about the tour back, `routines` the one Train waits for. */
+/** The server: each account's tour (the three pages are over, unless a case says otherwise), and who is signed in. `held` keeps the answer about the tour back, `routines` the one Train waits for. */
 let server: { tours: Record<string, Tour>; who: Person; coach: unknown; held: Promise<void> | null; routines: Promise<void> | null; up: boolean; macros: unknown; workouts?: unknown[] };
-const tour = (id = server.who.id) => (server.tours[id] ??= { skipped: false, seen: [] });
+const tour = (id = server.who.id) => (server.tours[id] ??= { skipped: false, seen: ['story'] });
 api.defaults.adapter = async (config: { url?: string; method?: string; data?: string }) => {
   const url = String(config.url).split('?')[0];
   const answer = (data: unknown) => ({ data, status: 200, statusText: 'OK', headers: {}, config });
@@ -148,6 +148,11 @@ const go = async (id: Id) => { await act(async () => { navigation.navigate(TABS[
 const tips = () => ALL.flatMap((id) => screen.queryAllByTestId(`tour-tip-${id}`, { includeHiddenElements: true })
   .map((card) => `${id}: ${within(card).getByText(/^(This is|Ask me) .*\.$/, { includeHiddenElements: true }).props.children}`));
 const press = async (label: string) => { await fireEvent.press(screen.getByText(label)); await settle(); };
+/** The title of the page of Roman's story that stands over the tabs. */
+const story = () => { const over = screen.queryByTestId('tour-story'); return over && within(over).getByRole('header').props.children; };
+/** Next, Next, Start, each a moment after the page came up; says the titles. */
+const readStory = async () => { const titles: string[] = []; for (const word of ['Next', 'Next', 'Start']) { titles.push(story()); await settle(450); await press(word); } return titles; };
+const PAGES = ['Welcome, Maya. I am Roman.', 'Sam and Roman', 'One thing at a time'];
 /** Opens the tabs in this order and says which tips stood there. */
 const walk = async (order: Id[] = ALL) => { const met: string[] = []; for (const id of order) { await go(id); met.push(...tips()); } return met; };
 
@@ -179,7 +184,7 @@ describe('a client with a coach, new on this phone', () => {
     await open();
     expect(tips()).toEqual([]); // Home's comes after another one
     expect(await walk()).toEqual(ALL.map((id) => SAM[id]));
-    expect(tour().seen).toEqual(ALL);
+    expect(tour().seen).toEqual(['story', ...ALL]);
     expect(await walk()).toEqual([]);
     await close();
     await open();
@@ -215,7 +220,7 @@ describe('a client with a coach, new on this phone', () => {
     await close();
     server.up = true;
     await open();
-    expect(tour().seen).toEqual(['train', 'home']); // and Home, where the app opens, has its own now
+    expect(tour().seen).toEqual(['story', 'train', 'home']); // and Home, where the app opens, has its own now
     await go('train');
     expect(tips()).toEqual([]);
   });
@@ -234,7 +239,7 @@ describe('a client with a coach, new on this phone', () => {
     await fireEvent.press(within(screen.getByText('Skip the tips?').parent!).getByText('Skip tips'));
     await settle();
     expect(tips()).toEqual([]);
-    expect(tour()).toEqual({ skipped: true, seen: ['train', 'food'] });
+    expect(tour()).toEqual({ skipped: true, seen: ['story', 'train', 'food'] });
     expect(await walk()).toEqual([]);
     await newPhone();
     await open();
@@ -259,7 +264,7 @@ describe('a client with a coach, new on this phone', () => {
     expect(await walk(['food', 'calendar', 'you'])).toEqual([]);
   });
 
-  it('"Show the tips again" in Settings: Home, and then each tab has its tip once more', async () => {
+  it('"Show the tips again" in Settings: Home with the three pages first, and then each tab has its tip once more', async () => {
     server.tours.u1 = { skipped: true, seen: ['story', ...ALL] };
     await open();
     expect(await walk()).toEqual([]);
@@ -271,10 +276,55 @@ describe('a client with a coach, new on this phone', () => {
     expect(navigation.getCurrentRoute()?.name).toBe('HomeMain');
     expect(navigation.getRootState().routes.find((r) => r.name === 'Home')?.state?.routes.map((r) => r.name)).toEqual(['HomeMain']); // never a second one
     expect(tips()).toEqual([]);
+    expect(await readStory()).toEqual(PAGES);
+    expect([story(), tips()]).toEqual([null, []]);
     await act(async () => { navigation.navigate('MoreTab', { screen: 'MoreIndex', pop: true }); });
     await settle();
     expect(tips()).toEqual([SAM.you]);
     expect(await walk(['train', 'food', 'calendar', 'community', 'home'])).toEqual([SAM.train, SAM.food, SAM.calendar, SAM.community, SAM.home]);
+  });
+});
+
+describe('the three pages at the first opening', () => {
+  beforeEach(() => { server.tours.u1 = { skipped: false, seen: [] }; });
+
+  it('stand over the tabs; after Start Home is there without a tip, and the first one is on the tab opened next', async () => {
+    await open();
+    expect(screen.queryByTestId('home-scroll')).toBeNull(); // behind them, and out of a screen reader's reach
+    expect(!!screen.queryByTestId('home-scroll', { includeHiddenElements: true })).toBe(true);
+    expect(await readStory()).toEqual(PAGES);
+    expect([story(), !!screen.queryByTestId('home-scroll'), tips()]).toEqual([null, true, []]);
+    expect(await walk()).toEqual(ALL.map((id) => SAM[id]));
+    await close();
+    await open();
+    expect(story()).toBeNull();
+  });
+
+  it('a push opened the app into the chat: the pages first, no tip behind them, then that chat', async () => {
+    await open();
+    await act(async () => { navigation.navigate('Home', { screen: 'Messages' }); });
+    await settle();
+    expect([await readStory(), story()]).toEqual([PAGES, null]);
+    expect(navigation.getCurrentRoute()?.name).toBe('Messages');
+  });
+
+  it('opened on Train: its tip has had its turn behind the pages, and comes at the next visit', async () => {
+    await open();
+    await go('train');
+    expect(tips()).toEqual([]);
+    await readStory();
+    expect(tips()).toEqual([]);
+    expect(await walk(['food', 'train'])).toEqual([SAM.food, SAM.train]);
+  });
+
+  it('"Skip tips" on the first page: no page and no tip, on this phone and on the next', async () => {
+    await open();
+    await press('Skip');
+    await press('Skip tips');
+    expect([story(), tour(), await walk()]).toEqual([null, { skipped: true, seen: [] }, []]);
+    await newPhone();
+    await open();
+    expect([story(), await walk()]).toEqual([null, []]);
   });
 });
 
@@ -326,7 +376,7 @@ describe('who reads', () => {
     server.coach = { id: 'c1', name: 'Sam Carter' };
     await open(MAYA);
     expect(await walk(['train', 'food'])).toEqual([]);
-    expect(server.tours).toMatchObject({ u1: { seen: ['train', 'food', 'home'] }, u2: { seen: ['train', 'home'] } });
+    expect(server.tours).toMatchObject({ u1: { seen: ['story', 'train', 'food', 'home'] }, u2: { seen: ['story', 'train', 'home'] } });
   });
 });
 
@@ -361,7 +411,7 @@ describe('nothing moves under a finger', () => {
     mockLocked = true;
     await open();
     expect(await walk(['calendar'])).toEqual([]);
-    expect(tour().seen).toEqual([]);
+    expect(tour().seen).toEqual(['story']);
     await close();
     mockLocked = false;
     await open();
@@ -420,6 +470,7 @@ describe('a page that was left scrolled down', () => {
     await settle();
     await fireEvent.press(screen.getByLabelText('Show the tips again'));
     await settle();
+    await readStory();
     await go('you');
     await act(async () => { navigation.goBack(); });
     await settle();
@@ -428,12 +479,12 @@ describe('a page that was left scrolled down', () => {
   });
 
   it('each of the six goes to its top at once as its tip opens, and never without one: not on a visit before it, not after "Got it", not on the next visit', async () => {
-    server.tours.u1 = { skipped: false, seen: [...ALL] };
+    server.tours.u1 = { skipped: false, seen: ['story', ...ALL] };
     await open();
     for (const id of ALL) { await go(id); await leftAt(AREA[id], 900); }
     expect(await walk()).toEqual([]);
     expect(moves()).toEqual([]);
-    await act(async () => { restartTour(); });
+    await act(async () => { restartTour(); markSeen('story'); });
     expect(await walk()).toEqual(ALL.map((id) => SAM[id]));
     const once = ALL.map((id) => [id, TOP]);
     expect(moves()).toEqual(once);
@@ -443,11 +494,11 @@ describe('a page that was left scrolled down', () => {
   });
 
   it('a tip that stands there already moves nothing: another day on Food, and the app back in front', async () => {
-    server.tours.u1 = { skipped: false, seen: [...ALL] };
+    server.tours.u1 = { skipped: false, seen: ['story', ...ALL] };
     await open();
     await go('food');
     await go('train');
-    await act(async () => { restartTour(); });
+    await act(async () => { restartTour(); markSeen('story'); });
     await settle(); // the coach's name is read again now
     scrollTo.mockClear();
     await go('food');
@@ -518,7 +569,7 @@ describe('the page under the tip stays as it is', () => {
   const controls = () => screen.getAllByRole('button').map((b) => `${b.props.accessibilityLabel ?? b.props.testID}${b.props.accessibilityState?.disabled ? ' (off)' : ''}`);
 
   it.each(ALL)('%s: every control is there with the tip, in the same order, and can be pressed', async (id) => {
-    tour(MAYA.id).seen = id === 'home' ? ['train'] : [];
+    tour(MAYA.id).seen = id === 'home' ? ['story', 'train'] : ['story'];
     await open();
     if (id === 'home') await go('train');
     await go(id);
@@ -534,7 +585,7 @@ describe('the page under the tip stays as it is', () => {
   it.each(['food', 'home', 'community'] as const)('%s: on a phone of 375 by 667 the first control of the page is still in sight', async (id) => {
     const phone = { width: 375, height: 667, scale: 2, fontScale: 1 };
     Dimensions.set({ window: phone, screen: phone });
-    tour(MAYA.id).seen = id === 'home' ? ['train'] : [];
+    tour(MAYA.id).seen = id === 'home' ? ['story', 'train'] : ['story'];
     await open();
     if (id === 'home') await go('train');
     await go(id);

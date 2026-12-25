@@ -159,7 +159,7 @@ describe('what the account is asked', () => {
     await front();
     expect(mockAccount.reads).toBe(2);
     await close();
-    mockAccount.tour = { skipped: false, seen: [...TIP_IDS] };
+    mockAccount.tour = { skipped: false, seen: ['story', ...TIP_IDS] };
     mockAccount.reads = 0;
     await app();
     await front();
@@ -168,12 +168,12 @@ describe('what the account is asked', () => {
 
   it('without a coach: again while one of their own four is left, and not after that', async () => {
     mockUser = { id: 'u1' };
-    mockAccount.tour = { skipped: false, seen: ['train', 'food', 'calendar'] };
+    mockAccount.tour = { skipped: false, seen: ['story', 'train', 'food', 'calendar'] };
     await app();
     await front();
     expect(mockAccount.reads).toBe(2);
     await close();
-    mockAccount.tour = { skipped: false, seen: ['train', 'food', 'calendar', 'you'] };
+    mockAccount.tour = { skipped: false, seen: ['story', 'train', 'food', 'calendar', 'you'] };
     mockAccount.reads = 0;
     await app();
     await front();
@@ -183,7 +183,7 @@ describe('what the account is asked', () => {
 
   it('a coach later: asked at once and at each return to the front, and the tip of Community comes with the coach\'s name', async () => {
     mockUser = { id: 'u1' };
-    mockAccount.tour = { skipped: false, seen: ['train', 'food', 'calendar', 'you'] };
+    mockAccount.tour = { skipped: false, seen: ['story', 'train', 'food', 'calendar', 'you'] };
     await app();
     await front();
     expect([mockAccount.reads, new Set(mockAsked)]).toEqual([1, new Set([null])]);
@@ -199,7 +199,7 @@ describe('what the account is asked', () => {
 
   it('a coach later, and the tips skipped on another phone since this one asked: none comes', async () => {
     mockUser = { id: 'u1' };
-    mockAccount.tour = { skipped: false, seen: ['train', 'food', 'calendar', 'you'] };
+    mockAccount.tour = { skipped: false, seen: ['story', 'train', 'food', 'calendar', 'you'] };
     await app();
     mockAccount.tour = { ...mockAccount.tour, skipped: true };
     await front();

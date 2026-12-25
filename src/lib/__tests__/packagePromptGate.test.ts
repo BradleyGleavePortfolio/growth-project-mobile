@@ -19,6 +19,12 @@ import { packagePromptDueAtStart, shouldOfferPackagePrompt } from '../packagePro
 import { markShownOnce, readRenewal, takeRenewalPopup, type Renewal } from '../planRenewal';
 import { tutorialStorageKey } from '../../tutorial/tutorialStorage';
 import { initialTutorialState } from '../../tutorial/tutorialMachine';
+import { tourCopyKey } from '../../tour/tourStore';
+import { featureFlags } from '../../config/featureFlags';
+
+jest.replaceProperty(featureFlags, 'clientTutorial', true);
+/** What the phone keeps of the tour; the pages at the first opening are over, unless a case says otherwise. */
+const phoneSays = (skipped: boolean, seen: string[]) => AsyncStorage.setItem(tourCopyKey('client-1'), JSON.stringify({ skipped, seen }));
 
 const NO_PLAN = { ok: true, data: { active: false, entitlement_active: false } };
 const KEY = 'prefs:onboarding.package_prompt_dismissed_at:client-1';
@@ -32,6 +38,7 @@ beforeEach(async () => {
   mockUser = { id: 'client-1', coach_id: 'coach-1' };
   mockDunning.mockResolvedValue({ enabled: true, state: 'none', kind: null, reason: null, purchase_id: null });
   await AsyncStorage.clear();
+  await phoneSays(false, ['story']);
 });
 afterEach(() => setOS(realOS));
 
@@ -187,6 +194,22 @@ describe('packagePromptDueAtStart (once per 24 h, #161-5 op 1)', () => {
     setOS('ios');
     mockGetEntitlement.mockResolvedValue(NO_PLAN);
     await AsyncStorage.setItem(tutorialStorageKey('client-1'), JSON.stringify({ state: { ...initialTutorialState(), status: 'active' }, payload: null }));
+    expect(await packagePromptDueAtStart('client-1', NOW)).toBe(true);
+  });
+
+  it.each(['ios', 'android'])('%s, the three pages of the tour are due, or no copy says: not at this start, without a read or a saved key; the next one offers (TOUR-STORIES-M)', async (os) => {
+    setOS(os);
+    if (os === 'android') await skippedAgo(25 * HOUR);
+    const key = await AsyncStorage.getItem(KEY);
+    mockGetEntitlement.mockResolvedValue(NO_PLAN);
+    await AsyncStorage.removeItem(tourCopyKey('client-1'));
+    expect(await packagePromptDueAtStart('client-1', NOW)).toBe(false);
+    await phoneSays(false, ['food']);
+    expect(await packagePromptDueAtStart('client-1', NOW)).toBe(false);
+    expect([mockGetEntitlement.mock.calls.length, await AsyncStorage.getItem(KEY)]).toEqual([0, key]);
+    await phoneSays(true, ['food']);
+    expect(await packagePromptDueAtStart('client-1', NOW)).toBe(true);
+    await phoneSays(false, ['food', 'story']);
     expect(await packagePromptDueAtStart('client-1', NOW)).toBe(true);
   });
 
