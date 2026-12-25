@@ -22,7 +22,7 @@ import { NOT_BOOKABLE } from './calendar/calendarWeek';
 import { FirstCard, mealStyles } from './meals/mealUi';
 
 type Step = 'hours' | 'types' | 'rules';
-type Read = { isFetching: boolean; isError: boolean; dataUpdatedAt: number; errorUpdatedAt: number };
+type Read<T> = { data: T | undefined; isFetching: boolean; isStale: boolean; isError: boolean; dataUpdatedAt: number; errorUpdatedAt: number };
 
 export interface CalendarFirstStepsProps {
   /** Weekly hours that count, and an appointment type clients can book. undefined: not read, so nothing is said of it. */
@@ -47,16 +47,33 @@ export interface FirstSteps {
   read: (always?: boolean) => Promise<unknown>;
 }
 
-/** The server's own rule: a client can book only an active type, in the weekly hours without a type or of that very type. */
+/**
+ * The server's own rule: a client can book only an active type, in a weekly window without a type or of that very type
+ * that is as long as the type; it cuts each window by itself. An answer that is no list, such as the sign-in page of a
+ * network, was not read.
+ */
 function whatIsThere(windows: AvailabilityWindow[] | undefined, types: SessionType[] | undefined): Pick<CalendarFirstStepsProps, 'hours' | 'type'> {
-  const active = types?.filter((t) => !t.archived_at).map((t) => t.id);
-  const hours = !windows ? undefined
-    : windows.some((w) => !w.session_type_id || active?.includes(w.session_type_id)) ? true
-      : !windows.length || active ? false : undefined; // hours of one type only, and no list of types: unknown
-  return { hours, type: active && active.length > 0 };
+  const active = Array.isArray(types) ? types.filter((t) => !t.archived_at) : undefined;
+  const type = active && active.length > 0;
+  const hours = !Array.isArray(windows) ? undefined
+    : type ? windows.some((w) => active.some((t) => (!w.session_type_id || w.session_type_id === t.id) && !(w.end_minute - w.start_minute < t.duration_minutes)))
+      : windows.some((w) => !w.session_type_id) ? true
+        : !windows.length || active ? false : undefined; // hours of one type only, and no list of types: unknown
+  return { hours, type };
 }
 
-/** What the phone had kept from before says nothing while it is read for the first time, nor when that read failed. */
+/**
+ * What a read says on this visit. What the phone had kept from before says nothing while it is read for the first time,
+ * nor when that read failed. One that was fresh enough to be said at once stands while it is read again.
+ */
+function useSaid<T>(q: Read<T>, coachId: string | undefined, openedAt: number) {
+  const spoke = useRef<string | undefined>(undefined); // the coach whose fresh answer was said
+  if (q.data !== undefined && !q.isFetching && !q.isStale) spoke.current = coachId;
+  const old = q.dataUpdatedAt < openedAt;
+  const asking = q.isFetching && old && q.errorUpdatedAt < openedAt && spoke.current !== coachId;
+  return { asking, says: asking || (q.isError && old) ? undefined : q.data };
+}
+
 export function useFirstSteps(navigation?: CalendarNavigation): FirstSteps {
   const user = useCurrentUser();
   const me = readUserCacheSync() ?? user; // the saved user at once, so that no empty page is drawn before it
@@ -65,17 +82,18 @@ export function useFirstSteps(navigation?: CalendarNavigation): FirstSteps {
   const [openedAt] = useState(() => Date.now());
   const hoursQ = useCoachAvailability(coachId);
   const typesQ = useCoachAppointmentTypes(coachId);
-  const asking = (q: Read) => q.isFetching && Math.max(q.dataUpdatedAt, q.errorUpdatedAt) < openedAt;
-  const said = <T,>(q: Read & { data: T | undefined }) => (asking(q) || (q.isError && q.dataUpdatedAt < openedAt) ? undefined : q.data);
+  const windows = useSaid(hoursQ, coachId, openedAt);
+  const types = useSaid(typesQ, coachId, openedAt);
 
-  const { hours, type } = whatIsThere(said(hoursQ), said(typesQ));
+  const { hours, type } = whatIsThere(windows.says, types.says);
   const bookable = !!hours && !!type;
   const stands = hours === false || type === false;
-  const waiting = !stands && (asking(hoursQ) || asking(typesQ));
+  const waiting = !stands && (windows.asking || types.asking);
   const newest = whatIsThere(hoursQ.data, typesQ.data); // also what was kept: enough to ask and to wait for less, not to say anything
   const likely = !!newest.hours && !!newest.type;
 
   const rulesQ = useBookingOptions(!!coachId && !likely);
+  const rules = useSaid(rulesQ, coachId, openedAt).says;
   const noRules = rulesQ.isError && bookingOptionsUnavailable(rulesQ.error);
 
   const { refetch: readHours } = hoursQ;
@@ -96,7 +114,7 @@ export function useFirstSteps(navigation?: CalendarNavigation): FirstSteps {
   return {
     bookable, waiting, read,
     mayCome: waiting && !likely,
-    block: stands ? <CalendarFirstSteps hours={hours} type={type} rules={noRules ? null : said(rulesQ)} onOpen={open} /> : null,
+    block: stands ? <CalendarFirstSteps hours={hours} type={type} rules={noRules ? null : rules} onOpen={open} /> : null,
   };
 }
 

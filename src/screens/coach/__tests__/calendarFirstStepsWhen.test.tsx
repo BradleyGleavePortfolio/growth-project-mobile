@@ -428,11 +428,13 @@ describe('there and back, with the real stack and the real saves', () => {
     expect(screenOf.queryAllByText('Now 1 hour notice, up to 30 days ahead')).toHaveLength(1);
   });
 
-  it('the lists that a request had brought are let go with the visit: back with none, the steps stand alone', async () => {
+  it('the answer to the last request goes with the visit: back on the lists the steps stand alone', async () => {
     Object.assign(server, { week: refusal(404), requests: [session('requested')] });
+    api.declineSession.mockImplementation(async () => { server.requests = []; return session('declined'); });
     await open();
+    await fireEvent.press(screenOf.getByLabelText('Decline Nina\'s request'));
+    await settle();
     expect(seen(screenOf, HEADS)).toEqual(HEADS);
-    server.requests = [];
     await there();
     await back();
     expect([stands(screenOf), seen(screenOf, HEADS)]).toEqual([true, []]);
