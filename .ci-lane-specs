@@ -1,0 +1,16 @@
+src/__tests__/reportScreen133.test.tsx
+src/screens/client/__tests__/EditProfileScreen.test.tsx
+src/screens/client/habits/__tests__/HabitsRing.test.tsx
+src/screens/client/__tests__/checkInOnlyChosen.test.tsx
+src/screens/client/calendar/__tests__/calendarWeek.test.tsx
+src/screens/consultation/__tests__/changedAnswer.test.tsx
+src/screens/community/__tests__/clientDayM.oneChat.test.tsx
+src/screens/client/wearables/__tests__/weighInNow.test.tsx
+src/__tests__/PackageCheckoutScreen.buyer.test.tsx
+src/__tests__/planFilesDoor.test.tsx
+src/screens/client/kitchen/__tests__/saveMeal.model.test.ts
+src/screens/auth/__tests__/signInPagesTrue.test.tsx
+src/screens/auth/__tests__/answerInSight.phone.test.tsx
+src/screens/auth/__tests__/lateAnswer.test.tsx
+src/screens/client/__tests__/MessagesScreenV2.test.tsx
+src/__tests__/plansReread.test.tsx
