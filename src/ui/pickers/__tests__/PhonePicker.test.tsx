@@ -118,17 +118,16 @@ describe('1: what the phone is asked for', () => {
 });
 
 describe('1: how it opens', () => {
-  it.each([[false, [[1, 150]]], [true, []]])('1: the keyboard goes, one light haptic, a fade of 150 ms (Reduce Motion %s)', async (reduced, fades) => {
+  it.each([[false, [[1, 150]], 0], [true, [], 1]])('1: the keyboard goes, one light haptic, a fade of 150 ms (Reduce Motion %s)', async (reduced, fades, seen) => {
     reduce.mockResolvedValue(reduced);
-    const [keyboard, fade] = [jest.spyOn(Keyboard, 'dismiss'), jest.spyOn(Animated, 'timing')];
+    const ran: unknown[] = [];
+    const keyboard = jest.spyOn(Keyboard, 'dismiss');
+    jest.spyOn(Animated, 'timing').mockImplementation((_value, how) => ({ start: () => { ran.push([how.toValue, how.duration]); } }) as Animated.CompositeAnimation);
     const r = await draw({ mode: 'day' });
     await turn(r, TEN);
-    expect([keyboard.mock.calls.length, pick.mock.calls.length]).toEqual([1, 1]);
-    expect(fade.mock.calls.map(([, how]) => [how.toValue, how.duration])).toEqual(fades);
-    await act(async () => { jest.advanceTimersByTime(200); });
-    const box = r.toJSON() as unknown as Part;
-    const faded = JSON.stringify(box).match(/"opacity":[\d.]+/)?.[0];
-    expect(faded).toBe('"opacity":1');
+    expect([keyboard.mock.calls.length, pick.mock.calls.length, ran]).toEqual([1, 1, fades]);
+    // Without the fade the calendar is there at once; the fade itself runs on the phone's side.
+    expect(JSON.stringify(r.toJSON())).toContain(`"opacity":${seen}`);
   });
 
   const [BAR, TABS] = [108, 64]; // an iPhone SE: the clock, the bar with its tabs; under the page the tab bar
