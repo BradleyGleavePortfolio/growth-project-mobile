@@ -178,9 +178,15 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const unsure = isThis && !!data && !list.length && (requestsQ.isPending || (maybeFirst && (confirmedQ.isPending || pastQ.isPending)) || (first && firstSteps.waiting));
 
   // A PRESS ON A SESSION, in one place: the row opens under itself, one at a time. `answer`: it was cancelled or moved here, and
-  // the row stays where it stood to say so. COACH-SESSION-C-M: press becomes navigation.navigate('CoachSession', { sessionId: p.s.id }).
-  const [open, setOpen] = useState<{ p: Placed; at: number; answer?: string; moved?: boolean } | null>(null);
+  // the row stays where it stood to say so; `moved`: the start it was moved to, and where the page shows that one, its row there says so.
+  // COACH-SESSION-C-M: press becomes navigation.navigate('CoachSession', { sessionId: p.s.id }).
+  const [open, setOpen] = useState<{ p: Placed; at: number; answer?: string; moved?: number } | null>(null);
   const press = (p: Placed) => setOpen((row) => (row && !row.moved && row.p.s.id === p.s.id ? null : { p, at: Date.now() })); // a moved row that shows as a button stands closed
+  // That answer goes for good once the session was moved again, by either side, or cancelled. Of a time in another week this read knows nothing.
+  if (open?.moved && data) {
+    const there = list.find((p) => p.s.id === open.p.s.id);
+    if (there ? +there.start !== open.moved : open.moved >= +monday && open.moved < +dayAt(monday, 7)) setOpen(null);
+  }
 
   // Heard here and kept until the page is out of view, so no refusal is lost when the coach has moved on in the page.
   const [said, setSaid] = useState<Said>({});
@@ -277,7 +283,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   // Day shows one day alone: there a session that was moved to another day has gone as well. On Week its row moves.
   const stands = (p: Placed) => p.s.id === open?.p.s.id && (tab === 'week' || +p.start === +open.p.start || sameDay(p.start, day));
   const kept = open && !list.some(stands) ? place([open.p.s], now) : [];
-  const stood = open?.moved && !kept.length ? null : open; // moved to a time that is shown as well: it stands there and says from where
+  const stood = open?.moved && !kept.length ? null : open; // moved to a time that is shown as well: it stands there
   const out = stood && (stood.answer || (kept.length && week.readAt >= stood.at && !onTheWay(stood.p.s.id))) ? stood.p.s.id : null;
   const rows = [...list, ...kept.map((p): Placed => (out ? { ...p, is: 'coming' } : p))].sort(byStart);
   const today = isThis ? ofToday(rows, now) : [];
@@ -292,23 +298,25 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     const link = row ? row.p.is !== 'mark' : !over;
     const mine = row && (row.answer || link || over) ? row : null; // one opened for its outcome closes once that is recorded
     const opens = over || p.is === 'coming' || p.is === 'now' || !!mine;
+    const here = !stood && open?.p.s.id === id ? open.answer : null; // its new place: the row says from where, this under it where to
     const why = said[id] && !said[id].n.status ? said[id] : null;
     const box = !mine || mine.answer ? null : link ? linkActions(p.s, (n) => {
       heard(p.s, n, 'link');
-      if (n.status || n.moved) setOpen((other) => other ?? { p, at: 0, answer: n.text, moved: !!n.moved }); // the row stays where it stood to say so
+      if (n.status || n.moved) setOpen((other) => other ?? { p, at: 0, answer: n.text, moved: n.moved && Date.parse(n.moved.start_at) }); // the row stays where it stood to say so
     }, why?.by === 'link' ? why.n.text : undefined) : outcomeActions(p.s, (n) => heard(p.s, n, 'row'));
     // What was refused in the box is said in it. Under the row a refusal stands only while the session still waits for its
     // answer: not once it has its outcome, or has gone.
     const under = why && id !== out && p.is !== 'done' && p.is !== 'missed' && !(box && link && why.by === 'link') ? why.n.text : null;
     return {
-      label: '', testID: `calendar-row-${id}`, onGrow: (block) => bring(block, !mine), answer: mine?.answer ?? (id === out ? GONE : undefined), refused: why?.at,
+      label: '', testID: `calendar-row-${id}`, onGrow: (block, whole) => bring((here && whole) || block, !mine), answer: mine?.answer ?? (id === out ? GONE : undefined), refused: why?.at,
       onPress: mine?.answer ? undefined : p.is === 'request' ? () => change('requests') : opens ? () => press(p) : undefined,
       expanded: opens && !mine?.answer ? !!mine : undefined,
       action: over && !(mine && !link) ? outcomeActions(p.s, (n) => heard(p.s, n, 'row'), lead) : null,
-      below: under || box ? (
+      below: under || box || here ? (
         <View style={styles.below}>
           {under ? <Text style={[typography.bodySmall, { color: c.error }]} testID="calendar-refused">{under}</Text> : null}
           {box ? <WhiteCard testID="calendar-open">{box}</WhiteCard> : null}
+          {here ? <Text style={[typography.bodySmall, cardStyles.grey]}>{here}</Text> : null}
         </View>
       ) : null,
     };
@@ -336,7 +344,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     const { answer, refused: _at, ...act } = acts(p, width / fontScale < 185 ? '' : DOT.trimStart()); // under that "Mark done" stands on a line of its own
     const words = todayWords(p, nameOf(p.s), p.s.id === nextId, now);
     return {
-      ...act, id: p.s.id, time: clock(p.start), title: words.title, line: answer ?? words.line, label: answer ? spoken(words.title, answer) : words.label,
+      ...act, id: p.s.id, time: clock(p.start), title: words.title, moved: answer ? null : words.moved, line: answer ?? words.line, label: answer ? spoken(words.title, answer) : words.label,
       mark: p.is === 'request' ? 'request' : p.is === 'missed' ? 'missed' : p.is === 'done' || p.is === 'mark' ? 'check'
         : (p.is === 'now' && p.s.id !== out) || (!busyNow && p.s.id === nextId) ? 'next' : 'later',
     };

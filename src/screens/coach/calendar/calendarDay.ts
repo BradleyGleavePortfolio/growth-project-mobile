@@ -213,35 +213,44 @@ export function layDay(d: DayFacts, room: number, fontScale: number): DayLaid {
   return { k, c, col, y, hours, fields, blocks, height: Math.max(y(last) + 12, ...blocks.map((b) => y(b.from + b.press))) };
 }
 
-/** What a block says: whole, and with the kind gone; the line under it, or the one word at its right. */
-export interface BlockWords { title: string; short: string; name: string; start: string; line: string[]; right: string | null; label: string }
+/** What a block says: whole, and with the kind gone; the line under it, or the one word at its right. `moved`: that it was moved, also in `line`. */
+export interface BlockWords { title: string; short: string; name: string; start: string; line: string[]; right: string | null; label: string; moved?: string | null }
 export function blockWords(p: Placed, name: string, next: boolean, now: Date, out = false): BlockWords {
-  const { title, line, label } = todayWords(p, name, next, now);
+  const { title, line, label, moved } = todayWords(p, name, next, now);
   const start = clock(p.start);
-  const words = { title, short: p.is === 'request' ? `${name} asks` : name, name, start };
+  const words = { title, short: p.is === 'request' ? `${name} asks` : name, name, start, moved: out ? null : moved };
   if (out) return { ...words, line: [start], right: start, label: spoken(start, title) };
-  const [lead, link] = line?.split(DOT) ?? [start];
+  const [lead, ...more] = line?.split(DOT) ?? [start];
+  if (moved) more.unshift(moved[0].toLowerCase() + moved.slice(1));
   // Only the next one within the hour and the one under way say how long; the others say when they begin.
-  if (p.is !== 'coming' || lead.startsWith('In ')) return { ...words, line: link ? [lead, link] : [lead], right: lead, label };
-  return { ...words, line: [start, link], right: link === 'no call link yet' ? 'No call link yet' : start, label };
+  if (p.is !== 'coming' || lead.startsWith('In ')) return { ...words, line: [lead, ...more], right: lead, label };
+  return { ...words, line: [start, ...more], right: more.includes('no call link yet') ? 'No call link yet' : start, label };
 }
 
-export interface Shown { title: string; right: boolean; line: string | null; lines: number }
+/** `word`: what stands at the right. */
+export interface Shown { title: string; right: boolean; word: string | null; line: string | null; lines: number }
 /**
  * What of it fits in a block `inner` wide and `tall` high. First goes what stands after the dot of the second line, then
  * the kind, then the word at the right (`action`: how wide "Mark done" is there). A name alone may end in the phone's dots.
+ * A moved one takes the lines there are: its link goes first, then its start, at whose hour it stands; not how long it still is.
  */
 export function fitWords(w: BlockWords, room: number, tall: number, k: number, side: boolean, action = 0): Shown {
   const inner = room - SIDES;
   const two = tall >= 38 * k + 4;
-  const beside = side ? 0 : action || (two || !w.right ? 0 : wide(w.right, 13 * k) * 1.01);
+  const small = 13.13 * k;
   const fits = (title: string, more: number) => wide(title, 15 * k) + (more && more + 8) <= inner;
+  const stood = w.line[0] === w.start;
+  const word = w.moved && stood && fits(w.short, wide(w.moved, small)) ? w.moved : w.right;
+  const beside = side ? 0 : action || (two || !word ? 0 : wide(word, 13 * k) * 1.01);
   const right = beside > 0 && fits(w.short, beside);
   // Beside another one: the name and the start ("Kim, 10:30"). A request on one line: "Nina asks", or the name alone.
   const [whole, short] = side ? [`${w.name}${DOT}${w.start.slice(0, -3)}`, w.name] : [two || w.short === w.name ? w.title : w.short, fits(w.short, 0) ? w.short : w.name];
   const parts = side ? w.line.filter((part) => part !== w.start) : w.line;
   const both = parts.join(DOT);
-  const [line, lines] = !two || !both ? [null, 1] : wide(both, 13 * k) * 1.01 <= inner ? [both, 1] : [parts[0], linesOf(parts[0], 13.13 * k, inner)];
+  const most = Math.floor((tall - 4 - 20 * k) / (18 * k));
+  const told = !two || !w.moved ? undefined : [parts, parts.slice(0, -1), ...(stood ? [parts.slice(-2, -1)] : [])].map((facts) => linesWith(DOT, facts, small, inner))
+    .map((on) => [on.join('\n'), on.reduce((n, one) => n + linesOf(one, small, inner), 0)] as const).find(([, n]) => n <= most);
+  const [line, lines] = told ?? (!two || !both ? [null, 1] : wide(both, 13 * k) * 1.01 <= inner ? [both, 1] : [parts[0], linesOf(parts[0], small, inner)]);
   const stands = line !== null && (20 + 18 * lines) * k + 4 <= tall;
-  return { title: fits(whole, right ? beside : 0) ? whole : short, right, line: stands ? line[0].toUpperCase() + line.slice(1) : null, lines };
+  return { title: fits(whole, right ? beside : 0) ? whole : short, right, word, line: stands ? line[0].toUpperCase() + line.slice(1) : null, lines };
 }
