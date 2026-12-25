@@ -13,6 +13,7 @@
  */
 import type { CurrentUser } from '../../hooks/useCurrentUser';
 import type { MacroTarget } from '../../api/macrosApi';
+import { formatHeight } from '../../lib/consultation/copy';
 import { restrictionNames } from '../../lib/foodRestrictions';
 import { resolveProfileFields } from '../../lib/profileCompletion';
 import { nameOrNull } from '../../utils/userName';
@@ -154,7 +155,7 @@ export function buildProfileRows(
     { label: 'Email', value: user?.email || '', missing: false },
     row('Sex', label(SEX_LABEL, r.sex)),
     row('Date of birth', formatBirthDate(r.dob)),
-    row('Height', height === undefined ? undefined : `${Math.round(height)} cm`),
+    row('Height', height === undefined ? undefined : formatHeight(height, 'imperial')),
     row('Current weight', lbs(r.current_weight)),
     row('Target weight', lbs(r.target_weight)),
     row('Activity level', label(ACTIVITY_LABEL, r.activity_level)),

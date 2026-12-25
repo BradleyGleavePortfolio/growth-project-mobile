@@ -16,6 +16,7 @@
 
 import { brand, colors, gold, neutral, withAlpha } from '../../../theme/tokens';
 import type { IoniconName } from '../../../types/common';
+import { one, toLbs } from '../progress/progressV2';
 import type {
   WearableMetricBucket,
   WearableMetricType,
@@ -176,6 +177,8 @@ export interface MetricMeta {
   readonly format: (value: number, unit: string) => string;
 }
 
+const METERS_PER_MILE = 1609.344;
+
 function round(value: number, digits = 0): string {
   if (!Number.isFinite(value)) return '—';
   const f = 10 ** digits;
@@ -249,8 +252,8 @@ export const METRIC_META: Partial<Record<WearableMetricType, MetricMeta>> = {
     shortLabel: 'Distance',
     icon: 'map-outline',
     summary: 'sum',
-    format: (v) =>
-      v >= 1000 ? `${round(v / 1000, 2)} km` : `${round(v)} m`,
+    // Meters. Some distance is never read as none: anything above 0 is at least 0.1 mi.
+    format: (v) => `${Number.isFinite(v) ? one(v > 0 ? Math.max(v / METERS_PER_MILE, 0.1) : 0) : '—'} mi`,
   },
   TRAINING_LOAD: {
     metric: 'TRAINING_LOAD',
@@ -266,7 +269,8 @@ export const METRIC_META: Partial<Record<WearableMetricType, MetricMeta>> = {
     shortLabel: 'Weight',
     icon: 'body-outline',
     summary: 'latest',
-    format: (v) => `${round(v, 1)} kg`,
+    // Kilograms, turned into pounds here, in the last step, as the Progress page does: one weigh-in reads the same on both.
+    format: (v) => `${Number.isFinite(v) ? one(toLbs(v, 'kg')) : '—'} lb`,
   },
   BODY_FAT_PCT: {
     metric: 'BODY_FAT_PCT',

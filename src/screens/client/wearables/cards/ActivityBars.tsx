@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { SamplesResponse } from '../../../../api/wearablesSamplesApi';
 import { useTheme } from '../../../../theme/useTheme';
 import QuietBar from '../../../../ui/progress/QuietBar';
+import { dateText } from '../../../../utils/date';
 import { seriesPoints } from '../seriesSummary';
 import { STARTER_GOALS, type ActivityTargets } from '../starterGoals';
 
@@ -30,9 +31,7 @@ export default function ActivityBars({ data, targets, isLoading = false }: Props
         const hasTarget = supplied != null && Number.isFinite(supplied) && supplied > 0;
         const target = hasTarget ? supplied : STARTER_GOALS[metric];
         const value = latest ? `${Math.round(latest.y).toLocaleString('en-US')} ${unit}` : '—';
-        const date = isLoading ? 'Loading samples' : latest ? new Date(latest.x).toLocaleDateString('en-GB', {
-          weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC',
-        }).replace(',', '') : 'No sample yet';
+        const date = isLoading ? 'Loading samples' : latest ? dateText(latest.x, 'shortDay', 'UTC') : 'No sample yet';
         return (
           <View key={metric} style={styles.metric}>
             <QuietBar label={label} value={value} current={latest?.y ?? 0} target={target} />
