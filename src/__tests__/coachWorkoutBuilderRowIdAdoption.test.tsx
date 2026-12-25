@@ -23,7 +23,7 @@ import React from 'react';
 import { render, waitFor, fireEvent, act, within } from '@testing-library/react-native';
 import { builderRows } from '../testSupport/builderRows';
 
-const { ofRow, rowsOf } = builderRows({ act, fireEvent, within });
+const { addExercises, ofRow, rowsOf } = builderRows({ act, fireEvent, within });
 // AIB-5: Ask AI status reads 404 (current production backend), so the entry stays hidden.
 jest.mock('../api/aiBuilderApi', () => ({ ...jest.requireActual('../api/aiBuilderApi'), aiBuilderApi: { getStatus: () => Promise.resolve(null) } }));
 jest.mock('../api/exerciseLibraryApi', () => ({
@@ -187,7 +187,7 @@ jest.mock('../hooks/useWorkoutBuilder', () => {
 jest.mock('../hooks/useExerciseLibrary', () => ({
   __esModule: true,
   useExerciseSearch: () => ({
-    data: { items: [{ id: 'squat', name: 'Squat', bodyPart: 'legs' }] },
+    data: { items: [] },
   }),
 }));
 
@@ -289,15 +289,9 @@ async function addAndAdopt() {
   jest.useFakeTimers();
   const Screen = loadScreen();
   const utils = await render(<Screen />);
-  const { getByLabelText } = utils;
 
   // Add the catalog item -> a new id-less row.
-  await act(async () => {
-    fireEvent.changeText(getByLabelText('Search exercise catalog'), 'squat');
-  });
-  await act(async () => {
-    fireEvent.press(utils.getByText('Squat'));
-  });
+  await addExercises(utils, 'squat');
 
   // Before the insert lands the server gains the new row WITH an id (what the
   // post-save refetch will read). Promote it on the refetch.
@@ -308,12 +302,12 @@ async function addAndAdopt() {
       {
         id: NEW_SERVER_ROW_ID,
         workout_plan_id: 'plan-1',
-        exercise_external_id: 'squat',
+        exercise_external_id: 'seed:legs-001',
         order: 2,
         sets: 3,
-        reps_or_duration_seconds: 10,
+        reps_or_duration_seconds: 8,
         weight_lbs: null,
-        rest_seconds: 60,
+        rest_seconds: 90,
         superset_group_id: null,
         notes: null,
       },
@@ -454,14 +448,8 @@ describe('CoachWorkoutBuilderScreen — P1 row-ID adoption RACE (edit before ref
     deferRefetch = true;
     const Screen = loadScreen();
     const utils = await render(<Screen />);
-    const { getByLabelText } = utils;
 
-    await act(async () => {
-      fireEvent.changeText(getByLabelText('Search exercise catalog'), 'squat');
-    });
-    await act(async () => {
-      fireEvent.press(utils.getByText('Squat'));
-    });
+    await addExercises(utils, 'squat');
 
     // The server gains the new row WITH an id (what the refetch WILL read once
     // it settles). We stage it now but do NOT bump forceUpdate, so the screen
@@ -473,12 +461,12 @@ describe('CoachWorkoutBuilderScreen — P1 row-ID adoption RACE (edit before ref
         {
           id: NEW_SERVER_ROW_ID,
           workout_plan_id: 'plan-1',
-          exercise_external_id: 'squat',
+          exercise_external_id: 'seed:legs-001',
           order: 2,
           sets: 3,
-          reps_or_duration_seconds: 10,
+          reps_or_duration_seconds: 8,
           weight_lbs: null,
-          rest_seconds: 60,
+          rest_seconds: 90,
           superset_group_id: null,
           notes: null,
         },
@@ -625,14 +613,8 @@ describe('CoachWorkoutBuilderScreen — D-045 delete-before-adoption (op-empty w
     deferRefetch = true;
     const Screen = loadScreen();
     const utils = await render(<Screen />);
-    const { getByLabelText } = utils;
 
-    await act(async () => {
-      fireEvent.changeText(getByLabelText('Search exercise catalog'), 'squat');
-    });
-    await act(async () => {
-      fireEvent.press(utils.getByText('Squat'));
-    });
+    await addExercises(utils, 'squat');
 
     // Stage the server-side row WITH its id (what the refetch reads on settle).
     mockServerPlan = {
@@ -642,12 +624,12 @@ describe('CoachWorkoutBuilderScreen — D-045 delete-before-adoption (op-empty w
         {
           id: NEW_SERVER_ROW_ID,
           workout_plan_id: 'plan-1',
-          exercise_external_id: 'squat',
+          exercise_external_id: 'seed:legs-001',
           order: 2,
           sets: 3,
-          reps_or_duration_seconds: 10,
+          reps_or_duration_seconds: 8,
           weight_lbs: null,
-          rest_seconds: 60,
+          rest_seconds: 90,
           superset_group_id: null,
           notes: null,
         },
@@ -754,7 +736,6 @@ describe('CoachWorkoutBuilderScreen — D-045 delete-before-adoption (op-empty w
 
   it('add-delete-add interleaving: re-adding the SAME exercise after a delete-before-adoption keeps the new row (only the deleted one is dropped)', async () => {
     const utils = await addThenInsert200DeferRefetch();
-    const { getByLabelText } = utils;
 
     // Delete the id-less squat row in the op-empty window.
     const buttons = [await ofRow(utils, 'Remove exercise', 1)];
@@ -764,12 +745,7 @@ describe('CoachWorkoutBuilderScreen — D-045 delete-before-adoption (op-empty w
     expect(rowsOf(utils)).toHaveLength(1);
 
     // Re-add a NEW squat row (a distinct clientId) BEFORE the refetch settles.
-    await act(async () => {
-      await fireEvent.changeText(getByLabelText('Search exercise catalog'), 'squat');
-    });
-    await act(async () => {
-      await fireEvent.press(utils.getByText('Squat'));
-    });
+    await addExercises(utils, 'squat');
     // Bench + the freshly re-added squat = two rows locally.
     expect(rowsOf(utils)).toHaveLength(2);
 

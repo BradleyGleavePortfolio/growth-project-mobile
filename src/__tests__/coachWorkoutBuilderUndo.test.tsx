@@ -558,8 +558,8 @@ describe("CoachWorkoutBuilderScreen — history barrier and unknown outcomes (S-
       screen.getByLabelText("Estimated duration in minutes").props.editable,
     ).toBe(false);
     expect(
-      screen.getByLabelText("Search exercise catalog").props.editable,
-    ).toBe(false);
+      screen.getByTestId("builder-add").props.accessibilityState,
+    ).toEqual({ disabled: true });
     expect(
       onPage(screen, "Remove exercise").props.accessibilityState,
     ).toEqual(expect.objectContaining({ disabled: true }));
