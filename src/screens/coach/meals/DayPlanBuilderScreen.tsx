@@ -2,7 +2,8 @@
  * MEALBUILD 2/2: the day-plan builder (MOCK-K5 Style C "builder") on
  * coach/daily-meal-plans. A new plan is named first (POST); after that every
  * change saves at once (PATCH), so clients on the plan see it right away.
- * The name and note save when a field ends, before Swap, Add or Assign, and on leaving, which waits for the save.
+ * The name and note save when a field ends, before a meal, Swap, Add or Assign, and on leaving, which waits for the save.
+ * MEAL-FOODS-PLAN-M: a tap on a meal opens its page (an archived one its Swap page); its foods stand under its numbers.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
@@ -23,6 +24,7 @@ import {
   LoadFailed, Loading, Masthead, SLOT_NAMES, clientsOn, count, dayTotals, macroLine, mealStyles as ms, num, planSaveFailed,
   saveFailed, sortedSlots,
 } from './mealUi';
+import { foodsLine, unbroken } from '../../../utils/log/mealFoods';
 import { PlanFoodLimits } from './FoodLimitsNote';
 
 export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScreenProps<'DayPlanBuilder'>) {
@@ -105,7 +107,7 @@ export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScre
           onEndEditing={() => void flush()} style={[ms.title, styles.title, onDark]} />
       }>
         <View style={styles.big}>
-          <Text style={[styles.kcal, onDark]}>{num(t.calories_kcal)}</Text>
+          <Text testID="plan-kcal" style={[styles.kcal, onDark]}>{num(t.calories_kcal)}</Text>
           <Text style={[typography.body, muted]}>kcal a day</Text>
         </View>
         <Text style={[typography.body, onDark]}>{`Protein ${num(t.protein_g)} g   Carbs ${num(t.carbs_g)} g   Fat ${num(t.fats_g)} g`}</Text>
@@ -122,6 +124,8 @@ export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScre
       {slots.map((x, i) => {
         const slot = SLOT_NAMES[x.slot_label];
         const m = x.meal_template;
+        const foods = foodsLine(m.items);
+        const swap = () => { void flush(); navigation.navigate('MealPicker', { planId: p.id, index: i }); };
         return (
           <View key={x.id} style={styles.slot}>
             <View style={styles.rail} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -131,13 +135,18 @@ export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScre
             <View style={[ms.fill, styles.slotBody]}>
               <Text style={[typography.eyebrow, { color: sc.textMuted }]}>{slot}</Text>
               <View style={[ms.card, styles.meal, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}>
-                <View style={[styles.tile, { backgroundColor: sc.bgPrimary }]}><Ionicons name="restaurant-outline" size={22} color={sc.textPrimary} /></View>
-                <View style={ms.fill}>
-                  <Text style={[typography.bodyMd, { color: sc.textPrimary }]}>{m.name}</Text>
-                  <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{m.archived_at ? 'Archived meal. Clients see it until you swap it.' : macroLine(m)}</Text>
-                </View>
+                <HapticPressable accessibilityRole="button" testID={`plan-meal-${i}`} containerStyle={ms.fill} style={styles.open}
+                  accessibilityLabel={[slot, m.name, ...(m.archived_at ? ['archived', `opens Swap ${slot.toLowerCase()}`] : [`${num(m.calories_kcal)} kcal`, 'opens the meal'])].join(', ')}
+                  onPress={m.archived_at ? swap : () => { void flush(); navigation.navigate('MealEditor', { mealId: m.id, from: { planId: p.id } }); }}>
+                  <View style={[styles.tile, { backgroundColor: sc.bgPrimary }]}><Ionicons name="restaurant-outline" size={22} color={sc.textPrimary} /></View>
+                  <View style={ms.fill}>
+                    <Text style={[typography.bodyMd, { color: sc.textPrimary }]}>{m.name}</Text>
+                    <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{m.archived_at ? 'Archived meal. Clients see it until you swap it.' : unbroken(macroLine(m))}</Text>
+                    {foods && !m.archived_at ? <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{foods}</Text> : null}
+                  </View>
+                </HapticPressable>
                 <HapticPressable accessibilityRole="button" accessibilityLabel={`Swap ${slot.toLowerCase()}`} hitSlop={4} style={styles.icon}
-                  onPress={() => { void flush(); navigation.navigate('MealPicker', { planId: p.id, index: i }); }}>
+                  onPress={swap}>
                   <Ionicons name="swap-horizontal-outline" size={22} color={sc.textMuted} />
                 </HapticPressable>
               </View>
@@ -173,8 +182,10 @@ const styles = StyleSheet.create({
   dot: { width: 22, height: 22, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
   railLine: { width: 2, flex: 1, marginTop: 2, marginBottom: -16 },
   slotBody: { gap: 8 },
-  meal: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
+  // The card's own space is inside the two buttons, so the whole of it but the line between them can be tapped.
+  meal: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 0, paddingRight: 12 },
+  open: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, paddingLeft: 12, minHeight: 64 },
   tile: { width: 40, height: 40, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
-  icon: { width: 44, height: 44, marginRight: -8, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 44, height: 44, marginTop: 10, marginRight: -8, alignItems: 'center', justifyContent: 'center' },
   add: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, alignSelf: 'flex-start' },
 });
