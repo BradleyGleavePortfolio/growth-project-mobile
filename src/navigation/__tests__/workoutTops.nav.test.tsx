@@ -6,7 +6,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
-import { Alert, StyleSheet, Text, type TextStyle, type ViewStyle } from 'react-native';
+import { Alert, Dimensions, StyleSheet, Text, type TextStyle, type ViewStyle } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createNavigationContainerRef, NavigationContainer, type ParamListBase } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -80,6 +80,7 @@ jest.doMock('../CommunityNavigator', () => ({ __esModule: true, default: functio
 
 import { REFUSAL_COPY } from '../../components/workout/RefusedWorkoutCard';
 import { STATUS_BAR_BONE, StatusBarBand } from '../../components/StatusBarBand';
+import { onPhone, type Part } from '../../testSupport/phoneScreen';
 import { layout, lightTokens as sc, typography } from '../../theme/tokens';
 
 const ClientNavigator = require('../ClientNavigator').default;
@@ -134,7 +135,7 @@ async function logger(phone = PHONES[0]) {
 }
 /** The bar of a page of this file that draws its own: the green begins at the very top edge, under a light clock. */
 function greenBar({ view, clock }: Awaited<ReturnType<typeof app>>, insets: { top: number }, back: string) {
-  expect(clock()).toEqual([GREEN, true]);
+  if (insets.top) expect(clock()).toEqual([GREEN, true]); // under the band for no connection that band stands there
   const bar = view.getByTestId('workout-bar');
   expect([flat(bar).backgroundColor, flat(bar).marginTop]).toEqual([GREEN, -layout.statusBarGap]);
   expect(flat((bar as unknown as { parent: { props: object } }).parent).paddingTop).toBe(insets.top + layout.statusBarGap);
@@ -153,7 +154,9 @@ beforeEach(async () => {
 });
 afterEach(async () => { await cleanup(); qc.clear(); jest.restoreAllMocks(); });
 
-describe.each(PHONES)('the live workout on $phone', (phone) => {
+/** Where that band ends, 110 under the top of the screen, the page's own area begins (ScreenArea). */
+const NO_SIGNAL = { phone: 'an iPhone under the band for no connection', frame: { x: 0, y: 110, width: 390, height: 734 }, insets: { top: 0, bottom: 34, left: 0, right: 0 } };
+describe.each([...PHONES, NO_SIGNAL])('the live workout on $phone', (phone) => {
   it('its bar is the green of Train from the top edge: Leave workout, the clock in light figures, nothing else', async () => {
     const here = await logger(phone);
     const { view } = here;
@@ -167,7 +170,8 @@ describe.each(PHONES)('the live workout on $phone', (phone) => {
     const scroll = view.getByTestId('active-workout-scroll');
     expect(within(scroll).getByTestId('live-block-line')).toBeTruthy();
     expect(within(scroll).getByTestId('live-set-count')).toBeTruthy();
-    expect(StyleSheet.flatten(scroll.props.contentContainerStyle)).toMatchObject({ backgroundColor: sc.bgPrimary, paddingHorizontal: 0 });
+    // No green lies behind the page, where a rest's foot on a small phone would let it out.
+    expect(view.queryByTestId('workout-pull', { includeHiddenElements: true })).toBeNull();
   });
 });
 
@@ -181,6 +185,21 @@ it('Leave workout asks the same question, and the clock of the phone is dark aga
   expect([page(), clock()]).toEqual(['WorkoutMain', [STATUS_BAR_BONE, false]]);
 });
 
+it('a rest goes on while another tab is open, and that tab has its own top', async () => {
+  const here = await logger();
+  const { ref, view, clock, page } = here;
+  await act(async () => { fireEvent.press(view.getByTestId('set-done-0-0')); });
+  expect(within(view.getByTestId('rest-timer')).getByText('1:30')).toBeTruthy();
+  await act(async () => ref.navigate('MoreTab'));
+  expect(clock()).toEqual([STATUS_BAR_BONE, false]);
+  const later = Date.now() + 40_000;
+  jest.spyOn(Date, 'now').mockImplementation(() => later);
+  await act(async () => ref.navigate('WorkoutTab'));
+  expect(page()).toBe('ActiveWorkout');
+  greenBar(here, PHONES[0].insets, 'Leave workout');
+  await waitFor(() => expect(within(view.getByTestId('rest-timer')).getByText('0:50')).toBeTruthy(), { timeout: 3000 });
+});
+
 describe('the page of one exercise', () => {
   const GREEN_BAR = { backgroundColor: GREEN, color: INK, titleColor: INK, hideShadow: true, hidden: false, title: '' };
 
@@ -188,6 +207,7 @@ describe('the page of one exercise', () => {
     const here = await logger();
     const { ref, view, clock, page, bar } = here;
     await act(async () => { fireEvent.changeText(view.getByTestId('set-weight-0-0'), '42.5'); });
+    await act(async () => { fireEvent.press(view.getByTestId('set-done-0-2')); });
     await press(view, 'How to do Bench Press');
     await waitFor(() => expect(view.getByTestId('exercise-detail-screen')).toBeTruthy());
     expect(page()).toBe('ExerciseDetail');
@@ -199,6 +219,7 @@ describe('the page of one exercise', () => {
     expect(page()).toBe('ActiveWorkout');
     greenBar(here, PHONES[0].insets, 'Leave workout');
     expect(view.getByTestId('set-weight-0-0').props.value).toBe('42.5');
+    expect(view.getByTestId('rest-timer')).toBeTruthy(); // its rest ran on
   });
 
   it.each<[string, () => Promise<unknown>, string]>([
@@ -236,6 +257,21 @@ describe('Edit workout', () => {
     expect(flat(view.getByLabelText('Cancel workout editing')).backgroundColor).toBeUndefined();
     // The page under it stays: its own ground, not the green.
     expect(flat((top as unknown as { parent: { props: object } }).parent).backgroundColor).toBe(sc.bgPrimary);
+  });
+
+  it.each([[390, 1], [360, 1], [320, 1], [390, 1.3], [320, 1.3], [375, 2]])('at %s wide with text of %s no word of its bar is cut or lies on another', async (width, fontScale) => {
+    const size = { width, height: 667, scale: 3, fontScale };
+    const before = Dimensions.get('window');
+    Dimensions.set({ window: size, screen: size });
+    const { view } = await edit();
+    const find = (n: Part): Part | undefined => (n.props.testID === 'workout-history-edit-top' ? n : n.children?.flatMap((c) => (typeof c === 'string' ? [] : find(c) ?? []))[0]);
+    const words = onPhone([find(view.toJSON() as unknown as Part)!], size).filter(({ part }) => part.type === 'Text');
+    await act(async () => Dimensions.set({ window: before, screen: before }));
+    expect(words.map((w) => w.part.children?.join('')).sort()).toEqual(['Cancel', 'Edit workout', 'Save changes']);
+    for (const w of words) {
+      expect([w.x >= 24, w.x + w.width <= width - 24, w.height < 16 * fontScale * 1.6]).toEqual([true, true, true]); // on one line each
+      for (const o of words) if (o !== w) expect(o.x >= w.x + w.width || w.x >= o.x + o.width || o.y >= w.y + w.height || w.y >= o.y + o.height).toBe(true);
+    }
   });
 
   const TODAY = ['Workout changes not saved', 'The entries stay on this screen. Check the connection, then tap Save changes again.'];

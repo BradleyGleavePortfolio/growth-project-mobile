@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Alert, ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useNavigation, useRoute, type NavigationProp, type RouteProp } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import type { WorkoutStackParamList } from '../../navigation/ClientNavigator';
@@ -28,6 +28,9 @@ export default function WorkoutHistoryEditScreen() {
   // The top bar starts under the real status bar (Android edge-to-edge and the
   // iPhone notch alike), not at a fixed 56 (REDO-INSETS-133).
   const insetTop = useScreenInsets().top;
+  // Cancel, the title and Save changes stand on one line while their words fit; else the title goes under the two.
+  const { width, fontScale } = useWindowDimensions();
+  const under = width < 104 + 240 * fontScale;
   const styles = useMemo(() => {
     const base = makeActiveStyles(colors);
     return StyleSheet.create({
@@ -63,6 +66,8 @@ export default function WorkoutHistoryEditScreen() {
   // "Bench press" (rows 509-556), and the workout notes field on the page.
   const own = useMemo(() => StyleSheet.create({
     cancel: { color: mast.ink },
+    twoLines: { flexWrap: 'wrap' },
+    titleUnder: { flexBasis: '100%', paddingTop: 8 },
     cardTitle: { ...typography.h2, color: sc.textPrimary },
     notesBlock: { marginHorizontal: layout.gutter },
   }), [sc]);
@@ -116,16 +121,18 @@ export default function WorkoutHistoryEditScreen() {
     }
   };
 
+  const title = <View style={[styles.topCenter, under && own.titleUnder]}><Text style={styles.topTitle}>Edit workout</Text></View>;
   return <KeyboardAvoidingView keyboardVerticalOffset={keyboardOffset} style={styles.container}>
     <MastheadBand color={mast.ground} />
-    <View style={styles.topBar} testID="workout-history-edit-top">
+    <View style={[styles.topBar, under && own.twoLines]} testID="workout-history-edit-top">
       <HapticPressable intent="light" style={styles.toolButton} onPress={close} disabled={saving} accessibilityLabel="Cancel workout editing">
         <Text style={[styles.addSetText, own.cancel]}>Cancel</Text>
       </HapticPressable>
-      <View style={styles.topCenter}><Text style={styles.topTitle}>Edit workout</Text></View>
+      {under ? null : title}
       <HapticPressable intent="success" style={styles.finishBtn} onPress={() => { void save(); }} disabled={saving} accessibilityLabel="Save workout changes" accessibilityState={{ disabled: saving, busy: saving }}>
         {saving ? <ActivityIndicator color={mast.ground} /> : <Text style={styles.finishBtnText}>Save changes</Text>}
       </HapticPressable>
+      {under ? title : null}
     </View>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
       <Text style={[typography.h2, { color: sc.textPrimary, marginHorizontal: spacing.xl, marginBottom: spacing.sm }]}>{workout.workout_name || 'Saved workout'}</Text>

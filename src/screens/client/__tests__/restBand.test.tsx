@@ -43,7 +43,7 @@ jest.mock('expo-notifications', () => ({
 }));
 
 import { onPhone, type Part } from '../../../testSupport/phoneScreen';
-import { lightTokens as sc, radius } from '../../../theme/tokens';
+import { layout, lightTokens as sc, radius } from '../../../theme/tokens';
 import { buildActiveWorkoutExercises } from '../../../utils/workout/buildActiveWorkout';
 import ActiveWorkoutScreen from '../ActiveWorkoutScreen';
 
@@ -139,6 +139,38 @@ it('the ring is whole at the start, empties with the second, takes 30 more with 
   expect([band(view)[0], ring(view)]).toEqual(['1:30', 1]);
 });
 
+it('a rest of 5 seconds, and one of 10 minutes with +30s ten times', async () => {
+  const short = await open(5);
+  await tick(short);
+  expect([band(short)[0], ring(short)]).toEqual(['0:05', 1]);
+  await wait(4);
+  expect([band(short)[0], ring(short)]).toEqual(['0:01', 0.2]);
+  await wait(1);
+  expect(short.queryByTestId('rest-timer')).toBeNull();
+  await short.unmount();
+  const view = await open(600);
+  await tick(view);
+  expect(band(view)[0]).toBe('10:00');
+  for (let i = 0; i < 10; i += 1) await press(view, ADD);
+  expect([band(view)[0], ring(view)]).toEqual(['15:00', 1]);
+  await wait(450);
+  expect([band(view)[0], ring(view)]).toEqual(['7:30', 0.5]);
+});
+
+it('a rest goes on under the sheet of Add exercise, and ends there with its one strong tick', async () => {
+  const view = await open();
+  await tick(view);
+  await press(view, 'Add exercise');
+  await wait(10);
+  await press(view, 'Close');
+  expect([band(view)[0], ring(view)]).toEqual(['1:20', 0.889]);
+  await press(view, 'Add exercise');
+  await wait(100);
+  expect(mockHaptic.mock.calls.filter(([kind]) => kind === 'heavyImpact')).toHaveLength(1);
+  await press(view, 'Close');
+  expect(view.queryByTestId('rest-timer')).toBeNull();
+});
+
 it('the ring: 40 across, a stroke of 4, leaf over the frame line; a screen reader passes it and is not told each second', async () => {
   const view = await open();
   await tick(view);
@@ -175,6 +207,7 @@ it('on the phone: 12 over Finish, all of it in the band; the pills go under the 
   for (const [width, height, text] of [[390, 844, 1], [360, 800, 1], [320, 568, 1], [390, 844, 1.3], [360, 800, 1.3], [320, 568, 1.3], [375, 667, 2]]) {
     const phone = hold(width, height, text);
     const view = await open();
+    await locked(3700); // the workout is past its first hour
     await tick(view);
     const all = onPhone([view.toJSON() as unknown as Part], phone);
     const box = all.find(({ part }) => part.props.testID === 'rest-timer')!;
@@ -188,6 +221,14 @@ it('on the phone: 12 over Finish, all of it in the band; the pills go under the 
     expect(parts.every((p) => p.x >= box.x + 8 && p.x + p.width <= box.x + box.width - 8 && p.y >= box.y + 7 && p.y + p.height <= box.y + box.height - 7)).toBe(true);
     expect(pills.every((p) => p.height >= 44)).toBe(true);
     expect(finish.y + finish.height).toBeLessThanOrEqual(height);
+    // The workout's clock is whole in the bar: beside Back, on one line, to the page's gutter.
+    const [back, clock] = [(p: Part) => p.props.accessibilityLabel === 'Leave workout', (p: Part) => /^Workout time 1:01:4\d$/.test(String(p.props.accessibilityLabel))]
+      .map((match) => all.find(({ part }) => match(part))!);
+    expect([clock.x >= back.x + back.width, Math.round(clock.x + clock.width), clock.height]).toEqual([true, width - layout.gutter, 22 * text]);
+    // With the keyboard up (260) or without, tab bar and all, two boxes of "Exercise notes" have room over the band.
+    const notes = all.find(({ part }) => part.props.placeholder === 'Exercise notes')!;
+    const bar = all.find(({ part }) => part.props.testID === 'workout-bar')!;
+    expect(Math.min(box.y - 49, height - 260) - bar.y - bar.height).toBeGreaterThan(2 * notes.height);
     const under = pills[0].y >= time.y + time.height;
     expect(pills[1].x).toBeGreaterThanOrEqual(pills[0].x + pills[0].width + 8); // beside each other, never as one
     seen.push(`${width} at ${text}: ${under ? 'under' : 'beside'}`);

@@ -98,7 +98,7 @@ import { closesRound, nextSet, roundOf, sessionBlocks, withoutLone } from './act
 import { blockLetter } from './active-workout/blockLetter';
 import WorkoutFinishSummary from './active-workout/WorkoutFinishSummary';
 import { workoutApi } from '../../services/api';
-import { WorkoutBar, workoutContent } from './workouts/workoutStyleC';
+import { WorkoutBar } from './workouts/workoutStyleC';
 import { completedExercisePayload, moveExercise, newSessionExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
 import { carryWeight, enterWeight, lastTimeFirst, ownWeight, withoutSet } from './active-workout/carriedWeight';
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
@@ -155,7 +155,7 @@ function dropRestAlert(id: string): void {
 }
 
 export default function ActiveWorkoutScreen() {
-  const { colors, semanticColors: sc } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const route = useRoute<RouteProp<RouteParams, 'ActiveWorkout'>>();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -1585,7 +1585,7 @@ export default function ActiveWorkoutScreen() {
       edges={['top']}
       keyboardAware={false}
       scrollClearsKeyboard
-      contentStyle={[workoutContent(sc), styles.screenContent]}
+      contentStyle={styles.screenContent}
       testID="active-workout"
       header={
         <WorkoutBar
