@@ -1,13 +1,11 @@
 /**
  * TIME-PICKERS-M: the one part with which a day or an hour is picked by tapping, with the phone's own calendar and wheels.
  *
- * It opens in the page, right under what was tapped, and the page holds it: one is open at a time, a tap on the same button
- * closes it. Every turn is picked at once; only Done, or the page, closes it. An iPhone sends a dismiss as each turn ends,
- * so that changes nothing here. A day and an hour are those of the phone's own clock: no zone is ever handed over.
- *
- * As it opens it gives one light tick (the button that opens it gives none of its own), sends the keyboard away and moves
- * the page as far as it must, so that the tapped button and Done are both in sight. It finds the scroll view it lies in by
- * itself. Android shows its own window, which closes with any answer.
+ * It opens in the page, right under what was tapped. The page holds it: one is open at a time, a tap on the same button closes
+ * it. Every turn is picked at once; only Done, or the page, closes it. An iPhone sends a dismiss as each turn ends: that
+ * changes nothing. A day and an hour are those of the phone's own clock: no zone is ever handed over. As it opens it gives one
+ * light tick (its button gives none), sends the keyboard away and moves the page, whose scroll view it finds by itself, as far
+ * as it must for the tapped button and Done to be both in sight. Android shows its own window, which closes with any answer.
  */
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Keyboard, Platform, useWindowDimensions, View, type HostInstance, type LayoutChangeEvent, type ScrollView } from 'react-native';
@@ -21,13 +19,11 @@ import { placeOnPage } from '../layout/keepInView';
 export interface PhonePickerProps {
   mode: 'day' | 'time';
   value: Date;
-  /** The first and the last day of the calendar; an hour has neither. */
-  minDay?: Date;
+  minDay?: Date; // the first and the last day of the calendar; an hour has neither
   maxDay?: Date;
   onPicked: (date: Date) => void;
   onClose: () => void;
-  /** Goes on the phone's own part; Done is `${testID}-done`. */
-  testID?: string;
+  testID?: string; // of the phone's own part; Done is `${testID}-done`
 }
 
 const CALENDAR_FROM = 360; // a narrower window has no room for the phone's calendar
@@ -39,7 +35,7 @@ const TAPPED = 2 * layout.touchMin + spacing.sm; // a tapped row is not higher; 
 type Page = ScrollView & HostInstance & { getInnerViewRef: () => HostInstance };
 
 /** The page moves no further than it must for both to be in sight; if they have no room together, the button stays. */
-function bringInSight(box: HostInstance | null) {
+export function bringInSight(box: HostInstance | null) {
   let page = box?.parentElement as HostInstance | null | undefined;
   while (page && !('getInnerViewRef' in page)) page = page.parentElement as HostInstance | null;
   const area = page as unknown as Page | null;

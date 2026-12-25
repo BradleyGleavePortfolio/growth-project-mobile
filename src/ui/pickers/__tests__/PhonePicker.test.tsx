@@ -18,8 +18,7 @@ import { onPhone, type Part } from '../../../testSupport/phoneScreen';
 import { PhonePicker, type PhonePickerProps } from '../PhonePicker';
 
 jest.setTimeout(300_000);
-const NINE = new Date(2027, 0, 19, 9, 0);
-const TEN = new Date(2027, 0, 19, 10, 5);
+const [NINE, TEN] = [new Date(2027, 0, 19, 9, 0), new Date(2027, 0, 19, 10, 5)];
 const [onPicked, onClose] = [jest.fn(), jest.fn()];
 const os = Platform.OS;
 const phone = (width: number, height = 844, fontScale = 1) => { const size = { width, height, scale: 3, fontScale }; Dimensions.set({ window: size, screen: size }); return size; };
@@ -40,13 +39,8 @@ afterEach(async () => { await cleanup(); Platform.OS = os; jest.restoreAllMocks(
 describe('1: what it says back', () => {
   it('1: every turn is picked at once and closes nothing; a dismiss between two turns changes nothing; Done closes', async () => {
     const r = await draw();
-    await dismiss(r);
-    await turn(r, NINE);
-    await dismiss(r);
-    await turn(r, TEN);
-    await dismiss(r);
-    expect(onPicked.mock.calls).toEqual([[NINE], [TEN]]);
-    expect(onClose).not.toHaveBeenCalled();
+    for (const to of [NINE, TEN]) { await dismiss(r); await turn(r, to); await dismiss(r); }
+    expect([onPicked.mock.calls, onClose.mock.calls]).toEqual([[[NINE], [TEN]], []]);
     await fireEvent.press(r.getByRole('button', { name: 'Done' }));
     expect([onPicked.mock.calls.length, onClose.mock.calls]).toEqual([2, [[]]]);
   });
@@ -74,9 +68,8 @@ describe('1: what it says back', () => {
         </React.Fragment>))}</>;
     };
     const r = await render(<Page />);
-    const open = () => ['From', 'To'].filter((id) => r.queryByTestId(id));
     const seen = [];
-    for (const word of ['From', 'To', 'To', 'From', 'Done']) { await fireEvent.press(r.getByText(word)); seen.push(open().join()); }
+    for (const word of ['From', 'To', 'To', 'From', 'Done']) { await fireEvent.press(r.getByText(word)); seen.push(['From', 'To'].filter((id) => r.queryByTestId(id)).join()); }
     expect(seen).toEqual(['From', 'To', '', 'From', '']);
     expect(pick).toHaveBeenCalledTimes(3);
   });
@@ -100,16 +93,14 @@ describe('1: what the phone is asked for', () => {
 
   it('1: Done stands at the right, in the app\u2019s forest, at least 44 high', async () => {
     const r = await draw();
-    expect(StyleSheet.flatten(r.getByRole('button', { name: 'Done' }).props.style)).toMatchObject({ alignSelf: 'flex-end', minHeight: 44 });
-    expect(StyleSheet.flatten(r.getByText('Done').props.style)).toMatchObject({ color: lightTokens.accentText });
-    expect(StyleSheet.flatten(r.getByText('Done').props.style).textDecorationLine).toBeUndefined();
+    const [button, word] = [r.getByRole('button', { name: 'Done' }), r.getByText('Done')].map((n) => StyleSheet.flatten(n.props.style));
+    expect([button.alignSelf, button.minHeight, word.color, word.textDecorationLine]).toEqual(['flex-end', 44, lightTokens.accentText, undefined]);
   });
 
   it('1: Android shows the phone\u2019s own window, which closes with any answer', async () => {
     Platform.OS = 'android';
     const r = await draw({ mode: 'day' });
-    expect(r.getByTestId('p').props).toMatchObject({ mode: 'date', display: 'default' });
-    expect(r.queryByText('Done')).toBeNull();
+    expect([r.getByTestId('p').props.mode, r.getByTestId('p').props.display, r.queryByText('Done')]).toEqual(['date', 'default', null]);
     await dismiss(r);
     expect([onPicked.mock.calls.length, onClose.mock.calls.length]).toEqual([0, 1]);
     await turn(r, TEN);
@@ -147,25 +138,22 @@ describe('1: how it opens', () => {
     const of = (id: string) => all.find(({ part }) => part.props.testID === id)!;
     const [page, button, wheels, done] = ['page', 'button', 'p', 'p-done'].map(of);
     const place = (y: number, h: number) => ({ measureLayout: (_to: unknown, say: (...n: number[]) => void) => say(0, y - page.y, 300, h) });
-    const own = place(wheels.y, done.y + done.height - wheels.y);
     const to: { y: number; animated: boolean }[] = [];
     const around = { getInnerViewRef: () => 'inner', scrollTop: at, clientHeight: page.height, scrollTo: (go: { y: number; animated: boolean }) => { to.push(go); } };
-    const answers = { parentElement: around, previousElementSibling: place(button.y, button.height), measureLayout: own.measureLayout };
+    const answers = { parentElement: around, previousElementSibling: place(button.y, button.height), ...place(wheels.y, done.y + done.height - wheels.y) };
     const proto = View.prototype as unknown as Record<string, unknown>;
     const before = Object.fromEntries(Object.keys(answers).map((name) => [name, proto[name]]));
     Object.assign(proto, answers);
     try {
-      const box = r.getByTestId('p-box');
-      const layout = (h: number) => fireEvent(box, 'layout', { nativeEvent: { layout: { x: 0, y: 44, width: 300, height: h } } });
-      await layout(44); // the phone tells the size of its own part a moment later
-      await layout(done.y + done.height - wheels.y);
+      // The phone tells the size of its own part a moment later than the page's.
+      for (const h of [44, done.y + done.height - wheels.y]) await fireEvent(r.getByTestId('p-box'), 'layout', { nativeEvent: { layout: { x: 0, y: 44, width: 300, height: h } } });
       if (up) {
         expect(to).toEqual([]);
         visible.mockReturnValue(false);
         await act(async () => { DeviceEventEmitter.emit('keyboardDidHide', {}); });
       }
       const y = to.length ? to[to.length - 1].y : at;
-      return { y, moved: to, shows: [button.y - page.y - y >= 0, done.y + done.height - page.y - y <= page.height] };
+      return { moved: to, shows: [button.y - page.y - y >= 0, done.y + done.height - page.y - y <= page.height] };
     } finally { Object.assign(proto, before); }
   }
   const SE = [375, 667, 1], SMALL = [320, 568, 1];
@@ -174,20 +162,15 @@ describe('1: how it opens', () => {
     ['wheels low on a small phone', 'time', SMALL, 700, 400], ['a day on a small phone', 'day', SMALL, 700, 400], ['a button that has slid off the top', 'time', SE, 300, 420],
   ] as const)('1: %s: the tapped button and Done both stand between the bar and the tab bar', async (_name, mode, size, above, at) => {
     const { shows, moved } = await opens(mode, size, above, at);
-    expect(shows).toEqual([true, true]);
-    expect(moved.length).toBeGreaterThan(0);
-    expect(moved.every((go) => go.animated)).toBe(true);
+    expect([shows, [...new Set(moved.map((go) => go.animated))]]).toEqual([[true, true], [true]]);
   });
 
-  it('1: the page stays where both are in sight already, and moves without a slide with Reduce Motion', async () => {
+  it('1: the page stays where both are in sight; with the keyboard up it is looked at once that has gone; Reduce Motion takes the slide away', async () => {
     expect((await opens('time', SE, 100, 0)).moved).toEqual([]);
+    await cleanup();
+    expect(await opens('time', SE, 500, 0, true)).toMatchObject({ shows: [true, true], moved: { length: 1 } });
     await cleanup();
     reduce.mockResolvedValue(true);
     expect((await opens('day', SE, 400, 0)).moved.map((go) => go.animated)).toContain(false);
-  });
-
-  it('1: with the keyboard up the page is looked at once it has gone', async () => {
-    const { shows, moved } = await opens('time', SE, 500, 0, true);
-    expect([shows, moved.length]).toEqual([[true, true], 1]);
   });
 });

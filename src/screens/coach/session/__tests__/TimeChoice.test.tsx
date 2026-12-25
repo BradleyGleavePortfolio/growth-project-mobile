@@ -35,10 +35,11 @@ const offline = Object.assign(new Error('Network Error'), { isAxiosError: true, 
 let open: () => string[] | Promise<string[]>;
 let clients: QueryClient[] = [];
 const onChange = jest.fn();
+const phone = (width: number, fontScale: number) => { const size = { width, height: 667, scale: 2, fontScale }; Dimensions.set({ window: size, screen: size }); return size; };
 
 beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
-  Dimensions.set({ window: { width: 390, height: 844, scale: 3, fontScale: 1 }, screen: { width: 390, height: 844, scale: 3, fontScale: 1 } });
+  phone(390, 1);
   jest.spyOn(HapticService, 'selection').mockResolvedValue();
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
   open = () => OPEN;
@@ -108,9 +109,13 @@ describe('2: the days and the times', () => {
     expect(read.mock.calls[1][1].from).toBe(NOW.toISOString());
   });
 
-  it('2: a start left out is never offered, nor one that is too near', async () => {
+  it('2, 5: a start left out is never offered, nor one that is too near; the hour that comes twice is told apart', async () => {
     open = () => [jan(13, 9, 45), jan(13, 10), jan(13, 11), jan(13, 12)];
     expect((await mount({ leaveOut: '2027-01-13T10:00:00-05:00' })).times()).toEqual(['11:00 AM', '12:00 PM']);
+    await cleanup();
+    jest.setSystemTime(new Date(2027, 10, 6, 12));
+    open = () => ['2027-11-07T05:30:00Z', '2027-11-07T06:30:00Z', '2027-11-07T07:30:00Z'];
+    expect((await mount()).times()).toEqual(['1:30 AM EDT', '1:30 AM EST', '2:30 AM']);
   });
 
   it('2: a refused start stays in its place, struck through and closed to a tap, also when the next read has it no more', async () => {
@@ -144,7 +149,7 @@ describe('2: the days and the times', () => {
   });
 });
 
-describe('4, 5: what a later read may do', () => {
+describe('4: what a later read may do', () => {
   it('4: the open day and the chosen time stay when they are listed no more; a day that has nothing left says so', async () => {
     const r = await mount();
     await r.tap('Fri 15');
@@ -172,12 +177,6 @@ describe('4, 5: what a later read may do', () => {
     await act(async () => late(OPEN));
     await wait();
     expect([r.days(), r.times()]).toEqual([['[Mon 18]'], ['9:00 AM']]);
-  });
-
-  it('5: the hour that comes twice is told apart', async () => {
-    jest.setSystemTime(new Date(2027, 10, 6, 12));
-    open = () => ['2027-11-07T05:30:00Z', '2027-11-07T06:30:00Z', '2027-11-07T07:30:00Z'];
-    expect((await mount()).times()).toEqual(['1:30 AM EDT', '1:30 AM EST', '2:30 AM']);
   });
 });
 
@@ -249,8 +248,7 @@ describe('2: any other time', () => {
 
 describe('2: on the phone', () => {
   it.each([320, 375, 390].flatMap((width) => [1, 1.3, 2].map((text) => [width, text] as const)))('2: %i wide, text at %d: no word is cut or broken, every button is 44 or more', async (width, fontScale) => {
-    const size = { width, height: 667, scale: 2, fontScale };
-    Dimensions.set({ window: size, screen: size });
+    const size = phone(width, fontScale);
     const r = await mount({ value: jan(26, 7), taken: FRI[4], clientZone: 'Asia/Tokyo', clientName: 'Maximiliana' });
     await r.tap('Fri 15');
     await r.tap('Pick any other time');

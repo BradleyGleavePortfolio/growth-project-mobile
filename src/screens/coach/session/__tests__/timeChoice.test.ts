@@ -32,13 +32,9 @@ it.each([
   expect(keys.map((key) => dayWords(key, now))).toEqual(words);
 });
 
-it('2: a day is read out in full', () => {
+it('2: a day is read out in full; a moment has the weekday within six days and the date beyond', () => {
   expect(['2027-01-13', '2027-01-14', '2027-01-15'].map((key) => dayAloud(key, day(1, 13)))).toEqual(['Today, Wednesday, January 13', 'Tomorrow, Thursday, January 14', 'Friday, January 15']);
-});
-
-it('2: the words of one moment: the weekday within six days, the date beyond', () => {
-  const words = (d: Date) => momentWords(d.toISOString(), day(1, 13, 9, 41));
-  expect([day(1, 13, 16), day(1, 19, 10), day(1, 19, 23, 55), day(1, 20, 0), day(1, 12, 10), day(3, 1, 12)].map(words)).toEqual([
+  expect([day(1, 13, 16), day(1, 19, 10), day(1, 19, 23, 55), day(1, 20, 0), day(1, 12, 10), day(3, 1, 12)].map((d) => momentWords(d.toISOString(), day(1, 13, 9, 41)))).toEqual([
     'Wed 4:00 PM', 'Tue 10:00 AM', 'Tue 11:55 PM', 'Wed, Jan 20, 12:00 AM', 'Tue, Jan 12, 10:00 AM', 'Mon, Mar 1, 12:00 PM',
   ]);
 });
@@ -46,13 +42,9 @@ it('2: the words of one moment: the weekday within six days, the date beyond', (
 it.each([
   ['the same clock', 'America/Toronto', 'Jordan', null], ['no zone', null, 'Jordan', null], ['a zone the phone does not know', 'Mars/Base', 'Jordan', null],
   ['another clock', 'America/Los_Angeles', 'Jordan', '7:00 AM for Jordan'], ['another day', 'Asia/Tokyo', 'Jordan', 'Sat 12:00 AM for Jordan'],
-  ['no name', 'Europe/London', ' ', '3:00 PM for your client'],
-])('2: the client\u2019s clock: %s', (_name, zone, name, words) => {
-  expect(clientWords(day(1, 15, 10).toISOString(), zone, name)).toBe(words);
-});
-
-it('5: the hour that comes twice on the client\u2019s clock is told apart too', () => {
-  expect(clientWords('2027-11-07T09:30:00Z', 'America/Los_Angeles', 'Jordan')).toBe('1:30 AM PST for Jordan');
+  ['no name', 'Europe/London', ' ', '3:00 PM for your client'], ['5: an hour that comes twice there', 'America/Los_Angeles', 'Jordan', '1:30 AM PST for Jordan', '2027-11-07T09:30:00Z'],
+])('2: the client\u2019s clock: %s', (_name, zone, name, words, start = day(1, 15, 10).toISOString()) => {
+  expect(clientWords(start, zone, name)).toBe(words);
 });
 
 it('2: the wheels stand at a moment that can be picked, in steps of five minutes; nearer than five minutes is too near', () => {
