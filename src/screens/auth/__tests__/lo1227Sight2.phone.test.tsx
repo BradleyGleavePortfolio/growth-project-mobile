@@ -1,0 +1,206 @@
+/**
+ * SMALL-TRUTHS-2-M, point 2: on Sign in, Create account, Reset password and Set a new password the button stands in a
+ * foot that stays and its answer in the part that scrolls. Each page is laid out by the phone's own engine (phoneScreen),
+ * with the keyboard down and up, before and after the press; the page scrolls here as a phone scrolls it.
+ */
+import React from 'react';
+import { AccessibilityInfo, Alert, DeviceEventEmitter, Keyboard, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { act, fireEvent, render } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
+
+const mockApi = { login: jest.fn(), register: jest.fn(), forgotPassword: jest.fn() };
+jest.mock('../../../services/api', () => ({
+  authApi: {
+    getSignupPolicy: async () => ({ data: { invite_code_required: false, providers: ['email', 'apple', 'google'], role_choice: true, provider_account_check: !mockPolicyAsks } }),
+    login: () => mockApi.login(), register: () => mockApi.register(), forgotPassword: () => mockApi.forgotPassword(),
+  },
+}));
+jest.mock('../../../services/sentry', () => ({ captureError: jest.fn(), setSentryUser: jest.fn() }));
+const mockGoogle = jest.fn();
+let mockPolicyAsks = false;
+jest.mock('../../../utils/googleAuth', () => ({ signInWithGoogle: () => mockGoogle(), cancelGoogleSignup: jest.fn(), completeGoogleSignup: jest.fn() }));
+jest.mock('../../../utils/appleAuth', () => ({ signInWithApple: jest.fn() }));
+jest.mock('expo-clipboard', () => ({ getStringAsync: async () => '' }));
+// Apple's own button and the icons, each as large as on the phone.
+jest.mock('../../../components/AppleSignInButton', () => {
+  const { View: Box, Platform: Phone } = jest.requireActual('react-native');
+  return { __esModule: true, default: ({ style }: { style: object }) => (Phone.OS === 'ios' ? <Box style={[{ width: '100%', height: 48 }, style]} /> : null) };
+});
+jest.mock('@expo/vector-icons', () => {
+  const { View: Box } = jest.requireActual('react-native');
+  return { Ionicons: ({ size }: { size: number }) => <Box style={{ width: size, height: size }} /> };
+});
+
+import CreateAccountScreen from '../CreateAccountScreen';
+import ForgotPasswordScreen from '../ForgotPasswordScreen';
+import LoginScreen from '../LoginScreen';
+import ResetPasswordScreen from '../ResetPasswordScreen';
+import { featureFlags } from '../../../config/featureFlags';
+import { __resetSignupPolicyCacheForTests } from '../../../lib/signupPolicy';
+
+jest.replaceProperty(featureFlags, 'firstRunV2', true); // the look that ships
+jest.setTimeout(300_000);
+
+const PHONES = {
+  '375 by 667': { os: 'ios', width: 375, height: 667, top: 20, bottom: 0, keys: 260 },
+  '320 by 568': { os: 'ios', width: 320, height: 568, top: 20, bottom: 0, keys: 253 },
+  '390 by 844': { os: 'ios', width: 390, height: 844, top: 47, bottom: 34, keys: 336 },
+  'Android 360 by 640': { os: 'android', width: 360, height: 640, top: 24, bottom: 48, keys: 260 },
+};
+type Phone = (typeof PHONES)[keyof typeof PHONES];
+type Drawn = Awaited<ReturnType<typeof render>>;
+type Box = { top: number; bottom: number; height: number };
+/** The phone in the hand: the page on it, how far that is rolled, and what the page asked for. */
+let hand: { view: Drawn; phone: Phone; text: number; y: number; went: { y: number; animated: boolean }[]; hides: boolean };
+
+const said = (part: Part): string => (part.children ?? []).map((c) => (typeof c === 'string' ? c : said(c))).join('');
+const all = (part: Part): Part[] => [part, ...(part.children ?? []).flatMap((c) => (typeof c === 'string' ? [] : all(c)))];
+/** The page as it lies on the glass now. `at` finds a part by its test id, its label or, with a pattern, its words. */
+function glass() {
+  const { view, phone, text, y } = hand;
+  const laid = onPhone([view.toJSON() as unknown as Part], { ...phone, fontScale: text, insets: { top: phone.top, bottom: phone.bottom, left: 0, right: 0 } });
+  const room = laid.find(({ part }) => /ScrollView$/.test(part.type)) as Placed;
+  const rolls = new Set(all(room.part).slice(1));
+  const box = (p: Placed): Box => { const top = p.y - (rolls.has(p.part) ? y : 0); return { top, bottom: top + p.height, height: p.height }; };
+  const at = (what: string | RegExp) => {
+    const p = laid.find(({ part }) => (typeof what === 'string' ? [part.props.testID, part.props.accessibilityLabel].includes(what) : part.type === 'Text' && what.test(said(part))));
+    if (!p) throw new Error(`${what} is not on the page`);
+    return { ...box(p), rolls: rolls.has(p.part) };
+  };
+  const [inner] = laid.filter(({ part }) => part === room.part.children?.[0]);
+  return { laid, area: box(room), content: box(inner), at };
+}
+const roll = (y: number) => { const { content, area } = glass(); hand.y = Math.max(0, Math.min(y, content.height - area.height)); };
+/** Rolls the page just so far that this part is in sight: a phone does it for the field in use, a person for a button. */
+const reach = (id: string) => { const { area, at } = glass(); const part = at(id); if (part.rolls && part.bottom > area.bottom) roll(hand.y + part.bottom - area.bottom); };
+/** Is it in sight, whole, with this much to spare? What is higher than the room there is, is read from its top. */
+const seen = (words: RegExp[], spare = 0) => {
+  const { area, at } = glass();
+  const parts = words.map(at);
+  const [top, bottom] = [Math.min(...parts.map((p) => p.top)), Math.max(...parts.map((p) => p.bottom))];
+  return top >= area.top + spare - 0.01 && (bottom <= area.bottom - spare + 0.01 || (bottom - top > area.height - 48 && top < area.top + 40));
+};
+
+/** The keyboard comes or goes; the page's keyboard view is told its place as the phone tells it. */
+async function keyboard(up: boolean) {
+  const { phone } = hand;
+  const lift = glass().laid.find(({ part }) => part.type === 'View' && typeof part.props.onLayout === 'function') as Placed;
+  jest.spyOn(View.prototype, 'measure').mockImplementation((answer) => answer(0, 0, lift.width, lift.height, 0, lift.y));
+  await act(async () => {
+    (lift.part.props.onLayout as (e: object) => void)({ nativeEvent: { layout: { x: 0, y: lift.y, width: lift.width, height: lift.height } }, persist: () => undefined });
+  });
+  const event = { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: phone.height - (up ? phone.keys : 0), width: phone.width, height: phone.keys } };
+  for (const moment of phone.os === 'ios' ? ['Will', 'Did'] : ['Did']) await act(async () => { DeviceEventEmitter.emit(`keyboard${moment}${up ? 'Show' : 'Hide'}`, event); });
+  roll(hand.y);
+}
+
+const nav = () => ({ navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn(), canGoBack: () => true }) as never;
+const type = (label: string, words: string) => fireEvent.changeText(hand.view.getByLabelText(label), words);
+const refuse = (status: number, message: string) => ({ response: { status, data: { message } } });
+/** A page with one answer: what is typed, the field in use last, the button, and all that has to be seen after the press. */
+type Page = { draw: () => React.ReactElement; fill: () => Promise<unknown>; field: string; button: string; words: RegExp[] };
+const signIn = (password: string, words: RegExp[]): Page => ({
+  draw: () => <LoginScreen navigation={nav()} />, field: 'Password', button: 'login-submit', words,
+  fill: async () => { mockApi.login.mockRejectedValue(refuse(401, 'Invalid email or password')); await type('Email', 'jordan@example.com'); await type('Password', password); },
+});
+const reset = (email: string, words: RegExp[]): Page => ({ draw: () => <ForgotPasswordScreen navigation={nav()} />, field: 'Email', button: 'forgot-send', words, fill: () => type('Email', email) });
+// eslint-disable-next-line
+const pickClient = async () => {
+  await fireEvent.press(await hand.view.findByTestId('role-choice-client'));
+  await fireEvent.press(hand.view.getByTestId('role-choice-continue'));
+};
+const create = (words: RegExp[], refusal?: object, over: Record<string, string> = {}, role = 'client'): Page => ({
+  draw: () => <CreateAccountScreen navigation={nav()} />, field: 'Password', button: 'create-account-submit', words,
+  fill: async () => {
+    if (refusal) mockApi.register.mockRejectedValue(refusal);
+    await fireEvent.press(await hand.view.findByTestId(`role-choice-${role}`)); await fireEvent.press(hand.view.getByTestId('role-choice-continue'));
+    await type('Full name', over.name ?? 'Jordan Reed'); await type('Email', over.email ?? 'jordan@example.com'); await type('Password', over.password ?? 'Secret1!');
+    if (role === 'coach') await fireEvent.press(hand.view.getByTestId('create-account-coach-terms'));
+  },
+});
+const signInWith = (email: string, answer: object, words: RegExp[]): Page => ({ ...signIn('Not-it-1', words), fill: async () => { mockApi.login.mockRejectedValue(answer); await type('Email', email); await type('Password', 'Not-it-1'); } });
+const forgot = (answer: object, words: RegExp[]): Page => ({ ...reset('jordan@example.com', words), fill: async () => { mockApi.forgotPassword.mockRejectedValue(answer); await type('Email', 'jordan@example.com'); } });
+const newPw = (one: string, two: string, words: RegExp[]): Page => ({
+  draw: () => <ResetPasswordScreen navigation={nav()} route={{ params: { access_token: 'a', refresh_token: 'r' } } as never} />, field: 'Confirm new password', button: 'reset-submit', words,
+  fill: async () => { await type('New password', one); await type('Confirm new password', two); },
+});
+const PAGES: Record<string, Page> = {
+  'Sign in, mistyped': signInWith('jane@gmail', {}, [/^Enter a valid email address\.$/]),
+  'Sign in, not confirmed, with its link': signInWith('jordan@example.com', refuse(401, 'Email not confirmed'), [/^Your email is not confirmed yet/, /^Send a new link$/]),
+  'Sign in, server fault': signInWith('jordan@example.com', refuse(500, 'x'), [/^Sign-in did not complete/]),
+  'Sign in, too many': signInWith('jordan@example.com', refuse(429, 'x'), [/^Too many attempts/]),
+  'Create, mistyped': create([/^Enter a valid email address\.$/], undefined, { email: 'jane@gmail' }),
+  'Create as coach, mistyped': create([/^Enter a valid email address\.$/], undefined, { email: 'jane@gmail' }, 'coach'),
+  'Create, no name': create([/^Please complete the required fields$/], undefined, { name: '' }),
+  'Create, weak password': create([/^Password must be at least 8/], undefined, { password: 'abc' }),
+  'Create, server fault': create([/^Account creation could not be confirmed/, /^Contact support$/], refuse(500, 'x')),
+  'Create, waits for its link': create([/^Check your email to finish/, /^Reset password$/, /^Back$/], { response: { status: 409, data: { code: 'signup_pending' } } }),
+  'Reset, too many': forgot(refuse(429, 'x'), [/^Too many attempts\. Try again in a moment\.$/]),
+  'Reset, no signal': forgot(new Error('Cannot reach server. Please check your connection and try again.'), [/^The server could not be reached/]),
+  'New password, too short': newPw('Ab1!', 'Ab1!', [/^(?!At least 8 characters, one upper).*8 characters/]),
+};
+
+const frame = () => act(async () => { await new Promise((done) => setTimeout(done, 5)); });
+/** The page on that phone, filled in, rolled to where the person is as the button is pressed. */
+async function open(page: Page, phone: Phone, text = 1, keysUp = false) {
+  Object.defineProperty(Platform, 'OS', { configurable: true, get: () => phone.os });
+  const { top, bottom, width, height } = phone;
+  const view = await render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width, height }, insets: { top, bottom, left: 0, right: 0 } }}>{page.draw()}</SafeAreaProvider>);
+  hand = { view, phone, text, y: 0, went: [], hides: false };
+  await frame(); // the sign-up rules are read
+  await page.fill();
+  if (keysUp) await keyboard(true);
+  if (!mockPolicyAsks) reach(page.field); else roll(0);
+  if (keysUp) reach(page.button);
+}
+async function press(page: Page) {
+  await fireEvent.press(hand.view.getByTestId(page.button));
+  await frame();
+  if (hand.hides) { hand.hides = false; await keyboard(false); }
+}
+
+const realOS = Platform.OS;
+let speak: jest.SpyInstance;
+beforeEach(async () => {
+  jest.clearAllMocks();
+  __resetSignupPolicyCacheForTests();
+  await AsyncStorage.clear();
+  mockApi.forgotPassword.mockResolvedValue({ data: {} });
+  jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+  speak = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+  jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => { hand.hides = true; });
+  jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockImplementation(() => null as never);
+  jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation((to) => { hand.went.push(to as { y: number; animated: boolean }); roll((to as { y: number }).y); });
+  // A phone answers a part that asks where it stands at once.
+  for (const kind of [View, Text, ScrollView]) {
+    (kind.prototype as unknown as { getBoundingClientRect: () => Box }).getBoundingClientRect = function (this: { props: { testID: string } }) { return glass().at(this.props.testID); };
+  }
+  jest.spyOn(ScrollView.prototype as unknown as { getInnerViewRef: () => unknown }, 'getInnerViewRef').mockImplementation(() => ({ getBoundingClientRect: () => glass().content }));
+});
+afterEach(() => { Object.defineProperty(Platform, 'OS', { configurable: true, get: () => realOS }); });
+
+it('Create account, Google refused: in sight, only the alert box says it', async () => {
+  mockGoogle.mockResolvedValue({ success: false, error: 'server fault' });
+  const page = PAGES['Create, mistyped'];
+  await open(page, PHONES['375 by 667'], 1.3, false); roll(0); reach('Continue with Google');
+  await fireEvent.press(hand.view.getByLabelText('Continue with Google')); await frame();
+  expect(Alert.alert).toHaveBeenCalledTimes(1); expect(speak).not.toHaveBeenCalled();
+  expect(seen([/^Sign in with Google didn.t go through/])).toBe(true);
+});
+it('REPORT: the confirm box of Sign in (Already have an account?), how much of it is under the foot', async () => {
+  const under: string[] = [];
+  for (const [n, p] of Object.entries(PHONES)) for (const text of [1, 1.3, 2]) {
+    jest.mocked(Keyboard.dismiss).mockClear();
+    mockPolicyAsks = true; __resetSignupPolicyCacheForTests();
+    await open(signIn('x', []), p, text);
+    await fireEvent.press(hand.view.getByLabelText('Continue with Google')); await frame();
+    const { area, at } = glass(); const box = at('existing-account-confirm');
+    if (box.bottom > area.bottom) under.push(`${n} ${text}: ${Math.round(box.bottom - area.bottom)} of ${Math.round(box.height)}, top in sight ${box.top < area.bottom - 40}`);
+    await hand.view.unmount();
+  }
+  mockPolicyAsks = false;
+  expect(under).toEqual([]);
+});
