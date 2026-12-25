@@ -1,5 +1,6 @@
 /** AIB-FINISH-127 job 6: the builder on a client's copy. The copy reaches the client only when assigned here; the assignment freezes
- * the rows at that moment (backend writeAssignmentSnapshot), so it comes after Ask AI, and the last edit is saved first. */
+ * the rows at that moment (backend writeAssignmentSnapshot), so it comes after Ask AI, and the last edit is saved first.
+ * BUILDER-TOP-M: the note stands on the page itself, without a box round it and the button. */
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import HapticPressable from '../../HapticPressable';
@@ -43,8 +44,8 @@ export function ClientCopyBar({ planId, clientId, firstName, prepare }: {
     }
   };
   return (
-    <View testID="client-copy-bar" style={[styles.bar, { borderColor: sc.border }]}>
-      <Text style={[typography.caption, { color: sc.textMuted }]}>{copy.intro}</Text>
+    <View testID="client-copy-bar" style={styles.bar}>
+      <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{copy.intro}</Text>
       {/* REDO-COACH-133: an outlined forest action; the builder's Save is the
           screen's one filled button. The press haptic comes from HapticPressable. */}
       <HapticPressable intent="medium" testID="client-copy-assign" accessibilityRole="button" accessibilityLabel={copy.assign}
@@ -60,6 +61,6 @@ export function ClientCopyBar({ planId, clientId, firstName, prepare }: {
 }
 
 const styles = StyleSheet.create({
-  bar: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm, marginBottom: spacing.sm },
+  bar: { gap: spacing.md, marginBottom: spacing.md },
   button: { alignItems: 'center', borderWidth: 1, borderRadius: radius.button, paddingVertical: spacing.sm, minHeight: 44, justifyContent: 'center' },
 });
