@@ -95,3 +95,15 @@ it.each([320, 360, 375, 390].flatMap((width) => [1, 1.3, 1.4, 2].map((scale) => 
     expect([width, scale, !!within(word).queryByText(back)]).toEqual([width, scale, width >= 360 && scale <= 1.3]);
   }
 });
+
+it('LO-1261-r1 B2: "Add one", pressed on the page that the client\'s file opened, leads to a page with a way back', async () => {
+  // The page Appointment types draws no Back of its own: it stands under the phone's bar (Masthead underBar). The tab Calendar gives it that bar.
+  await calendar();
+  const shown: unknown[] = [];
+  for (const tab of ['CalendarStack', 'ClientsStack']) {
+    await act(async () => ref.navigate(tab, { screen: 'CoachBook', params: { clientId: 'jordan' }, initial: false }));
+    await act(async () => ref.navigate('CoachAppointmentTypes', { coachId: 'coach-1' })); // what "Add one" does
+    shown.push([tab, ref.getCurrentRoute()?.name, (ref.getCurrentOptions() as { headerShown?: boolean }).headerShown]);
+  }
+  expect(shown).toEqual([['CalendarStack', 'CoachAppointmentTypes', true], ['ClientsStack', 'CoachAppointmentTypes', true]]);
+});
