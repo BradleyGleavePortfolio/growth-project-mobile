@@ -228,7 +228,8 @@ describe("5: a coach's own foods, and what is sent", () => {
 it('MEAL-FOODS-PLAN-M: the foods of a meal in one line, by their short names, however many; nothing without foods', () => {
   const lines = ['Chicken breast, grilled', 'White rice, cooked', 'Avocado', 'Broccoli, steamed'].map((name) => ({ name }));
   expect([foodsLine(lines), foodsLine([]), foodsLine(null), foodsLine(undefined), foodsLine({} as never)]).toEqual(['Chicken breast, white rice, avocado, broccoli', '', '', '', '']);
-  expect(foodsLine(Array.from({ length: 20 }, () => ({ name: 'Sweet potato, baked' }))).split(', ')).toHaveLength(20);
+  expect(foodsLine(Array.from({ length: 20 }, (_, i) => ({ name: `Food with a long name ${i}, baked` }))).split(', ')).toHaveLength(20);
+  expect(foodsLine([{ name: 'Egg, boiled' }, { name: 'Egg, fried' }])).toBe('Egg'); // each name once
 });
 
 it('MEAL-FOODS-PLAN-M: a line of numbers breaks between two of them, never inside one or before a dot', () => {
