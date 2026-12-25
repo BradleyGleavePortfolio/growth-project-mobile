@@ -215,13 +215,13 @@ describe('the plus', () => {
     const ways = [() => fireEvent.press(u.getByTestId('photo-sheet-scrim', { includeHiddenElements: true })), () => press('Cancel'), () => swipe(80), () => act(async () => u.getByTestId('photo-sheet').props.onAccessibilityEscape())];
     for (const out of ways) {
       await press('Add photos');
-      expect([dismiss.mock.calls.length > 0, !!u.getByText('Add to your message'), !!u.getByLabelText('Photo library'), u.queryByLabelText('Take a photo')]).toEqual([true, true, true, null]);
+      expect([dismiss.mock.calls.length > 0, !!u.getByText('Add to your message'), !!u.getByLabelText('Photo library'), !!u.queryByLabelText('Take a photo')]).toEqual([true, true, true, false]);
       await swipe(10);
       await later(400);
       expect(u.getByText('Add to your message')).toBeTruthy();
       await out();
       await later(400);
-      expect(u.queryByText('Add to your message')).toBeNull();
+      expect(!!u.queryByText('Add to your message')).toBe(false);
     }
     expect(mockPhone.asked).toEqual([]);
   });
@@ -362,7 +362,7 @@ describe('sent', () => {
     await act(async () => mockServer.held[0]());
     await later(100);
     expect(mockServer.sent).toEqual([{ client_message_id: expect.any(String), ...(words && { body: words }), ...(quotes && { reply_to_id: 'm1' }), photos: Array(n).fill({ key: expect.any(String), width: expect.any(Number), height: 1600 }) }]);
-    expect([u.queryByText(/Sending/), !!u.getByText('Sent'), mockServer.out.length]).toEqual([null, true, 2 * n + 1]);
+    expect([!!u.queryByText(/Sending/), !!u.getByText('Sent'), mockServer.out.length]).toEqual([false, true, 2 * n + 1]);
   });
 
   it('two taps on Send, and a tap on a failed one while it goes again, make one message; words written after it stay behind it', async () => {
@@ -376,7 +376,7 @@ describe('sent', () => {
     await send();
     expect([texts(), !!u.getByText('Waiting to send')]).toEqual([[], true]);
     await press('Not sent. Tap to send again');
-    expect([!!u.getByText(/Sending…/), u.queryByLabelText('Not sent. Tap to send again')]).toEqual([true, null]);
+    expect([!!u.getByText(/Sending…/), !!u.queryByLabelText('Not sent. Tap to send again')]).toEqual([true, false]);
     await fireEvent.press(u.getByLabelText(/^Message: after/));
     await act(async () => mockServer.held[0]());
     await later(100);
@@ -388,7 +388,7 @@ describe('sent', () => {
     await type('hello');
     mockServer.says.send = ['hold'];
     await send();
-    expect([!!u.getByText('hello'), u.queryByText(/Sending…/), box()]).toEqual([true, null, '']);
+    expect([!!u.getByText('hello'), !!u.queryByText(/Sending…/), box()]).toEqual([true, false, '']);
     await act(async () => mockServer.held[0]());
     await later(10);
     expect(texts()).toEqual(['hello']);
@@ -439,7 +439,7 @@ describe('sent', () => {
     mockServer.rows.push({ id: 'other', coach_id: 'coach-9', client_id: 'client-1', sender_id: 'client-1', body: 'Photo', client_message_id: 'of-the-other-phone', created_at: '2026-12-25T18:00:00.050Z', card: mockCard([{ key: 'k', width: 900, height: 900 }], false) });
     await signal(true);
     await later(100);
-    expect([mockServer.sent.length, photos('image').length, photos('own').length, u.queryByTestId('chat-photo-own-other-0')]).toEqual([1, 2, 1, null]);
+    expect([mockServer.sent.length, photos('image').length, photos('own').length, !!u.queryByTestId('chat-photo-own-other-0')]).toEqual([1, 2, 1, false]);
   });
 
   it('a page that is left before the picture came keeps no file, and neither does a log or an event', async () => {
@@ -471,7 +471,7 @@ describe('it does not go', () => {
     expect([kept(), mockServer.sent]).toEqual([3, []]);
     await signal(true);
     await later(100);
-    expect([texts(), mockServer.rows.length, u.queryByText('Waiting to send')]).toEqual([['day one'], 2, null]);
+    expect([texts(), mockServer.rows.length, !!u.queryByText('Waiting to send')]).toEqual([['day one'], 2, false]);
   });
 
   it('refused for good: it is said, the words go back to the box, the files go; one refused while no page was open does so at a tap', async () => {
@@ -527,7 +527,7 @@ describe('it does not go', () => {
     expect(picture().props.accessibilityHint).toBe('Not sent. Tap to send again');
     await fireEvent.press(picture());
     await later(10);
-    expect([!!u.getByText(/Sending…/), u.queryByTestId('chat-photo-viewer'), picture().props.accessibilityHint]).toEqual([true, null, 'Opens the photo full size']);
+    expect([!!u.getByText(/Sending…/), !!u.queryByTestId('chat-photo-viewer'), picture().props.accessibilityHint]).toEqual([true, false, 'Opens the photo full size']);
     await fireEvent.press(picture());
     expect(u.getByTestId('chat-photo-viewer')).toBeTruthy();
     await act(async () => mockServer.held[0]());
@@ -544,13 +544,13 @@ describe('it does not go', () => {
     mockServer.says.link = [{ status: 403, code: 'messaging.blocked' }];
     await signal(true);
     await later(100);
-    expect([!!u.queryByLabelText('Message text'), u.queryByLabelText('Add photos'), kept(), said(), mockServer.sent]).toEqual([false, null, 3, [], []]);
+    expect([!!u.queryByLabelText('Message text'), !!u.queryByLabelText('Add photos'), kept(), said(), mockServer.sent]).toEqual([false, false, 3, [], []]);
     mockServer.closed = false;
     await act(async () => mockPing.arrives());
     await later(100);
     await press('Not sent. Tap to send again');
     await later(100);
-    expect([texts(), mockServer.rows.length, u.queryByText('Not sent. Tap to send again')]).toEqual([['-'], 2, null]);
+    expect([texts(), mockServer.rows.length, !!u.queryByText('Not sent. Tap to send again')]).toEqual([['-'], 2, false]);
   });
 });
 
