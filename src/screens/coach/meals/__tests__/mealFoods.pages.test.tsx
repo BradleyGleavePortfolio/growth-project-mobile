@@ -54,7 +54,7 @@ jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 const mockAmount: { last?: Row } = {};
 jest.mock('../../../../components/log/QuantityPickerModal', () => {
   const actual = jest.requireActual('../../../../components/log/QuantityPickerModal');
-  return { ...actual, default: (props: Row) => { if (props.visible || mockAmount.last?.confirmLabel === props.confirmLabel) mockAmount.last = props; return <actual.default {...props} />; } };
+  return { ...actual, __esModule: true, default: (props: Row) => { if (props.visible || mockAmount.last?.confirmLabel === props.confirmLabel) mockAmount.last = props; return require('react').createElement(actual.default, props); } };
 });
 
 import ProgramsStackNavigator from '../../../../navigation/ProgramsStackNavigator';
@@ -71,7 +71,7 @@ const PLAIN = raw('plain', 'Plain', [100, 1, 1, 1], '100 g', 100);
 const line = (food: ReturnType<typeof raw>, quantity: number, unit: string) => mealLine(mapFoodItem(food), quantity, unit);
 const FOUR = () => [line(CHICKEN, 150, 'g'), line(RICE, 1, 'cup'), line(AVOCADO, 70, 'g'), line(BROCCOLI, 1, 'cup')];
 const OATS: MealTemplateItem = { name: 'Oats', portion: '1 bowl' };
-const meal = (id: string, name: string, numbers: number[], items: MealTemplateItem[] | null, more: Row = {}) => ({ id, coach_id: 'coach', name, description: null, calories_kcal: numbers[0],
+const meal = (id: string, name: string, numbers: number[], items: MealTemplateItem[] | null, more: Row = {}) => ({ id, coach_id: 'coach', name, description: '', calories_kcal: numbers[0],
   protein_g: numbers[1], carbs_g: numbers[2], fats_g: numbers[3], fiber_g: null, items: mockStored(items), created_at: '2026-11-01T00:00:00.000Z', archived_at: null, swap_template_ids: [], recipe_id: null, ...more });
 const EMPTY = 'Add foods and the numbers add up by themselves.';
 const LIMIT = 'Up to 2,000 kcal, 300 g protein, 400 g carbs and 200 g fat.';
@@ -139,9 +139,11 @@ const back = async () => { await press(front().getAllByLabelText('Back')[0]); aw
 const androidsBack = async () => { await act(async () => { [...androidBack].reverse().some((take) => take()); }); await wait(); };
 
 beforeEach(() => {
+  jest.clearAllMocks();
   jest.useFakeTimers({ now: new Date('2026-12-25T09:00:00Z') });
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   mockOnline = true;
+  mockAmount.last = undefined;
   androidBack = [];
   const found = [CHICKEN, RICE, AVOCADO, BROCCOLI, BAR, PLAIN];
   Object.assign(mockDb, { fail: {}, hold: {}, sent: [], asked: [], notices: 0, recipes: [],
@@ -624,12 +626,24 @@ describe('what else can happen', () => {
     await open({ mealId: 'typed' });
     await openFoods();
     mockOnline = false;
+    await find('r'); // the phone tells the page
     await find('rice');
     expect([!!screen.queryByText('Search unavailable. Check your connection.'), listed()]).toEqual([true, ['White rice']]);
     await press(screen.getAllByLabelText(/ kcal$/)[0]);
     await press(screen.getByTestId('quantity-log-food'));
     await done();
     expect(rows()).toHaveLength(1);
+  });
+
+  it('300 meals of 20 foods: a coach\'s own foods are counted when the meals come, not with every letter and every added food', async () => {
+    const many = Array.from({ length: 300 }, (_, i) => meal(`m${i}`, `Meal ${i}`, [0, 0, 0, 0], Array.from({ length: 20 }, (__, k) => line({ ...PLAIN, id: `f${(i * 7 + k) % 900}`, name: `Food ${(i * 7 + k) % 900}` }, 10, 'g'))));
+    mockDb.meals = many;
+    const count = jest.spyOn(require('../../../../utils/log/mealFoods'), 'foodsOfMeals');
+    await open();
+    await openFoods();
+    await add('avocado');
+    await find('foo');
+    expect([count.mock.calls.length, listed().length]).toEqual([1, 5]);
   });
 
   it('two coaches on one phone: nothing of the first one\'s foods is left', async () => {
