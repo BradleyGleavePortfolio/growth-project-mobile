@@ -20,9 +20,9 @@ jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: (
 import RecipesScreen from '../RecipesScreen';
 
 const TAB_BAR = 64;
+type Size = [width: number, height: number, top: number, bottom: number, fontScale: number];
 const PHONES = [[320, 568, 20, 0], [375, 667, 20, 0], [390, 844, 47, 34]] as const;
-const SIZES = PHONES.flatMap((phone) => ([1, 1.3, 2] as const).map((text) => [...phone, text] as const));
-type Size = (typeof SIZES)[number];
+const SIZES = PHONES.flatMap((phone) => [1, 1.3, 2].map((text): Size => [...phone, text]));
 const LONG = 'Slow Cooker Butter Chicken with Basmati Rice and Green Beans'; // 60 letters
 const recipe = (title: string, tags: string[], more: object = {}) => ({ id: title, title, tags, library_key: `tgp/${title}`, created_by_id: null, ingredients: [], prep_time_min: 15, cook_time_min: 180, servings: 4, calories: 1511, protein: 136,
   allergens: ['peanuts', 'tree_nuts', 'dairy', 'eggs', 'fish', 'shellfish', 'soy', 'sesame', 'gluten'], allergens_declared: true, ...more });
