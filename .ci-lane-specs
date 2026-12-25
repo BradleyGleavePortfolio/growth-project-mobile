@@ -1,0 +1,4 @@
+src/__tests__/LSAO2.leave.app.test.tsx
+src/__tests__/LSAO2.report.app.test.tsx
+src/__tests__/LSAO2.two.app.test.tsx
+src/__tests__/LSAO2.icons.test.tsx
