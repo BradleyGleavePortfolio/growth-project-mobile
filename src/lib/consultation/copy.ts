@@ -565,7 +565,7 @@ export function macroRomanLine(goal: unknown, firstName: string | null | undefin
       ? 'This is set to help you lose fat at a steady pace.'
       : held === false && goal === 'muscle_gain'
         ? 'This is set to help you build muscle steadily.'
-        : 'This is set to keep you fuelled and steady.';
+        : 'This is set to keep you fueled and steady.';
   const floor = floorApplied
     ? " I've kept this at a steady minimum so you have enough energy to train."
     : '';

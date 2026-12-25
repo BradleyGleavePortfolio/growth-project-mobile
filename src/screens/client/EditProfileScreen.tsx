@@ -596,7 +596,7 @@ export default function EditProfileScreen() {
             keyboardType="number-pad"
             maxLength={3}
             editable={!saving}
-            accessibilityLabel="Height in centimetres"
+            accessibilityLabel="Height in centimeters"
           />
           <Text style={styles.unit}>cm</Text>
         </View>

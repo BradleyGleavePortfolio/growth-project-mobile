@@ -43,7 +43,7 @@ it.each([lightTokens, darkTokens])('uses semantic hairlines, readable units and 
   expect(screen.getByText('As many calories as you burn')).toBeTruthy();
   expect(StyleSheet.flatten(screen.getByLabelText('Save profile').props.style).backgroundColor).toBe(palette.accent);
   expect(StyleSheet.flatten(screen.getByLabelText('Back').props.style).minHeight).toBeGreaterThanOrEqual(44);
-  for (const label of ['Date of birth', 'Current weight in pounds', 'Height in centimetres', 'Target weight in pounds']) {
+  for (const label of ['Date of birth', 'Current weight in pounds', 'Height in centimeters', 'Target weight in pounds']) {
     const style = StyleSheet.flatten(screen.getByLabelText(label).props.style);
     expect(style.borderBottomWidth).toBe(StyleSheet.hairlineWidth);
     expect(style.color).toBe(palette.textPrimary);
@@ -72,7 +72,7 @@ it('keeps all eleven fields and every choice reachable, then saves the same payl
   }
   await fireEvent.press(screen.getByLabelText('None')); await fireEvent.press(screen.getByLabelText('Female'));
   for (const [label, value] of [['Date of birth', '1992-04-15'], ['Current weight in pounds', '180'],
-    ['Height in centimetres', '178'], ['Target weight in pounds', '165']]) await fireEvent.changeText(screen.getByLabelText(label), value);
+    ['Height in centimeters', '178'], ['Target weight in pounds', '165']]) await fireEvent.changeText(screen.getByLabelText(label), value);
   await act(async () => fireEvent.press(screen.getByLabelText('Save profile')));
   expect(mockUpdate).toHaveBeenCalledWith(expect.objectContaining({
     sex: 'female', dob: '1992-04-15', current_weight: 180, height_cm: 178, target_weight: 165,
@@ -84,7 +84,7 @@ it('keeps all eleven fields and every choice reachable, then saves the same payl
 });
 
 it.each([
-  ['Height in centimetres', '80', 'Enter a height between 90 and 250 cm.'],
+  ['Height in centimeters', '80', 'Enter a height between 90 and 250 cm.'],
   ['Current weight in pounds', '40', 'Enter a current weight between 60 and 700 lbs.'],
   ['Target weight in pounds', '40', 'Enter a weight between 50 and 700 lbs.'],
   ['Date of birth', 'not-a-date', 'Enter a date as YYYY-MM-DD for an age between 16 and 110.'],
@@ -112,7 +112,7 @@ it.each([null, 'coach'])('never promises sharing or a plan with coach state %s',
   await render(<EditProfileScreen />);
   expect(screen.getByText('Update the details used for daily targets and training preferences.')).toBeTruthy();
   expect(screen.queryByText(/coach sees|Coaches will|nothing leaves|your plan can prescribe|hides anything/)).toBeNull();
-  expect(screen.getByLabelText('Height in centimetres').props.value).toBe(coach ? '178' : '');
+  expect(screen.getByLabelText('Height in centimeters').props.value).toBe(coach ? '178' : '');
   expect(screen.getByLabelText('Current weight in pounds').props.value).toBe(coach ? '180' : '');
 });
 
@@ -136,7 +136,7 @@ it('prefills saved details when the user cache finishes loading after mount', as
     diet_restrictions: ['None'], workout_days_per_week: 3, gym_membership: 'home_gym',
   } };
   await view.rerender(<EditProfileScreen />);
-  expect(screen.getByLabelText('Height in centimetres').props.value).toBe('178');
+  expect(screen.getByLabelText('Height in centimeters').props.value).toBe('178');
   expect(screen.getByLabelText('Date of birth').props.value).toBe('1992-04-15');
   expect(screen.getByText('Save')).toBeTruthy();
 });
