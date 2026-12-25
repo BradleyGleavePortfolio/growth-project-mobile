@@ -261,7 +261,7 @@ describe('PlanExplanationCard', () => {
 });
 
 describe('TutorialHomeSlot', () => {
-  it('omits only the dead coach-thread row for a coachless client, keeping macros and resume', async () => {
+  it('omits only the dead coach-thread row for a coachless client, keeping macros', async () => {
     mockUser.coach_id = '';
     await hydrateTutorial('u1', 'Maya');
     startClientTutorial(PAYLOAD);
@@ -269,8 +269,6 @@ describe('TutorialHomeSlot', () => {
     await render(<TutorialHomeSlot />);
     expect(screen.queryByTestId('home-message-coach')).toBeNull();
     expect(screen.getByTestId('macro-explanation-toggle')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('tutorial-reoffer'));
-    expect(useTutorialStore.getState().tutorial.status).toBe('active');
   });
 
   it('renders nothing with the flag off', async () => {
@@ -287,17 +285,15 @@ describe('TutorialHomeSlot', () => {
     expect(mockNavigate).toHaveBeenCalledWith('Messages');
   });
 
-  it('shows one quiet re-offer line after a skip, which resumes the tour', async () => {
+  it('offers nothing after a skip (#203-E165): no line and no way back but the row in Settings', async () => {
     await hydrateTutorial('u1', 'Maya');
     startClientTutorial(PAYLOAD);
     const { rerender } = await render(<TutorialHomeSlot />);
-    expect(screen.queryByTestId('tutorial-reoffer')).toBeNull();
-    dispatchTutorial({ type: 'PAUSE' });
+    await act(async () => dispatchTutorial({ type: 'PAUSE' }));
     await rerender(<TutorialHomeSlot />);
-    // 65: one quiet line, never a re-triggered prompt.
-    expect(screen.getByText('Pick up the quick tour in Settings, under Tutorial.')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('tutorial-reoffer'));
-    expect(useTutorialStore.getState().tutorial.status).toBe('active');
+    expect(screen.getByTestId('macro-explanation-toggle')).toBeTruthy(); // the card with the numbers stays
+    expect(screen.queryByText(/tour/i)).toBeNull();
+    expect(screen.queryByLabelText(/tour/i)).toBeNull();
   });
 });
 
@@ -346,10 +342,11 @@ describe('TutorialHomeSlot while the coaching chat is closed (FR-880R4)', () => 
     expect(TUTORIAL_STEPS[useTutorialStore.getState().tutorial.stepIndex].id).toBe('complete');
   });
 
-  it('my coach blocked me (the read says closed): no row, the step leaves; on the rings Home slot too', async () => {
+  // The rings Home has no slot of the tour any more; its header does this there (RingsHomeTour.test).
+  it('my coach blocked me (the read says closed): no row, and the step leaves', async () => {
     serve('closed');
     await toFirstMessage();
-    await render(<TutorialHomeSlot part="reoffer" />);
+    await render(<TutorialHomeSlot />);
     await waitFor(() => expect(outcome()).toBe('deferred'));
     expect(screen.queryByTestId('home-message-coach')).toBeNull();
   });
