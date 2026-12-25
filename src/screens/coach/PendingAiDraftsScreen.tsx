@@ -61,6 +61,7 @@ import {
 import { QuietError, QuietLoading, loadFailureMessage } from '../../ui/states/QuietStates';
 import { PATH_DRAFTS_KEY, PathChangeDrafts, usePathChangeDrafts } from './copilot/PathChangeDrafts';
 import { useScreenInsets } from '../../ui/layout/Screen';
+import { FitText, lineWidth } from '../../ui/text/FitText';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { draftKinds } from './inboxStyleB';
 import { readStateOf, romanDraftsCount } from './romanDraftsCount';
@@ -385,7 +386,9 @@ const DraftCard = React.memo(function DraftCard({
               <Text style={[text, tapped && styles.btnWordKept]}>{word}</Text>
               {tapped ? (
                 <View style={[StyleSheet.absoluteFill, styles.btnBusy]}>
-                  <Text style={[text, styles.btnBusyText]} numberOfLines={1} adjustsFontSizeToFit>{busyWord}</Text>
+                  <FitText style={[text, styles.btnBusyText]} room={(_, scale) => Math.max(BTN_MIN, lineWidth([[word, text]]) * scale + 2 * BTN_SIDE) - 8}>
+                    {busyWord}
+                  </FitText>
                 </View>
               ) : null}
             </Pressable>
@@ -396,6 +399,9 @@ const DraftCard = React.memo(function DraftCard({
   );
 });
 
+/** A button's least width and the room beside its word. */
+const BTN_MIN = 96;
+const BTN_SIDE = 18;
 const ANSWER_BUTTONS = [
   { decision: 'reject', word: 'Reject', busyWord: 'Rejecting' },
   { decision: 'approve', word: 'Approve', busyWord: 'Approving' },
@@ -482,7 +488,7 @@ function makeStyles() {
     previewBody: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 22, color: B.body },
 
     cardActionRow: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: spacing.sm, marginTop: 14 },
-    btn: { minHeight: 44, paddingVertical: 10, paddingHorizontal: 18, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', minWidth: 96 },
+    btn: { minHeight: 44, paddingVertical: 10, paddingHorizontal: BTN_SIDE, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', minWidth: BTN_MIN },
     btnReject: { borderWidth: 1, borderColor: B.line, backgroundColor: B.chip },
     btnRejectText: { ...typography.bodyMd, color: B.ink },
     btnApprove: { backgroundColor: B.deep },
