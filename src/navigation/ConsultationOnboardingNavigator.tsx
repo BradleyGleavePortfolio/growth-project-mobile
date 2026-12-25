@@ -11,8 +11,8 @@
  * flow and the Day-1 win, so this marks onboarding done locally and in the
  * cached profile (backend #607 complete sets `onboardingCompleted` on the
  * server), and RootNavigator skips the Day-1 and Day-1 win gates while the
- * flag is on. The client lands in the app with Roman's tutorial pending
- * (queued by ConsultationFlow.finish via startClientTutorial).
+ * flag is on. The client lands on Home; each tab has Roman's tip the first
+ * time it is opened (src/tour/README.md).
  *
  * AGEDELETE (App Store 5.1.1(v)): a stack, so the under-16 stop and paused
  * screens open the real Download my data and Delete my account screens, as

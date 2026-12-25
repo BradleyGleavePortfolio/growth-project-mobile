@@ -30,9 +30,9 @@ const gramsOf = (food: SearchResult, quantity: number, unit: string) =>
 
 /**
  * An own food is the copy a meal kept; the row of its id has the numbers the food database holds now. The next meal takes
- * those and the amount used last, while the row still offers its unit. The saved meals stay as they are. "1 serving" of a
- * bottle is not "1 serving" of 100 g: an amount the row counts otherwise is kept by its weight, and an own food stays as the
- * meal kept it when a weight is not known.
+ * those and the amount used last. The saved meals stay as they are. "1 serving" of a bottle is not "1 serving" of 100 g, and
+ * not every row has spoons: an amount the row counts otherwise, or has no unit for, is kept by its weight, and an own food
+ * stays as the meal kept it when a weight is not known.
  */
 const asNow = (own: SearchResult[], rows: SearchResult[]) => own.map((food) => {
   const row = food.id ? rows.find((r) => r.id === food.id) : undefined;
@@ -43,8 +43,7 @@ const asNow = (own: SearchResult[], rows: SearchResult[]) => own.map((food) => {
   const eaten = gramsOf(food, last_quantity, last_unit);
   const counted = gramsOf(row, last_quantity, last_unit);
   if (!eaten || !counted) return food;
-  if (!unitOptionsFor(row).includes(last_unit)) return now;
-  if (Math.abs(eaten - counted) < 0.01) return { ...now, last_quantity, last_unit };
+  if (unitOptionsFor(row).includes(last_unit) && Math.abs(eaten - counted) < 0.01) return { ...now, last_quantity, last_unit };
   return { ...now, last_quantity: Math.round(eaten * 10000) / 10000, last_unit: 'g' };
 });
 
