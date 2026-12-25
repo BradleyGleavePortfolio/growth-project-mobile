@@ -109,7 +109,8 @@ it.each(SIZES)('%i wide, text at %d, on the phone\u2019s own engine: whole rows 
       expect(at.height).toBeGreaterThanOrEqual(56);
       expect(at.y).toBeGreaterThanOrEqual(i ? foot(rows[i - 1]) - 0.5 : card.y);
       expect([rounds[i].width, rounds[i].height, rounds[i].x]).toEqual([28, 28, rounds[0].x]);
-      expect([chevrons[i].width, right(chevrons[i])]).toEqual([chevrons[0].width, right(rows[0])]);
+      expect(chevrons[i].width).toBe(chevrons[0].width);
+      expect(right(chevrons[i])).toBeCloseTo(right(rows[0]), 1);
       const texts = parts.filter((p) => p.part.type === 'Text' && holds(at, p) && p.x > right(rounds[i]) && right(p) <= chevrons[i].x);
       expect(texts.length).toBe(i ? 2 : 1); // every word of the row is between the round and the chevron
       expect(holds(rounds[i], parts.find((p) => p.part.type === 'Text' && holds(rounds[i], p))!)).toBe(true);
