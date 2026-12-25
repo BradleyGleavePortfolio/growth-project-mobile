@@ -1,0 +1,5 @@
+src/screens/auth/__tests__/ls1227.same.phone.test.tsx
+src/screens/auth/__tests__/ls1227.away.test.tsx
+src/screens/authmain/__tests__/ls1227.paste.phone.test.tsx
+src/screens/authcure/__tests__/ls1227.paste.phone.test.tsx
+src/screens/authcure/__tests__/cure.answerInSight.phone.test.tsx
