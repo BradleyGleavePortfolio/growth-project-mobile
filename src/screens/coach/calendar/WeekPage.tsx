@@ -6,7 +6,7 @@
  * one in tests, and `navigation` is the prop of its stack.
  * COACH-DAY-M: the tab Day shows one day of the same read (DayPage.tsx); which day, and the way to it, stand here.
  */
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { CoachingSession, SchedulingSessionStatus } from '../../../api/schedulingApi';
@@ -16,6 +16,7 @@ import { useEndedSessionsByStatus, usePastSessions, useUpcomingSessionsByStatus 
 import { calendarUnavailable, useCoachCalendar, useMarkInWeeks } from '../../../hooks/useCoachCalendar';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { forestBar } from '../../../navigation/forestBar';
+import { WeekStands } from '../../../navigation/weekStands';
 import { layout, radius, spacing, typography, voiceFaces, colors, gold } from '../../../theme/tokens';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { PrimaryButton, TextLink } from '../../../ui/buttons/PrimaryButton';
@@ -102,6 +103,8 @@ export type ShownWeek = ReturnType<typeof useShownWeek>;
 const ARROWS = { day: ['Previous day', 'Next day', 'Today'], week: ['Previous week', 'Next week', 'This week'], requests: null } as const;
 /** Earlier (-1) and later (1), and back to now (0), at the left of the bar, in the words of the tab that stands. */
 function useArrows(navigation: CalendarNavigation | undefined, words: (typeof ARROWS)[keyof typeof ARROWS], go: (by: number) => void, isThis: boolean) {
+  const { width, fontScale } = useWindowDimensions();
+  const sign = width < 360 || fontScale > 1.3; // the bar holds six things: here the word has no room
   // Pushed onto another page (the old tab layout) the bar has Back at that place.
   const [first] = useState(() => navigation?.getState?.()?.routes[0]?.name === 'CoachBookingInbox');
   useLayoutEffect(() => {
@@ -118,14 +121,15 @@ function useArrows(navigation: CalendarNavigation | undefined, words: (typeof AR
         {arrow(earlier, 'chevron-back', -1)}
         {arrow(later, 'chevron-forward', 1)}
         {isThis ? null : (
-          <Pressable accessibilityRole="button" accessibilityLabel={back} onPress={to(0)} style={({ pressed }) => [mealStyles.tab, styles.back, pressed && mealStyles.pressed]}>
-            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[typography.bodyMd, { color: forestBar.headerTintColor }]}>{back}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={back} onPress={to(0)} style={({ pressed }) => [sign ? styles.arrow : [mealStyles.tab, styles.back], pressed && mealStyles.pressed]}>
+            {sign ? <Ionicons name="today-outline" size={22} color={forestBar.headerTintColor} />
+              : <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[typography.bodyMd, { color: forestBar.headerTintColor }]}>{back}</Text>}
           </Pressable>
         )}
       </View>
     ) });
     return () => navigation.setOptions?.({ headerLeft: undefined });
-  }, [navigation, first, words, isThis, go]);
+  }, [navigation, first, words, isThis, go, sign]);
 }
 
 type Tab = 'day' | 'week' | 'requests';
@@ -156,6 +160,8 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const { colors: c } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const user = useCurrentUser();
+  const stands = useContext(WeekStands);
+  useLayoutEffect(() => { stands(true); return () => stands(false); }, [stands]);
   const [tab, setTab] = useState<Tab>('week');
   const [chosen, setChosen] = useState<Date | null>(null); // the day of the tab Day; null: today, also after midnight
   const [asked, setAsked] = useState(false); // once seen, the requests stay mounted: an answer under way still says how it ended

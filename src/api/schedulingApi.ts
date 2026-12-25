@@ -395,6 +395,46 @@ export interface CoachCalendar {
   full_days: { date: string; taken: number; max: number }[];
 }
 
+/** COACH-BOOK-M: the question before a coach books a client. `count` is 1 to 52: the same time every week. */
+export interface BookingDatesQuery {
+  client_id: string;
+  session_type_id: string;
+  start_at: string;
+  count: number;
+}
+
+/** What stands on one date. `skipped` is the server's word: it leaves that date out of a row. */
+export interface BookingDate {
+  start_at: string;
+  end_at: string;
+  state: 'taken' | 'time_off' | 'outside_hours' | 'open';
+  skipped: boolean;
+  taken_by: { client_name: string | null; start_at: string; end_at: string } | null;
+}
+
+export interface BookingDates {
+  /** The zone of the coach's hours; the phone's may differ. */
+  timezone: string;
+  /** The client's own zone; null when it is not known. */
+  client_time_zone?: string | null;
+  dates: BookingDate[];
+}
+
+/** One press. `id` is made on the phone: the same one again gives the first answer again and books nothing twice. */
+export interface BookSessionsInput {
+  id: string;
+  client_id: string;
+  session_type_id: string;
+  starts: string[];
+}
+
+/** All of them are booked, or none. `session` is the first one. */
+export interface BookedSessions {
+  count: number;
+  last_start_at: string;
+  session: CoachingSession;
+}
+
 export interface RequestSessionInput {
   coach_id: string;
   session_type_id?: string;
@@ -566,6 +606,20 @@ export const schedulingApi = {
     const res = await api.get<CoachCalendar>('/scheduling/coach/calendar', { params: { from, to } });
     // An answer that is no calendar (a sign-in page of a network) is a failed read, never an empty week.
     if (!Array.isArray(res.data?.sessions)) throw new Error('The calendar answer held no sessions.');
+    return res.data;
+  },
+
+  // COACH-BOOK-M: a coach books a client. The first call only looks; what stands on each date is said before the press.
+  getBookingDates: async (query: BookingDatesQuery): Promise<BookingDates> => {
+    const res = await api.get<BookingDates>('/scheduling/coach/bookings/dates', { params: query });
+    if (!Array.isArray(res.data?.dates) || !res.data.dates.length) throw new Error('The answer held no dates.');
+    return res.data;
+  },
+
+  bookSessions: async (input: BookSessionsInput): Promise<BookedSessions> => {
+    const res = await api.post<BookedSessions>('/scheduling/coach/bookings', input);
+    // An answer that is no booking (a sign-in page of a network) says nothing about it: the same press can be sent again.
+    if (!res.data?.session) throw new Error('The booking answer held no session.');
     return res.data;
   },
 

@@ -501,6 +501,7 @@ function ClientFile({ navigation, route }: Props) {
                 ? () => navigation.navigate('ClientPayments', { clientId, clientName })
                 : undefined
             }
+            onBook={nudgeGate.open ? () => navigation.navigate('CoachBook', { clientId }) : undefined}
             openWorkoutRequest={aiProgramRequest}
             onWorkoutRequestHandled={clearAiProgramRequest}
             colors={colors}
