@@ -28,7 +28,7 @@ export function ClientCopyBar({ planId, clientId, firstName, prepare }: {
   const copy = clientCopyCopy(firstName);
   const busy = assign.isPending;
   const onAssign = async () => {
-    if (busy || done) return;
+    if (busy) return;
     setNote(null);
     const { ok, content } = await prepare();
     if (!ok) return setNote(copy.saving);
@@ -40,7 +40,7 @@ export function ClientCopyBar({ planId, clientId, firstName, prepare }: {
       setNote(copy.assigned);
     } catch {
       fireAiHaptic('error');
-      setNote(copy.failed);
+      setNote(null);
     }
   };
   return (
@@ -49,7 +49,7 @@ export function ClientCopyBar({ planId, clientId, firstName, prepare }: {
       {/* REDO-COACH-133: an outlined forest action; the builder's Save is the
           screen's one filled button. The press haptic comes from HapticPressable. */}
       <HapticPressable intent="medium" testID="client-copy-assign" accessibilityRole="button" accessibilityLabel={copy.assign}
-        accessibilityState={{ disabled: busy || done, busy }} disabled={busy || done} onPress={() => void onAssign()}
+        accessibilityState={{ disabled: busy || done, busy }} disabled={busy} onPress={() => void onAssign()}
         style={[styles.button, { borderColor: busy || done ? sc.border : sc.accentText }]}>
         <Text style={[typography.bodyMd, { color: busy || done ? sc.textMuted : sc.accentText }]}>
           {done ? 'Assigned' : busy ? 'Assigning' : copy.assign}

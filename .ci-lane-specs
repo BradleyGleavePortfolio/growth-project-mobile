@@ -1,0 +1,2 @@
+src/screens/coach/__tests__/builderTop.test.tsx
+src/components/coach/ai-entry/__tests__/adjustForClient.test.tsx
