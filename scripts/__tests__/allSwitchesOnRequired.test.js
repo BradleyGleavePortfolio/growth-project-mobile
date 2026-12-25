@@ -4,7 +4,7 @@
  *   (a) the job's name, exactly "All switches on";
  *   (b) the triggers: push to main, every pull_request (no paths, paths-ignore or branches filter, which would
  *       leave the check pending on a PR it does not match), and workflow_dispatch (so a train branch can run it);
- *   (c) nothing that can skip the job on a pull request (GitHub reports a skipped job as passed);
+ *   (c) nothing that can skip the job or a part of it on a pull request (GitHub reports a skipped job as passed);
  *   (d) the four required check names already on main, byte for byte;
  *   (e) the job still turns blood tests and Learn on: the store build holds them "false" until v1.1
  *       (STORE-SWITCHES-M, #ALM-E179), so this job is the only place that runs the suite with them on.
@@ -38,7 +38,8 @@ function checkNames(f) {
   const out = [];
   for (const [id, job] of Object.entries(load(f).jobs || {})) {
     const name = job.name || id;
-    const rows = (job.strategy && job.strategy.matrix && job.strategy.matrix.include) || [];
+    const matrix = (job.strategy && job.strategy.matrix) || {};
+    const rows = matrix.include || (matrix.part || []).map((part) => ({ part }));
     if (!rows.length) out.push(name);
     for (const row of rows) out.push(name.replace(/\$\{\{\s*matrix\.(\w+)\s*\}\}/g, (_, k) => row[k]));
   }
@@ -46,9 +47,9 @@ function checkNames(f) {
 }
 
 describe('(a) the job is named exactly "All switches on"', () => {
-  it('one job, all-switches-on, named "All switches on"', () => {
+  it('the collecting job, all-switches-on, is named "All switches on"; the other jobs are its parts', () => {
     const { jobs } = load(FILE);
-    expect(Object.keys(jobs)).toEqual(['all-switches-on']);
+    expect(Object.keys(jobs)).toEqual(['typecheck', 'tests', 'all-switches-on']);
     expect(jobs['all-switches-on'].name).toBe(NAME);
   });
 
@@ -59,7 +60,13 @@ describe('(a) the job is named exactly "All switches on"', () => {
   it('no other job in any workflow reports a check named "All switches on"', () => {
     const owners = FILES.filter((f) => checkNames(f).includes(NAME));
     expect(owners).toEqual([FILE]);
-    expect(checkNames(FILE)).toEqual([NAME]);
+    expect(checkNames(FILE)).toEqual([
+      'All on, part - typecheck',
+      'All on, part - tests 1',
+      'All on, part - tests 2',
+      'All on, part - tests 3',
+      NAME,
+    ]);
   });
 });
 
@@ -86,17 +93,21 @@ describe('(b) it runs on push to main, on every pull request and on dispatch', (
 });
 
 describe('(c) nothing can skip the job on a pull request', () => {
-  const job = () => load(FILE).jobs['all-switches-on'];
+  const PARTS = ['typecheck', 'tests'];
 
-  it('the job has no if:, needs: or continue-on-error:', () => {
-    expect(job().if).toBeUndefined();
-    expect(job().needs).toBeUndefined();
-    expect(job()['continue-on-error']).toBeUndefined();
+  it('the collecting job always runs and needs every part (ciParts.test.js holds its steps)', () => {
+    const job = load(FILE).jobs['all-switches-on'];
+    expect([job.if, job.needs, job['continue-on-error']]).toEqual(['${{ always() }}', PARTS, undefined]);
   });
 
-  it('every step if: is the step guard, which reads no event, ref or actor', () => {
-    const guards = job()
-      .steps.map((s) => s.if)
+  it.each(PARTS)('the part %s has no if:, needs: or continue-on-error:', (id) => {
+    const job = load(FILE).jobs[id];
+    expect([job.if, job.needs, job['continue-on-error']]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it.each(PARTS)('every step if: of %s is the step guard, which reads no event, ref or actor', (id) => {
+    const guards = load(FILE)
+      .jobs[id].steps.map((s) => s.if)
       .filter((g) => g !== undefined);
     expect(guards.length).toBeGreaterThan(0);
     for (const g of guards) expect(g).toBe(STEP_GUARD);
@@ -105,7 +116,7 @@ describe('(c) nothing can skip the job on a pull request', () => {
 
 describe('(d) the four required check names on main stay byte for byte', () => {
   it.each([
-    ['ci.yml', ['Typecheck, lint, test']],
+    ['ci.yml', ['Part - guards, lint, typecheck', 'Part - tests 1', 'Part - tests 2', 'Part - tests 3', 'Typecheck, lint, test']],
     ['codeql.yml', ['Analyze (actions)', 'Analyze (javascript-typescript)']],
     ['route-contract.yml', ['Phone routes exist on backend main']],
   ])('%s reports %j', (f, names) => {
