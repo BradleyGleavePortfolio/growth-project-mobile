@@ -790,6 +790,8 @@ function supportNotice(
 export interface DescribeContext {
   /** Share links (storefront) get their own PACKAGE_NOT_FOUND copy. */
   surface?: "sheet" | "plans" | "share_link";
+  /** The phone's own payment state says that a payment failed. Only the Plans page asks: it has Update card. */
+  paymentFailed?: boolean;
 }
 
 /**
@@ -869,8 +871,9 @@ export function describeBackendFailure(
       "rate_limited",
       PACKAGE_PAYMENT_COPY.rateLimited(retryAfterMinutes(err)),
     );
-  // growth-project-backend#1406: no free plan beside a plan whose payment is open. Only the Plans page has Update card.
-  if (code === "PLAN_PAYMENT_OPEN" && ctx.surface === "plans")
+  // growth-project-backend#1406: no free plan beside a plan whose payment is open. The code also comes for a plan that is
+  // paused after a refund or a dispute, and there no card helps.
+  if (code === "PLAN_PAYMENT_OPEN" && ctx.paymentFailed)
     return {
       ...notice("plan_payment_open", PACKAGE_PAYMENT_COPY.planPaymentOpen),
       updateCard: true,
