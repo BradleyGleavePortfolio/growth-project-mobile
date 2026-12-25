@@ -165,16 +165,11 @@ import UnreadBadge from '../components/community/UnreadBadge';
 import { withProtectedScreen } from '../entitlements/withProtectedScreen';
 import { backBarLayout } from '../components/EdgeMasthead';
 import { withCommunityTerms } from '../components/community/CommunityTermsGate';
-// Launch — Roman-led client tutorial (C09). The host is a pass-through
-// unless featureFlags.clientTutorial is on.
-import TutorialHost from '../components/tutorial/TutorialHost';
+// Roman's tips on the six pages; a pass-through unless featureFlags.clientTutorial is on.
+import TourHost from '../components/tour/TourHost';
 import { useAiWithdrawalDrain } from '../hooks/useAiWithdrawalDrain';
 import { useMessageOutboxDrain } from '../hooks/useMessageOutbox';
 import { useServerCoachRefresh } from '../hooks/useServerCoachRefresh';
-import { setTutorialRoute } from '../tutorial/tutorialStore';
-import { focusedRoutePath, withInitialLeaf, type NavStateLike } from '../tutorial/navigationFocus';
-import type { TutorialNavTarget } from '../tutorial/tutorialSteps';
-import { logger } from '../utils/logger';
 // S-SCHED — client Calendar tab (featureFlags.clientCalendar, default OFF).
 import CalendarHomeScreen from '../screens/client/calendar/CalendarHomeScreen';
 import CalendarWeekScreen from '../screens/client/calendar/CalendarWeekScreen';
@@ -239,7 +234,8 @@ export type HomeStackParamList = {
   HouseCoach: { coach: RenewalCoach };
   HouseCoachConfirm: { coach: RenewalCoach; from: RenewalCoach | null };
   HousePackage: { coach: RenewalCoach; pkg: HousePackage };
-  Habits: { initialTab?: 'checkin' } | undefined;
+  /** ask: the message of a package that asked for this check-in (CHECKIN-BUTTON-M). */
+  Habits: { initialTab?: 'checkin'; ask?: string } | undefined;
   /** Legacy stub — kept for backward-compat; routes resolve to NotificationCenter. */
   Notifications: undefined;
   Messages: { openCoachCode?: boolean } | undefined;
@@ -303,8 +299,8 @@ export type WorkoutStackParamList = {
   CourseWeek: { id: string; week: string };
   CourseLesson: { id: string; lesson: string };
   CourseComplete: { id: string };
-  /** BACK-TO-ORIGIN-M: the workout's page, the plans and the coach's chat, over Train, so Back leads to Train. */
-} & Pick<MoreStackParamList, 'WorkoutAssignmentDetail' | 'ClientWorkoutViewer' | 'YourWeeks' | 'Messages' | 'ContactView'>;
+  /** BACK-TO-ORIGIN-M: the workout's page, the plans and the coach's chat with the check-in it opens, over Train, so Back leads to Train. */
+} & Pick<MoreStackParamList, 'WorkoutAssignmentDetail' | 'ClientWorkoutViewer' | 'YourWeeks' | 'Messages' | 'ContactView' | 'Habits'>;
 
 // MoreStack: all non-tab screens live here. Screen names preserved.
 // Phase 7B: Timeline added.
@@ -496,7 +492,7 @@ const progressPage = (onDay1Saved: Day1SaveProps['onDay1Saved']) =>
     PageInTwoTabs may begin the page anew in that same moment, and the new one must still find it. */
 const logWeightOnce = ({ navigation, route }: { navigation: { setParams: (params: { logWeightAt: undefined }) => void }; route: { params?: MoreStackParamList['Progress'] } }) =>
   ({ blur: () => { if (route.params?.logWeightAt) navigation.setParams({ logWeightAt: undefined }); } });
-const habitsPage = (onDay1Saved: Day1SaveProps['onDay1Saved']) =>
+const habitsPage = (onDay1Saved?: Day1SaveProps['onDay1Saved']) =>
   ({ navigation, route }: { navigation: { isFocused: () => boolean }; route: { params?: HomeStackParamList['Habits'] } }) => (
     <ProtectedHabitsScreen key={route.params?.initialTab ?? 'habits'} initialTab={route.params?.initialTab} onSaved={() => {
       if (navigation.isFocused()) onDay1Saved?.('first_checkin');
@@ -538,6 +534,7 @@ function CalendarStackNavigator() {
       <CalendarStackNav.Screen name="WorkoutAssignmentDetail" component={ProtectedWorkoutAssignmentDetailScreen} options={{ headerShown: false }} />
       <CalendarStackNav.Screen name="Messages" component={MessagesScreen} options={{ headerShown: false }} />
       <CalendarStackNav.Screen name="ContactView" component={ContactView} options={{ headerShown: false }} />
+      <CalendarStackNav.Screen name="Habits" options={backOnlyHeader()}>{habitsPage()}</CalendarStackNav.Screen>
     </CalendarStackNav.Navigator>
   );
 }
@@ -627,6 +624,7 @@ function WorkoutStackNavigator() {
       <WorkoutStackNav.Screen name="YourWeeks" component={ProtectedYourWeeksScreen} />
       <WorkoutStackNav.Screen name="Messages" component={MessagesScreen} />
       <WorkoutStackNav.Screen name="ContactView" component={ContactView} />
+      <WorkoutStackNav.Screen name="Habits" options={backOnlyHeader()}>{habitsPage()}</WorkoutStackNav.Screen>
     </WorkoutStackNav.Navigator>
   );
 }
@@ -673,7 +671,7 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
         <MoreStackNav.Screen name="RomanConversations" component={RomanConversationsScreen} />
         <MoreStackNav.Screen name="RomanConversation" component={RomanConversationScreen} />
       </MoreStackNav.Group>
-      {/* BACK-TO-ORIGIN-M-2: two rows of You open these; Home (Habits) and Train hold them too. */}
+      {/* BACK-TO-ORIGIN-M-2: two rows of You open these; every tab with the chat (Habits, CHECKIN-BUTTON-M) and Train hold them too. */}
       <MoreStackNav.Screen name="Habits" options={backOnlyHeader()}>{habitsPage(onDay1Saved)}</MoreStackNav.Screen>
       <MoreStackNav.Screen name="ExerciseLibrary" component={ExerciseLibraryScreen} options={LIBRARY_BAR} />
       <MoreStackNav.Screen name="ExerciseDetail" component={ExerciseDetailScreen} options={EXERCISE_BAR} />
@@ -807,17 +805,6 @@ function CommunityTabBarIcon({ color }: { color: string }) {
   );
 }
 
-// Order must match the rendered <Tab.Screen> order (the overlay spotlights
-// tab N of this list).
-const TUTORIAL_TABS = [
-  'Home',
-  'WorkoutTab',
-  'Log',
-  ...(featureFlags.clientCalendar ? ['CalendarTab'] : []),
-  'MoreTab',
-  ...(featureFlags.communityTab ? ['CommunityTab'] : []),
-];
-
 export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1SaveProps = {}) {
   const { semanticColors: sc } = useTheme();
   const insets = useSafeAreaInsets();
@@ -828,22 +815,8 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
   useMessageOutboxDrain();
   // FIX-913M (LS-913M B1): a coach joined on the web reaches this account on app open and foreground.
   useServerCoachRefresh();
-  // Latest tab-screen navigation object, captured from screenListeners, so
-  // the tutorial overlay (which sits outside the navigator) can offer
-  // "Take me there" for screens behind a menu.
-  const tabNavRef = React.useRef<{ navigate: (name: string, params?: object) => void } | null>(null);
-  const onTutorialNavigate = React.useCallback((t: TutorialNavTarget) => {
-    try {
-      tabNavRef.current?.navigate(
-        t.tab,
-        t.screen ? { screen: t.screen, ...(t.params ? { params: t.params } : {}), ...(t.pop ? { pop: true } : {}) } : undefined,
-      );
-    } catch (err) {
-      logger.warn('ClientNavigator', 'tutorial navigate failed', err);
-    }
-  }, []);
   return (
-    <TutorialHost tabs={TUTORIAL_TABS} onNavigate={onTutorialNavigate}>
+    <TourHost>
     <Tab.Navigator
       screenOptions={({ route, navigation }) => ({
         headerShown: false,
@@ -882,28 +855,18 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
           summaryHidesTabBar(route, navigation) && { display: 'none' },
         ],
       })}
-      screenListeners={({ navigation, route }) => {
-        if (featureFlags.clientTutorial) tabNavRef.current = navigation;
-        return {
-          tabPress: (e) => {
-            // Phase 11 / Track 3: haptic selection feedback on tab switch
-            HapticService.selection();
-            // TRAIN-GATE-128: a live workout asks whether to log it before
-            // another tab opens; the workout itself is never closed here.
-            const guard = route.name === 'WorkoutTab' ? null : workoutLeaveGuard();
-            if (!guard) return;
-            e.preventDefault();
-            guard(() => navigation.navigate(route.name));
-          },
-          // Client tutorial: report the focused route path so route gates
-          // (e.g. "tap Train") are satisfied by real navigation only.
-          state: (e) => {
-            if (!featureFlags.clientTutorial) return;
-            const data = e.data as { state?: NavStateLike } | undefined;
-            setTutorialRoute(withInitialLeaf(focusedRoutePath(data?.state)));
-          },
-        };
-      }}
+      screenListeners={({ navigation, route }) => ({
+        tabPress: (e) => {
+          // Phase 11 / Track 3: haptic selection feedback on tab switch
+          HapticService.selection();
+          // TRAIN-GATE-128: a live workout asks whether to log it before
+          // another tab opens; the workout itself is never closed here.
+          const guard = route.name === 'WorkoutTab' ? null : workoutLeaveGuard();
+          if (!guard) return;
+          e.preventDefault();
+          guard(() => navigation.navigate(route.name));
+        },
+      })}
     >
       <Tab.Screen
         name="Home"
@@ -991,7 +954,7 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
       )}
     </Tab.Navigator>
     <JoinPackageHost />
-    </TutorialHost>
+    </TourHost>
   );
 }
 

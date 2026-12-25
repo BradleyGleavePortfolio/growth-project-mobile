@@ -82,7 +82,6 @@ jest.mock('../../../components/home/ProfileNudge', () => (p: object) => mockNoti
 jest.mock('../../../components/home/PushPermissionCard', () => (p: object) => mockNotice('push', p));
 jest.mock('../../../components/home/CoachIntroductionBanner', () => (p: object) => mockNotice('coachIntro', p));
 jest.mock('../../../components/home/FullMacrosIntroCard', () => (p: object) => mockNotice('fullMacros', p));
-jest.mock('../../../components/tutorial/TutorialHomeSlot', () => (p: object) => mockNotice('tourReoffer', p));
 
 import { lightTokens } from '../../../theme/tokens';
 import RingsHomeScreen, { type RingsHomeScreenProps } from '../home/RingsHomeScreen';
@@ -119,7 +118,6 @@ it.each<[NoticeId, string]>([
   ['push', '{"presentation":"section"}'],
   ['coachIntro', '{}'],
   ['fullMacros', '{"carbsG":200,"fatG":60}'],
-  ['tourReoffer', '{"part":"reoffer"}'],
 ])("%s, when due, shows in the slot at the foot, under the tiles, with today's Home props", async (id, given) => {
   mockDue.add(id);
   await render(<RingsHomeScreen {...props} />);

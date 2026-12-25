@@ -112,7 +112,7 @@ import type { AnswerValue, Answers, ChapterId, ConsentAnswer } from '../../lib/c
 import { logger } from '../../utils/logger';
 import { shortReference, supportReferenceOf } from '../../utils/correlation';
 import { reportUnexpected, UnexpectedFailure } from '../../lib/consultation/report';
-import { startClientTutorial } from '../../tutorial/tutorialStore';
+import { reportMacroDisplay } from '../../macros/macroDisplayStore';
 import QuestionScreen from './QuestionScreen';
 import { AnalyticsExcluded, palette, STEP_MS } from './components';
 import {
@@ -1213,14 +1213,12 @@ export default function ConsultationFlow({
     // Box 2 steps already queued still run after the flow unmounts (same user only).
     handedOff.current = generation.current;
     void purgeConsultationDraft(userId);
-    // Start Roman's client tutorial (#309) with the POST /me/onboarding/complete
-    // body (completeResponse.data). Idempotent; returns false and does nothing
-    // when featureFlags.clientTutorial is off. A tutorial fault never blocks
-    // finishing the consultation.
+    // The body of POST /me/onboarding/complete also says how the numbers are
+    // shown in the first week. A fault there never blocks finishing the consultation.
     try {
-      startClientTutorial(result);
+      reportMacroDisplay(result);
     } catch (err) {
-      logger.warn('ConsultationFlow', 'startClientTutorial failed', err);
+      logger.warn('ConsultationFlow', 'reportMacroDisplay failed', err);
     }
     onFinished(result);
   }, [onFinished, result, userId]);

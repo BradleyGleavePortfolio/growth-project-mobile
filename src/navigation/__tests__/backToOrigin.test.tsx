@@ -35,7 +35,7 @@ jest.mock('../../hooks/useAiWithdrawalDrain', () => ({ useAiWithdrawalDrain: () 
 jest.mock('../../hooks/useServerCoachRefresh', () => ({ useServerCoachRefresh: () => {} }));
 let mockUnread = 0;
 jest.mock('../../hooks/useCommunity', () => ({ useCommunityBadge: () => ({ total: mockUnread }), useCommunityMe: () => ({}), useCommunityCohorts: () => ({}), useCommunityWorkspace: () => ({}), communityKeys: {} }));
-jest.mock('../../components/tutorial/TutorialHost', () => ({ children }: { children: React.ReactNode }) => children);
+jest.mock('../../components/tour/TourHost', () => ({ children }: { children: React.ReactNode }) => children);
 jest.mock('../../components/tutorial/TutorialTarget', () => ({ children }: { children: React.ReactNode }) => children);
 jest.mock('../../entitlements/withProtectedScreen', () => ({ withProtectedScreen: (screen: unknown) => screen }));
 jest.mock('../../entitlements/EntitlementProvider', () => ({ useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active', messageCoach: jest.fn() }) }));
@@ -259,9 +259,9 @@ const plain = (props: Record<string, unknown>) => JSON.parse(JSON.stringify(prop
 describe('a shared page is the same page in every tab that holds it', () => {
   const SHARED: [tab: string, pages: string[]][] = [
     ['Home', ['WorkoutAssignmentDetail', 'Progress', 'Timeline', 'Report', 'Fast', 'RomanChat', 'RomanConversations', 'RomanConversation', 'ContactView', 'Habits']],
-    ['WorkoutTab', ['WorkoutAssignmentDetail', 'ClientWorkoutViewer', 'YourWeeks', 'Messages', 'ContactView', 'ExerciseLibrary', 'ExerciseDetail']],
-    ['CalendarTab', ['WorkoutAssignmentDetail', 'Messages', 'ContactView']],
-    ['CommunityTab', ['Messages', 'ContactView']],
+    ['WorkoutTab', ['WorkoutAssignmentDetail', 'ClientWorkoutViewer', 'YourWeeks', 'Messages', 'ContactView', 'ExerciseLibrary', 'ExerciseDetail', 'Habits']],
+    ['CalendarTab', ['WorkoutAssignmentDetail', 'Messages', 'ContactView', 'Habits']],
+    ['CommunityTab', ['Messages', 'ContactView', 'Habits']],
   ];
   it.each(SHARED)('%s holds them with the bar, the words and the props they have in You', async (holder, pages) => {
     const view = await start();
@@ -466,6 +466,57 @@ describe('the name in the chat opens the page with Block over the chat, and Back
       await back();
       expect(await view.findByLabelText('Message text')).toBeTruthy();
     });
+  });
+});
+
+// CHECKIN-BUTTON-M: a message of the coach that asks for a check-in, in every tab that holds the chat.
+describe('Check in, under a message of the coach, opens the form over the chat, and Back leads to the chat', () => {
+  const Chat = real<{ default: React.ComponentType }>('../../screens/client/MessagesScreen').default;
+  const ASK = { initialTab: 'checkin', ask: 'm1' };
+  beforeEach(() => {
+    mockBody.MessagesScreen = Chat;
+    mockWhole.HabitsScreen = ({ initialTab }: { initialTab?: string }) => <Text testID="form">{initialTab ?? 'the list'}</Text>;
+    jest.spyOn(jest.requireMock('../../services/api').messagesApi, 'list').mockResolvedValue({
+      data: [{ id: 'm1', sender_id: 'k1', body: 'How did this week go?', created_at: new Date().toISOString(), card: { card_type: 'check_in', ref_id: 'piece-1', snapshot: { title: 'Check-in', note: null } } }], headers: {},
+    });
+  });
+  afterEach(() => jest.restoreAllMocks());
+  const there = () => root().routes.map((r) => [r.name, stack(r.name)]);
+
+  it.each(Object.entries(ROOTS))('21: in %s, over %s: the bar stays, two fast taps open one form, and it opens again after Back', async (at, first) => {
+    const view = await start();
+    await go(at, { screen: 'Messages', initial: false });
+    const before = there();
+    for (let turn = 0; turn < 2; turn += 1) {
+      const button = await view.findByRole('button', { name: 'Check in' });
+      await act(async () => { fireEvent.press(button); fireEvent.press(button); });
+      await waitFor(() => expect([tab(), stack(at)]).toEqual([at, [first, 'Messages', 'Habits']]));
+      expect(front().params).toEqual(ASK);
+      expect(view.getByTestId('form').props.children).toBe('checkin');
+      await back();
+      expect([tab(), front().name, there()]).toEqual([at, 'Messages', before]); // no other tab moved
+    }
+    await back();
+    expect([tab(), stack(at)]).toEqual([at, [first]]);
+  });
+
+  it('21: with the list of habits open under the chat the form is a page of its own, and Back still leads to the chat', async () => {
+    const view = await start();
+    await go('Home', { screen: 'Habits', initial: false });
+    expect(view.getByTestId('form').props.children).toBe('the list');
+    await go('Home', { screen: 'Messages' });
+    await fireEvent.press(await view.findByRole('button', { name: 'Check in' }));
+    expect([stack('Home'), front().params]).toEqual([['HomeMain', 'Habits', 'Messages', 'Habits'], ASK]);
+    await back();
+    expect(stack('Home')).toEqual(['HomeMain', 'Habits', 'Messages']);
+  });
+
+  it.each(Object.entries(ROOTS))('21: a client whose payment failed can still check in from the chat in %s (over %s)', async (at) => {
+    const view = await start({}, Lock);
+    await act(async () => { dunningLockoutStore.reportLocked({ requestId: 'req-1', generation: dunningLockoutStore.currentGeneration() }); });
+    await go(at, { screen: 'Messages', initial: false });
+    await fireEvent.press(await view.findByRole('button', { name: 'Check in' }));
+    expect([front().name, view.queryByTestId('dunning-lockout-overlay')]).toEqual(['Habits', null]);
   });
 });
 
