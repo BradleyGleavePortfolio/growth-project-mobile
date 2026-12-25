@@ -481,11 +481,11 @@ describe('type and minutes', () => {
     await line(v, 'minutes');
     await type(v, 'Estimated duration in minutes', '50');
     await wait(1_000);
-    const phone = await AsyncStorage.multiGet(await AsyncStorage.getAllKeys());
+    const phone = await Promise.all((await AsyncStorage.getAllKeys()).map(async (key) => [key, (await AsyncStorage.getItem(key)) ?? ''] as const));
     await v.unmount(); // a page that goes in good order writes once more: what it writes is taken back
     await wait(1_000);
     await AsyncStorage.clear();
-    await AsyncStorage.multiSet(phone as [string, string][]);
+    for (const [key, kept] of phone) await AsyncStorage.setItem(key, kept);
     client.clear();
     const again = await open();
     expect(again.getByText(/about 50 min/i)).toBeTruthy();
