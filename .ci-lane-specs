@@ -1,0 +1,4 @@
+src/navigation/__tests__/loFirstLinkNav.test.tsx
+src/ui/empty-states/__tests__/loFirstLink.phone.test.tsx
+src/ui/empty-states/__tests__/firstLink.test.tsx
+src/components/coach/setup/__tests__/coachSetup.test.tsx
