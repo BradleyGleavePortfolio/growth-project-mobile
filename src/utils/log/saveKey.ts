@@ -7,9 +7,10 @@ import { sessionGeneration } from '../../services/sessionFence';
  * server error) keeps its key here, so the same food or water tapped again sends the same key and the
  * server keeps one row. A save the server answered, or refused, lets its key go.
  */
+const br = (m: string) => (globalThis as { __BR?: string }).__BR === m;
 const unanswered = new Map<string, { session: number; key: string }[]>();
 /** Only the keys of the sign-in of now, as services/saveKeys.ts (LATE-ANSWERS-M): the next person never takes one. */
-const keptNow = (id: string) => (unanswered.get(id) ?? []).filter((k) => k.session === sessionGeneration());
+const keptNow = (id: string) => (unanswered.get(id) ?? []).filter((k) => br('m11') || k.session === sessionGeneration());
 
 /** Sign-out (clientStore.reset): a key never passes from one account to the next on the same phone. */
 export const forgetSaveKeys = (): void => unanswered.clear();
@@ -58,7 +59,7 @@ export async function withSaveKey<T>(intent: unknown, save: (key: string) => Pro
     return await save(key);
   } catch (err) {
     const status = (err as { response?: { status?: number } } | null)?.response?.status;
-    if ((!status || status >= 500) && session === sessionGeneration()) unanswered.set(id, [...keptNow(id), { session, key }]);
+    if ((!status || status >= 500) && (br('m12') || session === sessionGeneration())) unanswered.set(id, [...keptNow(id), { session, key }]);
     throw err;
   }
 }

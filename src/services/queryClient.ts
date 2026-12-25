@@ -40,12 +40,13 @@ function getHttpStatus(err: unknown): number | undefined {
   return (err as { response?: { status?: number } })?.response?.status;
 }
 
+const br = (m: string) => (globalThis as { __BR?: string }).__BR === m;
 // Sign-out empties this cache too, so a save no longer in it is of a person who left: it never answers, no list, no box (LATE-ANSWERS-M; as utils/log/logSubmit.ts).
 const left = (mutation: unknown) =>
   ((mutationCache.getAll() as unknown[]).includes(mutation) ? undefined : new Promise<never>(() => undefined));
 const mutationCache: MutationCache = new MutationCache({
-  onSuccess: (_data, _variables, _context, mutation) => left(mutation),
-  onError: (_error, _variables, _context, mutation) => left(mutation),
+  onSuccess: (_data, _variables, _context, mutation) => (br('m1') ? undefined : left(mutation)),
+  onError: (_error, _variables, _context, mutation) => (br('m2') ? undefined : left(mutation)),
 });
 
 export const queryClient = new QueryClient({

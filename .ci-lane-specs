@@ -1,0 +1,4 @@
+src/navigation/__tests__/lateFocusLS1225.btest.test.tsx
+src/__tests__/lateDayOneLS1225.btest.test.tsx
+src/components/log/__tests__/lateLogScreenLS1225.btest.test.tsx
+--verbose

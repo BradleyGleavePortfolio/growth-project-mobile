@@ -1,0 +1,238 @@
+/**
+ * LS lens, round 1 on growth-project-mobile#1225: the food of the first day is saved, the food page reads the day again, and the
+ * person signs out in that wait (LogScreen.tsx:460-471). Harness: rootNavigatorPackagePromptGate.test.tsx (real RootNavigator).
+ */
+const mockSecure: Record<string, string | null> = {};
+const mockNavigate = jest.fn();
+let mockNavigationReady = true;
+let mockOnNavigationReady: () => void;
+let mockDay1Props: {
+  onComplete: (target?: import('../services/firstWinApi').WinType) => void;
+  savedWin?: import('../services/firstWinApi').WinType;
+};
+let mockClientProps: {
+  onDay1Saved?: (target: import('../services/firstWinApi').WinType) => void;
+  day1NoteVisible?: boolean;
+};
+const mockClientMounted = jest.fn();
+const mockClientUnmounted = jest.fn();
+jest.mock('../services/secureStorage', () => ({
+  secureStorage: {
+    getItem: jest.fn(async (k: string) => mockSecure[k] ?? null),
+    setItem: jest.fn(async (k: string, v: string) => {
+      mockSecure[k] = v;
+    }),
+    removeItem: jest.fn(async (k: string) => {
+      delete mockSecure[k];
+    }),
+  },
+}));
+jest.mock('../services/authActions', () => ({ signOut: jest.fn(async () => {}) }));
+jest.mock('../services/api', () => ({
+  authApi: { me: async () => ({ data: { profile: { date_of_birth: '1990-01-01' } } }) },
+  __esModule: true,
+  default: {
+    get: jest.fn(async () => ({ data: { is_complete: true } })),
+    post: jest.fn(async () => ({ data: {} })),
+  },
+}));
+jest.mock('react-native/Libraries/Linking/Linking', () => ({
+  __esModule: true,
+  default: {
+    getInitialURL: jest.fn(async () => null),
+    addEventListener: jest.fn(() => ({ remove: jest.fn() })),
+    openURL: jest.fn(async () => true),
+  },
+}));
+jest.mock('@react-navigation/native', () => {
+  const React = jest.requireActual('react');
+  const actual = jest.requireActual('@react-navigation/native');
+  return {
+    ...actual,
+    NavigationContainer: ({ children, onReady }: { children: React.ReactNode; onReady: () => void }) => {
+      mockOnNavigationReady = onReady;
+      React.useEffect(() => { if (mockNavigationReady) onReady(); }, [onReady]);
+      return React.createElement(React.Fragment, null, children);
+    },
+    createNavigationContainerRef: () => ({
+      isReady: () => mockNavigationReady,
+      navigate: (...args: unknown[]) => mockNavigate(...args),
+      resetRoot: jest.fn(),
+      // S-DUNNING: the payment-lockout provider reads the focused route.
+      getCurrentRoute: () => undefined,
+      addListener: () => () => undefined,
+      current: null,
+    }),
+  };
+});
+// S-DUNNING: the lockout provider's status read is not under test here.
+jest.mock('../entitlements/dunning/dunningApi', () => ({
+  ...jest.requireActual('../entitlements/dunning/dunningApi'),
+  dunningApi: {
+    getStatus: jest.fn(async () => ({ enabled: false, state: 'none' })),
+    createCardSetup: jest.fn(),
+    confirmCardUpdate: jest.fn(),
+    cancelPlan: jest.fn(),
+  },
+}));
+jest.mock('../navigation/AuthNavigator', () => {
+  const React = jest.requireActual('react');
+  const { Text } = jest.requireActual('react-native');
+  return () => React.createElement(Text, { testID: 'nav-auth' }, 'auth');
+});
+jest.mock('../navigation/CoachNavigator', () => {
+  const React = jest.requireActual('react');
+  const { Text } = jest.requireActual('react-native');
+  const { queryClient } = jest.requireActual('../services/queryClient');
+  // The private surface reports what it can see from the cache at mount.
+  return () => {
+    const me = queryClient.getQueryData(['me']);
+    return React.createElement(Text, { testID: 'nav-coach' }, me ? JSON.stringify(me) : 'none');
+  };
+});
+jest.mock('../navigation/ClientNavigator', () => {
+  const React = jest.requireActual('react');
+  const { Text } = jest.requireActual('react-native');
+  return (props: typeof mockClientProps) => {
+    mockClientProps = props;
+    React.useEffect(() => {
+      mockClientMounted();
+      return () => mockClientUnmounted();
+    }, []);
+    return React.createElement(Text, { testID: 'nav-client' }, 'client');
+  };
+});
+jest.mock('../navigation/OnboardingNavigator', () => () => null);
+jest.mock('../navigation/CoachWizardNavigator', () => () => null);
+jest.mock('../navigation/Day1OnboardingNavigator', () => () => null);
+jest.mock('../components/OfflineBanner', () => () => null);
+jest.mock('../components/PackageSelectionSheet', () => {
+  const React = jest.requireActual('react');
+  const { Text } = jest.requireActual('react-native');
+  return ({ recordShown }: { recordShown?: boolean }) =>
+    React.createElement(Text, { testID: 'package-prompt', recordShown }, 'prompt');
+});
+const mockGetEntitlement = jest.fn();
+jest.mock('../api/clientPaymentsApi', () => ({
+  clientPaymentsApi: { getEntitlement: () => mockGetEntitlement() },
+}));
+jest.mock('../screens/client/Day1WinScreen', () => {
+  const React = jest.requireActual('react');
+  const { Text } = jest.requireActual('react-native');
+  return (props: typeof mockDay1Props) => {
+    mockDay1Props = props;
+    return React.createElement(Text, { testID: 'day1win' }, 'day1win');
+  };
+});
+jest.mock('../services/support/crisp.service', () => ({ initCrisp: jest.fn(), syncCrispIdentity: jest.fn() }));
+jest.mock('../hooks/useLeanOnboardingReconcile', () => ({ useLeanOnboardingReconcile: jest.fn() }));
+jest.mock('../services/firstWinApi', () => ({
+  firstWinApi: { getStatus: jest.fn().mockResolvedValue({ data: { completed: true } }) },
+  WinType: {},
+}));
+jest.mock('../services/foodLogQueue', () => ({ flush: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('../hooks/useNetworkStatus', () => ({
+  useNetworkStatus: () => ({ isOnline: true, isInternetReachable: true }),
+  isEffectivelyOnline: () => true,
+}));
+jest.mock('../utils/authEvents', () => ({
+  authEvents: { onAuthChange: jest.fn(() => () => {}), on: jest.fn(() => () => {}), emit: jest.fn() },
+}));
+jest.mock('../screenshots', () => ({ isScreenshotMode: () => false }));
+jest.mock('../offline', () => ({ triggerSync: jest.fn(async () => undefined) }));
+jest.mock('../entitlements/EntitlementProvider', () => ({
+  EntitlementProvider: ({ children }: { children: unknown }) => children,
+}));
+// #836 Sol B2: Roman's tour on (with the consultation) only where a test says so.
+let mockTourOn = false;
+jest.mock('../config/featureFlags', () => {
+  const actual = jest.requireActual('../config/featureFlags');
+  return {
+    ...actual,
+    featureFlags: new Proxy(actual.featureFlags, {
+      get: (t, k) => (k === 'clientTutorial' || k === 'consultationOnboarding' ? mockTourOn : Reflect.get(t, k)),
+    }),
+  };
+});
+import React from 'react';
+import { render, cleanup, act, waitFor } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
+import { QueryClientProvider } from '@tanstack/react-query';
+import RootNavigator from '../navigation/RootNavigator';
+import { queryClient } from '../services/queryClient';
+import { __resetTutorialStoreForTests } from '../tutorial/tutorialStore';
+import { tutorialStorageKey } from '../tutorial/tutorialStorage';
+import { initialTutorialState } from '../tutorial/tutorialMachine';
+
+const STUDENT = {
+  id: 'client-S',
+  email: 's@example.com',
+  role: 'student',
+  name: 'Sam',
+  coach_id: 'coach-1',
+  profile: { onboarding_completed: true, day_one_completed: true },
+};
+const PROMPT_KEY = 'prefs:onboarding.package_prompt_dismissed_at:client-S';
+const NO_PLAN = { ok: true, data: { active: false, entitlement_active: false } };
+const realOS = Platform.OS;
+const setOS = (os: string) => Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  mockNavigationReady = true;
+  await AsyncStorage.clear();
+  queryClient.clear();
+  for (const k of Object.keys(mockSecure)) delete mockSecure[k];
+  mockGetEntitlement.mockReset();
+  mockSecure['supabase_token'] = 'jwt-S';
+  await AsyncStorage.setItem('prefs:auth.user_data', JSON.stringify(STUDENT));
+  await AsyncStorage.setItem('onboarding_complete', 'true');
+  await AsyncStorage.setItem('day_one_completed', 'true');
+  // Dismissed more than 24h ago, so only the entitlement decides.
+  await AsyncStorage.setItem(PROMPT_KEY, new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString());
+});
+afterEach(async () => {
+  await cleanup();
+  setOS(realOS);
+});
+
+const mount = () =>
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RootNavigator />
+    </QueryClientProvider>,
+  );
+
+
+describe('the first food of the first day, and a sign-out while the food page reads the day again', () => {
+  const { firstWinApi } = jest.requireMock('../services/firstWinApi');
+  const { authEvents } = jest.requireMock('../utils/authEvents');
+  const changed = () => act(async () => { await authEvents.onAuthChange.mock.calls[0][0](); });
+  beforeEach(() => {
+    mockGetEntitlement.mockResolvedValue({ ok: true, data: { active: true, entitlement_active: true } });
+    firstWinApi.getStatus.mockResolvedValue({ data: { completed: false } });
+  });
+
+  it.each(['nobody', 'the next person'])('the page of the one who left tells the app of the save once %s is there: the page on the phone stays', async (then) => {
+    const r = await mount();
+    await r.findByTestId('day1win');
+    await act(async () => mockDay1Props.onComplete('first_meal'));
+    await r.findByTestId('nav-client');
+    const saidByTheFirst = mockClientProps.onDay1Saved!;
+    delete mockSecure['supabase_token'];
+    await AsyncStorage.removeItem('prefs:auth.user_data');
+    await changed();
+    await r.findByTestId('nav-auth');
+    if (then !== 'nobody') {
+      firstWinApi.getStatus.mockResolvedValue({ data: { completed: true } });
+      mockSecure['supabase_token'] = 'jwt-B';
+      await AsyncStorage.setItem('prefs:auth.user_data', JSON.stringify({ ...STUDENT, id: 'client-B', name: 'Taylor' }));
+      await changed();
+      await r.findByTestId('nav-client');
+    }
+    await act(async () => saidByTheFirst('first_meal'));
+    expect(r.queryByTestId('day1win')).toBeNull();
+    expect(r.queryByTestId(then === 'nobody' ? 'nav-auth' : 'nav-client')).toBeTruthy();
+  });
+});

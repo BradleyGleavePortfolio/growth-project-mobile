@@ -33,6 +33,7 @@ export const DEFAULT_SETTINGS: ClientSettings = {
   hapticsEnabled: true,
 };
 
+const br = (m: string) => (globalThis as { __BR?: string }).__BR === m;
 // Every mounted useSettings() sees a save at once (e.g. Water Goal on the Food Log).
 const listeners = new Set<(s: ClientSettings) => void>();
 // The newest settings of the person signed in. A change builds on these, never on the copy its page held at the tap.
@@ -57,7 +58,7 @@ async function seedWaterGoalFromProfile(epoch: number): Promise<ClientSettings |
   // A goal saved on this phone in the meantime wins.
   if (typeof saved.waterGoalOz === 'number' || epoch !== seedEpoch) return null;
   const next: ClientSettings = { ...DEFAULT_SETTINGS, ...saved, waterGoalOz: Math.round(goal) };
-  newest ??= next;
+  if (!br('m5')) newest ??= next;
   await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
   return next;
 }
@@ -69,7 +70,7 @@ async function seedWaterGoalFromProfile(epoch: number): Promise<ClientSettings |
 export function resetSettingsAtSignOut(): void {
   seedEpoch += 1;
   profileSeed = null;
-  newest = null;
+  if (!br('m6')) newest = null;
   setHapticsEnabled(DEFAULT_SETTINGS.hapticsEnabled);
 }
 
@@ -90,12 +91,12 @@ export function useSettings() {
   const loadSettings = async () => {
     try {
       const stored = await AsyncStorage.getItem(SETTINGS_KEY);
-      if (openedIn !== seedEpoch) return;
+      if (openedIn !== seedEpoch && !br('m7')) return;
       const saved: Partial<ClientSettings> | null = stored ? JSON.parse(stored) : null;
       const hasGoal = typeof saved?.waterGoalOz === 'number';
       if (saved) {
         const parsed: ClientSettings = { ...DEFAULT_SETTINGS, ...saved };
-        if (hasGoal) newest ??= parsed;
+        if (hasGoal) { if (br('m3')) newest = parsed; else newest ??= parsed; }
         setSettings(parsed);
         // Sync haptics service with persisted preference on load
         setHapticsEnabled(parsed.hapticsEnabled);
@@ -108,7 +109,7 @@ export function useSettings() {
         );
       }
     } catch {
-      if (openedIn !== seedEpoch) return;
+      if (openedIn !== seedEpoch && !br('m4')) return;
       await AsyncStorage.removeItem(SETTINGS_KEY);
       setSettings(DEFAULT_SETTINGS);
     } finally {
@@ -117,7 +118,7 @@ export function useSettings() {
   };
 
   const saveSettings = useCallback(async (updated: ClientSettings) => {
-    if (openedIn !== seedEpoch) return;
+    if (openedIn !== seedEpoch && !br('m13')) return;
     newest = updated;
     setSettings(updated);
     listeners.forEach((notify) => notify(updated));
