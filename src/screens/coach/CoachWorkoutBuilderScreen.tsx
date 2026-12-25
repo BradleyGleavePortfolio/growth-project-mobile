@@ -1556,10 +1556,10 @@ function makeStyles(sc: SemanticTokens) {
     scrolls: { flex: 1 },
     // The first row brings its own hairline. With large words "Reorder" goes under the count, whole: the count never shrinks.
     overRows: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, minHeight: layout.touchMin, marginTop: 10, marginBottom: spacing.sm },
-    count: { color: sc.textMuted, flexShrink: 0, maxWidth: '100%' },
+    count: { color: sc.textMuted, marginBottom: 0, flexShrink: 0, maxWidth: '100%' },
     reorderRoom: { flexShrink: 0, marginLeft: 'auto' },
     reorder: { minWidth: layout.touchMin, minHeight: layout.touchMin, alignItems: 'flex-end', justifyContent: 'center', paddingHorizontal: spacing.xs },
-    reorderWord: { ...typography.bodySmall, fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: sc.accentText },
+    reorderWord: { ...typography.bodySmall, fontSize: 13, fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: sc.accentText },
     addLine: { ...typography.bodySmall, color: sc.textPrimary, textAlign: 'center', marginTop: spacing.lg },
     addRoom: { marginTop: spacing.lg },
     add: { minHeight: layout.buttonHeight, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button },

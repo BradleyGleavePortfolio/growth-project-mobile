@@ -60,7 +60,7 @@ export function useBlockDrag({ ids, off, page, onHold, onPlace }: {
   const place = (id: string, to: number): boolean => {
     const next = moved(id, to);
     const starts = new Map(ids.map((one, i) => [one, standing(slideOf(one)) + topOf(ids, i) - topOf(next, next.indexOf(one))]));
-    if (!onPlace(id, to)) return false;
+    if (!onPlace(id, to)) { ids.forEach((one) => glide(slideOf(one), 0)); return false; }
     const fresh = new Map([...starts].map(([one, start]) => [one, new Animated.Value(reduce ? 0 : start)]));
     drawn.current = fresh;
     setSlides(fresh);
@@ -74,7 +74,8 @@ export function useBlockDrag({ ids, off, page, onHold, onPlace }: {
     was.stop();
     hold.current = null;
     if (settles) void HapticService.softImpact();
-    if (!settles || was.now === was.from || !place(was.id, was.now)) ids.forEach((id) => glide(slideOf(id), 0));
+    if (settles && was.now !== was.from) place(was.id, was.now);
+    else ids.forEach((id) => glide(slideOf(id), 0));
     onHold(false);
     // The rows stay shut a moment: the finger that lets go is no tap.
     setDrag({ id: was.id, to: was.from, held: false });
@@ -149,6 +150,6 @@ export function useBlockDrag({ ids, off, page, onHold, onPlace }: {
     held: drag?.held ? drag.id : null,
     over: drag?.id ?? null, // it lies over the others until it has settled
     /** The blocks as they would stand now: the letters follow at once. */
-    order: drag?.held ? moved(drag.id, drag.to) : ids,
+    order: drag?.held && ids.includes(drag.id) ? moved(drag.id, drag.to) : ids,
   };
 }
