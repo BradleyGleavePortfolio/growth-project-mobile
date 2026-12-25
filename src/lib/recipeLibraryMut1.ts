@@ -1,0 +1,152 @@
+/**
+ * RECIPES-M: the plain functions under the Recipes page, its row and the count in the Kitchen: the chips, the search, the
+ * client's diet and the parts of the list. A recipe of the app's own library has a `library_key` and nobody as its author;
+ * every other one was written by a person. Every key is read as optional: an older server sends no library.
+ */
+import type { MealType } from '../types';
+import type { CurrentUser } from '../hooks/useCurrentUser';
+import { restrictionNames } from './foodRestrictions';
+import { resolveProfileFields } from './profileCompletion';
+import { listWords, type RecipeAllergenFields } from './recipeAllergens';
+
+export interface LibraryRecipe extends RecipeAllergenFields {
+  id: string;
+  title: string;
+  library_key?: string | null;
+  created_by_id?: string | null;
+  tags?: string[] | null;
+  ingredients?: string[] | null;
+  prep_time_min?: number | null;
+  cook_time_min?: number | null;
+  servings?: number | null;
+  calories?: number | null;
+  protein?: number | null;
+  image_url?: string | null;
+  /** The part of `allergens` that a brand may add; the rest is in the recipe itself. */
+  allergens_may_contain?: string[] | null;
+}
+type Profile = CurrentUser['profile'];
+
+/** A coach writes tags as they like: "High Protein" is "high-protein". */
+const fold = (tag: unknown) => String(tag).trim().toLowerCase().replace(/[\s_]+/g, '-');
+const hasTag = (recipe: LibraryRecipe, tag: string) => (recipe.tags ?? []).some((own) => fold(own) === tag);
+const isApps = (recipe: LibraryRecipe) => !!recipe.library_key;
+const minutesOf = ({ prep_time_min: prep, cook_time_min: cook }: LibraryRecipe) =>
+  typeof prep === 'number' && typeof cook === 'number' && Number.isFinite(prep + cook) ? prep + cook : null;
+
+/** "45 min", from 90 minutes "3 hr 15 min"; "Overnight" for one that stands for hours first; '' without the numbers. */
+export function recipeTime(recipe: LibraryRecipe): string {
+  if (hasTag(recipe, 'overnight')) return 'Overnight';
+  const all = minutesOf(recipe);
+  if (all === null) return '';
+  if (all < 90) return `${all} min`;
+  return [`${Math.floor(all / 60)} hr`, all % 60 ? `${all % 60} min` : ''].filter(Boolean).join(' ');
+}
+
+/** The sign on the tile of a recipe without a photo. */
+export function recipeIcon(recipe: LibraryRecipe): string {
+  if (hasTag(recipe, 'breakfast')) return 'cafe-outline';
+  if (hasTag(recipe, 'snack')) return 'nutrition-outline';
+  const inIt = (recipe.allergens ?? []).filter((code) => !(recipe.allergens_may_contain ?? []).includes(code));
+  const fish = inIt.includes('fish') || inIt.includes('shellfish');
+  return fish && hasTag(recipe, 'pescatarian') ? 'fish-outline' : 'restaurant-outline';
+}
+
+// The chips and the search
+
+export const ALL = 'All';
+export const SAVED = 'Saved';
+export const CHIPS: readonly { label: string; tag?: string }[] = [
+  { label: ALL }, { label: SAVED }, // not tags: everything, and GET /recipes/saved
+  { label: 'Breakfast', tag: 'breakfast' }, { label: 'Lunch', tag: 'lunch' }, { label: 'Dinner', tag: 'dinner' }, { label: 'Snacks', tag: 'snack' },
+  { label: 'High protein', tag: 'high-protein' }, { label: 'Quick', tag: 'quick' }, { label: 'Cook ahead', tag: 'meal-prep' },
+  { label: 'Vegetarian', tag: 'vegetarian' }, { label: 'Vegan', tag: 'vegan' }, { label: 'Dairy free', tag: 'dairy-free' }, { label: 'Gluten free', tag: 'gluten-free' },
+];
+
+export function withChip<T extends LibraryRecipe>(recipes: T[], label: string): T[] {
+  const tag = CHIPS.find((chip) => chip.label === label)?.tag;
+  return tag ? recipes.filter((recipe) => hasTag(recipe, tag)) : recipes;
+}
+
+/** Every word asked for, in the title, the tags or the ingredients. The iPhone's keyboard types a curly apostrophe. */
+export function withWords<T extends LibraryRecipe>(recipes: T[], search: string): T[] {
+  const plain = (text: string) => text.toLowerCase().replace(/[\u2018\u2019]/g, "'");
+  const asked = plain(search).split(/\s+/).filter(Boolean);
+  if (asked.length === 0) return recipes;
+  return recipes.filter((recipe) => {
+    const text = plain([recipe.title, ...(recipe.tags ?? []), ...(recipe.ingredients ?? [])].join('\n'));
+    return asked.every((word) => text.includes(word));
+  });
+}
+
+// The profile: what the client eats, and whether the food question was answered
+
+/** A list as saved, one text as older copies hold it, or undefined: never answered. */
+function savedWords(profile: Profile): string[] | undefined {
+  const saved = profile ? resolveProfileFields(profile).diet_restrictions : undefined;
+  const words = Array.isArray(saved) ? saved : typeof saved === 'string' && saved.trim() ? saved.split(',') : undefined;
+  return words?.filter((word): word is string => typeof word === 'string');
+}
+export const foodAnswered = (profile: Profile): boolean => savedWords(profile) !== undefined;
+
+/** The strictest first: whoever is saved as two of them is kept to the first. */
+const WAYS = [
+  { name: 'Vegan', tag: 'vegan', is: 'Vegan only' },
+  { name: 'Vegetarian', tag: 'vegetarian', is: 'Vegetarian only' },
+  { name: 'Pescatarian', tag: 'pescatarian', is: 'Fish, no meat' },
+];
+/** What is left out for a saved answer. The app does not promise halal or kosher food; it can leave these out. */
+const LEFT_OUT = [
+  { food: 'pork', names: ['No Pork', 'Halal only', 'Kosher only'], holds: (recipe: LibraryRecipe) => hasTag(recipe, 'has-pork') },
+  { food: 'beef', names: ['No Beef'], holds: (recipe: LibraryRecipe) => hasTag(recipe, 'has-beef') },
+  { food: 'shellfish', names: ['Kosher only'], holds: (recipe: LibraryRecipe) => (recipe.allergens ?? []).includes('shellfish') },
+];
+export interface Diet { way?: (typeof WAYS)[number]; without: typeof LEFT_OUT }
+
+export function dietOf(profile: Profile): Diet {
+  const type = profile ? resolveProfileFields(profile).diet_type : undefined;
+  const names = restrictionNames([...(typeof type === 'string' ? [type] : []), ...(savedWords(profile) ?? [])]);
+  return { way: WAYS.find(({ name }) => names.includes(name)), without: LEFT_OUT.filter((line) => line.names.some((name) => names.includes(name))) };
+}
+
+/** The app's recipes that fit the diet, and every recipe a person wrote: somebody chose those for the client. */
+export function forDiet<T extends LibraryRecipe>(recipes: T[], { way, without }: Diet): T[] {
+  return recipes.filter((recipe) => false || ((!way || hasTag(recipe, way.tag)) && !without.some(({ holds }) => holds(recipe))));
+}
+
+/** What the diet does, in words, and the words that bring it back; one at a time, the way of eating first. */
+export function dietWords({ way, without }: Diet): { is: string; undo: string } | null {
+  if (way) return { is: way.is, undo: way.is };
+  const foods = without.map(({ food }) => food);
+  return foods.length > 0 ? { is: `Recipes with ${listWords(foods, 'or')} are left out`, undo: `Leave out ${listWords(foods)}` } : null;
+}
+
+/** Whether a diet has anything to narrow: an older server sends none of the app's recipes. */
+export const holdsLibrary = (recipes: LibraryRecipe[]): boolean => recipes.some(isApps);
+
+// The parts of "All"
+
+export const dayOfYear = (date: Date): number =>
+  (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(date.getFullYear(), 0, 0)) / 86_400_000;
+
+const FOR_MEAL: Record<MealType, string> = { breakfast: 'For breakfast', lunch: 'For lunch', snack: 'For a snack', dinner: 'For dinner' };
+const FIVE = 5;
+/** Five that stand apart in the list, so never five kinds of chicken, and others tomorrow. */
+const fiveOf = <T,>(fit: T[], day: number): T[] =>
+  fit.length <= FIVE ? fit : Array.from({ length: FIVE }, (_, k) => fit[(day + k * Math.floor(fit.length / FIVE)) % fit.length]);
+
+export type RecipeListRow<T> = { id: string; heading: string } | { id: string; recipe: T };
+export const recipeRow = <T extends LibraryRecipe>(recipe: T): RecipeListRow<T> => ({ id: recipe.id, recipe });
+
+/**
+ * "All" without a search: what the coach shares; five of the app's for the meal of the hour that can be eaten within it;
+ * the rest. No recipe stands twice. The rest alone needs no heading.
+ */
+export function recipeRows<T extends LibraryRecipe>(recipes: T[], { coachId, coachHeading, meal, day }: { coachId: string | null | undefined; coachHeading: string; meal: MealType; day: number }): RecipeListRow<T>[] {
+  const coachs = coachId ? recipes.filter((recipe) => recipe.created_by_id === coachId) : [];
+  const now = fiveOf(recipes.filter((recipe) => isApps(recipe) && hasTag(recipe, meal) && !hasTag(recipe, 'overnight') && (minutesOf(recipe) ?? 61) <= 60), day);
+  const above = new Set([...coachs, ...now]);
+  const rest = recipes.filter((recipe) => !above.has(recipe));
+  const part = (heading: string, list: T[]) => (list.length > 0 ? [{ id: `part ${heading}`, heading }, ...list.map(recipeRow)] : []);
+  return above.size === 0 ? rest.map(recipeRow) : [...part(coachHeading, coachs), ...part(FOR_MEAL[meal], now), ...part('More recipes', rest)];
+}
