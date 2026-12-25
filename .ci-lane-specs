@@ -1,0 +1,10 @@
+src/screens/coach/__tests__/lo1272.test.tsx
+src/screens/coach/__tests__/lo1272OnPhone.test.tsx
+src/screens/coach/__tests__/lo1272Server.test.tsx
+src/screens/coach/__tests__/lo1272_m1.test.tsx
+src/components/coach/workout-builder/__tests__/lo1272_m2.test.ts
+src/screens/coach/__tests__/lo1272_m3.test.tsx
+src/screens/coach/__tests__/lo1272_m5.test.tsx
+src/screens/coach/__tests__/lo1272_m7.test.tsx
+src/screens/coach/__tests__/lo1272_m8.test.tsx
+src/screens/coach/__tests__/lo1272_m9.test.tsx
