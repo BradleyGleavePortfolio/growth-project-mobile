@@ -1,0 +1,5 @@
+src/screens/coach/client-detail/__tests__/healthOwnWordsKept.ls1231.test.tsx
+src/screens/coach/client-detail/__tests__/wearableInsightLost.test.tsx
+src/components/coach/ai-entry/__tests__/weekAiLost.test.tsx
+src/__tests__/romanRefusedHome.phone.test.tsx
+src/screens/coach/client-detail/__tests__/checkInDraftM.timeline.test.tsx
