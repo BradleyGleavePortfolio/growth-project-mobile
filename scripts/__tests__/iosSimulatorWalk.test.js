@@ -141,16 +141,46 @@ describe('the roads', () => {
     }
   });
 
+  const button = (id, code = app) => {
+    const said = (name) => code.includes(`"${name}"`) || code.includes(`'${name}'`);
+    // The foot of a page is named after the page: `${testID}-footer`.
+    const foot = [...code.matchAll(/`\$\{testID\}(-[a-z-]+)`/g)].some((m) => id.endsWith(m[1]) && said(id.slice(0, -m[1].length)));
+    // A button of a list has its number or name at the end: set-check-0-1 is `set-check-${...}` in the code.
+    const begins = [...code.matchAll(/`([a-z][\w:.-]*[-:.])\$\{/g)].some((m) => id.startsWith(m[1]));
+    return said(id) || foot || begins;
+  };
+
   it('press only buttons the app has', () => {
     const ids = [...JSON.stringify(roads).matchAll(/"id":"([^"]+)"/g)].map((m) => m[1]);
-    const said = (id) => app.includes(`"${id}"`) || app.includes(`'${id}'`);
-    for (const id of ids) {
-      // The foot of a page is named after the page: `${testID}-footer`.
-      const literal = said(id) || [...app.matchAll(/`\$\{testID\}(-[a-z-]+)`/g)].some((m) => id.endsWith(m[1]) && said(id.slice(0, -m[1].length)));
-      // A button of a list has its number or name at the end: set-check-0-1 is `set-check-${...}` in the code.
-      const begins = [...app.matchAll(/`([a-z][\w:.-]*[-:.])\$\{/g)].some((m) => id.startsWith(m[1]));
-      expect([id, literal || begins]).toEqual([id, true]);
+    for (const id of new Set(ids)) expect([id, button(id)]).toEqual([id, true]);
+  });
+
+  it.each([['plan-assign'], ['plan-next-day'], ['assign-submit'], ['food-day-add'], ['set-done-0-0', 'set-done-'], ['file-card-food', 'file-card-']])(
+    'miss %s once the app calls it otherwise, though other names begin like it', (id, name = id) => {
+      expect(button(id, app.replaceAll(name, 'other-name-'))).toBe(false);
+    });
+
+  const all = roads.flatMap((road) => road.steps);
+
+  it('are red when a search finds nothing: after its pushes each one waits for the thing it looked for', () => {
+    const searches = all.flatMap(({ page, do: commands }) => commands.flatMap((command, i) => (
+      command.repeat?.while ? [{ page, what: command.repeat.while.notVisible, after: commands.slice(i + 1) }] : [])));
+    expect(searches.length).toBeGreaterThan(10);
+    for (const { page, what, after } of searches) {
+      expect([page, after]).toEqual([page, expect.arrayContaining([{ extendedWaitUntil: { visible: what, timeout: 60000 } }])]);
     }
+  });
+
+  it('lift the Food card of a file clear of the pinned "Message Riley" before they press it', () => {
+    const { do: commands } = all.find(({ page }) => page === 'client-food');
+    const press = commands.findIndex(({ tapOn }) => tapOn?.id === 'file-card-food');
+    expect(commands.slice(0, press)).toContainEqual({ extendedWaitUntil: { visible: { id: 'file-card-food', above: { id: 'file-footer' } }, timeout: 60000 } });
+  });
+
+  it('end the tour on Home, by its name and by the button that only Home has', () => {
+    const end = all.find(({ page }) => page === 'tour-end');
+    expect(end.route).toBe('HomeMain');
+    expect(end.do.at(-1).extendedWaitUntil?.visible).toContain('Message Sam');
   });
 
   it('take the six pages of the stand-in: the words that must be there, a picture, the end, a picture', () => {
@@ -174,6 +204,13 @@ describe('the roads', () => {
     const { flow, names } = flowOf(roads[0], 0, 'http://127.0.0.1:1');
     expect(flow.match(/"assertNotVisible"/g)).toHaveLength(names.length);
     expect(flow).toContain('/open/01-home');
+  });
+
+  it('call it trouble when a page says the phone is offline, or that a thing is not available right now', () => {
+    const lines = ['src/components/OfflineBanner.tsx', 'src/screens/client/calendar/calendarWeekCopy.ts', 'src/components/roman/romanVoice.ts']
+      .flatMap((file) => [...read(file).matchAll(/'([^'\n]*(?:You are offline|not available right now)[^'\n]*)'/g)].map((m) => m[1]));
+    expect(lines.length).toBeGreaterThan(3);
+    for (const line of lines) expect([line, new RegExp(TROUBLE, 'i').test(line)]).toEqual([line, true]);
   });
 });
 
@@ -199,6 +236,14 @@ describe('what comes back', () => {
     const { dir, faults } = write(run({ steps: [step('food-day', true, 1), step('food-search', false, 2)] }));
     expect(faults).toEqual(['food: "food-search" (Log) did not come up on the large phone']);
     expect(fs.readFileSync(path.join(dir, 'index.html'), 'utf8')).toContain('1.png');
+  });
+
+  it('says at the top of the page what it is not, and shows no time that reads like the speed of the app', () => {
+    const page = fs.readFileSync(path.join(write(run()).dir, 'index.html'), 'utf8');
+    const top = page.slice(0, page.indexOf('<table'));
+    for (const words of ['made up', 'the camera', 'notices', 'Sign in with Apple', 'Apple Health', 'paying', 'speed', 'the live server',
+      'Not walked: signing in and up, Money, Community']) expect(top).toContain(words);
+    expect(page).not.toMatch(/\d s</);
   });
 
   it('says it when a road stopped once and went through the second time', () => {

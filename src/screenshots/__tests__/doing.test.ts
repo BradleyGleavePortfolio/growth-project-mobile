@@ -7,6 +7,10 @@ import { COACH_ANSWERS } from '../coaching';
 import { DEMO_USER } from '../fixtures';
 import api from '../../services/api';
 import { installAxiosMockAdapter } from '../mockAdapter';
+import { seedDemoUser } from '../seed';
+import { CHAT_DRAFT_KEY_PREFIX } from '../../lib/chatDrafts';
+import { cacheStorage } from '../../storage/mmkv';
+import { resolveCoachTargets } from '../../utils/coach/foodReview';
 
 jest.mock('../../services/api', () => ({ __esModule: true, default: { defaults: {} } }));
 
@@ -37,6 +41,22 @@ it('a food is found by what was typed, and once logged it stands in the day and 
   const file = (await ask('get', `${riley}/summary?date=2026-05-02`)).data;
   expect(file.today.entries).toHaveLength(after.entries.length);
   expect(file.today.total_calories).toBe(1270 + 2 * 89);
+});
+
+it('the coach\'s file shows the target the client reads on Home', async () => {
+  const home = (await ask('get', '/me/macros/current')).data;
+  const { profile } = (await ask('get', `${riley}/summary`)).data;
+  const fromTheCoach = (await ask('get', `${riley}/macros/current`)).data;
+  expect(resolveCoachTargets(fromTheCoach, profile)).toEqual({ calories: home.calories_kcal, protein: home.protein_g, carbs: home.carbs_g, fat: home.fats_g });
+});
+
+it.each(['client', 'coach'] as const)('a start as the %s empties the chat boxes, so a road walked again types its message once', async (audience) => {
+  for (const chat of [`${DEMO_USER.id}:client:coach`, `${DEMO_USER.coach_id}:coach:${DEMO_USER.id}`, `${DEMO_USER.id}:roman`]) {
+    await cacheStorage.set(`${CHAT_DRAFT_KEY_PREFIX}${chat}`, JSON.stringify({ text: 'Tell me how the knees feel' }));
+  }
+  await cacheStorage.set('something-else', 'stays');
+  await seedDemoUser(audience);
+  expect(await cacheStorage.getAllKeys()).toEqual(['something-else']);
 });
 
 it('a message stands in the chat, from the side that sent it, in the server\'s own shape', async () => {
