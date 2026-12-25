@@ -34,7 +34,7 @@ export default function PlanFoods({ meal, foods, few = Infinity }: { meal: strin
 
 const s = StyleSheet.create({
   // An amount with room beside more than half the row stands there and the name wraps next to it; a longer one goes under the name.
-  row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 10 },
   words: { ...typography.bodySmall, fontSize: 15, lineHeight: 24, color: colors.charcoal },
   name: { flexGrow: 1, flexShrink: 1, flexBasis: '55%' },
   nameLarge: { flexBasis: '100%' },
