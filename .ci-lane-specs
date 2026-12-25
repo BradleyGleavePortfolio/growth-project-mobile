@@ -1,0 +1,7 @@
+-i
+src/screens/community/__tests__/lo1228Events.test.tsx
+src/screens/community/__tests__/communityEventsScreens.test.tsx
+src/screens/coach/__tests__/ls1228BusinessProfile.test.tsx
+src/screens/coach/__tests__/TeamProfileAfterGetPaid.test.tsx
+src/screens/coach/__tests__/TeamProfile132.test.tsx
+src/__tests__/zzBreaks.test.ts
