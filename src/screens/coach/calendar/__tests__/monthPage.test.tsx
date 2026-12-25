@@ -13,7 +13,7 @@ jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1', role: 'coach', name: 'Sam Doe' }) }));
 jest.mock('../../../../api/schedulingApi', () => ({
   ...jest.requireActual('../../../../api/schedulingApi'),
-  schedulingApi: { getCoachCalendar: jest.fn(), getCoachMonth: jest.fn(), listMySessions: jest.fn(), cancelSession: jest.fn(), completeSession: jest.fn() },
+  schedulingApi: { getCoachCalendar: jest.fn(), getCoachMonth: jest.fn(), listMySessions: jest.fn(), cancelSession: jest.fn(), completeSession: jest.fn(), getOpenSlots: jest.fn(), rescheduleSession: jest.fn(), getAvailability: jest.fn(), listSessionTypes: jest.fn() },
 }));
 
 import { schedulingApi } from '../../../../api/schedulingApi';
@@ -398,6 +398,25 @@ describe('attacks', () => {
     expect(reads()).toHaveLength(before);
     await r.open('month');
     expect(reads()[before]).toBe('Dec 28');
+  });
+
+  it('a session moved on the tab Week stands on its new day at once, in the words the month has after its next read', async () => {
+    const [start_at, end_at] = [jan('15 16:00').toISOString(), jan('15 17:00').toISOString()];
+    const jordan = weekOf(jan('11')).sessions.find((s) => s.id === 'jordan')!;
+    let held: CoachingSession = { ...jordan, reschedulable: true, session_type: { id: 'kind-60', name: 'Strength session', duration_minutes: 60, auto_approve: true, is_welcome: false, archived: false } };
+    api.getCoachCalendar.mockImplementation(async (from, to) => ({ from, to, timezone: 'UTC', generated_at: from, min_notice_minutes: 5, booking_window_days: 120, stretches: [], full_days: [], sessions: [held] }));
+    api.getOpenSlots.mockResolvedValue({ coach_id: 'coach-1', timezone: 'UTC', generated_at: '', slots: [{ start_at, end_at }] });
+    api.getAvailability.mockResolvedValue([]);
+    api.listSessionTypes.mockResolvedValue([]);
+    api.rescheduleSession.mockImplementation(async () => { held = { ...held, start_at, end_at, moved_from_start_at: jordan.start_at, moved_by_role: 'coach' }; return held; });
+    const r = await mount();
+    await r.open('week');
+    server = () => new Promise(() => undefined); // no month comes any more
+    for (const testID of ['calendar-row-jordan', 'coach-move-session-jordan', 'time-day-2027-01-15', `time-${start_at}`, 'coach-move-send-jordan']) { await fireEvent.press(r.getByTestId(testID)); await wait(500); }
+    expect(api.rescheduleSession).toHaveBeenCalledTimes(1);
+    await r.open('month');
+    await r.tap('1-15');
+    expect([r.top()[1], words(r.day('1-13')), words(r.day('1-15')), r.below().slice(-3)]).toEqual(['79 sessions \u00B7 2 requests', ['13', '2'], ['15', '4'], ['4:00 PM', 'Jordan \u00B7 Strength session', 'No call link yet']]);
   });
 
   it('40 sessions on one day and 300 in the month, over midnight, without a name, and two with one first name', async () => {

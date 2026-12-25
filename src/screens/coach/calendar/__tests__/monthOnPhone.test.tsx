@@ -155,7 +155,7 @@ it.each(LARGE)('10: %i wide, text at %d: a list in place of the grid, a row for 
   expect(open()).toEqual(['1-14']);
   const parts = lay();
   const list = id('calendar-month-list', parts);
-  const said = parts.filter((p) => p.part.type === 'Text' && inside(list.part, p.part)).map((p) => drawn(p.part).replace('\n', ' \u00B7 '));
+  const said = parts.filter((p) => p.part.type === 'Text' && inside(list.part, p.part)).map((p) => drawn(p.part).replace(/\n/g, ' \u00B7 '));
   expect(said).toEqual(expect.arrayContaining(['Wed 13 \u00B7 3 sessions, 1 request', 'Thu 14 \u00B7 6 sessions', 'Fri 22 \u00B7 Day off', 'Ben \u00B7 Strength session']));
   expect(id('calendar-date-1-14', parts).part.props.accessibilityLabel).toBe('Thursday, January 14, 6 sessions');
   whole(parts, list, width, scale);
