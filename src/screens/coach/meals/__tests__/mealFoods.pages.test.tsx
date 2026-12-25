@@ -198,15 +198,15 @@ describe('1: the Foods card', () => {
 });
 
 describe('2: two states of a meal', () => {
-  it('2: with foods the numbers are counted: in the top, the strip and the saved meal, and the four boxes are gone', async () => {
-    mockDb.meals[1].calories_kcal = 1; // an older number of the meal is not what counts
+  it('2: with foods the numbers are counted: in the top and the strip, and the four boxes are gone; a new name goes alone', async () => {
     await open({ mealId: 'foods' });
     expect(top()).toContain('620 kcal · P 56 · C 62 · F 17');
     expect(strip()).toBe('Dinner bowl · 620 kcal · P 56 · C 62 · F 17');
     expect([boxes(), !!screen.queryByText('Macros')]).toEqual([[undefined, undefined, undefined, undefined], false]);
     await type('Name', 'Lunch bowl');
     await save();
-    expect(mockDb.sent).toEqual([{ key: 'PATCH /coach/meal-templates/foods', body: { name: 'Lunch bowl', description: '', calories_kcal: 620, protein_g: 56, carbs_g: 62, fats_g: 17, swap_template_ids: [], recipe_id: null } }]);
+    // The foods are the ones the page was opened with: neither they nor their numbers go.
+    expect(mockDb.sent).toEqual([{ key: 'PATCH /coach/meal-templates/foods', body: { name: 'Lunch bowl', description: '', swap_template_ids: [], recipe_id: null } }]);
   });
 
   it.each([null, []])('2: a meal of today (items %j) opens with its four boxes and the same numbers, and sends the request of today, without items', async (items) => {
@@ -484,6 +484,8 @@ describe('5: one food after another', () => {
     await open({ mealId: 'm' });
     await openFoods();
     await add('avocado');
+    // On a phone the amount page still slides away here: it says nothing about twenty foods to the coach who added the last one.
+    expect(mockAmount.last).toMatchObject({ visible: false, notice: null, blocked: false });
     await find('white rice');
     await press(screen.getAllByLabelText(/ kcal$/)[0]);
     expect(screen.getAllByText('Up to 20 foods. Remove one to add another.').length).toBeGreaterThan(0);
@@ -606,7 +608,7 @@ it('9: beside a recipe the foods decide the numbers; taking the link off changes
   await wait();
   expect([here(), counted(), rows().length]).toEqual(['MealEditor', '620 kcal · P 56 · C 62 · F 17', 4]);
   await save();
-  expect([bodies()[0].recipe_id, bodies()[0].calories_kcal, 'items' in bodies()[0]]).toEqual(['r1', 620, false]);
+  expect([bodies()[0].recipe_id, 'calories_kcal' in bodies()[0], 'items' in bodies()[0], mockDb.meals[1].calories_kcal]).toEqual(['r1', false, false, 620]);
 });
 
 const QUICK = 'Quick add, enter a food manually';
@@ -902,6 +904,59 @@ describe('what else can happen', () => {
     await act(async () => go());
     await wait();
     expect(mockDb.sent.map((s) => [s.key, s.body.items.length])).toEqual([['POST /coach/meal-templates', 1]]);
+  });
+
+  it('while a save is on its way nothing leads to another page: a new meal is made once; after a save that failed all of it is back', async () => {
+    await open();
+    await openFoods();
+    await add('avocado');
+    await done();
+    let land = () => {};
+    mockDb.hold['POST /coach/meal-templates'] = new Promise<void>((ok) => { land = ok; });
+    mockDb.fail['POST /coach/meal-templates'] = new Error('Network Error');
+    await press(saveButton());
+    const doors = () => [card().getByLabelText('Add a food', hidden), front().getByLabelText('Add an option', hidden), rows()[0]];
+    const off = () => doors().map((door) => !!door.props.accessibilityState?.disabled);
+    expect(off()).toEqual([true, true, true]);
+    for (const i of [0, 1, 2]) {
+      await press(doors()[i]);
+      await wait();
+      expect([here(), !!screen.queryByTestId('quantity-log-food')]).toEqual(['MealEditor', false]);
+    }
+    await act(async () => land());
+    await wait();
+    expect([here(), off()]).toEqual(['MealEditor', [false, false, false]]);
+    mockDb.fail = {};
+    await save();
+    expect([here(), mockDb.meals.filter((m) => m.name === 'Avocado').length]).toEqual(['ProgramsLibrary', 1]);
+  });
+
+  describe('two devices of one coach: the other one saved other foods after this page was opened', () => {
+    const other = async (readAgain: boolean) => {
+      await open({ mealId: 'foods' });
+      Object.assign(mockDb.meals[1], { items: mockStored([line(RICE, 2, 'cup')]), calories_kcal: 411, protein_g: 9, carbs_g: 89, fats_g: 1 });
+      if (readAgain) { await act(async () => { void client.invalidateQueries({ queryKey: ['meal-templates'] }); }); await wait(); }
+    };
+    it.each([['as it was', false], ['read again meanwhile', true]])('a new name saved here, the list %s, leaves the foods and the numbers of the other one alone', async (_, readAgain) => {
+      await other(readAgain);
+      await type('Name', 'Late dinner');
+      await save();
+      expect(mockDb.sent).toEqual([{ key: 'PATCH /coach/meal-templates/foods', body: { name: 'Late dinner', description: '', swap_template_ids: [], recipe_id: null } }]);
+      expect([mockDb.meals[1].name, mockDb.meals[1].calories_kcal, mockDb.meals[1].items.length]).toEqual(['Late dinner', 411, 1]);
+    });
+    it('foods this coach did not touch ask nothing on the way out', async () => {
+      await other(true);
+      await back();
+      expect([here(), alerts()]).toEqual(['ProgramsLibrary', []]);
+    });
+    it('foods changed here go with their own numbers', async () => {
+      await other(true);
+      await press(rows()[3]);
+      await press(screen.getByText('Remove'));
+      await wait();
+      await save();
+      expect(bodies()[0]).toMatchObject({ calories_kcal: 565, protein_g: 52, carbs_g: 51, fats_g: 16, items: FOUR().slice(0, 3) });
+    });
   });
 
   it('a save that fails keeps the foods and says so; pressed again it sends the same, numbers and foods in one request', async () => {

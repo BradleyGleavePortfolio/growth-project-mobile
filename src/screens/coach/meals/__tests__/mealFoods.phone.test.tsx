@@ -62,7 +62,7 @@ const faults = (parts: Placed[], width: number) => {
       .map((b) => `${words(a)} over ${words(b)}`)),
   ];
 };
-afterEach(() => { client.clear(); jest.restoreAllMocks(); });
+afterEach(() => { client.clear(); jest.restoreAllMocks(); (TextInput.prototype as unknown as { isFocused: jest.Mock }).isFocused.mockReset(); });
 
 describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
   const [width, height, , bottom, fontScale] = size;
@@ -107,6 +107,12 @@ describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
   });
 });
 
+/** What a phone tells when the keyboard comes; `inUse`: whether the search box is known to have it already. */
+const keyboard = async (name: string, inUse: boolean) => {
+  (TextInput.prototype as unknown as { isFocused: jest.Mock }).isFocused.mockReturnValue(inUse);
+  await act(async () => { DeviceEventEmitter.emit(name, { endCoordinates: { screenX: 0, screenY: 300, width: 320, height: 260 }, duration: 0, easing: 'keyboard' }); });
+};
+
 describe.each(SIZES)('the second part, %i by %i (edges %i and %i), text %f', (...size) => {
   const [width, height, , bottom, fontScale] = size;
   const floor = height - TAB_BAR - bottom;
@@ -129,6 +135,21 @@ describe.each(SIZES)('the second part, %i by %i (edges %i and %i), text %f', (..
     await fireEvent.press(screen.getByLabelText('Quick add, enter a food manually'));
     const form = laid(size, height - (width === 390 ? 336 : 260)).find((p) => /ScrollView/.test(p.part.type))!;
     expect(form.height).toBeGreaterThan(72 * fontScale); // the tile of a number
+  });
+
+  it('5: with a food added and the keyboard up the search box is whole in sight, over the foot and the keyboard', async () => {
+    const Foods = require('../MealFoodsScreen').default;
+    await show(Foods, { mealName: 'Chicken rice bowl', foods: FOUR() }, FOUR(), size);
+    await fireEvent.press(screen.getAllByLabelText(/ kcal$/)[0]);
+    await fireEvent.press(screen.getByTestId('quantity-log-food'));
+    await keyboard('keyboardWillShow', true);
+    const over = height - (width === 390 ? 336 : 260);
+    const all = laid(size, over);
+    const box = id(all, 'food-search-line');
+    const done = id(all, 'foods-done');
+    expect([box.y >= size[2], ends(box) <= Math.min(over, id(all, 'foods-page-footer').y) + 0.5, !done || ends(done) <= over]).toEqual([true, true, true]);
+    await keyboard('keyboardWillHide', false);
+    expect(screen.getByTestId('foods-done')).toBeTruthy();
   });
 
   it('11: "Swap for another food" stands beside Remove, or over it where the two do not fit', async () => {
@@ -172,4 +193,19 @@ it.each([['no food added yet', false, 'co'], ['a food added', true, 'co'], ['a f
   await emit('keyboardWillHide');
   expect(screen.getByText('Add foods')).toBeTruthy();
   isFocused.mockReset();
+});
+
+it('4: an iPhone may tell of the keyboard before it tells that the search box is in use: once it has both, the title is gone and two foods are in sight', async () => {
+  const size = [375, 667, 20, 0, 1] as const;
+  const Foods = require('../MealFoodsScreen').default;
+  await show(Foods, { mealName: 'Chicken rice bowl', foods: FOUR() }, FOUR(), size);
+  await fireEvent.press(screen.getAllByLabelText(/ kcal$/)[0]);
+  await fireEvent.press(screen.getByTestId('quantity-log-food'));
+  await keyboard('keyboardWillShow', false);
+  await keyboard('keyboardDidShow', true);
+  await fireEvent.changeText(screen.getByPlaceholderText('Search foods...'), 'co');
+  const all = laid(size, 667 - 260);
+  const foot = id(all, 'foods-page-footer');
+  expect(screen.queryByText('Add foods')).toBeNull();
+  expect(all.filter((p) => p.part.props.accessibilityRole === 'button' && / kcal$/.test(String(p.part.props.accessibilityLabel)) && p.y >= 20 && ends(p) <= foot.y + 0.5).length).toBeGreaterThanOrEqual(2);
 });
