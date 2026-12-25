@@ -166,23 +166,57 @@ describe('a picture that did not load', () => {
     expect(asks()).toHaveLength(3);
   });
 
-  it('at full size alone (a gym without signal): the small one stays on the page, and both take the new link when it comes', async () => {
+  it('at full size alone (a gym without signal): the small one stays as it is, a new opening tries again at once, and the full size takes the new link when it comes', async () => {
     const u = await open(photo(1, 3), say(2));
     const small = () => [0, 1, 2].map((i) => stands(u, 'm1', i));
-    const full = () => [0, 1, 2].map((i) => !!u.queryByTestId(`chat-photo-full-${i}`));
+    const full = () => [0, 1, 2].map((i) => Number(u.queryByTestId(`chat-photo-full-${i}`)?.props.source.uri.split('token=')[1] ?? 0));
+    const fullFails = () => fireEvent(u.getByTestId('chat-photo-full-1'), 'error', { nativeEvent: {} });
     answers = 'no signal';
     await fireEvent.press(u.getByTestId('chat-photo-m1-1'));
-    await fireEvent(u.getByTestId('chat-photo-full-1'), 'error', { nativeEvent: {} });
+    await fullFails();
     await tick(10);
-    expect([small(), full(), asks().length]).toEqual([[1, 1, 1], [true, false, true], 1]);
+    expect([small(), full(), asks().length]).toEqual([[1, 1, 1], [1, 0, 1], 1]);
+    await fireEvent.press(u.getByLabelText('Close photo'));
+    await fireEvent.press(u.getByTestId('chat-photo-m1-1'));
+    expect(full()).toEqual([1, 1, 1]);
+    await fullFails();
+    expect([small(), full()]).toEqual([[1, 1, 1], [1, 0, 1]]);
     await fireEvent.press(u.getByLabelText('Close photo'));
     await tick(5 * 60_000);
     expect(small()).toEqual([1, 1, 1]);
     answers = 'yes';
     await tick(60_000);
-    expect(small()).toEqual([1, reads, 1]);
+    expect(small()).toEqual([1, 1, 1]);
     await fireEvent.press(u.getByTestId('chat-photo-m1-1'));
-    expect(full()).toEqual([true, true, true]);
+    expect(full()).toEqual([1, reads, 1]);
+  });
+
+  it('at full size alone on an older page: its row is asked for again each minute until the next link has come', async () => {
+    const u = await open(photo(0), ...Array.from({ length: 100 }, (_x, i) => say(i + 1)));
+    await fireEvent.press(u.getByText('Load older'));
+    await tick(100);
+    answers = 'no signal';
+    await fireEvent.press(u.getByTestId('chat-photo-m0-0'));
+    await fireEvent(u.getByTestId('chat-photo-full-0'), 'error', { nativeEvent: {} });
+    await tick(10);
+    expect([asks().length, stands(u, 'm0'), !!u.queryByTestId('chat-photo-full-0')]).toEqual([1, 2, false]);
+    await tick(2 * 60_000);
+    expect(asks()).toHaveLength(3);
+    answers = 'yes';
+    await tick(60_000);
+    expect([asks().length, stands(u, 'm0'), !!u.queryByTestId('chat-photo-full-0')]).toEqual([4, 2, true]);
+    await tick(3 * 60_000);
+    expect(asks()).toHaveLength(4);
+  });
+
+  it.each([['brings its link', undefined, 'link'], ['has no link', 0, 'sign']])('kept for the next start and no longer among the newest hundred: its own row is asked for, and %s', async (_name, without, after) => {
+    const first = await open(photo(0), ...Array.from({ length: 99 }, (_x, i) => say(i + 1)));
+    await tick(1000);
+    await first.unmount();
+    const u = await open(photo(0, 1, { without }), ...Array.from({ length: 100 }, (_x, i) => say(i + 1)));
+    expect([stands(u, 'm0'), asks()]).toEqual(['plain', []]);
+    await tick(61_000);
+    expect([asks().length, stands(u, 'm0')]).toEqual([1, after === 'link' ? expect.any(Number) : 'sign']);
   });
 
   it('the answer is another message of the same moment: its photo is never taken for this one', async () => {
@@ -220,6 +254,19 @@ describe('a picture that did not load', () => {
     await tick(10);
     expect([late.length, !!u.getByText('new words'), !!u.getByText('Message deleted'), from(u, 'm1'), from(u, 'm2')]).toEqual([2, true, true, 4, null]);
   });
+});
+
+it('a message that comes in behind a photo at full size counts as read when the photo is closed, not before', async () => {
+  const marks = () => (api.post as jest.Mock).mock.calls.filter(([url]) => String(url).endsWith('/read')).map(([, body]) => body.up_to_message_id);
+  const u = await open(photo(1));
+  await fireEvent.press(u.getByTestId('chat-photo-m1-0'));
+  server = [...server, say(2)];
+  await act(async () => mockPing.arrives());
+  await tick(1000);
+  expect([!!u.getByText('number 2'), marks()]).toEqual([true, ['m1']]);
+  await fireEvent.press(u.getByLabelText('Close photo'));
+  await tick(10);
+  expect(marks()).toEqual(['m1', 'm2']);
 });
 
 it('at the next start a photo shows its plain place until a read has answered; the sign only where that brought no link', async () => {
