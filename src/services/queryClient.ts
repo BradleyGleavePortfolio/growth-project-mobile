@@ -25,7 +25,7 @@
 // staleTime — see HabitsScreen for an example.
 
 import { MutationCache, QueryClient, hydrate } from '@tanstack/react-query';
-import type { DehydratedState, Query } from '@tanstack/react-query';
+import type { Query } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { persistQueryClientSubscribe } from '@tanstack/react-query-persist-client';
 import type { PersistedClient } from '@tanstack/react-query-persist-client';
@@ -34,6 +34,8 @@ import { isSealedCacheValue, openCacheValue, sealCacheValue } from './queryCache
 import { CLOSED_CODES, COACHING_BLOCKED, isClosedRefusal } from '../components/messaging/closedRefusal';
 import { registerBlockSyncClient } from '../lib/blockSync';
 import { logger } from '../utils/logger';
+import { withStartupTimeout } from '../lib/startupTimebox';
+import { captureErrorWithoutPii } from './sentry';
 import type { CommunityApiError } from '../api/apiCall';
 
 function getHttpStatus(err: unknown): number | undefined {
@@ -128,6 +130,8 @@ const QUERY_CACHE_THROTTLE_MS = 1000;
 /** Upper bound signOut() waits for a retired identity's in-flight writes
  *  (same bound as PersistedQueryCacheGate's drain step). */
 export const QUERY_CACHE_SIGN_OUT_DRAIN_TIMEOUT_MS = 1000;
+/** Upper bound on the removal of a broken or old file at the start (APP-OPENS-M-2). */
+const QUERY_CACHE_REMOVAL_TIMEOUT_MS = 1000;
 
 export function persisterKeyForUser(userId: string | null | undefined): string {
   const suffix = userId && userId.trim() ? userId : 'anonymous';
@@ -138,13 +142,13 @@ export function persisterKeyForUser(userId: string | null | undefined): string {
 // written to disk (unchanged semantics from the PersistQueryClientProvider
 // composition this replaces).
 function shouldDehydrateQuery(query: Query): boolean {
-  return query.meta?.persist !== false;
+  return query.meta?.persist !== false && hasAnswer(query);
 }
 
 // APP-OPENS-M: a read that has no answer yet (it runs, or it failed and is tried again) is not written, and one in an
 // older file is not brought back. The library lays the running promise beside such a read, JSON makes {} of it, and
 // hydrate() throws on that {}: the app did not open. A read that has data and runs again is 'success' and is kept.
-const hasAnswer = (query: DehydratedState['queries'][number]) => query.state.status !== 'pending';
+const hasAnswer = (query: { state: { status: string } }) => query.state.status !== 'pending';
 
 // TOKEN-CACHE-M: a saved error is a closed record. With the default
 // JSON.stringify an AxiosError writes its request config (the headers carry
@@ -419,10 +423,21 @@ export function createIdentityPersistence(
 
   const removeBlob = async () => {
     try {
-      await persister.removeClient();
+      // Waited for one second and no longer: the app does not stay shut for it. A removal that lands late does no harm,
+      // the next change is written again.
+      await withStartupTimeout(Promise.resolve(persister.removeClient()), 'saved cache removal', QUERY_CACHE_REMOVAL_TIMEOUT_MS);
     } catch {
       // Non-fatal: see purgePersistedQueryCacheForAllUsers().
     }
+  };
+
+  /** A file that cannot be read goes. The crash report hears it in one fixed sentence: not what was in it, nor whose it was. */
+  const dropBroken = async (): Promise<RestoreOutcome> => {
+    captureErrorWithoutPii(new Error('The saved cache could not be read and is removed'), {});
+    await removeBlob();
+    if (retired) return 'retired';
+    subscribe();
+    return 'failed';
   };
 
   type ReadResult =
@@ -472,12 +487,7 @@ export function createIdentityPersistence(
         subscribe();
         return 'timeout';
       }
-      if (result.kind === 'error') {
-        await removeBlob();
-        if (retired) return 'retired';
-        subscribe();
-        return 'failed';
-      }
+      if (result.kind === 'error') return dropBroken();
       const persisted = result.client;
       if (!persisted) {
         subscribe();
@@ -499,10 +509,7 @@ export function createIdentityPersistence(
         // Whatever is in the file, the app opens. Of a half-read file nothing stays, in memory or on the phone.
         logger.warn('queryClient', 'the saved cache could not be brought back and is removed');
         cache.getAll().filter((query) => !before.has(query)).forEach((query) => cache.remove(query));
-        await removeBlob();
-        if (retired) return 'retired';
-        subscribe();
-        return 'failed';
+        return dropBroken();
       }
       subscribe();
       return 'restored';

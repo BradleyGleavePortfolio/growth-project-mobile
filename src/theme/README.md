@@ -75,7 +75,7 @@ Hairlines: `useTheme().colors.border` and `colors.divider` now equal `semanticCo
 
 Spacing: `tokens.spacing` (lg 16, xl 24) is canonical; the legacy `Spacing` in `index.ts` (md 16, lg 24, xl 32) shares key names with different values and is deprecated for new code. The primitives use `layout`.
 
-The fonts come from `@expo-google-fonts/cormorant-garamond` and `@expo-google-fonts/inter`. They are loaded by `App.tsx` via `expo-font.useFonts` before the splash screen hides — nothing renders until both families are ready.
+The fonts come from `@expo-google-fonts/cormorant-garamond` and `@expo-google-fonts/inter`. They are loaded by `App.tsx` via `expo-font.useFonts` before the splash screen hides. A font that fails, or takes longer than four seconds, keeps nobody out: the pages come with the phone's own letters (APP-OPENS-M-2).
 
 ## Colour pairings (WCAG AA)
 

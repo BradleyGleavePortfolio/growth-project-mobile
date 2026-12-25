@@ -35,6 +35,7 @@ import { initDatabase } from './src/db/database';
 import { queryClient } from './src/services/queryClient';
 import { initSentry, wrap as sentryWrap, captureError } from './src/services/sentry';
 import { reportOtaUpdateLaunch } from './src/services/otaUpdateTags';
+import { StartupTimeoutError, withStartupTimeout } from './src/lib/startupTimebox';
 // Phase 11: typed analytics service replaces the raw lib/analytics track call
 // for app_opened so the typed AnalyticsEvents constant is used.
 import { track } from './src/lib/analytics';
@@ -96,13 +97,23 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     </PostHogProvider>
   );
 
+/** A font that fails, or takes longer than this, keeps nobody out: the pages come with the phone's own letters. */
+const FONTS_TIMEOUT_MS = 4000;
+
+/** One step of the start (APP-OPENS-M-2): it has the start's own limit. A step that fails or is late is told and passed over. */
+const startStep = (work: Promise<void>, step: string) =>
+  withStartupTimeout(work, step).catch((err: unknown) => {
+    captureError(err, { phase: 'initApp', step });
+    if (__DEV__) console.error('App init error:', step, err);
+  });
+
 function App() {
   const [ready, setReady] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
 
   // Wave 2: Load Cormorant Garamond (display serif) + Inter (neutral sans).
   // Open-source fallback pair for GT Sectra + Söhne (commercial).
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontsError] = useFonts({
     CormorantGaramond_400Regular,
     CormorantGaramond_500Medium,
     CormorantGaramond_600SemiBold,
@@ -111,14 +122,26 @@ function App() {
     Inter_600SemiBold,
   });
 
-  // Hide native splash once fonts AND initApp are ready. Hiding on fontsLoaded
+  const [fontsLate, setFontsLate] = useState(false);
+  const fontsSettled = fontsLoaded || !!fontsError || fontsLate;
+  useEffect(() => {
+    if (fontsError) captureError(fontsError, { phase: 'fonts' });
+    if (fontsSettled) return undefined;
+    const limit = setTimeout(() => {
+      captureError(new StartupTimeoutError('fonts', FONTS_TIMEOUT_MS), { phase: 'fonts' });
+      setFontsLate(true);
+    }, FONTS_TIMEOUT_MS);
+    return () => clearTimeout(limit);
+  }, [fontsSettled, fontsError]);
+
+  // Hide native splash once fonts AND initApp are ready. Hiding on the fonts
   // alone exposed a blank-screen window between native-splash dismiss and
   // AppSplash mount when ready was still false. (Hunt P2-splash)
   useEffect(() => {
-    if (fontsLoaded && ready) {
+    if (fontsSettled && ready) {
       SplashScreen.hideAsync();
     }
-  }, [fontsLoaded, ready]);
+  }, [fontsSettled, ready]);
 
   useEffect(() => {
     initApp();
@@ -207,17 +230,18 @@ function App() {
         // would hang the boot.
         await seedDemoUser();
       } else {
+        // The two steps run side by side, so neither waits for the other's limit nor is passed over with it.
         // Initialize SQLite database: create the tables and drop the old ones.
         // Nothing is seeded; the exercise list ships in the app (src/data/exerciseList.ts).
         // NOTE: seedCoachIfNeeded() was removed along with the dead SQLite auth path.
         // Auth lives exclusively on the backend now; the local `users` table is no longer used.
-        await initDatabase();
+        const database = startStep(initDatabase(), 'local database');
         // Phase 11: register push channels (Android + iOS categories) at boot
         // so the four-tier taxonomy is in place before any notification
         // arrives. The user-facing permission prompt itself is gated to the
         // Day-1 onboarding "Notifications" step (R29 — ask at the value
         // moment, not at cold start).
-        await registerPushChannels();
+        await Promise.all([database, startStep(registerPushChannels(), 'notification channels')]);
         // Phase 11: use typed AnalyticsEvents constant for app_opened.
         track(AnalyticsEvents.APP_OPENED, { cold_start: true });
         // M1b: the app's own install/update event (the SDK's is off).
@@ -235,9 +259,9 @@ function App() {
     }
   };
 
-  // Block render until fonts are loaded — prevents flash of unstyled text.
+  // Block render until the fonts are loaded, or given up — prevents flash of unstyled text.
   // The native splash screen remains visible during this window (preventAutoHideAsync above).
-  if (!fontsLoaded) {
+  if (!fontsSettled) {
     return null;
   }
 

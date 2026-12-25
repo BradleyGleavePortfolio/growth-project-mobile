@@ -17,8 +17,12 @@ const mockAuthChanged: (() => void)[] = [];
 const mockDrawn: string[] = [];
 let mockNotice: object | null = null;
 jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), loadAsync: () => mockPhone.fonts() }));
+// The app keeps its open database from one start to the next in this file, so what it runs there waits as well.
 jest.mock('expo-sqlite', () => ({
-  openDatabaseAsync: async () => { await mockPhone.database(); return jest.requireActual('../offline/__fixtures__/phoneDatabase').openDatabaseAsync(); },
+  openDatabaseAsync: async () => {
+    const db = await jest.requireActual('../offline/__fixtures__/phoneDatabase').openDatabaseAsync();
+    return { ...db, execAsync: async (sql: string) => { await mockPhone.database(); return db.execAsync(sql); } };
+  },
 }));
 jest.mock('expo-notifications', () => ({
   setNotificationHandler: jest.fn(),
@@ -116,7 +120,8 @@ const BEA = { id: 'user-B', email: 'b@example.com', role: 'coach', name: 'Bea' }
 const DAY = 24 * 3600_000;
 const never: Step = () => new Promise(() => undefined);
 const refuses: Step = async () => { throw new Error('this phone says no'); };
-const after = (ms: number): Step => () => new Promise((r) => setTimeout(r, ms));
+/** Answers that much later, counted from the first time it is asked. */
+const after = (ms: number): Step => { let answer: Promise<unknown> | undefined; return () => (answer ??= new Promise((r) => setTimeout(r, ms))); };
 const pass = (ms: number) => jest.advanceTimersByTimeAsync(ms);
 /** The clock goes on in small steps, so each page comes on when it is due and not at the end of the wait. */
 const wait = async (ms: number) => { for (let gone = 0; gone < ms; gone += 250) await act(async () => { await pass(250); }); };
