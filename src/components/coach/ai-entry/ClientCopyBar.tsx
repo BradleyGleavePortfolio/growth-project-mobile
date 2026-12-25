@@ -1,7 +1,11 @@
 /** AIB-FINISH-127 job 6: the builder on a client's copy. The copy reaches the client only when assigned here; the assignment freezes
  * the rows at that moment (backend writeAssignmentSnapshot), so it comes after Ask AI, and the last edit is saved first.
- * BUILDER-TOP-M: the page says whose copy it is; it is assigned by the last line behind the three dots (BuilderMenu). */
-import { useState } from 'react';
+ * BUILDER-TOP-M: the note stands on the page itself, without a box round it and the button. */
+import React, { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import HapticPressable from '../../HapticPressable';
+import { useTheme } from '../../../theme/ThemeProvider';
+import { radius, spacing, typography } from '../../../theme/tokens';
 import { useAssignWorkoutPlan } from '../../../hooks/useWorkoutBuilder';
 import { fireAiHaptic } from '../ai-builder/useAiBuilder';
 import { getTodayString } from '../../../utils/date';
@@ -14,10 +18,10 @@ export const clientCopyCopy = (first: string) => ({
   failed: `The workout was not assigned to ${first}. Check your connection and try again.`,
 });
 
-export interface CopyToAssign { planId: string; clientId: string; firstName: string; prepare: () => Promise<{ ok: boolean; content?: string }> }
-
-/** The line that assigns it, once, and its answer. */
-export function useAssignCopy({ planId, clientId, firstName, prepare }: CopyToAssign) {
+export function ClientCopyBar({ planId, clientId, firstName, prepare }: {
+  planId: string; clientId: string; firstName: string; prepare: () => Promise<{ ok: boolean; content?: string }>;
+}) {
+  const { semanticColors: sc } = useTheme();
   const assign = useAssignWorkoutPlan();
   const [note, setNote] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -39,5 +43,24 @@ export function useAssignCopy({ planId, clientId, firstName, prepare }: CopyToAs
       setNote(copy.failed);
     }
   };
-  return { words: done ? 'Assigned' : busy ? 'Assigning' : copy.assign, off: busy || done, busy, note, onPress: () => void onAssign() };
+  return (
+    <View testID="client-copy-bar" style={styles.bar}>
+      <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{copy.intro}</Text>
+      {/* REDO-COACH-133: an outlined forest action; the builder's Save is the
+          screen's one filled button. The press haptic comes from HapticPressable. */}
+      <HapticPressable intent="medium" testID="client-copy-assign" accessibilityRole="button" accessibilityLabel={copy.assign}
+        accessibilityState={{ disabled: busy || done, busy }} disabled={busy || done} onPress={() => void onAssign()}
+        style={[styles.button, { borderColor: busy || done ? sc.border : sc.accentText }]}>
+        <Text style={[typography.bodyMd, { color: busy || done ? sc.textMuted : sc.accentText }]}>
+          {done ? 'Assigned' : busy ? 'Assigning' : copy.assign}
+        </Text>
+      </HapticPressable>
+      {note ? <Text testID="client-copy-note" accessibilityLiveRegion="polite" style={[typography.body, { color: sc.textPrimary }]}>{note}</Text> : null}
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  bar: { gap: spacing.md, marginBottom: spacing.md },
+  button: { alignItems: 'center', borderWidth: 1, borderRadius: radius.button, paddingVertical: spacing.sm, minHeight: 44, justifyContent: 'center' },
+});
