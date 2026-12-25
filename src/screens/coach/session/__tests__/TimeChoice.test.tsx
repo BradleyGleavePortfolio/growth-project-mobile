@@ -252,6 +252,78 @@ describe('2: any other time', () => {
   });
 });
 
+describe('fix round 1', () => {
+  const NEAR = 'Pick a time at least 5 minutes from now.';
+  let said: jest.SpyInstance;
+  beforeEach(() => { said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined); });
+
+  it.each([['ios', [[NEAR], [NEAR]]], ['android', []]] as const)('the sentence for a moment too near on %s: an iPhone is told to say it each time, Android reads its live region', async (system, calls) => {
+    Platform.OS = system;
+    const r = await mount();
+    for (let i = 0; i < 2; i++) {
+      if (!r.wheels()) await r.tap('Pick any other time');
+      if (r.wheels()?.mode === 'date') await r.turn(new Date(2027, 0, 13, 13));
+      if (system === 'ios' && r.wheels()?.mode === 'date') await r.tap('Done');
+      await wait(500);
+      await r.turn(new Date(2027, 0, 13, 9, 45));
+      if (system === 'ios') await r.tap('Done');
+      expect(r.getByRole('alert').props).toMatchObject({ children: NEAR, accessibilityLiveRegion: 'polite' });
+    }
+    expect([said.mock.calls, onChange.mock.calls]).toEqual([calls, []]);
+  });
+
+  it('ten quick taps on a time are one: the grid rises under the finger as the moment above it goes, and no neighbour is taken', async () => {
+    const r = await mount({ value: jan(26, 7) });
+    await r.tap('Fri 15');
+    for (const word of ['9:00 AM', ...Array.from({ length: 9 }, () => '10:30 AM')]) { await r.tap(word); await wait(120); }
+    expect([onChange.mock.calls, r.times()[2]]).toEqual([[[jan(15, 9)]], '[9:00 AM]']);
+    await wait(400);
+    await r.tap('10:30 AM');
+    expect(onChange.mock.calls).toEqual([[jan(15, 9)], [jan(15, 10, 30)]]);
+  });
+
+  it('the start left out is not handed over by the wheels either: they close and nothing is chosen; its day can still be picked', async () => {
+    const r = await mount({ value: jan(14, 14), leaveOut: '2027-01-14T14:00:00-05:00' });
+    await r.tap('Pick any other time');
+    await r.tap('Done');
+    expect(r.wheels()).toMatchObject({ mode: 'time', value: new Date(2027, 0, 14, 14) });
+    await wait(500);
+    await r.tap('Done');
+    expect([r.wheels(), onChange.mock.calls, r.has(NEAR)]).toEqual([undefined, [], false]);
+  });
+
+  it('a time that stands is no wide chip while the list is read for the first time; it is one when that read has failed, also while it is tried again', async () => {
+    open = slow;
+    const r = await mount({ value: FRI[2] });
+    expect([!!r.getByLabelText('Loading open times'), r.times()]).toEqual([true, []]);
+    await act(async () => { answer(OPEN); await jest.advanceTimersByTimeAsync(0); });
+    expect([r.days()[1], r.times()[2]]).toEqual(['[Fri 15]', '[9:00 AM]']);
+    await r.unmount();
+    open = () => Promise.reject(offline);
+    const failed = await mount({ value: FRI[2] });
+    expect(failed.times()).toEqual(['[Fri, Jan 15, 9:00 AM]']);
+    open = slow;
+    await failed.tap('Try again');
+    await wait();
+    expect(failed.times()).toEqual(['[Fri, Jan 15, 9:00 AM]']);
+  });
+
+  it('the clock is read at the press: a time that has come too near on a page that stood is not chosen and says why, any other time starts at one that can be picked', async () => {
+    open = () => [jan(13, 9, 50), jan(13, 11)];
+    const r = await mount();
+    await wait(4 * 60_000 + 20_000); // 9:45:20, and each read since said the same
+    expect(r.times()).toEqual(['9:50 AM', '11:00 AM']);
+    await r.tap('9:50 AM');
+    expect([onChange.mock.calls, r.getByRole('alert').props.children, said.mock.calls, r.times()]).toEqual([[], NEAR, [[NEAR]], ['11:00 AM']]);
+    await r.unmount();
+    open = () => [];
+    const late = await mount();
+    await wait(2 * 60 * 60_000);
+    await late.tap('Pick any other time');
+    expect(+late.wheels()!.value).toBeGreaterThanOrEqual(Date.now() + 5 * 60_000);
+  });
+});
+
 it.each([320, 375, 390].flatMap((width) => [1, 1.3, 2].map((text) => [width, text] as const)))('2: %i wide, text at %d: no word is cut or broken, every button is 44 or more', async (width, fontScale) => {
   const size = phone(width, fontScale);
   const r = await mount({ value: jan(26, 7), taken: FRI[4], clientZone: 'Asia/Tokyo', clientName: 'Maximiliana' });
