@@ -94,11 +94,11 @@ function BookForm({ clientId, startAt, kindId, navigation, onBooked }: FormProps
   const open = at.row === 'next' ? lacks : at.row;
   const toggle = (row: Row) => { Keyboard.dismiss(); setAt({ row: open === row ? null : row, n: at.n + 1 }); };
 
-  const id = useRef(''); // of the press; one for as long as the choice is the same
+  const sent = useRef({ of: '', id: '' }); // the id of the press: one for as long as client, kind and time are the same
   const choose = (to: Partial<typeof picked>) => {
     Keyboard.dismiss();
     const now: typeof picked = { client: client?.id, kind: kind?.id, time: stands };
-    if ((Object.keys(to) as (keyof typeof picked)[]).some((part) => to[part] !== now[part])) { id.current = ''; say(null); }
+    if ((Object.keys(to) as (keyof typeof picked)[]).some((part) => to[part] !== now[part])) say(null);
     if (to.time && sameMoment(to.time, taken)) { setTaken(undefined); setRound(round + 1); } // once more: it may be free by now
     pick({ ...picked, ...to });
     setAt({ row: 'next', n: at.n + 1 });
@@ -128,15 +128,16 @@ function BookForm({ clientId, startAt, kindId, navigation, onBooked }: FormProps
     if (!ready || !client || !kind || !stands || sending.current) return;
     sending.current = true;
     say(null);
-    id.current ||= randomUUID();
+    const of = [client.id, kind.id, stands].join(' ');
+    if (sent.current.of !== of) sent.current = { of, id: randomUUID() };
     try {
-      const booked = await book.mutateAsync({ id: id.current, client_id: client.id, session_type_id: kind.id, starts: answer.starts });
+      const booked = await book.mutateAsync({ id: sent.current.id, client_id: client.id, session_type_id: kind.id, starts: answer.starts });
       void HapticService.success();
       onBooked({ answer: booked, who, kind: kind.name, kindId: kind.id });
     } catch (err) {
       void HapticService.error();
       const gone = schedulingErrorCode(err) === 'SLOT_TAKEN';
-      if (gone) { id.current = ''; setTaken(stands); pick({ ...picked, time: stands }); setAt({ row: 'time', n: at.n + 1 }); }
+      if (gone) { sent.current = { of: '', id: '' }; setTaken(stands); pick({ ...picked, time: stands }); setAt({ row: 'time', n: at.n + 1 }); }
       say({ words: gone ? justTaken(stands) : bookingOutcomeUncertain(err) ? DROPPED : calendarErrorMessage(err, 'book the session', 'coach', 'book'), n: Date.now() });
     } finally { sending.current = false; }
   };

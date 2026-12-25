@@ -91,6 +91,7 @@ export function ClientList({ clients, chosen, onChoose, search }: { clients: Ass
       <View ph-no-capture accessibilityRole="radiogroup" accessibilityLabel="Your clients">
         {shown.map((c) => <Option key={c.id} word={c.name} on={c.id === chosen} onPress={() => { search.box.onBlur(); onChoose(c.id); }} testID={`book-client-${c.id}`} />)}
       </View>
+      {shown.length ? null : <Text style={[typography.bodySmall, { color: sc.textPrimary }]}>{`No clients match "${q.trim()}".`}</Text>}
     </>
   );
 }

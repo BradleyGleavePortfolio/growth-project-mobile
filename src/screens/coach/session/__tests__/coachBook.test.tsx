@@ -245,6 +245,9 @@ describe('4: one thing at a time', () => {
     const p = await mount();
     await fireEvent.changeText(p.view.getByTestId('book-search'), ' client 19');
     expect(p.view.getAllByRole('radio').map((n) => n.props.accessibilityLabel)).toEqual(['Client 19', ...Array.from({ length: 10 }, (_, i) => `Client 19${i}`)]);
+    await fireEvent.changeText(p.view.getByTestId('book-search'), 'zoe ');
+    expect(p.has('No clients match "zoe".')).toBe(true);
+    await fireEvent.changeText(p.view.getByTestId('book-search'), '199');
     await p.press('book-client-c199');
     expect([p.rows()[0], p.opened(), p.button()]).toEqual(['Client, Client 199', [], BOOK]);
   });
@@ -461,6 +464,28 @@ describe('7: one press, one booking', () => {
     await p.time(14, '8:00');
     ids.push(await send());
     expect([new Set(ids).size, presses()[presses().length - 1]]).toEqual([5, { id: ids[4], client_id: 'jordan', session_type_id: 'form', starts: [iso('14 8:00')] }]);
+  });
+
+  it('a lost answer, another client chosen and the first one again: still the same press, so its first answer is the booking', async () => {
+    book = async () => { throw offline(); };
+    const p = await mount({ clientId: 'jordan' });
+    await p.press('book-press');
+    for (const client of ['ana', 'jordan']) { await p.press('book-client'); await p.press(`book-client-${client}`); }
+    book = booked;
+    await p.press('book-press');
+    expect([presses()[0], p.there('coach-booked')]).toEqual([presses()[1], true]);
+  });
+
+  it('the kind goes from the list after a lost answer: what is suggested in its place is another press', async () => {
+    book = async () => { throw offline(); };
+    const p = await mount({ clientId: 'jordan' });
+    await p.press('book-press');
+    kinds = kinds.filter((k) => k.id !== 'strength');
+    await p.focus('blur');
+    await p.focus('focus');
+    await wait(400);
+    await p.press('book-press');
+    expect([presses().map((b) => b.session_type_id), presses()[0].id === presses()[1].id]).toEqual([['strength', 'form'], false]);
   });
 
   it('just taken: nothing is booked, the row Time opens with that time dim, and the next press has a new id', async () => {
