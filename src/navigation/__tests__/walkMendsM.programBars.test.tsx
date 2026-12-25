@@ -68,7 +68,8 @@ const stacks = (fs.readdirSync(SRC, { recursive: true, encoding: 'utf8' }) as st
   .map((f) => [f, fs.readFileSync(path.join(SRC, f), 'utf8').replace(/\{\/\*[\s\S]*?\*\/\}|^\s*\/\/.*$/gm, '')] as const)
   .filter(([, text]) => text.includes('createNativeStackNavigator'))
   .flatMap(([f, text]) => [...text.matchAll(/<(\w+)\.Navigator\b([\s\S]*?)<\/\1\.Navigator>/g)].map(([, name, body]) => {
-    const [own, ...pages] = body.split(/<\w+\.(?:Screen|Group)\b/);
+    // A group of pages without the phone's bar has no Back of the phone either.
+    const [own, ...pages] = body.replace(/<(\w+)\.Group screenOptions=\{\{ headerShown: false \}\}>[\s\S]*?<\/\1\.Group>/g, '').split(/<\w+\.Screen\b/);
     return [`${f} ${name}`, own, pages] as [string, string, string[]];
   }))
   .filter(([where]) => !/ Tab$/.test(where));
