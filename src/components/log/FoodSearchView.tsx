@@ -200,6 +200,11 @@ export default function FoodSearchView({
   React.useEffect(() => {
     if (saved?.failure && place.current.at > place.current.top) list.current?.scrollToOffset({ offset: place.current.top, animated: false });
   }, [saved?.failure]);
+  // A search takes the tools and the tabs over the box away, or puts them back: a list that was scrolled starts at its top
+  // again, or the box one types in slides out of sight.
+  React.useEffect(() => {
+    if (place.current.at > 0) list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [searchingNow]);
 
   const top = (
     <>

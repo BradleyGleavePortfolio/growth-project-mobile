@@ -14,6 +14,9 @@ import { mealPhotoAfterSave } from './mealPhoto';
 const AMOUNT_WORDS = new Set(['g', 'gram', 'grams', 'oz', 'ounce', 'ounces', 'cup', 'cups', 'tbsp', 'tsp', 'serving', 'servings', 'x']);
 
 const normalise = (s: string) => s.trim().toLowerCase();
+const nameOf = (f: SearchResult) => `${normalise(f.name)}|${normalise(f.brand ?? '')}`;
+/** An id the catalog's search made up for a food the server had not stored yet; it stores it under another one. */
+const notStored = (f: SearchResult) => !f.id || /^(usda|off)_/.test(f.id);
 
 /**
  * Foods from the client's own recent log that match what is being typed.
@@ -31,6 +34,8 @@ export function matchLoggedFoods(query: string, ...lists: SearchResult[][]): Sea
     for (const food of list) {
       const key = food.id || normalise(food.name);
       if (seen.has(key)) continue;
+      // One food under the catalog's id and under its stored one is one row; two stored foods of one name are two.
+      if (matches.some((m) => nameOf(m) === nameOf(food) && (notStored(m) || notStored(food)))) continue;
       const haystack = normalise(`${food.name} ${food.brand ?? ''}`);
       if (words.every((w) => haystack.includes(w))) {
         seen.add(key);
@@ -49,7 +54,6 @@ export function matchLoggedFoods(query: string, ...lists: SearchResult[][]): Sea
 export function mergeWithLoggedMatches(logged: SearchResult[], catalog: SearchResult[]): SearchResult[] {
   if (logged.length === 0) return catalog;
   const ids = new Set(logged.map((f) => f.id).filter(Boolean));
-  const nameOf = (f: SearchResult) => `${normalise(f.name)}|${normalise(f.brand ?? '')}`;
   const names = new Set(logged.map(nameOf));
   const rest = catalog.filter(
     (f) => !(f.id && ids.has(f.id)) && !names.has(nameOf(f)),

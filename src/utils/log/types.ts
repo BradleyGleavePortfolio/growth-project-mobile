@@ -105,6 +105,7 @@ const unitWord = (word: string) => {
 const SERVING_WORDS = /^\s*(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*([a-z]+(?:[\s.-]+[a-z]+)*)/i;
 // A measure or a pack that stands before the unit is what the number counts: "1 cup slices", "3 oz spiral slice".
 const COUNTED_FIRST = /^(cup|tbsp|tsp|m?l|k?g|fl|oz|lb|pound|serving|portion|order|pack(age|et)?|pkg|pouch|bag|box|container|can|jar|bottle|tub|tray|bowl|dozen|half)$/;
+const LENGTH = /^(in|inch|inches|cm|mm)$/i;
 
 /**
  * FOOD-PAGES-WEEK-ONE-M: servings for an amount typed in a unit the food does not offer ("4 slices" of a food whose
@@ -112,9 +113,14 @@ const COUNTED_FIRST = /^(cup|tbsp|tsp|m?l|k?g|fl|oz|lb|pound|serving|portion|ord
  */
 export function typedServings(quantity: number, unit: string, servingWords: string | undefined): number {
   const [, count, parts = '1', after = ''] = SERVING_WORDS.exec(servingWords ?? '') ?? [];
-  const each = Number(count) / Number(parts);
+  const number = Number(count) / Number(parts);
   const words = after.split(/[\s.-]+/);
-  const at = words.findIndex((word) => unitWord(word) === unitWord(unit));
+  const what = unitWord(unit);
+  const at = words.findIndex((word) => unitWord(word) === what);
+  // How big one slice is ("1/4 inch slice", "4.3 oz slice"), or its share of the whole ("1/8 pizza slice"), counts none.
+  const size = /^(slice|piece)$/.test(what) && at > 0
+    && (LENGTH.test(words[0]) || (at === 1 && unitWord(words[0]) === 'oz' && !/s$/i.test(words[1])));
+  const each = number > 0 && (size || (what === 'slice' && at > 0 && number < 1)) ? 1 : number;
   // "1 oz slice" is one slice; "2 oz slices" and "1 oz pieces" are ounces of them.
   const ounceEach = each === 1 && !/s$/i.test(words[at] ?? '');
   const countsElse = words.slice(0, Math.max(at, 0)).map(unitWord).some((word) => COUNTED_FIRST.test(word) && !(ounceEach && word === 'oz'));
