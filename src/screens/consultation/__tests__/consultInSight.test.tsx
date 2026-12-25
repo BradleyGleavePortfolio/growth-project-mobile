@@ -78,7 +78,7 @@ const CASES: Case[] = [
   { name: 'Paused, Contact support with no mail app', el: () => <PausedScreen ctx={ctx} onResume={noop} onSignOut={noop} />, press: tap('consult-support'), answer: 'consult-support-fallback' },
   { name: 'Could not save, Contact support with no mail app', el: () => <CompleteProblemScreen problem="network" onAction={noop} onBack={noop} />, press: tap('consult-support'), answer: 'consult-support-fallback' },
   { name: 'Too young, Contact support with no mail app', el: () => <Question id="B2" from={{ B2: '2015-01-01' }} />, press: tap('consult-support'), answer: 'consult-support-fallback' },
-  { name: 'Why these numbers', el: () => <MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} onNext={noop} />, press: tap('macro-why'), answer: 'macro-why' },
+  { name: 'Why these numbers', el: () => <MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} held={false} onNext={noop} />, press: tap('macro-why'), answer: 'macro-why' },
   { name: 'Why this plan', el: () => <PlanRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} now={NOW} onBack={noop} onFinish={noop} />, press: tap('plan-why'), answer: 'plan-why' },
 ];
 

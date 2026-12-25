@@ -492,13 +492,15 @@ it('loading: the masthead and the rows wait with one spoken label', async () => 
   expect(v.getByTestId('habits-ring-loading').props.accessibilityLabel).toBe('Loading habits');
 });
 
-it('empty, coached: Sam\'s words, Add habit opens the sheet, Ask Sam opens the coach thread', async () => {
+it('empty, coached: how to start and nothing a coach cannot do, Add habit opens the sheet, Ask Sam opens the coach thread', async () => {
   mockGetAll.mockResolvedValue({ data: [] });
   const v = await mount();
   await waitFor(() => expect(v.getByText('No habits yet')).toBeTruthy());
-  expect(v.getByText('Habits from Sam')).toBeTruthy();
-  expect(v.getByText('Sam can add habits for you, and you can add your own.')).toBeTruthy();
-  await fireEvent.press(v.getByText('Ask Sam for habits'));
+  // SMALL-TRUTHS-M, 4: no page and no route lets a coach add a habit (growth-project-backend src/habits/habits.controller.ts).
+  expect(v.getByText('Start here')).toBeTruthy();
+  expect(v.getByText('Each habit is one part of the ring. Start with one.')).toBeTruthy();
+  expect(v.queryByText(/Habits from|can add habits|for habits/)).toBeNull();
+  await fireEvent.press(v.getByText('Ask Sam about habits'));
   expect(mockNavigate).toHaveBeenCalledWith('Messages');
   await fireEvent.press(v.getByTestId('habits-ring-add'));
   expect(v.getByTestId('add-habit-sheet')).toBeTruthy();
