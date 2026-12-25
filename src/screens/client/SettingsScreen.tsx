@@ -21,7 +21,7 @@ import { profileApi, notificationsApi } from '../../services/api';
 import { mediumTap, warningTap, successTap } from '../../utils/haptics';
 import { updateSupabasePassword } from '../../utils/supabaseAuth';
 import { cancelFastEndAlert } from '../../utils/fastingAlert';
-import { useTheme, ThemeColors, AppearanceOverride } from '../../theme/ThemeProvider';
+import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { errorMessage } from '../../types/common';
 import BiometricUnlockSetting from '../../components/BiometricUnlockSetting';
 import ClientTutorialSetting from './settings/ClientTutorialSetting';
@@ -32,7 +32,7 @@ import { useFocusEffect, type NavigationProp, type ParamListBase } from '@react-
 import { colors as palette, layout, radius, typography, withAlpha, type SemanticTokens } from '../../theme/tokens';
 import { PrimaryButton, Screen, TextLink, useWindowInsets } from '../../ui';
 import {
-  StyleCGroup, StyleCInput, StyleCProblem, StyleCRow, StyleCRowIcon, StyleCSection, StyleCSwitchRow, StyleCYouBar, StyleCYouBody, StyleCYouMasthead,
+  StyleCGroup, StyleCInput, StyleCProblem, StyleCRow, StyleCRowIcon, StyleCSwitchRow, StyleCYouBar, StyleCYouBody, StyleCYouMasthead,
   styleCRow, styleCYouContent,
 } from '../../ui/layout/StyleCYouPage';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
@@ -82,7 +82,7 @@ const SERVER_SWITCHES: Record<ServerSwitchKey, {
 };
 
 export default function SettingsScreen({ navigation }: { navigation: NavigationProp<ParamListBase> }) {
-  const { colors, semanticColors: sc, appearanceOverride, setAppearanceOverride } = useTheme();
+  const { colors, semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(colors, sc), [colors, sc]);
   const currentUser = useCurrentUser();
   // signOut imported directly — no store wiring needed.
@@ -312,15 +312,6 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
             ) : null}
             <StyleCRow icon="lock-closed-outline" label="Change password" onPress={() => setShowPasswordModal(true)} />
           </StyleCGroup>
-          {/* Appearance remains on this screen, with light rendering for launch. */}
-          <StyleCSection title="Appearance" heading={false}>
-            <StyleCGroup note="Light appearance is used for both options.">
-              {(['light', 'system'] as const).map((option: AppearanceOverride) => (
-                <StyleCRow key={option} label={option.charAt(0).toUpperCase() + option.slice(1)} haptic="softImpact"
-                  checked={appearanceOverride === option} onPress={() => setAppearanceOverride(option)} />
-              ))}
-            </StyleCGroup>
-          </StyleCSection>
           <StyleCGroup>
             <StyleCSwitchRow label="Haptics enabled" on={settings.hapticsEnabled} onChange={(v) => updateSetting('hapticsEnabled', v)} />
             <BiometricUnlockSetting card />
@@ -404,8 +395,8 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
 
         <SettingsSection title="Support" id="support">
           <StyleCGroup>
-            <StyleCRow icon="help-buoy-outline" label="Support" detail="Chat with the support team." onPress={() => navigation.navigate('SupportInbox')}
-              accessibilityHint="Opens the live support chat" />
+            <StyleCRow icon="help-buoy-outline" label="Support" detail="Write to the support team." onPress={() => navigation.navigate('SupportInbox')}
+              accessibilityHint="Opens the support page" />
             <ClientTutorialSetting />
           </StyleCGroup>
         </SettingsSection>

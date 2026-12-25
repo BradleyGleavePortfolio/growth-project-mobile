@@ -551,7 +551,7 @@ describe("B-329-4 active account with Stripe requirements due", () => {
         requirements: {
           currently_due: ["external_account"],
           past_due: [],
-          current_deadline: "2026-10-20T00:00:00Z",
+          current_deadline: "2099-10-20T18:00:00Z", // still to come: a day that is over is not said (SMALL-TRUTHS-M)
         },
       }),
     );
