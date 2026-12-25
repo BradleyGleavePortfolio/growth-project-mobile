@@ -70,6 +70,8 @@ import { PrimaryButton, QuietOverline, Screen } from '../../ui';
 import { PayCard, PayLoadingCard, PayPage, payText, usePayInk } from './packageDetail/PayPage';
 import { ForestStatusBar } from '../../components/StatusBarBand';
 import { DunningBanner as SmartDunningBanner } from '../../entitlements/dunning/DunningBanner';
+import { useDunning } from '../../entitlements/dunning/DunningLockoutProvider';
+import { isDisputeCycle } from '../../entitlements/dunning/DunningLockoutScreen';
 import { layout, type SemanticTokens, type Tokens } from '../../theme/tokens';
 import { featureFlags } from '../../config/featureFlags';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
@@ -353,8 +355,11 @@ export default function ClientPackagesScreen() {
     void refreshEntitlement().catch(() => false);
   }, [read, refreshEntitlement]);
   const { appearance, colorScheme } = usePaymentSheetAppearance();
+  const open = useDunning()?.status;
+  const paymentFailed = !!open?.enabled && open.state !== 'none' && !isDisputeCycle(open);
   const purchase = usePackagePurchase({
     surface: 'plans',
+    paymentFailed,
     appearance,
     colorScheme,
     onEntitled: () => {
@@ -371,9 +376,10 @@ export default function ClientPackagesScreen() {
   const { clearNotice } = purchase;
   const boughtMeanwhile =
     asksToBuy(purchase) && !!noticeFor && !!status?.ok && status.data.package_id === noticeFor;
+  const settled = purchase.state.notice?.cause === 'plan_payment_open' && !paymentFailed;
   useEffect(() => {
-    if (boughtMeanwhile) clearNotice();
-  }, [boughtMeanwhile, clearNotice]);
+    if (boughtMeanwhile || settled) clearNotice();
+  }, [boughtMeanwhile, settled, clearNotice]);
 
   /** A tap that buys, on Buy or on "Continue at" a new price. */
   const tapFor = useCallback((id: string) => {

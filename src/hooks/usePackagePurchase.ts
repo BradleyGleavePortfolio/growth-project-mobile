@@ -127,6 +127,8 @@ export type PurchaseSurface = "sheet" | "plans" | "share_link";
 
 export interface UsePackagePurchaseOptions {
   surface: PurchaseSurface;
+  /** The payment state of the phone says that a payment failed, so a new card helps. */
+  paymentFailed?: boolean;
   /** TGP-themed PaymentSheet appearance (OR-110-2). */
   appearance: Record<string, unknown>;
   colorScheme: "light" | "dark" | null | undefined;
@@ -247,6 +249,7 @@ function priceChangeFor(
 export function usePackagePurchase(opts: UsePackagePurchaseOptions) {
   const {
     surface,
+    paymentFailed,
     appearance,
     colorScheme,
     planPollDelaysMs = PLAN_POLL_DELAYS_MS,
@@ -827,7 +830,7 @@ export function usePackagePurchase(opts: UsePackagePurchaseOptions) {
       } catch (err) {
         if (!live()) return;
         showNotice(
-          describeBackendFailure(err, "claim_free", null, { surface }),
+          describeBackendFailure(err, "claim_free", null, { surface, paymentFailed }),
           pkg,
         );
         return;
@@ -847,7 +850,7 @@ export function usePackagePurchase(opts: UsePackagePurchaseOptions) {
         body: PACKAGE_PAYMENT_COPY.successBody(pkg.name, null),
       });
     },
-    [finishSuccess, set, showNotice, surface],
+    [finishSuccess, set, showNotice, surface, paymentFailed],
   );
 
   const buyOneTime = useCallback(
