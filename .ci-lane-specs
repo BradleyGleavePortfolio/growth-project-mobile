@@ -1,0 +1,14 @@
+src/__tests__/draftFound.test.tsx
+src/__tests__/ls1250_attack.test.tsx
+src/__tests__/ls1250_attackmain.test.tsx
+src/__tests__/ls1250_red.test.tsx
+src/__tests__/ls1250_b1.test.tsx
+src/__tests__/ls1250_b2.test.tsx
+src/__tests__/ls1250_b3.test.tsx
+src/__tests__/ls1250_b4.test.tsx
+src/__tests__/ls1250_b5.test.tsx
+src/__tests__/ls1250_b6.test.tsx
+src/__tests__/ls1250_b7.test.tsx
+src/__tests__/ls1250_b8.test.tsx
+src/__tests__/ls1250_b9.test.tsx
+src/__tests__/ls1250_b10.test.tsx
