@@ -45,9 +45,9 @@ export interface RomanGreetingInput {
  *   - Returning client (nameless): the §2.1 nameless ambient register, trimmed
  *     to the greeting clause, to avoid an empty "Welcome back, ." render.
  *   - Returning coach: the §2.3 coach operational register —
- *     `"Good {device time of day}, {coachName}. I am ready. What needs attention?"` When the
- *     coach name is unknown the nameless variant `"I am ready. What needs
- *     attention?"` is used so we never render "Good morning, .".
+ *     `"Good {device time of day}, {coachName}. Ask me about programming, food or running your
+ *     practice."` (ROMAN-REFUSED-M: the chat reads no client list, so it never asks what needs
+ *     attention.) Without the coach's name the second sentence stands alone, never "Good morning, .".
  */
 export function romanGreeting(input: RomanGreetingInput): string {
   const name = (input.firstName ?? '').trim();
@@ -59,12 +59,11 @@ export function romanGreeting(input: RomanGreetingInput): string {
 
   if (input.surface === 'coach') {
     // identity spec §2.3 coach operational register.
-    if (name === '') {
-      return 'I am ready. What needs attention?';
-    }
+    const offer = 'Ask me about programming, food or running your practice.';
+    if (name === '') return offer;
     const hour = new Date().getHours();
     const period = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
-    return `Good ${period}, ${name}. I am ready. What needs attention?`;
+    return `Good ${period}, ${name}. ${offer}`;
   }
 
   // Returning client — identity spec §2.2 Default.

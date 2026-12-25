@@ -100,10 +100,11 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
   return (
     // As on the page that assigns a program: the button stays at the foot, under the keyboard, so that what the search finds
     // is seen. One client is picked here: a pick puts the keyboard away, and the button is there.
-    <Screen edges={['bottom']} contentStyle={styles.content} inPlace={held.page} keyboardAware={false} scrollClearsKeyboard scrollRef={page} scrollArea={search.list} footer={
+    <Screen edges={['bottom']} contentStyle={styles.content} inPlace={held.page} keyboardAware={false} scrollClearsKeyboard scrollRef={page} scrollArea={search.list} footer={<>
+      {failed ? <Text accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{failed}</Text> : null}
       <PrimaryButton label={client ? `Assign to ${first}` : 'Assign to a client'} haptic={false} disabled={blocked}
         accessibilityHint={client ? undefined : 'Pick a client first'}
-        loading={assign.isPending} onPress={() => void submit()} testID="assign-submit" />}>
+        loading={assign.isPending} onPress={() => void submit()} testID="assign-submit" /></>}>
       <Masthead title="Assign to a client" sub={p ? `${p.name} · ${num(kcal)} kcal a day` : undefined} onBack={() => navigation.goBack()}>
         <Chips label="Starts" items={startChips} value={starts} onChange={setStarts} scroll
           pick={{ label: 'Pick a start date', open: picking === 'start', chosen: customStart, onPress: () => toggle('start') }} />
@@ -132,7 +133,6 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
         ) : other ? (
           <Notice icon="information-circle-outline">{`${first} is on ${other.plan.name} from ${fmt(other.from)}. On days both plans cover, ${first} sees both.`}</Notice>
         ) : null}
-        {failed ? <Text accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{failed}</Text> : null}
         {client && target ? <Text style={[typography.body, { color: sc.textMuted }]}>{`Plan ${num(kcal)} · target ${num(target.calories_kcal)} kcal`}</Text> : null}
       </View>
       {!roster.data ? (
@@ -151,9 +151,11 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
               const now = [...new Set(covering(runs, c.id, today).map((r) => r.plan.name))].join(' and ');
               const limits = limitsNow(roster, c);
               return (
-                <Pressable key={c.id} accessibilityRole="radio" accessibilityState={{ checked: on }} testID={`client-${c.id}`}
+                // While an assignment is on its way the pick stands: what failed is said of the client picked now.
+                <Pressable key={c.id} accessibilityRole="radio" accessibilityState={{ checked: on }} disabled={assign.isPending} testID={`client-${c.id}`}
                   accessibilityLabel={[c.name, limits && limitsSpoken(limits), now && `on ${now}`].filter(Boolean).join(', ')}
-                  onPress={() => { Keyboard.dismiss(); if (!on) { void HapticService.selection(); setClientId(c.id); } }}
+                  // The search lets go now: told so later, the page would go up to it once more as the note opens, and take the row along.
+                  onPress={() => { search.box.onBlur(); Keyboard.dismiss(); if (!on) { void HapticService.selection(); setClientId(c.id); if (assign.error) assign.reset(); } }}
                   style={({ pressed }) => [styles.row, i > 0 && { borderTopColor: sc.border, borderTopWidth: StyleSheet.hairlineWidth }, pressed && ms.pressed]}>
                   <View style={[styles.radio, { borderColor: on ? sc.accent : sc.textMuted }]}>{on ? <View style={[styles.dot, { backgroundColor: sc.accent }]} /> : null}</View>
                   <View style={ms.fill}>

@@ -34,6 +34,7 @@ import { describeCommunityFailure } from '../../../api/communityErrors';
 import { communityErrorCode } from '../../../api/communitySafetyApi';
 import { errorMessage } from '../../../types/common';
 import { authEvents } from '../../../utils/authEvents';
+import { crisisAlert } from '../../../lib/crisisDial';
 import { generateIdempotencyKey, randomUuid } from '../../../utils/idempotency';
 import { registerSignOutQueue } from '../../../services/signOutQueues';
 import { isEffectivelyOnline } from '../../../hooks/useNetworkStatus';
@@ -78,7 +79,7 @@ const UNUSABLE = { response: { status: 422, data: { code: 'community.image.not_j
 const SCREENSHOT_LINE = "Screenshots can't be posted yet. Choose a photo instead.";
 const tell = (err: unknown) => {
   const f = describeCommunityFailure(err, 'send_photo');
-  Alert.alert(f.title, f.message);
+  crisisAlert(f.title, f.message);
 };
 const KEY_GONE = new Set(['community.image.key_invalid', 'community.image.missing']);
 const KEY_FINAL = new Set([...KEY_GONE, 'community.image.key_used']);

@@ -52,9 +52,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { CommonActions, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-import type { CurrentUser } from '../../hooks/useCurrentUser';
+import { useCurrentUser, type CurrentUser } from '../../hooks/useCurrentUser';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { useSavedUser } from '../../hooks/useSavedUser';
 import { profileApi } from '../../services/api';
 import { queryClient } from '../../services/queryClient';
 import { refreshRecipeReads } from '../../lib/recipeAllergens';
@@ -74,6 +73,7 @@ import {
 } from '../../lib/profileCompletion';
 import { applyRestrictionPicks, restrictionName, restrictionNames, RESTRICTION_CHOICES, toggleRestriction } from '../../lib/foodRestrictions';
 import { readServerProfile } from '../../lib/profileOnboarding';
+import { confirmsMinClientAge } from '../../lib/ageGate';
 import { calcBMR, calcTDEE, calcMacros, calculateAge } from '../../utils/nutrition';
 import { patchUserCache, readUserCache, readUserCacheSync } from '../../lib/userCache';
 
@@ -141,14 +141,15 @@ const ACTIVITY_OPTIONS: {
   { value: 'very_active', label: 'Very active',   description: 'Two-a-days or physical job' },
 ];
 
+// Only the server makes a client's number, and it knows these three goals (backend macros/macro-calculator.ts: -500, 0,
+// +300). "Up to": it keeps to a lowest number, and takes nothing off for some clients.
 const GOAL_OPTIONS: { value: PrimaryGoal; label: string; description: string }[] = [
-  { value: 'lose_fast',     label: 'Lose weight fast',   description: 'Aggressive deficit (~750 kcal)' },
-  { value: 'lose_moderate', label: 'Lose weight steady', description: 'Calorie adjustment (~500 kcal deficit)' },
-  { value: 'maintain',      label: 'Maintain',           description: 'Hold the line' },
-  { value: 'gain',          label: 'Build muscle',       description: 'Calorie adjustment (+350 kcal)' },
-  { value: 'gain_fast',     label: 'Gain mass',          description: 'Aggressive surplus (+700 kcal)' },
-  { value: 'mobility',      label: 'Mobility & wellness', description: 'Maintenance calorie target' },
+  { value: 'lose_moderate', label: 'Lose weight',  description: 'Up to 500 calories a day less than you burn' },
+  { value: 'maintain',      label: 'Maintain',     description: 'As many calories as you burn' },
+  { value: 'gain',          label: 'Build muscle', description: 'Up to 300 calories a day more than you burn' },
 ];
+/** Answers without a row of their own, as the server keeps them (backend profile.service.ts, GOAL_FROM_LEGACY). */
+const GOAL_KEPT_AS: Record<string, PrimaryGoal> = { lose_fast: 'lose_moderate', gain_fast: 'gain', mobility: 'maintain' };
 
 interface FormState {
   sex: Sex | null;
@@ -202,7 +203,7 @@ function profileToForm(profile: CurrentUser['profile']): FormState {
   const dietRaw = p?.diet_type;
   const gymRaw = p?.gym_membership;
   const activityRaw = p?.activity_level;
-  const goalRaw = p?.primary_goal;
+  const goalRaw = GOAL_KEPT_AS[String(p?.primary_goal)] ?? p?.primary_goal;
   const restrictionsRaw = p?.diet_restrictions;
 
   const sex: Sex | null =
@@ -256,7 +257,8 @@ function isValidDob(value: string): boolean {
   const now = new Date();
   if (date > now) return false;
   const yearsAgo = (now.getTime() - date.getTime()) / (365.25 * 24 * 3600 * 1000);
-  return yearsAgo >= 13 && yearsAgo <= 110;
+  // Younger than the server takes, and it refuses nearly every page until an older date stands there (backend auth.guard.ts).
+  return confirmsMinClientAge(value, now) && yearsAgo <= 110;
 }
 
 function isValidTargetWeight(raw: string): boolean {
@@ -315,7 +317,7 @@ export default function EditProfileScreen() {
   const { semanticColors: colors } = useTheme();
   const styles = useStyles();
   const navigation = useNavigation<Nav>();
-  const currentUser = useSavedUser();
+  const currentUser = useCurrentUser();
   const saved = useMemo(() => profileToForm(currentUser?.profile), [currentUser]);
   const [page, setPage] = useState<{ id?: string; picks: Picks; also: string[] }>({ picks: {}, also: [] });
   // The picks are one person's: they start anew when the copy is first read, and for the next person.
@@ -378,7 +380,7 @@ export default function EditProfileScreen() {
 
   const handleSave = async () => {
     // From the top of the page, so no reason above the box it comes to goes away at the same moment.
-    if (form.dob && !isValidDob(form.dob)) return refuse('dob', 'Enter a date as YYYY-MM-DD for an age between 13 and 110.');
+    if (form.dob && !isValidDob(form.dob)) return refuse('dob', 'Enter a date as YYYY-MM-DD for an age between 16 and 110.');
     if (!isValidCurrentWeightLbs(form.currentWeight)) return refuse('currentWeight', 'Enter a current weight between 60 and 700 lbs.');
     if (!isValidHeightCm(form.heightCm)) return refuse('heightCm', 'Enter a height between 90 and 250 cm.');
     if (!isValidTargetWeight(form.targetWeight)) return refuse('targetWeight', 'Enter a weight between 50 and 700 lbs.');

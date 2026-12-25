@@ -86,6 +86,8 @@ export interface OnboardingStateResponse {
   version?: ConsultationVersion;
   answers: Answers | null;
   completed: boolean;
+  /** When the plan and its targets were made. */
+  completed_at?: string | null;
   completed_chapters?: Array<number | string>;
   /** When the server copy was last saved, and its revision (resume reconciliation). */
   saved_at?: string | null;

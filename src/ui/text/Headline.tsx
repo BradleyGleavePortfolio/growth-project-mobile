@@ -51,15 +51,17 @@ export interface LedeProps {
   size?: 'body' | 'small';
   align?: 'left' | 'center';
   testID?: string;
+  accessibilityLabel?: string;
   style?: StyleProp<TextStyle>;
 }
 
 /** The muted line under a headline. */
-export function Lede({ children, size = 'body', align = 'left', testID, style }: LedeProps): React.ReactElement {
+export function Lede({ children, size = 'body', align = 'left', testID, accessibilityLabel, style }: LedeProps): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   return (
     <Text
       testID={testID}
+      accessibilityLabel={accessibilityLabel}
       style={[size === 'small' ? typography.bodySmall : typography.body, styles.lede, { color: sc.textMuted, textAlign: align }, style]}
     >
       {children}

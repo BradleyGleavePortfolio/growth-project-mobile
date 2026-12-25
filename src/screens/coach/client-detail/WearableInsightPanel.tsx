@@ -20,10 +20,14 @@
  * Honesty / graceful degradation (#36/#50): the approve endpoint is LIVE as of
  * HK-6a. A successful send closes the sheet and shows the forward hook; a
  * successful dismiss closes the sheet and folds the card, with no "Sent" claim
- * (nothing was sent). Any failure (4xx/5xx incl. the server refusing an
- * `approve` whose text is not Roman's, network, or a shape drift) surfaces
- * sanitized, recoverable error copy in the sheet with a Retry CTA — never a
- * silent failure and never a fabricated success that would hide a real outage.
+ * (nothing was sent). A refusal surfaces sanitized, recoverable error copy in
+ * the sheet with a Retry CTA — never a silent failure and never a fabricated
+ * success that would hide a real outage.
+ *
+ * ROMAN-REFUSED-M: each approve or edit is a NEW message on the server. So a
+ * send whose answer is lost has no Retry and both send buttons go off, and a
+ * send in flight keeps the sheet open. An `approve` whose text is no longer
+ * Roman's (400) reads the insight again inside the open sheet.
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -44,6 +48,7 @@ import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
 import { Ionicons } from '@expo/vector-icons';
 import AiRefusalNotice from '../../../components/ai/AiRefusalNotice';
 import { aiRefusalOf } from '../../../lib/ai/aiRefusal';
+import { sendAnswer } from '../../../lib/ai/draftAnswer';
 import { ZodError } from 'zod';
 
 import {
@@ -61,6 +66,7 @@ import {
   CONFIDENCE_PCT,
   isEmptyInsight,
   type CoachInsight,
+  type CoachInsightResponse,
   type ConfidenceLevel,
   type WearableMetricBucket,
 } from '../../../api/wearableInsightsApi';
@@ -120,6 +126,15 @@ function sanitizeSendError(error: unknown): string {
   return "Couldn't send right now. Try again.";
 }
 
+const NEW_VERSION = 'Roman wrote a new version since this page was opened. Read it before you send it.';
+const maybeSentLine = (firstName?: string) =>
+  `This may have been sent already. Look in your messages with ${firstName || 'this client'} before you send it again.`;
+
+/** 400 WEARABLE_SUGGESTION_MISMATCH: Roman's stored text is another one by now, and nothing was sent. */
+const isOldSuggestion = (error: unknown) =>
+  axios.isAxiosError(error) && error.response?.status === 400 &&
+  (error.response.data as { error?: unknown } | undefined)?.error === 'WEARABLE_SUGGESTION_MISMATCH';
+
 export function WearableInsightPanel({
   bucket,
   clientId,
@@ -134,10 +149,20 @@ export function WearableInsightPanel({
   const [expanded, setExpanded] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [draftPreviewExpanded, setDraftPreviewExpanded] = useState(false);
+  // The text of a send whose answer was lost: the sheet opened again holds it and says so. Only for the client and Roman's
+  // text it was sent for, until a send went, and in this page alone, which goes when the coach signs out.
+  const [maybeSent, setMaybeSent] = useState<{ clientId: string; roman: string; text: string } | null>(null);
   // Holds the forward-hook copy after a successful send (§5.3); null otherwise.
   const [sentHook, setSentHook] = useState<string | null>(null);
 
   const query = useCoachInsight({ clientId, bucket });
+  // A read again, asked for by the open sheet, that ends in a refusal or in nothing to send takes the sheet with it: the
+  // card says why. After any other failure the sheet stays with its text.
+  const refusal = query.isError ? aiRefusalOf(query.error) : null;
+  const nothingToSend = refusal != null || (query.data != null && isEmptyInsight(query.data));
+  useEffect(() => {
+    if (nothingToSend) setSheetOpen(false);
+  }, [nothingToSend]);
 
   // ── Expand fade (reduce-motion aware), mirroring HK-3b HrvTrendCard. ──
   const fade = useRef(new Animated.Value(0)).current;
@@ -178,6 +203,7 @@ export function WearableInsightPanel({
   const onSent = useCallback(
     (firstName?: string) => {
       setSheetOpen(false);
+      setMaybeSent(null);
       setSentHook(`Sent to ${firstName && firstName.length > 0 ? firstName : 'your client'}`);
     },
     [],
@@ -234,7 +260,6 @@ export function WearableInsightPanel({
   // ── R2b refusal: this client has not allowed AI help (the coach still sees
   //    their data), or a server-side egress block with a support reference.
   //    Never "you don't have access". ──
-  const refusal = query.isError ? aiRefusalOf(query.error) : null;
   if (refusal) {
     return (
       <View style={[styles.card, { borderColor: tone.track }]} testID="coach-insight-refused">
@@ -251,7 +276,7 @@ export function WearableInsightPanel({
   }
 
   // ── Error: sanitized copy + secondary line + Retry (R0: copy + CTA). ──
-  if (query.isError) {
+  if (query.isError && !sheetOpen) {
     const secondary = sanitizeError(query.error);
     return (
       <View
@@ -359,6 +384,9 @@ export function WearableInsightPanel({
           bucket={bucket}
           clientFirstName={clientFirstName}
           accentInk={toneInk}
+          maybeSent={maybeSent?.clientId === clientId && maybeSent.roman === insight.suggested_message_draft ? maybeSent.text : null}
+          onMaybeSent={(text) => setMaybeSent({ clientId, roman: insight.suggested_message_draft, text })}
+          onReadAgain={query.refetch}
           onClose={onCloseSheet}
           onSent={onSent}
           onDismissed={onDismissed}
@@ -423,7 +451,8 @@ function Field({ label, value }: { label: string; value: string }) {
  * byte for byte is an `approve`; any other byte (a space included) makes it
  * the coach's `edit`, so Approve & send is off while the text differs. A
  * successful send closes via `onSent`, a successful dismiss via `onDismissed`;
- * a failure keeps the sheet open with sanitized copy + a Retry CTA (#36/#50).
+ * a failure keeps the sheet open with sanitized copy + a Retry CTA (#36/#50),
+ * but for a send that may have gone (ROMAN-REFUSED-M, top of the file).
  */
 function MessageDraftReviewSheet({
   visible,
@@ -432,6 +461,9 @@ function MessageDraftReviewSheet({
   bucket,
   clientFirstName,
   accentInk,
+  maybeSent,
+  onMaybeSent,
+  onReadAgain,
   onClose,
   onSent,
   onDismissed,
@@ -443,15 +475,33 @@ function MessageDraftReviewSheet({
   clientFirstName?: string;
   /** AA-safe foreground/fill threaded from the host (see {@link ToneTokens}). */
   accentInk: string;
+  /** The text of an earlier send that got no answer; the coach was told to look first. */
+  maybeSent: string | null;
+  onMaybeSent: (text: string) => void;
+  /** Reads the insight again; this sheet stays open and gets it as `insight`. */
+  onReadAgain: () => Promise<{ data?: CoachInsightResponse }>;
   onClose: () => void;
   onSent: (firstName?: string) => void;
   onDismissed: () => void;
 }) {
   const original = insight.suggested_message_draft;
-  const [body, setBody] = useState(original);
+  const [body, setBody] = useState(maybeSent ?? original);
   // Set when the mutation throws a real error (the only failure path now the
   // HK-6a endpoint is live). Drives the sanitized, recoverable error row.
   const [errorCopy, setErrorCopy] = useState<string | null>(null);
+  const [lost, setLost] = useState(false); // a send of this sheet got no answer: nothing more is sent from it
+  const [reading, setReading] = useState(false);
+  const [newVersion, setNewVersion] = useState(false);
+  // Roman's text changed under the open sheet: it comes into the box only while the coach has typed nothing.
+  const shown = useRef(original);
+  useEffect(() => {
+    const before = shown.current;
+    if (before === original) return;
+    shown.current = original;
+    if (body !== before) return;
+    setBody(original);
+    setNewVersion(true);
+  }, [original, body]);
   // Remember the exact action + body of the last attempt so Retry replays it
   // faithfully (F4) — a failed `dismiss` must NOT become an `approve`, and a
   // failed `approve` must replay its ORIGINAL body, not a body edited since.
@@ -468,8 +518,14 @@ function MessageDraftReviewSheet({
   // text is not Roman's stored suggestion.
   const edited = body !== original;
 
+  // One request at a time, also for two taps in one moment. While it runs the sheet stays: closed and opened again, it
+  // would offer a second send beside the first.
+  const inFlight = useRef(false);
   const run = useCallback(
     (action: 'approve' | 'edit' | 'dismiss', draftBody: string) => {
+      if (inFlight.current) return;
+      inFlight.current = true;
+      setNewVersion(false);
       lastAttemptRef.current = { action, draftBody };
       setErrorCopy(null);
       approve.mutate(
@@ -478,21 +534,38 @@ function MessageDraftReviewSheet({
           // `onSuccess` only fires for the sole success shape (`status: 'ok'`).
           // A send runs the forward hook; a dismiss sent nothing, so no hook.
           onSuccess: () => {
+            inFlight.current = false;
             if (action === 'dismiss') onDismissed();
             else onSent(clientFirstName);
           },
           onError: (err) => {
-            setErrorCopy(sanitizeSendError(err));
+            if (isOldSuggestion(err)) {
+              setReading(true);
+              // A new text comes into the box through `insight`. A failed read, or the same text again: today's line and Retry.
+              void onReadAgain().then(({ data }) => {
+                inFlight.current = false;
+                setReading(false);
+                if (!data || isEmptyInsight(data) || data.suggested_message_draft === draftBody) setErrorCopy(sanitizeSendError(err));
+              });
+              return;
+            }
+            inFlight.current = false;
+            if (action !== 'dismiss' && sendAnswer(err) === 'unknown') {
+              setLost(true);
+              onMaybeSent(draftBody);
+            } else setErrorCopy(sanitizeSendError(err));
           },
         },
       );
     },
-    [approve, clientId, bucket, clientFirstName, onSent, onDismissed],
+    [approve, clientId, bucket, clientFirstName, onSent, onDismissed, onMaybeSent, onReadAgain],
   );
 
-  const busy = approve.isPending;
-  const canApprove = !busy && !edited;
-  const canEdit = !busy && edited;
+  const busy = approve.isPending || reading;
+  const canApprove = !busy && !edited && !lost;
+  const canEdit = !busy && edited && !lost;
+  const line = errorCopy ?? (lost || maybeSent !== null ? maybeSentLine(clientFirstName) : newVersion ? NEW_VERSION : null);
+  const close = () => { if (!inFlight.current || reading) onClose(); }; // while it only reads, nothing is on its way
 
   const onRetrySend = useCallback(() => {
     // Guard against replaying an already-in-flight request (#28 race). Retry
@@ -507,7 +580,7 @@ function MessageDraftReviewSheet({
       visible={visible}
       transparent
       animationType="slide"
-      onRequestClose={onClose}
+      onRequestClose={close}
       accessibilityViewIsModal
     >
       {/* The sheet rises above the keyboard (as LogPlannedMealButton); the backdrop behind it still closes. */}
@@ -516,7 +589,7 @@ function MessageDraftReviewSheet({
           style={StyleSheet.absoluteFill}
           accessibilityRole="button"
           accessibilityLabel="Dismiss the review sheet"
-          onPress={onClose}
+          onPress={close}
         />
         {/* Capped below the status bar: the draft scrolls, Approve / Edit / Dismiss stay pinned above the keyboard. */}
         <View style={[styles.sheet, { marginTop: topInset + spacing.md }]} testID="coach-insight-sheet">
@@ -538,6 +611,7 @@ function MessageDraftReviewSheet({
               style={styles.input}
               value={body}
               onChangeText={setBody}
+              editable={!busy && !lost} // what is kept is what was sent
               multiline
               maxLength={DRAFT_MAX}
               accessibilityLabel="Editable message draft"
@@ -550,19 +624,21 @@ function MessageDraftReviewSheet({
             </Text>
           </ScrollView>
 
-          {errorCopy != null && (
+          {line != null && (
             <View style={styles.sheetErrorRow}>
               <Text style={styles.errorCopy} accessibilityRole="alert" testID="coach-insight-sheet-error">
-                {errorCopy}
+                {line}
               </Text>
-              <Pressable
-                onPress={onRetrySend}
-                accessibilityRole="button"
-                accessibilityLabel="Retry sending"
-                testID="coach-insight-sheet-retry"
-              >
-                <Text style={[styles.readMore, { color: accentInk }]}>Retry</Text>
-              </Pressable>
+              {errorCopy != null && (
+                <Pressable
+                  onPress={onRetrySend}
+                  accessibilityRole="button"
+                  accessibilityLabel="Retry sending"
+                  testID="coach-insight-sheet-retry"
+                >
+                  <Text style={[styles.readMore, { color: accentInk }]}>Retry</Text>
+                </Pressable>
+              )}
             </View>
           )}
 

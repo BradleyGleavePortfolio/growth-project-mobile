@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 export const startOfToday = () => new Date(new Date().setHours(0, 0, 0, 0));
 
 /**
- * The start of today, new on every draw. While `open`, the sheet that asks is drawn again when the day turns and when the
+ * The start of today, new on every draw. While `open`, the page or sheet that asks is drawn again when the day turns and when the
  * phone comes back to the app: a sheet left open over midnight has the new today, never yesterday.
  */
 export function useToday(open = true): Date {

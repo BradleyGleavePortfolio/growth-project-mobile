@@ -8,7 +8,7 @@
  * Five reads, each of which can fail alone. What was read stays when a later read fails; "none" and "clients can’t book
  * you yet" are only said after a read that finished since the page opened, never from what the phone had kept.
  */
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -27,6 +27,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { colors as palette, layout, radius, schemeCard, spacing, typography, voiceFaces } from '../../theme/tokens';
 import { TextLink } from '../../ui/buttons/PrimaryButton';
 import { mediumTap } from '../../utils/haptics';
+import { NOT_BOOKABLE } from './calendar/calendarWeek';
 import { HoursChart } from './calendar/HoursChart';
 import { cutThisWeek, dateAfter, minuteInZone, timeOffValue, weekOf } from './calendar/hoursWeek';
 import { Masthead, mealStyles } from './meals/mealUi';
@@ -77,6 +78,12 @@ export default function CoachHoursScreen() {
     }
     if (today) void off.refetch(join);
   }, { readFirstFocus: true });
+  // The phone learns who is signed in a moment after the opening: hours and types that it had kept are read then.
+  useEffect(() => {
+    if (!coachId) return;
+    void hours.refetch({ cancelRefetch: false });
+    void types.refetch({ cancelRefetch: false });
+  }, [coachId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const readSinceOpened = (q: { data?: unknown; dataUpdatedAt: number }) => q.data !== undefined && q.dataUpdatedAt >= openedAt;
   const hoursRead = readSinceOpened(hours);
@@ -152,17 +159,17 @@ export default function CoachHoursScreen() {
           <HoursChart week={week} cut={cut} loading={hours.isLoading} read={hoursRead} settled={hoursRead && (readSinceOpened(off) || off.isError || zone.isError)} />
         )}
         <View style={s.buttons}>
-          {button(noHours ? 'Set your hours' : 'Edit hours', editHours, { backgroundColor: sc.bgSurface }, sc.textPrimary)}
+          {button(noHours ? NOT_BOOKABLE.setHours : 'Edit hours', editHours, { backgroundColor: sc.bgSurface }, sc.textPrimary)}
           {button('Add time off', openTimeOff, { borderWidth: 1, borderColor: sc.surface.forestBandLine }, sc.textOnAccent)}
         </View>
       </Masthead>
 
       {noHours || noTypes ? (
         <View style={[schemeCard, s.pale]}>
-          <Text accessibilityRole="header" style={[typography.h2, { color: sc.textPrimary }]}>Clients can’t book you yet.</Text>
+          <Text accessibilityRole="header" style={[typography.h2, { color: sc.textPrimary }]}>{NOT_BOOKABLE.title}</Text>
           {noHours
-            ? <Text style={[typography.body, { color: sc.textPrimary }]}>Set the hours you take sessions. Your clients see open times inside them, in their own time.</Text>
-            : <TextLink label="Add what clients can book" tone="accent" underline={false} align="start" style={s.flush} onPress={openTypes} />}
+            ? <Text style={[typography.body, { color: sc.textPrimary }]}>{NOT_BOOKABLE.hours}</Text>
+            : <TextLink label={NOT_BOOKABLE.addTypes} tone="accent" underline={false} align="start" style={s.flush} onPress={openTypes} />}
         </View>
       ) : null}
 

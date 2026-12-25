@@ -24,6 +24,7 @@ import api from '../../services/api';
 import { messagingV2Api, type InboxThread } from '../../api/messagingV2Api';
 import { inboxLine } from '../../components/messaging/threadV2';
 import { COMMUNITY_REPORT_CRISIS_LINE } from '../../api/communitySafetyApi';
+import { crisisWords } from '../../lib/crisisDial';
 import { featureFlags } from '../../config/featureFlags';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -223,7 +224,9 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
                 </View>
               </View>
               <Text maxFontSizeMultiplier={3} style={[s.lockBody, { color: palette.charcoal }]}>{ROMAN_LOCK_BODY} {ROMAN_WEARABLE_BODY}</Text>
-              <Text maxFontSizeMultiplier={3} style={[s.small, s.crisis, { color: sc.textMuted, borderLeftColor: sc.textPrimary }]} testID="inbox-crisis">{COMMUNITY_REPORT_CRISIS_LINE}</Text>
+              <View style={[s.crisis, { borderLeftColor: sc.textPrimary }]}>
+                <Text maxFontSizeMultiplier={3} style={[s.small, { color: sc.textMuted }]} testID="inbox-crisis" {...crisisWords(COMMUNITY_REPORT_CRISIS_LINE)} />
+              </View>
             </View>
           </Rise>
         ) : null}

@@ -29,6 +29,8 @@ import {
   type TeamProfile,
   type TeamResult,
 } from '../../api/coachTeamApi';
+import { coachSetupApi, type ConnectView } from '../../api/coachSetupApi';
+import { stripeHolds } from '../../lib/coachSetup/connectCopy';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { featureFlags } from '../../config/featureFlags';
 import { useComeBack } from '../../hooks/useComeBack';
@@ -40,6 +42,9 @@ import { Screen } from '../../ui';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
 const BUSINESS_NAME_MAX_LENGTH = 120;
+
+/** What is left of Stripe's last answer when it could not be asked again. */
+const notRead = (last: ConnectView | null) => (last && (last.state === 'active' || stripeHolds(last)) ? last : null);
 
 export default function CoachTeamProfileScreen() {
   const { colors } = useTheme();
@@ -56,6 +61,20 @@ export default function CoachTeamProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
 
+  // Payouts are off: why, asked with each answer of the page; null while it is not known. A read that fails, of Stripe or
+  // of the page, leaves only what Stripe holds or has finished: nobody is asked to connect Stripe on an old answer.
+  const [stripe, setStripe] = useState<ConnectView | null>(null);
+  const held = stripe && stripeHolds(stripe);
+  useEffect(() => {
+    if (!team?.ok || team.data.payouts_enabled) return undefined;
+    let live = true;
+    coachSetupApi.connectStatus().then(
+      (view) => { if (live) setStripe(view); },
+      () => { if (live) setStripe(notRead); },
+    );
+    return () => { live = false; };
+  }, [team]);
+
   const load = useCallback(async () => {
     setTeam(null);
     const res = await coachTeamApi.getProfile();
@@ -67,13 +86,15 @@ export default function CoachTeamProfileScreen() {
   }, [load]);
 
   // Back from Get paid, the line about payouts is right at once, as the invite card is. In silence: the page stays while it
-  // reads, a failure changes nothing, and a name saved meanwhile stands.
+  // reads, a failure takes back only that Stripe has to be connected, and a name saved meanwhile stands.
   const asked = useRef(0);
   const saved = useRef(0); // a name saved meanwhile stands
   const reread = async () => {
     const n = (asked.current += 1);
     const res = await coachTeamApi.getProfile();
-    if (res.ok && n === asked.current && n > saved.current) setTeam(res);
+    if (n !== asked.current || n <= saved.current) return;
+    if (res.ok) setTeam(res);
+    else setStripe(notRead);
   };
   useComeBack(navigation, () => void reread(), { foreground: true });
 
@@ -224,16 +245,16 @@ export default function CoachTeamProfileScreen() {
         </View>
       </View>
 
-      {!profile.payouts_enabled ? (
+      {!profile.payouts_enabled && stripe?.state !== 'active' ? (
         <TouchableOpacity
           onPress={() => navigation.navigate('CoachSetup', { section: 'get_paid' })}
           accessibilityRole="button"
-          accessibilityLabel="Payouts are not enabled. Connect Stripe"
+          accessibilityLabel={held ? `${held}. Get paid` : stripe ? 'Payouts are not enabled. Connect Stripe' : 'Payouts are not enabled. Get paid'}
           style={styles.warnBanner}
         >
           <Ionicons name="warning-outline" size={16} color={colors.textMuted} />
           <Text style={styles.warnText}>
-            Payouts are not enabled. Connect Stripe to enable revenue.
+            {held ? `${held}.` : stripe ? 'Payouts are not enabled. Connect Stripe to enable revenue.' : 'Payouts are not enabled.'}
           </Text>
         </TouchableOpacity>
       ) : null}

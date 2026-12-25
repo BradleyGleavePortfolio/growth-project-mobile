@@ -47,7 +47,7 @@ jest.mock('../../services/realtime', () => ({ ...jest.requireActual('../../servi
 jest.mock('../../services/api', () => ({
   ...jest.requireActual('../../services/api'),
   __esModule: true,
-  default: { get: jest.fn(async (url: string) => ({ data: url === '/v1/clients/me/coach' ? { id: 'k1', name: 'Sam Rivera' } : url.startsWith('/messages?') ? [] : {}, headers: {} })), post: jest.fn(async () => ({ data: {} })) },
+  default: { get: jest.fn(async (url: string) => ({ data: url === '/v1/clients/me/coach' ? { id: 'k1', name: 'Sam Rivera' } : /^\/(messages\?|weight\/history|workouts)/.test(url) ? [] : url.startsWith('/me/timeline') ? { events: [], nextCursor: null } : {}, headers: {} })), post: jest.fn(async () => ({ data: {} })) },
 }));
 jest.mock('../../lib/packagePayment', () => ({ ...jest.requireActual('../../lib/packagePayment'), listClientPlans: async () => [] }));
 jest.mock('../../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: [{ coach_id: 'k1', name: 'Sam Rivera' }] }) }));
@@ -72,12 +72,16 @@ jest.mock('../../screens/client/learn/learnData', () => ({
 
 /** What a page draws above its label, and each page's own navigation, by route key. */
 const mockBody: Record<string, React.ComponentType | undefined> = {};
+/** A page drawn whole, with the props the navigator gives it. */
+const mockWhole: Record<string, React.ComponentType<object> | undefined> = {};
 const mockNavs = new Map<string, { goBack: () => void }>();
 function mockPage(label: string) {
   return function Page(props: { onSaved?: () => void; surface?: string }) {
     const route = React.useContext(NavigationRouteContext);
     const navigation = React.useContext(NavigationContext);
     if (route && navigation) mockNavs.set(route.key, navigation);
+    const Whole = mockWhole[label];
+    if (Whole) return <Whole {...props} />;
     const Body = mockBody[label];
     return <>{Body ? <Body /> : null}<Text testID={`page-${label}`} onPress={props.onSaved}>{[label, props.surface].filter(Boolean).join(' ')}</Text></>;
   };
@@ -165,6 +169,7 @@ async function start(props: object = {}, Around: React.ComponentType<{ children:
 beforeEach(() => {
   setFlags();
   for (const k of Object.keys(mockBody)) delete mockBody[k];
+  for (const k of Object.keys(mockWhole)) delete mockWhole[k];
   mockNavs.clear();
   mockUnread = 0;
   mockPlans = [PLAN];
@@ -195,6 +200,8 @@ const TAPS: Tap[] = [
   ['Calendar, message the coach', 'CalendarTab', 'CalendarHome', 'CalendarWeekScreen', 'calendarMessage', 'calendar-message', 'Messages'],
   ['Calendar, message the coach from a session', 'CalendarTab', 'CalendarSession', 'CalendarSessionScreen', 'calendarMessage', 'calendar-message', 'Messages'],
   ['You, Message Sam', 'MoreTab', 'MoreIndex', 'YouScreen', 'you', 'you-message-coach', 'Messages'],
+  ['You, Habits and check-in', 'MoreTab', 'MoreIndex', 'YouScreen', 'you', 'you-row-Habits', 'Habits'],
+  ['You, Exercise library', 'MoreTab', 'MoreIndex', 'YouScreen', 'you', 'you-row-ExerciseLibrary', 'ExerciseLibrary'],
   ['Learn, Message Sam', 'MoreTab', 'Learn', 'LearnScreen', 'learn', 'learn-message', 'Messages', { flags: { learnHub: true } }],
   ['the coach guidelines, Message Sam', 'MoreTab', 'CoachGuidelines', 'LearnGuidelinesScreen', 'guidelines', 'guidelines-message', 'Messages', { flags: { learnHub: true } }],
   ['Community, the coach under Direct messages', 'CommunityTab', 'CommunityTab', 'CommunityHomeScreen', 'spaces', 'space-row-coach', 'Messages'],
@@ -251,8 +258,8 @@ const plain = (props: Record<string, unknown>) => JSON.parse(JSON.stringify(prop
 
 describe('a shared page is the same page in every tab that holds it', () => {
   const SHARED: [tab: string, pages: string[]][] = [
-    ['Home', ['WorkoutAssignmentDetail', 'Progress', 'Timeline', 'Report', 'Fast', 'RomanChat', 'RomanConversations', 'RomanConversation', 'ContactView']],
-    ['WorkoutTab', ['WorkoutAssignmentDetail', 'ClientWorkoutViewer', 'YourWeeks', 'Messages', 'ContactView']],
+    ['Home', ['WorkoutAssignmentDetail', 'Progress', 'Timeline', 'Report', 'Fast', 'RomanChat', 'RomanConversations', 'RomanConversation', 'ContactView', 'Habits']],
+    ['WorkoutTab', ['WorkoutAssignmentDetail', 'ClientWorkoutViewer', 'YourWeeks', 'Messages', 'ContactView', 'ExerciseLibrary', 'ExerciseDetail']],
     ['CalendarTab', ['WorkoutAssignmentDetail', 'Messages', 'ContactView']],
     ['CommunityTab', ['Messages', 'ContactView']],
   ];
@@ -289,13 +296,17 @@ describe('a shared page is the same page in every tab that holds it', () => {
     }
   });
 
-  it('a first weigh-in saved in Progress over Home is told once, and not once Progress is left', async () => {
+  it.each([
+    ['weigh-in', 'Progress over Home', 'Home', 'Progress', 'page-ProgressScreen', 'logged_first_weight'],
+    ['check-in', 'Habits over Home', 'Home', 'Habits', 'page-HabitsScreen', 'first_checkin'],
+    ['check-in', 'Habits over You', 'MoreTab', 'Habits', 'page-HabitsScreen', 'first_checkin'],
+  ])('a first %s saved in %s is told once, and not once the page is left', async (_what, _where, at, page, label, told) => {
     const onDay1Saved = jest.fn();
     const view = await start({ onDay1Saved });
-    await go('Home', { screen: 'Progress' });
-    const save = view.getByTestId('page-ProgressScreen').props.onPress;
+    await go(at, { screen: page, initial: false });
+    const save = view.getByTestId(label).props.onPress;
     await act(async () => save());
-    expect(onDay1Saved.mock.calls).toEqual([['logged_first_weight']]);
+    expect(onDay1Saved.mock.calls).toEqual([[told]]);
     await go('WorkoutTab');
     await act(async () => save());
     expect(onDay1Saved).toHaveBeenCalledTimes(1);
@@ -316,6 +327,48 @@ describe('a shared page is the same page in every tab that holds it', () => {
     await go('WorkoutTab');
     await go('MoreTab');
     expect(opened).toBe(3);
+  });
+});
+
+// BACK-TO-ORIGIN-M-2: Log weight on an empty Timeline asks Progress to open its sheet, and that request is used once.
+describe.each([['Home', 'MoreTab'], ['MoreTab', 'Home']])('Log weight on the empty Timeline of %s', (at, other) => {
+  const sheets = (view: View) => view.queryAllByTestId('log-weight-close', { includeHiddenElements: true }).length;
+  const timeline = async () => {
+    mockWhole.ProgressScreen = real<{ default: React.ComponentType<object> }>('../../screens/client/ProgressScreen').default;
+    mockWhole.TimelinePage = real<{ default: React.ComponentType<object> }>('../../screens/client/timeline/TimelinePage').default;
+    const view = await start();
+    await go(at, { screen: 'Progress', initial: false });
+    await go(at, { screen: 'Timeline' });
+    return view;
+  };
+  const logWeight = async (view: View) => {
+    await fireEvent.press(await view.findByTestId('timeline-log-weight'));
+    await waitFor(() => expect([tab(), front().name, sheets(view)]).toEqual([at, 'Progress', 1]));
+  };
+
+  it('opens the sheet, and once closed it does not come back by itself, whatever tab was in front', async () => {
+    const view = await timeline();
+    await logWeight(view);
+    await fireEvent.press(view.getByTestId('log-weight-close'));
+    expect(sheets(view)).toBe(0);
+    await go('WorkoutTab');
+    await go(at);
+    expect([front().name, sheets(view)]).toEqual(['Progress', 0]);
+    await go(other, { screen: 'Progress', initial: false });
+    expect(sheets(view)).toBe(0);
+    await go(at);
+    expect([tab(), front().name, sheets(view)]).toEqual([at, 'Progress', 0]);
+  });
+
+  it('opens it again at the next tap, also when the Progress of the other tab was in front meanwhile', async () => {
+    const view = await timeline();
+    await logWeight(view);
+    await fireEvent.press(view.getByTestId('log-weight-close'));
+    await go(at, { screen: 'Timeline' });
+    await go(other, { screen: 'Progress', initial: false });
+    await go(at);
+    expect([front().name, sheets(view)]).toEqual(['Timeline', 0]);
+    await logWeight(view);
   });
 });
 
@@ -388,8 +441,16 @@ describe('the name in the chat opens the page with Block over the chat, and Back
       expect([front().name, covered()]).toEqual(['Messages', false]);
       await back();
       expect([front().name, covered()]).toEqual([first, at !== 'WorkoutTab']); // Train is open for the client's own logging
-      await go('MoreTab', { screen: 'BlockedUsers', initial: false });
-      expect([front().name, covered()]).toEqual(['BlockedUsers', true]);
+    });
+
+    it('"Unblock in Settings" on the closed line leads to Blocked users, which is not covered; You under it is', async () => {
+      const { view, covered } = await locked('Home');
+      await back();
+      await act(async () => { useBlockedUsersStore.setState({ blocked: [{ id: 'k1', displayName: 'Sam Rivera', blockedAt: 'x' }] }); });
+      await fireEvent.press(await view.findByRole('link', { name: 'You blocked them. Unblock in Settings' }));
+      expect([tab(), front().name, covered()]).toEqual(['MoreTab', 'BlockedUsers', false]);
+      await back();
+      expect([front().name, covered()]).toEqual(['MoreIndex', true]);
     });
 
     it('while the server still refuses the block, the page says it did not happen', async () => {
@@ -440,6 +501,8 @@ describe("the word beside an iPhone's Back arrow", () => {
 
   it.each([
     ['WorkoutTab', 'ExerciseLibrary', 'Train'],
+    ['MoreTab', 'ExerciseLibrary', 'You'],
+    ['MoreTab', 'Habits', 'Back'],
     ['CalendarTab', 'CalendarBook', 'Calendar'],
     ['CalendarTab', 'CalendarSession', 'Calendar'],
     ['Home', 'Progress', 'Back'],
