@@ -1,0 +1,3 @@
+src/__tests__/appOpensSlowPhone.app.test.tsx
+src/__tests__/workoutWithoutPhoneDatabase.screen.test.tsx
+src/services/__tests__/persistedQueryCache.opens.test.tsx
