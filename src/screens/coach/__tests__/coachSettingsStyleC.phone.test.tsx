@@ -6,6 +6,7 @@ import React from 'react';
 import { DeviceEventEmitter, Dimensions, Platform } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { featureFlags } from '../../../config/featureFlags';
 import api from '../../../services/api';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
 import SettingsScreen from '../SettingsScreen';
@@ -65,6 +66,15 @@ it.each(GLASS.flatMap((g) => TEXT.map((t) => [g, t] as const)))('2: %j, text at 
   expect(address.y).toBeGreaterThanOrEqual(foot(name) - EPS);
   const out = all.filter((p) => p.part.type === 'Text' && (p.x < -EPS || right(p) > glass[0] + EPS)).map((p) => said(p.part));
   expect(out).toEqual([]);
+});
+
+it.each([[1, false], [2, true]] as const)('7: on a phone 320 wide, text at %f: the face of Roman keeps its 28, over the words where these need the room: %s', async (text, over) => {
+  jest.replaceProperty(featureFlags, 'romanChat', true);
+  const all = (await show(GLASS[0], text))();
+  const face = all.find((p) => p.part.props.testID === 'coach-roman-entry-avatar')!;
+  const [line] = words(all, 'Ask about programming, nutrition or running your practice.');
+  expect([face.width, face.height]).toEqual([28, 28]);
+  expect([foot(face) <= line.y + EPS, right(face) <= line.x + EPS]).toEqual([over, !over]);
 });
 
 const SHEETS = [

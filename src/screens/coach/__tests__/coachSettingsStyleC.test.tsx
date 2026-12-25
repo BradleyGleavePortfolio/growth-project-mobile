@@ -165,6 +165,7 @@ it('2: on the green stand the round, "Coach", the name in serif and the address;
   const none = await show({ ...COACH, name: COACH.email });
   const top = drawn(none).find((n) => n.props.testID === 'settings-header')!;
   expect(wordsIn(top)).toEqual(['Coach', COACH.email]);
+  expect(parts(top).filter((n) => n.type === 'View' && (StyleSheet.flatten(n.props.style as never) as { width?: number } | undefined)?.width === 56)).toHaveLength(0); // no round without letters
 });
 
 const tab = (screen: string, more: object = {}) => ['ClientsStack', { screen, ...more }];
@@ -336,6 +337,21 @@ it('8: the three states of the deletion row, with today\'s words', async () => {
   ui = await show();
   await press(ui.getByLabelText('Deletion scheduled, Permanent on Jan 8, 2027 \u2014 tap to cancel'));
   expect(jest.mocked(Alert.alert).mock.calls.at(-1)?.slice(0, 2)).toEqual(['Keep account', 'Cancel the scheduled deletion and keep your account active?']);
+});
+
+it('8: a deletion that is canceled is gone from the row at once, and a read that fails later says nothing new', async () => {
+  wire['GET /me/delete-account/status'] = says({ state: 'confirmed', purge_after: '2027-01-08T12:00:00.000Z' });
+  const ui = await show();
+  const again = () => act(async () => { [...mockFocus].forEach((on) => on()); });
+  wire['GET /me/delete-account/status'] = silent;
+  await again();
+  expect(gone(ui.queryByText('Deletion scheduled'))).toBe(false);
+  await press(row(ui, 'Deletion scheduled'));
+  const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)![2];
+  await act(async () => { await buttons?.find((b) => b.text === 'Keep account')?.onPress?.(); });
+  expect(gone(ui.queryByText('Deletion scheduled'))).toBe(true);
+  expect(gone(ui.queryByText('Delete my account'))).toBe(false);
+  expect(jest.mocked(Alert.alert).mock.calls.at(-1)).toEqual(['Deletion canceled', 'Your account is no longer scheduled for deletion.']);
 });
 
 it('8: Sign out is a quiet line of ink that asks first, Help center is a link with its own mark, and the version closes the page in a card', async () => {
