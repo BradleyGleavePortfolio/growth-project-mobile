@@ -101,6 +101,9 @@ export function joinShortNames(names: readonly string[], letters = NAME_LETTERS,
   return cut.slice(0, cut.lastIndexOf(' ') > 0 ? cut.lastIndexOf(' ') : letters).trim();
 }
 
+/** A number stays on the line of its letter ("F 10"), and no line starts with a dot. */
+export const unbroken = (numbers: string) => numbers.replace(/ (?=[\dk·])/g, '\u00a0');
+
 /** MEAL-FOODS-PLAN-M: the foods of a meal in one line, "Chicken breast, white rice, avocado, broccoli"; "" without foods. */
 export const foodsLine = (items: readonly MealTemplateItem[] | null | undefined) => joinShortNames((Array.isArray(items) ? items : []).map((food) => food?.name ?? ''), Infinity, (names) => names.join(', '));
 

@@ -93,7 +93,7 @@ describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
       expect(own.filter((p) => p.part.type === 'Text' && (p.x + p.width > row.x + row.width + 0.5 || ends(p) > ends(row) + 0.5))).toEqual([]);
       expect([row.height >= 64, swaps[i].x >= row.x + row.width, swaps[i].width >= 44, swaps[i].height >= 44, swaps[i].x + swaps[i].width <= width - 16]).toEqual([true, true, true, true, true]);
     });
-    if (fontScale === 1 && width === 390) expect(rows[1].height).toBeLessThan(110); // name, numbers and foods, each on its own line or two
+    if (fontScale === 1 && width === 390) expect(rows[1].height).toBeLessThan(140); // name, numbers and foods, each on its own line or two
   });
 
   it('6, 9: the meal page opened from the plan: the food limits right under the green top, the line about its plans at the end of its foods', async () => {

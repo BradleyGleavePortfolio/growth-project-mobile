@@ -29,14 +29,16 @@ const sent = ({ meal_template_id, slot_label, order, time_of_day }: SlotPick) =>
 
 /**
  * The plan's meals with this one in its place. A Swap keeps the meal's order, and its time while the kind stays; moved to a
- * kind that already holds that order, it takes a free one. A place that is gone from the plan meanwhile is a new one.
+ * kind that already holds that order, it takes a free one. A place that is gone from the plan meanwhile is a new one, unless
+ * it stands where the last try put it (`tried`): the plan took it and only the answer was lost.
  */
-function inPlace(slots: DailyMealPlanSlot[], meal_template_id: string, { kind, slotId }: PlanPlace): SlotPick[] {
-  const old = slots.find((x) => x.id === slotId);
+function inPlace(slots: DailyMealPlanSlot[], meal_template_id: string, { kind, slotId }: PlanPlace, tried?: SlotPick): { mine: SlotPick; all: SlotPick[] } {
+  const old = slots.find((x) => x.id === slotId)
+    ?? slots.find((x) => tried && x.meal_template_id === tried.meal_template_id && x.slot_label === tried.slot_label && x.order === tried.order);
   const others = slots.filter((x) => x !== old);
   const order = old && !others.some((x) => x.slot_label === kind && x.order === old.order) ? old.order : freeOrder(kind, others);
   const mine = { meal_template_id, slot_label: kind, order, time_of_day: old?.slot_label === kind ? old.time_of_day : null };
-  return old ? slots.map((x) => (x === old ? mine : x)) : [...slots, mine];
+  return { mine, all: old ? slots.map((x) => (x === old ? mine : x)) : [...slots, mine] };
 }
 
 /** 5: a meal was made and the plan did not take it. */
@@ -50,6 +52,7 @@ const notThereYet = (err: unknown) => `The meal is saved, but it is not in the d
 export function usePlanSlots(planId = '') {
   const qc = useQueryClient();
   const update = useUpdateDailyMealPlan();
+  const tried = useRef<SlotPick>(undefined);
   const { mutateAsync, isPending, error, variables, reset } = useMutation({
     mutationFn: async ({ next }: { next: (slots: DailyMealPlanSlot[]) => SlotPick[]; made?: boolean }) => {
       const plan = await qc.fetchQuery<DailyMealPlan>({ queryKey: ['daily-meal-plans', planId], queryFn: () => mealTemplatesApi.getPlan(planId).then((r) => r.data), staleTime: 0 });
@@ -60,7 +63,11 @@ export function usePlanSlots(planId = '') {
     isPending,
     reset,
     said: error ? (variables?.made ? notThereYet(error) : planSaveFailed(error)) : undefined,
-    put: (mealId: string, place: PlanPlace, made?: boolean) => mutateAsync({ next: (slots) => inPlace(slots, mealId, place), made }),
+    put: (mealId: string, place: PlanPlace, made?: boolean) => mutateAsync({ made, next: (slots) => {
+      const { mine, all } = inPlace(slots, mealId, place, tried.current);
+      tried.current = mine;
+      return all;
+    } }),
     remove: (slotId: string) => mutateAsync({ next: (slots) => slots.filter((x) => x.id !== slotId) }),
   };
 }

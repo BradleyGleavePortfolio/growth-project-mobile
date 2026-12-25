@@ -24,7 +24,7 @@ import {
   LoadFailed, Loading, Masthead, SLOT_NAMES, clientsOn, count, dayTotals, macroLine, mealStyles as ms, num, planSaveFailed,
   saveFailed, sortedSlots,
 } from './mealUi';
-import { foodsLine } from '../../../utils/log/mealFoods';
+import { foodsLine, unbroken } from '../../../utils/log/mealFoods';
 import { PlanFoodLimits } from './FoodLimitsNote';
 
 export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScreenProps<'DayPlanBuilder'>) {
@@ -141,7 +141,7 @@ export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScre
                   <View style={[styles.tile, { backgroundColor: sc.bgPrimary }]}><Ionicons name="restaurant-outline" size={22} color={sc.textPrimary} /></View>
                   <View style={ms.fill}>
                     <Text style={[typography.bodyMd, { color: sc.textPrimary }]}>{m.name}</Text>
-                    <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{m.archived_at ? 'Archived meal. Clients see it until you swap it.' : macroLine(m)}</Text>
+                    <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{m.archived_at ? 'Archived meal. Clients see it until you swap it.' : unbroken(macroLine(m))}</Text>
                     {foods && !m.archived_at ? <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{foods}</Text> : null}
                   </View>
                 </HapticPressable>

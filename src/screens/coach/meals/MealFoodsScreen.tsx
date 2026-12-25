@@ -17,7 +17,7 @@ import { layout, typography } from '../../../theme/tokens';
 import { PrimaryButton } from '../../../ui/buttons/PrimaryButton';
 import { Screen } from '../../../ui/layout/Screen';
 import { parseQuantityInput, pointNumber } from '../../../utils/log/macros';
-import { foodsOfMeals, joinShortNames, mealLine, mealSum, shortName } from '../../../utils/log/mealFoods';
+import { foodsOfMeals, joinShortNames, mealLine, mealSum, shortName, unbroken } from '../../../utils/log/mealFoods';
 import type { ProgramsScreenProps } from '../programs/types';
 import { FoodAmountPage, MAX_FOODS, SWAP, amountOf, type FoodAmount } from './MealFoodsBlock';
 import { Masthead, macroLine } from './mealUi';
@@ -106,8 +106,7 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
   const still = height / (fontScale || 1) >= 600;
   const tight = typing && !still; // the search box would be covered: Done waits for the keyboard to go, and Quick add for two letters
   const low = typing || quick; // the room goes to the foods, or to the form, which has a title of its own
-  // A number stays on the line of its letter ("F 10"), and no line starts with a dot.
-  const sub = old ? `Instead of ${old.name}` : [mealName, numbers.replace(/ (?=[\dk·])/g, '\u00a0')].filter(Boolean).join('\u00a0· ');
+  const sub = old ? `Instead of ${old.name}` : [mealName, unbroken(numbers)].filter(Boolean).join('\u00a0· ');
   const top = (
     <View style={st.top}>
       <Masthead title={low ? null : <Text accessibilityRole="header" style={[typography.h1, { color: sc.textOnAccent }]}>{old ? SWAP : 'Add foods'}</Text>}
