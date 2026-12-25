@@ -777,6 +777,26 @@ describe('4: a change for this plan alone', () => {
     expect(question()[0]).toBe('This meal is in 3 day plans');
   });
 
+  it('8: the question comes at once when the plans cannot be read, though the app reads twice more after a read that failed', async () => {
+    inThree();
+    await openChanged();
+    client.setDefaultOptions({ queries: { retry: 2, retryDelay: 1000 }, mutations: { retry: false } });
+    await act(async () => { await jest.advanceTimersByTimeAsync(5 * 60 * 1000); });
+    mockDb.fail[PLANS] = NO_SIGNAL();
+    mockDb.asked = [];
+    await save();
+    expect([question()[0], mockDb.asked]).toEqual(['This meal may be in other day plans', [PLANS]]);
+  });
+
+  it('4: the meal itself was archived on another phone: only here still puts the new one in its place', async () => {
+    inThree();
+    await openChanged();
+    mockDb.meals[1].archived_at = '2026-12-25T08:59:00.000Z';
+    await save();
+    await tap(ONLY);
+    expect([sentKeys(), places()[1], places('p2')[1], places('p3')]).toEqual([[POST, PLAN], 's2 lunch#1 new1 12:30', 't2 lunch#1 bowl', ['u1 dinner#0 bowl']]);
+  });
+
   it('8: plans read more than five minutes ago are read again first; younger ones are not', async () => {
     inThree();
     await openChanged();

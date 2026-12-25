@@ -78,7 +78,7 @@ export function usePlanSlots(planId = '') {
 /** 8: the coach's day plans for the question of point 4: read first when they are not read yet or old (as useDailyMealPlans). */
 export function useReadPlans() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: () => qc.fetchQuery<DailyMealPlan[]>({ queryKey: ['daily-meal-plans'], queryFn: () => mealTemplatesApi.listPlans().then((r) => r.data), staleTime: 5 * 60 * 1000 }) });
+  return useMutation({ mutationFn: () => qc.fetchQuery<DailyMealPlan[]>({ queryKey: ['daily-meal-plans'], queryFn: () => mealTemplatesApi.listPlans().then((r) => r.data), staleTime: 5 * 60 * 1000, retry: false }) });
 }
 
 /**
@@ -93,7 +93,7 @@ export function useNewMeal() {
   const made = useRef(new Map<string | undefined, { id: string; as: string }>());
   return useMutation({
     mutationFn: async ({ input: asked, of, like }: { input: CreateMealTemplateInput; of?: string; like?: MealTemplate }) => {
-      const live = like && await qc.fetchQuery<MealTemplate[]>({ queryKey: ['meal-templates'], queryFn: () => mealTemplatesApi.listTemplates().then((r) => r.data), staleTime: 0 });
+      const live = like && await qc.fetchQuery<MealTemplate[]>({ queryKey: ['meal-templates'], queryFn: () => mealTemplatesApi.listTemplates().then((r) => r.data), staleTime: 0, retry: false });
       const gone = live?.some((m) => m.id === like?.id && !m.recipe_id) && asked.recipe_id === like?.recipe_id;
       const input = live ? { ...asked, swap_template_ids: asked.swap_template_ids?.filter((id) => live.some((m) => m.id === id)), ...(gone ? { recipe_id: null } : null) } : asked;
       const as = JSON.stringify(input);
