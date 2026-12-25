@@ -22,6 +22,7 @@ export function useCaloriesHeld(): (goal: string | null | undefined) => boolean 
     return () => { here = false; };
   }, [id]);
   const answers = read?.id === id ? read?.answers : undefined;
-  const born = (user?.profile ? resolveProfileFields(user.profile).dob : undefined) ?? answers?.B2;
+  const dob = user?.profile && resolveProfileFields(user.profile).dob;
+  const born = typeof dob === 'string' ? dob : answers?.B2;
   return (goal) => answers && caloriesHeld({ ...answers, B2: born, G1: born && goal?.includes('lose') ? 'fat_loss' : undefined }, new Date());
 }
