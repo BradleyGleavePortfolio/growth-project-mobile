@@ -119,7 +119,7 @@ export function typedServings(quantity: number, unit: string, servingWords: stri
   const at = words.findIndex((word) => unitWord(word) === what);
   // How big one slice is ("1/4 inch slice", "4.3 oz slice"), or its share of the whole ("1/8 pizza slice"), counts none.
   const size = /^(slice|piece)$/.test(what) && at > 0
-    && (LENGTH.test(words[0]) || (at === 1 && unitWord(words[0]) === 'oz' && !/s$/i.test(words[1])));
+    && (LENGTH.test(words[0]) || (at === 1 && unitWord(words[0]) === 'oz'));
   const each = number > 0 && (size || (what === 'slice' && at > 0 && number < 1)) ? 1 : number;
   // "1 oz slice" is one slice; "2 oz slices" and "1 oz pieces" are ounces of them.
   const ounceEach = each === 1 && !/s$/i.test(words[at] ?? '');

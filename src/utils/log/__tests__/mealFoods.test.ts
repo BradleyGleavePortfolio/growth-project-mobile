@@ -159,11 +159,11 @@ describe("5: a coach's own foods, and what is sent", () => {
     const meals = server([
       meal('2026-10-01T08:00:00.000Z', [line(chicken, 200, 'g'), line(rice, 1, 'cup'), line(oats, 60, 'g')]),
       meal('2026-12-03T08:00:00.000Z', [line(egg, 2, 'serving'), line(oats, 80, 'g')]),
-      meal('2026-11-02T08:00:00.000Z', [line(rice, 150, 'g'), line(oats, 70, 'g'), line(rice, 2, 'cup')]), meal('2026-12-04T08:00:00.000Z', null),
+      meal('2026-11-02T08:00:00.000Z', [line(rice, 150, 'g'), line(rice, 3, 'cup'), line(oats, 70, 'g'), line(rice, 2, 'cup')]), meal('2026-12-04T08:00:00.000Z', null),
     ]);
     const { recent, frequent } = foodsOfMeals(meals);
     expect(recent.map((f) => [f.id, f.last_quantity, f.last_unit])).toEqual([['oats', 80, 'g'], ['egg', 2, 'serving'], ['rice', 2, 'cup'], ['chicken', 200, 'g']]);
-    expect(frequent.map((f) => f.id)).toEqual(['oats', 'rice', 'egg', 'chicken']); // rice twice in one meal is one meal
+    expect(frequent.map((f) => f.id)).toEqual(['oats', 'rice', 'egg', 'chicken']); // rice three times in one meal is one meal
     expect(meals.map((m) => m.created_at)).toEqual(['2026-10-01T08:00:00.000Z', '2026-12-03T08:00:00.000Z', '2026-11-02T08:00:00.000Z', '2026-12-04T08:00:00.000Z']);
   });
 

@@ -105,13 +105,17 @@ export function foodsOfMeals(meals: readonly MealTemplate[]): { recent: SearchRe
   const newest = [...meals].sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0));
   for (const meal of newest) {
     for (const line of Array.isArray(meal.items) ? [...meal.items].reverse() : []) {
-      const food = foodOfLine(line);
-      if (!food) continue;
-      const alike = [food.name, food.brand, food.calories, food.protein, food.carbs, food.fat, food.serving_size].join('|').toLowerCase();
-      const keys = food.id ? [food.id, alike] : [alike];
-      const row = keys.map((key) => byKey.get(key)).find(Boolean) ?? { food, meals: 0, last: null };
-      if (row.meals === 0) foods.push(row);
-      for (const key of keys) if (!byKey.has(key)) byKey.set(key, row);
+      const id = line?.food?.id;
+      let row = id ? byKey.get(id) : undefined;
+      if (!row) {
+        const food = foodOfLine(line);
+        if (!food) continue;
+        const alike = [food.name, food.brand, food.calories, food.protein, food.carbs, food.fat, food.serving_size].join('|').toLowerCase();
+        row = byKey.get(alike) ?? { food, meals: 0, last: null };
+        if (row.meals === 0) foods.push(row);
+        byKey.set(alike, row);
+        if (id) byKey.set(id, row);
+      }
       if (row.last !== meal) row.meals += 1;
       row.last = meal;
     }
