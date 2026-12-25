@@ -8,7 +8,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
 import { lightTokens as sc, spacing } from '../../../theme/tokens';
-import { Headline } from '../../../ui';
+import { Headline, Overline } from '../../../ui';
 import { restWords } from '../../../utils/workout/changeLine';
 import { activeCard, ClosedBlock, ExerciseCard, LetterTile, RestTools, SetOf, type ExerciseCardProps } from './ExerciseCard';
 import { partsOf, roundOf, type NextSet } from './supersetRounds';
@@ -63,7 +63,7 @@ export function SupersetCard({ cards, letter, next, active, foldable, notStarted
           {tile}
           <View style={styles.exerciseHeaderText}>
             <Headline level="h3">Superset</Headline>
-            <Text style={styles.exerciseSummary}>{`${names.join(', then ')}${restSec > 0 ? `, then ${restWords(restSec)}` : ''}`}</Text>
+            <Text style={[styles.exerciseSummary, local.order]}>{`${names.join(', then ')}${restSec > 0 ? `, then ${restWords(restSec)}` : ''}`}</Text>
           </View>
           {foldable ? (
             <HapticPressable intent="light" style={styles.toolButton} onPress={() => setOpen(false)}
@@ -77,10 +77,10 @@ export function SupersetCard({ cards, letter, next, active, foldable, notStarted
         ) : null))}
         {rounds.map((round) => (
           <View key={round} style={local.round}>
-            <Text style={styles.setHeaderText} accessibilityRole="header">{`Round ${round + 1}`}</Text>
+            <Overline accessibilityRole="header">{`Round ${round + 1}`}</Overline>
             {cards.map((card) => card.exercise.sets.map((_, setIdx) => (roundOf(card.exercise, setIdx) === round ? (
               <View key={`${cuts}-${card.exercise.exerciseId}-${card.exercise.planOrder ?? ''}-${card.exIdx}-${setIdx}`}>
-                <Text style={[styles.exerciseName, local.name]}>{card.exercise.exerciseName}</Text>
+                <Text style={[styles.setLineLabel, local.name]}>{card.exercise.exerciseName}</Text>
                 <SetOf card={card} setIdx={setIdx} round={round + 1} nextUp={active && next?.exercise === card.exIdx && next.set === setIdx}
                   onRemoved={() => setCuts((n) => n + 1)} />
               </View>
@@ -95,7 +95,9 @@ export function SupersetCard({ cards, letter, next, active, foldable, notStarted
 }
 
 const local = StyleSheet.create({
-  // A round stands apart from the one before it; in it the name belongs to the row under it.
-  round: { marginTop: spacing.md },
-  name: { marginTop: spacing.xs },
+  // Tabular figures make the hyphen of a name as wide as a figure: "Pull - up".
+  order: { fontVariant: ['proportional-nums'] },
+  // A round stands apart from the one before it; in it the name stands where "Set 1" does on a normal exercise, over its row.
+  round: { marginTop: spacing.lg },
+  name: { marginTop: spacing.sm, marginBottom: 2, marginLeft: spacing.xs, color: sc.textPrimary },
 });
