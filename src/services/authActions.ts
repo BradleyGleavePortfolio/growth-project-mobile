@@ -593,8 +593,12 @@ async function signOutWhileHealthRetires(
   // The messages outbox stops writing before its saved list is removed below,
   // so a send still in flight cannot put it back.
   releaseOutbox();
-  // The same for the tour of an account that leaves for good: a late answer would write its copy back.
-  if (accountLeaving) useTourStore.setState(useTourStore.getInitialState(), true);
+  // The same for the tour of an account that leaves for good: a late answer would write its copy back. The saved tour
+  // goes first: Home is still on the screen, and to its host the other one emptied alone reads as "not skipped".
+  if (accountLeaving) {
+    useTutorialStore.setState(useTutorialStore.getInitialState(), true);
+    useTourStore.setState(useTourStore.getInitialState(), true);
+  }
   const prefixedKeys = await collectPrefixedKeys();
   const perUserKeys = signingOutUserId
     ? [

@@ -67,7 +67,8 @@ function TutorialEffects(): null {
     if (!userId) return undefined;
     void hydrateTour(userId); // before the saved tour below is read, so a skipped one is never drawn
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void hydrateTour(userId, useTutorialStore.getState().tutorial.status === 'active');
+      const now = useTutorialStore.getState(); // of nobody while an account that leaves is signed out (authActions)
+      if (state === 'active' && now.userId === userId) void hydrateTour(userId, now.tutorial.status === 'active');
     });
     return () => sub.remove();
   }, [userId]);
