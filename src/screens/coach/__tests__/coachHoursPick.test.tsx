@@ -314,7 +314,7 @@ describe('Time off', () => {
 
   it.each([
     ['none', 0, ''], ['one', 1, ' 1 session still stands that day. Move or cancel it in Calendar.'], ['three', 3, ' 3 sessions still stand that day. Move or cancel them in Calendar.'],
-  ])('4: sessions that stand on the day off: %s; the new words alone are read', async (_name, n, more) => {
+  ])('4: sessions that stand on the day off: %s; each word is read once', async (_name, n, more) => {
     const all = [session('2026-12-24T14:00:00Z', '2026-12-24T15:00:00Z'), session('2026-12-24T04:30:00Z', '2026-12-24T05:30:00Z', 'requested'), session('2026-12-25T04:00:00Z', '2026-12-25T06:00:00Z', 'pending_provider')];
     api.getCoachCalendar.mockResolvedValue({ sessions: [...all.slice(0, n), session('2026-12-25T14:00:00Z', '2026-12-25T15:00:00Z'), session('2026-12-24T14:00:00Z', '2026-12-24T15:00:00Z', 'completed')] } as unknown as CoachCalendar);
     const p = await timeOff();
@@ -322,7 +322,7 @@ describe('Time off', () => {
     await p.turn(new Date(2026, 11, 24, 12));
     await p.press('Add time off');
     expect(p.view.getByTestId('time-off-told').props.children).toBe(added('Thu, Dec 24, full day off') + more);
-    expect(spoken).toEqual([added('Thu, Dec 24, full day off'), ...(more ? [more.trim()] : [])]);
+    expect(spoken.join(' ')).toBe(added('Thu, Dec 24, full day off') + more);
   });
 
   it('4: a part of a day names the sessions in that time; a failed read adds nothing; a late one never comes over a changed form', async () => {
@@ -342,6 +342,16 @@ describe('Time off', () => {
     await act(async () => answer({ sessions: [session('2026-12-23T15:30:00Z', '2026-12-23T16:30:00Z')] } as unknown as CoachCalendar));
     await settle();
     expect(p.view.queryByTestId('time-off-told')).toBeNull();
+  });
+
+  it('4: the sessions are read a moment later: a screen reader hears only what is new', async () => {
+    let answer: (c: CoachCalendar) => void = () => undefined;
+    api.getCoachCalendar.mockImplementation(() => new Promise((ok) => { answer = ok; }));
+    const p = await timeOff();
+    await p.press('Add time off');
+    await act(async () => answer({ sessions: [session('2026-12-23T18:00:00Z', '2026-12-23T19:00:00Z')] } as unknown as CoachCalendar));
+    await settle();
+    expect(spoken).toEqual([added('Wed, Dec 23, full day off'), '1 session still stands that day. Move or cancel it in Calendar.']);
   });
 
   it('4: the answer goes at each change of the form and at a Remove', async () => {

@@ -133,10 +133,12 @@ describe.each(PAGES)('$title', ({ title, read, el, sub, loading, failed, again, 
     const view = await open(el());
     if (title === 'Appointment types') await fireEvent.press(view.getByTestId('coach-types-add'));
     const drawn = view.getAllByRole('button').map((b) => [(b.props.accessibilityLabel as string | undefined) ?? words(b as unknown as Node).join(), styleOf(b)] as const);
+    // Date, From and To have the look of the note's box: the page's own colour.
+    const field = title === 'Time off' ? `|${lightTokens.bgPrimary}` : '';
     const boxes = drawn.filter(([, s]) => s.borderWidth || (s.backgroundColor && s.backgroundColor !== 'transparent'));
     expect(boxes.length).toBeGreaterThan(1);
     for (const [name, s] of boxes) {
-      expect([name, s.backgroundColor ?? 'transparent']).toEqual([name, expect.stringMatching(new RegExp(`^(transparent|${lightTokens.accent}|${lightTokens.disabledBg})$`))]);
+      expect([name, s.backgroundColor ?? 'transparent']).toEqual([name, expect.stringMatching(new RegExp(`^(transparent|${lightTokens.accent}|${lightTokens.disabledBg}${field})$`))]);
       if (s.borderWidth) expect([name, s.borderColor]).toEqual([name, expect.stringMatching(new RegExp(`^(${lightTokens.border}|${lightTokens.accent})$`))]);
       expect([name, s.borderRadius]).toEqual([name, expect.any(Number)]);
     }

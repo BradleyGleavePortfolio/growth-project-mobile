@@ -142,7 +142,7 @@ export default function CoachHoursScreen() {
             <Text maxFontSizeMultiplier={2} style={onGreen}>{calendarErrorMessage(zone.error, 'load the calendar time zone', 'coach')}</Text>
             <TextLink label="Refresh calendar time zone" tone="onForest" align="start" style={s.flush} onPress={() => void zone.refetch()} />
           </>
-        ) : <Text maxFontSizeMultiplier={2} accessible={!!tz} style={onGreen}>{tz ? zoneLine(now, tz) : ' '}</Text>}
+        ) : <Text maxFontSizeMultiplier={1.6} accessible={!!tz} style={onGreen}>{tz ? zoneLine(now, tz) : ' '}</Text>}
         {hours.isError && !hours.data ? (
           <View style={s.failed}>
             <Text maxFontSizeMultiplier={2} style={onGreen}>{calendarErrorMessage(hours.error, 'load weekly availability', 'coach')}</Text>

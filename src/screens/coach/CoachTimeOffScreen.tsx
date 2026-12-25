@@ -176,8 +176,8 @@ export default function CoachTimeOffScreen() {
     </Pressable>
   );
   const picker = (field: Field, value: Date) => (
-    <View style={styles.picker}><PhonePicker key={field} mode={field === 'date' ? 'day' : 'time'} value={value} onPicked={pick} onClose={close} testID="time-off-picker"
-      {...(field === 'date' ? { minDay: toCalendar(today) } : null)} /></View>
+    <PhonePicker key={field} mode={field === 'date' ? 'day' : 'time'} value={value} onPicked={pick} onClose={close} testID="time-off-picker"
+      {...(field === 'date' ? { minDay: toCalendar(today) } : null)} />
   );
 
   return (
@@ -186,7 +186,7 @@ export default function CoachTimeOffScreen() {
       <View style={[styles.pull, { backgroundColor: sc.surface.masthead }]} />
       <Masthead underBar title="Time off">
         {/* While the zone is not known its line keeps its height and says nothing. */}
-        <Text accessible={!!timezone.data} style={[typography.body, { color: sc.textOnMastheadMuted }]}>{timezone.data ? zoneLine(new Date(), timezone.data) : ' '}</Text>
+        <Text maxFontSizeMultiplier={1.6} accessible={!!timezone.data} style={[typography.body, { color: sc.textOnMastheadMuted }]}>{timezone.data ? zoneLine(new Date(), timezone.data) : ' '}</Text>
       </Masthead>
       <View style={styles.body}>
         <Text style={[typography.bodySmall, grey]}>
@@ -276,7 +276,6 @@ const styles = StyleSheet.create({
   input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.input, padding: spacing.md, ...typography.body },
   switchRow: { flexDirection: 'row', alignItems: 'center', minHeight: layout.touchMin, marginTop: spacing.md, gap: spacing.md },
   value: { fontFamily: voiceFaces.semibold },
-  picker: { marginTop: spacing.sm },
   // One under the other when the two do not fit. No flexShrink: with both, the phone's layout engine never wraps them.
   timeRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md },
   timeCol: { flexGrow: 1, maxWidth: '100%' },

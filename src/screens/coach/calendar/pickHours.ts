@@ -9,6 +9,7 @@ import { hourLabel, minuteInZone, type Span } from './hoursWeek';
 
 const [HOUR, DAY] = [60, 1440];
 const MINUTE_MS = 60_000;
+const HALF_YEAR = 180; // days; a date further off than this has its year
 export const END_FIRST = 'The end time must be after the start time.';
 
 /** 1440, midnight at the end of the day, stands on the wheels as 12 AM of the same day. */
@@ -41,9 +42,9 @@ export const timeWord = (minute: number) => hourLabel(minute).replace(/^(\d+) /,
 /** "13:00", as the server takes an hour; the end of the day is "24:00". */
 export const timeCode = (minute: number) => `${String(Math.floor(minute / HOUR)).padStart(2, '0')}:${String(minute % HOUR).padStart(2, '0')}`;
 const at = (date: string) => Date.parse(`${date}T00:00:00Z`);
-/** "Wed, Dec 23"; more than 180 days from today "Fri, Dec 24, 2027". */
+/** "Wed, Dec 23"; half a year from today "Fri, Dec 24, 2027". */
 export function dayWord(date: string, today: string): string {
-  const far = Math.abs(at(date) - at(today)) > 180 * DAY * MINUTE_MS;
+  const far = Math.abs(at(date) - at(today)) > HALF_YEAR * DAY * MINUTE_MS;
   return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', ...(far ? { year: 'numeric' } : null) }).format(at(date));
 }
 type Off = Pick<AvailabilityOverride, 'date' | 'kind' | 'start_minute' | 'end_minute'>;
