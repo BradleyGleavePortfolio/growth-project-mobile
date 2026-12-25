@@ -54,6 +54,7 @@ import { useNetworkStatus, isEffectivelyOnline } from '../../hooks/useNetworkSta
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import { HapticService } from '../../ui/haptics/haptics.service';
+import { usePhotoGone } from '../../components/messaging/ChatPhotos';
 import { StyleBBubble, StyleBDayMark, StyleBFirstCard, StyleBHeader, StyleBLoading, StyleBQueued, dayB } from '../../components/messaging/StyleBThread';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useNewestInView } from '../../ui/layout/keepInView';
@@ -384,6 +385,9 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
     }
   }, [loadingOlder, hasMoreOlder, messages, currentUser?.id]);
 
+  const photoGone = usePhotoGone(onPage, setMessages, async (before) =>
+    normalizeList((await messagesApi.list({ before, limit: 1 })).data, currentUser?.id));
+
   const { toNewest, showNewest, keepPlace } = useNewestInView(flatListRef, messages.length >= THREAD_PAGE, onNewest);
 
   useFocusEffect(
@@ -618,10 +622,18 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   }, [styleB, online, load, me]);
 
   // ─── Long-press action handlers ────────────────────────────────────────────
+  const shortMenu = !thread.enabled || !open; // closed or not yet open: Copy and Report only (no reply, edit or pin)
   const handleLongPress = useCallback((m: BubbleMessage) => {
     const found = shown.find((x) => x.id === m.id);
-    setActionTarget(found ?? null);
-  }, [shown]);
+    // An own photo without words has nothing to copy or report: no empty menu.
+    const nothing = shortMenu && found?.sender_role === 'client' && found.v2?.photos?.words === false;
+    setActionTarget(nothing ? null : found ?? null);
+  }, [shown, shortMenu]);
+
+  // CHECKIN-BUTTON-M: today's form, over the chat, in the tab the chat stands in. A check-in of a package says which message asks.
+  const openCheckIn = useCallback((m: BubbleMessage) => {
+    navigation.navigate('Habits', { initialTab: 'checkin', ...(m.checkIn?.ref ? { ask: m.id } : {}) });
+  }, [navigation]);
 
   const handleReply = useCallback(() => {
     if (!actionTarget) return;
@@ -1008,6 +1020,8 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
                   onLongPress={handleLongPress}
                   onRetry={() => retryOutbox(item.v2?.client_message_id)}
                   draftContext={draftContext}
+                  onPhotoGone={photoGone}
+                  onCheckIn={openCheckIn}
                 />
               </View>
             );
@@ -1035,6 +1049,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
                 receipt={receiptNode}
                 showTimestamp={showTimestamp}
                 onLongPress={handleLongPress}
+                onCheckIn={openCheckIn}
               />
             </View>
           );
@@ -1090,7 +1105,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
           onMuteClose={() => setMuteMenu(false)}
         />
       ) : null}
-      {!thread.enabled || !open ? ( // closed or not yet open: Copy and Report only (no reply, edit or pin)
+      {shortMenu ? (
         <MessageActionSheet
           visible={!!actionTarget}
           messagePreview={actionTarget?.body}
@@ -1100,6 +1115,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
           onClose={() => setActionTarget(null)}
           canReport={!!actionTarget && actionTarget.sender_role !== 'client'}
           canReply={false}
+          canCopy={actionTarget?.v2?.photos?.words !== false}
         />
       ) : null}
 

@@ -4,9 +4,12 @@
  *
  * Required-reason APIs: a pod whose podspec bundles its own PrivacyInfo.xcprivacy
  * declares itself (the SDK 56 Podfile aggregates those into the app manifest).
+ * That holds for a pod built from source. A package with a prebuilds/ folder is
+ * taken as a finished framework, and then only the framework's own file counts.
  * Every other installed pod that calls one of these APIs must be declared here,
  * so a new dependency with an undeclared call fails this test.
  */
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -25,10 +28,14 @@ const CATEGORY = {
   ActiveKeyboards: /activeInputModes/,
 };
 
-// Pods without their own manifest: category -> reason, with the call that needs it.
+// Pods without their own manifest: category -> reason (or reasons), with the call that needs it.
 const UNCOVERED = {
   '@stripe/stripe-react-native': { UserDefaults: 'CA92.1' }, // ios/StripeSdkImpl.swift:170
   'expo-document-picker': { FileTimestamp: '3B52.1' }, // ios/DocumentPickerModule.swift:136, user-picked file
+  // ios/Legacy/FileSystemLegacyModule.swift:317,333. The package's own PrivacyInfo.xcprivacy gives these two reasons, but
+  // its finished framework (56.0.8) comes without that file. When a newer one brings it, keep the category all the same
+  // while AsyncStorage 3 is here: its SharedAsyncStorage.xcframework (SQLite) calls statfs, and its file gives no reason for it.
+  'expo-file-system': { DiskSpace: ['E174.1', '85F4.1'] },
   'expo-eas-client': { UserDefaults: 'CA92.1' }, // ios/EASClient/EASClientID.swift:10
   'expo-sharing': { UserDefaults: 'CA92.1' }, // ios/SharingModule.swift:95, app-group suite unused (no app group)
   // vendor/sqlite3/sqlite3.c (compiled into the pod): fstat/stat on the app's own
@@ -88,11 +95,26 @@ function installedPods() {
     .filter((pod) => pod.podspecs.length > 0);
 }
 
+/** The finished frameworks a package brings; the SDK 56 Podfile takes them in the place of its source. */
+function finishedFrameworks(dir) {
+  const out = path.join(dir, 'prebuilds/output/release/xcframeworks');
+  return fs.existsSync(out) ? fs.readdirSync(out).filter((f) => f.endsWith('.tar.gz')).map((f) => path.join(out, f)) : [];
+}
+const holdsItsPrivacyFile = (archive) =>
+  /\/ios-arm64\/.*\/PrivacyInfo\.xcprivacy$/m.test(execFileSync('tar', ['-tzf', archive], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+
+/** Do the pod's own reasons reach the app? */
+function declaresItself({ dir, podspecs }) {
+  const finished = finishedFrameworks(dir);
+  if (finished.length) return finished.every(holdsItsPrivacyFile);
+  return podspecs.some((p) => fs.readFileSync(p, 'utf8').includes('PrivacyInfo.xcprivacy'));
+}
+
 describe('M4a: iOS privacy manifest', () => {
   test('required-reason APIs of pods without their own manifest are declared, and nothing else', () => {
     const found = {};
     for (const pod of installedPods()) {
-      if (pod.podspecs.some((p) => fs.readFileSync(p, 'utf8').includes('PrivacyInfo.xcprivacy'))) continue;
+      if (declaresItself(pod)) continue;
       const text = nativeSources(pod.dir)
         .map((f) => (f.endsWith('sqlite3.c') ? builtForIos(fs.readFileSync(f, 'utf8')) : fs.readFileSync(f, 'utf8')))
         .join('\n');
@@ -111,7 +133,7 @@ describe('M4a: iOS privacy manifest', () => {
     const needed = {};
     for (const reasons of Object.values(UNCOVERED)) {
       for (const [category, reason] of Object.entries(reasons)) {
-        needed[category] = [...new Set([...(needed[category] || []), reason])];
+        needed[category] = [...new Set([...(needed[category] || []), ...[].concat(reason)])];
       }
     }
     expect(Object.keys(declared).sort()).toEqual(Object.keys(needed).sort());

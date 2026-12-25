@@ -279,9 +279,9 @@ describe('parity: every finish and rest action stays in place', () => {
   it('the rest bar keeps +30s (adds 30 seconds) and Skip (ends the rest)', async () => {
     const view = await openScreen();
     await press(view.getByTestId('tick-0-0'));
-    expect(view.getByText(/^01:(29|30)$/)).toBeTruthy();
+    expect(view.getByText(/^1:(29|30)$/)).toBeTruthy();
     await press(view.getByLabelText('Add 30 seconds to rest timer'));
-    expect(view.getByText(/^(01:59|02:00)$/)).toBeTruthy();
+    expect(view.getByText(/^(1:59|2:00)$/)).toBeTruthy();
     await press(view.getByLabelText('Skip rest timer'));
     expect(view.queryByText('Skip')).toBeNull();
   });

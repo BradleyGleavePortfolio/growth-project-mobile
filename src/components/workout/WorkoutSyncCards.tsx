@@ -64,7 +64,8 @@ export function useWorkoutSyncState(
       // Stays queued; the next focus or reconnect tries again.
     }
     try {
-      setQueuedCount(await countQueuedWorkouts(userId));
+      // Finish leads here the moment the server answered, before the phone has written it down: that workout does not wait.
+      setQueuedCount(await countQueuedWorkouts(userId, { waitingOnly: true }));
     } catch {
       setQueuedCount(0);
     }
@@ -80,7 +81,7 @@ export function useWorkoutSyncState(
   useEffect(() => {
     const recount = () => {
       if (!userId) return;
-      countQueuedWorkouts(userId)
+      countQueuedWorkouts(userId, { waitingOnly: true })
         .then(setQueuedCount)
         .catch(() => undefined);
     };

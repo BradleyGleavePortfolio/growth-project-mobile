@@ -37,6 +37,7 @@ import { SleepRecoveryTab } from './client-detail/SleepRecoveryTab';
 // Stream 2 — AskAi sheet for the four execution capabilities.
 import { AskAiActionSheet } from '../../components/coach/ai-execution/AskAiActionSheet';
 import { DisputePausedPlansCard } from '../../components/coach/DisputePausedPlansCard';
+import { useDraftLook } from '../../components/coach/useDraftLook';
 import { ForestStatusBar } from '../../components/StatusBarBand';
 import { featureFlags } from '../../config/featureFlags';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
@@ -113,7 +114,13 @@ function ClientFile({ navigation, route }: Props) {
   const week = thisWeek.read.kind === 'ok' ? thisWeek.read.week : null;
   // AIB-6: Workouts tab "Build a program with AI" opens the Coach AI program generator (Summary tab) once.
   const [aiProgramRequest, setAiProgramRequest] = useState(false);
-  const clearAiProgramRequest = useCallback(() => setAiProgramRequest(false), []);
+  // DRAFT-FOUND-M: the look for a draft goes on while this file is open, whatever tab is. When no form opens, the section has
+  // a line or a ready draft to show first; it ends the Summary tab, so the page goes there.
+  useDraftLook(clientId);
+  const clearAiProgramRequest = useCallback((opened: boolean) => {
+    setAiProgramRequest(false);
+    if (!opened) page.current?.scrollToEnd({ animated: false });
+  }, []);
   const [selectedDays, setSelectedDays] = useState<7 | 30 | 90>(90);
   const [expandedWeeks, setExpandedWeeks] = useState<Set<string>>(new Set());
   const [showNudgeModal, setShowNudgeModal] = useState(false);

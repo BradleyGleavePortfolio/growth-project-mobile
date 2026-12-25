@@ -57,7 +57,7 @@ jest.mock('../hooks/useCalendar', () => {
     useUpcomingSessionsByStatus: (statuses: string[]) => mockRead(statuses.join(), () => ({ pages: [statuses.includes('scheduled') ? [mockSession] : []] })),
     useEndedSessionsByStatus: () => mockRead('ended', () => ({ pages: [[]] })),
     useBookingOptions: () => mockRead('options', () => ({ ...options, defaults: options })), useMyAvailabilityOverrides: () => mockRead('off', () => []),
-    useSchedulingTimezone: () => mockRead('zone', () => 'America/New_York'),
+    useSchedulingTimezone: () => mockRead('zone', () => 'America/New_York'), useCoachAppointmentTypes: () => mockRead('types', () => [{ id: 't1', archived_at: null }]),
     useUpdateBookingOptions: () => mockIdle, useCreateAvailabilityOverride: () => mockIdle, useDeleteAvailabilityOverride: () => mockIdle,
   };
 });

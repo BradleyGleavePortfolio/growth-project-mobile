@@ -51,20 +51,21 @@ function Act({ icon, label, onPress, disabled, color }: { icon: Glyph; label: st
 }
 
 /** Options for clients (F01, F03 Edit order, F05 none yet, F08 an archived meal). */
-export function OptionsBlock({ rows, editing, onEditing, onAdd, onChange }: {
-  rows: OptionRow[]; editing: boolean; onEditing: (on: boolean) => void; onAdd: () => void; onChange: (ids: string[]) => void;
+export function OptionsBlock({ rows, editing, held, onEditing, onAdd, onChange }: {
+  rows: OptionRow[]; editing: boolean; held?: boolean; onEditing: (on: boolean) => void; onAdd: () => void; onChange: (ids: string[]) => void;
 }) {
   const { semanticColors: sc } = useTheme();
   const ids = rows.map((r) => r.id);
   const full = ids.length >= MAX_OPTIONS;
+  const off = full || held; // held: a save is on its way
   const edit = editing && ids.length > 0;
   const ink = { color: sc.textPrimary };
   const muted = [typography.bodySmall, { color: sc.textMuted }];
   const add = (
-    <Pressable accessibilityRole="button" accessibilityLabel="Add an option" accessibilityState={{ disabled: full }} disabled={full}
+    <Pressable accessibilityRole="button" accessibilityLabel="Add an option" accessibilityState={{ disabled: off }} disabled={off}
       onPress={onAdd} style={({ pressed }) => [st.add, pressed && ms.pressed]}>
-      <Ionicons name="add-circle-outline" size={20} color={full ? sc.textMuted : sc.accentText} />
-      <Text style={[typography.bodyMd, { color: full ? sc.textMuted : sc.accentText }]}>{ids.length ? 'Add' : 'Add an option'}</Text>
+      <Ionicons name="add-circle-outline" size={20} color={off ? sc.textMuted : sc.accentText} />
+      <Text style={[typography.bodyMd, { color: off ? sc.textMuted : sc.accentText }]}>{ids.length ? 'Add' : 'Add an option'}</Text>
     </Pressable>
   );
   const move = (i: number, by: -1 | 1) => onChange(moveOption(ids, i, by));

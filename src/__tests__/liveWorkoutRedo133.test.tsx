@@ -201,7 +201,7 @@ describe('live workout empty state', () => {
 });
 
 describe('shared live-workout styles use the semantic radius tokens', () => {
-  it('chips are pills, the chosen chip is outlined (not a second forest fill), inputs and rest row are rounded', () => {
+  it('chips are pills, the chosen chip is outlined (not a second forest fill), inputs are rounded', () => {
     const { makeStyles } = jest.requireActual('../screens/client/active-workout/styles');
     const styles = makeStyles({ background: sc.bgPrimary, surface: sc.bgSurface, primary: sc.accent, primaryPale: '#E8EDE9',
       textPrimary: sc.textPrimary, textSecondary: sc.textMuted, textMuted: sc.textMuted, textOnPrimary: sc.textOnAccent });
@@ -209,8 +209,6 @@ describe('shared live-workout styles use the semantic radius tokens', () => {
     expect(styles.muscleChipActive.backgroundColor).toBeUndefined();
     expect(styles.searchBar.borderRadius).toBe(radius.input);
     expect(styles.notesInput.borderRadius).toBe(radius.input);
-    expect(styles.restOverlay.borderRadius).toBe(radius.card);
-    expect(styles.restOverlay.position).toBeUndefined();
     expect(styles.exerciseCard.marginHorizontal).toBe(layout.gutter);
     expect(styles.addExerciseBtn.borderStyle).toBeUndefined();
   });

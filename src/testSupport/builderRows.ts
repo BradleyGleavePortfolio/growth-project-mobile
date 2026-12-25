@@ -3,9 +3,12 @@
  * it. What can be changed stands on the page behind that button, one exercise at a time. A test hands in the three tools of its
  * own library: this folder counts as the app's source, which loads nothing that is there for tests alone.
  */
+import { exerciseById } from '../utils/workout/exerciseSearch';
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a drawn part, as the test's library gives it
 type Part = any;
-type View = Record<'getByTestId' | 'queryByTestId' | 'queryAllByTestId' | 'getAllByLabelText', (words: string | RegExp) => Part>;
+type View = Record<'getByTestId' | 'queryByTestId' | 'queryAllByTestId' | 'getAllByLabelText', (words: string | RegExp) => Part>
+  & { getByRole: (role: 'radio', how: { name: string }) => Part };
 interface Row { name: string; numbers: string; note: string; sets?: string; count?: string; timed: boolean }
 interface Tools {
   act: (run: () => Promise<void>) => PromiseLike<unknown>;
@@ -20,6 +23,8 @@ const NOW: Record<string, string | RegExp> = {
 
 export function builderRows({ act, fireEvent, within }: Tools) {
   const press = (part: Part) => act(async () => { await fireEvent.press(part); });
+  /** BUILDER-TOP-M: closes the sheet behind the three dots, if it is open. */
+  const shutDots = async (v: View) => { if (v.queryByTestId('builder-menu-sheet')) await press(v.getAllByLabelText('Close')[0]); };
   /** Leaves the page of an exercise, if one is open. */
   async function closeRow(v: View) {
     const done = v.queryByTestId('builder-exercise-done');
@@ -29,6 +34,7 @@ export function builderRows({ act, fireEvent, within }: Tools) {
   async function openRow(v: View, i = 0) {
     if (v.queryByTestId(`row-${i}-steppers`)) return;
     await closeRow(v);
+    await shutDots(v);
     await press(v.getByTestId(`row-${i}-header`));
     await act(async () => undefined); // the phone has said by then whether it wants less motion
   }
@@ -51,8 +57,11 @@ export function builderRows({ act, fireEvent, within }: Tools) {
     return onPage(v, name);
   }
   /** Presses it; any other button of the builder too, by its name. */
-  const pressOn = async (v: View, name: string, i = 0) =>
-    press(/^(Increase|Decrease|Move|Remove) /.test(name) ? await ofRow(v, name, i) : v.getAllByLabelText(name)[i]);
+  const pressOn = async (v: View, name: string, i = 0) => {
+    if (name === 'Redo change') return tapDots(v, 'redo');
+    if (name === 'Undo last change') await closeRow(v); // the page of an exercise lies over it
+    return press(/^(Increase|Decrease|Move|Remove) /.test(name) ? await ofRow(v, name, i) : v.getAllByLabelText(name)[i]);
+  };
   const typeOn = async (v: View, name: string, text: string, i = 0) => {
     const box = name === 'Rest (s)' ? await restBox(v, i) : await ofRow(v, name, i);
     await act(async () => { await fireEvent.changeText(box, text); });
@@ -62,6 +71,57 @@ export function builderRows({ act, fireEvent, within }: Tools) {
     await act(async () => { await fireEvent.changeText(v.getByTestId(`row-${i}-note`), text); });
   };
 
+  /** BUILDER-PICKER-M: the page that adds exercises, opened by its button. */
+  async function openPicker(v: View) {
+    await closeRow(v);
+    await shutDots(v);
+    await press(v.getByTestId('builder-add'));
+    await act(async () => undefined);
+  }
+  /** Finds an exercise of the list by its name, on that page, and ticks it. */
+  async function tick(v: View, id: string) {
+    const found = exerciseById(id);
+    await act(async () => { await fireEvent.changeText(within(v.getByTestId('exercise-picker')).getByLabelText('Search exercise catalog'), found?.name ?? id); });
+    await press(v.getByTestId(`pick-${found?.id}`));
+  }
+  /** As a coach adds exercises: the button, a tick on each, the button at the foot. */
+  async function addExercises(v: View, ...ids: string[]) {
+    await openPicker(v);
+    for (const id of ids) await tick(v, id);
+    await press(v.getByTestId('picker-add'));
+  }
+
+  /** BUILDER-TOP-M: the sheet behind the three dots. A line that leads on runs once the sheet has gone: that needs a Modal that says so (phoneWindows.tsx). */
+  async function openDots(v: View) {
+    await closeRow(v);
+    if (!v.queryByTestId('builder-menu-sheet')) await press(v.getAllByLabelText('Workout actions')[0]);
+  }
+  /** The words of a line and whether it can be tapped; null when it is not there. */
+  async function dotsLine(v: View, key: string) {
+    await openDots(v);
+    const line = v.queryByTestId(`menu-${key}`);
+    const now = line && { words: said(line), off: !!line.props.accessibilityState?.disabled };
+    await shutDots(v);
+    return now;
+  }
+  const tapDots = async (v: View, key: string) => { await openDots(v); await press(v.getByTestId(`menu-${key}`)); };
+  /** "Type and minutes": the box, in the open sheet. */
+  async function minutesBox(v: View) {
+    if (!v.queryByTestId('menu-done')) await tapDots(v, 'minutes');
+    return v.getAllByLabelText('Estimated duration in minutes')[0];
+  }
+  const pickType = async (v: View, word: string) => {
+    await minutesBox(v);
+    await press(v.getByRole('radio', { name: word }));
+    await press(v.getByTestId('menu-done'));
+  };
+  /** Typed there, and "Done". */
+  async function typeMinutes(v: View, text: string) {
+    const box = await minutesBox(v);
+    await act(async () => { await fireEvent.changeText(box, text); });
+    await press(v.getByTestId('menu-done'));
+  }
+
   /** Every row as it stands on the list, page or no page. */
   const rowsOf = (v: View): Row[] => v.queryAllByTestId(/^row-\d+-header$/).map((row: Part, i: number) => {
     const inside = (part: string) => { const hit = within(row).queryByTestId(`row-${i}-${part}`); return hit ? said(hit) : ''; };
@@ -70,5 +130,5 @@ export function builderRows({ act, fireEvent, within }: Tools) {
   });
   /** A note's box while its page is open; else what its closed row shows of it. */
   const noteBox = (v: View, i = 0) => v.queryByTestId(`row-${i}-note`) ?? { props: { value: rowsOf(v)[i].note } };
-  return { closeRow, openRow, onPage, ofRow, pressOn, restBox, typeOn, noteOn, rowsOf, noteBox };
+  return { closeRow, openRow, onPage, ofRow, pressOn, restBox, typeOn, noteOn, rowsOf, noteBox, openPicker, tick, addExercises, openDots, shutDots, dotsLine, tapDots, minutesBox, pickType, typeMinutes };
 }

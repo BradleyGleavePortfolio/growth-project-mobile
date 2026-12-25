@@ -62,7 +62,7 @@ MOBILE-DEEPLINK: `incomingLinks.ts` validates the complete URL before any routin
 
 ## Data flow
 
-`CoachMealTemplates` stays unregistered (MEAL-TEMPLATES-ROUTE-132). With `EXPO_PUBLIC_FF_MEAL_PLANS_V2` on (MEALBUILD), the Programs stack registers `MealEditor` (`CoachMealTemplatesScreen`, now the meal editor), `DayPlanBuilder`, `MealPicker` and `MealPlanAssign` and Programs shows Workouts, Meal plans and Meals; off, Programs is unchanged.
+`CoachMealTemplates` stays unregistered (MEAL-TEMPLATES-ROUTE-132). With `EXPO_PUBLIC_FF_MEAL_PLANS_V2` on (MEALBUILD), the Programs stack registers `MealEditor` (`CoachMealTemplatesScreen`, now the meal editor), `MealFoods` (its food search), `DayPlanBuilder`, `MealPicker` and `MealPlanAssign` and Programs shows Workouts, Meal plans and Meals; off, Programs is unchanged.
 
 `ClientsStack.ClientDetail` accepts optional `initialTab: 'workouts' | 'logs' | 'timeline'` (the UI-4 peek sheet opens Logs and Timeline). Omission opens Summary, and route updates also select the tab on an already-mounted screen.
 
@@ -196,15 +196,15 @@ The bottom bar does not move, and Back (the button and the iPhone's swipe, which
 | Stack | Also holds |
 | --- | --- |
 | Home | `WorkoutAssignmentDetail`, `Progress`, `Timeline`, `Report`, `Fast`, `RomanChat` (its switch), `RomanConversations`, `RomanConversation`, `ShareCard` (without the share sheet) |
-| Train | `WorkoutAssignmentDetail`, `ClientWorkoutViewer`, `YourWeeks`, `Messages`, `ContactView` |
-| Calendar | `WorkoutAssignmentDetail`, `Messages`, `ContactView` (each says `headerShown: false`: this stack draws a bar by default) |
-| You, Community | `Messages`, `ContactView` |
+| Train | `WorkoutAssignmentDetail`, `ClientWorkoutViewer`, `YourWeeks`, `Messages`, `ContactView`, `Habits` |
+| Calendar | `WorkoutAssignmentDetail`, `Messages`, `ContactView`, `Habits` with its bar (the others each say `headerShown: false`: this stack draws a bar by default) |
+| You, Community | `Messages`, `ContactView`, `Habits` |
 
 - A plain `navigate('<page>')` finds the page in the stack the client is in. Links, pushes, the renewal pages and the tour name the tab and land as before (You for Progress and a workout, Home for the chat).
 - `PageInTwoTabs` frames the pages Home and You both hold: these read when they open, so one left open in the other tab begins anew once its twin was in front.
 - The coach's chat can be open in several tabs. Only the one on screen reads, polls and marks messages read; the half-typed text is the same in all of them (`src/lib/chatDrafts.ts`).
 - Start on a workout's page opens the logger in Train. The page stays under it only in Train; Finish leads to Train's first page.
-- BACK-TO-ORIGIN-M-2: You also holds `Habits` (as Home does), `ExerciseLibrary` and `ExerciseDetail` (as Train does), so every row of You and of More opens in You. `Habits` is not in the frame above: it reads through the query cache, and beginning anew would drop answers that are not saved yet.
+- BACK-TO-ORIGIN-M-2: You also holds `Habits` (as Home does), `ExerciseLibrary` and `ExerciseDetail` (as Train does), so every row of You and of More opens in You. Train, Calendar and Community hold `Habits` for the button Check in of a coach's message, so Back leads to that chat (CHECKIN-BUTTON-M). `Habits` is not in the frame above: it reads through the query cache, and beginning anew would drop answers that are not saved yet.
 - What a page is asked once is spent: `Progress` clears `logWeightAt` when it is left (`logWeightOnce`), so the Log weight sheet does not open again by itself.
 - `openTrain.ts`: "Open Train" and the Train dial of Home lead to Train's first page. With a live workout, a routine being built or an earlier workout being edited open there, they lead to that page.
 - After a refused workout, or when the page under the logger is another workout's, Leave leads to Train's first page.

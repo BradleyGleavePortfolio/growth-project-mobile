@@ -215,7 +215,8 @@ describe('point 5: the first Calendar', () => {
   const [NONE, LANDS, NOT_YET] = ['No sessions yet', 'Your first booking lands here', 'Clients can\u2019t book you yet.'];
   const HOURS = 'Set the hours you take sessions. Your clients see open times inside them, in their own time.';
   const [SET, ADD] = ['Set your hours', 'Add what clients can book'];
-  /** What the page says about bookings, of all it could say: the ring, then the card with its sentence and its way. */
+  const ADD_ROW = new RegExp(`^${ADD}`); // COACH-CALENDAR-FIRST-M: the second of the three first steps, with its grey line
+  /** What the page says about bookings, of all it could say: the ring, then the first steps with their sentence and their way. */
   const said = () => [NONE, LANDS, NOT_YET, HOURS, SET, ADD].filter((line) => screen.queryByText(line));
   const pale = () => !!screen.queryByTestId('calendar-ring-waiting');
   const moment = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
@@ -240,20 +241,21 @@ describe('point 5: the first Calendar', () => {
 
   it('no hours: nobody can book, so it says so in the words of the page Hours, with its way to the hours', async () => {
     await open([]);
-    expect(said()).toEqual([NONE, NOT_YET, HOURS, SET]);
+    expect(said()).toEqual([NONE, NOT_YET, HOURS, SET, ADD]);
     expect(screen.getByRole('header', { name: NOT_YET })).toBeTruthy();
-    expect(screen.getByText('No sessions today.')).toBeTruthy(); // the heading Today does not stand alone under it
+    // Neither the heading Today nor its sentence: the steps stand alone while there is no session.
+    expect([!!screen.queryByText('No sessions today.'), !!screen.queryByRole('header', { name: /^Today/ })]).toEqual([false, false]);
     await fireEvent.press(screen.getByRole('button', { name: SET }));
     expect(ref.getCurrentRoute()).toMatchObject({ name: 'CoachAvailabilityEditor', params: { coachId: id(1) } });
   });
-  it.each([['no type', []], ['an archived type alone', [OLD_CALL]]])('hours are set and there is nothing to book, %s: the same card, with the way the page Hours has for it', async (_case, types) => {
+  it.each([['no type', []], ['an archived type alone', [OLD_CALL]]])('hours are set and there is nothing to book, %s: the same steps, without the sentence about hours, with the way the page Hours has for it', async (_case, types) => {
     await open([MONDAY], types);
     expect(said()).toEqual([NONE, NOT_YET, ADD]);
     expect(screen.getByRole('header', { name: NOT_YET })).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: ADD }));
+    await fireEvent.press(screen.getByRole('button', { name: ADD_ROW }));
     expect(ref.getCurrentRoute()).toMatchObject({ name: 'CoachAppointmentTypes', params: { coachId: id(1) } });
   });
-  it('hours are set and there is a type to book: the sentence of before, and no card', async () => {
+  it('hours are set and there is a type to book: the sentence of before, and no steps', async () => {
     await open([MONDAY], [OLD_CALL, CALL]);
     expect(said()).toEqual([LANDS]);
   });
@@ -287,7 +289,7 @@ describe('point 5: the first Calendar', () => {
     await now.go();
     expect(said()).toEqual([LANDS]);
   });
-  it.each<[string, unknown, unknown, string[]]>([['hours', 500, 404, [NONE, NOT_YET, HOURS, SET]], ['types', [MONDAY], 500, [NONE, NOT_YET, ADD]]])('the %s could not be read, then they can: a pull down brings the way to them', async (which, hours, types, then) => {
+  it.each<[string, unknown, unknown, string[]]>([['hours', 500, 404, [NONE, NOT_YET, HOURS, SET, ADD]], ['types', [MONDAY], 500, [NONE, NOT_YET, ADD]]])('the %s could not be read, then they can: a pull down brings the way to them', async (which, hours, types, then) => {
     await open(hours, types);
     expect(said()).toEqual([NONE]);
     const answer = later([]);
@@ -309,7 +311,7 @@ describe('point 5: the first Calendar', () => {
     await act(async () => { ref.goBack(); });
     await quiet();
     expect(said()).toEqual([NONE, NOT_YET, ADD]);
-    await fireEvent.press(screen.getByRole('button', { name: ADD }));
+    await fireEvent.press(screen.getByRole('button', { name: ADD_ROW }));
     await fireEvent.press(await screen.findByTestId('coach-types-add'));
     await fireEvent.changeText(screen.getByTestId('coach-type-name'), 'Check-in call');
     server[ROUTE.types] = [CALL];
@@ -320,6 +322,44 @@ describe('point 5: the first Calendar', () => {
     await quiet();
     expect(said()).toEqual([LANDS]);
   });
+  it('hours are set and every type is longer than they are: nobody can book, so the way is to the hours again', async () => {
+    await open([MONDAY], [{ ...CALL, duration_minutes: 240 }]);
+    expect(said()).toEqual([NONE, NOT_YET, HOURS, SET, ADD]);
+  });
+  it.each(['cannot be read again', 'is still being read'])('CALENDAR-FIRST-M-2: a type was made and its list %s: its own page and the Calendar know it at once', async (how) => {
+    await open([MONDAY], []);
+    await fireEvent.press(screen.getByRole('button', { name: ADD_ROW }));
+    await fireEvent.press(await screen.findByTestId('coach-types-add'));
+    await fireEvent.changeText(screen.getByTestId('coach-type-name'), 'Check-in call');
+    const slow = later([CALL]);
+    server[ROUTE.types] = how === 'is still being read' ? slow.held : 500;
+    server[ROUTE.addType] = CALL;
+    await fireEvent.press(screen.getByTestId('coach-type-save'));
+    await waitFor(() => expect(!!screen.queryByTestId('coach-type-save')).toBe(false));
+    await moment();
+    expect([!!screen.queryByTestId('coach-types-empty'), !!screen.queryByTestId(`coach-type-${CALL.id}`)]).toEqual([false, true]);
+    await act(async () => { ref.goBack(); });
+    await moment();
+    expect(said()).toEqual([LANDS]);
+    await slow.go();
+    expect(said()).toEqual([LANDS]);
+  });
+  it.each(['Add window', 'Remove window', 'End time plus 30 minutes', 'Start time plus 30 minutes'].flatMap((press) => [[press, 'answers something else'], [press, 'fails']]))(
+    'CALENDAR-FIRST-M-2: "%s" pressed while the read of the open page still runs, and then it %s: the hours stay as typed', async (press, late) => {
+      qc.setQueryData(['scheduling', 'availability', id(1)], [MONDAY], { updatedAt: Date.now() - 3_600_000 });
+      const slow = later(late === 'fails' ? 500 : [{ ...MONDAY, day_of_week: 6 }, { ...MONDAY, id: id(7), day_of_week: 5 }, { ...MONDAY, id: id(8), day_of_week: 4 }]);
+      await calendar(slow.held, []);
+      await waitFor(() => expect(said()).toContain(NOT_YET));
+      await fireEvent.press(screen.getByTestId('calendar-step-hours'));
+      await waitFor(() => expect(screen.queryAllByLabelText('Remove window')).toHaveLength(1));
+      const hours = () => screen.queryAllByText(/^(\d\d:\d\d|No windows\.)$/).map((t) => t.props.children);
+      const before = hours();
+      await fireEvent.press(screen.queryAllByLabelText(press)[0] ?? screen.getAllByText(press)[1]);
+      const typed = hours();
+      expect(typed).not.toEqual(before);
+      await slow.go();
+      expect(hours()).toEqual(typed);
+    });
   it.each<[string, unknown[], unknown[] | null, unknown]>([
     ['no hours', [], null, 500], ['hours and a type', [MONDAY], [CALL], 500], ['a type, and the hours alone can be read', [MONDAY], [CALL], [MONDAY]],
   ])('SMALL-TRUTHS-5-M: the phone had kept %s; what of today cannot be read is not known, so neither is said', async (_case, hours, types, today) => {
@@ -357,9 +397,12 @@ describe('point 5: the first Calendar', () => {
       await quiet();
     }
   });
-  it('a coach who has a session is asked for neither, also not by a pull', async () => {
+  it.each<[string, unknown[], unknown[], string[], number]>([
+    ['cannot be booked: the steps stand over the week, and a pull reads both again', [], [], [NOT_YET, HOURS, SET, ADD], 2],
+    ['can be booked: no steps, and a pull asks for neither again', [MONDAY], [CALL], [], 1],
+  ])('COACH-CALENDAR-FIRST-M: a coach who has a session and %s', async (_case, hours, types, lines, asked) => {
     const start = new Date();
-    await calendar([], [], [{
+    await calendar(hours, types, [{
       id: id(9), client_id: id(2), coach_id: id(1), status: 'scheduled', title: 'Check-in call', session_type: { name: 'Check-in call' }, client_name: 'Jo Park',
       start_at: start.toISOString(), end_at: new Date(+start + 1_800_000).toISOString(), video_url: null, meeting_link_status: 'pending',
     }]);
@@ -368,8 +411,8 @@ describe('point 5: the first Calendar', () => {
     await pull();
     await quiet();
     expect(sent.filter((route) => route === ROUTE.week)).toHaveLength(2);
-    expect(said()).toEqual([]);
-    expect(sent.filter((route) => /availability|session-types/.test(route))).toEqual([]);
+    expect([said(), !!screen.queryByTestId(`calendar-row-${id(9)}`)]).toEqual([lines, true]);
+    expect([ROUTE.hours, ROUTE.types].map((route) => sent.filter((s) => s === route).length)).toEqual([asked, asked]);
   });
 });
 

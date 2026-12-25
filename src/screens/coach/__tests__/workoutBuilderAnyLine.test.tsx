@@ -17,23 +17,22 @@ import { queryClient as appClient } from '../../../services/queryClient';
 import { useAssignWorkoutPlan } from '../../../hooks/useWorkoutBuilder';
 import { autosaveMirrorKey } from '../../../storage/autosaveMirror';
 import { builderRows } from '../../../testSupport/builderRows';
+import { MODAL_THAT_SAYS } from '../../../testSupport/phoneWindows';
 import { authEvents } from '../../../utils/authEvents';
+import { exerciseById } from '../../../utils/workout/exerciseSearch';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 
-const { closeRow, noteOn, onPage, openRow, pressOn, restBox, rowsOf, typeOn } = builderRows({ act, fireEvent, within });
+const { closeRow, minutesBox, noteOn, onPage, openDots, openPicker, openRow, pickType, pressOn, restBox, rowsOf, shutDots, tapDots, tick, typeMinutes, typeOn } = builderRows({ act, fireEvent, within });
 
 jest.mock('../../../services/api', () => {
   const w = () => mockEnv.world;
   return { __esModule: true, default: { get: (u: string) => w().get(u), patch: (u: string, b: unknown, c: unknown) => w().patch(u, b, c), put: (u: string, b: unknown, c: unknown) => w().put(u, b, c), post: (u: string, b: unknown, c: unknown) => w().post(u, b, c) } };
 });
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../../testSupport/phoneWindows').MODAL_THAT_SAYS); // BUILDER-TOP-M: a line behind the three dots runs once that sheet has gone
 jest.mock('../../../api/exerciseLibraryApi', () => ({
   exerciseLibraryApi: {
     getById: async (id: string) => ({ data: { id, name: `Name ${id}` } }),
-    search: async () => {
-      mockEnv.searches += 1;
-      if (!mockEnv.found) throw new Error('no answer');
-      return { data: { items: [{ id: mockEnv.found, name: 'Found exercise', bodyPart: 'legs' }], nextCursor: null, total: 1 } };
-    },
+    search: async () => ({ data: { items: [{ id: mockEnv.found, name: 'Found exercise', bodyPart: 'legs' }], nextCursor: null, total: 1 } }), // the sheet that swaps
   },
 }));
 jest.mock('../../../api/aiBuilderApi', () => ({ ...jest.requireActual('../../../api/aiBuilderApi'), aiBuilderApi: { getStatus: async () => mockEnv.ai } }));
@@ -108,7 +107,7 @@ class World {
   other(id: string, f: (rows: Ex[]) => Ex[]) { const p = this.plans.get(id)!; this.commit(p, f(p.live.map((r) => ({ ...r })))); }
   tok(p: PlanState) { return (0xabc000 + p.revs.length).toString(16).padStart(16, '0'); }
   notes(id: string) { return this.plans.get(id)!.live.map((r) => r.note); }
-  brief(id: string) { return this.plans.get(id)!.live.map((r) => `${r.ex}|${r.sets}x${r.reps}|${r.rest}|${r.note ?? ''}`); }
+  brief(id: string) { return this.plans.get(id)!.live.map((r) => `${mockEnv.asked.get(r.ex) ?? r.ex}|${r.sets}x${r.reps}|${r.rest}|${r.note ?? ''}`); }
   private http(status: number, data: object = {}): never {
     this.codes.push(status);
     throw { isAxiosError: true, message: `HTTP ${status}`, response: { status, data, headers: this.retryAfter ? { 'retry-after': this.retryAfter } : {} } };
@@ -242,7 +241,8 @@ class World {
 
 const mockEnv = {
   found: 'squat',
-  searches: 0,
+  /** The short name a test adds an exercise by, for each id of the list that was added. */
+  asked: new Map<string, string>(),
   /** Called at each drawing of the page. */
   drawn: undefined as undefined | (() => void),
   /** What Ask AI says of itself; null hides it. */
@@ -254,7 +254,7 @@ const newClient = () => { mockEnv.client = new QueryClient({ defaultOptions: app
 async function boot() {
   jest.useFakeTimers();
   await AsyncStorage.clear();
-  mockEnv.leave.clear(); mockEnv.front.clear(); mockEnv.replaced = []; mockEnv.params = {}; mockEnv.net.clear(); mockEnv.app.clear(); mockEnv.connected = true; mockEnv.planId = 'w1'; mockEnv.goBack = 0; mockEnv.told = []; mockEnv.ai = null; mockEnv.found = 'squat'; mockEnv.drawn = undefined;
+  mockEnv.leave.clear(); mockEnv.front.clear(); mockEnv.replaced = []; mockEnv.params = {}; mockEnv.net.clear(); mockEnv.app.clear(); mockEnv.connected = true; mockEnv.planId = 'w1'; mockEnv.goBack = 0; mockEnv.told = []; mockEnv.ai = null; mockEnv.found = 'squat'; mockEnv.asked.clear(); mockEnv.drawn = undefined;
   mockEnv.world = new World();
   jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, f: any) => { mockEnv.app.add(f); return { remove: () => mockEnv.app.delete(f) }; }) as never);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -275,6 +275,8 @@ async function pass(ms: number, step = 40) {
   }
 }
 const net = (on: boolean) => act(async () => { mockEnv.connected = on; mockEnv.world.up = on; mockEnv.net.forEach((f) => f({ isConnected: on })); });
+/** The phone says so; what the server can be reached with stays as it is. */
+const saysLine = (on: boolean) => act(async () => { mockEnv.connected = on; mockEnv.net.forEach((f) => f({ isConnected: on })); });
 
 async function open(id = 'w1', wait = 1_500) {
   mockEnv.planId = id === 'new' ? undefined : id;
@@ -298,16 +300,25 @@ async function open(id = 'w1', wait = 1_500) {
       if (/^(Sets|Reps|Seconds)$/.test(l)) return typeOn(v, l, t, i);
       await act(async () => { await fireEvent.changeText(v.getByLabelText(l), t); });
     },
+    minutes: async (t?: string) => {
+      if (t !== undefined) return typeMinutes(v, t);
+      const { value } = (await minutesBox(v)).props;
+      await shutDots(v);
+      return value as string;
+    },
     leaveBox: (l: string) => act(async () => { await fireEvent(onPage(v, l), 'blur'); }),
     save: () => act(async () => { await fireEvent.press(v.getByTestId('builder-save')); }),
     saveState: () => v.getByTestId('builder-save').props.accessibilityState as { busy?: boolean; disabled?: boolean },
     name: (t: string) => act(async () => { await fireEvent.changeText(v.getByLabelText('Plan name'), t); }),
     add: async (id: string) => {
-      await closeRow(v);
-      mockEnv.found = id;
-      await act(async () => { await fireEvent.changeText(v.getByLabelText('Search exercise catalog'), `find ${id}`); });
+      mockEnv.asked.set(exerciseById(id)!.id, id);
+      const dark = !mockEnv.connected; // the page to add from does not open without a line: it was open when the line went
+      if (dark) await saysLine(true);
+      await openPicker(v);
+      if (dark) await saysLine(false);
       await pass(450);
-      await act(async () => { await fireEvent.press(v.getAllByText('Found exercise').slice(-1)[0]); });
+      await tick(v, id);
+      await act(async () => { await fireEvent.press(v.getByTestId('picker-add')); });
     },
     back: async () => { await act(async () => { mockEnv.leave.forEach((f) => f()); }); await v.unmount(); },
   };
@@ -317,7 +328,7 @@ const MIN = 60_000;
 const NOTE = '1 mile, easy pace';
 type Page = Awaited<ReturnType<typeof open>>;
 const brief = () => mockEnv.world.brief('w1');
-const kinds = () => mockEnv.world.plans.get('w1')?.live.map((r) => r.ex);
+const kinds = () => mockEnv.world.plans.get('w1')?.live.map((r) => mockEnv.asked.get(r.ex) ?? r.ex);
 /** The phone ends the app without a word: what it had written down by then is all that is left. */
 async function endApp(p: Page) {
   const kept = await AsyncStorage.getItem(autosaveMirrorKey('w1'));
@@ -374,7 +385,7 @@ describe('an exercise taken out and added again is there, with its note', () => 
     await p.back(); await pass(300);
     if (how !== 'a slow line') await lineBack(how);
     p = await open('w1', 30_000);
-    expect(brief()).toEqual(['plank|3x10|60|', 'bench|3x10|60|1 mile, easy pace']);
+    expect(brief()).toEqual(['plank|3x10|60|', 'bench|3x8|90|1 mile, easy pace']);
     expect(p.notes()).toEqual(['', NOTE]);
   });
 });
@@ -388,7 +399,7 @@ describe('the same on a sound line', () => {
     await p.write(NOTE, 0);
     await p.back();
     p = await open('w1', 30_000);
-    expect(brief()).toEqual(['bench|3x10|60|1 mile, easy pace']);
+    expect(brief()).toEqual(['bench|3x8|90|1 mile, easy pace']);
     expect(p.notes()).toEqual([NOTE]);
   });
 });
@@ -404,7 +415,7 @@ describe('"Try again" shows the workout it read', () => {
     mockEnv.world.up = true;
     await p.press('Try loading the workout plan again');
     await pass(1_000);
-    expect(!!p.v.queryByText('No exercises yet. Search below to add some.')).toBe(false);
+    expect(!!p.v.queryByText('No exercises yet. Add the first one below.')).toBe(false);
     expect([p.count(), p.planName()]).toEqual([2, 'Leg day']);
   });
 });
@@ -472,7 +483,7 @@ describe('"saved on device, will sync" is kept after the page is left', () => {
     await p.write('1 mile', 0); await pass(2_000);
     await p.back(); await pass(3_000);
     p = await open();
-    expect(mockEnv.net.size).toBe(1);
+    expect(mockEnv.net.size).toBe(2); // the open page alone: its autosave, and its button "Add exercise"
     await p.write('slow', 1); await pass(2_000);
     await net(true); await pass(20_000);
     expect(mockEnv.world.notes('w1')).toEqual(['1 mile', 'slow']);
@@ -672,10 +683,10 @@ describe('Save changes', () => {
     let p = await open();
     mockEnv.world.plans.get('w1')!.minutes = 60;
     await p.save(); await pass(1_500);
-    expect([p.field('Estimated duration in minutes').props.value, mockEnv.world.plans.get('w1')?.minutes]).toEqual(['60', 60]);
+    expect([await p.minutes(), mockEnv.world.plans.get('w1')?.minutes]).toEqual(['60', 60]);
     await p.back(); mockEnv.told = [];
     p = await open();
-    await p.put('Estimated duration in minutes', '');
+    await p.minutes(''); await pass(500); // BUILDER-TOP-M: a server from before the note has them at once, by a save of their own
     await p.save(); await pass(1_500); await p.back(); await pass(5_000);
     expect([mockEnv.told, mockEnv.world.plans.get('w1')?.minutes]).toEqual([['Plan saved'], null]);
   });
@@ -710,7 +721,7 @@ describe('Save changes right after an exercise was added, as the first change of
     const p = await start(get, patch);
     await p.write(NOTE, 2); await pass(tap);
     await saveAndGo(p);
-    expect(brief()).toEqual(['bench|3x10|60|', 'plank|3x10|60|', `squat|3x10|60|${NOTE}`]);
+    expect(brief()).toEqual(['bench|3x10|60|', 'plank|3x10|60|', `squat|3x8|90|${NOTE}`]);
   });
   const quick = [150, 300, 600].flatMap((line) => [0, 100, 200, 300, 400, 500, 600, 700].map((tap) => [line, line, tap]));
   it.each([...quick, [300, 400, 500], [300, 400, 600], [300, 400, 700]])('with no note, a read of %d ms and a save of %d ms, tapped %d ms later', async (get, patch, tap) => {
@@ -724,7 +735,7 @@ describe('Save changes right after an exercise was added, as the first change of
     for (const words of ['1', '1 mile', '1 mile, easy', NOTE]) { await pass(500); await p.write(words, 2); }
     await pass(500);
     await saveAndGo(p);
-    expect(brief()).toEqual(['bench|3x10|60|', 'plank|3x10|60|', `squat|3x10|60|${NOTE}`]);
+    expect(brief()).toEqual(['bench|3x10|60|', 'plank|3x10|60|', `squat|3x8|90|${NOTE}`]);
   });
   it('two quick taps on its sets, tapped half a second after them', async () => {
     const p = await start(300, 400);
@@ -732,7 +743,7 @@ describe('Save changes right after an exercise was added, as the first change of
     await pass(400); await p.press('Increase sets', 2);
     await pass(500);
     await saveAndGo(p);
-    expect(brief()).toEqual(['bench|3x10|60|', 'plank|3x10|60|', 'squat|5x10|60|']);
+    expect(brief()).toEqual(['bench|3x10|60|', 'plank|3x10|60|', 'squat|5x8|90|']);
   });
 });
 
@@ -876,7 +887,7 @@ describe('with the line up, an exercise taken out while it is being saved', () =
     const p = await open();
     await p.add('squat'); await p.press('Move exercise up', 2); await p.write(NOTE, 1); await pass(ms);
     await p.back(); await pass(10_000);
-    expect(brief()).toEqual(['bench|3x10|60|', `squat|3x10|60|${NOTE}`, 'plank|3x10|60|']);
+    expect(brief()).toEqual(['bench|3x10|60|', `squat|3x8|90|${NOTE}`, 'plank|3x10|60|']);
     const { asked, gets } = mockEnv.world;
     expect(asked).toBeLessThanOrEqual(4);
     await pass(10 * MIN);
@@ -972,33 +983,37 @@ describe('an older autosave is answered while Save changes is on its way', () =>
     mockEnv.world.failPatch = [undefined, 'dropAnswer'];
     await p.back(); await pass(MIN);
     expect(mockEnv.world.failPatch).toEqual([]);
-    expect(brief()).toEqual(['bench|3x10|60|', 'plank|3x10|60|', 'squat|3x10|60|slow']);
+    expect(brief()).toEqual(['bench|3x10|60|', 'plank|3x10|60|', 'squat|3x8|90|slow']);
   });
 });
 
+/** The line over the rows: how many, and about how many minutes. */
+const countOf = (p: Page) => p.v.queryByText(/^\d+ exercises?( \u00b7 about \d+ min)?$/)?.props.children as string | undefined;
 /** What stands on the page, and a control of it: a box that takes no letters, or a button that is off for a screen reader too. */
 const shown = (p: Page) => ({
-  name: p.planName(), minutes: p.field('Estimated duration in minutes').props.value, page: !!p.v.queryByTestId('builder-exercise'), typed: !!p.v.queryByLabelText('Rest in seconds'),
-  rows: rowsOf(p.v), type: p.v.getAllByRole('button', { selected: true })[0].props.accessibilityState,
-  search: p.field('Search exercise catalog').props.value, sheet: !!p.v.queryByTestId('ai-builder-sheet'), undone: !!p.v.queryByText(/undone|again/i),
+  name: p.planName(), count: countOf(p), page: !!p.v.queryByTestId('builder-exercise'), typed: !!p.v.queryByLabelText('Rest in seconds'),
+  rows: rowsOf(p.v), type: p.v.queryAllByRole('radio', { checked: true }).length && p.v.getByRole('radio', { name: 'Strength' }).props.accessibilityState.checked,
+  picking: !!p.v.queryByTestId('exercise-picker'), sheet: !!p.v.queryByTestId('ai-builder-sheet'), undone: !!p.v.queryByText(/undone|again/i),
 });
 const isOff = (el: any) => el.props.editable === false || el.props.accessibilityState?.disabled === true;
 const button = (name: string | RegExp, i = 0) => (p: Page) => p.v.getAllByRole('button', { name })[i];
 const box = (name: string) => (p: Page) => p.field(name);
 const part = (name: string) => (p: Page) => onPage(p.v, name);
-/** What it is, where it is found, the words typed in it, the row whose page it stands on, and whether the rest is a box there. */
-const CONTROLS: [string, (p: Page) => any, string?, number?, boolean?][] = [
-  ['the name', box('Plan name'), 'Late'], ['the duration', box('Estimated duration in minutes'), '20'], ['another type', button('Cardio')],
+/** What it is, where it is found, the words typed in it, the row whose page it stands on or the part of the sheet behind the three dots, and whether the rest is a box there. */
+type Where = number | 'dots' | 'minutes';
+const inDots = (key: string) => (p: Page) => p.v.getByTestId(`menu-${key}`);
+const CONTROLS: [string, (p: Page) => any, string?, Where?, boolean?][] = [
+  ['the name', box('Plan name'), 'Late'], ['the duration', box('Estimated duration in minutes'), '20', 'minutes'], ['another type', (p) => p.v.getByRole('radio', { name: 'Cardio' }), undefined, 'minutes'],
   ['a row', (p) => p.v.getByTestId('row-1-header')],
   ['the sets box', part('Sets'), '9', 0], ['the reps box', part('Reps'), '9', 0], ['the load box', part('Load in pounds'), '9', 0], ['the note', (p) => p.v.getByTestId('row-0-note'), 'late', 0],
   ['the words of the rest', (p) => within(p.v.getByTestId('row-0-steppers')).getByRole('button', { name: /^Rest, / }), undefined, 0], ['the rest box', part('Rest in seconds'), '9', 0, true],
   ['plus', part('Increase sets'), undefined, 0], ['minus', part('Decrease rest'), undefined, 0], ['Seconds', (p) => p.v.getByTestId('row-0-count-seconds'), undefined, 0],
   ['up', part('Move up'), undefined, 1], ['down', part('Move down'), undefined, 0], ['the bin', part('Remove exercise'), undefined, 0], ['swap', part('Swap exercise'), undefined, 0],
-  ['the search box', box('Search exercise catalog'), 'late'], ['a found exercise', button(/Found exercise/)],
-  ['Ask AI in the top', (p) => p.v.getByTestId('ai-header-button')], ['Ask AI at the bottom', (p) => p.v.getByTestId('ai-prompt-bar')],
-  ['Undo', button('Undo last change')], ['Redo', button('Redo change')],
+  ['Add exercise', (p) => p.v.getByTestId('builder-add')],
+  ['Ask AI', inDots('ai'), undefined, 'dots'], ['Rename', inDots('rename'), undefined, 'dots'], ['Type and minutes', inDots('minutes'), undefined, 'dots'],
+  ['Undo', button('Undo last change')], ['Redo', inDots('redo'), undefined, 'dots'],
 ];
-/** A saved workout with something to undo and to redo, or a new one; the search has an answer, and every control is on. */
+/** A saved workout with something to undo and to redo, or a new one; every control is on. */
 const readyToSave = async (kind: string) => {
   mockEnv.ai = { state: 'on', create: true, edit: true, credits: { remaining_pct: 50, resets_at: null }, label: '' };
   mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
@@ -1007,16 +1022,22 @@ const readyToSave = async (kind: string) => {
     for (const words of ['one', 'two']) { await p.write(words, 0); await pass(5_000); }
     await p.press('Undo last change'); await pass(5_000);
   } else {
-    await p.name('Leg day'); await p.add('bench'); await p.add('plank'); await p.write('one', 0);
+    await p.name('Leg day');
+    for (const [i, ex] of ['bench', 'plank'].entries()) { await p.add(ex); await p.put('Reps', '10', i); await typeOn(p.v, 'Rest (s)', '60', i); await p.leaveBox('Rest in seconds'); }
+    await p.write('one', 0);
   }
   await closeRow(p.v);
-  await p.put('Search exercise catalog', 'find it'); await pass(500);
   mockEnv.world.delay = { get: 300, patch: 400 };
-  expect(rowsOf(p.v).map((r) => r.name)).toEqual(kind === 'saved' ? ['Name bench', 'Name plank'] : ['Found exercise', 'Found exercise']);
+  expect(rowsOf(p.v).map((r) => r.name)).toEqual(kind === 'saved' ? ['Name bench', 'Name plank'] : ['Barbell Bench Press', 'Plank']);
   return p;
 };
 /** The page a control stands on, when it stands on one. */
-const at = async (p: Page, row?: number, typed?: boolean) => { if (row !== undefined) await (typed ? restBox : openRow)(p.v, row); };
+const at = async (p: Page, row?: Where, typed?: boolean) => {
+  if (row !== 'minutes') await shutDots(p.v);
+  if (row === 'dots') await openDots(p.v);
+  else if (row === 'minutes') await minutesBox(p.v);
+  else if (row !== undefined) await (typed ? restBox : openRow)(p.v, row);
+};
 const controlsOf = (kind: string) => CONTROLS.filter(([name]) => kind === 'saved' || !/^(Undo|Redo)$/.test(name));
 const atRest = (kind: string) => mockEnv.world.brief(kind === 'saved' ? 'w1' : made()[0]);
 
@@ -1037,17 +1058,18 @@ describe('from the tap on Save changes or Create plan to the answer, nothing on 
     const p = await readyToSave(kind);
     await at(p, 1);
     const before = shown(p);
-    const [plus, bin, hit] = [part('Increase sets')(p), part('Remove exercise')(p), button(/Found exercise/)(p)];
+    const [plus, bin, hit] = [part('Increase sets')(p), part('Remove exercise')(p), p.v.getByTestId('builder-add')];
     await act(async () => { void fireEvent.press(p.v.getByTestId('builder-save')); [plus, bin, hit].forEach((el) => void fireEvent.press(el)); });
     await untilTold();
     expect([shown(p), atRest(kind)]).toEqual([before, ['bench|3x10|60|one', 'plank|3x10|60|']]);
   });
-  it.each(['saved', 'new'])('a %s workout: nothing turns grey and nothing moves, only the button turns', async (kind) => {
+  it.each(['saved', 'new'])('a %s workout: nothing turns grey and nothing moves, only the button turns, and the line at the top says "Saving"', async (kind) => {
     const p = await readyToSave(kind);
     const look = () => JSON.stringify(p.v.toJSON(), (key, value) => (value?.props?.testID === 'builder-save' || /^(accessibilityState|disabled|editable|focusable|onClick)$/.test(key) ? undefined : value))
-      .replace(/Saving the workout for Ask AI/g, 'Ask AI to change this workout');
+      .replace(/"(Not saved yet|Saved)"/g, '"Saving"');
     const before = look();
     await p.save(); await pass(100);
+    expect(p.pill()).toBe('Saving');
     expect(p.saveState()).toEqual({ busy: true, disabled: true });
     expect(look()).toBe(before);
     await untilTold(); // no case ends in the middle of a save: it would go on in the next one
@@ -1062,6 +1084,7 @@ describe('from the tap on Save changes or Create plan to the answer, nothing on 
     await untilTold();
     expect([mockEnv.told, shown(p)]).toEqual([['Could not save workout'], before]);
     for (const [name, find, , row, typed] of controlsOf(kind)) { await at(p, row, typed); expect([name, isOff(find(p))]).toEqual([name, false]); }
+    await at(p);
     mockEnv.told = [];
     await p.write('three', 0); await saveAndClose(p); await pass(20_000);
     expect([mockEnv.told, atRest(kind)]).toEqual([['Plan saved'], ['bench|3x10|60|three', 'plank|3x10|60|']]);
@@ -1075,17 +1098,16 @@ describe('from the tap on Save changes or Create plan to the answer, nothing on 
     await untilTold();
     expect([!!p.v.queryByText(/still saving/), made()]).toEqual([true, []]); // the stand-in would have made something of a request
   });
-  it('the search did not load, and its Try again is tapped while it saves: it asks for nothing and does not move', async () => {
-    const p = await readyToSave('saved');
-    mockEnv.found = '';
-    await p.put('Search exercise catalog', 'other words'); await pass(12_000);
-    const retry = () => act(async () => { await fireEvent.press(p.v.getByTestId('exercise-search-error-retry')); });
-    const { searches } = mockEnv;
-    await p.save(); await pass(50); await retry(); await pass(50);
-    expect([mockEnv.searches - searches, !!p.v.queryByTestId('exercise-search-error')]).toEqual([0, true]);
-    await untilTold(); await retry(); await pass(50);
-    expect(mockEnv.searches - searches).toBe(1);
-    await pass(12_000); // that search has ended
+  it.each(['saved', 'new'])('a %s workout, the page to add from open as the save begins: nothing is added while it runs, the ticks stay, and after it they are added', async (kind) => {
+    const p = await readyToSave(kind);
+    await openPicker(p.v); await tick(p.v, 'squat');
+    const add = () => act(async () => { await fireEvent.press(p.v.getByTestId('picker-add')); });
+    await p.save(); await pass(50); await add();
+    expect([p.v.getByTestId('picker-add').props.accessibilityState, p.count()]).toEqual([{ disabled: true, busy: true }, 2]);
+    await untilTold();
+    expect(atRest(kind)).toEqual(['bench|3x10|60|one', 'plank|3x10|60|']);
+    await add();
+    expect([p.count(), !!p.v.queryByTestId('exercise-picker')]).toEqual([3, false]);
   });
   // The ready cases of LS round 4. The box takes nothing after the tap; before, it took the note, and the save wrote the older one over it.
   it.each([[1_200, 1_800, 300], [1_200, 1_800, 1_300], [1_200, 1_800, 1_700], [1_200, 1_800, 2_100], [300, 400, 500]])('all saved before, a read of %d ms and a save of %d ms, a note typed %d ms after the tap: "Plan saved" is true of the page', async (get, patch, ms) => {
@@ -1101,14 +1123,14 @@ describe('from the tap on Save changes or Create plan to the answer, nothing on 
     await p.back(); await pass(30_000);
     expect(mockEnv.world.notes('w1')).toEqual(['one', null]);
   });
-  it('all saved before, a slow line, an exercise tapped after the tap on Save changes: it is on neither side', async () => {
+  it('all saved before, a slow line, an exercise added after the tap on Save changes: it is on neither side', async () => {
     mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
     const p = await open();
     await p.write('one', 0); await pass(15_000);
-    await p.put('Search exercise catalog', 'find squat'); await pass(450);
+    await openPicker(p.v); await tick(p.v, 'squat');
     mockEnv.world.delay = { get: 1_200, patch: 1_800 };
     await p.save(); await pass(1_300);
-    await act(async () => { await fireEvent.press(p.v.getAllByText('Found exercise').slice(-1)[0]); });
+    await act(async () => { await fireEvent.press(p.v.getByTestId('picker-add')); });
     await untilTold();
     expect([mockEnv.told, p.count(), kinds()]).toEqual([['Plan saved'], 2, ['bench', 'plank']]);
     await p.back(); await pass(30_000);
@@ -1162,12 +1184,12 @@ describe('the tap on the button while the keyboard is open', () => {
     await p.press('Increase sets'); await close(p.v.getByTestId('row-0-note')); await untilTold();
     expect([p.sets(), atRest('saved')]).toEqual([['3', '3'], ['bench|3x10|60|one', 'plank|3x10|60|']]);
   });
-  it.each(['saved', 'new'])('a %s workout: a letter the phone still sends once the boxes are shut is on neither side', async (kind) => {
+  it.each([['saved', 0], ['new', 0], ['saved', 'minutes'], ['new', 'minutes']] as const)('a %s workout: a letter the phone still sends once the boxes are shut is on neither side (%s)', async (kind, where) => {
     const p = await readyToSave(kind);
-    await at(p, 0);
+    await at(p, where);
     const before = shown(p);
     await p.save(); await pass(50);
-    for (const el of [box('Plan name')(p), box('Estimated duration in minutes')(p), box('Search exercise catalog')(p), p.v.getByTestId('row-0-note')]) await act(async () => { el.props.onChangeText('9'); });
+    for (const el of [box('Plan name')(p), where === 0 ? p.v.getByTestId('row-0-note') : box('Estimated duration in minutes')(p)]) await act(async () => { el.props.onChangeText('9'); });
     await untilTold();
     expect([shown(p), atRest(kind)]).toEqual([before, ['bench|3x10|60|one', 'plank|3x10|60|']]);
   });
@@ -1224,7 +1246,7 @@ describe('a workout left while it is saved, and opened again before that save ha
     p = await open('made-1', 600);
     expect(isOff(p.field('Plan name'))).toBe(true);
     await untilTold(); await pass(2_000);
-    expect([p.count(), isOff(p.field('Plan name')), mockEnv.world.brief('made-1')]).toEqual([1, false, ['bench|3x10|60|']]);
+    expect([p.count(), isOff(p.field('Plan name')), mockEnv.world.brief('made-1')]).toEqual([1, false, ['bench|3x8|90|']]);
   });
   it('the coach signs out meanwhile: the next page of that workout is open', async () => {
     let p = await reopen(slow[0][1]);
@@ -1243,21 +1265,21 @@ describe('a workout opened again while its save runs', () => {
     return Object.defineProperty(out, name, { enumerable: true, get: () => 2 * ways[asked++ % 2] });
   }, {} as World['delay']);
 
-  it('says "Saving" at the top from its first drawing to the answer, and the page that saves looks as it did', async () => {
+  it('says "Saving" at the top from its first drawing to the answer, as does the page that saves', async () => {
     mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
     let p = await open();
     mockEnv.world.delay = { get: 200, patch: 200, name: 200, list: 3_000 };
     await p.write('one', 0); await pass(300);
     await p.save(); await pass(1_500);
-    expect(p.pill()).toBe('');
+    expect(p.pill()).toBe('Saving');
     await p.back();
     p = await open('w1', 0);
     const said = new Set<string>();
     while (!mockEnv.told.length) { said.add(p.pill()); await pass(50); }
     await pass(5_000);
-    expect([mockEnv.told, [...said], p.pill()]).toEqual([['Plan saved'], ['Saving…'], '']);
+    expect([mockEnv.told, [...said], p.pill()]).toEqual([['Plan saved'], ['Saving'], 'Saved']);
     await p.save(); await pass(1_500);
-    expect([p.saveState().busy, p.pill()]).toEqual([true, '']); // its own save: only the button turns
+    expect([p.saveState().busy, p.pill()]).toEqual([true, 'Saving']);
     mockEnv.told = []; await untilTold();
   });
   it.each([
@@ -1272,7 +1294,7 @@ describe('a workout opened again while its save runs', () => {
     await p.save(); await pass(back); await p.back(); await pass(again);
     p = await open('w1', 0);
     await untilTold();
-    const all = ['bench|3x10|60|one', 'plank|4x10|60|', 'squat|3x10|60|'];
+    const all = ['bench|3x10|60|one', 'plank|4x10|60|', 'squat|3x8|90|'];
     expect([mockEnv.told, brief()]).toEqual([['Plan saved'], all]);
     await pass(MIN);
     expect([brief(), p.sets()]).toEqual([all, ['3', '4', '3']]);
@@ -1287,7 +1309,7 @@ describe('a workout opened again while its save runs', () => {
     await p.save(); await pass(350); await p.back(); await pass(350);
     p = await open('w1', 0);
     await untilTold();
-    const all = ['plank|3x10|60|', 'bench|3x10|60|', 'row|3x10|60|slow', 'squat|3x10|60|'];
+    const all = ['plank|3x10|60|', 'bench|3x10|60|', 'row|3x10|60|slow', 'squat|3x8|90|'];
     expect([mockEnv.told, brief()]).toEqual([['Plan saved'], all]);
     await pass(MIN);
     expect([brief(), p.notes()]).toEqual([all, ['', '', 'slow', '']]);
@@ -1323,7 +1345,7 @@ describe('a read that a newer one stops is answered with the older plan the phon
     await p.press('Move exercise up', 1); await pass(450);
     await p.add('squat'); await pass(600); await p.back(); await pass(600);
     p = await open('w1', 0); await pass(stopped); await readAgain(); await pass(MIN);
-    expect([brief(), p.notes()]).toEqual([['plank|3x10|60|', 'bench|3x10|60|', 'row|3x10|60|slow', 'squat|3x10|60|'], ['', '', 'slow', '']]);
+    expect([brief(), p.notes()]).toEqual([['plank|3x10|60|', 'bench|3x10|60|', 'row|3x10|60|slow', 'squat|3x8|90|'], ['', '', 'slow', '']]);
   });
 });
 
@@ -1496,7 +1518,7 @@ describe('the workout opened again at once after Save changes shows the saved pl
     mockEnv.world.plan('w1', [{}, {}]);
     let p = await open();
     mockEnv.world.delay = { get: 200, name: 3_000, list: 200, patch: 200 };
-    await p.put('Reps', '8', 0); await p.put('Estimated duration in minutes', '30'); await p.save(); await pass(500); await p.back(); await pass(300);
+    await p.put('Reps', '8', 0); await p.minutes('30'); await p.save(); await pass(500); await p.back(); await pass(300);
     mockEnv.world.delay.get = 1_000;
     p = await open('w1', 300); // the server reads the older plan for it in a moment, and its way back is long
     mockEnv.world.delay.get = 8_000;
@@ -1504,8 +1526,8 @@ describe('the workout opened again at once after Save changes shows the saved pl
     mockEnv.world.delay = { get: 200, patch: 200 };
     p = await open('w1', 0);
     const seen = new Set<string>();
-    for (let t = 0; t < 8_000; t += 200) { seen.add(`${p.reps()} ${p.field('Estimated duration in minutes').props.value}`); await pass(200); }
-    expect([...seen]).toEqual(['8,10 30']);
+    for (let t = 0; t < 8_000; t += 200) { seen.add(`${p.reps()} ${countOf(p)}`); await pass(200); }
+    expect([...seen]).toEqual(['8,10 2 exercises \u00b7 about 30 min']);
   });
   it.each([['no list', {}], ['an empty list', []], ['a list that is one short', [{ id: 'a', exercise_external_id: 'bench' }]]])('the save is answered with %s: the page opens on its loading line, never on the older plan', async (_, odd) => {
     await saved({ get: 1_200, patch: 400 }, odd);
@@ -1523,7 +1545,7 @@ describe('the workout opened again at once after Save changes shows the saved pl
     await p.save(); await pass(2_000);
     const { gets } = mockEnv.world;
     await untilTold(); await pass(10_000);
-    expect([p.reps(), p.v.getByTestId('row-0-note') === box0, mockEnv.world.gets - gets, p.pill()]).toEqual([['8', '10'], true, 1, '']);
+    expect([p.reps(), p.v.getByTestId('row-0-note') === box0, mockEnv.world.gets - gets, p.pill()]).toEqual([['8', '10'], true, 1, 'Saved']);
     const { asked } = mockEnv.world;
     await p.write('slow', 0); await pass(10_000);
     expect([repsAndNotes(), mockEnv.world.asked - asked]).toEqual([[[8, 'slow'], [10, null]], 2]);
@@ -1566,22 +1588,22 @@ describe('Create plan makes one workout, however often it is tapped', () => {
     mockEnv.world.failList = [f];
     await p.save(); await untilTold();
     await again(p);
-    expect([mockEnv.told, made(), mockEnv.world.makes, mockEnv.world.brief('made-1')]).toEqual([['Plan saved'], ['made-1'], 1, ['bench|3x10|60|', `plank|3x10|60|${NOTE}`]]);
+    expect([mockEnv.told, made(), mockEnv.world.makes, mockEnv.world.brief('made-1')]).toEqual([['Plan saved'], ['made-1'], 1, ['bench|3x8|90|', `plank|3x8|90|${NOTE}`]]);
   });
   it.each([['its exercises are not saved three times', 'failList', 500], ['the answer to the new workout is lost', 'failName', 'dropAnswer']] as [string, 'failList' | 'failName', Fail][])('%s, and the name, the type and the duration are changed in between: one workout, as the page shows it', async (_, which, f) => {
     const p = await start();
     mockEnv.world[which] = [f, f, f].slice(0, which === 'failName' ? 1 : 3);
     for (let i = 0; i < (which === 'failName' ? 1 : 3); i += 1) { mockEnv.told = []; await p.save(); await untilTold(); }
-    await p.name('Leg day B'); await p.put('Estimated duration in minutes', '30'); await act(async () => { await fireEvent.press(p.v.getByText('Cardio')); });
+    await p.name('Leg day B'); await p.minutes('30'); await pickType(p.v, 'Cardio');
     await again(p);
     expect([made(), mockEnv.world.plans.get('made-1')]).toEqual([['made-1'], expect.objectContaining({ name: 'Leg day B', type: 'cardio', minutes: 30 })]);
-    expect(mockEnv.world.brief('made-1')).toEqual(['bench|3x10|60|', `plank|3x10|60|${NOTE}`]);
+    expect(mockEnv.world.brief('made-1')).toEqual(['bench|3x8|90|', `plank|3x8|90|${NOTE}`]);
   });
   it('Ask AI on a new workout whose exercises are not saved, tapped again: the same workout opens', async () => {
     mockEnv.ai = { state: 'on', create: true, edit: true, credits: { remaining_pct: 50, resets_at: null }, label: '' };
     const p = await start();
     mockEnv.world.failList = [500];
-    const ask = () => act(async () => { await fireEvent.press(p.v.getByTestId('ai-prompt-bar')); });
+    const ask = () => tapDots(p.v, 'ai');
     await ask(); await pass(2_000);
     expect(!!p.v.queryByTestId('ai-save-error')).toBe(true);
     await ask(); await pass(2_000);
@@ -1669,8 +1691,10 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     const { onDismiss } = p.v.getByTestId('exercise-find-sheet').props;
     await act(async () => { await fireEvent.changeText(sheet.getByLabelText('Search exercise catalog'), `find ${id}`); });
     await pass(450);
+    const says = jest.spyOn(MODAL_THAT_SAYS.default.prototype, 'componentDidUpdate').mockImplementation(() => undefined);
     await act(async () => { await fireEvent.press(sheet.getByText('Found Exercise')); });
     whileItSlides?.();
+    says.mockRestore();
     await act(async () => { onDismiss?.(); }); // an iPhone closes the page once the sheet has gone
   };
 
@@ -1685,7 +1709,7 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     ]);
     expect(p.v.getByLabelText(`C, Name ${PULL} + Name ${PUSH}, Superset, 3 rounds`)).toBeTruthy();
     expect(p.v.getByText('5 exercises \u00b7 about 45 min')).toBeTruthy();
-    await p.put('Estimated duration in minutes', '');
+    await p.minutes('');
     expect(p.v.getByText('5 exercises')).toBeTruthy();
     expect(['Edit exercise', 'Remove exercise', 'Move exercise up', 'Sets'].flatMap((l) => p.v.queryAllByLabelText(l))).toEqual([]);
   });
@@ -1827,15 +1851,20 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     await p.name('Leg day'); await p.save(); await untilTold();
     expect(mockEnv.world.plans.get('made-1')!.live.map((r) => [r.ex, r.w, r.note])).toEqual([[SQUAT, null, null], [BENCH, 155, 'Elbows tucked']]);
   });
-  it('while Undo runs and while a save closes the boxes the page is off and says so', async () => {
+  it('Undo does not start under an open page, nor does a page open while Undo runs; while a save closes the boxes the page is off and says so', async () => {
     const p = await full();
     await p.press('Increase sets'); await pass(5_000);
     const off = () => ['Sets', 'Increase sets', 'Swap exercise', 'Move down', 'Remove exercise'].map((n) => isOff(onPage(p.v, n)));
     mockEnv.world.delay = { get: 300, patch: 400 };
-    await p.press('Undo last change'); await pass(100);
-    expect([line(p), off()]).toEqual(['Working', Array(5).fill(true)]);
+    // BUILDER-TOP-M (LS C2 of #1240): of two taps in one moment the first counts.
+    const undo = () => act(async () => { await fireEvent.press(p.v.getByLabelText('Undo last change')); });
+    await undo(); await pass(5_000);
+    expect([line(p), off(), rows()[0].sets]).toEqual([SAVED, Array(5).fill(false), 5]);
+    await leavePage(p); await undo(); await pass(100);
+    await act(async () => { await fireEvent.press(p.v.getByTestId('row-0-header')); });
+    expect([p.pill(), isOpen(p)]).toEqual(['Working', false]);
     await pass(5_000);
-    expect([isOpen(p), rows()[0].sets]).toEqual([false, 4]); // the plan of before is other rows: the page closes
+    expect([isOpen(p), rows()[0].sets]).toEqual([false, 4]);
     await openRow(p.v);
     expect([line(p), off()]).toEqual([SAVED, Array(5).fill(false)]);
     await p.save(); await pass(100);
@@ -1877,5 +1906,172 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     const p = await full();
     await openRow(p.v, 2);
     expect(sees(p)).toBe(`Jordan sees, C, Name ${PULL}, Superset \u00b7 3 rounds, 3 sets of 8`);
+  });
+});
+
+it('a tablet, or Ask AI, changes the workout while the page to add from is open: the ticks stay, and they come after what is there then', async () => {
+  mockEnv.world.plan('w1', [{}]);
+  const p = await open();
+  await openPicker(p.v);
+  mockEnv.asked.set(exerciseById('squat')!.id, 'squat'); await tick(p.v, 'squat');
+  mockEnv.world.other('w1', (rows) => [...rows, { ...rows[0], ex: 'plank' }]);
+  await act(async () => { void mockEnv.client.invalidateQueries({ queryKey: ['workout-plans'] }); }); await pass(2_000);
+  expect([p.count(), p.v.getByTestId('picker-add').props.accessibilityLabel]).toEqual([2, 'Add 1 exercise']);
+  await act(async () => { await fireEvent.press(p.v.getByTestId('picker-add')); });
+  await pass(5_000);
+  expect(brief()).toEqual(['bench|3x10|60|', 'plank|3x10|60|', 'squat|3x8|90|']);
+});
+it('two exercises added at once are one step: Undo takes both out, Redo brings both back', async () => {
+  mockEnv.world.plan('w1', [{}]);
+  const p = await open();
+  await openPicker(p.v);
+  for (const id of ['squat', 'row']) { mockEnv.asked.set(exerciseById(id)!.id, id); await tick(p.v, id); }
+  await act(async () => { await fireEvent.press(p.v.getByTestId('picker-add')); });
+  await pass(5_000);
+  const three = ['bench|3x10|60|', 'squat|3x8|90|', 'row|3x8|90|'];
+  expect([p.count(), brief()]).toEqual([3, three]);
+  await p.press('Undo last change'); await pass(5_000);
+  expect([p.count(), brief()]).toEqual([1, ['bench|3x10|60|']]);
+  await p.press('Redo change'); await pass(5_000);
+  expect([p.count(), brief()]).toEqual([3, three]);
+});
+
+describe('a coach with an iPhone writes numbers between two clients (LO review of #1196, round 3)', () => {
+  const ROWS: Partial<Ex>[] = [{ ex: 'squat', rest: 120 }, { ex: 'bench', sets: 3, reps: 6, w: 155, rest: 60 }, { ex: 'plank', reps: 45, unit: 'seconds', rest: 90 }, { ex: 'pull', rest: null }];
+  const rests = () => mockEnv.world.plans.get('w1')!.live.map((r) => r.rest);
+  /** An iPhone: only the command `focus` marks the old number, and only in a box that asks for it; the first key goes over what is marked. */
+  const iphone = (p: Page) => {
+    const spy = jest.spyOn(TextInput.prototype as unknown as { focus: () => void }, 'focus').mockClear();
+    const told = () => spy.mock.contexts.filter((c) => (c as any).props.accessibilityLabel === 'Rest in seconds').length;
+    let [inUse, marked] = ['', false];
+    const there = (label: string) => within(p.v.getByTestId('builder-exercise')).queryByLabelText(label);
+    const take = async (label: string, mark: boolean) => {
+      const was = inUse; inUse = label; marked = mark;
+      if (was && was !== label && there(was)) await act(async () => { await fireEvent(there(was)!, 'blur'); });
+    };
+    return {
+      told, box: () => there(inUse)!,
+      tapRest: async () => {
+        const before = told();
+        await act(async () => { await fireEvent.press(there('Rest, ') ?? within(p.v.getByTestId('builder-exercise')).getByLabelText(/^Rest, /)); });
+        await take('Rest in seconds', told() === before + 1 && there('Rest in seconds')!.props.selectTextOnFocus === true);
+      },
+      tapBox: (label: string) => take(label, there(label)!.props.selectTextOnFocus === true),
+      type: async (keys: string, wait = 0) => {
+        for (const key of keys) {
+          const { value, maxLength } = there(inUse)!.props;
+          const text = marked ? key : `${value}${key}`;
+          marked = false;
+          if (text.length <= maxLength) await act(async () => { await fireEvent.changeText(there(inUse)!, text); });
+          if (wait) await pass(wait);
+        }
+      },
+      elsewhere: () => act(async () => { const was = inUse; inUse = ''; await fireEvent(there(was)!, 'blur'); }),
+      gone: () => { inUse = ''; },
+      label: () => ['Rest', 'Rest (s)'].filter((w) => within(p.v.getByTestId('builder-exercise')).queryAllByText(w).length),
+    };
+  };
+  const words = (p: Page) => within(p.v.getByTestId('builder-exercise')).getByLabelText(/^Rest, /).props.children;
+
+  it('20, then 10, then 130, then 45, each left another way: the line, the row, the server and the workout opened again say the same', async () => {
+    mockEnv.world.plan('w1', ROWS);
+    let p = await open();
+    const t = iphone(p);
+    await openRow(p.v, 0);
+    expect(t.label()).toEqual(['Rest']);
+    await t.tapRest();
+    expect([t.label(), t.box().props.value, t.told()]).toEqual([['Rest (s)'], '120', 1]);
+    await t.type('20'); await t.elsewhere();
+    expect([words(p), t.label()]).toEqual(['0:20', ['Rest']]);
+    await openRow(p.v, 1); t.gone();
+    await t.tapRest(); await t.type('10');
+    expect(t.box().props.value).toBe('10');
+    await closeRow(p.v); t.gone(); // Done, with the box in use
+    await openRow(p.v, 2);
+    await t.tapRest(); await t.type('130'); await t.tapBox('Load in pounds');
+    expect([words(p), t.label()]).toEqual(['2:10', ['Rest']]);
+    await t.type('40');
+    await openRow(p.v, 3); t.gone();
+    await t.tapRest(); await t.type('45'); await t.elsewhere();
+    await closeRow(p.v);
+    expect(t.told()).toBe(4);
+    const said = ['rest 0:20', 'rest 0:10', 'rest 2:10', 'rest 0:45'];
+    expect(rowsOf(p.v).map((r) => /rest \S+/.exec(r.numbers)?.[0])).toEqual(said);
+    await pass(8_000);
+    expect(rests()).toEqual([20, 10, 130, 45]);
+    await p.back(); await pass(2_000);
+    p = await open('w1', 10_000);
+    expect(rowsOf(p.v).map((r) => /rest \S+/.exec(r.numbers)?.[0])).toEqual(said);
+  });
+  it.each([180, 2_500])('three slow digits with a save of %d ms under way between them: marked once, never again under the thumb', async (patch) => {
+    mockEnv.world.plan('w1', ROWS);
+    const p = await open();
+    mockEnv.world.delay = { patch, get: 400 };
+    const t = iphone(p);
+    await openRow(p.v, 0);
+    await t.tapRest(); await t.type('130', 3_500);
+    expect([t.told(), t.box().props.value, t.label()]).toEqual([1, '130', ['Rest (s)']]);
+    await t.elsewhere(); await pass(10_000);
+    expect([words(p), rests()[0], t.told()]).toEqual(['2:10', 130, 1]);
+  });
+  it('a look into the box and out again sends nothing; the next tap marks the number once more; plus goes on from what is typed', async () => {
+    mockEnv.world.plan('w1', ROWS);
+    const p = await open();
+    const t = iphone(p);
+    await openRow(p.v, 0);
+    const asked = mockEnv.world.asked;
+    await t.tapRest(); await t.elsewhere(); await pass(5_000);
+    expect([mockEnv.world.asked - asked, words(p), rests()[0]]).toEqual([0, '2:00', 120]);
+    await t.tapRest(); await t.type('30');
+    await p.press('Increase rest', 0);
+    expect([t.told(), t.box().props.value]).toEqual([2, '45']);
+    await t.elsewhere(); await pass(5_000);
+    expect([words(p), rests()[0]]).toEqual(['0:45', 45]);
+  });
+  it('Sets and Reps are typed over like Rest and Load: 4 on 3 sets is 4, 8 on 6 reps is 8', async () => {
+    mockEnv.world.plan('w1', ROWS);
+    const p = await open();
+    const t = iphone(p);
+    await openRow(p.v, 1);
+    await t.tapRest(); await t.type('20');
+    await t.tapBox('Load in pounds'); await t.type('60');
+    await t.tapBox('Sets'); await t.type('4');
+    await t.tapBox('Reps'); await t.type('8');
+    await t.elsewhere(); await pass(8_000);
+    expect(mockEnv.world.plans.get('w1')!.live[1]).toMatchObject({ rest: 20, w: 60, sets: 4, reps: 8 });
+  });
+});
+
+/** BUILDER-TOP-M, LS C1 of growth-project-mobile#1240: the second sentence over "Add exercise" is a promise, and stands only while it is kept. */
+describe('without a connection the line over "Add exercise" promises only what is true', () => {
+  const said = (p: Page) => p.v.queryByTestId('builder-add-line')?.props.children as string | undefined;
+  const [WHOLE, FIRST] = ['Adding exercises needs a connection. Changes to sets, reps and load still save.', 'Adding exercises needs a connection.'];
+  beforeEach(() => { mockEnv.world.plan('w1', [{}, { ex: 'plank' }]); });
+  it('a workout that saves itself: both sentences', async () => {
+    const p = await open();
+    await net(false);
+    expect(said(p)).toBe(WHOLE);
+  });
+  it('Undo has no answer, so editing is paused: the first sentence alone, and both again once it is settled', async () => {
+    const p = await open();
+    await p.press('Increase sets', 0); await closeRow(p.v); await pass(6_000);
+    await net(false);
+    await p.press('Undo last change'); await pass(30_000);
+    expect([!!p.v.queryByText('Check again'), p.field('Plan name').props.editable, said(p)]).toEqual([true, false, FIRST]);
+    await net(true); await p.press('Check again'); await pass(10_000);
+    await net(false);
+    expect([p.field('Plan name').props.editable, said(p)]).toEqual([true, WHOLE]);
+  });
+  it('a workout that the coach may not change (403): the first sentence alone, under the words that say why', async () => {
+    const p = await open();
+    mockEnv.world.failPatch = [403];
+    await p.press('Increase sets', 0); await closeRow(p.v); await pass(6_000);
+    await net(false); await pass(1_000);
+    expect([!!p.v.queryByTestId('mwb-autosave-refusal'), said(p)]).toEqual([true, FIRST]);
+  });
+  it('a workout that has not loaded: the first sentence alone', async () => {
+    await net(false);
+    const p = await open('w1', 20_000);
+    expect([!!p.v.queryByTestId('mwb-plan-loading'), said(p)]).toEqual([true, FIRST]);
   });
 });

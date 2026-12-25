@@ -25,6 +25,7 @@ const mockPlan = (id: string, name: string) => ({
 });
 const mockWait = () => new Promise<void>((done) => { setTimeout(done, mockEnv.takes); });
 const mockLost = () => Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' });
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../../testSupport/phoneWindows').MODAL_THAT_SAYS); // BUILDER-TOP-M: a line behind the three dots runs once that sheet has gone
 jest.mock('../../../services/api', () => ({ __esModule: true, coachApi: { getClients: async () => ({ data: [] }) }, default: {
   get: async (url: string) => {
     if (url.endsWith('/saved-workouts')) return { data: { items: [{ id: 'p1', name: 'Leg day', type: 'strength', duration_estimate_minutes: 45, exercise_count: 1, updated_at: 'x' }], next_cursor: null } };
@@ -44,7 +45,6 @@ jest.mock('../../../services/api', () => ({ __esModule: true, coachApi: { getCli
 } }));
 jest.mock('../../../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: {
   getById: async (id: string) => ({ data: { id, name: 'Back Squat' } }),
-  search: async () => ({ data: { items: [{ id: 'squat', name: 'Back Squat', bodyPart: 'upper legs' }], nextCursor: null, total: 1 } }),
 } }));
 jest.mock('../../../api/aiBuilderApi', () => ({ ...jest.requireActual('../../../api/aiBuilderApi'), aiBuilderApi: { getStatus: async () => ({ state: mockEnv.ai, credits: { remaining_pct: 80, resets_at: null } }) } }));
 jest.mock('../../../config/featureFlags', () => {
@@ -63,7 +63,7 @@ jest.mock('../../support/SupportInboxScreen', () => ({ __esModule: true, default
 
 import ProgramsStackNavigator from '../../../navigation/ProgramsStackNavigator';
 
-const { openRow, pressOn } = builderRows({ act, fireEvent, within });
+const { addExercises, openPicker, openRow, pickType, pressOn, tapDots, tick, typeMinutes } = builderRows({ act, fireEvent, within });
 type View = Awaited<ReturnType<typeof render>>;
 type Host = { props: Record<string, any>; queryAll: (match: (n: Host) => boolean) => Host[] };
 
@@ -130,9 +130,8 @@ async function openWith(params: object): Promise<View> {
   return v;
 }
 async function addSquat(v: View) {
-  await type(v, 'Search exercise catalog', 'squat');
   await pass(1_000);
-  await press(v.getAllByText('Back Squat').at(-1));
+  await addExercises(v, 'squat');
   expect(v.getByTestId('row-0-header')).toBeTruthy();
 }
 
@@ -365,8 +364,8 @@ describe('the question still stands, and the page is no longer the one on top', 
 describe('what counts as something in it', () => {
   it.each<[string, (v: View) => Promise<unknown>]>([
     ['a name', (v) => type(v, 'Plan name', 'P')],
-    ['the minutes', (v) => type(v, 'Estimated duration in minutes', '30')],
-    ['another type', (v) => press(v.getByText('Cardio'))],
+    ['the minutes', (v) => typeMinutes(v, '30')],
+    ['another type', (v) => pickType(v, 'Cardio')],
     ['an exercise', addSquat],
   ])('%s alone: Back and the swipe ask', async (_what, put) => {
     const v = await openNew();
@@ -382,9 +381,9 @@ describe('what counts as something in it', () => {
     ['nothing at all', async () => undefined],
     ['only spaces for a name', (v) => type(v, 'Plan name', '  ')],
     ['a name typed and taken out again', async (v) => { await type(v, 'Plan name', 'Push'); await type(v, 'Plan name', ''); }],
-    ['a type picked and put back', async (v) => { await press(v.getByText('Cardio')); await press(v.getByText('Strength')); }],
+    ['a type picked and put back', async (v) => { await pickType(v, 'Cardio'); await pickType(v, 'Strength'); }],
     ['an exercise added and taken out again', async (v) => { await addSquat(v); await pressOn(v, 'Remove exercise'); }],
-    ['only a search', async (v) => { await type(v, 'Search exercise catalog', 'squat'); await pass(1_000); }],
+    ['only a look at the page to add from, an exercise ticked there', async (v) => { await openPicker(v); await tick(v, 'squat'); await press(within(v.getByTestId('exercise-picker')).getByLabelText('Back')); }],
   ])('%s: the swipe and Back go at once, nothing asks', async (_what, put) => {
     const v = await openNew();
     await put(v);
@@ -448,7 +447,7 @@ describe('while Create plan runs, and after it', () => {
     await type(v, 'Plan name', 'Push day A');
     await addSquat(v);
     mockEnv.takes = 1_000;
-    await press(v.getByTestId('ai-prompt-bar'));
+    await tapDots(v, 'ai');
     await pass(300);
     await headerBack(v);
     atList();
@@ -464,7 +463,7 @@ describe('while Create plan runs, and after it', () => {
     await type(v, 'Plan name', 'Push day A');
     await addSquat(v);
     mockEnv.takes = 1_000;
-    await press(v.getByTestId('ai-prompt-bar'));
+    await tapDots(v, 'ai');
     await pass(300);
     await headerBack(v);
     atList();
@@ -478,7 +477,7 @@ describe('while Create plan runs, and after it', () => {
     mockEnv.ai = 'on';
     const v = await openNew();
     await type(v, 'Plan name', 'Push day A');
-    await press(v.getByTestId('ai-prompt-bar'));
+    await tapDots(v, 'ai');
     await pass(2_000);
     onPage();
     expect(nav.getCurrentRoute()?.params).toEqual({ planId: 'made', openAi: true });

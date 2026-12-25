@@ -19,7 +19,7 @@ import { autosaveMirrorKey, clearAutosaveMirrorIfKey, readAutosaveMirror, writeA
 import { builderRows } from '../../../testSupport/builderRows';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 
-const { closeRow, noteBox, noteOn, openRow, pressOn, rowsOf } = builderRows({ act, fireEvent, within });
+const { addExercises, closeRow, noteBox, noteOn, openRow, pickType, pressOn, rowsOf } = builderRows({ act, fireEvent, within });
 
 type Row = {
   id: string; exercise_external_id: string; order: number; sets: number; reps_or_duration_seconds: number;
@@ -165,7 +165,7 @@ jest.mock('../../../services/api', () => ({
     post: (...a: Parameters<Server['post']>) => mockServer.post(...a),
   },
 }));
-const NAMES: Record<string, string> = { bench: 'Bench Press', squat: 'Back Squat', plank: 'Plank' };
+const NAMES: Record<string, string> = { bench: 'Bench Press', 'seed:legs-001': 'Back Squat', plank: 'Plank' };
 let mockNameLag = (_id: string) => 0;
 jest.mock('../../../api/exerciseLibraryApi', () => ({
   exerciseLibraryApi: {
@@ -173,7 +173,6 @@ jest.mock('../../../api/exerciseLibraryApi', () => ({
       if (mockNameLag(id)) await new Promise((r) => setTimeout(r, mockNameLag(id)));
       return { data: { id, name: NAMES[id] ?? `Name ${id}` } };
     },
-    search: () => Promise.resolve({ data: { items: [{ id: 'squat', name: 'Back Squat', bodyPart: 'legs' }], nextCursor: null, total: 1 } }),
   },
 }));
 jest.mock('../../../api/aiBuilderApi', () => ({
@@ -272,10 +271,9 @@ async function openBuilder(wait = 20 + mockServer.lag.read) {
     rename: (text: string) => act(async () => { await fireEvent.changeText(view.getByLabelText('Plan name'), text); }),
     addSquat: async () => {
       await closeRow(view);
-      await act(async () => { await fireEvent.changeText(view.getByLabelText('Search exercise catalog'), 'squat'); });
       await tick(400);
       await tick(1);
-      await act(async () => { await fireEvent.press(view.getByText('Back Squat')); });
+      await addExercises(view, 'squat');
     },
     /** The back arrow: the page's own leave listener, then the page goes. */
     leave: async () => {
@@ -348,7 +346,7 @@ describe('a workout opened again keeps its exercises', () => {
     await view.leave();
     await tick(15 * MINUTE);
     await reopen();
-    expect(mockServer.kinds).toEqual(['bench', 'squat', 'plank']);
+    expect(mockServer.kinds).toEqual(['bench', 'seed:legs-001', 'plank']);
   });
 
   it('a note with no line, the app ended, started again with nothing kept of the workout', async () => {
@@ -374,7 +372,7 @@ describe('a workout opened again keeps its exercises', () => {
     mockServer.readFates = [];
     await reopen();
     expect(removals()).toEqual([]);
-    expect(mockServer.kinds).toEqual(['bench', 'plank', 'squat']);
+    expect(mockServer.kinds).toEqual(['bench', 'plank', 'seed:legs-001']);
     expect(mockServer.name).toBe('Leg day');
   });
 });
@@ -485,7 +483,7 @@ describe('what is typed is not lost by leaving', () => {
     await view.leave();
     await tick(1_000);
     const again = await reopen();
-    expect(mockServer.view).toEqual([['bench', null, 3], ['plank', null, 3], ['squat', NOTE, 3]]);
+    expect(mockServer.view).toEqual([['bench', null, 3], ['plank', null, 3], ['seed:legs-001', NOTE, 3]]);
     expect(again.shown()).toEqual(['', '', NOTE]);
   });
 
@@ -496,10 +494,10 @@ describe('what is typed is not lost by leaving', () => {
     mockServer.saveFates = ['answerLost'];
     await view.addSquat();
     await tick(WAIT_MS + 250);
-    expect(mockServer.kinds).toEqual(['bench', 'plank', 'squat']);
+    expect(mockServer.kinds).toEqual(['bench', 'plank', 'seed:legs-001']);
     await endApp(view);
     const again = await reopen();
-    expect(mockServer.kinds).toEqual(['bench', 'plank', 'squat']);
+    expect(mockServer.kinds).toEqual(['bench', 'plank', 'seed:legs-001']);
     expect(again.shown()).toEqual(['slow', '', '']);
   });
 
@@ -511,7 +509,7 @@ describe('what is typed is not lost by leaving', () => {
     await tick(500);
     await view.leave();
     await settle();
-    expect(mockServer.view).toEqual([['bench', null, 3], ['plank', null, 3], ['squat', NOTE, 3]]);
+    expect(mockServer.view).toEqual([['bench', null, 3], ['plank', null, 3], ['seed:legs-001', NOTE, 3]]);
   });
 });
 
@@ -644,12 +642,12 @@ describe('a change an older version of the app left on the phone, the steps alon
     const [bench, plank] = mockServer.rows;
     await keep([
       { op: 'plan_meta', meta: { name: 'Leg day' } },
-      { op: 'upsert_exercise', payload: { exercise_external_id: 'squat', order: 1, sets: 4, reps_or_duration_seconds: 8, weight_lbs: null, rest_seconds: 60, superset_group_id: null, notes: null } },
+      { op: 'upsert_exercise', payload: { exercise_external_id: 'seed:legs-001', order: 1, sets: 4, reps_or_duration_seconds: 8, weight_lbs: null, rest_seconds: 60, superset_group_id: null, notes: null } },
       { op: 'remove_exercise', row_id: bench.id },
       { op: 'remove_exercise', row_id: plank.id },
     ]);
     const view = await reopen();
-    expect(mockServer.kinds).toEqual(['bench', 'plank', 'squat']);
+    expect(mockServer.kinds).toEqual(['bench', 'plank', 'seed:legs-001']);
     expect(mockServer.name).toBe('Leg day');
     expect(view.shown()).toHaveLength(3);
   });
@@ -706,7 +704,7 @@ describe('one visit', () => {
     await tick(500);
     await view.press('Move exercise up', 2);
     await settle();
-    expect(mockServer.kinds).toEqual(['bench', 'squat', 'plank']);
+    expect(mockServer.kinds).toEqual(['bench', 'seed:legs-001', 'plank']);
     expect(mockServer.refused).toEqual([409]);
   });
 
@@ -716,7 +714,7 @@ describe('one visit', () => {
     await view.press('Move exercise up', 2);
     await view.leave();
     await tick(10_000);
-    expect(mockServer.kinds).toEqual(['bench', 'squat', 'plank']);
+    expect(mockServer.kinds).toEqual(['bench', 'seed:legs-001', 'plank']);
   });
 
   it('an exercise added and two others swapped within one save, and a note after it', async () => {
@@ -727,7 +725,7 @@ describe('one visit', () => {
     await settle();
     await view.type(NOTE, 0);
     await settle();
-    expect(mockServer.view).toEqual([['plank', NOTE, 3], ['bench', null, 3], ['squat', null, 3]]);
+    expect(mockServer.view).toEqual([['plank', NOTE, 3], ['bench', null, 3], ['seed:legs-001', null, 3]]);
     expect(mockServer.refused).toEqual([409]);
   });
 
@@ -738,7 +736,7 @@ describe('one visit', () => {
     expect([mockServer.name, mockServer.type]).toEqual(['Leg day', 'strength']);
     await view.leave();
     const again = await openBuilder();
-    await act(async () => { await fireEvent.press(again.getByText('Cardio')); });
+    await pickType(again, 'Cardio');
     await settle();
     expect([mockServer.name, mockServer.type]).toEqual(['Leg day', 'cardio']);
   });

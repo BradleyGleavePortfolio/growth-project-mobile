@@ -20,10 +20,12 @@
  */
 
 import React from 'react';
-import { render, waitFor, fireEvent, act } from '@testing-library/react-native';
+import { render, waitFor, fireEvent, act, within } from '@testing-library/react-native';
 import { exerciseLibraryApi } from '../api/exerciseLibraryApi';
+import { builderRows } from '../testSupport/builderRows';
 
 // AIB-5: Ask AI status reads 404 (current production backend), so the entry stays hidden.
+const { minutesBox } = builderRows({ act, fireEvent, within });
 jest.mock('../api/aiBuilderApi', () => ({ ...jest.requireActual('../api/aiBuilderApi'), aiBuilderApi: { getStatus: () => Promise.resolve(null) } }));
 jest.mock('../api/exerciseLibraryApi', () => ({
   exerciseLibraryApi: { getById: jest.fn().mockRejectedValue(new Error('Catalog unavailable in this isolated autosave test')) },
@@ -297,7 +299,7 @@ describe('CoachWorkoutBuilderScreen — flag OFF invariance', () => {
     // BUILDER-ROWS-M: its letter stands in a square of its own, beside the name.
     expect(screen.getByText('A')).toBeTruthy();
   });
-  it('renders no save-state pill and fires zero autosave calls', async () => {
+  it('says nothing about saving and fires zero autosave calls', async () => {
     setFlag(false);
     jest.useFakeTimers();
     const Screen = loadScreen();
@@ -323,16 +325,15 @@ describe('CoachWorkoutBuilderScreen — flag ON wiring', () => {
     const Screen = loadScreen();
     const { getByLabelText, getByTestId } = await render(<Screen />);
 
-    // The pill is hidden in the 'idle' state (zero residue before any edit;
-    // see AutosaveStatusPill: 'idle' -> nothing rendered). An edit moves the
-    // autosave status off 'idle' so the save-state pill becomes visible.
+    // BUILDER-TOP-M: the line under the name says it from the first sight, in the pill's own words.
+    expect(getByTestId('mwb-autosave-pill').props.accessibilityLabel).toBe('Saved');
     await act(async () => {
       await fireEvent.changeText(getByLabelText('Plan name'), 'Push day B');
     });
     await act(async () => {
       jest.advanceTimersByTime(900);
     });
-    await waitFor(() => expect(getByTestId('mwb-autosave-pill')).toBeTruthy());
+    await waitFor(() => expect(getByTestId('mwb-autosave-pill').props.accessibilityLabel).toMatch(/^Sav(ing|ed)$/));
   });
 
   it('drives a PATCH /autosave after an edit + debounce', async () => {
@@ -988,7 +989,8 @@ describe('CoachWorkoutBuilderScreen — plan not cached when the screen opens (A
     };
     mockCurrentPlan = undefined;
     const Screen = loadScreen();
-    const { getByLabelText, getByTestId, queryByTestId, rerender } = await render(<Screen />);
+    const view = await render(<Screen />);
+    const { getByLabelText, getByTestId, queryByTestId, rerender } = view;
 
     expect(getByTestId('mwb-plan-loading')).toBeTruthy();
     expect(getByLabelText('Save changes').props.accessibilityState?.disabled).toBe(true);
@@ -1000,7 +1002,7 @@ describe('CoachWorkoutBuilderScreen — plan not cached when the screen opens (A
     });
 
     await waitFor(() => expect(getByLabelText('Plan name').props.value).toBe('Week 1 Mon'));
-    expect(getByLabelText('Estimated duration in minutes').props.value).toBe('30');
+    expect((await minutesBox(view)).props.value).toBe('30'); // BUILDER-TOP-M: behind the three dots
     expect(queryByTestId('mwb-plan-loading')).toBeNull();
     expect(getByLabelText('Save changes').props.accessibilityState?.disabled).toBe(false);
 

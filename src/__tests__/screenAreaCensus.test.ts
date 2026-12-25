@@ -81,6 +81,8 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/community/CommunitySpaceChatScreen.tsx': ['SCREEN', 1, 'space chat'],
   'components/community/CommunityPage.tsx': ['SCREEN', 1, "a lesson, an event, a post with its reply box and a challenge with its comments' box: around the bar and the page"],
   'screens/consultation/components.tsx': ['SCREEN', 1, "a consultation page with buttons under it: the page and its buttons rise together"],
+  'components/coach/workout-builder/BuilderMenu.tsx': ['MODAL', 1, '<Modal> around the sheet behind the three dots'],
+  'components/coach/workout-builder/ExercisePicker.tsx': ['MODAL', 1, '<Modal> around the page that adds exercises'],
   'components/coach/ai-builder/AiBuilderSheet.tsx': ['MODAL', 1, '<Modal> :110'],
   'screens/coach/SubCoachInviteModal.tsx': ['MODAL', 1, '<Modal>: the invite card (Team Mode)'],
   'screens/coach/ClientReassignModal.tsx': ['SHEET', 1, "the root stack's modal page (Team Mode)"],
