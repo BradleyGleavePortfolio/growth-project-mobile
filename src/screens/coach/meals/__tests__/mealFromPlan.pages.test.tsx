@@ -17,7 +17,12 @@ import { SIGNED_UP } from '../../../../lib/__fixtures__/savedProfileRows';
 type Row = Record<string, any>;
 const mockDb = { meals: [] as Row[], plans: [] as Row[], clients: [] as Row[], recipes: [] as Row[], on: {} as Record<string, string[]>, sent: [] as { key: string; body: Row }[],
   asked: [] as string[], fail: {} as Record<string, unknown>, hold: {} as Record<string, Promise<void>>, foods: [] as Row[], news: 0, lost: false };
-const mockNo = (status: number, message: string) => ({ response: { status, data: { message } } });
+const mockNo = (status: number, message: string, code?: string) => ({ response: { status, data: { message, error: code } } });
+/** The server's rule for a meal's options and recipe (assertTemplateLinks): live and the coach's own, or on the meal already. */
+const mockLinks = (body: Row, had: Row = {}) => {
+  if ((body.swap_template_ids ?? []).some((x: string) => !(had.swap_template_ids ?? []).includes(x) && !mockDb.meals.some((m) => m.id === x && !m.archived_at))) throw mockNo(400, 'x', 'MEAL_SWAP_INVALID');
+  if (body.recipe_id && body.recipe_id !== had.recipe_id && !mockDb.recipes.some((r) => r.id === body.recipe_id)) throw mockNo(400, 'x', 'MEAL_RECIPE_INVALID');
+};
 /** The plan as the server answers it: its rows by kind, then order, each with its meal. */
 const mockPlan = (p: Row) => ({ ...p, slots: [...p.slots].sort((a, b) => a.slot_label.localeCompare(b.slot_label) || a.order - b.order)
   .map((s: Row) => ({ ...s, daily_meal_plan_id: p.id, meal_template: { ...mockDb.meals.find((m) => m.id === s.meal_template_id) } })) });
@@ -32,9 +37,10 @@ async function mockRoute(method: string, url: string, body: Row = {}): Promise<{
   if (url === '/recipes') return { data: mockDb.recipes };
   if (kind === 'meal-templates') {
     if (method === 'GET') return { data: live(mockDb.meals).map((m) => ({ ...m })) };
-    if (method === 'POST') { const made = { id: `new${++mockDb.news}`, archived_at: null, items: null, swap_template_ids: [], recipe_id: null, created_at: '2026-12-25T09:00:00.000Z', ...body }; mockDb.meals.push(made); return { data: made }; }
+    if (method === 'POST') { mockLinks(body); const made = { id: `new${++mockDb.news}`, archived_at: null, items: null, swap_template_ids: [], recipe_id: null, created_at: '2026-12-25T09:00:00.000Z', ...body }; mockDb.meals.push(made); return { data: made }; }
     const meal = live(mockDb.meals).find((m) => m.id === id);
     if (!meal) throw mockNo(404, 'Meal template not found');
+    if (method === 'PATCH') mockLinks(body, meal);
     return { data: Object.assign(meal, method === 'DELETE' ? { archived_at: '2026-12-25T09:00:00.000Z' } : body) };
   }
   if (kind !== 'daily-meal-plans') return { data: url === '/v1/coach/programs' ? { items: [], next_cursor: null, goal_tags: [] } : [] };
@@ -92,6 +98,9 @@ const PLAN = 'PATCH /coach/daily-meal-plans/p1';
 const READ = 'GET /coach/daily-meal-plans/p1';
 const NO_SIGNAL = () => Object.assign(new Error('Network Error'), { isAxiosError: true });
 const NOT_IN = 'The meal is saved, but it is not in the day plan yet. ';
+const PLANS = 'GET /coach/daily-meal-plans';
+const MEALS = 'GET /coach/meal-templates';
+const BOWL = 'PATCH /coach/meal-templates/bowl';
 
 const nav = createNavigationContainerRef<ParamListBase>();
 let client: QueryClient;
@@ -276,7 +285,7 @@ describe('2: a tap on a meal of the day plan', () => {
   it('2: it opens the page of that meal; a change saved there is counted on the day plan, and the plan itself is not sent', async () => {
     await open();
     await press(mealRows()[1]);
-    expect([here(), from(), top().getByLabelText('Name').props.value]).toEqual(['MealEditor', { planId: 'p1' }, 'Chicken rice bowl']);
+    expect([here(), from(), top().getByLabelText('Name').props.value]).toEqual(['MealEditor', { planId: 'p1', kind: 'lunch', slotId: 's2' }, 'Chicken rice bowl']);
     await press(top().getByTestId('meal-food-3'));
     await press(top().getByText('Remove'));
     await save();
@@ -551,6 +560,240 @@ describe('5: between the two saves', () => {
   });
 });
 
+describe('4: a change for this plan alone', () => {
+  /** The bowl stands in Training day, Rest day and Long run; it has an option and a recipe. */
+  const inThree = () => {
+    plan('p2').slots.push(row('t2', 'bowl', 'lunch', 1));
+    mockDb.plans.push({ id: 'p3', coach_id: 'coach', name: 'Long run', notes: null, archived_at: null, slots: [row('u1', 'bowl', 'dinner', 0)] });
+    Object.assign(mockDb.meals[1], { description: 'Weigh the rice cooked.', swap_template_ids: ['oats'], recipe_id: 'r1' });
+  };
+  const openBowl = async () => { await open(); await press(mealRows()[1]); };
+  const openChanged = async () => { await openBowl(); await type('Name', 'Chicken bowl'); };
+  const buttons = () => alerts().at(-1)?.[2] as AlertButton[];
+  const question = () => [alerts().at(-1)?.[0], alerts().at(-1)?.[1], buttons()?.map((b) => b.text)];
+  const tap = async (label: string) => { await act(async () => { buttons().find((b) => b.text === label)?.onPress?.(); }); await wait(); };
+  const ONLY = 'Only in Training day';
+  const others = () => JSON.stringify([places('p2'), places('p3'), mockDb.meals.find((m) => m.id === 'bowl')]);
+  const TODAY = { name: 'Chicken bowl', description: 'Weigh the rice cooked.', swap_template_ids: ['oats'], recipe_id: 'r1' };
+
+  it('4: Save meal asks, in these words, and sends nothing before the answer; Cancel keeps the page as it is', async () => {
+    inThree();
+    await openChanged();
+    await save();
+    expect(question()).toEqual(['This meal is in 3 day plans', 'Save the change in all 3, or only in Training day?', ['In all 3 plans', ONLY, 'Cancel']]);
+    await tap('Cancel');
+    expect([here(), top().getByLabelText('Name').props.value, mockDb.sent]).toEqual(['MealEditor', 'Chicken bowl', []]);
+    await save();
+    expect(alerts()).toHaveLength(2);
+  });
+
+  it('4: in all: the save of today, and no plan is sent', async () => {
+    inThree();
+    await openChanged();
+    await save();
+    await tap('In all 3 plans');
+    expect([here(), mockDb.sent, mockDb.meals.length, places()[1]]).toEqual(['DayPlanBuilder', [{ key: BOWL, body: TODAY }], 3, 's2 lunch#1 bowl 12:30']);
+  });
+
+  it('4: only here: a new meal with everything on the page takes this one place; the old meal and the other plans stay as they are', async () => {
+    inThree();
+    const before = others();
+    await openChanged();
+    mockDb.asked = [];
+    await save();
+    await tap(ONLY);
+    // The coach's meals, the new one, the coach's meals with it, the plan as it stands now, the plan with it.
+    expect(mockDb.asked.slice(0, 5)).toEqual([MEALS, POST, MEALS, READ, PLAN]);
+    expect(mockDb.sent).toEqual([
+      { key: POST, body: { ...TODAY, calories_kcal: 620, protein_g: 56, carbs_g: 62, fats_g: 17, items: JSON.parse(JSON.stringify(FOUR())) } },
+      { key: PLAN, body: { slots: [{ meal_template_id: 'oats', slot_label: 'breakfast', order: 0, time_of_day: '07:30' }, { meal_template_id: 'new1', slot_label: 'lunch', order: 1, time_of_day: '12:30' }, { meal_template_id: 'yogurt', slot_label: 'snack', order: 3 }] } },
+    ]);
+    expect([others(), places()]).toEqual([before, ['s1 breakfast#0 oats 07:30', 's2 lunch#1 new1 12:30', 's3 snack#3 yogurt']]);
+    expect([here(), stack(), mealRows()[1].props.accessibilityLabel]).toEqual(['DayPlanBuilder', ['DayPlanBuilder'], 'Lunch, Chicken bowl, 620 kcal, opens the meal']);
+  });
+
+  it.each<[string, () => Promise<unknown>, Row]>([
+    ['a note', () => type('Your note, clients see it', 'Add lemon'), { description: 'Add lemon' }],
+    ['a food taken out', async () => { await press(top().getByTestId('meal-food-3')); await press(top().getByText('Remove')); }, { calories_kcal: 565 }],
+    ['an option taken out', async () => { await press(top().getByLabelText('More for Oats and berries')); await press(top().getByLabelText('Remove Oats and berries')); }, { swap_template_ids: [] }],
+    ['the recipe taken out', () => press(top().getByLabelText('Remove link')), { recipe_id: null }],
+  ])('4: %s is a change too, and it is in the new meal', async (_, change, has) => {
+    inThree();
+    await openBowl();
+    await change();
+    await save();
+    await tap(ONLY);
+    expect([here(), mockDb.meals.at(-1), places()[1]]).toMatchObject(['DayPlanBuilder', { id: 'new1', name: 'Chicken rice bowl', ...has }, 's2 lunch#1 new1 12:30']);
+  });
+
+  it('4: a typed number of a meal without foods is a change too; the new meal has no foods either', async () => {
+    await open();
+    await press(mealRows()[2]);
+    await type('Calories (kcal)', '240');
+    await save();
+    expect(question()).toEqual(['This meal is in 2 day plans', 'Save the change in both, or only in Training day?', ['In both plans', ONLY, 'Cancel']]);
+    await tap(ONLY);
+    expect([mockDb.sent[0].body, places()[2], places('p2')]).toEqual([{ name: 'Greek yogurt', description: '', calories_kcal: 240, protein_g: 20, carbs_g: 18, fats_g: 6, swap_template_ids: [], recipe_id: null }, 's3 snack#3 new1', ['t1 snack#0 yogurt']]);
+  });
+
+  it('4: no question when nothing changed, when it stands in this plan alone, twice too, or when it was opened from Meals', async () => {
+    plan().slots.push(row('s4', 'bowl', 'dinner', 4));
+    await openChanged();
+    await save();
+    expect([here(), sentKeys(), alerts()]).toEqual(['DayPlanBuilder', [BOWL], []]);
+    inThree();
+    await act(async () => { void client.invalidateQueries({ queryKey: ['daily-meal-plans'] }); });
+    await wait();
+    await press(mealRows()[1]);
+    await type('Name', 'Bowl');
+    await type('Name', 'Chicken bowl');
+    await save();
+    expect([here(), sentKeys(), alerts()]).toEqual(['DayPlanBuilder', [BOWL, BOWL], []]);
+  });
+
+  it('4: opened from Meals the save asks nothing', async () => {
+    inThree();
+    await open([{ name: 'MealEditor', params: { mealId: 'bowl' } }]);
+    await type('Name', 'Chicken bowl');
+    await save();
+    expect([sentKeys(), alerts()]).toEqual([[BOWL], []]);
+  });
+
+  it('4: twice in this plan and in others: only the place that was tapped changes', async () => {
+    inThree();
+    plan().slots.push(row('s4', 'bowl', 'dinner', 4));
+    await open();
+    await press(mealRows()[3]);
+    await type('Name', 'Chicken bowl');
+    await save();
+    await tap(ONLY);
+    expect(places()).toEqual(['s1 breakfast#0 oats 07:30', 's2 lunch#1 bowl 12:30', 's3 snack#3 yogurt', 's4 dinner#4 new1']);
+  });
+
+  it('4: a long plan name stands whole in the question, and its button says "Only in this plan"', async () => {
+    inThree();
+    plan().name = 'Training day of the second week, legs and back';
+    await openChanged();
+    await save();
+    expect(question()).toEqual(['This meal is in 3 day plans', 'Save the change in all 3, or only in Training day of the second week, legs and back?', ['In all 3 plans', 'Only in this plan', 'Cancel']]);
+  });
+
+  it('4: an option that was archived and a recipe that is gone do not go into the new meal, and it is made', async () => {
+    inThree();
+    mockDb.meals[1].swap_template_ids = ['oats', 'yogurt', 'gone'];
+    await openChanged();
+    mockDb.meals[0].archived_at = '2026-12-25T08:59:00.000Z';
+    Object.assign(mockDb, { recipes: [] });
+    mockDb.meals[1].recipe_id = null; // the database clears it with the recipe
+    await save();
+    await tap(ONLY);
+    expect([here(), mockDb.sent[0]]).toMatchObject(['DayPlanBuilder', { key: POST, body: { swap_template_ids: ['yogurt'], recipe_id: null } }]);
+    expect(places()[1]).toBe('s2 lunch#1 new1 12:30');
+  });
+
+  it('4: on another phone the meal was moved to dinner: the new one takes that place, with its kind', async () => {
+    inThree();
+    await openChanged();
+    plan().slots[1] = row('s9', 'bowl', 'dinner', 5, '19:00');
+    await save();
+    await tap(ONLY);
+    expect(places()).toEqual(['s1 breakfast#0 oats 07:30', 's3 snack#3 yogurt', 's9 dinner#5 new1 19:00']);
+  });
+
+  it.each<[string, () => void]>([['swapped out of this plan', () => { plan().slots[1].meal_template_id = 'oats'; }], ['gone with this plan, which was archived', () => { plan().archived_at = '2026-12-25T08:59:00.000Z'; }]])('4: on another phone the meal is %s: the question names the plans that have it and offers no "Only"', async (_, happens) => {
+    inThree();
+    await openChanged();
+    happens();
+    await act(async () => { void client.invalidateQueries({ queryKey: ['daily-meal-plans'] }); });
+    await wait();
+    await save();
+    expect(question()).toEqual(['This meal is in 2 day plans', 'Save the change in both?', ['In both plans', 'Cancel']]);
+    await tap('In both plans');
+    expect(sentKeys()).toEqual([BOWL]);
+  });
+
+  it('5: the new meal is not made: said, nothing is in the plan; Save meal asks again and makes one', async () => {
+    inThree();
+    await openChanged();
+    mockDb.fail[POST] = NO_SIGNAL();
+    await save();
+    await tap(ONLY);
+    expect([here(), !!top().queryByText('That did not save. Check your connection, then try again.'), places()[1]]).toEqual(['MealEditor', true, 's2 lunch#1 bowl 12:30']);
+    mockDb.fail = {};
+    await save();
+    await tap(ONLY);
+    expect([here(), alerts().length, mockDb.meals.length, places()[1]]).toEqual(['DayPlanBuilder', 2, 4, 's2 lunch#1 new1 12:30']);
+  });
+
+  it.each([[PLAN, false], [READ, false], [PLAN, true]])('5: the new meal is made and %s fails (its answer alone lost: %s): said; Save meal finishes with that same meal and asks nothing', async (key, lost) => {
+    inThree();
+    await openChanged();
+    await save();
+    // The meal is made before the signal goes.
+    const land = hold(READ);
+    await tap(ONLY);
+    if (lost) mockDb.lost = true; else mockDb.fail[key] = NO_SIGNAL();
+    await land();
+    expect([here(), !!top().queryByText(`${NOT_IN}Check your connection, then try again.`)]).toEqual(['MealEditor', true]);
+    Object.assign(mockDb, { fail: {}, lost: false });
+    await type('Your note, clients see it', 'Add lemon');
+    await save();
+    expect([here(), alerts().length, sentKeys().filter((k) => k === POST).length, mockDb.meals.length, mockDb.meals.at(-1)?.description]).toEqual(['DayPlanBuilder', 1, 1, 4, 'Add lemon']);
+    expect(places()).toEqual(['s1 breakfast#0 oats 07:30', 's2 lunch#1 new1 12:30', 's3 snack#3 yogurt']);
+  });
+
+  it('5: two fast taps ask once; Back between the two saves waits for them', async () => {
+    inThree();
+    await openChanged();
+    await act(async () => { await Promise.all([fireEvent.press(saveButton() as never), fireEvent.press(saveButton() as never)]); });
+    await wait();
+    expect(alerts()).toHaveLength(1);
+    const land = hold(PLAN);
+    await tap(ONLY);
+    await back();
+    expect([here(), alerts().length]).toEqual(['MealEditor', 1]);
+    await land();
+    expect([here(), stack(), sentKeys()]).toEqual(['DayPlanBuilder', ['DayPlanBuilder'], [POST, PLAN]]);
+  });
+
+  it('8: the plans are not read yet: they are read first, the page waits, then the question has the number that is true', async () => {
+    inThree();
+    const land = hold(PLANS);
+    await openChanged();
+    await press(saveButton());
+    await back();
+    expect([here(), alerts(), mockDb.sent]).toEqual(['MealEditor', [], []]);
+    await land();
+    expect(question()[0]).toBe('This meal is in 3 day plans');
+  });
+
+  it('8: plans read more than five minutes ago are read again first; younger ones are not', async () => {
+    inThree();
+    await openChanged();
+    mockDb.asked = [];
+    await save();
+    expect([question()[0], mockDb.asked]).toEqual(['This meal is in 3 day plans', []]);
+    await tap('Cancel');
+    plan('p2').slots.pop();
+    await act(async () => { await jest.advanceTimersByTimeAsync(5 * 60 * 1000); });
+    await save();
+    expect([question()[0], mockDb.asked]).toEqual(['This meal is in 2 day plans', [PLANS]]);
+  });
+
+  it('8: the plans cannot be read: no number; the save goes on for all plans only after a tap on "In all plans"', async () => {
+    inThree();
+    mockDb.fail[PLANS] = NO_SIGNAL();
+    await openChanged();
+    await save();
+    expect(question()).toEqual(['This meal may be in other day plans', 'They could not be read. Save the change in all of them, or only in Training day?', ['In all plans', ONLY, 'Cancel']]);
+    await tap('Cancel');
+    expect([here(), mockDb.sent]).toEqual(['MealEditor', []]);
+    await save();
+    await tap('In all plans');
+    expect([here(), sentKeys(), mockDb.meals[1].name]).toEqual(['DayPlanBuilder', [BOWL], 'Chicken bowl']);
+  });
+});
+
 describe('6: how many plans a change reaches', () => {
   const three = () => mockDb.plans.push({ id: 'p3', coach_id: 'coach', name: 'Long run', notes: null, archived_at: null, slots: [row('u1', 'yogurt', 'snack', 0), row('u2', 'yogurt', 'dinner', 1)] });
   const reach = () => top().queryByTestId('meal-reach') && text(top().getByTestId('meal-reach') as never);
@@ -561,12 +804,22 @@ describe('6: how many plans a change reaches', () => {
     expect([reach(), alerts()]).toEqual([line, []]);
   });
 
-  it('6: it stands under the foods, on a meal opened from a day plan too, and an archived plan does not count', async () => {
+  it('6: it stands under the foods, and an archived plan does not count', async () => {
     three();
     mockDb.plans[1].archived_at = '2026-12-01T00:00:00.000Z';
+    await open([{ name: 'MealEditor', params: { mealId: 'yogurt' } }]);
+    expect(words(top().getByTestId('meal-foods') as never).at(-1)).toBe('In 2 day plans. A change reaches every client on them.');
+  });
+
+  it('6: a meal opened from a day plan has no line, for Save meal asks there; it has one when that plan has the meal no more', async () => {
+    three();
     await open();
     await press(mealRows()[2]);
-    expect(words(top().getByTestId('meal-foods') as never).at(-1)).toBe('In 2 day plans. A change reaches every client on them.');
+    expect([here(), reach()]).toEqual(['MealEditor', null]);
+    plan().slots.pop();
+    await act(async () => { void client.invalidateQueries({ queryKey: ['daily-meal-plans'] }); });
+    await wait();
+    expect(reach()).toBe('In 2 day plans. A change reaches every client on them.');
   });
 
   it('6: while the plans are not read no number is said; when they cannot be read, that a change reaches clients is', async () => {
