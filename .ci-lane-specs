@@ -1,0 +1,6 @@
+src/__tests__/historyAddSet.test.tsx
+src/utils/workout/__tests__/startedWorkout.test.ts
+src/screens/client/__tests__/loggerSuperset.test.tsx
+src/screens/client/__tests__/restBand.test.tsx
+src/navigation/__tests__/workoutTops.nav.test.tsx
+src/__tests__/schemePanels994.test.tsx
