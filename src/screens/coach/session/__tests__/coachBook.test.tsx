@@ -81,6 +81,7 @@ afterEach(async () => { await cleanup(); queries.forEach((c) => c.clear()); quer
 
 const wait = (ms = 0) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
 const plain = (words: string) => words.replace(/\u00A0/g, ' ');
+const css = (p?: Part) => (StyleSheet.flatten(p?.props.style as object) ?? {}) as { position?: string; flexShrink?: number };
 const drawn = (p: Part | string): string => (typeof p === 'string' ? plain(p) : (p.children ?? []).map(drawn).join(''));
 
 async function mount(params?: { clientId?: string; startAt?: string }, [width, height, fontScale] = [390, 746, 1], settle = 400) {
@@ -210,7 +211,7 @@ describe('4: one thing at a time', () => {
     const covered = () => {
       const all = p.lay();
       const card = all.find((q) => q.part.props.testID === 'book-card')!;
-      return all.some((c) => !!c.part.props.onStartShouldSetResponder && StyleSheet.flatten(c.part.props.style as object).position === 'absolute' && c.y <= card.y && c.height >= card.height - 0.01);
+      return all.some((c) => !!c.part.props.onStartShouldSetResponder && css(c.part).position === 'absolute' && c.y <= card.y && c.height >= card.height - 0.01);
     };
     expect(covered()).toBe(false);
     await p.press('book-time', 100);
@@ -611,7 +612,7 @@ describe('on the phone', () => {
         if (drawn(text.part).includes('\u00B7')) expect([drawn(text.part), /\n[^]*\u00B7|\u00B7[^]*\n/.test(drawn(text.part))]).toEqual([drawn(text.part), false]);
       }
       for (const b of all.filter((q) => ['button', 'radio'].includes(String(q.part.props.accessibilityRole)))) expect([b.part.props.accessibilityLabel, b.height >= 43.99, b.x + b.width <= width]).toEqual([b.part.props.accessibilityLabel, true, true]);
-      expect(StyleSheet.flatten(id(all, 'coach-book-footer')?.part.props.style as object)?.flexShrink ?? 0).toBe(0);
+      expect(css(id(all, 'coach-book-footer')?.part).flexShrink ?? 0).toBe(0);
     };
     check();
     await p.press('book-client');
