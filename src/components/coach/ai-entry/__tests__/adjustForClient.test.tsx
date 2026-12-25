@@ -4,7 +4,9 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { lightTokens } from '../../../../theme/tokens';
 import { WorkoutsTab } from '../../../../screens/coach/client-detail/WorkoutsTab';
 import { copyWorkoutForClient } from '../AdjustForClient';
-import { ClientCopyBar } from '../ClientCopyBar';
+import { clientCopyCopy } from '../ClientCopyBar';
+import BuilderMenu from '../../workout-builder/BuilderMenu';
+import { useNextWindow } from '../../../../hooks/useNextWindow';
 import AiBuilderSheet from '../../ai-builder/AiBuilderSheet';
 import { useAiBuilder } from '../../ai-builder/useAiBuilder';
 
@@ -129,31 +131,42 @@ describe('Ask AI on the client copy', () => {
 });
 
 describe('Assign the adjusted copy', () => {
-  const bar = (prepare: () => Promise<{ ok: boolean }>) => render(<ClientCopyBar planId="copy-1" clientId="client-1" firstName="Sam" prepare={prepare} />);
+  // BUILDER-TOP-M: the button of the grey bar is the last line behind the three dots of the builder; its answer comes in that sheet.
+  function Behind({ prepare }: { prepare: () => Promise<{ ok: boolean }> }) {
+    const menu = useNextWindow<true>();
+    const { open } = menu;
+    React.useEffect(() => open(true), [open]);
+    return (
+      <BuilderMenu window={menu} lines={[]} copy={{ planId: 'copy-1', clientId: 'client-1', firstName: 'Sam', prepare }}
+        details={{ type: 'strength', onType: jest.fn(), minutes: '', onMinutes: jest.fn(), off: false, onDone: jest.fn() }} />
+    );
+  }
+  const bar = (prepare: () => Promise<{ ok: boolean }>) => render(<Behind prepare={prepare} />);
 
   it('saves the last edit first, then assigns the copy to the client for today', async () => {
     const prepare = jest.fn(async () => ({ ok: true }));
     mockAssign.mockResolvedValueOnce({ id: 'asg-1' });
     const s = await bar(prepare);
-    expect(s.getByText(/^Sam's copy\. .* Sam gets it when you assign it\.$/)).toBeTruthy();
-    await press(s, 'client-copy-assign');
+    expect(clientCopyCopy('Sam').intro).toMatch(/^Sam's copy\. .* Sam gets it when you assign it\.$/); // on the page itself: builderTop.test.tsx
+    expect(s.getByText('Assign to Sam for today')).toBeTruthy();
+    await press(s, 'menu-assign');
     expect(prepare).toHaveBeenCalledTimes(1);
     expect(mockAssign).toHaveBeenCalledWith({ planId: 'copy-1', input: { client_id: 'client-1', scheduled_for: expect.any(String) } });
     expect(s.getByTestId('client-copy-note').props.children).toBe('Assigned to Sam for today.');
-    expect(s.getByTestId('client-copy-assign').props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    expect(s.getByTestId('menu-assign').props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
   });
 
   it('an unsaved edit blocks the assign with its own copy', async () => {
     const s = await bar(async () => ({ ok: false }));
-    await press(s, 'client-copy-assign');
+    await press(s, 'menu-assign');
     [expect(mockAssign).not.toHaveBeenCalled(), expect(s.getByTestId('client-copy-note').props.children).toMatch(/^Your last edit is still saving\./)];
   });
 
   it('a failed assign names the client and stays retryable', async () => {
     mockAssign.mockRejectedValueOnce(httpError(500));
     const s = await bar(async () => ({ ok: true }));
-    await press(s, 'client-copy-assign');
+    await press(s, 'menu-assign');
     expect(s.getByTestId('client-copy-note').props.children).toMatch(/^The workout was not assigned to Sam\./);
-    expect(s.getByTestId('client-copy-assign').props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
+    expect(s.getByTestId('menu-assign').props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
   });
 });

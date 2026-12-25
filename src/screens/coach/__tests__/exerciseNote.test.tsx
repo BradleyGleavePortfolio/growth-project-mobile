@@ -121,6 +121,7 @@ class PlanServer {
 }
 
 let mockServer: PlanServer;
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../../testSupport/phoneWindows').MODAL_THAT_SAYS); // BUILDER-TOP-M: a line behind the three dots runs once that sheet has gone
 jest.mock('../../../services/api', () => ({
   __esModule: true,
   default: {

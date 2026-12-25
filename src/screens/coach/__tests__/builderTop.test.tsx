@@ -241,7 +241,6 @@ describe('the green top', () => {
     const v = await open();
     await type(v, 'Plan name', 'Legs');
     await wait(3_000);
-    await fireEvent(v.getByTestId('builder-masthead'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 140 } } });
     const scroll = (y: number) => act(async () => { await fireEvent.scroll(v.getByTestId('builder-page'), { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { height: 2_000, width: 390 }, layoutMeasurement: { height: 600, width: 390 } } }); });
     await scroll(400);
     mockWorld.undo = 500;

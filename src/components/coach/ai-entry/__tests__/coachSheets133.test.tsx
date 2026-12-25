@@ -26,7 +26,7 @@ import RevisionHistorySheet from '../RevisionHistorySheet';
 
 const read = (rel: string) => fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
 const SHEETS = ['ai-builder/AiBuilderSheet.tsx', 'ai-entry/WeekAiSheet.tsx', 'ai-entry/AdjustForClient.tsx', 'ai-entry/RevisionHistorySheet.tsx'];
-const ALL = [...SHEETS, 'ai-entry/ClientCopyBar.tsx'];
+const ALL = [...SHEETS, 'workout-builder/BuilderMenu.tsx']; // BUILDER-TOP-M: the client copy is assigned there now
 
 describe.each(ALL)('%s', (file) => {
   const code = read(file);
@@ -47,10 +47,11 @@ describe.each(SHEETS)('%s sheet', (file) => {
   });
 });
 
-it('the client-copy action is outlined, so the builder keeps one filled forest button', () => {
-  const code = read('ai-entry/ClientCopyBar.tsx');
-  expect(code).not.toMatch(/backgroundColor:\s*busy \|\| done \? sc\.disabledBg : sc\.accent/);
-  expect(code).toMatch(/borderColor: busy \|\| done \? sc\.border : sc\.accentText/);
+// BUILDER-TOP-M: it is the last line behind the three dots now, a line like the others.
+it('the client-copy action has no fill, so the builder keeps one filled forest button', () => {
+  const line = /  line: \{([^}]*)\}/.exec(read('workout-builder/BuilderMenu.tsx'))?.[1];
+  expect(line).toMatch(/minHeight: layout\.rowMinHeight/);
+  expect(line).not.toMatch(/backgroundColor/);
 });
 
 describe('RevisionHistorySheet render', () => {

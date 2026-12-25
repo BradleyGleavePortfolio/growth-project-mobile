@@ -61,16 +61,19 @@ describe('workout builder', () => {
   const render = code.slice(code.indexOf('<KeyboardAvoidingView'), code.indexOf('function NumberField('));
   it('has one filled forest action (PrimaryButton) and a back chevron under the status bar', () => {
     expect(render.match(/<PrimaryButton/g)).toHaveLength(1);
-    expect(render).toMatch(/<ScreenTopBar onBack=\{\(\) => navigation\.goBack\(\)\}/);
-    expect(render).toMatch(/paddingTop: insets\.top \+ layout\.statusBarGap/);
+    expect(render).toMatch(/<BuilderBar [^>]*onBack=\{\(\) => navigation\.goBack\(\)\}/); // BUILDER-TOP-M: the bar is a file of its own
+    expect(read('components/coach/workout-builder/BuilderTop.tsx')).toMatch(/<ScreenTopBar onBack=\{onBack\} onDark/);
+    expect(render).toMatch(/paddingTop: insets\.top \+ spacing\.xs/);
   });
   it('every control shows a pressed state (HapticPressable, or a pressed style where the handler already gives a haptic)', () => {
-    expect(render.match(/<Pressable\b/g)).toHaveLength(2);
-    expect(render.match(/style=\{\(\{ pressed \}\) => \[/g)).toHaveLength(2);
+    // BUILDER-TOP-M: the bar and the sheet behind the three dots are files of their own; "Close" is the shade behind the sheet.
+    const top = render + read('components/coach/workout-builder/BuilderTop.tsx') + read('components/coach/workout-builder/BuilderMenu.tsx').replace(/<Pressable accessibilityRole="button" accessibilityLabel="Close"/, '');
+    expect(top.match(/<Pressable\b/g)).toHaveLength(3);
+    expect(top.match(/style=\{\(\{ pressed \}\) => \[/g)).toHaveLength(3);
     // BUILDER-ROWS-M: a row and the page of one exercise are drawn in files of their own.
     const rows = read('components/coach/workout-builder/BuilderRows.tsx') + read('screens/coach/client-plan/PlanExercisePage.tsx');
     expect(rows).not.toMatch(/<Pressable\b/);
-    expect(((render + rows).match(/<HapticPressable/g) ?? []).length).toBeGreaterThanOrEqual(11);
+    expect(((top + rows).match(/<HapticPressable/g) ?? []).length).toBeGreaterThanOrEqual(11);
   });
 });
 
