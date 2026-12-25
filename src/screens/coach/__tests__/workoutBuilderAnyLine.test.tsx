@@ -999,8 +999,8 @@ const isOff = (el: any) => el.props.editable === false || el.props.accessibility
 const button = (name: string | RegExp, i = 0) => (p: Page) => p.v.getAllByRole('button', { name })[i];
 const box = (name: string) => (p: Page) => p.field(name);
 const part = (name: string) => (p: Page) => onPage(p.v, name);
-/** What it is, where it is found, the words typed in it, the row whose page it stands on or the part of the sheet behind the three dots, and whether the rest is a box there. */
-type Where = number | 'dots' | 'minutes';
+/** What it is, where it is found, the words typed in it, the row whose page it stands on, the part of the sheet behind the three dots or the arrows of "Reorder", and whether the rest is a box there. */
+type Where = number | 'dots' | 'minutes' | 'arrows';
 const inDots = (key: string) => (p: Page) => p.v.getByTestId(`menu-${key}`);
 const CONTROLS: [string, (p: Page) => any, string?, Where?, boolean?][] = [
   ['the name', box('Plan name'), 'Late'], ['the duration', box('Estimated duration in minutes'), '20', 'minutes'], ['another type', (p) => p.v.getByRole('radio', { name: 'Cardio' }), undefined, 'minutes'],
@@ -1008,9 +1008,10 @@ const CONTROLS: [string, (p: Page) => any, string?, Where?, boolean?][] = [
   ['the sets box', part('Sets'), '9', 0], ['the reps box', part('Reps'), '9', 0], ['the load box', part('Load in pounds'), '9', 0], ['the note', (p) => p.v.getByTestId('row-0-note'), 'late', 0],
   ['the words of the rest', (p) => within(p.v.getByTestId('row-0-steppers')).getByRole('button', { name: /^Rest, / }), undefined, 0], ['the rest box', part('Rest in seconds'), '9', 0, true],
   ['plus', part('Increase sets'), undefined, 0], ['minus', part('Decrease rest'), undefined, 0], ['Seconds', (p) => p.v.getByTestId('row-0-count-seconds'), undefined, 0],
-  ['up', part('Move up'), undefined, 1], ['down', part('Move down'), undefined, 0], ['the bin', part('Remove exercise'), undefined, 0], ['swap', part('Swap exercise'), undefined, 0],
+  ['the six dots', (p) => p.v.getAllByTestId(/^dots-/)[1]], ['Reorder', (p) => p.v.getByTestId('builder-reorder')], ['up', (p) => p.v.getByTestId('move-up-1'), undefined, 'arrows'], ['down', (p) => p.v.getByTestId('move-down-0'), undefined, 'arrows'],
+  ['the bin', part('Remove exercise'), undefined, 0], ['swap', part('Swap exercise'), undefined, 0],
   ['Add exercise', (p) => p.v.getByTestId('builder-add')],
-  ['Ask AI', inDots('ai'), undefined, 'dots'], ['Rename', inDots('rename'), undefined, 'dots'], ['Type and minutes', inDots('minutes'), undefined, 'dots'],
+  ['Ask AI', inDots('ai'), undefined, 'dots'], ['Rename', inDots('rename'), undefined, 'dots'], ['Type and minutes', inDots('minutes'), undefined, 'dots'], ['Link as superset', inDots('link'), undefined, 'dots'],
   ['Undo', button('Undo last change')], ['Redo', inDots('redo'), undefined, 'dots'],
 ];
 /** A saved workout with something to undo and to redo, or a new one; every control is on. */
@@ -1036,6 +1037,7 @@ const at = async (p: Page, row?: Where, typed?: boolean) => {
   if (row !== 'minutes') await shutDots(p.v);
   if (row === 'dots') await openDots(p.v);
   else if (row === 'minutes') await minutesBox(p.v);
+  else if (row === 'arrows') await pressOn(p.v, 'Reorder');
   else if (row !== undefined) await (typed ? restBox : openRow)(p.v, row);
 };
 const controlsOf = (kind: string) => CONTROLS.filter(([name]) => kind === 'saved' || !/^(Undo|Redo)$/.test(name));
@@ -1180,7 +1182,7 @@ describe('the tap on the button while the keyboard is open', () => {
     const { p } = await typing('saved');
     await at(p, 0);
     await p.save();
-    expect(['Increase sets', 'Remove exercise', 'Move exercise down'].map((name) => isOff(part(name)(p)))).toEqual([true, true, true]);
+    expect(['Increase sets', 'Remove exercise'].map((name) => isOff(part(name)(p)))).toEqual([true, true]);
     await p.press('Increase sets'); await close(p.v.getByTestId('row-0-note')); await untilTold();
     expect([p.sets(), atRest('saved')]).toEqual([['3', '3'], ['bench|3x10|60|one', 'plank|3x10|60|']]);
   });
@@ -1711,7 +1713,7 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     expect(p.v.getByText('5 exercises \u00b7 about 45 min')).toBeTruthy();
     await p.minutes('');
     expect(p.v.getByText('5 exercises')).toBeTruthy();
-    expect(['Edit exercise', 'Remove exercise', 'Move exercise up', 'Sets'].flatMap((l) => p.v.queryAllByLabelText(l))).toEqual([]);
+    expect(['Edit exercise', 'Remove exercise', 'Move up', 'Sets'].flatMap((l) => p.v.queryAllByLabelText(l))).toEqual([]);
   });
   it('one exercise with no weight and no minutes; one the list of the app does not know says nothing of a weight', async () => {
     mockEnv.world.plan('w1', [{ ex: 'odd' }]).minutes = null;
@@ -1777,18 +1779,19 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     expect(rows().map((r) => r.ex)).toEqual([SQUAT, BENCH, PUSH, PULL, PLANK]);
     await p.press('Move up', 2); await p.press('Move up', 1); await pass(5_000);
     expect(rows().map((r) => [r.ex, r.ss])).toEqual([[PUSH, 'g1'], [PULL, 'g1'], [SQUAT, null], [BENCH, null], [PLANK, null]]);
-    expect([isOpen(p), isOff(onPage(p.v, 'Move up'))]).toEqual([true, true]);
+    await pressOn(p.v, 'Reorder');
+    expect([isOpen(p), isOff(p.v.getByTestId('move-up-0')), isOff(p.v.getByTestId('move-up-whole'))]).toEqual([false, true, true]);
     await p.press('Move down', 2); await pass(5_000);
     expect(rows().map((r) => r.ex)).toEqual([PUSH, PULL, BENCH, SQUAT, PLANK]);
     expect(labels(p).map((l) => l[0])).toEqual(['A', 'A', 'B', 'C', 'D']);
   });
-  it('an arrow says the new place of an exercise inside its superset, and none where the whole superset moves', async () => {
+  it('an arrow says the new place: of an exercise inside its superset, of the whole superset among the blocks', async () => {
     const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
-    const places = () => say.mock.calls.flat().filter((words) => /^Exercise /.test(words));
+    const places = () => say.mock.calls.flat().filter((words) => /, \d of \d$/.test(words));
     const p = await full();
-    await p.press('Move up', 3); expect(places()).toEqual(['Exercise 3 of 5']);
-    await p.press('Move down', 2); expect(places()).toEqual(['Exercise 3 of 5', 'Exercise 4 of 5']);
-    await p.press('Move down', 3); expect(places()).toHaveLength(2);
+    await p.press('Move up', 3); expect(places()).toEqual([`Name ${PUSH}, 1 of 2`]);
+    await p.press('Move down', 2); expect(places()[1]).toBe(`Name ${PUSH}, 2 of 2`);
+    await p.press('Move down', 3); expect(places()[2]).toBe(`Name ${PULL} + Name ${PUSH}, 4 of 4`);
   });
   it('Swap on an iPhone: while the search slides away the page stands on the exercise that was put in, and closes after it', async () => {
     const p = await full();
@@ -1854,7 +1857,7 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
   it('Undo does not start under an open page, nor does a page open while Undo runs; while a save closes the boxes the page is off and says so', async () => {
     const p = await full();
     await p.press('Increase sets'); await pass(5_000);
-    const off = () => ['Sets', 'Increase sets', 'Swap exercise', 'Move down', 'Remove exercise'].map((n) => isOff(onPage(p.v, n)));
+    const off = () => ['Sets', 'Increase sets', 'Swap exercise', 'Remove exercise'].map((n) => isOff(onPage(p.v, n)));
     mockEnv.world.delay = { get: 300, patch: 400 };
     // BUILDER-TOP-M (LS C2 of #1240): of two taps in one moment the first counts.
     const undo = () => act(async () => { await fireEvent.press(p.v.getByLabelText('Undo last change')); });

@@ -21,6 +21,10 @@ global.__workletsModuleProxy = new Proxy(
   },
 );
 
+// The gesture library's own stand-ins for its native module (BUILDER-ORDER-M: the six dots of the workout builder). A suite that
+// mocks the whole library keeps its own.
+require('react-native-gesture-handler/jestSetup');
+
 // env.ts throws at module-load when these aren't set; provide deterministic
 // stubs so tests that transitively import it (e.g. via services/api) can run.
 process.env.EXPO_PUBLIC_SUPABASE_URL =

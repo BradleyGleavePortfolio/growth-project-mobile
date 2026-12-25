@@ -397,17 +397,17 @@ describe('the three dots', () => {
   it('a day of a program: the lines in their order; what cannot be tapped now is dim; nothing is under the name any more', async () => {
     const v = await open();
     await openMenu(v);
-    expect(lines(v)).toEqual(['Ask AI to change this workout', 'Rename', 'Type and minutesStrength, 55 min', 'Redo (dim)', 'History']);
+    expect(lines(v)).toEqual(['Ask AI to change this workout', 'Rename', 'Type and minutesStrength, 55 min', 'Link as superset', 'Redo (dim)', 'History']);
     expect(v.getByTestId('menu-minutes').props.accessibilityLabel).toBe('Type and minutes, Strength, 55 min');
     await fireEvent(v.getByTestId('builder-menu'), 'requestClose');
     await wait(400);
     expect(v.queryByTestId('builder-menu')).toBeNull();
   });
   it.each([
-    ['a new workout', {}, true, 'on', ['Ask AI to change this workout', 'Rename', 'Type and minutesStrength']],
-    ['autosave switched off', { planId: 'p2' }, false, 'on', ['Rename', 'Type and minutesStrength, 55 min']],
-    ['a server without Ask AI', { planId: 'p2' }, true, null, ['Rename', 'Type and minutesStrength, 55 min', 'Redo (dim)']],
-    ['a client\'s copy', { planId: 'p6', clientId: 'c1', clientName: 'Jordan Reyes' }, true, 'on', ['Ask AI to change this workout', 'Rename', 'Type and minutesStrength, 55 min', 'Redo (dim)', 'History']],
+    ['a new workout', {}, true, 'on', ['Ask AI to change this workout', 'Rename', 'Type and minutesStrength', 'Link as superset (dim)']],
+    ['autosave switched off', { planId: 'p2' }, false, 'on', ['Rename', 'Type and minutesStrength, 55 min', 'Link as superset']],
+    ['a server without Ask AI', { planId: 'p2' }, true, null, ['Rename', 'Type and minutesStrength, 55 min', 'Link as superset', 'Redo (dim)']],
+    ['a client\'s copy', { planId: 'p6', clientId: 'c1', clientName: 'Jordan Reyes' }, true, 'on', ['Ask AI to change this workout', 'Rename', 'Type and minutesStrength, 55 min', 'Link as superset', 'Redo (dim)', 'History']],
   ] as const)('%s: only what applies is there', async (_what, params, autosave, ai, words) => {
     Object.assign(mockWorld, { autosave, ai });
     const v = await open(params);
@@ -441,7 +441,7 @@ describe('the three dots', () => {
     await wait(1_000);
     expect(mast(v).getByText('Undone. Redo puts the change back.')).toBeTruthy();
     await openMenu(v);
-    expect(lines(v)[3]).toBe('Redo');
+    expect(lines(v)[4]).toBe('Redo');
     await line(v, 'redo');
     await wait(1_000);
     expect(mast(v).getByText('Redone.')).toBeTruthy();
