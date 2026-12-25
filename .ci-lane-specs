@@ -1,0 +1,15 @@
+src/services/__tests__/ls2b11.test.ts
+src/tour/__tests__/ls2Cases.test.tsx
+src/tour/__tests__/ls2Leaving.test.tsx
+src/tour/__tests__/ls2Walk.test.tsx
+src/tour/__tests__/ls2b1.test.tsx
+src/tour/__tests__/ls2b10.test.tsx
+src/tour/__tests__/ls2b12.test.ts
+src/tour/__tests__/ls2b2.test.tsx
+src/tour/__tests__/ls2b3.test.tsx
+src/tour/__tests__/ls2b4.test.tsx
+src/tour/__tests__/ls2b5.test.tsx
+src/tour/__tests__/ls2b6.test.tsx
+src/tour/__tests__/ls2b7.test.tsx
+src/tour/__tests__/ls2b8.test.tsx
+src/tour/__tests__/ls2b9.test.tsx
