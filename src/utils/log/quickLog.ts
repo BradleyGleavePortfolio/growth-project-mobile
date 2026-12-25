@@ -42,10 +42,12 @@ export function matchLoggedFoods(query: string, ...lists: SearchResult[][]): Sea
       if (words.every((w) => haystack.includes(w))) {
         seen.add(key);
         matches.push({ ...food, from_log: true });
+        // Five stand there: the rest of a coach's hundreds of foods is not compared for a letter.
+        if (matches.length === 5) return matches;
       }
     }
   }
-  return matches.slice(0, 5);
+  return matches;
 }
 
 /**
