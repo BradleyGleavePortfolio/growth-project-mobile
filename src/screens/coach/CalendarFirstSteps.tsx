@@ -109,7 +109,7 @@ export function CalendarFirstSteps({ hours, type, rules, onOpen }: CalendarFirst
       <Pressable accessibilityRole="button" accessibilityLabel={[title, line, done && 'done'].filter(Boolean).join(', ')} testID={`calendar-step-${step}`}
         onPress={() => { void HapticService.softImpact(); onOpen(step); }}
         style={({ pressed }) => [styles.row, number > 1 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: sc.border }, pressed && mealStyles.pressed]}>
-        <View style={[styles.round, filled && { backgroundColor: sc.accent, borderColor: sc.accent }]} testID="calendar-step-round">
+        <View style={[styles.round, { borderColor: sc.textMuted }, filled && { backgroundColor: sc.accent, borderColor: sc.accent }]} testID="calendar-step-round">
           {done ? <Ionicons name="checkmark" size={18} color={sc.accentText} />
             : <Text maxFontSizeMultiplier={1.3} style={[styles.number, filled && { color: sc.textOnAccent }]}>{number}</Text>}
         </View>
@@ -117,7 +117,7 @@ export function CalendarFirstSteps({ hours, type, rules, onOpen }: CalendarFirst
           <Text style={[typography.body, styles.title, { color: sc.textPrimary }]}>{title}</Text>
           {line ? <Text style={[typography.bodySmall, styles.grey]}>{line}</Text> : null}
         </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.graphite} testID="calendar-step-open" />
+        <Ionicons name="chevron-forward" size={18} color={sc.textMuted} testID="calendar-step-open" />
       </Pressable>
     );
   };
@@ -139,8 +139,8 @@ const styles = StyleSheet.create({
   block: { gap: spacing.md },
   card: { paddingVertical: 0, paddingHorizontal: spacing.lg, gap: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: layout.rowMinHeight, paddingVertical: 10 },
-  round: { width: 28, height: 28, borderRadius: radius.chip, borderWidth: 1, borderColor: colors.graphite, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 28, height: 28, borderRadius: radius.chip, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   number: { ...typography.bodySmall, fontFamily: voiceFaces.semibold, lineHeight: 18, color: colors.graphite },
   title: { lineHeight: 22 },
-  grey: { color: colors.graphite },
+  grey: { fontSize: 13, lineHeight: 18, color: colors.graphite }, // the drawing's: the example stands on one line at 390
 });

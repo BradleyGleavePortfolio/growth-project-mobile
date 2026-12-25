@@ -124,6 +124,9 @@ it.each(SIZES)('%i wide, text at %d, on the phone\u2019s own engine: whole rows 
         expect([word, Math.round(alone.at(-1)!.height)]).toEqual([word, Math.round(line)]);
       }
     }
+    // As drawn: at 390 the example stands on one line, no word of it alone on a second.
+    const example = parts.find((p) => p.part.type === 'Text' && words(p.part).startsWith('For example'));
+    if (width === 390 && fontScale === 1) expect(Math.round(example!.height)).toBe(18);
     const button = parts.find((p) => p.part.props.accessibilityLabel === 'Set your hours');
     if (hours) expect(button).toBeUndefined();
     else expect([button!.x, button!.width, button!.height >= 54, button!.y >= foot(card)]).toEqual([card.x, card.width, true, true]);
