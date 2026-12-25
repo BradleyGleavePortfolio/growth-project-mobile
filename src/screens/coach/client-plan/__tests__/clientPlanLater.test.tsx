@@ -265,7 +265,7 @@ describe('after it', () => {
     await pick('program');
     await send();
     const sees = 'Jordan sees the change the next time this workout opens. Done days and a workout in progress stay as they were.';
-    expect(card()).toHaveTextContent(new RegExp(`^Changed for Jordan${line}${sees}Message Jordan.$`.replace(/\\.(?!\\$)/g, '\\.')));
+    expect(card()).toHaveTextContent(new RegExp(`^Changed for Jordan${line}${sees}Message Jordan.$`)); // the last letter is the arrow, from the font of the icons
     expect(spoken()).toEqual([`Changed for Jordan. ${line} ${sees}`]);
   });
   it('the open week is read again behind the page and the other weeks are dropped; no later choice stands until it is in', async () => {
