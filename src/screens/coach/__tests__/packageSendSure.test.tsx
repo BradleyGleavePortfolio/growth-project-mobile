@@ -76,7 +76,9 @@ import { programKeys, refreshSavedWorkouts } from '../../../hooks/usePrograms';
 
 const AT = '/v1/coach/packages/pkg1/contents';
 type Row = Record<string, unknown>;
-const piece = (over: Row = {}): Row => ({ id: 'r1', package_id: 'pkg1', asset_type: 'auto_message', asset_id: 'message', display_order: 0, cadence_kind: 'immediate', cadence_payload: {}, display_title: 'House rules', display_caption: 'Read me', updated_at: 'b', ...over });
+const piece = (over: Row = {}): Row => ({ id: 'r1', package_id: 'pkg1', asset_type: 'pdf', asset_id: 'm1', display_order: 0, cadence_kind: 'immediate', cadence_payload: {}, display_title: 'House rules', display_caption: 'Read me', updated_at: 'b', ...over });
+/** A message: sent without the switch, and its form is open on a day (PACKAGE-DAYS-M). */
+const note = (over: Row = {}): Row => piece({ asset_type: 'auto_message', asset_id: 'message', display_title: null, ...over });
 const NOON = new Date(2026, 11, 30, 12);
 const JAN4 = new Date(2027, 0, 4);
 const never = () => new Promise<never>(() => undefined);
@@ -318,7 +320,6 @@ describe('c, d. the calendar window of Android', () => {
   const form = async (view: RenderResult) => {
     await tap(view, 'content-add-button');
     await fireEvent.press(view.getByLabelText('Message'));
-    await tap(view, 'content-attach-cadence-disclosure');
     await fireEvent.press(view.getByLabelText('On a date'));
     await tap(view, 'content-attach-day');
     mockWindow!.marked = JAN4.getTime();
@@ -394,6 +395,7 @@ describe('e, h. while a send is on its way', () => {
 });
 
 describe('f. the answer of a form that was closed', () => {
+  beforeEach(() => { rows = [note(), note({ id: 'r2' })]; });
   it.each([['an add', 'content-add-button', `post ${AT}`], ['a change', 'content-row-edit-r1', `patch ${AT}/r1`]])('%s: a form opened since stays, with what was typed', async (_what, button, key) => {
     const answer = held(key);
     const view = await open();
@@ -506,6 +508,7 @@ describe('an iPhone draws the question until it is gone: a second tap that still
 });
 
 describe('the answer of an add, a change or a removal that comes under the next form', () => {
+  beforeEach(() => { rows = [note(), note({ id: 'r2' })]; });
   const LEGS = piece({ id: 'w1', asset_type: 'workout_plan', asset_id: 'wp1', display_title: 'Leg day', display_order: 2 });
   const write = async (view: RenderResult, text: string) => { if (!view.queryByTestId('content-attach-message')) await fireEvent.press(view.getByLabelText('Message')); await fireEvent.changeText(view.getByTestId('content-attach-message'), text); };
   const sendAndLeave = async (view: RenderResult, button: string) => {
@@ -513,31 +516,29 @@ describe('the answer of an add, a change or a removal that comes under the next 
     await spoken(view, 'content-attach-submit'); await fireEvent.press(view.getByLabelText('Cancel')); await later(400);
   };
   it.each([['an add', 'content-add-button', `post ${AT}`], ['a change', 'content-row-edit-r1', `patch ${AT}/r1`]])('%s: a time that was picked and is still right is not called wrong while the list is read', async (_what, button, key) => {
-    rows = [piece(), LEGS];
+    rows = [note(), LEGS];
     const answer = held(key);
     const view = await open();
     await sendAndLeave(view, button);
     await tap(view, 'content-add-button');
     await write(view, 'Second');
-    await tap(view, 'content-attach-cadence-disclosure');
     await fireEvent.press(view.getByLabelText('On completion'));
     expect(view.getByText('Goes out when the client finishes Leg day.')).toBeTruthy();
     const list = held(`get ${AT}`);
     await say(() => answer({}));
     expect(view.queryByText('Nothing sends this yet. Pick another time.')).toBeNull();
-    await say(() => list({ contents: [piece(), LEGS, { ...LEGS, id: 'w2', display_title: 'Arm day' }] }));
+    await say(() => list({ contents: [note(), LEGS, { ...LEGS, id: 'w2', display_title: 'Arm day' }] }));
     expect(view.getByText('Goes out when the client finishes Arm day.')).toBeTruthy();
     expect(view.getByTestId('content-attach-message').props.value).toBe('Second');
   });
   it('a removal, under a form opened since: the same, and the form stays as it is', async () => {
-    rows = [piece(), LEGS];
+    rows = [note(), LEGS];
     const answer = held(`delete ${AT}/r1`);
     const view = await open();
     await tap(view, 'content-row-remove-r1');
     await say(() => { void (alert.mock.calls[0][2] as { text: string; onPress?: () => unknown }[]).find((b) => b.text === 'Remove')!.onPress!(); });
     await tap(view, 'content-add-button'); await later(400);
     await write(view, 'Second');
-    await tap(view, 'content-attach-cadence-disclosure');
     await fireEvent.press(view.getByLabelText('On completion'));
     expect(view.getByText('Goes out when the client finishes Leg day.')).toBeTruthy();
     const list = held(`get ${AT}`);

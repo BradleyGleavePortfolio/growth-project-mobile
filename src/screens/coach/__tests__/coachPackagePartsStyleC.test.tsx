@@ -50,6 +50,8 @@ jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, d
   const { style } = props as { style?: object };
   return jest.requireActual('react').createElement(jest.requireActual('react-native').View, { testID: 'phone-calendar', style: [{ height: 330 }, style] });
 } }));
+const mockSight = jest.fn();
+jest.mock('../../../ui/pickers/PhonePicker', () => ({ ...jest.requireActual('../../../ui/pickers/PhonePicker'), bringInSight: (box: unknown) => mockSight(box) }));
 
 import CoachPackageContentsScreen from '../payments/CoachPackageContentsScreen';
 import CoachPackagesListScreen from '../payments/CoachPackagesListScreen';
@@ -117,7 +119,8 @@ const add = async (kind?: string) => {
   await act(async () => undefined);
   return view;
 };
-const timing = async (view: RenderResult, time: string) => { await fireEvent.press(view.getByTestId('content-attach-cadence-disclosure')); await fireEvent.press(view.getByLabelText(time)); };
+/** The card of a message is open by itself (PACKAGE-DAYS-M). */
+const timing = async (view: RenderResult, time: string) => { const arrow = view.queryByTestId('content-attach-cadence-disclosure'); if (arrow) await fireEvent.press(arrow); await fireEvent.press(view.getByLabelText(time)); };
 const ask = async () => { const view = await open(); await fireEvent.press(view.getByTestId('content-row-push-r1')); return view; };
 const confirm = async () => { const view = await ask(); await fireEvent.press(view.getByTestId('push-prompt-existing')); await act(async () => undefined); return view; };
 /** Taps before the page is drawn again, without waiting for what they start. */
@@ -304,8 +307,8 @@ describe('every state: nothing cream, one word for a client, nothing called a pu
   const SHOWN: [string, () => Promise<RenderResult>][] = [
     ...STATES.map(([state, set]) => [`the page ${state}`, async () => { set(); return open(); }] as [string, () => Promise<RenderResult>]),
     ['the page when nobody knows why it did not load', async () => { answers[AT] = () => Promise.reject({}); return open(); }],
-    ...['Workout program', 'Meal plan', 'PDF', 'Video', 'Message'].map((kind) => [`Add content, ${kind}`, () => add(kind)] as [string, () => Promise<RenderResult>]),
-    ...['After purchase', 'On a date'].map((time) => [`Add content, ${time}`, async () => { const view = await add(); await timing(view, time); return view; }] as [string, () => Promise<RenderResult>]),
+    ...['Workout program', 'Meal plan', 'PDF', 'Message', 'Check-in'].map((kind) => [`Add content, ${kind}`, () => add(kind)] as [string, () => Promise<RenderResult>]),
+    ...['On a day', 'On a date'].map((time) => [`Add content, ${time}`, async () => { const view = await add(); await timing(view, time); return view; }] as [string, () => Promise<RenderResult>]),
     ['Edit content', async () => { const view = await open(); await fireEvent.press(view.getByTestId('content-row-edit-r1')); return view; }],
     ['the question', ask],
     ['the wait', waiting],
@@ -353,7 +356,7 @@ describe('the form', () => {
     const kind = (name: string) => view.getAllByRole('button', { name })[0];
     expect(style(kind('PDF'))).toMatchObject({ backgroundColor: colors.forest, borderRadius: radius.chip, minHeight: 44 });
     expect(kind('PDF').props.accessibilityState).toMatchObject({ selected: true, disabled: false });
-    expect(style(kind('Video')).backgroundColor).toBeUndefined();
+    expect(style(kind('Message')).backgroundColor).toBeUndefined();
     for (const id of ['content-attach-title', 'content-attach-caption']) expect(style(view.getByTestId(id)).backgroundColor).toBe(lightTokens.bgSurface);
     expect(view.getByText('Default · Right away')).toBeTruthy();
     await fireEvent.press(view.getByLabelText('Cancel'));
@@ -385,7 +388,7 @@ describe('the form', () => {
     for (const fontScale of [1, 1.3, 2]) {
       phone('ios', width, 844, fontScale);
       const view = await add('PDF');
-      await timing(view, 'After purchase');
+      await timing(view, 'On a day');
       const all = onPhone(sheet(view), size);
       const pills = all.filter((a) => style(a.part).borderRadius === radius.chip);
       expect(pills).toHaveLength(6 + 1 + 3); // the kinds, the file, the times
@@ -451,12 +454,12 @@ describe('the form', () => {
     expect(view.queryByText('Pick a day')).toBeNull();
     expect(view.getByText(dayOf(today, 'numeric'))).toBeTruthy();
     expect(read.mock.calls).toEqual([[dayOf(today, 'numeric')]]);
-    // It comes under the row, so the form goes to its end: once, when the calendar has its height.
-    const toEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => undefined).mockClear();
+    // It comes under the row, so the form brings it into sight: once, when the calendar has its height.
+    mockSight.mockClear();
     for (const height of [0, 330, 370]) await fireEvent(view.getByTestId('content-attach-calendar'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 326, height } } });
-    expect(toEnd).toHaveBeenCalledTimes(1);
+    expect(mockSight).toHaveBeenCalledTimes(1);
     await fireEvent.press(view.getByTestId('content-attach-submit'));
-    expect(calls('/contents').map(([, , body]) => (body as { cadence_payload: unknown }).cadence_payload)).toEqual([{ release_at: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 9).toISOString() }]);
+    expect(calls('/contents').map(([, , body]) => (body as { cadence_payload: unknown }).cadence_payload)).toEqual([{ release_at: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 9).toISOString(), at: '09:00' }]);
   });
 });
 
@@ -744,7 +747,7 @@ describe('what the calendar marks is what is sent', () => {
     expect(view.getByText(dayOf(TOMORROW, 'numeric'))).toBeTruthy();
     expect(mockPicker!.value.toDateString()).toBe(TOMORROW.toDateString());
     await fireEvent.press(view.getByTestId('content-attach-submit'));
-    expect(calls('/contents').map(([, , body]) => (body as { cadence_payload: unknown }).cadence_payload)).toEqual([{ release_at: new Date(2026, 11, 31, 9).toISOString() }]);
+    expect(calls('/contents').map(([, , body]) => (body as { cadence_payload: unknown }).cadence_payload)).toEqual([{ release_at: new Date(2026, 11, 31, 9).toISOString(), at: '09:00' }]);
   });
 });
 
