@@ -9,8 +9,9 @@
  * once in each area. Workout-change approvals are not here: they are tiles in Roman's drafts, counted there once.
  */
 import { isSafetyAlert, type ActionQueueItem } from '../../services/commandCenterApi';
-import { notAnswered, type LookupReason, type UnreadByClient, type WaitingByClient } from './clientLookup';
+import type { LookupReason, UnreadByClient } from './clientLookup';
 import type { RosterClient } from './clientRoster';
+import { notAnswered, type WaitingByClient } from './clientLookup';
 
 export interface NeedsClientRow {
   client: RosterClient;
