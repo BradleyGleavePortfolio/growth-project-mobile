@@ -2015,3 +2015,37 @@ describe('a coach with an iPhone writes numbers between two clients (LO review o
     expect(mockEnv.world.plans.get('w1')!.live[1]).toMatchObject({ rest: 20, w: 60, sets: 4, reps: 8 });
   });
 });
+
+/** BUILDER-TOP-M, LS C1 of growth-project-mobile#1240: the second sentence over "Add exercise" is a promise, and stands only while it is kept. */
+describe('without a connection the line over "Add exercise" promises only what is true', () => {
+  const said = (p: Page) => p.v.queryByTestId('builder-add-line')?.props.children as string | undefined;
+  const [WHOLE, FIRST] = ['Adding exercises needs a connection. Changes to sets, reps and load still save.', 'Adding exercises needs a connection.'];
+  beforeEach(() => { mockEnv.world.plan('w1', [{}, { ex: 'plank' }]); });
+  it('a workout that saves itself: both sentences', async () => {
+    const p = await open();
+    await net(false);
+    expect(said(p)).toBe(WHOLE);
+  });
+  it('Undo has no answer, so editing is paused: the first sentence alone, and both again once it is settled', async () => {
+    const p = await open();
+    await p.press('Increase sets', 0); await closeRow(p.v); await pass(6_000);
+    await net(false);
+    await p.press('Undo last change'); await pass(30_000);
+    expect([!!p.v.queryByText('Check again'), p.field('Plan name').props.editable, said(p)]).toEqual([true, false, FIRST]);
+    await net(true); await p.press('Check again'); await pass(10_000);
+    await net(false);
+    expect([p.field('Plan name').props.editable, said(p)]).toEqual([true, WHOLE]);
+  });
+  it('a workout that the coach may not change (403): the first sentence alone, under the words that say why', async () => {
+    const p = await open();
+    mockEnv.world.failPatch = [403];
+    await p.press('Increase sets', 0); await closeRow(p.v); await pass(6_000);
+    await net(false); await pass(1_000);
+    expect([!!p.v.queryByTestId('mwb-autosave-refusal'), said(p)]).toEqual([true, FIRST]);
+  });
+  it('a workout that has not loaded: the first sentence alone', async () => {
+    await net(false);
+    const p = await open('w1', 20_000);
+    expect([!!p.v.queryByTestId('mwb-plan-loading'), said(p)]).toEqual([true, FIRST]);
+  });
+});
