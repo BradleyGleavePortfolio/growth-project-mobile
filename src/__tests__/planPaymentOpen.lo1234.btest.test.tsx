@@ -12,6 +12,12 @@ jest.mock('../theme/ThemeProvider', () => {
   return { useTheme: () => ({ tokens: realTokens, semanticColors: realTokens.lightTokens, colorScheme: 'light' }) };
 });
 jest.mock('../ui/skeletons/Skeleton', () => ({ SkeletonScreen: () => null }));
+let mockBillingV2 = false;
+jest.mock('../config/featureFlags', () => {
+  const actual = jest.requireActual('../config/featureFlags');
+  // Define the accessor after the spread: Babel otherwise snapshots its value.
+  return Object.defineProperty({ ...actual }, 'featureFlags', { get: () => ({ ...actual.featureFlags, clientBillingV2: mockBillingV2 }) });
+});
 jest.mock('../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => false }));
 jest.mock('@react-navigation/native', () => {
   const ReactLib = jest.requireActual('react');
@@ -58,26 +64,33 @@ beforeEach(() => {
 
 async function takeTheFreePlan() {
   const ui = await render(<ClientPackagesScreen />);
-  await fireEvent.press(await ui.findByTestId('buy-plan-pkg-free'));
+  if (mockBillingV2) await fireEvent.press(await ui.findByTestId('plan-offer-pkg-free-open'));
+  await waitFor(() => expect(ui.getByTestId('buy-plan-pkg-free').props.accessibilityState).toMatchObject({ disabled: false }));
+  await fireEvent.press(ui.getByTestId('buy-plan-pkg-free'));
   await waitFor(() => expect(ui.getByTestId('payment-error')).toBeTruthy());
   expect(mockPost).toHaveBeenCalledWith('/v1/packages/pkg-free/claim-free');
   return ui;
 }
 
-it.each<[string, () => object | null]>([
-  ['is paused after a full refund', () => holds(row({ kind: 'refund', reason: 'refund_paused', billing_paused: true }))],
-  ['is paused after a dispute', () => holds(row({ kind: 'dispute', reason: 'dispute_paused', billing_paused: true }))],
-  ['has a state the phone has not read yet', () => holds(null)],
-])('B1: the plan %s: nobody is told that a payment failed, or to update a card', async (_name, state) => {
-  mockDunning = state();
-  const ui = await takeTheFreePlan();
-  expect(ui.queryByText(WORDS)).toBeNull();
-  expect(ui.queryByTestId('payment-update-card')).toBeNull();
-});
+// Both ways the page is built, so the suite says the same whichever way the switch stands.
+describe.each([['the list with buttons', false], ['the plan page', true]])('%s', (_place, v2) => {
+  beforeEach(() => { mockBillingV2 = v2; });
 
-it('control: a payment failed: the words of the banner, and Update card', async () => {
-  mockDunning = holds(row({ kind: 'payment', reason: 'payment_failed', amount_cents: 4900, currency: 'usd' }));
-  const ui = await takeTheFreePlan();
-  expect(ui.getByText(WORDS)).toBeTruthy();
-  expect(ui.getByTestId('payment-update-card')).toBeTruthy();
+  it.each<[string, () => object | null]>([
+    ['is paused after a full refund', () => holds(row({ kind: 'refund', reason: 'refund_paused', billing_paused: true }))],
+    ['is paused after a dispute', () => holds(row({ kind: 'dispute', reason: 'dispute_paused', billing_paused: true }))],
+    ['has a state the phone has not read yet', () => holds(null)],
+  ])('B1: the plan %s: nobody is told that a payment failed, or to update a card', async (_name, state) => {
+    mockDunning = state();
+    const ui = await takeTheFreePlan();
+    expect(ui.queryByText(WORDS)).toBeNull();
+    expect(ui.queryByTestId('payment-update-card')).toBeNull();
+  });
+
+  it('control: a payment failed: the words of the banner, and Update card', async () => {
+    mockDunning = holds(row({ kind: 'payment', reason: 'payment_failed', amount_cents: 4900, currency: 'usd' }));
+    const ui = await takeTheFreePlan();
+    expect(ui.getByText(WORDS)).toBeTruthy();
+    expect(ui.getByTestId('payment-update-card')).toBeTruthy();
+  });
 });
