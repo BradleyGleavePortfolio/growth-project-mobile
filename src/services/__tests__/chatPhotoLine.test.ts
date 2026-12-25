@@ -22,7 +22,7 @@ const mockServer = {
   out: [] as string[], posts: [] as Array<{ url: string; body: Body; config: { timeout: number } }>, puts: [] as Array<{ url: string; name: string; options: object }>,
   says: { link: [], put: [], send: [] } as Record<Kind, Answer[]>, always: {} as Partial<Record<Kind, Answer>>,
   keys: new Map<string, { asked: number; up: boolean; used: boolean }>(), rows: [] as Array<Body & { id: string; sender: string }>,
-  hold: [] as Array<() => void>, clockOff: 0,
+  hold: [] as Array<() => void>, clockOff: 0, shows: false,
   next: (kind: Kind): Answer => mockServer.says[kind].shift() ?? mockServer.always[kind] ?? 'ok',
 };
 const mockFail = (status?: number, code?: string) =>
@@ -41,6 +41,7 @@ async function mockPost(url: string, body: Body, config: { timeout: number }) {
     mockServer.keys.set(key, { asked: Date.now(), up: false, used: false });
     return { data: { upload_url: `https://store.example.org/${key}?token=t`, key, expires_at: new Date(Date.now() + 10 * MIN + mockServer.clockOff).toISOString() } };
   }
+  if (body.photos?.some((p) => Math.max(p.width, p.height) > 10_000)) throw mockFail(400); // ChatPhotoDto
   let row = mockServer.rows.find((r) => r.client_message_id === body.client_message_id);
   if (!row) {
     const keys = (body.photos ?? []).map((p) => mockServer.keys.get(p.key));
@@ -52,7 +53,8 @@ async function mockPost(url: string, body: Body, config: { timeout: number }) {
     mockServer.rows.push(row);
   }
   if (answer === 'lost') throw mockFail();
-  return { data: { id: row.id, coach_id: 'coach-1', client_id: row.sender, sender_id: row.sender, body: row.body ?? 'Photo', created_at: '2026-12-25T08:00:00.000Z', client_message_id: row.client_message_id } };
+  const card = mockServer.shows && body.photos ? { card_type: 'photo', ref_id: null, snapshot: { photos: body.photos.map(({ width, height }, i) => ({ url: `https://read.example.org/${i}`, width, height })), expires_at: '2026-12-25T08:15:00.000Z', words: !!body.body } } : null;
+  return { data: { id: row.id, coach_id: 'coach-1', client_id: row.sender, sender_id: row.sender, body: row.body ?? 'Photo', created_at: '2026-12-25T08:00:00.000Z', client_message_id: row.client_message_id, card } };
 }
 
 jest.mock('../api', () => ({ __esModule: true, default: { post: (u: string, b: Body, c: { timeout: number }) => mockPost(u, b, c) }, usersApi: { updatePushToken: async () => ({ data: {} }) }, profileApi: {} }));
@@ -161,7 +163,7 @@ const count = (kind: string) => mockServer.out.filter((o) => o.startsWith(kind))
 beforeEach(() => {
   jest.useFakeTimers();
   Object.assign(mockPhone, { saved: new Map(), written: [], unreadable: false, files: new Map(), dirs: new Set(), full: false, uid: A, state: 'active', cancelled: 0, crashed: false });
-  Object.assign(mockServer, { out: [], posts: [], puts: [], says: { link: [], put: [], send: [] }, always: {}, keys: new Map(), rows: [], hold: [], clockOff: 0 });
+  Object.assign(mockServer, { out: [], posts: [], puts: [], says: { link: [], put: [], send: [] }, always: {}, keys: new Map(), rows: [], hold: [], clockOff: 0, shows: false });
   openApp();
 });
 afterEach(() => {
@@ -187,6 +189,16 @@ describe('it goes, once and in turn', () => {
     expect(mockServer.posts[1]).toEqual({ url: '/messages/photos/upload-url', body: { mime: 'image/jpeg', size_bytes: 1000 }, config: { timeout: 15_000 } });
     expect(mockServer.puts[0]).toEqual({ url: 'https://store.example.org/chat1/key-1?token=t', name: expect.stringMatching(/\.jpg$/), options: { httpMethod: 'PUT', uploadType: 0, headers: { 'Content-Type': 'image/jpeg' } } });
     expect([items(), kept(), mockPhone.heard.size]).toEqual([[], 0, 0]);
+  });
+
+  it('the answer as the server gives it, with links to look at the photos, reaches the page whole, and none of it is saved', async () => {
+    mockServer.shows = true;
+    await write(2);
+    await wait();
+    const page = require('../../components/messaging/threadV2') as typeof import('../../components/messaging/threadV2');
+    const [sent] = events as Array<{ row: Record<string, unknown> }>;
+    expect(page.readThreadV2Fields(sent.row).photos).toEqual({ items: [0, 1].map((i) => ({ url: `https://read.example.org/${i}`, width: 1200 + i, height: 1600 })), expiresAt: '2026-12-25T08:15:00.000Z', words: true });
+    events = []; // these links are the page's to show; what was saved is looked at after the test
   });
 
   it('without words the body is left out, and the line keeps the item (its body is empty)', async () => {
@@ -297,6 +309,15 @@ describe('it does not go', () => {
     expect(line.takeBackRefused(A, items()[0].key)?.body).toBe('form check');
     await wait();
     expect([items(), kept()]).toEqual([[], 0]);
+  });
+
+  it('a side longer than the server takes: refused as a file over 10 MB is, before anything of it leaves the phone', async () => {
+    const [photo] = await pick(1);
+    void line.sendPhotosViaOutbox(A, { body: 'long', photos: [{ ...photo, width: 10_001 }], replyToId: null });
+    text('after');
+    await wait();
+    expect([mockServer.out, items().map((i) => [i.body, i.refused])]).toEqual([['send after'], [['long', true]]]);
+    expect(events[0]).toMatchObject({ type: 'stopped', error: { userMessage: "This photo can't be used. Choose another one." } });
   });
 
   it.each([
