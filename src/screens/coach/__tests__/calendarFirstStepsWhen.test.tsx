@@ -19,12 +19,13 @@ jest.mock('../../../api/schedulingApi', () => ({
   ...jest.requireActual('../../../api/schedulingApi'),
   schedulingApi: {
     getCoachCalendar: jest.fn(), listMySessions: jest.fn(), getAvailability: jest.fn(), setAvailability: jest.fn(), listSessionTypes: jest.fn(),
-    createSessionType: jest.fn(), updateSessionType: jest.fn(), getMyBookingOptions: jest.fn(), declineSession: jest.fn(),
+    createSessionType: jest.fn(), updateSessionType: jest.fn(), getMyBookingOptions: jest.fn(), declineSession: jest.fn(), completeSession: jest.fn(),
   },
 }));
 
 import { schedulingApi } from '../../../api/schedulingApi';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
+import { clearUserCache, setUserCache } from '../../../lib/userCache';
 import { useCreateSessionType, useSetAvailability, useUpdateSessionType } from '../../../hooks/useScheduling';
 import CoachBookingInboxScreen from '../CoachBookingInboxScreen';
 
@@ -32,13 +33,15 @@ const api = schedulingApi as jest.Mocked<typeof schedulingApi>;
 const SENTENCE = 'Clients can\u2019t book you yet.';
 const DAY = 24 * 60 * 60_000;
 const HOUR = DAY / 24;
-const windowFor = (session_type_id: string | null = null) => ({ id: 'w', coach_id: 'coach-1', day_of_week: 1, start_minute: 540, end_minute: 1020, session_type_id }) as AvailabilityWindow;
-const type = (id = 'st-1', archived = false) => ({ id, coach_id: 'coach-1', name: 'Check-in call', duration_minutes: 30, archived_at: archived ? '2026-12-01T00:00:00Z' : null }) as SessionType;
+const windowFor = (session_type_id: string | null = null, minutes = 480, start_minute = 540) =>
+  ({ id: `w${start_minute}`, coach_id: 'coach-1', day_of_week: 1, start_minute, end_minute: start_minute + minutes, session_type_id }) as AvailabilityWindow;
+const type = (id = 'st-1', archived = false, duration_minutes = 30) => ({ id, coach_id: 'coach-1', name: 'Check-in call', duration_minutes, archived_at: archived ? '2026-12-01T00:00:00Z' : null }) as SessionType;
 const session = (status: CoachingSession['status'], from = DAY) => ({
   id: `${status}-1`, coach_id: 'coach-1', client_id: 'client-1', client_name: 'Nina Ortiz', title: 'Check-in call', status, updated_at: '2026-12-01T00:00:00Z',
   start_at: new Date(Date.now() + from).toISOString(), end_at: new Date(Date.now() + from + 30 * 60_000).toISOString(), video_url: null,
 }) as CoachingSession;
 const refusal = (status: number) => Object.assign(new Error(String(status)), { isAxiosError: true, response: { status, data: {} } });
+const NO_LIST = '<html>Sign in to this network</html>' as never;
 const offline = Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' });
 
 /** What the server answers; a test may change it between two reads. 'waits' never answers. */
@@ -59,6 +62,12 @@ const HEADS = ['Pending requests', 'Upcoming sessions', 'Past sessions'];
 const NO_TODAY = 'No sessions today.';
 const seen = (r: Rendered, words: string[]) => words.filter((w) => r.queryByText(w));
 const today = (r: Rendered) => r.queryAllByText(/^Today/).length > 0;
+const pull = (r: Rendered) => act(async () => { (r.getByTestId('coach-calendar').props.refreshControl as { props: { onRefresh: () => void } }).props.onRefresh(); });
+/** What the phone had kept, from `age` ago. */
+const keep = (qc: QueryClient, hours: unknown, types: unknown, age: number, who = 'coach-1') => {
+  if (hours) qc.setQueryData(['scheduling', 'availability', who], hours, { updatedAt: Date.now() - age });
+  if (types) qc.setQueryData(['scheduling', 'sessionTypes', who, 'all'], types, { updatedAt: Date.now() - age });
+};
 const READS = [api.getAvailability, api.listSessionTypes, api.getMyBookingOptions];
 
 beforeEach(() => {
@@ -84,6 +93,12 @@ describe.each<['the week' | 'the lists', Answer<CoachingSession[]>]>([['the week
     ['hours only for an archived type', [windowFor('old')], [type(), type('old', true)], true],
     ['hours for every type, and a type', [windowFor()], [type()], false],
     ['hours for the active type', [windowFor('old'), windowFor('st-1')], [type(), type('old', true)], false],
+    ['hours shorter than every type', [windowFor(null, 60)], [type('st-1', false, 90), type('st-2', false, 240), type('st-3', true, 30)], true],
+    ['hours as long as the shortest type', [windowFor(null, 90)], [type('st-1', false, 90), type('st-2', false, 240)], false],
+    ['hours long enough only for the other type', [windowFor('st-1', 60), windowFor('st-2', 480)], [type('st-1', false, 90), type('st-2', false, 481)], true],
+    ['two short windows that touch: the server cuts each by itself', [windowFor(null, 60), windowFor(null, 60, 600)], [type('st-1', false, 90)], true],
+    ['a type, the hours answer is no list', NO_LIST, [type()], false],
+    ['hours, the types answer is no list', [windowFor()], NO_LIST, false],
     ['no hours, the types not read yet', [], 'waits', true],
     ['no type, the hours not read yet', 'waits', [], true],
     ['hours, the types not read yet', [windowFor()], 'waits', false],
@@ -131,6 +146,54 @@ describe.each<['the week' | 'the lists', Answer<CoachingSession[]>]>([['the week
 });
 
 describe('the week around the steps', () => {
+  it('hours shorter than every type: step 1 is the next one again, step 2 stays done, and no first booking is promised', async () => {
+    Object.assign(server, { hours: [windowFor(null, 60)], types: [type('st-1', false, 90)] });
+    const r = await mount();
+    expect([stands(r), !!r.queryByTestId('calendar-set-hours'), seen(r, ['Your first booking lands here'])]).toEqual([true, true, []]);
+    expect(['hours', 'types'].map((s) => r.getByTestId(`calendar-step-${s}`).props.accessibilityLabel.endsWith(', done'))).toEqual([false, true]);
+  });
+
+  const SHORT = 'Your hours are shorter than your sessions.';
+  it('hours shorter than every type: step 1 says so under its words, and to a screen reader with the row', async () => {
+    Object.assign(server, { hours: [windowFor(null, 60), windowFor('st-1', 75, 600)], types: [type('st-1', false, 90), type('st-2', false, 240), type('st-3', true, 30)] });
+    const r = await mount();
+    expect([r.queryAllByText(SHORT).length, r.getByTestId('calendar-step-hours').props.accessibilityLabel]).toEqual([1, `Set your weekly hours, ${SHORT}`]);
+  });
+  it('in every other state step 1 has no such line', async () => {
+    const states: [string, Answer<AvailabilityWindow[]>, Answer<SessionType[]>, boolean][] = [
+      ['no hours, no type', [], [], true], ['no hours, a type', [], [type()], true], ['hours, no type', [windowFor(null, 60)], [], true],
+      ['hours, the only type archived', [windowFor(null, 60)], [type('st-1', true, 90)], true], ['short hours only for an archived type', [windowFor('old', 60)], [type('st-1', false, 90), type('old', true)], true],
+      ['one window longer than the other type', [windowFor('st-1', 60), windowFor('st-2', 480)], [type('st-1', false, 90), type('st-2', false, 481)], true],
+      ['no hours, the types not read yet', [], 'waits', true], ['no type, the hours not read yet', 'waits', [], true],
+      ['short hours, the types not read yet', [windowFor(null, 60)], 'waits', false], ['hours as long as a type', [windowFor(null, 90)], [type('st-1', false, 90)], false],
+    ];
+    for (const [state, hours, types, told] of states) {
+      Object.assign(server, { hours, types });
+      const r = await mount();
+      expect([state, stands(r), r.queryAllByText(SHORT).length, r.queryAllByLabelText(/shorter/).length]).toEqual([state, told, 0, 0]);
+      await cleanup();
+    }
+  });
+
+  it('a pull on the first Calendar of a coach who can be booked reads both again', async () => {
+    Object.assign(server, { hours: [windowFor()], types: [type()] });
+    const r = await mount();
+    expect([stands(r), seen(r, ['Your first booking lands here']).length]).toEqual([false, 1]);
+    server.hours = [];
+    await pull(r);
+    await settle();
+    expect(stands(r)).toBe(true);
+  });
+
+  it('the answer to the last past session stays, with Today over it', async () => {
+    server.ended = [session('scheduled', -8 * DAY)];
+    api.completeSession.mockImplementation(async () => { server.ended = []; return session('completed', -8 * DAY); });
+    const r = await mount();
+    await fireEvent.press(r.getByTestId('coach-complete-scheduled-1'));
+    await settle();
+    expect([stands(r), today(r), r.queryAllByText(/^Marked done\./).length]).toEqual([true, true, 1]);
+  });
+
   it('with nothing else to say the steps stand alone under the green top: no empty Today', async () => {
     const r = await mount();
     expect([seen(r, [SENTENCE, NO_TODAY]), today(r)]).toEqual([[SENTENCE], false]);
@@ -143,6 +206,8 @@ describe('the week around the steps', () => {
     ['a session of this week', () => ({ week: [session('scheduled', 0)] }), 'calendar-today'],
     ['a past session', () => ({ ended: [session('scheduled', -DAY)] }), 'coach-ended-scheduled-1'],
     ['a list that did not load', () => ({ ended: refusal(500) }), 'coach-ended-error'],
+    ['a request for a later week', () => ({ requests: [session('requested', 9 * DAY)] }), 'calendar-waiting'],
+    ['requests that did not load', () => ({ requests: refusal(500) }), 'coach-requests-error'],
   ])('with %s all of the week stands under the steps, as before', async (_name, over, part) => {
     Object.assign(server, over());
     const r = await mount();
@@ -234,7 +299,7 @@ it('what the phone had kept says nothing when today\u2019s read fails; what was 
 it('the rules: their row is left out where they are not offered, and nothing is asked again while every answer is fresh', async () => {
   server.rules = refusal(404);
   const r = await mount();
-  expect([stands(r), r.queryByTestId('calendar-step-rules')]).toEqual([true, null]);
+  expect([stands(r), !!r.queryByTestId('calendar-step-rules')]).toEqual([true, false]);
   await cleanup();
   const qc = newClient();
   qc.setQueryData(['scheduling', 'availability', 'coach-1'], [windowFor()]);
@@ -242,6 +307,32 @@ it('the rules: their row is left out where they are not offered, and nothing is 
   jest.clearAllMocks();
   await mount(qc);
   for (const read of READS) expect(read).not.toHaveBeenCalled();
+});
+
+it('rules that the phone had kept from before say nothing while they are read', async () => {
+  const qc = newClient();
+  qc.setQueryData(['scheduling', 'bookingOptions'], { min_notice_minutes: 60, booking_window_days: 30 }, { updatedAt: Date.now() - HOUR });
+  server.rules = 'waits';
+  const r = await mount(qc);
+  expect([stands(r), !!r.queryByTestId('calendar-step-rules'), r.queryAllByText(/notice/).length]).toEqual([true, true, 0]);
+});
+
+it('the only type is archived on a coach who could be booked: rules kept from before still say nothing while they are read', async () => {
+  const qc = newClient();
+  qc.setQueryData(['scheduling', 'bookingOptions'], { min_notice_minutes: 60, booking_window_days: 30 }, { updatedAt: Date.now() - HOUR });
+  Object.assign(server, { hours: [windowFor()], types: [type()], rules: 'waits' });
+  keep(qc, server.hours, server.types, 20_000);
+  const r = await mount(qc);
+  expect(stands(r)).toBe(false);
+  await act(async () => { qc.setQueryData(['scheduling', 'sessionTypes', 'coach-1', 'all'], [type('st-1', true)]); });
+  await settle();
+  expect([stands(r), !!r.queryByTestId('calendar-step-rules'), r.queryAllByText(/notice/).length]).toEqual([true, true, 0]);
+});
+
+it('the saved user is enough: the steps do not wait for the read of who is signed in', async () => {
+  (useCurrentUser as jest.Mock).mockReturnValue(null);
+  await setUserCache({ id: 'coach-1', role: 'coach', email: 'sam@example.com' });
+  try { expect(stands(await mount())).toBe(true); } finally { await clearUserCache(); }
 });
 
 describe('there and back, with the real stack and the real saves', () => {
@@ -259,14 +350,15 @@ describe('there and back, with the real stack and the real saves', () => {
         <Pressable accessibilityLabel="Save hours" onPress={() => hours.mutate({ windows: [windowFor() as never] })}><Text>Hours</Text></Pressable>
         <Pressable accessibilityLabel="Save no hours" onPress={() => hours.mutate({ windows: [] })}><Text>None</Text></Pressable>
         <Pressable accessibilityLabel="Add a type" onPress={() => add.mutate({ name: 'Call', duration_minutes: 30 })}><Text>Add</Text></Pressable>
+        <Text testID="add">{add.isError ? 'refused' : add.isSuccess ? 'made' : ''}</Text>
         <Pressable accessibilityLabel="Archive it" onPress={() => change.mutate({ id: 'st-1', input: { archived: true } })}><Text>Archive</Text></Pressable>
       </>
     );
   }
   const PAGES = ['CoachAvailabilityEditor', 'CoachAppointmentTypes', 'CoachBookingOptions'];
-  const open = async () => {
+  const open = async (qc = newClient()) => {
     screenOf = await render(
-      <QueryClientProvider client={newClient()}>
+      <QueryClientProvider client={qc}>
         <NavigationContainer ref={nav}>
           <Stack.Navigator>
             <Stack.Screen name="CoachBookingInbox" component={CoachBookingInboxScreen as never} />
@@ -325,6 +417,74 @@ describe('there and back, with the real stack and the real saves', () => {
     expect(labels()).toEqual([false, false]);
   });
 
+  const there = async () => { await act(async () => nav.navigate('CoachBookingOptions')); await settle(); };
+  const now = () => [stands(screenOf), screenOf.queryAllByLabelText(/, done$/).length, !!screenOf.queryByTestId('calendar-set-hours'), !!screenOf.queryByLabelText(/^Loading/)];
+
+  it.each<[string, Answer<CoachingSession[]>, unknown[], unknown[]]>([
+    ['the week, nothing set', [], [], []], ['the week, a type', [], [], [type()]], ['the week, hours', [], [windowFor()], []],
+    ['the lists, nothing set', refusal(404), [], []], ['the lists, a type', refusal(404), [], [type()]], ['the lists, hours', refusal(404), [windowFor()], []],
+  ])('%s: fresh answers from before the page opened stand while they are read again on the way back, and say nothing once that failed', async (_page, week, hours, types) => {
+    Object.assign(server, { week, hours, types });
+    const qc = newClient();
+    keep(qc, hours, types, 20_000);
+    await open(qc);
+    const before = now();
+    expect(before[0]).toBe(true);
+    await there();
+    Object.assign(server, { hours: 'waits', types: 'waits' });
+    await back();
+    expect(now()).toEqual(before);
+    await act(async () => { await qc.cancelQueries(); });
+    await there();
+    Object.assign(server, { hours: offline, types: offline });
+    await back();
+    expect(stands(screenOf)).toBe(false);
+  });
+
+  it('older hours whose read was stopped by the way to their page say nothing on the way back', async () => {
+    const qc = newClient();
+    keep(qc, [], null, HOUR);
+    server.hours = 'waits';
+    await open(qc);
+    expect(now()).toEqual([true, 0, false, false]); // no type settles it; nothing is said of the hours
+    await press('calendar-step-hours');
+    await back();
+    expect(now()).toEqual([true, 0, false, false]);
+  });
+
+  it('rules that could not be read are asked again on the way back', async () => {
+    server.rules = refusal(500);
+    await open();
+    expect([stands(screenOf), screenOf.queryAllByText(/notice/).length]).toEqual([true, 0]);
+    server.rules = { min_notice_minutes: 60, booking_window_days: 30 };
+    await there();
+    await back();
+    expect(screenOf.queryAllByText('Now 1 hour notice, up to 30 days ahead')).toHaveLength(1);
+  });
+
+  it('the answer to the last request goes with the visit: back on the lists the steps stand alone', async () => {
+    Object.assign(server, { week: refusal(404), requests: [session('requested')] });
+    api.declineSession.mockImplementation(async () => { server.requests = []; return session('declined'); });
+    await open();
+    await fireEvent.press(screenOf.getByLabelText('Decline Nina\'s request'));
+    await settle();
+    expect(seen(screenOf, HEADS)).toEqual(HEADS);
+    await there();
+    await back();
+    expect([stands(screenOf), seen(screenOf, HEADS)]).toEqual([true, []]);
+  });
+
+  it('a type is made while the list of types was no list: the save stands, and nothing is claimed', async () => {
+    Object.assign(server, { hours: [windowFor()], types: NO_LIST });
+    api.createSessionType.mockImplementation(async () => type());
+    await open();
+    await act(async () => nav.navigate('CoachAppointmentTypes'));
+    await save('Add a type');
+    expect(screenOf.getByTestId('add').props.children).toBe('made');
+    await back();
+    expect(stands(screenOf)).toBe(false);
+  });
+
   it('Back before the save has answered: the steps change when it has', async () => {
     let done: () => void = () => undefined;
     api.setAvailability.mockImplementation((_id, input) => new Promise((ok) => { done = () => { server.hours = input.windows as AvailabilityWindow[]; ok(server.hours); }; }));
@@ -364,6 +524,7 @@ it('another coach on the same phone never sees the steps of the one before', asy
   expect(stands(r)).toBe(true);
   (useCurrentUser as jest.Mock).mockReturnValue({ id: 'coach-2', role: 'coach', email: 'kim@example.com' });
   Object.assign(server, { hours: 'waits', types: 'waits' });
+  keep(qc, [], [], HOUR, 'coach-2'); // older than the visit: it says nothing of the second coach either
   await r.rerender(page(qc));
   await settle();
   expect(stands(r)).toBe(false);

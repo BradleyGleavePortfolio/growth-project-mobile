@@ -69,7 +69,7 @@ import { useCurrentMacrosForSelf } from '../../hooks/useMacros';
 import { useTodayLog } from '../../hooks/useApi';
 import { getTodayString } from '../../utils/date';
 import { featureFlags } from '../../config/featureFlags';
-import { buildPlanDay, type DaySlot } from '../../utils/log/foodDay';
+import { buildPlanDay, foodsOf, type DaySlot } from '../../utils/log/foodDay';
 import { clockOf, dayLeft, minutesOf } from '../../utils/log/foodTimeline';
 import { foodLogFromDailyEntry, type DailyLogEntry } from '../../utils/log/dailyEntry';
 import { countsInDay, withQueuedFoods } from '../../utils/log/queuedDay';
@@ -77,13 +77,14 @@ import { useClientStore } from '../../store/clientStore';
 import { Skeleton } from '../../ui/skeletons/Skeleton';
 import HapticPressable from '../../components/HapticPressable';
 import LogPlannedMealButton, { plannedMealFromSlot } from '../../components/mealplan/LogPlannedMealButton';
+import PlanFoods from '../../components/mealplan/PlanFoods';
 import { colors, radius, spacing, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { SemanticTokens } from '../../theme/tokens';
 import {
   formatPlanNumber as n, MastLine, mast, MastProgress, MealArt, NowRow, PaperPage, PlanMasthead, planStyleC, TimeCell, TimelineRow, useCoachItalic, useTimeColumn,
 } from './mealplan/planStyleC';
-import { planMealParams } from './mealplan/planMeal';
+import { mealDoor, planMealParams } from './mealplan/planMeal';
 
 // The Food day's words and formats, copied screen-locally (FoodDayView.tsx:41, :52, :232-236).
 const longDay = (date: string) =>
@@ -379,6 +380,10 @@ function MealStop({ stop, ctx }: { stop: Stop; ctx: DayCtx }) {
   const done = ctx.isDone(s.id);
   const status = done ? ctx.eaten.get(s.id)?.status ?? null : null;
   const isNext = ctx.next === s.id;
+  // MEAL-FOODS-EAT-M: the foods stand under the meal's words, or in the next meal's card over its button.
+  const foods = foodsOf(s.meal_template.items);
+  const foodRows = <PlanFoods meal={s.meal_template.name} foods={foods} />;
+  const door = ctx.onRecipe ? mealDoor(s.recipe_id, foods) : null;
   return (
     <View style={styles.timed}>
       <TimeCell text={min != null ? clockOf(min) : ''} width={ctx.timeW} ink={sc.textMuted} />
@@ -409,17 +414,20 @@ function MealStop({ stop, ctx }: { stop: Stop; ctx: DayCtx }) {
             </View>
             <MealArt slot={s.slot_label} testID={`daily-meal-plan-art-${s.id}`} />
           </View>
-          {/* PLAN-SWAPS-M (R7, C_day C2-S-36): a meal with a recipe opens its own page; its own button, under the words. */}
-          {ctx.onRecipe && s.recipe_id ? (
+          {isNext ? null : foodRows}
+          {/* PLAN-SWAPS-M (R7, C_day C2-S-36): a meal with a recipe or with foods opens its own page; its own button, under the words. */}
+          {door ? (
             <HapticPressable intent="light" disableAnimation onPress={() => ctx.onRecipe?.(s.id)} accessibilityRole="button"
-              accessibilityLabel={`Recipe and grocery list for ${s.meal_template.name}`} testID={`daily-meal-plan-recipe-${s.id}`} style={styles.recipeLink}>
-              <Text style={[styles.recipeText, { color: sc.accentText }]}>Recipe and grocery list</Text>
+              accessibilityLabel={`${door} for ${s.meal_template.name}`} testID={`daily-meal-plan-${s.recipe_id ? 'recipe' : 'foods'}-${s.id}`} style={styles.recipeLink}>
+              <Text style={[styles.recipeText, { color: sc.accentText }]}>{door}</Text>
             </HapticPressable>
           ) : null}
           {/* Keep the action mounted when the log refresh moves the next-meal card, preserving Undo and queued status. */}
           <View style={isNext ? planStyleC.nextCard : undefined} testID={isNext ? 'daily-meal-plan-next-card' : undefined}>
             {isNext && s.meal_template.description ? <Text style={planStyleC.nextText}>{s.meal_template.description}</Text> : null}
-            <LogPlannedMealButton meal={plannedMealFromSlot(s)} slot={s.slot_label} planSlotId={s.id} planned={isNext} />
+            {isNext ? foodRows : null}
+            {/* A meal eaten already offers no part of it: what was left is added as any other food. */}
+            <LogPlannedMealButton meal={plannedMealFromSlot(s)} slot={s.slot_label} planSlotId={s.id} planned={isNext} foods={done ? undefined : foods} />
           </View>
         </TimelineRow>
       </View>

@@ -144,6 +144,24 @@ describe('CoachAppointmentTypesScreen', () => {
     );
   });
 
+  it('CALENDAR-FIRST-M-2: a new welcome call stands in the list once and is the only one, also when the list cannot be read again', async () => {
+    const made = { ...T, id: 'st-new', name: 'First call', is_welcome: true };
+    api.listSessionTypes.mockResolvedValue([{ ...T, is_welcome: true }]);
+    const r = await renderQ(<CoachAppointmentTypesScreen />);
+    await waitFor(() => expect(r.getByTestId('coach-type-welcome-st-1')).toBeTruthy());
+    // A read that ran meanwhile has the new type already when the answer to the save comes.
+    api.createSessionType.mockImplementation(async () => {
+      clients[0].setQueryData(['scheduling', 'sessionTypes', 'coach-1', 'all'], [{ ...T, is_welcome: true }, made]);
+      return made;
+    });
+    api.listSessionTypes.mockRejectedValue(new Error('no signal'));
+    await fireEvent.press(r.getByTestId('coach-types-add'));
+    await fireEvent.changeText(r.getByTestId('coach-type-name'), 'First call');
+    await fireEvent.press(r.getByTestId('coach-type-save'));
+    await waitFor(() => expect(r.getAllByTestId('coach-type-st-new')).toHaveLength(1));
+    expect(r.queryAllByTestId(/^coach-type-welcome-/).map((x) => x.props.testID)).toEqual(['coach-type-welcome-st-new']);
+  });
+
   it('an unchanged edit does not send the welcome or link fields', async () => {
     const r = await renderQ(<CoachAppointmentTypesScreen />);
     await waitFor(() => expect(r.getByTestId('coach-type-edit-st-1')).toBeTruthy());

@@ -361,6 +361,38 @@ describe('the food just logged stands at the top of Recent', () => {
     expect([recent(), !!screen.queryByText(NOTHING)]).toEqual([['Eggs, whole: 3 servings'], false]);
   });
 
+  // MEAL-FOODS-BASE-M: the two faults of the week's read that the DECISION on growth-project-mobile#1184 names.
+  it('an older read that fails last does not say that the foods could not load', async () => {
+    yesterday = [];
+    await day();
+    let fail = () => undefined as void;
+    const gate = new Promise<void>((_, no) => { fail = () => no(new Error('timeout')); });
+    gate.catch(() => undefined);
+    read = () => gate;
+    await open();
+    await fireEvent(screen.getByTestId('food-search-sheet'), 'requestClose');
+    read = async () => undefined;
+    await open();
+    expect(await screen.findByText(NOTHING)).toBeTruthy();
+    await act(async () => fail());
+    await wait(1000);
+    expect([!!screen.queryByText('Recent foods could not load'), !!screen.queryByText(NOTHING)]).toEqual([false, true]);
+  });
+
+  it('back online while the first food still waits on the phone: Recent holds it, so no keyboard comes over it', async () => {
+    yesterday = [];
+    await day();
+    await open('food-day-add');
+    await screen.findByText(NOTHING);
+    await logEggs('quantity-log-food', false);
+    mockOnline = true;
+    read = async () => undefined;
+    focus.mockClear();
+    await open('food-day-add');
+    await wait(1000);
+    expect([recent(), keyboard()]).toEqual([['Eggs, whole: 3 servings'], 0]);
+  });
+
   it('one day of the week could not be read: the food stays', async () => {
     await day();
     await open();
@@ -403,6 +435,9 @@ describe('parts 4 and 8: the amount a typed search opens with', () => {
     ['2 slices cheddar cheese', [], cheddar, slices, ['2', 'serving']],
     ['4 slices bacon', [], raw('strip', 'Bacon', 500, '2 PAN FRIED SLICES', 15), { ...slices, parsed_quantity: 4 }, ['2', 'serving']],
     ['60 g bacon', [], bacon, { parsed_quantity: 60, parsed_unit: 'g' }, ['60', 'g']],
+    // MEAL-FOODS-BASE-M: how big a slice is, or what share of the pie it is, is not how many there are.
+    ['2 slices velveeta', [], raw('velveeta', 'Reduced fat cheese product', 214, '1/4 inch slice', 28), slices, ['2', 'serving']],
+    ['1 slice pumpkin pie', [], raw('pie', 'Pumpkin pie', 221, '0.2 OF PIE SLICE', 113), { ...slices, parsed_quantity: 1 }, ['1', 'serving']],
     ['2 eggs', [], { ...egg, typed_servings: 2 }, {}, ['2', 'serving']],
     ['1/2 egg', [], { ...egg, typed_servings: 0.5 }, {}, ['0.5', 'serving']],
     ['2 eggs', [eaten(egg, 1, 'serving', 0.5)], { ...egg, typed_servings: 2 }, {}, ['2', 'serving']],

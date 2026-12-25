@@ -87,7 +87,7 @@ it('shows the coach plan as the Style C day: masthead, timeline, now line, the n
   expect(screen.getByText('Logged as planned')).toBeTruthy();
   expect(screen.getByTestId('food-day-now')).toBeTruthy();
   expect(screen.getByText('UP NEXT, SNACK')).toBeTruthy();
-  expect(screen.getByText('Greek yogurt 250 g')).toBeTruthy();
+  expect(screen.getByLabelText('Greek yogurt, 250 g')).toBeTruthy();
   expect(screen.getByText('EXTRAS, NOT IN THE PLAN')).toBeTruthy();
   expect(screen.getByText('Logged to lunch')).toBeTruthy();
   expect(screen.getByText('Water card')).toBeTruthy();

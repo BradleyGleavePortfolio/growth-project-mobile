@@ -59,8 +59,13 @@ interface Props {
   searchBox?: React.Ref<TextInput>;
 
   onSelectFood: (food: SearchResult) => void;
-  /** Quick add; "Not found? Quick add it" passes the typed words as its name, every other way in passes nothing. */
-  onEnterManualMode: (name?: string) => void;
+  /**
+   * Quick add; "Not found? Quick add it" passes the typed words as its name, every other way in passes nothing. Absent
+   * (MEAL-FOODS-BASE-M, a page that is not a day): neither stands here, and no line of this list names them.
+   */
+  onEnterManualMode?: (name?: string) => void;
+  /** MEAL-FOODS-BASE-M: what Recent and Frequent say with no food on them. A page without Quick add passes them. */
+  emptyWords?: { title: string; line: string };
   /** PLAN-SWAPS-M (R4): the plan meal's Something else: the coach's swaps over the search field, the footnote under it. */
   planMeal?: PlanMealSheet;
 
@@ -157,6 +162,7 @@ export default function FoodSearchView({
   searchBox,
   onSelectFood,
   onEnterManualMode,
+  emptyWords,
   planMeal,
   repeatMeal,
   repeatMealTitle,
@@ -183,13 +189,13 @@ export default function FoodSearchView({
   // FOOD-SEARCH-M (WS1, WS2): "Not found?" only once the search has answered; a failed, offline or unanswered search
   // keeps "Enter manually". It opens Quick add named with the typed words (a string, never the press event).
   const answered = searchingNow && !searching && !searchError;
-  const quickAddIt = () => onEnterManualMode(searchQuery.trim());
+  const quickAddIt = onEnterManualMode && (() => onEnterManualMode(searchQuery.trim()));
   const corrected = searchingNow && !showEmpty ? correctedQuery?.trim() : '';
   // Under answered rows; with no results it is the empty state's own action, so it shows once.
-  const footerLink = !searchingNow || (answered && showEmpty) ? null : answered ? (
+  const footerLink = !quickAddIt || !searchingNow || (answered && showEmpty) ? null : answered ? (
     <TextLink label="Not found? Quick add it" tone="accent" onPress={quickAddIt} style={styles.manualLink} />
   ) : (
-    <TextLink label="Enter manually" tone="accent" onPress={() => onEnterManualMode()} style={styles.manualLink} />
+    <TextLink label="Enter manually" tone="accent" onPress={() => onEnterManualMode?.()} style={styles.manualLink} />
   );
   // D-OFF (WS4): one credit line under the list while an Open Food Facts row, live or stored, is on screen.
   const offRows = [...showList, ...didYouMean].some((item) => item.from_open_food_facts);
@@ -200,6 +206,11 @@ export default function FoodSearchView({
   React.useEffect(() => {
     if (saved?.failure && place.current.at > place.current.top) list.current?.scrollToOffset({ offset: place.current.top, animated: false });
   }, [saved?.failure]);
+  // A search takes the tools and the tabs over the box away, or puts them back: a list that was scrolled starts at its top
+  // again, or the box one types in slides out of sight.
+  React.useEffect(() => {
+    if (place.current.at > 0) list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [searchingNow]);
 
   const top = (
     <>
@@ -221,7 +232,7 @@ export default function FoodSearchView({
           ))}
         </View>
       ) : null}
-      {!searchingNow ? (
+      {!searchingNow && onEnterManualMode ? (
         // REFINE-968 (C_add.html :121 .c-big2): the drawn three columns, main's manual entry in the first with the drawn
         // "Quick add" words and bolt (QUICKADD-968; the drawing has it third, working tiles fill from the left); column 2
         // MEAL-PHOTO-M's Photo of a meal (iOS), column 3 holds its place for a later barcode tile (never a dead tile).
@@ -254,7 +265,7 @@ export default function FoodSearchView({
           <View style={styles.toolCell} />
         </View>
       ) : null}
-      <View style={[styles.searchBar, searchingNow && styles.searchBarAlone]} testID="food-search-line">
+      <View style={[styles.searchBar, (searchingNow || !onEnterManualMode) && styles.searchBarAlone]} testID="food-search-line">
         <SheetGlyph name="search" size={22} color={sc.textMuted} />
         <TextInput
           ref={searchBox}
@@ -366,12 +377,12 @@ export default function FoodSearchView({
               {browseUnavailable ? (
                 <>
                   <Text style={styles.emptyStateTitle}>Recent foods could not load</Text>
-                  <Text style={styles.emptyStateSubtitle}>Check the connection, or tap Quick add to save this food now.</Text>
+                  <Text style={styles.emptyStateSubtitle}>{quickAddIt ? 'Check the connection, or tap Quick add to save this food now.' : 'Check your connection.'}</Text>
                 </>
               ) : (
                 <>
-                  <Text style={styles.emptyStateTitle}>{recentTab === 'recent' ? 'No foods logged in the last 7 days' : 'No frequent foods yet'}</Text>
-                  <Text style={styles.emptyStateSubtitle}>Search for a food above or enter its label details manually.</Text>
+                  <Text style={styles.emptyStateTitle}>{emptyWords?.title ?? (recentTab === 'recent' ? 'No foods logged in the last 7 days' : 'No frequent foods yet')}</Text>
+                  <Text style={styles.emptyStateSubtitle}>{emptyWords?.line ?? 'Search for a food above or enter its label details manually.'}</Text>
                 </>
               )}
             </View>
@@ -380,14 +391,14 @@ export default function FoodSearchView({
               <Text style={styles.emptyStateTitle}>{searchError ? 'Search unavailable' : 'No results found'}</Text>
               {searchError ? (
                 <>
-                  <Text style={styles.emptyStateSubtitle}>Check the connection and retry, or enter food details manually below.</Text>
+                  {quickAddIt ? <Text style={styles.emptyStateSubtitle}>Check the connection and retry, or enter food details manually below.</Text> : null}
                   <HapticPressable intent="light" style={styles.retryButton} onPress={onRetrySearch}>
                     <Text style={styles.retryText}>Try again</Text>
                   </HapticPressable>
                 </>
-              ) : (
+              ) : quickAddIt ? (
                 <TextLink label="Not found? Quick add it" tone="accent" onPress={quickAddIt} />
-              )}
+              ) : null}
             </View>
           ) : null,
         )}

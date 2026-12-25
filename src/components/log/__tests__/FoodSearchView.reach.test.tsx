@@ -4,7 +4,7 @@
  * They scroll with the foods now. Laid out by the phone's own layout engine, at rest and with the keyboard up.
  */
 import React from 'react';
-import { DeviceEventEmitter, Dimensions, Platform } from 'react-native';
+import { DeviceEventEmitter, Dimensions, FlatList, Platform } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -25,14 +25,14 @@ const foods: SearchResult[] = ['Rolled oats', 'Greek yogurt, plain, whole milk',
 const repeat = { date: '2026-11-04', calories: 412, entries: ['Rolled oats', 'Blueberries'].map((name) => ({ name, foodItemId: name, calories: 206, quantityMultiplier: 0.6 })) };
 const fields = { foodName: '', calories: '', protein: '', carbs: '', fat: '', quantity: '1', unit: 'serving' };
 /** The fullest sheet a client meets: after "Add another food", with the choice of the meal, a meal to repeat and three tabs. */
-const sheet = (tab: 'recent' | 'saved') => (
+const sheet = (tab: 'recent' | 'saved', over: Partial<React.ComponentProps<typeof FoodSearchModal>> = {}) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <FoodSearchModal visible activeMealType="breakfast" onMealChange={nothing} addedFoodName="Greek yogurt, plain" onClose={nothing} searchQuery="" onSearchChange={nothing} onClearSearch={nothing}
       onRetrySearch={nothing} searching={false} showSlowMessage={false} searchError={null} searchResults={[]} didYouMean={[]} recentTab={tab}
       onRecentTabChange={nothing} recentFoods={foods} frequentFoods={foods} onSelectFood={nothing} manualMode={false} onEnterManualMode={nothing}
       onExitManualMode={nothing} manualFields={fields} onManualFieldChange={nothing} onManualLog={nothing}
       repeatMeal={repeat} repeatMealTitle="Repeat yesterday's breakfast" onRepeatMeal={nothing}
-      saved={{ mealType: 'breakfast', onAdd: nothing, savingId: null, failure: null, onOpenKitchen: nothing }} />
+      saved={{ mealType: 'breakfast', onAdd: nothing, savingId: null, failure: null, onOpenKitchen: nothing }} {...over} />
   </QueryClientProvider>
 );
 
@@ -75,4 +75,34 @@ it.each(PHONES.flatMap((p) => ([1, 1.3, 2] as const).flatMap((text) => (['recent
     }
     await emit('keyboardWillShow', height - keys, keys);
     expect(hidden(height - keys)).toEqual([]);
+  });
+
+/**
+ * MEAL-FOODS-BASE-M (both seats on growth-project-mobile#1184): a search takes the tools, the meal to repeat and the tabs over
+ * the box away. A client who scrolled Recent and came back until the box stood at the list's upper edge typed the second
+ * letter, and the box slid out of sight; and so it did when a search far down its results was cleared.
+ */
+it.each(PHONES.flatMap((p) => ([1, 1.3] as const).flatMap((text) => (['typed', 'cleared'] as const).map((how) => [...p, text, how] as const))))(
+  '%i by %i (insets %i and %i, a keyboard of %i, text %f): the search box is in sight after a search was %s in a scrolled list', async (width, height, top, bottom, keys, fontScale, how) => {
+    const phone = { width, height, scale: 2, fontScale };
+    Dimensions.set({ window: phone, screen: phone });
+    const found = Array.from({ length: 30 }, (_, i) => ({ ...foods[0], id: `c${i}`, name: `Chicken dish ${i + 1}` }));
+    const [rest, search] = [sheet('recent', { recentFoods: found }), sheet('recent', { searchQuery: 'ch', searchResults: found })];
+    const wrap = (node: React.ReactElement) => <SafeAreaProvider initialMetrics={{ insets: { top, bottom, left: 0, right: 0 }, frame: { x: 0, y: 0, width, height } }}>{node}</SafeAreaProvider>;
+    await render(wrap(how === 'typed' ? rest : search));
+    for (let n = screen.getByTestId('food-search-frame').parent; n; n = n.parent) {
+      if (n.type === 'View' && n.props.onLayout) await fireEvent(n as never, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height } }, persist: nothing });
+    }
+    await emit('keyboardWillShow', height - keys, keys);
+    const box = () => {
+      const json = screen.toJSON() as unknown as Part | Part[];
+      const all = onPhone(Array.isArray(json) ? json : [json], { width, height, fontScale, insets: { top, bottom, left: 0, right: 0 } });
+      return all.find((p) => p.part.props.testID === 'food-search-line')!.y - all.find((p) => /ScrollView/.test(p.part.type))!.y;
+    };
+    let down = how === 'typed' ? box() : 900;
+    const scroll = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(({ offset }) => { down = offset; });
+    await fireEvent.scroll(screen.getByTestId('food-search-line'), { nativeEvent: { contentOffset: { x: 0, y: down }, contentSize: { width, height: 2400 }, layoutMeasurement: { width, height: 400 } } });
+    await screen.rerender(wrap(how === 'typed' ? search : rest));
+    scroll.mockRestore();
+    expect(box() - down).toBeGreaterThanOrEqual(0);
   });

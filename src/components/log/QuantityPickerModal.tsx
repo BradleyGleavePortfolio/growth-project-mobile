@@ -46,6 +46,8 @@ interface Props {
   dayLeft?: { kcal: number; protein: number } | null;
   /** C2-S-33: "Add another food" logs this plate and keeps the add sheet open; it takes Cancel's place. */
   onAddAnother?: () => void;
+  /** MEAL-FOODS-BASE-M: further rows of the page that opened this one, between the button and the last line. */
+  under?: React.ReactNode;
   /**
    * GOAL-930-M (C2 C_error): a save from this sheet failed. The card shows its title and words, and the primary
    * repeats the action that failed (`retry`; the caller names the primary through confirmLabel, "Try again").
@@ -94,6 +96,7 @@ export function QuantityPickerContent({
   mealLabel,
   dayLeft,
   onAddAnother,
+  under,
   saveFailure,
   inSheet = false,
 }: Omit<Props, 'visible'>) {
@@ -217,6 +220,7 @@ export function QuantityPickerContent({
           style={[styles.quantityLogButton, saveFailure || (afterPlate && !selectedFood?.serving_size
             && !['cup', 'tbsp', 'tsp'].includes(selectedUnit) && !notice) ? styles.afterPlateButton : undefined]}
         />
+        {under}
         {onAddAnother ? (
           <TextLink label="Add another food" tone="accent" disabled={saving || quantity == null || blocked} onPress={onAddAnother}
             testID="quantity-add-another" />

@@ -31,7 +31,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useNavigation, usePreventRemove, useRoute, RouteProp } from '@react-navigation/native';
+import { StackActions, useNavigation, usePreventRemove, useRoute, RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
@@ -256,11 +256,11 @@ export default function AIWorkoutDraftScreen() {
           {
             text: 'OK',
             onPress: () => {
-              const { routes, index } = navigation.getState();
-              const under = routes[index - 1];
+              const { key, routes } = navigation.getState();
+              const under = routes[routes.findIndex((r) => r.key === route.key) - 1];
               const ownFile = under?.name === 'ClientDetail' && (under.params as { clientId?: string } | undefined)?.clientId === clientId;
-              if (ownFile) navigation.goBack();
-              else navigation.replace('ClientDetail', { clientId, clientName });
+              // With `target` this very page goes, also when a push message has opened another one over it.
+              navigation.dispatch({ ...(ownFile ? StackActions.pop() : StackActions.replace('ClientDetail', { clientId, clientName })), target: key });
             },
           },
         ],

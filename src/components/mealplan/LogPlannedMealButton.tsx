@@ -18,11 +18,13 @@ import { colors, layout, radius, spacing, typography, type SemanticTokens } from
 import { footerBottomPadding, useScreenInsets } from '../../ui/layout/Screen';
 import MealChoiceRow from '../log/MealChoiceRow';
 import SheetGrip from '../log/SheetGrip';
+import PartOfMealSheet from './PartOfMealSheet';
 import { quickAddStyles } from '../log/ManualFoodEntryForm';
 import type { MealType } from '../../types';
 import type { DailyMealPlanSlot } from '../../api/mealTemplatesApi';
 import { MEAL_SECTIONS } from '../../utils/log/types';
-import { logMealOfSlot } from '../../utils/log/foodDay';
+import { logMealOfSlot, type MealFood } from '../../utils/log/foodDay';
+import { hasParts, type Eaten } from '../../utils/log/mealFoods';
 import { FoodLogValidationError, submitManualLogOffline, submitManualLogOnlineWithId } from '../../utils/log/logSubmit';
 import { logApi } from '../../services/api';
 import { notifyPendingFoodLogs } from '../../services/foodLogSync';
@@ -104,9 +106,10 @@ type Phase = 'idle' | 'saving' | 'logged' | 'queued' | 'undoing';
  * `planSlotId` (FOODLINK): the coach's plan meal, so the Food tab's checklist ticks that same meal.
  * `planned` (GOAL-927-M, RULING 6): today's next meal on the meal plan draws C2 C_day's filled forest button,
  * "Ate it as planned"; its tap, write, sheet, Undo and accessibility label are the link's.
+ * `foods` (MEAL-FOODS-EAT-M): the meal's foods; with two or more that have their numbers, "Only part of it" logs some of them.
  */
-export default function LogPlannedMealButton({ meal, slot, planSlotId, planned }: {
-  meal: PlannedMeal; slot?: string | null; planSlotId?: string; planned?: boolean;
+export default function LogPlannedMealButton({ meal, slot, planSlotId, planned, foods }: {
+  meal: PlannedMeal; slot?: string | null; planSlotId?: string; planned?: boolean; foods?: MealFood[];
 }) {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
@@ -123,15 +126,17 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned }
   const [sheet, setSheet] = useState(false);
   const [values, setValues] = useState<Values>(initial);
   const [type, setType] = useState<MealType | null>(null);
+  // The meal and its foods as they were when "Only part of it" was tapped: what is ticked is what is logged.
+  const [part, setPart] = useState<{ meal: Eaten; foods: MealFood[]; type: MealType } | null>(null);
   if (!name) return null;
 
   const busy = phase === 'saving' || phase === 'undoing';
   const problem = sheetProblem(values, type);
 
-  const log = async (v: Values, t: MealType) => {
+  const log = async (v: Values, t: MealType, foodName = name) => {
     setPhase('saving');
     setNote(null);
-    const args = { foodName: name, ...v, quantity: '1', unit: 'serving', date: dayForNewLog(), mealType: t, link: { planSlotId } };
+    const args = { foodName, ...v, quantity: '1', unit: 'serving', date: dayForNewLog(), mealType: t, link: { planSlotId } };
     try {
       const net = await NetInfo.fetch();
       if (!isEffectivelyOnline({ isOnline: !!net.isConnected, isInternetReachable: net.isInternetReachable })) {
@@ -148,6 +153,7 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned }
       }
       setLoggedTo(t);
       setSheet(false);
+      setPart(null);
     } catch (err) {
       void HapticService.error();
       setPhase('idle');
@@ -174,6 +180,12 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned }
     setNote(null);
   };
 
+  const planType = mealTypeForSlot(slot);
+  const openPart = foods && planType && hasParts(foods) && !sheetProblem(initial, planType) ? () => {
+    setNote(null);
+    setPart({ meal: { name, kcal: Number(initial.calories), protein: Number(initial.protein), carbs: Number(initial.carbs), fat: Number(initial.fat) }, foods, type: planType });
+  } : null;
+
   const undo = async () => {
     if (!entryId) return;
     setPhase('undoing');
@@ -190,6 +202,12 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned }
     }
   };
 
+  const button = (
+    <HapticPressable onPress={onPress} disabled={busy} accessibilityRole="button"
+      accessibilityLabel={`Log this meal: ${name}`} accessibilityState={{ disabled: busy, busy }} style={planned ? styles.planned : styles.action}>
+      <Text style={planned ? styles.plannedText : styles.link}>{phase === 'saving' ? 'Saving…' : planned ? 'Ate it as planned' : 'Log this meal'}</Text>
+    </HapticPressable>
+  );
   return (
     <View style={styles.wrap}>
       {phase === 'logged' || phase === 'undoing' ? (
@@ -206,13 +224,20 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned }
         <Text style={styles.muted} accessibilityLiveRegion="polite">
           {`Saved offline. It syncs to today's ${mealLabel(loggedTo)} when the connection returns.`}
         </Text>
-      ) : (
-        <HapticPressable onPress={onPress} disabled={busy} accessibilityRole="button"
-          accessibilityLabel={`Log this meal: ${name}`} accessibilityState={{ disabled: busy, busy }} style={planned ? styles.planned : styles.action}>
-          <Text style={planned ? styles.plannedText : styles.link}>{phase === 'saving' ? 'Saving…' : planned ? 'Ate it as planned' : 'Log this meal'}</Text>
-        </HapticPressable>
-      )}
-      {note && !sheet ? <Text style={styles.muted} accessibilityLiveRegion="polite">{note}</Text> : null}
+      ) : openPart ? (
+        <View style={planned ? undefined : styles.row}>
+          {button}
+          <HapticPressable onPress={openPart} disabled={busy} accessibilityRole="button" accessibilityLabel={`Only part of it: ${name}`}
+            accessibilityState={{ disabled: busy }} style={[styles.action, planned && styles.partLink]}>
+            <Text style={planned ? styles.partText : styles.link}>Only part of it</Text>
+          </HapticPressable>
+        </View>
+      ) : button}
+      {part ? (
+        <PartOfMealSheet meal={part.meal} foods={part.foods} saving={busy} failure={note} onClose={() => { setPart(null); setNote(null); }}
+          onLog={(eaten) => void log({ calories: shown(eaten.kcal), protein: shown(eaten.protein), carbs: shown(eaten.carbs), fat: shown(eaten.fat) }, part.type, eaten.name)} />
+      ) : null}
+      {note && !sheet && !part ? <Text style={styles.muted} accessibilityLiveRegion="polite">{note}</Text> : null}
       {sheet ? (
         <Modal visible transparent animationType="fade" onRequestClose={close}>
           <KeyboardAvoidingView style={styles.overlay}>
@@ -277,6 +302,8 @@ function makeStyles(sc: SemanticTokens) {
       ...typography.bodyMd, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 14, lineHeight: 18, letterSpacing: 0.2,
       color: sc.textOnAccent, textAlign: 'center',
     },
+    partLink: { alignSelf: 'center', paddingHorizontal: 8, marginTop: 4 },
+    partText: { ...typography.bodyMd, color: sc.accentText, textDecorationLine: 'underline' },
     muted: { ...typography.bodySmall, color: sc.textMuted },
     overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: sc.overlay },
     sheet: {

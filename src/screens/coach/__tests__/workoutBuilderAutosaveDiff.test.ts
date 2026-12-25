@@ -75,6 +75,16 @@ describe('diffWorkingCopy', () => {
     expectAllOpsValid(ops);
   });
 
+  // BUILDER-TOP-M: a copy names the minutes only when the server saves them by themselves.
+  it.each<[string, number | null | undefined, number | null | undefined, object | null]>([
+    ['typed', 55, 50, { duration_estimate_minutes: 50 }], ['emptied', 55, null, { duration_estimate_minutes: null }], ['the first ones', null, 45, { duration_estimate_minutes: 45 }],
+    ['as they were', 55, 55, null], ['not known before', undefined, 50, null], ['not known now', 55, undefined, null], ['known on neither side', undefined, undefined, null],
+  ])('the minutes %s', (_what, was, now, meta) => {
+    const ops = diffWorkingCopy(copy([], { minutes: was }), copy([], { minutes: now }));
+    expect(ops).toEqual(meta ? [{ op: 'plan_meta', meta }] : []);
+    expectAllOpsValid(ops);
+  });
+
   it('ignores a blank name (does not emit an empty plan_meta)', () => {
     const prev = copy([], { name: 'Has name' });
     const next = copy([], { name: '   ' });
@@ -263,6 +273,16 @@ describe('layChanges (ROW-NOTE-M): what the coach changed, on top of the newest 
     expect(lay({})).toEqual([{ name: 'Legs', type: 'cardio' }, []]);
     expect(lay({ name: 'Pull day' })).toEqual([{ name: 'Pull day', type: 'cardio' }, ['meta {"name":"Pull day"}']]);
     expect(lay({ type: 'mobility' })).toEqual([{ name: 'Legs', type: 'mobility' }, ['meta {"type":"mobility"}']]);
+  });
+
+  // BUILDER-TOP-M
+  it.each<[string, number | null | undefined, number | null | undefined, number | null | undefined, number | null | undefined, string[]]>([
+    ['changed here', 55, 50, 55, 50, ['meta {"duration_estimate_minutes":50}']], ['changed there', 55, 55, 40, 40, []], ['changed on both sides: the coach\'s', 55, 50, 40, 50, ['meta {"duration_estimate_minutes":50}']],
+    ['emptied here', 55, null, 55, null, ['meta {"duration_estimate_minutes":null}']], ['a server that does not save them by themselves', undefined, undefined, undefined, undefined, []],
+    ['steps kept by an older version of the app', undefined, undefined, 40, 40, []],
+  ])('the minutes: %s', (_what, was, mine, theirs, shows, sends) => {
+    const laid = layChanges(short('', { minutes: theirs }), [{ base: short('', { minutes: was }), mine: short('', { minutes: mine }) }]);
+    expect([laid.mine.meta.minutes, steps(diffWorkingCopy(laid.base, laid.mine))]).toEqual([shows, sends]);
   });
 
   it('the unit: seconds chosen here or there, and a row the server names no unit for', () => {

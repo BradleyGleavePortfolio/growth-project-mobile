@@ -244,7 +244,7 @@ describe('point 5: the first Calendar', () => {
     expect(said()).toEqual([NONE, NOT_YET, HOURS, SET, ADD]);
     expect(screen.getByRole('header', { name: NOT_YET })).toBeTruthy();
     // Neither the heading Today nor its sentence: the steps stand alone while there is no session.
-    expect([screen.queryByText('No sessions today.'), screen.queryByRole('header', { name: /^Today/ })]).toEqual([null, null]);
+    expect([!!screen.queryByText('No sessions today.'), !!screen.queryByRole('header', { name: /^Today/ })]).toEqual([false, false]);
     await fireEvent.press(screen.getByRole('button', { name: SET }));
     expect(ref.getCurrentRoute()).toMatchObject({ name: 'CoachAvailabilityEditor', params: { coachId: id(1) } });
   });
@@ -322,6 +322,44 @@ describe('point 5: the first Calendar', () => {
     await quiet();
     expect(said()).toEqual([LANDS]);
   });
+  it('hours are set and every type is longer than they are: nobody can book, so the way is to the hours again', async () => {
+    await open([MONDAY], [{ ...CALL, duration_minutes: 240 }]);
+    expect(said()).toEqual([NONE, NOT_YET, HOURS, SET, ADD]);
+  });
+  it.each(['cannot be read again', 'is still being read'])('CALENDAR-FIRST-M-2: a type was made and its list %s: its own page and the Calendar know it at once', async (how) => {
+    await open([MONDAY], []);
+    await fireEvent.press(screen.getByRole('button', { name: ADD_ROW }));
+    await fireEvent.press(await screen.findByTestId('coach-types-add'));
+    await fireEvent.changeText(screen.getByTestId('coach-type-name'), 'Check-in call');
+    const slow = later([CALL]);
+    server[ROUTE.types] = how === 'is still being read' ? slow.held : 500;
+    server[ROUTE.addType] = CALL;
+    await fireEvent.press(screen.getByTestId('coach-type-save'));
+    await waitFor(() => expect(!!screen.queryByTestId('coach-type-save')).toBe(false));
+    await moment();
+    expect([!!screen.queryByTestId('coach-types-empty'), !!screen.queryByTestId(`coach-type-${CALL.id}`)]).toEqual([false, true]);
+    await act(async () => { ref.goBack(); });
+    await moment();
+    expect(said()).toEqual([LANDS]);
+    await slow.go();
+    expect(said()).toEqual([LANDS]);
+  });
+  it.each(['Add window', 'Remove window', 'End time plus 30 minutes', 'Start time plus 30 minutes'].flatMap((press) => [[press, 'answers something else'], [press, 'fails']]))(
+    'CALENDAR-FIRST-M-2: "%s" pressed while the read of the open page still runs, and then it %s: the hours stay as typed', async (press, late) => {
+      qc.setQueryData(['scheduling', 'availability', id(1)], [MONDAY], { updatedAt: Date.now() - 3_600_000 });
+      const slow = later(late === 'fails' ? 500 : [{ ...MONDAY, day_of_week: 6 }, { ...MONDAY, id: id(7), day_of_week: 5 }, { ...MONDAY, id: id(8), day_of_week: 4 }]);
+      await calendar(slow.held, []);
+      await waitFor(() => expect(said()).toContain(NOT_YET));
+      await fireEvent.press(screen.getByTestId('calendar-step-hours'));
+      await waitFor(() => expect(screen.queryAllByLabelText('Remove window')).toHaveLength(1));
+      const hours = () => screen.queryAllByText(/^(\d\d:\d\d|No windows\.)$/).map((t) => t.props.children);
+      const before = hours();
+      await fireEvent.press(screen.queryAllByLabelText(press)[0] ?? screen.getAllByText(press)[1]);
+      const typed = hours();
+      expect(typed).not.toEqual(before);
+      await slow.go();
+      expect(hours()).toEqual(typed);
+    });
   it.each<[string, unknown[], unknown[] | null, unknown]>([
     ['no hours', [], null, 500], ['hours and a type', [MONDAY], [CALL], 500], ['a type, and the hours alone can be read', [MONDAY], [CALL], [MONDAY]],
   ])('SMALL-TRUTHS-5-M: the phone had kept %s; what of today cannot be read is not known, so neither is said', async (_case, hours, types, today) => {

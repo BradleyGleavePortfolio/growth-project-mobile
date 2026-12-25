@@ -150,6 +150,7 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
       }
       const settled = await Promise.allSettled(dateStrings.map((ds) => logApi.getDaily(ds)));
       if (settled.every((result) => result.status === 'rejected')) {
+        if (read < reads.current.shown) return false; // a newer read has already answered
         setBrowseUnavailable(true);
         await fillFromKeptCopy();
         return false;
@@ -201,7 +202,8 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
         .slice(0, BROWSE_LIMIT)
         .map((item) => item.food);
 
-      const nothing = recent.length === 0 && whole;
+      // A food that waits on the phone to be sent stands on Recent, though the server does not hold it yet.
+      const nothing = recent.length === 0 && whole && !waiting;
       if (read < reads.current.shown) return nothing;
       reads.current.shown = read;
       setRecentFoods(recent.slice(0, BROWSE_LIMIT));

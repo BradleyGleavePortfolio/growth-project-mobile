@@ -114,7 +114,7 @@ describe.each(SIZES)('F01 the meal page at $width pt, $fontScale text', (z) => {
     expect(await s.findByText('Options for clients')).toBeTruthy();
     expect(await s.findByText('Banana protein shake')).toBeTruthy();
     const order = s.getAllByRole('header').map((h) => h.props.children);
-    expect(order).toEqual(['Banana and whey shake', 'Options for clients', 'Recipe', 'Details']);
+    expect(order).toEqual(['Banana and whey shake', 'Foods', 'Options for clients', 'Recipe', 'Details']);
     expect(s.getByText('3 of 10')).toBeTruthy();
     expect(s.getByText('Clients can pick one instead. These go with this meal in every day plan that uses it.')).toBeTruthy();
     expect(s.getAllByLabelText(/^More for /).map((b) => b.props.accessibilityLabel))

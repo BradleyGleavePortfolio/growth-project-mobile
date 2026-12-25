@@ -126,7 +126,7 @@ describe('Settings, the two rows that are parts of their own', () => {
     const tour = jest.replaceProperty(featureFlags, 'clientTutorial', true);
     const ui = await show(PAGES.Settings());
     const beside = flat(ui.getByText('Haptics enabled'));
-    for (const words of ['Biometric unlock', 'Take the tour']) {
+    for (const words of ['Biometric unlock', 'Show the tips again']) {
       expect(flat(ui.getByText(words))).toEqual(beside);
       expect(card(ui.getByText(words))).toBeTruthy();
     }

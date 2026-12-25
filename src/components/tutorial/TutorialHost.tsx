@@ -14,12 +14,15 @@
  *     "Show me around", the 200 was lost, or the client signed in again on
  *     a fresh install. Only from `not_started`, so a finished or paused tour
  *     on this device never restarts by itself;
+ *   - ask what the account remembers of the tour (tour/tourStore) and let no
+ *     tour start before that is known; what is still open is tried again when
+ *     the app comes back to the front (TOUR-KEEP-M, #203-E165);
  *   - render the overlay.
  *
  * Route focus is reported by ClientNavigator through `setTutorialRoute`.
  */
 import React, { useEffect } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { AppState, View, StyleSheet } from 'react-native';
 import { featureFlags } from '../../config/featureFlags';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { firstNameFor } from '../../utils/userName';
@@ -30,11 +33,13 @@ import {
   hydrateTutorial,
   setTutorialLiveMacros,
   setTutorialPayload,
+  settleTour,
   startClientTutorial,
   useTutorialStore,
 } from '../../tutorial/tutorialStore';
 import { macrosFromTarget, parseOnboardingPayload } from '../../tutorial/onboardingPayload';
 import type { TutorialNavTarget } from '../../tutorial/tutorialSteps';
+import { hydrateTour, useTourStore } from '../../tour/tourStore';
 import TutorialOverlay from './TutorialOverlay';
 import { reportMacroDisplay } from '../../macros/macroDisplayStore';
 
@@ -52,6 +57,22 @@ function TutorialEffects(): null {
   const status = useTutorialStore((s) => s.tutorial.status);
   const hasPayload = useTutorialStore((s) => !!s.payload);
   const macrosQuery = useCurrentMacrosForSelf();
+  const tourKnown = useTourStore((s) => s.known);
+  const tourAnswered = useTourStore((s) => s.answered);
+  const tourSkipped = useTourStore((s) => s.skipped);
+  const storySeen = useTourStore((s) => s.seen.includes('story'));
+
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return undefined;
+    void hydrateTour(userId); // before the saved tour below is read, so a skipped one is never drawn
+    const sub = AppState.addEventListener('change', (state) => {
+      const now = useTutorialStore.getState(); // of nobody while an account that leaves is signed out (authActions)
+      if (state === 'active' && now.userId === userId) void hydrateTour(userId, now.tutorial.status === 'active');
+    });
+    return () => sub.remove();
+  }, [userId]);
+  useEffect(() => { if (tourKnown) settleTour(); }, [tourKnown, tourAnswered, tourSkipped]);
 
   const firstName = firstNameFor(user);
   const coachLinked = !!user?.coach_id;
@@ -61,7 +82,6 @@ function TutorialEffects(): null {
 
   useEffect(() => attachTutorialSignals(), []);
 
-  const userId = user?.id;
   useEffect(() => {
     if (macrosQuery.data === undefined) return;
     reportMacroDisplay(macrosQuery.data);
@@ -88,8 +108,10 @@ function TutorialEffects(): null {
   // Sol B-310-4: the hand-off from the consultation is recoverable. The
   // server is the truth for completion (backend #607 `completed` comes from
   // the intake, so clients who never did the consultation are not touched).
+  // Asked beside the account's settings, not after them; the start itself waits for them (startClientTutorial).
+  const over = tourSkipped || storySeen;
   useEffect(() => {
-    if (!featureFlags.consultationOnboarding || !hydrated || status !== 'not_started' || !tourUserId) return;
+    if (!featureFlags.consultationOnboarding || !hydrated || status !== 'not_started' || !tourUserId || over) return;
     let cancelled = false;
     api
       .get('/me/onboarding')
@@ -105,7 +127,7 @@ function TutorialEffects(): null {
     return () => {
       cancelled = true;
     };
-  }, [hydrated, status, tourUserId]);
+  }, [hydrated, status, tourUserId, over]);
 
   return null;
 }

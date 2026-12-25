@@ -46,15 +46,21 @@ import CommunityVoiceComposerScreen from '../screens/community/CommunityVoiceCom
 import CommunityFindScreen from '../screens/community/MemberCommunitySearchScreen';
 import CommunityVoiceNoteDetail from '../screens/community/CommunityVoiceNoteDetail';
 import CommunitySafetyScreen from '../screens/community/CommunitySafetyScreen';
+import HabitsScreen from '../screens/client/HabitsScreen';
 import LeaderboardScreen from '../screens/client/LeaderboardScreen';
 import LeaderboardSettingsScreen from '../screens/client/LeaderboardSettingsScreen';
 import MessagesScreen from '../screens/client/MessagesScreen';
 import ContactView from '../screens/messaging/ContactView';
 import type { CommunityStackParamList } from '../screens/community/communityNavTypes';
+import { withProtectedScreen } from '../entitlements/withProtectedScreen';
 import { CoachOnlyGate, COMMUNITY_LOCK_BODY, COMMUNITY_LOCK_TITLE } from '../components/coachless/JoinCoachState';
 import PublicSpacePreviewScreen from '../screens/community/PublicSpacePreviewScreen';
 
 const CommunityStack = createNativeStackNavigator<CommunityStackParamList>();
+
+/** CHECKIN-BUTTON-M: the check-in a message of the coach opens, with the lock and the bar it has in the other tabs (ClientNavigator). */
+const ProtectedHabitsScreen = withProtectedScreen(HabitsScreen, { openToCoachless: true });
+const HABITS_BAR = { headerShown: true, headerBackTitle: 'Back', headerShadowVisible: false, headerStyle: { backgroundColor: colors.bone }, headerTintColor: colors.ink } as const;
 
 /**
  * Apple 1.2 (B-IOSREV-2): the whole stack sits behind the one-time community
@@ -104,6 +110,9 @@ function CommunityNavigatorStack(): React.ReactElement {
       {/* BACK-TO-ORIGIN-M: the coach under Direct messages opens here, over the page the client is on. */}
       <CommunityStack.Screen name="Messages" component={MessagesScreen} />
       <CommunityStack.Screen name="ContactView" component={ContactView} />
+      <CommunityStack.Screen name="Habits" options={HABITS_BAR}>
+        {({ route }) => <ProtectedHabitsScreen key={route.params?.initialTab ?? 'habits'} initialTab={route.params?.initialTab} />}
+      </CommunityStack.Screen>
       <CommunityStack.Screen name="CommunityComposer" component={CommunityComposerScreen} />
       {featureFlags.communityChallenges ? (
         <CommunityStack.Screen
