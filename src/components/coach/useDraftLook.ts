@@ -33,7 +33,10 @@ export function useDraftLook(clientId: string) {
   }, [clientId]);
 
   /** The coach opened this draft: it is not called ready any more. */
-  const opened = (id: string) => setFound((draft) => (draft?.id === id ? null : draft));
+  const opened = (id: string) => {
+    setFound((draft) => (draft?.id === id ? null : draft));
+    setStep((s) => (s === 'over' ? 'idle' : s));
+  };
 
   /** Sends the ask. The answer, or null when none came and the look goes on; an error the coach reads is thrown on. */
   const ask = async <T extends { data: { draftId: string } }>(kind: CoachAiDraftType, send: () => Promise<T>): Promise<T | null> => {

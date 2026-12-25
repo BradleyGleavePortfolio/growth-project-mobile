@@ -226,9 +226,9 @@ export default function CoachAiSection({
   useEffect(() => {
     if (!openWorkoutRequest || !ready) return;
     setSubmitError(null);
-    if (!looking) setMode('workout');
+    if (!looking && !readyDraft) setMode('workout');
     onWorkoutRequestHandled?.();
-  }, [openWorkoutRequest, ready, looking, onWorkoutRequestHandled]);
+  }, [openWorkoutRequest, ready, looking, readyDraft, onWorkoutRequestHandled]);
 
   return (
     <View style={styles.section}>
