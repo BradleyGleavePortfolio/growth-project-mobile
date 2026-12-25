@@ -153,6 +153,28 @@ describe('the week around the steps', () => {
     expect(['hours', 'types'].map((s) => r.getByTestId(`calendar-step-${s}`).props.accessibilityLabel.endsWith(', done'))).toEqual([false, true]);
   });
 
+  const SHORT = 'Your hours are shorter than your sessions.';
+  it('hours shorter than every type: step 1 says so under its words, and to a screen reader with the row', async () => {
+    Object.assign(server, { hours: [windowFor(null, 60), windowFor('st-1', 75, 600)], types: [type('st-1', false, 90), type('st-2', false, 240), type('st-3', true, 30)] });
+    const r = await mount();
+    expect([r.queryAllByText(SHORT).length, r.getByTestId('calendar-step-hours').props.accessibilityLabel]).toEqual([1, `Set your weekly hours, ${SHORT}`]);
+  });
+  it('in every other state step 1 has no such line', async () => {
+    const states: [string, Answer<AvailabilityWindow[]>, Answer<SessionType[]>, boolean][] = [
+      ['no hours, no type', [], [], true], ['no hours, a type', [], [type()], true], ['hours, no type', [windowFor(null, 60)], [], true],
+      ['hours, the only type archived', [windowFor(null, 60)], [type('st-1', true, 90)], true], ['short hours only for an archived type', [windowFor('old', 60)], [type('st-1', false, 90), type('old', true)], true],
+      ['one window longer than the other type', [windowFor('st-1', 60), windowFor('st-2', 480)], [type('st-1', false, 90), type('st-2', false, 481)], true],
+      ['no hours, the types not read yet', [], 'waits', true], ['no type, the hours not read yet', 'waits', [], true],
+      ['short hours, the types not read yet', [windowFor(null, 60)], 'waits', false], ['hours as long as a type', [windowFor(null, 90)], [type('st-1', false, 90)], false],
+    ];
+    for (const [state, hours, types, told] of states) {
+      Object.assign(server, { hours, types });
+      const r = await mount();
+      expect([state, stands(r), r.queryAllByText(SHORT).length, r.queryAllByLabelText(/shorter/).length]).toEqual([state, told, 0, 0]);
+      await cleanup();
+    }
+  });
+
   it('a pull on the first Calendar of a coach who can be booked reads both again', async () => {
     Object.assign(server, { hours: [windowFor()], types: [type()] });
     const r = await mount();
