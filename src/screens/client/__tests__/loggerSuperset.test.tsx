@@ -200,6 +200,14 @@ describe('the card', () => {
     expect(within(view.getByTestId('rest-timer')).getByText('01:30')).toBeTruthy();
   });
 
+  it.each<[string, number, string, RegExp | null]>([
+    ['a rest of its own', 75, 'Pull-up, then Push-up, then rest 1:15', /^Rest: 75s/], ['no rest: the last part is left out', 0, 'Pull-up, then Push-up', null],
+  ])('the order at the top: %s', async (_what, rest, order, own) => {
+    const view = await open({ ...PULL, rest }, { ...PUSH, rest: 0 });
+    expect(view.getByText(order)).toBeTruthy();
+    if (own) expect(view.getAllByText(own)).toHaveLength(1);
+  });
+
   it('read aloud: each control of a row names its exercise', async () => {
     const view = await open(PULL, { ...PUSH, unit: 'seconds' });
     const label = (id: string) => view.getByTestId(id).props.accessibilityLabel;
@@ -252,6 +260,8 @@ it('no new line is cut off, off the card or broken inside a word: a name of 60 l
       const whole = t.x >= card.x && t.x + t.width <= card.x + card.width + 0.5 && t.y + t.height <= card.y + card.height + 0.5;
       if (!whole || longest > t.width + 0.5) wrong.push(`${width} at ${text}: ${texts(t.part)}`);
     });
+    const inside = all.filter((p) => /^set-(row|done)-/.test(String(p.part.props.testID)) && p.x >= card.x && p.x + p.width <= card.x + card.width + 0.5);
+    if (inside.length !== 18) wrong.push(`${width} at ${text}: ${inside.length} of 18 rows and pills on the card`);
     await view.unmount();
     qc.clear();
   }
@@ -272,13 +282,13 @@ describe('changed on the way', () => {
   });
 
   it('a swap before the first set, and one after the last of its own, keep the superset and its rounds', async () => {
-    const view = await open(...PAIR);
+    const view = await open(...PAIR.map((r) => ({ ...r, sets: 2 })));
     await swap(view, 'Push-up', false);
     expect(view.getByText('Pull-up, then Chin-up, then rest 1:00')).toBeTruthy();
-    expect(await tick(view, 'B1', 'B2', 'B3')).toBe('B1 B2* B3*');
+    expect(await tick(view, 'B1', 'B2')).toBe('B1 B2*');
     await swap(view, 'Chin-up');
-    expect(view.getAllByText(/^Round \d$/)).toHaveLength(3);
-    expect(await play(view)).toBe('A1 C1* A2 C2* A3 C3*');
+    expect(view.getAllByText(/^Round \d$/)).toHaveLength(2);
+    expect(await play(view)).toBe('A1 C1* A2 C2*');
   });
 
   it('a set removed after a swap: the question names the round, and the sets after it move up a round', async () => {
@@ -295,10 +305,11 @@ describe('changed on the way', () => {
   });
 
   it('the one swapped away goes with the last of its sets, and has no more to add or to move', async () => {
-    const view = await open(...PAIR);
+    const view = await open({ ...PULL, note: 'Slow.' }, PUSH);
     await tick(view, 'A1');
     await swap(view, 'Pull-up');
     expect(view.getByLabelText('How to do Pull-up')).toBeTruthy();
+    expect(view.queryByText('Pull-up: Slow.')).toBeNull();
     expect([view.queryByLabelText('Swap Pull-up'), view.queryByLabelText('Move Pull-up down'), view.getAllByText('Add set').length]).toEqual([null, null, 2]);
     await press(view, 'set-value-0-0');
     await press(view, 'remove-set-0-0');
