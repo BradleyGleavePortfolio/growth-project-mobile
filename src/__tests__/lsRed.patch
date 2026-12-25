@@ -1,0 +1,308 @@
+diff --git a/src/components/home/HomeHeaderActions.tsx b/src/components/home/HomeHeaderActions.tsx
+index 7aa8cf34cb..ddaf2b0004 100644
+--- a/src/components/home/HomeHeaderActions.tsx
++++ b/src/components/home/HomeHeaderActions.tsx
+@@ -44,9 +44,13 @@ import { radius, typography } from '../../theme/tokens';
+ import { logger } from '../../utils/logger';
+ import { featureFlags } from '../../config/featureFlags';
+ import RomanAvatar from '../roman/RomanAvatar';
+-import { messageCoachLabel } from '../../utils/userName';
++import { firstNameOrNull } from '../../utils/userName';
+ 
+-export { messageCoachLabel };
++/** "Message" and the coach's first name; a coach saved as an address is no name (NAME-FALLBACK-M, FIX-1092-1 c). */
++export function messageCoachLabel(coachName?: string | null): string {
++  const first = typeof coachName === 'string' ? firstNameOrNull(coachName) : null;
++  return first ? `Message ${first}` : 'Message your coach';
++}
+ 
+ /** Roman's face, dimmed, with an ink lock badge: Roman opens with a coach (139-15). */
+ export function LockedRomanAvatar({ size = 28, onGreen }: { size?: number; /** The green it stands on. */ onGreen?: string }) {
+diff --git a/src/components/log/FoodSearchModal.tsx b/src/components/log/FoodSearchModal.tsx
+index c69582f3bc..b93fc743ff 100644
+--- a/src/components/log/FoodSearchModal.tsx
++++ b/src/components/log/FoodSearchModal.tsx
+@@ -188,8 +188,7 @@ export default function FoodSearchModal(props: Props) {
+           accessible={false} importantForAccessibility="no" />
+         <Animated.View testID="food-search-frame" accessibilityViewIsModal onTouchStart={props.onTouched}
+           style={[styles.sheet, { height: sheetHeight, transform: [{ translateY: pull }] }]}>
+-          {/* The portion is cream, the sheet white: the strip under the home indicator takes the colour that stands over it. */}
+-          <View style={[styles.clip, { paddingBottom: insets.bottom }, portionOpen && { backgroundColor: sc.bgPrimary }]}>
++          <View style={[styles.clip, { paddingBottom: insets.bottom }]}>
+             {portionOpen ? (
+               <>
+                 {props.portionPicker}
+diff --git a/src/components/workout/WorkoutSyncCards.tsx b/src/components/workout/WorkoutSyncCards.tsx
+index 871d2964ad..fa4f40afe2 100644
+--- a/src/components/workout/WorkoutSyncCards.tsx
++++ b/src/components/workout/WorkoutSyncCards.tsx
+@@ -64,8 +64,7 @@ export function useWorkoutSyncState(
+       // Stays queued; the next focus or reconnect tries again.
+     }
+     try {
+-      // Finish leads here the moment the server answered, before the phone has written it down: that workout does not wait.
+-      setQueuedCount(await countQueuedWorkouts(userId, { waitingOnly: true }));
++      setQueuedCount(await countQueuedWorkouts(userId));
+     } catch {
+       setQueuedCount(0);
+     }
+@@ -81,7 +80,7 @@ export function useWorkoutSyncState(
+   useEffect(() => {
+     const recount = () => {
+       if (!userId) return;
+-      countQueuedWorkouts(userId, { waitingOnly: true })
++      countQueuedWorkouts(userId)
+         .then(setQueuedCount)
+         .catch(() => undefined);
+     };
+diff --git a/src/hooks/useApi.ts b/src/hooks/useApi.ts
+index 82c60f8ea8..b596b5c561 100644
+--- a/src/hooks/useApi.ts
++++ b/src/hooks/useApi.ts
+@@ -308,9 +308,8 @@ export function useWeeklyVolumeBreakdown(weekStart: string, weekEnd: string, lim
+ /**
+  * `saveKey` returns the finished session's queue key, read when the save is
+  * sent, so this POST carries the same Idempotency-Key as the queued retry.
+- * `onAnswer` hears the server also when the page that saved is gone (the callbacks given to `mutate` go with their page).
+  */
+-export function useCreateWorkout(saveKey?: () => string | null | undefined, onAnswer?: (data: unknown, error: unknown) => void) {
++export function useCreateWorkout(saveKey?: () => string | null | undefined) {
+   const qc = useQueryClient();
+   return useMutation({
+     mutationFn: (data: Record<string, unknown>) =>
+@@ -318,7 +317,6 @@ export function useCreateWorkout(saveKey?: () => string | null | undefined, onAn
+     onSuccess: () => {
+       qc.invalidateQueries({ queryKey: ['workouts'] });
+     },
+-    onSettled: (data: unknown, error: unknown) => onAnswer?.(data, error),
+   });
+ }
+ 
+diff --git a/src/navigation/ProgramsStackNavigator.tsx b/src/navigation/ProgramsStackNavigator.tsx
+index 51bef0cd8d..33a4ccbed8 100644
+--- a/src/navigation/ProgramsStackNavigator.tsx
++++ b/src/navigation/ProgramsStackNavigator.tsx
+@@ -24,7 +24,7 @@ import MealPlanAssignScreen from "../screens/coach/meals/MealPlanAssignScreen";
+ import { featureFlags } from "../config/featureFlags";
+ import type { ProgramsStackParamList } from "../screens/coach/programs/types";
+ import { mast } from "../screens/client/workouts/workoutStyleC";
+-import { colors, voiceFaces } from "../theme/tokens";
++import { voiceFaces } from "../theme/tokens";
+ 
+ const Stack = createNativeStackNavigator<ProgramsStackParamList>();
+ 
+@@ -32,14 +32,7 @@ export default function ProgramsStackNavigator() {
+   return (
+     // Item 8 (NP_A): the native header titles are Inter 600 17, like the page.
+     <Stack.Navigator
+-      screenOptions={{
+-        headerTitleStyle: { fontFamily: voiceFaces.semibold, fontSize: 17 },
+-        // An iPhone writes the name of the page below beside its arrow, and the list has no title: it read "ProgramsLibrary".
+-        headerBackTitle: "Back",
+-        headerShadowVisible: false,
+-        headerStyle: { backgroundColor: colors.bone },
+-        headerTintColor: colors.ink,
+-      }}
++      screenOptions={{ headerTitleStyle: { fontFamily: voiceFaces.semibold, fontSize: 17 } }}
+     >
+       <Stack.Screen
+         name="ProgramsLibrary"
+diff --git a/src/offline/sync/sync-engine.ts b/src/offline/sync/sync-engine.ts
+index 1cf0e1ece8..be572547a5 100644
+--- a/src/offline/sync/sync-engine.ts
++++ b/src/offline/sync/sync-engine.ts
+@@ -341,8 +341,6 @@ export async function settleQueuedWorkout(
+     return row.assignment_json ? await sendAssignmentCompletion(row.id, row.assignment_json) : false;
+   } finally {
+     heldKeys.delete(clientKey);
+-    // An update that did not get through waits from here on: count it.
+-    workoutSyncEvents.emit('queued', { count: 1 });
+   }
+ }
+ 
+@@ -372,21 +370,17 @@ export async function releaseQueuedWorkout(clientKey: string, error?: unknown):
+  * Number of finished workouts on this phone still waiting to be sent.
+  * `includeParked` also counts the ones the server refused (kept, never resent):
+  * sign-out removes both, so its warning counts both.
+- * `waitingOnly` leaves out the ones Finish is sending right now: they are on their way, and Finish either marks them sent
+- * or lets them go (settleQueuedWorkout, releaseQueuedWorkout), and both ask for a new count.
+  */
+ export async function countQueuedWorkouts(
+   userId: string,
+-  opts: { includeParked?: boolean; waitingOnly?: boolean } = {},
++  opts: { includeParked?: boolean } = {},
+ ): Promise<number> {
+   if (!userId) return 0;
+   const db = await getDatabase();
+   const status = opts.includeParked ? `IN ('pending', 'dead_letter')` : `= 'pending'`;
+-  const onTheWay = opts.waitingOnly ? [...heldKeys].filter((key) => !inFlight.has(key)) : [];
+-  const waiting = onTheWay.length > 0 ? ` AND (client_key IS NULL OR client_key NOT IN (${onTheWay.map(() => '?').join(', ')}))` : '';
+   const row = await db.getFirstAsync<{ n: number }>(
+-    `SELECT COUNT(*) AS n FROM workout_logs WHERE payload IS NOT NULL AND sync_status ${status} AND user_id = ?${waiting}`,
+-    [userId, ...onTheWay],
++    `SELECT COUNT(*) AS n FROM workout_logs WHERE payload IS NOT NULL AND sync_status ${status} AND user_id = ?`,
++    [userId],
+   );
+   return Number(row?.n ?? 0);
+ }
+diff --git a/src/screens/client/ActiveWorkoutScreen.tsx b/src/screens/client/ActiveWorkoutScreen.tsx
+index 157d61815e..75c426188e 100644
+--- a/src/screens/client/ActiveWorkoutScreen.tsx
++++ b/src/screens/client/ActiveWorkoutScreen.tsx
+@@ -259,20 +259,7 @@ export default function ActiveWorkoutScreen() {
+   const [filteredExercises, setFilteredExercises] = useState<Exercise[]>([]);
+   const [selectedMuscle, setSelectedMuscle] = useState('All');
+   // The Finish save sends the session's queue key, as the queued retry does.
+-  // Left with Back while it is under way, the page never hears the answer: the queued copy is settled here, as Finish does
+-  // below. Without this it would count as on its way, and the sync would pass it over, until the app is started again.
+-  const leftRef = useRef(false);
+-  useEffect(() => {
+-    leftRef.current = false;
+-    return () => { leftRef.current = true; };
+-  }, []);
+-  const createWorkout = useCreateWorkout(() => queueKeyRef.current, (data, error) => {
+-    const key = queueKeyRef.current;
+-    if (!leftRef.current || !key) return;
+-    const d = (data ?? {}) as { id?: string; workout?: { id?: string } };
+-    (error ? releaseQueuedWorkout(key, error) : settleQueuedWorkout(key, String(d.id ?? d.workout?.id ?? '')))
+-      .catch((failed: unknown) => logger.warn('mwb.completion.settle-after-leaving', { error: normalizeError(failed) }));
+-  });
++  const createWorkout = useCreateWorkout(() => queueKeyRef.current);
+   const summary = useMemo(() => workoutSummary(sessionExercises, history), [sessionExercises, history]);
+   // PR-ALERTS-M (C1 v2 C2_logger): the gold star line on the block where a recent best was lifted, only from the last
+   // 50 as read (none while loading or after a failed read). It fades in and is spoken once only when a tap of hers
+diff --git a/src/screens/client/active-workout/SetLogger.tsx b/src/screens/client/active-workout/SetLogger.tsx
+index e41eeaaf9a..28aa72d5a1 100644
+--- a/src/screens/client/active-workout/SetLogger.tsx
++++ b/src/screens/client/active-workout/SetLogger.tsx
+@@ -7,7 +7,6 @@ import { lightTokens as sc } from '../../../theme/tokens';
+ import type { SessionSet } from './types';
+ import type { ActiveWorkoutStyles } from './styles';
+ import { readsBW } from '../../../utils/workout/bodyWeight';
+-import { lineWidth } from '../../../ui/text/FitText';
+ 
+ /**
+  * Clean what the client typed into a weight cell. Keeps digits and ONE
+@@ -82,9 +81,7 @@ function NumericCell({
+   testID?: string;
+   autoFocus?: boolean;
+   inputRef?: React.Ref<TextInput>;
+-  /** C1 v2 inline numbers: as wide as their digits at the user's text size, never less than `min`. An iPhone drops the last
+-   *  letter of a field that is a point too narrow ("13" for 135), so the width is the letters' own (FitText's measured
+-   *  table), the field's padding (2 and 2) and 2 for the cursor. */
++  /** C1 v2 inline numbers: as wide as their digits at the user's text size, never less than `min`. */
+   fit?: { min: number; size: number };
+ }) {
+   const { fontScale } = useWindowDimensions();
+@@ -99,7 +96,7 @@ function NumericCell({
+   return (
+     <TextInput
+       ref={inputRef}
+-      style={fit ? [style, { width: Math.max(fit.min, Math.ceil(lineWidth([[text || placeholder, { fontSize: fit.size }]]) * (fontScale || 1)) + 6) }] : style}
++      style={fit ? [style, { width: Math.max(fit.min, Math.ceil((text || placeholder).length * fit.size * 0.62 * (fontScale || 1)) + 4) }] : style}
+       value={text}
+       onChangeText={(raw) => {
+         const next = sanitize(raw);
+@@ -252,10 +249,10 @@ export function SetLogger({
+     <HapticPressable
+       intent="light"
+       disabled={set.completed || !editable}
+-      style={hideCompletion ? styles.previousSet : styles.previousLine}
+-      // LO-960R1 B1: the row lays out HapticPressable's wrapper, not the inner button, so what gives Previous its width
+-      // stands on the wrapper alone. On the button, inside a column, it is a height (WALK-MENDS-M, styles.previousLine).
+-      containerStyle={hideCompletion ? undefined : tools ? styles.previousBesideBin : styles.previousOwnLine}
++      style={hideCompletion ? styles.previousSet : [styles.previousLine, tools && styles.previousLineShared]}
++      // LO-960R1 B1: the tools line lays out HapticPressable's wrapper, not the
++      // inner button, so the wrapper takes the free space and Previous stays left.
++      containerStyle={tools ? { flexGrow: 1, flexShrink: 1 } : undefined}
+       accessibilityRole="button"
+       accessibilityLabel={`Use previous set ${setIdx + 1}: ${readsBW(bodyWeight, previous.weight) ? 'body weight' : `${previous.weight} pounds`}, ${previous.reps} ${spoken}`}
+       onPress={() => {
+diff --git a/src/screens/client/active-workout/styles.ts b/src/screens/client/active-workout/styles.ts
+index afae3c2aeb..1aeb9f4536 100644
+--- a/src/screens/client/active-workout/styles.ts
++++ b/src/screens/client/active-workout/styles.ts
+@@ -175,10 +175,9 @@ export const makeStyles = (colors: ThemeColors) =>
+   },
+   // The next set is lifted: a white row with a forest bar on the left.
+   setLineNext: { backgroundColor: sc.bgSurface, borderLeftColor: colors.primary },
+-  // At the largest text of a phone the numbers go under "Set 2" and part between them, rather than out of the card.
+-  setLineMain: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', flexShrink: 1, columnGap: 4 },
++  setLineMain: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, columnGap: 4 },
+   setLineLabel: { fontFamily: 'Inter_500Medium', fontSize: 14, lineHeight: 20, fontWeight: '500', color: sc.textMuted, minWidth: 36, marginRight: 6 },
+-  setLineValue: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', flexShrink: 1 },
++  setLineValue: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+   setLineInput: {
+     minHeight: 44,
+     paddingVertical: 8,
+@@ -200,13 +199,7 @@ export const makeStyles = (colors: ThemeColors) =>
+   setLineText: { fontFamily: 'Inter_600SemiBold', fontVariant: ['tabular-nums'], fontSize: 18, lineHeight: 24, fontWeight: '600', color: colors.textPrimary, paddingVertical: 10 },
+   // A set still to do (not next) reads quieter than a done one.
+   setLineTextQuiet: { color: sc.textMuted },
+-  // Never a flexGrow or a flexBasis here: this button stands in HapticPressable's column, where both are heights. An iPhone
+-  // measures the row twice, the second time with its height known, and there the button grew to the height of the whole
+-  // card, so "Previous" and the bin hung half out of it (a browser gives such a column no free height, so no web picture
+-  // showed it). Where the text is too large for one line, the numbers go under the word.
+-  previousLine: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 40 },
+-  previousOwnLine: { flexBasis: '100%' },
+-  previousBesideBin: { flexGrow: 1, flexShrink: 1 },
++  previousLine: { flexBasis: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 40 },
+   // SET-EDIT-M: under an open set, "Previous" (when shown) on the left and the
+   // remove control on the right, on one line.
+   setLineTools: { flexBasis: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+@@ -215,6 +208,7 @@ export const makeStyles = (colors: ThemeColors) =>
+   // cannot land on the bin drawn under it, and between the numbers and a pill
+   // that wraps under them.
+   setLineOpen: { rowGap: 6 },
++  previousLineShared: { flexBasis: 'auto', flexGrow: 1, flexShrink: 1 },
+   // C1 v2 "As planned": an outlined pill, filled forest on the next set to do.
+   asPlannedBtn: {
+     minWidth: 44,
+diff --git a/src/tutorial/tutorialSteps.ts b/src/tutorial/tutorialSteps.ts
+index d5dddfc712..1971ef8874 100644
+--- a/src/tutorial/tutorialSteps.ts
++++ b/src/tutorial/tutorialSteps.ts
+@@ -26,7 +26,6 @@
+  * the state-driven lines.
+  */
+ import type { MacroDisplayMode } from '../macros/macroDisplay';
+-import { messageCoachLabel } from '../utils/userName';
+ import type {
+   OnboardingMacros,
+   OnboardingProgram,
+@@ -278,7 +277,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
+         kind: 'signal',
+         signal: 'meal_logged',
+         target: 'food-add',
+-        line: () => 'Tap Add under any meal, choose one thing you have eaten today, and save it.',
++        line: () => 'Tap Add food under any meal, choose one thing you have eaten today, and save it.',
+       },
+     ],
+     doneLine: () => 'Logged. This is the single habit that matters most, day to day.',
+@@ -324,7 +323,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
+         allowDefer: true,
+         deferHint: 'Message your coach another time from Home',
+         line: (c) =>
+-          `This is where you talk with ${c.coachName} directly. A real person, not me. Tap ${messageCoachLabel(c.coachName)}.`,
++          `This is where you talk with ${c.coachName} directly. A real person, not me. Tap Message your coach.`,
+       },
+       {
+         // Freely skippable (prototype Tutorial 4): Later moves on.
+diff --git a/src/utils/userName.ts b/src/utils/userName.ts
+index 1e111f91c7..015ac34da9 100644
+--- a/src/utils/userName.ts
++++ b/src/utils/userName.ts
+@@ -52,13 +52,6 @@ export function firstNameOrNull(name: Text, email?: Text): string | null {
+ export const YOUR_COACH = 'your coach';
+ export const atStart = (who: string): string => (who === YOUR_COACH ? 'Your coach' : who);
+ 
+-/** The button to a client's coach, and the tour's word for it: "Message" and the coach's first name; a coach saved as an
+- *  address is no name (NAME-FALLBACK-M, FIX-1092-1 c). */
+-export function messageCoachLabel(coachName?: string | null): string {
+-  const first = typeof coachName === 'string' && coachName !== YOUR_COACH ? firstNameOrNull(coachName) : null;
+-  return first ? `Message ${first}` : 'Message your coach';
+-}
+-
+ /** A person's first name: `firstName` when the phone holds a real one, else the first word of `name`. */
+ export function firstNameFor(person: NamedPerson | null | undefined): string | null {
+   if (!person) return null;
