@@ -1424,7 +1424,7 @@ export default function CoachWorkoutBuilderScreen() {
         {/* Outlined: "Save changes" is the one filled button of this page. Without a connection as C_offline draws it. */}
         {online ? null : (
           <Text testID="builder-add-line" accessibilityLiveRegion="polite" style={styles.addLine}>
-            {`Adding exercises needs a connection.${autosaveEnabled ? ' Changes to sets, reps and load still save.' : ''}`}
+            {`Adding exercises needs a connection.${autosaveEnabled && !editorLocked && !autosave.refusal && !planLoading ? ' Changes to sets, reps and load still save.' : ''}`}
           </Text>
         )}
         <HapticPressable testID="builder-add" accessibilityRole="button" accessibilityState={{ disabled: buttonsOff || !online }} disabled={buttonsOff || !online}
