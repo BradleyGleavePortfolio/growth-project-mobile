@@ -5,7 +5,8 @@
  * draws neither. Run on both files (flag off: the legacy file; coachTabsV2 on: Style C) with the real SummaryTab.
  */
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Text } from 'react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 
 const mockUnread = jest.fn();
 let mockBlockedIds: string[] = [];
@@ -72,6 +73,7 @@ const file = () => (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="ClientsList">{() => null}</Stack.Screen>
       <Stack.Screen name="ClientDetail" component={ClientDetailScreen} />
+      <Stack.Screen name="CoachBook">{({ route }) => <Text>{`books ${JSON.stringify(route.params)}`}</Text>}</Stack.Screen>
     </Stack.Navigator>
   </NavigationContainer>
 );
@@ -130,6 +132,22 @@ describe.each([['the legacy file', false], ['the Style C file', true]] as const)
     }
     // The Message pill stays: the chat says its own line (O03).
     expect(screen.getAllByLabelText('Open messages').length).toBeGreaterThan(0);
+  });
+
+  // COACH-BOOK-M point 9: the pill stands by the same gate, last in its row, so that it moves nothing when the answer comes late.
+  it.each(CASES)('$name: Book a session $nudge', async ({ blocked, known, unread, refused, nudge }) => {
+    mockBlockedIds = blocked;
+    mockBlockKnown = known ?? true;
+    if (refused) closedRefusals.add(ID);
+    mockUnread.mockImplementation(() => answer(unread));
+    await render(file());
+    const row = (await screen.findByLabelText('Review client macros')).parent!;
+    await act(async () => { await new Promise<void>((r) => setTimeout(r, 0)); });
+    const pills = within(row).getAllByRole('button').map((b) => b.props.accessibilityLabel);
+    expect(pills).toEqual(['Open messages', ...(nudge ? ['Send nudge notification'] : []), 'Review client macros', 'Open client workouts', ...(nudge ? ['Book a session'] : [])]);
+    if (!nudge) return;
+    await fireEvent.press(screen.getByLabelText('Book a session'));
+    expect(await screen.findByText('books {"clientId":"client-ngm"}')).toBeTruthy();
   });
 
   it('a pull to refresh reads the pair again: an unblock on the server brings Send Nudge back', async () => {
