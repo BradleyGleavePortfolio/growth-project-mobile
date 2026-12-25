@@ -60,7 +60,7 @@ export function romanGreeting(input: RomanGreetingInput): string {
   if (input.surface === 'coach') {
     // identity spec §2.3 coach operational register.
     const offer = 'Ask me about programming, food or running your practice.';
-    if (name === '') return offer;
+    if (name === '') return 'I am ready. What needs attention?';
     const hour = new Date().getHours();
     const period = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
     return `Good ${period}, ${name}. ${offer}`;

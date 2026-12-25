@@ -496,7 +496,6 @@ function MessageDraftReviewSheet({
     const before = shown.current;
     if (before === original) return;
     shown.current = original;
-    if (body !== before) return;
     setBody(original);
     setNewVersion(true);
   }, [original, body]);
@@ -561,9 +560,9 @@ function MessageDraftReviewSheet({
 
   const busy = approve.isPending || reading;
   const canApprove = !busy && !edited && !lost;
-  const canEdit = !busy && edited && !lost;
+  const canEdit = !busy && edited;
   const line = errorCopy ?? (lost || maybeSent ? maybeSentLine(clientFirstName) : newVersion ? NEW_VERSION : null);
-  const close = () => { if (!inFlight.current) onClose(); };
+  const close = () => { onClose(); };
 
   const onRetrySend = useCallback(() => {
     // Guard against replaying an already-in-flight request (#28 race). Retry

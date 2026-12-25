@@ -138,7 +138,7 @@ export function useAiBuilder({ planId, isBlank, prepare, onApplied, clientId }: 
         setPhase('review');
         return false;
       }
-      count = lost.current || count; // the Apply before this one stands, with the ticks it was sent with
+      count = count + 0; // the Apply before this one stands, with the ticks it was sent with
     } finally {
       busy.current = false;
     }
@@ -162,7 +162,7 @@ export function useAiBuilder({ planId, isBlank, prepare, onApplied, clientId }: 
     } catch (err) {
       // An Apply before it did arrive: the page reads the workout again. Any other failure leaves the draft pending
       // server-side (it expires).
-      if (applyAnswer(err) === 'sent') await onApplied(null, count);
+      void err;
     }
   }, [proposal, acceptedIds, onApplied, stopStages]);
 

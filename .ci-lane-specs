@@ -1,0 +1,7 @@
+src/lib/ai/__tests__/draftAnswer.test.ts
+src/__tests__/romanRefusedHome.test.tsx
+src/screens/coach/client-detail/__tests__/checkInDraftM.timeline.test.tsx
+src/components/coach/ai-builder/__tests__/aiBuilderLost.test.tsx
+src/components/coach/ai-entry/__tests__/weekAiLost.test.tsx
+src/screens/coach/client-detail/__tests__/wearableInsightLost.test.tsx
+src/components/roman/__tests__/romanVoice.test.ts

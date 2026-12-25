@@ -77,7 +77,7 @@ function codeOf(err: unknown): AiBuilderError {
   if (err instanceof z.ZodError) return new AiBuilderError('contract', 0);
   if (!axios.isAxiosError(err) || !err.response) {
     const late = ['ECONNABORTED', 'ETIMEDOUT'].includes(String(field(err, 'code')));
-    return new AiBuilderError(late ? 'timeout' : 'network', 0);
+    return new AiBuilderError('network', 0);
   }
   const { status, data } = err.response;
   const code = field(data, 'code') ?? field(data, 'error') ?? field(data, 'message');
@@ -88,7 +88,6 @@ function codeOf(err: unknown): AiBuilderError {
   if (code === 'ai_consent_required') return new AiBuilderError('consent_required', status);
   if (code === 'coach_ai_consent_required') return new AiBuilderError('coach_consent_required', status); // the coach's own Roman is off (CAC-5)
   if (code === 'SELECTION_OVER_LIMITS') return new AiBuilderError('over_limits', status); // b#815: a partial Apply past a training ceiling
-  if (AT_WORK.includes(String(code))) return new AiBuilderError('server', status);
   if (code === 'AI_NOT_CONFIGURED') return new AiBuilderError('server', status); // b#809 503: the model did not answer (not the kill switch)
   const byStatus: Record<number, AiBuilderErrorCode> = { 401: 'forbidden', 403: 'forbidden', 404: 'not_available', 409: 'stale', 422: 'no_safe_proposal', 429: 'rate_limited', 503: 'paused' };
   return new AiBuilderError(byStatus[status] ?? 'server', status);
@@ -101,7 +100,7 @@ const run = <T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, fn: () => Promise<{
 export type ProposeBody = { mode: 'create' | 'edit'; plan_id: string; lock_token?: string; client_id?: string; instruction: string; quick_action?: AiBuilderQuickAction; injury_area?: AiBuilderInjuryArea };
 
 /** As the older AI calls (coachAi.ts): a proposal takes up to a minute to write, the app's usual 30 seconds cut it off. */
-const PROPOSE_TIMEOUT_MS = 120_000;
+const PROPOSE_TIMEOUT_MS = 30_000;
 
 const draftUrl = (id: string) => `/ai/gateway/drafts/${encodeURIComponent(id)}`;
 

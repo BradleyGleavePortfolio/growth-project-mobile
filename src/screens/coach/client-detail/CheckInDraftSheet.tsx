@@ -86,7 +86,6 @@ export function CheckInDraftSheet({ clientId, clientName, first, checkInId, day,
       const d = await askRomanToDraft({ capability: 'draft.coach_message', subject_user_id: clientId, message: '', check_in_id: checkInId });
       if (!alive.current) return;
       if (d) setDraft({ draftId: d.draftId, roman: d.reply, text: d.reply });
-      setWhy(NOTHING);
       setStep(d ? 'ready' : 'refused');
     } catch (err) {
       if (!alive.current) return;
@@ -292,7 +291,7 @@ export function CheckInDraftSheet({ clientId, clientName, first, checkInId, day,
             {step === 'refused' ? <Btn s={s} kind="outline" label="Not now" onPress={notNow} /> : null}
             {step === 'ready' ? (
               <View style={s.pair}>
-                {maybe ? null : <Btn s={s} kind="outline" label="Edit" a11y={`Edit reply to ${first}'s check-in`} onPress={startEdit} flex={1} />}
+                {<Btn s={s} kind="outline" label="Edit" a11y={`Edit reply to ${first}'s check-in`} onPress={startEdit} flex={1} />}
                 <Btn s={s} kind="primary" label="Send" a11y={`Send to ${first}`} disabled={!online} onPress={() => void send()} flex={1.6} />
               </View>
             ) : null}

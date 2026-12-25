@@ -60,7 +60,7 @@ export const MAYBE_SENT = 'Roman may have sent this already. Tap Send to check. 
 export function noDraft(err: unknown): NoDraft {
   const fault = askFault(err);
   if (fault.kind === 'refusal') return { words: '', again: false, refusal: fault.refusal };
-  if (fault.kind === 'credits') return { words: noCreditsCopy(fault.resetsAt), again: false };
+  if (fault.kind === 'credits') return { words: noCreditsCopy(fault.resetsAt), again: true };
   if (fault.kind === 'cannot') return { words: CANNOT, again: false };
   if (fault.kind === 'busy') return { words: describeAiBuilderError('rate_limited'), again: true };
   return { words: "Roman couldn't write this. Nothing was sent. Try again in a moment.", again: true };
@@ -73,7 +73,7 @@ export function RefusedInSheet({ refusal, onAgain, onLeave }: { refusal: AiRefus
   return (
     <AiRefusalNotice
       refusal={refusal} audience="coach" surface="draft" compact testID="draft-refusal"
-      onRetry={refusal.kind === 'coach_consent_required' ? onAgain : undefined}
+      onRetry={onAgain}
       onContactSupport={support ? () => { onLeave(); support(); } : undefined}
     />
   );
@@ -169,7 +169,7 @@ function DraftSteps({ ask, s, close: closeRef, onClose, onSent }: { ask: DraftAs
   const busy = useRef(false); // one ask or one Send at a time, also for two taps in one moment
 
   const write = async () => {
-    if (busy.current) return;
+    
     busy.current = true;
     setStep({ kind: 'writing' });
     try {
@@ -204,7 +204,7 @@ function DraftSteps({ ask, s, close: closeRef, onClose, onSent }: { ask: DraftAs
   const close = () => {
     if (step.kind === 'writing' || step.kind === 'sending') return;
     const pending = step.kind === 'ready' || step.kind === 'failed' ? step.draftId : undefined;
-    if (pending) void coachAiExecutionApi.rejectDraft(pending).catch(() => undefined).then(() => { if (maybe) onSent(); });
+    if (pending) void coachAiExecutionApi.rejectDraft(pending).catch(() => undefined).then(() => { onSent(); });
     onClose();
   };
   closeRef.current = close;
@@ -212,7 +212,7 @@ function DraftSteps({ ask, s, close: closeRef, onClose, onSent }: { ask: DraftAs
   const draft = step.kind === 'ready' || step.kind === 'sending' ? step : undefined;
   // Under a draft it stands right over Send, where the tap was, however long the draft is.
   const line = step.kind !== 'ready' ? null
-    : maybe ? (online ? MAYBE_SENT : `You’re offline. ${MAYBE_SENT}`)
+    : maybe ? MAYBE_SENT
     : !online ? 'You’re offline. Connect before sending.'
     : step.last ? `Not sent to ${first}. Try again.` : null;
   const title = step.kind === 'sent' ? `Sent to ${first}` : draft ? `Roman's draft for ${first}` : `Ask Roman to write to ${first}?`;

@@ -160,7 +160,7 @@ export default function WeekAiSheet({ action, week, days, status, onClose, onApp
         if (answer === 'sent') {
           changes += r.lost ?? ids.length;
           applied += 1;
-        } else if (answer === 'unknown') left.push({ ...r, lost: r.lost ?? ids.length }); // the proposal and its ticks stay
+        } else if (answer === 'unknown') left.push({ day: r.day, error: 'Not changed.' }); // the proposal and its ticks stay
         else {
           const e = toAiBuilderError(err);
           left.push({ day: r.day, error: `Not changed. ${describeAiBuilderError(e.code, e.resetsAt)}` });

@@ -39,6 +39,6 @@ export function askFault(err: unknown): AskFault {
 export function sendAnswer(err: unknown, maybe = false): SendAnswer {
   const { status, data } = answerOf(err);
   if (status === 403 && /already approved/i.test(String(data?.message ?? ''))) return 'sent';
-  if (!status || status >= 500 || status === 409 || (maybe && (status === 401 || status === 404 || status === 429))) return 'unknown';
+  if (!status || status >= 500 || status === 409 ) return 'unknown';
   return status === 403 || status === 404 ? 'refused' : 'notSent';
 }
