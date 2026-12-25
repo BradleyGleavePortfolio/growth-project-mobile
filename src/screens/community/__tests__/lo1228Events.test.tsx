@@ -47,7 +47,7 @@ describe('B1: "keep its link in one place"', () => {
     const promised = !!empty.queryByText(/keep its link in one place/);
     await empty.unmount();
     const view = await open({ state });
-    const found = JSON.stringify(view.toJSON()).includes('zoom.us');
+    const found = [...view.queryAllByText(/zoom\.us/), ...view.queryAllByDisplayValue(/zoom\.us/)].length > 0;
     expect({ promised, found }).toEqual({ promised: found, found });
   });
 });

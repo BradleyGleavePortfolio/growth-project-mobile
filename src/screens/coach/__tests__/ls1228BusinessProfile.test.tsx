@@ -8,7 +8,7 @@ import { act, render } from '@testing-library/react-native';
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), canGoBack: () => true, addListener: () => () => undefined, isFocused: () => true }), useFocusEffect: () => undefined, useIsFocused: () => true }));
+jest.mock('@react-navigation/native', () => ({ NavigationContext: jest.requireActual('react').createContext(undefined), useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), canGoBack: () => true, addListener: () => () => undefined, isFocused: () => true }), useFocusEffect: () => undefined, useIsFocused: () => true }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1', role: 'coach' }) }));
 let mockStripe: () => Promise<object> = async () => ({ data: {} });
 jest.mock('../../../services/api', () => ({
