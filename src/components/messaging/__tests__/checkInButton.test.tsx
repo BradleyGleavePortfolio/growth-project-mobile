@@ -109,7 +109,7 @@ describe.each(BUBBLES)('%s', (_name, bubble) => {
   it.each(SIZES)('21: %i wide with the text at %d times: as wide as the words, 44 or more, inside the ground, nothing cut', async (width, text) => {
     for (const body of ['Hi', WORDS, 'Internationalisation '.repeat(95)]) {
       const u = await render(<View style={{ paddingHorizontal: 16 }}>{bubble(row({ body }), { onCheckIn: jest.fn() })}</View>);
-      const laid = onPhone([u.toJSON() as unknown as Part], { width, height: 844, fontScale: text });
+      const laid = onPhone([u.toJSON() as unknown as Part], { width, height: 20_000, fontScale: text }); // a list gives a message all the height it asks for
       const at = (is: (p: Part) => boolean) => {
         const place = laid.find((p) => is(p.part))!;
         return { ...place, right: place.x + place.width, end: place.y + place.height };
