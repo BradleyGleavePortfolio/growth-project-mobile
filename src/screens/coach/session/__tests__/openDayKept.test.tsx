@@ -2,8 +2,8 @@
  * @jest-environment ./src/__tests__/helpers/phoneZone.cjs
  * @jest-environment-options {"tz": "America/New_York"}
  *
- * TimeChoice: the day a coach is on stays the day of what is picked next (fix round 1 of TIME-PICKERS-M, points 1 and 2). Only
- * the server and the phone's own picker are stand-ins.
+ * TimeChoice: the day a coach is on stays the day of what is picked next (fix round 1 of TIME-PICKERS-M, points 1 and 2; the
+ * last part: DECISION 8062242339, done with the first page that draws it). Only the server and the phone's own picker are stand-ins.
  */
 import React, { useState } from 'react';
 import { AccessibilityInfo, Dimensions } from 'react-native';
@@ -22,7 +22,7 @@ const read = schedulingApi.getOpenSlots as jest.Mock;
 const jan = (day: number, hour: number, minute = 0) => new Date(2027, 0, day, hour, minute).toISOString();
 // A kind of 45 minutes: no open time is at 10:00, on any day.
 const OPEN = [18, 19, 20].flatMap((day) => [jan(day, 9), jan(day, 9, 45), jan(day, 10, 30)]);
-let open = OPEN;
+let open: string[] | Promise<string[]> = OPEN;
 const onChange = jest.fn();
 let client: QueryClient;
 
@@ -33,7 +33,7 @@ beforeEach(() => {
   jest.spyOn(HapticService, 'selection').mockResolvedValue();
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
   open = OPEN;
-  read.mockImplementation(async () => ({ timezone: 'America/New_York', slots: open.map((start_at) => ({ start_at, end_at: start_at })) }));
+  read.mockImplementation(async () => ({ timezone: 'America/New_York', slots: (await open).map((start_at) => ({ start_at, end_at: start_at })) }));
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
 });
 afterEach(async () => { await cleanup(); client.clear(); jest.restoreAllMocks(); jest.clearAllMocks(); jest.useRealTimers(); });
@@ -44,13 +44,17 @@ function Page({ value: at = null, ...props }: Partial<TimeChoiceProps>) {
   return <TimeChoice coachId="coach-1" kind={{ id: 'kind-1', duration_minutes: 45 }} value={value} onChange={(start) => { onChange(start); set(start); }} {...props} />;
 }
 async function mount(props: Partial<TimeChoiceProps>) {
-  const r = await render(<QueryClientProvider client={client}><Page {...props} /></QueryClientProvider>);
+  const page = (next: Partial<TimeChoiceProps>) => <QueryClientProvider client={client}><Page {...next} /></QueryClientProvider>;
+  const r = await render(page(props));
   await wait();
+  const radios = (state: 'checked' | 'disabled') => r.queryAllByRole('radio').filter((n) => n.props.accessibilityState[state]).map((n) => within(n).getByText(/./).props.children);
   return {
+    again: async (next: Partial<TimeChoiceProps>) => { await r.rerender(page(next)); await wait(); },
+    dim: () => radios('disabled'),
     has: (words: string) => r.queryAllByText(words).length > 0,
     tap: (words: string) => fireEvent.press(r.getByText(words)),
     openDay: () => r.queryAllByRole('tab').filter((n) => n.props.accessibilityState.selected).map((n) => within(n).getByText(/./).props.children),
-    chosen: () => r.queryAllByRole('radio').filter((n) => n.props.accessibilityState.checked).map((n) => within(n).getByText(/./).props.children),
+    chosen: () => radios('checked'),
     wheels: () => r.queryByTestId('time-wheels')?.props as { mode: string; value: Date; onValueChange: (e: object, d: Date) => void },
   };
 }
@@ -137,4 +141,69 @@ it('a moment picked with the wheels on a day of the row opens that day, so it st
   open = [...OPEN, jan(20, 11)];
   await wait(31_000);
   expect([openDay(), chosen()]).toEqual([['Wed 20'], ['11:00 AM']]);
+});
+
+describe('DECISION 8062242339', () => {
+  const OTHER = 'Pick any other time';
+  const [NEVER, tick] = [new Promise<string[]>(() => undefined), () => (HapticService.selection as jest.Mock).mock.calls.length];
+  const offline = () => { const no = Promise.reject(Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' })); no.catch(() => undefined); return no; };
+
+  it.each(['More times', 'Try again', OTHER, '9:00 AM'])('1: the second tap of a double tap on "%s" takes nothing and gives no tick, whatever stands under the finger by then', async (word) => {
+    open = word === 'Try again' ? offline() : Array.from({ length: 14 }, (_, i) => jan(18, 8, i * 30));
+    const p = await mount({ value: jan(26, 7) });
+    open = Array.from({ length: 14 }, (_, i) => jan(18, 8, i * 30));
+    await p.tap(word);
+    await wait(150);
+    const before = [onChange.mock.calls.length, tick()];
+    await p.tap('9:30 AM');
+    await wait(150);
+    await p.tap(OTHER);
+    expect([onChange.mock.calls.length, tick(), !!p.wheels()]).toEqual([...before, word === OTHER]); // open wheels do not close again
+    await wait(500);
+    await p.tap('9:30 AM');
+    expect([onChange.mock.calls.at(-1), tick()]).toEqual([[jan(18, 9, 30)], before[1] + 1]);
+  });
+
+  it.each<[string, Partial<TimeChoiceProps>, string[] | Promise<string[]>, string]>([
+    ['another kind is read, a time is chosen: at that time', { value: OPEN[0] }, NEVER, OPEN[0]],
+    ['the same, refused and chosen no more: at the refused start', { taken: jan(29, 10) }, NEVER, jan(29, 10)],
+    ['refused, its day is not in the row: at the refused start', { taken: jan(29, 10) }, OPEN, jan(29, 10)],
+    ['the same, still held as the choice', { value: jan(29, 10), taken: jan(29, 10) }, OPEN, jan(29, 10)],
+    ['refused, its day stands open: at the first time of that day', { taken: jan(19, 9, 45) }, OPEN, jan(19, 9)],
+    ['the page gave a first day, nothing is open: on that day', { from: new Date(2027, 0, 25) }, [], jan(25, 12)],
+    ['the same while it is read', { from: new Date(2027, 0, 25) }, NEVER, jan(25, 12)],
+    ['no list, no choice, no first day: at the next full hour', {}, NEVER, jan(13, 10)],
+  ])('2: where "Pick any other time" starts: %s', async (_name, props, starts, at) => {
+    open = starts;
+    const p = await mount(props);
+    await p.tap(OTHER);
+    expect(p.wheels().value.toISOString()).toBe(at);
+  });
+
+  it('2: a day was looked at, then another kind is read: the row is gone, so it starts at the chosen time', async () => {
+    const p = await mount({ value: OPEN[0] });
+    await p.tap('Tue 19');
+    open = NEVER;
+    await p.again({ kind: { id: 'kind-2', duration_minutes: 60 } });
+    await p.tap(OTHER);
+    expect(p.wheels().value.toISOString()).toBe(OPEN[0]);
+  });
+
+  it('3: each choice opens its day, also the one that was chosen already, so it is never out of sight', async () => {
+    const p = await mount({ value: OPEN[0] });
+    await p.tap('Tue 19');
+    await p.tap(OTHER);
+    await act(async () => p.wheels().onValueChange({}, new Date(2027, 0, 18, 9)));
+    for (let i = 0; i < 2; i++) { await p.tap('Done'); await wait(500); }
+    expect([onChange.mock.calls, p.openDay(), p.chosen()]).toEqual([[[OPEN[0]]], ['Mon 18'], ['9:00 AM']]);
+  });
+
+  it('3: a refused start while the list is read stands dim above it; its day opens as the list comes', async () => {
+    let come: (starts: string[]) => void = () => undefined;
+    open = new Promise((done) => { come = done; });
+    const p = await mount({ value: jan(19, 9, 45), taken: jan(19, 9, 45) });
+    expect(p.dim()).toEqual(['Tue, Jan 19, 9:45 AM']);
+    await act(async () => { come(OPEN.filter((start) => start !== jan(19, 9, 45))); await jest.advanceTimersByTimeAsync(0); });
+    expect([p.openDay(), p.dim(), p.chosen()]).toEqual([['Tue 19'], ['Tue, Jan 19, 9:45 AM'], []]);
+  });
 });
