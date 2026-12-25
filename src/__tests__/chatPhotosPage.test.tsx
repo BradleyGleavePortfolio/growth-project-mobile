@@ -45,7 +45,7 @@ import { queryClient } from '../services/queryClient';
 import { mergeById, withNewestPage } from '../components/messaging/threadPage';
 import { readThreadV2Fields } from '../components/messaging/threadV2';
 
-type Row = { id: string; created_at: string; sender_id: string; body: string; photos?: number; deleted?: boolean; words?: boolean };
+type Row = { id: string; created_at: string; sender_id: string; body: string; photos?: number; without?: number; deleted?: boolean; words?: boolean };
 type Ask = { before?: string; limit: number };
 const START = Date.parse('2026-12-24T18:00:00.000Z');
 let server: Row[] = [];
@@ -53,10 +53,10 @@ let reads = 0;
 let answers: 'yes' | 'no signal' | 'closed' = 'yes';
 const say = (i: number, o: Partial<Row> = {}): Row => ({ id: `m${i}`, sender_id: 'coach-9', body: `number ${i}`, created_at: new Date(START - (500 - i) * 60_000).toISOString(), ...o });
 const photo = (i: number, photos = 1, o: Partial<Row> = {}) => say(i, { photos, words: true, ...o });
-const wire = ({ photos, words, ...m }: Row) => ({
+const wire = ({ photos, words, without, ...m }: Row) => ({
   coach_id: 'coach-9', client_id: 'client-1', read_at: null, ...m, body: m.deleted ? '' : m.body,
   card: photos && !m.deleted ? { card_type: 'photo', ref_id: null, snapshot: {
-    photos: Array.from({ length: photos }, (_x, i) => ({ url: `https://files.example.com/${m.id}-${i}?token=${reads}`, width: 1536, height: 2048 })),
+    photos: Array.from({ length: photos }, (_x, i) => ({ url: i === without ? null : `https://files.example.com/${m.id}-${i}?token=${reads}`, width: 1536, height: 2048 })),
     expires_at: new Date(Date.now() + 900_000).toISOString(), words } } : null,
 });
 const asks = () => mockRead.mock.calls.map(([ask]) => ask as Ask).filter((a) => a.limit === 1);
@@ -67,6 +67,8 @@ const from = (u: U, id: string, i = 0) => {
   const picture = u.queryByTestId(`chat-photo-image-${id}-${i}`);
   return picture && Number(String(picture.props.source.uri).split('token=')[1]);
 };
+/** The same, and where no picture is: the plain place, or the image sign in it. */
+const stands = (u: U, id: string, i = 0) => from(u, id, i) ?? (u.getByTestId(`chat-photo-${id}-${i}`).children.length ? 'sign' : 'plain');
 const parts = (u: U, id = /^chat-photo/) => u.queryAllByTestId(id).length;
 const fails = (u: U, id: string, i = 0) => fireEvent(u.getByTestId(`chat-photo-image-${id}-${i}`), 'error', { nativeEvent: { error: 'gone' } });
 const open = async (...rows: Row[]) => {
@@ -164,6 +166,34 @@ describe('a picture that did not load', () => {
     expect(asks()).toHaveLength(3);
   });
 
+  it('at full size alone (a gym without signal): the small one stays on the page, and both take the new link when it comes', async () => {
+    const u = await open(photo(1, 3), say(2));
+    const small = () => [0, 1, 2].map((i) => stands(u, 'm1', i));
+    const full = () => [0, 1, 2].map((i) => !!u.queryByTestId(`chat-photo-full-${i}`));
+    answers = 'no signal';
+    await fireEvent.press(u.getByTestId('chat-photo-m1-1'));
+    await fireEvent(u.getByTestId('chat-photo-full-1'), 'error', { nativeEvent: {} });
+    await tick(10);
+    expect([small(), full(), asks().length]).toEqual([[1, 1, 1], [true, false, true], 1]);
+    await fireEvent.press(u.getByLabelText('Close photo'));
+    await tick(5 * 60_000);
+    expect(small()).toEqual([1, 1, 1]);
+    answers = 'yes';
+    await tick(60_000);
+    expect(small()).toEqual([1, reads, 1]);
+    await fireEvent.press(u.getByTestId('chat-photo-m1-1'));
+    expect(full()).toEqual([true, true, true]);
+  });
+
+  it('the answer is another message of the same moment: its photo is never taken for this one', async () => {
+    const u = await open(photo(1), photo(2, 1, { created_at: photo(1).created_at }));
+    await fails(u, 'm1');
+    await tick(10);
+    expect([asks().length, stands(u, 'm1'), stands(u, 'm2')]).toEqual([1, 'sign', 1]);
+    await tick(60_000);
+    expect(u.getByTestId('chat-photo-image-m1-0').props.source.uri).toMatch(/m1-0\?token=3$/);
+  });
+
   it('its row was deleted meanwhile: the message says so', async () => {
     const u = await open(photo(1));
     server = [photo(1, 1, { deleted: true })];
@@ -190,6 +220,26 @@ describe('a picture that did not load', () => {
     await tick(10);
     expect([late.length, !!u.getByText('new words'), !!u.getByText('Message deleted'), from(u, 'm1'), from(u, 'm2')]).toEqual([2, true, true, 4, null]);
   });
+});
+
+it('at the next start a photo shows its plain place until a read has answered; the sign only where that brought no link', async () => {
+  const first = await open(photo(1, 2, { without: 1 }));
+  expect([stands(first, 'm1', 0), stands(first, 'm1', 1)]).toEqual([1, 'sign']);
+  await tick(1000);
+  await first.unmount();
+  answers = 'no signal';
+  const u = await open(...server);
+  expect([stands(u, 'm1', 0), stands(u, 'm1', 1)]).toEqual(['plain', 'plain']);
+  answers = 'yes';
+  await tick(60_000);
+  expect([stands(u, 'm1', 0), stands(u, 'm1', 1)]).toEqual([reads, 'sign']);
+  await fails(u, 'm1');
+  await tick(10);
+  expect(asks()).toHaveLength(1);
+  answers = 'no signal';
+  await fails(u, 'm1');
+  await tick(10);
+  expect([stands(u, 'm1', 0), stands(u, 'm1', 1)]).toEqual(['sign', 'sign']); // it did not load: the sign, as before
 });
 
 describe('nothing of a photo stays behind', () => {
