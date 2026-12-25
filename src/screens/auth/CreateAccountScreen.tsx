@@ -567,9 +567,16 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     return null;
   };
 
+  /** A sign-up button was pressed: the older answer, and its way to support, are over, whatever the form says now. */
+  const pressed = () => {
+    answer.asked();
+    setErrorSupport(false);
+    setSignupIssue(null);
+  };
+
   const handleRegister = async () => {
     if (step === 'coach-unavailable' || attemptRef.current || coachTermsMissing) return;
-    answer.asked();
+    pressed();
     // Surrounding spaces (keyboard autocomplete) are never part of the
     // address. Case is left to the server, which stores the canonical form
     // and returns it (#597); see `accountEmail` below.
@@ -589,9 +596,6 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
 
     if (!isEmailShape(submittedEmail)) {
       setError(SIGNUP_INVALID_EMAIL_MESSAGE);
-      // An older answer, and its way to support, belong to another address.
-      setSignupIssue(null);
-      setErrorSupport(false);
       return;
     }
 
@@ -606,8 +610,6 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     let accountEmail = submittedEmail;
     setLoading(true);
     setError('');
-    setErrorSupport(false);
-    setSignupIssue(null);
 
     try {
       if (trimmedCode) {
@@ -856,7 +858,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
 
   const handleAppleSignup = async () => {
     if (step === 'coach-unavailable' || attemptRef.current || coachTermsMissing) return;
-    answer.asked();
+    pressed();
     // A coach signup never carries a client invite code.
     const trimmedCode = isCoachSignup ? '' : inviteCode.trim();
     if (requireInviteCode && !isCoachSignup && !trimmedCode) {
@@ -868,8 +870,6 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     let outcome: AttemptOutcome = 'not-sent';
     setLoading(true);
     setError('');
-    setErrorSupport(false);
-    setSignupIssue(null);
     try {
       // The role question was answered before this round-trip; the backend
       // fixes the role when it inserts the User row, so this is the only
@@ -940,7 +940,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
 
   const handleGoogleSignup = async () => {
     if (step === 'coach-unavailable' || attemptRef.current || coachTermsMissing) return;
-    answer.asked();
+    pressed();
     // A coach signup never carries a client invite code.
     const trimmedCode = isCoachSignup ? '' : inviteCode.trim();
     if (requireInviteCode && !isCoachSignup && !trimmedCode) {
@@ -952,8 +952,6 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     let outcome: AttemptOutcome = 'not-sent';
     setLoading(true);
     setError('');
-    setErrorSupport(false);
-    setSignupIssue(null);
     try {
       const result = await signInWithGoogle({
         inviteCode: trimmedCode || undefined,
