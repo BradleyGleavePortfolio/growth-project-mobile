@@ -413,6 +413,8 @@ export default function RootNavigator() {
   // holds, touches nothing); `null` = committed logged-out; string = user id.
   // Set on every bootstrap outcome, including the failure paths.
   const [sessionUserId, setSessionUserIdNow] = useState<string | null | undefined>(undefined);
+  // APP-OPENS-M-2: the page the gate falls back to starts the gate anew too; the same person alone would change nothing.
+  const [gateRound, setGateRound] = useState(0);
   useEffect(() => {
     // Audit #304 (Sol B3, Opus C3): explicit session state, not route names.
     setPushSession(pushSessionFor(authState, sessionUserId));
@@ -1139,7 +1141,14 @@ export default function RootNavigator() {
           stays false and the replay effects above keep waiting as before. */}
       <PersistedQueryCacheGate
         userId={sessionUserId}
-        renderRestoring={() => <StartupPending testID="persisted-cache-pending" onRetry={() => void bootstrapAuth()} />}
+        round={gateRound}
+        renderRestoring={() => (
+          <StartupPending
+            testID="persisted-cache-pending"
+            kind="device"
+            onRetry={() => { setGateRound((n) => n + 1); void bootstrapAuth(); }}
+          />
+        )}
       >
       {/* OFFLINE-BAND-ROOT-M: every navigator draws in the screen area, under the band, with the area's own insets;
           the band, the restoring view and the push slip draw from the window's top and stay outside it. */}

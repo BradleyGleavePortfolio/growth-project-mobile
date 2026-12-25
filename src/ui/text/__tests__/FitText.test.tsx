@@ -16,6 +16,7 @@ import BodyNumbers from '../../../components/progress/BodyNumbers';
 import { WeekBlock } from '../../../screens/client/copilot/WeekBlock';
 import { EarningsHero, StatRow } from '../../../screens/coach/command-center/CoachHomeSections';
 import { DayRing, MiniTile } from '../../../screens/coach/home-v11/HomeParts';
+import { setPhoneLetters } from '../FitText';
 
 const mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
@@ -51,11 +52,14 @@ const FILES: Record<string, (ch: string) => number> = {
 interface Node { type: string; props: { style?: TextStyle; numberOfLines?: number; maxFontSizeMultiplier?: number }; children: (Node | string)[] | null }
 const flat = (n: Node): TextStyle => StyleSheet.flatten(n.props.style) ?? {};
 const words = (n: Node): string => (n.children ?? []).map((c) => (typeof c === 'string' ? c : words(c))).join('');
+/** APP-OPENS-M-2: the app's letters did not come, so a phone draws its own, which are no wider than Inter. */
+let phoneLetters = false;
+afterEach(() => { phoneLetters = false; setPhoneLetters(false); });
 /** How wide a phone draws this line, with the texts inside it. */
 const drawn = (n: Node, scale: number): number => (n.children ?? []).reduce<number>((sum, c) => {
   if (typeof c !== 'string') return sum + drawn(c, scale);
   const { fontFamily, fontSize = 14, letterSpacing = 0, textTransform } = flat(n);
-  const wide = FILES[fontFamily ?? 'Inter_600SemiBold']; // no family: the phone's own font, narrower than Inter
+  const wide = FILES[(phoneLetters ? undefined : fontFamily) ?? 'Inter_600SemiBold']; // no family: the phone's own font, narrower than Inter
   return [...(textTransform === 'uppercase' ? c.toUpperCase() : c)].reduce((w, ch) => w + (wide(ch) * fontSize + letterSpacing) * scale, sum);
 }, 0);
 const all = (n: Node | string): Node[] => (typeof n === 'string' ? [] : [n, ...(n.children ?? []).flatMap(all)]);
@@ -110,7 +114,9 @@ describe.each(PLACES)('%s', (_name, el, line, room, whole) => {
     return found!;
   };
 
-  it('fits its place on one line at every phone width and text size, at a size the app works out', async () => {
+  it.each([['the letters of the app', false], ['the letters of the phone', true]])('fits its place in %s on one line at every phone width and text size, at a size the app works out', async (_letters, own) => {
+    phoneLetters = own;
+    setPhoneLetters(own);
     for (const width of [320, 360, 390, 440]) {
       for (const fontScale of [0.85, 1, 1.15, 1.3, 2, 3.1]) {
         const n = await show(width, fontScale);

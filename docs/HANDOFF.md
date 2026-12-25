@@ -311,7 +311,7 @@ WCAG AA contrast matrix is documented inline at the top of `src/theme/tokens.ts`
 
 ### 8.5 Fonts
 
-Loaded in `App.tsx` via `@expo-google-fonts/cormorant-garamond` and `@expo-google-fonts/inter`. Render is blocked until `fontsLoaded` so there is no flash of unstyled text. The native splash is held with `SplashScreen.preventAutoHideAsync()` and released once fonts resolve. The pair (Cormorant Garamond + Inter) is the open-source fallback for the commercial pair (GT Sectra + Söhne); never swap them in without updating the WCAG matrix.
+Loaded in `App.tsx` via `@expo-google-fonts/cormorant-garamond` and `@expo-google-fonts/inter`. Render is blocked until the fonts are loaded, have failed or are late (four seconds), so there is no flash of unstyled text and a font never keeps the app shut. The native splash is held with `SplashScreen.preventAutoHideAsync()` and released once fonts resolve. The pair (Cormorant Garamond + Inter) is the open-source fallback for the commercial pair (GT Sectra + Söhne); never swap them in without updating the WCAG matrix.
 
 ## 9. Boot sequence
 
@@ -319,7 +319,7 @@ Loaded in `App.tsx` via `@expo-google-fonts/cormorant-garamond` and `@expo-googl
 
 1. `initSentry()`: reads `EXPO_PUBLIC_SENTRY_DSN`. No-op when missing.
 2. `SplashScreen.preventAutoHideAsync()`.
-3. `useFonts(...)`: block render until both font families resolve.
+3. `useFonts(...)`: block render until both font families resolve, fail, or take longer than four seconds; then the phone's own letters are used.
 4. `initApp()` (effect): `initDatabase()` (creates tables, seeds exercises/recipes/foods/lessons/community), `requestNotificationPermissions()`, fires `track('app_opened')`. Errors are swallowed in production (Metro strips `__DEV__`).
 5. Render `<ErrorBoundary><PostHogProvider><PersistQueryClientProvider><ThemeProvider><RootNavigator/>`.
 6. `RootNavigator.bootstrapAuth()` resolves the `AuthState` from storage and mounts the matching navigator.

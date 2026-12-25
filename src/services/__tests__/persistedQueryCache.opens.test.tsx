@@ -4,6 +4,7 @@
  *
  * Real parts: the shared query client, its saved cache, the gate, the seal, the library (AsyncStorage jest mock).
  */
+jest.mock('../sentry', () => ({ captureError: jest.fn(), captureErrorWithoutPii: jest.fn() }));
 import React from 'react';
 import { Text } from 'react-native';
 import { act, cleanup, render } from '@testing-library/react-native';
@@ -12,8 +13,9 @@ import { QueryClient, QueryClientProvider, dehydrate, hydrate, onlineManager, us
 import * as cache from '../queryClient';
 import { PersistedQueryCacheGate, PERSISTED_CACHE_RESTORE_TIMEOUT_MS } from '../PersistedQueryCacheGate';
 import { sealCacheValue } from '../queryCacheCrypto';
+import { captureErrorWithoutPii } from '../sentry';
 import { logger } from '../../utils/logger';
-import { CLOSED_WHILE, leaveCache, readLeft } from '../../testSupport/leftCache';
+import { CLOSED_WHILE, leaveCache, readLeft, spoilLeft } from '../../testSupport/leftCache';
 
 const { queryClient, createIdentityPersistence, persisterKeyForUser, QUERY_CACHE_BUSTER } = cache;
 const A = { name: 'Ana', secret: 'private to Ana' };
@@ -118,6 +120,33 @@ describe('the file', () => {
     client.setQueryData(['habits'], []);
     await pass(1500);
     expect((await readLeft('user-A')).clientState.queries.map((q: { queryKey: unknown[] }) => q.queryKey[0])).toEqual(['above the gate', 'habits']);
+  });
+
+  it.each<[string, () => Promise<unknown>, number]>([
+    ['with null among its reads', () => spoilLeft('user-A', (file) => { file.clientState.queries.push(null); }), 1],
+    ['cut in the middle', () => spoilLeft('user-A', (file) => JSON.stringify(file).slice(0, 200)), 1],
+    ['that lost the half of its seal', async () => { const key = persisterKeyForUser('user-A'); const sealed = (await AsyncStorage.getItem(key))!; await AsyncStorage.setItem(key, sealed.slice(0, sealed.length / 2)); }, 1],
+    ['that is well', async () => undefined, 0],
+    ['that is two days old', async () => { jest.setSystemTime(Date.now() + 48 * 3600_000); }, 0],
+    ['that is not there', () => AsyncStorage.clear(), 0],
+  ])('a file %s: the crash report hears of a broken one only, in one fixed sentence without what was in it or whose it was', async (_what, prepare, reports) => {
+    await leaveCache('user-A', A, () => undefined, pass);
+    await prepare();
+    (captureErrorWithoutPii as jest.Mock).mockClear();
+    await start();
+    expect((captureErrorWithoutPii as jest.Mock).mock.calls.map(([err, where]) => [(err as Error).message, where]))
+      .toEqual(Array(reports).fill(['The saved cache could not be read and is removed', {}]));
+  });
+
+  it('a running read is not even handed to the file, so the library does not speak up when it fails', async () => {
+    const say = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { client, kept } = await start();
+    void client.prefetchQuery({ queryKey: ['timezone'], retry: false, queryFn: () => new Promise((_, no) => { setTimeout(() => no(new Error('x')), 3000); }) });
+    await pass(100);
+    client.setQueryData(['habits'], []);
+    await pass(5000);
+    kept.retire();
+    expect(say.mock.calls).toEqual([]);
   });
 
   it('the library itself breaks after the first read came in: that read goes again', async () => {
@@ -287,6 +316,28 @@ describe('the gate, when a step of its own throws', () => {
     await settle();
     expect([page(r), queryClient.getQueryData(['me'])]).toEqual([`user-B: ${JSON.stringify([B])}`, B]);
     expect(logged()).toEqual([]);
+  });
+
+  it('the gate is put away and comes again for the same person: what this person has in memory stays', async () => {
+    await both();
+    const r = await open('user-A');
+    queryClient.setQueryData(['just answered'], A);
+    await r.unmount();
+    const again = await open('user-A');
+    expect([page(again).startsWith('user-A'), queryClient.getQueryData(['just answered'])]).toEqual([true, A]);
+  });
+
+  it('signed out while the clear is slow, and Bea is in before it throws: the memory of Bea stays as it is', async () => {
+    await both();
+    const r = await open('user-A');
+    jest.spyOn(queryClient, 'cancelQueries').mockImplementationOnce(async () => { await new Promise((go) => setTimeout(go, 2000)); throw new Error('late'); });
+    await go(r, null);
+    await go(r, 'user-B');
+    expect(page(r)).toBe(`user-B: ${JSON.stringify([B])}`);
+    queryClient.setQueryData(['mine'], B);
+    await settle(3000);
+    expect(queryClient.getQueryData(['mine'])).toEqual(B);
+    expect(logged()).toEqual(['the start goes on after a step threw: clear']);
   });
 
   it.each<[string, () => void]>([
