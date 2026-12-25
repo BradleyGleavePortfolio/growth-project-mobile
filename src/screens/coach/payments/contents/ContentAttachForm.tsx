@@ -61,7 +61,7 @@ import ProgramAssetPicker from '../../programs/ProgramAssetPicker';
 import MediaAssetPicker from './MediaAssetPicker';
 import PickPill from './PickPill';
 import SheetTop, { usePickerLook, useSheetStyles } from './SheetTop';
-import { useToday } from './useToday';
+import { useToday } from '../../../../hooks/useToday';
 
 // ─── option tables (mirror the M1 ContentAssetType / CadenceKind unions) ──────
 
