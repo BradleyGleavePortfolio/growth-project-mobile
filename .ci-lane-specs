@@ -1,0 +1,9 @@
+scripts/__tests__/iosSimulatorWalk.ls1203r2.test.js
+scripts/__tests__/iosSimulatorWalk.test.js
+scripts/__tests__/iosSimulatorWalk.run.test.js
+scripts/__tests__/iosSimulatorWalk.lo1203r1.test.js
+scripts/__tests__/iosSimulatorWalk.ls1203.test.js
+src/screenshots/__tests__/doing.test.ts
+src/screenshots/__tests__/captureDriver.test.ts
+src/screenshots/__tests__/storeFrameFacts.test.ts
+src/screenshots/__tests__/storeFrameRoutes.test.tsx
