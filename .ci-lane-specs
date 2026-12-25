@@ -1,0 +1,3 @@
+src/screens/coach/__tests__/builderTop.test.tsx
+src/components/coach/workout-builder/__tests__/programWeek.test.ts
+src/navigation/__tests__/newWorkoutFromSettings.test.tsx

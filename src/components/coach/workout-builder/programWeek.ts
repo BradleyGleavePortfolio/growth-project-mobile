@@ -26,10 +26,11 @@ export function letterOf(name: string): string {
 /** `planId` null: a rest day. */
 export interface WeekDay { planId: string | null; letter: string; spoken: string }
 
-/** `here`: the open workout, called as it is on the page now. The program can be older than the name. */
+/** `here`: the open workout, called as it is on the page now. The program can be older than the name, and than the place: moved on
+ * another phone, the workout stands once, where it is. */
 export function weekOf(days: Pick<ProgramDay, 'week_index' | 'day_index' | 'plan_id' | 'name'>[], place: Place, here: { planId: string; name: string }): WeekDay[] {
   return Array.from({ length: PROGRAM_DAY_SLOTS }, (_, at) => {
-    const found = days.find((d) => d.week_index === place.week && d.day_index === at);
+    const found = days.find((d) => d.week_index === place.week && d.day_index === at && (at === place.day || d.plan_id !== here.planId));
     const open = at === place.day;
     if (!open && !found) return { planId: null, letter: '', spoken: `Day ${at + 1}, rest day` };
     const name = (open && here.name.trim()) || found?.name || '';
