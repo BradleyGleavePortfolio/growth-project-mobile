@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
 import { foodApi } from '../../../services/api';
 import { firstPortion } from '../../../utils/log/firstPortion';
+import { quantityMultiplier } from '../../../utils/log/macros';
 import { mapFoodItem, type RawFoodItem } from '../../../utils/log/mapFoodItem';
 import { matchLoggedFoods, mergeWithLoggedMatches } from '../../../utils/log/quickLog';
 import { unitOptionsFor, type SearchResult } from '../../../utils/log/types';
@@ -23,15 +24,28 @@ const hasNumbers = (food: SearchResult) => [food.calories, food.protein, food.ca
 /** A meal cannot count a food that lacks one of the four numbers, so it is not offered. */
 const offered = (rows: unknown) => (Array.isArray(rows) ? (rows as RawFoodItem[]).map(mapFoodItem).filter(hasNumbers) : []);
 
+/** The grams of an amount of a food; 0 when nobody knows what its portion weighs. */
+const gramsOf = (food: SearchResult, quantity: number, unit: string) =>
+  quantityMultiplier(food, quantity, unit) * (food.nutrient_basis === 'PER_SERVING' ? food.serving_size_grams ?? 0 : 100);
+
 /**
  * An own food is the copy a meal kept; the row of its id has the numbers the food database holds now. The next meal takes
- * those and the amount used last, while the row still offers its unit. The saved meals stay as they are.
+ * those and the amount used last, while the row still offers its unit. The saved meals stay as they are. "1 serving" of a
+ * bottle is not "1 serving" of 100 g: an amount the row counts otherwise is kept by its weight, and an own food stays as the
+ * meal kept it when a weight is not known.
  */
 const asNow = (own: SearchResult[], rows: SearchResult[]) => own.map((food) => {
   const row = food.id ? rows.find((r) => r.id === food.id) : undefined;
   if (!row) return food;
   const { last_quantity, last_unit } = food;
-  return { ...row, from_log: true, ...(last_unit && unitOptionsFor(row).includes(last_unit) ? { last_quantity, last_unit } : {}) };
+  const now = { ...row, from_log: true };
+  if (!last_quantity || !last_unit) return now;
+  const eaten = gramsOf(food, last_quantity, last_unit);
+  const counted = gramsOf(row, last_quantity, last_unit);
+  if (!eaten || !counted) return food;
+  if (!unitOptionsFor(row).includes(last_unit)) return now;
+  if (Math.abs(eaten - counted) < 0.01) return { ...now, last_quantity, last_unit };
+  return { ...now, last_quantity: Math.round(eaten * 10000) / 10000, last_unit: 'g' };
 });
 
 /**

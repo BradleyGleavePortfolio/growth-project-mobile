@@ -240,6 +240,7 @@ describe('7: the search as a part', () => {
     ['the row has another portion: its weight, in a number for the box', bag, 1, 'serving', listed, 'Rolled oats, 57 g, 6 g protein, 216 kcal', 57, 'g'],
     ['the row counts by 100 g and has another portion: its weight', perBag, 1, 'serving', listed, 'Rolled oats, 57 g, 6 g protein, 216 kcal', 57, 'g'],
     ['the row counts by 100 g and has the same portion: its words', perBag, 1, 'serving', bag, 'Rolled oats, 1 serving, 6 g protein, 216 kcal', 1, 'serving'],
+    ['the meal kept none: the food of its row', oats, undefined, undefined, { ...listed, calories: 390 }, 'Rolled oats, 100 g, 10 g protein, 390 kcal', 1, 'serving'],
   ])('the last amount of an own food when %s', async (_, used, last_quantity, last_unit, row, line, quantity, unit) => {
     mine = [{ ...mapFoodItem(used as Raw), last_quantity, last_unit }];
     jest.mocked(foodApi.search).mockImplementation(answer([row]) as never);
