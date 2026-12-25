@@ -26,6 +26,7 @@
  * the state-driven lines.
  */
 import type { MacroDisplayMode } from '../macros/macroDisplay';
+import { messageCoachLabel } from '../utils/userName';
 import type {
   OnboardingMacros,
   OnboardingProgram,
@@ -277,7 +278,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
         kind: 'signal',
         signal: 'meal_logged',
         target: 'food-add',
-        line: () => 'Tap Add food under any meal, choose one thing you have eaten today, and save it.',
+        line: () => 'Tap Add under any meal, choose one thing you have eaten today, and save it.',
       },
     ],
     doneLine: () => 'Logged. This is the single habit that matters most, day to day.',
@@ -323,7 +324,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
         allowDefer: true,
         deferHint: 'Message your coach another time from Home',
         line: (c) =>
-          `This is where you talk with ${c.coachName} directly. A real person, not me. Tap Message your coach.`,
+          `This is where you talk with ${c.coachName} directly. A real person, not me. Tap ${messageCoachLabel(c.coachName)}.`,
       },
       {
         // Freely skippable (prototype Tutorial 4): Later moves on.

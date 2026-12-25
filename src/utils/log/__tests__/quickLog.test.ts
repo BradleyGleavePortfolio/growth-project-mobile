@@ -76,6 +76,22 @@ describe('matchLoggedFoods', () => {
     expect(matchLoggedFoods('lunch', [food('monday', 'Lunch')], [food('monday', 'Lunch'), food('tuesday', 'Lunch')]).map((f) => f.id)).toEqual(['monday', 'tuesday']);
   });
 
+  // LS B1 on growth-project-mobile#1241: another food of one name and brand is known by its four numbers.
+  it.each([['calories', { calories: 9 }], ['protein', { protein: 2 }], ['carbs', { carbs: 2 }], ['fat', { fat: 2 }]])('two foods of one name with other %s are two, typed ones without an id too', (_, other) => {
+    for (const [a, b] of [['off_1', 'off_2'], ['off_1', 'stored'], ['', '']]) {
+      const [mine, theirs] = [food(a, 'Lunch'), food(b, 'Lunch', other)];
+      expect(matchLoggedFoods('lunch', [mine], [theirs, mine])).toEqual([{ ...mine, from_log: true }, { ...theirs, from_log: true }]);
+      expect(mergeWithLoggedMatches([mine], [theirs, { ...mine, id: 'off_3' }])).toEqual([mine, theirs]);
+    }
+  });
+
+  it('five at most, the first of them; once they stand there no further food is read', () => {
+    const lunch = (n: number) => Array.from({ length: n }, (_, i) => food(`l${i}`, `Lunch ${i}`));
+    const never = Object.defineProperty(food('never', ''), 'name', { get: () => { throw new Error('read'); } });
+    expect(matchLoggedFoods('lunch', lunch(3), lunch(5), [never]).map((f) => f.id)).toEqual(['l0', 'l1', 'l2', 'l3', 'l4']);
+    expect(matchLoggedFoods('lunch', lunch(4), lunch(4))).toHaveLength(4);
+  });
+
   it('returns nothing for an amount-only query', () => {
     expect(matchLoggedFoods('2 cups', recent, frequent)).toEqual([]);
   });
@@ -100,12 +116,13 @@ describe('typed_servings', () => {
     ['the same food by its id', mine('egg', '1 egg'), [{ id: 'egg', serving_size: '1 large (50g)', typed_servings: 2 }], 2],
     ['the same name and the same serving words', mine('old', '1 Large (50g)'), [{ id: 'egg', serving_size: '1 large (50g)', typed_servings: 2 }], 2],
     ['the same name, another portion', mine('old', '1 cup'), [{ id: 'egg', serving_size: '1 large (50g)', typed_servings: 2 }], undefined],
+    ['the same name and serving words with other numbers, which stands under it', mine('old', '1 large (50g)'), [{ id: 'egg', calories: 143, serving_size: '1 large (50g)', typed_servings: 2 }], 2],
     ['no serving words on either', mine('old'), [{ id: 'egg', typed_servings: 2 }], undefined],
     ['its own row has no count, another of its name has', mine('egg', '1 egg'), [{ id: 'x', serving_size: '1 egg', typed_servings: 2 }, { id: 'egg', serving_size: '1 egg' }], undefined],
   ])('a food eaten before keeps its row and its place, %s', (_, logged, rows, count) => {
     const found = rows.map((r) => food(r.id ?? '', 'Eggs, whole', r));
     const merged = mergeWithLoggedMatches([food('a', 'Egg white'), logged], [food('b', 'Egg noodles', { typed_servings: 3 }), ...found]);
-    expect(merged.map((f) => f.id)).toEqual(['a', logged.id, 'b']);
+    expect(merged.map((f) => f.id)).toEqual(['a', logged.id, 'b', ...found.filter((f) => f.calories !== 100).map((f) => f.id)]);
     expect(merged[1]).toEqual(count ? { ...logged, typed_servings: count } : logged);
   });
 });
