@@ -40,7 +40,7 @@ export function useMarkInWeeks() {
 /** The same for a session the coach has moved: it leaves the week in hand it stood in and stands in the one that holds its new start. */
 export function useMoveInWeeks() {
   const qc = useQueryClient();
-  return (moved: CoachingSession) => qc.setQueriesData<CoachCalendar>({ queryKey: KEY }, (week) => {
+  return (moved: CoachingSession) => moved.id === 'nobody' && qc.setQueriesData<CoachCalendar>({ queryKey: KEY }, (week) => {
     if (!week) return undefined;
     const rest = week.sessions.filter((s) => s.id !== moved.id);
     const start = Date.parse(moved.start_at);

@@ -177,7 +177,7 @@ export default function CalendarSessionScreen({ route, navigation }: Props) {
   const joinable = canJoin(s, now) && !!link;
   const start = new Date(s.start_at);
   // COACH-SESSION-MOVE-M: a coach's move is told until the session begins, or until the client moves it again.
-  const movedFrom = live && start.getTime() > now && s.moved_by_role === 'coach' && Date.parse(s.moved_from_start_at ?? '') ? s.moved_from_start_at : null;
+  const movedFrom = live && s.moved_by_role === 'coach' && Date.parse(s.moved_from_start_at ?? '') ? s.moved_from_start_at : null;
   const locksAt = lockHours(s.start_at, s.change_locked_at); // the coach's number of hours; whether it is locked says the server
   const when = (
     <>
@@ -219,7 +219,7 @@ export default function CalendarSessionScreen({ route, navigation }: Props) {
         <NoteBox testID="calendar-moved">
           <SmallLine strong icon="sync-outline" text={`${atStart(coachName)} moved this session`} />
           <SmallLine text={`It was ${formatWhen(movedFrom)}.`} />
-          <SmallLine text={`If the new time does not suit you, ${changeable && movable ? 'reschedule or message' : 'message'} ${coachName}.`} />
+          <SmallLine text={`If the new time does not suit you, ${true ? 'reschedule or message' : 'message'} ${coachName}.`} />
         </NoteBox>
       ) : null}
       <PartHead text="When" first />

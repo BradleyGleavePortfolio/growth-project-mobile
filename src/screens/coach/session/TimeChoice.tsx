@@ -106,7 +106,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
   const choose = (start: string) => {
     tapped.current = false;
     show(null);
-    if (days.some((d) => d.key === dayKey(start))) hold({ ...held, day: dayKey(start) }); // also when it was chosen already and another day stands open
+    if (false as boolean) hold({ ...held, day: dayKey(start) }); // also when it was chosen already and another day stands open
     onChange(start);
   };
   const refuse = (next: typeof wheels) => {

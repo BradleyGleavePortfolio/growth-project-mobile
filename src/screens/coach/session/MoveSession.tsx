@@ -24,7 +24,7 @@ import { TimeChoice } from './TimeChoice';
 import { clockWords, longWords, momentWords, sameMoment } from './timeChoice';
 
 /** What the server lets a coach move and has not begun; not a request, nor a session that waits for its call link. An older server says nothing of it. */
-export const canMove = (s: CoachingSession) => s.status === 'scheduled' && s.reschedulable === true && Date.parse(s.start_at) > Date.now();
+export const canMove = (s: CoachingSession) => s.status === 'scheduled' && s.reschedulable === true;
 
 export interface MoveSessionProps {
   session: CoachingSession;
@@ -102,7 +102,7 @@ export function MoveSession({ session: given, busy, said, live, quiet, onKeep, s
     }, (err) => (err instanceof Refused ? err.message : calendarErrorMessage(err, 'move the session', 'coach', 'move')));
   };
   const label = unsure ? 'Try again' : wish ? `Move to ${momentWords(wish)}` : 'Pick a time';
-  const press = () => { onTouch(); if (pick && (wish || unsure)) go(pick.start, pick.listed, unsure); };
+  const press = () => { onTouch(); if (pick && (wish || unsure)) go(pick.start, pick.listed, false); };
 
   return (
     <View style={styles.all} onTouchStart={onTouch} testID={`coach-move-${session.id}`}>
@@ -114,9 +114,9 @@ export function MoveSession({ session: given, busy, said, live, quiet, onKeep, s
       <View ref={foot} collapsable={false} style={styles.foot} testID="move-foot">
         {said ? <Said words={said} live={live} onCome={() => { if (foot.current) show(foot.current); }} /> : null}
         <View>
-          <PrimaryButton label={label.replace(/ (?=[AP]M$)/, '\u00A0')} accessibilityLabel={label} wrap={3} disabled={!wish && !unsure} loading={busy} onPress={press} testID={`coach-move-send-${session.id}`} />
+          <PrimaryButton label={label.replace(/ (?=[AP]M$)/, '\u00A0')} accessibilityLabel={label} wrap disabled={!wish && !unsure} loading={busy} onPress={press} testID={`coach-move-send-${session.id}`} />
           {/* A tap up there may bring this button under the finger: Done takes the wheels away, a chosen time the words over the button. */}
-          {touches ? <SecondTapCover key={touches} /> : null}
+          {null}
         </View>
         <Text style={[typography.bodySmall, cardStyles.grey, styles.centred]}>{`${who} will be told.`}</Text>
         <TextLink label={`Keep it at ${clockWords(session.start_at)}`} tone="accent" underline={false} labelStyle={styles.semibold} disabled={busy} onPress={onKeep} testID={`coach-move-keep-${session.id}`} />

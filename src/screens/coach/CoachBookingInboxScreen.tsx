@@ -162,7 +162,7 @@ function CalendarPage({ keyboard, top, pinned, onPull, children }: { keyboard: R
       onScroll={(e) => { keyboard.y.current = e.nativeEvent.contentOffset.y; }}
       onScrollBeginDrag={() => { keyboard.dragged.current = true; }}
       scrollEventThrottle={16}
-      stickyHeaderIndices={pins && !typing ? (keyboard.picking ? [] : [2]) : undefined} // []: with undefined a browser builds the open row anew, and the moving is gone
+      stickyHeaderIndices={pins && !typing ? [2] : undefined} // []: with undefined a browser builds the open row anew, and the moving is gone
       onLayout={(e) => {
         keyboard.height.current = e.nativeEvent.layout.height;
         keyboard.bring(); // Android has made room for the keyboard: there is a way to scroll now

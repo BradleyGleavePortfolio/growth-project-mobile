@@ -1,0 +1,3 @@
+src/screens/coach/calendar/__tests__/moveInRow.test.tsx
+src/screens/coach/session/__tests__/openDayKept.test.tsx
+src/screens/client/calendar/__tests__/coachMovedSession.test.tsx
