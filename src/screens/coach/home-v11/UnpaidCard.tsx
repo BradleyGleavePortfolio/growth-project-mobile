@@ -11,19 +11,22 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { forestPop, radius } from '../../../theme/tokens';
 import { FitText } from '../../../ui/text/FitText';
 import { HapticService } from '../../../ui/haptics/haptics.service';
-import { useUnpaid, waitingOf } from '../unpaid/unpaidData';
+import { useUnpaid, waitingOf, type UnpaidItem } from '../unpaid/unpaidData';
 import { cardWords } from '../unpaid/unpaidWords';
 import { SEMI, useCardStyles } from './HomeParts';
 
-/** `pulled`: the Home's own pull is on its way. */
-export function UnpaidCard({ pulled }: { pulled: boolean }): React.ReactElement | null {
+/** `focused`: the Home is in front. `pulled`: its own pull is on its way. */
+export function UnpaidCard({ focused, pulled }: { focused: boolean; pulled: boolean }): React.ReactElement | null {
+  const { items, failed, reload } = useUnpaid(focused);
+  useEffect(() => { if (pulled) void reload(); }, [pulled, reload]);
+  const waiting = failed ? [] : waitingOf(items);
+  return waiting.length === 0 ? null : <Card waiting={waiting} />;
+}
+
+function Card({ waiting }: { waiting: readonly UnpaidItem[] }): React.ReactElement {
   const cs = useCardStyles();
   const ink = { color: useTheme().semanticColors.textPrimary };
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const { items, failed, reload } = useUnpaid();
-  useEffect(() => { if (pulled) void reload(); }, [pulled, reload]);
-  const waiting = failed ? [] : waitingOf(items);
-  if (waiting.length === 0) return null;
   const { title, line } = cardWords(waiting);
   const open = () => {
     void HapticService.softImpact();

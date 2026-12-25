@@ -69,7 +69,7 @@ export default function UnpaidChoicesScreen({ route, navigation }: Props): React
   const cs = useCardStyles();
   const { semanticColors: sc } = useTheme();
   const focused = useIsFocused();
-  const { items, failed, again } = useUnpaid();
+  const { items, failed, again } = useUnpaid(focused);
   const [view, setView] = useState<Shown>({ item: null, list: false });
   const [acts, setActs] = useState<Record<string, Act>>({});
   const [done, setDone] = useState<Done | null>(null);

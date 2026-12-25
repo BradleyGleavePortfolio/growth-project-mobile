@@ -7,7 +7,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import type { useNextWindow } from '../../../hooks/useNextWindow';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, typography, withAlpha } from '../../../theme/tokens';
-import { PrimaryButton, QuietTextButton, useScreenInsets } from '../../../ui';
+import { PrimaryButton, QuietTextButton, useWindowInsets } from '../../../ui';
 import { useBottomInset } from '../../../ui/layout/StyleCPage';
 import { useCardStyles } from '../home-v11/HomeParts';
 import { useFirstSecond } from './useFirstSecond';
@@ -17,7 +17,7 @@ import { sheetWords } from './unpaidWords';
 export function RemoveSheet({ window: w, onRemove }: { window: ReturnType<typeof useNextWindow<UnpaidItem>>; onRemove: (item: UnpaidItem) => void }): React.ReactElement | null {
   const sc = useTheme().semanticColors;
   const cs = useCardStyles();
-  const top = useScreenInsets().top;
+  const top = useWindowInsets().top; // a Modal covers the whole window, the band without a signal too
   const bottom = useBottomInset();
   // The button may come up where the card was tapped: the second of two quick taps removes nobody (DECISION 8012567068).
   const first = useFirstSecond(w.visible ? w.opening : null);

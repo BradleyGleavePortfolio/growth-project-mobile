@@ -4,7 +4,6 @@
  * page read the same list, and an answer to a choice reaches both at once, also when its page was left before it came.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useIsFocused } from '@react-navigation/native';
 import api from '../../../services/api';
 import { appQueryClient } from '../../../lib/blockSync';
 import { sessionGeneration } from '../../../services/sessionFence';
@@ -60,9 +59,8 @@ export const waitingOf = (items: readonly UnpaidItem[] | null): UnpaidItem[] => 
 /** Everybody who shows the list now: an answer changes what they show, then each reads anew. */
 const shown = new Set<(change: (items: UnpaidItem[]) => UnpaidItem[]) => void>();
 
-/** Read on opening, on each return to the front and on `reload`; the newest read counts. `items` is the last list that came. */
-export function useUnpaid() {
-  const focused = useIsFocused();
+/** Read as the page comes to the front (`focused`) and on `reload`; the newest read counts. `items` is the last list that came. */
+export function useUnpaid(focused: boolean) {
   const [state, setState] = useState<{ items: UnpaidItem[] | null; failed: boolean }>({ items: null, failed: false });
   const newest = useRef(0);
   const reload = useCallback(async () => {

@@ -382,7 +382,7 @@ export default function CoachHomeV11(p: Props) {
         </View>
         <View style={s.page} testID="home-page">
           {needsTile /* first under the masthead, always above Roman (#197-E5) */}
-          <UnpaidCard pulled={data.refreshing} />
+          <UnpaidCard focused={focused} pulled={data.refreshing} />
           {p.belowHero?.(!!o && roster === 0)}
           {roman}
           {business}

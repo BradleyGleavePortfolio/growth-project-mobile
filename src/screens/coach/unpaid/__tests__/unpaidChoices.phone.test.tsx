@@ -38,7 +38,7 @@ async function draw(phone: Phone, text: number, what: 'page' | 'card' = 'page') 
   /* eslint-disable @typescript-eslint/no-var-requires */
   const Page = what === 'page' ? require('../UnpaidChoicesScreen').default : require('../../home-v11/UnpaidCard').UnpaidCard;
   /* eslint-enable @typescript-eslint/no-var-requires */
-  const props = what === 'page' ? { route: { params: undefined }, navigation: { goBack: jest.fn(), addListener: () => () => undefined, getParent: () => undefined } } : { pulled: false };
+  const props = what === 'page' ? { route: { params: undefined }, navigation: { goBack: jest.fn(), addListener: () => () => undefined, getParent: () => undefined } } : { focused: true, pulled: false };
   const view = await render(
     <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width, height }, insets: { top, bottom, left: 0, right: 0 } }}><Page {...props} /></SafeAreaProvider>,
   );

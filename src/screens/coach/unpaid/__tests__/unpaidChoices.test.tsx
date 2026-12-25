@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
-import { createNavigationContainerRef, NavigationContainer, StackActions } from '@react-navigation/native';
+import { createNavigationContainerRef, NavigationContainer, StackActions, useIsFocused } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { QueryClient } from '@tanstack/react-query';
@@ -75,7 +75,7 @@ const Home = () => {
   const { UnpaidCard } = require('../../home-v11/UnpaidCard');
   const [pulled, setPulled] = React.useState(false);
   pull = setPulled;
-  return <UnpaidCard pulled={pulled} />;
+  return <UnpaidCard focused={useIsFocused()} pulled={pulled} />;
 };
 const Other = () => <Text>another page</Text>;
 const ClientsTab = () => (
