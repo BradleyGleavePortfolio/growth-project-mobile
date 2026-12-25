@@ -1,0 +1,4 @@
+src/screens/coach/several/__tests__/several.test.ts
+src/screens/coach/several/__tests__/severalPhone.test.tsx
+src/screens/coach/several/__tests__/severalWalk.test.tsx
+src/screens/coach/broadcasts/__tests__/broadcasts.test.tsx

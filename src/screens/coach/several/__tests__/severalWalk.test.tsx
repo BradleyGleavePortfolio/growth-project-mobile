@@ -414,6 +414,23 @@ describe('8 to 10, 12: the message', () => {
     expect(Alert.alert).not.toHaveBeenCalled();
   });
 
+  it('8: two hundred with names of sixty letters, two of them without a name: all of them are in the request', async () => {
+    const many = Array.from({ length: 198 }, (_, i) => row(`n${i}`, `Maximiliana${i} Alexandrovna Featherstonehaugh-Wollstonecraft`));
+    await open([...many, { ...row('x1', ''), email: '' }, row('x2', '')]);
+    await goSelect();
+    expect(screen.getByTestId('select-row-x1').props.accessibilityLabel).toMatch(/^Unnamed client, /);
+    expect(screen.getByTestId('select-row-x2').props.accessibilityLabel).toMatch(/^x2@example.com, /);
+    await press('select-all');
+    await toMessage();
+    expect(screen.getByTestId('picked-to').props.children).toMatch(/^Maximiliana0, Maximiliana1 and 198 more$/);
+    await fireEvent.changeText(screen.getByTestId('composer-body'), 'Hi');
+    await waitFor(() => expect(words('composer-send')).toBe('Send to 200 clients'));
+    await press('composer-send');
+    await answer('Send');
+    await waitFor(() => expect(pages()).toEqual(['ClientsList']));
+    expect(new Set(creates()[0][1].segment.rules[0].values).size).toBe(200);
+  });
+
   it('10: ten presses and ten answers send once; a lost answer goes again under the same key', async () => {
     await start();
     await fireEvent.changeText(screen.getByTestId('composer-body'), 'Hi');
