@@ -7,9 +7,9 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { clientPaymentsApi, type ClientPurchase } from '../../../api/clientPaymentsApi';
+import { clientPaymentsApi, type ClientCoachPackage, type ClientPurchase } from '../../../api/clientPaymentsApi';
 import { makeStyles as yourPlansStyles, YOUR_PLANS_COPY } from '../../../components/purchase/YourPlansPanel';
-import { listClientPlans } from '../../../lib/packagePayment';
+import { listClientPlans, type ClientPlan } from '../../../lib/packagePayment';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, typography } from '../../../theme/tokens';
 import { nothingListed } from '../deliverables/dropRow';
@@ -23,9 +23,10 @@ const NEVER_PAID = ['pending', 'payment_failed', 'expired', 'incomplete', 'incom
 const boughtOn = (p: ClientPurchase) =>
   new Date(p.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
+/** `listed`: whether the files page lists something for a plan, or could not be read. Left out: no answer yet. */
 type PlanFiles = { paid: ClientPurchase[]; listed: Record<string, boolean>; person?: number };
 const NOTHING: PlanFiles = { paid: [], listed: {} };
-/** The plans that were paid for, and whether the files page lists something for each. Left out: no answer yet. */
+/** The plans that were paid for, and which of them have a door. A first read of a list that failed leaves the door; a later one changes nothing. */
 export function usePlanFiles(reloadKey: number, person: number): PlanFiles {
   const [files, setFiles] = useState(NOTHING);
   useEffect(() => {
@@ -37,7 +38,7 @@ export function usePlanFiles(reloadKey: number, person: number): PlanFiles {
       setFiles((was) => ({ paid, person, listed: was.person === person ? was.listed : {} }));
       await Promise.all(paid.map(async ({ id }) => {
         const list = await clientPaymentsApi.getPurchaseDrops(id);
-        if (live && list.ok) setFiles((was) => ({ ...was, listed: { ...was.listed, [id]: !nothingListed(list) } }));
+        if (live) setFiles((was) => ({ ...was, listed: { ...was.listed, [id]: list.ok ? !nothingListed(list) : was.listed[id] ?? true } }));
       }));
     };
     if (live) read().catch(() => undefined);
@@ -67,24 +68,34 @@ async function namesFromReceipts(rows: ClientPurchase[], paid: ClientPurchase[])
 
 type Row = { id: string; name: string | null; day: string };
 
-/** Shows each row as soon as its name is known; the receipts, which may be slow, hold back only the rows they may name. */
-async function readPastPlans(paid: ClientPurchase[], cards: string[] | null, drawn: Row[], show: (rows: Row[]) => void): Promise<void> {
+/** Shows each row as soon as its name is known; an answer that is slow or fails holds back only the rows it may name. */
+async function readPastPlans(paid: ClientPurchase[], onSale: ClientCoachPackage[], cards: string[] | null, drawn: Row[], show: (rows: Row[]) => void): Promise<void> {
   if (paid.every((p) => cards?.includes(p.id))) return show([]);
-  const [plans, onSale] = await Promise.all([listClientPlans(), clientPaymentsApi.getPackages()]);
-  const planOf = (p: ClientPurchase) => plans.find((x) => x.purchaseId === p.id);
+  let plans: ClientPlan[] | null = null; // the renewing ones: no answer yet, or none
+  const receipts = new Map<string, string | null>(); // null: they do not name it either, so its day stands
+  const was = (p: ClientPurchase) => drawn.find((r) => r.id === p.id);
+  const planOf = (p: ClientPurchase) => plans?.find((x) => x.purchaseId === p.id);
   const known = (p: ClientPurchase) =>
-    planOf(p)?.packageName || (onSale.ok && onSale.data.find((x) => x.id === p.package_id)?.name) || drawn.find((r) => r.id === p.id)?.name || null;
-  const stand = paid.filter((p) => {
-    // A renewing plan that runs has its card in Your plans, also when that list did not load a moment ago.
-    return !cards || cards.includes(p.id) || (planOf(p)?.state ?? 'ended') === 'ended';
-  });
-  const rowsOf = (names: Map<string, string>) => stand.map((p) => ({ id: p.id, name: known(p) ?? names.get(p.id) ?? null, day: boughtOn(p) }));
-  show(rowsOf(new Map()).filter((r) => r.name || drawn.some((d) => d.id === r.id)));
-  show(rowsOf(await namesFromReceipts(stand.filter((p) => !known(p) && !cards?.includes(p.id)), paid)));
+    planOf(p)?.packageName || onSale.find((x) => x.id === p.package_id)?.name || was(p)?.name || receipts.get(p.id) || null;
+  const once = (p: ClientPurchase) => p.billing_type === 'one_time';
+  // A renewing plan that runs has its card in Your plans: beside the cards it is a row only once that list says that it ended.
+  const stand = () => paid.filter((p) =>
+    !cards || cards.includes(p.id) || once(p) || (plans ? (planOf(p)?.state ?? 'ended') === 'ended' : !!was(p)));
+  const draw = () => show(stand().filter((p) => known(p) || was(p) || receipts.has(p.id)).map((p) => ({ id: p.id, name: known(p), day: boughtOn(p) })));
+  const askReceipts = async (rows: ClientPurchase[]) => {
+    const open = rows.filter((p) => !known(p) && !receipts.has(p.id) && !cards?.includes(p.id));
+    const names = await namesFromReceipts(open, paid);
+    open.forEach((p) => receipts.set(p.id, names.get(p.id) ?? null));
+    draw();
+  };
+  draw();
+  await Promise.all([askReceipts(paid.filter(once)), listClientPlans().then((list) => { plans = list; draw(); }, () => undefined)]);
+  await askReceipts(stand());
 }
 
-export function PastPlans({ files: { paid, listed }, cards, titled, onOpen }: {
+export function PastPlans({ files: { paid, listed }, onSale, cards, titled, onOpen }: {
   files: PlanFiles;
+  onSale: ClientCoachPackage[]; // the page's own list; it is read before the files
   /** The purchases that have a card on this page; null on a page without plan cards (no coach): then every plan is a row. */
   cards: string[] | null;
   titled: boolean; // "Your plans" stands above
@@ -93,10 +104,12 @@ export function PastPlans({ files: { paid, listed }, cards, titled, onOpen }: {
   const { semanticColors: sc, tokens } = useTheme();
   const [rows, setRows] = useState<Row[]>([]);
   const drawn = React.useRef(rows);
+  const sale = React.useRef(onSale);
+  sale.current = onSale;
   const cardKey = cards && cards.join(' ');
   useEffect(() => {
     let live = true;
-    readPastPlans(paid, cardKey === null ? null : cardKey.split(' '), drawn.current,
+    readPastPlans(paid, sale.current, cardKey === null ? null : cardKey.split(' '), drawn.current,
       (next) => { if (live) { drawn.current = next; setRows(next); } }).catch(() => undefined);
     return () => { live = false; };
   }, [cardKey, paid]);
