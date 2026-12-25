@@ -357,7 +357,9 @@ const SIGN_OUT_SEND_TIMEOUT_MS = 4000;
 async function readUnsynced(userId: string) {
   const [[queued, open, foods, messages, waterWeight], others] = await Promise.all([
     Promise.all([
-      // A workout database that is silent or broken counts none: the rest below is still named, and sent first.
+      // A workout database that cannot be opened counts none: the rest below is still named, and sent first. A silent one is
+      // given up after eight seconds. That holds in the box of Sign out, not at the first tap of the age step and the name
+      // question, whose box waits one second (UNSENT_READ_MS). One that opens and then never answers holds the count.
       countQueuedWorkouts(userId, { includeParked: true }).catch(() => 0),
       AsyncStorage.getItem(activeWorkoutSessionKey(userId)),
       foodQueueLength({ includeParked: true }),
