@@ -830,6 +830,13 @@ describe('on the phone', () => {
     }
   });
 
+  it.each([390, 393])('14: %i wide: Right away, On a day and On a date stand on one line, as drawn', async (width) => {
+    phone(width, 852);
+    const all = onPhone(sheet(await add('Message')), { ...size, height: 4000 });
+    const times = all.filter((p) => ['Right away', 'On a day', 'On a date'].includes(String(p.part.props.accessibilityLabel)));
+    expect([times.length, new Set(times.map((p) => p.y)).size]).toEqual([3, 1]);
+  });
+
   // The sheet starts 30 under the top of an iPhone without a notch; its keys are 260 high.
   it.each([1, 1.3])('375 by 667, text at %f: while a message is typed "Add first name", the box and the first line of the preview stand above the keys', async (fontScale) => {
     phone(375, 667, fontScale);

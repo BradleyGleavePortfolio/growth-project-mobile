@@ -531,7 +531,7 @@ export default function ContentAttachForm({
             {isMessage || when.open ? (
               <View style={isMessage ? styles.textTimes : styles.times} testID="content-attach-cadence-advanced">
                 {isMessage ? null : <View style={sheet.line} />}
-                <View style={styles.pills}>
+                <View style={[styles.pills, styles.timePills]}>
                   {times.map((opt) => (
                     <PickPill key={opt.value} label={opt.label} selected={when.kind === opt.value} onPress={() => plan({ kind: opt.value })} />
                   ))}
@@ -756,6 +756,7 @@ const styles = StyleSheet.create({
   disclosureRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
   disclosureWords: { flex: 1 },
   times: { gap: 16 },
+  timePills: { marginRight: -8 }, // 390 wide: Right away, On a day and On a date need 4 more than the card has, and stand on one line
   textTimes: { gap: 16, marginTop: -8 }, // the pills stand as near to their label as the kinds do
   // The link is 44 high and its words 22: what is over goes into the room around the row, and the box stays near its label.
   messageLabel: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', marginTop: -OVER_LABEL, marginBottom: -8 },
