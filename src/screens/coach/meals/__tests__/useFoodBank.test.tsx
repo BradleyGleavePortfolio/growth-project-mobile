@@ -214,7 +214,7 @@ describe('7: the search as a part', () => {
     expect(shown()[1]).toEqual(['Oat shake, 100 g, 10 g protein, 200 kcal', 'Oat bran, 100 g, 10 g protein, 246 kcal']);
   });
 
-  it('a last amount in a unit its row does not offer any more is let go', async () => {
+  it('a last amount in a unit its row does not offer any more comes back as its weight', async () => {
     const withCups = { ...oats, supports_volume_units: true, cup_grams: 81 };
     mine = [{ ...mapFoodItem(withCups), last_quantity: 2, last_unit: 'cup' }];
     await coach();
@@ -226,7 +226,7 @@ describe('7: the search as a part', () => {
       await fireEvent.press(page().getAllByLabelText(/ kcal$/)[0]);
       rows.push([shown()[1], tapped]);
     }
-    expect(rows).toEqual([[['Rolled oats, 2 cup, 16 g protein, 614 kcal'], { quantity: 2, unit: 'cup' }], [['Rolled oats, 100 g, 10 g protein, 379 kcal'], { quantity: 1, unit: 'serving' }]]);
+    expect(rows).toEqual([[['Rolled oats, 2 cup, 16 g protein, 614 kcal'], { quantity: 2, unit: 'cup' }], [['Rolled oats, 162 g, 16 g protein, 614 kcal'], { quantity: 162, unit: 'g' }]]);
   });
 
   const bag = { ...oats, serving_description: '1 bag (57 g)', serving_size_grams: 57 };
@@ -234,7 +234,10 @@ describe('7: the search as a part', () => {
   const perBag = { ...bag, nutrient_basis: 'PER_SERVING', calories: 200 };
   // A portion somebody typed in and nobody weighed: its weight is 0.
   const glass = { ...oats, nutrient_basis: 'PER_SERVING', serving_description: '1 glass', serving_size_grams: 0, calories: 150 };
+  // Two spoons of a label, on a day the same food comes from the server's own list as "100 g" without spoons.
+  const spoons = { ...oats, serving_description: '2 tbsp (32 g)', serving_size_grams: 32, supports_volume_units: true, cup_grams: 256, tbsp_grams: 16, tsp_grams: 5.33 };
   it.each([
+    ['the row has no spoons: what two of them weigh', spoons, 2, 'tbsp', listed, 'Rolled oats, 32 g, 3 g protein, 121 kcal', 32, 'g'],
     ['nobody knows what its own portion weighs: it stays as the meal kept it', glass, 2, 'serving', oats, 'Rolled oats, 2 servings, 20 g protein, 300 kcal', 2, 'serving'],
     ['nobody knows what the portion of the row weighs: it stays as the meal kept it', oats, 200, 'g', glass, 'Rolled oats, 200 g, 20 g protein, 758 kcal', 200, 'g'],
     ['the row has another portion: its weight, in a number for the box', bag, 1, 'serving', listed, 'Rolled oats, 57 g, 6 g protein, 216 kcal', 57, 'g'],

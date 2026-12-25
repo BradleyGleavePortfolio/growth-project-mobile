@@ -392,6 +392,21 @@ describe('4: the food page', () => {
   });
 });
 
+it('4: two spoons of a food on a day the food database has no spoons for it: the same weight and the same calories go into the next meal', async () => {
+  const spread = raw('off_7', 'Peanut spread', [590, 22, 22, 48], '2 tbsp (32 g)', 32, { label_serving: true, supports_volume_units: true, cup_grams: 256, tbsp_grams: 16, tsp_grams: 5.3 });
+  mockDb.meals[1].items = [line(spread, 2, 'tbsp')];
+  mockDb.search = async () => ({ data: { results: [raw('off_7', 'Peanut spread', [590, 22, 22, 48], '100 g', 100)] } });
+  await open({ mealId: 'typed' });
+  await openFoods();
+  await find('peanut');
+  await press(screen.getAllByLabelText(/ kcal$/)[0]);
+  expect(amount()).toEqual(['32', 'g']);
+  await press(screen.getByTestId('quantity-log-food'));
+  await wait();
+  await done();
+  expect(cardWords().slice(-3)).toEqual(['Peanut spread', '32 g · P 7 · C 7 · F 15', '189 kcal']);
+});
+
 describe('5: one food after another', () => {
   it('5: the amount opens at the typed words, then at the last amount, then at one serving; its button is "Add to meal"', async () => {
     await open({ mealId: 'typed' });
