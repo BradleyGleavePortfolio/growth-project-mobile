@@ -52,10 +52,14 @@ jest.mock('../../../../hooks/useNetworkStatus', () => {
   };
 });
 
+const mockGrant = jest.fn();
+jest.mock('../../../../api/coachAiConsentApi', () => ({ coachAiConsentApi: { grant: () => mockGrant(), decline: jest.fn(async () => ({ kind: 'ok' })) } }));
+
 import { TimelineTab } from '../TimelineTab';
 import * as clientData from '../useClientDetailData';
 import ReportMessageSheet from '../../../../components/messaging/ReportMessageSheet';
 import type { TimelineEvent } from '../types';
+import * as server from '../../../../testSupport/romanAnswers';
 import { romanFaceAsset } from '../../../../components/roman/romanAvatarAssets';
 
 const setOnline = async (v: boolean) => {
@@ -63,6 +67,7 @@ const setOnline = async (v: boolean) => {
 };
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const TODAY = localDay();
+const MAYBE = 'Roman may have sent this already. Tap Send to check. It never goes out twice.';
 const NOTE = 'Busy week at work, but I made time for my sessions.';
 const REPLY = 'Hi Jordan, thanks for checking in. What helped you make that space this week?';
 
@@ -220,8 +225,7 @@ describe('CHECKIN-DRAFT-M: writing and refusals', () => {
   });
 
   it.each([
-    [400, { code: 'CHECK_IN_DRAFT_INVALID' }], [402, { code: 'COACH_AI_BUDGET_EXHAUSTED' }], [403, { code: 'ai_consent_required' }],
-    [403, { code: 'coach_ai_consent_required' }], [403, { code: 'messaging.blocked' }], [404, { code: 'CHECK_IN_NOT_FOUND' }],
+    [400, { code: 'CHECK_IN_DRAFT_INVALID' }], [403, { code: 'messaging.blocked' }], [404, { code: 'CHECK_IN_NOT_FOUND' }],
     [422, { code: 'CHECK_IN_NOTHING_TO_DRAFT' }], [422, { code: 'CHECK_IN_NEEDS_COACH' }],
   ])('case 5: invoke %s %o: CD-57, no Try again', async (status, data) => {
     mockPost.mockRejectedValue(httpError(status, data));
@@ -231,6 +235,44 @@ describe('CHECKIN-DRAFT-M: writing and refusals', () => {
     expect(view.queryByLabelText('Try again')).toBeNull();
     expect(view.getByLabelText('Not now')).toBeTruthy();
     expect(invokes()).toHaveLength(1);
+  });
+
+  // ROMAN-REFUSED-M: these three said CD-57 before; each now says its own reason.
+  it.each([
+    ["the client's switch", server.clientSwitchOff(), 'AI help is off for this client'],
+    ["the coach's own Roman", server.coachRomanOff(), 'Roman is off'],
+    ['the credits', server.creditsUsedUp(), 'AI credits for this month are used up. They reset at the start of the next billing period.'],
+    ['a service problem', server.egressBlocked(), 'AI help is paused by a service problem'],
+  ])('ROMAN-REFUSED-M: %s: the true reason, Not now, no Try again', async (_l, err, words) => {
+    mockPost.mockRejectedValue(err);
+    const view = await renderFile();
+    await fireEvent.press(view.getByText('Draft a reply'));
+    expect(await view.findByText(words)).toBeTruthy();
+    expect(view.queryByText("Roman can't write this right now. Nothing was sent.")).toBeNull();
+    expect(view.queryByLabelText('Try again')).toBeNull();
+    expect(view.getByLabelText('Not now')).toBeTruthy();
+    expect(invokes()).toHaveLength(1);
+  });
+
+  it('ROMAN-REFUSED-M: after Turn on Roman and Allow the reply is written', async () => {
+    mockPost.mockRejectedValueOnce(server.coachRomanOff());
+    const view = await renderFile();
+    await fireEvent.press(view.getByText('Draft a reply'));
+    await fireEvent.press(await view.findByTestId('draft-refusal-turn-on'));
+    mockGrant.mockResolvedValue({ kind: 'ok', status: { granted: true } });
+    mockPost.mockReset().mockResolvedValue(invoked());
+    await fireEvent.press(view.getByTestId('draft-refusal-coach-sheet-allow'));
+    expect(await view.findByText("Roman's draft for Jordan")).toBeTruthy();
+    expect(invokes()).toHaveLength(1);
+  });
+
+  it('ROMAN-REFUSED-M: too many asks: says to wait, with Try again', async () => {
+    mockPost.mockRejectedValueOnce(server.tooMany());
+    const view = await renderFile();
+    await fireEvent.press(view.getByText('Draft a reply'));
+    expect(await view.findByText('That is a lot of requests in an hour. Try again in a few minutes.')).toBeTruthy();
+    await fireEvent.press(view.getByLabelText('Try again'));
+    expect(await view.findByText("Roman's draft for Jordan")).toBeTruthy();
   });
 
   it.each([['no answer', new Error('Network Error')], ['500', httpError(500)]])('case 6: %s on invoke: CD-58 with Try again, which sends one invoke', async (_l, err) => {
@@ -328,7 +370,9 @@ describe('CHECKIN-DRAFT-M: edit and send', () => {
     await fireEvent.changeText(view.getByLabelText('Your reply to Jordan'), 'My own words.');
     await fireEvent.press(view.getByLabelText('Save edits'));
     await fireEvent.press(view.getByLabelText('Send to Jordan'));
-    expect(await view.findByText('Not sent to Jordan. Try again.')).toBeTruthy();
+    expect(await view.findByText(MAYBE)).toBeTruthy(); // ROMAN-REFUSED-M: was "Not sent to Jordan. Try again."
+    expect([!!view.queryByText('Not sent to Jordan. Try again.'), !!view.queryByText('Not sent')]).toEqual([false, false]);
+    expect(view.queryByLabelText("Edit reply to Jordan's check-in")).toBeNull(); // what may have gone is not changed any more
     expect(view.getByTestId('checkin-draft-text').props.children).toBe('My own words.');
     expect(view.queryByText('Sent by you in Messages.')).toBeNull();
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
@@ -342,13 +386,14 @@ describe('CHECKIN-DRAFT-M: edit and send', () => {
   });
 
   it.each([
-    [409, { error: 'AI_DRAFT_RACE_IN_FLIGHT' }], [500, { code: 'AI_MATERIALISATION_FAILED' }], [400, { error: 'AI_DRAFT_PAYLOAD_INVALID' }],
-  ])('case 12: Send %s: CD-62 over the kept text, not sent', async (status, data) => {
+    [409, { error: 'AI_DRAFT_RACE_IN_FLIGHT' }, MAYBE], [500, { error: 'AI_MATERIALISATION_FAILED' }, MAYBE], // ROMAN-REFUSED-M: were CD-62
+    [400, { error: 'AI_DRAFT_PAYLOAD_INVALID' }, 'Not sent to Jordan. Try again.'], [429, {}, 'Not sent to Jordan. Try again.'],
+  ])('case 12: Send %s %o: its line over the kept text, not Sent', async (status, data, line) => {
     mockPatch.mockRejectedValueOnce(httpError(status, data));
     const view = await renderFile();
     await openReady(view);
     await fireEvent.press(view.getByLabelText('Send to Jordan'));
-    expect(await view.findByText('Not sent to Jordan. Try again.')).toBeTruthy();
+    expect(await view.findByText(line)).toBeTruthy();
     expect(view.getByTestId('checkin-draft-text').props.children).toBe(REPLY);
     expect(view.queryByText('Sent by you in Messages.')).toBeNull();
     expect(view.getByLabelText('Send to Jordan')).toBeTruthy();
@@ -399,6 +444,24 @@ describe('CHECKIN-DRAFT-M: offline, close and report', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     expect(patches()).toHaveLength(0);
     expect(view.queryByText('You’re offline. Your edits are still here. Connect before sending.')).toBeNull();
+  });
+
+  it('ROMAN-REFUSED-M: the signal goes right after Send: the line says it may have gone, also while there is no signal; one tap later it is Sent', async () => {
+    let lose!: (err: unknown) => void;
+    mockPatch.mockReturnValueOnce(new Promise((_r, reject) => { lose = reject; }));
+    const view = await renderFile();
+    await openReady(view);
+    await fireEvent.press(view.getByLabelText('Send to Jordan'));
+    await setOnline(false);
+    await act(async () => lose(server.noAnswer()));
+    expect(await view.findByText(`You’re offline. ${MAYBE}`)).toBeTruthy();
+    expect(view.getByLabelText('Send to Jordan').props.accessibilityState).toMatchObject({ disabled: true });
+    await setOnline(true);
+    expect(view.getByText(MAYBE)).toBeTruthy();
+    mockPatch.mockRejectedValueOnce(server.alreadyApproved());
+    await fireEvent.press(view.getByLabelText('Send to Jordan'));
+    expect(await view.findByText('Sent by you in Messages.')).toBeTruthy();
+    expect(patches()).toHaveLength(2);
   });
 
   it('case 15: Not now on ready rejects once; the scrim leaves the draft pending; a later tap drafts again', async () => {
