@@ -46,7 +46,6 @@ import { clientStartedLine, clientTakenOutLine, restWords } from '../../utils/wo
 import { countWord } from '../../utils/workout/exerciseUnit';
 import { CoachNoteCard } from './train/CoachNoteCard';
 import { blocksOf, coachFirstName, dayTitle, roundsOf, rowChange, TRAIN_COPY, type StartParams } from './train/TrainToday';
-import { longestRest } from './active-workout/supersetRounds';
 import { firstTry, useWorkoutStart } from './train/useWorkoutStart';
 import { WorkoutBar, WorkoutMasthead, mast, sectionHead, useCoachItalic, workoutContent, wsc } from './workouts/workoutStyleC';
 
@@ -225,8 +224,6 @@ export default function WorkoutAssignmentDetailScreen() {
         <Overline style={[sectionHead(sc), styles.listOverline]}>Exercises</Overline>
         {blocks.map((block, i) => {
           const superset = block.rows.length > 1;
-          // LOGGER-SUPERSET-M: a superset has one rest, after its rounds; the logger takes the longest one the coach wrote.
-          const supersetRest = superset ? longestRest(block.rows.map((ex) => ex.rest_seconds)) : null;
           return (
           // TOUR-133: the tour's first-exercise beat spotlights block A. It is measured once, when it is new, so it is new
           // when what stands over it goes or comes back: the title, the day's note.
@@ -245,7 +242,7 @@ export default function WorkoutAssignmentDetailScreen() {
                     {block.rows.map((ex) => nameFor(ex.exercise_external_id)).join(' + ')}
                   </Text>
                   <Text style={[typography.bodySmall, styles.tabular, { color: sc.textMuted }]}>
-                    {TRAIN_COPY.superset} · {TRAIN_COPY.rounds(roundsOf(block.rows))}{supersetRest ? ` · ${restWords(supersetRest)}` : ''}
+                    {TRAIN_COPY.superset} · {TRAIN_COPY.rounds(roundsOf(block.rows))}
                   </Text>
                 </View>
               ) : null}
@@ -263,7 +260,7 @@ export default function WorkoutAssignmentDetailScreen() {
                     <Text style={[typography.bodySmall, styles.tabular, { color: sc.textMuted }]}>
                       {ex.sets} sets × {ex.reps_or_duration_seconds} {countWord(ex)}
                       {ex.weight_lbs ? ` · ${ex.weight_lbs} lb` : ''}
-                      {(ex.rest_seconds && !superset) || restChanged ? ` · ${restWords(ex.rest_seconds)}` : ''}
+                      {ex.rest_seconds || restChanged ? ` · ${restWords(ex.rest_seconds)}` : ''}
                     </Text>
                     {changed ? (
                       <Text

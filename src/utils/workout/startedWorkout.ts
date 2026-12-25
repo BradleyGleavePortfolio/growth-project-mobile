@@ -22,14 +22,12 @@ function startedSeeds(saved: PersistedActiveWorkoutSession): SessionExerciseSeed
   }
 }
 
-/** Done back to back with the row before it; the ids themselves say nothing. */
-const joined = (rows: SessionExerciseSeed[], i: number) => !!rows[i].supersetGroupId && rows[i].supersetGroupId === rows[i - 1]?.supersetGroupId;
-/** Same rows, same order, the same supersets. Another name or note is no other exercise. `numbers`: the rows' own too. */
-function sameExercises(was: SessionExerciseSeed[], now: SessionExerciseSeed[], numbers: boolean): boolean {
+/** Same rows, same order. Another name, note or superset is no other exercise. */
+function sameExercises(was: SessionExerciseSeed[], now: SessionExerciseSeed[]): boolean {
   return was.length === now.length && was.every((a, i) => {
     const b = now[i];
     return a.exerciseId === b.exerciseId && a.sets === b.sets && a.reps === b.reps && a.restSec === b.restSec && a.weightLbs === b.weightLbs
-      && unitOf(a) === unitOf(b) && (!numbers || a.planOrder === b.planOrder) && joined(was, i) === joined(now, i);
+      && unitOf(a) === unitOf(b) && a.planOrder === b.planOrder;
   });
 }
 
@@ -37,7 +35,7 @@ function sameExercises(was: SessionExerciseSeed[], now: SessionExerciseSeed[], n
 export function isInProgress(saved: PersistedActiveWorkoutSession, rows?: ReadonlyArray<ClientWorkoutAssignmentWithPlan> | null): boolean {
   const newest = saved.assignmentId ? rows?.find((r) => r.id === saved.assignmentId) : undefined;
   const was = startedSeeds(saved);
-  return !newest || !was || !isUntouchedSession(saved) || sameExercises(was, buildActiveWorkoutExercises(assignmentPrescription(newest)), true);
+  return !newest || !was || !isUntouchedSession(saved) || sameExercises(was, buildActiveWorkoutExercises(assignmentPrescription(newest)));
 }
 
 /** `changedSince`: the coach's newest exercises are others than those it began with. */
@@ -51,8 +49,7 @@ export function startedPlan(saved: PersistedActiveWorkoutSession, plan: Assignme
   const was = isUntouchedSession(saved) ? null : startedSeeds(saved);
   if (!was) return null;
   const names = Object.fromEntries(was.map((e) => [e.exerciseId, e.exerciseName]));
-  // Every save of the coach gives the rows new numbers: with the numbers alone changed, the exercises are the same.
-  if (sameExercises(was, buildActiveWorkoutExercises(plan), false)) return { ...plan, names, changedSince: false };
+  if (sameExercises(was, buildActiveWorkoutExercises(plan))) return { ...plan, names, changedSince: false };
   const exercises = was.map((e, i): AssignmentExercise => ({
     exercise_external_id: e.exerciseId, order: e.planOrder ?? i + 1, sets: e.sets, reps_or_duration_seconds: e.reps, unit: e.unit,
     weight_lbs: e.weightLbs ?? null, rest_seconds: e.restEmpty ? null : e.restSec, superset_group_id: e.supersetGroupId ?? null, notes: e.coachNote ?? null,

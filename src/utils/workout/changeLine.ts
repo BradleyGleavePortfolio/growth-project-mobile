@@ -93,13 +93,6 @@ export function clientLine(row: Row, { was, added }: Change, coachFirst: Maybe<s
 }
 
 /**
- * The client's line for a superset with other rounds: "Changed by Sam · 3 sets, was 4". Its exercises can have different
- * counts and the block shows none, so read aloud it says the old rounds alone: "Changed by Sam, was 4 sets".
- */
-export const clientRoundsLine = (now: number, before: number, coachFirst: Maybe<string>): Words =>
-  line(`Changed by ${coachFirst || YOUR_COACH}`, { shown: `${many(now, 'set')}, was ${before}`, spoken: `was ${many(before, 'set')}` });
-
-/**
  * Each name once; one that is not known is left away, and so is one that an exercise on the day has now (`standing`):
  * one of two rows of Back squat is gone, or it was added again, and a reader still sees Back squat in the list. By name,
  * because one exercise can have two ids. No line when there is nothing to name.

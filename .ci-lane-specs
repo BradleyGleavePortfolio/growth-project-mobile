@@ -1,0 +1,7 @@
+src/screens/client/__tests__/loggerSuperset.test.tsx
+src/utils/workout/__tests__/startedWorkout.test.ts
+src/screens/client/__tests__/clientSeesChange.test.tsx
+src/__tests__/loggerWeekOneM.screen.test.tsx
+src/screens/client/__tests__/FIX975R1.supersetClass.test.tsx
+src/screens/client/__tests__/StyleWorkouts.goal.test.tsx
+src/screens/client/__tests__/clientFreshRead.test.tsx
