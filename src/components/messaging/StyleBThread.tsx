@@ -5,7 +5,7 @@
  * with a visible tap to send again; a message written offline has a dashed edge and waits. New messages slide in 250 ms
  * on the decel curve; with Reduce Motion they fade in 150 ms instead. A shared card (SHARE-B) sits on cream on both
  * sides, with the same edges while it waits or fails. Photos (CHAT-PHOTO-SEE-M) stand without a bubble, their words in one
- * right under them.
+ * right under them. A message that asks for a check-in (CHECKIN-BUTTON-M) has the button "Check in" under its words.
  */
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, TouchableOpacity, View, type DimensionValue } from 'react-native';
@@ -14,7 +14,7 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import { Skeleton } from '../../ui/skeletons/Skeleton';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors as palette, gold, layout, motion, radius, typography, withAlpha } from '../../theme/tokens';
-import type { BubbleMessage } from './MessageBubble';
+import { CheckInGround, type BubbleMessage } from './MessageBubble';
 import { RomanDraftFrame, romanMarked, romanMarkedBubble, type RomanDraftContext } from './RomanDraftMark';
 import { SharedCard, sharedCardLabel } from '../share/shareCards';
 import { ChatPhotos, type PhotoGone } from './ChatPhotos';
@@ -106,9 +106,11 @@ export interface StyleBBubbleProps {
   draftContext?: RomanDraftContext;
   /** A photo of this message that is not there: the page reads the message again (usePhotoGone). */
   onPhotoGone?: PhotoGone;
+  /** Opens today's check-in. Only a page that hands it over gets the button: the client's. */
+  onCheckIn?: (m: BubbleMessage) => void;
 }
 
-export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent, animateIn, reduceMotion, onLongPress, onRetry, draftContext, onPhotoGone }: StyleBBubbleProps): React.ReactElement {
+export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent, animateIn, reduceMotion, onLongPress, onRetry, draftContext, onPhotoGone, onCheckIn }: StyleBBubbleProps): React.ReactElement {
   const c = useB();
   const marked = romanMarked(message, draftContext);
   const longPress = () => {
@@ -119,6 +121,7 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
   const waiting = isMe && state === 'waiting';
   const card = message.deleted ? undefined : message.card;
   const photos = message.deleted ? undefined : message.photos;
+  const checkIn = message.checkIn && !message.deleted && onCheckIn ? () => onCheckIn(message) : undefined;
   const filled = isMe && !failed && !waiting && !card;
   const text = filled ? c.onMine : c.ink;
   const enter = useRef(new Animated.Value(animateIn ? 0 : 1)).current;
@@ -159,7 +162,7 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
         failed && [s.edge, { borderColor: c.warmEdge }],
         waiting && [s.edge, s.dashed, { borderColor: c.muted }],
         filled && groupEnd && s.tail,
-        marked && romanMarkedBubble,
+        marked && !checkIn && romanMarkedBubble,
         pressed && s.pressed,
       ]}
     >
@@ -178,7 +181,7 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
     <Animated.View testID={`c3b-row-${message.id}`} style={[isMe ? s.right : s.left, { marginBottom: groupEnd ? 16 : 4, opacity: enter, transform: [{ translateY: lift }] }]}>
       {photos?.words ? <View style={s.overWords}>{pictures}</View> : null}
       <RomanDraftFrame marked={marked} isMe={isMe} context={draftContext} width={80} inset={16} onLongPress={longPress}>
-      {!photos || photos.words ? bubble : (
+      {!photos || photos.words ? <CheckInGround color={c.theirs} inset={16} marked={marked} onCheckIn={checkIn}>{bubble}</CheckInGround> : (
         <View style={[s.withPhotos, isMe && s.right]}>
           {quoted !== undefined ? (
             <Pressable onLongPress={longPress} delayLongPress={350} accessibilityLabel={`Replying to: ${quoted}`} style={[s.quote, s.quoteAlone, { backgroundColor: c.theirs }]}>
