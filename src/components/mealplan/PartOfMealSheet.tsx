@@ -11,7 +11,7 @@ import SheetGrip from '../log/SheetGrip';
 import { PrimaryButton, TextLink, footerBottomPadding, useScreenInsets } from '../../ui';
 import { StyleCCheck } from '../../ui/layout/StyleCPage';
 import { useTheme } from '../../theme/ThemeProvider';
-import { colors, layout, radius, typography } from '../../theme/tokens';
+import { layout, radius, typography } from '../../theme/tokens';
 import type { MealFood } from '../../utils/log/foodDay';
 import { eatenOf, type Eaten } from '../../utils/log/mealFoods';
 import { fourNumbers } from '../../screens/client/mealplan/planMeal';
@@ -22,6 +22,7 @@ export default function PartOfMealSheet({ meal, foods, saving, failure, onLog, o
   const { semanticColors: sc } = useTheme();
   const insets = useScreenInsets();
   const large = useWindowDimensions().fontScale > 1.3;
+  const quiet = { color: sc.textMuted };
   const [ticks, setTicks] = useState(() => foods.map(() => true));
   const count = ticks.filter(Boolean).length;
   const eaten = eatenOf(meal, foods, ticks);
@@ -43,13 +44,13 @@ export default function PartOfMealSheet({ meal, foods, saving, failure, onLog, o
         <View style={[s.sheet, { backgroundColor: sc.bgPrimary }]} accessibilityViewIsModal testID="part-of-meal-sheet">
           <SheetGrip />
           <ScrollView style={s.foods} testID="part-of-meal-foods">
-            <Text style={s.overline}>Only part of it</Text>
+            <Text style={[s.overline, quiet]}>Only part of it</Text>
             <Text style={[s.title, { color: sc.textPrimary }]} accessibilityRole="header">{meal.name}</Text>
-            <Text style={s.hint}>Tap what you did not eat.</Text>
+            <Text style={[s.hint, quiet]}>Tap what you did not eat.</Text>
             {foods.map((f, i) => {
               const ink = { color: ticks[i] ? sc.textPrimary : sc.textMuted };
               const number = Math.round(Number(f.kcal)).toLocaleString('en-US');
-              const kcal = <Text style={[s.kcal, ink]}>{`${number} `}<Text style={s.unit}>kcal</Text></Text>;
+              const kcal = <Text style={[s.kcal, ink]}>{`${number} `}<Text style={[s.unit, quiet]}>kcal</Text></Text>;
               return (
                 <HapticPressable key={i} intent="light" disableAnimation disabled={saving} onPress={() => setTicks((now) => now.map((on, j) => (j === i ? !on : on)))}
                   accessibilityRole="checkbox" accessibilityLabel={[f.name, f.portion, `${number} kcal`].filter(Boolean).join(', ')}
@@ -57,7 +58,7 @@ export default function PartOfMealSheet({ meal, foods, saving, failure, onLog, o
                   <StyleCCheck checked={ticks[i]} />
                   <View style={s.words}>
                     <Text style={[s.name, ink]}>{f.name}</Text>
-                    {f.portion ? <Text style={[s.amount, { color: sc.textMuted }]}>{f.portion}</Text> : null}
+                    {f.portion ? <Text style={[s.amount, quiet]}>{f.portion}</Text> : null}
                     {large ? kcal : null}
                   </View>
                   {large ? null : kcal}
@@ -67,7 +68,7 @@ export default function PartOfMealSheet({ meal, foods, saving, failure, onLog, o
           </ScrollView>
           <View style={[s.foot, { borderTopColor: sc.border, paddingBottom: footerBottomPadding(insets.bottom) }]}>
             <Text style={[s.sum, { color: sc.textPrimary }]} accessibilityLiveRegion="polite" testID="part-of-meal-sum">{sum}</Text>
-            {failure ? <Text style={[s.hint, s.failure]} accessibilityRole="alert" accessibilityLiveRegion="assertive">{failure}</Text> : null}
+            {failure ? <Text style={[s.failure, { color: sc.textPrimary }]} accessibilityRole="alert" accessibilityLiveRegion="assertive">{failure}</Text> : null}
             <PrimaryButton wrap label={saving ? 'Saving\u2026' : count === foods.length ? `Log all ${count} foods` : `Log ${count} of ${foods.length} foods`}
               disabled={saving || count === 0} onPress={() => onLog(eaten)} style={s.button} testID="part-of-meal-log" />
             <TextLink label="Cancel" tone="accent" disabled={saving} onPress={close} style={s.cancel} />
@@ -83,18 +84,18 @@ const s = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
   sheet: { borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, maxHeight: '92%' },
   foods: { flexGrow: 0, flexShrink: 1, paddingHorizontal: layout.gutter },
-  overline: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: colors.graphite, marginBottom: 2 },
+  overline: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', marginBottom: 2 },
   title: typography.h2,
-  hint: { ...typography.bodySmall, lineHeight: 20, color: colors.graphite, marginTop: 4, marginBottom: 10 },
+  hint: { ...typography.bodySmall, lineHeight: 20, marginTop: 4, marginBottom: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingVertical: 7, borderTopWidth: 1 },
   words: { flex: 1, minWidth: 0 },
   name: { ...typography.bodyMd, lineHeight: 22 },
   amount: { ...typography.bodySmall, lineHeight: 20 },
   kcal: { ...typography.bodyMd, fontFamily: 'Inter_600SemiBold', fontWeight: '600', lineHeight: 22, fontVariant: ['tabular-nums'] },
-  unit: { ...typography.bodySmall, color: colors.graphite },
+  unit: typography.bodySmall,
   foot: { paddingHorizontal: layout.gutter, borderTopWidth: 1, paddingTop: 12 },
   sum: { ...typography.bodyMd, fontSize: 15, lineHeight: 22, letterSpacing: 0 },
-  failure: { marginBottom: 0 },
+  failure: { ...typography.bodySmall, lineHeight: 20, marginTop: 4 },
   button: { marginTop: 12 },
   cancel: { marginTop: 4 },
 });

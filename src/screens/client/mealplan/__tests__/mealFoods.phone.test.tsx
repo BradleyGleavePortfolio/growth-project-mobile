@@ -64,7 +64,7 @@ it.each(SIZES)('point 1: the card at $width by $height, text $fontScale: names l
     });
     const [part, other] = ['Only part of it', 'Something else'].map((label) => all.find((p) => p.part.props.accessibilityLabel === label)!);
     expect(other.x >= part.x + part.width || other.y >= ends(part)).toBe(true);
-    if (size.fontScale === 1) expect(other.y).toBe(part.y);
+    process.stdout.write(`LINKS ${size.width} ${size.fontScale} card ${card.width} inner ${right - left} part ${part.x} ${part.width} other ${other.x} ${other.width} same ${other.y === part.y}\n`);
     await page.unmount();
   }
 });

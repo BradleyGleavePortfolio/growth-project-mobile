@@ -474,6 +474,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
     );
   };
 
+  const twoLinks = !!(isPlan && p.onPartOf && next && hasParts(next.foods));
   const nextRow = (x: DaySlot, min: number | null) => (
     <View key={x.key} style={s.row} testID="food-day-next">
       <Text style={s.time}>{min != null ? clockOf(min) : ''}</Text>
@@ -487,16 +488,16 @@ export default function FoodDayView(p: FoodDayViewProps) {
           {!x.usual && x.label === 'Pre-workout' && workoutLine ? <Text style={s.cardMeta}>{workoutLine}</Text> : null}
           <PrimaryButton label={x.usual ? `Repeat ${dayWord(x.usual.meal.date, yesterday)}'s ${x.mealType}` : 'Ate it as planned'} loading={p.saving}
             haptic={false} wrap style={s.cardPrimary} testID="food-day-primary" onPress={() => (x.usual ? p.onRepeat(x) : p.onLogPlanned(x))} />
-          <View style={isPlan && p.onPartOf && hasParts(x.foods) ? s.links : undefined}>
-            {isPlan && p.onPartOf && hasParts(x.foods) ? (
+          <View style={twoLinks ? s.links : undefined}>
+            {twoLinks ? (
               <Pressable disabled={p.saving} onPress={() => p.onPartOf?.(x)} accessibilityRole="button" accessibilityLabel="Only part of it"
-                accessibilityState={{ disabled: p.saving }} testID="food-day-part" style={s.link}>
+                accessibilityState={{ disabled: p.saving }} testID="food-day-part" style={[s.link, s.linkOfTwo]}>
                 <Text style={s.linkText}>Only part of it</Text>
               </Pressable>
             ) : null}
             <Pressable disabled={p.saving} onPress={() => p.onSomethingElse(x.mealType, x.usual ? { fillsUsualMeal: true } : { planSlotId: x.key })}
               accessibilityRole="button" accessibilityLabel="Something else" accessibilityState={{ disabled: p.saving }}
-              testID="food-day-something-else" style={s.link}>
+              testID="food-day-something-else" style={twoLinks ? [s.link, s.linkOfTwo] : s.link}>
               <Text style={s.linkText}>Something else</Text>
             </Pressable>
           </View>
@@ -756,8 +757,9 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   cardPrimary: { marginTop: 6, paddingHorizontal: 12 },
   link: { minHeight: layout.touchMin, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', paddingHorizontal: 8 },
   linkText: { ...typography.bodyMd, color: sc.accentText, textDecorationLine: 'underline' },
-  // Side by side at the card's two edges while they fit, else one under the other.
-  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginHorizontal: -8 },
+  // Side by side while they fit with room between them, else one under the other, each in the middle.
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-around', columnGap: 12 },
+  linkOfTwo: { paddingHorizontal: 0 },
   addEnd: { alignSelf: 'flex-end' },
   // PLAN-SWAPS-M: C_day's "Recipe and grocery list" (style_c.py :157, flex-start under the meal's lines) and C_changed's
   // pill (.c-tag: Inter 600 10/1.4, tracked 1, ink on gold, radius 999, padding 1 7, 6 after the label).
