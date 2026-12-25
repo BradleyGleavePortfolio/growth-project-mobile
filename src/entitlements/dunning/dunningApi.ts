@@ -29,6 +29,10 @@ export interface ClientDunningStatus {
    */
   reason?: 'dispute_paused' | 'refund_paused' | 'payment_failed' | null;
   billing_paused?: boolean;
+  /** The plan closed by itself on day 10 and a free package keeps the app open (UNPAID-PLAN-CLOSES-BE). Left out by an older server. */
+  plan_closed?: boolean;
+  plan_name?: string | null;
+  kept_plan_name?: string | null;
   /** The cycle is locked but another live plan keeps access (show the banner, not the lock). */
   lock_waived?: boolean;
   purchase_id: string | null;
@@ -106,6 +110,8 @@ export function normalizeDunningStatus(raw: unknown): ClientDunningStatus {
     card_last4: str(r.card_last4),
     card_brand: str(r.card_brand),
     ...(typeof r.billing_paused === 'boolean' ? { billing_paused: r.billing_paused } : {}),
+    ...(typeof r.plan_closed === 'boolean'
+      ? { plan_closed: r.plan_closed, plan_name: str(r.plan_name), kept_plan_name: str(r.kept_plan_name) } : {}),
   };
 }
 

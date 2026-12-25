@@ -50,7 +50,7 @@ import { EdgeSeal } from '../../components/ForestEdgePage';
 import type { SemanticTokens, Tokens } from '../../theme/tokens';
 import {
   clientPaymentsApi,
-  type PaymentsResult,
+  type PurchaseDropsResult,
   type ScheduledDropAssetType,
   type ScheduledDropCadenceKind,
   type ScheduledDropView,
@@ -75,7 +75,7 @@ type DeliverablesRouteParams = {
 };
 
 interface DeliverablesScreenContentProps {
-  result: PaymentsResult<ScheduledDropView[]>;
+  result: PurchaseDropsResult;
   refreshing: boolean;
   onRefresh: () => void;
   onRetry: () => void;
@@ -171,9 +171,9 @@ function DeliverablesContent({
       >
         <View style={styles.empty}>
           <EdgeSeal icon="cube-outline" />
-          <Text style={styles.emptyTitle}>No content listed</Text>
+          <Text style={styles.emptyTitle}>{result.closed_unpaid ? 'Closed for now' : 'No content listed'}</Text>
           <Text style={styles.emptyBody}>
-            No content is listed for this purchase.
+            {result.closed_unpaid ? 'The content is back when the plan is paid.' : 'No content is listed for this purchase.'}
           </Text>
         </View>
       </ScrollView>
@@ -234,9 +234,7 @@ export default function DeliverablesScreen() {
   // The space after the mark does not break, so on two lines the mark leads the second one.
   const headerTitle = packageName ? `${packageName} •\u00a0Deliverables` : 'Deliverables';
 
-  const [result, setResult] = useState<PaymentsResult<ScheduledDropView[]> | null>(
-    null,
-  );
+  const [result, setResult] = useState<PurchaseDropsResult | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
