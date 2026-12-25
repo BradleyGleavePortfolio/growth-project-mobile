@@ -61,7 +61,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
   const everyDay = useMemo(() => groupSlotsByDay(list.data?.slots ?? []), [list.data]);
   const days = everyDay.map((d) => ({ ...d, slots: d.slots.filter((t) => !sameMoment(t.start_at, leaveOut) && !tooNear(t.start_at, now)) })).filter((d) => d.slots.length);
   const [before, hold] = useState(NOTHING);
-  const held = list.data ? holdOn(before, days, [coachId, kind.id, kind.duration_minutes, first].join(), value, taken) : NOTHING;
+  const held = list.data ? holdOn(before, days, first, value, taken) : NOTHING;
   if (list.data && held !== before) hold(held);
 
   const day = held.day;
@@ -71,7 +71,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
   const isTaken = (start: string) => sameMoment(start, taken);
   const isChosen = (start: string) => sameMoment(start, value) && !isTaken(start);
   const kept = [...days.map((d) => d.key), ...held.listed.map(dayKey)];
-  const row = kept.length ? [...new Set([...kept, day])].sort() : [];
+  const row = days.map((d) => d.key);
   const alone = [...new Set([value, taken])].filter((start): start is string => !!start && !held.listed.includes(start));
 
   const [more, setMore] = useState(''); // the day whose times are all shown
@@ -88,7 +88,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
     const x = Math.max(0, Math.min(place.x - spacing.lg, Math.max(sight.scrollLeft, place.x + place.width + spacing.lg - sight.clientWidth)));
     if (Math.abs(x - sight.scrollLeft) >= 1) void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => sight.scrollTo({ x, animated: !reduced }));
   }, []);
-  useEffect(() => follow(day), [day, follow]);
+  
 
   const [wheels, setWheels] = useState<{ mode: 'day' | 'time'; at: Date } | null>(null);
   const [near, setNear] = useState(0); // so many times too near a moment was picked; each time the wheels come into sight again
@@ -104,7 +104,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
     turned.current = null;
     if (!at) show(null);
     else if (wheels.mode === 'day') show({ mode: 'time', at });
-    else if (tooNear(at, Date.now())) { setNear(near + 1); setWheels(Platform.OS === 'ios' ? { mode: 'time', at } : null); }
+    else if (tooNear(at, Date.now())) { setNear(0); setWheels(Platform.OS === 'ios' ? { mode: 'time', at } : null); }
     else { fresh.current = true; choose(everyDay.flatMap((d) => d.slots).find((t) => sameMoment(t.start_at, at.toISOString()))?.start_at ?? at.toISOString()); }
   };
   const picked = (date: Date) => {
@@ -142,7 +142,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
             <View accessibilityRole="radiogroup" accessibilityLabel={dayAloud(day, today)} style={s.times} testID="time-list">
               {lines.map((line) => (
                 <View key={line[0]} style={s.line}>
-                  {Array.from({ length: columns }, (_, i) => line[i]).map((start, i) => (
+                  {line.map((start, i) => (
                     <View key={start ?? i} style={s.time}>
                       {start ? <Chip ref={isChosen(start) ? chosen : undefined} word={clockWords(start)} on={isChosen(start)} gone={isTaken(start)} onPress={() => choose(start)} testID={`time-${start}`} /> : null}
                     </View>
@@ -151,7 +151,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
               ))}
             </View>
           ) : say('No open times left on this day.', 'time-day-none')}
-          {times.some(isChosen) ? forClient : null}
+          {forClient}
           {shown.length < times.length ? <TextLink label="More times" tone="accent" underline={false} align="start" labelStyle={SEMIBOLD} style={s.more} onPress={() => setMore(day)} testID="time-more" /> : null}
         </>
       )}

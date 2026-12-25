@@ -78,7 +78,7 @@ export function PhonePicker({ mode, value, minDay, maxDay, onPicked, onClose, te
 
   // The phone tells the size of its own part a moment after the page is laid out: each time it is higher, the page is looked at.
   const grown = ({ nativeEvent }: LayoutChangeEvent) => {
-    if (nativeEvent.layout.height <= height.current) return;
+    if (height.current) return;
     height.current = nativeEvent.layout.height;
     if (!Keyboard.isVisible()) bringInSight(box.current);
   };
