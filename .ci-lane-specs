@@ -1,0 +1,17 @@
+src/screens/client/__tests__/restBand.test.tsx
+src/navigation/__tests__/workoutTops.nav.test.tsx
+src/screens/client/__tests__/StyleWorkouts.goal.test.tsx
+src/screens/client/__tests__/AssignedWorkoutQuiet127.test.tsx
+src/__tests__/workoutSession124.test.tsx
+src/__tests__/workoutHistoryEditInsets133.test.tsx
+src/__tests__/LS928B1HistoryUnit.test.tsx
+src/components/workout/__tests__/FIXWRD1.tellClosedChat.test.tsx
+src/components/workout/__tests__/LSWRD1.B1.tellClosedChat.btest.test.tsx
+src/components/workout/__tests__/LSWRM1.B1.tellOpensCoachChat.btest.test.tsx
+src/components/workout/__tests__/LSWRM1.B2.sheetActionsPinned.btest.test.tsx
+src/components/workout/__tests__/RefusedWorkoutCard.clientName.test.tsx
+src/components/workout/__tests__/RefusedWorkoutCard.day.test.tsx
+src/components/workout/__tests__/RefusedWorkoutCard.test.tsx
+src/__tests__/workoutDayRule.test.ts
+src/__tests__/workoutRefusalM.finish.screen.test.tsx
+src/navigation/__tests__/backToOrigin.test.tsx

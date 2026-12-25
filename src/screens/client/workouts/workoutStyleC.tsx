@@ -5,7 +5,8 @@
  * (ProgramsStackNavigator). The numbers are read from the
  * picked drawings at 2x (planning/MOCKUP3/C1/style-c-v2/C2_*_ios390_100.png; for the library, the nearest picked
  * drawing K3 style-c/C_picker_ios390_100.png). Colours come from the theme only; these parts hold no words.
- * WORKOUT-C-M: WorkoutBar and WorkoutMasthead, the green top with Back of a planned workout, Your workouts and Your weeks.
+ * WORKOUT-C-M: WorkoutBar and WorkoutMasthead, the green top with Back of a planned workout, Your workouts and Your weeks;
+ * since WORKOUT-C-2-M of the coach's guidelines too, and the bar alone of the live workout.
  */
 import React from 'react';
 import { StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle } from 'react-native';
@@ -120,8 +121,11 @@ const DECOR = { pointerEvents: 'none', accessibilityElementsHidden: true, import
 /**
  * The `header` of the Screen of a page behind Train: Back on the green from the very top edge. It stays while the page
  * scrolls. `foot`: nothing follows it on the green (a workout that did not load), so it ends in the round foot itself.
+ * `backLabel` and `trailing` are the live workout's: what its Back says, and its clock at the right.
  */
-export function WorkoutBar({ onBack, foot = false }: { onBack: () => void; foot?: boolean }) {
+export function WorkoutBar({ onBack, foot = false, backLabel, trailing }: {
+  onBack: () => void; foot?: boolean; backLabel?: string; trailing?: React.ReactNode;
+}) {
   const inset = useScreenInsets().top;
   const pull = useWindowDimensions().height * 0.3;
   return (
@@ -132,7 +136,7 @@ export function WorkoutBar({ onBack, foot = false }: { onBack: () => void; foot?
       {/* Lies behind the page: a pull shows more green and the spinner on it, never the page colour. Taller than any pull,
           and far from the foot of the page, where a bounce shows the page colour. */}
       {foot ? null : <View {...DECOR} testID="workout-pull" style={[top.pull, { height: pull }]} />}
-      <StyleCBackRow onBack={onBack} />
+      <StyleCBackRow onBack={onBack} backLabel={backLabel} trailing={trailing} />
     </View>
   );
 }
