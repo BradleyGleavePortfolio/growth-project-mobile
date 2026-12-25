@@ -1,0 +1,96 @@
+/**
+ * SEVERAL-PICK-M: the plain rules for doing one thing for several clients. Who is shown and counted is not here: the
+ * picking page asks the list's own functions (utils/coach/clientLookup).
+ */
+import { useEffect, useRef, useState } from 'react';
+import { CommonActions, type NavigationState, type PartialState } from '@react-navigation/native';
+import { broadcastsAvailable, type Broadcast } from '../../../api/broadcastsApi';
+import { appQueryClient } from '../../../lib/blockSync';
+import { useCoachStore } from '../../../store/coachStore';
+import { joinNames } from '../../../utils/log/foodDay';
+import { rosterDisplayName, type RosterClient } from '../../../utils/coach/clientRoster';
+import { formatWhen } from '../broadcasts/broadcastFormat';
+
+/** The most a message takes at once (the server's rule for picked clients). */
+export const MAX_PICKED = 200;
+
+export const clientsWord = (n: number) => `${n} ${n === 1 ? 'client' : 'clients'}`;
+
+/** What the foot of the picking says, and whether it can be pressed. */
+export function nextButton(picked: number): { label: string; ready: boolean } {
+  if (picked === 0) return { label: 'Pick clients first', ready: false };
+  if (picked > MAX_PICKED) return { label: `Pick ${MAX_PICKED} clients or fewer.`, ready: false };
+  return { label: `Next, ${clientsWord(picked)}`, ready: true };
+}
+
+/** "2 more are picked but not shown." */
+export const outOfSight = (n: number) => `${n} more ${n === 1 ? 'is' : 'are'} picked but not shown.`;
+
+/** One short name for each: the first name, the whole name where two share it, the email too where even that is the same. */
+export function shortNames(clients: RosterClient[]): Map<string, string> {
+  const first = (c: RosterClient) => c.firstName?.trim() || rosterDisplayName(c);
+  const alone = (say: (c: RosterClient) => string, c: RosterClient) => clients.filter((x) => say(x).toLowerCase() === say(c).toLowerCase()).length === 1;
+  return new Map(clients.map((c) => {
+    const whole = rosterDisplayName(c);
+    return [c.id, alone(first, c) ? first(c) : alone(rosterDisplayName, c) || !c.email || whole === c.email ? whole : `${whole} (${c.email})`];
+  }));
+}
+
+/** `names` cut to `keep`, then how many of `total` are left: "Maya, Ben and 7 more". Nobody known by name: "2 clients". */
+function named(names: string[], total: number, keep: number): string {
+  const said = names.slice(0, keep);
+  const more = total - said.length;
+  if (said.length === 0) return clientsWord(total);
+  return joinNames(more > 0 ? [...said, `${more} more`] : said);
+}
+
+/** "Maya, Ben, Ana and Omar"; from five on "Maya, Ben and 7 more". */
+export const namesLine = (names: string[], total = names.length) => named(names, total, total > 4 ? 2 : 4);
+
+/** Who does not get it, said before the press. Never who closed the messages. */
+export const closedLine = (names: string[], total: number) =>
+  `${named(names, total, 3)} ${total === 1 ? 'does' : 'do'} not get it: messages between you are closed.`;
+export const goneLine = (names: string[], total: number) =>
+  `${named(names, total, 3)} ${total === 1 ? 'is' : 'are'} not on your list any more.`;
+
+/** The quiet line on the list after a message went out or was planned. */
+export function doneLine(sent: Pick<Broadcast, 'next_run_at' | 'send_at'>, planned: boolean, count: number | undefined): string {
+  const when = planned ? sent.next_run_at ?? sent.send_at : null;
+  if (when) return `Planned for ${formatWhen(when)}.`;
+  return count === undefined ? 'Sent.' : `Sent to ${clientsWord(count)}.`;
+}
+
+/** The names of the picked. A client who leaves the list while a page stands open keeps the name it was picked by. */
+export function usePickedNames(ids: string[]): (some?: string[]) => string[] {
+  const clients = useCoachStore((st) => st.clients);
+  const known = useRef(new Map<string, RosterClient>());
+  const wanted = new Set(ids);
+  for (const c of clients) if (wanted.has(c.id)) known.current.set(c.id, c);
+  const names = shortNames(ids.flatMap((id) => known.current.get(id) ?? []));
+  return (some = ids) => some.flatMap((id) => names.get(id) ?? []);
+}
+
+const AVAILABLE = ['broadcasts', 'available'];
+/** Whether the server has broadcasts; one answer for the button Broadcasts and for everything here. */
+export async function broadcastsOn(): Promise<boolean> {
+  const qc = appQueryClient();
+  return qc ? qc.fetchQuery({ queryKey: AVAILABLE, queryFn: broadcastsAvailable, staleTime: 5 * 60_000 }) : broadcastsAvailable();
+}
+export function useBroadcastsOn(): boolean {
+  const [on, setOn] = useState(() => appQueryClient()?.getQueryData(AVAILABLE) === true);
+  useEffect(() => {
+    let here = true;
+    broadcastsOn().then((v) => { if (here) setOn(v); }, () => undefined); // no answer: as it was
+    return () => { here = false; };
+  }, []);
+  return on;
+}
+
+/** The picking opened by "Change" closes, and every page under it that stands on the picked has the new ones. */
+export function takePicked(ids: string[]) {
+  return (state: NavigationState) => {
+    const routes = state.routes.slice(0, state.index)
+      .map((r) => (r.params && 'ids' in r.params || r.name === 'SelectClients' ? { ...r, params: { ...r.params, ids } } : r));
+    return CommonActions.reset({ ...state, routes, index: routes.length - 1 } as PartialState<NavigationState>);
+  };
+}

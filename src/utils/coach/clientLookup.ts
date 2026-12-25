@@ -5,7 +5,7 @@
  * logged says so (owner #SHARE-SIMPLE: a client's logs reach their coach).
  */
 import { cacheStorage } from '../../storage/mmkv';
-import { QUIET_AFTER_DAYS, rosterActivityLine, rosterDisplayName, type RosterClient } from './clientRoster';
+import { QUIET_AFTER_DAYS, matchesRosterSearch, rosterActivityLine, rosterDisplayName, type RosterClient } from './clientRoster';
 
 /** Under this many active clients the list is the Needs you layout. */
 export const SEARCH_FIRST_AT = 15;
@@ -69,6 +69,17 @@ export function matchesLookupFilter(
     case 'new':
       return isNewThisWeek(c, today);
   }
+}
+
+/** What a chip and the typed words leave of a roster: one rule for the list and for the page that picks from it (SEVERAL-PICK-M). */
+export function narrowRoster(query: string, chip: LookupFilter | null, unread: UnreadByClient) {
+  const { filters: typed, text } = parseLookupQuery(query);
+  const filters = chip && !typed.includes(chip) ? [...typed, chip] : typed;
+  return {
+    filters,
+    narrowing: text.length > 0 || filters.length > 0,
+    matches: (c: RosterClient) => matchesRosterSearch(c, text) && filters.every((f) => matchesLookupFilter(c, f, unread)),
+  };
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

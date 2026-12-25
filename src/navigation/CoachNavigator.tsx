@@ -89,6 +89,9 @@ import CoachBroadcastsScreen from '../screens/coach/broadcasts/CoachBroadcastsSc
 // M-FEATURED-123 — owner-only featured coach editor (Settings > Owner).
 import FeaturedCoachEditorScreen from '../screens/coach/featured/FeaturedCoachEditorScreen';
 import BroadcastComposerScreen from '../screens/coach/broadcasts/BroadcastComposerScreen';
+import SelectClientsScreen from '../screens/coach/several/SelectClientsScreen';
+import SeveralActionsScreen from '../screens/coach/several/SeveralActionsScreen';
+import type { LookupFilter } from '../utils/coach/clientLookup';
 // Coach AI v1 — generate/edit/approve workout and insight drafts per client.
 import AIWorkoutDraftScreen from '../screens/coach/AIWorkoutDraftScreen';
 import ClientInsightScreen from '../screens/coach/ClientInsightScreen';
@@ -200,7 +203,10 @@ type CoachSetupParams = { section: 'get_paid' | 'invite' } | undefined;
 
 export type ClientsStackParamList = {
   /** view 'needs' (lookup flag on): the Needs you list at any roster size, for the coach Home's Needs you tile. */
-  ClientsList: { view?: 'needs' } | undefined;
+  ClientsList: { view?: 'needs'; /** One quiet line after something was done for several clients. */ said?: string } | undefined;
+  /** SEVERAL-PICK-M: `from` is the list's filter and words, `ids` who is picked at the start, `change` the picking laid over a message. */
+  SelectClients: { from?: { filter: LookupFilter | 'ended' | null; query: string }; ids?: string[]; change?: boolean };
+  SeveralActions: { ids: string[] };
   /** initialTab: opens on that tab (the daily brief opens Workouts). */
   ClientDetail: { clientId: string; clientName: string; initialTab?: 'workouts' | 'logs' | 'timeline' };
   /**
@@ -250,7 +256,8 @@ export type ClientsStackParamList = {
   CoachBookingOptions:      { rule?: BookingOptionKey } | undefined;
   /** M-BCAST-123 — coach broadcasts list and composer (server flag FEATURE_COACH_BROADCASTS). */
   CoachBroadcasts:          undefined;
-  CoachBroadcastComposer:   undefined;
+  /** `ids`: to these clients, picked by hand; without, the composer of Broadcasts. */
+  CoachBroadcastComposer:   { ids: string[] } | undefined;
   /** AUDIT-10-125 B-1 — community report queue and the reported post. */
   CoachCommunityModeration: undefined;
   CoachCommunityPostDetail: { postId: string; flagged?: boolean };
@@ -515,12 +522,10 @@ function ClientsStackNavigator() {
         options={{ ...forestBar, headerShown: true, title: 'Broadcasts', headerBackTitle: 'Back' }}
         layout={forestBarLayout}
       />
-      <ClientsStack.Screen
-        name="CoachBroadcastComposer"
-        component={BroadcastComposerScreen}
-        options={{ ...forestBar, headerShown: true, title: 'New broadcast', headerBackTitle: 'Back' }}
-        layout={forestBarLayout}
-      />
+      <ClientsStack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} />
+      {/* SEVERAL-PICK-M: pick several clients, then one thing for all of them. Each draws its own green top. */}
+      <ClientsStack.Screen name="SelectClients" component={SelectClientsScreen} />
+      <ClientsStack.Screen name="SeveralActions" component={SeveralActionsScreen} />
       {/* AUDIT-10-125 B-1 — opened from CommunityReportsEntry (coach Messages header). */}
       <ClientsStack.Screen
         name="CoachCommunityModeration"
@@ -760,7 +765,7 @@ function MessagesStackNavigator() {
       <MessagesStack.Screen name="ContactView" component={ContactView} />
       <MessagesStack.Screen name="CoachSetup" component={CoachSetupScreen} />
       <MessagesStack.Screen name="CoachBroadcasts" component={CoachBroadcastsScreen} options={header('Broadcasts')} layout={forestBarLayout} />
-      <MessagesStack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} options={header('New broadcast')} layout={forestBarLayout} />
+      <MessagesStack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} />
       <MessagesStack.Screen name="CoachCommunityModeration" component={CoachCommunityModerationScreen} options={header('Community reports')} layout={forestBarLayout} />
       <MessagesStack.Screen name="CoachCommunityPostDetail" component={CoachCommunityPostDetailScreen} options={header('Reported post')} layout={forestBarLayout} />
     </MessagesStack.Navigator>
