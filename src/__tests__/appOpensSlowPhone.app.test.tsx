@@ -66,7 +66,7 @@ jest.mock('../navigation/CoachNavigator', () => {
   const React = jest.requireActual('react');
   const { Text } = jest.requireActual('react-native');
   const { createNativeStackNavigator } = jest.requireActual('@react-navigation/native-stack');
-  const { queryClient } = jest.requireActual('../services/queryClient');
+  const { queryClient } = require('../services/queryClient');
   const Stack = createNativeStackNavigator();
   const Home = ({ route }: { route: { params?: { screen?: string } } }) => {
     const [who] = React.useState(() => { const name = queryClient.getQueryData(['me'])?.name ?? 'nothing kept'; mockDrawn.push(name); return name; });
