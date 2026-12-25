@@ -1,5 +1,6 @@
 import api from '../../services/api';
 import { generateIdempotencyKey } from '../../utils/idempotency';
+import { currencyMinorUnits, formatCurrencyCents } from '../../utils/currency';
 import { nameOrNull } from '../../utils/userName';
 
 /**
@@ -533,6 +534,20 @@ export function formatDunningDate(iso: string | null): string | null {
     month: 'long',
     day: 'numeric',
   });
+}
+
+/** "$79", "$1,250", "$79.50": the amount in a sentence, without cents where there are none; null when unknown. */
+export function formatPlainAmount(cents: number | null, currency: string | null): string | null {
+  if (cents == null || !Number.isFinite(cents)) return null;
+  const { exponent, fractionDigits } = currencyMinorUnits(currency);
+  const full = formatCurrencyCents(cents, currency);
+  return fractionDigits > 0 && cents % 10 ** exponent === 0 ? full.replace(/\D0+(?=\D*$)/, '') : full;
+}
+
+/** "December 18", the day it was where the phone is; null when unknown. */
+export function formatPlainDay(iso: string | null): string | null {
+  const d = new Date(iso ?? NaN);
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 }
 
 /** "$150.00 and 80.00 EUR" for per-currency totals (never summed across currencies). */

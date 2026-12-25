@@ -32,6 +32,7 @@ import { featureFlags } from '../../../config/featureFlags';
 import { safetyGold } from '../../../theme/safetyGold';
 import { PlanEndedHomeRow, PlanEndedList } from './PlanEnded';
 import { RomanMark } from './RomanMark';
+import { UnpaidCard } from './UnpaidCard';
 import { draftChips } from '../romanDraftsCount';
 
 /** Reach-outs: the ring's goal is at most five of the at-risk set (b#1123), so the sheet offers its five most urgent. */
@@ -381,6 +382,7 @@ export default function CoachHomeV11(p: Props) {
         </View>
         <View style={s.page} testID="home-page">
           {needsTile /* first under the masthead, always above Roman (#197-E5) */}
+          <UnpaidCard pulled={data.refreshing} />
           {p.belowHero?.(!!o && roster === 0)}
           {roman}
           {business}
