@@ -73,8 +73,12 @@ const laid = (v: Drawn, id: string, phone: Phone) => {
 const over = (a: Placed, b: Placed) => Math.min(wide(a), wide(b)) - Math.max(a.x, b.x) > 0.5 && Math.min(end(a), end(b)) - Math.max(a.y, b.y) > 0.5;
 /** The words that leave the page or its margin; a sign has no words, its button is looked at by itself. */
 const cut = (all: Placed[], width: number) => all.filter((p) => p.part.type === 'Text' && p.width > 0 && /[^\ue000-\uf8ff]/.test(words(p.part)) && (p.x < 0 || wide(p) > width - 23.5)).map((p) => words(p.part));
-/** No word of this text is broken by its letters: its box is as wide as its longest word. */
-const whole = (p: Placed, scale: number) => p.width >= Math.max(...words(p.part).split(/[ -]/).map((w) => w.length)) * 17 * scale * 0.42;
+/** No word of this text is broken by its letters: each word, set by the phone on its own, has room in the box. A hyphen may end a line. */
+const whole = (p: Placed, phone: Phone) => {
+  const alone = words(p.part).split(/ |(?<=-)/).map((word): Part => ({ ...p.part, children: [word] }));
+  const line: Part = { type: 'View', props: { style: { flexDirection: 'row', width: 9_000 } }, children: alone };
+  return onPhone([line], phone).filter((one) => alone.includes(one.part)).every((one) => one.width <= p.width + 0.5);
+};
 
 beforeEach(() => { [top, bottom] = [47, 34]; client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } }); });
 afterEach(async () => { await act(async () => { authEvents.emit('logout'); }); client.clear(); turnTo(window0); jest.restoreAllMocks(); });
@@ -91,7 +95,7 @@ describe.each(SIZES)('%d wide, text times %d', (width, fontScale) => {
       expect(signs.flatMap((a, i) => [...signs.slice(i + 1), ...at(/^row-\d-header$/)].filter((b) => over(a, b)))).toEqual([]);
       expect(cut(all.filter((p) => p.x > 16), width)).toEqual([]);
       const names = [...[0, 1].map((i) => at(`row-${i}-name`)[0]), said('Pull Up + Push Up')];
-      expect(names.filter((n) => !whole(n, fontScale)).map((n) => words(n.part))).toEqual([]);
+      expect(names.filter((n) => !whole(n, phone)).map((n) => words(n.part))).toEqual([]);
       return { names, signs, at };
     };
     const dots = look(/^dots-/, 3);
@@ -111,8 +115,8 @@ describe.each(SIZES)('%d wide, text times %d', (width, fontScale) => {
     const { all, at, said } = laid(v, 'superset-page', phone);
     const rows = at(/^link-\d$/);
     expect([rows.length, rows.filter((r) => r.height < 44 || r.x < 23.5 || wide(r) > width - 23.5), cut(all, width)]).toEqual([4, [], []]);
-    expect(rows.map((_, i) => [at(`link-${i}-check`)[0], at(`link-${i}-name`)[0]]).filter(([check, name]) => wide(check) > name.x || over(check, name) || !whole(name, fontScale))).toEqual([]);
-    expect([at('superset-sees')[0].y >= end(rows[3]), whole(said('Pull Up + Push Up'), fontScale)]).toEqual([true, true]);
+    expect(rows.map((_, i) => [at(`link-${i}-check`)[0], at(`link-${i}-name`)[0]]).filter(([check, name]) => wide(check) > name.x || over(check, name) || !whole(name, phone))).toEqual([]);
+    expect([at('superset-sees')[0].y >= end(rows[3]), whole(said('Pull Up + Push Up'), phone)]).toEqual([true, true]);
   });
 });
 
