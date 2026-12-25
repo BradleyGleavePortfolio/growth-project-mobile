@@ -28,10 +28,10 @@ export function nextButton(picked: number): { label: string; ready: boolean } {
 /** "2 more are picked but not shown." */
 export const outOfSight = (n: number) => `${n} more ${n === 1 ? 'is' : 'are'} picked but not shown.`;
 
-/** One short name for each: the first name, the whole name where two share it, the email too where even that is the same. */
-export function shortNames(clients: RosterClient[]): Map<string, string> {
+/** One short name for each: the first name, the whole name where another on `list` shares it, the email too where even that is the same. */
+export function shortNames(clients: RosterClient[], list = clients): Map<string, string> {
   const first = (c: RosterClient) => c.firstName?.trim() || rosterDisplayName(c);
-  const alone = (say: (c: RosterClient) => string, c: RosterClient) => clients.filter((x) => say(x).toLowerCase() === say(c).toLowerCase()).length === 1;
+  const alone = (say: (c: RosterClient) => string, c: RosterClient) => !list.some((x) => x.id !== c.id && say(x).toLowerCase() === say(c).toLowerCase());
   return new Map(clients.map((c) => {
     const whole = rosterDisplayName(c);
     return [c.id, alone(first, c) ? first(c) : alone(rosterDisplayName, c) || !c.email || whole === c.email ? whole : `${whole} (${c.email})`];
@@ -55,20 +55,20 @@ export const closedLine = (names: string[], total: number) =>
 export const goneLine = (names: string[], total: number) =>
   `${named(names, total, 3)} ${total === 1 ? 'is' : 'are'} not on your list any more.`;
 
-/** The quiet line on the list after a message went out or was planned. */
+/** The quiet line on the list after a message went out or was planned; `planned` and `count` as they stood at the press. */
 export function doneLine(sent: Pick<Broadcast, 'next_run_at' | 'send_at'>, planned: boolean, count: number | undefined): string {
   const when = planned ? sent.next_run_at ?? sent.send_at : null;
   if (when) return `Planned for ${formatWhen(when)}.`;
   return count === undefined ? 'Sent.' : `Sent to ${clientsWord(count)}.`;
 }
 
-/** The names of the picked. A client who leaves the list while a page stands open keeps the name it was picked by. */
+/** The names of the picked, told apart from everybody on the coach's list. A client who leaves the list while a page stands open keeps the name it was picked by. */
 export function usePickedNames(ids: string[]): (some?: string[]) => string[] {
   const clients = useCoachStore((st) => st.clients);
   const known = useRef(new Map<string, RosterClient>());
   const wanted = new Set(ids);
   for (const c of clients) if (wanted.has(c.id)) known.current.set(c.id, c);
-  const names = shortNames(ids.flatMap((id) => known.current.get(id) ?? []));
+  const names = shortNames(ids.flatMap((id) => known.current.get(id) ?? []), [...clients, ...known.current.values()]);
   return (some = ids) => some.flatMap((id) => names.get(id) ?? []);
 }
 

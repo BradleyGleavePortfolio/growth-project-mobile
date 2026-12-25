@@ -84,6 +84,7 @@ export default function SelectClientsScreen({ navigation, route }: NativeStackSc
   const inSight = new Set(shown.map((c) => c.id));
   const hidden = onlyPicked ? 0 : picked.filter((id) => !inSight.has(id)).length;
   const all = shown.length > 0 && shown.every((c) => on.has(c.id));
+  const showPicked = hidden > 0 || (!!change && picked.length > 0 && !all); // "Change" is asked to see who is picked
   const clears = all || (shown.length === 0 && picked.length > 0);
   const next = nextButton(picked.length);
 
@@ -143,9 +144,9 @@ export default function SelectClientsScreen({ navigation, route }: NativeStackSc
         })}
       </ScrollView>
       {loadError && roster.length ? <Text style={[s.note, { color: quiet }]}>Clients did not refresh. Pull down to try again.</Text> : null}
-      {hidden || onlyPicked ? (
+      {showPicked || onlyPicked ? (
         <View style={s.hidden}>
-          <Text style={[s.note, { color: sc.textPrimary }]} testID="select-hidden">{onlyPicked ? 'Only the picked are shown.' : outOfSight(hidden)}</Text>
+          {hidden || onlyPicked ? <Text style={[s.note, { color: sc.textPrimary }]} testID="select-hidden">{onlyPicked ? 'Only the picked are shown.' : outOfSight(hidden)}</Text> : null}
           {/* The words and the chip go with it: a filter that is not in force must not stand there as if it were. */}
           <TextLink label={onlyPicked ? 'Show everyone' : 'Show picked'} tone="accent" size="small" align="start" testID="select-show"
             onPress={() => { setQuery(''); setChip(null); setOnlyPicked(onlyPicked ? null : picked); }} />

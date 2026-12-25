@@ -26,6 +26,8 @@ export interface PrimaryButtonProps {
   onPress: (e?: GestureResponderEvent) => void;
   disabled?: boolean;
   loading?: boolean; // spinner, presses ignored, label kept for screen readers
+  /** On its way, with the label still in sight: screen readers hear it is busy. Pass `disabled` too. */
+  busy?: boolean;
   haptic?: boolean; // light impact on press (default true)
   accessibilityHint?: string;
   /** What a screen reader says when it must be fuller than the visible label (default = label). */
@@ -51,6 +53,7 @@ export function PrimaryButton({
   onPress,
   disabled = false,
   loading = false,
+  busy = loading,
   haptic = true,
   accessibilityHint,
   accessibilityLabel,
@@ -92,7 +95,7 @@ export function PrimaryButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: inert, busy: loading, ...(expanded === undefined ? null : { expanded }) }}
+      accessibilityState={{ disabled: inert, busy, ...(expanded === undefined ? null : { expanded }) }}
       testID={testID}
       style={[wrap ? [styles.primary, styles.primaryWrap] : styles.primary, { backgroundColor: disabled ? sc.disabledBg : cream ? sc.textOnAccent : sc.accent }, style]}
     >
