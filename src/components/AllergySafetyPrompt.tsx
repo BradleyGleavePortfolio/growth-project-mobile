@@ -37,7 +37,7 @@ import type { RecipeAllergenRule } from '../lib/recipeAllergens';
 const LEDE: Record<RecipeAllergenRule, string> = {
   on:
     'This is saved to your profile. Recipes that list an allergen you choose are hidden. ' +
-    'Vegetarian, Vegan and Pescatarian are saved but do not hide recipes. Recipes without declared ' +
+    'Vegetarian, Vegan and Pescatarian narrow the TGP recipes to yours. Recipes without declared ' +
     "allergens still show, so check each recipe's ingredients before you cook. Choose None if you have no restrictions.",
   off:
     "This is saved to your profile. Recipes are not filtered by it, so check each recipe's ingredients " +

@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,112 +9,49 @@ import {
   RefreshControl,
   FlatList,
   ListRenderItem,
-  useWindowDimensions,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { recipesApi, profileApi } from '../../services/api';
+import api, { recipesApi, profileApi } from '../../services/api';
+import { listWords, refreshRecipeReads, useRecipeAllergenGuide } from '../../lib/recipeAllergens';
 import {
-  RecipeAllergenFields,
-  listWords,
-  recipeAllergenSummary,
-  refreshRecipeReads,
-  useRecipeAllergenGuide,
-} from '../../lib/recipeAllergens';
+  ALL, CHIPS, SAVED, dayOfYear, dietOf, dietWords, foodAnswered, forDiet, holdsLibrary, recipeRow, recipeRows, withChip, withWords,
+  type LibraryRecipe, type RecipeListRow,
+} from '../../lib/recipeLibrary';
 
 import AllergySafetyPrompt from '../../components/AllergySafetyPrompt';
+import RecipeRow from '../../components/recipes/RecipeRow';
 import { useTheme } from '../../theme/ThemeProvider';
 import { typography, radius, SemanticTokens } from '../../theme/tokens';
 import { PrimaryButton, Screen } from '../../ui';
-import { StyleCEmpty, StyleCLoadingLines, StyleCMasthead, StyleCNotice, StyleCPaper, StyleCThumb, usePullToRefresh, useStyleCScreen } from '../../ui/layout/StyleCPage';
+import { StyleCEmpty, StyleCLoadingLines, StyleCMasthead, StyleCNotice, StyleCPaper, usePullToRefresh, useStyleCScreen } from '../../ui/layout/StyleCPage';
+import { useComeBack } from '../../hooks/useComeBack';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { patchUserCache, readUserCache, readUserCacheSync } from '../../lib/userCache';
 import { track } from '../../lib/analytics';
+import { coachFirst, fromCoach, mealOfHour } from './kitchen/kitchen';
 
 const ALLERGY_PROMPT_FLAG = 'allergy_prompt_shown';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-interface Recipe extends RecipeAllergenFields {
-  id: string;
-  title: string;
-  description?: string;
-  image_url?: string;
-  prep_time_min: number;
-  cook_time_min: number;
-  servings: number;
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  ingredients: string[];
-  instructions: string[];
-  tags: string[];
-  is_public: boolean;
-  created_by_id: string;
-  _count: { saved_by: number };
-}
+/** The meal of this hour and the day of the year: what "For dinner" and its five are read from. */
+const readNow = () => {
+  const now = new Date();
+  return { meal: mealOfHour(now.getHours() * 60 + now.getMinutes()), day: dayOfYear(now) };
+};
 
-// ─── Sub-components ───────────────────────────────────────────────────────────
-function RecipeCard({ recipe, onPress }: { recipe: Recipe; onPress: () => void }) {
+/** A quiet line over the list that is one button, its link words underlined. */
+function LineButton({ words, link, after = '', onPress }: { words: string; link: string; after?: string; onPress: () => void }) {
   const { semanticColors: colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  // The drawn kitchen row's 64 pt tile, 52 at large text as on the Prep guide (ctx#457 .big .rrow .tile).
-  const big = useWindowDimensions().fontScale > 1.15;
-  const totalTime = Number.isFinite(recipe.prep_time_min) && Number.isFinite(recipe.cook_time_min)
-    ? recipe.prep_time_min + recipe.cook_time_min : null;
-  const nutrition = [
-    Number.isFinite(recipe.calories) ? `${Math.round(recipe.calories).toLocaleString('en-US')} kcal` : '',
-    Number.isFinite(recipe.protein) ? `${Math.round(recipe.protein)} g protein` : '',
-  ].filter(Boolean).join(' · ');
-  const otherMacros = [
-    Number.isFinite(recipe.carbs) ? `${Math.round(recipe.carbs)} g carbs` : '',
-    Number.isFinite(recipe.fat) ? `${Math.round(recipe.fat)} g fat` : '',
-  ].filter(Boolean).join(' · ');
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.8}
-      accessibilityRole="button" accessibilityLabel={`Open ${recipe.title}`}>
-      <View style={styles.cardThumb}><StyleCThumb uri={recipe.image_url || undefined} size={big ? 52 : 64} /></View>
-      <View style={styles.cardBody}>
-        <Text style={styles.cardTitle}>{recipe.title}</Text>
-        {recipe.description ? (
-          <Text style={styles.cardDesc}>{recipe.description}</Text>
-        ) : null}
-        <View style={styles.cardMeta}>
-          {totalTime !== null && <View style={styles.cardMetaItem}>
-            <Ionicons name="time-outline" size={13} color={colors.textMuted} />
-            <Text style={styles.cardMetaText}>{totalTime} min</Text>
-          </View>}
-          {Number.isFinite(recipe.servings) && <View style={styles.cardMetaItem}>
-            <Ionicons name="people-outline" size={13} color={colors.textMuted} />
-            <Text style={styles.cardMetaText}>{recipe.servings} servings</Text>
-          </View>}
-        </View>
-        {nutrition ? <Text style={styles.cardMetaText}>{nutrition} per serving</Text> : null}
-        {otherMacros ? <Text style={styles.cardMetaText}>{otherMacros} per serving</Text> : null}
-        <Text style={styles.cardAllergens}>{recipeAllergenSummary(recipe)}</Text>
-        {recipe.tags.length > 0 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tagsRow}>
-            {recipe.tags.slice(0, 4).map((tag) => (
-              <View key={tag} style={styles.tag}>
-                <Text style={styles.tagText}>{tag}</Text>
-              </View>
-            ))}
-          </ScrollView>
-        ) : null}
-      </View>
+    <TouchableOpacity style={styles.lineButton} onPress={onPress} activeOpacity={0.7}
+      accessibilityRole="button" accessibilityLabel={`${words} ${link}${after}`}>
+      <Text style={styles.lineText}>{words} <Text style={styles.lineLink}>{link}</Text>{after}</Text>
     </TouchableOpacity>
   );
 }
-
-// ─── Constants ────────────────────────────────────────────────────────────────
-// 'Saved' is not a tag: it shows the account's saved recipes (GET /recipes/saved).
-const SAVED_FILTER = 'Saved';
-const ALL_TAGS = [
-  'All', SAVED_FILTER, 'breakfast', 'lunch', 'dinner', 'high-protein', 'low-carb',
-  'meal-prep', 'quick', 'vegan', 'gluten-free',
-];
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function RecipesScreen() {
@@ -127,10 +64,20 @@ export default function RecipesScreen() {
   // Whether the server hides shared recipes by saved allergens, and which ones.
   const allergenGuide = useRecipeAllergenGuide();
   const [search, setSearch] = useState('');
-  const [activeTag, setActiveTag] = useState('All');
-  // Safety prompt: shown once when a lean-onboarded user opens Recipes
-  // without a `diet_restrictions` answer on their profile. We never re-prompt
-  // — they can revise from Edit Profile.
+  const [chip, setChip] = useState(ALL);
+  // "Show all": the diet is let go while this page is open, and is not saved.
+  const [everything, setEverything] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [now, setNow] = useState(readNow);
+  // Back from a recipe, another tab or another app: the hour is read again, and so is what the page shows (an allergy
+  // may have been saved on another phone). A list that is there stays while it is read and when the read fails.
+  useComeBack(navigation, () => {
+    setNow(readNow());
+    void queryClient.invalidateQueries({ queryKey: ['recipes'] });
+  }, { foreground: true });
+  // Safety prompt: shown once by itself when a lean-onboarded user opens Recipes
+  // without an answer on their profile, under any of the names it is kept in
+  // (foodAnswered). After that the line over the list opens it.
   const [allergyPromptVisible, setAllergyPromptVisible] = useState(false);
   useEffect(() => {
     let cancelled = false;
@@ -140,10 +87,7 @@ export default function RecipesScreen() {
         if (shown === 'true') return;
         const leanDone = await AsyncStorage.getItem('lean_onboarding_done');
         if (leanDone !== 'true') return;
-        const restrictions = currentUser?.profile?.diet_restrictions;
-        // Only prompt if the field is unanswered (not an array). Empty
-        // array means the user already answered "none" elsewhere.
-        if (Array.isArray(restrictions)) return;
+        if (!currentUser || foodAnswered(currentUser.profile)) return;
         if (cancelled) return;
         setAllergyPromptVisible(true);
         track('allergy_prompt_shown', { surface: 'recipes_first_open' });
@@ -172,6 +116,7 @@ export default function RecipesScreen() {
         const now = readUserCacheSync();
         return who !== null && now !== null && now.id === who.id;
       };
+      setSaveFailed(false);
       try {
         await profileApi.update({ diet_restrictions: restrictions });
         if (!held()) return;
@@ -187,8 +132,10 @@ export default function RecipesScreen() {
         if (!held()) return;
         track('allergy_prompt_answered');
       } catch {
-        // Backend save failed — still mark prompt seen so we don't loop;
-        // user can fix from Edit Profile.
+        // Backend save failed — still mark prompt seen so we don't loop; the page
+        // says so, and its line opens the sheet again. Not an alert: on iPhone one
+        // over the sheet goes with the sheet.
+        if (held()) setSaveFailed(true);
       }
       if (!held()) return;
       await dismissAllergyPromptForever();
@@ -201,47 +148,59 @@ export default function RecipesScreen() {
     await dismissAllergyPromptForever();
   }, [dismissAllergyPromptForever]);
 
-  const showingSaved = activeTag === SAVED_FILTER;
+  const showingSaved = chip === SAVED;
   const listQuery = useQuery({
     queryKey: ['recipes'],
-    queryFn: () => recipesApi.list().then((r) => r.data as Recipe[]),
+    queryFn: () => recipesApi.list().then((r) => r.data as LibraryRecipe[]),
     staleTime: 5 * 60 * 1000,
   });
   const savedQuery = useQuery({
     queryKey: ['recipes', 'saved'],
-    queryFn: () => recipesApi.listSaved().then((r) => r.data as Recipe[]),
+    queryFn: () => recipesApi.listSaved().then((r) => r.data as LibraryRecipe[]),
     enabled: showingSaved,
     staleTime: 5 * 60 * 1000,
   });
   const { data, isLoading, isError, refetch, isRefetching } = showingSaved ? savedQuery : listQuery;
   const { pulling, onRefresh } = usePullToRefresh(refetch);
-
-  const recipes = data ?? [];
-
-  const filtered = recipes.filter((r) => {
-    const matchesSearch =
-      !search ||
-      r.title.toLowerCase().includes(search.toLowerCase()) ||
-      r.tags.some((t) => t.toLowerCase().includes(search.toLowerCase()));
-    const matchesTag = activeTag === 'All' || showingSaved || r.tags.includes(activeTag);
-    return matchesSearch && matchesTag;
+  const coachId = currentUser?.coach_id;
+  // The Kitchen's own read of the coach's name (KitchenScreen.tsx).
+  const coach = useQuery({
+    queryKey: ['clients', 'me', 'coach'],
+    queryFn: () => api.get<{ name?: string }>('/v1/clients/me/coach').then((r) => r.data),
+    staleTime: 5 * 60 * 1000,
+    enabled: !!coachId,
   });
+  const coachHeading = fromCoach(coachFirst(coach.data));
 
-  const handleRecipePress = useCallback(
-    (recipe: Recipe) => {
-      // Pass only the serializable id — the detail screen fetches the full
-      // record via React Query (cache hit on the list query is reused).
-      navigation.navigate('RecipeDetail', { recipeId: recipe.id });
-    },
-    [navigation],
-  );
+  const profile = currentUser?.profile;
+  const searching = search.trim() !== '';
+  const { all, diet, nothingFits, rows } = useMemo(() => {
+    const read = Array.isArray(data) ? data : [];
+    const own = dietOf(profile);
+    // A saved recipe was chosen by the client; and an older server sends none of the app's: no diet narrows, no line says so.
+    const words = !showingSaved && holdsLibrary(read) ? dietWords(own) : null;
+    const asked = withWords(withChip(read, chip), search);
+    const fit = words && !everything ? forDiet(asked, own) : asked;
+    return {
+      all: read,
+      diet: words,
+      nothingFits: fit.length === 0 && asked.length > 0,
+      rows: chip === ALL && !searching ? recipeRows(fit, { coachId, coachHeading, meal: now.meal, day: now.day }) : fit.map(recipeRow),
+    };
+  }, [data, profile, showingSaved, chip, search, searching, everything, coachId, coachHeading, now.meal, now.day]);
 
-  const keyExtractor = useCallback((item: Recipe) => item.id, []);
-  const renderItem = useCallback<ListRenderItem<Recipe>>(
-    ({ item }) => (
-      <RecipeCard recipe={item} onPress={() => handleRecipePress(item)} />
-    ),
-    [handleRecipePress],
+  // A new chip or search starts at the top.
+  const list = useRef<FlatList<RecipeListRow<LibraryRecipe>>>(null);
+  useEffect(() => { list.current?.scrollToOffset({ offset: 0, animated: false }); }, [chip, search]);
+
+  // Pass only the serializable id — the detail screen fetches the full record via React Query (cache hit on the list
+  // query is reused).
+  const openRecipe = useCallback((recipeId: string) => navigation.navigate('RecipeDetail', { recipeId }), [navigation]);
+  const renderItem = useCallback<ListRenderItem<RecipeListRow<LibraryRecipe>>>(
+    ({ item }) => ('recipe' in item
+      ? <RecipeRow recipe={item.recipe} onPress={openRecipe} />
+      : <Text accessibilityRole="header" style={styles.heading}>{item.heading}</Text>),
+    [openRecipe, styles],
   );
 
   return (
@@ -254,7 +213,8 @@ export default function RecipesScreen() {
         <Ionicons name="search-outline" size={18} color={colors.textMuted} style={styles.searchIcon} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search recipes…"
+          placeholder="Search recipes"
+          accessibilityLabel="Search recipes"
           placeholderTextColor={colors.textMuted}
           value={search}
           onChangeText={setSearch}
@@ -263,25 +223,24 @@ export default function RecipesScreen() {
         />
       </View>
 
-      {/* Tag filters */}
+      {/* Chips */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={styles.tagFilterRow}
-        contentContainerStyle={styles.tagFilterContent}
+        style={styles.chipRow}
+        contentContainerStyle={styles.chipContent}
+        keyboardShouldPersistTaps="handled"
       >
-        {ALL_TAGS.map((tag) => (
+        {CHIPS.map(({ label }) => (
           <TouchableOpacity
-            key={tag}
-            style={[styles.tagFilter, activeTag === tag && styles.tagFilterActive]}
-            onPress={() => setActiveTag(tag)}
+            key={label}
+            style={[styles.chip, chip === label && styles.chipChosen]}
+            onPress={() => setChip(label)}
             activeOpacity={0.7}
-            accessibilityRole="button" accessibilityLabel={tag}
-            accessibilityState={{ selected: activeTag === tag }}
+            accessibilityRole="button" accessibilityLabel={label}
+            accessibilityState={{ selected: chip === label }}
           >
-            <Text style={[styles.tagFilterText, activeTag === tag && styles.tagFilterTextActive]}>
-              {tag}
-            </Text>
+            <Text style={[styles.chipText, chip === label && styles.chipTextChosen]}>{label}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -291,30 +250,44 @@ export default function RecipesScreen() {
           FlatList recycles cells and a per-row animation on a recycled cell
           flickers; the perceived win from virtualization is bigger than the
           mount-in animation. */}
-      {isLoading ? (
+      {isLoading || (data === undefined && !isError) ? (
         <ScrollView style={styles.list} contentContainerStyle={styles.loadingContainer}>
           <Text style={styles.loadingText}>Loading recipes…</Text>
           <StyleCLoadingLines lead="tile" />
         </ScrollView>
       ) : (
-        <FlatList<Recipe>
+        <FlatList
+          ref={list}
           testID="recipes-list"
           style={styles.list}
           contentContainerStyle={styles.listContent}
-          data={filtered}
-          keyExtractor={keyExtractor}
+          data={rows}
+          keyExtractor={(row) => row.id}
           renderItem={renderItem}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           initialNumToRender={8}
           maxToRenderPerBatch={8}
           windowSize={7}
           removeClippedSubviews
           ListHeaderComponent={
-            allergenGuide.hiddenNames.length > 0 ? (
-              <Text style={styles.hiddenNote}>
-                {`Recipes that list ${listWords(allergenGuide.hiddenNames, 'or')} are hidden.`}
-              </Text>
-            ) : null
+            <>
+              {saveFailed ? (
+                <StyleCNotice title="Couldn't save">Profile changes were not saved. Check the connection and try again.</StyleCNotice>
+              ) : null}
+              {allergenGuide.hiddenNames.length > 0 ? (
+                <Text style={styles.hiddenNote}>
+                  {`Recipes that list ${listWords(allergenGuide.hiddenNames, 'or')} are hidden.`}
+                </Text>
+              ) : allergenGuide.rule === 'on' && currentUser && !foodAnswered(profile) ? (
+                <LineButton words="Any food allergies?" link="Add them" after=" and those recipes stay out." onPress={() => setAllergyPromptVisible(true)} />
+              ) : null}
+              {!diet || nothingFits ? null : everything ? (
+                <LineButton words="Showing all recipes." link={diet.undo} onPress={() => setEverything(false)} />
+              ) : (
+                <LineButton words={`${diet.is}, as on your profile.`} link="Show all" onPress={() => setEverything(true)} />
+              )}
+            </>
           }
           refreshControl={
             <RefreshControl
@@ -324,7 +297,7 @@ export default function RecipesScreen() {
             />
           }
           ListEmptyComponent={
-            isError ? (
+            isError && all.length === 0 ? (
               // The warm notice and a Try again button (C_error), not a centred icon: the same words as before.
               <View style={styles.errorBlock}>
                 <StyleCNotice title={showingSaved ? "Couldn't load saved recipes" : "Couldn't load recipes"}>
@@ -332,7 +305,12 @@ export default function RecipesScreen() {
                 </StyleCNotice>
                 <PrimaryButton label="Try again" onPress={() => refetch()} disabled={isRefetching} haptic={false} />
               </View>
-            ) : showingSaved && !search ? (
+            ) : nothingFits && diet ? (
+              <>
+                <StyleCEmpty icon="restaurant-outline" title="Nothing here fits your profile." subtitle={`${diet.is}, as on your profile.`} />
+                <PrimaryButton label="Show all" onPress={() => setEverything(true)} haptic={false} />
+              </>
+            ) : showingSaved && !searching ? (
               <StyleCEmpty
                 icon="bookmark-outline"
                 title="No saved recipes"
@@ -341,9 +319,9 @@ export default function RecipesScreen() {
             ) : (
               <StyleCEmpty
                 icon="restaurant-outline"
-                title={search || activeTag !== 'All' ? 'No matches' : 'No recipes yet'}
+                title={searching || chip !== ALL ? 'No matches' : 'No recipes yet'}
                 subtitle={
-                  search || activeTag !== 'All'
+                  searching || chip !== ALL
                     ? 'Try a different search or filter.'
                     : 'Recipes available to this account appear here.'
                 }
@@ -353,7 +331,7 @@ export default function RecipesScreen() {
         />
       )}
 
-      {/* One-time safety prompt for lean-onboarded users without restrictions. */}
+      {/* Opens by itself once for lean-onboarded users without an answer, and from the line over the list. */}
       <AllergySafetyPrompt
         visible={allergyPromptVisible && allergenGuide.settled}
         rule={allergenGuide.rule}
@@ -370,14 +348,14 @@ export default function RecipesScreen() {
 const makeStyles = (colors: SemanticTokens) =>
   StyleSheet.create({
   // Screen owns the inset top (forest via useStyleCScreen); the masthead and paper are Style C.
-  bare: { paddingTop: 24 },
+  bare: { paddingTop: 20 },
 
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     // Underlined field (C_grocery "Add an item"), not a box.
     marginHorizontal: 24,
-    marginBottom: 8,
+    marginBottom: 12,
     borderBottomWidth: 1,
     borderColor: colors.textPrimary,
     minHeight: 48,
@@ -385,78 +363,30 @@ const makeStyles = (colors: SemanticTokens) =>
   searchIcon: { marginRight: 10 },
   searchInput: { ...typography.body, fontSize: 17, flex: 1, color: colors.textPrimary, minHeight: 48 },
 
-  tagFilterRow: { minHeight: 44, maxHeight: 44, flexGrow: 0, flexShrink: 0, marginBottom: 8 },
-  tagFilterContent: { paddingHorizontal: 24, gap: 8, alignItems: 'center' },
-  tagFilter: {
+  chipRow: { minHeight: 44, flexGrow: 0, flexShrink: 0, marginBottom: 8 },
+  chipContent: { paddingHorizontal: 24, gap: 8, alignItems: 'center' },
+  chip: {
     paddingHorizontal: 16,
     minHeight: 44,
     justifyContent: 'center',
     borderRadius: radius.chip,
-    backgroundColor: colors.bgPrimary,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: colors.border,
   },
-  tagFilterActive: {
-    borderColor: colors.textPrimary,
-  },
-  tagFilterText: { ...typography.bodySmall, color: colors.textMuted },
-  tagFilterTextActive: { color: colors.textPrimary },
+  chipChosen: { backgroundColor: colors.accent, borderColor: colors.accent },
+  chipText: { ...typography.bodySmall, color: colors.textMuted },
+  chipTextChosen: { color: colors.textOnAccent },
 
   list: { flex: 1 },
   listContent: { paddingHorizontal: 24, paddingBottom: 40 },
+  // The small capitals over a part, as "Recipes to prep" on the Prep guide.
+  heading: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 11.5, lineHeight: 14, letterSpacing: 2, color: colors.textMuted, paddingTop: 14 },
   hiddenNote: { ...typography.bodySmall, color: colors.textMuted, paddingVertical: 8 },
+  lineButton: { minHeight: 44, justifyContent: 'center' },
+  lineText: { ...typography.bodySmall, color: colors.textMuted },
+  lineLink: { color: colors.accent, textDecorationLine: 'underline' },
 
   errorBlock: { paddingTop: 24, gap: 16 },
   loadingContainer: { paddingHorizontal: 24, paddingTop: 24, gap: 16 },
   loadingText: { ...typography.bodySmall, color: colors.textMuted },
-
-  // A row with a cream thumb tile at the left (C_kitchen), hairline between rows.
-  card: {
-    flexDirection: 'row',
-    gap: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    overflow: 'hidden',
-  },
-  // The picture tile (ctx#457 prep-plan .rrow: 64 pt, 52 at large text, 14 pt from the row's top): the photo when there
-  // is one, else the warm tile with the line drawing.
-  cardThumb: { paddingTop: 14 },
-  caloriesBadge: {
-    position: 'absolute',
-    bottom: 10,
-    right: 10,
-    backgroundColor: colors.accent,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.chip,
-  },
-  cardBody: { flex: 1, paddingVertical: 14, gap: 6 },
-  cardTitle: { ...typography.h3, fontSize: 21, lineHeight: 26.25, color: colors.textPrimary },
-  cardDesc: { ...typography.bodySmall, color: colors.textMuted },
-  cardMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 2 },
-  cardMetaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  cardMetaText: { ...typography.bodySmall, color: colors.textMuted, fontVariant: ['tabular-nums'] },
-  // The allergen line in the drawn smaller meta (ctx#457 .meta2, 13 pt), as on the Prep guide.
-  cardAllergens: { ...typography.bodySmall, fontSize: 13, lineHeight: 18.85, color: colors.textMuted },
-  macroRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
-  macroBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radius.chip,
-  },
-  tagsRow: { marginTop: 6 },
-  // A hairline pill: the page is bgPrimary now, so a bgPrimary fill would vanish.
-  tag: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.chip,
-    marginRight: 6,
-  },
-  tagText: { ...typography.bodySmall, color: colors.textMuted },
-
   });
