@@ -28,6 +28,8 @@ export interface CalendarFirstStepsProps {
   /** Weekly hours that count, and an appointment type clients can book. undefined: not read, so nothing is said of it. */
   hours?: boolean;
   type?: boolean;
+  /** Known: there are hours for a type clients can book, and every one of them is shorter than every such type. */
+  short?: boolean;
   /** undefined: not read, the row stands without its grey line. null: not offered to this account, no row. */
   rules?: Pick<BookingOptions, 'min_notice_minutes' | 'booking_window_days'> | null;
   onOpen: (step: Step) => void;
@@ -52,14 +54,17 @@ export interface FirstSteps {
  * that is as long as the type; it cuts each window by itself. An answer that is no list, such as the sign-in page of a
  * network, was not read.
  */
-function whatIsThere(windows: AvailabilityWindow[] | undefined, types: SessionType[] | undefined): Pick<CalendarFirstStepsProps, 'hours' | 'type'> {
+function whatIsThere(windows: AvailabilityWindow[] | undefined, types: SessionType[] | undefined): Pick<CalendarFirstStepsProps, 'hours' | 'type' | 'short'> {
   const active = Array.isArray(types) ? types.filter((t) => !t.archived_at) : undefined;
   const type = active && active.length > 0;
+  const open = (w: AvailabilityWindow, t: SessionType) => !w.session_type_id || w.session_type_id === t.id;
+  const shorter = (w: AvailabilityWindow, t: SessionType) => w.end_minute - w.start_minute < t.duration_minutes;
   const hours = !Array.isArray(windows) ? undefined
-    : type ? windows.some((w) => active.some((t) => (!w.session_type_id || w.session_type_id === t.id) && !(w.end_minute - w.start_minute < t.duration_minutes)))
+    : type ? windows.some((w) => active.some((t) => open(w, t) && !shorter(w, t)))
       : windows.some((w) => !w.session_type_id) ? true
         : !windows.length || active ? false : undefined; // hours of one type only, and no list of types: unknown
-  return { hours, type };
+  const counted = type && Array.isArray(windows) ? windows.filter((w) => active.some((t) => open(w, t))) : [];
+  return { hours, type, short: counted.length > 0 && counted.every((w) => active?.every((t) => shorter(w, t))) };
 }
 
 /**
@@ -86,7 +91,7 @@ export function useFirstSteps(navigation?: CalendarNavigation): FirstSteps {
   const windows = useSaid(hoursQ, coachId, openedAt);
   const types = useSaid(typesQ, coachId, openedAt);
 
-  const { hours, type } = whatIsThere(windows.says, types.says);
+  const { hours, type, short } = whatIsThere(windows.says, types.says);
   const bookable = !!hours && !!type;
   const stands = hours === false || type === false;
   const waiting = !stands && (windows.asking || types.asking);
@@ -115,11 +120,11 @@ export function useFirstSteps(navigation?: CalendarNavigation): FirstSteps {
   return {
     bookable, waiting, read,
     mayCome: waiting && !likely,
-    block: stands ? <CalendarFirstSteps hours={hours} type={type} rules={noRules ? null : rules} onOpen={open} /> : null,
+    block: stands ? <CalendarFirstSteps hours={hours} type={type} short={short} rules={noRules ? null : rules} onOpen={open} /> : null,
   };
 }
 
-export function CalendarFirstSteps({ hours, type, rules, onOpen }: CalendarFirstStepsProps) {
+export function CalendarFirstSteps({ hours, type, short, rules, onOpen }: CalendarFirstStepsProps) {
   const { semanticColors: sc } = useTheme();
   const next: Step | null = hours === false ? 'hours' : hours && !type ? 'types' : null;
   const row = (step: Step, number: number, title: string, line?: string | false, done = false) => {
@@ -144,7 +149,7 @@ export function CalendarFirstSteps({ hours, type, rules, onOpen }: CalendarFirst
     <View style={styles.block}>
       <FirstCard title={NOT_BOOKABLE.title} body={hours === false ? NOT_BOOKABLE.hours : undefined} />
       <View style={[mealStyles.card, styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID="calendar-first-steps">
-        {row('hours', 1, 'Set your weekly hours', undefined, hours)}
+        {row('hours', 1, 'Set your weekly hours', short && 'Your hours are shorter than your sessions.', hours)}
         {row('types', 2, NOT_BOOKABLE.addTypes, 'For example a 30 minute check-in call', type)}
         {rules === null ? null : row('rules', 3, 'Check your booking rules',
           rules && `Now ${formatDuration(rules.min_notice_minutes)} notice, up to ${formatDuration(rules.booking_window_days * 1440)} ahead`)}
