@@ -220,6 +220,15 @@ describe('10: opened from the chat, the page asks what that check-in asks', () =
     expect(posted).toEqual([{ date: WED, ask: { id: 'm1', own: [{ id: 'q-words', value: 'Still here' }] } }]);
   });
 
+  it('10: the same message again keeps the page, with what was typed', async () => {
+    cards = [card('m1', [Q.words], [])];
+    const view = await open('m1');
+    await write(view, Q.words.text, 'Still here');
+    await view.rerender(page('m1'));
+    await still();
+    expect(field(view, Q.words.text)).toBe('Still here');
+  });
+
   it('10: no coach name to say: Your coach asks', async () => {
     mockCoach = 'kim@example.org';
     cards = [card('m1', [Q.yes], ['mood'])];
@@ -627,6 +636,26 @@ describe('fix 1: from Home, more than one check-in of the coach', () => {
     mockAsk.mockImplementation(async (message?: string) => { if (message) throw new Error('No connection'); return asks(); });
     const view = await open();
     expect([chosen(view, '4 of 5'), seen(view, Q.yes.text), button(view)]).toEqual([true, false, 'Update check-in']);
+  });
+
+  it('fix 1: the same when it was answered on another phone while the page stood open with an older one', async () => {
+    const [last, noon, first] = [{ ...card('last', [Q.words]), sent_at: `${WED}T14:00:00.000Z` }, noons(card('noon', [Q.yes])), card('wed', [Q.scale])];
+    cards = [noon, first];
+    rows[WED] = row(WED, { answers: answered(first, { 'q-scale': 4 }) });
+    const view = await open();
+    expect(seen(view, Q.yes.text)).toBe(true);
+    cards = [last, noon, first];
+    keep({ date: WED, ask: { id: 'last', own: [{ id: 'q-words', value: 'From the other phone' }] } });
+    mockAsk.mockImplementation(async (message?: string) => { if (message) throw new Error('No connection'); return asks(); });
+    await wait();
+    expect([seen(view, Q.yes.text), seen(view, Q.words.text), button(view)]).toEqual([false, true, 'Update check-in']);
+  });
+
+  it('fix 1: two answered today, the last with nothing of the coach\'s own: the answers of the other stay in sight', async () => {
+    cards = [noons(card('noon', [])), card('wed', [Q.scale])];
+    rows[WED] = row(WED, { answers: { asks: [...answered(cards[1], { 'q-scale': 4 })!.asks, ...answered(cards[0], {})!.asks] } });
+    const view = await open();
+    expect([chosen(view, '4 of 5'), button(view)]).toEqual([true, 'Update check-in']);
   });
 
   it('fix 1: nothing stands on the page that goes away again while the two are compared', async () => {

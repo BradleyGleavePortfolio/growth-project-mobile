@@ -10,7 +10,7 @@
  * offline reads, and the server is the single source of truth for writes.
  */
 
-import React, { useEffect, useState, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useMemo, useRef, type RefObject } from 'react';
 import { AccessibilityInfo, View, Text, Platform, RefreshControl, Alert, StyleSheet } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -39,7 +39,7 @@ import { HabitCard } from './habits/HabitCard';
 import { CheckInError, CheckInLoading, CheckInPage, CheckInSaved } from './habits/CheckInPage';
 import { MoodEnergyPicker } from './habits/MoodEnergyPicker';
 import { CoachQuestions, QuestionsNotLoaded } from './habits/CoachQuestions';
-import { askOnPage, buildCheckInPayload, DAILY_ASKS, ownValue, savedAnswers, type CheckInAnswers, type DailyAsk, type OwnValue } from './habits/checkInPayload';
+import { answeredLast, askOnPage, buildCheckInPayload, DAILY_ASKS, ownValue, savedAnswers, type CheckInAnswers, type DailyAsk, type OwnValue } from './habits/checkInPayload';
 import { AddHabitSheet } from './habits/AddHabitSheet';
 import CompetencePill from '../../components/roman/CompetencePill';
 import RomanAvatar from '../../components/roman/RomanAvatar';
@@ -77,19 +77,28 @@ interface HabitsScreenProps {
   onTab?: (side: TabMode) => void;
   /** The chat message whose check-in it was opened for. */
   ask?: string;
+  /** The route's params: a new object each time something leads here, also where it names the same. */
+  opening?: object;
 }
 
 /**
- * CHECKIN-KEPT-M: another check-in of the coach is a page of its own. The link to today's check-in over a page that is open
- * names no message: the page stays the one it is, with what was typed.
+ * CHECKIN-KEPT-M: each check-in the chat opens is a page of its own, and what names no message (Home, "Open today's check-in")
+ * opens the page of today. Over a page that is open it does so too, but for one thing: what is typed there and not saved keeps
+ * that page, until the next way in. The page's own two tabs are no way in.
  */
-export default function HabitsScreen({ ask, ...props }: HabitsScreenProps) {
-  const [opened, setOpened] = useState(ask);
-  if (ask && ask !== opened) setOpened(ask);
-  return <HabitsPage key={opened ?? 'today'} ask={opened} {...props} />;
+export default function HabitsScreen({ ask, opening, onTab, ...props }: HabitsScreenProps) {
+  const [page, setPage] = useState({ ask, named: ask, opening, visit: 0 });
+  const turning = useRef(false);
+  const unsaved = useRef(false);
+  if (ask !== page.named || opening !== page.opening) {
+    const stays = turning.current || (ask ? ask === page.ask : unsaved.current);
+    setPage({ ask: stays ? page.ask : ask, named: ask, opening, visit: page.visit + (stays ? 0 : 1) });
+  }
+  useEffect(() => { turning.current = false; }, [opening]);
+  return <HabitsPage key={page.visit} ask={page.ask} unsaved={unsaved} onTab={(side) => { turning.current = true; onTab?.(side); }} {...props} />;
 }
 
-function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask }: HabitsScreenProps) {
+function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask, unsaved }: HabitsScreenProps & { unsaved: RefObject<boolean> }) {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
   useToday(); // drawn again when the day turns and when the app comes to the front: a page left open over night is the new day's
@@ -126,9 +135,13 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask }: HabitsS
   const [insisted, setInsisted] = useState<{ id: string; times: number } | null>(null);
   const askQ = useCheckInAsk(ask ?? own?.ask, today, !romanLocked);
   // From Home a check-in that another day holds is over, unless an answer to it waits here.
-  const read = (!ask && !own && askQ.data?.date && askQ.data.date !== today ? null : askQ.data) ?? null;
+  const got = (!ask && !own && askQ.data?.date && askQ.data.date !== today ? null : askQ.data) ?? null;
+  // From Home, once the answers of a check-in stand on the page, just saved or from before, the page stays with that one for the
+  // day, and longer while an answer to it waits. `id` null: the day was saved with nothing asked. `day` holds the answers.
+  const [held, setHeld] = useState<{ id: string | null; day: string; on: string } | null>(null);
+  const holds = held && (own || held.on === today) ? held : null;
   /** The day this page reads and saves: the one that holds the answers already, else today. */
-  const day = read?.date ?? today;
+  const day = holds?.day ?? got?.date ?? today;
   const todayCheckInQ = useTodayCheckIn(day);
   const qc = useQueryClient();
   const [checkInToast, setCheckInToast] = useState(false);
@@ -196,7 +209,13 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask }: HabitsS
   // cannot hide the saved state or the milestone (S-842-1).
   const savedReply = saveCheckIn.isSuccess && saveCheckIn.variables?.date === day ? saveCheckIn.data : undefined;
   const todayRow = (todayCheckInQ.data ?? savedReply ?? null) as { coach_reviewed_at?: string | null } | null;
-  const asked = askOnPage(read, todayRow, day, !!ask);
+  // Else it is with the one answered today, and an open one takes its place only if the coach sent that later.
+  const stands = ask ? undefined : holds ? holds.id : own ? own.ask : answeredLast(todayRow);
+  const compare = !holds && !!stands && !!got;
+  const standsQ = useCheckInAsk(compare ? stands : '', today, compare);
+  const newer = compare && standsQ.data?.id === stands && Number(got.sentAt) > Number(standsQ.data.sentAt);
+  const read = stands === undefined || got?.id === stands || newer ? got : null;
+  const asked = askOnPage(read, todayRow, day, stands);
   /** One check-in of the coach that nobody answered yet is not saved, whatever the day holds already. */
   const checkInSaved = todayRow != null && !(asked && !asked.date && (ask || asked.own.length));
   // ED.6 — coach's most-recent review of today's check-in (ISO or null). Read
@@ -216,6 +235,9 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask }: HabitsS
   /** The coach's own questions whose answer the client changed; a value that is undefined is no number yet. */
   const changedOwn = (asked?.own ?? []).filter((q) => q.id in typed).map((q) => ({ id: q.id, before: q.value, value: ownValue(q.kind, typed[q.id]) })).filter((q) => q.value !== q.before);
   const nothingToSave = Object.keys(checkIn).length === 1 && !changedOwn.length && !asked?.own.some((q) => q.value !== null);
+  const standing: Record<string, unknown> = buildCheckInPayload({ ...saved, date: day });
+  const dirty = changedOwn.length > 0 || Object.entries(checkIn).some(([key, value]) => value !== standing[key]);
+  useEffect(() => { unsaved.current = dirty; });
   const change = (next: (now: CheckInAnswers) => CheckInAnswers) => {
     setAskedOn(null);
     // A tap that lands as the day turns is the new day's answer: yesterday's row is not what it is held against.
@@ -229,8 +251,11 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask }: HabitsS
     setOwn((mine) => ({ ask: asked.id, typed: { ...(mine?.ask === asked.id ? mine.typed : null), [id]: value } }));
   };
   // Nothing goes from under the finger as the day turns: only the first read keeps the form back, and a failed one hides no unsaved answer.
-  const waiting = (askQ.first || todayCheckInQ.isLoading) && today === openedOn;
+  const waiting = (askQ.first || standsQ.first || todayCheckInQ.isLoading) && today === openedOn;
   const unread = todayCheckInQ.isError && todayCheckInQ.data === undefined && !Object.keys(changes).length && !own;
+  /** The questions did not load. Never said over questions that stand there with their answers. */
+  const unasked = !romanLocked && askQ.data === undefined && !asked?.own.length;
+  if (!ask && !holds && !waiting && !unasked && asked?.date === today) setHeld({ id: asked.id, day: today, on: today });
   const dailyAlone = waiting ? !ask : !asked?.own.length && DAILY_ASKS.every((what) => picked.includes(what));
   // ROMAN-EXTRAS-M (#161-2 op 1): the server's check-in streak, from the save reply or today's row. On the day it
   // reaches 3, 7 or 30, Roman's line takes the place of "Check-in saved" (coached clients only).
@@ -335,6 +360,7 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask }: HabitsS
             const rest = Object.entries(mine?.typed ?? {}).filter(([id, value]) => value !== typed[id]);
             return mine && rest.length ? { ask: mine.ask, typed: Object.fromEntries(rest) } : null;
           });
+          if (!ask && !unasked) setHeld({ id: asked?.id ?? null, day, on: today });
           setLastCheckInDate(day);
           if (romanStreakOn && streakMilestone(reply)) void HapticService.success();
           setCheckInToast(true);
@@ -472,7 +498,7 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask }: HabitsS
                 </View>
               ) : null}
 
-              {!romanLocked && askQ.data === undefined ? (
+              {unasked ? (
                 <QuestionsNotLoaded onRetry={() => void askQ.refetch()} retrying={askQ.isFetching} sc={sc} />
               ) : null}
               {asked?.own.length ? <CoachQuestions own={asked.own} typed={typed} onChange={changeOwn} insisted={insisted} sc={sc} styles={styles} /> : null}

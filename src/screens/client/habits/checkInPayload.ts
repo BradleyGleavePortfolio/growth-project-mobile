@@ -29,8 +29,8 @@ export function buildCheckInPayload({ date, mood, energy, sleepHours, notes }: C
 /** CHECKIN-KEPT-M: a question of the coach's own and its answer; null is no answer, 0 and false are answers. */
 export type OwnValue = string | number | boolean | null;
 export interface OwnAnswer { id: string; kind: string; text: string; value: OwnValue }
-/** What one check-in of the coach asks: which of the daily four, and the coach's own. `date` is the day that holds its answers. */
-export interface AskedCheckIn { id: string; ask: string[]; own: OwnAnswer[]; date: string | null }
+/** What one check-in of the coach asks: which of the daily four, and the coach's own. `date` is the day that holds its answers, `sentAt` when the coach's message went out. */
+export interface AskedCheckIn { id: string; ask: string[]; own: OwnAnswer[]; date: string | null; sentAt?: number }
 const DRAWN = ['words', 'scale', 'yes_no', 'number'];
 
 const fields = (v: unknown) => (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
@@ -42,9 +42,9 @@ const questions = (own: unknown): OwnAnswer[] => list(own).flatMap(({ id, kind, 
 
 /** The answer of GET /check-ins/ask; null when nothing is asked. A question of a kind this app cannot draw is left out. */
 export function askedCheckIn(answer: unknown): AskedCheckIn | null {
-  const { id, ask, own, date } = fields(fields(answer).ask);
+  const { id, ask, own, date, sent_at } = fields(fields(answer).ask);
   if (typeof id !== 'string') return null;
-  return { id, ask: Array.isArray(ask) ? ask.map(String) : [], own: questions(own).filter((q) => DRAWN.includes(q.kind)), date: typeof date === 'string' ? date : null };
+  return { id, ask: Array.isArray(ask) ? ask.map(String) : [], own: questions(own).filter((q) => DRAWN.includes(q.kind)), date: typeof date === 'string' ? date : null, sentAt: Date.parse(String(sent_at)) };
 }
 
 /** The check-ins of the coach that a day's row holds the answers of, in the order they were answered (CheckIn.answers). */
@@ -64,14 +64,20 @@ export function ownValue(kind: string, typed: OwnValue): OwnValue | undefined {
 export const DAILY_ASKS = ['mood', 'energy', 'sleep', 'note'] as const;
 export type DailyAsk = (typeof DAILY_ASKS)[number];
 
+const drawn = (own: OwnAnswer[]) => own.filter((q) => DRAWN.includes(q.kind));
+/** The check-in of the coach a day was answered for last, one with questions of the coach's own before one without. */
+export function answeredLast(row: unknown): string | undefined {
+  const all = answeredAsks(row);
+  return (all.filter(({ own }) => drawn(own).length).at(-1) ?? all.at(-1))?.id;
+}
+
 /**
- * What the page asks: the check-in as it was read, with the answers the day's row holds, which knows a save first. From Home,
- * when none is open, the one that was answered today.
+ * What the page asks: the check-in as it was read, with the answers the day's row holds, which knows a save first; without a
+ * read the one of this id that the row holds.
  */
-export function askOnPage(read: AskedCheckIn | null, row: unknown, day: string, fromChat: boolean): AskedCheckIn | null {
-  const answered = answeredAsks(row);
-  const kept = read ? answered.find(({ id }) => id === read.id) : fromChat ? undefined : answered.filter(({ own }) => own.some((q) => DRAWN.includes(q.kind))).at(-1);
+export function askOnPage(read: AskedCheckIn | null, row: unknown, day: string, stands?: string | null): AskedCheckIn | null {
+  const kept = answeredAsks(row).find(({ id }) => id === (read ? read.id : stands));
   if (!kept) return read;
-  const { id, ask, own } = read ?? { id: kept.id, ask: [], own: kept.own.filter((q) => DRAWN.includes(q.kind)) };
+  const { id, ask, own } = read ?? { id: kept.id, ask: [], own: drawn(kept.own) };
   return { id, ask, date: day, own: own.map((q) => ({ ...q, value: kept.own.find((a) => a.id === q.id)?.value ?? null })) };
 }

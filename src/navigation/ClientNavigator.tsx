@@ -499,7 +499,7 @@ const logWeightOnce = ({ navigation, route }: { navigation: { setParams: (params
   ({ blur: () => { if (route.params?.logWeightAt) navigation.setParams({ logWeightAt: undefined }); } });
 const habitsPage = (onDay1Saved?: Day1SaveProps['onDay1Saved']) =>
   ({ navigation, route }: { navigation: { isFocused: () => boolean; setParams: (params: HomeStackParamList['Habits']) => void }; route: { params?: HomeStackParamList['Habits'] } }) => (
-    <ProtectedHabitsScreen initialTab={route.params?.initialTab} ask={route.params?.ask} onTab={(initialTab) => navigation.setParams({ initialTab })} onSaved={() => {
+    <ProtectedHabitsScreen initialTab={route.params?.initialTab} ask={route.params?.ask} opening={route.params} onTab={(initialTab) => navigation.setParams({ initialTab })} onSaved={() => {
       if (navigation.isFocused()) onDay1Saved?.('first_checkin');
     }} />
   );

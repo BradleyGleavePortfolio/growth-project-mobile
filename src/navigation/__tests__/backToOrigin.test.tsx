@@ -617,6 +617,16 @@ describe('10: the check-in page gets the message it was opened for', () => {
     expect(now()).toEqual(['Home', ['HomeMain', 'Habits'], 'form', undefined]);
   });
 
+  it.each(Object.keys(ROOTS))('fix 2: in %s each way in that names no message is seen, also the second one', async (at) => {
+    const view = await start();
+    await go(at, form('m1'));
+    for (const [typed, stays] of [['Still here', true], ['', false]] as const) {
+      await fireEvent.changeText(await view.findByLabelText('Asked by m1'), typed);
+      await go('Habits', form().params);
+      expect([tab(), side(view), view.queryByLabelText('Asked by m1') !== null]).toEqual([at, 'form', stays]);
+    }
+  });
+
   it.each(Object.keys(ROOTS))('in %s the two tabs turn the page, and the route says which side is open', async (at) => {
     const view = await start();
     await go(at, form('m1'));
