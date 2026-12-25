@@ -447,6 +447,7 @@ describe('a page that was left scrolled down', () => {
     await go('food');
     await go('train');
     await act(async () => { restartTour(); });
+    await settle(); // the coach's name is read again now
     scrollTo.mockClear();
     await go('food');
     await fireEvent.press(screen.getByLabelText('Previous day'));
