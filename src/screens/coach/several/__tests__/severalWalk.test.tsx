@@ -74,7 +74,10 @@ async function open(rows = LONG) {
   await waitFor(() => expect(screen.getByTestId('lookup-count')).toBeTruthy());
   await act(async () => undefined);
 }
-const press = (id: string) => fireEvent.press(screen.getByTestId(id));
+const press = async (id: string) => {
+  await fireEvent.press(screen.getByTestId(id));
+  if (id === 'composer-send' || id === 'ask-send') await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); // the look at the press
+};
 const goSelect = async () => { await waitFor(() => screen.getByTestId('lookup-select')); await press('lookup-select'); await waitFor(() => screen.getByTestId('select-next')); await act(async () => undefined); };
 const shownRows = () => screen.queryAllByTestId(/^select-row-/).map((r) => String(r.props.testID).slice(11));
 const checked = () => screen.queryAllByTestId(/^select-row-/).filter((r) => r.props.accessibilityState.checked).map((r) => String(r.props.testID).slice(11));
@@ -486,7 +489,7 @@ describe('8 to 10, 12: the message', () => {
 });
 
 describe('11, 12: the check-in', () => {
-  const start = async () => {
+  const start = async (button = /^Ask \d/) => {
     await open();
     await goSelect();
     await pickFour();
@@ -494,7 +497,7 @@ describe('11, 12: the check-in', () => {
     await waitFor(() => screen.getByTestId('several-check-in'));
     await press('several-check-in');
     await waitFor(() => screen.getByTestId('ask-body'));
-    await waitFor(() => expect(words('ask-send')).toMatch(/^Ask \d/));
+    await waitFor(() => expect(words('ask-send')).toMatch(button));
   };
 
   it('11: a message now, with the card and without a note, to the picked who get it', async () => {
@@ -535,7 +538,7 @@ describe('11, 12: the check-in', () => {
     expect(screen.getByTestId('ask-error').props.children).toBe('Write the message first.');
     await cleanup();
     blocked = ['c13', 'c2', 'c1', 'c15'];
-    await start();
+    await start(/^Ask the selected clients$/);
     expect(screen.getByTestId('ask-send').props.accessibilityState.disabled).toBe(true);
   });
 
@@ -556,5 +559,182 @@ describe('11, 12: the check-in', () => {
     await act(async () => ref.goBack());
     expect(jest.mocked(Alert.alert).mock.calls.at(-1)?.[0]).toBe('Discard this message?');
     expect(pages().at(-1)).toBe('AskCheckIn');
+  });
+});
+
+describe('FIX ROUND 1: what is sent is what is said', () => {
+  type Way = { page: string; button: string; yes: string; four: string; three: string };
+  const WAYS: Way[] = [
+    { page: 'several-message', button: 'composer-send', yes: 'Send', four: 'Send to 4 clients', three: 'Send to 3 clients' },
+    { page: 'several-check-in', button: 'ask-send', yes: 'Ask', four: 'Ask 4 clients', three: 'Ask 3 clients' },
+  ];
+  const start = async (w: Way, rows = LONG) => {
+    await open(rows);
+    await goSelect();
+    await pickFour();
+    await press('select-next');
+    await waitFor(() => screen.getByTestId(w.page));
+    await enter(w);
+  };
+  const enter = async (w: Way) => {
+    await press(w.page);
+    await waitFor(() => screen.getByTestId(w.button));
+    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    if (w.button === 'composer-send') await fireEvent.changeText(screen.getByTestId('composer-body'), 'Hi');
+  };
+  const looks = () => mockPost.mock.calls.filter(([url]) => String(url).endsWith('/preview')).length;
+  const questions = () => jest.mocked(Alert.alert).mock.calls.map((c) => c[0]);
+  const BEN = 'Ben does not get it: messages between you are closed.';
+  /** The server's answers go through `gate` first. */
+  const through = (gate: (url: string) => Promise<void> | void) => {
+    const made = mockPost.getMockImplementation()!;
+    mockPost.mockImplementation(async (url: string, body: never) => { await gate(url); return made(url, body); });
+  };
+  const offline = { on: false };
+  beforeEach(() => { offline.on = false; through((url) => { if (offline.on && url.endsWith('/preview')) throw new Error('offline'); }); });
+
+  it.each(WAYS)('2: $yes, a client blocked since the look: shown first, asked at the second press, and the line says three', async (w) => {
+    await start(w);
+    expect(words(w.button)).toBe(w.four);
+    blocked = ['c2'];
+    await press(w.button);
+    expect(questions()).toEqual([]);
+    expect(screen.getByText(BEN)).toBeTruthy();
+    expect(words(w.button)).toBe(w.three);
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith(`${BEN} 3 clients`);
+    await press(w.button);
+    expect(questions()).toEqual([`${w.three} now?`]);
+    await answer(w.yes);
+    await waitFor(() => expect(pages()).toEqual(['ClientsList']));
+    expect([creates().length, words('lookup-said'), looks()]).toEqual([1, 'Sent to 3 clients.', 3]);
+  });
+
+  it.each(WAYS)('2: $yes, a number that moved back up is shown first too', async (w) => {
+    blocked = ['c2'];
+    await start(w);
+    expect(words(w.button)).toBe(w.three);
+    blocked = [];
+    await press(w.button);
+    expect([questions(), words(w.button), screen.queryByText(BEN)]).toEqual([[], w.four, null]);
+    await press(w.button);
+    expect(questions()).toEqual([`${w.four} now?`]);
+  });
+
+  it.each(WAYS)('2: $yes, everybody blocked since the look: nothing is asked and the button waits', async (w) => {
+    await start(w);
+    blocked = ['c13', 'c2', 'c1', 'c15'];
+    await press(w.button);
+    await press(w.button);
+    expect([questions(), screen.getByTestId(w.button).props.accessibilityState.disabled]).toEqual([[], true]);
+  });
+
+  it('2: while the look and the send are on their way nothing about them can be changed, and the line says what went out', async () => {
+    const [message] = WAYS;
+    await start(message);
+    let go: () => void = () => undefined;
+    through(() => new Promise<void>((r) => { go = r; }));
+    const heldNow = () => ['picked-change', 'composer-later', 'composer-now', 'composer-repeat-daily'].map((id) => screen.getByTestId(id).props.accessibilityState.disabled);
+    expect(heldNow().some(Boolean)).toBe(false);
+    await press('composer-send');
+    expect(heldNow()).toEqual([true, true, true, true]);
+    expect(screen.getByTestId('composer-body').props.editable).toBe(false);
+    await press('composer-send');
+    await act(async () => { go(); await new Promise((r) => setTimeout(r, 5)); });
+    expect(questions()).toEqual(['Send to 4 clients now?']);
+    expect(heldNow().some(Boolean)).toBe(false);
+    await answer('Send');
+    expect(heldNow()).toEqual([true, true, true, true]);
+    expect(screen.getByTestId('composer-send').props).toMatchObject({ accessibilityLabel: 'Sending', accessibilityState: { disabled: true, busy: true } });
+    await press('composer-later');
+    await press('composer-repeat-daily');
+    await press('picked-change');
+    expect(pages().at(-1)).toBe('CoachBroadcastComposer');
+    await act(async () => { go(); await new Promise((r) => setTimeout(r, 5)); });
+    await waitFor(() => expect(pages()).toEqual(['ClientsList']));
+    expect([creates()[0][1].send_at, creates()[0][1].recurrence, words('lookup-said')]).toEqual([null, null, 'Sent to 4 clients.']);
+  });
+
+  it('2: a page left while the look is on its way asks nothing afterwards', async () => {
+    const check = WAYS[1];
+    await start(check);
+    let go: () => void = () => undefined;
+    through(() => new Promise<void>((r) => { go = r; }));
+    await press('ask-send');
+    await act(async () => ref.goBack());
+    await act(async () => { go(); await new Promise((r) => setTimeout(r, 5)); });
+    expect([pages().at(-1), questions()]).toEqual(['SeveralActions', []]);
+  });
+
+  it.each(WAYS)('3: $yes, the look at the press fails: it says so, no number on the button, in the question or in the line', async (w) => {
+    await start(w);
+    offline.on = true;
+    await press(w.button);
+    expect(screen.getByText(/^The client count did not load\. /)).toBeTruthy();
+    expect(words(w.button)).toBe(w.yes === 'Send' ? 'Send now' : 'Ask the selected clients');
+    expect(questions()).toEqual([`${w.yes === 'Send' ? 'Send to' : 'Ask'} the selected clients now?`]);
+    await answer(w.yes);
+    await waitFor(() => expect(pages()).toEqual(['ClientsList']));
+    expect(words('lookup-said')).toBe('Sent.');
+  });
+
+  it.each(WAYS)('3: $yes, opened a second time without a connection: the older number is gone; back online the press looks and names Ben first', async (w) => {
+    await start(w);
+    await act(async () => ref.goBack());
+    if (w.yes === 'Send') await answer('Discard');
+    await waitFor(() => screen.getByTestId(w.page));
+    offline.on = true;
+    await enter(w);
+    await waitFor(() => expect(screen.getByText(/^The client count did not load\. /)).toBeTruthy());
+    expect(words(w.button)).not.toMatch(/\d/);
+    jest.mocked(Alert.alert).mockClear();
+    offline.on = false;
+    blocked = ['c2'];
+    await press(w.button);
+    expect([questions(), screen.queryByText(/did not load/)]).toEqual([[], null]);
+    expect(screen.getByText(BEN)).toBeTruthy();
+    await press(w.button);
+    expect(questions()).toEqual([`${w.three} now?`]);
+  });
+
+  it('4: the check-in waits until it is known who is left out', async () => {
+    let go: () => void = () => undefined;
+    through((url) => (url.endsWith('/preview') ? new Promise<void>((r) => { go = r; }) : undefined));
+    await start(WAYS[1]);
+    expect(screen.getByTestId('ask-send').props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+    await press('ask-send');
+    expect(questions()).toEqual([]);
+    await act(async () => { go(); await new Promise((r) => setTimeout(r, 5)); });
+    await waitFor(() => expect(words('ask-send')).toBe('Ask 4 clients'));
+  });
+
+  it('5: a first name stands alone only when nobody else on the whole list has it', async () => {
+    await open([...LONG, row('b1', 'Bea Baker'), row('b2', 'Bea Stone'), row('b3', 'Cleo Ray')]);
+    await goSelect();
+    await press('select-row-b1');
+    await press('select-next');
+    expect(screen.getByText('Bea Baker')).toBeTruthy();
+    await act(async () => ref.goBack());
+    await press('select-row-b3');
+    blocked = ['b1'];
+    await toMessage();
+    expect(screen.getByTestId('picked-to').props.children).toBe('Bea Baker and Cleo');
+    await screen.findByText('Bea Baker does not get it: messages between you are closed.');
+  });
+
+  it('6: "Show picked" stands on the list opened through "Change" with nothing narrowed, and not on the way in', async () => {
+    await open();
+    await goSelect();
+    await pickFour();
+    expect(screen.queryByTestId('select-show')).toBeNull();
+    await toMessage();
+    await press('picked-change');
+    await waitFor(() => screen.getByTestId('select-show'));
+    expect([shownRows().length, words('select-show'), screen.queryByTestId('select-hidden')]).toEqual([15, 'Show picked', null]);
+    await press('select-show');
+    expect(shownRows()).toEqual(['c1', 'c2', 'c13', 'c15']);
+    await press('select-show');
+    expect(shownRows()).toHaveLength(15);
+    await press('select-all');
+    expect(screen.queryByTestId('select-show')).toBeNull();
   });
 });

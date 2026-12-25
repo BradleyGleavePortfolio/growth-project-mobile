@@ -129,6 +129,9 @@ describe('LS attack', () => {
     blocked = ['c2'];
     await fireEvent.changeText(screen.getByTestId('composer-body'), 'Hi');
     await press('composer-send');
+    await screen.findByText(/Ben does not get it/); // DECISION 8078181907, point 2: shown first, the coach presses again
+    await press('composer-send');
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
     await answer('Send');
     await waitFor(() => expect(pages()).toEqual(['ClientsList']));
     expect([words('lookup-said'), mockPost.mock.calls.filter(([u]) => String(u).endsWith('/preview')).length]).not.toEqual(['Sent to 4 clients.', 1]);
@@ -157,14 +160,11 @@ describe('LS attack', () => {
     mockPost.mockImplementation((url: string, body: never) => (url.endsWith('/preview') ? made(url, body) : new Promise((r) => { done = () => r(made(url, body)); })));
     await fireEvent.changeText(screen.getByTestId('composer-body'), 'Hi');
     await press('composer-send');
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
     await answer('Send');
     expect(creates()).toHaveLength(1);
-    await press('picked-change');
-    await waitFor(() => screen.getByTestId('select-next'));
-    await press('select-row-c3');
-    await press('select-row-c4');
-    await press('select-next');
-    await waitFor(() => expect(pages().at(-1)).toBe('CoachBroadcastComposer'));
+    await press('picked-change'); // DECISION 8078181907, point 2: "Change" waits while a send is on its way
+    expect(pages().at(-1)).toBe('CoachBroadcastComposer');
     await act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
     await act(async () => { done(); });
     await waitFor(() => expect(pages()).toEqual(['ClientsList']));
