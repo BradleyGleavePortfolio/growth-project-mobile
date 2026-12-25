@@ -1,0 +1,2 @@
+src/screens/client/__tests__/loggerSuperset.test.tsx
+src/__tests__/prAlertsM.screen.test.tsx
