@@ -422,7 +422,7 @@ it.each([
       const [round, ...words] = own.slice(own.indexOf(line) + 1).filter((p) => inside(p, line) && (p.part.type === 'Text' || p.width === 22));
       expect([line.height >= 44, line.y >= end, inside(line, box), round.width, round.height, words.length]).toEqual([true, true, true, 22, 22, kind === 'day' ? 1 : 2]);
       for (const w of words) expect([w.x, w.x + w.width <= line.x + line.width]).toEqual([round.x + 34, true]);
-      if (words[1]) expect(words[1].y).toBeGreaterThanOrEqual(words[0].y + words[0].height - 0.5);
+      if (words[1]) expect(words[1].y).toBeGreaterThanOrEqual(words[0].y + words[0].height - 1); // the engine rounds a text up to its third of a point
       end = line.y + line.height;
     }
     expect(id('plan-block-A').y).toBeGreaterThanOrEqual(box.y + box.height);
