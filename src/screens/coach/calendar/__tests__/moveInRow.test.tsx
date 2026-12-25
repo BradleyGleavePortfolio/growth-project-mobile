@@ -537,3 +537,36 @@ describe('on the phone', () => {
     }
   });
 });
+
+// THROWAWAY attack, never committed: the page goes away in the middle of the request.
+describe('zz attack', () => {
+  it.each([['the answer comes', true], ['no answer comes, but it was moved', false]])('zz: the page goes away before %s: one request, no complaint, and a new page has the new place', async (_name, ok) => {
+    let end_: () => void = () => undefined;
+    api.rescheduleSession.mockImplementation((id, { start_at, end_at }) => new Promise((yes, no) => { end_ = () => { const s = take(id, { start_at, end_at }); if (ok) yes(s); else no(offline()); }; }));
+    const errors = jest.spyOn(console, 'error');
+    const p = await mount();
+    await p.move();
+    await p.choose(14, '10:00');
+    await p.send();
+    await p.view.unmount();
+    await act(async () => end_());
+    await wait(2000);
+    expect([bodies().length, api.getSession.mock.calls.length, errors.mock.calls]).toEqual([1, ok ? 0 : 1, []]);
+    const q = await mount();
+    expect([q.opened(), q.row(), bodies().length]).toEqual([false, 'Thu 14, 10:00 AM, Jordan, Strength session, Moved by you from Wed, no call link yet', 1]);
+  });
+  it('zz: the week to come and the way back in the middle of the request: the move is told once and stands', async () => {
+    let end_: () => void = () => undefined;
+    api.rescheduleSession.mockImplementation((id, { start_at, end_at }) => new Promise((yes) => { end_ = () => yes(take(id, { start_at, end_at })); }));
+    const p = await mount();
+    await p.move();
+    await p.choose(19, '10:00');
+    await p.send();
+    await p.turn(1);
+    await act(async () => end_());
+    await wait(500);
+    expect([p.row(), bodies().length, said.mock.calls.length]).toEqual([expect.stringMatching(/^Tue 19, 10:00 AM, Jordan, .*Moved by you from Wed/), 1, 1]);
+    await p.turn(0);
+    expect([p.opened(), bodies().length]).toEqual([false, 1]);
+  });
+});
