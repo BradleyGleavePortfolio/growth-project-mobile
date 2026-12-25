@@ -21,6 +21,9 @@
  * COACH-WEEK-M: this file is the door of the Calendar tab. A server with the coach's calendar gives the week
  * (calendar/WeekPage.tsx, with this file's own actions); one without it (404), and an account that is not a coach
  * (403), gets the lists below, BookingInbox, as they were.
+ *
+ * COACH-CALENDAR-FIRST-M: until clients can book this coach, both have the first steps (CalendarFirstSteps.tsx) directly
+ * under the green top, alone while there is no session of any kind.
  */
 
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -51,6 +54,7 @@ import { layout, radius, spacing, typography, voiceFaces } from '../../theme/tok
 import { useTheme } from '../../theme/ThemeProvider';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Loading, Masthead } from './meals/mealUi';
+import { useFirstSteps } from './CalendarFirstSteps';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { calendarErrorMessage } from '../../calendar/schedulingErrors';
 import { formatSessionSpan } from '../../calendar/calendarTime';
@@ -320,9 +324,10 @@ export default function CoachBookingInboxScreen({ navigation }: { navigation?: C
 function CoachWeek({ week, navigation }: { week: ShownWeek; navigation?: CalendarNavigation }) {
   const keyboard = useRowOverKeyboard();
   const answers = useAnswers(() => { keyboard.dragged.current = false; });
+  const firstSteps = useFirstSteps(navigation);
   return (
     <WeekPage
-      week={week} navigation={navigation} toTop={keyboard.toTop} onTheWay={answers.onTheWay}
+      week={week} navigation={navigation} firstSteps={firstSteps} toTop={keyboard.toTop} onTheWay={answers.onTheWay}
       show={(block, how) => { if (!Keyboard.metrics() && !(how === true && keyboard.dragged.current)) keyboard.show(block, how === 'middle' ? how : true); }} // with the keyboard up the box in use goes first (bring)
       page={(top, onPull, body, pinned) => <CalendarPage keyboard={keyboard} top={top} pinned={pinned} onPull={onPull}>{body}</CalendarPage>}
       linkActions={(s, onAnswer, refused) => <CoachSessionActions key={s.id} session={s} keyboard={keyboard} answers={answers} onAnswer={onAnswer} refused={refused} inView={week.inView} />}
@@ -353,14 +358,16 @@ function BookingInbox({ navigation }: { navigation?: CalendarNavigation }) {
   const { refetch: readRequests } = requestsQ;
   const { refetch: readAgenda } = agendaQ;
   const { refetch: readEnded } = endedQ;
-  const refetch = useCallback(() => Promise.all([readRequests(), readAgenda(), readEnded()]), [readRequests, readAgenda, readEnded]);
+  const { block: firstSteps, waiting, read: readSteps } = useFirstSteps(navigation);
+  const refetch = useCallback(() => Promise.all([readRequests(), readAgenda(), readEnded(), readSteps()]), [readRequests, readAgenda, readEnded, readSteps]);
   // The tab stays mounted: out of view it lets the answers go, and it reads again when it comes back.
   const [inView, setInView] = useState(true);
   const [fresh, setFresh] = useState(true); // false from then until that read is over
+  const [lists, setLists] = useState(false); // on this visit there was something in them: they stay, with every answer
   useEffect(() => {
     let left = false;
     const stop = [
-      navigation?.addListener('blur', () => { left = true; setInView(false); }),
+      navigation?.addListener('blur', () => { left = true; setInView(false); setLists(false); }),
       navigation?.addListener('focus', () => {
         setInView(true);
         if (left) { setFresh(false); void refetch().finally(() => setFresh(true)); }
@@ -390,7 +397,12 @@ function BookingInbox({ navigation }: { navigation?: CalendarNavigation }) {
     [endedQ.data],
   );
 
-  if (isLoading) {
+  // The first steps stand alone while no list has a session or a failed read, and no empty card is drawn before them that then goes.
+  const some = [requestsQ, agendaQ, endedQ].some((q) => q.isError || q.data?.pages.some((page) => page.length));
+  if (some && inView && !lists) setLists(true);
+  const alone = !some && !lists;
+
+  if (isLoading || (alone && waiting)) {
     return <CalendarPage keyboard={keyboard}><Loading label="Loading" /></CalendarPage>;
   }
 
@@ -408,11 +420,13 @@ function BookingInbox({ navigation }: { navigation?: CalendarNavigation }) {
   ) : null;
   // What was read stays on the page, with every answer in its place. A later read that fails says so under the requests:
   // no card moves, neither then nor when a read works again.
-  if (failed && !requestsQ.data) return <CalendarPage keyboard={keyboard}>{failed}</CalendarPage>;
+  if (failed && !requestsQ.data) return <CalendarPage keyboard={keyboard}>{firstSteps}{failed}</CalendarPage>;
+  if (firstSteps && alone) return <CalendarPage keyboard={keyboard}>{firstSteps}</CalendarPage>;
 
   const toneOf = (n: OutcomeNotice) => ({ color: n.tone === 'error' ? colors.error : sc.textPrimary });
   return (
     <CalendarPage keyboard={keyboard}>
+      {firstSteps}
       <RequestsSection
         requests={requestsQ}
         onRefresh={() => void refetch()}

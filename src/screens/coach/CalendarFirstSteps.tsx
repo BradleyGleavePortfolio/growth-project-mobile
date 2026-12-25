@@ -1,31 +1,28 @@
 /**
  * COACH-CALENDAR-FIRST-M (owner #DYN-E35, K5 Style C C_first): the first Calendar of a coach nobody can book yet: one
- * sentence, three steps, one button. The block reads nothing and knows no page; useFirstSteps says when it stands.
+ * sentence, three steps, one button. The block itself reads nothing; useFirstSteps reads, and says when it stands. The
+ * week (calendar/WeekPage.tsx) and the lists of an older server draw the same block, directly under the green top.
  */
-import React, { useEffect } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import type { BookingOptions } from '../../api/schedulingApi';
+import { formatDuration } from '../../calendar/bookingRules';
 import { bookingOptionsUnavailable, useBookingOptions, useCoachAppointmentTypes } from '../../hooks/useCalendar';
-import { useCoachAvailability } from '../../hooks/useScheduling';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { useCoachAvailability } from '../../hooks/useScheduling';
 import { readUserCacheSync } from '../../lib/userCache';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors, layout, radius, spacing, typography, voiceFaces } from '../../theme/tokens';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
-import { formatDuration } from './CoachBookingOptionsScreen';
+import type { CalendarNavigation } from './calendar/WeekPage';
+import { NOT_BOOKABLE } from './calendar/calendarWeek';
 import { FirstCard, mealStyles } from './meals/mealUi';
 
-const PAGES = { hours: 'CoachAvailabilityEditor', types: 'CoachAppointmentTypes', rules: 'CoachBookingOptions' } as const;
-type Step = keyof typeof PAGES;
-
-/** What this file asks of the stack around the page. */
-export interface FirstStepsNavigation {
-  navigate: (page: string, params?: { coachId: string }) => void;
-  addListener: (event: 'focus', heard: () => void) => () => void;
-}
+type Step = 'hours' | 'types' | 'rules';
+type Read = { isFetching: boolean; isError: boolean; dataUpdatedAt: number; errorUpdatedAt: number };
 
 export interface CalendarFirstStepsProps {
   /** Weekly hours that count, and an appointment type clients can book. undefined: not read, so nothing is said of it. */
@@ -36,40 +33,64 @@ export interface CalendarFirstStepsProps {
   onOpen: (step: Step) => void;
 }
 
+/** What the Calendar page is told of the first steps. */
+export interface FirstSteps {
+  /** The steps, only while the app knows that no client can book this coach. */
+  block: React.ReactElement | null;
+  /** Known: hours that count and a type to book, so that a first booking can land. */
+  bookable: boolean;
+  /** The first answers are still on their way and may bring the steps: nothing is drawn that these would take away. */
+  waiting: boolean;
+  /** Reads the hours and the types again; once clients can book only when `always` is said. */
+  read: (always?: boolean) => Promise<unknown>;
+}
+
 /**
  * The server's own rule: a client can book only an active type, in the weekly hours without a type or of that very type.
- * `steps` is null when the coach can be booked and when the app does not know. `waiting`: the first answers are still on
- * their way and may bring the steps.
+ * What the phone had kept from before says nothing while it is read for the first time, nor when that read failed.
  */
-export function useFirstSteps(navigation?: FirstStepsNavigation): { steps: CalendarFirstStepsProps | null; waiting: boolean } {
+export function useFirstSteps(navigation?: CalendarNavigation): FirstSteps {
   const user = useCurrentUser();
-  const me = readUserCacheSync() ?? user; // the saved user at once, so that no empty card is drawn before it
+  const me = readUserCacheSync() ?? user; // the saved user at once, so that no empty page is drawn before it
   const coachId = me?.role === 'coach' ? me.id : undefined;
+  const queryClient = useQueryClient();
+  const [openedAt] = useState(() => Date.now());
   const hoursQ = useCoachAvailability(coachId);
   const typesQ = useCoachAppointmentTypes(coachId);
-  const windows = hoursQ.data;
-  const active = typesQ.data?.filter((t) => !t.archived_at).map((t) => t.id);
+  const asking = (q: Read) => q.isFetching && Math.max(q.dataUpdatedAt, q.errorUpdatedAt) < openedAt;
+  const said = <T,>(q: Read & { data: T | undefined }) => (asking(q) || (q.isError && q.dataUpdatedAt < openedAt) ? undefined : q.data);
+
+  const windows = said(hoursQ);
+  const active = said(typesQ)?.filter((t) => !t.archived_at).map((t) => t.id);
   const type = active && active.length > 0;
   const hours = !windows ? undefined
     : windows.some((w) => !w.session_type_id || active?.includes(w.session_type_id)) ? true
       : !windows.length || active ? false : undefined; // hours of one type only, and no list of types: unknown
-  const rulesQ = useBookingOptions(!!coachId && !(hours && type));
+  const bookable = !!hours && !!type;
+  const stands = hours === false || type === false;
 
-  // The tab stays mounted: a read that failed is asked again when the coach comes back.
-  const qc = useQueryClient();
-  useEffect(() => navigation?.addListener('focus', () => {
-    void qc.refetchQueries({ queryKey: ['scheduling'], type: 'active',
-      predicate: ({ queryKey, state }) => state.status === 'error' && ['availability', 'sessionTypes', 'bookingOptions'].includes(String(queryKey[1])) });
-  }), [navigation, qc]);
+  const rulesQ = useBookingOptions(!!coachId && !bookable);
+  const noRules = rulesQ.isError && bookingOptionsUnavailable(rulesQ.error);
 
-  if (hours !== false && type !== false) return { steps: null, waiting: hoursQ.isLoading || typesQ.isLoading };
+  const { refetch: readHours } = hoursQ;
+  const { refetch: readTypes } = typesQ;
+  const { refetch: readRules } = rulesQ;
+  const last = useRef({ bookable, rulesFailed: false });
+  last.current = { bookable, rulesFailed: rulesQ.isError && !noRules };
+  const read = useCallback((always = false) => Promise.all(!coachId || (last.current.bookable && !always) ? []
+    : [readHours(), readTypes(), last.current.rulesFailed && readRules()]), [coachId, readHours, readTypes, readRules]);
+
+  const open = (step: Step) => {
+    if (!coachId) return;
+    if (step === 'rules') { navigation?.navigate?.('CoachBookingOptions'); return; }
+    // As on the page Hours: a read that still runs would land in the open editor and throw away what is typed there.
+    if (step === 'hours' && hoursQ.data) void queryClient.cancelQueries({ queryKey: ['scheduling', 'availability', coachId] });
+    navigation?.navigate?.(step === 'hours' ? 'CoachAvailabilityEditor' : 'CoachAppointmentTypes', { coachId });
+  };
   return {
-    waiting: false,
-    steps: {
-      hours, type,
-      rules: rulesQ.isError && bookingOptionsUnavailable(rulesQ.error) ? null : rulesQ.data,
-      onOpen: (step) => navigation?.navigate(PAGES[step], step !== 'rules' && coachId ? { coachId } : undefined),
-    },
+    bookable, read,
+    waiting: !stands && (asking(hoursQ) || asking(typesQ)),
+    block: stands ? <CalendarFirstSteps hours={hours} type={type} rules={noRules ? null : said(rulesQ)} onOpen={open} /> : null,
   };
 }
 
@@ -77,14 +98,14 @@ export function CalendarFirstSteps({ hours, type, rules, onOpen }: CalendarFirst
   const { semanticColors: sc } = useTheme();
   const next: Step | null = hours === false ? 'hours' : hours && !type ? 'types' : null;
   const row = (step: Step, number: number, title: string, line?: string | false, done = false) => {
-    const fill = step === next;
+    const filled = step === next;
     return (
       <Pressable accessibilityRole="button" accessibilityLabel={[title, line, done && 'done'].filter(Boolean).join(', ')} testID={`calendar-step-${step}`}
         onPress={() => { void HapticService.softImpact(); onOpen(step); }}
         style={({ pressed }) => [styles.row, number > 1 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: sc.border }, pressed && mealStyles.pressed]}>
-        <View style={[styles.round, fill && { backgroundColor: sc.accent, borderColor: sc.accent }]} testID="calendar-step-round">
+        <View style={[styles.round, filled && { backgroundColor: sc.accent, borderColor: sc.accent }]} testID="calendar-step-round">
           {done ? <Ionicons name="checkmark" size={18} color={sc.accentText} />
-            : <Text maxFontSizeMultiplier={1.3} style={[styles.number, fill && { color: sc.textOnAccent }]}>{number}</Text>}
+            : <Text maxFontSizeMultiplier={1.3} style={[styles.number, filled && { color: sc.textOnAccent }]}>{number}</Text>}
         </View>
         <View style={mealStyles.fill}>
           <Text style={[typography.body, styles.title, { color: sc.textPrimary }]}>{title}</Text>
@@ -96,15 +117,14 @@ export function CalendarFirstSteps({ hours, type, rules, onOpen }: CalendarFirst
   };
   return (
     <View style={styles.block}>
-      <FirstCard title={'Clients can\u2019t book you yet.'}
-        body={hours === false ? 'Set the hours you take sessions. Your clients see open times inside them, in their own time.' : undefined} />
+      <FirstCard title={NOT_BOOKABLE.title} body={hours === false ? NOT_BOOKABLE.hours : undefined} />
       <View style={[mealStyles.card, styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID="calendar-first-steps">
         {row('hours', 1, 'Set your weekly hours', undefined, hours)}
-        {row('types', 2, 'Add what clients can book', 'For example a 30 minute check-in call', type)}
+        {row('types', 2, NOT_BOOKABLE.addTypes, 'For example a 30 minute check-in call', type)}
         {rules === null ? null : row('rules', 3, 'Check your booking rules',
           rules && `Now ${formatDuration(rules.min_notice_minutes)} notice, up to ${formatDuration(rules.booking_window_days * 1440)} ahead`)}
       </View>
-      {hours === false ? <PrimaryButton label="Set your hours" onPress={() => onOpen('hours')} testID="calendar-set-hours" /> : null}
+      {hours === false ? <PrimaryButton label={NOT_BOOKABLE.setHours} wrap onPress={() => onOpen('hours')} testID="calendar-set-hours" /> : null}
     </View>
   );
 }
