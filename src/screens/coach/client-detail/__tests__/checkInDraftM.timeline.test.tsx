@@ -371,7 +371,7 @@ describe('CHECKIN-DRAFT-M: edit and send', () => {
     await fireEvent.press(view.getByLabelText('Save edits'));
     await fireEvent.press(view.getByLabelText('Send to Jordan'));
     expect(await view.findByText(MAYBE)).toBeTruthy(); // ROMAN-REFUSED-M: was "Not sent to Jordan. Try again."
-    expect([view.queryByText('Not sent to Jordan. Try again.'), view.queryByText('Not sent')]).toEqual([null, null]);
+    expect([!!view.queryByText('Not sent to Jordan. Try again.'), !!view.queryByText('Not sent')]).toEqual([false, false]);
     expect(view.queryByLabelText("Edit reply to Jordan's check-in")).toBeNull(); // what may have gone is not changed any more
     expect(view.getByTestId('checkin-draft-text').props.children).toBe('My own words.');
     expect(view.queryByText('Sent by you in Messages.')).toBeNull();

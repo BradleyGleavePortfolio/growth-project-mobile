@@ -78,7 +78,7 @@ it('all lost: nothing says "were not changed"', async () => {
   mockApi.patch.mockRejectedValue(server.noAnswer());
   await press(v, 'week-ai-apply');
   expect(v.getByTestId('week-ai-error')).toHaveTextContent(LOST);
-  expect([v.queryByText(/[Nn]ot changed/), onApplied.mock.calls.length, onClose.mock.calls.length]).toEqual([null, 0, 0]);
+  expect([!!v.queryByText(/[Nn]ot changed/), onApplied.mock.calls.length, onClose.mock.calls.length]).toEqual([false, 0, 0]);
 });
 
 it('refused days alone read as before', async () => {
@@ -107,6 +107,15 @@ it('lost, then every tick of that day taken off: the changes stand, so the page 
   mockApi.patch.mockRejectedValueOnce(server.alreadyApproved());
   await press(v, 'week-ai-discard');
   await waitFor(() => expect(onApplied.mock.calls).toEqual([[4, 2], [2, 1]]));
+});
+
+it('a tick taken off after the lost Apply of a day that did arrive: the changes that stand are counted', async () => {
+  const v = await week();
+  mockApi.patch.mockResolvedValueOnce(yes).mockResolvedValueOnce(yes).mockRejectedValueOnce(server.noAnswer()).mockRejectedValueOnce(server.alreadyApproved());
+  await press(v, 'week-ai-apply');
+  await act(async () => { fireEvent(v.getByTestId('week-ai-keep-plan-4:c0'), 'valueChange', false); });
+  await press(v, 'week-ai-apply');
+  expect(onApplied.mock.calls).toEqual([[4, 2], [2, 1]]);
 });
 
 it('the credits run out in the middle of the week: the days before stay to apply, no day after is asked', async () => {

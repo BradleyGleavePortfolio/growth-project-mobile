@@ -66,7 +66,7 @@ describe('the answer of a send is lost', () => {
       const v = await open();
       await press(v, 'coach-insight-approve');
       await waitFor(() => expect(line(v)).toBe(MAYBE));
-      expect([v.queryByTestId('coach-insight-sheet-retry'), off(v, 'coach-insight-approve'), off(v, 'coach-insight-edit-send')]).toEqual([null, true, true]);
+      expect([!!v.queryByTestId('coach-insight-sheet-retry'), off(v, 'coach-insight-approve'), off(v, 'coach-insight-edit-send')]).toEqual([false, true, true]);
       await type(v, 'Another text');
       expect([off(v, 'coach-insight-approve'), off(v, 'coach-insight-edit-send')]).toEqual([true, true]);
       await press(v, 'coach-insight-approve');
@@ -80,7 +80,7 @@ describe('the answer of a send is lost', () => {
     await type(v, 'My own words');
     await press(v, 'coach-insight-edit-send');
     await waitFor(() => expect(line(v)).toBe('This may have been sent already. Look in your messages with this client before you send it again.'));
-    expect([v.queryByTestId('coach-insight-sheet-retry'), box(v), actions()]).toEqual([null, 'My own words', ['edit']]);
+    expect([!!v.queryByTestId('coach-insight-sheet-retry'), box(v), actions()]).toEqual([false, 'My own words', ['edit']]);
   });
 
   it('the coach has looked and opens the sheet again: it still says so, and now it can be sent', async () => {
@@ -133,7 +133,7 @@ describe('Roman has written a new version', () => {
     mockGet.mockResolvedValue(insight(NEW));
     await press(v, 'coach-insight-approve');
     await waitFor(() => expect(box(v)).toBe(NEW));
-    expect([line(v), v.queryByTestId('coach-insight-sheet-retry'), off(v, 'coach-insight-approve'), actions()]).toEqual([NEW_VERSION, null, false, ['approve']]);
+    expect([line(v), !!v.queryByTestId('coach-insight-sheet-retry'), off(v, 'coach-insight-approve'), actions()]).toEqual([NEW_VERSION, false, false, ['approve']]);
     await press(v, 'coach-insight-approve');
     await waitFor(() => expect(v.getByText('Sent to Jordan')).toBeTruthy());
     expect(mockPost.mock.calls[1][1]).toMatchObject({ action: 'approve', draft_body: NEW });
@@ -164,7 +164,7 @@ describe('Roman has written a new version', () => {
     mockGet.mockResolvedValue(insight(NEW));
     await press(v, 'coach-insight-ai-refusal-retry');
     await waitFor(() => expect(v.getByTestId('coach-insight-panel')).toBeTruthy());
-    expect([v.queryByTestId('coach-insight-sheet'), actions()]).toEqual([null, ['approve']]);
+    expect([!!v.queryByTestId('coach-insight-sheet'), actions()]).toEqual([false, ['approve']]);
   });
 
   it('a new version that arrives by itself never replaces what the coach typed', async () => {
@@ -172,6 +172,7 @@ describe('Roman has written a new version', () => {
     await type(v, 'My own words');
     mockGet.mockResolvedValue(insight(NEW));
     await act(async () => { await qc.refetchQueries(); });
+    await waitFor(() => expect(v.getByText(NEW, { includeHiddenElements: true })).toBeTruthy()); // on the card behind the sheet
     expect([box(v), line(v), off(v, 'coach-insight-edit-send')]).toEqual(['My own words', null, false]);
   });
 });

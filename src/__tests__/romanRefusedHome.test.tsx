@@ -78,9 +78,9 @@ describe('asking Roman: the true reason', () => {
     const v = await asked(server.clientSwitchOff());
     expect(v.getByText('AI help is off for this client')).toBeTruthy();
     expect(v.getByText(/turn AI help on in their app under Settings > Privacy/)).toBeTruthy();
-    expect([standing(v), v.queryByText('Try again')]).toEqual([['home-draft-close'], null]);
+    expect([standing(v), !!v.queryByText('Try again')]).toEqual([['home-draft-close'], false]);
     await press(v, 'home-draft-close');
-    expect([v.queryByTestId('home-draft-sheet'), mockPatch.mock.calls]).toEqual([null, []]);
+    expect([!!v.queryByTestId('home-draft-sheet'), mockPatch.mock.calls]).toEqual([false, []]);
   });
 
   it("the coach's own Roman is off: Turn on Roman stands in the sheet, and after Allow the draft is written", async () => {
@@ -146,7 +146,7 @@ describe('sending: never "Not sent" about a message that may have gone', () => {
       const v = await ready();
       mockPatch.mockRejectedValueOnce(err);
       await press(v, 'home-draft-send');
-      expect([!!v.getByText(MAYBE), v.queryByText(NOT_SENT), sends(), onSent.mock.calls.length]).toEqual([true, null, 1, 0]);
+      expect([!!v.getByText(MAYBE), !!v.queryByText(NOT_SENT), sends(), onSent.mock.calls.length]).toEqual([true, false, 1, 0]);
       expect(v.getByTestId('home-draft-text').props.children).toBe(REPLY);
       mockPatch.mockRejectedValueOnce(server.alreadyApproved());
       await press(v, 'home-draft-send');
@@ -161,7 +161,7 @@ describe('sending: never "Not sent" about a message that may have gone', () => {
     mockPatch.mockRejectedValueOnce(server.noAnswer()).mockRejectedValueOnce(server.tooMany());
     await press(v, 'home-draft-send');
     await press(v, 'home-draft-send');
-    expect([!!v.getByText(MAYBE), v.queryByText(NOT_SENT)]).toEqual([true, null]);
+    expect([!!v.getByText(MAYBE), !!v.queryByText(NOT_SENT)]).toEqual([true, false]);
   });
 
   it('a refusal: nothing was sent, no Send; Not now turns the draft down', async () => {
@@ -189,7 +189,7 @@ describe('sending: never "Not sent" about a message that may have gone', () => {
     await press(v, 'home-draft-send');
     expect(sends()).toBe(0);
     await signal(true);
-    expect([v.queryByText(OFFLINE), sends()]).toEqual([null, 0]);
+    expect([!!v.queryByText(OFFLINE), sends()]).toEqual([false, 0]);
     await press(v, 'home-draft-send');
     expect(v.getByText('Sent to Jordan')).toBeTruthy();
   });
@@ -217,7 +217,7 @@ describe('sending: never "Not sent" about a message that may have gone', () => {
     let answer!: (err: unknown) => void;
     mockPatch.mockReturnValueOnce(new Promise((_r, reject) => { answer = reject; }));
     await press(v, 'home-draft-close');
-    expect([v.queryByTestId('home-draft-sheet'), turnedDown(), onSent.mock.calls.length]).toEqual([null, 1, 0]);
+    expect([!!v.queryByTestId('home-draft-sheet'), turnedDown(), onSent.mock.calls.length]).toEqual([false, 1, 0]);
     await act(async () => answer(server.alreadyApproved()));
     expect(onSent).toHaveBeenCalledTimes(1);
   });
