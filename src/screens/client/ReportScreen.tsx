@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useCaloriesHeld } from '../../hooks/useCaloriesHeld';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useMacroTargets } from '../../hooks/useMacroTargets';
 import { logApi, weightApi } from '../../services/api';
@@ -22,7 +21,6 @@ import { Screen } from '../../ui';
 import { featureFlags } from '../../config/featureFlags';
 import WeekInReviewScreen from './progress/WeekInReviewScreen';
 import { nameOrNull } from '../../utils/userName';
-import { HELD_STEADY } from '../../lib/consultation/copy';
 
 type ReportNavigation = Pick<NavigationProp<ParamListBase>, 'goBack'>;
 export default function ReportScreen({ navigation }: { navigation: ReportNavigation }) {
@@ -111,10 +109,6 @@ function LegacyReportScreen({ navigation }: { navigation: ReportNavigation }) {
   const latestWeight = weeklyWeights.length > 0 ? weeklyWeights[weeklyWeights.length - 1].weight : currentUser?.profile?.current_weight;
   const startWeight = currentUser?.profile?.current_weight;
   const change = latestWeight && startWeight ? latestWeight - startWeight : null;
-
-  // SMALL-TRUTHS-3-M: nobody whose calories are held is told to eat less, or more; nor before that is known.
-  const goal = currentUser?.profile?.primary_goal;
-  const held = useCaloriesHeld()(goal);
 
   const goalLabel = (() => {
     switch (currentUser?.profile?.primary_goal) {
@@ -216,11 +210,9 @@ function LegacyReportScreen({ navigation }: { navigation: ReportNavigation }) {
           <Text style={styles.sectionTitle}>General guidance for {goalLabel}</Text>
           <Text style={styles.goalBadge}>{goalLabel}</Text>
           <Text style={styles.bodyText}>
-            {held
-              ? HELD_STEADY
-              : held === false && goal?.includes('lose')
+            {currentUser?.profile?.primary_goal?.includes('lose')
               ? 'Focus on maintaining a caloric deficit while keeping protein high to preserve lean mass. Prioritize compound movements and HIIT cardio.'
-              : held === false && goal?.includes('gain')
+              : currentUser?.profile?.primary_goal?.includes('gain')
               ? 'Keep surplus calories clean and progressive overload on compound lifts. Rest days are growth days. Sleep 7-9 hours.'
               : 'Maintain consistent nutrition habits and stay active. Focus on movement quality and recovery.'}
           </Text>

@@ -126,4 +126,4 @@ export function deletionErrorCopy(
   return `The app could not ${WHAT[action]} because of a server problem.${ref} Try again in a few minutes, or write to ${DELETION_SUPPORT_EMAIL}${reference ? " and mention the reference" : ""}.`;
 }
 
-export const HELP_UNAVAILABLE_COPY = `The help center did not open on this phone. Write to ${DELETION_SUPPORT_EMAIL} and a person will help.`;
+export const HELP_UNAVAILABLE_COPY = `The help centre did not open on this phone. Write to ${DELETION_SUPPORT_EMAIL} and a person will help.`;

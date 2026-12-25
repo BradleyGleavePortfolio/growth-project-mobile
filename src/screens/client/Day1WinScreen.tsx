@@ -269,7 +269,7 @@ export default function Day1WinScreen({ onComplete, savedWin }: Day1WinScreenPro
         testID="day1win-selection-view"
       >
         <Text style={styles.eyebrow}>DAY ONE</Text>
-        <Text style={styles.headline}>One action.{'\n'}Your program starts here.</Text>
+        <Text style={styles.headline}>One action.{'\n'}Your programme starts here.</Text>
         <Text style={styles.subtext}>
           Pick the action you can do right now. It takes less than 60 seconds.
         </Text>

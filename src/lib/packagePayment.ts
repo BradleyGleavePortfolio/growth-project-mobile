@@ -40,7 +40,6 @@
 import api from "../services/api";
 import { queryClient } from "../services/queryClient";
 import { captureError } from "../services/sentry";
-import { KEEP_ACCESS, LAST_PAYMENT_FAILED } from "../entitlements/dunning/dunningErrorCopy";
 import { errorStatus } from "../types/common";
 import { shortReference, supportReferenceOf } from "../utils/correlation";
 import type { PlanInterval } from "./planTerms";
@@ -532,8 +531,6 @@ export const PACKAGE_PAYMENT_COPY = {
     `Your coach’s account could not be found, so nothing was charged. Email support${ref ? ` and quote reference ${ref}` : ""}, and the team will reconnect you.`,
   coachNotConnected:
     "Your coach has not set up card payments yet, so this plan cannot start and nothing was charged. Message your coach, then choose the plan once they are set up.",
-  planPaymentOpen: `${LAST_PAYMENT_FAILED}. ${KEEP_ACCESS}`,
-  updateCard: "Update card",
   coachNotReady:
     "Your coach cannot take card payments right now, so this plan cannot start and nothing was charged. Message your coach, then choose the plan once they are ready.",
   contractRequired:
@@ -668,8 +665,6 @@ export interface PackagePaymentNotice {
   checkAgain?: boolean;
   /** Offer "Open your plan" (Membership shows where the plan stands). */
   openPlan?: boolean;
-  /** Offer "Update card", where the page has the way there. */
-  updateCard?: boolean;
   /** The attempt behind this key is finished: the next tap starts a new one. */
   retireKey?: boolean;
   /** The backend proved this payment completed: refresh the entitlement. */
@@ -869,12 +864,6 @@ export function describeBackendFailure(
       "rate_limited",
       PACKAGE_PAYMENT_COPY.rateLimited(retryAfterMinutes(err)),
     );
-  // growth-project-backend#1406: no free plan beside a plan whose payment is open. Only the Plans page has Update card.
-  if (code === "PLAN_PAYMENT_OPEN" && ctx.surface === "plans")
-    return {
-      ...notice("plan_payment_open", PACKAGE_PAYMENT_COPY.planPaymentOpen),
-      updateCard: true,
-    };
   switch (code) {
     case "PACKAGE_NOT_FOUND": {
       // B-342-1 (Sol, 119): the attempt's own reference (the one an unclear

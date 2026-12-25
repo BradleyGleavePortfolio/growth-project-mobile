@@ -18,8 +18,8 @@ export const SAVED_MEALS_MAX = 100;
 export const SAVED_MEAL_ITEMS_MAX = 30;
 /** The name's MaxLength (dto :11-12, :46-50), counted on the trimmed name the phone sends. */
 export const NAME_MAX = 80;
-// LogFoodDto's bounds, which SavedMealItemDto repeats (backend src/log/log.dto.ts); a thousandth from growth-project-backend#1403 on.
-const MULTIPLIER = { min: 0.001, max: 50 };
+// LogFoodDto's bounds, which SavedMealItemDto repeats (backend src/log/log.dto.ts:19-56).
+const MULTIPLIER = { min: 0.01, max: 50 };
 const QUANTITY_MAX = 100000;
 const UNIT_MAX = 32;
 

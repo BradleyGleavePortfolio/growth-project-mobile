@@ -51,7 +51,7 @@ const STATUS_DESCRIPTION: Record<CoachApplicationStatus, string> = {
   pending:
     'Your application has been received and is being reviewed by the TGP Fitness team. Expect an answer within 5 business days.',
   reviewed:
-    'The TGP Fitness team has reviewed your application. A decision is being finalized.',
+    'The TGP Fitness team has reviewed your application. A decision is being finalised.',
   approved:
     'Your application has been approved. You will be added to the talent pool shortly.',
   pool:

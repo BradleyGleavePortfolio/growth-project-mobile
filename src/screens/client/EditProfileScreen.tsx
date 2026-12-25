@@ -52,7 +52,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { CommonActions, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-import { useCaloriesHeld } from '../../hooks/useCaloriesHeld';
 import { useCurrentUser, type CurrentUser } from '../../hooks/useCurrentUser';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { profileApi } from '../../services/api';
@@ -143,7 +142,7 @@ const ACTIVITY_OPTIONS: {
 ];
 
 // Only the server makes a client's number, and it knows these three goals (backend macros/macro-calculator.ts: -500, 0,
-// +300). "Up to": it keeps to a lowest number. Whose calories it holds sees the goal without the number (useCaloriesHeld).
+// +300). "Up to": it keeps to a lowest number, and takes nothing off for some clients.
 const GOAL_OPTIONS: { value: PrimaryGoal; label: string; description: string }[] = [
   { value: 'lose_moderate', label: 'Lose weight',  description: 'Up to 500 calories a day less than you burn' },
   { value: 'maintain',      label: 'Maintain',     description: 'As many calories as you burn' },
@@ -319,7 +318,6 @@ export default function EditProfileScreen() {
   const styles = useStyles();
   const navigation = useNavigation<Nav>();
   const currentUser = useCurrentUser();
-  const held = useCaloriesHeld();
   const saved = useMemo(() => profileToForm(currentUser?.profile), [currentUser]);
   const [page, setPage] = useState<{ id?: string; picks: Picks; also: string[] }>({ picks: {}, also: [] });
   // The picks are one person's: they start anew when the copy is first read, and for the next person.
@@ -596,7 +594,7 @@ export default function EditProfileScreen() {
             keyboardType="number-pad"
             maxLength={3}
             editable={!saving}
-            accessibilityLabel="Height in centimeters"
+            accessibilityLabel="Height in centimetres"
           />
           <Text style={styles.unit}>cm</Text>
         </View>
@@ -645,7 +643,7 @@ export default function EditProfileScreen() {
           <SelectRow
             key={opt.value}
             label={opt.label}
-            description={opt.value === 'maintain' || held(opt.value) === false ? opt.description : undefined}
+            description={opt.description}
             selected={form.primaryGoal === opt.value}
             onPress={() => setField('primaryGoal', opt.value)}
             disabled={saving}
@@ -795,7 +793,7 @@ function SelectRow({
   disabled,
 }: {
   label: string;
-  description?: string;
+  description: string;
   selected: boolean;
   onPress: () => void;
   disabled: boolean;
@@ -816,7 +814,7 @@ function SelectRow({
         <Text style={[styles.selectRowLabel, selected ? styles.selectRowLabelSelected : null]}>
           {label}
         </Text>
-        {description ? <Text style={styles.selectRowDescription}>{description}</Text> : null}
+        <Text style={styles.selectRowDescription}>{description}</Text>
       </View>
       {selected ? (
         <Ionicons name="checkmark-outline" size={20} color={colors.accentText} />

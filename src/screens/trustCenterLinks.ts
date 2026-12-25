@@ -54,11 +54,11 @@ export function trustCenterLinks(): TrustCenterLink[] {
     },
     {
       id: 'help_centre',
-      label: 'Visit the help center',
+      label: 'Visit the help centre',
       url: helpUrl(),
-      accessibilityLabel: 'Open the help center',
+      accessibilityLabel: 'Open the help centre',
       testID: 'trust-link-help',
-      pageName: 'help center',
+      pageName: 'help centre',
     },
   ];
 }

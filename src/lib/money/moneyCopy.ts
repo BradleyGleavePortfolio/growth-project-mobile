@@ -181,7 +181,7 @@ export const PAYOUT_LABEL: Record<PayoutStatus, string> = {
   paid: "In your bank",
   failed: "Payout failed",
   canceled: "Payout canceled",
-  unknown: "Status from Stripe not recognized",
+  unknown: "Status from Stripe not recognised",
 };
 
 /** One line per fee row, for the "how this adds up" breakdown. */

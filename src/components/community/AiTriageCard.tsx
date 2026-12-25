@@ -197,7 +197,7 @@ export default function AiTriageCard({
       <View
         testID={`${testID}-empty`}
         accessibilityRole="summary"
-        accessibilityLabel="AI triage: no unanswered items to summarize right now."
+        accessibilityLabel="AI triage: no unanswered items to summarise right now."
         style={[
           styles.card,
           { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.border },

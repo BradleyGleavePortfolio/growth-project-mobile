@@ -21,7 +21,6 @@ import { useClientNeedsCoach } from '../../../components/coachless/JoinCoachStat
 import { useStatusBarBand } from '../../../components/StatusBarBand';
 import { useNetworkStatus } from '../../../hooks/useNetworkStatus';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
-import { useToday } from '../../../hooks/useToday';
 import { formatDayLabel, formatRange, formatTime, zonesDiffer } from '../../../calendar/calendarTime';
 import { addDays, bucketDateLocal, getLocalWeekStart, getTodayString } from '../../../utils/date';
 import { assignmentDay, instantDay, workoutDay } from '../../../utils/workout/workoutDay';
@@ -77,7 +76,6 @@ export function monthGrid(first: string): string[] {
 
 function CalendarWeekScreen({ navigation, coachless = false }: Props & { coachless?: boolean }) {
   useStatusBarBand(useTheme().semanticColors.surface.masthead); // YOU-TOP-BAND-M: the masthead's green behind the clock
-  useToday(); // drawn again when the day turns and when the app comes to the front: the week and its Today are never yesterday's
   // Scheduling routes need a coach (402 otherwise): a coachless client never calls them.
   const coaches = useMyCoaches(!coachless);
   const sessions = useMySessions(50, !coachless);
@@ -222,11 +220,8 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
   const nav = useNavigation<NavigationProp<ParamListBase>>();
   const today = getTodayString();
   const days = Array.from({ length: 7 }, (_, i) => addDays(getLocalWeekStart(), i));
+  const [selected, setSelected] = useState(initialMonth ?? today);
   const [month, setMonthState] = useState<string | null>(initialMonth ?? null);
-  const [picked, setPicked] = useState<string | null>(initialMonth ?? null);
-  // Nothing picked, today picked, or a day of a week that is over: today, also when the page stays open over night.
-  const selected = picked && (month || days.includes(picked)) ? picked : today;
-  const setSelected = (day: string) => setPicked(day === today ? null : day);
   const showMonth = (next: string | null) => {
     void HapticService.selection();
     setMonthState(next);

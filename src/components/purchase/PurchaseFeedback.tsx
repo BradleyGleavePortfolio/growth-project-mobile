@@ -27,8 +27,6 @@ export interface PurchaseFeedbackProps {
   onContinue: () => void;
   /** Open the client's plan (already active, or to check where it stands). */
   onOpenPlan: (purchaseId: string | null) => void;
-  /** Open the page for a new card, for a notice that asks for one. */
-  onUpdateCard?: () => void;
   /** The yes to new terms the page asked about itself (PriceChange.atPage). */
   onSayYes?: (pkg: PurchasablePackage) => void;
   /** B-343-3: the action's label when it does not open the plan itself. */
@@ -54,7 +52,6 @@ export default function PurchaseFeedback({
   purchase,
   onContinue,
   onOpenPlan,
-  onUpdateCard,
   onSayYes,
   openPlanLabel = PACKAGE_PAYMENT_COPY.openPlan,
   onSeeUnlocks,
@@ -224,14 +221,6 @@ export default function PurchaseFeedback({
               onPress={() => void purchase.checkAgain()}
               styles={styles}
               testID="payment-check-again"
-            />
-          ) : null}
-          {notice.updateCard && onUpdateCard ? (
-            <Secondary
-              label={PACKAGE_PAYMENT_COPY.updateCard}
-              onPress={onUpdateCard}
-              styles={styles}
-              testID="payment-update-card"
             />
           ) : null}
           {state.alreadyActive || notice.openPlan ? (

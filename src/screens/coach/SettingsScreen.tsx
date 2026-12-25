@@ -890,12 +890,12 @@ export default function SettingsScreen() {
           style={styles.row}
           onPress={handleOpenHelp}
           accessibilityRole="link"
-          accessibilityLabel="Open help center"
-          accessibilityHint="Opens the help center in your browser"
+          accessibilityLabel="Open help centre"
+          accessibilityHint="Opens the help centre in your browser"
         >
           <Ionicons name="help-circle-outline" size={20} color={colors.textSecondary} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.rowLabel}>Help center</Text>
+            <Text style={styles.rowLabel}>Help centre</Text>
             <Text style={styles.rowSubLabel}>Guides for inviting clients, billing, and troubleshooting</Text>
           </View>
           <Ionicons name="open-outline" size={16} color={colors.textMuted} />

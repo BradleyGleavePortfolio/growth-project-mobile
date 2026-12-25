@@ -111,7 +111,7 @@ const KIND_COPY: Record<NotificationKind, { label: string; description: string }
   },
   tip: {
     label: 'Coaching tips',
-    description: 'Periodic short-form guidance from the platform based on your current program.',
+    description: 'Periodic short-form guidance from the platform based on your current programme.',
   },
 };
 
