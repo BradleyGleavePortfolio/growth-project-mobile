@@ -43,7 +43,7 @@ describe('Coach ProgressTab', () => {
     const { getAllByText, queryByText } = await render(
       <ProgressTab weightLogs={[log('w2', '2026-10-06', 190), log('w1', '2026-09-16', 200)]} colors={testColors} styles={styles} />,
     );
-    expect(getAllByText(/, 2026$/).map((n) => n.props.children)).toEqual(['October 6, 2026', 'September 16, 2026']);
+    expect(getAllByText(/^(Oct|Sep) /).map((n) => n.props.children)).toEqual(['Oct 6', 'Sep 16']);
     expect(queryByText(/2026-/)).toBeNull();
   });
 

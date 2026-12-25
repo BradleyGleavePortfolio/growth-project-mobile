@@ -54,8 +54,10 @@ describe(`on a phone in ${ZONE}`, () => {
     expect(formatDate('2026-11-01')).toBe('Sunday, November 1'); // the clocks go back
   });
 
-  it('7, 8: a plain day with its year, for the weigh-ins and the history of a program', () => {
-    expect(['2026-10-14', '2026-11-01', '2027-01-01'].map((day) => formatDate(day, 'full'))).toEqual(['October 14, 2026', 'November 1, 2026', 'January 1, 2027']);
+  it('7, 8: a plain day short, for a weigh-in, and with its year, for the history of a program', () => {
+    const days = ['2026-10-14', '2026-11-01', '2027-01-01'];
+    expect(days.map((day) => formatDate(day, 'short'))).toEqual(['Oct 14', 'Nov 1', 'Jan 1']);
+    expect(days.map((day) => formatDate(day, 'full'))).toEqual(['October 14, 2026', 'November 1, 2026', 'January 1, 2027']);
   });
 
   it('7 h, 8: the Copilot names the day in the zone of the client', () => {

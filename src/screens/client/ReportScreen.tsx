@@ -203,7 +203,7 @@ function LegacyReportScreen({ navigation }: { navigation: ReportNavigation }) {
             <View style={styles.weightList}>
               {weeklyWeights.map((w) => (
                 <View key={w.id} style={styles.weightRow}>
-                  <Text style={styles.weightDate}>{formatDate(w.date, 'full')}</Text>
+                  <Text style={styles.weightDate}>{formatDate(w.date, 'short')}</Text>
                   <Text style={styles.weightVal}>{w.weight} {w.unit}</Text>
                 </View>
               ))}

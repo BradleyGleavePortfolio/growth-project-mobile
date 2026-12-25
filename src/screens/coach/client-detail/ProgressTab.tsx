@@ -49,7 +49,7 @@ export function ProgressTab({
           {newestFirst.map((log) => (
             <View key={log.id} style={styles.logItem}>
               <View style={styles.logHeader}>
-                <Text style={styles.logMeal}>{formatDate(log.date, 'full')}</Text>
+                <Text style={styles.logMeal}>{formatDate(log.date, 'short')}</Text>
                 <Text style={styles.logCalories}>{log.weight} {log.unit || 'lbs'}</Text>
               </View>
               {log.notes ? <Text style={styles.logMacros}>{log.notes}</Text> : null}
