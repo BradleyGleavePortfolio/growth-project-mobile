@@ -210,8 +210,8 @@ function DraftSteps({ ask, s, close: closeRef, onClose, onSent }: { ask: DraftAs
   closeRef.current = close;
 
   const draft = step.kind === 'ready' || step.kind === 'sending' ? step : undefined;
-  const line = step.kind === 'failed' ? step.words
-    : step.kind !== 'ready' ? null
+  // Under a draft it stands right over Send, where the tap was, however long the draft is.
+  const line = step.kind !== 'ready' ? null
     : maybe ? (online ? MAYBE_SENT : `You’re offline. ${MAYBE_SENT}`)
     : !online ? 'You’re offline. Connect before sending.'
     : step.last ? `Not sent to ${first}. Try again.` : null;
@@ -246,7 +246,7 @@ function DraftSteps({ ask, s, close: closeRef, onClose, onSent }: { ask: DraftAs
         {step.kind === 'writing' ? <QuietLoading label="Roman is writing" /> : null}
         {draft ? <View style={[s.draft, roman && s.draftBoxRoman]} testID="home-draft-box"><Text style={[s.body, roman && s.draftRoman]} testID="home-draft-text">{draft.reply}</Text></View> : null}
         {step.kind === 'failed' && step.refusal ? <RefusedInSheet refusal={step.refusal} onAgain={() => void write()} onLeave={close} /> : null}
-        {line ? <Text style={s.error} accessibilityLiveRegion="polite">{line}</Text> : null}
+        {step.kind === 'failed' && step.words ? <Text style={s.error} accessibilityLiveRegion="polite">{step.words}</Text> : null}
       </ScrollView>
       <View style={[s.actions, roman && s.actionsRoman, roman && (step.kind === 'ask' || step.kind === 'sent') && s.actionsBare]} testID="home-draft-actions">
         {step.kind === 'ask' || (step.kind === 'failed' && step.again) ? (
@@ -254,6 +254,7 @@ function DraftSteps({ ask, s, close: closeRef, onClose, onSent }: { ask: DraftAs
             <Text style={[s.primaryText, roman && s.primaryTextRoman]}>{step.kind === 'failed' ? 'Try again' : 'Ask Roman'}</Text>
           </HapticPressable>
         ) : null}
+        {line ? <Text style={[s.error, s.overSend]} maxFontSizeMultiplier={2} accessibilityLiveRegion="polite">{line}</Text> : null}
         {draft ? (
           <HapticPressable intent="medium" style={[s.primary, roman && s.primaryRoman, !online && s.primaryOff]} disabled={step.kind === 'sending' || !online} onPress={() => send(draft)} accessibilityRole="button" accessibilityLabel={`Send to ${first}`} accessibilityState={{ disabled: step.kind === 'sending' || !online }} testID="home-draft-send">
             <Text style={[s.primaryText, roman && s.primaryTextRoman, !online && s.primaryTextOff]}>{step.kind === 'sending' ? 'Sending' : 'Send'}</Text>
@@ -312,6 +313,7 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     body: { ...typography.body, color: colors.textPrimary },
     muted: { ...typography.bodySmall, color: colors.textMuted, marginTop: 6 },
     error: { ...typography.bodySmall, color: colors.error, marginTop: 10 },
+    overSend: { marginTop: 0, marginBottom: 8 },
     draft: { marginTop: 4, padding: 14, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: sem.border, backgroundColor: sem.bgSurface },
     actions: { gap: 4, marginTop: 16 },
     primary: { minHeight: 52, borderRadius: radius.button, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },

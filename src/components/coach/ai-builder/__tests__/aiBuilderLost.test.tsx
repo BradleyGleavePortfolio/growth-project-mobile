@@ -1,7 +1,7 @@
 /** ROMAN-REFUSED-M: Ask AI on one workout when an answer comes late or never. The real sheet, hook and calls; the server's own answers. */
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import * as server from '../../../../lib/ai/testSupport/serverAnswers';
+import * as server from '../../../../testSupport/romanAnswers';
 import { lightTokens } from '../../../../theme/tokens';
 import AiBuilderSheet from '../AiBuilderSheet';
 import { useAiBuilder } from '../useAiBuilder';

@@ -40,6 +40,7 @@ const LONG = 'Slept badly and the knee aches, but the new warm up helps a lot. '
 const SCORES = { mood: 2, energy: 3, sleep_hours: 7.5 };
 const NUMBERS = 'Mood 2/5 \u00B7 Energy 3/5 \u00B7 Sleep 7.5 h';
 const NOT_SENT = 'Not sent to Jordan. Try again.';
+const MAYBE = 'Roman may have sent this already. Tap Send to check. It never goes out twice.';
 const OFFLINE = 'You\u2019re offline. Your edits are still here. Connect before sending.';
 type Row = { id: string; notes: string | null; mood?: number | null; energy?: number | null; sleep_hours?: number | null };
 const event = (row: Row): TimelineEvent => ({
@@ -222,18 +223,29 @@ describe.each(PLACES)('CHECKIN-FINISH-M, the numbers: %s', (place, open) => {
 });
 
 describe('CHECKIN-FINISH-M, what a Send says', () => {
-  const failed = async (notes: string, reply?: string) => {
-    mockPatch.mockRejectedValue(new Error('Network Error'));
+  // ROMAN-REFUSED-M: a send without an answer may have gone and says so; "Not sent" is for an answer that turned it away.
+  const REFUSED = Object.assign(new Error('HTTP 429'), { response: { status: 429, data: {} } });
+  const sent = (answer: () => Promise<never>, words: string) => async (notes: string, reply?: string) => {
+    mockPatch.mockImplementation(answer);
     const view = await sheet(notes, SCORES, reply);
     await fireEvent.press(view.getByLabelText('Send to Jordan'));
-    await view.findByText(NOT_SENT);
+    await view.findByText(words);
     return view;
+  };
+  const failed = sent(() => Promise.reject(REFUSED), NOT_SENT);
+  const lost = sent(() => Promise.reject(new Error('Network Error')), MAYBE);
+  const lostOffline = async (notes: string, reply?: string) => {
+    mockPhone.online = true;
+    return sent(() => { mockPhone.online = false; return Promise.reject(new Error('Network Error')); }, `You\u2019re offline. ${MAYBE}`)(notes, reply);
   };
   const offline = async (notes: string, reply?: string) => { mockPhone.online = false; return sheet(notes, SCORES, reply); };
   const inScroll = (part: Part | string, words: string, inside = false): boolean => (typeof part === 'string' ? inside && part === words
     : (part.children ?? []).some((c) => inScroll(c, words, inside || /ScrollView/.test(part.type))));
 
-  it.each([['a send that failed', NOT_SENT, failed], ['no connection', OFFLINE, offline]] as const)('%s: whole, right over Edit and Send, at every size', async (_name, words, open) => {
+  it.each([
+    ['a send that failed', NOT_SENT, failed], ['no connection', OFFLINE, offline],
+    ['a send that may have gone', MAYBE, lost], ['the same with no connection', `You\u2019re offline. ${MAYBE}`, lostOffline],
+  ] as const)('%s: whole, right over Edit and Send, at every size', async (_name, words, open) => {
     const wrong: string[] = [];
     for (const [width, height, bottom] of [[320, 568, 0], [360, 640, 0], [360, 640, 48], [375, 667, 0], [390, 844, 34]]) {
       for (const fontScale of [1, 1.3, 2]) {
@@ -242,7 +254,7 @@ describe('CHECKIN-FINISH-M, what a Send says', () => {
         const laid = lay(view);
         const by = (label: string) => laid.find((p) => p.part.props.accessibilityLabel === label) as Placed;
         const [banner] = text(laid, words);
-        const [edit, send, later, card] = [by("Edit reply to Jordan's check-in"), by('Send to Jordan'), by('Not now'), laid.find((p) => p.part.props.testID === 'checkin-draft-sheet') as Placed];
+        const [edit, send, later, card] = [by("Edit reply to Jordan's check-in") ?? by('Send to Jordan'), by('Send to Jordan'), by('Not now'), laid.find((p) => p.part.props.testID === 'checkin-draft-sheet') as Placed];
         const list = laid.filter((p) => /ScrollView/.test(p.part.type)).pop() as Placed;
         const end = height - bottom;
         const good = !inScroll(view.toJSON() as unknown as Part, words) && banner.y >= list.y + list.height - 0.5 && banner.y >= card.y && edit.y === send.y && edit.y - (banner.y + banner.height) <= 12 && edit.y >= banner.y + banner.height
@@ -287,7 +299,7 @@ describe('CHECKIN-FINISH-M, what a Send says', () => {
     mockPatch.mockReturnValue(new Promise((_, no) => { refuse = no; }));
     await fireEvent.press(view.getByLabelText('Send to Jordan'));
     expect(view.queryByText(NOT_SENT)).toBeNull(); // not while it is on its way again
-    await act(async () => refuse(new Error('Network Error')));
+    await act(async () => refuse(REFUSED));
     expect(view.getByText(NOT_SENT)).toBeTruthy();
     expect(mockPatch).toHaveBeenCalledTimes(2);
     expect(say).toHaveBeenCalledTimes(3); // at each time it came

@@ -1,7 +1,7 @@
 /** ROMAN-REFUSED-M: a week with Ask AI when the answer of a day never arrives. Each day answers for itself; the server's own answers. */
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import * as server from '../../../../lib/ai/testSupport/serverAnswers';
+import * as server from '../../../../testSupport/romanAnswers';
 import type { ProgramDay } from '../../../../api/programsApi';
 import type { AiBuilderStatus } from '../../../../api/aiBuilderApi';
 import WeekAiSheet from '../WeekAiSheet';

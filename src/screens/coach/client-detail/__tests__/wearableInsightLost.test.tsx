@@ -6,7 +6,7 @@ import React from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import * as server from '../../../../lib/ai/testSupport/serverAnswers';
+import * as server from '../../../../testSupport/romanAnswers';
 import { makeAccessibilitySubscription } from '../../../client/wearables/testSupport/accessibilityMocks';
 import { WearableInsightPanel } from '../WearableInsightPanel';
 

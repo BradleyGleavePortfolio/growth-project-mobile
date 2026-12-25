@@ -59,7 +59,7 @@ import { TimelineTab } from '../TimelineTab';
 import * as clientData from '../useClientDetailData';
 import ReportMessageSheet from '../../../../components/messaging/ReportMessageSheet';
 import type { TimelineEvent } from '../types';
-import * as server from '../../../../lib/ai/testSupport/serverAnswers';
+import * as server from '../../../../testSupport/romanAnswers';
 import { romanFaceAsset } from '../../../../components/roman/romanAvatarAssets';
 
 const setOnline = async (v: boolean) => {
