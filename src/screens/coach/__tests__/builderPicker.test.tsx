@@ -29,12 +29,12 @@ const rowOf = (ex: string, i = 0) => ({
   id: `10000000-0000-4000-8000-00000000000${i}`, workout_plan_id: 'p1', exercise_external_id: ex, order: i + 1, sets: 4, reps_or_duration_seconds: 5,
   unit: 'reps', rest_seconds: 150, weight_lbs: 185, superset_group_id: null, notes: 'Pause one second.',
 });
-const mockEnv = { rows: [] as object[], name: 'Full body A', program: 'program-1' as string | null, autosave: true, head: 0, puts: [] as unknown[], hold: undefined as Promise<void> | undefined };
+const mockEnv = { rows: [] as object[], name: 'Full body A', program: 'program-1' as string | null, autosave: true, head: 0, puts: [] as unknown[], hold: undefined as Promise<void> | undefined, read: undefined as Promise<void> | undefined };
 const mockTok = () => (0xabc000 + mockEnv.head).toString(16).padStart(16, '0');
 jest.mock('../../../services/api', () => {
   const plan = () => ({ id: 'p1', coach_id: 'c', name: mockEnv.name, type: 'strength', duration_estimate_minutes: 55, created_at: '', updated_at: '', archived_at: null, program_id: mockEnv.program, exercises: JSON.parse(JSON.stringify(mockEnv.rows)) });
   return { __esModule: true, default: {
-    get: async (url: string) => ({ data: url.endsWith('/revisions') ? { revisions: [] } : plan() }),
+    get: async (url: string) => { await mockEnv.read; return { data: url.endsWith('/revisions') ? { revisions: [] } : plan() }; },
     patch: async (url: string, body: { lock_token: string }) => {
       if (url.endsWith('/autosave') && body.lock_token !== mockTok()) throw Object.assign(new Error('409'), { isAxiosError: true, response: { status: 409, data: { code: 'autosave_lock_stale', head_revision_index: mockEnv.head, lock_token: mockTok() }, headers: {} } });
       mockEnv.head += 1;
@@ -108,7 +108,7 @@ beforeEach(async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
   said = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockClear().mockImplementation(() => undefined);
-  Object.assign(mockEnv, { rows: [rowOf(SQUAT)], name: 'Full body A', program: 'program-1', autosave: true, head: 0, puts: [], hold: undefined });
+  Object.assign(mockEnv, { rows: [rowOf(SQUAT)], name: 'Full body A', program: 'program-1', autosave: true, head: 0, puts: [], hold: undefined, read: undefined });
 });
 afterEach(async () => {
   await line(true); await clearUserCache();
@@ -130,6 +130,23 @@ describe('the page as it opens', () => {
   ])('%s: it opens on "%s"', async (_what, pill, rows) => {
     mockEnv.rows = rows;
     expect(pillsOf(await openIt())[0]).toBe(pill);
+  });
+  it.each([['goes to the muscle of its last exercise', null, 'Muscle: Legs'], ['stays on the muscle the coach has chosen', 'Back', 'Muscle: Back'], ['stays on all of them when the coach has chosen that', 'All muscles', 'Muscle: All']])(
+    'opened before the workout has been read, it %s', async (_what, choice, pill) => {
+      let read: () => void = () => undefined;
+      mockEnv.read = new Promise((done) => { read = done; });
+      const v = await openIt();
+      expect(pillsOf(v)[0]).toBe('Muscle: All');
+      if (choice) await choose(v, 'muscle', choice);
+      await act(async () => { read(); });
+      await wait(500);
+      expect([!!v.queryByText('Add to Full body A'), pillsOf(v)[0]]).toEqual([true, pill]);
+    });
+  it('an exercise that an older plan keeps by its words, "bench press", is in this day too', async () => {
+    mockEnv.rows = [rowOf('bench press')];
+    const v = await openIt();
+    await type(v, 'barbell bench press');
+    expect(spoken(v)[0]).toBe('Barbell Bench Press, chest, barbell, already in this day');
   });
   it('a workout without a name is "this workout"', async () => {
     const v = await openIt('new');
