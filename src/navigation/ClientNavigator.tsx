@@ -511,9 +511,9 @@ const LIBRARY_BAR = {
   headerStyle: { backgroundColor: lightTokens.surface.masthead },
   headerTintColor: lightTokens.textOnAccent,
 } as const;
-/** C2_detail: the back sits on the page ground with no rule under the bar. A modal works both as a push from the library
+/** The page of one exercise takes the library's green bar (WORKOUT-C-2-M). A modal works both as a push from the library
     and over the live workout. */
-const EXERCISE_BAR = { headerShown: true, title: 'Exercise', headerShadowVisible: false, presentation: 'modal' } as const;
+const EXERCISE_BAR = { ...LIBRARY_BAR, title: 'Exercise', presentation: 'modal' } as const;
 /** surface='client' is fixed at the navigator (the backend @IsIn(ROMAN_SURFACES) value), never guessed client-side. */
 const romanChatPage = () => <RomanChatScreen surface="client" />;
 const inTwoTabs = (page: React.ComponentProps<typeof PageInTwoTabs>) => <PageInTwoTabs {...page} />;
