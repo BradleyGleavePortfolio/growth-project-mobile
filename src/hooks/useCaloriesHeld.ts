@@ -21,8 +21,8 @@ export function useCaloriesHeld(): (goal: string | null | undefined) => boolean 
     consultationApi.getState().then((state) => { if (here) setRead({ id, answers: state?.answers ?? {} }); }, () => undefined);
     return () => { here = false; };
   }, [id]);
-  const answers = read?.id === id ? read?.answers : undefined;
+  const answers = read?.answers;
   const dob = user?.profile && resolveProfileFields(user.profile).dob;
   const born = typeof dob === 'string' ? dob : answers?.B2;
-  return (goal) => answers && caloriesHeld({ ...answers, B2: born, G1: born && goal?.includes('lose') ? 'fat_loss' : undefined }, new Date());
+  return (goal) => answers && caloriesHeld({ ...answers, B2: born, G1: born && goal === 'lose' ? 'fat_loss' : undefined }, new Date());
 }

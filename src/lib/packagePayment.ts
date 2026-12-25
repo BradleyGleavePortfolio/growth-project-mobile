@@ -870,7 +870,7 @@ export function describeBackendFailure(
       PACKAGE_PAYMENT_COPY.rateLimited(retryAfterMinutes(err)),
     );
   // growth-project-backend#1406: no free plan beside a plan whose payment is open. Only the Plans page has Update card.
-  if (code === "PLAN_PAYMENT_OPEN" && ctx.surface === "plans")
+  if (code === "PLAN_PAYMENT_OPEN")
     return {
       ...notice("plan_payment_open", PACKAGE_PAYMENT_COPY.planPaymentOpen),
       updateCard: true,

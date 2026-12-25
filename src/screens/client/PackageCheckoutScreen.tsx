@@ -99,14 +99,14 @@ interface LoadError {
 function loadErrorOf(err: unknown): LoadError {
   const httpCode = errorStatus(err);
   // Also a 404 (backend storefront.service.ts): the link is good, its coach cannot take payments yet.
-  if (errorCode(err) === 'PACKAGE_UNAVAILABLE') {
+  if (httpCode !== 404 && errorCode(err) === 'PACKAGE_UNAVAILABLE') {
     return { title: 'Not available yet', body: PACKAGE_PAYMENT_COPY.coachNotConnected, gone: true, support: true };
   }
   if (httpCode === 404) {
     return {
       title: 'Link not found',
       body: 'This package link has expired or been removed. Ask your coach for an updated link.',
-      gone: true,
+      gone: true, support: true,
     };
   }
   if (errorCode(err) === 'PACKAGES_NOT_CONFIGURED') {

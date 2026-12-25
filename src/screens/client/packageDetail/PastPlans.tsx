@@ -18,7 +18,7 @@ import { payText } from './PayPage';
 export const PLAN_FILES_COPY = { door: "View what's included", other: 'Your other plans' };
 
 /** A checkout that was left, failed or ran out, or waits for a yes to its terms: nothing was paid, so nothing was given. */
-const NEVER_PAID = ['pending', 'pending_consent', 'payment_failed', 'expired', 'incomplete', 'incomplete_expired'];
+const NEVER_PAID = ['pending', 'pending_consent', 'payment_failed', 'expired', 'incomplete', 'incomplete_expired', 'revoked', 'canceled'];
 
 const boughtOn = (p: ClientPurchase) =>
   new Date(p.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });

@@ -637,7 +637,7 @@ export default function ConsultationFlow({
         setAnswers(given, false);
         // Answers saved after the plan was made do not say how it was made (SMALL-TRUTHS-3-M).
         const made = server.completed_at ? new Date(server.completed_at) : nowFn();
-        setHeld(server.saved_at && new Date(server.saved_at) > made ? null : caloriesHeld(given, made));
+        setHeld(server.saved_at && new Date(server.saved_at) < made ? null : caloriesHeld(given, made));
         setResult(server.result);
         setPhaseBoth('macro');
         return;

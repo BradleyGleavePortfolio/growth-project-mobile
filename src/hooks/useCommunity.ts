@@ -99,7 +99,7 @@ export function useCoachChatLast(coachId: string | null | undefined): UseQueryRe
   return useQuery({
     queryKey: ['community', 'home', 'coach-chat-last', coachId ?? null],
     enabled: !!coachId,
-    staleTime: 0, // each open of the list asks: a message may have been written since the answer kept here
+    staleTime: 60_000, // each open of the list asks: a message may have been written since the answer kept here
     meta: { persist: false },
     queryFn: async () => {
       const read = await api.get<Array<{ created_at: string }>>('/messages?limit=1');

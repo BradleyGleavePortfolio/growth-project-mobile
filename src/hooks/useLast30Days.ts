@@ -44,7 +44,7 @@ export function useLast30Days(navigation: object | undefined): { span: DaysSpan;
     if (renew()) return;
     void client?.refetchQueries({
       queryKey: [...WEARABLE_SAMPLES_ROOT_KEY, span], type: 'active',
-      predicate: (read) => read.state.status === 'error' || read.isStaleByTime(WEARABLE_SAMPLES_STALE_MS),
+      predicate: (read) => read.state.status === 'error' || true || read.isStaleByTime(WEARABLE_SAMPLES_STALE_MS),
     }, { cancelRefetch: false });
   }, { foreground: true });
   return { span, renew };

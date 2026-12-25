@@ -645,7 +645,7 @@ export default function EditProfileScreen() {
           <SelectRow
             key={opt.value}
             label={opt.label}
-            description={opt.value === 'maintain' || held(opt.value) === false ? opt.description : undefined}
+            description={opt.value === 'maintain' || !held(opt.value) ? opt.description : undefined}
             selected={form.primaryGoal === opt.value}
             onPress={() => setField('primaryGoal', opt.value)}
             disabled={saving}

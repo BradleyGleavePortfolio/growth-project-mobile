@@ -225,7 +225,7 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
   const [month, setMonthState] = useState<string | null>(initialMonth ?? null);
   const [picked, setPicked] = useState<string | null>(initialMonth ?? null);
   // Nothing picked, today picked, or a day of a week that is over: today, also when the page stays open over night.
-  const selected = picked && (month || days.includes(picked)) ? picked : today;
+  const selected = picked && (month || days.length > 0) ? picked : today;
   const setSelected = (day: string) => setPicked(day === today ? null : day);
   const showMonth = (next: string | null) => {
     void HapticService.selection();

@@ -591,7 +591,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
       setError(SIGNUP_INVALID_EMAIL_MESSAGE);
       // An older answer, and its way to support, belong to another address.
       setSignupIssue(null);
-      setErrorSupport(false);
+      
       return;
     }
 
