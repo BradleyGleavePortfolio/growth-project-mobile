@@ -60,8 +60,8 @@ it.each(SIZES)('point 1: the card at $width by $height, text $fontScale: names l
       const [, name, amount] = inside(all, row);
       expect([Math.round(name.x), Math.round(amount.x + amount.width)]).toEqual([Math.round(left), Math.round(right)]);
       // Beside the name or under it, never over it; and the next food starts under both.
-      expect(amount.x >= name.x + name.width || amount.y >= ends(name) - 0.5).toBe(true);
-      if (rows[i + 1]) expect(rows[i + 1].y).toBeGreaterThanOrEqual(Math.max(ends(name), ends(amount)) - 1); // a line may round by a pixel
+      expect(amount.x >= name.x + name.width || amount.y >= ends(name) - 1).toBe(true); // a line may round by a pixel
+      if (rows[i + 1]) expect(rows[i + 1].y).toBeGreaterThanOrEqual(Math.max(ends(name), ends(amount)) - 1);
     });
     const [part, other] = ['Only part of it', 'Something else'].map((label) => all.find((p) => p.part.props.accessibilityLabel === label)!);
     // On one line while they fit with 12 between them, as at 390 with ordinary text; else each in the middle of its own.
