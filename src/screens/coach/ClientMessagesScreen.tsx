@@ -581,7 +581,7 @@ const makeStyles = (sc: SemanticTokens) =>
   container: { flex: 1, backgroundColor: sc.bgPrimary },
   chatHeader: { paddingHorizontal: layout.gutter, paddingBottom: 12 },
   loading: { flex: 1, paddingHorizontal: layout.gutter - 16, paddingTop: 8 }, // StyleBLoading has 16 of its own
-  errorBanner: { paddingHorizontal: layout.gutter, paddingTop: 16 },
+  errorBanner: { paddingHorizontal: layout.gutter, paddingTop: 16, paddingBottom: 8 },
   errorCard: {
     minHeight: layout.touchMin,
     justifyContent: 'center',

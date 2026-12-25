@@ -87,12 +87,12 @@ const right = (p: Placed) => p.x + p.width;
 const said = (part: Part | string): string => (typeof part === 'string' ? part : (part.children ?? []).map(said).join(''));
 const partsOf = (part: Part | string): Part[] => (typeof part === 'string' ? [] : [part, ...(part.children ?? []).flatMap(partsOf)]);
 const sees = (part: Part, name: string) => part.props?.testID === name || part.props?.accessibilityLabel === name || (part.type === 'Text' && said(part) === name);
+const view = (style: object, children: Part[]): Part => ({ type: 'View', props: { style }, children });
 /** The drawn page over a tab bar, as the phone lays it out. `more` stands one more part at the left of the box's row. */
 function laid(u: RenderResult, phone: { width: number; height: number }, text: number, more?: Part) {
   const page = [u.toJSON()].flat().flatMap((p) => partsOf(p as unknown as Part)).find((p) => p.children?.some((c) => typeof c !== 'string' && c.props?.testID === 'coach-thread-header')) as Part;
   const put = (part: Part): Part => ({ ...part, children: part.children && [...(more && part.children.some((c) => typeof c !== 'string' && c.props?.accessibilityLabel === 'Message text') ? [more] : []),
     ...part.children.map((c) => (typeof c === 'string' ? c : put(c)))] });
-  const view = (style: object, children: Part[]): Part => ({ type: 'View', props: { style }, children });
   const all = onPhone([view({ flex: 1 }, [view({ flex: 1 }, [put(page)]), view({ height: phone.height > 700 ? 98 : 64 }, [])])], { ...phone, fontScale: text });
   const at = (name: string) => {
     const hit = all.find(({ part }) => sees(part, name));
@@ -274,6 +274,7 @@ describe('the quiet states', () => {
     const { at } = laid(u, { width: 390, height: 844 }, 1);
     expect([at(ERROR).x > 24, at('coach-thread-error').x, at('coach-thread-error').width]).toEqual([true, 24, 342]);
     expect(at('coach-thread-error').height).toBeGreaterThanOrEqual(44);
+    expect(at('coach-thread-list').y - end(at('coach-thread-error'))).toBe(8); // no bubble is cut right at its edge
     mockServer.read = async () => undefined;
     await fireEvent.press(card as never);
     await settle();
@@ -316,8 +317,9 @@ describe('as the phone lays it out', () => {
     for (const touch of [back, who, bell, send]) expect([touch.width >= 44, touch.height >= 44]).toEqual([true, true]);
     expect([back.x, right(bell)]).toEqual([8, width - 8]); // their signs stand on the page's 24 pt margin
     expect([right(back) <= who.x, right(who) <= bell.x, bar.x, bar.width]).toEqual([true, true, 0, width]);
-    // The letters stand whole in the ring: 40 less its edge.
-    expect([letters.width <= 38, letters.height <= 38, letters.x >= who.x]).toEqual([true, true, true]);
+    // The letters, given all the room they ask for, stand whole in the ring: 40 less its edge.
+    const asked = onPhone([view({ flexDirection: 'row' }, [letters.part])], { ...phone, fontScale: text }).find(({ part }) => part === letters.part) as Placed;
+    expect([asked.width <= 38, asked.height, letters.width >= asked.width, letters.x >= who.x]).toEqual([true, 25, true, true]);
     expect(name.height).toBeCloseTo(24 * text, 0);
     expect(u.getByText(LINE).props.numberOfLines).toBeUndefined(); // it turns, it is never cut
     for (const words of [name, line]) expect([words.x > letters.x + 38, right(words) <= right(who), words.y >= 59, end(words) <= end(bar) - 12]).toEqual([true, true, true, true]);
@@ -328,6 +330,18 @@ describe('as the phone lays it out', () => {
     const plus = { type: 'View', props: { testID: 'plus', style: { width: 44, height: 44 } }, children: null } as Part;
     const wider = laid(u, phone, text, plus).at;
     expect([wider('plus').width, wider('Send message').x, wider('Send message').width, box.width - wider('Message text').width]).toEqual([44, send.x, 44, 54]);
+  });
+
+  it('the place of the bell stays free where there is none: the name stands as it does beside one', async () => {
+    const place = async (v2: boolean) => {
+      mockServer.v2 = v2;
+      const u = await chat(LONG);
+      await settle();
+      const { x, width } = laid(u, { width: 320, height: 844 }, 1).at(LONG);
+      await u.unmount();
+      return [x, width];
+    };
+    expect(await place(false)).toEqual(await place(true));
   });
 
   it.each([[390, 844, 336], [375, 667, 260]])('the keyboard of an iPhone of %d by %d: the box and its button end above it', async (width, height, keys) => {
