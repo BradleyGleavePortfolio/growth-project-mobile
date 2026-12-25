@@ -91,9 +91,7 @@ describe('CoachBillingScreen with the real backend body', () => {
 
 describe('Coach Settings', () => {
   it('shows no Subscription row, since coaching needs no coach plan', async () => {
-    const view = await render(
-      <BillingSection onOpenTeamProfile={jest.fn()} colors={mockColors as never} styles={{} as never} />,
-    );
+    const view = await render(<BillingSection onOpenTeamProfile={jest.fn()} />);
     expect(view.getByText('Business profile')).toBeTruthy();
     expect(view.queryByText('Billing & access')).toBeNull();
     expect(view.queryByText('Subscription')).toBeNull();
