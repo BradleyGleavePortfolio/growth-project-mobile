@@ -23,7 +23,7 @@ startClientTutorial(completeResponse.data); // body of POST /me/onboarding/compl
 ```
 
 - It is idempotent. A finished or skipped tour never restarts by itself. "Show the tips again" in Settings passes `{ restart: true }` to run it again.
-- It is safe to call before `ClientNavigator` mounts or before the user id resolves. The start waits until that user's saved state has loaded and the account is known (`src/tour`).
+- It is safe to call before `ClientNavigator` mounts or before the user id resolves. The start waits until that user's saved state has loaded and the account has answered (`src/tour`).
 - It returns `false` and does nothing when `clientTutorial` is OFF.
 - The payload is parsed defensively (`onboardingPayload.ts`). If the payload is missing, `TutorialHost` reads `GET /me/onboarding`. If there are still no macros or no program, that step is recorded as `pending` and the tour moves on (owner decision T-3).
 - The hand-off is recoverable (Sol B-310-4). With `consultationOnboarding` on, when the tour on this phone is `not_started`, `TutorialHost` reads `GET /me/onboarding` once per mount; if the server says `completed: true` (backend #607 sets it from the intake, so clients who never did the consultation are not touched) it starts the tour with `result`. This covers the app closing between the complete 200 and "Show me around", a lost 200, and a sign-in on a fresh install. It never starts a tour that the account says was skipped, or seen to its end (`story`), on any phone (#203-E165, which replaces T-2). A `paused` or `completed` tour never starts or resumes by itself. Offline, nothing starts; the next launch tries again.
@@ -47,7 +47,7 @@ startClientTutorial(completeResponse.data); // body of POST /me/onboarding/compl
 - Push priming (61-62, `pushPriming.ts`): after Got it, one card, only when the OS can still ask and the account never answered Home's push card: "Want a nudge when {coach} messages you, or when the day's workout is ready? I will only ask once." Only "Turn on notifications" shows the OS dialog; "Not now" goes straight on. Both answers use Home's `push_primer_dismissed:<user>` key, so Home never asks again, and Home's card hides while the tour runs.
 - Landing (63): plain Home (`Home` / `HomeMain`), nothing else opens.
 - Skip (64): a bottom sheet, "Skip the tips?", "They will not come back on their own. You can see them again in Settings.", Skip tips (the one filled button) and Keep going, warning haptic. It is for good, on every phone (#203-E165): `skipTour()` of `src/tour`, then `PAUSE`. Home offers nothing again (the line of 65 and T-5 are gone).
-- Opened again mid-tour: the app reports its route before the saved tour is read, so `hydrateTutorial` leaves a route gate the client already stands on (`OPENED`: "Tap Home." while on Home). Opening never skips a step for missing data, which may still be loading, and never starts, resumes or ends a tour.
+- Opened again mid-tour: the app reports its route before the saved tour is read, so `hydrateTutorial` leaves a route gate the client already stands on (`OPENED`: "Tap Home." while on Home). Opening never skips a step for missing data, which may still be loading, and never starts or resumes a tour. It ends one only when the account says that it was skipped on another phone (`settleTour`).
 - Stored state is version 3. Older versions (v1: nine or eleven steps, v2: six) keep what the client chose: finished stays finished, skipped stays skipped (never restarts by itself) and resumes at the welcome.
 
 ## Truthful tour (FW-ONB-128 B2)
