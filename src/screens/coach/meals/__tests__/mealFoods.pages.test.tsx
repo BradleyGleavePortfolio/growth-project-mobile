@@ -86,7 +86,8 @@ const type = (label: string, text: string) => act(async () => { await fireEvent.
 const here = () => nav.getCurrentRoute()?.name;
 const hidden = { includeHiddenElements: true };
 /** The page in front: the stack keeps the one under it drawn. */
-const foodsTop = () => words(screen.getAllByRole('header').find((h) => text(h as never) === 'Add foods')?.parent as never);
+const drawnTop = () => words(screen.getAllByRole('header').find((h) => text(h as never) === 'Add foods')?.parent as never);
+const foodsTop = () => drawnTop().map((w) => w.replace(/\u00a0/g, ' '));
 /** The numbers in the green top of the meal page. */
 const counted = () => top().find((w) => / kcal · /.test(w));
 const front = () => within(screen.getAllByTestId(/^(meal-scroll|foods-page)$/, hidden).at(-1) as never);
@@ -302,6 +303,7 @@ describe('4: the food page', () => {
     const before = mockDb.asked.length;
     await openFoods();
     expect(foodsTop()).toEqual(['Add foods', 'Late dinner · 620 kcal · P 56 · C 62 · F 17']);
+    expect(drawnTop()[1].split(' ')).toEqual(['Late', 'dinner\u00a0·', '620\u00a0kcal\u00a0·', 'P\u00a056\u00a0·', 'C\u00a062\u00a0·', 'F\u00a017']); // where a line can turn: never between a letter and its number
     expect(listed()).toEqual(['Broccoli', 'Avocado', 'White rice', 'Chicken breast']); // the newest meal first, its last food first
     await press(screen.getByText('Frequent'));
     expect(listed()).toEqual(['White rice', 'Chicken breast', 'Broccoli', 'Avocado']); // in two meals before in one

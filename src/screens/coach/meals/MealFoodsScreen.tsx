@@ -100,7 +100,8 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
   // The green top stands still where there is room for foods under it; on a small phone or with large text it scrolls with them.
   const still = height / (fontScale || 1) >= 600;
   const low = typing || !!quick; // the room goes to the foods, or to the form, which has a title of its own
-  const sub = old ? `Instead of ${old.name}` : [mealName, numbers].filter(Boolean).join(' · ');
+  // A number stays on the line of its letter ("F 10"), and no line starts with a dot.
+  const sub = old ? `Instead of ${old.name}` : [mealName, numbers.replace(/ (?=[\dk·])/g, '\u00a0')].filter(Boolean).join('\u00a0· ');
   const top = (
     <Masthead title={low ? null : <Text accessibilityRole="header" style={[typography.h1, { color: sc.textOnAccent }]}>{old ? SWAP : 'Add foods'}</Text>}
       sub={low ? undefined : sub || undefined} onBack={() => navigation.goBack()}
