@@ -127,8 +127,6 @@ export type PurchaseSurface = "sheet" | "plans" | "share_link";
 
 export interface UsePackagePurchaseOptions {
   surface: PurchaseSurface;
-  /** The phone's own payment state says that a payment failed (useDunning). */
-  paymentFailed?: boolean;
   /** TGP-themed PaymentSheet appearance (OR-110-2). */
   appearance: Record<string, unknown>;
   colorScheme: "light" | "dark" | null | undefined;
@@ -829,7 +827,7 @@ export function usePackagePurchase(opts: UsePackagePurchaseOptions) {
       } catch (err) {
         if (!live()) return;
         showNotice(
-          describeBackendFailure(err, "claim_free", null, { surface, paymentFailed: optsRef.current.paymentFailed }),
+          describeBackendFailure(err, "claim_free", null, { surface }),
           pkg,
         );
         return;

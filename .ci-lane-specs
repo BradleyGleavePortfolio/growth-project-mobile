@@ -1,0 +1,5 @@
+src/__tests__/planPaymentOpen.lo1234r2.test.tsx
+src/screens/auth/__tests__/pressedAnswer.lo1234r2.test.tsx
+src/screens/client/__tests__/ClientMacros.lo1234r2.test.tsx
+src/screens/client/__tests__/savedGoal.lo1234r2.test.tsx
+src/screens/client/habits/__tests__/ringNight.lo1234r2.test.tsx
