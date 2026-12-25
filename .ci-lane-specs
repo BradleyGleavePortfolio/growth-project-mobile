@@ -1,0 +1,14 @@
+--maxWorkers=2
+src/screens/client/__tests__/lo1268.test.tsx
+src/__tests__/zzLo1268Breaks.test.ts
+src/screens/client/__tests__/checkInKept.test.tsx
+src/screens/coach/client-detail/__tests__/checkInKept.test.tsx
+src/navigation/__tests__/backToOrigin.test.tsx
+src/screens/client/habits/__tests__/CheckInPage.test.tsx
+src/services/__tests__/apiClients.test.ts
+scripts/__tests__/routeContract.test.js
+src/__tests__/copyVoice.guard.test.ts
+src/__tests__/truthfulCopy.guard.test.ts
+src/__tests__/screenAreaCensus.test.ts
+src/components/messaging/__tests__/checkInButton.test.tsx
+src/__tests__/checkInButtonPage.test.tsx
