@@ -1,0 +1,9 @@
+src/components/messaging/__tests__/chatPhotos.test.tsx
+src/components/messaging/__tests__/chatPhotosCloseSeen.test.tsx
+src/__tests__/chatPhotosPage.test.tsx
+src/components/messaging/__tests__/RomanDraftMark.test.tsx
+src/components/messaging/__tests__/threadV2.test.ts
+src/screens/client/__tests__/MessagesScreenStyleB.test.tsx
+src/__tests__/copyVoice.guard.test.ts
+src/components/messaging/__tests__/ls1245Part.test.tsx
+src/__tests__/ls1245Page.test.tsx
