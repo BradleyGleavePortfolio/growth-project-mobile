@@ -21,21 +21,25 @@ export const MAX_FOODS = 20;
 const FULL = 'Up to 20 foods. Remove one to add another.';
 export const SWAP = 'Swap for another food';
 
-/** The first card of the page. `typed` says what the coach had typed before the foods counted; `over` that they are too much. */
-export function MealFoodsBlock({ foods, typed, over, onAdd, onOpen }: {
-  foods: MealTemplateItem[]; typed?: string; over?: string; onAdd: () => void; onOpen: (line: MealTemplateItem) => void;
+/**
+ * The first card of the page. `typed` says what the coach had typed before the foods counted; `over` that they are too much;
+ * `held` that a save is on its way: no food is added, opened or swapped then.
+ */
+export function MealFoodsBlock({ foods, typed, over, held, onAdd, onOpen }: {
+  foods: MealTemplateItem[]; typed?: string; over?: string; held?: boolean; onAdd: () => void; onOpen: (line: MealTemplateItem) => void;
 }) {
   const { semanticColors: sc } = useTheme();
   const full = foods.length >= MAX_FOODS;
+  const off = full || held;
   const bare = foods.filter((food) => !mealSum([food])).length;
   const ink = { color: sc.textPrimary };
   const muted = [typography.bodySmall, { color: sc.textMuted }];
   const rule = { borderTopColor: sc.border };
   const add = (
-    <Pressable accessibilityRole="button" accessibilityLabel="Add a food" accessibilityState={{ disabled: full }} disabled={full}
+    <Pressable accessibilityRole="button" accessibilityLabel="Add a food" accessibilityState={{ disabled: off }} disabled={off}
       onPress={onAdd} style={({ pressed }) => [st.add, pressed && ms.pressed]}>
-      <Ionicons name="add-circle-outline" size={20} color={full ? sc.textMuted : sc.accentText} />
-      <Text style={[typography.bodyMd, { color: full ? sc.textMuted : sc.accentText }]}>{foods.length ? 'Add' : 'Add a food'}</Text>
+      <Ionicons name="add-circle-outline" size={20} color={off ? sc.textMuted : sc.accentText} />
+      <Text style={[typography.bodyMd, { color: off ? sc.textMuted : sc.accentText }]}>{foods.length ? 'Add' : 'Add a food'}</Text>
     </Pressable>
   );
   return (
@@ -54,7 +58,7 @@ export function MealFoodsBlock({ foods, typed, over, onAdd, onOpen }: {
         const [kcal, ...grams] = numbers ? macroLine(numbers).split(' · ') : [null, 'No numbers'];
         const portion = food.portion || (food.grams != null ? `${food.grams} g` : null);
         return (
-          <Pressable key={i} testID={`meal-food-${i}`} accessibilityRole="button" onPress={() => onOpen(food)}
+          <Pressable key={i} testID={`meal-food-${i}`} accessibilityRole="button" disabled={held} onPress={() => onOpen(food)}
             accessibilityLabel={[food.name, portion, kcal, ...grams, kcal && 'opens the amount'].filter(Boolean).join(', ')}
             style={({ pressed }) => [st.row, rule, pressed && ms.pressed]}>
             <View style={st.words}>
@@ -87,6 +91,7 @@ export function FoodAmountPage({ at, onChange, mealName, label, onSave, onSwap, 
   onSwap?: (line?: MealTemplateItem) => void; onRemove?: (line?: MealTemplateItem) => void; full?: boolean;
 }) {
   const quantity = parseQuantityInput(at?.quantity);
+  const stop = full && !!at?.shown; // not while the page slides away: the coach has just added the last one
   const close = () => { if (at) onChange({ ...at, shown: false }); };
   const link = (words: string, act: (line?: MealTemplateItem) => void) => <TextLink label={words} tone="accent" onPress={() => { close(); act(at?.line); }} />;
   return (
@@ -94,7 +99,7 @@ export function FoodAmountPage({ at, onChange, mealName, label, onSave, onSwap, 
       onQuantityChange={(typed) => { if (at) onChange({ ...at, quantity: typed }); }} onUnitChange={(unit) => { if (at) onChange({ ...at, unit }); }}
       onConfirm={() => { if (!at?.shown || quantity == null) return; onSave(mealLine(at.food, quantity, at.unit), at.line); close(); }} onCancel={close}
       confirmLabel={label} emptyHint="Enter a quantity greater than zero to use this food."
-      mealLabel={mealName || undefined} blocked={full} notice={full ? FULL : null}
+      mealLabel={mealName || undefined} blocked={stop} notice={stop ? FULL : null}
       under={onSwap && onRemove ? <View style={st.under}>{link(SWAP, onSwap)}{link('Remove', onRemove)}</View> : undefined} />
   );
 }

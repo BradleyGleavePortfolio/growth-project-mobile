@@ -128,7 +128,8 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
   const [options, setOptions] = useState<string[]>(meal?.swap_template_ids ?? []);
   const [recipeId, setRecipeId] = useState<string | null>(meal?.recipe_id ?? null);
   const [editing, setEditing] = useState(false);
-  const [foods, setFoods] = useState<MealTemplateItem[]>(meal?.items ?? []);
+  const [opened] = useState(meal?.items); // `meal` follows the list, which another device may change
+  const [foods, setFoods] = useState<MealTemplateItem[]>(opened ?? []);
   const [amount, setAmount] = useState<FoodAmount | null>(null);
   const name = typedName ?? joinShortNames(foods.map((food) => food.name)); // a new meal is called by its foods until a name is typed
   // What stood in the boxes without a hand of the coach: nothing, or the sum of the foods the meal was opened with.
@@ -158,18 +159,16 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
   const failed = createMut.error ?? updateMut.error ?? archiveMut.error;
   // Null without foods, or when one of them has no numbers: then the typed ones count.
   const sum = mealSum(foods);
-  const items = itemsToSend(meal?.items, foods);
+  const items = itemsToSend(opened, foods);
+  const words = { name: name.trim(), description: description.trim(), swap_template_ids: options, recipe_id: recipeId };
   const input: CreateMealTemplateInput = {
-    name: name.trim(),
-    description: description.trim(),
+    ...words,
     ...(sum ?? {
       calories_kcal: parseInt(calories, 10) || 0,
       protein_g: parseInt(protein, 10) || 0,
       carbs_g: parseInt(carbs, 10) || 0,
       fats_g: parseInt(fats, 10) || 0,
     }),
-    swap_template_ids: options,
-    recipe_id: recipeId,
     ...(items ? { items } : null),
   };
   const boxes: [string, (n: string) => string][] = [[calories, (n) => `${n} kcal`], [protein, (n) => `P ${n}`], [carbs, (n) => `C ${n}`], [fats, (n) => `F ${n}`]];
@@ -230,7 +229,8 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
       footer={<Footer archive={!!meal} saving={pending} disabled={!canSave} line={failed && !pending ? saveRefused(failed) : undefined}
         onArchive={archive} onSave={() => {
           void HapticService.mediumImpact();
-          void run(() => (meal ? updateMut.mutateAsync({ id: meal.id, input }) : createMut.mutateAsync(input)));
+          // Foods that count and did not change stay on the server with their numbers, as another device may have saved them.
+          void run(() => (meal ? updateMut.mutateAsync({ id: meal.id, input: sum && !items ? words : input }) : createMut.mutateAsync(input)));
         }} />}
     >
       <ScrollView ref={scroll} testID="meal-scroll" style={st.fill} contentContainerStyle={[st.content, styles.page]}
@@ -248,8 +248,8 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
         {note ? <Text style={[styles.note, { color: sc.textOnMastheadMuted }]}>{`“${note}”`}</Text> : null}
       </Masthead>
       </View>
-      <MealFoodsBlock foods={foods} typed={typed} over={sum && over ? OVER : undefined} onOpen={openFood} onAdd={() => addFoods()} />
-      <OptionsBlock rows={optionRows(options, live, answered)} editing={editing} onEditing={setEditing} onChange={setOptions}
+      <MealFoodsBlock foods={foods} typed={typed} over={sum && over ? OVER : undefined} held={pending} onOpen={openFood} onAdd={() => addFoods()} />
+      <OptionsBlock rows={optionRows(options, live, answered)} editing={editing} held={pending} onEditing={setEditing} onChange={setOptions}
         onAdd={() => navigation.navigate('MealOptionsPicker', { mealId: meal?.id, mealName: name.trim(), chosen: options })} />
       {/* COACH-FIRST-DAY-M (owner #203-E221): no block about recipes until they can be made; a meal saved with one keeps it. */}
       {RECIPES_READY || recipeId || meal?.recipe_id ? (

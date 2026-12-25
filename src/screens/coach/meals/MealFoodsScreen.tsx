@@ -45,9 +45,10 @@ function typedLine({ foodName, quantity, unit, ...typed }: ManualFields): MealTe
 function useTyping(box: React.RefObject<TextInput | null>) {
   const [typing, setTyping] = useState(false);
   useEffect(() => {
-    const ios = Platform.OS === 'ios';
-    const heard = [Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => setTyping(!!box.current?.isFocused())),
-      Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setTyping(false))];
+    const ask = () => setTyping(!!box.current?.isFocused());
+    // Both: an iPhone may tell of the keyboard before it tells which box is in use. Android has only the second.
+    const heard = [Keyboard.addListener('keyboardWillShow', ask), Keyboard.addListener('keyboardDidShow', ask),
+      Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setTyping(false))];
     return () => heard.forEach((h) => h.remove());
   }, [box]);
   return typing;
@@ -99,6 +100,7 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
 
   // The green top stands still where there is room for foods under it; on a small phone or with large text it scrolls with them.
   const still = height / (fontScale || 1) >= 600;
+  const tight = typing && !still; // the search box would be covered: Done waits for the keyboard to go, and Quick add for two letters
   const low = typing || !!quick; // the room goes to the foods, or to the form, which has a title of its own
   // A number stays on the line of its letter ("F 10"), and no line starts with a dot.
   const sub = old ? `Instead of ${old.name}` : [mealName, numbers.replace(/ (?=[\dk·])/g, '\u00a0')].filter(Boolean).join('\u00a0· ');
@@ -110,7 +112,7 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
   const shown = last && [last, shortName(last)].find((name) => name.length <= NAME_IN_FOOT);
   return (
     <>
-      <Screen edges={['bottom']} scroll={false} contentStyle={st.page} testID="foods-page" footer={added.length && !quick && !old ? (
+      <Screen edges={['bottom']} scroll={false} contentStyle={st.page} testID="foods-page" footer={added.length && !quick && !old && !tight ? (
         <>
           {typing ? null : <Text accessibilityLiveRegion="polite" accessibilityLabel={spoken} style={[typography.bodySmall, st.added, { color: sc.textMuted }]}>{shown ? `Added ${shown}.` : 'Added.'}</Text>}
           <PrimaryButton label="Done" testID="foods-done" onPress={leave} />
@@ -127,7 +129,7 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
             <FoodSearchView key={added.length} over={still ? undefined : <View style={st.over}>{top}</View>} {...bank.view} searchBox={box}
               recentTab={tab} onRecentTabChange={setTab} recentFoods={own.recent} frequentFoods={own.frequent} browseLoading={!data && !isError} browseUnavailable={!data && isError}
               emptyWords={NO_FOODS} onSelectFood={(food) => { Keyboard.dismiss(); setAt(amountOf(food, bank.first(food))); }}
-              onEnterManualMode={full ? undefined : (name = '') => { Keyboard.dismiss(); setQuick({ foodName: name, calories: '', protein: '', carbs: '', fat: '', quantity: '1', unit: 'serving' }); }} />
+              onEnterManualMode={full || (tight && bank.view.searchQuery.length < 2) ? undefined : (name = '') => { Keyboard.dismiss(); setQuick({ foodName: name, calories: '', protein: '', carbs: '', fat: '', quantity: '1', unit: 'serving' }); }} />
           )}
         </View>
       </Screen>
