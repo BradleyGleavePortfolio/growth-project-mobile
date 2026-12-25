@@ -117,6 +117,7 @@ beforeEach(() => {
   });
   mockGet.mockImplementation(async (url: string) => {
     if (db.fail && url.startsWith(db.fail)) throw network();
+    if (url.startsWith('/coach/broadcasts') && !db.broadcasts) throw { response: { status: 503, data: { code: 'broadcasts.disabled' } } };
     const runs = /daily-meal-plans\/(\w+)\/assignments$/.exec(url);
     if (runs) return { data: db.runs[runs[1]] ?? [] };
     if (url === '/coach/daily-meal-plans') return { data: db.plans };
@@ -135,6 +136,14 @@ describe('1, 2: what to do and which one', () => {
     await open('SeveralActions', { ids: FOUR });
     expect(['several-program', 'several-meal-plan'].map(label)).toEqual(['Give a program. Each gets their own copy.', 'Give a meal plan. From a day you choose.']);
     expect(screen.queryByText('Give a workout')).toBeNull(); // the second pull request
+  });
+
+  it('1: a server without broadcasts: Select stands on the list all the same, and only what gives a plan is offered', async () => {
+    db.broadcasts = false;
+    await open('SeveralActions', { ids: FOUR });
+    expect(screen.queryAllByTestId(/^several-(?!actions)/).map((r) => r.props.testID)).toEqual(['several-program', 'several-meal-plan']);
+    await act(async () => ref.goBack());
+    expect(screen.getByTestId('lookup-select')).toBeTruthy();
   });
 
   it('2: a program: the order of the server, one without workouts cannot be given, and a tap opens its page for the picked', async () => {

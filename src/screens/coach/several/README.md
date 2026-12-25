@@ -13,7 +13,7 @@ A coach picks clients on the list and does one thing for all of them. Nothing he
 | `SeveralGivenScreen` | `SeveralGiven { run }` | What became of each, for everything that is given. It takes the place of the page with the button. |
 | `../broadcasts/BroadcastComposerScreen` | `CoachBroadcastComposer { ids }` | The message; without `ids` it is the composer of Broadcasts. |
 
-- The way in is "Select" on the client list, from two active clients on, and a long press on a row.
+- The way in is "Select" on the client list, from two active clients on, where the server has broadcasts or a plan can be given, and a long press on a row.
 - After sending, `ClientsList { said }` shows one quiet line for six seconds.
 - "Change" lays the picking over the message, so the typed words stay; `takePicked` hands the new ids to every page under it.
 - `giving.ts` gives: blocks of 50, one after the other, a result for each client, and every word about it. The run stands in `store/givingStore.ts`, so Back does not stop it; it is never stored on the phone and signing out ends it. "Try again" sends the failed alone, under the same key where the route has one: the server gives nothing twice.

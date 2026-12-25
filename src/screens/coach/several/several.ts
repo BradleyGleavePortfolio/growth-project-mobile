@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CommonActions, type NavigationState } from '@react-navigation/native';
 import { broadcastsAvailable, type Broadcast } from '../../../api/broadcastsApi';
+import { featureFlags } from '../../../config/featureFlags';
 import { appQueryClient } from '../../../lib/blockSync';
 import { useCoachStore } from '../../../store/coachStore';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -77,6 +78,9 @@ export function useQuietInk(): string {
   const { colorScheme, semanticColors } = useTheme();
   return colorScheme === 'dark' ? semanticColors.textMuted : palette.graphite;
 }
+
+/** A program or a meal plan can be given (the switches of the Programs tab): this needs no broadcasts. */
+export const canGive = () => featureFlags.mwbPrograms || featureFlags.mealPlansV2;
 
 const AVAILABLE = ['broadcasts', 'available'];
 /** Whether the server has broadcasts; one answer for the button Broadcasts and for everything here. */

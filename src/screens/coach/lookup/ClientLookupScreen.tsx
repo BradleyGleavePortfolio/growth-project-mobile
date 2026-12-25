@@ -53,7 +53,7 @@ import { isSafetyAlert, type ActionQueueItem } from '../../../services/commandCe
 import { readOpenAlerts } from '../command-center/coachHomeSources';
 import { needsYouAreas } from '../../../utils/coach/needsYou';
 import { GivenLine } from '../several/GivenLine';
-import { broadcastsOn } from '../several/several';
+import { broadcastsOn, canGive } from '../several/several';
 import LookupSideIndex, { LETTERS } from './LookupSideIndex';
 
 // route.params.view 'needs' (for the coach Home's Needs you tile): the Needs you layout at any roster size, only clients with an
@@ -122,7 +122,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const { state: share, again } = useShareStop(navigation);
   const archived = filterStatus === 'archived';
   const needsView = route?.params?.view === 'needs';
-  // SEVERAL-PICK-M: "Select" stands only where something can be done for several, which today is a message (broadcasts).
+  // SEVERAL-PICK-M: "Select" stands only where something can be done for several, a message (broadcasts) or a plan (SEVERAL-GIVE-M).
   const [several, setSeveral] = useState(false);
   const said = route?.params?.said;
   useEffect(() => {
@@ -240,7 +240,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const results = endedOn ? endedRows.map((x) => x.c) : roster.filter(matches);
   const recent = recentFromRoster(recentIds, archived ? [] : roster);
 
-  const canSelect = several && !archived && !needsView && roster.length > 1;
+  const canSelect = (several || canGive()) && !archived && !needsView && roster.length > 1;
   const pick = (c?: RosterClient) => navigation.navigate('SelectClients', { from: searchFirst ? { filter: chip === 'ended' && !endedOn ? null : chip, query } : { filter: null, query: '' }, ...(c ? { ids: [c.id] } : null) });
   const holdToPick = (c: RosterClient) => (canSelect ? () => pick(c) : undefined);
   const select = canSelect ? (
