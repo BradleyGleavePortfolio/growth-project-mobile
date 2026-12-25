@@ -8,9 +8,10 @@ import type { DailyMealPlan, DailyMealPlanAssignment } from '../api/mealTemplate
 import type { BulkAssignResponse, ProgramAssigneePage, ProgramDetail, ProgramListPage } from '../api/programsApi';
 import type { ClientWeek } from '../screens/coach/client-detail/thisWeek';
 import { addDays, getLocalWeekStart, getTodayString } from '../utils/date';
-import { bodyOf, callType, coachWeek, foodsOfTheDay, messagesOfTheThread, now, sendMessage, workoutsPlanned, workoutsSaved } from './doing';
+import { bodyOf, callType, coachWeek, messagesOfTheThread, now, sendMessage, workoutsPlanned, workoutsSaved } from './doing';
 import { DEMO_MEAL_PLAN_TODAY, DEMO_USER, DEMO_WEIGHT_HISTORY } from './fixtures';
 
+const foodsOfTheDay = (): ReturnType<typeof import('./doing').foodsOfTheDay> => []; // broken on purpose: no food in the client's file
 type Answer = (config: InternalAxiosRequestConfig, match: RegExpMatchArray) => unknown;
 const CLIENT = `/coach/clients/${DEMO_USER.id}`;
 
@@ -62,7 +63,6 @@ export const COACH_ANSWERS: { method: string; pattern: RegExp; handler: Answer }
   { method: 'GET', pattern: /^\/ai\/gateway\/workout-builder\/status$/, handler: () => ({ state: 'on', create: true, edit: true, label: 'AI-suggested, coach-approved',
     credits: { remaining_pct: 80, resets_at: null } }) satisfies AiBuilderStatus },
   { method: 'GET', pattern: /^\/v1\/coach\/purchases$/, handler: () => ({ purchases: [], next_cursor: null }) },
-  { method: 'GET', pattern: /^\/coach\/daily-meal-plans$/, handler: () => mealPlans },
   { method: 'GET', pattern: /^\/coach\/daily-meal-plans\/([^/]+)$/, handler: (_c, [, id]) => mealPlans.find((p) => p.id === id) },
   { method: 'GET', pattern: /^\/coach\/daily-meal-plans\/([^/]+)\/assignments$/, handler: (_c, [, id]) => given.filter((g) => g.daily_meal_plan_id === id) },
   { method: 'POST', pattern: /^\/coach\/daily-meal-plans\/([^/]+)\/assignments$/, handler: giveMealPlan },

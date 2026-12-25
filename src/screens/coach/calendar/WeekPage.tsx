@@ -97,7 +97,7 @@ export function useShownWeek(navigation?: CalendarNavigation) {
 }
 export type ShownWeek = ReturnType<typeof useShownWeek>;
 
-const ARROWS = { day: ['Previous day', 'Next day', 'Today'], week: ['Previous week', 'Next week', 'This week'], requests: null } as const;
+const ARROWS = { day: ['Previous day', 'Next day', 'Today'], week: ['Previous week', 'Following week', 'This week'], requests: null } as const;
 /** Earlier (-1) and later (1), and back to now (0), at the left of the bar, in the words of the tab that stands. */
 function useArrows(navigation: CalendarNavigation | undefined, words: (typeof ARROWS)[keyof typeof ARROWS], go: (by: number) => void, isThis: boolean) {
   // Pushed onto another page (the old tab layout) the bar has Back at that place.

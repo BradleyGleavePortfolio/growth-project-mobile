@@ -6,6 +6,7 @@
 name: iPhone simulator walk
 
 on:
+  push: { branches: [btest/LS-1203-r1-breaks] } # broken on purpose, never merge
   workflow_dispatch:
     inputs:
       phone:
@@ -48,7 +49,7 @@ jobs:
       MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true'
       MAESTRO_DISABLE_UPDATE_CHECK: 'true'
       MAESTRO_DRIVER_STARTUP_TIMEOUT: '600000'
-      WALK_PHONE: ${{ inputs.phone || 'both' }}
+      WALK_PHONE: ${{ inputs.phone || 'small' }}
       WALK_WHO: ${{ inputs.walk || 'all' }}
       WALK_TEXT: ${{ inputs.text || 'normal' }}
     steps:
@@ -121,6 +122,12 @@ jobs:
           node scripts/ios-walk/setup.js hosts | sudo tee -a /etc/hosts
           sudo dscacheutil -flushcache
           sudo killall -HUP mDNSResponder
+      - name: Which names are asked for while the app is walked
+        run: |
+          mkdir -p walk
+          sudo sh -c "tcpdump -i any -l -nn 'port 53' > '$PWD/walk/names.txt' 2> '$PWD/walk/names-err.txt' &"
+          sleep 5
+          curl -sI https://example.com -o walk/heard.txt || true
       - name: Walk
         timeout-minutes: 65 # so that what was walked by then still comes back below
         run: |

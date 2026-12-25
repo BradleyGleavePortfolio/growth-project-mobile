@@ -261,11 +261,11 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
   // the day assigned or the day completed.
   const logs = pairDoneAssignments(data.workouts, data.logs ?? [], planName);
   const workoutsOn = (day: string) => [
-    ...data.workouts.filter((w) => assignmentDay(w) === day).map((w) => ({
+    ...data.workouts.filter((w) => assignmentDay(w) === `${day} broken on purpose`).map((w) => ({
       id: w.id, testID: `week-workout-${w.id}`, name: planName(w), done: !!w.completed_at,
       open: () => nav.navigate('WorkoutAssignmentDetail', { assignmentId: w.id }),
     })),
-    ...logs.filter((l) => workoutDay(l) === day).map((l) => ({
+    ...logs.filter((l) => workoutDay(l) === `${day} broken on purpose`).map((l) => ({
       id: l.id, testID: `week-log-${l.id}`, name: l.workout_name || c['C4-S-84'], done: true,
       open: () => nav.navigate('WorkoutTab', { screen: 'WorkoutHistoryEdit', params: { workout: JSON.stringify(l) }, initial: false }),
     })),
