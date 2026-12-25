@@ -6,7 +6,7 @@
  * else is sent or kept. Every 30 seconds the list is read again: the open day and a chosen or refused time keep their place.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type HostInstance, type LayoutRectangle } from 'react-native';
 import { groupSlotsByDay, nowToMinuteIso } from '../../../calendar/calendarTime';
 import { useOpenSlots } from '../../../hooks/useCalendar';
 import { useToday } from '../../../hooks/useToday';
@@ -40,7 +40,7 @@ function Chip({ word, aloud = word, role = 'radio', on, gone = false, onPress, s
   const [fill, edge, ink] = gone ? [sc.disabledBg, sc.disabledBg, sc.textOnDisabled] : on ? [sc.accent, sc.accent, sc.textOnAccent] : [sc.bgSurface, sc.border, sc.accentText];
   return (
     <Pressable ref={ref} accessibilityRole={role} accessibilityLabel={gone ? `${aloud}, just taken` : aloud} disabled={gone} testID={testID}
-      accessibilityState={role === 'tab' ? { selected: on } : { checked: on, disabled: gone }}
+      accessibilityState={role === 'tab' ? { selected: on } : { checked: on }}
       onPress={() => { if (!on) void HapticService.selection(); onPress(); }}
       style={({ pressed }) => [s.chip, { backgroundColor: fill, borderColor: edge }, style, pressed && s.pressed]}>
       <Text style={[s.word, { color: ink }, gone && s.struck]}>{word}</Text>
@@ -74,17 +74,21 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
   const row = kept.length ? [...new Set([...kept, day])].sort() : [];
   const alone = [...new Set([value, taken])].filter((start): start is string => !!start && !held.listed.includes(start));
 
-  const [more, setMore] = useState('');
+  const [more, setMore] = useState(''); // the day whose times are all shown
   const shown = more === day || times.findIndex(isChosen) >= FIRST_TIMES ? times : times.slice(0, FIRST_TIMES);
   const columns = columnsFor(width, fontScale);
   const lines = Array.from({ length: Math.ceil(shown.length / columns) }, (_, i) => shown.slice(i * columns, (i + 1) * columns));
 
-  // The row of days follows a day that was not tapped in it.
+  // The row slides no further than it must for the open day to be seen whole.
   const strip = useRef<ScrollView>(null);
-  const places = useRef<Record<string, number>>({});
-  const follow = useCallback((key: string) => strip.current?.scrollTo({ x: Math.max(0, (places.current[key] ?? 0) - spacing.lg), animated: false }), []);
-  const tapped = useRef('');
-  useEffect(() => { if (tapped.current !== day) follow(day); }, [day, follow]);
+  const places = useRef<Record<string, LayoutRectangle>>({});
+  const follow = useCallback((key: string) => {
+    const [place, sight] = [places.current[key], strip.current as (ScrollView & HostInstance) | null];
+    if (!place || !sight) return;
+    const x = Math.max(0, Math.min(place.x - spacing.lg, Math.max(sight.scrollLeft, place.x + place.width + spacing.lg - sight.clientWidth)));
+    if (Math.abs(x - sight.scrollLeft) >= 1) void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => sight.scrollTo({ x, animated: !reduced }));
+  }, []);
+  useEffect(() => follow(day), [day, follow]);
 
   const [wheels, setWheels] = useState<{ mode: 'day' | 'time'; at: Date } | null>(null);
   const [near, setNear] = useState(0); // so many times too near a moment was picked; each time the wheels come into sight again
@@ -109,9 +113,8 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
     setWheels({ ...wheels, at: turned.current });
   };
 
-  const say = (words: string, testID: string, small = false) => <Text style={[small ? typography.bodySmall : typography.body, { color: sc.textPrimary }]} testID={testID}>{words}</Text>;
-  const theirs = value && !isTaken(value) ? clientWords(value, clientZone, clientName) : null;
-  const forClient = theirs ? say(theirs, 'time-client', true) : null;
+  const say = (words: string | null, testID: string, small = false) => words && <Text style={[small ? typography.bodySmall : typography.body, { color: sc.textPrimary }]} testID={testID}>{words}</Text>;
+  const forClient = say(value && !isTaken(value) ? clientWords(value, clientZone, clientName) : null, 'time-client', true);
   const empty = !row.length;
   const why = useRef<unknown>(null); // while a failed first read is tried again there is no error for a moment: its words stay
   if (list.error) why.current = list.error;
@@ -129,9 +132,9 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
         <>
           <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} style={s.strip} contentContainerStyle={s.days} accessibilityRole="tablist" testID="time-days">
             {row.map((key) => (
-              <View key={key} onLayout={(e) => { places.current[key] = e.nativeEvent.layout.x; if (key === day && tapped.current !== key) follow(key); }}>
+              <View key={key} onLayout={(e) => { places.current[key] = e.nativeEvent.layout; if (key === day) follow(key); }}>
                 <Chip role="tab" word={dayWords(key, today)} aloud={dayAloud(key, today)} on={key === day} style={s.day} testID={`time-day-${key}`}
-                  onPress={() => { tapped.current = key; hold({ ...held, day: key }); }} />
+                  onPress={() => hold({ ...held, day: key })} />
               </View>
             ))}
           </ScrollView>
@@ -139,17 +142,17 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
             <View accessibilityRole="radiogroup" accessibilityLabel={dayAloud(day, today)} style={s.times} testID="time-list">
               {lines.map((line) => (
                 <View key={line[0]} style={s.line}>
-                  {line.map((start) => (
-                    <Chip key={start} ref={isChosen(start) ? chosen : undefined} word={clockWords(start)} on={isChosen(start)} gone={isTaken(start)} style={s.time}
-                      onPress={() => choose(start)} testID={`time-${start}`} />
+                  {Array.from({ length: columns }, (_, i) => line[i]).map((start, i) => (
+                    <View key={start ?? i} style={s.time}>
+                      {start ? <Chip ref={isChosen(start) ? chosen : undefined} word={clockWords(start)} on={isChosen(start)} gone={isTaken(start)} onPress={() => choose(start)} testID={`time-${start}`} /> : null}
+                    </View>
                   ))}
-                  {Array.from({ length: columns - line.length }, (_, i) => <View key={i} style={s.time} />)}
                 </View>
               ))}
             </View>
           ) : say('No open times left on this day.', 'time-day-none')}
           {times.some(isChosen) ? forClient : null}
-          {shown.length < times.length ? <TextLink label="More times" tone="accent" underline={false} align="start" onPress={() => setMore(day)} testID="time-more" /> : null}
+          {shown.length < times.length ? <TextLink label="More times" tone="accent" underline={false} align="start" labelStyle={SEMIBOLD} style={s.more} onPress={() => setMore(day)} testID="time-more" /> : null}
         </>
       )}
       <View>
@@ -167,11 +170,11 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
 const SEMIBOLD = { fontFamily: typography.micro.fontFamily, fontWeight: '600' } as const;
 const s = StyleSheet.create({
   all: { gap: spacing.md },
-  strip: { marginRight: -spacing.lg }, // to the edge of the card, so that a day cut in two shows that the row slides
-  days: { gap: spacing.sm, paddingRight: spacing.lg },
+  strip: { marginHorizontal: -spacing.lg }, // to the edges of the card, so that a day cut in two shows that the row slides
+  days: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   times: { gap: spacing.sm }, line: { flexDirection: 'row', gap: spacing.sm },
   chip: { minHeight: layout.touchMin, borderWidth: 1, borderRadius: radius.button, paddingVertical: spacing.sm, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center' },
-  day: { paddingHorizontal: spacing.md }, time: { flex: 1 },
+  day: { paddingHorizontal: spacing.md }, time: { flex: 1 }, more: { paddingHorizontal: 0 },
   word: { ...typography.bodySmall, ...SEMIBOLD, lineHeight: 20, textAlign: 'center', fontVariant: ['tabular-nums'] }, otherWord: { ...typography.body, ...SEMIBOLD },
   struck: { textDecorationLine: 'line-through' }, pressed: { opacity: 0.7 },
   loading: { height: 2 * layout.touchMin + spacing.md, overflow: 'hidden', justifyContent: 'center' },

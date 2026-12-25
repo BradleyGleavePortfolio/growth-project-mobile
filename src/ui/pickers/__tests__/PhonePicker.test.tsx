@@ -1,7 +1,6 @@
 /**
- * TIME-PICKERS-M, point 1: the one part that opens the phone's own calendar or wheels in the page. Jest has no phone: the
- * package's part is a stand-in of the true size that keeps its props, and the tests turn it and dismiss it themselves.
- * Where it stands is laid out by the phone's own engine (testSupport/phoneScreen.ts).
+ * TIME-PICKERS-M, point 1. Jest has no phone: the package's part is a stand-in of the true size that keeps its props, and the
+ * tests turn and dismiss it. Where it stands is laid out by the phone's own engine (testSupport/phoneScreen.ts).
  */
 import React, { useState } from 'react';
 import { AccessibilityInfo, Animated, DeviceEventEmitter, Dimensions, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -140,16 +139,16 @@ describe('1: how it opens', () => {
     const all = onPhone([r.toJSON() as unknown as Part], size);
     const of = (id: string) => all.find(({ part }) => part.props.testID === id)!;
     const [page, button, wheels, done] = ['page', 'button', 'p', 'p-done'].map(of);
-    const place = (y: number, h: number) => ({ measureLayout: (_to: unknown, say: (...n: number[]) => void) => say(0, y - page.y, 300, h) });
+    let own = 0;
+    const place = (y: number, h?: number) => ({ measureLayout: (_to: unknown, say: (...n: number[]) => void) => say(0, y - page.y, 300, h ?? own) });
     const to: { y: number; animated: boolean }[] = [];
     const around = { getInnerViewRef: () => 'inner', scrollTop: at, clientHeight: page.height, scrollTo: (go: { y: number; animated: boolean }) => { to.push(go); } };
-    const answers = { parentElement: around, previousElementSibling: place(button.y, button.height), ...place(wheels.y, done.y + done.height - wheels.y) };
-    const proto = View.prototype as unknown as Record<string, unknown>;
-    const before = Object.fromEntries(Object.keys(answers).map((name) => [name, proto[name]]));
+    const answers = { parentElement: around, previousElementSibling: place(button.y, button.height), ...place(wheels.y) };
+    const [proto, before] = [View.prototype as unknown as Record<string, unknown>, { parentElement: undefined, previousElementSibling: undefined, measureLayout: View.prototype.measureLayout }];
     Object.assign(proto, answers);
     try {
       // The phone tells the size of its own part a moment later than the page's.
-      for (const h of [44, done.y + done.height - wheels.y]) await fireEvent(r.getByTestId('p-box'), 'layout', { nativeEvent: { layout: { x: 0, y: 44, width: 300, height: h } } });
+      for (own of [44, done.y + done.height - wheels.y]) await fireEvent(r.getByTestId('p-box'), 'layout', { nativeEvent: { layout: { x: 0, y: 44, width: 300, height: own } } });
       if (up) {
         expect(to).toEqual([]);
         visible.mockReturnValue(false);

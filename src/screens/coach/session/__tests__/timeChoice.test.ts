@@ -61,11 +61,10 @@ it('2: three times side by side, two with large text, then one', () => {
 });
 
 it('4: a read leaves the open day and the place of a listed choice; another kind starts again', () => {
-  const [mon, tue] = [slots('2027-01-18T14:00:00Z', 2), slots('2027-01-19T14:00:00Z', 2)];
-  const both = groupSlotsByDay([...mon, ...tue]);
+  const both = groupSlotsByDay([...slots('2027-01-18T14:00:00Z', 2), ...slots('2027-01-19T14:00:00Z', 2)]);
   let held: Held = { asked: '', day: '', value: null, listed: [] };
   const read = (days: typeof both, asked: string, value: string | null, taken?: string) => { held = holdOn(held, days, asked, value, taken); return [held.day, held.listed]; };
-  const start = tue[1].start_at;
+  const start = both[1].slots[1].start_at;
   expect(read(both, 'a', null)).toEqual(['2027-01-18', []]);
   expect(read(both, 'a', start)).toEqual(['2027-01-19', [start]]);
   expect(holdOn(held, both, 'a', start)).toBe(held);
