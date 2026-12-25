@@ -125,9 +125,9 @@ describe('the page as it opens', () => {
     expect(flat(v.getByTestId('picker-mast')).backgroundColor).toBe(lightTokens.surface.masthead);
   });
   it.each([
-    ['a workout with no exercise', [], 'Muscle: All'], ['an old id from outside the list', [rowOf(SQUAT), rowOf('10234', 1)], 'Muscle: All'],
-    ['forearms, which no choice names', [rowOf(PICKER_ROWS.find((r) => r.muscle === 'forearms')!.id)], 'Muscle: All'], ['the words of an older plan', [rowOf('bench press')], 'Muscle: Chest'],
-  ])('%s: it opens on "%s"', async (_what, rows, pill) => {
+    ['a workout with no exercise', 'Muscle: All', []], ['an old id from outside the list', 'Muscle: All', [rowOf(SQUAT), rowOf('10234', 1)]],
+    ['forearms, which no choice names', 'Muscle: All', [rowOf(PICKER_ROWS.find((r) => r.muscle === 'forearms')!.id)]], ['the words of an older plan', 'Muscle: Chest', [rowOf('bench press')]],
+  ])('%s: it opens on "%s"', async (_what, pill, rows) => {
     mockEnv.rows = rows;
     expect(pillsOf(await openIt())[0]).toBe(pill);
   });
@@ -310,7 +310,8 @@ describe('Recent', () => {
     const v = await open();
     await addExercises(v, ...nine);
     await wait(100);
-    const [key, kept] = (await AsyncStorage.multiGet(await AsyncStorage.getAllKeys())).find(([k]) => /recent_exercises/.test(k))!;
+    const key = (await AsyncStorage.getAllKeys()).find((one) => /recent_exercises/.test(one))!;
+    const kept = await AsyncStorage.getItem(key);
     expect([key.endsWith(':coach-1'), JSON.parse(kept!)]).toEqual([true, [...nine].reverse().slice(0, 8)]);
     await AsyncStorage.setItem(key, JSON.stringify(['seed:gone', 7, ...JSON.parse(kept!).slice(0, 6)]));
     await openPicker(v);
