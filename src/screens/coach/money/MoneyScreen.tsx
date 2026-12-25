@@ -77,6 +77,7 @@ import {
   RANGE_LABEL,
   shortDate,
 } from "../../../lib/money/moneyCopy";
+import { payoutDate } from "../../../lib/money/payoutDay";
 import { captureError } from "../../../services/sentry";
 import { featureFlags } from "../../../config/featureFlags";
 import { creditPacksHidden } from "../../../config/purchaseSurfaces";
@@ -720,10 +721,10 @@ export default function MoneyScreen({
             <>
               {featureFlags.romanChat &&
               lastPaid != null &&
-              shortDate(lastPaid.arrivalDate) ? (
+              payoutDate(lastPaid.arrivalDate) ? (
                 <RomanPayoutNotice
                   amount={money(lastPaid.amountCents, lastPaid.currency)}
-                  sentOn={shortDate(lastPaid.arrivalDate) as string}
+                  sentOn={payoutDate(lastPaid.arrivalDate) as string}
                   mode="default"
                   testID="roman-payout-card"
                 />
@@ -1095,7 +1096,7 @@ function PayoutsBlock({
           </Text>
           <Text style={styles.rowSub}>
             {next.arrivalDate
-              ? `Expected in your bank on ${shortDate(next.arrivalDate)}`
+              ? `Expected in your bank on ${payoutDate(next.arrivalDate)}`
               : PAYOUT_LABEL[next.status]}
           </Text>
         </View>
@@ -1106,7 +1107,7 @@ function PayoutsBlock({
           style={styles.row}
           accessible
           accessibilityLabel={`${money(p.amountCents, p.currency)}, ${PAYOUT_LABEL[p.status]}${
-            p.arrivalDate ? `, ${shortDate(p.arrivalDate)}` : ""
+            p.arrivalDate ? `, ${payoutDate(p.arrivalDate)}` : ""
           }`}
         >
           <View style={styles.rowText}>
@@ -1129,7 +1130,7 @@ function PayoutsBlock({
             >
               {PAYOUT_LABEL[p.status]}
             </Text>
-            <Text style={styles.rowSub}>{shortDate(p.arrivalDate) ?? ""}</Text>
+            <Text style={styles.rowSub}>{payoutDate(p.arrivalDate) ?? ""}</Text>
           </View>
         </View>
       ))}

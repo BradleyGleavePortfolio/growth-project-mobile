@@ -374,16 +374,17 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
         }
       }
 
-      // Latest weight per week
+      // Latest weight per week: of its newest day the one entered last. The server orders them newest first by day alone.
       if (Array.isArray(weights)) {
-        for (const w of weights) {
+        const dayOf = new Map<WeekSummary, string>();
+        for (const w of [...weights].reverse().sort((a, b) => (a.logged_at ?? '').localeCompare(b.logged_at ?? ''))) {
           const dateStr = (w.date || '').slice(0, 10);
           if (!dateStr) continue;
           const week = ensureWeek(dateStr);
-          // weights are ordered desc, so first one per week is the latest
-          if (week.latestWeight === null) {
-            week.latestWeight = w.weight_lbs || w.weight || null;
-          }
+          const weight = w.weight_lbs || w.weight;
+          if (!weight || dateStr < (dayOf.get(week) ?? '')) continue;
+          week.latestWeight = weight;
+          dayOf.set(week, dateStr);
         }
       }
 
