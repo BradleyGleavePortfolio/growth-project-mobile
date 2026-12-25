@@ -114,11 +114,11 @@ it.each(SIZES)('1, 3: %i wide, text at %d: the tabs in one row with all their wo
     await fireEvent.press(view.getByTestId(tab));
     const parts = lay();
     const all = buttons(parts).filter((p) => p.part.props.accessibilityRole === 'tab' || /^calendar-day-\d$/.test(String(p.part.props.testID)));
-    expect(all).toHaveLength(10);
+    expect(all).toHaveLength(11);
     for (const b of all) expect([b.part.props.accessibilityLabel, b.width >= 43.99, b.height >= 44, b.x >= 0, right(b) <= width]).toEqual([b.part.props.accessibilityLabel, true, true, true, true]);
     all.forEach((a, i) => all.slice(i + 1).forEach((b) => expect([a.part.props.accessibilityLabel, b.part.props.accessibilityLabel, a.y !== b.y || right(a) <= b.x + 0.01]).toEqual([a.part.props.accessibilityLabel, b.part.props.accessibilityLabel, true])));
-    const words = ['Day', 'Week', 'Requests 50+'].map((w) => parts.find((p) => p.part.type === 'Text' && drawn(p.part) === w)!);
-    expect([new Set(words.map((p) => p.y)).size, words[0].x, right(words[2]) <= width - 24 + 0.5]).toEqual([1, 24, true]);
+    const words = ['Day', 'Week', 'Month', 'Requests 50+'].map((w) => parts.find((p) => p.part.type === 'Text' && drawn(p.part) === w)!);
+    expect([new Set(words.map((p) => p.y)).size, words[0].x, right(words[3]) <= width - 24 + 0.5]).toEqual([1, 24, true]);
   }
 });
 

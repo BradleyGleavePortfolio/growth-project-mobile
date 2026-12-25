@@ -104,3 +104,11 @@ it('past sessions page with scope=past and the before cursor', async () => {
   await schedulingApi.listMySessions(5);
   expect(mockApi.get).toHaveBeenLastCalledWith('/scheduling/sessions', { params: { limit: '5' } });
 });
+
+it('COACH-MONTH-M: the coach\'s month is asked for by its two ends, and an answer without a list of sessions is a failed read', async () => {
+  const month = { sessions: [], days_off: [] };
+  mockApi.get.mockResolvedValueOnce({ data: month }).mockResolvedValueOnce({ data: '<html>' });
+  await expect(schedulingApi.getCoachMonth('2026-12-28T08:00:00.000Z', '2027-02-01T08:00:00.000Z')).resolves.toBe(month);
+  expect(mockApi.get).toHaveBeenLastCalledWith('/scheduling/coach/calendar/month', { params: { from: '2026-12-28T08:00:00.000Z', to: '2027-02-01T08:00:00.000Z' } });
+  await expect(schedulingApi.getCoachMonth('a', 'b')).rejects.toThrow('no sessions');
+});
