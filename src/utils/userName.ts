@@ -52,6 +52,13 @@ export function firstNameOrNull(name: Text, email?: Text): string | null {
 export const YOUR_COACH = 'your coach';
 export const atStart = (who: string): string => (who === YOUR_COACH ? 'Your coach' : who);
 
+/** The button to a client's coach, and the tour's word for it: "Message" and the coach's first name; a coach saved as an
+ *  address is no name (NAME-FALLBACK-M, FIX-1092-1 c). */
+export function messageCoachLabel(coachName?: string | null): string {
+  const first = typeof coachName === 'string' && coachName !== YOUR_COACH ? firstNameOrNull(coachName) : null;
+  return first ? `Message ${first}` : 'Message your coach';
+}
+
 /** A person's first name: `firstName` when the phone holds a real one, else the first word of `name`. */
 export function firstNameFor(person: NamedPerson | null | undefined): string | null {
   if (!person) return null;
