@@ -84,7 +84,7 @@ const KINDS: Kind[] = [
     name: 'a link-only push under one id (the second guard reader, routeAppLink)',
     role: 'student', userId: MEMBER, tabs: CLIENT_TABS, identifier: 'one-tag-for-every-nudge',
     data: { kind: 'checkin_nudge', deepLink: 'tgp://checkin/today' },
-    opens: () => ['Home', { screen: 'Habits', initial: false }],
+    opens: () => ['Home', { screen: 'Habits', params: { initialTab: 'checkin' }, initial: false }],
   },
 ];
 
