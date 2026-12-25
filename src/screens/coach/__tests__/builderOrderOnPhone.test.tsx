@@ -94,7 +94,8 @@ describe.each(SIZES)('%d wide, text times %d', (width, fontScale) => {
     // Beside the first line of the name, as drawn.
     dots.signs.forEach((d, i) => expect(Math.abs(d.y + d.height / 2 - (dots.names[i].y + 12 * fontScale))).toBeLessThan(12 * fontScale));
     const [count, reorder] = [laid(v, 'builder-page', phone).all.find((p) => /^4 exercises/i.test(words(p.part)) && p.part.type === 'Text')!, dots.at('builder-reorder')[0]];
-    expect([over(count, reorder), reorder.height >= 43.5, reorder.width >= 43.5]).toEqual([false, true, true]);
+    // The count turns beside the word, and never inside its longest one, "exercises" in capitals.
+    expect([over(count, reorder), reorder.height >= 43.5, reorder.width >= 43.5, count.width >= 80 * fontScale]).toEqual([false, true, true, true]);
     await press(v.getByTestId('builder-reorder'));
     look(/^move-(up|down)-/, 10);
   });
@@ -114,9 +115,10 @@ describe.each(SIZES)('%d wide, text times %d', (width, fontScale) => {
 it('as drawn at 390 by 844: the dots stand over the place of the chevron, the checks and the letters on their lines', async () => {
   const phone = { width: 390, height: 844, fontScale: 1 };
   const v = await open(phone);
-  const { at } = laid(v, 'builder-page', phone);
+  const { at, all } = laid(v, 'builder-page', phone);
   expect(at(/^dots-/).map((d) => Math.round(d.x + d.width / 2))).toEqual([354, 354, 354]);
-  expect(Math.round(wide(at('builder-reorder')[0]))).toBe(366);
+  const [count, reorder] = [all.find((p) => p.part.type === 'Text' && /^4 exercises/i.test(words(p.part)))!, at('builder-reorder')[0]];
+  expect([Math.round(wide(reorder)), Math.abs(count.y + count.height / 2 - reorder.y - reorder.height / 2) < 1]).toEqual([366, true]);
   await press(v.getByLabelText('Workout actions'));
   await press(v.getByTestId('menu-link'));
   const link = laid(v, 'superset-page', phone);

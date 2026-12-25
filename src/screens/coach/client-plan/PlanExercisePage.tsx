@@ -128,7 +128,7 @@ export interface ExercisePageLookProps {
   mark?: Words | null;
   /** The arrows of a client's own day. The workout builder has them on its list (BUILDER-ORDER-M). */
   can?: Record<Way, boolean>;
-  place?: string;
+  place?: string | null;
   remove: string | null; // the words of its button; null where the exercise has to stay
   /** The workout builder's page (K3 C_row): what it has beside a client's day, and what is off while a save or an undo runs. */
   drawn?: { i: number; facts: string | null; card: ViewStyle; load: boolean; buttonsOff: boolean; boxesOff: boolean; held: boolean; dim: boolean };
