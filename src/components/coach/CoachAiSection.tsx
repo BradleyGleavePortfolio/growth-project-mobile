@@ -88,8 +88,9 @@ export default function CoachAiSection({
   const ready = !!status?.ready;
   const look = useDraftLook(clientId, true);
   const { found: readyDraft, refusal: refused } = look;
-  // Asked before the line is drawn: the look ended while no page could say so, and the coach is to read that before a form opens.
-  const [endUnread] = useState(look.step === 'over' && !look.told);
+  // Asked before the line is drawn: the look ended while no page could say so, or ends before the AI is known to be on, and the
+  // coach is to read that before a form opens.
+  const [endUnread] = useState(look.step === 'waiting' || (look.step === 'over' && !look.told));
   // Until the phone's own wait is over the form says so; the section waits without it after that, or after another tab.
   const looking = look.step === 'waiting' && !submitting;
   // With the AI off its caption above says these very words already.
