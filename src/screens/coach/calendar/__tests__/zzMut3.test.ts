@@ -1,0 +1,28 @@
+/** @jest-environment node */
+// Throwaway: undoes each part once and says which case turns red. Never committed.
+import { spawnSync } from 'child_process';
+import { readFileSync, writeFileSync } from 'fs';
+const SPEC = 'src/screens/coach/calendar/__tests__/moveInRow.test.tsx';
+const M = 'src/screens/coach/session/MoveSession.tsx', P = 'src/screens/coach/CoachBookingInboxScreen.tsx', W = 'src/screens/coach/calendar/WeekPage.tsx', E = 'src/calendar/schedulingErrors.ts';
+const PHONE = 'on the phone 4: calendar-tab-(week|day), 375 wide with room 543, text at 1:';
+const LIST: [string, string, string, string, string][] = [
+  ['M30 the clock breaks in the button', M, ".replace(/ (?=[AP]M$)/, '\\u00A0')", '', 'on the phone (320|375)'],
+];
+const run = (t?: string) => {
+  const out = `/tmp/mut-${Date.now()}.json`;
+  spawnSync('npx', ['jest', SPEC, '--runInBand', '--silent', '--json', `--outputFile=${out}`, ...(t ? ['-t', t] : [])], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  const all = JSON.parse(readFileSync(out, 'utf8')).testResults[0];
+  return { red: all.assertionResults.filter((a: { status: string }) => a.status === 'failed').map((a: { title: string }) => a.title.slice(0, 110)), ran: all.assertionResults.filter((a: { status: string }) => a.status !== 'pending').length, words: all.assertionResults.length ? '' : String(all.message).slice(0, 300) };
+};
+it('undoes each part once', () => {
+  const said: string[] = [];
+  const base = run('on the phone (320|375)');
+  said.push(`BASE ran ${base.ran} red ${JSON.stringify(base.red)} ${base.words}`);
+  for (const [name, file, from, to, t] of LIST) {
+    const old = readFileSync(file, 'utf8');
+    if (old.split(from).length !== 2) { said.push(`${name}: NOT FOUND (${old.split(from).length - 1})`); continue; }
+    writeFileSync(file, old.replace(from, () => to));
+    try { const r = run(t); said.push(`${name}: ${r.red.length ? 'RED' : 'GREEN'} ${r.red.length} of ${r.ran} ${JSON.stringify(r.red.slice(0, 3))} ${r.words}`); } catch (e) { said.push(`${name}: ${String(e).slice(0, 200)}`); } finally { writeFileSync(file, old); }
+  }
+  throw new Error(`\nMUTATIONS\n${said.join('\n')}\nEND`);
+}, 1_700_000);
