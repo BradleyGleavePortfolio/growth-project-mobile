@@ -203,13 +203,13 @@ export const makeStyles = (colors: ThemeColors) =>
   // Never a flexGrow or a flexBasis here: this button stands in HapticPressable's column, where both are heights. An iPhone
   // measures the row twice, the second time with its height known, and there the button grew to the height of the whole
   // card, so "Previous" and the bin hung half out of it (a browser gives such a column no free height, so no web picture
-  // showed it).
-  previousLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 40 },
+  // showed it). Where the text is too large for one line, the numbers go under the word.
+  previousLine: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 40 },
   previousOwnLine: { flexBasis: '100%' },
   previousBesideBin: { flexGrow: 1, flexShrink: 1 },
   // SET-EDIT-M: under an open set, "Previous" (when shown) on the left and the
-  // remove control on the right, on one line; the bin goes under it where the text is too large for both.
-  setLineTools: { flexBasis: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' },
+  // remove control on the right, on one line.
+  setLineTools: { flexBasis: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
   // SET-PILL-GAP-M: while that line shows, 6 pt between the row's lines (the C1 v2
   // drawings' in-row value): under the done control, so a tap just below it
   // cannot land on the bin drawn under it, and between the numbers and a pill
