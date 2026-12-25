@@ -115,7 +115,7 @@ jest.mock('../../components/NotificationBadge', () => () => null);
 jest.mock('../../components/purchases/withNonP2PPurchaseGate', () => ({ withNonP2PPurchaseGate: (screen: unknown) => screen }));
 jest.mock('../../ui/haptics/haptics.service', () => ({ HapticService: { selection: jest.fn(), softImpact: jest.fn() } }));
 jest.mock('@expo/vector-icons', () => ({
-  Ionicons: ({ name }: { name: string }) => require('react').createElement(require('react-native').Text, { testID: name }, name),
+  Ionicons: ({ name, size }: { name: string; size?: number }) => require('react').createElement(require('react-native').Text, { testID: name, style: { width: size } }, name),
 }));
 
 // Every screen both navigators import is a label (coachTabsV2.test.tsx, D10CCoachHomeSwitch.test.tsx), except the
@@ -972,6 +972,13 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       const view = await openHome();
       expect(view.getAllByTestId(/^(coach-home-client-messages|coach-welcome-card|coach-home-reports)$/).map((r) => r.props.testID)).toEqual([ROW, 'coach-welcome-card', 'coach-home-reports']);
       expect(shown(view)).toEqual(counted(1));
+      // The band meets the masthead as on the Home, and the card keeps its own room under it.
+      const part = (tree: Part, id: string) => findParts(tree, (p) => p.props.testID === id)[0].part;
+      const list = part(view.toJSON() as unknown as Part, 'coach-welcome-list');
+      const at = pageLayout(list, { width: 390, height: 1600, strip: 0, text: 1 });
+      const [row, card] = [ROW, 'coach-welcome-card'].map((id) => at.get(part(list, id)));
+      expect({ x: row?.x, y: row?.y, width: row?.width }).toEqual({ x: 0, y: 0, width: 390 });
+      expect((card?.y ?? 0) - (row?.height ?? 0)).toBe(12);
     });
 
     it('chatOpensSpaces() off: on the older bar Community is a tab of its own, and the row is not there', async () => {
@@ -987,7 +994,14 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       const { schemeCard, lightTokens } = jest.requireActual('../../theme/tokens');
       const { StyleSheet } = require('react-native');
       server(140);
+      Object.assign(mockFlags, { communityDm: true });
       const view = await openHome();
+      // The twin band: its words stand under each other, so the two icons are one size too.
+      const inset = (id: string, icon: string) => {
+        const { paddingHorizontal, gap, borderLeftWidth } = StyleSheet.flatten(view.getByTestId(id).props.style);
+        return { paddingHorizontal, gap, borderLeftWidth, icon: within(view.getByTestId(id)).getByTestId(icon).props.style.width };
+      };
+      expect(inset(ROW, 'chatbubble-outline')).toEqual(inset('coach-dm-entry', 'chatbox-outline'));
       const line = { width: StyleSheet.hairlineWidth, color: lightTokens.border };
       expect(StyleSheet.flatten(view.getByTestId(ROW).props.style)).toEqual(expect.objectContaining({ ...schemeCard,
         borderTopWidth: line.width, borderBottomWidth: line.width, borderTopColor: line.color, borderBottomColor: line.color }));
