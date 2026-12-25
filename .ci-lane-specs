@@ -1,0 +1,4 @@
+src/__tests__/ls1252Attack.test.tsx
+src/__tests__/ls1252AttackMain.test.tsx
+src/__tests__/ls1252Server.test.ts
+src/screens/coach/__tests__/ls1252Layout.test.tsx
