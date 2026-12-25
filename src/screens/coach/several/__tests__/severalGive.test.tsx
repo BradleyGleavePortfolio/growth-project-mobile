@@ -78,6 +78,8 @@ const Clients = () => (
     <Stack.Screen name="SeveralGiven" component={SeveralGivenScreen} />
   </Stack.Navigator>
 );
+type Node = { children: (Node | string)[] };
+const read = (node: unknown): string => (typeof node === 'string' ? node : (node as Node).children.map(read).join(''));
 const settle = () => act(async () => { for (let i = 0; i < 8; i += 1) await new Promise((r) => setTimeout(r, 0)); });
 const pages = () => (ref.getRootState().routes[0].state?.routes ?? []).map((r) => r.name);
 const press = (id: string) => fireEvent.press(screen.getByTestId(id));
@@ -267,7 +269,7 @@ describe('4: a meal plan', () => {
 
   it('4: the food limits of the picked are said before the press and never block it', async () => {
     await openMeal();
-    const note = within(screen.getByTestId('food-limits')).getAllByText(/./).map((t) => [t.props.children].flat(3).filter((c) => typeof c === 'string').join('')).join(' ');
+    const note = read(screen.getByTestId('food-limits'));
     expect(note).toMatch(/Maya: .*nut.*dairy.*\. Omar has not said yet\./);
     expect(note).not.toMatch(/Ben|Nina/);
     expect(screen.getByTestId('give-submit').props.accessibilityState.disabled).toBe(false);
@@ -303,6 +305,19 @@ describe('4: a meal plan', () => {
     await fireEvent.press(within(screen.getByTestId('food-limits')).getByText('Try again'));
     await settle();
     expect(screen.getByTestId('give-submit').props.accessibilityState.disabled).toBe(false);
+  });
+
+  it('9: who left the list since the picking is named before the press, and the answer says why; the others are given', async () => {
+    await open('SeveralActions', { ids: FOUR });
+    db.clients = [MAYA, ANA, OMAR];
+    mockPost.mockImplementationOnce(async (_u: string, body: { client_ids: string[] }) => ({ data: { results: body.client_ids.map((client_id) => (client_id === 'ben' ? { client_id, status: 'failed', code: 'not_your_client', message: 'Not on your client list.' } : { client_id, status: 'assigned' })) } }));
+    await act(async () => ref.navigate('ClientsStack', { screen: 'MealPlanAssign', params: { planId: 'lean', clientIds: FOUR } }));
+    await settle();
+    expect(people().find(([id]) => id === 'ben')).toEqual(['ben', 'Ben, Not on your list any more']);
+    await press('give-submit');
+    await settle();
+    expect([screen.getByTestId('given-title').props.children, people()[0]]).toEqual(['Given to 3 of 4', ['ben', 'Ben, Not on your client list.']]);
+    expect(screen.queryAllByTestId(/^given-again/)).toEqual([]);
   });
 
   it('4: without the picked it is the page it was', async () => {

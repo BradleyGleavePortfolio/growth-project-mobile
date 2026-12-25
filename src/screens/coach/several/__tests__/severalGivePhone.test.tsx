@@ -96,8 +96,8 @@ describe.each(SIZES)('%s wide, text at %s', (width, text) => {
     const laid = await lay(<MealPlanAssignScreen navigation={nav} route={route({ planId: 'p0', clientIds: IDS })} />, width, text);
     expect(whole(laid)).toEqual([]);
     expect(footIn(laid, 'give-submit')).toBe(true);
-    const [note, foot] = [at(laid, 'food-limits'), at(laid, 'give-submit')];
-    if (width > 320 && text < 2) expect(note.y + note.height).toBeLessThanOrEqual(foot.y);
+    const names = laid.find((p) => p.part.type === 'Text' && /^Food limits\. Maya: .*Omar has not said yet\.$/.test(said(p.part)))!;
+    if (width > 320 && text < 2) expect(names.y + names.height).toBeLessThanOrEqual(at(laid, 'give-submit').y - 12);
   });
 
   it('who got it: two failed, one is on another plan, one had it; and the same while it runs', async () => {

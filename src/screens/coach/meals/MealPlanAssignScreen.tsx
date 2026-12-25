@@ -150,11 +150,12 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
       <Masthead title={clientIds ? 'Give a meal plan' : 'Assign to a client'} sub={p ? `${p.name} · ${num(kcal)} kcal a day` : undefined} onBack={() => navigation.goBack()}>
         <Chips label="Starts" items={startChips} value={starts} onChange={setStarts} scroll
           pick={{ label: 'Pick a start date', open: picking === 'start', chosen: customStart, onPress: () => toggle('start') }} />
-        <Chips label="Ends" items={lengthChips} value={days} onChange={setDays}
+        {/* For the picked one row, as drawn, and no line under it: their food limits come into sight on a small phone with larger text. */}
+        <Chips label="Ends" items={lengthChips} value={days} onChange={setDays} scroll={!!clientIds}
           pick={{ label: 'Pick an end date', open: picking === 'end', chosen: customLength, onPress: () => toggle('end') }} />
-        <Text style={[typography.body, styles.range, { color: sc.textOnAccent }]}>
+        {clientIds ? null : <Text style={[typography.body, styles.range, { color: sc.textOnAccent }]}>
           {days === 1 ? `On ${fmt(starts)} only` : `From ${fmt(starts)}${ends ? ` to ${fmt(ends)}` : ', no end date'}`}
-        </Text>
+        </Text>}
       </Masthead>
       <View style={styles.over} testID="over-the-list" {...held.over}>
         <View />

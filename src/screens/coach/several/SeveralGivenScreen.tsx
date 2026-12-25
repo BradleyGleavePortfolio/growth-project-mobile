@@ -47,7 +47,7 @@ export default function SeveralGivenScreen({ navigation, route }: NativeStackScr
           const r = line ? run.results[id] : undefined; // nothing yet: no mark either
           return (
             <PersonRow key={id} id={id} name={name} line={line} first={i === 0} spoken={[name, line].filter(Boolean).join(', ')} end={
-              r?.status === 'failed' ? (over && canTryAgain(r) ? <TextLink label="Try again" tone="accent" underline={false} align="end" labelStyle={s.heavy} accessibilityHint={`For ${name}`} onPress={() => retry([id])} testID={`given-again-${id}`} /> : null)
+              r?.status === 'failed' ? (over && canTryAgain(r) ? <TextLink label="Try again" tone="accent" underline={false} labelStyle={s.heavy} accessibilityHint={`For ${name}`} onPress={() => retry([id])} testID={`given-again-${id}`} /> : null)
                 : line ? <Ionicons name={r?.status === 'assigned' ? 'checkmark-circle' : 'remove-circle-outline'} size={24} color={r?.status === 'assigned' ? sc.accent : sc.textMuted} accessibilityElementsHidden importantForAccessibility="no" />
                   : null} />
           );
