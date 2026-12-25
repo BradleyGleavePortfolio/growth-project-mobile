@@ -85,14 +85,13 @@ it('any other time starts at the time chosen last; a tap on its own day changes 
     expect(await starts()).toBe(start);
   }
   expect(onChange).not.toHaveBeenCalled();
-  await tap('10:30 AM');
   await tap('Tue 19');
   await tap('Pick any other time');
+  await act(async () => wheels().onValueChange({}, new Date(2027, 0, 26, 9))); // a day that is not in the row
   await tap('Done');
   await wait(500);
-  await tap('Done'); // Tuesday at 9:00, by the wheels
-  await tap('Pick any other time');
-  expect([onChange.mock.calls, wheels().value]).toEqual([[[jan(20, 10, 30)], [jan(19, 9)]], new Date(jan(19, 9))]);
+  await tap('Done');
+  expect([onChange.mock.calls, await starts()]).toEqual([[[jan(26, 9)]], jan(26, 9)]);
 });
 
 it.each([['a time is chosen on Monday', OPEN[0]], ['nothing is chosen', null]])('the opened day has no time left, %s: any other time starts on that day all the same', async (_name, value) => {

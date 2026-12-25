@@ -69,6 +69,9 @@ export function wheelsAt(start: string | undefined, now: number): Date {
   const wish = start ? Date.parse(start) : new Date(soonest).setMinutes(60, 0, 0);
   return new Date(Math.ceil(Math.max(wish, soonest) / NEAR) * NEAR);
 }
+/** Where "Pick any other time" starts: at the chosen time; on the open day when nothing is chosen, or once another day was tapped. */
+export const startFrom = (value: string | null, tapped: boolean, day: string, open: string[]): string | undefined =>
+  value && (!tapped || dayKey(value) === day) ? value : open[0] ?? (day ? noon(day).toISOString() : undefined);
 /** The clock of `time` on the day of `day`. The wheels turn within one day, so their own moment is kept when the day is the same. */
 export const joined = (day: Date, time: Date) =>
   dayKey(day) === dayKey(time) ? time : new Date(day.getFullYear(), day.getMonth(), day.getDate(), time.getHours(), time.getMinutes());
@@ -85,9 +88,9 @@ export function holdOn(held: Held, days: SlotDay[], asked: string, value: string
   const again = held.asked === asked;
   const inList = (start: string) => days.some((d) => d.slots.some((s) => sameMoment(s.start_at, start)));
   const listed = [...new Set([value, taken])].filter((s): s is string => !!s && (inList(s) || (again && held.listed.includes(s))));
-  const chosen = value && listed.includes(value) ? dayKey(value) : '';
+  const dayOf = (s?: string | null) => (s && (listed.includes(s) || days.some((d) => d.key === dayKey(s))) ? dayKey(s) : ''); // also of a start the list does not have
   const kept = (again || days.some((d) => d.key === held.day)) && held.day;
-  const day = (value !== held.value && chosen) || kept || chosen || days[0]?.key || '';
+  const day = (value !== held.value && dayOf(value)) || kept || dayOf(value) || dayOf(taken) || days[0]?.key || '';
   const same = again && day === held.day && value === held.value && listed.join() === held.listed.join();
   return same ? held : { asked, day, value, listed };
 }

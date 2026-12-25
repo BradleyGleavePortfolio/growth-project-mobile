@@ -6,6 +6,8 @@
  * changes nothing. A day and an hour are those of the phone's own clock: no zone is ever handed over. As it opens it gives one
  * light tick (its button gives none), sends the keyboard away and moves the page, whose scroll view it finds by itself, as far
  * as it must for the tapped button and Done to be both in sight. Android shows its own window, which closes with any answer.
+ * A page that draws one picker in one place for two times of the same mode gives it a `key` for each: without one the second
+ * opens with no tick, no fade and no look at the page.
  */
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Keyboard, Platform, useWindowDimensions, View, type HostInstance, type LayoutChangeEvent, type ScrollView } from 'react-native';
@@ -28,7 +30,7 @@ export interface PhonePickerProps {
 
 const CALENDAR_FROM = 360; // a narrower window has no room for the phone's calendar
 const FADE_MS = 150;
-const SECOND_TAP_MS = 400; // two taps on Done closer than this are one
+export const SECOND_TAP_MS = 400; // two taps on Done closer than this are one
 const EDGE = spacing.md; // the room left over the tapped button and under Done
 const TAPPED = 2 * layout.touchMin + spacing.sm; // a tapped row is not higher; what stands over it is not the button
 
