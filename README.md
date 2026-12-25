@@ -802,13 +802,13 @@ The fitness mobile app ships from this repo to TestFlight (iOS) and Play Interna
 
 ```bash
 # iOS only — TestFlight target
-npx eas-cli build --platform ios --profile production
+npx eas-cli build --platform ios --profile clinic
 
 # Both platforms (use when Play listing is ready)
-npx eas-cli build --platform all --profile production
+npx eas-cli build --platform all --profile clinic
 ```
 
-The `production` profile is defined in [`eas.json`](eas.json) and sets `distribution: "store"` + `environment: "production"`.
+The store build uses the `clinic` profile of [`eas.json`](eas.json). It extends `production` (`distribution: "store"` + `environment: "production"`) and adds its own update channel and the link where a coach buys AI credits. Do not build the store app with `production`: without that link a coach on an iPhone cannot buy AI credits.
 
 ### 3. Submit
 
