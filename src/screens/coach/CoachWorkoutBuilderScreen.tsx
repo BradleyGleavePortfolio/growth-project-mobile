@@ -1359,7 +1359,7 @@ export default function CoachWorkoutBuilderScreen() {
           {away ? null : answers}
         </BuilderMast>
 
-        {clientId && planId && autosaveEnabled ? <ClientCopyBar planId={planId} clientId={clientId} firstName={clientFirst} prepare={aiPrepare} /> : null}
+        {planId && autosaveEnabled ? <ClientCopyBar planId={planId} clientId={clientId ?? 'x'} firstName={clientFirst} prepare={aiPrepare} /> : null}
         {planLoading ? (
           <View testID="mwb-plan-loading" accessibilityLiveRegion="polite" style={[styles.card, styles.unread]}>
             <Text style={[typography.body, { color: sc.textPrimary }]}>
