@@ -16,7 +16,7 @@ const GROWS = 2;
 
 export interface SettingsRowProps {
   icon?: IoniconName;
-  /** A picture in the place of the icon (Roman's face). */
+  /** A picture in the place of the icon (Roman's face). It stays where an icon leaves: with large text it stands over the words. */
   face?: React.ReactNode;
   /** For the icon and the label. */
   color?: string;
@@ -42,14 +42,17 @@ export function SettingsRow({
   icon, face, color, label, detail, oneLine, note, value, spoken, hint, role = 'button', end = 'chevron-forward', onPress, disabled, testID,
 }: SettingsRowProps) {
   const sc = useTheme().semanticColors;
-  const under = useRowRoom().under(label, value ?? '', 0.6, true);
+  const { roomy, under: goesUnder } = useRowRoom();
+  const under = goesUnder(label, value ?? '', 0.6, true);
   const valueText = value ? (
     <Text testID={`${testID}-value`} maxFontSizeMultiplier={GROWS} style={[s.value, under ? s.under : s.right]}>{value}</Text>
   ) : null;
   const body = (
     <>
-      {face ?? (icon ? <StyleCRowIcon name={icon} color={color} /> : null)}
+      {roomy ? face : null}
+      {icon ? <StyleCRowIcon name={icon} color={color} /> : null}
       <View style={s.words}>
+        {roomy ? null : face}
         <Text maxFontSizeMultiplier={GROWS} style={[styleCRow.label, { color: color ?? sc.textPrimary }]}>{label}</Text>
         {detail ? <Text maxFontSizeMultiplier={GROWS} numberOfLines={oneLine ? 1 : undefined} style={s.detail}>{detail}</Text> : null}
         {note ? <Text testID={`${testID}-note`} maxFontSizeMultiplier={GROWS} style={s.detail}>{note}</Text> : null}
