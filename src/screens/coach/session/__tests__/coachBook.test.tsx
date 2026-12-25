@@ -353,6 +353,15 @@ describe('5: the look before the press', () => {
     expect(presses()).toHaveLength(can ? 1 : 0);
   });
 
+  it('LO-1261-r1 B1: some hours of the day are off and the rest of it is open: the page does not call it a day off', async () => {
+    // The server answers time_off for a blocked piece of hours too (server test/coach-booking-dates.spec.ts, "a blocked piece over a part of it").
+    open.strength = ['18 13:00', '18 14:00'];
+    states[iso('18 9:00')] = { state: 'time_off' };
+    const p = await mount({ clientId: 'jordan', startAt: iso('18 9:00') });
+    expect([p.line() !== null, p.button()]).toEqual([true, BOOK]); // it is said, and it can be booked
+    expect(p.line()).not.toMatch(/day off/i);
+  });
+
   it('the old line stays, pale, while it asks and the button waits; an answer to an older choice never lands on a newer one', async () => {
     states[iso('18 9:00')] = { state: 'outside_hours' };
     const p = await mount({ clientId: 'jordan' });
