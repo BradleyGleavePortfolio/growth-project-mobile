@@ -97,7 +97,7 @@ export function newSessionExercise(exercise: Exercise): SessionExercise {
  */
 export function swapExercise(exercises: SessionExercise[], index: number, replacement: Exercise) {
   const original = exercises[index];
-  const superset = original.superset === undefined ? null : { superset: original.superset };
+  const superset = original.superset === undefined ? null : { superset: original.superset, ownRestSec: original.ownRestSec };
   const sets = superset ? original.sets.map((s, i) => ({ ...s, round: roundOf(original, i) })) : original.sets;
   const open = sets.filter((s) => !s.completed);
   const remaining = open.length || !superset ? open : sets;

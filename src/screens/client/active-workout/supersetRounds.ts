@@ -20,22 +20,25 @@ export const longestRest = (written: ReadonlyArray<number | null | undefined>): 
   written.reduce<number | null>((most, s) => (s == null ? most : Math.max(most ?? 0, s)), null);
 
 /**
- * What a row of the coach's workout starts with when it stands in a superset: which one, and the rest after a round. Each
- * superset gets a number of its own: two with the same id stay two when the exercise between them goes.
+ * What a row of the coach's workout starts with when it stands in a superset: which one, the rest after a round, and its own
+ * rest for the day it stands alone. Each superset gets a number of its own: two with the same id stay two when the exercise
+ * between them goes.
  */
-export function supersetsIn(rows: readonly RoutineExercise[]): Array<Required<Pick<SessionExercise, 'superset' | 'restSec'>> | undefined> {
-  return rows.map(({ supersetGroupId: id }, i) => {
+export function supersetsIn(rows: readonly RoutineExercise[]): Array<Required<Pick<SessionExercise, 'superset' | 'restSec' | 'ownRestSec'>> | undefined> {
+  return rows.map(({ supersetGroupId: id, restSec: ownRestSec }, i) => {
     const same = (at: number) => !!id && rows[at]?.supersetGroupId === id;
     let [from, to] = [i, i];
     while (same(from - 1)) from -= 1;
     while (same(to + 1)) to += 1;
-    return from === to ? undefined : { superset: from, restSec: longestRest(rows.slice(from, to + 1).map((r) => (r.restEmpty ? null : r.restSec))) ?? 60 };
+    const rest = longestRest(rows.slice(from, to + 1).map((r) => (r.restEmpty ? null : r.restSec))) ?? 60;
+    return from === to ? undefined : { superset: from, restSec: rest, ownRestSec };
   });
 }
 
 /** The round a set stands in, from 0: its place, but for an exercise that was swapped in on the way. */
 export const roundOf = (exercise: SessionExercise, set: number): number => exercise.sets[set].round ?? set;
-const firstOpen = (exercise: SessionExercise) => exercise.sets.findIndex((s) => !s.completed);
+/** Its first set to do. One that was swapped away has none: a set of it that is opened again waits for a tap of its own. */
+const firstOpen = (exercise: SessionExercise) => (exercise.swappedAway ? -1 : exercise.sets.findIndex((s) => !s.completed));
 /** The earliest round this exercise still has a set to do in. */
 const openRound = (exercise: SessionExercise) => (firstOpen(exercise) < 0 ? Infinity : roundOf(exercise, firstOpen(exercise)));
 
@@ -71,14 +74,14 @@ export const partsOf = (exercises: readonly SessionExercise[], block: readonly n
 
 /**
  * After a row or a set has gone. An exercise that was swapped away goes with the last of its sets; a superset that is left
- * with one exercise is none any more, and its rows are normal exercises again.
+ * with one exercise is none any more, and its rows are normal exercises again, each with the rest the coach wrote for it.
  */
 export function withoutLone(all: SessionExercise[]): SessionExercise[] {
   const exercises = all.filter((e) => !e.swappedAway || e.sets.length > 0);
   const lone = new Set(sessionBlocks(exercises).filter((b) => partsOf(exercises, b).length < 2).flat());
   return exercises.map((exercise, i) => {
     if (exercise.superset === undefined || !lone.has(i)) return exercise;
-    const { superset: _superset, swappedAway: _away, sets, ...rest } = exercise;
-    return { ...rest, sets: sets.map(({ round: _round, ...set }) => set) };
+    const { superset: _superset, swappedAway: _away, ownRestSec, sets, ...rest } = exercise;
+    return { ...rest, ...(ownRestSec === undefined ? {} : { restSec: ownRestSec }), sets: sets.map(({ round: _round, ...set }) => set) };
   });
 }
