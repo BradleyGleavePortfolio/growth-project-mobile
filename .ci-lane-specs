@@ -1,0 +1,3 @@
+src/__tests__/appOpensSlowPhone.app.test.tsx
+src/config/__tests__/declaredDependencies.test.ts
+src/__tests__/appOpensSlowPhone.app.brka7.test.tsx
