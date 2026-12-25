@@ -1,0 +1,4 @@
+src/tour/__tests__/loR3Leaving.test.tsx
+src/tour/__tests__/loR3BreakA.test.tsx
+src/tour/__tests__/loR3BreakB.test.tsx
+src/tour/__tests__/tourSkipped.test.tsx
