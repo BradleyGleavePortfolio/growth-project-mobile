@@ -12,7 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { drop, letGo, makeSmall, MAX_PHOTOS, pickFromLibrary, uri, type ChatPhoto } from '../../services/chatPhotos';
-import { colors, layout, lightTokens, neutral, radius, spacing, typography, withAlpha } from '../../theme/tokens';
+import { colors, layout, lightTokens, radius, spacing, typography, withAlpha } from '../../theme/tokens';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { useWindowInsets } from '../../ui/layout/ScreenArea';
 import { authEvents } from '../../utils/authEvents';
@@ -164,7 +164,7 @@ const s = StyleSheet.create({
   pressed: { opacity: 0.85 },
   plus: { width: layout.touchMin, height: layout.touchMin, borderRadius: radius.chip, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center' },
   over: { flex: 1, justifyContent: 'flex-end', backgroundColor: withAlpha(colors.ink, 0.4) },
-  sheet: { backgroundColor: neutral[0], borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
+  sheet: { backgroundColor: lightTokens.bgSurface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
   grab: { width: 36, height: 5, borderRadius: radius.chip, alignSelf: 'center', marginBottom: spacing.lg, backgroundColor: lightTokens.border },
   title: { ...typography.h2, color: colors.ink, marginBottom: spacing.lg },
   tile: { minHeight: 104, borderRadius: radius.card, backgroundColor: colors.cream, padding: spacing.lg, gap: spacing.md, justifyContent: 'space-between' },
