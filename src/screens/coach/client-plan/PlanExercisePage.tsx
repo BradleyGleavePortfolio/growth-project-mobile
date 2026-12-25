@@ -126,14 +126,15 @@ export interface ExercisePageLookProps {
   note: { value: string; max: number; label: string; spoken: string; example?: string };
   clientFirst: string | null;
   mark?: Words | null;
-  can: Record<Way, boolean>;
-  place: string | null;
+  /** The arrows of a client's own day. The workout builder has them on its list (BUILDER-ORDER-M). */
+  can?: Record<Way, boolean>;
+  place?: string;
   remove: string | null; // the words of its button; null where the exercise has to stay
   /** The workout builder's page (K3 C_row): what it has beside a client's day, and what is off while a save or an undo runs. */
   drawn?: { i: number; facts: string | null; card: ViewStyle; load: boolean; buttonsOff: boolean; boxesOff: boolean; held: boolean; dim: boolean };
   onChange: (part: RowChange) => void; // a load of 0 is none
   onNote: (text: string) => void;
-  onMove: (way: Way) => void;
+  onMove?: (way: Way) => void;
   onSwap: (exerciseId: string) => void; // the look closes the page by itself after it: the owner does not
   onRemove: () => void;
   onClose: () => void;
@@ -185,10 +186,10 @@ export function ExercisePageLook({ id, title, under, call, letter, name, row, ro
   const nameOr = (words: React.ReactElement, bar: object) =>
     (name ? words : <View testID={`${id}-no-name`} accessible accessibilityLabel="Loading exercise names" style={[s.loading, bar]} />);
   const arrow = (way: Way) => {
-    const on = can[way] && !off;
+    const on = !!can?.[way] && !off;
     return (
       <HapticPressable accessibilityRole="button" accessibilityLabel={`Move ${way}`} accessibilityState={{ disabled: !on }} disabled={!on}
-        onPress={() => onMove(way)} style={[s.outlined, s.square, (!can[way] || dim) && s.off]}>
+        onPress={() => onMove?.(way)} style={[s.outlined, s.square, (!can?.[way] || dim) && s.off]}>
         <Ionicons name={`arrow-${way}`} size={20} color={sc.accentText} />
       </HapticPressable>
     );
@@ -284,7 +285,7 @@ export function ExercisePageLook({ id, title, under, call, letter, name, row, ro
               </View>
             </View>
           </View>
-          {drawn ? <><View style={[s.line, s.actions]}>{removal}{reorder}</View>{standing}</> : (
+          {drawn ? <View style={[s.line, s.actions]}>{removal}</View> : (
             <>
               <View style={[s.line, s.actions]}>
                 <HapticPressable accessibilityRole="button" onPress={find} style={[s.line, s.outlined, s.swap]}>

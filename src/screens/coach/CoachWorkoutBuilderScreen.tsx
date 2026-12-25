@@ -10,8 +10,9 @@
  *                                contract on the backend)
  *
  * BUILDER-ROWS-M: the list shows each exercise as a closed row (BuilderRows);
- * its numbers, its note, its place and its removal stand on a page of its own
- * (BuilderExercisePage). BUILDER-PICKER-M: "Add exercise" opens the page that
+ * its numbers, its note and its removal stand on a page of its own
+ * (BuilderExercisePage). BUILDER-ORDER-M: a row is drawn to its place on the list,
+ * or moved there by arrows, and SupersetPage links two or more as a superset. BUILDER-PICKER-M: "Add exercise" opens the page that
  * adds several at once (ExercisePicker). BUILDER-TOP-M: the green top knows the
  * program, the week and the day (BuilderTop, DayStrip), and what a coach does now
  * and then stands behind the three dots (BuilderMenu).
@@ -34,10 +35,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { RouteProp, useNavigation, usePreventRemove, useRoute, type ParamListBase } from '@react-navigation/native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   AccessibilityInfo,
   Alert,
+  BackHandler,
   Keyboard,
   Platform,
   Pressable,
@@ -101,7 +104,10 @@ import BuilderMenu, { minutesOf, typeWord, type MenuLine } from '../../component
 import { BuilderBar, BuilderMast } from '../../components/coach/workout-builder/BuilderTop';
 import { nameInProgram } from '../../components/coach/workout-builder/DayStrip';
 import ExercisePicker from '../../components/coach/workout-builder/ExercisePicker';
+import { linkRows, placeBlock, takeApart } from '../../components/coach/workout-builder/blockOrder';
 import { placeOf } from '../../components/coach/workout-builder/programWeek';
+import SupersetPage from '../../components/coach/workout-builder/SupersetPage';
+import type { PageRoom } from '../../components/coach/workout-builder/useBlockDrag';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import { createFoundNames } from '../../components/coach/workout-builder/foundNames';
 import { openSupportFrom } from '../../components/ai/useOpenSupport';
@@ -114,6 +120,7 @@ import { appliedToast, NEW_WORKOUT_NAME, NEW_WORKOUT_PROMPT, NEW_WORKOUT_SAVE_FA
 import { unitField, type ExerciseUnit } from '../../utils/workout/exerciseUnit';
 import { exerciseById, type PickerExercise } from '../../utils/workout/exerciseSearch';
 import { noteToSave, readRowNote } from '../../utils/coach/exerciseNote';
+import { firstNameOrNull } from '../../utils/userName';
 import { MastheadBand, mast, sectionHead } from '../client/workouts/workoutStyleC';
 import { moveIn, type Way } from './client-plan/planDraft';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
@@ -408,15 +415,16 @@ export default function CoachWorkoutBuilderScreen() {
   // other reason, as on a page whose plan has not loaded, is left alone.
   const removedRef = useRef<Set<string>>(new Set());
 
-  // BUILDER-TOP-M: what can lie over the page: the page of one exercise (openRow), the one that adds some, the sheet behind the
-  // three dots, Ask AI, the history; and the day that opens next. One at a time: `overRef` is up from the tap on, before any of
+  // BUILDER-TOP-M: what can lie over the page: the page of one exercise (openRow), the one that adds some, the one that links
+  // some, the sheet behind the three dots, Ask AI, the history; and the day that opens next. One at a time: `overRef` is up from the tap on, before any of
   // it is drawn, so of two taps in one moment the first counts.
   const adding = useNextWindow<true>();
+  const linking = useNextWindow<true>();
   const menu = useNextWindow<true>();
   const [aiOpen, setAiOpen] = useState(false);
   const [revisionsOpen, setRevisionsOpen] = useState(false); // AIB-6: shown with Ask AI, the status and revisions routes ship together (b#808)
   const [going, setGoing] = useState<string | null>(null);
-  const over = adding.visible || openRow !== null || menu.visible || aiOpen || revisionsOpen || going !== null;
+  const over = adding.visible || linking.visible || openRow !== null || menu.visible || aiOpen || revisionsOpen || going !== null;
   const overRef = useRef(over);
   overRef.current = over;
   const online = isEffectivelyOnline(useNetworkStatus());
@@ -518,11 +526,39 @@ export default function CoachWorkoutBuilderScreen() {
     openAdding(true);
   }, [openAdding]);
 
-  /** Inside its superset, at its edge with the whole superset: nothing is torn apart. */
+  /** Inside its superset; a whole block goes by placeRow. */
   const moveRow = useCallback((clientId: string, way: Way) => {
     if (historyGateRef.current || savingRef.current) return;
     setRows((cur) => moveIn(cur, (r) => r.clientId === clientId, way));
   }, []);
+  // BUILDER-ORDER-M: each of these is one change of the rows, so one save and one step for Undo. False: a save or an undo runs.
+  const placeRow = useCallback((clientId: string, to: number): boolean => {
+    if (historyGateRef.current || savingRef.current) return false;
+    setRows((cur) => placeBlock(cur, clientId, to));
+    return true;
+  }, []);
+  /** The superset that was linked last: its line draws itself. */
+  const [linked, setLinked] = useState<string | null>(null);
+  const linkTicked = useCallback((ids: string[], apart: boolean): boolean => {
+    if (historyGateRef.current || savingRef.current) return false;
+    const group = generateClientId();
+    setRows((cur) => (apart ? takeApart(cur, ids) : linkRows(cur, ids, group)));
+    setLinked(group);
+    return true;
+  }, []);
+  /** "Reorder": arrows on the list. Back ends it first, the phone's own Back too, and so does leaving. */
+  const [wantsArrows, setWantsArrows] = useState(false);
+  const arrows = wantsArrows && rows.length > 1;
+  if (wantsArrows && !arrows) setWantsArrows(false);
+  useEffect(() => {
+    if (!arrows) return undefined;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { setWantsArrows(false); return true; });
+    const left = navigation.addListener('blur', () => setWantsArrows(false));
+    return () => { back.remove(); left?.(); };
+  }, [arrows, navigation]);
+  // Where the page that scrolls stands: a held block takes it along at its edges. While one is held the page does not scroll by itself.
+  const [room] = useState<PageRoom>(() => ({ scroll: pageArea, y: 0, height: 0, all: 0, list: 0 }));
+  const [held, setHeld] = useState(false);
 
   const removeRow = useCallback((clientId: string) => {
     if (historyGateRef.current || savingRef.current) return;
@@ -1272,12 +1308,19 @@ export default function CoachWorkoutBuilderScreen() {
     // Android gives the keyboard to the page only once the sheet's own window has closed.
     setTimeout(() => nameRef.current?.focus(), Platform.OS === 'android' ? 250 : 0);
   };
+  const openLink = () => {
+    if (historyGateRef.current || savingRef.current || overRef.current) return;
+    overRef.current = true;
+    setWantsArrows(false);
+    linking.open(true);
+  };
   /** A line runs once the sheet has gone: nothing lies over the page then. */
   const line = (key: string, words: string, run: () => void, off = false): MenuLine => ({ key, words, off, onPress: () => { overRef.current = false; run(); } });
   const lines: MenuLine[] = [
     ...(ai.visible && (autosaveEnabled || aiOnNew) ? [line('ai', 'Ask AI to change this workout', openAi, saving !== 'no')] : []),
     line('rename', 'Rename', rename, boxesOff),
     { key: 'minutes', words: 'Type and minutes', end: planLoading ? undefined : [typeWord(type), minutesOf(duration) && `${minutesOf(duration)} min`].filter(Boolean).join(', '), off: planLoading || buttonsOff, onPress: 'minutes' },
+    line('link', 'Link as superset', openLink, buttonsOff || rows.length < 2),
     ...(autosaveEnabled ? [line('redo', 'Redo', () => void runHistoryStep('redo'), historyOff || redoStack.length === 0)] : []),
     ...(ai.visible && autosaveEnabled ? [line('history', 'History', () => { overRef.current = true; setRevisionsOpen(true); })] : []),
   ];
@@ -1305,6 +1348,7 @@ export default function CoachWorkoutBuilderScreen() {
   const { onScroll: keepBox } = fieldInView;
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     keepBox(e);
+    if (!held) room.y = e.nativeEvent.contentOffset.y;
     setAway(e.nativeEvent.contentOffset.y > TOP_GONE);
   };
   const fine = historyNotice === HISTORY_CONFIRMED_UNDO || historyNotice === HISTORY_CONFIRMED_REDO;
@@ -1335,7 +1379,7 @@ export default function CoachWorkoutBuilderScreen() {
           scrolls; the block with the workout's name scrolls away under them. */}
       <MastheadBand color={mast.ground} />
       <View style={[styles.behindClock, { height: insets.top + spacing.xs + 1 }]} />
-      <BuilderBar words={isEditing ? 'Edit workout plan' : 'New workout plan'} place={place} onBack={() => navigation.goBack()}
+      <BuilderBar words={isEditing ? 'Edit workout plan' : 'New workout plan'} place={place} onBack={() => (arrows ? setWantsArrows(false) : navigation.goBack())}
         onUndo={autosaveEnabled ? () => void runHistoryStep('undo') : null} undoOff={historyBlocked || undoStack.length === 0} undoHeld={saving !== 'no'}
         onMenu={() => {
           if (overRef.current) return;
@@ -1345,7 +1389,11 @@ export default function CoachWorkoutBuilderScreen() {
         }}>
         {away && answers.length ? answers : null}
       </BuilderBar>
-      <ScrollView {...fieldInView} onScroll={onScroll} testID="builder-page" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {/* Round what scrolls: on Android the six dots and the page's own scroll know of each other only so. */}
+      <GestureHandlerRootView style={styles.scrolls}>
+      <ScrollView {...fieldInView} onScroll={onScroll} scrollEnabled={!held} testID="builder-page" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
+        onLayout={(e) => { fieldInView.onLayout(e); room.height = e.nativeEvent.layout.height; }}
+        onContentSizeChange={(_width, height) => { fieldInView.onContentSizeChange(); room.all = height; }}>
         <BuilderMast name={name} nameRef={nameRef} locked={boxesOff} place={place}
           onName={(next) => {
             if (shutRef.current) return;
@@ -1381,9 +1429,19 @@ export default function CoachWorkoutBuilderScreen() {
         ) : null}
 
         <AiMomentumLine applied={aiApplied} sc={sc} />
-        <Overline style={rows.length ? styles.overRows : styles.sectionHeading} accessibilityRole="header">{rows.length ? workoutLine(rows.length, duration) : 'Exercises'}</Overline>
+        {rows.length ? (
+          <View style={styles.overRows}>
+            <Overline style={styles.count} accessibilityRole="header">{workoutLine(rows.length, duration)}</Overline>
+            {rows.length > 1 ? (
+              <HapticPressable testID="builder-reorder" accessibilityRole="button" accessibilityState={{ disabled: buttonsOff }} disabled={buttonsOff} onPress={() => setWantsArrows(!arrows)}
+                containerStyle={styles.reorderRoom} style={[styles.reorder, editorLocked && styles.dim]}>
+                <Text style={styles.reorderWord}>{arrows ? 'Done' : 'Reorder'}</Text>
+              </HapticPressable>
+            ) : null}
+          </View>
+        ) : <Overline style={styles.sectionHeading} accessibilityRole="header">Exercises</Overline>}
 
-        <View testID="builder-list" onLayout={({ nativeEvent: { layout: at } }) => { rowsEnd.current = rows.length ? at.y + at.height : at.y; }}>
+        <View testID="builder-list" onLayout={({ nativeEvent: { layout: at } }) => { rowsEnd.current = rows.length ? at.y + at.height : at.y; room.list = at.y; }}>
           {rows.length === 0 ? (
             planLoading ? null : (
               <View style={[styles.card, schemeCardOutline, schemeCard]}>
@@ -1400,7 +1458,8 @@ export default function CoachWorkoutBuilderScreen() {
               </View>
             )
           ) : (
-            <BuilderRows rows={rows} names={names} off={buttonsOff} dim={editorLocked} onOpen={openExercise} />
+            <BuilderRows rows={rows} names={names} off={buttonsOff} dim={editorLocked} arrows={arrows} fresh={linked} page={room} onHold={setHeld}
+              onOpen={openExercise} onPlace={placeRow} onMove={moveRow} />
           )}
         </View>
 
@@ -1425,6 +1484,7 @@ export default function CoachWorkoutBuilderScreen() {
           testID="builder-save"
         />
       </ScrollView>
+      </GestureHandlerRootView>
       {aiToast ? (
         <View style={styles.toast}>
           <AiWinToast key={aiApplied} text={aiToast.text} undo={aiToast.undo} undoDisabled={historyOff} sc={sc}
@@ -1452,12 +1512,16 @@ export default function CoachWorkoutBuilderScreen() {
       <BuilderExercisePage open={openRow} rows={rows} names={names} title={name.trim() || existingPlan?.name || 'New workout'} clientName={(clientId && route.params?.clientName) || null}
         ofProgram={!!existingPlan?.program_id} keepsLoad={featureFlags.mwbAutosave} busy={saving !== 'no' ? 'Saving' : editorLocked ? 'Working' : null} buttonsOff={buttonsOff} boxesOff={boxesOff}
         paused={editorLocked && !historyBusy} pill={autosaveEnabled ? { status: pillStatus, mirrorDegraded: autosave.mirrorDegraded, refused: !!autosave.refusal } : null} onPill={onPillPress}
-        onChange={(ids, patch) => ids.forEach((id) => updateRow(id, patch))} onMove={moveRow} onSwap={swapRow} onRemove={removeRow} onClose={closeExercise} />
+        onChange={(ids, patch) => ids.forEach((id) => updateRow(id, patch))} onSwap={swapRow} onRemove={removeRow} onClose={closeExercise} />
       {adding.there ? (
         <ExercisePicker key={adding.opening} visible={adding.visible} onGone={adding.onGone} title={name.trim()} rows={rows} ofProgram={!!existingPlan?.program_id} busy={buttonsOff} onAdd={addExercises}
           onClose={() => adding.close()}
           onSupport={() => adding.close(() => openSupportFrom(navigation))} // the support inbox opens on the page under it, and its chat over that: so it goes first
         />
+      ) : null}
+      {linking.there ? (
+        <SupersetPage key={linking.opening} visible={linking.visible} onGone={linking.onGone} rows={rows} names={names} clientFirst={clientId ? firstNameOrNull(route.params?.clientName) : null}
+          off={buttonsOff} onLink={linkTicked} onClose={() => linking.close()} />
       ) : null}
     </KeyboardAvoidingView>
   );
@@ -1489,7 +1553,13 @@ function makeStyles(sc: SemanticTokens) {
     unread: { gap: spacing.md, marginBottom: spacing.md },
     tryAgain: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button },
     sectionHeading: sectionHead(sc),
-    overRows: { color: sc.textMuted, marginTop: spacing.xl, marginBottom: spacing.md }, // the first row brings its own hairline
+    scrolls: { flex: 1 },
+    // The first row brings its own hairline. With large words "Reorder" goes under the count, whole: the count never shrinks.
+    overRows: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, minHeight: layout.touchMin, marginTop: 10, marginBottom: spacing.sm },
+    count: { color: sc.textMuted, flexShrink: 0, maxWidth: '100%' },
+    reorderRoom: { flexShrink: 0, marginLeft: 'auto' },
+    reorder: { minWidth: layout.touchMin, minHeight: layout.touchMin, alignItems: 'flex-end', justifyContent: 'center', paddingHorizontal: spacing.xs },
+    reorderWord: { ...typography.bodySmall, fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: sc.accentText },
     addLine: { ...typography.bodySmall, color: sc.textPrimary, textAlign: 'center', marginTop: spacing.lg },
     addRoom: { marginTop: spacing.lg },
     add: { minHeight: layout.buttonHeight, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button },

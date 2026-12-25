@@ -790,7 +790,7 @@ describe('on the phone', () => {
     await openMenu(v);
     const { all } = laid(v, 'builder-menu-sheet', phone, fontScale);
     const rows = all.filter((p) => /^menu-/.test(String(p.part.props.testID)));
-    expect([rows.length, rows.filter((r) => r.height < 44)]).toEqual([5, []]);
+    expect([rows.length, rows.filter((r) => r.height < 44)]).toEqual([6, []]);
     expect(all.filter((p) => p.part.type === 'Text' && (p.x < 23.5 || wide(p) > width - 23.5)).map((p) => wordsOf(p.part))).toEqual([]);
     await line(v, 'minutes');
     const { at } = laid(v, 'builder-menu-page', phone, fontScale);
