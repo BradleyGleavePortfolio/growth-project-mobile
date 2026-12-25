@@ -229,6 +229,28 @@ describe('7: the search as a part', () => {
     expect(rows).toEqual([[['Rolled oats, 2 cup, 16 g protein, 614 kcal'], { quantity: 2, unit: 'cup' }], [['Rolled oats, 100 g, 10 g protein, 379 kcal'], { quantity: 1, unit: 'serving' }]]);
   });
 
+  const bag = { ...oats, serving_description: '1 bag (57 g)', serving_size_grams: 57 };
+  const listed = { ...oats, serving_description: '100 g', serving_size_grams: 100 };
+  const perBag = { ...bag, nutrient_basis: 'PER_SERVING', calories: 200 };
+  // A portion somebody typed in and nobody weighed: its weight is 0.
+  const glass = { ...oats, nutrient_basis: 'PER_SERVING', serving_description: '1 glass', serving_size_grams: 0, calories: 150 };
+  it.each([
+    ['nobody knows what its own portion weighs: it stays as the meal kept it', glass, 2, 'serving', oats, 'Rolled oats, 2 servings, 20 g protein, 300 kcal', 2, 'serving'],
+    ['nobody knows what the portion of the row weighs: it stays as the meal kept it', oats, 200, 'g', glass, 'Rolled oats, 200 g, 20 g protein, 758 kcal', 200, 'g'],
+    ['the row has another portion: its weight, in a number for the box', bag, 1, 'serving', listed, 'Rolled oats, 57 g, 6 g protein, 216 kcal', 57, 'g'],
+    ['the row counts by 100 g and has another portion: its weight', perBag, 1, 'serving', listed, 'Rolled oats, 57 g, 6 g protein, 216 kcal', 57, 'g'],
+    ['the row counts by 100 g and has the same portion: its words', perBag, 1, 'serving', bag, 'Rolled oats, 1 serving, 6 g protein, 216 kcal', 1, 'serving'],
+    ['the meal kept none: the food of its row', oats, undefined, undefined, { ...listed, calories: 390 }, 'Rolled oats, 100 g, 10 g protein, 390 kcal', 1, 'serving'],
+  ])('the last amount of an own food when %s', async (_, used, last_quantity, last_unit, row, line, quantity, unit) => {
+    mine = [{ ...mapFoodItem(used as Raw), last_quantity, last_unit }];
+    jest.mocked(foodApi.search).mockImplementation(answer([row]) as never);
+    await coach();
+    await fireEvent.changeText(box(), 'oats');
+    await wait(700);
+    await fireEvent.press(page().getAllByLabelText(/ kcal$/)[0]);
+    expect([shown()[1], tapped]).toEqual([[line], { quantity, unit }]);
+  });
+
   it('two searches in one second whose answers come in the wrong order: the old one never lands on the newer word', async () => {
     const land: Record<string, () => void> = {};
     jest.mocked(foodApi.search).mockImplementation(((q: string) => new Promise((ok, no) => {
