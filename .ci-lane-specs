@@ -1,0 +1,11 @@
+src/__tests__/signOutSilentDatabase.app.test.tsx
+src/services/__tests__/authActions.signOutUnsynced.test.ts
+src/services/__tests__/authActions.signOutUnsynced.oww.test.ts
+src/services/__tests__/authActions.signOut.test.ts
+src/services/__tests__/authActions.signOut.fence.test.ts
+src/services/__tests__/LS942SpaceSignOut.btest.test.ts
+src/services/__tests__/LO942SignOutSpaceQueue.btest.test.ts
+src/__tests__/appOpensSlowPhone.app.test.tsx
+src/__tests__/workoutWithoutPhoneDatabase.screen.test.tsx
+src/__tests__/nameAskGoesOn.test.tsx
+src/__tests__/BREAK.signOutSilentDatabase.app.test.tsx
