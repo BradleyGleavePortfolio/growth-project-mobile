@@ -1,7 +1,8 @@
 /**
- * SC-M4 (agent 203), case T12, the census of class (a) "what leaves the phone": src/ read as text, tests out. Exactly two
- * files load expo-image-picker (m#992's meal photo and the space chat's photos, both with MEAL_PHOTO_OPTIONS), and
- * exactly one file draws the space chat's "+". A third picker, or a second "+", is a new sender to read before it ships.
+ * SC-M4 (agent 203), case T12, the census of class (a) "what leaves the phone": src/ read as text, tests out. Exactly three
+ * files load expo-image-picker (m#992's meal photo and the space chat's photos, both with MEAL_PHOTO_OPTIONS, and the
+ * photos of a client's chat with the coach, CHAT-PHOTO-M, written anew before they leave), and exactly one file draws the
+ * space chat's "+". A fourth picker, or a second "+", is a new sender to read before it ships.
  */
 import fs from 'fs';
 import path from 'path';
@@ -18,9 +19,9 @@ function sources(dir: string): string[] {
 const files = sources(SRC).map((p) => ({ file: path.relative(SRC, p).split(path.sep).join('/'), text: fs.readFileSync(p, 'utf8') }));
 
 describe('SCM4 T12: the census', () => {
-  it('SCM4 T12: exactly two files in src/ load expo-image-picker', () => {
+  it('SCM4 T12: exactly three files in src/ load expo-image-picker', () => {
     const pickers = files.filter((f) => /['"]expo-image-picker['"]/.test(f.text)).map((f) => f.file).sort();
-    expect(pickers).toEqual(['components/community/space-chat/spaceChatPhotos.ts', 'utils/log/mealPhoto.ts']);
+    expect(pickers).toEqual(['components/community/space-chat/spaceChatPhotos.ts', 'services/chatPhotos.ts', 'utils/log/mealPhoto.ts']);
   });
 
   it('SCM4 T12: the space chat\'s photos take the picker\'s options from mealPhoto.ts, never a literal of their own', () => {
