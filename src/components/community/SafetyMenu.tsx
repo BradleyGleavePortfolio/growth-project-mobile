@@ -494,16 +494,20 @@ export default function SafetyMenu({
                     />
                   </HapticPressable>
                 ))}
-                <Text
+                <View
                   style={[
-                    styles.emergency,
+                    styles.emergencyBox,
                     light
-                      ? { backgroundColor: voiceShades.leafWash, borderColor: voiceShades.washEdge, color: fp.ink }
-                      : { borderColor: semanticColors.border, color: semanticColors.textPrimary },
+                      ? { backgroundColor: voiceShades.leafWash, borderColor: voiceShades.washEdge }
+                      : { borderColor: semanticColors.border },
                   ]}
-                  testID={`${testID}-emergency`}
-                  {...crisisWords(EMERGENCY_LINE)}
-                />
+                >
+                  <Text
+                    style={[styles.emergency, { color: light ? fp.ink : semanticColors.textPrimary }]}
+                    testID={`${testID}-emergency`}
+                    {...crisisWords(EMERGENCY_LINE)}
+                  />
+                </View>
               </>
             )}
             </ScrollView>
@@ -614,7 +618,7 @@ const styles = StyleSheet.create({
   },
   reasonText: { flex: 1, fontFamily: voiceFaces.regular, fontSize: 16, lineHeight: 21 },
   // GOAL .safety: leaf wash, 1 px edge, 16 corners, 14/1.45.
-  emergency: {
+  emergencyBox: {
     overflow: 'hidden',
     borderWidth: 1,
     borderRadius: 16,
@@ -622,10 +626,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     marginTop: 10,
     marginBottom: 4,
-    fontFamily: voiceFaces.regular,
-    fontSize: 14,
-    lineHeight: 20,
   },
+  emergency: { fontFamily: voiceFaces.regular, fontSize: 14, lineHeight: 20 },
   // GOAL .btn.t: a centred text button, 600 16, 44 high.
   cancel: { minHeight: 44, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   cancelText: { fontFamily: voiceFaces.semibold, fontSize: 16, lineHeight: 20, fontWeight: '600' },

@@ -122,7 +122,9 @@ export function ReportMessageSheet({
     );
   });
   const note = reportNeedsEmergencyNote(reason) ? (
-    <Text style={goal ? goal.emergency : styles.emergency} accessibilityRole="alert" testID="report-emergency-note" {...crisisWords(REPORT_EMERGENCY_NOTE)} />
+    <View style={goal?.emergencyBox}>
+      <Text style={goal ? goal.emergency : styles.emergency} accessibilityRole="alert" testID="report-emergency-note" {...crisisWords(REPORT_EMERGENCY_NOTE)} />
+    </View>
   ) : null;
   // mobile-879-05: the heading, the rows touching (a hairline between) and the note sit together.
   const reasons = goal ? (
@@ -334,9 +336,9 @@ const makeRomanStyles = (colors: ThemeColors, sc: SemanticTokens, light: boolean
     },
     divider: { borderBottomWidth: 1, borderBottomColor: line },
     optionText: { flex: 1, fontSize: 16, lineHeight: 21, color: colors.textPrimary },
-    emergency: {
+    emergency: { fontSize: 14, lineHeight: 20, color: colors.textPrimary },
+    emergencyBox: {
       overflow: 'hidden', borderWidth: 1, borderRadius: radius.card, paddingVertical: 12, paddingHorizontal: 14, marginTop: 10,
-      fontSize: 14, lineHeight: 20, color: colors.textPrimary,
       backgroundColor: light ? voiceShades.leafWash : sc.bgSurface, borderColor: light ? voiceShades.washEdge : sc.border,
     },
   });

@@ -1,0 +1,17 @@
+src/__tests__/crisisLineTapOnPhone.test.tsx
+src/__tests__/crisisLineCall.test.tsx
+src/components/community/__tests__/SafetyMenu.test.tsx
+src/screens/roman/__tests__/RomanRefine950.test.tsx
+src/components/coachless/__tests__/crisisLineInSight.test.tsx
+src/components/coachless/__tests__/crisisLineRoom.test.tsx
+src/components/coachless/__tests__/romanCoachLock135.test.tsx
+src/components/__tests__/edgePagesStyleC.test.tsx
+src/screens/client/__tests__/edgePagesInUse.test.tsx
+src/screens/client/__tests__/messagesNoCoachStyleC.test.tsx
+src/screens/client/__tests__/MessagesInboxScreen.goal935.test.tsx
+src/screens/client/__tests__/MessagesInboxScreen.test.tsx
+src/components/messaging/__tests__/ReportMessageSheet.test.tsx
+src/components/community/__tests__/formerCoachSheet.words.test.tsx
+src/__tests__/crisisTextM.table.test.tsx
+src/__tests__/crisisTextM.oneCopy.test.ts
+src/__tests__/crisisTextSpaceM.table.test.tsx
