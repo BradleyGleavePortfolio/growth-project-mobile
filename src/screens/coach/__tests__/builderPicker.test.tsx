@@ -243,6 +243,17 @@ describe('tick and add', () => {
     await act(async () => { void fireEvent.press(button); void fireEvent.press(button); });
     expect([rowsOf(v).length, said.mock.calls.length]).toEqual([2, 1]);
   });
+  it('a tap in the same moment as "Save changes", before the button turns grey: not taken, the page stays with its ticks, and after the save it adds', async () => {
+    const v = await openIt();
+    await tick(v, PULL);
+    const [save, add] = ['builder-save', 'picker-add'].map((id) => v.getByTestId(id));
+    await act(async () => { void fireEvent.press(save); void fireEvent.press(add); });
+    expect([isOpen(v), rowsOf(v).length, foot(v)[0], said.mock.calls, recents(v)]).toEqual([true, 1, 'Add 1 exercise', [], []]);
+    await wait(5_000);
+    expect(foot(v)).toEqual(['Add 1 exercise', true]);
+    await press(v.getByTestId('picker-add'));
+    expect([isOpen(v), rowsOf(v).length]).toEqual([false, 2]);
+  });
   it.each([['Back', (v: View) => press(within(v.getByTestId('exercise-picker')).getByLabelText('Back'))], ['the Back of an Android phone', (v: View) => act(async () => { await fireEvent(v.getByTestId('exercise-picker'), 'requestClose'); })]])(
     '%s: nothing is added, and opened again nothing is ticked', async (_way, back) => {
       const v = await openIt();
