@@ -13,6 +13,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
 import { footerBottomPadding, PrimaryButton, useScreenInsets } from '../../../ui';
 import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
+import { useFieldInView } from '../../../ui/layout/keepInView';
 import { useAssignCopy, type CopyToAssign } from '../ai-entry/ClientCopyBar';
 
 export const WORKOUT_TYPES: WorkoutType[] = ['strength', 'cardio', 'mobility'];
@@ -76,10 +77,11 @@ function Inside({ close, leave, lines, details, note, sc }: Omit<SheetProps, 'wi
   const { fontScale } = useWindowDimensions();
   const [minutes, setMinutes] = useState(false);
   const { type, onType, off } = details;
+  const fieldInView = useFieldInView(); // with large text the box is lower than the keyboard leaves room for
   return (
     <View testID="builder-menu-sheet" style={[s.sheet, { paddingBottom: footerBottomPadding(bottom) }]}>
       <View style={s.handle} accessible={false} />
-      <ScrollView keyboardShouldPersistTaps="handled" bounces={false} style={s.scroll}>
+      <ScrollView {...fieldInView} testID="builder-menu-scroll" keyboardShouldPersistTaps="handled" bounces={false} style={s.scroll}>
         {minutes ? (
           <>
             <Text accessibilityRole="header" style={s.head}>Type and minutes</Text>
@@ -116,7 +118,7 @@ function Inside({ close, leave, lines, details, note, sc }: Omit<SheetProps, 'wi
 const layoutOf = StyleSheet.create({ whole: { flex: 1 } });
 const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   sheet: {
-    flexShrink: 1, maxHeight: '85%', backgroundColor: sc.bgPrimary, borderColor: sc.border, borderWidth: StyleSheet.hairlineWidth, borderBottomWidth: 0,
+    maxHeight: '85%', backgroundColor: sc.bgPrimary, borderColor: sc.border, borderWidth: StyleSheet.hairlineWidth, borderBottomWidth: 0,
     borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: layout.gutter, paddingTop: spacing.sm,
   },
   handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: radius.chip, marginBottom: spacing.sm, backgroundColor: sc.border },

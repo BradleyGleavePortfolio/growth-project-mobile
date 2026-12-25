@@ -4,7 +4,7 @@
  * own Modal, as an iPhone has it (phoneWindows.tsx); a small server that keeps what it is sent. Names are made up.
  */
 import React from 'react';
-import { Alert, DeviceEventEmitter, Dimensions, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Alert, DeviceEventEmitter, Dimensions, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
@@ -737,16 +737,29 @@ describe('on the phone', () => {
     expect([at('menu-done').height >= 44, end(at('menu-done')) <= phone.height - phone.bottom, at('builder-menu-sheet').y > 0]).toEqual([true, true, true]);
   });
   const SMALL: Phone = { width: 375, height: 667, top: 20, bottom: 0 };
-  it.each([[IPHONE, 336, 1], [IPHONE, 336, 1.3], [SMALL, 260, 1], [SMALL, 260, 1.3]])('%j with a keyboard of %d, text times %d: the box for the minutes and "Done" stand over it', async (phone, keyboard, fontScale) => {
+  it.each([[IPHONE, 336, 1], [IPHONE, 336, 1.3], [SMALL, 260, 1], [SMALL, 260, 1.3], [SMALL, 260, 2]])('%j with a keyboard of %d, text times %d: the box for the minutes and "Done" stand over it', async (phone, keyboard, fontScale) => {
     await size(phone, fontScale);
     const v = await open(undefined, phone);
     await openMenu(v);
     await line(v, 'minutes');
-    await fireEvent(v.getByTestId('builder-menu-page'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: phone.width, height: phone.height } }, persist: () => undefined });
-    await act(async () => { DeviceEventEmitter.emit('keyboardWillShow', { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: phone.height - keyboard, width: phone.width, height: keyboard } }); });
+    const tell = (id: string, height: number) => fireEvent(v.getByTestId(id), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: phone.width, height } }, persist: () => undefined });
+    const keys = (name: string) => act(async () => { DeviceEventEmitter.emit(name, { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: phone.height - keyboard, width: phone.width, height: keyboard } }); });
+    await tell('builder-menu-page', phone.height);
+    await keys('keyboardWillShow');
     const { all, at } = laid(v, 'builder-menu-page', phone, fontScale);
-    const box = all.find((p) => p.part.props.accessibilityLabel === 'Estimated duration in minutes')!;
-    expect(end(at('menu-done'))).toBeLessThanOrEqual(phone.height - keyboard);
-    expect([box.height >= 44, box.y > at('builder-menu-sheet').y, end(box) <= at('menu-done').y]).toEqual([true, true, true]);
+    const [area, box] = [at('builder-menu-scroll'), all.find((p) => p.part.props.accessibilityLabel === 'Estimated duration in minutes')!];
+    expect([at('builder-menu-sheet').y >= 0, end(area) <= at('menu-done').y, end(at('menu-done')) <= phone.height - keyboard, box.height >= 44]).toEqual([true, true, true, true]);
+    // The keyboard is up: the sheet is sent to the box in use, where it must be.
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const content = all[all.indexOf(area) + 1];
+    jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({ measureLayout: (_to: unknown, say: (x: number, y: number, w: number, h: number) => void) => say(box.x, box.y - content.y, box.width, box.height) } as never);
+    const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear().mockImplementation(() => undefined);
+    await tell('builder-menu-scroll', area.height);
+    await keys('keyboardDidShow');
+    await wait(50);
+    const sent = to.mock.contexts.flatMap((c, i) => ((c as ScrollView).props.testID === 'builder-menu-scroll' ? [(to.mock.calls[i][0] as { y: number }).y] : []));
+    const by = sent[sent.length - 1] ?? 0;
+    expect([box.y - by >= area.y - 0.5, end(box) - by <= end(area) + 0.5, fontScale < 2 || by > 0]).toEqual([true, true, true]);
+    await keys('keyboardDidHide');
   });
 });
