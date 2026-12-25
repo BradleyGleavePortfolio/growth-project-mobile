@@ -131,7 +131,7 @@ export default function ExercisePicker({ title, under, rows, ofProgram, busy, on
       <HapticPressable testID={`picker-${kind}`} accessibilityRole="button" accessibilityLabel={words} accessibilityState={{ expanded: open }} containerStyle={s.whole}
         onPress={() => { Keyboard.dismiss(); setChoosing(open ? null : kind); }} style={[s.pill, picked && s.pillPicked]}>
         <Text maxFontSizeMultiplier={1.6} style={[s.pillWords, { color: picked ? mast.ground : mast.ink }]}>{words}</Text>
-        {picked ? null : <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={mast.ink} />}
+        {picked ? null : <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={12} color={mast.ink} />}
       </HapticPressable>
     );
   };
@@ -164,13 +164,13 @@ export default function ExercisePicker({ title, under, rows, ofProgram, busy, on
             </View>
           </View>
           <View style={s.search}>
-            <Ionicons name="search" size={18} color={mast.muted} />
+            <Ionicons name="search-outline" size={18} color={mast.ink} />
             <TextInput ref={box} accessibilityLabel="Search exercise catalog" value={typed} maxLength={100} maxFontSizeMultiplier={1.6} autoCorrect={false} autoCapitalize="none"
               onChangeText={(text) => { setTyped(text); setChoosing(null); }} onFocus={() => setChoosing(null)} returnKeyType="search"
               placeholder="bench press, squat, ..." placeholderTextColor={mast.muted} cursorColor={mast.chosen} selectionColor={mast.chosen} style={s.box} />
             {typed ? (
               <HapticPressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => { setTyped(''); box.current?.focus(); }} style={s.square}>
-                <Ionicons name="close" size={22} color={mast.ink} />
+                <Ionicons name="close-outline" size={24} color={mast.ink} />
               </HapticPressable>
             ) : null}
           </View>
@@ -265,11 +265,11 @@ const makeStyles = (sc: SemanticTokens) => {
       flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, marginTop: 6, paddingLeft: spacing.lg, paddingRight: 3,
       borderWidth: 1, borderColor: mast.line, borderRadius: radius.input, backgroundColor: mast.field,
     },
-    box: { ...typography.body, flex: 1, minHeight: layout.touchMin, paddingVertical: 0, color: mast.ink },
+    box: { ...typography.body, flex: 1, minWidth: 0, minHeight: layout.touchMin, paddingVertical: 0, color: mast.ink },
     // A pill is as wide as its words and turns to the next line whole.
     whole: { flexShrink: 0, maxWidth: '100%' },
     pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: 10 },
-    pill: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: layout.touchMin, paddingHorizontal: 15, borderWidth: 1, borderColor: mast.line, borderRadius: radius.chip },
+    pill: { flexDirection: 'row', alignItems: 'center', gap: 1, minHeight: layout.touchMin, paddingHorizontal: 14, borderWidth: 1, borderColor: mast.line, borderRadius: radius.chip },
     pillPicked: { backgroundColor: mast.chosen, borderColor: mast.chosen },
     pillWords: { ...typography.bodySmall, fontFamily: 'Inter_500Medium', fontWeight: '500', flexShrink: 1 },
     list: { paddingHorizontal: layout.gutter, paddingBottom: spacing.md },

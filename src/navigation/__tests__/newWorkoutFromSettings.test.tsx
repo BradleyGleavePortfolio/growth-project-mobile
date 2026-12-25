@@ -74,6 +74,7 @@ jest.doMock('../../screens/coach/home-v11/CoachHomeV11', () => ({
 /* eslint-disable-next-line @typescript-eslint/no-var-requires */
 const CoachNavigator = require('../CoachNavigator').default;
 
+const { addExercises, openPicker } = builderRows({ act, fireEvent, within });
 const nav = createNavigationContainerRef<ParamListBase>();
 type View = Awaited<ReturnType<typeof render>>;
 const pass = async (ms: number) => { for (let at = 0; at < ms; at += 50) await act(async () => { await jest.advanceTimersByTimeAsync(50); }); };
@@ -111,7 +112,7 @@ async function writeNew(): Promise<View> {
   const v = await start();
   await tapRow(v);
   await act(async () => { await fireEvent.changeText(v.getByLabelText('Plan name'), 'Push day A'); });
-  await builderRows({ act, fireEvent, within }).addExercises(v, 'squat');
+  await addExercises(v, 'squat');
   await pass(500);
   expect(v.getByTestId('row-0-header')).toBeTruthy();
   return v;
@@ -199,4 +200,17 @@ describe('the row while a workout that exists is open', () => {
     expect(names(v)).toEqual(['Leg day']);
     expect(questions()).toHaveLength(0);
   });
+});
+
+it.each([
+  ['a saved workout, in the Programs tab', 'Templates', { planId: 'p1' }],
+  ["a client's copy, in the Clients tab", 'ClientsStack', { planId: 'p1', clientId: 'cl1', clientName: 'Ana Diaz' }],
+])('BUILDER-PICKER-M, %s: support is asked for from the page that adds; it opens in the same tab, and Back is the workout with nothing added', async (_what, at, params) => {
+  const v = await start();
+  await go(at, { screen: 'CoachWorkoutBuilder', params, initial: false });
+  await openPicker(v);
+  await press(v.getByTestId('picker-support'));
+  expect([nav.getCurrentRoute()?.name, pagesOf(at)?.slice(-2), v.queryByTestId('exercise-picker')]).toEqual(['SupportInbox', ['CoachWorkoutBuilder', 'SupportInbox'], null]);
+  await back();
+  expect([nav.getCurrentRoute()?.name, names(v), v.getAllByTestId(/^row-\d+-header$/).length]).toEqual(['CoachWorkoutBuilder', ['Leg day'], 1]);
 });

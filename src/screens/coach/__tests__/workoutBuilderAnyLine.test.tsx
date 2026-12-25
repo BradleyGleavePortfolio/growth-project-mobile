@@ -1883,6 +1883,18 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
   });
 });
 
+it('a tablet, or Ask AI, changes the workout while the page to add from is open: the ticks stay, and they come after what is there then', async () => {
+  mockEnv.world.plan('w1', [{}]);
+  const p = await open();
+  await openPicker(p.v);
+  mockEnv.asked.set(exerciseById('squat')!.id, 'squat'); await tick(p.v, 'squat');
+  mockEnv.world.other('w1', (rows) => [...rows, { ...rows[0], ex: 'plank' }]);
+  await act(async () => { void mockEnv.client.invalidateQueries({ queryKey: ['workout-plans'] }); }); await pass(2_000);
+  expect([p.count(), p.v.getByTestId('picker-add').props.accessibilityLabel]).toEqual([2, 'Add 1 exercise']);
+  await act(async () => { await fireEvent.press(p.v.getByTestId('picker-add')); });
+  await pass(5_000);
+  expect(brief()).toEqual(['bench|3x10|60|', 'plank|3x10|60|', 'squat|3x8|90|']);
+});
 it('two exercises added at once are one step: Undo takes both out, Redo brings both back', async () => {
   mockEnv.world.plan('w1', [{}]);
   const p = await open();
