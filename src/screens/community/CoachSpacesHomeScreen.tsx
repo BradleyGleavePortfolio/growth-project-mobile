@@ -74,7 +74,7 @@ function Row({ icon, title, sub, subGreen, count, chevron, line, band, onPress, 
 }): React.ReactElement {
   return (
     <HapticPressable intent="light" onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[s.row, line && s.line, band && s.band]} testID={testID}>
-      <Ionicons name={icon} size={24} color={fp.forest} />
+      <Ionicons name={icon} size={band ? 22 : 24} color={fp.forest} />
       <View style={s.rowText}>
         <Text style={s.rowTitle}>{title}</Text>
         {sub ? <Text style={[s.rowSub, subGreen && s.subGreen]}>{sub}</Text> : null}

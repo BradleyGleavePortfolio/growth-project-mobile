@@ -61,7 +61,7 @@ export default function CoachWelcomeHome({ spaces, top, rows, onOpen, onRefresh,
     <View style={s.fill}>
       <ScrollView style={s.fill} contentContainerStyle={s.list} testID="coach-welcome-list"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={fp.forest} />}>
-        {top}
+        <View style={s.top}>{top}</View>
         <View style={s.card} testID="coach-welcome-card">
           <Text accessibilityRole="header" style={s.eyebrow}>Your community is ready</Text>
           <Text style={s.cardText}>Two spaces are made for you. Every client starts in both. Rename them any time.</Text>
@@ -118,7 +118,8 @@ export default function CoachWelcomeHome({ spaces, top, rows, onOpen, onRefresh,
 
 const s = StyleSheet.create({
   fill: { flex: 1 },
-  list: { paddingTop: 12, paddingBottom: 16 },
+  list: { paddingBottom: 16 },
+  top: { paddingBottom: 12 },
   card: { marginHorizontal: 16, marginBottom: 8, backgroundColor: fp.deep, borderRadius: radius.card, padding: 18, gap: 8 },
   eyebrow: { fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.4, textTransform: 'uppercase', color: fp.gold },
   cardText: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 23, color: fp.onDeep },
