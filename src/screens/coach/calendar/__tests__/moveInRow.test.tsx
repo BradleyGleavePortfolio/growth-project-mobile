@@ -7,7 +7,7 @@
  * phone's own engine (testSupport/phoneScreen.ts).
  */
 import React from 'react';
-import { AccessibilityInfo, Dimensions, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Alert, Dimensions, ScrollView, StyleSheet, View } from 'react-native';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CoachingSession, RescheduleSessionInput } from '../../../../api/schedulingApi';
@@ -18,7 +18,7 @@ jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, d
   require('react').createElement(require('react-native').View, { ...props, style: [props.style, { width: 310, height: props.display === 'inline' ? 380 : 216 }] }) }));
 jest.mock('../../../../api/schedulingApi', () => ({
   ...jest.requireActual('../../../../api/schedulingApi'),
-  schedulingApi: { getCoachCalendar: jest.fn(), listMySessions: jest.fn(), getOpenSlots: jest.fn(), getSession: jest.fn(), rescheduleSession: jest.fn(), getAvailability: jest.fn(), listSessionTypes: jest.fn() },
+  schedulingApi: { getCoachCalendar: jest.fn(), listMySessions: jest.fn(), getOpenSlots: jest.fn(), getSession: jest.fn(), rescheduleSession: jest.fn(), cancelSession: jest.fn(), getAvailability: jest.fn(), listSessionTypes: jest.fn() },
 }));
 
 import { schedulingApi } from '../../../../api/schedulingApi';
@@ -26,6 +26,7 @@ import { calendarErrorMessage } from '../../../../calendar/schedulingErrors';
 import { asks, jan, NOW, one } from '../../../../testSupport/coachDay';
 import { onPhone, type Part, type Placed } from '../../../../testSupport/phoneScreen';
 import CoachBookingInboxScreen from '../../CoachBookingInboxScreen';
+import { cardStyles } from '../RequestCard';
 
 jest.setTimeout(300_000);
 const api = schedulingApi as jest.Mocked<typeof schedulingApi>;
@@ -535,5 +536,108 @@ describe('on the phone', () => {
       for (const b of all.filter((q) => q.part.props.accessibilityRole === 'button')) expect([b.part.props.accessibilityLabel, b.height >= 43.99]).toEqual([b.part.props.accessibilityLabel, true]);
       await p.send();
     }
+  });
+});
+
+describe('FIX ROUND 1: the answer to a move that was taken', () => {
+  type P = Awaited<ReturnType<typeof mount>>;
+  const answers = (p: P) => p.lay().filter((q) => q.part.type === 'Text' && /^Moved to /.test(drawn(q.part)));
+  /** Every "Moved to" of the page, drawn or in what a row says. */
+  const told = (p: P) => [...answers(p).map((q) => drawn(q.part)), ...(p.there('calendar-row-jordan') ? [p.row()] : [])].flatMap((words) => words.match(/Moved to [^.]*\./) ?? []);
+  /** Wednesday to Saturday, so many sessions a day besides Jordan's. */
+  const week = (many: number) => [13, 14, 15, 16].flatMap((d) => [10, 11, 14, 15, 16, 17].slice(0, many)
+    .map((h) => one('Ana Reed', 'Check-in call', `${d} ${h}:00`, `${d} ${h}:30`, { id: `ana-${d}-${h}`, reschedulable: true })));
+
+  it.each([[375, 543, 1], [375, 543, 1.3], [390, 659, 1]].flatMap((size) => ([['13', 14], ['13', 15], ['13', 16], ['16', 14], ['15', 13]] as const)
+    .flatMap((days) => [2, 3, 5, 6].map((many) => [...size, ...days, many] as [number, number, number, string, number, number]))))(
+    '1: %i wide with room %i, text at %d, from Jan %s to Jan %i, %i others a day: once, in grey, under the row at its new place, and both whole on the screen', async (width, room, scale, from, to, many) => {
+      held = [...week(many), session({ start_at: iso(`${from} 13:00`), end_at: iso(`${from} 14:00`) })];
+      open = ['13 12:30', '14 12:30', '15 12:30', '16 12:30'];
+      const p = await mount(width, room, scale);
+      await p.tell();
+      await p.press('calendar-row-jordan'); await p.tell();
+      await p.press('coach-move-session-jordan'); await p.tell();
+      await fireEvent(p.view.getByTestId('time-choice'), 'touchStart');
+      await p.choose(to, '12:30');
+      await fireEvent(p.view.getByTestId('time-choice'), 'touchEnd'); await p.tell();
+      // The coach slides the page as far as it takes to see the button.
+      const button = p.id('coach-move-send-jordan');
+      if (button.y + button.height + 16 > p.at() + room) await act(async () => (ScrollView.prototype.scrollTo as unknown as (o: { y: number }) => void)({ y: button.y + button.height + 16 - room }));
+      await p.send(); await p.tell(); await wait(500); await p.tell();
+      const parts = p.lay();
+      const top = Math.min(p.at(), Math.max(0, parts[parts.findIndex((q) => q.part.props.testID === 'coach-calendar') + 1].height - room)); // a page that has become shorter stops at its end
+      const seen = (q: Placed) => q.y >= top - 0.5 && q.y + q.height <= top + room + 0.5;
+      const [row, said_] = [p.id('calendar-row-jordan'), answers(p)];
+      expect(said_.map((q) => [drawn(q.part), (StyleSheet.flatten(q.part.props.style as object) as { color?: string }).color, q.y >= row.y + row.height - 0.5, seen(q)]))
+        .toEqual([[`Moved to ${['Wed', 'Thu', 'Fri', 'Sat'][to - 13]}, Jan ${to}, 12:30 PM.`, cardStyles.grey.color, true, true]]);
+      expect([seen(row), p.row()]).toEqual([true, expect.stringContaining(`Moved by you from ${['Wed', 'Thu', 'Fri', 'Sat'][Number(from) - 13]}`)]);
+    });
+
+  const AGAIN: [string, () => void, string | null][] = [
+    ['the client moves it again', () => take('jordan', { start_at: iso('15 11:00'), end_at: iso('15 12:00') }, 'client'), 'Moved by Jordan from Thu'],
+    ['the coach does, on another phone', () => take('jordan', { start_at: iso('15 11:00'), end_at: iso('15 12:00') }), 'Moved by you from Thu'],
+    ['the client moves it to another week', () => take('jordan', { start_at: iso('20 9:00'), end_at: iso('20 10:00') }, 'client'), null],
+    ['it is cancelled', () => { held = held.map((s) => (s.id === 'jordan' ? { ...s, status: 'canceled' } : s)); }, null],
+  ];
+  it.each((['calendar-tab-week', 'calendar-tab-day'] as const).flatMap((tab) => AGAIN.map((one_) => [tab, ...one_] as const)))(
+    '3: %s: it stands while it is true; %s: it is gone, and never comes back', async (tab, _name, then, words) => {
+      const p = await mount();
+      await p.press(tab);
+      await p.move();
+      await p.choose(14, '10:00');
+      await p.send();
+      await wait(61_000); // the week was read again and says the same
+      expect(told(p)).toEqual(['Moved to Thu, Jan 14, 10:00 AM.', ...(tab === 'calendar-tab-day' ? ['Moved to Thu, Jan 14, 10:00 AM.'] : [])]); // on Day the block says it aloud, the card under it shows it
+      then();
+      await wait(61_000);
+      expect(told(p)).toEqual([]);
+      if (tab === 'calendar-tab-week') expect(p.there('calendar-row-jordan') ? p.row() : null).toEqual(words && expect.stringContaining(words));
+      else expect([p.there('calendar-row-jordan'), p.there('calendar-day-answer')]).toEqual([false, false]); // today has no block of it any more
+      held = held.map((s) => (s.id === 'jordan' ? { ...s, status: 'scheduled', start_at: iso('14 10:00'), end_at: iso('14 11:00') } : s));
+      await wait(61_000);
+      expect(told(p)).toEqual([]);
+    });
+
+  it('3: the client brings it back from another week: the old answer is gone', async () => {
+    const p = await mount();
+    await p.move();
+    await p.choose(19, '10:00');
+    await p.send();
+    expect(told(p)).toEqual(['Moved to Tue, Jan 19, 10:00 AM.', 'Moved to Tue, Jan 19, 10:00 AM.']);
+    take('jordan', { start_at: iso('15 11:00'), end_at: iso('15 12:00') }, 'client');
+    await wait(61_000);
+    expect([told(p), p.row()]).toEqual([[], expect.stringMatching(/^Fri 15, 11:00 AM.*Moved by Jordan from Tue/)]);
+  });
+
+  it('3: the coach moves it once more, or cancels it: only what came last stands there', async () => {
+    const p = await mount();
+    await p.move();
+    await p.choose(14, '10:00');
+    await p.send();
+    expect(told(p)).toEqual(['Moved to Thu, Jan 14, 10:00 AM.']);
+    await p.move();
+    expect(told(p)).toEqual([]); // the row is open again
+    await p.press(`time-${iso('13 16:00')}`);
+    await p.send();
+    expect([told(p), bodies()[1].expected_start_at]).toEqual([['Moved to Wed, Jan 13, 4:00 PM.'], iso('14 10:00')]);
+    const ask = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    api.cancelSession.mockImplementation(async (id) => { held = held.map((s) => (s.id === id ? { ...s, status: 'canceled' } : s)); return held.find((s) => s.id === id)!; });
+    await p.press('calendar-row-jordan');
+    await p.press('coach-cancel-session-jordan');
+    await act(async () => { ask.mock.calls[0][2]?.[1].onPress?.(); });
+    await wait(500);
+    expect([told(p), p.row()]).toEqual([[], expect.stringContaining('Session cancelled in TGP.')]);
+  });
+
+  it('2: moved within today: Week and Day show it in the row, and say it', async () => {
+    const p = await mount();
+    await p.move();
+    await p.press(`time-${iso('13 16:00')}`);
+    await p.send();
+    expect(p.row()).toBe('Up next, Strength session with Jordan, 4:00 PM, Moved by you from Wed, 60 min, no call link yet');
+    const lines = () => p.lay().filter((q) => q.part.type === 'Text').map((q) => drawn(q.part));
+    expect(lines()).toContain('Moved by you from Wed');
+    await p.press('calendar-tab-day');
+    expect([p.row(), lines().find((words) => words.startsWith('4:00 PM \u00B7'))]).toEqual([expect.stringContaining('4:00 PM, Moved by you from Wed, 60 min'), expect.stringContaining('moved by you from Wed')]);
   });
 });
