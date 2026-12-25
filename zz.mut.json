@@ -1,0 +1,89 @@
+{
+ "specs": {
+  "join": [
+   "src/__tests__/joinACoach.test.tsx",
+   "after Cancel sends nothing"
+  ],
+  "block": [
+   "src/__tests__/blockMyCoach.test.tsx",
+   "my own block and the one of the coach"
+  ],
+  "weigh": [
+   "src/__tests__/clientFileReadAgain.test.tsx",
+   "two weigh-ins on one day"
+  ],
+  "plans": [
+   "src/__tests__/planFilesDoor.test.tsx",
+   ""
+  ],
+  "ls1": [
+   "src/__tests__/ls1226.plans.test.tsx",
+   "LS-1"
+  ],
+  "ls6": [
+   "src/screens/coach/meals/__tests__/ls1226.assign.test.tsx",
+   "LS-6"
+  ]
+ },
+ "parts": [
+  [
+   "LS1 Join keeps the word of the draw before Cancel",
+   "src/components/coachless/CoachCodeSheet.tsx",
+   "[visible, code, joining, onAttached",
+   "[code, joining, onAttached",
+   "join"
+  ],
+  [
+   "LS2 nothing known counts as an answer: the box comes with the Unblock",
+   "src/screens/client/MessagesScreen.tsx",
+   "said?.closed !== undefined && coachingRow.settled",
+   "!!said && coachingRow.settled",
+   "block"
+  ],
+  [
+   "LS3 the earlier of two weigh-ins",
+   "src/screens/coach/client-detail/useClientDetailData.ts",
+   "(a.logged_at ?? '').localeCompare(b.logged_at ?? '')",
+   "(b.logged_at ?? '').localeCompare(a.logged_at ?? '')",
+   "weigh"
+  ],
+  [
+   "LS4 Home takes a lifted block out without asking the list",
+   "src/hooks/useCoachChatClosed.ts",
+   "readBlockList().catch(() => undefined);",
+   "void useBlockedUsersStore.getState().unblock(coachId);",
+   "block"
+  ],
+  [
+   "LS5 a row that was drawn goes when a later list of renewing plans fails",
+   "src/screens/client/packageDetail/PastPlans.tsx",
+   ": !!was(p)));",
+   ": false));",
+   "plans"
+  ],
+  [
+   "LS6 the receipts of a one-time plan wait for the renewing ones",
+   "src/screens/client/packageDetail/PastPlans.tsx",
+   "await Promise.all([askReceipts(paid.filter(once)), listClientPlans()",
+   "await Promise.all([listClientPlans()",
+   "plans"
+  ],
+  [
+   "CURE of the pending free plan",
+   "src/screens/client/packageDetail/PastPlans.tsx",
+   "const NEVER_PAID = ['pending',",
+   "const NEVER_PAID = ['pending', 'pending_consent',",
+   "ls1 plans",
+   true
+  ],
+  [
+   "CURE of the name of the one who was picked meanwhile",
+   "src/screens/coach/meals/MealPlanAssignScreen.tsx",
+   "? `${first} is no longer your client.`",
+   "? `${roster.data?.find((c) => c.id === assign.variables?.input.client_id)?.name.split(' ')[0] ?? first} is no longer your client.`",
+   "ls6",
+   true
+  ]
+ ],
+ "base": "join block weigh plans"
+}

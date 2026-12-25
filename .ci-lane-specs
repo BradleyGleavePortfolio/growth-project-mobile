@@ -1,0 +1,4 @@
+src/__tests__/ls1226.block.test.tsx
+src/__tests__/ls1226.plans.test.tsx
+src/screens/coach/__tests__/ls1226.coach.test.tsx
+./zz.mut.test.js
