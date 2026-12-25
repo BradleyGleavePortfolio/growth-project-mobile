@@ -1,0 +1,7 @@
+src/screens/coach/session/__tests__/ls1244r2.test.tsx
+src/screens/coach/session/__tests__/ls1244r2Sydney.test.tsx
+src/screens/coach/session/__tests__/ls1244r2Kolkata.test.tsx
+src/screens/coachFX/session/__tests__/ls1244r2.test.tsx
+src/screens/coachFX/session/__tests__/TimeChoice.test.tsx
+src/screens/coachFX/session/__tests__/openDayKept.test.tsx
+src/screens/coachFX/session/__tests__/timeChoice.test.ts
