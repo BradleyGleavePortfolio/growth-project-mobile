@@ -1,6 +1,7 @@
 // COACH-HOME-134: plain-words copy for the coach Home (coach-home-solo). Pure; only real values become numbers.
 import type { LtvMetrics } from '../../../components/command-center/CoachLtvDashboard';
 import type { MoneyPayout } from '../../../api/coachMoneyApi';
+import { payoutDay } from '../../../lib/money/payoutDay';
 import { currencyMinorUnits, formatCurrencyCents } from '../../../utils/currency';
 import { getGreeting } from '../../../utils/date';
 import { firstNameOrNull } from '../../../utils/userName';
@@ -84,11 +85,11 @@ export function retentionPct(ltv: LtvMetrics | null): string | null {
 
 /** "lands Friday" within the week, "lands Oct 20" later (Stripe's own date). */
 export function payoutWords(p: MoneyPayout, now: Date): string {
-  const t = p.arrivalDate ? Date.parse(p.arrivalDate) : NaN;
-  if (!Number.isFinite(t)) return 'on its way';
-  const days = daysBetween(now.getTime(), t);
+  const day = payoutDay(p.arrivalDate);
+  if (!day) return 'on its way';
+  const days = daysBetween(now.getTime(), day.getTime());
   if (days <= 1) return days <= 0 ? 'lands today' : 'lands tomorrow';
-  return `lands ${fmt(new Date(t), days < 7 ? { weekday: 'long' } : { month: 'short', day: 'numeric' })}`;
+  return `lands ${fmt(day, days < 7 ? { weekday: 'long' } : { month: 'short', day: 'numeric' })}`;
 }
 
 /** "Active yesterday" from last_active_at; null when the server has none. */

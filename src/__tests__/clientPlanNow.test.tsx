@@ -258,6 +258,54 @@ it('the list does not come back after a removal: it says so, and the line and th
   expect(words(v)).toEqual([HEAD, 'The plan did not load.', 'Try again', OFF, ...ONE]);
 });
 
+describe('SMALL-TRUTHS-5-M: how long "is off the plan" stands', () => {
+  const NEW = program({ id: 'copy-9', first_on: '2026-12-28', last_on: '2027-02-21', done: 0, left: 16 });
+  const taken = async () => {
+    const v = await open(plan([program()], singles(1)));
+    mockPost.mockResolvedValue({ data: { removed: 0, kept: 0 } });
+    mockGet.mockResolvedValue({ data: plan([], singles(1)) });
+    await remove(v);
+    return v;
+  };
+  it('the same program is given again and the coach comes back to the file: the list says so alone', async () => {
+    const v = await taken();
+    expect(words(v)).toEqual([HEAD, OFF, ...ONE]);
+    mockGet.mockResolvedValue({ data: plan([NEW], singles(1)) });
+    await again(v);
+    expect(words(v)).toEqual([HEAD, 'Strength Base', 'Dec 28 to Feb 21', '0 of 16 workouts done, 16 left', 'Remove', ...ONE]);
+  });
+  it('the way back without a signal: the line stays until the list has been read again', async () => {
+    const v = await taken();
+    mockGet.mockRejectedValue(lost());
+    await again(v);
+    expect(words(v)).toEqual([HEAD, 'The plan did not load.', 'Try again', OFF, ...ONE]);
+    mockGet.mockResolvedValue({ data: plan([NEW], singles(1)) });
+    await tap(v, 'Try again');
+    expect(words(v)).not.toContain(OFF);
+    expect(words(v)).toContain('Strength Base');
+  });
+  it('the coach came back while the removal ran: its line stands, also once the list of after it is there', async () => {
+    const v = await open(plan([program()], singles(1)));
+    const [gone, list] = [later(), later()];
+    mockPost.mockReturnValue(gone.answer);
+    await remove(v);
+    await again(v);
+    mockGet.mockReturnValue(list.answer);
+    await gone.give({ removed: 0, kept: 0 });
+    expect(words(v)).toEqual([HEAD, OFF, ...ONE]);
+    await list.give(plan([], singles(1)));
+    expect(words(v)).toEqual([HEAD, OFF, ...ONE]);
+  });
+  it('a removal that failed keeps its Try again when the list is read again', async () => {
+    const v = await open(plan([program()]));
+    mockPost.mockRejectedValue(lost());
+    await remove(v);
+    await again(v);
+    expect(words(v)).toEqual(expect.arrayContaining(['Strength Base', 'Try again']));
+    expect(v.queryByRole('button', { name: 'Remove' })).toBeNull();
+  });
+});
+
 describe('a removal without an answer', () => {
   it.each<[string, Error, string | RegExp]>([
     ['lost signal', lost(), 'No answer from the server, so this may still be on the plan. Check your connection, then try again.'],

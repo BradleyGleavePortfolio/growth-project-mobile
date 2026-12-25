@@ -95,6 +95,22 @@ it('weekly food totals apply each recorded portion and retain precision until di
   expect(api.get).toHaveBeenCalledWith('/coach/clients/client-test/timeline?days=7');
 });
 
+// SMALL-TRUTHS-5-M: the server orders weigh-ins by day alone, so two of one day come in either order.
+const [TYPO, AGAIN] = [
+  { id: 'w1', date: '2026-10-07', weight_lbs: 128, logged_at: '2026-10-07T14:00:00.000Z' }, { id: 'w2', date: '2026-10-07', weight_lbs: 182, logged_at: '2026-10-07T14:05:00.000Z' },
+];
+const DAY_BEFORE = { id: 'w3', date: '2026-10-06', weight_lbs: 181, logged_at: '2026-10-07T15:00:00.000Z' }; // entered last, for the day before
+const plain = ({ logged_at: _none, ...row }: typeof TYPO) => row;
+it.each<[string, object[], number]>([
+  ['the later one first', [AGAIN, TYPO], 182], ['the later one last', [TYPO, AGAIN], 182], ['one entered afterwards for the day before', [TYPO, AGAIN, DAY_BEFORE], 182],
+  ['a server without the time of entry', [AGAIN, TYPO].map(plain), 182], ['a last one without a number', [{ ...AGAIN, weight_lbs: null }, TYPO], 128],
+])('the weight of a week is the one entered last on its newest day: %s', async (_case, weights, weight) => {
+  (api.get as jest.Mock).mockResolvedValue({ data: { ...timelineData, weights } });
+  const { result } = await renderHook(() => useClientDetailData('client-test', testColors));
+  await act(async () => { await result.current.loadWeeklySummaries(7); });
+  expect(result.current.weekSummaries.map((w) => w.latestWeight)).toEqual([weight]);
+});
+
 it('weekly protein reads the persisted protein_g field for each portion', async () => {
   const { result } = await renderHook(() => useClientDetailData('client-test', testColors));
   await act(async () => { await result.current.loadWeeklySummaries(7); });
