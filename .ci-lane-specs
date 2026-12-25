@@ -1,0 +1,5 @@
+src/screens/coach/session/__tests__/ls1244.kolkata.test.ts
+src/screens/coach/session/__tests__/ls1244.ny.test.ts
+src/screens/coach/session/__tests__/ls1244.part.test.tsx
+src/screens/coach/session/__tests__/ls1244.phoenix.test.ts
+src/screens/coach/session/__tests__/ls1244.sydney.test.ts
