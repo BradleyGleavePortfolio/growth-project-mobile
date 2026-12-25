@@ -27,6 +27,7 @@ jest.mock('../../../services/api', () => ({
     allergens: () => mockAllergens(), save: async () => ({}), unsave: async () => ({}),
   },
   profileApi: { update: (body: unknown) => mockUpdate(body) },
+  authApi: { me: async () => ({ data: { id: 'client', profile: { dietary_restrictions: [] } } }) }, // the sheet reads the saved list first (RECIPES-M)
   prepGuideApi: { getWeeklyGuide: () => mockGuide() },
   listsApi: { bulkAdd: jest.fn() },
 }));

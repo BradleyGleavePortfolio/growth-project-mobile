@@ -18,7 +18,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api, { recipesApi, profileApi } from '../../services/api';
 import { listWords, refreshRecipeReads, useRecipeAllergenGuide } from '../../lib/recipeAllergens';
 import {
-  ALL, CHIPS, SAVED, dayOfYear, dietOf, dietWords, foodAnswered, forDiet, holdsLibrary, recipeRow, recipeRows, withChip, withWords,
+  ALL, CHIPS, SAVED, dayOfYear, dietOf, dietWords, foodAnswered, forDiet, holdsLibrary, recipeRow, recipeRows, withChip, withoutListed, withWords,
   type LibraryRecipe, type RecipeListRow,
 } from '../../lib/recipeLibrary';
 
@@ -30,6 +30,8 @@ import { PrimaryButton, Screen } from '../../ui';
 import { StyleCEmpty, StyleCLoadingLines, StyleCMasthead, StyleCNotice, StyleCPaper, usePullToRefresh, useStyleCScreen } from '../../ui/layout/StyleCPage';
 import { useComeBack } from '../../hooks/useComeBack';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { applyRestrictionPicks, restrictionNames } from '../../lib/foodRestrictions';
+import { readServerProfile } from '../../lib/profileOnboarding';
 import { patchUserCache, readUserCache, readUserCacheSync } from '../../lib/userCache';
 import { track } from '../../lib/analytics';
 import { firstNameOrNull } from '../../utils/userName';
@@ -111,7 +113,7 @@ export default function RecipesScreen() {
   }, []);
 
   const handleAllergySubmit = useCallback(
-    async (restrictions: string[]) => {
+    async (picked: string[]) => {
       // PROFILE-SAVE-M: a late answer writes and counts nothing once this phone holds another account, or none.
       const who = readUserCacheSync() ?? (await readUserCache());
       const held = () => {
@@ -120,6 +122,14 @@ export default function RecipesScreen() {
       };
       setSaveFailed(false);
       try {
+        // The choices go on top of what the server holds, as on Edit profile: this phone may not know an answer of sign-up or of
+        // another phone. None takes out no answer the sheet has not shown. Without that read nothing is sent.
+        const row = await readServerProfile(who?.id);
+        if (!held()) return;
+        if (!row) throw new Error('saved restrictions unknown');
+        const saved = row.dietary_restrictions ?? [];
+        const others = restrictionNames(saved).some((name) => name !== 'None');
+        const restrictions = applyRestrictionPicks(saved, [], others ? picked.filter((word) => word !== 'None') : picked);
         await profileApi.update({ diet_restrictions: restrictions });
         if (!held()) return;
         // Read the library again: recipes declaring a newly saved allergen leave it.
@@ -134,7 +144,7 @@ export default function RecipesScreen() {
         if (!held()) return;
         track('allergy_prompt_answered');
       } catch {
-        // Backend save failed — still mark prompt seen so we don't loop; the page
+        // Not saved — still mark prompt seen so we don't loop; the page
         // says so, and its line opens the sheet again. Not an alert: on iPhone one
         // over the sheet goes with the sheet.
         if (held()) setSaveFailed(true);
@@ -146,6 +156,7 @@ export default function RecipesScreen() {
   );
 
   const handleAllergyLater = useCallback(async () => {
+    setSaveFailed(false);
     track('allergy_prompt_deferred');
     await dismissAllergyPromptForever();
   }, [dismissAllergyPromptForever]);
@@ -176,9 +187,12 @@ export default function RecipesScreen() {
   const coachHeading = fromCoach(firstNameOrNull(coach.data?.name));
 
   const profile = currentUser?.profile;
+  const me = currentUser?.id;
+  const hidden = allergenGuide.hiddenNames.join('|');
   const searching = search.trim() !== '';
   const { all, diet, nothingFits, rows } = useMemo(() => {
-    const read = Array.isArray(data) ? data : [];
+    // The line over the list and the list are two reads, and a list that is there stays: what the line names is left out here too.
+    const read = withoutListed(Array.isArray(data) ? data : [], hidden ? hidden.split('|') : [], me);
     const own = dietOf(profile);
     // A saved recipe was chosen by the client; and an older server sends none of the app's: no diet narrows, no line says so.
     const words = !showingSaved && holdsLibrary(read) ? dietWords(own) : null;
@@ -190,7 +204,7 @@ export default function RecipesScreen() {
       nothingFits: fit.length === 0 && asked.length > 0,
       rows: chip === ALL && !searching ? recipeRows(fit, { coachId, coachHeading, meal: now.meal, day: now.day }) : fit.map(recipeRow),
     };
-  }, [data, profile, showingSaved, chip, search, searching, everything, coachId, coachHeading, now.meal, now.day]);
+  }, [data, hidden, me, profile, showingSaved, chip, search, searching, everything, coachId, coachHeading, now.meal, now.day]);
 
   // A new chip or search starts at the top.
   const list = useRef<FlatList<RecipeListRow<LibraryRecipe>>>(null);
@@ -275,7 +289,7 @@ export default function RecipesScreen() {
           removeClippedSubviews
           ListHeaderComponent={
             <>
-              {saveFailed ? (
+              {saveFailed && !foodAnswered(profile) ? (
                 <StyleCNotice title="Couldn't save">Profile changes were not saved. Check the connection and try again.</StyleCNotice>
               ) : null}
               {allergenGuide.hiddenNames.length > 0 ? (

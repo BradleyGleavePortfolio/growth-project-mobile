@@ -27,6 +27,7 @@ jest.mock('../../../services/api', () => ({
   default: { get: (url: string) => (url === '/v1/clients/me/coach' ? mockApi.coach() : Promise.resolve({ data: [] })) },
   recipesApi: { list: () => mockApi.list(), listSaved: () => mockApi.saved(), allergens: () => mockApi.allergens() },
   profileApi: { update: (body: unknown) => mockApi.update(body) },
+  authApi: { me: async () => ({ data: { id: 'jordan', profile: { dietary_restrictions: [] } } }) }, // the sheet reads the saved list first (FIX ROUND 1, point 4)
   listsApi: { getList: async () => ({ data: [] }) },
   logApi: { getDaily: async () => ({ data: { entries: [] } }) },
 }));
