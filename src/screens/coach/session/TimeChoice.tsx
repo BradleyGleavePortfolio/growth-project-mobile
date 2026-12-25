@@ -17,8 +17,7 @@ import { HapticService } from '../../../ui/haptics/haptics.service';
 import { bringInSight, PhonePicker } from '../../../ui/pickers/PhonePicker';
 import { loadFailureMessage, QuietError, QuietLoading } from '../../../ui/states/QuietStates';
 import {
-  clientWords, clockWords, columnsFor, dayAloud, dayKey, dayWords, FIRST_TIMES, holdOn, joined, lastDay, longWords, noneWords, sameMoment, startOfDay, tooNear,
-  wheelsAt, type Held,
+  clientWords, clockWords, columnsFor, dayAloud, dayKey, dayWords, FIRST_TIMES, holdOn, joined, lastDay, longWords, noneWords, sameMoment, startOfDay, tooNear, wheelsAt, type Held,
 } from './timeChoice';
 
 export interface TimeChoiceProps {
@@ -92,10 +91,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
   const turned = useRef<Date | null>(null); // Android says a moment and closes in one go
   const chosen = useRef<View>(null);
   const fresh = useRef(false); // a moment was picked just now: its chip comes into sight
-  useEffect(() => {
-    if (fresh.current) bringInSight(chosen.current);
-    fresh.current = false;
-  }, [value, wheels]);
+  useEffect(() => { if (fresh.current) bringInSight(chosen.current); fresh.current = false; }, [value, wheels]);
   const show = (next: typeof wheels) => { turned.current = null; setNear(0); setWheels(next); };
   const choose = (start: string) => { show(null); onChange(start); };
   const closed = () => {
@@ -109,27 +105,27 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
   };
   const picked = (date: Date) => {
     if (!wheels) return;
-    const at = wheels.mode === 'day' ? joined(date, wheels.at) : joined(wheels.at, date);
-    turned.current = at;
-    setWheels({ ...wheels, at });
+    turned.current = wheels.mode === 'day' ? joined(date, wheels.at) : joined(wheels.at, date);
+    setWheels({ ...wheels, at: turned.current });
   };
 
+  const say = (words: string, testID: string, small = false) => <Text style={[small ? typography.bodySmall : typography.body, { color: sc.textPrimary }]} testID={testID}>{words}</Text>;
   const theirs = value && !isTaken(value) ? clientWords(value, clientZone, clientName) : null;
-  const forClient = theirs ? <Text style={[typography.bodySmall, { color: sc.textPrimary }]} testID="time-client">{theirs}</Text> : null;
+  const forClient = theirs ? say(theirs, 'time-client', true) : null;
   const empty = !row.length;
+  const why = useRef<unknown>(null); // while a failed first read is tried again there is no error for a moment: its words stay
+  if (list.error) why.current = list.error;
   return (
     <View style={s.all} testID="time-choice">
       {alone.map((start) => (
         <Chip key={start} ref={isChosen(start) ? chosen : undefined} word={longWords(start)} on={isChosen(start)} gone={isTaken(start)} onPress={() => choose(start)} testID="time-alone" />
       ))}
       {alone.some(isChosen) ? forClient : null}
-      {empty && list.error ? (
-        <QuietError layout="inline" message={loadFailureMessage(list.error, 'Open times')} onRetry={() => void list.refetch()} retrying={list.isFetching} testID="time-error" />
+      {empty && list.isFetchedAfterMount && (list.error || !list.data) ? (
+        <QuietError layout="inline" message={loadFailureMessage(why.current, 'Open times')} onRetry={() => void list.refetch()} retrying={list.isFetching} testID="time-error" />
       ) : empty && !list.isFetchedAfterMount ? (
         <View style={s.loading}><QuietLoading label="Loading open times" rows={2} testID="time-loading" /></View>
-      ) : empty ? (
-        <Text style={[typography.body, { color: sc.textPrimary }]} testID="time-none">{noneWords(later)}</Text>
-      ) : (
+      ) : empty ? say(noneWords(later), 'time-none') : (
         <>
           <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} style={s.strip} contentContainerStyle={s.days} accessibilityRole="tablist" testID="time-days">
             {row.map((key) => (
@@ -151,7 +147,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
                 </View>
               ))}
             </View>
-          ) : <Text style={[typography.body, { color: sc.textPrimary }]} testID="time-day-none">No open times left on this day.</Text>}
+          ) : say('No open times left on this day.', 'time-day-none')}
           {times.some(isChosen) ? forClient : null}
           {shown.length < times.length ? <TextLink label="More times" tone="accent" underline={false} align="start" onPress={() => setMore(day)} testID="time-more" /> : null}
         </>
