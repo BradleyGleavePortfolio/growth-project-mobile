@@ -6,8 +6,8 @@
  *   node .github/all-switches-on/switches.js find
  *     Finds every phone switch at run time, prints the list and the count,
  *     and turns each on for the rest of the job (through $GITHUB_ENV).
- *   node .github/all-switches-on/switches.js report <jest --json file>
- *     Prints every failing suite and test of the all-on run.
+ *   node .github/all-switches-on/switches.js report <jest --json file> [more...]
+ *     Prints every failing suite and test of the all-on run, over all its parts.
  *
  * An env switch is found in four places, so a new one is picked up without
  * editing the job:
@@ -152,19 +152,20 @@ function find() {
   }
 }
 
-function report(file) {
-  if (!file || !fs.existsSync(file)) {
+function report(files) {
+  if (!files.length || !files.every((f) => fs.existsSync(f))) {
     console.log('No jest result file: the test step did not finish (see its log).');
     return;
   }
-  const r = readJson(file);
+  const parts = files.map(readJson);
+  const sum = (key) => parts.reduce((n, p) => n + p[key], 0);
   const failed = [];
   const causes = new Map();
   const cause = (why) => {
     const key = why.replace(/\s+/g, ' ').trim().slice(0, 120) || '(no message)';
     causes.set(key, (causes.get(key) || 0) + 1);
   };
-  for (const s of r.testResults || []) {
+  for (const s of parts.flatMap((p) => p.testResults || [])) {
     const suite = path.relative(process.cwd(), s.name);
     const tests = (s.assertionResults || []).filter((a) => a.status === 'failed');
     if (s.status !== 'failed') continue;
@@ -178,7 +179,7 @@ function report(file) {
       failed.push(`${suite} :: ${t.fullName} :: ${why.trim().slice(0, 200)}`);
     }
   }
-  const head = `All switches on: ${r.numFailedTests} failed tests in ${r.numFailedTestSuites} failed suites (of ${r.numTotalTests} tests in ${r.numTotalTestSuites} suites).`;
+  const head = `All switches on: ${sum('numFailedTests')} failed tests in ${sum('numFailedTestSuites')} failed suites (of ${sum('numTotalTests')} tests in ${sum('numTotalTestSuites')} suites).`;
   // Grouped by first error line, so a shared cause shows as one row.
   const byCause = [...causes.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const lines = [
@@ -193,10 +194,10 @@ function report(file) {
   }
 }
 
-const [mode, arg] = process.argv.slice(2);
+const [mode, ...files] = process.argv.slice(2);
 if (mode === 'find') find();
-else if (mode === 'report') report(arg);
+else if (mode === 'report') report(files);
 else {
-  console.error('usage: switches.js find | report <jest --json file>');
+  console.error('usage: switches.js find | report <jest --json file> [more...]');
   process.exit(2);
 }

@@ -20,9 +20,51 @@ concurrency:
   group: all-switches-on-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# CI-SPLIT-M: in parts, and collected by the last job, as in ci.yml.
 jobs:
-  all-switches-on:
-    name: All switches on
+  typecheck:
+    name: All on, part - typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.13
+          cache: npm
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Find every phone switch and turn it on
+        id: find
+        # Prints the list, the count and how it compares with V1_PRS_LEFT's 70.
+        run: node .github/all-switches-on/switches.js find
+
+      - name: Typecheck
+        if: ${{ !cancelled() && steps.find.outcome == 'success' }}
+        run: npx tsc --noEmit
+
+      - name: List every test file, for the collecting job
+        if: ${{ !cancelled() && steps.find.outcome == 'success' }}
+        run: mkdir parts && npx jest --listTests > parts/test-files.txt
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.find.outcome == 'success' }}
+        with:
+          name: test-files
+          path: parts/test-files.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  tests:
+    name: All on, part - tests ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -46,10 +88,6 @@ jobs:
       - name: Prove the switches read on
         run: npx jest --ci --testMatch '<rootDir>/.github/all-switches-on/*.check.js' --setupFilesAfterEnv '<rootDir>/jest.setup.js' '<rootDir>/.github/all-switches-on/switchesOn.setup.js'
 
-      - name: Typecheck
-        if: ${{ !cancelled() && steps.find.outcome == 'success' }}
-        run: npx tsc --noEmit
-
       - name: Name the week, for the key below
         id: week
         run: echo "is=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
@@ -59,13 +97,53 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/jest
-          key: jest-all-switches-on-${{ steps.week.outputs.is }}-${{ hashFiles('package-lock.json', 'package.json', 'babel.config.js') }}
+          key: jest-all-switches-on-${{ matrix.part }}-${{ steps.week.outputs.is }}-${{ hashFiles('package-lock.json', 'package.json', 'babel.config.js') }}
 
       - name: Test (full suite, every switch on)
         if: ${{ !cancelled() && steps.find.outcome == 'success' }}
         # The workers and their memory: as in ci.yml, step Test.
-        run: npm test --if-present -- --ci --maxWorkers=100% --cacheDirectory="$RUNNER_TEMP/jest" --passWithNoTests --json --outputFile="$RUNNER_TEMP/all-switches-on-jest.json" --setupFilesAfterEnv '<rootDir>/jest.setup.js' '<rootDir>/.github/all-switches-on/switchesOn.setup.js'
+        run: npm test --if-present -- --ci --maxWorkers=100% --cacheDirectory="$RUNNER_TEMP/jest" --passWithNoTests --shard=${{ matrix.part }}/${{ strategy.job-total }} --json --outputFile="$RUNNER_TEMP/tests-${{ matrix.part }}.json" --setupFilesAfterEnv '<rootDir>/jest.setup.js' '<rootDir>/.github/all-switches-on/switchesOn.setup.js'
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.find.outcome == 'success' }}
+        with:
+          name: tests-${{ matrix.part }}
+          path: ${{ runner.temp }}/tests-${{ matrix.part }}.json
+          if-no-files-found: error
+          # A part that is run again puts its new result in place of the old one.
+          overwrite: true
+          retention-days: 7
+
+  all-switches-on:
+    name: All switches on
+    needs: [typecheck, tests]
+    # Always: GitHub counts a skipped required check as passed. Without it one
+    # failed, cancelled or skipped part would skip this job.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Every part ended with success
+        if: ${{ always() }}
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS"
+
+      - uses: actions/checkout@v6
+        if: ${{ !cancelled() }}
+
+      - uses: actions/download-artifact@v8
+        if: ${{ !cancelled() }}
+        with:
+          path: parts
+          merge-multiple: true
+
+      - name: Every test file ran in exactly one part
+        if: ${{ !cancelled() }}
+        run: node .github/ci-parts/collect.js parts
 
       - name: List every failing test
-        if: ${{ !cancelled() && steps.find.outcome == 'success' }}
-        run: node .github/all-switches-on/switches.js report "$RUNNER_TEMP/all-switches-on-jest.json"
+        if: ${{ !cancelled() }}
+        run: node .github/all-switches-on/switches.js report parts/tests-*.json

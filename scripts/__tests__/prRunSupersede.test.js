@@ -76,8 +76,9 @@ describe('a new commit on a pull request cancels that pull request older runs', 
   });
 
   it.each(RULED)('%s: no job has its own if: or concurrency, so the newest head runs every job', (f) => {
-    for (const job of Object.values(load(f).jobs)) {
-      expect(job.if).toBeUndefined();
+    for (const [id, job] of Object.entries(load(f).jobs)) {
+      // The one if: is always(): the job that collects ci.yml's parts is never skipped (ciParts.test.js).
+      expect(job.if).toBe(f === 'ci.yml' && id === 'verify' ? '${{ always() }}' : undefined);
       expect(job.concurrency).toBeUndefined();
     }
   });
@@ -122,7 +123,10 @@ describe('the required check names stay byte for byte', () => {
   const jobNames = (f) => Object.fromEntries(Object.entries(load(f).jobs).map(([id, job]) => [id, job.name]));
 
   it('workflow names, job ids and job names of the four ruled workflows', () => {
-    expect([load('ci.yml').name, jobNames('ci.yml')]).toEqual(['CI', { verify: 'Typecheck, lint, test' }]);
+    expect([load('ci.yml').name, jobNames('ci.yml')]).toEqual([
+      'CI',
+      { checks: 'Part - guards, lint, typecheck', tests: 'Part - tests ${{ matrix.part }}', verify: 'Typecheck, lint, test' },
+    ]);
     expect([load('codeql.yml').name, jobNames('codeql.yml')]).toEqual([
       'CodeQL Advanced',
       { analyze: 'Analyze (${{ matrix.language }})' },

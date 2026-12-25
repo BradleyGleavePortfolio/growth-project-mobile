@@ -6,13 +6,18 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-pr-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# CI-SPLIT-M: the work runs in parts side by side; the required check is the last
+# job, verify, which collects them. all-switches-on.yml is built the same way.
 jobs:
-  verify:
-    name: Typecheck, lint, test
+  checks:
+    name: Part - guards, lint, typecheck
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -67,25 +72,6 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
-      - name: Name the week, for the key below
-        id: week
-        run: echo "is=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-
-      - name: The files jest has read before
-        # jest's transform cache. jest keeps each file under its own text, so a
-        # changed file is always read anew. GitHub lets a run load what main
-        # saved, or what its own pull request saved, never another branch's.
-        # Without one the suite runs as it always did, only slower.
-        uses: actions/cache@v5
-        with:
-          path: ${{ runner.temp }}/jest
-          key: jest-ci-${{ steps.week.outputs.is }}-${{ hashFiles('package-lock.json', 'package.json', 'babel.config.js') }}
-
-      - name: Test
-        # One jest worker per core; package.json's workerIdleMemoryLimit starts a
-        # worker anew before what finished suites left behind fills its memory.
-        run: npm test --if-present -- --ci --maxWorkers=100% --cacheDirectory="$RUNNER_TEMP/jest" --passWithNoTests
-
       - name: Validate release readiness (release branches only)
         # Hard-fail gate — runs ONLY on release/* branches, where we are
         # about to submit to the App Store / Play Store. Treats every
@@ -103,3 +89,95 @@ jobs:
         # remaining release blockers in RELEASE_BLOCKER.md.
         if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/')
         run: npm run validate:release
+
+      - name: List every test file, for the collecting job
+        if: ${{ !cancelled() }}
+        run: mkdir parts && npx jest --listTests > parts/test-files.txt
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: test-files
+          path: parts/test-files.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  tests:
+    name: Part - tests ${{ matrix.part }}
+    strategy:
+      # Every part runs to its end, so one push shows every failing test.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.13
+          cache: npm
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Name the week, for the key below
+        id: week
+        run: echo "is=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: The files jest has read before
+        # jest's transform cache. jest keeps each file under its own text, so a
+        # changed file is always read anew. GitHub lets a run load what main
+        # saved, or what its own pull request saved, never another branch's.
+        # Without one the suite runs as it always did, only slower.
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/jest
+          key: jest-ci-${{ matrix.part }}-${{ steps.week.outputs.is }}-${{ hashFiles('package-lock.json', 'package.json', 'babel.config.js') }}
+
+      - name: Test
+        # One jest worker per core; package.json's workerIdleMemoryLimit starts a
+        # worker anew before what finished suites left behind fills its memory.
+        # --shard gives each test file to exactly one part; verify checks it.
+        run: npm test --if-present -- --ci --maxWorkers=100% --cacheDirectory="$RUNNER_TEMP/jest" --passWithNoTests --shard=${{ matrix.part }}/${{ strategy.job-total }} --json --outputFile="$RUNNER_TEMP/tests-${{ matrix.part }}.json"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: tests-${{ matrix.part }}
+          path: ${{ runner.temp }}/tests-${{ matrix.part }}.json
+          if-no-files-found: error
+          # A part that is run again puts its new result in place of the old one.
+          overwrite: true
+          retention-days: 7
+
+  verify:
+    name: Typecheck, lint, test
+    needs: [checks, tests]
+    # Always: GitHub counts a skipped required check as passed. Without it one
+    # failed, cancelled or skipped part would skip this job.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Every part ended with success
+        if: ${{ always() }}
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS"
+
+      - uses: actions/checkout@v6
+        if: ${{ !cancelled() }}
+
+      - uses: actions/download-artifact@v8
+        if: ${{ !cancelled() }}
+        with:
+          path: parts
+          merge-multiple: true
+
+      - name: Every test file ran in exactly one part
+        if: ${{ !cancelled() }}
+        run: node .github/ci-parts/collect.js parts
