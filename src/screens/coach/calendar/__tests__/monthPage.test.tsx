@@ -49,6 +49,7 @@ afterEach(async () => { await cleanup(); for (const c of clients) c.clear(); cli
 
 const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
 const words = (box: Parameters<typeof within>[0]) => within(box).queryAllByText(/./, { includeHiddenElements: true }).map((t) => [t.props.children].flat(9).join('').replace(/\u00A0/g, ' ').replace(/\n/g, ' \u00B7 '));
+const ROWS = /^calendar-month-row-(?!.*-whole$)/; // the row itself, not the box around it and what it opened
 /** The months read so far, each by the first day of its grid. */
 const reads = () => api.getCoachMonth.mock.calls.map(([from]) => new Date(from).toDateString().slice(4, 10));
 
@@ -236,7 +237,7 @@ describe('the month', () => {
     const r = await mount();
     await r.tap('1-14');
     expect(r.getByRole('header', { name: /^Thursday, January.14$/ })).toBeTruthy();
-    const rows = () => r.queryAllByTestId(/^calendar-month-row-/).map((n) => n.props.accessibilityLabel);
+    const rows = () => r.queryAllByTestId(ROWS).map((n) => n.props.accessibilityLabel);
     expect(rows()).toEqual(['8:00 AM, Ben, Strength session', '9:30 AM, Eve, Check-in call, No call link yet', '11:00 AM, Gus, Form review', '1:00 PM, Ivy, Strength session', '2:30 PM, Leo, Check-in call', '4:00 PM, Ruth, Form review']);
     expect(r.below().slice(1, 6)).toEqual(['8:00 AM', 'Ben \u00B7 Strength session', '9:30 AM', 'Eve \u00B7 Check-in call', 'No call link yet']);
     await r.tap('1-12');
@@ -408,7 +409,7 @@ describe('attacks', () => {
     api.getOpenSlots.mockResolvedValue({ coach_id: 'coach-1', timezone: 'UTC', generated_at: '', slots: [{ start_at, end_at }] });
     api.getAvailability.mockResolvedValue([]);
     api.listSessionTypes.mockResolvedValue([]);
-    api.rescheduleSession.mockImplementation(async () => { held = { ...held, start_at, end_at, moved_from_start_at: jordan.start_at, moved_by_role: 'coach' }; return held; });
+    api.rescheduleSession.mockImplementation(async () => { held = { ...held, start_at, end_at, moved_from_start_at: jordan.start_at, moved_by_role: 'coach', session_type: null }; return held; }); // its kind has gone meanwhile: the title says it
     const r = await mount();
     await r.open('week');
     server = () => new Promise(() => undefined); // no month comes any more
@@ -428,7 +429,7 @@ describe('attacks', () => {
     const r = await mount();
     expect([r.top()[1], words(r.day('1-14')), words(r.day('1-13')), r.below()]).toEqual(['299 sessions \u00B7 1 request', ['14', '40'], ['13', '1'], ['Wednesday, January 13', '11:30 PM', 'Your client \u00B7 Check-in call']]);
     await r.tap('1-14');
-    expect(r.queryAllByTestId(/^calendar-month-row-/)).toHaveLength(40);
+    expect(r.queryAllByTestId(ROWS)).toHaveLength(40);
     await r.tap('1-3');
     expect(r.below().slice(1)).toEqual(['9:00 AM', 'Jo H. \u00B7 Form review', 'Ended 9:30', '10:00 AM', 'Your client asks for a check-in call']);
   });

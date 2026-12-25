@@ -108,7 +108,7 @@ it.each(GRID)('4, 6, 10: %i wide, text at %d: seven days beside each other, each
   server = () => ({ sessions: Array.from({ length: 40 }, (_, i) => row(`many-${i}`, jan(`14 ${6 + Math.floor(i / 4)}:${(i % 4) * 15}`), 15, { client_name: `${LONG} Berg` })) });
   const { view, lay, id } = await phone(width, 700, scale);
   const parts = lay();
-  const days = parts.filter((p) => /^calendar-date-/.test(String(p.part.props.testID)));
+  const days = parts.filter((p) => /^calendar-date-[\d-]+$/.test(String(p.part.props.testID)));
   expect(days).toHaveLength(35);
   days.forEach((d, i) => {
     expect([d.part.props.testID, d.width >= 43.99, d.height >= 44, d.x >= 0, right(d) <= width + 0.01]).toEqual([d.part.props.testID, true, true, true, true]);
@@ -128,7 +128,7 @@ it.each(GRID)('4, 6, 10: %i wide, text at %d: seven days beside each other, each
 
 it.each(GRID)('12: %i wide, text at %d: a turn keeps the grid where it is, with four, five or six weeks, with a year in the title, and while the month is read', async (width, scale) => {
   const { view, lay, id, turn } = await phone(width, 700, scale);
-  const places = () => { const parts = lay(); const days = parts.filter((p) => /^calendar-date-/.test(String(p.part.props.testID))); return { first: [days[0].x, days[0].y], pitch: days[7].y - days[0].y, rows: days.length / 7, marks: id('calendar-marks', parts).y }; };
+  const places = () => { const parts = lay(); const days = parts.filter((p) => /^calendar-date-[\d-]+$/.test(String(p.part.props.testID))); return { first: [days[0].x, days[0].y], pitch: days[7].y - days[0].y, rows: days.length / 7, marks: id('calendar-marks', parts).y }; };
   const january = places();
   server = () => new Promise<never>(() => undefined);
   await turn(0);
@@ -147,7 +147,7 @@ it.each(GRID)('12: %i wide, text at %d: a turn keeps the grid where it is, with 
 const LARGE = [320, 375, 390].flatMap((width) => [1.36, 2, 3.1].map((scale) => [width, scale] as const));
 it.each(LARGE)('10: %i wide, text at %d: a list in place of the grid, a row for each day that holds something, which opens under itself and closes again', async (width, scale) => {
   const { view, lay, id, press, at } = await phone(width, 700, scale);
-  const rows = () => lay().filter((p) => /^calendar-date-/.test(String(p.part.props.testID)));
+  const rows = () => lay().filter((p) => /^calendar-date-[\d-]+$/.test(String(p.part.props.testID)));
   expect([!!id('calendar-month'), !!id('calendar-marks'), rows().length]).toEqual([false, false, 26]); // 24 days with sessions, the two off
   const open = () => rows().filter((p) => (p.part.props.accessibilityState as { expanded: boolean }).expanded).map((p) => String(p.part.props.testID).slice(14));
   expect(open()).toEqual(['1-13']);
