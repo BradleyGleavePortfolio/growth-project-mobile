@@ -24,7 +24,7 @@ import type { CurrentUser } from '../../../hooks/useCurrentUser';
 
 jest.setTimeout(300000);
 const DAY = 'Date of birth', TABS = 84; // the tab bar with the edge of an iPhone under it
-const WRONG: Record<string, [string, string]> = { 'Current weight': ['Current weight in pounds', '40'], Height: ['Height in centimetres', '80'], 'Target weight': ['Target weight in pounds', '40'] };
+const WRONG: Record<string, [string, string]> = { 'Current weight': ['Current weight in pounds', '40'], Height: ['Height in centimeters', '80'], 'Target weight': ['Target weight in pounds', '40'] };
 const said = (p: Part | string): string => (typeof p === 'string' ? p : (p.children ?? []).map(said).join(''));
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 const save = async () => { await fireEvent.press(screen.getByLabelText('Save profile')); await settle(); };

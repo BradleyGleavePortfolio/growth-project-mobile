@@ -259,7 +259,20 @@ export default function ActiveWorkoutScreen() {
   const [filteredExercises, setFilteredExercises] = useState<Exercise[]>([]);
   const [selectedMuscle, setSelectedMuscle] = useState('All');
   // The Finish save sends the session's queue key, as the queued retry does.
-  const createWorkout = useCreateWorkout(() => queueKeyRef.current);
+  // Left with Back while it is under way, the page never hears the answer: the queued copy is settled here, as Finish does
+  // below. Without this it would count as on its way, and the sync would pass it over, until the app is started again.
+  const leftRef = useRef(false);
+  useEffect(() => {
+    leftRef.current = false;
+    return () => { leftRef.current = true; };
+  }, []);
+  const createWorkout = useCreateWorkout(() => queueKeyRef.current, (data, error) => {
+    const key = queueKeyRef.current;
+    if (!leftRef.current || !key) return;
+    const d = (data ?? {}) as { id?: string; workout?: { id?: string } };
+    (error ? releaseQueuedWorkout(key, error) : settleQueuedWorkout(key, String(d.id ?? d.workout?.id ?? '')))
+      .catch((failed: unknown) => logger.warn('mwb.completion.settle-after-leaving', { error: normalizeError(failed) }));
+  });
   const summary = useMemo(() => workoutSummary(sessionExercises, history), [sessionExercises, history]);
   // PR-ALERTS-M (C1 v2 C2_logger): the gold star line on the block where a recent best was lifted, only from the last
   // 50 as read (none while loading or after a failed read). It fades in and is spoken once only when a tap of hers

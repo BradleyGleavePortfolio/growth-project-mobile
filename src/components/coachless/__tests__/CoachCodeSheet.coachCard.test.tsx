@@ -65,7 +65,7 @@ it('shows the headline and the specialties sentence under the coach name', async
   expect(await screen.findByText('Coach: Alex Rivera')).toBeTruthy();
   expect(screen.getByTestId('coach-code-card-headline')).toHaveTextContent('Strength for busy parents');
   expect(screen.getByTestId('coach-code-card-specialties')).toHaveTextContent(
-    'Specialises in strength and busy professionals.',
+    'Specializes in strength and busy professionals.',
   );
 });
 

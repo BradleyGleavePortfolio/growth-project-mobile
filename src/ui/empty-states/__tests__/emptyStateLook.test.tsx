@@ -50,8 +50,8 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: (code: string) => mockCopy(
 jest.mock('../../../storage/mmkv', () => ({
   prefsStorage: { getStringAsync: jest.fn(async () => null), set: jest.fn(async () => undefined) },
 }));
-const mockListInviteCodes = jest.fn();
-jest.mock('../../../services/api', () => ({ coachApi: { listInviteCodes: () => mockListInviteCodes() } }));
+const mockInviteLink = jest.fn(); // GET /coaches/me/invite-link, the one read of EmptyStateNoClients
+jest.mock('../../../services/api', () => ({ __esModule: true, default: { get: () => mockInviteLink() } }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1' }) }));
 
 import { EmptyState } from '../EmptyState';
@@ -132,8 +132,10 @@ describe('components/EmptyState', () => {
 });
 
 describe('EmptyStateNoClients', () => {
-  it('no code yet: sentence-case button that names where it goes, 44 pt, radius.button', async () => {
-    mockListInviteCodes.mockResolvedValue({ data: [] });
+  beforeEach(() => { mockInviteLink.mockResolvedValue({ data: { code: 'GP-TEST', url: 'https://app.example.test/join/GP-TEST' } }); });
+
+  it('the link did not load: sentence-case button that names where it goes, 44 pt, radius.button', async () => {
+    mockInviteLink.mockRejectedValue(new Error('no signal'));
     const onInvite = jest.fn();
     const { findByTestId, getByText, queryByText } = await render(<EmptyStateNoClients onInvite={onInvite} />);
     const button = await findByTestId('empty-no-clients-settings-btn');
@@ -146,8 +148,7 @@ describe('EmptyStateNoClients', () => {
     expect(onInvite).toHaveBeenCalledTimes(1);
   });
 
-  it('with a code (86 K-LAND): Roman neutral, h2 "No clients yet.", one forest Share my link, 44 pt Copy with the code', async () => {
-    mockListInviteCodes.mockResolvedValue({ data: [{ id: 'i1', code: 'GP-TEST' }] });
+  it('with the link (86 K-LAND): Roman neutral, h2 "No clients yet.", one forest Share my link, 44 pt Copy with the code', async () => {
     const { findByTestId, getByTestId, getByText, queryByText } = await render(<EmptyStateNoClients onInvite={jest.fn()} />);
     const share = await findByTestId('share-code-btn');
     expect(getByTestId('empty-no-clients-roman')).toBeTruthy();
@@ -163,22 +164,15 @@ describe('EmptyStateNoClients', () => {
     expect(flat(getByTestId('copy-code-btn')).backgroundColor).toBeUndefined();
   });
 
-  it('Share my link always sends a join link, from the row or the universal invite link (U-622-B2-1)', async () => {
+  it('Share my link always sends a join link, the url of the coach\'s own link (U-622-B2-1)', async () => {
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
-    mockListInviteCodes.mockResolvedValue({ data: [{ id: 'i1', code: 'GP-TEST' }] });
-    const first = await render(<EmptyStateNoClients onInvite={jest.fn()} />);
-    await fireEvent.press(await first.findByTestId('share-code-btn'));
-    expect(share).toHaveBeenLastCalledWith({ message: 'Join me on TGP Fitness. Use code GP-TEST or tap: https://app.trygrowthproject.com/join/GP-TEST' });
-    await first.unmount();
-    mockListInviteCodes.mockResolvedValue({ data: [{ id: 'i1', code: 'GP-TEST', deep_link_url: 'tgp://join/GP-TEST' }] });
-    const again = await render(<EmptyStateNoClients onInvite={jest.fn()} />);
-    await fireEvent.press(await again.findByTestId('share-code-btn'));
-    expect(share).toHaveBeenLastCalledWith({ message: 'Join me on TGP Fitness. Use code GP-TEST or tap: tgp://join/GP-TEST' });
+    const { findByTestId } = await render(<EmptyStateNoClients onInvite={jest.fn()} />);
+    await fireEvent.press(await findByTestId('share-code-btn'));
+    expect(share).toHaveBeenLastCalledWith({ message: 'Join me on TGP Fitness. Use code GP-TEST or tap: https://app.example.test/join/GP-TEST' });
     share.mockRestore();
   });
 
   it('says plainly when the share sheet does not open', async () => {
-    mockListInviteCodes.mockResolvedValue({ data: [{ id: 'i1', code: 'GP-TEST' }] });
     const share = jest.spyOn(Share, 'share').mockRejectedValueOnce(new Error('no sheet'));
     const { findByTestId, findByText } = await render(<EmptyStateNoClients onInvite={jest.fn()} />);
     await fireEvent.press(await findByTestId('share-code-btn'));
@@ -187,7 +181,6 @@ describe('EmptyStateNoClients', () => {
   });
 
   it('Copy copies the code and taps through HapticService (honours the Haptics switch)', async () => {
-    mockListInviteCodes.mockResolvedValue({ data: [{ id: 'i1', code: 'GP-TEST' }] });
     const { findByTestId } = await render(<EmptyStateNoClients onInvite={jest.fn()} />);
     await fireEvent.press(await findByTestId('copy-code-btn'));
     expect(mockCopy).toHaveBeenCalledWith('GP-TEST');

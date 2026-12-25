@@ -50,6 +50,7 @@ jest.mock('../../ui/haptics/haptics.service', () => ({
   },
 }));
 
+import { messageCoachLabel } from '../../components/home/HomeHeaderActions';
 import TutorialHost from '../../components/tutorial/TutorialHost';
 import ClientTutorialSetting from '../../screens/client/settings/ClientTutorialSetting';
 import {
@@ -136,8 +137,20 @@ describe('no coach linked: beat six is Roman, never a lock', () => {
     const coached = run(TO_BEAT_SIX, { coachLinked: true });
     expect(currentStep(coached)?.id).toBe('first_message');
     expect(lineOf('first_message', { ...BASE, coachLinked: true })).toBe(
-      'This is where you talk with Bradley directly. A real person, not me. Tap Message your coach.',
+      'This is where you talk with Bradley directly. A real person, not me. Tap Message Bradley.',
     );
+  });
+
+  // WALK-MENDS-M, 6: the word is the one on Home's button (HomeHeaderActions), whatever the phone knows of the coach.
+  it.each([
+    ['Sam Carter', 'Message Sam'],
+    ['sam.carter@example.com', 'Message your coach'],
+    [null, 'Message your coach'],
+  ])('a coach saved as %s: the tour names the button as Home does, "%s"', (saved, button) => {
+    __resetTutorialStoreForTests();
+    if (saved) useTutorialStore.setState({ payload: { coach: { id: 'c1', display_name: saved } } as never });
+    expect(messageCoachLabel(saved)).toBe(button);
+    expect(lineOf('first_message', buildCopyContext(useTutorialStore.getState()))).toMatch(new RegExp(` A real person, not me\\. Tap ${button}\\.$`));
   });
 
   it('treats an env without coachLinked as no coach', () => {
