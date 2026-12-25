@@ -156,11 +156,14 @@ import { __resetSignupPolicyCacheForTests } from '../lib/signupPolicy';
 import { SIGNUP_ROLE_NOTICE_KEY } from '../lib/signupRoleNotice';
 import { markRoleSelectionPending } from '../lib/roleSelectionGate';
 import { draftKey } from '../lib/coachConsultation/draft';
-import { clearUserCache, patchUserCache, setUserCache } from '../lib/userCache';
+import * as userCacheModule from '../lib/userCache';
+import { reportAgeConfirmationRequired } from '../lib/ageGate';
 import { authEvents } from '../utils/authEvents';
 import { signInWithGoogle } from '../utils/googleAuth';
 import { signInWithApple } from '../utils/appleAuth';
 import type { CurrentUser } from '../hooks/useCurrentUser';
+
+const { clearUserCache, patchUserCache, setUserCache } = userCacheModule;
 
 configure({ asyncUtilTimeout: 5000 }); // a full CI machine draws the first page late
 
@@ -594,5 +597,298 @@ describe('6: two people on one phone, and two starts at once', () => {
     server['GET /coach/onboarding'] = () => ({ status: 200, data: { is_complete: false } });
     await late.answer();
     expect(mockDrawn).toEqual(['sign-in pages', 'dashboard']);
+  });
+});
+
+// From here on the cases of the two seats (AUDIT LS 8047793599 and LO 8047888181 of growth-project-mobile#1224): among them
+// the lines of RootNavigator that decide who stays before the wait, or lands on another page, and that no case above holds.
+describe('7: two people who both wait', () => {
+  it('the first left in the wait, the next one waits too: the late answer of the first draws nothing and ends no wait', async () => {
+    const first = hold('GET /coach/onboarding', { once: true });
+    const view = await onTheWay(COACH, first);
+    await act(async () => { await signOut(); });
+    const second = hold('package question');
+    await byEmail(view, NEXT);
+    await second.asked();
+    await first.answer();
+    expect(mockDrawn).toEqual(['sign-in pages', 'sign-in pages']);
+    expect(view.queryByTestId('startup-pending')).toBeTruthy();
+    await second.answer();
+    await view.findByTestId('Home');
+    expect(mockDrawn).toEqual(['sign-in pages', 'sign-in pages', 'client app']);
+  });
+
+  it('a late refusal for age of the first one does not send the next one to the age step', async () => {
+    const start = hold('package question', { once: true });
+    const view = await onTheWay(CLIENT, start);
+    const refusal = hold('GET /refused-for-age', { once: true });
+    await act(async () => { void api.get('/refused-for-age').catch(() => undefined); });
+    await refusal.asked();
+    await act(async () => { await signOut(); });
+    const second = hold('package question');
+    await byEmail(view, NEXT);
+    await second.asked();
+    await refusal.answer();
+    await start.answer();
+    expect(mockDrawn).toEqual(['sign-in pages', 'sign-in pages']);
+    expect(userCacheModule.readUserCacheSync()?.profile).toMatchObject({ date_of_birth: '1985-05-05' });
+    await second.answer();
+    await view.findByTestId('Home');
+    expect(mockDrawn).toEqual(['sign-in pages', 'sign-in pages', 'client app']);
+  });
+});
+
+describe('8: a refusal for age', () => {
+  it.each<[string, CurrentUser, [string, number], string]>([
+    ['the app', CLIENT, ['onboarding_done:client-A', 0], 'client app'],
+    ['the age step, for a client without a birth date', NO_DATE, ['GET /auth/me', 1], 'age step'],
+  ])('before the start\'s own age check it changes nothing: the wait goes on and ends in %s', async (_end, user, [slow, pass], first) => {
+    const late = hold(slow, { pass });
+    const view = await onTheWay(user, late);
+    await act(async () => { void api.get('/refused-for-age').catch(() => undefined); });
+    await settle();
+    await onlyTheWait(view);
+    await late.answer();
+    await waitFor(() => expect(mockDrawn).toEqual(['sign-in pages', first]));
+  });
+
+  it('after the sign-out it opens nothing: Welcome stays', async () => {
+    const view = await open();
+    await byEmail(view, CLIENT);
+    await view.findByTestId('Home');
+    await act(async () => { await signOut(); });
+    await view.findByTestId('welcome-log-in');
+    await act(async () => { reportAgeConfirmationRequired(); });
+    await settle(150);
+    expect(view.queryByTestId('welcome-log-in')).toBeTruthy();
+    expect(mockDrawn).toEqual(['sign-in pages', 'client app', 'sign-in pages']);
+  });
+
+  it('while a coach waits it changes nothing', async () => {
+    const late = hold('GET /coach/onboarding');
+    const view = await onTheWay(COACH, late);
+    await act(async () => { reportAgeConfirmationRequired(); });
+    await onlyTheWait(view);
+    await late.answer();
+    await view.findByTestId('ClientsStack');
+    expect(mockDrawn).toEqual(['sign-in pages', 'dashboard']);
+  });
+
+  it('after it the date is given: the app, and no sign-in page', async () => {
+    const late = hold('package question', { once: true });
+    const view = await onTheWay(CLIENT, late);
+    await act(async () => { void api.get('/refused-for-age').catch(() => undefined); });
+    await view.findByTestId('age-step');
+    await act(async () => { await patchUserCache({ profile: { date_of_birth: ADULT } } as never); authEvents.emit(); });
+    await view.findByTestId('Home');
+    await late.answer();
+    expect(mockDrawn).toEqual(['sign-in pages', 'age step', 'client app']);
+  });
+});
+
+describe('9: more links in the wait', () => {
+  it('a join link, a client: the app, and the code is kept for Home', async () => {
+    const late = hold('package question');
+    const view = await onTheWay(CLIENT, late);
+    await act(async () => mockDeliver('tgp://join/GP-LATE1'));
+    await settle();
+    await late.answer();
+    await view.findByTestId('Home');
+    expect(await AsyncStorage.getItem('pending_invite_code')).toBe('GP-LATE1');
+    expect(mockDrawn).toEqual(['sign-in pages', 'client app']);
+  });
+
+  it('a join link, a coach: the own invite codes open after the wait', async () => {
+    const late = hold('GET /coach/onboarding');
+    const view = await onTheWay(COACH, late);
+    await act(async () => mockDeliver('tgp://join/GP-LATE1'));
+    await settle();
+    await late.answer();
+    const page = await view.findByTestId('ClientsStack');
+    await waitFor(() => expect(String(view.getByTestId('ClientsStack').props.children)).toContain('InviteCodes'));
+    expect(page).toBeTruthy();
+    expect(mockDrawn).toEqual(['sign-in pages', 'dashboard']);
+  });
+
+  it('an invite tapped twice in the wait: one invite page, and it stays', async () => {
+    const late = hold('GET /coach/onboarding');
+    const view = await onTheWay(COACH, late);
+    await act(async () => { mockDeliver('tgp://invite/accept/abcd-1234'); mockDeliver('tgp://invite/accept/abcd-1234'); });
+    await view.findByTestId('invite');
+    await late.answer();
+    await settle(300);
+    expect(view.getAllByTestId('invite')).toHaveLength(1);
+    expect(JSON.parse(String(view.getByTestId('invite').props.children))).toMatchObject({ token: 'abcd-1234' });
+    expect(mockDrawn).toEqual(['sign-in pages', 'sign-in pages']);
+  });
+
+  it('an invite tapped in the wait while the sign-out is slow and the start ends first: the invite page still stands', async () => {
+    const late = hold('GET /coach/onboarding');
+    const view = await onTheWay(COACH, late);
+    const leaving = hold('fasting:scheduled_notification_id:coach-A');
+    await act(async () => mockDeliver('tgp://invite/accept/abcd-1234'));
+    await leaving.asked();
+    await late.answer();
+    await view.findByTestId('ClientsStack');
+    await leaving.answer();
+    await view.findByTestId('invite');
+    expect(mockDrawn).toEqual(['sign-in pages', 'dashboard', 'sign-in pages']);
+  });
+});
+
+describe('10: the start fails, hangs or runs many times', () => {
+  it('a save on the phone never answers: the error, not the sign-in pages; Try again goes in once the phone answers', async () => {
+    mockCeilingMs = 400;
+    let asked = 0;
+    const view = await open();
+    server['GET /auth/me'] = () => (asked++ === 0 ? { status: 500, data: {} } : { status: 200, data: { ...NO_DATE, profile: { onboardingCompleted: true, date_of_birth: ADULT } } });
+    const stuck = jest.spyOn(userCacheModule, 'patchUserCache').mockImplementation(() => new Promise(() => undefined));
+    await byEmail(view, NO_DATE);
+    await view.findByTestId('startup-error');
+    expect(stuck).toHaveBeenCalled();
+    expect(mockDrawn).toEqual(['sign-in pages']);
+    stuck.mockRestore();
+    await fireEvent.press(view.getByTestId('startup-error-retry'));
+    await view.findByTestId('Home');
+    expect(mockDrawn).toEqual(['sign-in pages', 'client app']);
+  });
+
+  it('the same, and the app is closed and opened again: the session is there and the app opens', async () => {
+    mockCeilingMs = 400;
+    let asked = 0;
+    const view = await open();
+    server['GET /auth/me'] = () => (asked++ === 0 ? { status: 500, data: {} } : { status: 200, data: { ...NO_DATE, profile: { onboardingCompleted: true, date_of_birth: ADULT } } });
+    const stuck = jest.spyOn(userCacheModule, 'patchUserCache').mockImplementation(() => new Promise(() => undefined));
+    await byEmail(view, NO_DATE);
+    await view.findByTestId('startup-error');
+    stuck.mockRestore();
+    await view.unmount();
+    mockCeilingMs = 15000;
+    const again = await open();
+    await again.findByTestId('Home');
+    expect(mockDrawn).toEqual(['sign-in pages', 'client app']);
+  });
+
+  it('Try again twice: the late answer of the first start opens nothing, the latest start does', async () => {
+    mockCeilingMs = 400;
+    const first = hold('GET /coach/onboarding', { once: true });
+    const view = await onTheWay(COACH, first);
+    await view.findByTestId('startup-error');
+    mockCeilingMs = 15000;
+    const last = hold('GET /coach/onboarding');
+    await fireEvent.press(view.getByTestId('startup-error-retry'));
+    await last.asked();
+    server['GET /coach/onboarding'] = () => ({ status: 200, data: { is_complete: false } });
+    await first.answer();
+    expect(mockDrawn).toEqual(['sign-in pages']);
+    server['GET /coach/onboarding'] = () => ({ status: 200, data: { is_complete: true } });
+    await last.answer();
+    await view.findByTestId('ClientsStack');
+    expect(mockDrawn).toEqual(['sign-in pages', 'dashboard']);
+  });
+
+  it('a read of the phone that fails outright in the wait ends on the sign-in pages, never in a wait', async () => {
+    let fail: () => void = () => undefined;
+    let asked = 0;
+    jest.spyOn(AsyncStorage, 'getItem').mockImplementation((k: string) =>
+      k === 'onboarding_complete' ? new Promise((_done, no) => { asked += 1; fail = () => no(new Error('disk')); }) : realGetItem(k));
+    const view = await open();
+    await byEmail(view, CLIENT);
+    await waitFor(() => expect(asked).toBe(1));
+    await onlyTheWait(view);
+    await act(async () => fail());
+    await view.findByTestId('welcome-log-in');
+    await settle(200);
+    expect(mockDrawn).toEqual(['sign-in pages', 'sign-in pages']);
+    expect(waits(view)).toBe(false);
+  });
+
+  it('an account with a role this app does not know: the sign-in page stays, never a wait', async () => {
+    const view = await open();
+    await byEmail(view, person('other-A', 'reviewer', 'Kim Rowe'));
+    await settle(400);
+    expect(mockDrawn).toEqual(['sign-in pages']);
+    expect(waits(view)).toBe(false);
+  });
+
+  it('five auth events at once in the wait: one app', async () => {
+    const late = hold('GET /coach/onboarding');
+    const view = await onTheWay(COACH, late);
+    await act(async () => { for (let i = 0; i < 5; i += 1) authEvents.emit('login'); });
+    await settle();
+    expect(mockDrawn).toEqual(['sign-in pages']);
+    await late.answer();
+    await view.findByTestId('ClientsStack');
+    await settle(200);
+    expect(mockDrawn).toEqual(['sign-in pages', 'dashboard']);
+  });
+
+  it('the start\'s own request finds the session ended: the sign-in pages, without a page of the app before', async () => {
+    const late = hold('GET /coach/onboarding');
+    server['GET /coach/onboarding'] = () => ({ status: 401, data: {} });
+    const view = await onTheWay(COACH, late);
+    await onlyTheWait(view);
+    await late.answer();
+    await view.findByTestId('welcome-log-in');
+    await settle(300);
+    expect(mockDrawn).toEqual(['sign-in pages', 'sign-in pages']);
+    expect(waits(view)).toBe(false);
+  });
+
+  it('the saved answers are read slowly and the start is done first: the wait, then the app', async () => {
+    const saved = hold('TGP_RQ_CACHE_V1:coach-A');
+    const view = await open();
+    await byEmail(view, COACH);
+    await saved.asked();
+    await settle(200);
+    expect(view.queryByTestId('persisted-cache-pending')).toBeTruthy();
+    expect(mockDrawn).toEqual(['sign-in pages']);
+    await saved.answer();
+    await view.findByTestId('ClientsStack');
+    expect(mockDrawn).toEqual(['sign-in pages', 'dashboard']);
+  });
+
+  it('the same person leaves in the wait and signs in again: the late answer of the first start opens nothing', async () => {
+    const first = hold('GET /coach/onboarding', { once: true });
+    const view = await onTheWay(COACH, first);
+    await act(async () => { await signOut(); });
+    const second = hold('GET /coach/onboarding');
+    await byEmail(view, COACH);
+    await second.asked();
+    await first.answer();
+    expect(mockDrawn).toEqual(['sign-in pages', 'sign-in pages']);
+    await second.answer();
+    await view.findByTestId('ClientsStack');
+    expect(mockDrawn).toEqual(['sign-in pages', 'sign-in pages', 'dashboard']);
+  });
+
+  it('an invite tapped while the startup error of the wait stands: signed out, and its page stands', async () => {
+    mockCeilingMs = 300;
+    const late = hold('GET /coach/onboarding');
+    const view = await onTheWay(COACH, late);
+    await view.findByTestId('startup-error');
+    await act(async () => mockDeliver('tgp://invite/accept/abcd-1234'));
+    await view.findByTestId('invite');
+    await late.answer();
+    expect(view.queryByTestId('startup-error')).toBeNull();
+    expect(mockDrawn).toEqual(['sign-in pages', 'sign-in pages']);
+  });
+});
+
+describe('11: an app opened by a person who is signed in', () => {
+  it('signed in: no sign-in page at any time; signed out from there: at once', async () => {
+    accounts.push(COACH);
+    await secureStorage.setItem('supabase_token', `jwt-${COACH.id}`);
+    await setUserCache(COACH);
+    const late = hold('GET /coach/onboarding');
+    const view = await open();
+    await late.asked();
+    expect(view.queryByTestId('startup-pending')).toBeTruthy();
+    expect(mockDrawn).toEqual([]);
+    await late.answer();
+    await view.findByTestId('ClientsStack');
+    await act(async () => { await signOut(); });
+    await view.findByTestId('welcome-log-in');
+    expect(mockDrawn).toEqual(['dashboard', 'sign-in pages']);
   });
 });
