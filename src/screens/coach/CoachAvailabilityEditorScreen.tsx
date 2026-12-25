@@ -159,7 +159,7 @@ export default function CoachAvailabilityEditorScreen({ route }: Props) {
       {/* A pull down shows the top's forest above it, never a light line under the bar. */}
       <View style={[styles.pull, { backgroundColor: sc.surface.masthead }]} />
       {/* While the zone is not known its line keeps its height and says nothing. */}
-      <Masthead underBar title={<Text accessibilityRole="header" maxFontSizeMultiplier={1.6} style={[mealStyles.title, { color: sc.textOnAccent }]}>Weekly availability</Text>}>
+      <Masthead underBar title={<Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={[mealStyles.title, { color: sc.textOnAccent }]}>Weekly availability</Text>}>
         <Text maxFontSizeMultiplier={1.6} accessible={!!calendarZone.data} style={[typography.body, { color: sc.textOnMastheadMuted }]}>{calendarZone.data ? zoneLine(new Date(), calendarZone.data) : ' '}</Text>
       </Masthead>
       <View style={styles.body}>{body}</View>

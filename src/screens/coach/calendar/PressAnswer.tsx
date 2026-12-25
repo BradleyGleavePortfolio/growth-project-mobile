@@ -6,7 +6,7 @@
 import React, { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Platform, Text, View } from 'react-native';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { colors as palette, typography } from '../../../theme/tokens';
+import { colors as palette, spacing, typography } from '../../../theme/tokens';
 import { bringInSight } from '../../../ui/pickers/PhonePicker';
 
 export function PressAnswer({ text, bad = false, inPlace = false, testID }: { text: string; bad?: boolean; inPlace?: boolean; testID?: string }) {
@@ -19,7 +19,7 @@ export function PressAnswer({ text, bad = false, inPlace = false, testID }: { te
     if (more && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(more); // Android reads the live region by itself
   }, [text]);
   return (
-    <View ref={box} collapsable={false} onLayout={inPlace ? undefined : () => bringInSight(box.current)}>
+    <View ref={box} collapsable={false} onLayout={inPlace ? undefined : () => bringInSight(box.current)} style={inPlace && { marginTop: spacing.xs }}>
       <Text accessibilityLiveRegion="polite" style={[typography.bodySmall, { color: bad ? colors.error : palette.graphite }]} testID={testID}>{text}</Text>
     </View>
   );

@@ -223,7 +223,7 @@ export default function CoachTimeOffScreen() {
                 </View>
               </View>
               {open?.field === 'end' || (!stacked && open?.field === 'start') ? picker(open.field, toWheels(hours[open.field])) : null}
-              {wrong(hours) && !(open && open.field !== 'date') && answer?.text !== END_FIRST ? <View style={styles.close}><PressAnswer inPlace bad text={END_FIRST} /></View> : null}
+              {wrong(hours) && !(open && open.field !== 'date') && answer?.text !== END_FIRST ? <PressAnswer inPlace bad text={END_FIRST} /> : null}
             </>
           ) : null}
           <Text style={label}>Note for yourself (optional)</Text>
