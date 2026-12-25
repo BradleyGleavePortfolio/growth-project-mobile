@@ -590,8 +590,6 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     if (!isEmailShape(submittedEmail)) {
       setError(SIGNUP_INVALID_EMAIL_MESSAGE);
       // An older answer, and its way to support, belong to another address.
-      setSignupIssue(null);
-      setErrorSupport(false);
       return;
     }
 
@@ -1592,7 +1590,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
                 void previewCode(code);
               }}
               onNoCode={(message) => {
-                Keyboard.dismiss(); // it keeps the code box in sight, and would roll the answer away again
+                // it keeps the code box in sight, and would roll the answer away again
                 answer.asked();
                 setError(message);
               }}

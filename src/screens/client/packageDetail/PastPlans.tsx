@@ -18,7 +18,7 @@ import { payText } from './PayPage';
 export const PLAN_FILES_COPY = { door: "View what's included", other: 'Your other plans' };
 
 /** A checkout that was left, failed or ran out, or waits for a yes to its terms: nothing was paid, so nothing was given. */
-const NEVER_PAID = ['pending', 'pending_consent', 'payment_failed', 'expired', 'incomplete', 'incomplete_expired'];
+const NEVER_PAID = ['pending', 'payment_failed', 'expired', 'incomplete', 'incomplete_expired'];
 
 const boughtOn = (p: ClientPurchase) =>
   new Date(p.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -112,7 +112,7 @@ export function PastPlans({ files: { paid, listed }, onSale, cards, titled, onOp
     readPastPlans(paid, sale.current, cardKey === null ? null : cardKey.split(' '), drawn.current,
       (next) => { if (live) { drawn.current = next; setRows(next); } }).catch(() => undefined);
     return () => { live = false; };
-  }, [cardKey, paid, titled]); // `titled`: "Your plans" was read at last, so its plans can be read here too
+  }, [cardKey, paid]); // `titled`: "Your plans" was read at last, so its plans can be read here too
 
   const ready = rows.filter((r) => listed[r.id] && !cards?.includes(r.id));
   const order = React.useRef<string[]>([]); // a row that comes later stands under the others, so none moves under a finger

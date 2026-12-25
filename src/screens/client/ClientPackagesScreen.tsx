@@ -656,7 +656,7 @@ export default function ClientPackagesScreen() {
                   purchase={purchase}
                   onContinue={finishPurchase}
                   onOpenPlan={finishPurchase}
-                  onUpdateCard={() => { setOpenPlanId(null); handleUpdateCard(); }}
+                  onUpdateCard={() => { handleUpdateCard(); }}
                   onSayYes={handleYes}
                   onSeeUnlocks={seeUnlocks}
                   moment={successShown ? moment : undefined}

@@ -48,7 +48,7 @@ const firstName = (name?: string | null) => firstNameOrNull(name) ?? undefined;
 // GET /habits/summary for the week from `from` (Monday to Sunday). The phone's day is part of the key: yesterday's answer
 // also says which day is today, and a page left open over night would tick that one.
 const summaryOf = (from: string, on: string) => ({
-  queryKey: ['habits', 'summary', from, on],
+  queryKey: ['habits', 'summary', from],
   queryFn: async (): Promise<HabitSummary> => (await api.get('/habits/summary', { params: { from, to: plusDays(from, 6) } })).data,
 });
 

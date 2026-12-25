@@ -100,7 +100,7 @@ function loadErrorOf(err: unknown): LoadError {
   const httpCode = errorStatus(err);
   // Also a 404 (backend storefront.service.ts): the link is good, its coach cannot take payments yet.
   if (errorCode(err) === 'PACKAGE_UNAVAILABLE') {
-    return { title: 'Not available yet', body: PACKAGE_PAYMENT_COPY.coachNotConnected, gone: true, support: true };
+    return { title: 'Not available yet', body: PACKAGE_PAYMENT_COPY.coachNotConnected, gone: true };
   }
   if (httpCode === 404) {
     return {
@@ -146,7 +146,6 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
 
   const load = useCallback(async () => {
     setError(null);
-    setLoading(true);
     // Defense-in-depth: a missing/null shareToken should never reach the API.
     // The backend share-token endpoint is a Wave 4 dependency (not yet
     // shipped), so the only valid path here today is a fully-formed token

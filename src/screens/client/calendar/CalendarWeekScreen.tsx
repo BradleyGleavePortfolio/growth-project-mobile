@@ -77,7 +77,7 @@ export function monthGrid(first: string): string[] {
 
 function CalendarWeekScreen({ navigation, coachless = false }: Props & { coachless?: boolean }) {
   useStatusBarBand(useTheme().semanticColors.surface.masthead); // YOU-TOP-BAND-M: the masthead's green behind the clock
-  useToday(); // drawn again when the day turns and when the app comes to the front: the week and its Today are never yesterday's
+  // drawn again when the day turns and when the app comes to the front: the week and its Today are never yesterday's
   // Scheduling routes need a coach (402 otherwise): a coachless client never calls them.
   const coaches = useMyCoaches(!coachless);
   const sessions = useMySessions(50, !coachless);

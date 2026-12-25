@@ -27,7 +27,6 @@ export function useAnswerInSight(page: RefObject<ScrollView | null>, words: stri
   useLayoutEffect(() => {
     if (!press.current.waits || !words || !drawn.current) return;
     press.current.waits = false;
-    if (navigation?.isFocused?.() === false) return;
     // React Native 0.85 has getInnerViewRef on every ScrollView, but not in its types.
     const inner = (page.current as unknown as { getInnerViewRef?: () => unknown } | null)?.getInnerViewRef?.();
     const [room, all, own] = [page.current, inner, drawn.current].map(rect);

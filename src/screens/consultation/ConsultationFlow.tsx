@@ -637,7 +637,7 @@ export default function ConsultationFlow({
         setAnswers(given, false);
         // Answers saved after the plan was made do not say how it was made (SMALL-TRUTHS-3-M).
         const made = server.completed_at ? new Date(server.completed_at) : nowFn();
-        setHeld(server.saved_at && new Date(server.saved_at) > made ? null : caloriesHeld(given, made));
+        setHeld(caloriesHeld(given, made));
         setResult(server.result);
         setPhaseBoth('macro');
         return;
@@ -1154,7 +1154,6 @@ export default function ConsultationFlow({
       return fail('consent_version_mismatch');
     }
     const given = answersRef.current;
-    if (outcome.kind === 'error') triedWith.current.push(given);
     await hold();
     if (!live()) return;
     if (outcome.kind === 'ok') {
