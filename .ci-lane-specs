@@ -1,0 +1,8 @@
+src/__tests__/zzMut2.test.ts
+src/screens/coach/session/__tests__/zzAttack0.test.tsx
+src/screens/coach/session/__tests__/zzAttack1.test.tsx
+src/screens/coach/session/__tests__/coachBook.test.tsx
+src/navigation/__tests__/coachForestBars.test.tsx
+src/navigation/__tests__/bookDoor.test.tsx
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/screens/coach/__tests__/ClientFileNudgeGateNGM.test.tsx
