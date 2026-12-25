@@ -68,7 +68,7 @@ const appState = new Set<(s: AppStateStatus) => void>();
 const settle = () => act(async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0)); });
 const front = async () => { await act(async () => { appState.forEach((h) => { h('background'); h('active'); }); }); await settle(); };
 const status = () => useTutorialStore.getState().tutorial.status;
-const card = () => screen.queryByTestId('tutorial-overlay');
+const card = () => !!screen.queryByTestId('tutorial-overlay'); // a yes or no: a whole element in a failed comparison takes the test worker down
 const saved = (at: TutorialStatus) => saveTutorial('u1', { state: { ...initialTutorialState(), status: at, stepIndex: 1 }, payload: RESULT });
 const app = async () => {
   await render(<TutorialHost tabs={['Home', 'WorkoutTab', 'Log']} onNavigate={jest.fn()}><Text>Home</Text><ClientTutorialSetting /></TutorialHost>);
@@ -108,24 +108,24 @@ describe('skipped on another phone', () => {
   it.each(WAYS)('%s: no tour, and none at the next opening', async (_name, setUp) => {
     await setUp();
     await app();
-    expect({ card: card(), status: status() }).toEqual({ card: null, status: expect.stringMatching(/^(not_started|paused)$/) });
+    expect({ card: card(), status: status() }).toEqual({ card: false, status: expect.stringMatching(/^(not_started|paused)$/) });
     expect(useTutorialStore.getState().pendingStart).toBeNull(); // the start sheet waits for nothing (lib/packagePromptGate)
     await close();
     mockAccount.up = false;
     await app();
-    expect({ card: card(), status: status() }).toEqual({ card: null, status: expect.stringMatching(/^(not_started|paused)$/) });
+    expect({ card: card(), status: status() }).toEqual({ card: false, status: expect.stringMatching(/^(not_started|paused)$/) });
   });
 
   it.each(WAYS.slice(0, 2))('%s, and the read fails: nothing starts; coming back to the front asks again and still nothing starts', async (_name, setUp) => {
     mockAccount.up = false;
     await setUp();
     await app();
-    expect({ card: card(), status: status() }).toEqual({ card: null, status: 'not_started' });
+    expect({ card: card(), status: status() }).toEqual({ card: false, status: 'not_started' });
     await front();
-    expect(card()).toBeNull();
+    expect(card()).toBe(false);
     mockAccount.up = true;
     await front();
-    expect({ card: card(), status: status(), known: useTourStore.getState().known }).toEqual({ card: null, status: 'not_started', known: true });
+    expect({ card: card(), status: status(), known: useTourStore.getState().known }).toEqual({ card: false, status: 'not_started', known: true });
     mockAccount.reads = [];
     await front();
     expect(mockAccount.reads).toEqual([]); // nothing left to ask
@@ -135,7 +135,7 @@ describe('skipped on another phone', () => {
     await saved('paused');
     await app();
     await act(async () => { startClientTutorial(RESULT); dispatchTutorial({ type: 'RESUME' }); });
-    expect({ card: card(), status: status() }).toEqual({ card: null, status: 'paused' });
+    expect({ card: card(), status: status() }).toEqual({ card: false, status: 'paused' });
   });
 });
 
@@ -145,7 +145,7 @@ describe('not skipped: the tour comes as before, once the account has answered',
     mockAccount.held = new Promise<void>((r) => { answer = r; });
     await setUp();
     await app();
-    expect({ card: card(), waits: useTutorialStore.getState().pendingStart }).toEqual({ card: null, waits: { restart: false } });
+    expect({ card: card(), waits: useTutorialStore.getState().pendingStart }).toEqual({ card: false, waits: { restart: false } });
     await act(async () => answer());
     await settle();
     expect(String(screen.getByTestId('tutorial-line').props.children)).toMatch(/^Welcome, Maya\. I am Roman\./);
@@ -156,10 +156,10 @@ describe('not skipped: the tour comes as before, once the account has answered',
     mockAccount.up = false;
     startClientTutorial(RESULT);
     await app();
-    expect(card()).toBeNull();
+    expect(card()).toBe(false);
     mockAccount.up = true;
     await front();
-    expect(card()).toBeTruthy();
+    expect(card()).toBe(true);
   });
 
   it('opened again in the middle of the tour, without a connection: it goes on where it was', async () => {
@@ -169,7 +169,7 @@ describe('not skipped: the tour comes as before, once the account has answered',
     await close();
     mockAccount.up = false;
     await app();
-    expect(card()).toBeTruthy();
+    expect(card()).toBe(true);
     expect(currentStep(useTutorialStore.getState().tutorial)?.id).toBe('plan');
   });
 });
@@ -181,10 +181,10 @@ describe('the sheet and the row in Settings', () => {
     expect(screen.getByText('Skip the tips?')).toBeTruthy();
     expect(screen.getByText('They will not come back on their own. You can see them again in Settings.')).toBeTruthy();
     await press('Keep going');
-    expect({ card: !!card(), sent: mockAccount.sent }).toEqual({ card: true, sent: [] });
+    expect({ card: card(), sent: mockAccount.sent }).toEqual({ card: true, sent: [] });
     await press('Skip');
     await press('Skip tips');
-    expect({ card: card(), status: status(), sent: mockAccount.sent }).toEqual({ card: null, status: 'paused', sent: [{ skipped: true }] });
+    expect({ card: card(), status: status(), sent: mockAccount.sent }).toEqual({ card: false, status: 'paused', sent: [{ skipped: true }] });
   });
 
   it('closed after the skip was written and before the place in the tour was: it does not come back', async () => {
@@ -195,7 +195,7 @@ describe('the sheet and the row in Settings', () => {
     await saved('active');
     mockAccount.up = false;
     await app();
-    expect({ card: card(), status: status() }).toEqual({ card: null, status: 'paused' });
+    expect({ card: card(), status: status() }).toEqual({ card: false, status: 'paused' });
     expect((await loadTutorial('u1'))?.state.status).toBe('paused');
   });
 
@@ -204,7 +204,7 @@ describe('the sheet and the row in Settings', () => {
     await app();
     await press('Show the tips again');
     expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'HomeMain', pop: true });
-    expect({ step: currentStep(useTutorialStore.getState().tutorial)?.id, card: !!card() }).toEqual({ step: 'welcome', card: true });
+    expect({ step: currentStep(useTutorialStore.getState().tutorial)?.id, card: card() }).toEqual({ step: 'welcome', card: true });
     expect(mockAccount.tour).toEqual({ skipped: false, seen: [] });
     await press('Begin');
     await press('Show the tips again'); // never dead, in the middle of the tour too
@@ -217,10 +217,10 @@ describe('the sheet and the row in Settings', () => {
     mockAccount.held = new Promise<void>((r) => { answer = r; });
     await app();
     await press('Show the tips again');
-    expect(card()).toBeTruthy();
+    expect(card()).toBe(true);
     await act(async () => answer());
     await settle();
-    expect({ card: !!card(), account: mockAccount.tour.skipped }).toEqual({ card: true, account: false });
+    expect({ card: card(), account: mockAccount.tour.skipped }).toEqual({ card: true, account: false });
   });
 });
 
@@ -233,8 +233,8 @@ describe('the end of the tour', () => {
     await close();
     await AsyncStorage.clear();
     await app();
-    expect({ card: card(), status: status() }).toEqual({ card: null, status: 'not_started' });
+    expect({ card: card(), status: status() }).toEqual({ card: false, status: 'not_started' });
     await press('Show the tips again');
-    expect(card()).toBeTruthy();
+    expect(card()).toBe(true);
   });
 });
