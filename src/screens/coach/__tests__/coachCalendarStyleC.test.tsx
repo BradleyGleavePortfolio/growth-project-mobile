@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CoachingSession } from '../../../api/schedulingApi';
 import { lightTokens } from '../../../theme/tokens';
 
-jest.mock('../../../services/sentry', () => ({ captureError: jest.fn() }));
+jest.mock('../../../services/sentry', () => ({ captureError: jest.fn(), setSentryUser: jest.fn() }));
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: ({ name }: { name: string }) => require('react').createElement(require('react-native').Text, { testID: `icon-${name}` }, name),
 }));

@@ -9,7 +9,7 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CoachingSession } from '../../../../api/schedulingApi';
 
-jest.mock('../../../../services/sentry', () => ({ captureError: jest.fn() }));
+jest.mock('../../../../services/sentry', () => ({ captureError: jest.fn(), setSentryUser: jest.fn() }));
 // COACH-WEEK-M: a server without the coach's week, so the page is the lists.
 jest.mock('../../../../hooks/useCoachCalendar', () => ({ calendarUnavailable: () => true, useCoachCalendar: () => ({ error: new Error('404') }) }));
 jest.mock('../../../../api/schedulingApi', () => ({

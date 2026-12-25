@@ -89,6 +89,8 @@ CLIENT-FRESH-READ-M: Train and `WorkoutAssignmentDetailScreen.tsx` read the coac
 
 CLIENT-SEES-CHANGE-M: Train and the workout's page show what the coach changed on a day and what it was, who changed it, what was taken out, and the day's note signed by its writer (`train/CoachNoteCard.tsx`). `utils/workout/coachChanges.ts` alone reads the server's `coach_changes`, else `roman_adjusted_sets`; the words are in `utils/workout/changeLine.ts`. A day with other exercises shows no minutes. In the middle of a workout the coach changed since, one line says so and no mark is drawn. Test: `__tests__/clientSeesChange.test.tsx`.
 
+LOGGER-SUPERSET-M: the live workout does a superset round by round: one card (`active-workout/SupersetCard.tsx`), one letter, a row for each exercise in each round, one rest after the round. `active-workout/supersetRounds.ts` alone says which set is next, when a round is closed and how long the rest is (the longest the coach wrote, 60 seconds when none is written); a normal exercise is a block of one. On a saved exercise `superset` numbers its superset, `round` stands on a set where a swap went on in the middle, and `swappedAway` marks the exercise whose place was taken. None of the three is sent. An exercise that was passed over never holds a rest back.
+
 ### Health activity overview
 `wearables/cards/SleepStagesCard.tsx` reports time asleep only, excluding awake minutes, in both the client Sleep & Recovery screen and the coach Recovery tab. Duration is not a sleep-quality judgment. The existing tracker-sync prompt stays unchanged for zero asleep minutes or absent stages. Regression tests cover 3-hour, 7-hour and zero-minute nights through both callers (SLEEPLINE).
 
