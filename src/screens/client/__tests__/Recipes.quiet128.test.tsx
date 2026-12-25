@@ -53,7 +53,7 @@ it('uses neutral empty copy and does not invent absent list nutrition or time', 
   expect(ui.getByText('Recipes available to this account appear here.')).toBeTruthy();
   mockData = [{ ...recipe, calories: null, protein: null, carbs: null, fat: null, prep_time_min: null }];
   await ui.rerender(<RecipesScreen />);
-  expect(ui.queryByText(/kcal|protein|min/)).toBeNull();
+  expect(ui.queryByText(/kcal|g protein|min/)).toBeNull(); // "High protein" is a chip
 });
 it('retains detail data, numbered method, save/unsave, and back with semantic colours', async () => {
   mockData = recipe;

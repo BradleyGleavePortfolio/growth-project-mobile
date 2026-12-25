@@ -325,7 +325,7 @@ describe('7: the answer on the sheet', () => {
     expect(await screen.findByText("Couldn't save")).toBeTruthy();
     expect(screen.getByText('Profile changes were not saved. Check the connection and try again.')).toBeTruthy();
     expect(button('Set this up later')).toBeNull();
-    await answer('Nut Allergy');
+    await answer(); // the sheet still holds what was chosen
     await waitFor(() => expect(screen.queryByText("Couldn't save")).toBeNull());
     expect(button('Any food allergies? Add them and those recipes stay out.')).toBeNull();
   });
@@ -404,6 +404,7 @@ describe('8 and 9: loading, failed, empty, and coming back', () => {
     await screen.unmount();
     client.clear();
     await clearUserCache();
+    mockApi.list.mockResolvedValue({ data: LIBRARY });
     await signIn({ diet_type: 'vegan', ...answered }, null, 'ana');
     await render(page());
     expect(await screen.findByRole('button', { name: 'Vegan only, as on your profile. Show all' })).toBeTruthy();
@@ -418,6 +419,27 @@ describe('8 and 9: loading, failed, empty, and coming back', () => {
     await comeBack();
     await waitFor(() => expect(recipesShown()).not.toContain('Salmon from Sam'));
     expect(headings()).toEqual(['[For dinner]', '[More recipes]']);
+  });
+});
+
+describe('attacks', () => {
+  it('3: 200 recipes: the rows in sight are drawn, the rest wait; a search over all of them answers', async () => {
+    await open(answered, 'sam', [SALMON, ...Array.from({ length: 200 }, (_, i) => recipe(`Dish ${i}`, i % 3 ? ['dinner', 'quick'] : ['lunch'], { ingredients: [i === 199 ? 'saffron' : 'salt'] }))]);
+    expect(recipesShown()).toHaveLength(201);
+    expect(new Set(recipesShown()).size).toBe(201);
+    expect(screen.getAllByRole('button', { name: /kcal/ }).length).toBeLessThan(20);
+    await search('SAFFRON');
+    expect(lines()).toEqual(['Dish 199']);
+  });
+  it('3 and 5: the own account of a coach: the recipes stand, no part from a coach, no read of one, nothing asked twice', async () => {
+    await setUserCache({ id: 'sam', email: 'coach@example.test', role: 'coach', profile: null } as never);
+    mockApi.list.mockResolvedValue({ data: [SALMON, ...LIBRARY] });
+    await render(page());
+    await waitFor(() => expect(screen.queryByText(/^Loading recipes/)).toBeNull());
+    expect(headings()).toEqual(['[For dinner]', '[More recipes]']);
+    expect(under('More recipes')![0]).toBe('Salmon from Sam');
+    expect(mockApi.coach).not.toHaveBeenCalled();
+    expect(mockApi.list).toHaveBeenCalledTimes(1);
   });
 });
 
