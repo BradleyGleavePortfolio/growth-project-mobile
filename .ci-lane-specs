@@ -1,0 +1,5 @@
+src/tour/__tests__/loR2Life.test.tsx
+src/tour/__tests__/tourStore.test.ts
+src/tour/__tests__/tourSkipped.test.tsx
+src/navigation/__tests__/tourReopen.test.tsx
+src/navigation/__tests__/tourTwoPeople.test.tsx
