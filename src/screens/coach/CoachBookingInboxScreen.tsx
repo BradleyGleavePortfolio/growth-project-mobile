@@ -63,6 +63,7 @@ import { WeekPage, useShownWeek, type CalendarNavigation, type OutcomeNotice, ty
 import { ButtonPair, ClientRound, Facts, LETTER_CAP, NothingThere, OutlineButton, SectionHead, ShowMore, WhiteCard, cardStyles } from './calendar/RequestCard';
 import { RequestsSection } from './calendar/RequestsSection';
 import { DOT, whenLine } from './calendar/requestWords';
+import { MoveSession, canMove } from './session/MoveSession';
 
 const REQUESTED: readonly SchedulingSessionStatus[] = ['requested'];
 const CONFIRMED: readonly SchedulingSessionStatus[] = ['scheduled', 'pending_provider'];
@@ -82,6 +83,11 @@ function useRowOverKeyboard() {
   const inUse = useRef<View | null>(null);
   const pinned = useRef(0); // how high the part is that stays when the page scrolls (COACH-DAY-M)
   const drafts = useRef<Record<string, string>>({}); // a half typed link, by session: it outlives its row while the page stands
+  // COACH-SESSION-MOVE-M: a new time is picked in the open row. All the room goes to it, so nothing is pinned; and once the coach has
+  // touched it the page follows it no more, for each part of it that grows (calendar, wheels, words) comes into sight by itself.
+  const [picking, setPicking] = useState(false);
+  const still = useRef(false);
+  const pick = useCallback((on: boolean) => { still.current = false; setPicking(on); }, []);
   const bring = useCallback(() => {
     const keyboardTop = inUse.current ? Keyboard.metrics()?.screenY : undefined;
     if (keyboardTop === undefined) return;
@@ -101,12 +107,12 @@ function useRowOverKeyboard() {
     place.measureLayout(body.current, (_x, y0, _width, tall) => {
       const top = bodyTop.current + y0;
       const under = top + tall + spacing.xl - (y.current + height.current);
-      const to = opened === 'middle' ? Math.max(0, top - height.current / 2) : Math.min(top - spacing.xl - pinned.current, under > 0 ? y.current + under : y.current);
+      const to = opened === 'middle' ? Math.max(0, top - height.current / 2) : Math.min(top - spacing.xl - (picking ? 0 : pinned.current), under > 0 ? y.current + under : y.current);
       if (height.current > 0 && to !== y.current) scroll.current?.scrollTo({ y: to, animated: opened !== 'middle' && !reduced });
     });
-  }, [reduced]);
+  }, [reduced, picking]);
   const toTop = useCallback(() => { scroll.current?.scrollTo({ y: 0, animated: false }); y.current = 0; }, []); // the phone says so only later
-  return { scroll, y, height, body, bodyTop, inUse, pinned, dragged, drafts, bring, show, toTop };
+  return { scroll, y, height, body, bodyTop, inUse, pinned, dragged, drafts, picking, pick, still, bring, show, toTop };
 }
 type RowOverKeyboard = ReturnType<typeof useRowOverKeyboard>;
 
@@ -132,7 +138,7 @@ type Answers = ReturnType<typeof useAnswers>;
 
 /**
  * The page around every state: one scroll, the forest top first in it, forest above it on a pull down. `pinned` stays
- * under the bar when the top has scrolled away, but not while a keyboard is up: the room goes to the box in use.
+ * under the bar when the top has scrolled away, but not while a keyboard is up or a new time is picked: the room goes to that.
  */
 function CalendarPage({ keyboard, top, pinned, onPull, children }: { keyboard: RowOverKeyboard; top?: React.ReactNode; pinned?: React.ReactNode; onPull?: () => Promise<unknown>; children: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
@@ -156,7 +162,7 @@ function CalendarPage({ keyboard, top, pinned, onPull, children }: { keyboard: R
       onScroll={(e) => { keyboard.y.current = e.nativeEvent.contentOffset.y; }}
       onScrollBeginDrag={() => { keyboard.dragged.current = true; }}
       scrollEventThrottle={16}
-      stickyHeaderIndices={pins && !typing ? [2] : undefined}
+      stickyHeaderIndices={pins && !typing && !keyboard.picking ? [2] : undefined}
       onLayout={(e) => {
         keyboard.height.current = e.nativeEvent.layout.height;
         keyboard.bring(); // Android has made room for the keyboard: there is a way to scroll now
@@ -247,7 +253,7 @@ function initialLinkText(raw: string | null | undefined): string {
   return link.kind === 'phone' ? link.display : link.url;
 }
 
-/** `onAnswer`: the page hears the answers to Save and to Cancel session and keeps a refusal, `refused` is what it kept; without it the row says all itself. */
+/** `onAnswer`: the page hears the answers to Save, Move session and Cancel session and keeps a refusal, `refused` is what it kept; without it the row says all itself. */
 function CoachSessionActions({ session, keyboard, answers, onAnswer, refused, inView = true }: { session: CoachingSession; keyboard: RowOverKeyboard; answers: Answers;
   onAnswer?: (n: OutcomeNotice) => void; refused?: string; inView?: boolean }) {
   const { semanticColors: sc } = useTheme();
@@ -261,9 +267,22 @@ function CoachSessionActions({ session, keyboard, answers, onAnswer, refused, in
   const inUse = useRef(false); // a box that goes away while it is in use says nothing of it
   useEffect(() => () => { if (inUse.current) keyboard.inUse.current = null; }, [keyboard.inUse]);
   useEffect(() => { if (!inView) setMessage(null); }, [inView]);
+  const { pick, still } = keyboard;
+  const [asked, setAsked] = useState(false); // Move session was pressed
+  const moving = asked && canMove(session);
+  useEffect(() => (moving ? () => pick(false) : undefined), [moving, pick]);
 
-  /** A link that was taken is said here; what the page keeps is not said twice. */
-  const hear = (n: OutcomeNotice) => { setMessage(onAnswer && (n.status || n.tone === 'error') ? null : n.text); onAnswer?.(n); };
+  /** A link that was taken is said here; what the page keeps or shows is not said twice. */
+  const hear = (n: OutcomeNotice) => { setMessage(onAnswer && (n.status || n.moved || n.tone === 'error') ? null : n.text); if (n.moved) setAsked(false); onAnswer?.(n); };
+  const quiet = () => { if (message ?? refused) { setMessage(null); onAnswer?.({ tone: 'ok', text: '' }); } };
+  /** The moving in the place of the link and the buttons, or they in its place. A half typed link is kept. */
+  const turn = (to: boolean) => {
+    if (inUse.current) { inUse.current = false; keyboard.inUse.current = null; }
+    Keyboard.dismiss();
+    quiet();
+    pick(to);
+    setAsked(to);
+  };
   const save = () => {
     const parsed = normalizeCallLinkInput(link);
     if (!parsed.ok) {
@@ -287,6 +306,13 @@ function CoachSessionActions({ session, keyboard, answers, onAnswer, refused, in
       } },
     ]);
   };
+  if (moving) {
+    return (
+      <MoveSession session={session} busy={busy} said={message ?? refused} live={message !== null} quiet={quiet} onKeep={() => turn(false)}
+        send={(call, moved, refusal) => answers.send(session.id, call, moved, refusal, hear)}
+        onTouch={() => { still.current = true; }} show={(part) => keyboard.show(part, true)} />
+    );
+  }
   return (
     <View ref={all} style={styles.stack}>
       <View ref={row} style={styles.stack}>
@@ -301,6 +327,7 @@ function CoachSessionActions({ session, keyboard, answers, onAnswer, refused, in
         />
         <PrimaryButton label="Save call link" accessibilityLabel={`Save call link for ${session.title}`} disabled={busy} onPress={save} testID={`coach-save-link-${session.id}`} />
       </View>
+      {canMove(session) ? <OutlineButton label="Move session" accessibilityLabel={`Move ${session.title}`} disabled={busy} onPress={() => turn(true)} testID={`coach-move-session-${session.id}`} /> : null}
       <OutlineButton label="Cancel session" accessibilityLabel={`Cancel ${session.title}`} disabled={busy} onPress={onCancel} testID={`coach-cancel-session-${session.id}`} />
       {message ?? refused ? (
         // What the page heard, it has read aloud.
@@ -328,7 +355,7 @@ function CoachWeek({ week, navigation }: { week: ShownWeek; navigation?: Calenda
   return (
     <WeekPage
       week={week} navigation={navigation} firstSteps={firstSteps} toTop={keyboard.toTop} onTheWay={answers.onTheWay}
-      show={(block, how) => { if (!Keyboard.metrics() && !(how === true && keyboard.dragged.current)) keyboard.show(block, how === 'middle' ? how : true); }} // with the keyboard up the box in use goes first (bring)
+      show={(block, how) => { if (!Keyboard.metrics() && !keyboard.still.current && !(how === true && keyboard.dragged.current)) keyboard.show(block, how === 'middle' ? how : true); }} // with the keyboard up the box in use goes first (bring)
       page={(top, onPull, body, pinned) => <CalendarPage keyboard={keyboard} top={top} pinned={pinned} onPull={onPull}>{body}</CalendarPage>}
       linkActions={(s, onAnswer, refused) => <CoachSessionActions key={s.id} session={s} keyboard={keyboard} answers={answers} onAnswer={onAnswer} refused={refused} inView={week.inView} />}
       outcomeActions={(s, onNotice, lead) => <SessionOutcomeActions session={s} answers={answers} onNotice={onNotice} lead={lead} />}
