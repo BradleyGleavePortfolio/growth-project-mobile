@@ -81,6 +81,7 @@ const open = async ({ people: who = [JORDAN], ...first }: { people?: object[] } 
   people = who;
   names(first);
   v = await render(page(view));
+  await tell('page focus'); // the first one is the mount's own, and the page reads nothing more on it
   await settled(view);
 };
 const settled = (view: View = 'needs') => waitFor(() => expect(['needs-loading', 'lookup-loading', view === 'needs' ? 'needs-list' : 'lookup-count'].map((id) => !!v.queryByTestId(id))).toEqual([false, false, true]));
