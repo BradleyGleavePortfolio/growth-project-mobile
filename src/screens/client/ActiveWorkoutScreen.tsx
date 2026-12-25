@@ -870,8 +870,14 @@ export default function ActiveWorkoutScreen() {
   };
 
   // Every end of a workout that is done leads to Train's first page: the page it was started from may lie under this one,
-  // and it says Start workout (BACK-TO-ORIGIN-M). Leave and Save for later go back to that page.
+  // and it says Start workout (BACK-TO-ORIGIN-M). Leave and Save for later go back to that page; not after a refusal, and
+  // not when that page belongs to another workout: one started from another tab takes over the logger that stands there.
   const toTrain = () => navigation.dispatch(StackActions.popTo('WorkoutMain'));
+  const overAnother = () => {
+    const pages = navigation.getState?.()?.routes ?? [];
+    const below = pages[pages.findIndex((r) => r.key === route.key) - 1];
+    return below?.name === 'WorkoutAssignmentDetail' && (below.params as { assignmentId?: string }).assignmentId !== assignmentId;
+  };
   const finishWorkout = (confirmed = false, rating?: CoachRating) => {
     if (saving) return;
     const completedSets = sessionExercises.reduce((sum, ex) => sum + ex.sets.filter((s) => s.completed).length, 0);
@@ -1338,11 +1344,22 @@ export default function ActiveWorkoutScreen() {
       if (timerRef.current) clearInterval(timerRef.current);
   };
 
-  // True only while Save for later leaves (below).
+  // The question is answered: closing the logger fires beforeRemove, which would ask again. The mark holds for this one
+  // call only, so a logger that did not close asks at the next Back.
   const answeredRef = useRef(false);
-  // `leaveRefused`, `leaveSaved`: how Leave (ALM-D8) and Save for later leave; from a tab press both also close the logger,
-  // which any other tab switch keeps open.
-  const askBeforeLeaving = (leave: () => void, releaseIfEmpty: boolean, leaveRefused: () => void = leave, leaveSaved: () => void = leave) => {
+  const answered = (way: () => void) => {
+    answeredRef.current = true;
+    way();
+    answeredRef.current = false;
+  };
+  // `go`: the way the client took, back or to another tab. A tab press keeps the logger open; only Leave after a refusal
+  // (ALM-D8) and Save for later close it first (`close`), with an exercise page that is open over it.
+  const askBeforeLeaving = (go: () => void, fromTab = false) => {
+    const close = () => {
+      answered(toTrain);
+      if (fromTab) go();
+    };
+    const leave = () => (!fromTab && overAnother() ? close() : go());
     if (finishingRef.current) {
       leave();
       return;
@@ -1354,7 +1371,7 @@ export default function ActiveWorkoutScreen() {
       // is released. Anything else is written now and reopens next time.
       const untouched =
         !workoutNotes.trim() && JSON.stringify(sessionExercises) === JSON.stringify(defaultSessionExercises);
-      if (!releaseIfEmpty || !untouched) {
+      if (fromTab || !untouched) {
         flushPendingPersist();
         leave();
         return;
@@ -1371,11 +1388,7 @@ export default function ActiveWorkoutScreen() {
       const payload = pendingPersistPayloadRef.current;
       if (payload) pendingPersistPayloadRef.current = { ...payload, savedForLaterAtMs: Date.now() };
       flushPendingPersist();
-      // The question is answered: closing the logger fires beforeRemove, which would ask again. The mark holds for this one
-      // call only, so a logger that did not close asks at the next Back.
-      answeredRef.current = true;
-      leaveSaved();
-      answeredRef.current = false;
+      answered(fromTab ? close : leave);
     };
     if (!refusedParkedRef.current) {
       Alert.alert(
@@ -1398,7 +1411,7 @@ export default function ActiveWorkoutScreen() {
         // ALM-D8 (OPERATOR RULING 7209272454): after a coded refusal parked on this phone, Leave closes the logger and
         // ends the live session (its saved copy, timers and writes, as for an empty one); nothing is sent and the parked
         // workout stays for the Train tab's card. An Android alert shows three answers at most, so Save for later is not here.
-        { text: REFUSAL_COPY.leave, onPress: () => void releaseEmptySession().then(leaveRefused) },
+        { text: REFUSAL_COPY.leave, onPress: () => void releaseEmptySession().then(close) },
       ],
     );
   };
@@ -1417,19 +1430,12 @@ export default function ActiveWorkoutScreen() {
           setSummaryOpen(false);
           return;
         }
-        askBeforeLeavingRef.current(() => navigation.dispatch(e.data.action), true);
+        askBeforeLeavingRef.current(() => navigation.dispatch(e.data.action));
       }),
     [navigation],
   );
   // A press on another tab asks the same question (ClientNavigator).
-  useEffect(() => setWorkoutLeaveGuard((leave) => askBeforeLeavingRef.current(leave, false, () => {
-    navigation.goBack(); // ALM-D8: Leave closes the logger (finishingRef is set, so beforeRemove lets it go), then the tab opens
-    leave();
-  }, () => {
-    // Save for later: back to Train's list, with an exercise page that is open over the logger, then the tab opens.
-    navigation.dispatch(StackActions.popTo('WorkoutMain'));
-    leave();
-  })), [navigation]);
+  useEffect(() => setWorkoutLeaveGuard((go) => askBeforeLeavingRef.current(go, true)), []);
 
   // FIX-974R1 (LS-974R1 B1): the summary is the whole screen (C2_summary_*); ClientNavigator hides the tab bar while
   // this route says summary (navigation/workoutSummaryTabBar).
@@ -1590,7 +1596,7 @@ export default function ActiveWorkoutScreen() {
       testID="active-workout"
       header={
         <ScreenTopBar
-          onBack={() => askBeforeLeaving(() => navigation.goBack(), true)}
+          onBack={() => askBeforeLeaving(() => navigation.goBack())}
           backLabel="Leave workout"
           trailing={
             <Text style={styles.timerText} accessibilityLabel={`Workout time ${formatTime(timer)}`}>

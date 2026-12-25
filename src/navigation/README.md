@@ -204,6 +204,10 @@ The bottom bar does not move, and Back (the button and the iPhone's swipe, which
 - `PageInTwoTabs` frames the pages Home and You both hold: these read when they open, so one left open in the other tab begins anew once its twin was in front.
 - The coach's chat can be open in several tabs. Only the one on screen reads, polls and marks messages read; the half-typed text is the same in all of them (`src/lib/chatDrafts.ts`).
 - Start on a workout's page opens the logger in Train. The page stays under it only in Train; Finish leads to Train's first page.
+- BACK-TO-ORIGIN-M-2: You also holds `Habits` (as Home does), `ExerciseLibrary` and `ExerciseDetail` (as Train does), so every row of You and of More opens in You. `Habits` is not in the frame above: it reads through the query cache, and beginning anew would drop answers that are not saved yet.
+- What a page is asked once is spent: `Progress` clears `logWeightAt` when it is left (`logWeightOnce`), so the Log weight sheet does not open again by itself.
+- `openTrain.ts`: "Open Train" and the Train dial of Home lead to Train's first page. With a live workout, a routine being built or an earlier workout being edited open there, they lead to that page.
+- After a refused workout, or when the page under the logger is another workout's, Leave leads to Train's first page.
 - Every client stack gives its first page the tab's name as title and any other page an empty one, because an iPhone writes the title of the page below beside its Back arrow, and a route's name when there is none.
 
 ### CoachNavigator
