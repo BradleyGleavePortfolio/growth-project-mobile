@@ -23,6 +23,8 @@ export const onMessagesTap = new Set<() => void>();
 
 /** The number of the tab's own badge (useCoachUnreadPolling) for the row "Client messages": undefined until one was read. */
 export const CoachUnread = createContext<number | undefined>(undefined);
+/** Asks the one read of that number again. */
+export const askCoachUnread = new Set<() => void>();
 
 /**
  * COACH-CHAT-BACK (owner op 1): where a client's chat opens from the inbox,

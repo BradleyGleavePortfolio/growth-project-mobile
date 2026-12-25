@@ -30,10 +30,10 @@
  * its row offers the same as a VoiceOver action ("Invite to {space}"); the row itself still opens the space. After
  * New space's Create public space, the Home opens the sheet for the new space from its `invite` param, once.
  */
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HapticPressable from '../../components/HapticPressable';
@@ -55,7 +55,7 @@ import { forestPop as fp, layout, lightTokens, schemeCard, typography } from '..
 import type { CoachCommunityNav, CoachCommunityRoute } from './coachCommunityNavTypes';
 import { membersLabel } from './CoachCommunityInboxScreen';
 import CoachDmEntry from './coach-dm/CoachDmEntryRow';
-import { chatOpensSpaces, CoachUnread, onMessagesTap, openClientMessages } from '../../navigation/coachInbox';
+import { askCoachUnread, chatOpensSpaces, CoachUnread, onMessagesTap, openClientMessages } from '../../navigation/coachInbox';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Tag = { label: string; icon: IconName; tone: 'outline' | 'pale' | 'deep' };
@@ -173,7 +173,9 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     if (featureFlags.communitySpaceChat) navigation.navigate('CommunitySpaceChat', { cohortId: c.id });
     else navigation.navigate('CoachCommunityCohortDetail', { cohortId: c.id, cohortName: c.name });
   };
+  useFocusEffect(useCallback(() => { askCoachUnread.forEach((ask) => ask()); }, []));
   const refresh = () => {
+    askCoachUnread.forEach((ask) => ask());
     void cohorts.refetch();
     void flagged.refetch();
     void inbox.refetch();
@@ -206,14 +208,14 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
   let body: React.ReactNode;
   if (loading) {
     body = (
-      <View accessible accessibilityLabel="Loading your community" accessibilityState={{ busy: true }} style={s.list} testID="coach-home-loading">
+      <>{clientMessages}<View accessible accessibilityLabel="Loading your community" accessibilityState={{ busy: true }} style={s.list} testID="coach-home-loading">
         {[60, 78, 70, 86, 62, 74].map((pct) => (
           <View key={pct} style={s.skRow}>
             <View style={s.skIcon} />
             <View style={[s.skBar, { width: `${pct}%` }]} />
           </View>
         ))}
-      </View>
+      </View></>
     );
   } else if (cohorts.data && isFirstRun(me.data)) {
     // COACH-COMMUNITY-WELCOME-M (S2_d1_first): the coach's first open, while the server's first_run holds.

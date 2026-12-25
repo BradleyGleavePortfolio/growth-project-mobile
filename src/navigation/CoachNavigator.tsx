@@ -135,7 +135,7 @@ import { fetchUnreadCount } from '../services/notificationsApi';
 // The legacy CoachHomeScreen is preserved in the Clients stack as a sub-screen
 // so existing deep links and navigation.navigate() calls keep working.
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
-import { chatOpensSpaces, CoachUnread, onMessagesTap } from './coachInbox';
+import { askCoachUnread, chatOpensSpaces, CoachUnread, onMessagesTap } from './coachInbox';
 import { coachLandingTab } from './coachLanding';
 // Phase 10 — GDPR Article 20 data portability
 import DataExportScreen from '../screens/settings/DataExportScreen';
@@ -837,12 +837,14 @@ export function useCoachUnreadPolling(): number | undefined {
       }
     };
     refresh();
+    askCoachUnread.add(refresh);
     const id = setInterval(refresh, 30000);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
     });
     return () => {
       mounted = false;
+      askCoachUnread.delete(refresh);
       clearInterval(id);
       sub.remove();
     };
