@@ -1,0 +1,4 @@
+src/__tests__/zzBreaks.test.ts
+src/__tests__/chatPhotoSend.test.tsx
+src/screens/client/__tests__/MessagesScreenStyleB.test.tsx
+src/screens/client/__tests__/messagesNoCoachStyleC.test.tsx

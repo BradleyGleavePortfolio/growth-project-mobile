@@ -17,7 +17,7 @@ const mockPhone = {
 };
 const mockServer = {
   rows: [] as Array<Record<string, unknown> & { id: string; created_at: string }>, sent: [] as Array<Record<string, unknown>>, out: [] as string[], held: [] as (() => void)[],
-  says: { link: [], put: [], send: [] } as Record<Kind, Step[]>, off: false, closed: false,
+  says: { link: [], put: [], send: [] } as Record<Kind, Step[]>, off: false, closed: false, alone: false,
 };
 const mockNoAnswer = () => Object.assign(new Error('Network Error'), { isAxiosError: true });
 async function mockAnswers(kind: Kind): Promise<void> {
@@ -99,6 +99,7 @@ jest.mock('../services/api', () => ({
   default: { get: async (url: string) => ({ data: { items: url === '/messages/inbox' ? [mockInbox] : [], next_cursor: null, total_unread: 0 } }), post: (u: string, b: Record<string, unknown>) => mockPost(u, b), put: jest.fn(), patch: jest.fn(), delete: jest.fn() },
   messagesApi: { coachReview: async () => ({ data: {} }), markRead: async () => ({ data: {} }), list: async ({ before }: { before?: string }) => {
     if (mockServer.off) throw mockNoAnswer();
+    if (mockServer.alone) throw Object.assign(mockNoAnswer(), { response: { status: 409, data: { code: 'NO_COACH_ASSIGNED' } } });
     return { data: { messages: mockServer.rows.filter((r) => !before || r.created_at < before) }, headers: mockServer.closed ? { 'x-conversation-closed': 'blocked_by_them' } : {} };
   } },
   profileApi: { get: async () => ({ data: {} }) },
@@ -176,7 +177,7 @@ beforeEach(async () => {
   jest.setSystemTime(Date.parse('2026-12-25T18:00:00.000Z'));
   jest.replaceProperty(featureFlags, 'c3StyleB', true);
   Object.assign(mockPhone, { files: new Map(), full: false, open: 0, most: 0, saved: [], asked: [], over: null });
-  Object.assign(mockServer, { sent: [], out: [], held: [], says: { link: [], put: [], send: [] }, off: false, closed: false,
+  Object.assign(mockServer, { sent: [], out: [], held: [], says: { link: [], put: [], send: [] }, off: false, closed: false, alone: false,
     rows: [{ id: 'm1', coach_id: 'coach-9', client_id: 'client-1', sender_id: 'coach-9', body: 'Send me your squat', created_at: '2026-12-25T17:00:00.000Z' }] });
   [mockUser.id, mockFlags.messaging_core_v2] = ['client-1', true];
   mockKept.clear();
@@ -216,6 +217,7 @@ describe('the plus', () => {
       await press('Add photos');
       expect([dismiss.mock.calls.length > 0, !!u.getByText('Add to your message'), !!u.getByLabelText('Photo library'), u.queryByLabelText('Take a photo')]).toEqual([true, true, true, null]);
       await swipe(10);
+      await later(400);
       expect(u.getByText('Add to your message')).toBeTruthy();
       await out();
       await later(400);
@@ -282,19 +284,22 @@ describe('the tray', () => {
     const assets = await mockPhone.library();
     mockPhone.library = async () => { await new Promise<void>((go) => { hand = go; }); return assets; };
     const render3 = jest.spyOn(jest.requireMock('expo-image-manipulator').ImageManipulator, 'manipulate');
-    const first = render3.getMockImplementation() as never;
-    render3.mockImplementation((...a: unknown[]) => { const work = (first as (...x: unknown[]) => { renderAsync: () => Promise<unknown> })(...a); const now = work.renderAsync; work.renderAsync = async () => { await new Promise((go) => { setTimeout(go, 500); }); return now(); }; return work; });
+    const real = render3.getMockImplementation() as never;
+    render3.mockImplementation((...a: unknown[]) => { const work = (real as (...x: unknown[]) => { renderAsync: () => Promise<unknown> })(...a); const now = work.renderAsync; work.renderAsync = async () => { await new Promise((go) => { setTimeout(go, 500); }); return now(); }; return work; });
     await add();
     await type('hello');
     await act(async () => hand());
-    await later(600);
+    await later(100);
+    expect([tray(), canSend(), u.getByLabelText('Add photos').props.accessibilityState.disabled]).toEqual(['', false, true]);
+    await later(500);
     expect([tray(), canSend(), u.getByLabelText('Add photos').props.accessibilityState.disabled]).toEqual(['1', false, true]);
     await later(1000);
     await type('');
     expect([tray(), look()]).toEqual(['123', [true, lightTokens.accent]]);
-    const [, second, third] = u.getAllByTestId(/^photo-tray-\d$/).map((p) => p.props.source.uri);
-    await press('Remove photo 1');
-    expect([tray(), u.getAllByTestId(/^photo-tray-\d$/).map((p) => p.props.source.uri), kept()]).toEqual(['12', [second, third], 2]);
+    const files = () => u.getAllByTestId(/^photo-tray-\d$/).map((p) => p.props.source.uri);
+    const [first, , third] = files();
+    await press('Remove photo 2');
+    expect([tray(), files(), kept()]).toEqual(['12', [first, third], 2]);
   });
 
   it('stays with the half-typed words while the page is left, also when it was left with the picker open, and a read of the line leaves its files', async () => {
@@ -313,7 +318,19 @@ describe('the tray', () => {
     expect([tray(), box(), kept(), left()]).toEqual(['12', 'Is this deep', 2, 0]);
   });
 
+  it('is of one account: another person on this phone sees none of it', async () => {
+    await open();
+    await pick(1);
+    mockUser.id = 'client-2';
+    await back();
+    expect(tray()).toBe('');
+    mockUser.id = 'client-1';
+    await back();
+    expect(tray()).toBe('1');
+  });
+
   it.each<[string, () => Promise<void>]>([
+    ['the coach has left', async () => { mockServer.alone = true; await act(async () => mockPing.arrives()); }],
     ['the chat closes', async () => { mockServer.closed = true; await act(async () => mockPing.arrives()); }],
     ['a sign-out', async () => { await act(async () => { authEvents.emit('logout'); }); }],
     ['another sign-in', async () => { mockUser.id = 'client-2'; await act(async () => { authEvents.emit('login'); }); await back(); }],
@@ -325,10 +342,11 @@ describe('the tray', () => {
     await add();
     await end();
     await later(10);
-    mockPhone.files.set('file:///cache/ImagePicker/late.heic', { w: 900, h: 900 });
-    await act(async () => hand({ canceled: false, assets: [{ uri: 'file:///cache/ImagePicker/late.heic', width: 900, height: 900 }] }));
+    const late = ['late', 'bad'].map((name) => ({ uri: `file:///cache/ImagePicker/${name}.heic`, width: 900, height: 900 }));
+    late.forEach(({ uri }, i) => mockPhone.files.set(uri, { w: 900, h: 900, bad: i > 0 }));
+    await act(async () => hand({ canceled: false, assets: late }));
     await later(100);
-    expect([tray(), kept(), left(), mockServer.out]).toEqual(['', 0, 0, []]);
+    expect([tray(), kept(), left(), mockServer.out, said()]).toEqual(['', 0, 0, [], []]);
   });
 });
 
@@ -363,6 +381,17 @@ describe('sent', () => {
     await act(async () => mockServer.held[0]());
     await later(100);
     expect([texts(), mockServer.rows.length, kept()]).toEqual([['-', 'after'], 3, 2]);
+  });
+
+  it('words alone say nothing while they go, as today', async () => {
+    await open();
+    await type('hello');
+    mockServer.says.send = ['hold'];
+    await send();
+    expect([!!u.getByText('hello'), u.queryByText(/Sending…/), box()]).toEqual([true, null, '']);
+    await act(async () => mockServer.held[0]());
+    await later(10);
+    expect(texts()).toEqual(['hello']);
   });
 
   it("the phone's own file stands from the first moment until the server's picture is there, in the same place, and then goes", async () => {

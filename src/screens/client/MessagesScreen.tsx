@@ -224,8 +224,8 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   // Only fetched when the mobile flag is on, so the network call never fires in
   // the default-OFF state.
   const [coachReviewedAt, setCoachReviewedAt] = useState<string | null>(null);
-  // CHAT-PHOTO-M: up to three photos for the next message, in the store build's look.
-  const tray = useChatPhotoTray(styleB ? currentUser?.id : null, 'client:coach', closed || noCoach);
+  // CHAT-PHOTO-M: up to three photos for the next message.
+  const tray = useChatPhotoTray(currentUser?.id, 'client:coach', closed || noCoach);
   const flatListRef = useRef<FlatList<Message>>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const me = useRef({ onScreen: false }).current;
