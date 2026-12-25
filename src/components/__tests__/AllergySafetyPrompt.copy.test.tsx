@@ -127,10 +127,11 @@ describe('AllergySafetyPrompt copy (ALLERGY-128)', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(['Fish']));
   });
 
-  it('saves None as an empty list', async () => {
+  // An empty list is also what an account sends that was never asked, so None went unanswered after the next sign-in.
+  it('7: saves None as the word, as Edit profile does', async () => {
     const { onSubmit } = await renderPrompt();
     await fireEvent.press(screen.getByLabelText('None'));
     await fireEvent.press(screen.getByLabelText('Save restrictions'));
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith([]));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(['None']));
   });
 });

@@ -9,7 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lightTokens } from '../../../theme/tokens';
-import { clearUserCache, setUserCache } from '../../../lib/userCache';
+import { clearUserCache, patchUserCache, setUserCache } from '../../../lib/userCache';
 
 jest.mock('../../../components/StatusBarBand', () => ({ useStatusBarBand: () => undefined }));
 jest.mock('../../../theme/ThemeProvider', () => ({ useTheme: () => ({ semanticColors: require('../../../theme/tokens').lightTokens, colors: new Proxy({}, { get: () => 'legacy' }) }) }));
@@ -23,12 +23,13 @@ const mockListeners: Record<string, Set<() => void>> = {};
 const mockNav = { navigate: jest.fn(), goBack: jest.fn(), isFocused: () => true, getParent: () => undefined,
   addListener: (event: string, run: () => void) => { (mockListeners[event] ??= new Set()).add(run); return () => { mockListeners[event].delete(run); }; } };
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => mockNav }));
-const mockApi = { list: jest.fn(), saved: jest.fn(), allergens: jest.fn(), coach: jest.fn(), update: jest.fn() };
+const mockApi = { list: jest.fn(), saved: jest.fn(), allergens: jest.fn(), coach: jest.fn(), update: jest.fn(), me: jest.fn() };
 jest.mock('../../../services/api', () => ({
   __esModule: true,
   default: { get: (url: string) => (url === '/v1/clients/me/coach' ? mockApi.coach() : Promise.resolve({ data: [] })) },
   recipesApi: { list: () => mockApi.list(), listSaved: () => mockApi.saved(), allergens: () => mockApi.allergens() },
   profileApi: { update: (body: unknown) => mockApi.update(body) },
+  authApi: { me: () => mockApi.me() },
   listsApi: { getList: async () => ({ data: [] }) },
   logApi: { getDaily: async () => ({ data: { entries: [] } }) },
 }));
@@ -49,6 +50,8 @@ const LIBRARY = [
 const NUTS = ['peanuts', 'tree_nuts'];
 const guide = (yours: string[] = []) => ({ data: { allergens: [{ code: 'peanuts', label: 'peanuts' }], your_allergens: yours } });
 const answered = { diet_restrictions: [] as string[] };
+/** GET /auth/me: what the server holds for this client. */
+const row = (saved: string[], id = 'jordan') => ({ data: { id, profile: { dietary_restrictions: saved } } });
 
 /** The phone's clock stands at this minute; its timers go on. */
 function clock(h: number, m: number, month = 12, day = 27) {
@@ -92,6 +95,7 @@ beforeEach(async () => {
   mockApi.allergens.mockReset().mockResolvedValue(guide());
   mockApi.coach.mockReset().mockResolvedValue({ data: { name: 'Sam Rivera' } });
   mockApi.update.mockReset().mockResolvedValue({});
+  mockApi.me.mockReset().mockResolvedValue(row([]));
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
 });
 afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); });
@@ -266,7 +270,7 @@ describe('6: allergies', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'None' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Save restrictions' }));
     await waitFor(() => expect(button(ASK)).toBeNull());
-    expect(mockApi.update.mock.calls).toEqual([[{ diet_restrictions: [] }]]);
+    expect(mockApi.update.mock.calls).toEqual([[{ diet_restrictions: ['None'] }]]);
   });
   it.each<[string, () => void, object]>([
     ['the server has no rule', () => mockApi.allergens.mockRejectedValue({ response: { status: 404 } }), {}],
@@ -300,6 +304,29 @@ describe('6: allergies', () => {
     await waitFor(() => expect(recipesShown()).not.toContain('Overnight oats'));
     expect(screen.getByText('Recipes that list peanuts or tree nuts are hidden.')).toBeTruthy();
   });
+  it('6: what the line names stands on no chip, in no search and not on Saved, though the list still holds it; the client\'s own stays', async () => {
+    const SATAY = recipe('Peanut satay', ['dinner', 'quick'], { allergens: ['soy', 'peanuts'] });
+    const FROM_SAM = recipe('Walnut bread', ['dinner'], { library_key: null, created_by_id: 'sam', allergens: ['tree_nuts'] });
+    const MINE = recipe('My peanut bars', ['snack'], { library_key: null, created_by_id: 'jordan', allergens: ['peanuts'] });
+    mockApi.allergens.mockResolvedValue(guide(NUTS));
+    mockApi.saved.mockResolvedValue({ data: [SATAY, FROM_SAM, MINE, SALMON] });
+    await open({ dietary_restrictions: ['nuts'] }, 'sam', [SATAY, FROM_SAM, MINE, SALMON, ...LIBRARY]);
+    expect(screen.getByText('Recipes that list peanuts or tree nuts are hidden.')).toBeTruthy();
+    expect(under('From Sam')).toEqual(['Salmon from Sam']);
+    expect(recipesShown()).toHaveLength(2 + LIBRARY.length);
+    expect(recipesShown()).toContain('My peanut bars');
+    await chip('Quick');
+    expect(screen.getByText('No matches')).toBeTruthy();
+    await chip('Dinner');
+    expect(lines()).not.toEqual(expect.arrayContaining(['Peanut satay']));
+    expect(lines()).not.toEqual(expect.arrayContaining(['Walnut bread']));
+    await chip('All');
+    await search('peanut');
+    expect(lines()).toEqual(['My peanut bars']);
+    await search('');
+    await chip('Saved');
+    await waitFor(() => expect(lines()).toEqual(['My peanut bars', 'Salmon from Sam']));
+  });
 });
 
 describe('7: the answer on the sheet', () => {
@@ -328,6 +355,69 @@ describe('7: the answer on the sheet', () => {
     await answer(); // the sheet still holds what was chosen
     await waitFor(() => expect(screen.queryByText("Couldn't save")).toBeNull());
     expect(button('Any food allergies? Add them and those recipes stay out.')).toBeNull();
+  });
+  const ASK = 'Any food allergies? Add them and those recipes stay out.';
+  it('7: goes on top of what the server holds, read first: an answer of sign-up this phone does not know stays', async () => {
+    mockApi.me.mockResolvedValue(row(['halal']));
+    await open({ dietary_restrictions: null });
+    await answer('Nut Allergy');
+    await waitFor(() => expect(mockApi.update.mock.calls).toEqual([[{ diet_restrictions: ['halal', 'Nut Allergy'] }]]));
+    expect(await screen.findByRole('button', { name: 'Recipes with pork are left out, as on your profile. Show all' })).toBeTruthy();
+  });
+  it('7: None takes out no answer the sheet has not shown', async () => {
+    mockApi.me.mockResolvedValue(row(['nuts', 'halal']));
+    await open({ dietary_restrictions: null });
+    await answer('None');
+    await waitFor(() => expect(mockApi.update.mock.calls).toEqual([[{ diet_restrictions: ['nuts', 'halal'] }]]));
+    await waitFor(() => expect(button(ASK)).toBeNull());
+  });
+  it.each<[string, () => void]>([['no answer', () => mockApi.me.mockRejectedValue(new Error('offline'))], ['the answer of another account', () => mockApi.me.mockResolvedValue(row([], 'ana'))]])(
+    '7: %s to that read: nothing is sent and the page says so', async (_, set) => {
+      set();
+      await open({ dietary_restrictions: null });
+      await answer('Nut Allergy');
+      expect(await screen.findByText("Couldn't save")).toBeTruthy();
+      expect(mockApi.update).not.toHaveBeenCalled();
+      expect(button(ASK)).toBeTruthy();
+      mockApi.me.mockResolvedValue(row(['halal']));
+      await answer(); // the sheet still holds what was chosen
+      await waitFor(() => expect(mockApi.update.mock.calls).toEqual([[{ diet_restrictions: ['halal', 'Nut Allergy'] }]]));
+      await waitFor(() => expect(screen.queryByText("Couldn't save")).toBeNull());
+    });
+  it('7: signed out while that read is on its way: nothing is sent and nothing is said', async () => {
+    let come: (value: unknown) => void = () => undefined;
+    await open({ dietary_restrictions: [] });
+    mockApi.me.mockReturnValue(new Promise((done) => { come = done; }));
+    await fireEvent.press(button(ASK)!);
+    await fireEvent.press(screen.getByRole('button', { name: 'Soy' }));
+    await act(async () => { void fireEvent.press(screen.getByRole('button', { name: 'Save restrictions' })); });
+    expect(mockApi.me).toHaveBeenCalledTimes(1);
+    await act(async () => { await clearUserCache(); come(row(['halal'])); });
+    expect(mockApi.update).not.toHaveBeenCalled();
+    expect(screen.queryByText("Couldn't save")).toBeNull();
+    expect(await AsyncStorage.getItem('allergy_prompt_shown')).toBeNull();
+  });
+  it('7: "Couldn\'t save" goes with "Set this up later", and the question stays', async () => {
+    mockApi.update.mockRejectedValue(new Error('offline'));
+    await open({ dietary_restrictions: [] });
+    await answer('Nut Allergy');
+    expect(await screen.findByText("Couldn't save")).toBeTruthy();
+    await fireEvent.press(button(ASK)!);
+    await fireEvent.press(screen.getByRole('button', { name: 'Set this up later' }));
+    await waitFor(() => expect(screen.queryByText("Couldn't save")).toBeNull());
+    expect(button(ASK)).toBeTruthy();
+  });
+  it('7: "Couldn\'t save" goes when the answer is there, from Edit profile', async () => {
+    mockApi.update.mockRejectedValue(new Error('offline'));
+    await open({ dietary_restrictions: [] });
+    await answer('Nut Allergy');
+    expect(await screen.findByText("Couldn't save")).toBeTruthy();
+    await leave();
+    mockApi.allergens.mockResolvedValue(guide(NUTS));
+    await act(async () => { await patchUserCache({ profile: { diet_restrictions: ['Nut Allergy'] } }); });
+    await comeBack();
+    expect(await screen.findByText('Recipes that list peanuts or tree nuts are hidden.')).toBeTruthy();
+    expect(screen.queryByText("Couldn't save")).toBeNull();
   });
 });
 
