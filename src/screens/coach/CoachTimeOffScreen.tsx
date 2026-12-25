@@ -78,6 +78,7 @@ export default function CoachTimeOffScreen() {
   // The full day added last, until the list has been read again: a second tap must not make it twice.
   const added = useRef('');
   useEffect(() => { added.current = ''; }, [q.data]);
+  const removed = useRef(new Set<string>()); // these may stand in the list until it has been read again
 
   const close = () => setOpen(null);
   const toggle = (field: Field) => {
@@ -114,7 +115,7 @@ export default function CoachTimeOffScreen() {
       setAnswer({ text: problem, bad: true });
       return;
     }
-    if (fullDay && (added.current === date || rows.some((o) => o.kind !== 'extra' && o.start_minute === null && o.date.slice(0, 10) === date))) {
+    if (fullDay && (added.current === date || rows.some((o) => !removed.current.has(o.id) && o.kind !== 'extra' && o.start_minute === null && o.date.slice(0, 10) === date))) {
       setAnswer({ text: `${dayWord(date, today)} is off already.` });
       return;
     }
@@ -149,9 +150,9 @@ export default function CoachTimeOffScreen() {
       { text: 'Remove', style: 'destructive', onPress: () => {
         if (saving.current || remove.isPending) return;
         saving.current = true;
-        added.current = '';
         setAnswer(null);
         remove.mutate({ id: o.id }, {
+          onSuccess: () => { removed.current.add(o.id); },
           onError: (err) => setAnswer({ text: calendarErrorMessage(err, 'remove time off', 'coach'), bad: true }),
           onSettled: () => { saving.current = false; },
         });

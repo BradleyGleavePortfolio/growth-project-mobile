@@ -195,6 +195,8 @@ describe('Weekly availability', () => {
     api.setAvailability.mockImplementation(() => new Promise((ok) => { answer = ok; }));
     const p = await hours();
     await p.press(END);
+    const save = p.button(SAVE);
+    await act(async () => { await fireEvent.press(save); await fireEvent.press(save); }); // two taps before the page is drawn again
     for (let i = 0; i < 10; i++) await fireEvent.press(p.view.getByRole('button', { name: /^Sav/ }));
     await settle();
     expect(api.setAvailability).toHaveBeenCalledTimes(1);
@@ -361,7 +363,7 @@ describe('Time off', () => {
     let day = 24;
     for (const change of [
       () => fireEvent.changeText(p.view.getByLabelText('Note'), 'a'), () => fireEvent(p.view.getByTestId('time-off-full-day'), 'valueChange', true),
-      () => p.press('Remove Fri, Jan 1, off 1:00 PM to 3:00 PM'),
+      async () => { await p.press('Date'); await p.turn(new Date(2026, 11, 30, 12)); await p.done(); }, () => p.press('Remove Fri, Jan 1, off 1:00 PM to 3:00 PM'),
     ]) {
       await p.press('Date');
       await p.turn(new Date(2026, 11, day++, 12));
@@ -380,6 +382,8 @@ describe('Time off', () => {
     let list: AvailabilityOverride[] = [];
     api.createAvailabilityOverride.mockImplementation(async (input) => { list = [off(input.date)]; return list[0]; });
     api.listMyAvailabilityOverrides.mockImplementation(() => new Promise(() => undefined)); // the list waits
+    const add = p.view.getByTestId('time-off-add');
+    await act(async () => { await fireEvent.press(add); await fireEvent.press(add); });
     for (let i = 0; i < 10; i++) await fireEvent.press(p.view.getByTestId('time-off-add'));
     await settle();
     await p.press('Add time off');
@@ -390,7 +394,7 @@ describe('Time off', () => {
     await p.press('Add time off');
     expect(sentOff().length).toBe(1);
     jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, b) => b?.find((x) => x.style === 'destructive')?.onPress?.());
-    list = [];
+    api.listMyAvailabilityOverrides.mockImplementation(() => new Promise(() => undefined)); // it still shows the removed day
     await p.press('Remove Wed, Dec 23, full day off');
     await p.press('Add time off');
     expect(sentOff().length).toBe(2);
@@ -436,6 +440,8 @@ describe('Time off', () => {
     await p.press('From');
     expect([p.pickers(), p.picker()?.mode]).toEqual([1, 'time']);
     await fireEvent(p.view.getByTestId('time-off-full-day'), 'valueChange', true);
+    expect(p.pickers()).toBe(0);
+    await fireEvent(p.view.getByTestId('time-off-full-day'), 'valueChange', false);
     expect(p.pickers()).toBe(0);
     await p.press('Date');
     await fireEvent(p.view.getByLabelText('Note'), 'focus');
