@@ -13,6 +13,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
 import { footerBottomPadding, PrimaryButton, useScreenInsets } from '../../../ui';
 import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
+import { useFieldInView } from '../../../ui/layout/keepInView';
 import { useAssignCopy, type CopyToAssign } from '../ai-entry/ClientCopyBar';
 
 export const WORKOUT_TYPES: WorkoutType[] = ['strength', 'cardio', 'mobility'];
@@ -76,10 +77,11 @@ function Inside({ close, leave, lines, details, note, sc }: Omit<SheetProps, 'wi
   const { fontScale } = useWindowDimensions();
   const [minutes, setMinutes] = useState(false);
   const { type, onType, off } = details;
+  const fieldInView = useFieldInView(); // with large text the box is lower than the keyboard leaves room for
   return (
     <View testID="builder-menu-sheet" style={[s.sheet, { paddingBottom: footerBottomPadding(bottom) }]}>
       <View style={s.handle} accessible={false} />
-      <ScrollView keyboardShouldPersistTaps="handled" bounces={false} style={s.scroll}>
+      <ScrollView {...fieldInView} testID="builder-menu-scroll" keyboardShouldPersistTaps="handled" bounces={false} style={s.scroll}>
         {minutes ? (
           <>
             <Text accessibilityRole="header" style={s.head}>Type and minutes</Text>
