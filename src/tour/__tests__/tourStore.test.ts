@@ -369,6 +369,28 @@ describe('two people on one phone', () => {
     expect(now().skipped).toBe(true);
   });
 
+  it("A's copy is still being read when A signs out and B signs in: it reaches neither B's phone nor B's account (LS N1)", async () => {
+    await AsyncStorage.setItem(tourCopyKey('a'), JSON.stringify({ skipped: true, seen: ['story'], unsent: { restart: false, skipped: true, seen: [] } }));
+    const read = AsyncStorage.getItem;
+    let goA = () => {};
+    let goB = () => {};
+    const slow = { a: new Promise<void>((r) => { goA = r; }), b: new Promise<void>((r) => { goB = r; }) };
+    const spy = jest.spyOn(AsyncStorage, 'getItem').mockImplementation(async (key: string) => {
+      await (key === tourCopyKey('a') ? slow.a : slow.b);
+      return read.call(AsyncStorage, key);
+    });
+    void hydrateTour('a');
+    close();
+    void hydrateTour('b');
+    goA(); // A's comes first, B's own is still being read
+    await flush();
+    goB();
+    await flush();
+    spy.mockRestore();
+    expect({ user: useTourStore.getState().userId, ...now(), sent: mockServer.sent }).toEqual({ user: 'b', known: true, skipped: false, seen: [], sent: [] });
+    expect(await readTourCopy('a')).toMatchObject({ skipped: true });
+  });
+
   it('nobody signed in: nothing is kept and nothing is sent', async () => {
     skipTour();
     markSeen('home');

@@ -8,9 +8,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signOut } from '../authActions';
 import { tutorialStorageKey } from '../../tutorial/tutorialStorage';
-import { tourCopyKey, useTourStore } from '../../tour/tourStore';
+import { hydrateTour, skipTour, tourCopyKey, useTourStore } from '../../tour/tourStore';
 
+const mockTour = { held: null as Promise<void> | null };
 jest.mock('../api', () => ({
+  __esModule: true,
+  default: {
+    get: async () => ({ data: { tour: { skipped: false, seen: [] } } }),
+    patch: async () => { await mockTour.held; return { data: { tour: { skipped: true, seen: [] } } }; },
+  },
   usersApi: { updatePushToken: jest.fn(async () => ({ data: {} })) },
   profileApi: {
     get: jest.fn(async () => ({ data: {} })),
@@ -126,5 +132,29 @@ describe('the copy of the skipped tour and sign-out', () => {
     await signOut('person-A', { accountDeleted: true });
     expect(await AsyncStorage.getItem(tourCopyKey('person-A'))).toBeNull();
     expect(await AsyncStorage.getItem(tourCopyKey('person-B'))).toBe(copy);
+  });
+
+  // LS C2: the keys go first and the stores later in the same sign-out; the answer to a Skip lands between the two.
+  it.each([['a deleted account', true], ['an ordinary sign-out', false]])('%s: an answer in the middle of it leaves the copy as it should be', async (_name, accountDeleted) => {
+    const flush = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); };
+    useTourStore.setState(useTourStore.getInitialState(), true);
+    await AsyncStorage.clear();
+    void hydrateTour('person-A');
+    await flush();
+    let answer = () => {};
+    mockTour.held = new Promise<void>((r) => { answer = r; });
+    skipTour();
+    await flush();
+    const remove = AsyncStorage.removeMany.bind(AsyncStorage);
+    const spy = jest.spyOn(AsyncStorage, 'removeMany').mockImplementation(async (keys: string[]) => {
+      await remove(keys);
+      if (keys.includes('onboarding_complete')) { answer(); await flush(); }
+    });
+    await signOut('person-A', { accountDeleted });
+    await flush();
+    spy.mockRestore();
+    mockTour.held = null;
+    const left = await AsyncStorage.getItem(tourCopyKey('person-A'));
+    expect({ user: useTourStore.getState().userId, skipped: left && JSON.parse(left).skipped }).toEqual({ user: null, skipped: accountDeleted ? null : true });
   });
 });

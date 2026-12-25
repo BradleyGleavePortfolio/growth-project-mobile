@@ -62,7 +62,7 @@ import { loadTutorial, saveTutorial } from '../../tutorial/tutorialStorage';
 import { __resetTutorialStoreForTests, dispatchTutorial, startClientTutorial, useTutorialStore } from '../../tutorial/tutorialStore';
 import { TUTORIAL_STEPS } from '../../tutorial/tutorialSteps';
 import type { TutorialStatus } from '../../tutorial/types';
-import { useTourStore } from '../tourStore';
+import { tourCopyKey, useTourStore } from '../tourStore';
 
 const appState = new Set<(s: AppStateStatus) => void>();
 const settle = () => act(async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0)); });
@@ -74,6 +74,8 @@ const app = async () => {
   await render(<TutorialHost tabs={['Home', 'WorkoutTab', 'Log']} onNavigate={jest.fn()}><Text>Home</Text><ClientTutorialSetting /></TutorialHost>);
   await settle();
 };
+/** This phone was asked before: "not skipped" then. */
+const askedBefore = () => AsyncStorage.setItem(tourCopyKey('u1'), JSON.stringify({ skipped: false, seen: [], unsent: { restart: false, skipped: false, seen: [] } }));
 /** The app is closed: memory is gone, the phone's storage stays. */
 const close = async () => {
   await cleanup();
@@ -137,6 +139,104 @@ describe('skipped on another phone', () => {
     await app();
     await act(async () => { startClientTutorial(RESULT); dispatchTutorial({ type: 'RESUME' }); });
     expect({ card: card(), status: status() }).toEqual({ card: false, status: 'paused' });
+  });
+});
+
+// Fix round 1 (LO C1, LS C1): a phone that already knows "not skipped" and hears late of a Skip on another one.
+describe('skipped on another phone after this one was told "not skipped"', () => {
+  const openHereSkippedThere = async () => {
+    await app();
+    await press('Begin');
+    expect(card()).toBe(true);
+    mockAccount.tour = { skipped: true, seen: [] };
+  };
+
+  it('the app was only in the background: coming to the front takes the open tour away, after one read', async () => {
+    await openHereSkippedThere();
+    mockAccount.reads = [];
+    await front();
+    expect({ card: card(), status: status(), reads: mockAccount.reads }).toEqual({ card: false, status: 'paused', reads: ['/users/me/preferences'] });
+    await front();
+    expect(mockAccount.reads).toHaveLength(1); // no tour stands open any more: nothing to ask
+  });
+
+  it('opened anew with a connection: it ends with no card (LS W3)', async () => {
+    await openHereSkippedThere();
+    await close();
+    await app();
+    expect({ card: card(), status: status() }).toEqual({ card: false, status: 'paused' });
+  });
+
+  it('opened anew without a connection, which comes back later: gone at the front', async () => {
+    await openHereSkippedThere();
+    await close();
+    mockAccount.up = false;
+    await app();
+    mockAccount.up = true;
+    await front();
+    expect(card()).toBe(false);
+  });
+
+  it('never started here, and only the read of the settings fails: no tour starts, then or once the answer is there', async () => {
+    await askedBefore();
+    Object.assign(mockAccount, { tour: { skipped: true, seen: [] }, up: false });
+    await app();
+    expect({ card: card(), status: status(), waits: useTutorialStore.getState().pendingStart }).toEqual({ card: false, status: 'not_started', waits: { restart: false } });
+    mockAccount.up = true;
+    await front();
+    expect({ card: card(), waits: useTutorialStore.getState().pendingStart }).toEqual({ card: false, waits: null });
+  });
+
+  it('the same, and nobody skipped: the waiting start goes on once the answer is there', async () => {
+    await askedBefore();
+    mockAccount.up = false;
+    await app();
+    expect(card()).toBe(false);
+    mockAccount.up = true;
+    await front();
+    expect(card()).toBe(true);
+  });
+});
+
+// Fix round 1 (LO C2): version 0.5 went out with the tour and a Skip that only the phone knew.
+describe('a tour of version 0.5, which left no copy on the phone', () => {
+  it.each([
+    ['skipped', 'paused', { skipped: true }],
+    ['seen to its end', 'completed', { seen: ['story'] }],
+  ] as const)('%s there: the account is told once, and a new phone starts no tour', async (_name, was, told) => {
+    await saved(was);
+    await app();
+    await front();
+    await close();
+    await app();
+    expect({ card: card(), status: status(), sent: mockAccount.sent }).toEqual({ card: false, status: was, sent: [told] });
+    await close();
+    await AsyncStorage.clear();
+    await app();
+    expect({ card: card(), status: status() }).toEqual({ card: false, status: 'not_started' });
+  });
+
+  it('still open: it goes on, and nothing is told', async () => {
+    await saved('active');
+    await app();
+    expect({ card: card(), sent: mockAccount.sent }).toEqual({ card: true, sent: [] });
+  });
+
+  it('the first opening after the update has no connection: told at the next one', async () => {
+    await saved('paused');
+    mockAccount.up = false;
+    await app();
+    await close();
+    mockAccount.up = true;
+    await app();
+    expect({ card: card(), sent: mockAccount.sent }).toEqual({ card: false, sent: [{ skipped: true }] });
+  });
+
+  it('a paused tour with a copy beside it is not of 0.5: tips brought back on another phone are not taken away again', async () => {
+    await saved('paused');
+    await askedBefore();
+    await app();
+    expect({ card: card(), sent: mockAccount.sent, account: mockAccount.tour }).toEqual({ card: false, sent: [], account: { skipped: false, seen: [] } });
   });
 });
 
