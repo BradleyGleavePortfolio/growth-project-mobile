@@ -156,6 +156,7 @@ const tap = (view: View_, label: string) => fireEvent.press(view.getByLabelText(
 const write = (view: View_, label: string, words: string) => fireEvent.changeText(view.getByLabelText(label), words);
 const chosen = (view: View_, label: string) => view.getByLabelText(label).props.accessibilityState.checked as boolean;
 const field = (view: View_, label: string) => view.getByLabelText(label).props.value as string;
+const seen = (view: View_, words: string) => view.queryByText(words) !== null;
 const top = (view: View_) => all(view.getByTestId('checkin-masthead') as unknown as Node, /^Text$/).map(say).find((line) => /check-in/i.test(line));
 
 const [MOOD, ENERGY, SLEEP, NOTE] = [
@@ -532,10 +533,10 @@ describe('16: what is typed and not saved stays', () => {
     await write(view, Q.words.text, 'For the first');
     cards = [noons(card('m2', [Q.yes])), ...cards];
     await wait();
-    expect([field(view, Q.words.text), view.queryByText(Q.yes.text)]).toEqual(['For the first', null]);
+    expect([field(view, Q.words.text), seen(view, Q.yes.text)]).toEqual(['For the first', false]);
     await saved(view);
     expect(posted).toEqual([{ date: WED, ask: { id: 'm1', own: [{ id: 'q-words', value: 'For the first' }] } }]);
-    expect([field(view, Q.words.text), button(view), view.queryByText(Q.yes.text)]).toEqual(['For the first', 'Update check-in', null]);
+    expect([field(view, Q.words.text), button(view), seen(view, Q.yes.text)]).toEqual(['For the first', 'Update check-in', false]);
     const again = await reopen(view);
     expect([paper(again).slice(0, 4), button(again)]).toEqual([['Kim asks', Q.yes.text, 'Yes', 'No'], 'Save check-in']);
   });
@@ -591,7 +592,7 @@ describe('fix 1: from Home, more than one check-in of the coach', () => {
     await tap(view, '4 of 5');
     await saved(view);
     view = await reopen(view);
-    expect([chosen(view, '4 of 5'), view.queryByText(Q.words.text), button(view), !!view.getByText(SAVED)]).toEqual([true, null, 'Update check-in', true]);
+    expect([chosen(view, '4 of 5'), seen(view, Q.words.text), button(view), seen(view, SAVED)]).toEqual([true, false, 'Update check-in', true]);
     await tap(view, 'Good');
     await saved(view, 2);
     expect(posted[1]).toEqual({ date: WED, mood: 4 }); // nothing is said about the older one
@@ -617,7 +618,7 @@ describe('fix 1: from Home, more than one check-in of the coach', () => {
     await tap(view, 'No');
     await saved(view);
     expect(posted).toEqual([{ date: WED, mood: 4, ask: { id: 'noon', own: [{ id: 'q-yes', value: false }] } }]);
-    expect([chosen(view, 'No'), view.queryByText(Q.scale.text), button(view)]).toEqual([true, null, 'Update check-in']);
+    expect([chosen(view, 'No'), seen(view, Q.scale.text), button(view)]).toEqual([true, false, 'Update check-in']);
   });
 
   it('fix 1: which of the two is newer did not load: the answers of today stand', async () => {
@@ -625,7 +626,7 @@ describe('fix 1: from Home, more than one check-in of the coach', () => {
     rows[WED] = row(WED, { answers: answered(cards[1], { 'q-scale': 4 }) });
     mockAsk.mockImplementation(async (message?: string) => { if (message) throw new Error('No connection'); return asks(); });
     const view = await open();
-    expect([chosen(view, '4 of 5'), view.queryByText(Q.yes.text), button(view)]).toEqual([true, null, 'Update check-in']);
+    expect([chosen(view, '4 of 5'), seen(view, Q.yes.text), button(view)]).toEqual([true, false, 'Update check-in']);
   });
 
   it('fix 1: nothing stands on the page that goes away again while the two are compared', async () => {
@@ -636,7 +637,7 @@ describe('fix 1: from Home, more than one check-in of the coach', () => {
     const view = await render(page());
     await waitFor(() => expect(mockAsk).toHaveBeenCalledWith('wed'));
     await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
-    expect([!!view.queryByTestId('checkin-loading'), view.queryByText(Q.words.text)]).toEqual([true, null]);
+    expect([!!view.queryByTestId('checkin-loading'), seen(view, Q.words.text)]).toEqual([true, false]);
     await act(async () => compared());
     await still();
     expect([chosen(view, '4 of 5'), button(view)]).toEqual([true, 'Update check-in']);
@@ -648,7 +649,7 @@ describe('fix 1: from Home, more than one check-in of the coach', () => {
     const view = await open();
     cards = [noons(card('noon', [Q.yes])), ...cards];
     await wait();
-    expect([chosen(view, '4 of 5'), view.queryByText(Q.yes.text), button(view)]).toEqual([true, null, 'Update check-in']);
+    expect([chosen(view, '4 of 5'), seen(view, Q.yes.text), button(view)]).toEqual([true, false, 'Update check-in']);
     const again = await reopen(view);
     expect([paper(again).slice(0, 2), button(again)]).toEqual([['Kim asks', Q.yes.text], 'Save check-in']);
   });
@@ -658,7 +659,7 @@ describe('fix 1: from Home, more than one check-in of the coach', () => {
     await tap(view, 'Good');
     cards = [card('noon', [Q.yes])];
     await saved(view);
-    expect([posted, chosen(view, 'Good'), view.queryByText(Q.yes.text), button(view)]).toEqual([[{ date: WED, mood: 4 }], true, null, 'Update check-in']);
+    expect([posted, chosen(view, 'Good'), seen(view, Q.yes.text), button(view)]).toEqual([[{ date: WED, mood: 4 }], true, false, 'Update check-in']);
     const again = await reopen(view);
     expect([paper(again).slice(0, 2), button(again)]).toEqual([['Kim asks', Q.yes.text], 'Save check-in']);
   });
@@ -671,12 +672,12 @@ describe('fix 1: from Home, more than one check-in of the coach', () => {
     await write(view, Q.words.text, 'Wednesday, late');
     await still();
     await on(THU);
-    expect([field(view, Q.words.text), !!view.getByText('Saved Wed, Oct 14. Change anything and update.')]).toEqual(['Wednesday, late', true]);
+    expect([field(view, Q.words.text), seen(view, 'Saved Wed, Oct 14. Change anything and update.')]).toEqual(['Wednesday, late', true]);
     await saved(view);
     expect(posted).toEqual([{ date: WED, mood: 4, ask: { id: 'wed', own: [{ id: 'q-words', value: 'Wednesday, late' }] } }]);
     expect([field(view, Q.words.text), chosen(view, 'Good'), button(view)]).toEqual(['Wednesday, late', true, 'Update check-in']);
     await link(view);
-    expect([view.queryByText(Q.words.text), chosen(view, 'Good'), button(view)]).toEqual([null, false, 'Save check-in']); // Thursday's page
+    expect([seen(view, Q.words.text), chosen(view, 'Good'), button(view)]).toEqual([false, false, 'Save check-in']); // Thursday's page
   });
 });
 
@@ -710,7 +711,7 @@ describe('fix 2: "Open today\'s check-in" over a page that is open', () => {
     const view = await open('m1');
     await answer(view);
     await link(view);
-    expect([stands(view), !!view.getByText('Saved Wed, Oct 14. Change anything and update.')]).toEqual([true, true]);
+    expect([stands(view), seen(view, 'Saved Wed, Oct 14. Change anything and update.')]).toEqual([true, true]);
     await saved(view);
     expect([posted, stands(view), button(view)]).toEqual([[sent], true, 'Update check-in']);
     await link(view);
@@ -737,7 +738,7 @@ describe('fix 3 and 4: a read that failed', () => {
     rows[WED] = row(WED, { answers: answered(cards[0], { 'q-scale': 4 }) });
     mockAsk.mockRejectedValue(new Error('No connection'));
     const view = await open();
-    expect([view.queryByText(FAILED), chosen(view, '4 of 5'), button(view)]).toEqual([null, true, 'Update check-in']);
+    expect([seen(view, FAILED), chosen(view, '4 of 5'), button(view)]).toEqual([false, true, 'Update check-in']);
   });
 
   it('fix 3: with nothing of the coach\'s own on the page it stands, and Try again brings a newer check-in', async () => {
@@ -757,7 +758,7 @@ describe('fix 3 and 4: a read that failed', () => {
     await write(view, Q.words.text, 'Late thought');
     mockList.mockRejectedValue(new Error('No connection'));
     await on(THU);
-    expect([view.queryByTestId('checkin-error'), field(view, Q.words.text)]).toEqual([null, 'Late thought']);
+    expect([!!view.queryByTestId('checkin-error'), field(view, Q.words.text)]).toEqual([false, 'Late thought']);
   });
 });
 
