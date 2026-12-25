@@ -121,6 +121,7 @@ class PlanServer {
 }
 
 let mockServer: PlanServer;
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../../testSupport/phoneWindows').MODAL_THAT_SAYS); // BUILDER-TOP-M: a line behind the three dots runs once that sheet has gone
 jest.mock('../../../services/api', () => ({
   __esModule: true,
   default: {
@@ -247,6 +248,7 @@ describe('ROW-NOTE-M: the box', () => {
     expect(mockServer.notes).toEqual(['Pause at the chest, 2 counts']);
   });
 
+  // BUILDER-TOP-M: no page of an exercise stands or opens while Undo runs, so the box cannot be reached at all.
   it('b4 a locked editor locks the box', async () => {
     const view = await openBuilder();
     await view.type('1 mile');
@@ -254,9 +256,9 @@ describe('ROW-NOTE-M: the box', () => {
     const undo = gate();
     jest.spyOn(mockServer, 'post').mockReturnValueOnce(undo.held.then(() => ({ data: {} })) as never);
     await view.press('Undo last change');
-    expect(view.box().props.editable).toBe(false);
-    await view.type('lost');
-    expect(view.box().props.value).toBe('1 mile');
+    expect(view.getByTestId('row-0-header').props.accessibilityState).toMatchObject({ disabled: true });
+    await act(async () => { await fireEvent.press(view.getByTestId('row-0-header')); });
+    expect([view.queryByTestId('row-0-note'), view.box().props.value]).toEqual([null, '1 mile']);
     undo.open();
   });
 });

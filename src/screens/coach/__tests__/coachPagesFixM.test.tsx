@@ -13,7 +13,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor, within } from "@testing-library/react-native";
 import type { TestInstance } from "test-renderer";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import {
@@ -30,6 +30,7 @@ import { Chip, SmallButton } from "../programs/ProgramUi";
 import { ProfileSection } from "../settings/ProfileSection";
 import { SettingsRow } from "../settings/SettingsRow";
 import { describeError } from "../../../lib/coachSetup/errors";
+import { builderRows } from "../../../testSupport/builderRows";
 
 // ─── Mocks (one set for the five pages) ──────────────────────────────────────
 
@@ -432,18 +433,19 @@ describe.each(DEVICES)(
     });
 
     it.each([
-      ["Get paid (W2)", async () => mountSetup(top), "coach-setup-back"],
-      ["Workout editor (W3)", async () => mountBuilder(top), "builder-top-bar"],
+      ["Get paid (W2)", async () => mountSetup(top), "coach-setup-back", 0],
+      // BUILDER-TOP-M: C_day draws the builder's bar 8 pt higher, so its gap is 4 and not 12.
+      ["Workout editor (W3)", async () => mountBuilder(top), "builder-top-bar", 8],
     ] as const)(
       "%s: the page root pads the inset plus the gap and the first row sits below it",
-      async (_name, mount, firstRow) => {
+      async (_name, mount, firstRow, higher) => {
         setOs(os);
         const view = await mount();
         const tree = view.toJSON();
         const root = Array.isArray(tree) ? tree[0] : tree;
-        expect(flat(root?.props.style).paddingTop).toBe(want);
+        expect(flat(root?.props.style).paddingTop).toBe(want - higher);
         expect(roomAbove(view.getByTestId(firstRow))).toBeGreaterThanOrEqual(
-          want,
+          want - higher,
         );
       },
     );
@@ -566,12 +568,16 @@ describe("Codes (CO_A)", () => {
 // ─── Workout editor: W4 pills, W6 AI bar, U2 (W5 and U5, the search lines: client-plan/exerciseSearchPause) ────
 
 describe("Workout editor (WE_A)", () => {
+  const { minutesBox, pickType } = builderRows({ act, fireEvent, within });
+  // BUILDER-TOP-M: the pills stand behind the three dots, in "Type and minutes".
   it("W4: the pills read Strength / Cardio / Mobility, grow in a wrapping row with 12 pt sides", async () => {
     const view = await mountBuilder(47);
+    expect(view.queryByText("Cardio")).toBeNull();
+    await minutesBox(view);
     for (const word of ["Strength", "Cardio", "Mobility"]) {
       const label = view.getByText(word);
       const pill = hostAncestors(label).find(
-        (n) => n.props.accessibilityRole === "button",
+        (n) => n.props.accessibilityRole === "radio",
       );
       expect(pill).toBeTruthy();
       expect(flat(pill?.props.style).paddingHorizontal).toBe(12);
@@ -588,9 +594,7 @@ describe("Workout editor (WE_A)", () => {
 
   it("U2: the type sent to the server stays lower case", async () => {
     const view = await mountBuilder(47);
-    await act(async () => {
-      await fireEvent.press(view.getByText(/^cardio$/i));
-    });
+    await pickType(view, "Cardio");
     const bar = await view.findByTestId("ai-prompt-bar");
     await act(async () => {
       await fireEvent.press(bar);
