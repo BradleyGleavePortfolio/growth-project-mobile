@@ -14,6 +14,7 @@
  */
 
 import api from '../services/api';
+import type { FoodCopy } from '../utils/log/mealFoods';
 
 // ─── Slot label enum (mirror) ────────────────────────────────────────────────
 
@@ -33,6 +34,14 @@ export interface MealTemplateItem {
   name: string;
   grams?: number;
   portion?: string;
+  /** MEAL-FOODS-BASE-M (utils/log/mealFoods): whole numbers of this portion, its amount, and the food it was made from. */
+  kcal?: number;
+  protein_g?: number;
+  carbs_g?: number;
+  fats_g?: number;
+  quantity?: number;
+  unit?: string;
+  food?: FoodCopy;
 }
 
 export interface CreateMealTemplateInput {

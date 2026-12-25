@@ -13,7 +13,7 @@
  * under the bar's own forest (navigation/forestBar.tsx); under it, a white card for each day.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -83,9 +83,10 @@ export default function CoachAvailabilityEditorScreen({ route }: Props) {
   const calendarZone = useSchedulingTimezone(coachId);
   const setAvailability = useSetAvailability(coachId);
   const [draft, setDraft] = useState<DraftWindow[]>([]);
+  const typed = useRef(false); // from the coach's first change on, no late answer takes these hours away
 
   useEffect(() => {
-    if (data) setDraft(data.map(toDraft));
+    if (data && !typed.current) setDraft(data.map(toDraft));
   }, [data]);
 
   const groupedByDay = useMemo(() => {
@@ -99,6 +100,7 @@ export default function CoachAvailabilityEditorScreen({ route }: Props) {
   }, [draft]);
 
   const addWindow = useCallback((dayOfWeek: number) => {
+    typed.current = true;
     const _key = `new-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setDraft((cur) => [
       ...cur,
@@ -112,11 +114,13 @@ export default function CoachAvailabilityEditorScreen({ route }: Props) {
   }, []);
 
   const removeWindow = useCallback((key: string) => {
+    typed.current = true;
     setDraft((cur) => cur.filter((w) => w._key !== key));
   }, []);
 
   const updateTime = useCallback(
     (key: string, field: 'start_minute' | 'end_minute', minute: number) => {
+      typed.current = true;
       setDraft((cur) =>
         cur.map((w) => (w._key === key ? { ...w, [field]: minute } : w)),
       );
@@ -151,7 +155,7 @@ export default function CoachAvailabilityEditorScreen({ route }: Props) {
 
   if (isLoading) return page(<Loading label="Loading" />);
 
-  if (isError) {
+  if (isError && !typed.current) {
     return page(
       <View style={card}>
         <Text style={[typography.body, { color: palette.graphite }]}>
