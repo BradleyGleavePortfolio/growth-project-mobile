@@ -70,7 +70,7 @@ export default function MetricDetailV2({ metric, bucket, title, goal, unit }: Pr
 
   // The Fitness tab's own query (30 days to the end of this hour, every metric of the bucket), stable for the hour:
   // online it is already loaded, and offline a first open finds the copy the tab saved. The series is picked below.
-  const { span } = useLast30Days(navigation);
+  const { span, renew } = useLast30Days(navigation);
   const query = useFitnessSamples({ bucket, ...span, granularity: 'day' }, online, user?.id);
   const { data, isLoading } = query;
   const series = data?.series.find((s) => s.metric === metric);
@@ -192,7 +192,7 @@ export default function MetricDetailV2({ metric, bucket, title, goal, unit }: Pr
         ) : failed ? (
           <View style={styles.body}>
             <QuietError layout="inline" message={loadFailureMessage(query.error, title)} retryHint={`Loads ${title.toLowerCase()} again`}
-              onRetry={() => void query.refetch().then((r) => { if (r.isError) void HapticService.error(); })} testID="metric-detail-error-state" />
+              onRetry={() => { if (!renew()) void query.refetch().then((r) => { if (r.isError) void HapticService.error(); }); }} testID="metric-detail-error-state" />
           </View>
         ) : (
           <View style={styles.body}>
