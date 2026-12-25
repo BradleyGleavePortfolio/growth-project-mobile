@@ -22,12 +22,14 @@ function startedSeeds(saved: PersistedActiveWorkoutSession): SessionExerciseSeed
   }
 }
 
-/** Same rows, same order. Another name, note or superset is no other exercise. */
+/** Done back to back with the row before it; the ids themselves say nothing. */
+const joined = (rows: SessionExerciseSeed[], i: number) => !!rows[i].supersetGroupId && rows[i].supersetGroupId === rows[i - 1]?.supersetGroupId;
+/** Same rows, same order, the same supersets. Another name or note is no other exercise. */
 function sameExercises(was: SessionExerciseSeed[], now: SessionExerciseSeed[]): boolean {
   return was.length === now.length && was.every((a, i) => {
     const b = now[i];
     return a.exerciseId === b.exerciseId && a.sets === b.sets && a.reps === b.reps && a.restSec === b.restSec && a.weightLbs === b.weightLbs
-      && unitOf(a) === unitOf(b) && a.planOrder === b.planOrder;
+      && unitOf(a) === unitOf(b) && a.planOrder === b.planOrder && joined(was, i) === joined(now, i);
   });
 }
 
