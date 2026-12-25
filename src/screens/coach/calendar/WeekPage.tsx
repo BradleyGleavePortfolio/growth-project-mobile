@@ -299,7 +299,8 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     }, why?.by === 'link' ? why.n.text : undefined) : outcomeActions(p.s, (n) => heard(p.s, n, 'row'));
     // What was refused in the box is said in it. Under the row a refusal stands only while the session still waits for its
     // answer: not once it has its outcome, or has gone.
-    const under = why && id !== out && p.is !== 'done' && p.is !== 'missed' && !(box && link && why.by === 'link') ? why.n.text : null;
+    const told = open?.moved && !stood && open.p.s.id === id ? open.answer ?? null : null; // it stands elsewhere on this page: said once under it, and brought into sight
+    const under = told ?? (why && id !== out && p.is !== 'done' && p.is !== 'missed' && !(box && link && why.by === 'link') ? why.n.text : null);
     return {
       label: '', testID: `calendar-row-${id}`, onGrow: (block) => bring(block, !mine), answer: mine?.answer ?? (id === out ? GONE : undefined), refused: why?.at,
       onPress: mine?.answer ? undefined : p.is === 'request' ? () => change('requests') : opens ? () => press(p) : undefined,
@@ -307,7 +308,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
       action: over && !(mine && !link) ? outcomeActions(p.s, (n) => heard(p.s, n, 'row'), lead) : null,
       below: under || box ? (
         <View style={styles.below}>
-          {under ? <Text style={[typography.bodySmall, { color: c.error }]} testID="calendar-refused">{under}</Text> : null}
+          {under ? <Text style={[typography.bodySmall, told ? cardStyles.grey : { color: c.error }]} testID={told ? 'calendar-moved' : 'calendar-refused'}>{under}</Text> : null}
           {box ? <WhiteCard testID="calendar-open">{box}</WhiteCard> : null}
         </View>
       ) : null,
