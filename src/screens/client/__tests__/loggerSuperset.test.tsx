@@ -230,7 +230,7 @@ describe('the card', () => {
     await view.unmount();
     view = await open(...rows);
     expect(await play(view, 4)).toBe('A1* B1 C1* B2*');
-    expect([block(view), view.queryByTestId('exercise-folded-1')]).toEqual(['Block C of C', null]);
+    expect([block(view), view.queryAllByTestId('exercise-folded-1').length]).toEqual(['Block C of C', 0]);
     await tick(view, 'D1');
     const folded = within(view.getByTestId('exercise-folded-1'));
     expect([folded.getByText('B \u00b7 Pull-up + Push-up'), folded.getByText('3 of 3 sets complete')]).toHaveLength(2);
@@ -310,7 +310,7 @@ describe('changed on the way', () => {
     await swap(view, 'Pull-up');
     expect(view.getByLabelText('How to do Pull-up')).toBeTruthy();
     expect(view.queryByText('Pull-up: Slow.')).toBeNull();
-    expect([view.queryByLabelText('Swap Pull-up'), view.queryByLabelText('Move Pull-up down'), view.getAllByText('Add set').length]).toEqual([null, null, 2]);
+    expect([view.queryAllByLabelText(/^(Swap|Move) Pull-up/).length, view.getAllByText('Add set').length]).toEqual([0, 2]);
     await press(view, 'set-value-0-0');
     await press(view, 'remove-set-0-0');
     await answer('Remove');
@@ -342,7 +342,7 @@ describe('changed on the way', () => {
     await tick(view, 'A1', 'B1');
     await pressLabel(view, 'Remove Pull-up');
     await answer('Remove');
-    expect([view.queryByText(/Superset|Round/), block(view)]).toEqual([null, 'Block A of B']);
+    expect([view.queryAllByText(/Superset|Round/).length, block(view)]).toEqual([0, 'Block A of B']);
     expect(view.getByLabelText('Set 2 weight in pounds')).toBeTruthy();
     expect(await play(view, 3)).toBe('A2* A3* B1*');
   });
@@ -353,7 +353,7 @@ describe('changed on the way', () => {
     await swap(view, 'Pull-up');
     await pressLabel(view, 'Remove Push-up');
     await answer('Remove');
-    expect([view.queryByText(/Superset|Round/), block(view)]).toEqual([null, 'Block B of B']);
+    expect([view.queryAllByText(/Superset|Round/).length, block(view)]).toEqual([0, 'Block B of B']);
     expect(await play(view)).toBe('B1* B2*');
   });
 
