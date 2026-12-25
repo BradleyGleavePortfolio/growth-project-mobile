@@ -694,6 +694,9 @@ describe('10: an own food', () => {
   it.each([['the Back arrow', back], ["an iPhone's swipe", swipe], ["Android's Back", androidsBack]])('10: %s in the form goes back to the search first, then hands the added foods over', async (_, leave) => {
     await open({ mealId: 'typed' });
     await openFoods();
+    await press(screen.getByLabelText(QUICK));
+    await leave();
+    expect([here(), !!screen.queryByText('Food details')]).toEqual(['MealFoods', false]); // also with nothing added yet
     await add('avocado');
     await press(screen.getByLabelText(QUICK));
     await leave();
