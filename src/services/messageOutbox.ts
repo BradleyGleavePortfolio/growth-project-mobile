@@ -18,7 +18,6 @@
  *   files (services/chatPhotos), uploads each, then sends the one message under its one key. An upload that broke because
  *   the app went to the back is no failure. When a message leaves the line, its files go with it.
  */
-import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { messagingV2Api, toMessagingError, type MessagingApiError, type SentPhoto, type ThreadMessage } from '../api/messagingV2Api';
@@ -27,7 +26,7 @@ import { newClientMessageId } from '../components/messaging/threadV2';
 import { featureFlags } from '../config/featureFlags';
 import { isEffectivelyOnline } from '../hooks/useNetworkStatus';
 import { readUserCacheSync } from '../lib/userCache';
-import { drop, forgetUploads, hold, letGo, stopUploads, sweep, upload, UPLOAD_PAUSED, type ChatPhoto } from './chatPhotos';
+import { drop, forgetUploads, letGo, stopUploads, sweep, upload, UPLOAD_PAUSED, type ChatPhoto } from './chatPhotos';
 
 export interface OutboxItem {
   key: string;
@@ -175,11 +174,9 @@ export async function sendViaOutbox(uid: string, body: string, replyToId: string
  */
 export async function sendPhotosViaOutbox(uid: string, message: { body: string; photos: ChatPhoto[]; replyToId: string | null }): Promise<void> {
   const photos = message.photos.map(({ name, width, height, size }) => ({ name, width, height, size }));
-  const files = photos.map((p) => p.name);
-  hold(uid, files); // until the line names them
   await hydrateOutbox(uid);
+  letGo(uid, photos.map((p) => p.name)); // before the listeners hear of it: a page may hold them from there on
   commit(uid, [...items, { key: newClientMessageId(), body: message.body, photos, replyToId: message.replyToId, createdAt: new Date().toISOString() }]);
-  letGo(uid, files);
   return drainOutbox(uid);
 }
 
@@ -262,6 +259,7 @@ async function sendInOrder(uid: string, manual: boolean): Promise<void> {
       for (const photo of head.photos ?? []) photos = [...(photos ?? []), await upload({ role: 'client' }, uid, photo, still)];
       const row = await messagingV2Api.sendMessage({ role: 'client' }, { body: head.body, card: head.card, photos, clientMessageId: head.key, replyToId: head.replyToId });
       sending = null;
+      if (head.photos && !mine()) return; // this account's next start asks again under the same key and hears of it
       commit(uid, items.filter((i) => i.key !== head.key), { type: 'sent', row });
     } catch (err) {
       const error = toMessagingError(err);
@@ -270,8 +268,7 @@ async function sendInOrder(uid: string, manual: boolean): Promise<void> {
         if (!still()) continue;
         if (error.code === UPLOAD_PAUSED) {
           commit(uid, items.map((i) => (i.key === head.key ? { ...i, failed: false } : i)));
-          if (AppState.currentState === 'background') return; // useMessageOutboxDrain sends on return
-          continue;
+          return; // useMessageOutboxDrain sends on return, also when the app is back already
         }
         // PLAN of CHAT-PHOTO-BE: after a refusal that names the photo the next try goes with new links, the first at once.
         if (error.code?.startsWith('messaging.photo.')) forgetUploads(uid, names([head]));
