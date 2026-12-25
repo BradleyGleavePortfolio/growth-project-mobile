@@ -106,7 +106,7 @@ import { useNextWindow } from '../../hooks/useNextWindow';
 import { createFoundNames } from '../../components/coach/workout-builder/foundNames';
 import { openSupportFrom } from '../../components/ai/useOpenSupport';
 import AiBuilderSheet from '../../components/coach/ai-builder/AiBuilderSheet';
-import { clientCopyCopy } from '../../components/coach/ai-entry/ClientCopyBar';
+import { ClientCopyBar } from '../../components/coach/ai-entry/ClientCopyBar';
 import { AiMomentumLine, AiWinToast } from '../../components/coach/ai-builder/AiFunLayer';
 import { fireAiHaptic, useAiBuilder } from '../../components/coach/ai-builder/useAiBuilder';
 import type { AiBuilderRef } from '../../api/aiBuilderApi';
@@ -1173,7 +1173,7 @@ export default function CoachWorkoutBuilderScreen() {
     [autosave, refetchPlan, drawPlan, runReplayRefetch, setUndoStack, setRedoStack],
   );
   // Job 6 (AIB-FINISH-127): a client's copy. Ask AI sends client_id; the server checks the link and consent and uses that
-  // client's consultation limits. The copy reaches the client only through the last line behind the three dots.
+  // client's consultation limits. The copy reaches the client only through the Assign button in ClientCopyBar.
   const clientFirst = route.params?.clientName?.trim().split(/\s+/)[0] || 'this client';
   const ai = useAiBuilder({ planId, isBlank, prepare: aiPrepare, onApplied: aiOnApplied, clientId });
   useEffect(() => {
@@ -1226,7 +1226,6 @@ export default function CoachWorkoutBuilderScreen() {
     void autosave.flush();
   }, [replayRefetch, runReplayRefetch, autosave]);
 
-  const clientCopy = !!(clientId && planId && autosaveEnabled);
   stuckRef.current = !!autosave.refusal || pillStatus === 'conflict';
   const goingRef = useRef<string | null>(null);
   const dayTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -1360,7 +1359,7 @@ export default function CoachWorkoutBuilderScreen() {
           {away ? null : answers}
         </BuilderMast>
 
-        {clientCopy ? <Text testID="client-copy-bar" style={styles.copyLine}>{clientCopyCopy(clientFirst).intro}</Text> : null}
+        {clientId && planId && autosaveEnabled ? <ClientCopyBar planId={planId} clientId={clientId} firstName={clientFirst} prepare={aiPrepare} /> : null}
         {planLoading ? (
           <View testID="mwb-plan-loading" accessibilityLiveRegion="polite" style={[styles.card, styles.unread]}>
             <Text style={[typography.body, { color: sc.textPrimary }]}>
@@ -1432,7 +1431,7 @@ export default function CoachWorkoutBuilderScreen() {
             onUndo={() => { setAiToast(null); void runHistoryStep('undo'); }} />
         </View>
       ) : null}
-      <BuilderMenu window={menu} lines={lines} copy={clientCopy ? { planId: planId as string, clientId: clientId as string, firstName: clientFirst, prepare: aiPrepare } : null}
+      <BuilderMenu window={menu} lines={lines}
         details={{
           type, minutes: duration, off: boxesOff, onDone: () => void sendMinutes(),
           onType: (next) => {
@@ -1478,7 +1477,6 @@ function makeStyles(sc: SemanticTokens) {
     },
     pressed: { opacity: 0.6 },
     dim: { opacity: 0.5 },
-    copyLine: { ...typography.bodySmall, color: sc.textMuted, marginBottom: spacing.md },
     // Item 11 (WE_A): an outlined button, not a text box.
     aiBar: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 52, marginTop: spacing.lg,

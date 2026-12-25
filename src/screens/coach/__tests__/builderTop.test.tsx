@@ -482,6 +482,7 @@ describe('a client\'s copy', () => {
     mockWorld.after = new Promise((ok) => { done = ok; });
     const v = await open(COPY);
     await press(button(v));
+    await wait(50); // the state of a request is told in the next tick
     expect([says(v), button(v)!.props.accessibilityState.busy, answer(v)]).toEqual(['Assigning (dim)', true, null]);
     await act(async () => { done(); });
     await wait(400);
