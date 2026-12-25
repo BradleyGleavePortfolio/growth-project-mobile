@@ -1,0 +1,15 @@
+-i
+src/screens/community/__tests__/lo1228Events.test.tsx
+src/screens/community/__tests__/communityEventsScreens.test.tsx
+src/screens/coach/__tests__/ls1228BusinessProfile.test.tsx
+src/screens/coach/__tests__/TeamProfileAfterGetPaid.test.tsx
+src/screens/coach/__tests__/TeamProfile132.test.tsx
+src/screens/community/__tests__/coachWindowsClose.test.tsx
+src/screens/coach/__tests__/loProfileOneTruth1199.test.tsx
+src/screens/coach/__tests__/lsProfileOneTruth1199.test.tsx
+src/screens/coach/__tests__/coachBackGutter134.test.tsx
+src/navigation/__tests__/getPaidWayBack.test.tsx
+src/navigation/__tests__/lsGetPaidOnce1199.test.tsx
+src/__tests__/rowRoutes.test.tsx
+src/__tests__/copyVoice.guard.test.ts
+src/__tests__/zzBreaks.test.ts
