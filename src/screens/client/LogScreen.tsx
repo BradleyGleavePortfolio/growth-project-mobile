@@ -46,7 +46,8 @@ import { ManualFields } from '../../components/log/ManualFoodEntryForm';
 import { useMacroTargets } from '../../hooks/useMacroTargets';
 import { useMacroDisplayMode } from '../../macros/macroDisplayStore';
 import { useFoodBrowse, type PastMeal } from '../../hooks/useFoodBrowse';
-import { SearchResult, MEAL_SECTIONS, typedServings, unitOptionsFor } from '../../utils/log/types';
+import { SearchResult, MEAL_SECTIONS } from '../../utils/log/types';
+import { firstPortion } from '../../utils/log/firstPortion';
 import { quantityMultiplier, parseQuantityInput } from '../../utils/log/macros';
 import { initialEditPortion, editUnitsFor, editPortionMultiplier } from '../../utils/log/editPortion';
 import { mapFoodItem, type RawFoodItem } from '../../utils/log/mapFoodItem';
@@ -378,21 +379,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   const handleSelectFood = (food: SearchResult) => {
     setAddedFoodName(null);
     setSelectedFood(food);
-    // Pre-fill from NL parse when present, falling back to sensible defaults.
-    const allowedUnits = unitOptionsFor(food);
-    // A portion typed into the search wins; otherwise a food from the
-    // client's log starts at the portion logged last time.
-    // FOOD-PAGES-WEEK-ONE-M (parts 4 and 8): a typed unit this food does not offer ("2 slices") is counted in its own
-    // servings; with no unit typed, the server's count of its portions ("2 eggs") comes before the last portion.
-    const typedQty = parsedQuantity && parsedQuantity > 0 ? parsedQuantity : null;
-    const typedUnit = parsedUnit && allowedUnits.includes(parsedUnit) ? parsedUnit : null;
-    const servings = typedQty != null && parsedUnit
-      ? (typedUnit ? undefined : typedServings(typedQty, parsedUnit, food.serving_size)) : food.typed_servings;
-    const useLast = servings == null && typedQty == null && typedUnit == null && !!food.last_quantity && !!food.last_unit
-      && allowedUnits.includes(food.last_unit);
-    const unit = servings != null ? 'serving' : useLast ? (food.last_unit as string) : typedUnit ?? 'serving';
-    const qty = servings != null ? String(servings) : useLast ? String(food.last_quantity) : typedQty != null ? String(typedQty) : '1';
-    setQuantityInput(qty);
+    const { quantity, unit } = firstPortion(food, parsedQuantity, parsedUnit);
+    setQuantityInput(String(quantity));
     setSelectedUnit(unit);
     setQuantityModalVisible(true);
   };
