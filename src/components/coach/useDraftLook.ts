@@ -43,7 +43,7 @@ interface Ask {
   lost?: boolean;
   /** The page has said how it ended, so the file opened again does not say it a second time. */
   told?: boolean;
-  /** The ready drafts of before that were not opened yet, one of each kind at most (`beside`). */
+  /** The ready drafts of before that were not opened yet (`beside`). */
   kept: PendingDraftSummary[];
   /** It was refused, ended with an error or found no signal: nothing was written. */
   failed?: boolean;
@@ -167,7 +167,7 @@ export function useDraftLook(clientId: string, draws = false) {
     ): Promise<T | null> => {
       const before = asks.get(clientId);
       if (before?.shown.step === 'waiting') return null;
-      const kept = before ? [...new Set([before.shown.found, ...beside(before)])].filter((d) => d !== null) : [];
+      const kept = before ? [before.shown.found, ...beside(before)].filter((d) => d !== null) : [];
       const mine: Ask = { kind, tap: performance.now(), newestBefore: null, kept, shown: { ...IDLE, step: 'waiting', found: kept.find((d) => d.type !== kind) ?? null } };
       const was = signIn;
       asks.set(clientId, mine);

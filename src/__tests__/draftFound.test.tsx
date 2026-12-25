@@ -665,7 +665,7 @@ describe('a ready program that was not opened, and then a second program', () =>
     expect(formOpen(v)).toBe(true);
   });
 
-  it('an insight is ready too, and the second program is refused: both keep their row, one after the other', async () => {
+  it.each([['open', false, 'no line'], ['closed', true, 'other words']])('an insight is ready too, and the second program is refused, the form %s: both keep their row, one after the other', async (_, closed, line) => {
     const v = await readyProgram();
     ending = { second: 120, error: GAVE_UP };
     await generate(v, INSIGHT);
@@ -673,11 +673,36 @@ describe('a ready program that was not opened, and then a second program', () =>
     await at(155);
     ending = { second: 2, error: refused(402, { message: CREDITS }) };
     await generate(v);
+    if (closed) await close(v);
+    await at(4);
+    if (!closed) await close(v);
+    await review(v);
+    await review(v);
+    expect([opened(), shown(v)]).toEqual([[['ClientInsight', 'insight'], ['AIWorkoutDraft', 'asked']], line]);
+  });
+
+  it('the second is found and not opened either, and then an insight is refused: the second keeps its row, and the first does not come back', async () => {
+    const v = await readyProgram();
+    ending = { second: 120, error: GAVE_UP };
+    await generate(v);
+    lands(140, draft('second', PROGRAM, 355));
+    await at(155);
+    ending = { second: 2, error: refused(402, { message: CREDITS }) };
+    await generate(v, INSIGHT);
     await close(v);
     await at(4);
     await review(v);
+    expect([opened(), shown(v)]).toEqual([[['AIWorkoutDraft', 'second']], 'other words']);
+  });
+
+  it('the ready one is opened and left as it is, and the coach looks at the pending ones: it is not called ready again', async () => {
+    const v = await readyProgram();
     await review(v);
-    expect([opened(), shown(v)]).toEqual([[['ClientInsight', 'insight'], ['AIWorkoutDraft', 'asked']], 'other words']);
+    await fireEvent.press(v.getByRole('button', { name: 'Check pending drafts' }));
+    await tick(0);
+    expect(v.queryAllByText('Workout program')).toHaveLength(1);
+    await close(v);
+    expect(shown(v)).toBe('no line');
   });
 
   it('the ready one is opened from the pending ones while the second is on its way, which is then refused: it does not come back', async () => {
