@@ -4,7 +4,7 @@
  * known before the picture came, so the list never jumps. A tap opens the photo at full size, a hold the message's menu.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { HapticService } from '../../ui/haptics/haptics.service';
@@ -54,15 +54,21 @@ export function ChatPhotos({ id, photos, said, onLongPress, onGone }: {
 }): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   const full = useNextWindow<number>();
-  const [lost, setLost] = useState<string[]>([]);
-  const items = photos.items.map((p) => (p.url && lost.includes(p.url) ? { ...p, url: null } : p));
-  const failed = (url: string) => {
-    setLost((was) => [...was, url].slice(-3)); // also on a page that has no call for it
+  // Of each photo the last link that did not load, also on a page that has no call for it: one place each, so no link comes
+  // round again. What fails on the page is lost to both; what fails at full size only there, and the page keeps its picture
+  // until the next link has come, though the row has let go of this one.
+  const [lost, setLost] = useState<Record<number, { small?: string; full?: string }>>({});
+  const items = photos.items.map((p, i) => {
+    const url = p.url ?? lost[i]?.full ?? null;
+    return { ...p, url: url === lost[i]?.small ? null : url, full: p.url === lost[i]?.full ? null : p.url };
+  });
+  const failed = (i: number, url: string, small: boolean) => {
+    setLost((was) => ({ ...was, [i]: { small: small ? url : was[i]?.small, full: url } }));
     onGone?.(id, url);
   };
   const gone = useRef(onGone);
   gone.current = onGone;
-  const waits = items.some((p) => !p.url);
+  const waits = items.some((p) => !p.url || !p.full);
   useEffect(() => {
     if (!waits) return undefined;
     const timer = setInterval(() => gone.current?.(id), MINUTE);
@@ -91,13 +97,13 @@ export function ChatPhotos({ id, photos, said, onLongPress, onGone }: {
           style={({ pressed }) => [s.photo, { aspectRatio: n > 1 ? 1 : Math.min(2, Math.max(0.75, width / height)) }, pressed && s.pressed]}
         >
           {url ? (
-            <Image source={{ uri: url }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => failed(url)} accessibilityIgnoresInvertColors testID={`chat-photo-image-${id}-${i}`} />
-          ) : <Ionicons name="image-outline" size={28} color={sc.textMuted} />}
+            <Image source={{ uri: url }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => failed(i, url, true)} accessibilityIgnoresInvertColors testID={`chat-photo-image-${id}-${i}`} />
+          ) : photos.kept ? null : <Ionicons name="image-outline" size={28} color={sc.textMuted} />}
         </Pressable>
       ))}
       {full.there ? (
         <Modal key={full.opening} visible={full.visible} onDismiss={full.onGone} onRequestClose={() => full.close()} animationType="fade" statusBarTranslucent supportedOrientations={['portrait', 'landscape']}>
-          <FullSize items={items} first={full.of ?? 0} name={name} onFailed={failed} onClose={() => full.close()} />
+          <FullSize links={items.map((p) => p.full)} first={full.of ?? 0} name={name} onFailed={(i, url) => failed(i, url, false)} onClose={() => full.close()} />
         </Modal>
       ) : null}
     </View>
@@ -105,11 +111,11 @@ export function ChatPhotos({ id, photos, said, onLongPress, onGone }: {
 }
 
 /** The photos over the whole phone: a swipe goes to the next, two fingers zoom to three times, the clock is light. */
-function FullSize({ items, first, name, onFailed, onClose }: {
-  items: ThreadPhotos['items'];
+function FullSize({ links, first, name, onFailed, onClose }: {
+  links: (string | null)[];
   first: number;
   name: (i: number) => string;
-  onFailed: (url: string) => void;
+  onFailed: (i: number, url: string) => void;
   onClose: () => void;
 }): React.ReactElement {
   const { top } = useWindowInsets(); // a Modal draws from the window's top
@@ -129,9 +135,9 @@ function FullSize({ items, first, name, onFailed, onClose }: {
         contentOffset={start}
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={16}
-        onScroll={(e) => setAt(Math.min(items.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / width))))}
+        onScroll={(e) => setAt(Math.min(links.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / width))))}
       >
-        {items.map(({ url }, i) => (
+        {links.map((url, i) => (
           <ScrollView
             key={i}
             testID={`chat-photo-page-${i}`}
@@ -144,14 +150,14 @@ function FullSize({ items, first, name, onFailed, onClose }: {
             showsVerticalScrollIndicator={false}
           >
             {url ? (
-              <Image source={{ uri: url }} style={{ width, height }} resizeMode="contain" onError={() => onFailed(url)} accessible accessibilityLabel={name(i)} accessibilityIgnoresInvertColors testID={`chat-photo-full-${i}`} />
+              <FullPhoto url={url} i={i} size={{ width, height }} name={name(i)} onFailed={() => onFailed(i, url)} />
             ) : <Ionicons name="image-outline" size={28} color={palette.bone} />}
           </ScrollView>
         ))}
       </ScrollView>
-      {items.length > 1 ? (
+      {links.length > 1 ? (
         <View style={[s.count, { top: top + spacing.sm }]} pointerEvents="none">
-          <Text style={s.countText}>{`${at + 1} of ${items.length}`}</Text>
+          <View style={s.countGround}><Text style={s.countText}>{`${at + 1} of ${links.length}`}</Text></View>
         </View>
       ) : null}
       <Pressable
@@ -164,8 +170,19 @@ function FullSize({ items, first, name, onFailed, onClose }: {
         hitSlop={8}
         style={({ pressed }) => [s.close, { top: top + spacing.sm }, pressed && s.pressed]}
       >
-        <Ionicons name="close" size={24} color={palette.bone} />
+        <View style={s.disc}><Ionicons name="close" size={24} color={palette.bone} /></View>
       </Pressable>
+    </View>
+  );
+}
+
+/** One photo at full size, with a small spinner until it is there. Under a new link the photo that is there stays. */
+function FullPhoto({ url, i, size, name, onFailed }: { url: string; i: number; size: { width: number; height: number }; name: string; onFailed: () => void }): React.ReactElement {
+  const [there, setThere] = useState(false);
+  return (
+    <View>
+      <Image source={{ uri: url }} style={size} resizeMode="contain" onLoad={() => setThere(true)} onError={onFailed} accessible accessibilityLabel={name} accessibilityIgnoresInvertColors testID={`chat-photo-full-${i}`} />
+      {there ? null : <ActivityIndicator size="small" color={palette.bone} style={StyleSheet.absoluteFill} testID={`chat-photo-loading-${i}`} />}
     </View>
   );
 }
@@ -179,6 +196,9 @@ const s = StyleSheet.create({
   full: { flex: 1, backgroundColor: palette.ink },
   page: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   count: { position: 'absolute', left: 0, right: 0, minHeight: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
+  // Ink of their own under the count and Close: a white screenshot fills the window, and on an iPhone Close is the only way out.
+  countGround: { paddingHorizontal: spacing.sm, borderRadius: radius.chip, backgroundColor: palette.ink },
   countText: { ...typography.bodyMd, color: palette.bone },
-  close: { position: 'absolute', right: spacing.lg, width: layout.touchMin, height: layout.touchMin, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(palette.bone, 0.16) },
+  close: { position: 'absolute', right: spacing.lg, borderRadius: radius.chip, backgroundColor: palette.ink },
+  disc: { width: layout.touchMin, height: layout.touchMin, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(palette.bone, 0.16) },
 });

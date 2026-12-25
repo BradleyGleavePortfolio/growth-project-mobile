@@ -18,12 +18,14 @@ export type SenderRole = 'coach' | 'client';
 
 /**
  * One to three photos of a message (CHAT-PHOTO-BE: card_type 'photo'). A link is another one at every read and good until
- * `expiresAt`; null where there is none. `words`: the body is what the person wrote, else it only names the photos.
+ * `expiresAt`; null where there is none. `words`: the body is what the person wrote, else it only names the photos. `kept`:
+ * from the phone's own copy, and no read has answered for it yet.
  */
 export interface ThreadPhotos {
   items: { url: string | null; width: number; height: number }[];
   expiresAt: string;
   words: boolean;
+  kept?: boolean;
 }
 
 export interface ThreadV2Fields {

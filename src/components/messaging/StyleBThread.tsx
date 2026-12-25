@@ -139,6 +139,9 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
   const quoted = message.deleted ? undefined : message.parent?.body;
   const meta = `${message.pinned ? 'Pinned  ' : ''}${message.edited ? 'Edited  ' : ''}${groupEnd ? timeB(message.created_at) : ''}`.trim();
 
+  const pictures = photos ? (
+    <ChatPhotos id={message.id} photos={photos} said={photos.words ? undefined : `${photosSaid}${marks}`} onLongPress={longPress} onGone={onPhotoGone} />
+  ) : null;
   const bubble = (
     <Pressable
       onPress={failed ? onRetry : undefined}
@@ -173,16 +176,16 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
 
   return (
     <Animated.View testID={`c3b-row-${message.id}`} style={[isMe ? s.right : s.left, { marginBottom: groupEnd ? 16 : 4, opacity: enter, transform: [{ translateY: lift }] }]}>
+      {photos?.words ? <View style={s.overWords}>{pictures}</View> : null}
       <RomanDraftFrame marked={marked} isMe={isMe} context={draftContext} width={80} inset={16} onLongPress={longPress}>
-      {!photos ? bubble : (
+      {!photos || photos.words ? bubble : (
         <View style={[s.withPhotos, isMe && s.right]}>
-          {!photos.words && quoted !== undefined ? (
+          {quoted !== undefined ? (
             <Pressable onLongPress={longPress} delayLongPress={350} accessibilityLabel={`Replying to: ${quoted}`} style={[s.quote, s.quoteAlone, { backgroundColor: c.theirs }]}>
               <Text numberOfLines={2} style={[s.quoteText, { color: c.muted }]}>{quoted}</Text>
             </Pressable>
           ) : null}
-          <ChatPhotos id={message.id} photos={photos} said={photos.words ? undefined : `${photosSaid}${marks}`} onLongPress={longPress} onGone={onPhotoGone} />
-          {photos.words ? bubble : null}
+          {pictures}
         </View>
       )}
       </RomanDraftFrame>
@@ -269,6 +272,7 @@ const s = StyleSheet.create({
   right: { alignItems: 'flex-end' },
   left: { alignItems: 'flex-start' },
   withPhotos: { alignItems: 'flex-start', gap: 4 },
+  overWords: { maxWidth: '80%', marginBottom: 4 }, // as wide as a bubble may be; Roman's mark belongs to the words under them
   // 44 x 44 pt at least: a one-letter reply ("k") is still a full tap and long-press target. Width: RomanDraftFrame.
   bubble: { minWidth: layout.touchMin, minHeight: layout.touchMin, borderRadius: radius.card, paddingHorizontal: 16, paddingVertical: 10, justifyContent: 'center' },
   tail: { borderBottomRightRadius: radius.control },

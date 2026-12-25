@@ -30,11 +30,11 @@ export function withLinks<M extends Row>(was: M | undefined, now: M): M {
   return withPhotos(now, { ...fresh, items: kept, expiresAt: old.items.some((p) => p.url) ? old.expiresAt : fresh.expiresAt });
 }
 
-/** The row without the links of its photos: without that one (it did not load), or without any. The shape stays. */
+/** The row without the links of its photos: without that one (it did not load), or without any, as the phone keeps it. The shape stays. */
 export function withoutLink<M extends Row>(m: M, url?: string): M {
   const photos = m.v2?.photos;
   if (!photos) return m;
-  return withPhotos(m, { ...photos, items: photos.items.map((p) => (url && p.url !== url ? p : { ...p, url: null })) });
+  return withPhotos(m, { ...photos, ...(url ? {} : { kept: true }), items: photos.items.map((p) => (url && p.url !== url ? p : { ...p, url: null })) });
 }
 
 /** A row whose photos were asked for again: their links, or that it was deleted. An edit or a delete made meanwhile stays. */
