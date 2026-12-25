@@ -569,13 +569,15 @@ describe('KEYBOARD-COACH-2-M: a chat keeps the reader\'s place', () => {
   });
 
   it('a message that could not be sent is the reader\'s own too: its row at the end comes into view', async () => {
-    const { u, at, longer } = await chat();
+    const { u, toEnd, at, longer } = await chat();
     await at(840);
     await at(300);
     postMock.mockRejectedValue(axiosErr({}));
     await fireEvent.changeText(u.getByLabelText('Message text'), 'on my way');
+    toEnd.mockClear();
     await fireEvent.press(u.getByLabelText('Send message'));
     await u.findByLabelText(/Message: on my way/);
+    await waitFor(() => expect(toEnd).toHaveBeenCalled());
     expect(await longer(1460)).toBe(1);
   });
 });
