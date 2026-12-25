@@ -1,0 +1,5 @@
+src/screens/client/calendar/__tests__/coachMovedSession.test.tsx
+src/screens/client/calendar/__tests__/calendarScreens.test.tsx
+src/screens/client/calendar/__tests__/calendarStyleC.test.tsx
+src/screens/client/calendar/__tests__/calendarPagesUse.test.tsx
+src/__tests__/copyVoice.guard.test.ts
