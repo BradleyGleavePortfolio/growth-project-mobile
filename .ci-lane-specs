@@ -1,0 +1,16 @@
+src/screens/coach/__tests__/clientMessagesStyleC.test.tsx
+src/screens/coach/__tests__/ClientMessagesScreen.integration.test.tsx
+src/screens/coach/__tests__/ClientMessagesScreenV2.test.tsx
+src/screens/coach/__tests__/ClientMessagesScreen.iosMenu.fix950r2.test.tsx
+src/screens/coach/__tests__/coachBackGutter134.test.tsx
+src/screens/coach/__tests__/coachInsetsA134.test.tsx
+src/__tests__/chatKeepsPlace.test.tsx
+src/__tests__/chatOnePerson.test.tsx
+src/__tests__/insetsCorners133.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/navigation/__tests__/coachRowChatPushM.test.tsx
+src/screens/client/__tests__/MessagesScreenStyleB.test.tsx
+src/components/messaging/__tests__/chatPhotos.test.tsx
+src/__tests__/chatPhotosPage.test.tsx
+src/components/messaging/__tests__/RomanDraftMark.test.tsx
