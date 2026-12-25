@@ -1,0 +1,4 @@
+src/__tests__/ls1257r1.test.tsx
+src/__tests__/ls1257r1walkA.test.tsx
+src/__tests__/ls1257r1walkB.test.tsx
+src/__tests__/draftFound.test.tsx
