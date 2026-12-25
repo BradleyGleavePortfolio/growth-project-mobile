@@ -25,11 +25,15 @@ interface TourState extends Tour {
   userId: string | null;
   /** The phone has a copy, or the account has answered. Until then nobody knows, and nothing of the tour may start. */
   known: boolean;
+  /** The account itself has answered since the app was opened. */
+  answered: boolean;
+  /** This phone had no copy: a tour saved here is from before this store. */
+  fresh: boolean;
   unsent: Unsent;
 }
 
 export const useTourStore = create<TourState>(() => ({
-  userId: null, known: false, skipped: false, seen: [], unsent: { restart: false, skipped: false, seen: [] },
+  userId: null, known: false, answered: false, fresh: false, skipped: false, seen: [], unsent: { restart: false, skipped: false, seen: [] },
 }));
 const state = useTourStore.getState;
 
@@ -109,7 +113,7 @@ async function sync(): Promise<void> {
     // Only what the answer holds counts as sent.
     const left = !held ? unsent
       : { restart: false, skipped: unsent.skipped && !held.skipped, seen: unsent.seen.filter((id) => !held.seen.includes(id)) };
-    useTourStore.setState({ known: true, unsent: left, ...withUnsent(tour === 'older' ? { skipped, seen } : tour, left) });
+    useTourStore.setState({ known: true, answered: true, unsent: left, ...withUnsent(tour === 'older' ? { skipped, seen } : tour, left) });
     void save();
   }
   if (again) void sync();
@@ -119,9 +123,9 @@ async function sync(): Promise<void> {
  * The person is known, or the app is back in front (TutorialHost). First the phone's copy, then the account, which
  * wins, with what is not sent yet on top. Called again for the same person it asks or sends only what is still open.
  */
-export async function hydrateTour(userId: string): Promise<void> {
+export async function hydrateTour(userId: string, ask = false): Promise<void> {
   if (state().userId === userId) {
-    if (!state().known || isOpen(state().unsent)) await sync();
+    if (ask || !state().answered || isOpen(state().unsent)) await sync();
     return;
   }
   copyRead = false;
@@ -130,6 +134,7 @@ export async function hydrateTour(userId: string): Promise<void> {
   const copy = await readCopy(userId);
   if (state().userId !== userId || copyRead) return;
   copyRead = true;
+  if (!copy) useTourStore.setState({ fresh: true });
   const tapped = state().unsent; // while the copy was being read
   if (copy) {
     const unsent = tapped.restart ? tapped

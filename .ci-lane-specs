@@ -1,0 +1,10 @@
+src/tour/__tests__/loAttack.test.tsx
+src/tour/__tests__/tourSkipped.test.tsx
+src/tour/__tests__/tourStore.test.ts
+src/navigation/__tests__/tourReopen.test.tsx
+src/navigation/__tests__/tourTwoPeople.test.tsx
+src/tutorial/__tests__/tutorialReopen.test.ts
+src/tutorial/__tests__/tutorialTruth.test.tsx
+src/screens/client/__tests__/RingsHomeTour.test.tsx
+src/lib/__tests__/packagePromptGate.test.ts
+src/components/tutorial/__tests__/tutorialCards.test.tsx

@@ -58,6 +58,7 @@ function TutorialEffects(): null {
   const hasPayload = useTutorialStore((s) => !!s.payload);
   const macrosQuery = useCurrentMacrosForSelf();
   const tourKnown = useTourStore((s) => s.known);
+  const tourAnswered = useTourStore((s) => s.answered);
   const tourSkipped = useTourStore((s) => s.skipped);
   const storySeen = useTourStore((s) => s.seen.includes('story'));
 
@@ -65,10 +66,10 @@ function TutorialEffects(): null {
   useEffect(() => {
     if (!userId) return undefined;
     void hydrateTour(userId); // before the saved tour below is read, so a skipped one is never drawn
-    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') void hydrateTour(userId); });
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') void hydrateTour(userId, useTutorialStore.getState().tutorial.status === 'active'); });
     return () => sub.remove();
   }, [userId]);
-  useEffect(() => { if (tourKnown) settleTour(); }, [tourKnown, tourSkipped]);
+  useEffect(() => { if (tourKnown) settleTour(); }, [tourKnown, tourAnswered, tourSkipped]);
 
   const firstName = firstNameFor(user);
   const coachLinked = !!user?.coach_id;
