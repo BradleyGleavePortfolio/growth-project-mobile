@@ -152,7 +152,7 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
               const limits = limitsNow(roster, c);
               return (
                 // While an assignment is on its way the pick stands: what failed is said of the client picked now.
-                <Pressable key={c.id} accessibilityRole="radio" accessibilityState={{ checked: on }} disabled={assign.isPending} testID={`client-${c.id}`}
+                <Pressable key={c.id} accessibilityRole="radio" accessibilityState={{ checked: on }} disabled={assign.isPaused} testID={`client-${c.id}`}
                   accessibilityLabel={[c.name, limits && limitsSpoken(limits), now && `on ${now}`].filter(Boolean).join(', ')}
                   // The search lets go now: told so later, the page would go up to it once more as the note opens, and take the row along.
                   onPress={() => { search.box.onBlur(); Keyboard.dismiss(); if (!on) { void HapticService.selection(); setClientId(c.id); if (assign.error) assign.reset(); } }}

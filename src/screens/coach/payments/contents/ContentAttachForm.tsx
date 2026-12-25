@@ -414,7 +414,7 @@ export default function ContentAttachForm({
           {!isEdit && (assetType === 'pdf' || assetType === 'video') ? (
             <View style={sheet.group}>
               <Text style={sheet.label}>{assetType === 'pdf' ? 'PDF' : 'Video'}</Text>
-              <MediaAssetPicker key={assetType} kind={assetType} selectedId={assetId} title={title.own ? title.text : ''} onSelect={choose} />
+              <MediaAssetPicker key={assetType} kind={assetType} selectedId={assetId} title={title.text} onSelect={choose} />
             </View>
           ) : null}
 

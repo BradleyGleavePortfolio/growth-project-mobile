@@ -82,7 +82,6 @@ export default function CoachHoursScreen() {
   useEffect(() => {
     if (!coachId) return;
     void hours.refetch({ cancelRefetch: false });
-    void types.refetch({ cancelRefetch: false });
   }, [coachId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const readSinceOpened = (q: { data?: unknown; dataUpdatedAt: number }) => q.data !== undefined && q.dataUpdatedAt >= openedAt;

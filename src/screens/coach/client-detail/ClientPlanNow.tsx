@@ -89,6 +89,7 @@ export function ClientPlanNow(props: Props) {
   const load = useCallback(async () => {
     const mine = ++newest.current;
     setRead('loading');
+    setReadFor(reload);
     try {
       const answer = await programsApi.plannedWorkouts(clientId);
       if (!Array.isArray(answer?.programs) || !Array.isArray(answer.single_workouts)) throw new Error('not a plan');

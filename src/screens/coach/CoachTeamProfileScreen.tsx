@@ -44,7 +44,7 @@ import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 const BUSINESS_NAME_MAX_LENGTH = 120;
 
 /** What is left of Stripe's last answer when it could not be asked again. */
-const notRead = (last: ConnectView | null) => (last && (last.state === 'active' || stripeHolds(last)) ? last : null);
+const notRead = (last: ConnectView | null) => (last && stripeHolds(last) ? last : null);
 
 export default function CoachTeamProfileScreen() {
   const { colors } = useTheme();

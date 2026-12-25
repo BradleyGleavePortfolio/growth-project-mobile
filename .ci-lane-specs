@@ -1,0 +1,14 @@
+src/__tests__/clientPlanNow.test.tsx
+src/__tests__/coachFirstDay.test.tsx
+src/__tests__/coachWeekly131.test.tsx
+src/__tests__/packageContentAdd.test.tsx
+src/__tests__/payoutDay.test.tsx
+src/navigation/__tests__/coachForestBars.test.tsx
+src/screens/coach/__tests__/TeamProfileAfterGetPaid.test.tsx
+src/screens/coach/__tests__/coachHoursOnPhone.test.tsx
+src/screens/coach/meals/__tests__/mealPlansV2.test.tsx
+src/__tests__/ls5m1Payout.test.tsx
+src/__tests__/ls5m1Plan.test.tsx
+src/__tests__/ls5m1Hours.test.tsx
+src/__tests__/ls5m1Weight.test.tsx
+src/screens/coach/__tests__/ls5m1Profile.test.tsx
