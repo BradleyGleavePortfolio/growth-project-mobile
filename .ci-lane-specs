@@ -1,0 +1,15 @@
+src/screens/coach/__tests__/answerKeepsPage.test.tsx
+src/screens/coach/__tests__/ls.answerKeepsPage.fixed.test.tsx
+src/screens/coach/__tests__/ls.attack.test.tsx
+src/screens/coach/__tests__/ls.breakA.test.tsx
+src/screens/coach/__tests__/ls.breakB.test.tsx
+src/screens/coach/__tests__/ls.breakC.test.tsx
+src/screens/coach/__tests__/ls.breakD.test.tsx
+src/screens/coach/__tests__/ls.coachHoursPick.kolkata.test.tsx
+src/screens/coach/__tests__/ls.coachHoursPick.saoPaulo.test.tsx
+src/screens/coach/__tests__/ls.coachHoursPick.lordHowe.test.tsx
+src/screens/coach/__tests__/ls.coachHoursPick.apia.test.tsx
+src/screens/coach/calendar/__tests__/ls.pickHours.kolkata.test.ts
+src/screens/coach/calendar/__tests__/ls.pickHours.saoPaulo.test.ts
+src/screens/coach/calendar/__tests__/ls.pickHours.lordHowe.test.ts
+src/screens/coach/calendar/__tests__/ls.pickHours.apia.test.ts
