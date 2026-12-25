@@ -1,0 +1,14 @@
+src/screens/coach/session/__tests__/ls1244.kolkata.test.ts
+src/screens/coach/session/__tests__/ls1244.ny.test.ts
+src/screens/coach/session/__tests__/ls1244.part.test.tsx
+src/screens/coach/session/__tests__/ls1244.phoenix.test.ts
+src/screens/coach/session/__tests__/ls1244.sydney.test.ts
+src/ui/pickersM1/__tests__/PhonePicker.test.tsx
+src/screens/coach/sessionM2/__tests__/TimeChoice.test.tsx
+src/screens/coach/sessionM2/__tests__/timeChoice.test.ts
+src/screens/coach/sessionM3/__tests__/TimeChoice.test.tsx
+src/screens/coach/sessionM3/__tests__/timeChoice.test.ts
+src/screens/coach/sessionM4/__tests__/TimeChoice.test.tsx
+src/screens/coach/sessionM4/__tests__/timeChoice.test.ts
+src/screens/coach/sessionM5/__tests__/TimeChoice.test.tsx
+src/screens/coach/sessionM5/__tests__/timeChoice.test.ts
