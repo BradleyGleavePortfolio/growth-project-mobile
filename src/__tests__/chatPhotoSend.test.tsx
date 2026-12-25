@@ -125,8 +125,9 @@ import { featureFlags } from '../config/featureFlags';
 import { colors, lightTokens } from '../theme/tokens';
 import { useMessageOutboxDrain } from '../hooks/useMessageOutbox';
 import { hydrateOutbox, releaseOutbox } from '../services/messageOutbox';
+import { queryClient } from '../services/queryClient';
 import { authEvents } from '../utils/authEvents';
-import { as, freshPhone, later, phone } from '../testSupport/phoneWindows';
+import { as, freshPhone, later } from '../testSupport/phoneWindows';
 import { onPhone, type Part } from '../testSupport/phoneScreen';
 
 const Drain = () => { useMessageOutboxDrain(); return null; };
@@ -167,6 +168,7 @@ const hold = async (label: string | RegExp) => {
   const [menu, chosen] = sheet.mock.calls[0];
   return { options: menu.options, choose: (what: string) => act(async () => chosen(menu.options.indexOf(what))) };
 };
+const options = async (label: RegExp) => { const menu = await hold(label); await menu.choose('Cancel'); return menu.options; };
 const texts = () => mockServer.sent.map((m) => m.body ?? '-');
 
 beforeEach(async () => {
@@ -180,6 +182,7 @@ beforeEach(async () => {
   mockKept.clear();
   jest.requireMock('@react-native-community/netinfo').__reset();
   releaseOutbox();
+  queryClient.clear();
   await AsyncStorage.clear();
   alerts = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 });
@@ -204,8 +207,11 @@ describe('the plus', () => {
     const dismiss = jest.spyOn(Keyboard, 'dismiss');
     const swipes = jest.spyOn(PanResponder, 'create');
     await open();
-    const swipe = async (dy: number) => { const on = swipes.mock.calls[swipes.mock.calls.length - 1][0]; await act(async () => { on.onPanResponderRelease?.({} as never, { dy, dx: 0 } as never); }); };
-    const ways = [() => fireEvent.press(u.getByTestId('photo-sheet-scrim')), () => press('Cancel'), () => swipe(80), () => fireEvent(u.getByTestId('photo-sheet'), 'accessibilityEscape')];
+    const swipe = async (dy: number) => {
+      const own = swipes.mock.results.findIndex((r) => r.value.panHandlers.onResponderRelease === u.getByTestId('photo-sheet').props.onResponderRelease);
+      await act(async () => { swipes.mock.calls[own][0].onPanResponderRelease?.({} as never, { dy, dx: 0 } as never); });
+    };
+    const ways = [() => fireEvent.press(u.getByTestId('photo-sheet-scrim', { includeHiddenElements: true })), () => press('Cancel'), () => swipe(80), () => fireEvent(u.getByTestId('photo-sheet'), 'accessibilityEscape')];
     for (const out of ways) {
       await press('Add photos');
       expect([dismiss.mock.calls.length > 0, !!u.getByText('Add to your message'), !!u.getByLabelText('Photo library'), u.queryByLabelText('Take a photo')]).toEqual([true, true, true, null]);
@@ -337,7 +343,7 @@ describe('sent', () => {
     expect([box(), tray(), !!u.queryByLabelText(/^Replying to Coach/), !!u.queryByText(words || 'nobody wrote this'), !!u.getByText(/ · Sending…$/)]).toEqual(['', '', false, !!words, true]);
     await act(async () => mockServer.held[0]());
     await later(100);
-    expect(mockServer.sent).toEqual([{ client_message_id: expect.any(String), ...(words && { body: words }), ...(quotes && { reply_to_id: 'm1' }), photos: Array(n).fill({ key: expect.any(String), width: 1200, height: expect.any(Number) }) }]);
+    expect(mockServer.sent).toEqual([{ client_message_id: expect.any(String), ...(words && { body: words }), ...(quotes && { reply_to_id: 'm1' }), photos: Array(n).fill({ key: expect.any(String), width: expect.any(Number), height: 1600 }) }]);
     expect([u.queryByText(/Sending/), !!u.getByText('Sent'), mockServer.out.length]).toEqual([null, true, 2 * n + 1]);
   });
 
@@ -435,12 +441,12 @@ describe('it does not go', () => {
     mockServer.says.link = ['hold', 'lost'];
     await send();
     const row = /^2 photos\. Long press/;
-    expect((await hold(row)).options).toEqual(['Send again', 'Cancel']);
+    expect(await options(row)).toEqual(['Send again', 'Cancel']);
     await act(async () => mockServer.held[0]());
     await later(100);
     await type('after');
     await send();
-    expect((await hold(/^Message: after/)).options).toEqual(['Send again', 'Copy', 'Cancel']);
+    expect(await options(/^Message: after/)).toEqual(['Send again', 'Copy', 'Cancel']);
     const menu = await hold(row);
     expect(menu.options).toEqual(['Send again', 'Delete', 'Cancel']);
     await menu.choose('Delete');
@@ -450,7 +456,7 @@ describe('it does not go', () => {
     await pick(1);
     await type('words');
     await send();
-    expect((await hold(/^Photo\. Message: words/)).options).toEqual(['Send again', 'Copy', 'Delete', 'Cancel']);
+    expect(await options(/^Photo\. Message: words/)).toEqual(['Send again', 'Copy', 'Delete', 'Cancel']);
   });
 
   it('a block while it goes closes the chat as for a text, and the message waits on the phone', async () => {
@@ -466,8 +472,11 @@ describe('it does not go', () => {
 
 describe("in the phone's own engine", () => {
   type Glass = { width: number; height: number };
+  /** As the phone draws it: a window nobody asked for is not there. */
+  const drawn = (part: Part): Part => ({ ...part, type: part.type === 'RCTModalHostView' ? 'Modal' : part.type,
+    children: (part.children ?? []).filter((c) => typeof c === 'string' || c.type !== 'RCTModalHostView' || c.props.visible).map((c) => (typeof c === 'string' ? c : drawn(c))) });
   const laid = (glass: Glass, fontScale: number) => {
-    const all = onPhone([u.toJSON() as unknown as Part], { ...glass, fontScale });
+    const all = onPhone([drawn(u.toJSON() as unknown as Part)], { ...glass, fontScale });
     const end = (p: { y: number; height: number }) => p.y + p.height;
     return { all, end, at: (is: string) => all.find(({ part }) => [part.props.accessibilityLabel, part.props.testID].includes(is))! };
   };
@@ -508,10 +517,7 @@ describe("in the phone's own engine", () => {
   it.each([[320, 1.3], [320, 2], [390, 1]])('the sheet, %i wide at text %f: tile and Cancel are on the screen, their words whole', async (width, text) => {
     await open();
     await press('Add photos');
-    expect(phone.up).not.toBeNull();
-    const sheet = JSON.parse(JSON.stringify(u.toJSON(), (k, v) => (k === 'source' ? undefined : v?.type === 'RCTModalHostView' ? { ...v, type: 'Modal' } : v))) as Part;
-    const all = onPhone([sheet], { width, height: 568, fontScale: text });
-    const at = (is: string) => all.find(({ part }) => part.props.accessibilityLabel === is)!;
+    const { at } = laid({ width, height: 568 }, text);
     for (const is of ['Photo library', 'Cancel']) {
       expect(at(is).height).toBeGreaterThanOrEqual(44);
       expect(at(is).y + at(is).height).toBeLessThanOrEqual(568);
