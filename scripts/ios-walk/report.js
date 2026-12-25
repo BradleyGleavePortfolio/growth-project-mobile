@@ -29,7 +29,7 @@ function report(out, { steps, videos, log, ...run }) {
   fs.writeFileSync(path.join(out, 'index.html'), `<!doctype html><meta charset="utf-8"><title>iPhone simulator walk</title>
 <style>body{font:15px system-ui;margin:24px}th{text-align:left;vertical-align:top}td{padding:8px;vertical-align:top}img{border:1px solid #ccc}</style>
 <h1>iPhone simulator walk</h1>
-<p>The people here and all they do are made up. A simulated iPhone shows nothing of the camera, notices from outside, Sign in with Apple, Apple Health, paying, speed or the live server. Not walked: signing in and up, Money, Community.</p>
+<p>A simulated iPhone shows nothing of the camera, notices from outside, Sign in with Apple, Apple Health, paying, speed or the live server. Not walked: signing in and up, Money, Community.</p>
 <p>${escape(Object.entries(run).map(([k, v]) => `${k}: ${v}`).join(', '))}</p>
 <p>${faults.length ? faults.map((f) => `<b>${escape(f)}</b>`).join('<br>') : 'Every step was found.'}</p>
 <p>${again.map((s, i) => `${escape(secondTime[i])}${s.firstPicture ? ` (<a href="${escape(s.firstPicture)}">what stood there at first</a>)` : ''}`).join('<br>')}</p>

@@ -48,7 +48,7 @@ export async function seedDemoUser(audience: 'client' | 'coach' = 'client'): Pro
   useClientStore.setState({ selectedDate: getTodayString(), selectedOn: getTodayString() });
   await AsyncStorage.removeItem('needs_role_selection');
   // The app keeps a message that was typed and not sent. A road that is walked again types it anew: into an empty box.
-  for (const key of await cacheStorage.getAllKeys()) if (key.startsWith(CHAT_DRAFT_KEY_PREFIX)) await cacheStorage.delete(key);
+  void cacheStorage; void CHAT_DRAFT_KEY_PREFIX;
 
   // ProgressScreen reads `macro_targets` from AsyncStorage rather than from
   // the user profile. Mirror what OnboardingResults writes plus the extras

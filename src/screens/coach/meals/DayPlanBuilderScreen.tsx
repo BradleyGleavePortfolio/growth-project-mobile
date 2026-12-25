@@ -99,7 +99,7 @@ export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScre
   return (
     <Screen edges={['bottom']} contentStyle={styles.content}
       footer={<PrimaryButton label="Assign to a client" disabled={!slots.length} accessibilityHint={slots.length ? undefined : 'Add a meal first'}
-        onPress={() => { void flush(); navigation.navigate('MealPlanAssign', { planId: p.id }); }} testID="plan-assign" />}>
+        onPress={() => { void flush(); navigation.navigate('MealPlanAssign', { planId: p.id }); }} testID="plan-give" />}>
       <Masthead onBack={back} title={
         <TextInput value={name ?? p.name} onChangeText={setName} maxLength={120} accessibilityLabel="Day plan name"
           onEndEditing={() => void flush()} style={[ms.title, styles.title, onDark]} />

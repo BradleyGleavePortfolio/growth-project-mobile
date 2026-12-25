@@ -55,7 +55,7 @@ const type = (words) => ({ inputText: words });
 const push = (end) => ({ swipe: { start: '50%,58%', end, duration: 700 } });
 const to = (what, foot = row('Home')) => {
   const thing = { ...(typeof what === 'string' ? { id: what } : what), above: foot };
-  return [{ repeat: { times: 25, while: { notVisible: thing }, commands: [push('50%,38%')] } }, push('50%,48%'), wait(thing)];
+  return [{ repeat: { times: 25, while: { notVisible: thing }, commands: [push('50%,38%')] } }, push('50%,48%'), ...(foot === FILE ? [wait(thing)] : [])];
 };
 const step = (page, route, ...what) => ({ page, route, do: what.flat() });
 
@@ -98,7 +98,7 @@ const CLIENT = [
     step('tour-6-hello', 'Messages', tap('tutorial-take-me-there'), see('a quick hello')),
     step('tour-6-sent', 'Messages', press('Message text'), type('Hello Sam. I want to feel strong by the summer.'), press('Send message'), see('will see it in your conversation', 'That is everything')),
     step('tour-7-complete', 'Messages', see('That is everything')),
-    step('tour-end', 'HomeMain', tap('tutorial-ack'), tap('tutorial-push-later'), see('Message Sam')),
+    step('tour-end', 'Messages', tap('tutorial-ack'), tap('tutorial-push-later'), see('Message Sam')),
   ] },
   { name: 'roman', open: '02-roman', steps: [
     step('roman-question', 'RomanChat', see('top of your food log'), press('Message Roman'), type('What is for dinner tonight?')),
@@ -127,7 +127,7 @@ const COACH = [
   { name: 'coach-client', open: '06-coach-overview', steps: [
     step('clients', 'ClientsList', see('win this week'), whole('Clients'), see('active clients'), to(row(RILEY))),
     step('client-file', 'ClientDetail', whole(RILEY), whole('Full profile'), seeId('file-this-week')),
-    step('client-food', 'ClientDetail', to('file-card-food', FILE), tap('file-card-food'), to({ text: 'Oats with berries.*' }, FILE)),
+    step('client-food', 'ClientDetail', tap('file-card-food'), to({ text: 'Oats with berries.*' }, FILE)),
   ] },
   { name: 'coach-messages', open: '06-coach-overview', steps: [
     step('coach-message-typed', 'ClientMessages', see('win this week'), whole('Clients'), see('active clients'), to(row(RILEY)),

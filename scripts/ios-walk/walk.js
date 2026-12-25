@@ -81,9 +81,9 @@ async function walkOnce({ id, size, walk, steps }) {
   const hear = async (what, which) => {
     const n = Number(which);
     if (what === 'open') {
-      await openPage(id, which);
       // From the first page on: before it the walker wakes up for a minute, and nothing moves on the glass.
       recorder ??= spawn('xcrun', ['simctl', 'io', id, 'recordVideo', '--codec=h264', '--force', path.join(out, `${walk}-${size}.mp4`)], { stdio: 'ignore' });
+      await openPage(id, which);
       return;
     }
     if (what === 'begin') { open = { n, at: Date.now() }; return; }
@@ -117,7 +117,6 @@ async function walkOnce({ id, size, walk, steps }) {
   for (const { steps: all } of stopped) {
     const first = all.find((step) => !step.found);
     first.stoppedOnce = true;
-    first.firstPicture = first.picture; // the second try puts another in its place
     for (const step of all) step.found = false;
   }
   if (stopped.length) await go(stopped, `${walk}-${size}-again`);
