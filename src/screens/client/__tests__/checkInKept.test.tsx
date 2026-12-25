@@ -556,6 +556,63 @@ describe('16: what is typed and not saved stays', () => {
   });
 });
 
+describe('what a day can bring', () => {
+  it('two check-ins answered one after the other on one day: the day holds both, and each opens with its own', async () => {
+    cards = [card('m2', [Q.yes], []), card('m1', [Q.words], ['energy'])];
+    let view = await open('m1');
+    await write(view, Q.words.text, 'Late dinners');
+    await saved(view);
+    view = await reopen(view, 'm2');
+    expect([paper(view), button(view)]).toEqual([['Kim asks', Q.yes.text, 'Yes', 'No'], 'Save check-in']);
+    await tap(view, 'No');
+    await saved(view, 2);
+    expect(rows[WED].answers?.asks.map((a) => [a.id, a.own.map((q) => q.value)])).toEqual([['m1', ['Late dinners']], ['m2', [false]]]);
+    view = await reopen(view, 'm1');
+    expect([field(view, Q.words.text), button(view), view.queryByText(Q.yes.text)]).toEqual(['Late dinners', 'Update check-in', null]);
+  });
+
+  it('the coach asks something else while the page is open: the new questions stand, what still fits stays and is sent, the rest is not', async () => {
+    cards = [card('m1', [Q.words, Q.yes], ['energy'])];
+    const view = await open('m1');
+    await write(view, Q.words.text, 'The stairs');
+    await tap(view, 'Yes');
+    cards = [card('m1', [Q.scale, Q.words], ['mood'])];
+    await wait();
+    expect(paper(view)).toEqual(['Kim asks', Q.scale.text, '1', '2', '3', '4', '5', '1 is low, 5 is high', Q.words.text, `[${Q.words.text}]`, ...MOOD]);
+    await saved(view);
+    expect(posted).toEqual([{ date: WED, ask: { id: 'm1', own: [{ id: 'q-words', value: 'The stairs' }] } }]);
+  });
+
+  it('no connection at the save: it is said once, everything typed stays, and the next tap sends all of it', async () => {
+    cards = [card('m1', [Q.words, Q.number], ['mood'])];
+    const view = await open('m1');
+    await write(view, Q.words.text, 'The stairs');
+    await write(view, Q.number.text, '-0,5');
+    await tap(view, 'Good');
+    mockSave.mockRejectedValueOnce(new Error('Network Error'));
+    await save(view);
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+    await still();
+    expect([field(view, Q.words.text), field(view, Q.number.text), chosen(view, 'Good'), button(view)]).toEqual(['The stairs', '-0,5', true, 'Save check-in']);
+    await saved(view);
+    expect(posted).toEqual([{ date: WED, mood: 4, ask: { id: 'm1', own: [{ id: 'q-words', value: 'The stairs' }, { id: 'q-number', value: -0.5 }] } }]);
+  });
+
+  it('ten questions of 200 letters at 320 wide with text at 200 percent: each stands whole over its own field, none over another', async () => {
+    const ask = 'Which part of the week was the hardest for you to keep up, and what would have made it easier for you to go on? '.repeat(2).slice(0, 196);
+    const ten = Array.from({ length: 10 }, (_, i) => ({ ...[Q.words, Q.scale, Q.yes, Q.number][i % 4], id: `q${i}`, text: `${ask} ${i}` }));
+    await act(async () => Dimensions.set({ window: { width: 320, height: 568, scale: 2, fontScale: 2 } }));
+    cards = [card('m1', ten, [])];
+    const view = await open('m1');
+    const laid = onPhone([view.toJSON() as unknown as Part], { width: 320, height: 568 - 128, fontScale: 2 }).filter((p) => p.part.type === 'Text' && String(p.part.children?.[0]).startsWith(ask));
+    expect(laid.map((p) => String(p.part.children?.[0]).slice(-1))).toEqual(ten.map((_, i) => String(i)));
+    laid.forEach((p, i) => { if (i) expect(p.y).toBeGreaterThanOrEqual(laid[i - 1].y + laid[i - 1].height + 44); });
+    await write(view, ten[8].text, 'Easier');
+    await saved(view);
+    expect(posted).toEqual([{ date: WED, ask: { id: 'm1', own: [{ id: 'q8', value: 'Easier' }] } }]);
+  });
+});
+
 // The page between the phone's back bar and its tab bar.
 describe('10 and 12: on the glass', () => {
   const LONG = `${'Which part of the week was the hardest for you to keep up, and what would have made it easier? '.repeat(3)}`.slice(0, 200);
