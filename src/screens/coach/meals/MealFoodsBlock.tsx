@@ -93,7 +93,8 @@ export function FoodAmountPage({ at, onChange, mealName, label, onSave, onSwap, 
   const quantity = parseQuantityInput(at?.quantity);
   const stop = full && !!at?.shown; // not while the page slides away: the coach has just added the last one
   const close = () => { if (at) onChange({ ...at, shown: false }); };
-  const link = (words: string, act: (line?: MealTemplateItem) => void) => <TextLink label={words} tone="accent" onPress={() => { close(); act(at?.line); }} />;
+  // As its button: a page that slides away takes no tap, for its food may be another by then.
+  const link = (words: string, act: (line?: MealTemplateItem) => void) => <TextLink label={words} tone="accent" onPress={() => { if (!at?.shown) return; close(); act(at.line); }} />;
   return (
     <QuantityPickerModal visible={!!at?.shown} selectedFood={at?.food ?? null} quantityInput={at?.quantity ?? ''} selectedUnit={at?.unit ?? 'serving'}
       onQuantityChange={(typed) => { if (at) onChange({ ...at, quantity: typed }); }} onUnitChange={(unit) => { if (at) onChange({ ...at, unit }); }}

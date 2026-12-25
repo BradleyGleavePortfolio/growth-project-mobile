@@ -127,9 +127,21 @@ export function calcMacros(food: SearchResult, qty: number, unit: string): Macro
 export function parseQuantityInput(raw: string | number | null | undefined): number | null {
   if (raw == null) return null;
   if (typeof raw === 'number') return Number.isFinite(raw) && raw > 0 ? raw : null;
-  const trimmed = raw.trim().replace(',', '.');
+  const trimmed = pointNumber(raw);
   if (!trimmed) return null;
   const n = Number.parseFloat(trimmed);
   if (!Number.isFinite(n) || n <= 0) return null;
   return n;
+}
+
+/**
+ * What was typed in a number box, with a point for its decimals. A comma before each three digits marks the thousands
+ * ("1,200" is twelve hundred), one before one or two digits, or after a 0, the decimals ("10,5", "0,375"). Any other
+ * comma is "NaN": the box is then said to be wrong, never read as its first digits.
+ */
+export function pointNumber(raw: string): string {
+  const typed = raw.trim();
+  if (!typed.includes(',')) return typed;
+  if (/^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(typed)) return typed.replace(/,/g, '');
+  return /^(\d*,\d{0,2}|0,\d+)$/.test(typed) ? typed.replace(',', '.') : 'NaN';
 }
