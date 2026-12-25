@@ -1,6 +1,6 @@
 /**
  * LS lens, round 1 on growth-project-mobile#1241, B1: the search of a coach's food page loses foods. Once a food stands in one of
- * the coach's meals, no other food of its name and brand is found again; and of two that were used only the newer one is.
+ * the coach's meals, no other food of its name and brand is found again; and of two that were used, or typed, only the newer is.
  * The rows are real ones of the server's brand list (growth-project-backend test/fixtures/brand-foods-search/list-rows.jsonl.gz),
  * and its search sends both: another barcode is another food (food.service.ts, identityOf; test/food-true-be.spec.ts:553).
  */
@@ -61,4 +61,14 @@ it('B1: two foods of one name and brand that stand on Recent are both still ther
   expect(kcal()).toEqual([116, 232]);
   await type('chicken thighs', [withSkin, lean]);
   expect(kcal()).toEqual([116, 232]);
+});
+
+it('B1: two foods a coach typed under one name, with other numbers, are both found (a typed food has no id)', async () => {
+  const shake = (calories: number) => ({ ...raw('', 'Protein shake', '', calories, 30, 5), nutrient_basis: 'PER_SERVING' as const, serving_description: '1 glass' });
+  meals = [meal('2026-12-01', shake(200) as never), meal('2026-12-02', shake(350) as never)];
+  await render(<Page />);
+  const both = kcal();
+  expect(both).toHaveLength(2);
+  await type('protein shake', []);
+  expect(kcal()).toEqual(both);
 });
