@@ -101,6 +101,7 @@ export function MoveSession({ session: given, busy, said, live, quiet, onKeep, s
       moved: { ...session, start_at: input.start_at, end_at: input.end_at, moved_from_start_at: session.start_at, moved_by_role: 'coach' },
     }, (err) => (err instanceof Refused ? err.message : calendarErrorMessage(err, 'move the session', 'coach', 'move')));
   };
+  const label = unsure ? 'Try again' : wish ? `Move to ${momentWords(wish)}` : 'Pick a time';
   const press = () => { onTouch(); if (pick && (wish || unsure)) go(pick.start, pick.listed, unsure); };
 
   return (
@@ -113,12 +114,12 @@ export function MoveSession({ session: given, busy, said, live, quiet, onKeep, s
       <View ref={foot} collapsable={false} style={styles.foot} testID="move-foot">
         {said ? <Said words={said} live={live} onCome={() => { if (foot.current) show(foot.current); }} /> : null}
         <View>
-          <PrimaryButton label={unsure ? 'Try again' : wish ? `Move to ${momentWords(wish)}` : 'Pick a time'} wrap={3} disabled={!wish && !unsure} loading={busy} onPress={press} testID={`coach-move-send-${session.id}`} />
+          <PrimaryButton label={label.replace(/ (?=[AP]M$)/, '\u00A0')} accessibilityLabel={label} wrap={3} disabled={!wish && !unsure} loading={busy} onPress={press} testID={`coach-move-send-${session.id}`} />
           {/* A tap up there may bring this button under the finger: Done takes the wheels away, a chosen time the words over the button. */}
           {touches ? <SecondTapCover key={touches} /> : null}
         </View>
         <Text style={[typography.bodySmall, cardStyles.grey, styles.centred]}>{`${who} will be told.`}</Text>
-        <TextLink label={`Keep it at ${clockWords(session.start_at)}`} tone="accent" underline={false} disabled={busy} onPress={onKeep} testID={`coach-move-keep-${session.id}`} />
+        <TextLink label={`Keep it at ${clockWords(session.start_at)}`} tone="accent" underline={false} labelStyle={styles.semibold} disabled={busy} onPress={onKeep} testID={`coach-move-keep-${session.id}`} />
       </View>
       <SecondTapCover />
     </View>
@@ -139,4 +140,5 @@ const styles = StyleSheet.create({
   all: { gap: spacing.md },
   foot: { gap: spacing.sm },
   centred: { textAlign: 'center' },
+  semibold: { fontFamily: typography.micro.fontFamily, fontWeight: '600' },
 });
