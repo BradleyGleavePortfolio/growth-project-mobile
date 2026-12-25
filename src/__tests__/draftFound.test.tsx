@@ -17,7 +17,7 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
 }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
-jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
+jest.mock('../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 jest.mock('../config/featureFlags', () => ({ featureFlags: { coachTabsV2: true } }));
 jest.mock('../theme/ThemeProvider', () => ({ useTheme: () => ({
   colors: jest.requireActual('../screens/client/wearables/recoveryTestColors').testColors,
@@ -94,7 +94,7 @@ async function generate(v: View, kind: Kind = PROGRAM) {
   second = 0;
   counting = true;
   started = performance.now();
-  await fireEvent.press(v.getByText('Generate'));
+  await act(async () => { void fireEvent.press(v.getByText('Generate')); }); // the press ends with the answer
   await tick(0);
 }
 let started = 0;
