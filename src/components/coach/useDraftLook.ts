@@ -43,8 +43,10 @@ interface Ask {
   lost?: boolean;
   /** The page has said how it ended, so the file opened again does not say it a second time. */
   told?: boolean;
-  /** A ready draft of the other kind that was not opened yet: its row stays beside this ask, and after it. */
-  kept?: PendingDraftSummary;
+  /** The ready drafts of before that were not opened yet, one of each kind at most (`beside`). */
+  kept: PendingDraftSummary[];
+  /** It was refused, ended with an error or found no signal: nothing was written. */
+  failed?: boolean;
   timer?: ReturnType<typeof setInterval>;
   shown: Shown;
 }
@@ -65,12 +67,16 @@ function forgetAll(): void {
 }
 authEvents.on('logout', forgetAll);
 
-/** The look is over: with this on the page, or with nothing left of the ask. A ready draft that was kept beside it stays. */
+/** The ready drafts whose rows stay beside an ask. One of its own kind waits: a new one takes its place, a failure gives it back. */
+const beside = (ask: Ask) => (ask.failed ? ask.kept : ask.kept.filter((d) => d.type !== ask.kind));
+
+/** The look is over: with this on the page, or with nothing left of the ask. The ready drafts beside it stay. */
 function settle(clientId: string, ask: Ask, shown: Shown | null): void {
   if (asks.get(clientId) !== ask) return;
   clearInterval(ask.timer);
-  if (shown) ask.shown = { ...shown, found: shown.found ?? ask.kept ?? null };
-  else if (ask.kept) asks.set(clientId, { kind: ask.kept.type, tap: 0, newestBefore: Infinity, shown: { ...IDLE, found: ask.kept } });
+  const [next, ...kept] = beside(ask);
+  if (shown) ask.shown = { ...shown, found: shown.found ?? next ?? null };
+  else if (next) asks.set(clientId, { kind: next.type, tap: 0, newestBefore: Infinity, kept, shown: { ...IDLE, found: next } });
   else asks.delete(clientId);
   draw(clientId);
 }
@@ -86,6 +92,19 @@ function saw(clientId: string, ask: Ask, listed: PendingDraftSummary[]): void {
   }
   const asked = ofKind.find((d) => Date.parse(d.createdAt) > before);
   if (asked) settle(clientId, ask, { ...IDLE, found: asked });
+}
+
+/** The coach opened this draft: it is not called ready any more, nor missing. */
+function opened(clientId: string, id: string): void {
+  const ask = asks.get(clientId);
+  if (!ask) return;
+  const inSight = ask.shown.found?.id === id;
+  const own = inSight && !ask.kept.some((d) => d.id === id);
+  ask.kept = ask.kept.filter((d) => d.id !== id);
+  if (own || (ask.perhaps === id && ask.shown.step === 'over')) return settle(clientId, ask, null);
+  if (ask.perhaps === id) ask.perhapsOpened = true;
+  if (inSight) ask.shown = { ...ask.shown, found: beside(ask)[0] ?? null };
+  draw(clientId);
 }
 
 /** Reads the list now and every 10 seconds, until the look is over or the last page of the client is closed. */
@@ -148,8 +167,8 @@ export function useDraftLook(clientId: string, draws = false) {
     ): Promise<T | null> => {
       const before = asks.get(clientId);
       if (before?.shown.step === 'waiting') return null;
-      const kept = [before?.shown.found, before?.kept].find((d) => d && d.type !== kind) ?? undefined;
-      const mine: Ask = { kind, tap: performance.now(), newestBefore: null, kept, shown: { ...IDLE, step: 'waiting', found: kept ?? null } };
+      const kept = before ? [...new Set([before.shown.found, ...beside(before)])].filter((d) => d !== null) : [];
+      const mine: Ask = { kind, tap: performance.now(), newestBefore: null, kept, shown: { ...IDLE, step: 'waiting', found: kept.find((d) => d.type !== kind) ?? null } };
       const was = signIn;
       asks.set(clientId, mine);
       if (pages.get(clientId)?.size) look(clientId, mine); // else the first page that opens starts it
@@ -157,7 +176,9 @@ export function useDraftLook(clientId: string, draws = false) {
       try {
         const answer = await send();
         settle(clientId, mine, null);
-        return was === signIn ? answer : null;
+        if (was !== signIn) return null;
+        opened(clientId, answer.data.draftId); // its page opens now, also when another ask has taken this one's place
+        return answer;
       } catch (err) {
         if (lostOnTheWay(err, performance.now() - mine.tap)) {
           mine.lost = true;
@@ -165,22 +186,15 @@ export function useDraftLook(clientId: string, draws = false) {
         }
         const refusal = say(err);
         // The draft was found meanwhile: an error takes nothing away from it.
-        if (mine.shown.step !== 'idle') settle(clientId, mine, refusal && { ...IDLE, step: 'refused', refusal });
+        if (mine.shown.step !== 'idle') {
+          mine.failed = true;
+          settle(clientId, mine, refusal && { ...IDLE, step: 'refused', refusal });
+        }
         throw err;
       }
     },
 
-    /** The coach opened this draft: it is not called ready any more, nor missing. */
-    opened: (id: string) => {
-      const ask = asks.get(clientId);
-      if (!ask) return;
-      if (ask.kept?.id === id) {
-        ask.kept = undefined;
-        if (ask.shown.found?.id === id) ask.shown = { ...ask.shown, found: null };
-        draw(clientId);
-      } else if (ask.shown.found?.id === id || (ask.perhaps === id && ask.shown.step === 'over')) settle(clientId, ask, null);
-      else if (ask.perhaps === id) ask.perhapsOpened = true;
-    },
+    opened: (id: string) => opened(clientId, id),
 
     /** A list the coach opened: the look reads it too. */
     saw: (listed: PendingDraftSummary[]) => {
