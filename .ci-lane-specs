@@ -1,0 +1,5 @@
+src/__tests__/appOpensSlowPhone.app.test.tsx
+src/ui/text/__tests__/FitText.test.tsx
+src/__tests__/appOpensSlowPhone.app.brka1.test.tsx
+src/__tests__/appOpensSlowPhone.app.brka3.test.tsx
+src/__tests__/appOpensSlowPhone.app.brka10.test.tsx
