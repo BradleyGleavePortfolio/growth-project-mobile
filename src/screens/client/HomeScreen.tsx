@@ -21,6 +21,7 @@ import { useClientStore } from '../../store/clientStore';
 import { track } from '../../lib/analytics';
 import { radius, typography } from '../../theme/tokens';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { openTrain } from '../../navigation/openTrain';
 import { useTheme } from '../../theme/ThemeProvider';
 // Sprint B-2 — cross-pillar holistic insights tile (component shipped
 // in PR #130; this PR places it on HomeScreen).
@@ -358,7 +359,7 @@ export default function HomeScreen() {
     } else if (!workoutDone && pendingPlanName && pendingAssignmentId) {
       navigation.navigate('WorkoutAssignmentDetail', { assignmentId: pendingAssignmentId });
     } else {
-      navigation.navigate('WorkoutTab');
+      openTrain(navigation);
     }
   };
 

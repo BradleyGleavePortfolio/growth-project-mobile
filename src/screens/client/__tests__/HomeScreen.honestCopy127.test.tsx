@@ -88,7 +88,7 @@ it.each([
   ['active', 'One meal logged. A workout is in progress.', 'Resume workout', mockResumeDestination],
   ['active-only', 'One meal logged. A workout is in progress.', 'Resume workout', mockResumeDestination],
   ['active-assigned', 'One meal logged. A workout is in progress.', 'Resume workout', mockResumeDestination],
-  ['done', 'One meal logged. Workout complete.', 'Open Train', ['WorkoutTab']],
+  ['done', 'One meal logged. Workout complete.', 'Open Train', ['WorkoutTab', { screen: 'WorkoutMain', pop: true }]],
   ['empty', 'One meal logged.', 'Log a meal', ['Log']],
   ['coachless', 'One meal logged.', 'Log a meal', ['Log']],
 ] as const)('%s: truthful line and a CTA that opens what it names', async (state, line, label, destination) => {
@@ -128,7 +128,7 @@ it.each(['history', 'assignments'] as const)('keeps Train reachable when the %s 
   (failedRead === 'history' ? mockHistory : mockAssignments).mockRejectedValueOnce(new Error('Offline'));
   await render(<HomeScreen />);
   await fireEvent.press(await screen.findByLabelText('Open Train'));
-  expect(mockNavigate).toHaveBeenCalledWith('WorkoutTab');
+  expect(mockNavigate).toHaveBeenCalledWith('WorkoutTab', { screen: 'WorkoutMain', pop: true });
   expect(screen.queryByText(/is ready|Workout complete/)).toBeNull();
 });
 it.each([false, true])('profile copy reflects coach plan presence: %s', async (hasPlan) => {

@@ -1,7 +1,7 @@
 /**
  * S-REACH: More entry points. Every "your plan" row opens a route that is
- * registered for clients, cross-tab rows go through the tab navigator with
- * initial: false (so Back works), and the existing rows are unchanged.
+ * registered in More's own stack (BACK-TO-ORIGIN-M-2: Habits and the exercise
+ * library too, so Back leads to More), and the existing rows are unchanged.
  */
 import React from "react";
 import * as fs from "fs";
@@ -93,20 +93,14 @@ describe("More: your plan rows (S-REACH)", () => {
     ]);
   });
 
-  it("every row targets a route registered on the matching client stack", () => {
+  it("every row targets a route registered on More's own stack", () => {
     const more = stackRoutes("MoreStackNav");
-    const byTab: Record<string, string[]> = {
-      Home: stackRoutes("HomeStackNav"),
-      WorkoutTab: stackRoutes("WorkoutStackNav"),
-    };
     for (const item of PLAN_MORE_ITEMS) {
-      if (item.target.type === "stack")
-        expect(more).toContain(item.target.screen);
-      else expect(byTab[item.target.tab]).toContain(item.target.screen);
+      expect(more).toContain(item.target.screen);
     }
   });
 
-  it("stack rows push inside More; cross-tab rows go through the tab bar and keep the stack root", async () => {
+  it("every row pushes inside More, and none goes through the tab bar", async () => {
     await render(<MoreScreen />);
     await fireEvent.press(screen.getByLabelText("Meal plan"));
     expect(mockNavigate).toHaveBeenCalledWith("ClientDailyMealPlan");
@@ -117,15 +111,10 @@ describe("More: your plan rows (S-REACH)", () => {
     await fireEvent.press(screen.getByLabelText("Timeline"));
     expect(mockNavigate).toHaveBeenCalledWith("Timeline");
     await fireEvent.press(screen.getByLabelText("Habits and check-in"));
-    expect(mockParentNavigate).toHaveBeenCalledWith("Home", {
-      screen: "Habits",
-      initial: false,
-    });
+    expect(mockNavigate).toHaveBeenLastCalledWith("Habits");
     await fireEvent.press(screen.getByLabelText("Exercise library"));
-    expect(mockParentNavigate).toHaveBeenCalledWith("WorkoutTab", {
-      screen: "ExerciseLibrary",
-      initial: false,
-    });
+    expect(mockNavigate).toHaveBeenLastCalledWith("ExerciseLibrary");
+    expect(mockParentNavigate).not.toHaveBeenCalled();
   });
 
   it("keeps other existing rows, after the plan rows", async () => {
@@ -252,13 +241,15 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
       await fireEvent.press(screen.getByLabelText(label));
       expect(mockNavigate).toHaveBeenLastCalledWith(route);
     }
-    for (const [label, tab, route] of [
-      ["Habits and check-in", "Home", "Habits"],
-      ["Exercise library", "WorkoutTab", "ExerciseLibrary"],
+    for (const [label, route] of [
+      ["Habits and check-in", "Habits"],
+      ["Exercise library", "ExerciseLibrary"],
     ]) {
+      expect(stackRoutes("MoreStackNav")).toContain(route);
       await fireEvent.press(screen.getByLabelText(label));
-      expect(mockParentNavigate).toHaveBeenLastCalledWith(tab, { screen: route, initial: false });
+      expect(mockNavigate).toHaveBeenLastCalledWith(route);
     }
+    expect(mockParentNavigate).not.toHaveBeenCalled();
     expect(screen.queryByLabelText("Roman") !== null).toBe(Boolean(roman));
     expect(screen.queryByLabelText("Connected devices") !== null).toBe(wearableRows.length > 0);
     expect(screen.getAllByRole("header").map((h) => h.props.children)).toEqual([
