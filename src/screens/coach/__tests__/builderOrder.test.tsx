@@ -236,6 +236,7 @@ describe('the six dots', () => {
     await f.by(-60);
     await wait(300);
     expect([offsets(v), v.getByTestId('builder-page').props.scrollEnabled]).toEqual([[0, 100, -60, 0, 0], false]);
+    expect(page(v)).toBe('A Back Squat | C Barbell Bench Press | B Romanian Deadlift | D Pull Up | E Push Up'); // the letters do not wait for the drop
     await f.by(200);
     await wait(300);
     expect(offsets(v)).toEqual([0, 0, 140, -100, 0]);
@@ -628,7 +629,7 @@ describe('"Link as superset"', () => {
     expect(mockWorld.sent).toEqual([]);
   });
   it('they stand together at the place of the first, in the order of the list, with no number changed; one save, one step for the undo', async () => {
-    mockWorld.rows[1].sets = 4;
+    mockWorld.rows[4].sets = 4; // the last of the two has the most sets: the client sees the highest
     const numbers = () => mockWorld.rows.map((r) => [r.exercise_external_id, r.sets, r.reps_or_duration_seconds, r.weight_lbs, r.rest_seconds]).sort();
     const before = numbers();
     const v = await open();
@@ -750,8 +751,10 @@ describe('"Link as superset"', () => {
     await tick(v, PULL, PUSH);
     let answer: () => void = () => undefined;
     mockWorld.after = new Promise((done) => { answer = done; });
-    await press(v.getByTestId('builder-save')); // under the page: a tap of the same moment
+    // Of the very moment of the save, before the button is dim.
+    await act(async () => { void fireEvent.press(v.getByTestId('builder-save')); void fireEvent.press(button(v)); });
     await wait(50);
+    expect([!!v.queryByTestId('superset-page'), page(v)]).toEqual([true, 'A Back Squat | B Barbell Bench Press | C Romanian Deadlift | D Pull Up | E Push Up']);
     expect([isOff(button(v)), isOff(ticks(v)[0])]).toEqual([true, true]);
     await press(button(v));
     expect(mockWorld.rows.every((r) => r.superset_group_id === null)).toBe(true);

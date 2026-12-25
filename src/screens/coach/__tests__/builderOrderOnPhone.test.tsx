@@ -35,8 +35,11 @@ type Phone = { width: number; height: number; fontScale: number };
 let client: QueryClient;
 let top = 47;
 let bottom = 34;
+/** The window as the app's own parts read it. A spy on a hook of `RN` stays in this file: `import *` is a copy of the library here. */
+const turnTo = (window: Phone & { scale?: number }) => RN.Dimensions.set({ window: { scale: 3, ...window }, screen: { scale: 3, ...window } });
+const window0 = RN.Dimensions.get('window');
 const open = async (phone: Phone) => {
-  jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ ...phone, scale: 3 });
+  turnTo(phone);
   const page = await render(
     <SafeAreaInsetsContext.Provider value={{ top, bottom, left: 0, right: 0 }}>
       <QueryClientProvider client={client}><CoachWorkoutBuilderScreen /></QueryClientProvider>
@@ -74,7 +77,7 @@ const cut = (all: Placed[], width: number) => all.filter((p) => p.part.type === 
 const whole = (p: Placed, scale: number) => p.width >= Math.max(...words(p.part).split(/[ -]/).map((w) => w.length)) * 17 * scale * 0.42;
 
 beforeEach(() => { [top, bottom] = [47, 34]; client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } }); });
-afterEach(async () => { await act(async () => { authEvents.emit('logout'); }); client.clear(); jest.restoreAllMocks(); });
+afterEach(async () => { await act(async () => { authEvents.emit('logout'); }); client.clear(); turnTo(window0); jest.restoreAllMocks(); });
 
 const SIZES = [320, 360, 375, 390].flatMap((width) => [1, 1.3, 2].map((fontScale) => [width, fontScale] as const));
 describe.each(SIZES)('%d wide, text times %d', (width, fontScale) => {

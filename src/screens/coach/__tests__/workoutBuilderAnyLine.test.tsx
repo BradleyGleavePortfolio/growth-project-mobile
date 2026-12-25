@@ -1182,7 +1182,7 @@ describe('the tap on the button while the keyboard is open', () => {
     const { p } = await typing('saved');
     await at(p, 0);
     await p.save();
-    expect(['Increase sets', 'Remove exercise'].map((name) => isOff(part(name)(p)))).toEqual([true, true]);
+    expect([...['Increase sets', 'Remove exercise'].map((name) => part(name)(p)), p.v.getByTestId('builder-reorder')].map(isOff)).toEqual([true, true, true]);
     await p.press('Increase sets'); await close(p.v.getByTestId('row-0-note')); await untilTold();
     expect([p.sets(), atRest('saved')]).toEqual([['3', '3'], ['bench|3x10|60|one', 'plank|3x10|60|']]);
   });
@@ -1713,7 +1713,7 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     expect(p.v.getByText('5 exercises \u00b7 about 45 min')).toBeTruthy();
     await p.minutes('');
     expect(p.v.getByText('5 exercises')).toBeTruthy();
-    expect(['Edit exercise', 'Remove exercise', 'Move up', 'Sets'].flatMap((l) => p.v.queryAllByLabelText(l))).toEqual([]);
+    expect(['Edit exercise', 'Remove exercise', 'Move exercise up', 'Move up', 'Sets'].flatMap((l) => p.v.queryAllByLabelText(l))).toEqual([]);
   });
   it('one exercise with no weight and no minutes; one the list of the app does not know says nothing of a weight', async () => {
     mockEnv.world.plan('w1', [{ ex: 'odd' }]).minutes = null;

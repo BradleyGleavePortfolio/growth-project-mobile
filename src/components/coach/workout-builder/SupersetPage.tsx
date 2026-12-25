@@ -63,7 +63,7 @@ export default function SupersetPage({ visible, onGone, rows: live, names, clien
 
   const taken = useRef(false); // of two taps at once the first counts
   const done = () => {
-    if (taken.current || off || !onLink(there, apart)) return;
+    if (taken.current || !onLink(there, apart)) return; // not while a save or an undo runs
     taken.current = true;
     void HapticService.mediumImpact();
     onClose();
