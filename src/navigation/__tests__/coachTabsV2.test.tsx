@@ -234,7 +234,7 @@ const CLIENTS = [
   'ClientsList', 'ClientDetail', 'ClientMessages', 'InviteCodes', 'RiskBoard', 'CoachSafetyAlert', 'ClientConsultation',
   'NotificationCenter', 'NotificationPreferences', 'FeaturedCoachEditor', 'CoachWorkoutBuilder', 'CoachInvites', 'BulkInvite',
   'CoachCommunityModeration', 'CoachBroadcasts', 'CoachBookingInbox', 'CoachAvailabilityEditor', 'CoachBookingOptions',
-  'CoachAppointmentTypes', 'CoachTimeOff',
+  'CoachAppointmentTypes', 'CoachTimeOff', 'SelectClients', 'SeveralActions', 'AskCheckIn', 'CoachBroadcastComposer',
 ];
 const CALENDAR = ['CoachBookingInbox', 'CoachHours', 'CoachAvailabilityEditor', 'CoachBookingOptions', 'CoachAppointmentTypes', 'CoachTimeOff'];
 type Target = [root: string, screen?: string];

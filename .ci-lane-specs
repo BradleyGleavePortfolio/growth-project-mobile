@@ -1,0 +1,6 @@
+src/screens/coach/several/__tests__/several.test.ts
+src/screens/coach/several/__tests__/severalPhone.test.tsx
+src/screens/coach/several/__tests__/severalWalk.test.tsx
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/__tests__/keyboardCoachPages.test.tsx
+src/screens/coach/__tests__/fix952r3.sharedSources.test.tsx
