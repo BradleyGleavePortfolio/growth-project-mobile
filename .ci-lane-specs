@@ -1,0 +1,4 @@
+src/components/tour/__tests__/tourTip.test.tsx
+src/navigation/__tests__/tourTips.nav.test.tsx
+src/screens/consultation/__tests__/ConsultationFlow.test.tsx
+scripts/__tests__/iosSimulatorWalk.test.js
