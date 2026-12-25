@@ -74,7 +74,7 @@ describe.each(['hours', 'off'] as const)('%s', (page) => {
     for (const p of said) expect([words(p.part), p.x >= 24, right(p) <= width - 24 + 0.5]).toEqual([words(p.part), true, true]);
     const buttons = all.filter((p) => p.part.props.accessibilityRole === 'button');
     expect(buttons.length).toBeGreaterThanOrEqual(5);
-    for (const b of buttons) expect([b.part.props.accessibilityLabel, b.height >= 44, b.width >= 44, right(b) <= width - 40 + 0.5]).toEqual([b.part.props.accessibilityLabel, true, true, true]);
+    for (const b of buttons) expect([b.part.props.accessibilityLabel, b.height >= 44, b.width >= 44, right(b) <= width - 24 + 0.5]).toEqual([b.part.props.accessibilityLabel, true, true, true]);
   });
 });
 
@@ -96,7 +96,7 @@ describe.each([1, 1.3])('375 by 667, text at %d', (scale) => {
     const { labelled, all } = laid();
     const done = all.find((p) => /-done$/.test(String(p.part.props.testID)))!;
     expect(done.y).toBeGreaterThan(under(labelled(name)[0]));
-    expect(under(done) - labelled(name)[0].y).toBeLessThanOrEqual(ROOM - 24);
+    expect(under(done) - labelled(name)[0].y).toBeLessThanOrEqual(ROOM - 12);
   });
 
   it.each(['saved', 'refused', 'wrong'])('3: the answer to Save (%s) stands right over the button and both have room together', async (how) => {

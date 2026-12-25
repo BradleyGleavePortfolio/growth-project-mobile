@@ -60,7 +60,7 @@ describe('2: a day', () => {
     }
   });
 
-  it('2: its word, with the year when it is more than 180 days away', () => {
+  it('2: its word, with the year when it is more than half a year away', () => {
     expect(dayWord('2026-12-23', '2026-12-23')).toBe('Wed, Dec 23');
     expect([dayWord('2027-06-21', '2026-12-23'), dayWord('2027-06-22', '2026-12-23'), dayWord('2027-12-24', '2026-12-23')]).toEqual(['Mon, Jun 21', 'Tue, Jun 22, 2027', 'Fri, Dec 24, 2027']);
   });
@@ -88,7 +88,7 @@ describe('4: sessions that stand on a new day off', () => {
     expect(count(Array.from({ length: 12 }, () => DAY[0]))).toBe(12);
   });
   it('4: of a part of a day only those that overlap it; one that ends as it begins does not', () => {
-    expect([count(DAY, h(9, 30), h(13)), count(DAY, h(10), h(13)), count(DAY, h(13, 59), h(14)), count(DAY, h(23), 1440)]).toEqual([1, 0, 0, 1]);
+    expect([count(DAY, h(9, 30), h(13)), count(DAY, h(10), h(13)), count(DAY, h(14), h(15)), count(DAY, h(23), 1440)]).toEqual([1, 0, 0, 1]);
   });
   it('4: a session that is over can be neither moved nor cancelled, so it is not counted', () => {
     expect(count(DAY, null, null, '2026-12-25', new Date('2026-12-25T15:00:00Z'))).toBe(2);

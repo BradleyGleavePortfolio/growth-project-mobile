@@ -43,7 +43,7 @@ import { PhonePicker } from '../../ui/pickers/PhonePicker';
 import type { Span } from './calendar/hoursWeek';
 import { END_FIRST, fromWheels, nextWindow, timeWord, toWheels, withStart, wrong } from './calendar/pickHours';
 import { PressAnswer } from './calendar/PressAnswer';
-import { Loading, Masthead } from './meals/mealUi';
+import { Loading, Masthead, mealStyles } from './meals/mealUi';
 
 export type CoachAvailabilityEditorParams = { coachId: string };
 
@@ -159,8 +159,8 @@ export default function CoachAvailabilityEditorScreen({ route }: Props) {
       {/* A pull down shows the top's forest above it, never a light line under the bar. */}
       <View style={[styles.pull, { backgroundColor: sc.surface.masthead }]} />
       {/* While the zone is not known its line keeps its height and says nothing. */}
-      <Masthead underBar title="Weekly availability">
-        <Text accessible={!!calendarZone.data} style={[typography.body, { color: sc.textOnMastheadMuted }]}>{calendarZone.data ? zoneLine(new Date(), calendarZone.data) : ' '}</Text>
+      <Masthead underBar title={<Text accessibilityRole="header" maxFontSizeMultiplier={1.6} style={[mealStyles.title, { color: sc.textOnAccent }]}>Weekly availability</Text>}>
+        <Text maxFontSizeMultiplier={1.6} accessible={!!calendarZone.data} style={[typography.body, { color: sc.textOnMastheadMuted }]}>{calendarZone.data ? zoneLine(new Date(), calendarZone.data) : ' '}</Text>
       </Masthead>
       <View style={styles.body}>{body}</View>
     </ScrollView>
