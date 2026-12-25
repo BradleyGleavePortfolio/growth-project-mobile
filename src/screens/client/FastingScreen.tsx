@@ -59,6 +59,7 @@ export default function FastingScreen() {
   const { semanticColors: colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const currentUser = useCurrentUser();
+  const userId = currentUser?.id;
 
   const [activeFast, setActiveFast] = useState<FastSession | null>(null);
   const [selectedProtocol, setSelectedProtocol] = useState(16);
@@ -81,7 +82,7 @@ export default function FastingScreen() {
     setIsLoading(true);
     setLoadError(false);
     try {
-      if (!currentUser) return;
+      if (!userId) return;
       const histRes = await fastingApi.getHistory(50);
       type SessionRow = { id: string; start_time?: string; end_time?: string | null; protocol?: string | null; target_hours?: number; completed?: boolean; startTime?: string; endTime?: string | null; targetHours?: number };
       const sessions: FastSession[] = ((histRes.data as SessionRow[] | undefined) || []).map((s) => {
@@ -155,7 +156,7 @@ export default function FastingScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, [currentUser]);
+  }, [userId]);
 
   useEffect(() => {
     loadAll();

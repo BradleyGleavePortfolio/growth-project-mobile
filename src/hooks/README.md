@@ -15,8 +15,7 @@ React hooks shared across screens. Two flavours: thin `useQuery` / `useMutation`
 
 | File | What it does |
 | --- | --- |
-| `useCurrentUser.ts` | Reads `user_data` from AsyncStorage. Listens to `authEvents` so logout / login re-runs the read. Tags Sentry with the user id (never the email). |
-| `useSavedUser.ts` | The same user, followed through every change of the copy on this phone (`onUserCacheChange` in `lib/userCache`), so a page that stays mounted under its tab sees what Edit profile has just saved. Asks the server nothing; another account's copy is never taken. Used by Home's profile notice (`components/home/ProfileNudge.tsx`, PROFILE-TRUE-M), by Profile and Edit profile (PROFILE-REOPEN-M), and by the client's chat for a new coach (BLOCK-MY-COACH-M). |
+| `useCurrentUser.ts` | The signed-in person as saved on this phone (`lib/userCache`). `authEvents` say who is signed in: logout / login re-runs the read. CLIENT-DAY-M: a page that stays mounted follows every change of the copy (`onUserCacheChange`), so it sees what Edit profile or a coach's code has just saved. It asks the server nothing, never takes another account's copy, and draws nothing when nothing changed. Tags Sentry with the user id (never the email). |
 | `useIdentity.ts` | `useFoundingNumber` and `useCircleStats` — both degrade to `null` data on any failure. |
 | `useSettings.ts` | Client settings on this phone (AsyncStorage `gp_client_settings`); every mounted hook sees a save. Fasting alerts default on. When the phone has no water goal saved, the goal saved to the profile (`water_goal_oz`, `GET /profile`) is taken instead of the 100 oz starter goal: one read per app session, retried on the next load after a failure or while signed out. `signOut()` (services/authActions) removes the key on every sign-out and starts that read again, so the next person on the phone starts from the defaults and her own profile's goal (SETTINGS-SIGNOUT-M). |
 | `usePreferences.ts` | Reads / writes the `/users/me/preferences` surface (Psych #4 personalisation toggles). |
@@ -49,6 +48,7 @@ React hooks shared across screens. Two flavours: thin `useQuery` / `useMutation`
 | `useDeviceHealthOnOpen.ts` | The rings Home's read of Apple Health or Health Connect on this phone into the server: once Home's connections are known, then on each return to the foreground, whichever tab is open (the Health screen reads on its own open). Quiet, one read at a time; new samples refetch the wearable reads, except after a sign-out or account switch; a failure logs one fixed line. |
 | `usePressFeedback.ts` | Animated press feedback (scale + opacity) for taps that don't otherwise haptic. |
 | `useFirstWinCelebration.ts` | One-shot orchestrator for the first-win modal — locks behind AsyncStorage so it only ever shows once. |
+| `useToday.ts` | The start of today. The page or sheet that asks is drawn again when the day turns and when the app comes back, so what is left open over midnight has the new day. Used by the client's daily check-in (`HabitsScreen.tsx`) and by the coach's sheets that pick a day (`payments/contents`). |
 
 ## Data flow
 

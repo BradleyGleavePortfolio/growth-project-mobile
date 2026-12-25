@@ -31,7 +31,7 @@ import {
   rereadJoin,
   type JoinOutcome,
 } from '../../lib/joinPackage';
-import { patchUserCache } from '../../lib/userCache';
+import { patchUserCache, readUserCacheSync } from '../../lib/userCache';
 import { authApi } from '../../services/api';
 import { queryClient } from '../../services/queryClient';
 import { logger } from '../../utils/logger';
@@ -50,11 +50,12 @@ const MODAL_EDGES: readonly ScreenEdge[] = Platform.OS === 'ios' ? ['bottom'] : 
  * (`sharingVersion`) is recorded here, once the coach shows.
  */
 export async function refreshAfterJoinPaid(sharingVersion: string | null = null): Promise<void> {
+  const asker = readUserCacheSync()?.id;
   try {
     const me = await authApi.me();
     const coachId = (me?.data as { coach_id?: unknown } | undefined)?.coach_id;
     if (typeof coachId === 'string' && coachId) {
-      await patchUserCache({ coach_id: coachId });
+      await patchUserCache({ coach_id: coachId }, asker);
       await clearPendingJoin();
       if (sharingVersion) await acceptFirstSignInSharing(sharingVersion);
     }

@@ -1,6 +1,8 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { lightTokens } from '../../../../theme/tokens';
 import { MoodEnergyPicker } from '../MoodEnergyPicker';
 import { ENERGY_LABELS, MOOD_LABELS } from '../constants';
 import { makeStyles } from '../styles';
@@ -45,4 +47,22 @@ it('keeps every check-in action with a single readable word per mood choice', as
   expect(setSleepHours.mock.calls[1][0](7)).toBe(7.5);
   await fireEvent.changeText(view.getByPlaceholderText('Anything worth noting about today'), 'Steady');
   expect(setNotes).toHaveBeenCalledWith('Steady');
+});
+
+it('CHECKIN-FINISH-M: with nothing chosen no answer is checked, the hours are a quiet dash, and either button starts at 7', async () => {
+  const setSleepHours = jest.fn();
+  function Picker() {
+    const { semanticColors } = useTheme();
+    return <MoodEnergyPicker mood={undefined} setMood={jest.fn()} energy={undefined} setEnergy={jest.fn()}
+      sleepHours={undefined} setSleepHours={setSleepHours} notes="" setNotes={jest.fn()}
+      sc={semanticColors} styles={makeStyles(semanticColors)} />;
+  }
+  const view = await render(<Picker />);
+  expect(view.getAllByRole('radio').map((r) => r.props.accessibilityState)).toEqual(Array(10).fill({ checked: false }));
+  const hours = view.getByLabelText('No hours yet');
+  expect(hours.props.children).toBe('\u2014');
+  expect(StyleSheet.flatten(hours.props.style).color).toBe(lightTokens.textMuted);
+  for (const icon of ['icon-remove', 'icon-add']) await fireEvent.press(view.getByTestId(icon));
+  const [minus, plus] = setSleepHours.mock.calls.map(([step]) => step);
+  expect([minus(undefined), plus(undefined), minus(0), plus(14)]).toEqual([7, 7, 0, 14]);
 });
