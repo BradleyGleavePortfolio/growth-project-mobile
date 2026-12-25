@@ -117,14 +117,14 @@ beforeEach(() => {
   jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
 });
 
-let front: (() => void)[] = [];
+let front: ((state: string) => void)[] = [];
 const { addEventListener } = AppState;
 /** The server's own day; and whether the phone has a signal. */
 let serverDay = TODAY;
 let down = false;
 beforeEach(() => {
   [front, serverDay, down] = [[], TODAY, false];
-  AppState.addEventListener = ((_what: string, say: () => void) => {
+  AppState.addEventListener = ((_what: string, say: (state: string) => void) => {
     front.push(say);
     return { remove: () => { front = front.filter((one) => one !== say); } };
   }) as never;
@@ -134,7 +134,7 @@ afterEach(() => { AppState.addEventListener = addEventListener; });
 /** The phone draws the page anew: its own midnight, or the app in front again (useToday asks for both the same way). */
 const drawn = async (day: string) => {
   mockToday = day;
-  await act(async () => { front.forEach((say) => say()); });
+  await act(async () => { front.forEach((say) => say('active')); });
   await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
 };
 const THU = '2026-10-15';

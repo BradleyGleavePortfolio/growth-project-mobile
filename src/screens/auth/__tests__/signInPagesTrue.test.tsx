@@ -219,3 +219,37 @@ describe('Create account: a mistyped address after another answer', () => {
     expect(view.queryByTestId(old)).toBeNull();
   });
 });
+
+// Round 1 of growth-project-mobile#1234: the same, whatever the form refuses and whichever button was pressed.
+describe('Create account: the older answer goes away with the next press', () => {
+  const old = 'signup-issue-email_exists';
+  it.each<[string, string, string, string]>([
+    ['another address and a password that is too weak', 'Password', 'short', 'Password must be at least 8 characters'],
+    ['another address and no name', 'Full name', '', 'Please complete the required fields'],
+  ])('%s', async (_name, box, text, says) => {
+    mockApi.register.mockRejectedValue(refuse(409, 'Email already registered'));
+    const view = await signUp();
+    await view.findByTestId(old);
+    await fireEvent.changeText(view.getByLabelText('Email'), 'jordan.reed@example.com');
+    await fireEvent.changeText(view.getByLabelText(box), text);
+    await fireEvent.press(view.getByTestId('create-account-submit'));
+    expect(await view.findByText(says)).toBeTruthy();
+    expect(view.queryByTestId(old)).toBeNull();
+  });
+  it.each<[string, (view: View) => Parameters<typeof fireEvent.press>[0], string]>([
+    ['Create account', (view) => view.getByTestId('create-account-submit'), 'An invite code from your coach is required to join.'],
+    ['Apple', (view) => view.getByTestId('apple-button'), 'Enter your coach invite code before continuing with Apple.'],
+    ['Google', (view) => view.getByLabelText('Continue with Google'), 'Enter your coach invite code before continuing with Google.'],
+  ])('%s without the code that is asked for', async (_name, button, says) => {
+    mockApi.getSignupPolicy.mockResolvedValue({ data: { invite_code_required: true, providers: ['email', 'apple', 'google'], role_choice: false } });
+    mockApi.signupWithCode.mockRejectedValue(refuse(409, 'Email already registered'));
+    const view = await render(<CreateAccountScreen navigation={nav as never} />);
+    await fireEvent.changeText(await view.findByTestId('invite-code-input'), 'GP-TEST1');
+    await fillAndSend(view);
+    await view.findByTestId(old);
+    await fireEvent.changeText(view.getByTestId('invite-code-input'), '');
+    await fireEvent.press(button(view));
+    expect(await view.findByText(says)).toBeTruthy();
+    expect(view.queryByTestId(old)).toBeNull();
+  });
+});

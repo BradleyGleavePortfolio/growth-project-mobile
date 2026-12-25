@@ -155,6 +155,18 @@ it('reads the recipe lists again after saving allergies, so newly hidden recipes
   alert.mockRestore();
 });
 
+it('asks for the numbers of the day again once the profile is saved, and not before (growth-project-backend#1410)', async () => {
+  let finish: () => void = () => {};
+  mockUpdate.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+  await render(<EditProfileScreen />);
+  await fireEvent.press(screen.getByLabelText('Build muscle'));
+  await act(async () => { void screen.getByLabelText('Save profile').props.onPress(); });
+  expect(mockUpdate).toHaveBeenCalledTimes(1);
+  expect(mockInvalidate).not.toHaveBeenCalled();
+  await act(async () => finish());
+  expect(mockInvalidate.mock.calls).toEqual([[{ queryKey: ['macros', 'me'] }]]);
+});
+
 it('offers Soy and Sesame and keeps every saved answer when one is added (ALLERGY-CHOICES-131)', async () => {
   // A chip answer, a consultation answer and the new Sesame chip, all saved earlier.
   mockUser = { id: 'client', email: 'client@example.test', profile: { diet_restrictions: ['Nut Allergy', 'nuts', 'Sesame'] } };

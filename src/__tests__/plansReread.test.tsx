@@ -70,6 +70,9 @@ jest.mock('../storage/mmkv', () => ({
   prefsStorage: { getStringAsync: jest.fn(async () => null), set: jest.fn(async () => undefined) },
 }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
+/** The phone's own payment state, the one the banner reads. null: not read yet. */
+let mockDunning: object | null = null;
+jest.mock('../entitlements/dunning/DunningLockoutProvider', () => ({ useDunning: () => mockDunning }));
 const mockPresent = jest.fn();
 jest.mock('@stripe/stripe-react-native', () => ({
   initStripe: jest.fn(async () => undefined),
@@ -131,6 +134,7 @@ beforeEach(() => {
   // What one case paid is not known to the next one.
   (freshRead as { maybePaid?: Set<string> }).maybePaid?.clear();
   mockBillingV2 = false;
+  mockDunning = null;
   mockFocusAgain = null;
   mockLeave = null;
   purchases = [];
@@ -1291,7 +1295,12 @@ describe('only on the share link page', () => {
 // SMALL-TRUTHS-3-M, 11: growth-project-backend#1406 gives no free plan beside a plan whose payment is open, and says so with a code of its own.
 describe('a free plan is taken while a payment for the plan held is open', () => {
   const WORDS = 'Your last payment did not go through. Update your card to keep access to your plan.';
+  /** A payment failed, so the way out is a new card. */
+  const FAILED = { locked: false, updateCard: jest.fn(), messageCoach: jest.fn(), status: { enabled: true, state: 'past_due', kind: 'payment',
+    reason: 'payment_failed', lock_waived: false, purchase_id: 'cp-plan', amount_cents: 4900, currency: 'usd', failed_at: '2026-12-20T08:00:00.000Z',
+    lockout_at: null, locked_at: null, day: 2, coach_name: 'Lee', card_last4: null, card_brand: null } };
   const claim = async ({ open, buy }: Surface, code: string) => {
+    mockDunning = FAILED;
     onSale = [{ ...RAW_PACKAGE, amount_cents: 0 }];
     onLink = { ...PUBLIC_PACKAGE, priceCents: 0 };
     mockPost.mockImplementation(async () => refuse(code));
@@ -1304,14 +1313,19 @@ describe('a free plan is taken while a payment for the plan held is open', () =>
   it.each(SURFACES.slice(0, 2))('$name: the words of the banner, and its button opens Update card with no plan over it', async (surface) => {
     const ui = await claim(surface, 'PLAN_PAYMENT_OPEN');
     expect(ui.getByText(WORDS)).toBeTruthy();
-    await fireEvent.press(ui.getByRole('button', { name: 'Update card' }));
+    await fireEvent.press(ui.getByTestId('payment-update-card'));
     expect(mockNavigate).toHaveBeenCalledWith('UpdateCard', { autostart: true });
     expect(ui.queryByTestId('client-plan-modal')).toBeNull();
   });
   it.each(SURFACES.slice(0, 2))('$name: another refusal keeps the line it had', async (surface) => {
     const ui = await claim(surface, 'SOMETHING_ELSE');
     expect(ui.queryByText(WORDS)).toBeNull();
-    expect(ui.queryByRole('button', { name: 'Update card' })).toBeNull();
+    expect(ui.queryByTestId('payment-update-card')).toBeNull();
+  });
+  it.each(SURFACES.slice(2))('$name has no way to a new card, so it does not ask for one', async (surface) => {
+    const ui = await claim(surface, 'PLAN_PAYMENT_OPEN');
+    expect(ui.queryByText(WORDS)).toBeNull();
+    expect(ui.queryByTestId('payment-update-card')).toBeNull();
   });
 });
 
