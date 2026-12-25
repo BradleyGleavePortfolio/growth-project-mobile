@@ -16,15 +16,19 @@ import {
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import type { TestInstance } from "test-renderer";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
-import { layout, lightTokens, radius } from "../../../theme/tokens";
-import { useTheme } from "../../../theme/ThemeProvider";
+import {
+  colors as tokenColors,
+  layout,
+  lightTokens,
+  radius,
+} from "../../../theme/tokens";
 import { coachCodesApi, type CoachCode } from "../../../api/coachCodesApi";
 import CoachCodesScreen from "../CoachCodesScreen";
 import CoachSetupScreen from "../setup/CoachSetupScreen";
 import ProgramFormScreen from "../programs/ProgramFormScreen";
 import { Chip, SmallButton } from "../programs/ProgramUi";
 import { ProfileSection } from "../settings/ProfileSection";
-import { makeStyles as makeSettingsStyles } from "../settings/styles";
+import { SettingsRow } from "../settings/SettingsRow";
 import { describeError } from "../../../lib/coachSetup/errors";
 
 // ─── Mocks (one set for the five pages) ──────────────────────────────────────
@@ -345,18 +349,13 @@ function ProfileHarness(props: {
   lastName?: string;
   email?: string;
 }) {
-  const { colors } = useTheme();
-  const styles = makeSettingsStyles(colors);
   return (
     <ProfileSection
-      initials="SL"
       name={[props.firstName, props.lastName].filter(Boolean).join(" ") || null}
       email={props.email}
-      bioText="Add a short bio"
+      bio="Add a short bio"
       onOpenBio={jest.fn()}
       onOpenPassword={jest.fn()}
-      colors={colors}
-      styles={styles}
     />
   );
 }
@@ -453,8 +452,9 @@ describe.each(DEVICES)(
 
 describe("top room on the pages that already hold it (W3)", () => {
   it("Settings keeps the inset plus the gap on its header", () => {
+    // COACH-SETTINGS-C-M: the shared page wrapper adds both now (Screen, edges top), and the bar paints them green.
     expect(read("../SettingsScreen.tsx")).toMatch(
-      /paddingTop: insets\.top \+ layout\.statusBarGap/,
+      /<Screen edges=\{\['top'\]\} contentStyle=\{styleCYouContent\} header=\{<StyleCYouBar /,
     );
   });
 
@@ -714,75 +714,50 @@ describe("New program (NP_A)", () => {
 
 // ─── Settings: W11 Email row, W12 Name row, W13 count, U3 ────────────────────
 
+// COACH-SETTINGS-C-M: these rows are Style C rows now (StyleCRow, settings/SettingsRow). A row's value goes under its
+// label before a word of either breaks, so what W11 and U3 held with a style of the label is held by the shared row.
 describe("Settings (SE_A)", () => {
-  it("W11: the Email label keeps its width and the address takes one line, cut in the middle", async () => {
+  it("W11: the Email label keeps its width and the address stands whole on the second line", async () => {
     const view = await render(
       <ProfileHarness
         firstName="Sam"
         lastName="Lee"
-        email="coach@example.com"
+        email="coach@example.org"
       />,
     );
-    const label = view.getByText("Email");
-    expect(flat(label.props.style).flexShrink).toBe(0);
-    expect(flat(label.props.style).flex).toBeUndefined();
-    const value = view
-      .getAllByText("coach@example.com")
-      .find((t) => t.props.ellipsizeMode === "middle");
-    expect(value).toBeTruthy();
-    expect(value?.props.numberOfLines).toBe(1);
-    expect(flat(value?.props.style).flex).toBe(1);
-    expect(flat(value?.props.style).textAlign).toBe("right");
+    const address = view.getByText("coach@example.org");
+    expect(address.props.numberOfLines).toBeUndefined();
+    expect(address.parent?.children.indexOf(address)).toBe(1);
+    expect(address.parent?.children[0]).toBe(view.getByText("Email"));
   });
 
-  it('W12: with no name the Name row says "Not added yet" in the muted value style', async () => {
-    const view = await render(<ProfileHarness email="coach@example.com" />);
-    const word = view.getByText("Not added yet");
-    const row = hostAncestors(word)[0];
-    expect(
-      row.queryAll(
-        (n: TestInstance) =>
-          typeof n.type === "string" && n.props.children === "Name",
-      ).length,
-    ).toBe(1);
-    expect(flat(word.props.style).maxWidth).toBe(140);
-    expect(read("../settings/ProfileSection.tsx")).toMatch(
-      /<Text style=\{styles\.rowValueMuted\}[^>]*>Not added yet<\/Text>/,
+  it('W12: with no name the Name row says "Not added yet" in the graphite of every value', async () => {
+    const view = await render(<ProfileHarness email="coach@example.org" />);
+    expect(view.getByLabelText("Name, Not added yet")).toBeTruthy();
+    expect(flat(view.getByText("Not added yet").props.style).color).toBe(
+      tokenColors.graphite,
     );
     const named = await render(
       <ProfileHarness
         firstName="Sam"
         lastName="Lee"
-        email="coach@example.com"
+        email="coach@example.org"
       />,
     );
     expect(named.queryByText("Not added yet")).toBeNull();
   });
 
-  it("W13: the Active clients count is Inter 500 16/26 with tabular figures, on its own style", () => {
-    const styles = makeSettingsStyles(
-      lightTokens as unknown as Parameters<typeof makeSettingsStyles>[0],
-    ) as unknown as Record<string, Style>;
-    const count = flat(styles.rowValueCount);
-    expect(count.fontFamily).toBe("Inter_500Medium");
-    expect(count.fontSize).toBe(16);
-    expect(count.lineHeight).toBe(26);
-    expect(count.fontVariant).toEqual(["tabular-nums"]);
+  it("W13: a count keeps tabular figures", async () => {
+    const view = await render(
+      <SettingsRow label="Active clients" value="12" testID="count" />,
+    );
+    expect(flat(view.getByTestId("count-value").props.style)).toMatchObject({
+      fontSize: 16,
+      fontVariant: ["tabular-nums"],
+    });
     expect(read("../SettingsScreen.tsx")).toMatch(
-      /<Text style=\{styles\.rowValueCount\} testID="settings-active-clients-value">/,
+      /label="Active clients" value=\{formatClientCount\(clientCount\)\} testID="settings-active-clients"/,
     );
-  });
-
-  it("U3: the shared row styles keep their faces (AI credits stays on rowValueHighlight)", () => {
-    const styles = makeSettingsStyles(
-      lightTokens as unknown as Parameters<typeof makeSettingsStyles>[0],
-    ) as unknown as Record<string, Style>;
-    expect(flat(styles.rowLabel).flex).toBe(1);
-    expect(flat(styles.rowValue).flexShrink).toBe(1);
-    expect(flat(styles.rowValueHighlight).fontFamily).toBe(
-      "CormorantGaramond_500Medium",
-    );
-    expect(flat(styles.rowValueMuted).maxWidth).toBe(140);
   });
 });
 

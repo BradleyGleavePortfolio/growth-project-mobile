@@ -1,18 +1,14 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  Alert,
-  Modal,
-  TextInput,
-  Linking,
-} from 'react-native';
+/**
+ * Coach Settings in the green Style C of the client's Settings (COACH-SETTINGS-C-M): the green top with who is signed in
+ * (settings/CoachMasthead), then white cards of rows (StyleCRow; settings/SettingsRow draws what that one cannot) and the
+ * two sheets of settings/SettingsSheet. A row plays its own tick, so no handler of a row does. The bio is read and saved
+ * where clients read it, GET and PATCH /coach/card (settings/useCoachBio).
+ */
+import React, { useEffect, useState, useCallback } from 'react';
+import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Ionicons } from '@expo/vector-icons';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
-import { fullNameFor, initialsFor } from '../../utils/userName';
+import { fullNameFor } from '../../utils/userName';
 import { useHeadCoachHandlesMoney } from '../../lib/money/headCoachRole';
 // Security: sign-out now flows through authActions which clears tokens
 // (in SecureStore), AsyncStorage, and notifies the auth event emitter —
@@ -31,9 +27,7 @@ import { featureFlags } from '../../config/featureFlags';
 import { IMPORT_FROM_OTHER_APPS_READY } from '../../config/importAvailability';
 
 import { mediumTap, warningTap, successTap } from '../../utils/haptics';
-import { updateSupabasePassword } from '../../utils/supabaseAuth';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
-import { useTheme } from '../../theme/ThemeProvider';
 import { errorMessage, errorStatus } from '../../types/common';
 import BiometricUnlockSetting from '../../components/BiometricUnlockSetting';
 // FACE+VOICE contract: the Roman concierge entry row is a Roman-voiced coach
@@ -41,7 +35,6 @@ import BiometricUnlockSetting from '../../components/BiometricUnlockSetting';
 // glyph. Canonical avatar lives in the roman/ lane (D-013).
 import RomanAvatar from '../../components/roman/RomanAvatar';
 
-import { makeStyles } from './settings/styles';
 import { COACH_SETTINGS_KEY, DEFAULT_SETTINGS, type CoachSettings } from './settings/types';
 import { ProfileSection } from './settings/ProfileSection';
 import { SettingsToggles } from './settings/SettingsToggles';
@@ -50,11 +43,15 @@ import { DangerZone } from './settings/DangerZone';
 import { BookingOptionsEntry } from './settings/BookingOptionsEntry';
 import { AICreditsRow } from './settings/AICreditsRow';
 import { CoachRomanSwitch } from './settings/CoachRomanSwitch';
-import { BIO_LIMIT, useCoachBio } from './settings/useCoachBio';
+import { SettingsRow } from './settings/SettingsRow';
+import { CoachMasthead } from './settings/CoachMasthead';
+import { useCoachBio } from './settings/useCoachBio';
+import { BioSheet } from './settings/BioSheet';
+import { ChangePasswordSheet } from './settings/ChangePasswordSheet';
 import { HELP_UNAVAILABLE_COPY, deletionErrorCopy } from '../settings/deletionErrors';
-import { Headline, Overline, useScreenInsets } from '../../ui';
-import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
-import { layout } from '../../theme/tokens';
+import { Screen } from '../../ui';
+import { StyleCGroup, StyleCRow, StyleCSection, StyleCYouBar, StyleCYouBody, styleCRow, styleCYouContent } from '../../ui/layout/StyleCYouPage';
+import { colors, typography } from '../../theme/tokens';
 
 /**
  * COACH-SETTINGS-131: GET /coach/clients is paged (20 rows unless `take` is
@@ -68,10 +65,6 @@ export function formatClientCount(count: number | null): string {
 }
 
 export default function SettingsScreen() {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
-  // The Settings tab hides the stack header: the screen owns the top inset.
-  const insets = useScreenInsets();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
   const headCoachHandlesMoney = useHeadCoachHandlesMoney();
@@ -79,12 +72,8 @@ export default function SettingsScreen() {
   const [settings, setSettings] = useState<CoachSettings>(DEFAULT_SETTINGS);
   const [clientCount, setClientCount] = useState<number | null>(null);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [passwordError, setPasswordError] = useState('');
-  const [passwordBusy, setPasswordBusy] = useState(false);
   const [accountStatus, setAccountStatus] = useState<AccountStatus | null>(null);
-  const [accountStatusLoading, setAccountStatusLoading] = useState(true);
+  const [accountStatusLoading, setAccountStatusLoading] = useState(true); // the first read alone
   const [deletionBusy, setDeletionBusy] = useState(false);
 
   const userId = currentUser?.id || '';
@@ -93,10 +82,11 @@ export default function SettingsScreen() {
   const bio = useCoachBio(userId, hasBio);
   const [bothPillars, setBothPillars] = useState(false);
 
+  // Read again on every return. The last answer stands until the next one: a row that left and came back took the page's
+  // place in the scroll with it (COACH-SETTINGS-C-M).
   useEffect(() => {
     let alive = true;
     const loadPractice = async () => {
-      setBothPillars(false);
       if (!userId) return;
       try {
         const { data } = await practiceTypeApi.get();
@@ -109,6 +99,7 @@ export default function SettingsScreen() {
     const unsubscribe = navigation.addListener?.('focus', loadPractice);
     return () => {
       alive = false;
+      setBothPillars(false);
       if (typeof unsubscribe === 'function') unsubscribe();
     };
   }, [userId, navigation]);
@@ -169,7 +160,6 @@ export default function SettingsScreen() {
   }, [loadClientCount]);
 
   const loadAccountStatus = useCallback(async () => {
-    setAccountStatusLoading(true);
     try {
       // Canonical in-app deletion status (POST /me/delete-account flow). The
       // legacy /users/me/account status reflects a different, unused path.
@@ -185,13 +175,8 @@ export default function SettingsScreen() {
     } catch (err) {
       // 404 means the backend has not yet shipped the status endpoint — treat
       // as "no scheduled deletion" so the UI shows the request-deletion path.
-      if (errorStatus(err) === 404) {
-        setAccountStatus({ deletionScheduled: false });
-      } else {
-        // On other errors, hide the section entirely rather than render a
-        // misleading state.
-        setAccountStatus(null);
-      }
+      // Any other error says nothing new: the last answer stands.
+      if (errorStatus(err) === 404) setAccountStatus({ deletionScheduled: false });
     } finally {
       setAccountStatusLoading(false);
     }
@@ -241,49 +226,17 @@ export default function SettingsScreen() {
     }
   };
 
-  const handleChangePassword = async () => {
-    setPasswordError('');
-    if (newPassword.length < 8) {
-      setPasswordError('New password must be at least 8 characters.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordError('Passwords do not match.');
-      return;
-    }
-    setPasswordBusy(true);
-    const result = await updateSupabasePassword(newPassword);
-    setPasswordBusy(false);
-    if (!result.ok) {
-      setPasswordError(result.message);
-      return;
-    }
-    successTap();
-    setShowPasswordModal(false);
-    setNewPassword('');
-    setConfirmPassword('');
-    Alert.alert('Password updated', 'Your password has been changed.');
-  };
-
   const handleOpenInviteCodes = () => {
-    mediumTap();
     navigation.navigate('ClientsStack', { screen: 'InviteCodes' });
   };
 
   // Email Pipeline v1 — new bulk-invite + delivery surface.
   const handleOpenInvitesAndEmail = () => {
-    mediumTap();
     navigation.navigate('ClientsStack', { screen: 'CoachInvites' });
   };
 
   const handleOpenBulkInvite = () => {
-    mediumTap();
     navigation.navigate('ClientsStack', { screen: 'BulkInvite' });
-  };
-
-  const handleOpenBilling = () => {
-    mediumTap();
-    navigation.navigate('Billing');
   };
 
   // NotificationPreferences is registered in ClientsStack only
@@ -291,23 +244,19 @@ export default function SettingsScreen() {
   // this stack to a sibling tab's stack, so navigate('NotificationPreferences')
   // did nothing. Same target as the coach push router (pushTapRouter.ts).
   const handleOpenNotificationPreferences = () => {
-    mediumTap();
     navigation.navigate('ClientsStack', { screen: 'NotificationPreferences', initial: false });
   };
 
   // Payments surface — packages marketplace, Connect onboarding, earnings.
   const handleOpenPackages = () => {
-    mediumTap();
     navigation.navigate('CoachPackagesList');
   };
   const handleOpenConnect = () => {
-    mediumTap();
     navigation.navigate('CoachConnect');
   };
   // S-COACH-MOB-2 — TGP Money replaces Earnings and Business metrics.
   // COACHTABS: with the six tabs the row switches to the Money tab's root.
   const handleOpenMoney = () => {
-    mediumTap();
     if (featureFlags.coachTabsV2) navigation.navigate('MoneyStack', { screen: 'CoachMoney', pop: true });
     else navigation.navigate('CoachMoney');
   };
@@ -316,18 +265,15 @@ export default function SettingsScreen() {
   const bookingInitial = featureFlags.coachTabsV2 ? { initial: false, pop: true } : {};
 
   const handleOpenTrustCenter = () => {
-    mediumTap();
     navigation.navigate('TrustCenter');
   };
 
   // Phase 10 — GDPR Article 20 data portability
   const handleOpenDataExport = () => {
-    mediumTap();
     navigation.navigate('DataExport');
   };
 
   const handleOpenHelp = async () => {
-    mediumTap();
     // The help centre home lists the coach guides (setup, first client, tour,
     // FAQ, support). There is no /help/coach page (HUNT-09-124).
     const url = helpUrl();
@@ -345,7 +291,6 @@ export default function SettingsScreen() {
   };
 
   const handleCancelDeletion = () => {
-    mediumTap();
     Alert.alert(
       'Keep account',
       'Cancel the scheduled deletion and keep your account active?',
@@ -357,6 +302,7 @@ export default function SettingsScreen() {
             setDeletionBusy(true);
             try {
               await deletionApi.cancelDeletion();
+              setAccountStatus({ deletionScheduled: false });
               await loadAccountStatus();
               successTap();
               Alert.alert('Deletion canceled', 'Your account is no longer scheduled for deletion.');
@@ -381,9 +327,6 @@ export default function SettingsScreen() {
     ]);
   };
 
-  // NAME-FALLBACK-M: the saved name (sign-in answers carry name only), never an address.
-  const initials = initialsFor(currentUser);
-
   const formatPermanentDate = (iso?: string | null): string | null => {
     if (!iso) return null;
     const d = new Date(iso);
@@ -392,588 +335,199 @@ export default function SettingsScreen() {
   };
   const permanentDate = formatPermanentDate(accountStatus?.permanentDeletionAt);
 
-  // COACHTABS: Settings opens from Overview's gear, so it draws the coach Back
-  // (arrow, 44 pt, under the status bar) and returns to the tab it came from.
-  const back = featureFlags.coachTabsV2 && navigation.canGoBack() ? (
-    <TouchableOpacity
-      onPress={() => navigation.goBack()}
-      accessibilityRole="button"
-      accessibilityLabel="Back"
-      style={{ width: layout.touchMin, height: layout.touchMin, justifyContent: 'center', marginBottom: 4 }}
-      testID="settings-back"
-    >
-      <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-    </TouchableOpacity>
-  ) : null;
+  // COACHTABS: Settings opens from Overview's gear, so it draws Back and returns to the tab it came from.
+  const back = featureFlags.coachTabsV2 && navigation.canGoBack() ? () => navigation.goBack() : undefined;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <View
-        style={[
-          styles.header,
-          { paddingTop: insets.top + layout.statusBarGap + 12 },
-          back && { paddingTop: insets.top + layout.statusBarGap },
-        ]}
-        testID="settings-header"
-      >
-        {back}
-        <Headline level="h1">Settings</Headline>
-      </View>
-
-      <ProfileSection
-        initials={initials}
-        name={fullNameFor(currentUser)}
-        email={currentUser?.email}
-        bio={hasBio ? bio.saved : null}
-        onOpenBio={bio.edit}
-        onOpenPassword={() => setShowPasswordModal(true)}
-        colors={colors}
-        styles={styles}
-      />
-
-      {/* M-FEATURED-123 — owner-only: the coachless banner, offer, code and Roman pitch. */}
-      {currentUser?.role === 'owner' ? (
-        <>
-          <Overline style={styles.sectionHeader}>Owner</Overline>
-          <View style={styles.section}>
-            <TouchableOpacity
-              style={styles.row}
-              onPress={() => {
-                mediumTap();
-                navigation.navigate('ClientsStack', { screen: 'FeaturedCoachEditor' });
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Open featured coach"
-              testID="settings-featured-coach"
-            >
-              <Ionicons name="star-outline" size={20} color={colors.textSecondary} />
-              <Text style={styles.rowLabel}>Featured coach</Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-            </TouchableOpacity>
-          </View>
-        </>
-      ) : null}
-
-      {/* Client Management */}
-      <Overline style={styles.sectionHeader}>Client management</Overline>
-      <View style={styles.section}>
-        <View
-          style={styles.row}
-          accessible
-          accessibilityLabel={
-            clientCount === null ? 'Active clients, not loaded' : `Active clients, ${formatClientCount(clientCount)}`
-          }
-          testID="settings-active-clients"
-        >
-          <Ionicons name="people-outline" size={20} color={colors.textSecondary} />
-          <Text style={styles.rowLabel}>Active clients</Text>
-          <Text style={styles.rowValueCount} testID="settings-active-clients-value">
-            {formatClientCount(clientCount)}
-          </Text>
-        </View>
-        <View style={styles.divider} />
-        {/* Importer v0.3 — coach-facing Import Data entry. Rendered ONLY when
-            featureFlags.extensionImport is true (default OFF) and the flow behind
-            it is real (IMPORT_FROM_OTHER_APPS_READY, the page's own constant).
-            Distinct from the Day-1 client-invite pairing flow. */}
-        {featureFlags.extensionImport && IMPORT_FROM_OTHER_APPS_READY && (
-          <>
-            <TouchableOpacity
-              style={styles.row}
-              onPress={() => navigation.navigate('ImportData')}
-              accessibilityRole="button"
-              accessibilityLabel="Import data from another platform"
-              accessibilityHint="Bring your clients and history across from a coaching platform you already use"
-              testID="settings-import-data"
-            >
-              <Ionicons name="cloud-download-outline" size={20} color={colors.textSecondary} />
-              <Text style={styles.rowLabel}>Import my records</Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-            </TouchableOpacity>
-            <View style={styles.divider} />
-          </>
-        )}
-        <TouchableOpacity
-          style={styles.row}
-          onPress={handleOpenInviteCodes}
-          accessibilityRole="button"
-          accessibilityLabel="Manage invite codes"
-        >
-          <Ionicons name="link-outline" size={20} color={colors.textSecondary} />
-          <Text style={styles.rowLabel}>Invite codes</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-        <View style={styles.divider} />
-        {/* Email Pipeline v1 — new bulk-invite + per-recipient delivery view. */}
-        <TouchableOpacity
-          style={styles.row}
-          onPress={handleOpenBulkInvite}
-          accessibilityRole="button"
-          accessibilityLabel="Bulk invite clients by email"
-          testID="settings-bulk-invite"
-        >
-          <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />
-          <Text style={styles.rowLabel}>Bulk invite clients</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-        <View style={styles.divider} />
-        <TouchableOpacity
-          style={styles.row}
-          onPress={handleOpenInvitesAndEmail}
-          accessibilityRole="button"
-          accessibilityLabel="Invites and email delivery"
-          testID="settings-invites-and-email"
-        >
-          <Ionicons name="paper-plane-outline" size={20} color={colors.textSecondary} />
-          <Text style={styles.rowLabel}>Invites & email</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Payments — Coach marketplace + payouts. Each leaf screen renders an
-          actionable config-required state if the backend module isn't
-          deployed in this env, so it's safe to keep these rows visible
-          unconditionally. */}
-      <Overline style={styles.sectionHeader}>Payments</Overline>
-      <View style={styles.section}>
-        <TouchableOpacity
-          style={styles.row}
-          onPress={handleOpenPackages}
-          accessibilityRole="button"
-          accessibilityLabel="Manage packages"
-        >
-          <Ionicons name="pricetags-outline" size={20} color={colors.textSecondary} />
-          <Text style={styles.rowLabel}>Packages</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-        <View style={styles.divider} />
-        <TouchableOpacity
-          style={styles.row}
-          onPress={handleOpenConnect}
-          accessibilityRole="button"
-          accessibilityLabel="Set up Stripe payouts"
-        >
-          <Ionicons name="wallet-outline" size={20} color={colors.textSecondary} />
-          <Text style={styles.rowLabel}>Payouts (Stripe Connect)</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-        {/* B-332-9 (Opus): an active sub-coach's money is the head coach's,
-            so the Money row is hidden once the server has said so. C-332-12:
-            this is the only Settings row that opens Money. */}
-        {headCoachHandlesMoney ? null : (
-          <>
-            <View style={styles.divider} />
-            <TouchableOpacity
-              style={styles.row}
-              onPress={handleOpenMoney}
-              accessibilityRole="button"
-              accessibilityLabel="Open Money: earnings, payouts and business numbers"
-              testID="settings-money"
-            >
-              <Ionicons name="cash-outline" size={20} color={colors.textSecondary} />
-              <Text style={styles.rowLabel}>Money</Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-            </TouchableOpacity>
-          </>
-        )}
-        {/* COACH-SETTINGS-131: GET /coach/ai/budget answers 403 for a sub_coach. */}
-        {currentUser?.role !== 'sub_coach' ? (
-          <>
-            <View style={styles.divider} />
-            <AICreditsRow styles={styles} colors={colors} />
-          </>
-        ) : null}
-      </View>
-
-      {/* Coach Tools — surfaces the per-coach building tools that previously
-          had no inbound nav (audit P0: 6 dead routes).  */}
-      <Overline style={styles.sectionHeader}>Coach tools</Overline>
-      <View style={styles.section}>
-        <TouchableOpacity
-          style={styles.row}
-          onPress={() => {
-            mediumTap();
-            // Where new workouts live: in the Clients tab, Home's rows to that tab's list took it away unasked.
-            navigation.navigate('Templates', { screen: 'CoachWorkoutBuilder', initial: false });
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Open workout builder"
-        >
-          <Ionicons name="barbell-outline" size={20} color={colors.textSecondary} />
-          <Text style={styles.rowLabel}>Workout builder</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-        <View style={styles.divider} />
-        <TouchableOpacity
-          style={styles.row}
-          onPress={() => {
-            mediumTap();
-            navigation.navigate(bookingTab, { screen: 'CoachBookingInbox', ...bookingInitial });
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Open booking inbox"
-        >
-          <Ionicons name="calendar-outline" size={20} color={colors.textSecondary} />
-          <Text style={styles.rowLabel}>Booking inbox</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-        <View style={styles.divider} />
-        <TouchableOpacity
-          style={styles.row}
-          onPress={() => {
-            mediumTap();
-            const coachId = currentUser?.id;
-            if (!coachId) {
-              Alert.alert('Not signed in', 'Could not resolve your coach profile.');
-              return;
-            }
-            navigation.navigate(bookingTab, {
-              screen: 'CoachAvailabilityEditor',
-              params: { coachId },
-              ...bookingInitial,
-            });
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Open availability editor"
-        >
-          <Ionicons name="time-outline" size={20} color={colors.textSecondary} />
-          <Text style={styles.rowLabel}>Availability</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-        <View style={styles.divider} />
-        {/* S-AVAIL-122 — booking options; hidden when the backend does not offer them. */}
-        <BookingOptionsEntry
-          styles={styles}
-          colors={colors}
-          onOpen={() => {
-            mediumTap();
-            navigation.navigate(bookingTab, { screen: 'CoachBookingOptions', ...bookingInitial });
-          }}
+    <Screen edges={['top']} contentStyle={styleCYouContent} header={<StyleCYouBar onBack={back} backTestID="settings-back" />}>
+      <CoachMasthead user={currentUser} />
+      <StyleCYouBody>
+        <ProfileSection
+          name={fullNameFor(currentUser)}
+          email={currentUser?.email}
+          bio={hasBio ? bio.saved : null}
+          onOpenBio={bio.edit}
+          onOpenPassword={() => setShowPasswordModal(true)}
         />
-        {/* S-SCHED — appointment types clients book from, and time off. */}
-        <TouchableOpacity
-          style={styles.row}
-          onPress={() => {
-            mediumTap();
-            navigation.navigate(bookingTab, {
+
+        {/* M-FEATURED-123 — owner-only: the coachless banner, offer, code and Roman pitch. */}
+        {currentUser?.role === 'owner' ? (
+          <StyleCSection title="Owner">
+            <StyleCGroup>
+              <StyleCRow icon="star-outline" label="Featured coach" testID="settings-featured-coach"
+                onPress={() => navigation.navigate('ClientsStack', { screen: 'FeaturedCoachEditor' })} />
+            </StyleCGroup>
+          </StyleCSection>
+        ) : null}
+
+        <StyleCSection title="Client management">
+          <StyleCGroup>
+            <SettingsRow icon="people-outline" label="Active clients" value={formatClientCount(clientCount)} testID="settings-active-clients"
+              spoken={clientCount === null ? 'Active clients, not loaded' : `Active clients, ${formatClientCount(clientCount)}`} />
+            {/* Importer v0.3 — coach-facing Import Data entry. Rendered ONLY when
+                featureFlags.extensionImport is true (default OFF) and the flow behind
+                it is real (IMPORT_FROM_OTHER_APPS_READY, the page's own constant).
+                Distinct from the Day-1 client-invite pairing flow. */}
+            {featureFlags.extensionImport && IMPORT_FROM_OTHER_APPS_READY ? (
+              <StyleCRow icon="cloud-download-outline" label="Import my records" testID="settings-import-data"
+                accessibilityHint="Import data from another platform" onPress={() => navigation.navigate('ImportData')} />
+            ) : null}
+            <StyleCRow icon="link-outline" label="Invite codes" onPress={handleOpenInviteCodes} />
+            {/* Email Pipeline v1 — new bulk-invite + per-recipient delivery view. */}
+            <StyleCRow icon="mail-outline" label="Bulk invite clients" testID="settings-bulk-invite" onPress={handleOpenBulkInvite} />
+            <StyleCRow icon="paper-plane-outline" label="Invites & email" testID="settings-invites-and-email" onPress={handleOpenInvitesAndEmail} />
+          </StyleCGroup>
+        </StyleCSection>
+
+        {/* Payments — Coach marketplace + payouts. Each leaf screen renders an
+            actionable config-required state if the backend module isn't
+            deployed in this env, so it's safe to keep these rows visible
+            unconditionally. */}
+        <StyleCSection title="Payments">
+          <StyleCGroup>
+            <StyleCRow icon="pricetags-outline" label="Packages" onPress={handleOpenPackages} />
+            <StyleCRow icon="wallet-outline" label="Payouts (Stripe Connect)" onPress={handleOpenConnect} />
+            {/* B-332-9 (Opus): an active sub-coach's money is the head coach's,
+                so the Money row is hidden once the server has said so. C-332-12:
+                this is the only Settings row that opens Money. */}
+            {headCoachHandlesMoney ? null : (
+              <StyleCRow icon="cash-outline" label="Money" testID="settings-money"
+                accessibilityHint="Opens earnings, payouts and business numbers" onPress={handleOpenMoney} />
+            )}
+            {/* COACH-SETTINGS-131: GET /coach/ai/budget answers 403 for a sub_coach. */}
+            {currentUser?.role !== 'sub_coach' ? <AICreditsRow /> : null}
+          </StyleCGroup>
+        </StyleCSection>
+
+        {/* Coach tools — surfaces the per-coach building tools that previously
+            had no inbound nav (audit P0: 6 dead routes). */}
+        <StyleCSection title="Coach tools">
+          <StyleCGroup>
+            {/* Where new workouts live: in the Clients tab, Home's rows to that tab's list took it away unasked. */}
+            <StyleCRow icon="barbell-outline" label="Workout builder"
+              onPress={() => navigation.navigate('Templates', { screen: 'CoachWorkoutBuilder', initial: false })} />
+            <StyleCRow icon="calendar-outline" label="Booking inbox"
+              onPress={() => navigation.navigate(bookingTab, { screen: 'CoachBookingInbox', ...bookingInitial })} />
+            <StyleCRow icon="time-outline" label="Availability" onPress={() => {
+              const coachId = currentUser?.id;
+              if (!coachId) {
+                Alert.alert('Not signed in', 'Could not resolve your coach profile.');
+                return;
+              }
+              navigation.navigate(bookingTab, { screen: 'CoachAvailabilityEditor', params: { coachId }, ...bookingInitial });
+            }} />
+            {/* S-AVAIL-122 — booking options; hidden when the backend does not offer them. */}
+            <BookingOptionsEntry onOpen={() => navigation.navigate(bookingTab, { screen: 'CoachBookingOptions', ...bookingInitial })} />
+            {/* S-SCHED — appointment types clients book from, and time off. */}
+            <StyleCRow icon="list-outline" label="Appointment types" testID="settings-appointment-types" onPress={() => navigation.navigate(bookingTab, {
               screen: 'CoachAppointmentTypes',
               params: currentUser?.id ? { coachId: currentUser.id } : undefined,
               ...bookingInitial,
-            });
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Open appointment types"
-          testID="settings-appointment-types"
-        >
-          <Ionicons name="list-outline" size={20} color={colors.textSecondary} />
-          <Text style={styles.rowLabel}>Appointment types</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-        <View style={styles.divider} />
-        <TouchableOpacity
-          style={styles.row}
-          onPress={() => {
-            mediumTap();
-            navigation.navigate(bookingTab, { screen: 'CoachTimeOff', ...bookingInitial });
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Open time off"
-          testID="settings-time-off"
-        >
-          <Ionicons name="airplane-outline" size={20} color={colors.textSecondary} />
-          <Text style={styles.rowLabel}>Time off</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-      </View>
+            })} />
+            <StyleCRow icon="airplane-outline" label="Time off" testID="settings-time-off"
+              onPress={() => navigation.navigate(bookingTab, { screen: 'CoachTimeOff', ...bookingInitial })} />
+          </StyleCGroup>
+        </StyleCSection>
 
-      <BillingSection
-        onOpenTeamProfile={() => {
-          mediumTap();
-          navigation.navigate('CoachTeamProfile');
-        }}
-        onOpenBilling={handleOpenBilling}
-        colors={colors}
-        styles={styles}
-      />
+        <BillingSection onOpenTeamProfile={() => navigation.navigate('CoachTeamProfile')} />
 
-      <SettingsToggles
-        settings={settings}
-        onUpdateSetting={updateSetting}
-        onOpenNotificationPreferences={handleOpenNotificationPreferences}
-        colors={colors}
-        styles={styles}
-      />
+        <SettingsToggles settings={settings} onUpdateSetting={updateSetting} onOpenNotificationPreferences={handleOpenNotificationPreferences} />
 
-      {/* Security */}
-      <Overline style={styles.sectionHeader}>Security</Overline>
-      <View style={styles.section}>
-        <BiometricUnlockSetting />
-      </View>
+        {/* The title comes and goes with its one row: a phone without Face ID or a fingerprint reader has neither. */}
+        <BiometricUnlockSetting card around={(row) => <StyleCSection title="Security"><StyleCGroup>{row}</StyleCGroup></StyleCSection>} />
 
-      {/* Roman P1 chat (coach surface). Entry row present ONLY when
-          featureFlags.romanChat is true (default OFF) — when OFF there is no row
-          and no dead-end, since the 'RomanChat' route is itself registered only
-          behind the same flag (CoachNavigator). Routes into the coach surface. */}
-      {featureFlags.romanChat ? (
-        <>
-          <Overline style={styles.sectionHeader}>Concierge</Overline>
-          <View style={styles.section} role="list">
+        {/* Roman P1 chat (coach surface). Entry row present ONLY when
+            featureFlags.romanChat is true (default OFF) — when OFF there is no row
+            and no dead-end, since the 'RomanChat' route is itself registered only
+            behind the same flag (CoachNavigator). Routes into the coach surface. */}
+        {featureFlags.romanChat ? (
+          <StyleCSection title="Concierge">
             {/* listitem wrapper exposes list structure to assistive tech while
                 the inner pressable keeps its button role + action (R3 P1-3).
                 ARIA `role` is used because RN's AccessibilityRole union omits
                 "listitem". */}
-            <View role="listitem">
-              <TouchableOpacity
-                style={styles.row}
-                onPress={() => navigation.navigate('RomanChat')}
-                accessibilityRole="button"
-                accessibilityLabel="Open a conversation with Roman"
-                accessibilityHint="Ask about programming, nutrition or running your practice."
-              >
-                <RomanAvatar crop="neutral" size={28} testID="coach-roman-entry-avatar" />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowLabel}>Roman</Text>
+            <View role="list">
+              <StyleCGroup>
+                <View role="listitem">
                   {/* Coach register: operational, not the generic "ask anything"
                       client copy (R1 UX finding P2). */}
-                  <Text style={styles.rowSubLabel}>Ask about programming, nutrition or running your practice.</Text>
+                  <SettingsRow face={<RomanAvatar crop="neutral" size={28} testID="coach-roman-entry-avatar" />} label="Roman"
+                    detail="Ask about programming, nutrition or running your practice."
+                    hint="Ask about programming, nutrition or running your practice." onPress={() => navigation.navigate('RomanChat')} />
                 </View>
-                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-              </TouchableOpacity>
+              </StyleCGroup>
             </View>
-          </View>
-        </>
-      ) : null}
-
-      {/* iMessage-grade DM — Apple App Review 1.2 compliance. The coach must
-          be able to view and undo their blocks from Settings. */}
-      <Overline style={styles.sectionHeader}>Privacy</Overline>
-      <View style={styles.section}>
-        {/* COACH-AI-CONSENT: the coach's own Roman switch (not for a sub-coach: no coach Roman routes). */}
-        {currentUser?.role !== 'sub_coach' ? <CoachRomanSwitch colors={colors} styles={styles} /> : null}
-        <TouchableOpacity
-          style={styles.row}
-          onPress={() => navigation.navigate('BlockedUsers')}
-          accessibilityRole="button"
-          accessibilityLabel="Blocked Users"
-          accessibilityHint="View and manage the users you've blocked"
-        >
-          <Ionicons name="ban-outline" size={20} color={colors.textSecondary} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.rowLabel}>Blocked users</Text>
-            <Text style={styles.rowSubLabel}>
-              Review and unblock people you've blocked from DMs
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-        {/* Roman chat history (backend #635): a coach's own Roman chats are
-            kept until they delete them or their account. Shown in builds
-            where Roman exists, like the client Roman and AI row. Hidden for
-            a sub-coach (C-331-3): the backend Roman routes allow student,
-            coach and owner only, so a sub-coach would reach a 403. */}
-        {(featureFlags.consultationOnboarding || featureFlags.romanChat) && currentUser?.role !== 'sub_coach' ? (
-          <TouchableOpacity
-            style={styles.row}
-            onPress={() => navigation.navigate('RomanConversations')}
-            accessibilityRole="button"
-            accessibilityLabel="Your conversations with Roman"
-            accessibilityHint="See, open and delete your past conversations with Roman"
-            testID="coach-settings-roman-conversations"
-          >
-            <Ionicons name="time-outline" size={20} color={colors.textSecondary} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>Your conversations with Roman</Text>
-              <Text style={styles.rowSubLabel}>Kept until you delete them or your account</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-          </TouchableOpacity>
+          </StyleCSection>
         ) : null}
-      </View>
 
-      {bothPillars ? <>
-      <Overline style={styles.sectionHeader}>Cross-pillar practice</Overline>
-      <View style={styles.section}>
-        <TouchableOpacity
-          style={styles.row}
-          onPress={() => navigation.navigate('BothPillars')}
-          accessibilityRole="button"
-          accessibilityLabel="Open the cross-pillar coach surface"
-          accessibilityHint="Unified Body and Wealth roster, universal search, and cross-pillar insights"
-        >
-          <Ionicons name="git-merge-outline" size={20} color={colors.textSecondary} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.rowLabel}>Both pillars view</Text>
-            <Text style={styles.rowSubLabel}>
-              Unified roster · universal search · holistic insights
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-      </View>
-
-      </> : null}
-      <DangerZone
-        accountStatus={accountStatus}
-        accountStatusLoading={accountStatusLoading}
-        deletionBusy={deletionBusy}
-        permanentDate={permanentDate}
-        onOpenTrustCenter={handleOpenTrustCenter}
-        onOpenDataExport={handleOpenDataExport}
-        onOpenDeleteAccount={() => navigation.navigate('DeleteAccount')}
-        onCancelDeletion={handleCancelDeletion}
-        onSignOut={handleSignOut}
-        colors={colors}
-        styles={styles}
-      />
-
-      {/* Support */}
-      <Overline style={styles.sectionHeader}>Support</Overline>
-      <View style={styles.section}>
-        <TouchableOpacity
-          style={styles.row}
-          onPress={() => navigation.navigate('SupportInbox')}
-          accessibilityRole="button"
-          accessibilityLabel="Contact support"
-          accessibilityHint="Opens the support page"
-        >
-          <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.textSecondary} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.rowLabel}>Support</Text>
-            <Text style={styles.rowSubLabel}>Write to the support team.</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.row}
-          onPress={handleOpenHelp}
-          accessibilityRole="link"
-          accessibilityLabel="Open help center"
-          accessibilityHint="Opens the help center in your browser"
-        >
-          <Ionicons name="help-circle-outline" size={20} color={colors.textSecondary} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.rowLabel}>Help center</Text>
-            <Text style={styles.rowSubLabel}>Guides for inviting clients, billing, and troubleshooting</Text>
-          </View>
-          <Ionicons name="open-outline" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-      </View>
-
-      {/* About */}
-      <View style={styles.aboutSection}>
-        <Text style={styles.aboutText}>TGP Fitness v1.0.0</Text>
-        <Text style={styles.aboutSubText}>Coach edition</Text>
-      </View>
-
-      {/* Bio Modal */}
-      <Modal visible={bio.open} transparent animationType="fade">
-        <KeyboardAvoidingView style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Edit bio</Text>
-            <TextInput
-              style={styles.bioInput}
-              value={bio.words}
-              onChangeText={bio.type}
-              placeholder="Tell your clients about yourself..."
-              placeholderTextColor={colors.textMuted}
-              multiline
-              maxLength={BIO_LIMIT}
-              textAlignVertical="top"
-              editable={!bio.saving}
-            />
-            <Text style={styles.charCount}>{bio.words.length}/{BIO_LIMIT}</Text>
-            {bio.error ? (
-              <Text
-                style={{ color: colors.error, fontSize: 13, marginTop: 10, textAlign: 'center' }}
-                accessibilityLiveRegion="assertive"
-              >
-                {bio.error}
-              </Text>
+        {/* iMessage-grade DM — Apple App Review 1.2 compliance. The coach must
+            be able to view and undo their blocks from Settings. */}
+        <StyleCSection title="Privacy">
+          <StyleCGroup>
+            {/* COACH-AI-CONSENT: the coach's own Roman switch (not for a sub-coach: no coach Roman routes). */}
+            {currentUser?.role !== 'sub_coach' ? <CoachRomanSwitch /> : null}
+            <StyleCRow icon="ban-outline" label="Blocked users" detail="Review and unblock people you've blocked from DMs"
+              accessibilityHint="View and manage the users you've blocked" onPress={() => navigation.navigate('BlockedUsers')} />
+            {/* Roman chat history (backend #635): a coach's own Roman chats are
+                kept until they delete them or their account. Shown in builds
+                where Roman exists, like the client Roman and AI row. Hidden for
+                a sub-coach (C-331-3): the backend Roman routes allow student,
+                coach and owner only, so a sub-coach would reach a 403. */}
+            {(featureFlags.consultationOnboarding || featureFlags.romanChat) && currentUser?.role !== 'sub_coach' ? (
+              <StyleCRow icon="time-outline" label="Your conversations with Roman" detail="Kept until you delete them or your account"
+                accessibilityHint="See, open and delete your past conversations with Roman" testID="coach-settings-roman-conversations"
+                onPress={() => navigation.navigate('RomanConversations')} />
             ) : null}
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={bio.close}
-                disabled={bio.saving}
-                accessibilityRole="button"
-                accessibilityLabel="Cancel"
-              >
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalSaveBtn, bio.saving && { opacity: 0.6 }]}
-                onPress={() => void bio.save()}
-                disabled={bio.saving}
-                accessibilityRole="button"
-                accessibilityLabel="Save bio"
-              >
-                <Text style={styles.modalSaveText}>{bio.saving ? 'Saving…' : 'Save'}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+          </StyleCGroup>
+        </StyleCSection>
 
-      {/* Password Modal */}
-      <Modal visible={showPasswordModal} transparent animationType="fade">
-        <KeyboardAvoidingView style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Change password</Text>
-            <TextInput
-              style={styles.modalInput}
-              value={newPassword}
-              onChangeText={setNewPassword}
-              placeholder="New password (min 8 chars)"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-              accessibilityLabel="New password"
-              textContentType="newPassword"
-            />
-            <TextInput
-              style={[styles.modalInput, { marginTop: 10 }]}
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              placeholder="Confirm new password"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-              accessibilityLabel="Confirm new password"
-              textContentType="newPassword"
-            />
-            {passwordError ? (
-              <Text
-                style={{ color: colors.error, fontSize: 13, marginTop: 10, textAlign: 'center' }}
-                accessibilityLiveRegion="assertive"
-              >
-                {passwordError}
-              </Text>
-            ) : null}
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => {
-                  setShowPasswordModal(false);
-                  setNewPassword('');
-                  setConfirmPassword('');
-                  setPasswordError('');
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="Cancel"
-              >
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalSaveBtn, passwordBusy && { opacity: 0.6 }]}
-                onPress={handleChangePassword}
-                disabled={passwordBusy}
-                accessibilityRole="button"
-                accessibilityLabel="Update password"
-              >
-                <Text style={styles.modalSaveText}>{passwordBusy ? 'Updating…' : 'Update'}</Text>
-              </TouchableOpacity>
-            </View>
+        {bothPillars ? (
+          <StyleCSection title="Cross-pillar practice">
+            <StyleCGroup>
+              <StyleCRow icon="git-merge-outline" label="Both pillars view" detail="Unified roster · universal search · holistic insights"
+                accessibilityHint="Unified Body and Wealth roster, universal search, and cross-pillar insights"
+                onPress={() => navigation.navigate('BothPillars')} />
+            </StyleCGroup>
+          </StyleCSection>
+        ) : null}
+
+        <DangerZone
+          accountStatus={accountStatus}
+          accountStatusLoading={accountStatusLoading}
+          deletionBusy={deletionBusy}
+          permanentDate={permanentDate}
+          onOpenTrustCenter={handleOpenTrustCenter}
+          onOpenDataExport={handleOpenDataExport}
+          onOpenDeleteAccount={() => navigation.navigate('DeleteAccount')}
+          onCancelDeletion={handleCancelDeletion}
+          onSignOut={handleSignOut}
+        />
+
+        <StyleCSection title="Support">
+          <StyleCGroup>
+            <StyleCRow icon="chatbubble-ellipses-outline" label="Support" detail="Write to the support team."
+              accessibilityHint="Opens the support page" onPress={() => navigation.navigate('SupportInbox')} />
+            <SettingsRow icon="help-circle-outline" label="Help center" detail="Guides for inviting clients, billing, and troubleshooting"
+              hint="Opens the help center in your browser" role="link" end="open-outline" onPress={() => void handleOpenHelp()} />
+          </StyleCGroup>
+        </StyleCSection>
+
+        <StyleCGroup>
+          <View style={[styleCRow.row, s.about]}>
+            <Text style={s.version}>TGP Fitness v1.0.0</Text>
+            <Text style={s.edition}>Coach edition</Text>
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
-    </ScrollView>
+        </StyleCGroup>
+      </StyleCYouBody>
+
+      <BioSheet bio={bio} />
+      <ChangePasswordSheet open={showPasswordModal} onClose={() => setShowPasswordModal(false)} />
+    </Screen>
   );
 }
+
+const s = StyleSheet.create({
+  about: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
+  version: { ...typography.body, color: colors.ink },
+  edition: { ...typography.bodySmall, color: colors.graphite },
+});

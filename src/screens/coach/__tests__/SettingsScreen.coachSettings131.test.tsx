@@ -237,7 +237,7 @@ describe('Both pillars entry', () => {
   it('opens the registered BothPillars route for a both practice', async () => {
     jest.mocked(practiceTypeApi.get).mockResolvedValue({ data: { practice_type: 'both' } } as Awaited<ReturnType<typeof practiceTypeApi.get>>);
     const screen = await mount();
-    await fireEvent.press(await screen.findByLabelText('Open the cross-pillar coach surface'));
+    await fireEvent.press(await screen.findByLabelText(/^Both pillars view, /));
     expect(ref.getCurrentRoute()?.name).toBe('BothPillars');
     expect(screen.getByText('Cross pillar destination')).toBeTruthy();
   });
@@ -258,7 +258,7 @@ describe('Notification preferences row', () => {
 // SMALL-TRUTHS-M, 5: the page behind it offers e-mail when the app has no chat.
 it('the Support row says what the page behind it does, with e-mail and with a chat', async () => {
   const r = await mount();
-  expect(r.getByLabelText('Contact support').props.accessibilityHint).toBe('Opens the support page');
+  expect(r.getByLabelText('Support, Write to the support team.').props.accessibilityHint).toBe('Opens the support page');
   expect(r.getByText('Write to the support team.')).toBeTruthy();
   expect(r.queryByText(/chat/i)).toBeNull();
 });

@@ -104,7 +104,7 @@ async function start(): Promise<View> {
 /** Home's gear (its own call), Settings, Coach tools, "Workout builder". */
 async function tapRow(v: View) {
   await go('SettingsStack', { screen: 'SettingsHome', pop: true });
-  await press(v.getByLabelText('Open workout builder'));
+  await press(v.getByLabelText('Workout builder'));
   expect(nav.getCurrentRoute()?.name).toBe('CoachWorkoutBuilder');
 }
 /** A new workout from that row, with a name and an exercise in it. */

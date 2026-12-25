@@ -758,6 +758,8 @@ const NOT_CONTENT: Record<string, string> = {
   'coachCommunityApi.getCohorts': 'coach admin: the coach\'s own spaces (names)',
   'coachCommunityApi.getCohortDetail': 'coach admin: a space and its roster, which the coach needs to invite or remove a member',
   'coachCommunityApi.getCoachEmptyStates': 'which empty states to draw (flags only)',
+  'coachApi.getCard': 'the coach\'s own bio, read on their Settings: no member\'s words',
+  'coachApi.saveCard': 'the coach\'s own bio, saved from their Settings: it goes to no thread and no space',
 };
 
 const notContent = (o: Origin) =>

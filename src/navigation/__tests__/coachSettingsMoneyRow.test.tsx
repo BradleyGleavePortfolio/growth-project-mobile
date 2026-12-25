@@ -167,7 +167,7 @@ describe("coach Settings Roman row", () => {
     const CoachSettings = require("../../screens/coach/SettingsScreen").default;
     const r = await render(<CoachSettings />);
     const copy = "Ask about programming, nutrition or running your practice.";
-    const row = r.getByLabelText("Open a conversation with Roman");
+    const row = r.getByLabelText(`Roman, ${copy}`);
     expect(row.props.accessibilityHint).toBe(copy);
     expect(r.getByText(copy)).toBeTruthy();
     expect(r.queryByText(/client read/)).toBeNull();
@@ -181,7 +181,7 @@ describe("coach Settings Roman row", () => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const CoachSettings = require("../../screens/coach/SettingsScreen").default;
     const r = await render(<CoachSettings />);
-    expect(r.queryByLabelText("Open a conversation with Roman")).toBeNull();
+    expect(r.queryByLabelText(/^Roman, /)).toBeNull();
     expect(r.queryByText("Ask about programming, nutrition or running your practice.")).toBeNull();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
@@ -250,7 +250,7 @@ describe("coach Settings Help centre row (HUNT-09-124)", () => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const CoachSettings = require("../../screens/coach/SettingsScreen").default;
     const r = await render(<CoachSettings />);
-    await fireEvent.press(r.getByLabelText("Open help center"));
+    await fireEvent.press(r.getByLabelText(/^Help center, /));
     await waitFor(() => expect(open).toHaveBeenCalledWith("https://example.com/help"));
     expect(open).not.toHaveBeenCalledWith("https://example.com/help/coach");
     canOpen.mockRestore();

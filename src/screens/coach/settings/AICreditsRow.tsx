@@ -1,6 +1,4 @@
 import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from '@react-navigation/native';
 import { useAIBudget } from '../../../hooks/useAIBudget';
 import {
@@ -8,8 +6,7 @@ import {
   surfaceFor,
   type CoachAIBudgetResponse,
 } from '../../../api/types/coachAIBudget';
-import type { ThemeColors } from '../../../theme/ThemeProvider';
-import type { makeStyles } from './styles';
+import { SettingsRow } from './SettingsRow';
 
 /**
  * COACH-SETTINGS-131 (AUD-COACH-WEEK1-129 U2): the AI credits line in coach
@@ -55,60 +52,21 @@ export function aiCreditsCopy(budget: CoachAIBudgetResponse): {
   };
 }
 
-export function AICreditsRow({
-  styles,
-  colors,
-}: {
-  styles: ReturnType<typeof makeStyles>;
-  colors: ThemeColors;
-}) {
+export function AICreditsRow() {
   const isFocused = useIsFocused();
   const q = useAIBudget({ enabled: isFocused });
   const budget = q.data;
   const failed = !budget && q.isError;
   const copy = budget ? aiCreditsCopy(budget) : null;
-  const value = copy ? copy.value : '—';
   const detail = copy ? copy.detail : failed ? AI_CREDITS_LOAD_FAILED : AI_CREDITS_USED_BY;
   const spoken = copy
     ? `AI credits, ${copy.value}. ${copy.detail}${copy.note ? ` ${copy.note}` : ''}`
     : failed
       ? `AI credits. ${AI_CREDITS_LOAD_FAILED}`
       : 'AI credits, loading';
-
-  const body = (
-    <>
-      <Ionicons name="pie-chart-outline" size={20} color={colors.textSecondary} />
-      <View style={{ flex: 1 }}>
-        <Text style={styles.rowLabel}>AI credits</Text>
-        <Text style={styles.rowSubLabel}>{detail}</Text>
-        {copy?.note ? (
-          <Text style={styles.rowSubLabel} testID="settings-ai-credits-note">
-            {copy.note}
-          </Text>
-        ) : null}
-      </View>
-      <Text style={styles.rowValueHighlight} testID="settings-ai-credits-value">
-        {value}
-      </Text>
-    </>
-  );
-
-  if (failed) {
-    return (
-      <TouchableOpacity
-        style={styles.row}
-        onPress={() => q.refetch()}
-        accessibilityRole="button"
-        accessibilityLabel={spoken}
-        testID="settings-ai-credits"
-      >
-        {body}
-      </TouchableOpacity>
-    );
-  }
+  // A button after a failed load alone: a tap asks once more.
   return (
-    <View style={styles.row} accessible accessibilityLabel={spoken} testID="settings-ai-credits">
-      {body}
-    </View>
+    <SettingsRow icon="pie-chart-outline" label="AI credits" detail={detail} note={copy?.note} value={copy ? copy.value : '—'} spoken={spoken}
+      end={null} onPress={failed ? () => void q.refetch() : undefined} testID="settings-ai-credits" />
   );
 }

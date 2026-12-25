@@ -31,8 +31,6 @@ import { commandCenterApi } from '../../../services/commandCenterApi';
 import OverviewScreen from '../command-center/OverviewScreen';
 import { SettingsToggles } from '../settings/SettingsToggles';
 import { DEFAULT_SETTINGS } from '../settings/types';
-import type { ThemeColors } from '../../../theme/ThemeProvider';
-import type { SettingsStyles } from '../settings/styles';
 
 const overview = (over: Record<string, number>) => ({
   roster_size: 0,
@@ -54,8 +52,6 @@ describe('B-H05-1: no promise of alerts the server never sends', () => {
         settings={DEFAULT_SETTINGS}
         onUpdateSetting={jest.fn()}
         onOpenNotificationPreferences={onOpen}
-        colors={new Proxy({}, { get: () => '#000000' }) as unknown as ThemeColors}
-        styles={new Proxy({}, { get: () => ({}) }) as unknown as SettingsStyles}
       />,
     );
     expect(queryByText('New Client Alerts')).toBeNull();

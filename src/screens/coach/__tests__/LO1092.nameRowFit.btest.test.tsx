@@ -7,10 +7,12 @@
  * 130% text, 31 at 375 pt, and 0 at 320 pt (26 of 44 pt at 320 pt and 100%); a 33-character name squeezes it at
  * 390 pt and 100% text. The Email row just below had this same break and was fixed by keeping its label's width
  * (rowLabelFixed, flexShrink 0; COACH-PAGES-FIX-M W11). This case asks the Name label for the same rule.
+ * COACH-SETTINGS-C-M: both are Style C rows now, which put a long value under its label, so the rule is measured where it
+ * counts, on the phone's own layout engine: at every width and text size "Name" stands on one line, whole.
  * Harness: the PR's own SettingsScreen.nameFallback.test.tsx mocks, unchanged.
  */
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Dimensions } from 'react-native';
 import { render, waitFor } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -71,6 +73,7 @@ jest.mock('../settings/DangerZone', () => ({ DangerZone: () => null }));
 
 import CoachSettings from '../SettingsScreen';
 import { practiceTypeApi } from '../../../services/api';
+import { onPhone, type Part } from '../../../testSupport/phoneScreen';
 
 const Stack = createNativeStackNavigator();
 async function mount() {
@@ -85,20 +88,26 @@ async function mount() {
   return view;
 }
 
-const flat = (s: unknown): Record<string, unknown> => (StyleSheet.flatten(s as never) ?? {}) as Record<string, unknown>;
+const said = (part: Part | string): string => (typeof part === 'string' ? part : (part.children ?? []).map(said).join(''));
+const realWindow = Dimensions.get('window');
+afterEach(() => Dimensions.set({ window: realWindow }));
 
 describe('LO-1092 B1: a long saved name keeps the Name label whole', () => {
-  it.each(['Christopher Montgomery', 'Maximiliana Rodriguez-Castellanos'])(
-    '"%s" in the Name row: the label keeps its width, as the Email label does (W11)',
-    async (name) => {
+  it.each([[320, 1], [320, 1.3], [375, 1.3], [390, 1], [390, 1.3], [390, 2]].flatMap(([width, text]) =>
+    ['Christopher Montgomery', 'Maximiliana Rodriguez-Castellanos'].map((name) => [name, width, text] as const)))(
+    '"%s" in the Name row at %i pt, text at %f: the label stands on one line and the name beside or under it, whole',
+    async (name, width, fontScale) => {
+      Dimensions.set({ window: { width, height: 844, scale: 2, fontScale } });
       mockUser = { id: 'c1', role: 'coach', email: ADDRESS, name };
       const view = await mount();
-      expect(view.getAllByText(name)).toHaveLength(2); // the card and the Name row: this PR draws it
-      const email = flat(view.getByText('Email').props.style);
-      expect(email.flexShrink).toBe(0); // W11 at main
-      const label = flat(view.getByText('Name').props.style);
-      expect(label.flex).toBeUndefined();
-      expect(label.flexShrink).toBe(0);
+      expect(view.getAllByText(name)).toHaveLength(2); // under the title and in the Name row
+      const placed = onPhone([view.toJSON() as unknown as Part].flat(), { width, height: 844, fontScale });
+      const text = (words: string) => placed.filter((p) => p.part.type === 'Text' && said(p.part) === words);
+      const [label, value] = [text('Name')[0], text(name)[1]];
+      expect(label.height).toBeLessThan(1.5 * 22 * fontScale);
+      expect(label.width).toBeGreaterThan(40 * fontScale); // the word itself: 44 pt at 100 percent
+      expect(value.x + value.width).toBeLessThanOrEqual(width - 24);
+      expect(value.x >= label.x + label.width || value.y >= label.y + label.height).toBe(true);
     },
   );
 });
