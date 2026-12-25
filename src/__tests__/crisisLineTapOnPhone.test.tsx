@@ -5,15 +5,19 @@
  * origin (RCTTextLayoutManager.mm, drawGlyphsForGlyphRange atPoint:frame.origin), the letter is looked up at the bare
  * point (characterIndexForPoint:point). Android's ReactTextView.reactTagForTouch does the same. So inside a Text that has
  * padding the place that can be pressed lies above and left of the words. `under` is that lookup, for the app's Inter.
+ * So the edge, the room, the ground and the corners of a line stand on a View around it (BOX, laid out by the phone's own
+ * engine: nothing moved), and the last case searches src for every line that can be pressed, so a new place turns red.
  * No call is made: Linking.openURL is replaced.
  */
 import React from 'react';
-import { readFileSync } from 'fs';
+import { readFileSync, readdirSync } from 'fs';
 import * as path from 'path';
+import * as ts from 'typescript';
 import { AccessibilityInfo, Alert, Linking, StyleSheet } from 'react-native';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { drawnText } from '../testSupport/crisisCall';
+import { buildPhoneLayout, phoneLayout, removePhoneLayout } from '../testSupport/phoneLayout';
 
 jest.mock('../services/api', () => ({
   __esModule: true,
@@ -59,28 +63,34 @@ const press = (part: Part) => act(async () => { await fireEvent.press(part); });
 const noop = () => undefined;
 const GUIDE = COMMUNITY_GUIDELINES[COMMUNITY_GUIDELINES.length - 1];
 
-/** Each place, how wide its Text is on a phone 390 points wide, and the part that says the line. */
-const PLACES: [place: string, wide: number, open: () => Promise<Part>][] = [
+/** What stood on the line's own Text before, value for value: a report sheet's box, and the ink edge of Roman's lines. */
+const SHEET = {
+  overflow: 'hidden', borderWidth: 1, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, marginTop: 10, backgroundColor: '#EEF4E2', borderColor: '#D3E2B8',
+};
+const EDGE = { borderLeftWidth: 2, paddingLeft: 12, borderLeftColor: '#1A1A18' };
+
+/** Each place, how wide it is on a phone 390 points wide (its box with it), the part that says the line, and its box. */
+const PLACES: [place: string, wide: number, open: () => Promise<Part>, box?: Record<string, unknown>][] = [
   ['Your path without a coach', 342, async () => (await draw(<ClientPathCopilotScreen />)).getByTestId('copilot-coach-lock-crisis')],
   ['Community safety', 324, async () => (await draw(<CommunitySafetyScreen />)).findByText(GUIDE)],
-  ['Roman without a coach', 342, async () => (await draw(<JoinCoachState title="Roman" body="Words" roman />)).getByTestId('join-coach-state-crisis')],
-  ['Messages without a coach', 306, async () => (await draw(<MessagesInboxScreen navigation={{ navigate: noop } as never} />)).getByTestId('inbox-crisis')],
+  ['Roman without a coach', 342, async () => (await draw(<JoinCoachState title="Roman" body="Words" roman />)).getByTestId('join-coach-state-crisis'), EDGE],
+  ['Messages without a coach', 306, async () => (await draw(<MessagesInboxScreen navigation={{ navigate: noop } as never} />)).getByTestId('inbox-crisis'), EDGE],
   ['the community report sheet', 350, async () => {
     const v = await draw(<SafetyMenu targetType="post" targetId="p-1" authorUserId="other-1" authorName="Sam" viewerUserId="me-1" testID="sm" />);
     await press(v.getByTestId('sm'));
     await press(v.getByTestId('sm-report'));
     return v.getByTestId('sm-emergency');
-  }],
+  }, { ...SHEET, marginBottom: 4 }],
   ['the former coach\'s sheet', 346, async () => {
     const v = await draw(<FormerCoachSheet visible name="Maya" coachId="c-1" reportMessageId="m-1" onClose={noop} onBlocked={noop} />);
     await press(v.getByTestId('former-sheet-report'));
     return v.getByText(GUIDE);
-  }],
+  }, { ...SHEET, marginBottom: 4 }],
   ['the report sheet of Roman\'s chat', 350, async () => {
     const v = await draw(<ReportMessageSheet visible look="roman" messagePreview="Words" onSubmit={async () => undefined} onClose={noop} />);
     await press(v.getByLabelText('Violence or threats'));
     return v.getByTestId('report-emergency-note');
-  }],
+  }, SHEET],
 ];
 
 /** Inter Regular's letter widths, for a size of 2048 (Inter_400Regular.ttf, hmtx). */
@@ -169,6 +179,62 @@ describe.each(PLACES)('%s, a phone 390 points wide, normal text', (_place, wide,
   });
 });
 
+describe('the box of a line', () => {
+  beforeAll(buildPhoneLayout, 300000);
+  afterAll(removePhoneLayout);
+
+  it.each(PLACES.filter(([, , , box]) => box))('%s: the same box on a View around the line, which is no part of its own to a screen reader', async (_place, _wide, open, box) => {
+    const line = await open();
+    const around = line.parent as Part;
+    expect([around.type, StyleSheet.flatten(around.props.style)]).toEqual(['View', box]);
+    for (const told of ['accessible', 'accessibilityLabel', 'accessibilityRole']) expect(around.props[told]).toBeUndefined();
+    expect(line.props.accessibilityLabel).toContain('call 9 1 1');
+    // Laid out by the phone's engine beside the Text that had it all on itself: as wide, as high, in the same place.
+    const words = { ...StyleSheet.flatten(line.props.style), fontFamily: 'Inter_400Regular' };
+    const { maxFontSizeMultiplier } = line.props;
+    const now = { type: 'View', props: { style: box }, children: [{ type: 'Text', props: { style: words, maxFontSizeMultiplier }, children: line.children }] };
+    const was = { type: 'Text', props: { style: { ...words, ...box }, maxFontSizeMultiplier }, children: line.children };
+    for (const width of [272, 306, 324, 350, 392]) {
+      for (const textSize of [1, 1.3, 2, 3.1]) {
+        const [a, b] = [now, was].map((part) => phoneLayout({ type: 'View', props: { style: { width } }, children: [part] }, textSize).get(part));
+        expect({ width, textSize, x: a?.x, y: a?.y, wide: a?.width, high: a?.height }).toEqual({ width, textSize, x: b?.x, y: b?.y, wide: width, high: b?.height });
+      }
+    }
+  });
+});
+
+const src = path.join(__dirname, '..');
+const all = <T extends ts.Node>(root: ts.Node, is: (node: ts.Node) => node is T): T[] => {
+  const found: T[] = [];
+  const look = (node: ts.Node): void => { if (is(node)) found.push(node); node.forEachChild(look); };
+  look(root);
+  return found;
+};
+/** The names a style sets, in every branch and by every name it goes through. What cannot be read is told, never passed. */
+function sets(style: ts.Expression, file: ts.SourceFile): string[] {
+  const each = (parts: readonly ts.Expression[]) => parts.flatMap((part) => sets(part, file));
+  const unread = [`cannot read ${style.getText(file)}`];
+  if (ts.isArrayLiteralExpression(style)) return each(style.elements);
+  if (ts.isConditionalExpression(style)) return each([style.whenTrue, style.whenFalse]);
+  if (ts.isBinaryExpression(style)) return each(style.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ? [style.right] : [style.left, style.right]);
+  if (ts.isObjectLiteralExpression(style)) return style.properties.flatMap((p) => (ts.isSpreadAssignment(p) ? sets(p.expression, file) : [p.name.getText(file)]));
+  if (/^(null|undefined|false)$/.test(style.getText(file))) return [];
+  if (ts.isIdentifier(style)) {
+    const made = all(file, ts.isVariableDeclaration).filter((d) => d.name.getText(file) === style.text).flatMap((d) => d.initializer ?? []);
+    return made.length ? each(made) : unread;
+  }
+  if (!ts.isPropertyAccessExpression(style) || !ts.isIdentifier(style.expression)) return unread;
+  const [from, name] = [style.expression.text, style.name.text];
+  const brought = all(file, ts.isImportDeclaration).find((d) => all(d, ts.isImportSpecifier).some((x) => x.name.text === from));
+  if (brought) {
+    const home = require(path.resolve(path.dirname(file.fileName), (brought.moduleSpecifier as ts.StringLiteral).text)) as Record<string, Record<string, object> | undefined>;
+    const given = home[from]?.[name];
+    return given ? Object.keys(given) : unread;
+  }
+  const made = all(file, ts.isPropertyAssignment).filter((p) => p.name.getText(file) === name).map((p) => p.initializer);
+  return made.length ? each(made) : unread;
+}
+
 it('no Text that holds a number to press has padding or a border of its own', async () => {
   const own: string[] = [];
   for (const [place, , open] of PLACES) {
@@ -178,5 +244,27 @@ it('no Text that holds a number to press has padding or a border of its own', as
     const [left, top] = [inset(style, 'Left'), inset(style, 'Top')];
     if (left || top) own.push(`${place}: ${left} left, ${top} top`);
   }
-  expect(takesInsetsOff ? [] : own).toEqual([]);
+  // Every place in the source, each in all its looks. Lede is the app's own Text; Roman without a coach above draws it.
+  let places = 0;
+  for (const name of readdirSync(src, { recursive: true, encoding: 'utf8' })) {
+    if (!/\.tsx?$/.test(name) || /__tests__|__fixtures__|testSupport|\.test\.|crisisDial\.tsx$/.test(name)) continue;
+    const code = readFileSync(path.join(src, name), 'utf8');
+    if (!code.includes('crisisWords(')) continue;
+    const file = ts.createSourceFile(path.join(src, name), code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    for (const call of all(file, ts.isCallExpression).filter((c) => c.expression.getText(file) === 'crisisWords')) {
+      places += 1;
+      const at = `${name}:${file.getLineAndCharacterOfPosition(call.getStart(file)).line + 1}`;
+      const text = ts.isJsxSpreadAttribute(call.parent) ? call.parent.parent.parent : null;
+      if (!text || !(ts.isJsxSelfClosingElement(text) || ts.isJsxOpeningElement(text)) || !/^(Text|Lede)$/.test(text.tagName.getText(file))) {
+        own.push(`${at} is not on a Text`);
+        continue;
+      }
+      const style = text.attributes.properties.find((p): p is ts.JsxAttribute => ts.isJsxAttribute(p) && p.name.getText(file) === 'style')?.initializer;
+      const names = style && ts.isJsxExpression(style) && style.expression ? sets(style.expression, file) : style ? ['cannot read its style'] : [];
+      const bad = [...new Set(names)].filter((n) => /^(padding|border|cannot)/.test(n));
+      if (bad.length) own.push(`${at} ${bad.join(', ')}`);
+    }
+  }
+  expect(own).toEqual([]);
+  expect(places).toBeGreaterThan(10); // a search that finds nothing proves nothing
 });

@@ -219,7 +219,8 @@ describe.each(SIZES)('Roman room, Android, $name: the report sheet toward mobile
     // 879 c390: box edge r1372-1373 and r1542-1543 #D3E2B8, fill #EEF4E2 r1374-1541 (86 pt with the edge); 14/20 ink.
     const r = await openReport();
     await act(async () => { fireEvent.press(r.getByLabelText('Violence or threats')); });
-    expect(flat(r.getByTestId('report-emergency-note') as unknown as Node)).toMatchObject({
+    const note = r.getByTestId('report-emergency-note') as unknown as Node;
+    expect({ ...flat(note.parent as Node), ...flat(note) }).toMatchObject({
       backgroundColor: '#EEF4E2', borderColor: '#D3E2B8', borderWidth: 1, borderRadius: 16,
       paddingVertical: 12, paddingHorizontal: 14, fontSize: 14, lineHeight: 20, color: '#1A1A18', marginTop: 10,
     });

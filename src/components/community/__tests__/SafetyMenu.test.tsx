@@ -417,7 +417,7 @@ describe('SafetyMenu — GOAL B-06 sheet (FR-848R5)', () => {
     expect(flat(getByText('Why are you reporting this?'))).toMatchObject({ fontSize: 18, fontWeight: '600' });
     const emergency = getByTestId('sm-emergency');
     expect(emergency).toHaveTextContent(COMMUNITY_GUIDELINES[COMMUNITY_GUIDELINES.length - 1]);
-    expect(flat(emergency)).toMatchObject({ backgroundColor: '#EEF4E2', borderColor: '#D3E2B8', borderRadius: 16, fontSize: 14 });
+    expect({ ...flat(emergency.parent!), ...flat(emergency) }).toMatchObject({ backgroundColor: '#EEF4E2', borderColor: '#D3E2B8', borderRadius: 16, fontSize: 14 });
     expect(flat(getByText('Cancel'))).toMatchObject({ fontSize: 16, fontWeight: '600', color: '#2C4A36' });
   });
 
