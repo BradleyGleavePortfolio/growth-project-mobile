@@ -1,0 +1,4 @@
+src/__tests__/appOpensSlowPhone.app.test.tsx
+src/__tests__/appOpensSlowPhone.app.brkq1.test.tsx
+src/__tests__/appOpensSlowPhone.app.brkq2.test.tsx
+src/__tests__/appOpensSlowPhone.app.brkq3.test.tsx
