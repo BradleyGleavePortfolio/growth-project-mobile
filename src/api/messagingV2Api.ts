@@ -30,6 +30,8 @@ import { emitTutorialSignal } from '../tutorial/tutorialEvents';
 import type { ShareSnapshot } from './shareCardApi';
 
 export const MESSAGING_V2_TIMEOUT_MS = 15_000;
+/** A send with photos: the server reads and copies each file before it answers. */
+const PHOTO_SEND_TIMEOUT_MS = 30_000;
 /** Backend caps (message-actions.service.ts). */
 export const MAX_THREAD_PINS = 10;
 export const MAX_INBOX_PINS = 5;
@@ -147,6 +149,9 @@ export const ThreadMessageSchema = z.object({
   image: ThreadImageSchema.nullable().optional().catch(null) as unknown as z.ZodOptional<z.ZodNullable<typeof ThreadImageSchema>>,
 });
 export type ThreadMessage = z.infer<typeof ThreadMessageSchema>;
+
+/** CHAT-PHOTO-BE: a link for one PUT of a JPEG, good for ten minutes, and the key that names the upload in the send. */
+const PhotoLinkSchema = z.object({ upload_url: z.string().min(1), key: z.string().min(1) });
 
 export const PinsResponseSchema = z.object({ items: z.array(ThreadMessageSchema) });
 export type PinsResponse = z.infer<typeof PinsResponseSchema>;
@@ -278,8 +283,17 @@ export interface CoachInboxParams {
   filter?: 'all' | 'unread';
 }
 
+/** A photo that is up: the key of its upload and the picture's own size. */
+export interface SentPhoto {
+  key: string;
+  width: number;
+  height: number;
+}
+
 export interface SendV2Payload {
   body: string;
+  /** CHAT-PHOTO-BE: one to three, in the order they are shown; without words `body` is '' and is left out. */
+  photos?: SentPhoto[];
   /** Send to {coach} (SHARE-B): the share card travels alone, with no body. */
   card?: ShareSnapshot;
   /** Device-minted UUID; the same key on a retry replays the original row. */
@@ -343,6 +357,11 @@ export const messagingV2Api = {
     }
   },
 
+  /** POST .../photos/upload-url, either side: where one JPEG of `sizeBytes` goes. The link and the key are never kept or logged. */
+  createPhotoUpload(scope: ThreadScope, sizeBytes: number): Promise<z.infer<typeof PhotoLinkSchema>> {
+    return call(PhotoLinkSchema, () => api.post<unknown>(`${threadBase(scope)}/photos/upload-url`, { mime: 'image/jpeg', size_bytes: sizeBytes }, cfg));
+  },
+
   /**
    * Idempotent send: the key travels in the body AND the Idempotency-Key
    * header (the server rejects a mismatch). A retry with the same key returns
@@ -351,10 +370,11 @@ export const messagingV2Api = {
   async sendMessage(scope: ThreadScope, payload: SendV2Payload): Promise<ThreadMessage> {
     const body: Record<string, unknown> = payload.card
       ? { card: { type: 'share', snapshot: payload.card }, client_message_id: payload.clientMessageId }
-      : { body: payload.body, client_message_id: payload.clientMessageId };
+      : { ...(payload.photos && { photos: payload.photos }), ...((payload.body || !payload.photos) && { body: payload.body }), client_message_id: payload.clientMessageId };
     if (payload.replyToId) body.reply_to_id = payload.replyToId;
     const headers = { 'Idempotency-Key': payload.clientMessageId };
-    const row = await call(ThreadMessageSchema, () => api.post<unknown>(threadBase(scope), body, { ...cfg, headers }));
+    const timeout = payload.photos ? PHOTO_SEND_TIMEOUT_MS : MESSAGING_V2_TIMEOUT_MS;
+    const row = await call(ThreadMessageSchema, () => api.post<unknown>(threadBase(scope), body, { timeout, headers }));
     // Tutorial parity with messagesApi.send: a client send is the real
     // "message your coach" action.
     if (scope.role === 'client') emitTutorialSignal('message_sent');
