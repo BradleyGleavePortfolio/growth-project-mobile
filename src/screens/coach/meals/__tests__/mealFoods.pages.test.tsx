@@ -370,6 +370,26 @@ describe('4: the food page', () => {
     await wait(800);
     expect(listed()).toEqual(['Avocado']);
   });
+
+  it('4: a food whose numbers changed in the food database, beside another of the same name: a new line takes the new ones, the line in the meal keeps its own, also one food later', async () => {
+    await open({ mealId: 'foods' });
+    await openFoods();
+    mockDb.search = async () => ({ data: { results: [{ ...RICE, calories: 100 }, { ...RICE, id: 'rice2', calories: 200 }] } });
+    await find('white rice');
+    expect(listed()).toEqual(['White rice', 'White rice']);
+    await press(screen.getAllByLabelText(/ kcal$/)[0]);
+    expect(amount()).toEqual(['1', 'cup']); // the amount used last stays
+    await press(screen.getByTestId('quantity-log-food'));
+    await wait();
+    await done();
+    const kcal = () => rows().filter((r) => r.props.accessibilityLabel.startsWith('White rice')).map((r) => /(\d+) kcal/.exec(r.props.accessibilityLabel)?.[1]);
+    expect(kcal()).toEqual(['205', '158']);
+    await press(rows()[1]);
+    await type('Food quantity', '2');
+    await press(screen.getByTestId('quantity-log-food'));
+    await wait();
+    expect(kcal()).toEqual(['411', '158']);
+  });
 });
 
 describe('5: one food after another', () => {

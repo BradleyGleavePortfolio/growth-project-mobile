@@ -3,7 +3,7 @@
  * them they say and hold what they did; the credit line of Open Food Facts stands with and without them.
  */
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import FoodSearchView from '../FoodSearchView';
 import QuantityPickerModal from '../QuantityPickerModal';
@@ -65,6 +65,14 @@ describe('8: the search view', () => {
     await page.rerender(<FoodSearchView {...base} {...state} emptyWords={{ title: 'No foods yet', line: 'Foods you use in meals will stand here.' }} />);
     expect(read()).toEqual(other);
     expect([screen.queryByTestId('food-tools'), screen.queryByLabelText(/^Quick add/), screen.queryAllByText(/manual|Quick add/i)]).toEqual([null, null, []]);
+  });
+
+  it('the search box has room over it wherever no Quick add stands there: while searching, and on a page without it', async () => {
+    const room = () => StyleSheet.flatten(screen.getByTestId('food-search-line').props.style).marginTop;
+    const page = await render(<FoodSearchView {...base} onEnterManualMode={nothing} />);
+    const seen = [room()];
+    for (const over of [{ onEnterManualMode: nothing, searchQuery: 'bar' }, {}, { searchQuery: 'bar' }]) { await page.rerender(<FoodSearchView {...base} {...over} />); seen.push(room()); }
+    expect(seen).toEqual([undefined, 12, 12, 12]);
   });
 
   it('other empty words alone leave Quick add where it stands', async () => {

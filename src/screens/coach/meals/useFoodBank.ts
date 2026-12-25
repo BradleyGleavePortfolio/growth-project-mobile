@@ -4,7 +4,7 @@ import { foodApi } from '../../../services/api';
 import { firstPortion } from '../../../utils/log/firstPortion';
 import { mapFoodItem, type RawFoodItem } from '../../../utils/log/mapFoodItem';
 import { matchLoggedFoods, mergeWithLoggedMatches } from '../../../utils/log/quickLog';
-import type { SearchResult } from '../../../utils/log/types';
+import { unitOptionsFor, type SearchResult } from '../../../utils/log/types';
 
 interface Found {
   searching: boolean;
@@ -22,6 +22,17 @@ const FAILED = 'Search unavailable. Check your connection.';
 const hasNumbers = (food: SearchResult) => [food.calories, food.protein, food.carbs, food.fat].every(Number.isFinite);
 /** A meal cannot count a food that lacks one of the four numbers, so it is not offered. */
 const offered = (rows: unknown) => (Array.isArray(rows) ? (rows as RawFoodItem[]).map(mapFoodItem).filter(hasNumbers) : []);
+
+/**
+ * An own food is the copy a meal kept; the row of its id has the numbers the food database holds now. The next meal takes
+ * those and the amount used last, while the row still offers its unit. The saved meals stay as they are.
+ */
+const asNow = (own: SearchResult[], rows: SearchResult[]) => own.map((food) => {
+  const row = food.id ? rows.find((r) => r.id === food.id) : undefined;
+  if (!row) return food;
+  const { last_quantity, last_unit } = food;
+  return { ...row, from_log: true, ...(last_unit && unitOptionsFor(row).includes(last_unit) ? { last_quantity, last_unit } : {}) };
+});
 
 /**
  * MEAL-FOODS-BASE-M: the food search of the client's Add food sheet (LogScreen's handleSearch) for a page with first foods of
@@ -60,7 +71,7 @@ export function useFoodBank(recentFoods: SearchResult[], frequentFoods: SearchRe
         const rows = offered(Array.isArray(data) ? data : data?.results);
         next = {
           ...own,
-          searchResults: mergeWithLoggedMatches(own.searchResults, rows),
+          searchResults: mergeWithLoggedMatches(asNow(own.searchResults, rows), rows),
           didYouMean: rows.length === 0 && own.searchResults.length === 0 ? offered(data?.suggestions) : [],
           correctedQuery: (typeof data?.corrected_query === 'string' && data.corrected_query.trim()) || null,
           quantity: typeof data?.parsed_quantity === 'number' ? data.parsed_quantity : null,
