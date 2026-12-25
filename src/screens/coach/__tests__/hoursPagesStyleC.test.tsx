@@ -12,6 +12,7 @@ import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { lightTokens } from '../../../theme/tokens';
 
+jest.mock('../../../api/schedulingApi', () => ({ ...jest.requireActual('../../../api/schedulingApi'), resolveClientTimezone: () => 'America/New_York' }));
 jest.mock('../../../services/sentry', () => ({ captureError: jest.fn() }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1' }) }));
 jest.mock('../../../ui/haptics/haptics.service', () => ({ HapticService: { selection: jest.fn(), softImpact: jest.fn() } }));
@@ -39,6 +40,8 @@ import CoachAvailabilityEditorScreen from '../CoachAvailabilityEditorScreen';
 import CoachAppointmentTypesScreen from '../CoachAppointmentTypesScreen';
 import CoachBookingOptionsScreen from '../CoachBookingOptionsScreen';
 import CoachTimeOffScreen from '../CoachTimeOffScreen';
+import { calendarDateInZone } from '../../../calendar/calendarTime';
+import { dayWord } from '../calendar/pickHours';
 
 const GREEN = lightTokens.surface.masthead;
 const CLOCK = 47;
@@ -46,6 +49,8 @@ const METRICS = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top:
 const OPTIONS = { min_notice_minutes: 720, booking_window_days: 30, buffer_before_minutes: 0, buffer_after_minutes: 10, daily_max_sessions: 6 };
 const TYPE = { id: 'st-1', coach_id: 'coach-1', name: 'Weekly check-in', description: null, duration_minutes: 30, auto_approve: false, is_welcome: true, default_meeting_url: null, archived_at: null };
 const FAR = '2099-12-24';
+const OFF = 'Thu, Dec 24, 2099, off 1:00 PM to 3:00 PM';
+const ZONE = 'In your time, Eastern (New York)'; // the phone's clock is the coach's here
 
 type Node = { type: unknown; parent: Node | null; props: Record<string, unknown>; children: (Node | string)[] };
 type Rendered = Awaited<ReturnType<typeof render>>;
@@ -72,14 +77,14 @@ afterEach(() => { answerAs(beforeOS); jest.restoreAllMocks(); });
 const open = (page: React.ReactElement) => render(<SafeAreaProvider initialMetrics={METRICS}>{page}</SafeAreaProvider>);
 const route = { key: 'a', name: 'CoachAvailabilityEditor' as const, params: { coachId: 'coach-1' } };
 const PAGES = [
-  { title: 'Weekly availability', read: 'windows', el: () => <CoachAvailabilityEditorScreen route={route} />, sub: 'Times use your coach calendar time zone: America/New_York.',
+  { title: 'Weekly availability', read: 'windows', el: () => <CoachAvailabilityEditorScreen route={route} />, sub: ZONE,
     loading: 'Loading', failed: /load weekly availability/, again: 'Retry', filled: 'Monday' },
   { title: 'Booking options', read: 'options', el: () => <CoachBookingOptionsScreen />, sub: 'These rules apply to every appointment type, for new bookings and client moves. Sessions already booked keep their time.',
     loading: 'Loading booking options.', failed: /load booking options/, again: 'Refresh booking options', filled: 'Most sessions in a day' },
   { title: 'Appointment types', read: 'types', el: () => <CoachAppointmentTypesScreen />, sub: 'Clients book from these in their Calendar, inside your availability and time off.',
     loading: 'Loading.', failed: /load appointment types/, again: 'Refresh appointment types', filled: 'Weekly check-in' },
-  { title: 'Time off', read: 'off', el: () => <CoachTimeOffScreen />, sub: 'Coach calendar time zone: America/New York.',
-    loading: 'Loading.', failed: /load time off/, again: 'Refresh time off', filled: `${FAR}, off 13:00 to 15:00` },
+  { title: 'Time off', read: 'off', el: () => <CoachTimeOffScreen />, sub: ZONE,
+    loading: 'Loading.', failed: /load time off/, again: 'Refresh time off', filled: OFF },
 ];
 const page = (title: string) => PAGES.find((p) => p.title === title)!.el();
 
@@ -138,11 +143,12 @@ describe.each(PAGES)('$title', ({ title, read, el, sub, loading, failed, again, 
   });
 });
 
+const TODAY_WORD = dayWord(calendarDateInZone(new Date(), 'America/New_York'), calendarDateInZone(new Date(), 'America/New_York'));
 /** Every word and testID of a page (with its sheet open) before COACH-HOURS-C-M, each once, sorted; the names of the rules are COACH-HOURS-CHART-M's. */
 const TODAY: [title: string, words: string[], ids: string[]][] = [
   ['Weekly availability', [
-      '+', '09:00', '17:00', 'Add window', 'Friday', 'Monday', 'No windows.', 'Remove', 'Saturday', 'Save availability', 'Sunday', 'Thursday',
-      'Times use your coach calendar time zone: America/New_York.', 'Tuesday', 'Wednesday', 'Weekly availability', 'to', '−',
+      '5:00 PM', '9:00 AM', 'Add window', 'Friday', ZONE, 'Monday', 'No windows.', 'Remove', 'Saturday', 'Save availability', 'Sunday', 'Thursday',
+      'Tuesday', 'Wednesday', 'Weekly availability', 'to',
     ], []],
   ['Booking options', [
       'A day stops taking bookings once it has this many sessions, requests included.', 'Book up to (days ahead)', 'Booking options',
@@ -172,9 +178,8 @@ const TODAY: [title: string, words: string[], ids: string[]][] = [
       'coach-type-welcome-st-1', 'coach-types', 'coach-types-add',
     ]],
   ['Time off', [
-      '2099-12-24, off 13:00 to 15:00', 'Add time off', 'Coach calendar time zone: America/New York.', 'Coming up', 'Date (YYYY-MM-DD)', 'Dentist',
-      'Full day', 'Note for yourself (optional)', 'Remove', 'Time off',
-      'Time off removes open times in Calendar. Existing bookings are not cancelled. Dates and times use your coach profile time zone, which may differ from this device.',
+      'Add time off', 'Coming up', 'Date', 'Dentist', 'Full day', ZONE, 'Note for yourself (optional)', 'Remove', OFF, 'Time off',
+      'Time off removes open times in Calendar. Existing bookings are not cancelled.', TODAY_WORD,
     ], [
       'coach-time-off', 'time-off-add', 'time-off-date', 'time-off-full-day', 'time-off-o1', 'time-off-remove-o1',
     ]],
@@ -184,7 +189,7 @@ it.each(TODAY)('%s: the words and the testIDs are the ones of before', async (ti
   if (title === 'Appointment types') await fireEvent.press(view.getByTestId('coach-types-add'));
   const drawn = inside(view.root as unknown as Node);
   const once = (all: unknown[]) => [...new Set(all.filter(Boolean))].sort();
-  expect(once(drawn.filter((n) => n.type === 'Text').flatMap(words))).toEqual(before);
+  expect(once(drawn.filter((n) => n.type === 'Text').flatMap(words))).toEqual(once(before));
   expect(once(drawn.map((n) => n.props.testID))).toEqual(ids);
 });
 
@@ -192,10 +197,10 @@ it.each(TODAY)('%s: the words and the testIDs are the ones of before', async (ti
 const wraps = (node: unknown) => expect([styleOf(node).flexGrow, styleOf(node).flexShrink ?? 0]).toEqual([1, 0]);
 
 describe('what a coach could lose', () => {
-  it('Weekly availability: the time zone line says its other form, and Save waits for the zone', async () => {
+  it('Weekly availability: the line of the zone is empty and keeps its height, and Save waits for the zone', async () => {
     mockReads.zone = { isLoading: true };
     const view = await open(page('Weekly availability'));
-    expectTop(view, 'Weekly availability', 'Times use your coach calendar time zone: loading the coach calendar time zone.');
+    expectTop(view, 'Weekly availability', ' ');
     const save = view.getByRole('button', { name: 'Save availability' });
     expect(save.props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.press(save);
@@ -212,14 +217,14 @@ describe('what a coach could lose', () => {
     expect(view.getByRole('button', { name: title === 'Time off' ? 'Add time off' : 'Save availability' }).props.accessibilityState).toMatchObject({ disabled: true });
   });
 
-  it('Weekly availability: when a window needs a second line, the end time goes there with Remove and no step stands alone', async () => {
+  it('Weekly availability: when a window needs a second line, the end time goes there with Remove and neither stands alone', async () => {
     const view = await open(page('Weekly availability'));
     const label = (name: string) => view.getByLabelText(name) as unknown as Node;
-    const [row, end] = [parents(label('Start time minus 30 minutes')), parents(label('End time minus 30 minutes'))];
+    const [row, end] = [parents(label('Monday, start time')), parents(label('Monday, end time'))];
     const line = parents(label('Remove window'))[0];
-    expect(end[1] === line).toBe(true); // the end's group and Remove are one part of the wrapping row
-    expect(line.parent === row[1]).toBe(true);
-    expect(styleOf(row[1])).toMatchObject({ flexWrap: 'wrap' });
+    expect(end[0] === line).toBe(true); // the end time and Remove are one part of the wrapping row
+    expect(line.parent === row[0]).toBe(true);
+    expect(styleOf(row[0])).toMatchObject({ flexWrap: 'wrap' });
     wraps(line);
   });
 

@@ -140,7 +140,7 @@ describe('CoachBookingOptionsScreen', () => {
       await type('window', '1');
       expect(await save()).toEqual({ booking_window_days: 1 });
       expect(r.getByTestId('booking-options-error-min_notice_minutes').props.children).toBe(message);
-      expect(r.getByTestId('booking-options-form-error').props.children).toMatch(/^Booking options were not saved\. Fix the option marked below/);
+      expect(r.getByTestId('booking-options-form-error').props.children).toMatch(/^Booking options were not saved\. Fix the option marked above/);
       api.updateMyBookingOptions.mockImplementation(async (input) => ({ ...VIEW, ...input }));
       // The coach wants the 2 hours the field shows: typed again or left as it stands, it goes now, with what was not saved.
       await type('notice', '2');

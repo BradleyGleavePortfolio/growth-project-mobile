@@ -17,6 +17,7 @@ let mockReduced = false;
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../../../services/sentry', () => ({ captureError: jest.fn() }));
+jest.mock('../../../ui/pickers/PhonePicker', () => ({ bringInSight: () => undefined, PhonePicker: (props: object) => require('react').createElement(require('react-native').View, props) }));
 jest.mock('../../../utils/haptics', () => ({ mediumTap: jest.fn() }));
 jest.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => mockReduced }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => (mockCoach ? { id: mockCoach, role: 'coach' } : null) }));
@@ -126,7 +127,7 @@ describe('what the page says', () => {
   });
 
   it.each([
-    ['a phone in another zone', 'America/New_York', 'Europe/Paris', 'Coach calendar time zone: America/New York.'], ['a zone without a place', 'Etc/UTC', 'Etc/UTC', 'In your time, UTC'],
+    ['a phone in another zone', 'America/New_York', 'Europe/Paris', 'Coach calendar time zone: Eastern (New York).'], ['a zone without a place', 'Etc/UTC', 'Etc/UTC', 'In your time, UTC'],
     ['another name for the same clock', 'America/Vancouver', 'America/Los_Angeles', 'In your time, Pacific (Vancouver)'],
   ])('%s', async (_name, coach, phone, line) => {
     mockPhoneZone = phone;
@@ -486,7 +487,8 @@ describe('to an editor and back', () => {
     await road.press('Add time off');
     const friday = { id: 'o', coach_id: 'coach-1', date: '2026-12-25T00:00:00.000Z', start_minute: null, end_minute: null, kind: 'holiday', note: null };
     api.createAvailabilityOverride.mockImplementation(async () => { read('off').mockResolvedValue([friday]); return friday as never; });
-    await fireEvent.changeText(road.view.getByTestId('time-off-date'), '2026-12-25');
+    await fireEvent.press(road.view.getByTestId('time-off-date'));
+    await act(async () => { road.view.getByTestId('time-off-picker').props.onPicked(new Date(2026, 11, 25, 12)); });
     await fireEvent.press(road.view.getByTestId('time-off-add'));
     await settle();
     await road.back();
