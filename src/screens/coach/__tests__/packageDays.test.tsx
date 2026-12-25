@@ -25,6 +25,7 @@ jest.mock('react-native/Libraries/Modal/Modal', () => {
   }
   return { __esModule: true, default: Modal };
 });
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: jest.fn() }) }));
 jest.mock('../../../components/StatusBarBand', () => ({ ForestStatusBar: () => null, useStatusBarBand: () => undefined }));
 jest.mock('../../../services/sentry', () => ({ captureError: jest.fn() }));
 jest.mock('../../../utils/haptics', () => ({ lightTap: jest.fn(), mediumTap: jest.fn(), successTap: jest.fn(), warningTap: jest.fn() }));
@@ -774,7 +775,7 @@ describe('the lists of the form', () => {
 
   it('a list that fails late, while a title is being typed, moves the page as far as it pushes the box down', async () => {
     const view = await add('Meal plan');
-    const move = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    const move = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined).mockClear();
     const grow = (height: number) => fireEvent(view.getByTestId('content-attach-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 200, width: 342, height } } });
     await grow(74);
     expect(move).not.toHaveBeenCalled();
@@ -866,7 +867,7 @@ describe('on the phone', () => {
     phone(375, 667, fontScale);
     const view = await add('Message');
     await write(view, 'Welcome to {plan name}');
-    const toEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+    const toEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => undefined).mockClear();
     await save(view);
     await fireEvent(view.getByTestId('content-attach-error'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 327, height: 66 } } });
     expect(toEnd).toHaveBeenCalledTimes(1);
