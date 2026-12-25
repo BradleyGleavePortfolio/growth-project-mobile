@@ -5,6 +5,7 @@
  * CoachBookingInboxScreen.tsx, so that no file imports in a circle. It asks for no navigator: the page is drawn without
  * one in tests, and `navigation` is the prop of its stack.
  * COACH-DAY-M: the tab Day shows one day of the same read (DayPage.tsx); which day, and the way to it, stand here.
+ * COACH-MONTH-M: the tab Month has a read of its own (MonthPage.tsx); what a press in it does stands here.
  */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -28,7 +29,9 @@ import { CalendarTimeline, LETTER, PressRow, drawn, type TimelineRow } from './C
 import type { FirstSteps } from '../CalendarFirstSteps';
 import { DayPage, DayTop, type Acts } from './DayPage';
 import { Facts, ShowMore, WhiteCard, cardStyles, notRefreshed } from './RequestCard';
+import { MonthPage, useShownMonth } from './MonthPage';
 import { dayOf } from './calendarDay';
+import { monthLine, monthName } from './calendarMonth';
 import { DOT, requestsLine } from './requestWords';
 import {
   byStart, clock, clockOn, dayAt, dayName, holds, mondayOf, namesOf, numbersLine, numbersOf, ofToday, ofWeek, place, count,
@@ -40,7 +43,8 @@ const CONFIRMED: readonly SchedulingSessionStatus[] = ['scheduled', 'pending_pro
 const ENDED_OPEN: readonly SchedulingSessionStatus[] = ['scheduled'];
 const TICK = 30_000;
 const FURTHEST = 52; // weeks either way
-const inReach = (monday: Date, today: Date) => Math.abs(+monday - +today) <= +dayAt(today, FURTHEST * 7 + 1) - +today;
+/** `from` lies beyond the edge when the month opened that week: from there the way back is free, and none leads further. */
+const inReach = (monday: Date, today: Date, from: Date) => Math.abs(+monday - +today) <= Math.max(+dayAt(today, FURTHEST * 7 + 1) - +today, Math.abs(+from - +today));
 const GONE = 'No longer at this time.'; // true for a session that was cancelled and for one that was moved
 const DAY = 54; // "Wed 28" in a row of the week card
 
@@ -93,23 +97,30 @@ export function useShownWeek(navigation?: CalendarNavigation) {
     go: useCallback((weeks: number) => setPicked((at) => {
       const today = mondayOf(new Date());
       const to = weeks ? dayAt(at ?? today, weeks * 7) : today;
-      return !inReach(to, today) ? at : +to === +today ? null : to;
+      return !inReach(to, today, at ?? today) ? at : +to === +today ? null : to;
     }), []),
+    /** The week that holds this day. */
+    open: useCallback((d: Date) => setPicked(+mondayOf(d) === +mondayOf(new Date()) ? null : mondayOf(d)), []),
   };
 }
 export type ShownWeek = ReturnType<typeof useShownWeek>;
 
-const ARROWS = { day: ['Previous day', 'Next day', 'Today'], week: ['Previous week', 'Next week', 'This week'], requests: null } as const;
+/** The words of a tab's arrows; `end`: the one that leads no further. */
+type Arrows = readonly [earlier: string, later: string, back: string, end?: number];
+const MONTH = ['Previous month', 'Next month', 'Today'] as const;
+const ARROWS: Record<Exclude<Tab, 'month'> | 'month-1' | 'month0' | 'month1', Arrows | null> = {
+  day: ['Previous day', 'Next day', 'Today'], week: ['Previous week', 'Next week', 'This week'], 'month-1': [...MONTH, -1], month0: MONTH, month1: [...MONTH, 1], requests: null,
+};
 /** Earlier (-1) and later (1), and back to now (0), at the left of the bar, in the words of the tab that stands. */
 function useArrows(navigation: CalendarNavigation | undefined, words: (typeof ARROWS)[keyof typeof ARROWS], go: (by: number) => void, isThis: boolean) {
   // Pushed onto another page (the old tab layout) the bar has Back at that place.
   const [first] = useState(() => navigation?.getState?.()?.routes[0]?.name === 'CoachBookingInbox');
   useLayoutEffect(() => {
     if (!navigation?.setOptions || !first || !words) return undefined;
-    const [earlier, later, back] = words;
+    const [earlier, later, back, end] = words;
     const to = (by: number) => () => { void HapticService.selection(); go(by); };
     const arrow = (label: string, name: 'chevron-back' | 'chevron-forward', by: number) => (
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={to(by)} style={({ pressed }) => [styles.arrow, pressed && mealStyles.pressed]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={by === end || undefined} onPress={to(by)} style={({ pressed }) => [styles.arrow, by === end && styles.still, pressed && mealStyles.pressed]}>
         <Ionicons name={name} size={24} color={forestBar.headerTintColor} />
       </Pressable>
     );
@@ -128,7 +139,7 @@ function useArrows(navigation: CalendarNavigation | undefined, words: (typeof AR
   }, [navigation, first, words, isThis, go]);
 }
 
-type Tab = 'day' | 'week' | 'requests';
+type Tab = 'day' | 'week' | 'month' | 'requests';
 type Read = ReturnType<typeof useUpcomingSessionsByStatus>;
 const rowsOf = (q: Read) => (q.data?.pages ?? []).flat();
 const empty = (q: Read) => q.isSuccess && !rowsOf(q).length;
@@ -161,6 +172,8 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const [asked, setAsked] = useState(false); // once seen, the requests stay mounted: an answer under way still says how it ended
   const [lined, setLined] = useState(false); // on this visit to the tab the line under its title stood: it keeps its room, so no card moves
   const { now, inView, monday, data, isThis, failure } = week;
+  const month = useShownMonth(now, tab === 'month');
+  if (month.gone && tab === 'month') setTab('week'); // a server without the month
   const requestsQ = useUpcomingSessionsByStatus(REQUESTED);
   const endedQ = useEndedSessionsByStatus(ENDED_OPEN);
   const list = useMemo(() => place(data?.sessions ?? [], now), [data, now]);
@@ -209,13 +222,15 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     const [from, today] = [new Date(at), new Date()];
     const to = dayAt(by ? from : today, by);
     const turns = +mondayOf(to) !== +mondayOf(from);
-    if (turns && !inReach(mondayOf(to), mondayOf(today))) return;
+    if (turns && !inReach(mondayOf(to), mondayOf(today), mondayOf(from))) return;
     setChosen(sameDay(to, today) ? null : to);
     if (turns) travel(by);
     else { setOpen(null); news.current = false; toTop(); }
   }, [at, travel, toTop]);
-  useArrows(navigation, ARROWS[tab], tab === 'day' ? step : travel, tab === 'day' ? sameDay(day, now) : isThis);
-  const readAll = () => Promise.all([week.refetch(), requestsQ.refetch(), endedQ.refetch(), firstSteps.read(first)]);
+  const { turn: turnMonth } = month;
+  const turn = useCallback((months: number) => { toTop(); turnMonth(months); }, [turnMonth, toTop]);
+  useArrows(navigation, ARROWS[tab === 'month' ? `month${month.end}` : tab], { day: step, week: travel, month: turn, requests: travel }[tab], tab === 'day' ? sameDay(day, now) : tab === 'month' ? month.isThis : isThis);
+  const readAll = () => Promise.all([week.refetch(), requestsQ.refetch(), endedQ.refetch(), firstSteps.read(first), tab === 'month' ? month.refetch() : null]);
   // The tab stays mounted: back in view it reads again. `fresh` is false from the moment it is left until that read is over.
   const away = useRef(false);
   const [fresh, setFresh] = useState(true);
@@ -232,7 +247,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const more = known && requestsQ.hasNextPage;
   const tabs = (
     <CalendarTabs value={tab} onChange={change}
-      tabs={[['day', 'Day'], ['week', 'Week'], ['requests', known && waiting.length ? `Requests ${waiting.length}${more ? '+' : ''}` : 'Requests']]} />
+      tabs={[['day', 'Day'], ['week', 'Week'], ...(month.gone ? [] : [['month', 'Month'] as [Tab, string]]), ['requests', known && waiting.length ? `Requests ${waiting.length}${more ? '+' : ''}` : 'Requests']]} />
   );
   const answering = asked ? (
     <View style={[styles.section, tab !== 'requests' && styles.away]}>
@@ -245,6 +260,30 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     const line = requestsLine(waiting.map((p) => p.s), !!requestsQ.hasNextPage, +now) ?? (lined ? ' ' : null);
     if (line && inView && !lined) setLined(true);
     return page(<CalendarTop title="Requests" sub={line && requestsQ.isRefetchError ? notRefreshed(line) : line}>{tabs}</CalendarTop>, readAll, <>{answering}</>);
+  }
+  if (tab === 'month') {
+    // A PRESS ON A SESSION OF THE MONTH, in one place: the tab Week on its week, with its row open when that offers something. That tab
+    // shows this week from today on, so one of the days before stands on the tab Day. COACH-SESSION-C-M: it opens the session's page.
+    const visit = (p: Placed) => {
+      const before = p.is !== 'now' && p.start < dayAt(now) && +mondayOf(p.start) === +mondayOf(now);
+      if (before) setChosen(dayAt(p.start));
+      change(before ? 'day' : 'week');
+      week.open(p.start);
+      if (p.is === 'coming' || p.is === 'now' || (p.is === 'mark' && p.s.status === 'scheduled')) setOpen({ p, at: Date.now() });
+    };
+    const name = monthName(month.first, now);
+    const note = month.data ? month.isError ? isConnectionFailure(month.error) ? (
+      <GoldNote icon="cloud-offline-outline">{`You\u2019re offline. This is your month as of ${clockOn(new Date(month.readAt), now)}.`}</GoldNote>
+    ) : <Failed read={month} task="load your month" testID="calendar-stale" /> : null
+      : month.failure ? <WeekFailed title="Your month did not load." error={month.failure} onRetry={() => void month.refetch()} retrying={month.isFetching} /> : <Loading label="Loading your month" />;
+    return page(( // as wide for every month as the longest one with its year: the grid under it never moves
+      <CalendarTop title={name} letter={252 / name.length} sub={month.data ? monthLine(month.days) : ' '}>{tabs}</CalendarTop>
+    ), readAll, (
+      <>
+        {answering}
+        <MonthPage month={month} now={now} note={note} failed={!month.data && !!month.failure} onSession={visit} onRequest={() => change('requests')} show={show} />
+      </>
+    ));
   }
 
   const days = weekDays(data ? inWeek : null, monday, now);
@@ -471,13 +510,13 @@ function PastSessions({ read, shown, said, now, card, show, actions }: { read: R
 }
 
 /** C_error. Not LoadFailed of mealUi.tsx: that one asks for a navigator. */
-function WeekFailed({ error, onRetry, retrying }: { error: unknown; onRetry: () => void; retrying: boolean }) {
+function WeekFailed({ title = FAILED[0], error, onRetry, retrying }: { title?: string; error: unknown; onRetry: () => void; retrying: boolean }) {
   const { semanticColors: sc } = useTheme();
   const support = useOpenSupport();
   useEffect(() => { void HapticService.error(); }, []);
   return (
     <View accessibilityRole="alert" style={[mealStyles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID="calendar-failed">
-      <Text style={[mealStyles.cardTitle, { color: sc.textPrimary }]}>{FAILED[0]}</Text>
+      <Text style={[mealStyles.cardTitle, { color: sc.textPrimary }]}>{title}</Text>
       <Text style={[typography.body, cardStyles.grey]}>{isConnectionFailure(error) ? 'Your sessions are safe. Check your connection and try again.' : FAILED[1]}</Text>
       <PrimaryButton label="Try again" icon="refresh" onPress={onRetry} loading={retrying} />
       {support ? <TextLink label="Contact support" tone="accent" underline={false} onPress={() => { support(); }} /> : null}
@@ -488,6 +527,7 @@ function WeekFailed({ error, onRetry, retrying }: { error: unknown; onRetry: () 
 const styles = StyleSheet.create({
   arrows: { flexDirection: 'row', alignItems: 'center', marginLeft: -spacing.sm },
   arrow: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
+  still: { opacity: 0.35 },
   back: { justifyContent: 'center', paddingHorizontal: spacing.xs },
   heads: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md },
   eyebrow: { fontFamily: voiceFaces.semibold, letterSpacing: 1.1, lineHeight: 22 },

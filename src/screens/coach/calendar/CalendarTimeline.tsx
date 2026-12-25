@@ -49,6 +49,8 @@ export interface TimelineRow extends PressRowProps {
   time: string;
   mark: TimelineMark;
   title: string;
+  /** The title in the colour of a request, where no second line carries it (COACH-MONTH-M). */
+  inked?: boolean;
   line: string | null;
   /** A second button beside the line ("Mark done"). */
   action?: React.ReactNode;
@@ -91,7 +93,7 @@ export function CalendarTimeline({ rows, testID }: { rows: TimelineRow[]; testID
   const rail = { width: 1.5, backgroundColor: withAlpha(sc.data.moss, 0.35) };
   return (
     <View testID={testID}>
-      {rows.map(({ id, time: at, mark, title, line, action, ...row }, i) => {
+      {rows.map(({ id, time: at, mark, title, inked, line, action, ...row }, i) => {
         const bold = mark === 'next' && { fontFamily: voiceFaces.semibold, fontWeight: '600' as const };
         const clock = <Text style={[typography.bodySmall, styles.clock, cardStyles.grey, bold, bold && { color: sc.accentText }]}>{at}</Text>;
         const color = mark === 'request' ? sc.data.peakInk : bold ? sc.accentText : undefined;
@@ -106,7 +108,7 @@ export function CalendarTimeline({ rows, testID }: { rows: TimelineRow[]; testID
             <View pointerEvents="box-none" style={styles.words}>
               <View {...drawn}>
                 {stacked ? clock : null}
-                <Facts line={title} letter={LETTER} beside={room} style={[typography.body, styles.title, { color: sc.textPrimary }, bold]} />
+                <Facts line={title} letter={LETTER} beside={room} style={[typography.body, styles.title, { color: inked ? sc.data.peakInk : sc.textPrimary }, bold]} />
               </View>
               <View pointerEvents="box-none" style={styles.second}>
                 {line ? <View {...drawn} style={styles.whole}><Facts line={line} letter={6.1} beside={room} style={[typography.bodySmall, cardStyles.grey, color ? [cardStyles.semibold, styles.line, { color }] : null]} /></View> : null}

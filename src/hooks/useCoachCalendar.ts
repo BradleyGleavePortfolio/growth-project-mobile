@@ -6,7 +6,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { schedulingApi, schedulingErrorStatus, type CoachCalendar, type SchedulingSessionStatus } from '../api/schedulingApi';
 
-const KEY = ['scheduling', 'sessions', 'me', 'calendar'] as const;
+export const KEY = ['scheduling', 'sessions', 'me', 'calendar'] as const;
 
 /** A server without the route (404) or an account that is not a coach (403): this page is not for them. */
 export function calendarUnavailable(err: unknown): boolean {
