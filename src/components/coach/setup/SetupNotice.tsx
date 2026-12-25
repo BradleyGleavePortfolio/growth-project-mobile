@@ -11,14 +11,16 @@ interface Props {
   error: FriendlyError;
   onRetry?: () => void;
   testID?: string;
+  /** The first thing on its card: no line above it. */
+  first?: boolean;
 }
 
-export default function SetupNotice({ error, onRetry, testID }: Props) {
+export default function SetupNotice({ error, onRetry, testID, first }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View
-      style={styles.box}
+      style={first ? [styles.box, styles.first] : styles.box}
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
       testID={testID}
@@ -53,6 +55,7 @@ const makeStyles = (colors: ThemeColors) =>
       paddingVertical: 14,
       marginVertical: 8,
     },
+    first: { borderTopWidth: 0, paddingTop: 0 },
     title: {
       fontFamily: "Inter_600SemiBold",
       fontSize: 15,

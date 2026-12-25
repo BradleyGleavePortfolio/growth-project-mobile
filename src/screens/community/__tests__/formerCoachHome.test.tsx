@@ -96,12 +96,17 @@ const ME = { ...OLD_ME, former_coach_dms: [formerItem(WS2, MAYA, 'Maya Brooks'),
 const thread = (ws: string, other: string, at: string) => ({ thread_id: `${ws}:${other}`, workspace_id: ws, other_user_id: other, created_at: null, last_message_at: at });
 // Trap (ii): the real parser (CommunityCohortListResponseSchema) must pass, or Home draws its failed page.
 const COHORTS = { feature_flag_state: 'enabled', cohorts: [{ id: EVERYONE, workspace_id: WS, name: 'Everyone', is_default: true, kind: 'chat', member_count: 12, my_role: 'client' }] };
+const CHALLENGE = {
+  id: uuid(70), workspace_id: WS, cohort_id: null, created_by_user_id: LEE, title: 'Walk week', description: null, status: 'active', starts_at: null, ends_at: null, metric_key: null,
+  target_value: null, unit: null, leaderboard_enabled: false, created_at: '2026-12-20T09:00:00.000Z', updated_at: '2026-12-20T09:00:00.000Z', archived: false,
+};
 const base = (): Record<string, unknown> => ({
   '/community/me': ME,
   '/community/cohorts': COHORTS,
   [`/community/workspaces/${WS}`]: { name: "Lee's Studio" },
   '/v1/clients/me/coach': { id: LEE, name: 'Lee Tanaka' },
   '/messages/unread-count': { total: 2 },
+  [`/community/workspaces/${WS}/challenges`]: { challenges: [CHALLENGE], next_cursor: null }, // the tab stands only with one to show
   [`/community/workspaces/${WS}/dms`]: { threads: [thread(WS, LEE, ago(3))] },
   [`/community/workspaces/${WS2}/dms`]: { threads: [thread(WS2, MAYA, ago(12))] },
   [`/community/workspaces/${WS3}/dms`]: { threads: [thread(WS3, RILEY, ago(1))] },
@@ -379,7 +384,7 @@ describe('her former coach on Community Home (Direct messages, Style 3 card)', (
     serve(base());
     await home();
     await screen.findByTestId('space-row-coach');
-    await fireEvent.press(screen.getByTestId('community-home-tab-challenges'));
+    await fireEvent.press(await screen.findByTestId('community-home-tab-challenges'));
     expect(screen.getByTestId('challenges-list')).toBeTruthy();
     await settle();
     noCard();
