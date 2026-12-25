@@ -43,6 +43,8 @@ interface Ask {
   lost?: boolean;
   /** The page has said how it ended, so the file opened again does not say it a second time. */
   told?: boolean;
+  /** A ready draft of the other kind, not opened yet: its row stays beside this ask, and after it. */
+  kept?: PendingDraftSummary;
   timer?: ReturnType<typeof setInterval>;
   shown: Shown;
 }
@@ -67,7 +69,8 @@ authEvents.on('logout', forgetAll);
 function settle(clientId: string, ask: Ask, shown: Shown | null): void {
   if (asks.get(clientId) !== ask) return;
   clearInterval(ask.timer);
-  if (shown) ask.shown = shown;
+  if (shown) ask.shown = { ...shown, found: shown.found ?? ask.kept ?? null };
+  else if (ask.kept) asks.set(clientId, { kind: ask.kept.type, tap: 0, newestBefore: Infinity, shown: { ...IDLE, found: ask.kept } });
   else asks.delete(clientId);
   draw(clientId);
 }
@@ -118,7 +121,7 @@ function openPage(clientId: string, page: () => void): () => void {
     if (open.size) return;
     const left = asks.get(clientId);
     clearInterval(left?.timer);
-    if (left?.told && left.shown.step !== 'idle') asks.delete(clientId);
+    if (left?.told && left.shown.step !== 'idle') settle(clientId, left, null);
   };
 }
 
@@ -142,7 +145,9 @@ export function useDraftLook(clientId: string, draws = false) {
       kind: CoachAiDraftType, send: () => Promise<T>, say: (err: unknown) => Refusal | null,
     ): Promise<T | null> => {
       if (asks.get(clientId)?.shown.step === 'waiting') return null;
-      const mine: Ask = { kind, tap: performance.now(), newestBefore: null, shown: { ...IDLE, step: 'waiting' } };
+      const ready = asks.get(clientId)?.shown.found;
+      const kept = ready && ready.type !== kind ? ready : undefined;
+      const mine: Ask = { kind, tap: performance.now(), newestBefore: null, kept, shown: { ...IDLE, step: 'waiting', found: kept ?? null } };
       const was = signIn;
       asks.set(clientId, mine);
       look(clientId, mine);
@@ -166,7 +171,11 @@ export function useDraftLook(clientId: string, draws = false) {
     opened: (id: string) => {
       const ask = asks.get(clientId);
       if (!ask) return;
-      if (ask.shown.found?.id === id || (ask.perhaps === id && ask.shown.step === 'over')) settle(clientId, ask, null);
+      if (ask.kept?.id === id) {
+        ask.kept = undefined;
+        ask.shown = { ...ask.shown, found: null };
+        draw(clientId);
+      } else if (ask.shown.found?.id === id || (ask.perhaps === id && ask.shown.step === 'over')) settle(clientId, ask, null);
       else if (ask.perhaps === id) ask.perhapsOpened = true;
     },
 
