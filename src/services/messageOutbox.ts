@@ -15,12 +15,15 @@
  *   sends on reconnect like a message, in either thread style, so the outbox also runs with shareSendV1 (outboxOn).
  *   A card has no text, so a refused one simply leaves.
  * - CHAT-PHOTO-LINE-M: a message can carry one to three photos (sendPhotosViaOutbox). The line saves the names of their
- *   files (services/chatPhotos), uploads each, then sends the one message under its one key. An upload that broke because
- *   the app went to the back is no failure. When a message leaves the line, its files go with it.
+ *   files (services/chatPhotos), uploads each, then sends the one message under its one key. When a message leaves the
+ *   line, its files go with it.
+ * - An upload or a send, a text's too, that got no answer because the app went to the back is no failure: it asks for no
+ *   tap and goes again by itself, under the same key.
  */
+import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
-import { messagingV2Api, toMessagingError, type MessagingApiError, type SentPhoto, type ThreadMessage } from '../api/messagingV2Api';
+import { MessagingApiError, messagingV2Api, toMessagingError, type SentPhoto, type ThreadMessage } from '../api/messagingV2Api';
 import type { ShareSnapshot } from '../api/shareCardApi';
 import { newClientMessageId } from '../components/messaging/threadV2';
 import { featureFlags } from '../config/featureFlags';
@@ -214,10 +217,13 @@ export function takeBackRefused(uid: string, key: string): OutboxItem | undefine
   return item;
 }
 
-/** Drops messages a thread read shows the server already has, so a lost reply never leaves one holding the rest. */
+/** Drops messages a thread read shows the server already has, and lets the ones that a lost reply held go at once. */
 export function settleOutbox(uid: string, serverKeys: Array<string | null | undefined>): void {
-  const next = readOutbox(uid).filter((i) => !serverKeys.includes(i.key));
-  if (next.length !== items.length) commit(uid, next);
+  const before = readOutbox(uid);
+  const next = before.filter((i) => !serverKeys.includes(i.key));
+  if (next.length === before.length) return;
+  commit(uid, next);
+  void drainOutbox(uid);
 }
 
 /** Sends the outbox in order. `manual` (a tap or Send again) also sends a failed first message. */
@@ -243,6 +249,20 @@ export function drainOutbox(uid: string, manual = false): Promise<void> {
   return running;
 }
 
+/** The message itself, after its photos. No answer while the app was in the back: paused, as an upload is. */
+async function send(head: OutboxItem, photos?: SentPhoto[]): Promise<ThreadMessage> {
+  let wasBack = AppState.currentState === 'background';
+  const app = AppState.addEventListener('change', (state) => { wasBack = wasBack || state === 'background'; });
+  try {
+    return await messagingV2Api.sendMessage({ role: 'client' }, { body: head.body, card: head.card, photos, clientMessageId: head.key, replyToId: head.replyToId });
+  } catch (err) {
+    const error = toMessagingError(err);
+    throw wasBack && error.kind === 'network' ? new MessagingApiError('network', 0, UPLOAD_PAUSED, error.userMessage) : error;
+  } finally {
+    app.remove();
+  }
+}
+
 async function sendInOrder(uid: string, manual: boolean): Promise<void> {
   const mine = () => owner === uid && readUserCacheSync()?.id === uid;
   let renewed: string | null = null;
@@ -257,19 +277,19 @@ async function sendInOrder(uid: string, manual: boolean): Promise<void> {
     try {
       let photos: SentPhoto[] | undefined;
       for (const photo of head.photos ?? []) photos = [...(photos ?? []), await upload({ role: 'client' }, uid, photo, still)];
-      const row = await messagingV2Api.sendMessage({ role: 'client' }, { body: head.body, card: head.card, photos, clientMessageId: head.key, replyToId: head.replyToId });
+      const row = await send(head, photos);
       sending = null;
       if (head.photos && !mine()) return; // this account's next start asks again under the same key and hears of it
       commit(uid, items.filter((i) => i.key !== head.key), { type: 'sent', row });
     } catch (err) {
       const error = toMessagingError(err);
       sending = null;
+      if (head.photos && !still()) continue;
+      if (error.code === UPLOAD_PAUSED) {
+        commit(uid, items.map((i) => (i.key === head.key ? { ...i, failed: false } : i)));
+        return; // useMessageOutboxDrain sends on return, also when the app is back already
+      }
       if (head.photos) {
-        if (!still()) continue;
-        if (error.code === UPLOAD_PAUSED) {
-          commit(uid, items.map((i) => (i.key === head.key ? { ...i, failed: false } : i)));
-          return; // useMessageOutboxDrain sends on return, also when the app is back already
-        }
         // PLAN of CHAT-PHOTO-BE: after a refusal that names the photo the next try goes with new links, the first at once.
         if (error.code?.startsWith('messaging.photo.')) forgetUploads(uid, names([head]));
         if (NEW_LINKS.includes(error.code ?? '') && renewed !== head.key) {

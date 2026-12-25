@@ -33,7 +33,7 @@ const MAX_SIDE = 10_000;
 const UPLOAD_MS = 60_000;
 /** The server takes a key for ten minutes after its link; a photo that is up is not sent again within eight. */
 const KEY_KEPT_MS = 8 * 60_000;
-/** The code of an upload that broke because the app went to the back or the phone was locked: no failure. */
+/** The code of an upload, or of the send after it, that broke because the app went to the back or the phone was locked: no failure. */
 export const UPLOAD_PAUSED = 'messaging.photo.paused';
 
 const folder = (account: string) => `${documentDirectory}chat-photos/${account}/`;
@@ -190,11 +190,13 @@ export async function upload(
   if (size > MAX_BYTES || Math.max(width, height) > MAX_SIDE) throw cannotGo('messaging.photo.too_large');
 
   let wasBack = AppState.currentState === 'background';
+  let over = false;
   let task: UploadTask | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stop: () => void = () => undefined;
   const stopped = new Promise<null>((resolve) => {
     stop = () => {
+      over = true; // also when the link is still asked for: there is no upload to stop yet, and none starts
       void task?.cancelAsync().catch(() => undefined);
       resolve(null);
     };
@@ -215,7 +217,7 @@ export async function upload(
   try {
     const link = await messagingV2Api.createPhotoUpload(scope, size);
     // Looked at again: iPhone closes the app when an upload starts from a file that is gone.
-    if (!(await sizeOf(file)) || !still()) throw noAnswer();
+    if (!(await sizeOf(file)) || over || !still()) throw noAnswer();
     task = createUploadTask(link.upload_url, file, { httpMethod: 'PUT', uploadType: FileSystemUploadType.BINARY_CONTENT, headers: { 'Content-Type': 'image/jpeg' } });
     const answer = await Promise.race([task.uploadAsync().catch(() => null), stopped]);
     if (!answer || answer.status < 200 || answer.status > 299 || !still()) throw noAnswer();
