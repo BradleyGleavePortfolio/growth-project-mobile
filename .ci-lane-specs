@@ -1,0 +1,5 @@
+src/screens/coach/session/__tests__/zzLsMain.test.tsx
+src/screens/coach/session/__tests__/zzLsZone.test.tsx
+src/screens/coach/session_zz1/__tests__/zzUndone1.test.tsx
+src/screens/coach/session_zz2/__tests__/zzUndone2.test.tsx
+src/screens/coach/session_zz3/__tests__/zzUndone3.test.tsx
