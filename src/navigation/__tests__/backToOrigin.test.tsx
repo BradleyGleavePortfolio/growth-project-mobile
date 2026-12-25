@@ -37,8 +37,19 @@ let mockUnread = 0;
 jest.mock('../../hooks/useCommunity', () => ({ useCommunityBadge: () => ({ total: mockUnread }), useCommunityMe: () => ({}), useCommunityCohorts: () => ({}), useCommunityWorkspace: () => ({}), communityKeys: {} }));
 jest.mock('../../components/tutorial/TutorialHost', () => ({ children }: { children: React.ReactNode }) => children);
 jest.mock('../../components/tutorial/TutorialTarget', () => ({ children }: { children: React.ReactNode }) => children);
-jest.mock('../../entitlements/withProtectedScreen', () => ({ withProtectedScreen: (screen: unknown) => screen }));
-jest.mock('../../entitlements/EntitlementProvider', () => ({ useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active', messageCoach: jest.fn() }) }));
+/** The lock around the pages of a plan is left out, but for the case that is about it. */
+let mockRealLock = false;
+jest.mock('../../entitlements/withProtectedScreen', () => ({ withProtectedScreen: (Page: React.ComponentType<object>, options?: object) => {
+  let Locked: React.ComponentType<object> | undefined;
+  return function MaybeLocked(props: object) {
+    if (!mockRealLock) return <Page {...props} />;
+    Locked ??= jest.requireActual('../../entitlements/withProtectedScreen').withProtectedScreen(Page, options) as React.ComponentType<object>;
+    return <Locked {...props} />;
+  };
+} }));
+const PLANNED = { entitlementActive: true, confirmedActive: true, status: 'active', messageCoach: jest.fn(), openPlans: jest.fn(), refreshEntitlement: jest.fn() };
+let mockAccess: object = PLANNED;
+jest.mock('../../entitlements/EntitlementProvider', () => ({ useEntitlement: () => mockAccess }));
 jest.mock('../../entitlements/dunning/UpdateCardScreen', () => () => null);
 jest.mock('../../components/community/CommunityTermsGate', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => children, withCommunityTerms: (screen: unknown) => screen }));
 jest.mock('../../components/roman/RomanAvatar', () => () => null);
@@ -176,6 +187,7 @@ beforeEach(() => {
   for (const k of Object.keys(mockWhole)) delete mockWhole[k];
   mockNavs.clear();
   mockUnread = 0;
+  [mockRealLock, mockAccess] = [false, PLANNED];
   mockPlans = [PLAN];
   queryClient.clear();
   useTutorialStore.setState({
@@ -521,6 +533,14 @@ describe('Check in, under a message of the coach, opens the form over the chat, 
     await go(at, { screen: 'Messages', initial: false });
     await fireEvent.press(await view.findByRole('button', { name: 'Check in' }));
     expect([front().name, view.queryByTestId('dunning-lockout-overlay')]).toEqual(['Habits', null]);
+  });
+
+  it('21: a client without a plan can still check in from the chat in Community, with the real lock around the pages', async () => {
+    [mockRealLock, mockAccess] = [true, { ...PLANNED, entitlementActive: false, confirmedActive: false, status: 'inactive' }];
+    const view = await start();
+    await go('CommunityTab', { screen: 'Messages', initial: false });
+    await fireEvent.press(await view.findByRole('button', { name: 'Check in' }));
+    expect([front().name, view.queryByTestId('form')?.props.children]).toEqual(['Habits', 'checkin']);
   });
 });
 
