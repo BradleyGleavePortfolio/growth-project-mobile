@@ -3,9 +3,8 @@
  * #203-E25): the coach Community stack's first page while featureFlags.communityHomeV2 or communitySpaceChat is on (R1,
  * the client tab's own rule). With both off the stack keeps today's K2 page (CoachCommunityHomeScreen).
  *
- * Top to bottom: the deep masthead (Back with coachTabsV2, the monogram and "Community"); Client messages, the door to
- * the client chats, while the Messages tab opens this page (CLIENT-MESSAGES-ROW-M, owner #203-E227: the tab's own number,
- * never a read of its own; first on the welcome page too); Reports, Direct messages, Inbox and Events as rows (Inbox and Events are not drawn in k01: R2 keeps them so they stay one tap away); SPACES,
+ * Top to bottom: the deep masthead (Back with coachTabsV2, the monogram and "Community"); Reports, Direct messages,
+ * Inbox and Events as rows (Inbox and Events are not drawn in k01: R2 keeps them so they stay one tap away); SPACES,
  * the coach's spaces in the server's order with who each is for (Clients, Package, Public; a 'members' or unknown
  * value draws no tag, R3); "+ New space". Search, Activity, layers, public invites and the welcome card are left out
  * (R4; each its own v1 row, 203-D62, #203-E124).
@@ -30,7 +29,7 @@
  * its row offers the same as a VoiceOver action ("Invite to {space}"); the row itself still opens the space. After
  * New space's Create public space, the Home opens the sheet for the new space from its `invite` param, once.
  */
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -51,11 +50,11 @@ import HomeActivitySwitch, { type HomeTab } from '../../components/community/Hom
 import CoachActivityTab, { useActivityCount } from './CoachActivityTab';
 import type { CoachCohort, CoachInboxPage } from '../../api/coachCommunityApi';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
-import { forestPop as fp, layout, lightTokens, schemeCard, typography } from '../../theme/tokens';
+import { forestPop as fp, layout, lightTokens, typography } from '../../theme/tokens';
 import type { CoachCommunityNav, CoachCommunityRoute } from './coachCommunityNavTypes';
 import { membersLabel } from './CoachCommunityInboxScreen';
 import CoachDmEntry from './coach-dm/CoachDmEntryRow';
-import { chatOpensSpaces, CoachUnread, onMessagesTap, openClientMessages } from '../../navigation/coachInbox';
+import { onMessagesTap } from '../../navigation/coachInbox';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Tag = { label: string; icon: IconName; tone: 'outline' | 'pale' | 'deep' };
@@ -69,12 +68,12 @@ const TAGS: Record<string, Tag> = {
 const tagOf = (c: CoachCohort): Tag | null => (c.visibility ? TAGS[c.visibility] ?? null : null);
 const FRESH_MS = 2000;
 
-function Row({ icon, title, sub, subGreen, count, chevron, line, band, onPress, label, testID }: {
-  icon: IconName; title: string; sub?: string; subGreen?: boolean; count?: number; chevron?: boolean; line?: boolean; band?: boolean; onPress: () => void; label: string; testID: string;
+function Row({ icon, title, sub, subGreen, count, chevron, line, onPress, label, testID }: {
+  icon: IconName; title: string; sub?: string; subGreen?: boolean; count?: number; chevron?: boolean; line?: boolean; onPress: () => void; label: string; testID: string;
 }): React.ReactElement {
   return (
-    <HapticPressable intent="light" onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[s.row, line && s.line, band && s.band]} testID={testID}>
-      <Ionicons name={icon} size={band ? 22 : 24} color={fp.forest} />
+    <HapticPressable intent="light" onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[s.row, line && s.line]} testID={testID}>
+      <Ionicons name={icon} size={24} color={fp.forest} />
       <View style={s.rowText}>
         <Text style={s.rowTitle}>{title}</Text>
         {sub ? <Text style={[s.rowSub, subGreen && s.subGreen]}>{sub}</Text> : null}
@@ -86,17 +85,6 @@ function Row({ icon, title, sub, subGreen, count, chevron, line, band, onPress, 
       ) : null}
       {chevron ? <Ionicons name="chevron-forward" size={20} color={fp.n700} /> : null}
     </HapticPressable>
-  );
-}
-
-/** The band of Direct messages (CoachDmEntryRow) with the round number of Reports and Inbox; nothing new: a chevron there. */
-function ClientMessagesRow(): React.ReactElement {
-  const navigation = useNavigation<CoachCommunityNav>();
-  const unread = useContext(CoachUnread);
-  const sub = unread === undefined ? undefined : unread > 0 ? `${unread > 99 ? '99+' : unread} new` : 'All read';
-  return (
-    <Row icon="chatbubble-outline" title="Client messages" sub={sub} count={unread} chevron={!unread} band onPress={() => openClientMessages(navigation)}
-      label={sub ? `Open client messages, ${sub}` : 'Open client messages'} testID="coach-home-client-messages" />
   );
 }
 
@@ -187,7 +175,6 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     if (r.isError) void HapticService.error();
   };
 
-  const clientMessages = chatOpensSpaces() ? <ClientMessagesRow /> : null;
   const rows = (
     <>
       <Row icon="flag-outline" title="Reports" sub={!reports ? undefined : reports === 1 ? '1 report waiting' : `${reports} reports waiting`} subGreen count={reports ?? 0}
@@ -217,12 +204,11 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     );
   } else if (cohorts.data && isFirstRun(me.data)) {
     // COACH-COMMUNITY-WELCOME-M (S2_d1_first): the coach's first open, while the server's first_run holds.
-    body = <CoachWelcomeHome spaces={cohorts.data} top={clientMessages} rows={rows} onOpen={openSpace} onRefresh={refresh} refreshing={cohorts.isRefetching} />;
+    body = <CoachWelcomeHome spaces={cohorts.data} rows={rows} onOpen={openSpace} onRefresh={refresh} refreshing={cohorts.isRefetching} />;
   } else {
     body = (
       <ScrollView contentContainerStyle={s.list} testID="coach-home-list"
         refreshControl={<RefreshControl refreshing={cohorts.isRefetching} onRefresh={refresh} tintColor={fp.forest} />}>
-        {clientMessages}
         {rows}
         {failed ? (
           <View style={s.error} testID="coach-home-error">
@@ -325,7 +311,6 @@ const s = StyleSheet.create({
   list: { paddingBottom: 32 },
   row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8, paddingHorizontal: 18 },
   line: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: lightTokens.border },
-  band: { ...schemeCard, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderTopColor: lightTokens.border, borderBottomColor: lightTokens.border },
   rowText: { flex: 1, gap: 2 },
   rowTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 16.5, fontWeight: '600', color: fp.ink },
   rowSub: { fontFamily: 'Inter_400Regular', fontSize: 13.5, color: fp.n700 },

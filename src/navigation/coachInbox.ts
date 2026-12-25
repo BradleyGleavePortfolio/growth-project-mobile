@@ -1,4 +1,4 @@
-import { createContext, useEffect, useMemo, useReducer } from 'react';
+import { useEffect, useMemo, useReducer } from 'react';
 import type { NavigationAction, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { featureFlags } from '../config/featureFlags';
 import { useChatDraft } from '../lib/chatDrafts';
@@ -8,9 +8,8 @@ import type { ChatSendKey, SetChatText } from '../lib/chatDrafts';
  * CHAT-COMMUNITY-M (owner #ALM-E132: "coach community button can stay name chat but needs to open the slack system"):
  * with the six tabs, Community and its spaces home on, the Messages tab opens Community (the spaces home) and keeps its
  * name, icon and badge, and Broadcasts, whose button is in the Messages list's header, also has it on the Clients tab.
- * The list of client chats opens from the first row there, "Client messages" (owner #203-E227, openClientMessages), and
- * a chat also from a push, Overview and a client's file (openInboxChat, pushTapRouter). Any of these off: the tab opens
- * the list as before, and the row is not there.
+ * Any of these off: the tab opens the Messages list as before. Chats still open there from pushes, Overview and a
+ * client's file (openInboxChat, pushTapRouter).
  */
 export const chatOpensSpaces = (): boolean =>
   featureFlags.coachTabsV2 && featureFlags.coachCommunity && (featureFlags.communityHomeV2 || featureFlags.communitySpaceChat);
@@ -20,9 +19,6 @@ export const chatOpensSpaces = (): boolean =>
  * left open. The half is the page's own state, so popping the pages over it does not reach it.
  */
 export const onMessagesTap = new Set<() => void>();
-
-/** The number of the tab's own badge (useCoachUnreadPolling) for the row "Client messages": undefined until one was read. */
-export const CoachUnread = createContext<number | undefined>(undefined);
 
 /**
  * COACH-CHAT-BACK (owner op 1): where a client's chat opens from the inbox,
@@ -74,16 +70,6 @@ export function openTarget(navigation: TabJump, { tab, params }: { tab: string; 
   const routes = [stack.routes[0], { name: 'ClientMessages', params: nested?.params }];
   navigation.dispatch?.({ type: 'RESET', payload: { ...stack, index: 1, routes }, target: stack.key }); // CommonActions.reset
   navigation.navigate(tab);
-}
-
-/**
- * CLIENT-MESSAGES-ROW-M: the row "Client messages" opens the list of client chats itself, whatever was left open over it.
- * The pop is dispatched, so an unsent broadcast is still asked about; Back is the tab the coach came from, Community.
- */
-export function openClientMessages(navigation: TabJump): void {
-  const stack = messagesStack(navigation);
-  navigation.navigate('Messages');
-  if (stack?.key && stack.routes.length > 1) navigation.dispatch?.({ type: 'POP_TO_TOP', target: stack.key }); // StackActions.popToTop
 }
 
 export const openInboxChat = (navigation: TabJump, clientId: string, clientName: string, initialDraft?: string): void =>

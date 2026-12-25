@@ -4,8 +4,8 @@
  * says `first_run: true` (COACH-SPACE-SETTINGS-BE's CONTRACT: only for the coach, only while his community holds its
  * two default spaces and he has written nothing); absent, false or any other value draws the Home's own list.
  *
- * Top to bottom: `top`, the Home's row "Client messages" (CLIENT-MESSAGES-ROW-M: first here too, over the drawing);
- * the deep card ("Your community is ready" and its line); each space with its icon, the Default space tag where the server marks it (spaceSettings.ts DEFAULT_SPACE_FIELD), its posting line and Rename (Space settings);
+ * Top to bottom: the deep card ("Your community is ready" and its line); each space with its icon, the Default space
+ * tag where the server marks it (spaceSettings.ts DEFAULT_SPACE_FIELD), its posting line and Rename (Space settings);
  * then the Home's own rows (R1); pinned below the scroll, "Write a welcome announcement" (the announcement space's
  * chat, only with communitySpaceChat on, R3) and "+ New space".
  * Rulings (two-way, PR body): R1 the Home's rows stay, below the spaces; R2 a return to the Home re-reads
@@ -43,8 +43,8 @@ const repliesOf = (c: CoachCohort): boolean | null => {
 const lineOf = (c: CoachCohort): string => (coachOnly(c) ? onlyYouLine(repliesOf(c)) : 'Everyone in the space can post.');
 const provisional = (c: CoachCohort): boolean => c.id.startsWith('optimistic:');
 
-export default function CoachWelcomeHome({ spaces, top, rows, onOpen, onRefresh, refreshing }: {
-  spaces: CoachCohort[]; top: React.ReactNode; rows: React.ReactNode; onOpen: (c: CoachCohort) => void; onRefresh: () => void; refreshing: boolean;
+export default function CoachWelcomeHome({ spaces, rows, onOpen, onRefresh, refreshing }: {
+  spaces: CoachCohort[]; rows: React.ReactNode; onOpen: (c: CoachCohort) => void; onRefresh: () => void; refreshing: boolean;
 }): React.ReactElement {
   const navigation = useNavigation<CoachCommunityNav>();
   const qc = useQueryClient();
@@ -61,7 +61,6 @@ export default function CoachWelcomeHome({ spaces, top, rows, onOpen, onRefresh,
     <View style={s.fill}>
       <ScrollView style={s.fill} contentContainerStyle={s.list} testID="coach-welcome-list"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={fp.forest} />}>
-        <View style={s.top}>{top}</View>
         <View style={s.card} testID="coach-welcome-card">
           <Text accessibilityRole="header" style={s.eyebrow}>Your community is ready</Text>
           <Text style={s.cardText}>Two spaces are made for you. Every client starts in both. Rename them any time.</Text>
@@ -118,8 +117,7 @@ export default function CoachWelcomeHome({ spaces, top, rows, onOpen, onRefresh,
 
 const s = StyleSheet.create({
   fill: { flex: 1 },
-  list: { paddingBottom: 16 },
-  top: { paddingBottom: 12 },
+  list: { paddingTop: 12, paddingBottom: 16 },
   card: { marginHorizontal: 16, marginBottom: 8, backgroundColor: fp.deep, borderRadius: radius.card, padding: 18, gap: 8 },
   eyebrow: { fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.4, textTransform: 'uppercase', color: fp.gold },
   cardText: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 23, color: fp.onDeep },
