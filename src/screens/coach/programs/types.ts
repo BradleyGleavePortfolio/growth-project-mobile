@@ -1,4 +1,5 @@
 /** S-MWB — route params for the coach Programs stack. */
+import type { MealTemplateItem } from "../../../api/mealTemplatesApi";
 import type {
   NativeStackNavigationProp,
   NativeStackScreenProps,
@@ -19,10 +20,12 @@ export type ProgramsStackParamList = {
   ProgramHistory: { programId: string };
   CoachWorkoutBuilder: { planId?: string; openAi?: boolean } | undefined;
   SupportInbox: undefined;
-  MealEditor: { mealId?: string; picked?: { options?: string[]; recipeId?: string | null; at: number } } | undefined;
+  MealEditor: { mealId?: string; picked?: { options?: string[]; recipeId?: string | null; foods?: MealTemplateItem[]; at: number } } | undefined;
   DayPlanBuilder: { planId?: string; assigned?: string } | undefined;
   MealPicker: { planId: string; index?: number };
   MealOptionsPicker: { mealId?: string; mealName: string; chosen: string[] };
+  /** MEAL-FOODS-M: `foods` are those the meal has now; the added ones come back in `picked`. */
+  MealFoods: { mealName: string; foods: MealTemplateItem[] };
   MealRecipePicker: { mealId?: string; mealName: string; recipeId: string | null };
   MealPlanAssign: { planId: string };
 };

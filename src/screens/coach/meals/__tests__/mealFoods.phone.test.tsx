@@ -58,11 +58,11 @@ const faults = (parts: Placed[], width: number) => {
     ...texts.filter((p) => p.x + p.width > width - 23.5 || p.x < 23.5).map((p) => `${words(p)} passes the edge`),
     ...texts.filter((p) => p.part.props.numberOfLines === 1).map((p) => `${words(p)} can be cut`),
     ...parts.filter((p) => p.part.props.accessibilityRole === 'button' && p.height < 43.9).map((p) => `${String(p.part.props.accessibilityLabel)} is ${p.height} high`),
-    ...texts.flatMap((a, i) => texts.slice(i + 1).filter((b) => !JSON.stringify(a.part).includes(JSON.stringify(b.part)) && a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < ends(b) - 0.5 && b.y < ends(a) - 0.5)
+    ...texts.flatMap((a, i) => texts.slice(i + 1).filter((b) => !JSON.stringify(a.part).includes(JSON.stringify(b.part)) && a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < ends(b) - 1 && b.y < ends(a) - 1) // the phone rounds each line up to a whole pixel
       .map((b) => `${words(a)} over ${words(b)}`)),
   ];
 };
-afterEach(async () => { await screen.unmount(); client.clear(); jest.restoreAllMocks(); });
+afterEach(() => { client.clear(); jest.restoreAllMocks(); });
 
 describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
   const [width, height, , bottom, fontScale] = size;
