@@ -1,0 +1,7 @@
+src/__tests__/zzBreaks.test.ts
+src/__tests__/chatPhotoSend.test.tsx
+src/__tests__/chatPhotosPage.test.tsx
+src/services/__tests__/chatPhotoLine.test.ts
+src/components/messaging/__tests__/checkInButton.test.tsx
+src/components/community/space-chat/__tests__/SCM4Census.test.ts
+src/config/__tests__/mealPhotoPermissions.test.js
