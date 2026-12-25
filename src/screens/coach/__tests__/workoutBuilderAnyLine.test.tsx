@@ -76,6 +76,8 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 class World {
   plans = new Map<string, PlanState>();
   up = true;
+  /** SWAP-ONE-UNDO-BE, throwaway: true, the rule of the server change; false, the rule of today. */
+  placed = true;
   /** An autosave, a read, the plan's name (or a new workout), and its whole list; the last two are as slow as an autosave when not named. */
   delay: { patch: number; get: number; name?: number; list?: number } = { patch: 180, get: 150 };
   failPatch: (Fail | undefined)[] = [];
@@ -187,23 +189,24 @@ class World {
     const head = p.revs.length - 1;
     if (body.lock_token !== this.tok(p)) this.http(409, { code: 'autosave_lock_stale', head_revision_index: head, lock_token: this.tok(p) });
     if (body.base_revision_index !== head) this.http(409, { code: 'autosave_conflict_retry', head_revision_index: head, lock_token: this.tok(p) });
-    let m: Ex[] = p.live.map((r) => ({ ...r }));
+    let m: (Ex & { at: number })[] = p.live.map((r, i) => ({ ...r, at: i + 1 }));
     let name = p.name; let type = p.type; let fresh = 0;
     for (const op of body.ops) {
       if (op.op === 'plan_meta') { name = op.meta.name ?? name; type = op.meta.type ?? type; continue; }
       if (op.op === 'reorder') {
         if (op.row_ids.length !== m.length || new Set(op.row_ids).size !== m.length || !op.row_ids.every((k: string) => m.some((r) => r.id === k))) this.http(400, { message: 'reorder' });
-        m = op.row_ids.map((k: string) => m.find((r) => r.id === k)!);
+        m = op.row_ids.map((k: string, i: number) => ({ ...m.find((r) => r.id === k)!, at: i + 1 }));
         continue;
       }
-      if (op.op === 'upsert_exercise' && !op.row_id) { fresh += 1; m.push({ ...this.rowOf(op.payload), id: `fresh-${fresh}` }); continue; }
+      if (op.op === 'upsert_exercise' && !op.row_id) { fresh += 1; m.push({ ...this.rowOf(op.payload), id: `fresh-${fresh}`, at: op.payload.order }); continue; }
       const at = m.findIndex((r) => r.id === op.row_id);
       if (at < 0) this.http(400, { message: `${op.row_id} is not a live row` });
       if (op.op === 'remove_exercise') m.splice(at, 1);
-      else m[at] = { ...this.rowOf(op.payload), unit: op.payload.unit ?? m[at].unit, id: op.row_id };
+      else m[at] = { ...this.rowOf(op.payload), unit: op.payload.unit ?? m[at].unit, id: op.row_id, at: op.payload.order };
     }
     p.name = name; p.type = type;
-    this.commit(p, m);
+    if (this.placed) m = [...m].sort((a, b) => a.at - b.at);
+    this.commit(p, m.map(({ at: _at, ...r }) => r));
     this.log.push({ plan: id, ops: body.ops });
     const data = { head_revision_index: p.revs.length - 1, lock_token: this.tok(p), saved_at: '2026-12-22T00:00:00.000Z' };
     await sleep(this.delay.patch / 2);
@@ -1765,6 +1768,19 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     await p.press('Move up', 3); expect(places()).toEqual(['Exercise 3 of 5']);
     await p.press('Move down', 2); expect(places()).toEqual(['Exercise 3 of 5', 'Exercise 4 of 5']);
     await p.press('Move down', 3); expect(places()).toHaveLength(2);
+  });
+  it.each([['with the server change: one save, one tap on Undo, FULL again', true, 1], ['as the server is today: two saves, and one tap gives an order nobody made', false, 2]])('SWAP-ONE-UNDO, %s', async (_, placed, saves) => {
+    const p = await full();
+    mockEnv.world.placed = placed;
+    const before = rows().map(({ id: _id, ...r }) => r);
+    await swapTo(p, FRONT); await pass(10_000);
+    expect(rows().map((r) => r.ex)).toEqual([FRONT, BENCH, PULL, PUSH, PLANK]);
+    expect(mockEnv.world.log.map((l) => l.ops.map((o) => o.op)).length).toBe(saves);
+    expect(p.pill()).toMatch(/Saved/);
+    await p.press('Undo last change'); await pass(5_000);
+    const now = rows().map(({ id: _id, ...r }) => r);
+    if (placed) expect(now).toEqual(before); else expect(now.map((r) => r.ex)).toEqual([BENCH, PULL, PUSH, PLANK, FRONT]);
+    expect(mockEnv.world.log.length).toBe(saves);
   });
   it('Swap on an iPhone: while the search slides away the page stands on the exercise that was put in, and closes after it', async () => {
     const p = await full();
