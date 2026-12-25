@@ -141,11 +141,7 @@ function withLiveIds(prev: AutosaveDraftRow[], next: AutosaveDraftRow[]): Autosa
  * row moves in that save, so the place the coach gave it is still to be sent.
  */
 export function storedCopy(prev: WorkoutBuilderWorkingCopy, next: WorkoutBuilderWorkingCopy): WorkoutBuilderWorkingCopy {
-  const rows = withLiveIds(prev.rows, next.rows);
-  if (rows.every((r) => r.rowId)) return { ...next, rows };
-  const byId = new Map(rows.map((r) => [r.rowId, r]));
-  const known = prev.rows.flatMap((r) => (r.rowId && byId.get(r.rowId)) || []);
-  return { ...next, rows: [...known, ...rows.filter((r) => !known.includes(r))] };
+  return { ...next, rows: withLiveIds(prev.rows, next.rows) };
 }
 
 /** ROW-NOTE-M: one change that waits: the copy the coach started from, and the copy as typed. */
