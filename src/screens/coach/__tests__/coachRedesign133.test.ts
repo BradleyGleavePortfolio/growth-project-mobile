@@ -68,8 +68,8 @@ describe('workout builder', () => {
   it('every control shows a pressed state (HapticPressable, or a pressed style where the handler already gives a haptic)', () => {
     // BUILDER-TOP-M: the bar and the sheet behind the three dots are files of their own; "Close" is the shade behind the sheet.
     const top = render + read('components/coach/workout-builder/BuilderTop.tsx') + read('components/coach/workout-builder/BuilderMenu.tsx').replace(/<Pressable accessibilityRole="button" accessibilityLabel="Close"/, '');
-    expect(top.match(/<Pressable\b/g)).toHaveLength(3);
-    expect(top.match(/style=\{\(\{ pressed \}\) => \[/g)).toHaveLength(3);
+    expect(top.match(/<Pressable\b/g)).toHaveLength(2);
+    expect(top.match(/style=\{\(\{ pressed \}\) => \[/g)).toHaveLength(2);
     // BUILDER-ROWS-M: a row and the page of one exercise are drawn in files of their own.
     const rows = read('components/coach/workout-builder/BuilderRows.tsx') + read('screens/coach/client-plan/PlanExercisePage.tsx');
     expect(rows).not.toMatch(/<Pressable\b/);

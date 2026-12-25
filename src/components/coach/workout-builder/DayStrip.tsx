@@ -18,8 +18,8 @@ const GROWS = 1.3;
 /** "Days" at normal text, from the letters of the font. */
 const WORD = 33.3;
 const PLACES = 7 * layout.touchMin;
-/** Each place is 5 points wider than its disc at both sides, so the row may go that far, and more, into the margin. */
-const OUT = 14;
+/** Each place is 5 points wider than its disc at both sides, so the row may go that far, and more, into the margin (24). */
+const OUT = 16;
 const GAP = 3;
 
 /** What the phone keeps of the program calls this day by its new name, without asking the server: the save may still be on its way. */

@@ -44,7 +44,7 @@ jest.mock('../../../services/api', () => {
   const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
   const fail = (status: number, data: object = {}) => Promise.reject(Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, ...(status ? { response: { status, data, headers: {} } } : { code: 'ERR_NETWORK' }) }));
   const idOf = (url: string) => /workout-plans\/([^/]+)/.exec(url)?.[1] ?? '';
-  const saved = (id: string) => { mockWorld.heads[id] = (mockWorld.heads[id] ?? 0) + 1; return { data: { head_revision_index: mockWorld.heads[id], lock_token: mockTok(id), saved_at: '2026-12-25T00:00:00.000Z' } }; };
+  const saved = (id: string, at: object = { saved_at: '2026-12-25T00:00:00.000Z' }) => { mockWorld.heads[id] = (mockWorld.heads[id] ?? 0) + 1; return { data: { head_revision_index: mockWorld.heads[id], lock_token: mockTok(id), ...at } }; };
   return { __esModule: true, default: {
     get: async (url: string) => {
       mockWorld.asked.push(url);
@@ -81,7 +81,7 @@ jest.mock('../../../services/api', () => {
       return saved(plan.id);
     },
     post: async (url: string, body: object) => {
-      if (url.endsWith('/undo')) return mockWorld.undo === 200 ? saved(idOf(url)) : fail(mockWorld.undo);
+      if (url.endsWith('/undo')) return mockWorld.undo === 200 ? saved(idOf(url), {}) : fail(mockWorld.undo);
       mockWorld.made.push(copy(body));
       if (url.endsWith('/assignments')) return { data: { id: 'a1' } };
       const plan = { day_note: null, program_id: null, week_index: null, day_index: null, duration_estimate_minutes: null, type: 'strength', exercises: [], ...body, id: 'made' } as unknown as Plan;
@@ -133,6 +133,7 @@ async function open(params: object = { planId: 'p2' }, phone: Phone = IPHONE): P
   await wait(600);
   return v;
 }
+const HIDDEN = { includeHiddenElements: true }; // drawn, and not read out
 const wordsOf = (part: unknown): string => (typeof part === 'string' ? part.replace(/[\ue000-\uf8ff]/g, '') : ((part as Node).children ?? []).map(wordsOf).join(''));
 const bar = (v: Drawn) => within(v.getByTestId('builder-top-bar'));
 const mast = (v: Drawn) => within(v.getByTestId('builder-masthead'));
@@ -176,7 +177,7 @@ describe('the green top', () => {
     expect(flat(name)).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', fontSize: 32, color: lightTokens.textOnAccent });
     expect([flat(name).borderBottomWidth ?? 0, mast(v).queryByText('Plan name'), name.props.value]).toEqual([0, null, 'Full body A']);
     expect([wordsOf(state(v)), state(v).props.accessibilityLabel]).toEqual(['Week 3 \u00b7 Day 2 \u00b7 Saved', 'Week 3, Day 2, Saved']);
-    expect([letters(v), chosen(v), v.getByText('Days').props.accessibilityElementsHidden]).toEqual(['U|A||B||C|', 2, true]);
+    expect([letters(v), chosen(v), v.getByText('Days', HIDDEN).props.accessibilityElementsHidden]).toEqual(['U|A||B||C|', 2, true]);
     expect(days(v).map((d) => [d.props.accessibilityLabel, d.props.accessibilityRole])).toEqual([
       ['Day 1, Upper', 'button'], ['Day 2, Full body A', 'button'], ['Day 3, rest day', undefined], ['Day 4, Full body B', 'button'], ['Day 5, rest day', undefined], ['Day 6, Full body C', 'button'], ['Day 7, rest day', undefined],
     ]);
@@ -187,18 +188,18 @@ describe('the green top', () => {
     ['a client\'s copy, also one that names a program', { planId: 'p2', clientId: 'c1', clientName: 'Jordan Reyes' }, 'Edit workout plan', 'Saved'],
   ])('%s: no program, no week and no strip, and nobody is asked for one', async (_what, params, title, words) => {
     const v = await open(params);
-    expect([!!bar(v).getByText(title), state(v).props.accessibilityLabel, days(v).length, v.queryByText('Days')]).toEqual([true, words, 0, null]);
+    expect([!!bar(v).getByText(title), state(v).props.accessibilityLabel, days(v).length, v.queryByText('Days', HIDDEN)]).toEqual([true, words, 0, null]);
     expect(mockWorld.asked.filter((url) => /coach\/programs/.test(url))).toEqual([]);
   });
   it('while the program is read its room is kept and says nothing; one that cannot be read leaves no strip and no gap', async () => {
     mockWorld.program = 'never';
     const v = await open();
-    const room = v.getByTestId('builder-days');
+    const room = v.getByTestId('builder-days', HIDDEN);
     expect([!!bar(v).getByText('Edit workout plan'), wordsOf(state(v)), room.props.accessibilityElementsHidden, flat(room).opacity]).toEqual([true, 'Week 3 \u00b7 Day 2 \u00b7 Saved', true, 0]);
     await v.unmount();
     mockWorld.program = 404;
     const w = await open();
-    expect([!!bar(w).getByText('Edit workout plan'), wordsOf(state(w)), w.queryByTestId('builder-days')]).toEqual([true, 'Week 3 \u00b7 Day 2 \u00b7 Saved', null]);
+    expect([!!bar(w).getByText('Edit workout plan'), wordsOf(state(w)), w.queryByTestId('builder-days', HIDDEN)]).toEqual([true, 'Week 3 \u00b7 Day 2 \u00b7 Saved', null]);
   });
   it('"Saving" from the first letter to the server\'s answer, then "Saved" for good; a refused save never says "Saved"', async () => {
     let answer: () => void = () => undefined;

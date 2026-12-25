@@ -368,7 +368,7 @@ describe('on the phone', () => {
       const { at, inside } = await laid(await open(undefined, phone), phone, fontScale);
       const bar = at('ai-prompt-bar');
       const words = inside(bar).find((p) => p.part.type === 'Text' && said(p.part) === 'Ask AI to build this workout')!;
-      expect([bar.x, wide(bar)].map(Math.round)).toEqual([24 + 16, width - 24 - 16]);
+      expect([bar.x, wide(bar)].map(Math.round)).toEqual([24 + 4 + 16, width - 24 - 16]); // the card has an edge of 4 at its left
       expect([words.x - bar.x > 12, wide(bar) - wide(words) > 12, words.y - bar.y > 8, end(bar) - end(words) > 8, bar.height >= 44]).toEqual([true, true, true, true, true]);
     });
 

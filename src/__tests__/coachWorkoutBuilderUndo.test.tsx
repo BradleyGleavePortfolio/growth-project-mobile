@@ -25,7 +25,7 @@ import { render, waitFor, fireEvent, act, within } from "@testing-library/react-
 import { builderRows } from "../testSupport/builderRows";
 import { Alert } from "react-native";
 
-const { dotsLine, onPage, openDots, openRow, rowsOf, tapDots } = builderRows({ act, fireEvent, within });
+const { closeRow, dotsLine, openDots, openRow, rowsOf, tapDots } = builderRows({ act, fireEvent, within });
 
 // Drive the MWB-4 autosave flag WITHOUT `jest.resetModules()`. The screen
 // reads `featureFlags.mwbAutosave` at *render* time (a live property access in
@@ -541,7 +541,13 @@ describe("CoachWorkoutBuilderScreen — history barrier and unknown outcomes (S-
     mockUndoCall.mockReturnValueOnce(pending.promise);
     mockRefetch.mockResolvedValueOnce({ data: UNDONE_PLAN, isError: false });
 
+    // BUILDER-TOP-M: one page over the workout at a time. Undo does not start under the page of an exercise, and none opens over it.
     await openRow(screen);
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText("Undo last change"));
+    });
+    expect(mockUndoCall).not.toHaveBeenCalled();
+    await closeRow(screen);
     await act(async () => {
       fireEvent.press(screen.getByLabelText("Undo last change"));
     });
@@ -549,25 +555,25 @@ describe("CoachWorkoutBuilderScreen — history barrier and unknown outcomes (S-
 
     // Read-only while the request is out.
     expect(screen.getByLabelText("Plan name").props.editable).toBe(false);
-    expect(screen.getByLabelText("Sets").props.editable).toBe(false);
+    expect(
+      screen.getByTestId("row-0-header").props.accessibilityState,
+    ).toEqual(expect.objectContaining({ disabled: true }));
     expect(
       screen.getByTestId("builder-add").props.accessibilityState,
     ).toEqual({ disabled: true });
     expect(
-      onPage(screen, "Remove exercise").props.accessibilityState,
-    ).toEqual(expect.objectContaining({ disabled: true }));
-    expect(
       screen.getByLabelText("Save changes").props.accessibilityState,
     ).toEqual(expect.objectContaining({ disabled: true }));
 
-    // The coach tries to type and to remove the row: nothing changes.
+    // The coach tries to type and to open the row: nothing changes.
     await act(async () => {
       fireEvent.changeText(
         screen.getByLabelText("Plan name"),
         "Typed meanwhile",
       );
-      fireEvent.press(onPage(screen, "Remove exercise"));
+      fireEvent.press(screen.getByTestId("row-0-header"));
     });
+    expect(screen.queryByTestId("builder-exercise-page")).toBeNull();
     expect(screen.getByLabelText("Plan name").props.value).toBe("Push day B");
     expect(rowsOf(screen)).toHaveLength(1);
 
