@@ -216,7 +216,7 @@ export function ExerciseCard(card: ExerciseCardProps) {
 export function SetOf({ card, setIdx, nextUp, round, onRemoved }: {
   card: ExerciseCardProps; setIdx: number; nextUp: boolean; round?: number; onRemoved: () => void;
 }) {
-  const { exercise, exIdx, onRemoveSet } = card;
+  const { exercise, exIdx, onRemoveSet, styles } = card;
   return (
     <SetLogger
       set={exercise.sets[setIdx]}
@@ -225,7 +225,8 @@ export function SetOf({ card, setIdx, nextUp, round, onRemoved }: {
       onUpdate={card.onUpdateSet}
       onToggleComplete={card.onToggleSetComplete}
       colors={card.colors}
-      styles={card.styles}
+      // Under a round no "Set 2" stands before the numbers, so "Previous" begins where they do.
+      styles={round === undefined ? styles : { ...styles, previousLine: { ...styles.previousLine, paddingLeft: 0 } }}
       previous={card.previous?.[setIdx]}
       editable={!card.disabled}
       nextUp={nextUp}
