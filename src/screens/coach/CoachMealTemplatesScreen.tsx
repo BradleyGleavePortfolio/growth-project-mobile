@@ -182,12 +182,12 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
     !over &&
     !pending;
 
-  // Foods that are new, changed or gone are lost with the page: every way off it asks, once at a time (the swipe too). A save or
-  // an archive that went through closes the page without a question.
+  // Foods that are new, changed or gone are lost with the page: every way off it asks, once at a time (the swipe too). While they
+  // are on their way to the server the page is held without a word; a save or an archive that went through closes it.
   const [closed, setClosed] = useState(0);
   const asking = useRef(false);
-  usePreventRemove(!!items && !pending && !closed, ({ data }) => {
-    if (asking.current) return;
+  usePreventRemove(!!items && !closed, ({ data }) => {
+    if (pending || asking.current) return;
     asking.current = true;
     const stay = () => { asking.current = false; };
     Alert.alert('Leave without saving?', undefined, [

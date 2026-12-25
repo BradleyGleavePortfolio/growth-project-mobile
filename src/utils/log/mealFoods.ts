@@ -83,16 +83,22 @@ export const shortName = (name: string) => name.split(',')[0].trim() || name.tri
 /** The most letters the server takes for a meal's name. */
 const NAME_LETTERS = 120;
 
-/** "Chicken breast, white rice and broccoli": whole short names, each once; one that does not fit in `letters` is left out whole. */
+/**
+ * "Chicken breast, white rice and broccoli": whole short names, each once; one that does not fit in `letters` is left out whole.
+ * Where not one of them fits, the first goes as far as its whole words do: a meal of foods is never without a name.
+ */
 export function joinShortNames(names: readonly string[], letters = NAME_LETTERS): string {
   let kept: string[] = [];
-  for (const name of names.map(shortName).filter(Boolean)) {
+  const short = names.map(shortName).filter(Boolean);
+  for (const name of short) {
     // "White rice" goes on small in the middle of a line; "BBQ sauce" and "Protein Shake" are written their own way.
     const word = kept.length === 0 ? name[0].toUpperCase() + name.slice(1) : /^[A-Z][^A-Z]*$/.test(name) ? name[0].toLowerCase() + name.slice(1) : name;
     if (kept.some((k) => k.toLowerCase() === word.toLowerCase())) continue;
     if (joinNames([...kept, word]).length <= letters) kept = [...kept, word];
   }
-  return joinNames(kept);
+  if (kept.length || !short.length) return joinNames(kept);
+  const cut = (short[0][0].toUpperCase() + short[0].slice(1)).slice(0, letters + 1);
+  return cut.slice(0, cut.lastIndexOf(' ') > 0 ? cut.lastIndexOf(' ') : letters).trim();
 }
 
 /** MEAL-FOODS-EAT-M: what is logged of a meal, under its name; a slot of the day is its whole meal. */

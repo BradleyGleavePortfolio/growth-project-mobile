@@ -15,7 +15,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, typography } from '../../../theme/tokens';
 import { PrimaryButton } from '../../../ui/buttons/PrimaryButton';
 import { Screen } from '../../../ui/layout/Screen';
-import { parseQuantityInput } from '../../../utils/log/macros';
+import { parseQuantityInput, pointNumber } from '../../../utils/log/macros';
 import { foodsOfMeals, joinShortNames, mealLine, mealSum, shortName } from '../../../utils/log/mealFoods';
 import type { ProgramsScreenProps } from '../programs/types';
 import { FoodAmountPage, MAX_FOODS, SWAP, amountOf, type FoodAmount } from './MealFoodsBlock';
@@ -27,12 +27,13 @@ const NO_FOODS = { title: 'No foods yet', line: 'Search above. Foods you use in 
 const NAME_IN_FOOT = 60;
 
 const GRAMS: Record<string, number> = { g: 1, oz: 28.3495 };
+const BLANK: ManualFields = { foodName: '', calories: '', protein: '', carbs: '', fat: '', quantity: '1', unit: 'serving' };
 /** The typed food as the line a meal keeps: one serving, the whole portion. Or what is missing, in the words of the client's save (logSubmit). */
 function typedLine({ foodName, quantity, unit, ...typed }: ManualFields): MealTemplateItem | string {
   const [many, what] = [parseQuantityInput(quantity), unit.trim() || 'serving'];
   if (!foodName.trim()) return 'A food name is required.';
   if (many == null) return 'Enter a portion quantity greater than zero.';
-  const number = (words: string) => (words.trim() ? Number(words.trim().replace(',', '.')) : NaN);
+  const number = (words: string) => (words.trim() ? Number(pointNumber(words)) : NaN);
   const [calories, protein, carbs, fat] = [typed.calories, typed.protein, typed.carbs, typed.fat].map(number);
   const wrong = Object.entries({ Calories: calories, Protein: protein, Carbs: carbs, Fat: fat }).find(([, n]) => !(n >= 0 && n < Infinity));
   if (wrong) return `${wrong[0]} must be zero or a positive number.`;
@@ -64,7 +65,8 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
   const [tab, setTab] = useState<BrowseTab>('recent');
   const [added, setAdded] = useState<MealTemplateItem[]>([]);
   const [at, setAt] = useState<FoodAmount | null>(null);
-  const [quick, setQuick] = useState<ManualFields | null>(null);
+  const [quick, setQuick] = useState(false);
+  const [form, setForm] = useState(BLANK); // what is typed stays when the coach goes back to the search, as in the client's own form
   const box = useRef<TextInput>(null);
   const typing = useTyping(box);
   const { height, fontScale } = useWindowDimensions();
@@ -72,13 +74,13 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
   const [left, setLeft] = useState(0); // when the page was left with foods: the meal page takes each moment once
   const leave = () => setLeft((before) => before || Date.now());
   // From the form every way back leads to the search first.
-  usePreventRemove(!left && (!!quick || added.length > 0), () => (quick ? setQuick(null) : leave()));
+  usePreventRemove(!left && (quick || added.length > 0), () => (quick ? setQuick(false) : leave()));
   useEffect(() => {
     if (left) navigation.popTo('MealEditor', { picked: { foods: added, swap, at: left } }, { merge: true });
   }, [left, added, swap, navigation]);
   const add = (food: MealTemplateItem) => {
     setAdded((before) => [...before, food]);
-    setQuick(null);
+    setQuick(false);
     bank.view.onClearSearch();
     if (old) leave();
   };
@@ -101,7 +103,7 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
   // The green top stands still where there is room for foods under it; on a small phone or with large text it scrolls with them.
   const still = height / (fontScale || 1) >= 600;
   const tight = typing && !still; // the search box would be covered: Done waits for the keyboard to go, and Quick add for two letters
-  const low = typing || !!quick; // the room goes to the foods, or to the form, which has a title of its own
+  const low = typing || quick; // the room goes to the foods, or to the form, which has a title of its own
   // A number stays on the line of its letter ("F 10"), and no line starts with a dot.
   const sub = old ? `Instead of ${old.name}` : [mealName, numbers.replace(/ (?=[\dk·])/g, '\u00a0')].filter(Boolean).join('\u00a0· ');
   const top = (
@@ -121,15 +123,15 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
         {still || quick ? top : null}
         <View style={st.list}>
           {quick ? (
-            <ManualFoodEntryForm fields={quick} confirmLabel={label} onBack={() => setQuick(null)}
-              onFieldChange={(field, value) => setQuick((before) => before && { ...before, [field]: value })}
-              onSubmit={() => { const food = typedLine(quick); if (typeof food === 'string') Alert.alert('Missing info', food); else add(food); }} />
+            <ManualFoodEntryForm fields={form} confirmLabel={label} onBack={() => setQuick(false)}
+              onFieldChange={(field, value) => setForm((before) => ({ ...before, [field]: value }))}
+              onSubmit={() => { const food = typedLine(form); if (typeof food === 'string') Alert.alert('Missing info', food); else { setForm(BLANK); add(food); } }} />
           ) : (
             // The key: after each added food the coach is back at the top of the search, wherever the food was found.
             <FoodSearchView key={added.length} over={still ? undefined : <View style={st.over}>{top}</View>} {...bank.view} searchBox={box}
               recentTab={tab} onRecentTabChange={setTab} recentFoods={own.recent} frequentFoods={own.frequent} browseLoading={!data && !isError} browseUnavailable={!data && isError}
               emptyWords={NO_FOODS} onSelectFood={(food) => { Keyboard.dismiss(); setAt(amountOf(food, bank.first(food))); }}
-              onEnterManualMode={full || (tight && bank.view.searchQuery.length < 2) ? undefined : (name = '') => { Keyboard.dismiss(); setQuick({ foodName: name, calories: '', protein: '', carbs: '', fat: '', quantity: '1', unit: 'serving' }); }} />
+              onEnterManualMode={full || (tight && bank.view.searchQuery.length < 2) ? undefined : (name) => { Keyboard.dismiss(); if (name) setForm((before) => ({ ...before, foodName: name })); setQuick(true); }} />
           )}
         </View>
       </Screen>
