@@ -83,7 +83,10 @@ jest.mock('../../../services/api', () => {
     post: async (url: string, body: object) => {
       if (url.endsWith('/undo')) return mockWorld.undo === 200 ? saved(idOf(url), {}) : fail(mockWorld.undo);
       mockWorld.made.push(copy(body));
-      if (url.endsWith('/assignments')) return { data: { id: 'a1' } };
+      if (url.endsWith('/assignments')) {
+        await mockWorld.after;
+        return mockWorld.refuse ? fail(Math.max(0, mockWorld.refuse)) : { data: { id: 'a1' } };
+      }
       const plan = { day_note: null, program_id: null, week_index: null, day_index: null, duration_estimate_minutes: null, type: 'strength', exercises: [], ...body, id: 'made' } as unknown as Plan;
       mockWorld.plans.made = plan;
       return { data: copy(plan) };
@@ -404,7 +407,7 @@ describe('the three dots', () => {
     ['a new workout', {}, true, 'on', ['Ask AI to change this workout', 'Rename', 'Type and minutesStrength']],
     ['autosave switched off', { planId: 'p2' }, false, 'on', ['Rename', 'Type and minutesStrength, 55 min']],
     ['a server without Ask AI', { planId: 'p2' }, true, null, ['Rename', 'Type and minutesStrength, 55 min', 'Redo (dim)']],
-    ['a client\'s copy', { planId: 'p6', clientId: 'c1', clientName: 'Jordan Reyes' }, true, 'on', ['Ask AI to change this workout', 'Rename', 'Type and minutesStrength, 55 min', 'Redo (dim)', 'History', 'Assign to Jordan for today']],
+    ['a client\'s copy', { planId: 'p6', clientId: 'c1', clientName: 'Jordan Reyes' }, true, 'on', ['Ask AI to change this workout', 'Rename', 'Type and minutesStrength, 55 min', 'Redo (dim)', 'History']],
   ] as const)('%s: only what applies is there', async (_what, params, autosave, ai, words) => {
     Object.assign(mockWorld, { autosave, ai });
     const v = await open(params);
@@ -443,17 +446,64 @@ describe('the three dots', () => {
     await wait(1_000);
     expect(mast(v).getByText('Redone.')).toBeTruthy();
   });
-  it('a client\'s copy says whose it is on the page, and is assigned once: the answer stands in the sheet and is still there later', async () => {
-    const v = await open({ planId: 'p6', clientId: 'c1', clientName: 'Jordan Reyes' });
-    expect(v.getByText('Jordan\'s copy. Ask AI fits it to Jordan\'s consultation answers. Jordan gets it when you assign it.')).toBeTruthy();
+});
+
+// Assigning is what a coach comes to this page for: it stands in sight, and there is one way to it.
+describe('a client\'s copy', () => {
+  const COPY = { planId: 'p6', clientId: 'c1', clientName: 'Jordan Reyes' };
+  const INTRO = 'Jordan\'s copy. Ask AI fits it to Jordan\'s consultation answers. Jordan gets it when you assign it.';
+  const button = (v: Drawn) => within(v.getByTestId('builder-page')).queryByTestId('client-copy-assign');
+  /** Its words, and "(dim)" while it cannot be tapped. */
+  const says = (v: Drawn) => { const b = button(v)!; return `${wordsOf(b)}${b.props.accessibilityState.disabled ? ' (dim)' : ''}`; };
+  const answer = (v: Drawn) => v.queryByTestId('client-copy-note')?.props.children ?? null;
+  it('the button stands on the page of a client\'s copy, directly under the note, outlined', async () => {
+    const v = await open(COPY);
+    const b = button(v)!;
+    expect(wordsOf(v.getByTestId('client-copy-bar'))).toBe(`${INTRO}Assign to Jordan for today`);
+    expect([b.props.accessibilityRole, b.props.accessibilityLabel, b.props.accessibilityState]).toEqual(['button', 'Assign to Jordan for today', { disabled: false, busy: false }]);
+    expect([flat(b).borderWidth, flat(b).borderColor, flat(b).backgroundColor, flat(b).minHeight]).toEqual([1, lightTokens.accentText, undefined, 44]);
+  });
+  it('it does not stand behind the dots', async () => {
+    const v = await open(COPY);
     await openMenu(v);
-    await line(v, 'assign');
-    expect([lines(v)[5], v.getByTestId('client-copy-note').props.children]).toEqual(['Assigned (dim)', 'Assigned to Jordan for today.']);
+    expect([v.queryByTestId('menu-assign'), lines(v).filter((words) => /assign/i.test(words))]).toEqual([null, []]);
+  });
+  it('it does not stand on any other workout', async () => {
+    const seen: [string, boolean, boolean][] = [];
+    for (const [what, params] of [['a day of a program', { planId: 'p2' }], ['a saved workout', { planId: 'p6' }], ['a new one', {}], ['a client\'s copy', COPY]] as const) {
+      const v = await open(params);
+      seen.push([what, !!button(v), !!v.queryByTestId('client-copy-bar')]);
+      await v.unmount();
+    }
+    expect(seen).toEqual([['a day of a program', false, false], ['a saved workout', false, false], ['a new one', false, false], ['a client\'s copy', true, true]]);
+  });
+  it('is assigned once: "Assigning", then "Assigned" and the answer under the button, for as long as the page is open', async () => {
+    let done: () => void = () => undefined;
+    mockWorld.after = new Promise((ok) => { done = ok; });
+    const v = await open(COPY);
+    await press(button(v));
+    expect([says(v), button(v)!.props.accessibilityState.busy, answer(v)]).toEqual(['Assigning (dim)', true, null]);
+    await act(async () => { done(); });
+    await wait(400);
+    expect([says(v), answer(v)]).toEqual(['Assigned (dim)', 'Assigned to Jordan for today.']);
+    await openMenu(v);
     await fireEvent(v.getByTestId('builder-menu'), 'requestClose');
     await wait(400);
-    await openMenu(v);
-    await line(v, 'assign');
-    expect([lines(v)[5], mockWorld.made.length]).toEqual(['Assigned (dim)', 1]);
+    await press(button(v));
+    expect([says(v), mockWorld.made.length]).toEqual(['Assigned (dim)', 1]);
+  });
+  it.each([['refused', 403], ['without a signal', -1]] as const)('%s: it says that Jordan did not get it, and can be tapped again', async (_what, refuse) => {
+    const v = await open(COPY);
+    if (refuse < 0) await online(false);
+    mockWorld.refuse = refuse;
+    await press(button(v));
+    await wait(400);
+    expect([says(v), answer(v)]).toEqual(['Assign to Jordan for today', 'The workout was not assigned to Jordan. Check your connection and try again.']);
+    await online(true);
+    mockWorld.refuse = 0;
+    await press(button(v));
+    await wait(400);
+    expect([says(v), answer(v)]).toEqual(['Assigned (dim)', 'Assigned to Jordan for today.']);
   });
 });
 
@@ -704,6 +754,15 @@ describe('on the phone', () => {
     const { at } = laid(v, 'builder-screen', phone, fontScale);
     expect(end(at('row-0-header'))).toBeLessThanOrEqual(phone.height - 60);
   });
+  it.each([[IPHONE, 1], [IPHONE, 1.3], [{ width: 375, height: 667, top: 20, bottom: 0 }, 1], [{ width: 375, height: 667, top: 20, bottom: 0 }, 1.3], [{ width: 360, height: 640, top: 24, bottom: 0 }, 1.3], [{ width: 320, height: 568, top: 20, bottom: 0 }, 1.3]])('a client\'s copy, %j, text times %d: "Assign to Jordan for today" and its answer stand over the tab bar without a scroll', async (phone, fontScale) => {
+    await size(phone, fontScale);
+    const v = await open({ planId: 'p6', clientId: 'c1', clientName: 'Jordan Reyes' }, phone);
+    await press(v.getByTestId('client-copy-assign'));
+    await wait(400);
+    const { at } = laid(v, 'builder-screen', phone, fontScale);
+    const [button, answer] = [at('client-copy-assign'), at('client-copy-note')];
+    expect([button.height >= 44, Math.round(button.x), Math.round(wide(button)), answer.y >= end(button), end(answer) <= phone.height - phone.bottom - 60]).toEqual([true, 24, phone.width - 24, true, true]);
+  });
   it('a program\'s name of 120 letters and a workout\'s name of two lines leave the two buttons in the bar', async () => {
     const phone = { ...IPHONE, width: 320 };
     await size(phone, 1.3);
@@ -730,7 +789,7 @@ describe('on the phone', () => {
     await openMenu(v);
     const { all } = laid(v, 'builder-menu-sheet', phone, fontScale);
     const rows = all.filter((p) => /^menu-/.test(String(p.part.props.testID)));
-    expect([rows.length, rows.filter((r) => r.height < 44)]).toEqual([6, []]);
+    expect([rows.length, rows.filter((r) => r.height < 44)]).toEqual([5, []]);
     expect(all.filter((p) => p.part.type === 'Text' && (p.x < 23.5 || wide(p) > width - 23.5)).map((p) => wordsOf(p.part))).toEqual([]);
     await line(v, 'minutes');
     const { at } = laid(v, 'builder-menu-page', phone, fontScale);
