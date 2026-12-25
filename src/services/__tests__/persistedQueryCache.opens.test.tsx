@@ -318,6 +318,15 @@ describe('the gate, when a step of its own throws', () => {
     expect(logged()).toEqual([]);
   });
 
+  it('the gate is put away and comes again for the same person: what this person has in memory stays', async () => {
+    await both();
+    const r = await open('user-A');
+    queryClient.setQueryData(['just answered'], A);
+    await r.unmount();
+    const again = await open('user-A');
+    expect([page(again).startsWith('user-A'), queryClient.getQueryData(['just answered'])]).toEqual([true, A]);
+  });
+
   it('signed out while the clear is slow, and Bea is in before it throws: the memory of Bea stays as it is', async () => {
     await both();
     const r = await open('user-A');

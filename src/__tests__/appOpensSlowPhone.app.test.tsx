@@ -111,6 +111,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import App from '../../App';
 import { STARTUP_ERROR_COPY } from '../components/StartupErrorScreen';
 import { track } from '../lib/analytics';
+import { setPushSession } from '../services/pushTapRouter';
 import { captureError, captureErrorWithoutPii } from '../services/sentry';
 import { queryClient } from '../services/queryClient';
 import { leaveCache, readLeft, spoilLeft } from '../testSupport/leftCache';
@@ -159,6 +160,7 @@ beforeEach(async () => {
   mockAuthChanged.length = 0;
   mockDrawn.length = 0;
   mockNotice = null;
+  setPushSession({ kind: 'unknown' }); // as an app that was just started has it
   jest.clearAllMocks();
   const remove = AsyncStorage.removeItem.bind(AsyncStorage);
   jest.spyOn(AsyncStorage, 'removeItem').mockImplementation(async (k: string) => { if (k.startsWith('TGP_RQ_CACHE_V1')) await mockPhone.removal(); return remove(k); });
@@ -227,6 +229,15 @@ it.each([['fonts', 4000], ['database', 8000], ['channels', 8000]] as const)('%s:
   const told = (captureError as jest.Mock).mock.calls.map(([err, where]) => [(err as Error).message, where]);
   expect(told).toEqual([[expect.stringContaining(`did not answer within ${limit} ms`), expect.objectContaining({ phase: expect.any(String) })]]);
   expect((track as jest.Mock).mock.calls.map(([event]) => event)).toContain('app_opened');
+});
+
+it('a font that fails is not waited for until the limit, and the crash report hears why', async () => {
+  mockPhone.fonts = refuses;
+  const r = await render(<App />);
+  await wait(2000);
+  expect(stands(r)).toBe('nothing kept');
+  await wait(10_000);
+  expect((captureError as jest.Mock).mock.calls.map(([err, where]) => [(err as Error).message, where])).toEqual([['this phone says no', { phase: 'fonts' }]]);
 });
 
 it('a broken file: the crash report hears one fixed sentence, without a name, an id or anything that was in it', async () => {
