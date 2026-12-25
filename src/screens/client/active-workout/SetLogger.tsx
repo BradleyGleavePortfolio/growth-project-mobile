@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
@@ -63,7 +63,6 @@ function NumericCell({
   keyboardType,
   accessibilityLabel,
   testID,
-  autoFocus = false,
   inputRef,
   fit,
 }: {
@@ -79,7 +78,6 @@ function NumericCell({
   keyboardType: 'decimal-pad' | 'number-pad';
   accessibilityLabel: string;
   testID?: string;
-  autoFocus?: boolean;
   inputRef?: React.Ref<TextInput>;
   /** C1 v2 inline numbers: as wide as their digits at the user's text size, never less than `min`. */
   fit?: { min: number; size: number };
@@ -107,7 +105,6 @@ function NumericCell({
       placeholder={placeholder}
       placeholderTextColor={placeholderTextColor}
       selectTextOnFocus
-      autoFocus={autoFocus}
       accessibilityLabel={accessibilityLabel}
       testID={testID}
     />
@@ -171,6 +168,9 @@ export function SetLogger({
   // LOGGER-WEEK-ONE-M: when the pill asked for this set's weight (0: not yet).
   const [askedAt, setAskedAt] = useState(0);
   const weightInput = useRef<TextInput>(null);
+  // One call an opening, never autoFocus: an iPhone selects the old number only in a box that is told to come into use
+  // (React Native 0.85.3, as in StepperField), and with the cursor behind 135 a typed 140 becomes 135140.
+  useLayoutEffect(() => { if (editing) weightInput.current?.focus(); }, [editing]);
   // A 320 pt phone cannot fit the next set's fields beside its filled pill
   // (FR-917R3B renders): there the next set is its text row too (dashed, tap
   // to type) and the pill drops its tick, so the row stays on one line.
@@ -189,11 +189,10 @@ export function SetLogger({
   // placeholder) and no "lb"; a coach's 0 stays this set's weight, a load typed
   // in reads "lb" again. Last time's load still shows when the coach set none.
   const bwCell = !hideCompletion && readsBW(bodyWeight, set.weight) && (!!set.prescribedZero || readsBW(bodyWeight, ghost?.weight));
-  const weightCell = (style: React.ComponentProps<typeof TextInput>['style'], autoFocus = false, fit?: { min: number; size: number }) => (
+  const weightCell = (style: React.ComponentProps<typeof TextInput>['style'], fit?: { min: number; size: number }) => (
     <NumericCell
       inputRef={weightInput}
       fit={fit}
-      autoFocus={autoFocus}
       style={style}
       value={set.weight}
       sanitize={sanitizeWeightText}
@@ -297,7 +296,7 @@ export function SetLogger({
         {round === undefined ? <Text style={styles.setLineLabel}>Set {setIdx + 1}</Text> : null}
         {fields ? (
           <View style={styles.setLineValue}>
-            {weightCell([styles.setLineInput, styles.setLineWeight, nextUp && styles.setLineInputNext], editing, { min: 40, size: 18 })}
+            {weightCell([styles.setLineInput, styles.setLineWeight, nextUp && styles.setLineInputNext], { min: 40, size: 18 })}
             <Text style={styles.setLineUnit} accessible={false}>{bwCell && weightBlank ? '×' : 'lb ×'}</Text>
             {repsCell([styles.setLineInput, styles.setLineReps, nextUp && styles.setLineInputNext], { min: 28, size: 18 })}
             {timed ? <Text style={styles.setLineUnit} accessible={false}>sec</Text> : null}
@@ -323,8 +322,8 @@ export function SetLogger({
           }
           if (asks) {
             setAskedAt(Date.now());
-            setEditing(true); // a text row opens with the cursor in its weight field
-            weightInput.current?.focus(); // the next set's field is there already
+            if (editing) weightInput.current?.focus(); // its field is open already
+            else setEditing(true); // the row opens with the cursor in its weight field
             return;
           }
           // The second of two fast taps on "Add weight" is the same tap, not a 0 (a phone clock set back does not hold the pill).
