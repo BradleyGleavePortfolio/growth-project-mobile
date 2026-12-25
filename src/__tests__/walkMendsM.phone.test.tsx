@@ -48,9 +48,9 @@ const alone = (style: unknown, text: string, p: Phone) => {
   return onPhone([row as Part], p).find((q) => q.part.type === 'Text')!.width;
 };
 
-type Props = Partial<React.ComponentProps<typeof ExerciseCard>> & { timed?: boolean };
+type Props = Partial<React.ComponentProps<typeof ExerciseCard>> & { timed?: boolean; shut?: boolean };
 const todo = (weight: number, reps: number, more: Partial<SessionSet> = {}): SessionSet => ({ weight, reps, completed: false, ...more });
-async function card(p: Phone, sets: SessionSet[], { timed, ...props }: Props = {}) {
+async function card(p: Phone, sets: SessionSet[], { timed, shut: _shut, ...props }: Props = {}) {
   setPhone(p);
   const onUpdateSet = jest.fn();
   const view = await render(
@@ -104,11 +104,25 @@ describe('1. the open set shows the whole number', () => {
     expect(bad).toEqual([]);
   });
 
-  it.each(PHONES.filter((p) => p.width !== 390).map(named))('%s: a number typed over it grows with its field, and stands whole when the set was closed and is opened again', async (_name, p) => {
-    const { view } = await card(p, [todo(95, 8), todo(135, 8)]);
-    await open(view, 1);
-    await act(async () => { fireEvent.changeText(view.getByTestId('set-weight-0-1'), '137.5'); fireEvent.changeText(view.getByTestId('set-reps-0-1'), '100'); });
-    expect(faults(lay(view, p), p, 1)).toEqual([]);
+  it.each(PHONES.filter((p) => p.width !== 390).map(named))('%s: a done set opened, typed over, closed and opened again: whole each time', async (_name, p) => {
+    setPhone(p);
+    function Logger() {
+      const [sets, setSets] = React.useState([todo(95, 8, { completed: true }), todo(135, 8)]);
+      return (
+        <ExerciseCard exercise={{ exerciseId: 'bench', exerciseName: 'Bench press', sets }} exIdx={0} active colors={colors} styles={makeStyles(colors)}
+          onUpdateSet={(_ex: number, i: number, field: string, value: unknown) => setSets((all) => all.map((s, at2) => (at2 === i ? { ...s, [field]: value } : s)))}
+          onToggleSetComplete={jest.fn()} onAddSet={jest.fn()} onRemoveSet={jest.fn()} onRemoveExercise={jest.fn()} onOpenExerciseDetail={jest.fn()} />
+      );
+    }
+    const view = await render(<ScrollView><Logger /></ScrollView>);
+    await open(view);
+    await act(async () => { fireEvent.changeText(view.getByTestId('set-weight-0-0'), '137.5'); fireEvent.changeText(view.getByTestId('set-reps-0-0'), '100'); });
+    expect(faults(lay(view, p), p)).toEqual([]);
+    await act(async () => { fireEvent.press(view.getByTestId('set-done-0-0')); });
+    expect(view.queryByTestId('set-weight-0-0')).toBeNull();
+    await open(view);
+    expect(view.getByTestId('set-weight-0-0').props.value).toBe('137.5');
+    expect(faults(lay(view, p), p)).toEqual([]);
   });
 
   it('nobody touches the number: 135 is what "As planned" saves', async () => {
@@ -136,17 +150,18 @@ describe('2. "Previous" and the bin stand inside the white card of the open set'
     ['the last set of the list', [todo(135, 8, { completed: true }), todo(135, 8)], 1, { previous: [last, last] }],
     ['the next set of a workout that keeps its last set', [todo(135, 8)], 0, { previous: [last], onRemoveSet: undefined }],
     ['a timed set', [todo(20, 60)], 0, { previous: [todo(20, 45)], timed: true }],
+    ['a set typed away from last time, shut again', [todo(135, 8), todo(140, 8)], 1, { previous: [null, last] as never, shut: true }],
   ];
   it.each(PHONES.map(named))('%s: no empty band over them, nothing hangs out, the bin stays 6 under the button', async (_name, p) => {
     const bad: string[] = [];
     for (const [name, sets, i, props] of PLACES) {
       const { view } = await card(p, sets, props);
-      await open(view, i);
+      if (!props.shut) await open(view, i);
       const all = lay(view, p);
       const [row, done, previous] = [at(all, `set-row-0-${i}`), at(all, `set-done-0-${i}`), words(all, /^Previous$/)];
       const button = all.find((q) => /^Use previous set/.test(String(q.part.props.accessibilityLabel)))!;
       const bin = all.find((q) => q.part.props.testID === `remove-set-0-${i}`);
-      const over = Math.max(foot(done), foot(at(all, `set-reps-0-${i}`)));
+      const over = Math.max(foot(done), foot(at(all, `set-${props.shut ? 'value' : 'reps'}-0-${i}`)));
       for (const [what, q] of [['Previous', previous], ['its button', button], ['the bin', bin]] as const) {
         if (q && (q.y < row.y - EPS || foot(q) > foot(row) - 4 + EPS)) bad.push(`${name}: ${what} stands from ${q.y.toFixed(1)} to ${foot(q).toFixed(1)}, the card from ${row.y.toFixed(1)} to ${foot(row).toFixed(1)}`);
       }
