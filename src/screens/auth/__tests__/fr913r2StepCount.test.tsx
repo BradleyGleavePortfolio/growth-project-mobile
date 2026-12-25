@@ -53,11 +53,11 @@ beforeEach(async () => {
 
 type Row = [string, { linked: boolean; roleChoice: boolean; role: 'client' | 'coach' | null; v2: boolean }, string | null, number];
 const rows: Row[] = [
-  ['role step', { linked: false, roleChoice: true, role: null, v2: true }, 'Step 1 of 3', 3],
-  ['client after role', { linked: false, roleChoice: true, role: 'client', v2: true }, 'Step 2 of 3', 3],
+  ['role step', { linked: false, roleChoice: true, role: null, v2: true }, 'Step 1 of 4', 4],
+  ['client after role', { linked: false, roleChoice: true, role: 'client', v2: true }, 'Step 2 of 4', 4],
   ['coach after role', { linked: false, roleChoice: true, role: 'coach', v2: true }, 'Step 2 of 3', 3],
   ['invite link', { linked: true, roleChoice: true, role: null, v2: true }, 'Step 1 of 2', 2],
-  ['no role choice', { linked: false, roleChoice: false, role: null, v2: true }, 'Step 1 of 2', 2],
+  ['no role choice', { linked: false, roleChoice: false, role: null, v2: true }, 'Step 1 of 3', 3],
   ['flag off', { linked: false, roleChoice: true, role: 'client', v2: false }, null, 0],
 ];
 
