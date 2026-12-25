@@ -98,8 +98,12 @@ async function generate(v: View, kind: Kind = PROGRAM) {
   await tick(0);
 }
 let started = 0;
-const line = (v: View) => v.queryByTestId('coach-ai-timeout-banner');
-const ready = (v: View) => v.queryByTestId('coach-ai-draft-ready-banner');
+/** What stands under the two buttons. Words only: a part of the page in a failed expect stops the whole run. */
+const shown = (v: View) => [
+  v.queryByTestId('coach-ai-draft-ready-banner') && 'ready',
+  v.queryByTestId('coach-ai-timeout-banner') && (v.queryByText(LOOKING) ? 'looking' : v.queryByText(NOTHING) ? 'nothing came' : 'other words'),
+].filter(Boolean).join(' and ') || 'no line';
+const review = (v: View) => fireEvent.press(v.getByTestId('coach-ai-draft-ready-banner'));
 const locked = (v: View) => ['workout', 'insight'].map((k) => v.getByTestId(`coach-ai-cta-${k}`).props.accessibilityState.disabled);
 const formOpen = (v: View) => v.queryByText('Generate') !== null || v.queryByText('Generating…') !== null;
 const opened = () => mockNavigate.mock.calls.map(([screen, p]) => [screen, p.draftId]);
@@ -143,10 +147,10 @@ describe('"Your draft is ready" stands only for the draft that was asked for', (
     await generate(v);
     lands(235);
     await at(232);
-    expect([ready(v), v.queryByText(LOOKING) !== null]).toEqual([null, true]);
+    expect(shown(v)).toBe('looking');
     await at(240);
-    expect(line(v)).toBeNull();
-    await fireEvent.press(ready(v)!);
+    expect(shown(v)).toBe('ready');
+    await review(v);
     expect(opened()).toEqual([['AIWorkoutDraft', 'asked']]);
   });
 
@@ -155,10 +159,10 @@ describe('"Your draft is ready" stands only for the draft that was asked for', (
     await generate(v);
     lands(150, draft('job', INSIGHT, 150));
     await at(200);
-    expect([ready(v), line(v) !== null]).toEqual([null, true]);
+    expect(shown(v)).toBe('looking');
     lands(10, draft('asked', PROGRAM, 210));
     await at(220);
-    await fireEvent.press(ready(v)!);
+    await review(v);
     expect(opened()).toEqual([['AIWorkoutDraft', 'asked']]);
   });
 
@@ -169,9 +173,9 @@ describe('"Your draft is ready" stands only for the draft that was asked for', (
     lands(125, draft('other', PROGRAM, 125));
     lands(140, draft('asked', INSIGHT, 140));
     await at(139);
-    expect([ready(v), v.queryByText(LOOKING) !== null]).toEqual([null, true]);
+    expect(shown(v)).toBe('looking');
     await at(150);
-    await fireEvent.press(ready(v)!);
+    await review(v);
     expect(opened()).toEqual([['ClientInsight', 'asked']]);
   });
 
@@ -181,7 +185,7 @@ describe('"Your draft is ready" stands only for the draft that was asked for', (
     await generate(v);
     setTimeout(() => { pending = [OLD_PROGRAM]; }, 150_000);
     await at(200);
-    expect([ready(v), line(v) !== null]).toEqual([null, true]);
+    expect(shown(v)).toBe('looking');
   });
 
   it.each([5 * HOUR, -5 * HOUR])('the phone\'s clock is off by %d ms, or is set right by that much during the look', async (off) => {
@@ -191,12 +195,12 @@ describe('"Your draft is ready" stands only for the draft that was asked for', (
     await generate(v);
     lands(235);
     await at(200);
-    expect([ready(v), line(v) !== null]).toEqual([null, true]);
+    expect(shown(v)).toBe('looking');
     jest.setSystemTime(TAP + 200_000);
     await at(230);
-    expect([ready(v), line(v) !== null]).toEqual([null, true]);
+    expect(shown(v)).toBe('looking');
     await at(240);
-    expect(ready(v)).not.toBeNull();
+    expect(shown(v)).toBe('ready');
   });
 });
 
@@ -207,9 +211,9 @@ describe('the look goes on until the server can no longer be at work', () => {
     await generate(v);
     lands(when);
     await at(when - 1);
-    expect([ready(v), v.queryByText(LOOKING) !== null, locked(v)]).toEqual([null, true, [true, true]]);
+    expect([shown(v), locked(v)]).toEqual(['looking', [true, true]]);
     await at(when + 10);
-    expect([ready(v) !== null, line(v), locked(v)]).toEqual([true, null, [false, false]]);
+    expect([shown(v), locked(v)]).toEqual(['ready', [false, false]]);
     const before = reads.length;
     await at(400);
     expect(reads).toHaveLength(before);
@@ -220,16 +224,16 @@ describe('the look goes on until the server can no longer be at work', () => {
     const v = await open();
     await generate(v, kind);
     await at(328);
-    expect([v.queryByText(LOOKING) !== null, locked(v)]).toEqual([true, [true, true]]);
+    expect([shown(v), locked(v)]).toEqual(['looking', [true, true]]);
     await at(331);
-    expect([v.queryByText(NOTHING) !== null, v.queryByText(LOOKING), ready(v), locked(v)]).toEqual([true, null, null, [false, false]]);
+    expect([shown(v), locked(v)]).toEqual(['nothing came', [false, false]]);
     expect(reads.filter((s) => s > 120)).toEqual([...Array(21)].map((_, i) => 130 + i * 10));
     await fireEvent.press(v.getByRole('button', { name: 'View pending drafts' }));
     await tick(0);
     expect(v.getByText('Weekly insight')).toBeTruthy();
     await fireEvent.press(v.getByRole('button', { name: 'Close' }));
     await generate(v, kind);
-    expect(line(v)).toBeNull();
+    expect(shown(v)).toBe('no line');
   });
 
   it('while it looks neither button opens a form, so nothing is paid for twice', async () => {
@@ -250,7 +254,7 @@ describe('the look goes on until the server can no longer be at work', () => {
     expect(opened()).toEqual([['AIWorkoutDraft', 'answer']]);
     const before = reads.length;
     await at(400);
-    expect([line(v), ready(v), reads.length]).toEqual([null, null, before]);
+    expect([shown(v), reads.length]).toEqual(['no line', before]);
   });
 });
 
@@ -261,7 +265,7 @@ describe('a connection that breaks without an answer', () => {
     const v = await open();
     await generate(v);
     await at(6);
-    expect([v.queryByText(UNREACHED) !== null, line(v), locked(v)]).toEqual([true, null, [false, false]]);
+    expect([v.queryByText(UNREACHED) !== null, shown(v), locked(v)]).toEqual([true, 'no line', [false, false]]);
   });
 
   it.each([15, 60])('at second %d: the look starts and finds the draft of second 92', async (when) => {
@@ -271,11 +275,11 @@ describe('a connection that breaks without an answer', () => {
     await generate(v);
     lands(92);
     await at(when + 1);
-    expect([v.queryByText(LOOKING) !== null, v.queryByText(UNREACHED), locked(v)]).toEqual([true, null, [true, true]]);
+    expect([shown(v), v.queryByText(UNREACHED) !== null, locked(v)]).toEqual(['looking', false, [true, true]]);
     await at(91);
-    expect(ready(v)).toBeNull();
+    expect(shown(v)).toBe('looking');
     await at(100);
-    await fireEvent.press(ready(v)!);
+    await review(v);
     expect(opened()).toEqual([['AIWorkoutDraft', 'asked']]);
   });
 
@@ -290,10 +294,10 @@ describe('a connection that breaks without an answer', () => {
     const v = await open();
     await generate(v);
     await at(61);
-    expect([v.queryByText(words) !== null, line(v)]).toEqual([true, null]);
+    expect([v.queryByText(words) !== null, shown(v)]).toEqual([true, 'no line']);
     const before = reads.length;
     await at(200);
-    expect([line(v), reads.length]).toEqual([null, before]);
+    expect([shown(v), reads.length]).toEqual(['no line', before]);
   });
 
   it.each([
@@ -306,9 +310,9 @@ describe('a connection that breaks without an answer', () => {
     await generate(v);
     lands(when);
     await at(to - 1);
-    expect([ready(v), v.queryByText(LOOKING) !== null]).toEqual([null, true]);
+    expect(shown(v)).toBe('looking');
     await at(found);
-    expect(ready(v)).not.toBeNull();
+    expect(shown(v)).toBe('ready');
   });
 });
 
@@ -320,9 +324,9 @@ describe('the list cannot be read at the tap', () => {
     await generate(v);
     lands(235);
     await at(232);
-    expect(ready(v)).toBeNull();
+    expect(shown(v)).toBe('looking');
     await at(240);
-    await fireEvent.press(ready(v)!);
+    await review(v);
     expect(opened()).toEqual([['AIWorkoutDraft', 'asked']]);
   });
 
@@ -336,9 +340,9 @@ describe('the list cannot be read at the tap', () => {
     await generate(v);
     lands(140);
     await at(328);
-    expect([ready(v), v.queryByText(LOOKING) !== null]).toEqual([null, true]);
+    expect(shown(v)).toBe('looking');
     await at(331);
-    expect([ready(v), v.queryByText(NOTHING) !== null, locked(v)]).toEqual([null, true, [false, false]]);
+    expect([shown(v), locked(v)]).toEqual(['nothing came', [false, false]]);
   });
 });
 
@@ -362,7 +366,7 @@ describe('the page', () => {
     const again = await open(file('c1'));
     lands(200 - when, draft('asked', PROGRAM, 200));
     await at(400);
-    expect([reads.length, line(again), ready(again), locked(again)]).toEqual([before, null, null, [false, false]]);
+    expect([reads.length, shown(again), locked(again)]).toEqual([before, 'no line', [false, false]]);
   });
 
   it.each([
@@ -375,13 +379,13 @@ describe('the page', () => {
     lands(170);
     lands(180, draft('b-new', PROGRAM, 180, 'c2'));
     await at(150);
-    expect(line(v)).not.toBeNull();
+    expect(shown(v)).toBe('looking');
     await v.rerender(page('c2'));
     await tick(0);
     const before = reads.length;
-    expect([line(v), ready(v), locked(v)]).toEqual([null, null, [false, false]]);
+    expect([shown(v), locked(v)]).toEqual(['no line', [false, false]]);
     await at(400);
-    expect([line(v), ready(v), reads.length]).toEqual([null, null, before]);
+    expect([shown(v), reads.length]).toEqual(['no line', before]);
   });
 
   it('another tab of the same file and back: the look has gone on, and the buttons stayed shut', async () => {
@@ -393,12 +397,12 @@ describe('the page', () => {
     await at(200);
     await tab(v, 'Summary');
     await tick(0);
-    expect([v.queryByText(LOOKING) !== null, locked(v)]).toEqual([true, [true, true]]);
+    expect([shown(v), locked(v)]).toEqual(['looking', [true, true]]);
     await tab(v, 'Logs');
     await at(250);
     await tab(v, 'Summary');
     await tick(0);
-    await fireEvent.press(ready(v)!);
+    await review(v);
     expect(opened()).toEqual([['AIWorkoutDraft', 'asked']]);
   });
 
@@ -411,9 +415,9 @@ describe('the page', () => {
     await tab(v, 'Logs');
     await tab(v, 'Summary');
     await tick(0);
-    expect([v.queryByText(LOOKING) !== null, locked(v)]).toEqual([true, [true, true]]);
+    expect([shown(v), locked(v)]).toEqual(['looking', [true, true]]);
     await at(91);
-    expect([opened(), line(v), locked(v)]).toEqual([[['AIWorkoutDraft', 'answer']], null, [false, false]]);
+    expect([opened(), shown(v), locked(v)]).toEqual([[['AIWorkoutDraft', 'answer']], 'no line', [false, false]]);
   });
 
   it('"Build a program with AI" on Workouts during the look opens no form, now or later: the line is brought into sight', async () => {
@@ -425,9 +429,9 @@ describe('the page', () => {
     toEnd.mockClear();
     await fireEvent.press(v.getByText('Build a program'));
     await tick(0);
-    expect([formOpen(v), v.queryByText(LOOKING) !== null, toEnd.mock.calls.length]).toEqual([false, true, 1]);
+    expect([formOpen(v), shown(v), toEnd.mock.calls.length]).toEqual([false, 'looking', 1]);
     await at(340);
-    expect([formOpen(v), v.queryByText(NOTHING) !== null]).toEqual([false, true]);
+    expect([formOpen(v), shown(v)]).toEqual([false, 'nothing came']);
     await tab(v, 'Workouts');
     await fireEvent.press(v.getByText('Build a program'));
     await tick(0);
@@ -446,7 +450,7 @@ describe('the page', () => {
     await fireEvent.press(v.getAllByText('Workout program')[0]);
     expect(opened()).toEqual([['AIWorkoutDraft', 'asked']]);
     await at(400);
-    expect([line(v), ready(v), locked(v)]).toEqual([null, null, [false, false]]);
+    expect([shown(v), locked(v)]).toEqual(['no line', [false, false]]);
   });
 
   it('the coach opens an older one there: the look goes on to the one that was asked for', async () => {
@@ -460,6 +464,6 @@ describe('the page', () => {
     expect(opened()).toEqual([['AIWorkoutDraft', 'old-program']]);
     lands(50, draft('asked', PROGRAM, 200));
     await at(210);
-    expect(ready(v)).not.toBeNull();
+    expect(shown(v)).toBe('ready');
   });
 });
