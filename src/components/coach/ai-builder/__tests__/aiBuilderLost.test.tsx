@@ -116,6 +116,15 @@ describe('applying', () => {
     expect([onApplied.mock.calls, applies().length]).toEqual([[[null, 2]], 2]);
   });
 
+  it('ticks changed after a lost Apply that did arrive: the page is told of the changes that stand', async () => {
+    const v = await reviewed();
+    mockApi.patch.mockRejectedValueOnce(server.noAnswer()).mockRejectedValueOnce(server.alreadyApproved());
+    await press(v, 'ai-builder-apply');
+    await act(async () => { fireEvent(v.getByTestId('ai-keep-c1'), 'valueChange', false); });
+    await press(v, 'ai-builder-apply');
+    expect([onApplied.mock.calls, applies()]).toEqual([[[null, 2]], [['c0', 'c1'], ['c0']]]);
+  });
+
   it('an answer that cannot be read is no proof either way: the changes may stand', async () => {
     const v = await reviewed();
     mockApi.patch.mockResolvedValueOnce({ data: { nothing: 'known' } });
