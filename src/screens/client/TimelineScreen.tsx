@@ -33,6 +33,7 @@ import { SkeletonScreen } from '../../ui/skeletons/Skeleton';
 import { typography, spacing, radius, type SemanticTokens } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import { timelineApi, fetchTimeline, TimelineEvent, TimelineLane } from '../../services/timelineApi';
+import { dateText } from '../../utils/date';
 
 // ─── Lane configuration ───────────────────────────────────────────────────────
 
@@ -183,15 +184,6 @@ function FilterChip({
   );
 }
 
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-}
-
 function EventCard({ event }: { event: TimelineEvent }) {
   const styles = makeStyles(useTheme().semanticColors);
   const cfg = LANE_CONFIG[event.lane];
@@ -201,7 +193,7 @@ function EventCard({ event }: { event: TimelineEvent }) {
       style={styles.card}
       accessible
       accessibilityRole="text"
-      accessibilityLabel={`${cfg.accessibilityLabel}: ${event.title}. ${formatDate(event.at)}`}
+      accessibilityLabel={`${cfg.accessibilityLabel}: ${event.title}. ${dateText(new Date(event.at), 'full')}`}
     >
       <View style={styles.cardLeft}>
         <LaneDot lane={event.lane} />
@@ -209,7 +201,7 @@ function EventCard({ event }: { event: TimelineEvent }) {
       </View>
       <View style={styles.cardBody}>
         <Text style={styles.cardDate} accessibilityElementsHidden>
-          {cfg.label} · {formatDate(event.at)}
+          {cfg.label} · {dateText(new Date(event.at), 'full')}
         </Text>
         <Text style={styles.cardTitle}>{event.title}</Text>
         {event.body ? (

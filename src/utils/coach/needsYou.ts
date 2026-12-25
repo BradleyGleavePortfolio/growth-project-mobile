@@ -8,6 +8,7 @@
  * once in each area. Workout-change approvals are not here: they are tiles in Roman's drafts, counted there once.
  */
 import { isSafetyAlert, type ActionQueueItem } from '../../services/commandCenterApi';
+import { dateText } from '../date';
 import type { LookupReason, UnreadByClient } from './clientLookup';
 import type { RosterClient } from './clientRoster';
 
@@ -104,11 +105,9 @@ export function needsLead(a: NeedsAreas): NeedsLead | null {
   return row ? { kind: 'client', row } : null;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
-/** An alert's time (GOAL N1): "Today, 7:10 am", "Yesterday", "Wed 21 Oct". Empty for a bad date. */
+/** An alert's time (GOAL N1): "Today, 7:10 am", "Yesterday", "Wed, Oct 21". Empty for a bad date. */
 export function alertWhen(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return '';
@@ -118,7 +117,7 @@ export function alertWhen(iso: string, now: Date = new Date()): string {
     return `Today, ${h % 12 === 0 ? 12 : h % 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
   }
   if (days === 1) return 'Yesterday';
-  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return dateText(d, 'shortDay');
 }
 
 /** A safety alert's time (GOAL N1 "Sent 2 h ago"): minutes, then hours, then the day. */

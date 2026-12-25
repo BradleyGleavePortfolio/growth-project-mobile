@@ -32,7 +32,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { colors as palette, gold, layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
 import { useStatusBarBand } from '../StatusBarBand';
 import type { FoodLog, MealType } from '../../types';
-import { addDays, getTodayString } from '../../utils/date';
+import { addDays, formatDate, getTodayString } from '../../utils/date';
 import { assignmentDay } from '../../utils/workout/workoutDay';
 import { buildPlanDay, buildUsualDay, dayWord, joinNames, loggedOn, nextSlot, type DaySlot, type FoodDay, type PastDay } from '../../utils/log/foodDay';
 import { buildTimeline, clockOf, dayLeft, logMinutes, minutesOf, type TimelineItem } from '../../utils/log/foodTimeline';
@@ -53,8 +53,6 @@ const offlineLine = (waiting: FoodLog[]) => (waiting.length === 1
   ? `Saved offline. ${waiting[0].foodName} will sync when you reconnect.`
   : `Saved offline. ${waiting.length} foods will sync when you reconnect.`);
 const REFUSED = "Couldn't log food";
-const longDay = (date: string) =>
-  new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
 const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 // C_first: the three meals of a first day, each one tap from the search sheet. GOAL-930-M (D2): `word` is what
 // C_first writes in the time gutter beside the meal while it has nothing logged (GOAL930-W1 to W3).
@@ -270,7 +268,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   const leftLine = !left ? null : left.over
     ? `${n(left.kcal)} kcal above today's target. Protein ${n(left.eatenProtein)} of ${n(left.targetProtein)} g.`
     : `${n(left.kcal)} kcal and ${n(left.protein)} g protein left.`;
-  const dayLabel = isToday ? `Today, ${longDay(p.selectedDate)}` : longDay(p.selectedDate);
+  const dayLabel = isToday ? `Today, ${formatDate(p.selectedDate)}` : formatDate(p.selectedDate);
   const forest = sc.textOnAccent;
 
   const dateRow = (

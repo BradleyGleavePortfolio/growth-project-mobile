@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import type { AppNotification, NotificationKind } from '../services/notificationsApi';
 import type { IoniconName } from '../types/common';
+import { dateText } from '../utils/date';
 
 interface NotificationRowProps {
   notification: AppNotification;
@@ -38,7 +39,7 @@ function formatRelativeTime(iso: string): string {
   const diffDays = Math.floor(diffHr / 24);
   if (diffDays === 1) return 'Yesterday';
   if (diffDays < 7) return `${diffDays}d ago`;
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return dateText(new Date(iso), 'short');
 }
 
 export default function NotificationRow({ notification, onPress }: NotificationRowProps) {
