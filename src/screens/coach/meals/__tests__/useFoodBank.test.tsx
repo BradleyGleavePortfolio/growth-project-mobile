@@ -180,6 +180,45 @@ describe('7: the search as a part', () => {
     }
   });
 
+  it('letters typed one after another ask the server once, for the last words, and a box emptied in time asks nothing', async () => {
+    jest.mocked(foodApi.search).mockImplementation(answer([egg]) as never);
+    await coach();
+    for (const words of ['eg', 'egg', 'eggs']) { await fireEvent.changeText(box(), words); await wait(300); }
+    await wait(2000);
+    expect(jest.mocked(foodApi.search).mock.calls).toEqual([['eggs', 50]]);
+    await fireEvent.changeText(box(), 'egg');
+    await wait(300);
+    await fireEvent.press(screen.getByLabelText('Clear food search'));
+    await wait(2000);
+    expect(foodApi.search).toHaveBeenCalledTimes(1);
+  });
+
+  it('an own food takes the numbers of its own row and keeps its last amount; another food of its name stands under it', async () => {
+    jest.mocked(foodApi.search).mockImplementation(answer([{ ...oats, id: 'off_9', calories: 250 }, { ...oats, calories: 390 }]) as never);
+    await coach();
+    await fireEvent.changeText(box(), 'rolled oats');
+    expect(shown()[1]).toEqual(['Rolled oats, 60 g, 6 g protein, 227 kcal']);
+    await wait(700);
+    expect(shown()[1]).toEqual(['Rolled oats, 60 g, 6 g protein, 234 kcal', 'Rolled oats, 100 g, 10 g protein, 250 kcal']);
+    await fireEvent.press(page().getAllByLabelText(/ kcal$/)[0]);
+    expect(tapped).toEqual({ quantity: 60, unit: 'g' });
+  });
+
+  it('a last amount in a unit its row does not offer any more is let go', async () => {
+    const withCups = { ...oats, supports_volume_units: true, cup_grams: 81 };
+    mine = [{ ...mapFoodItem(withCups), last_quantity: 2, last_unit: 'cup' }];
+    await coach();
+    const rows: unknown[] = [];
+    for (const row of [withCups, oats]) {
+      jest.mocked(foodApi.search).mockImplementation(answer([row]) as never);
+      await fireEvent.changeText(box(), 'oats');
+      await wait(700);
+      await fireEvent.press(page().getAllByLabelText(/ kcal$/)[0]);
+      rows.push([shown()[1], tapped]);
+    }
+    expect(rows).toEqual([[['Rolled oats, 2 cup, 16 g protein, 614 kcal'], { quantity: 2, unit: 'cup' }], [['Rolled oats, 100 g, 10 g protein, 379 kcal'], { quantity: 1, unit: 'serving' }]]);
+  });
+
   it('two searches in one second whose answers come in the wrong order: the old one never lands on the newer word', async () => {
     const land: Record<string, () => void> = {};
     jest.mocked(foodApi.search).mockImplementation(((q: string) => new Promise((ok, no) => {
