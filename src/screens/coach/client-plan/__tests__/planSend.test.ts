@@ -1,5 +1,5 @@
 /** PLAN-DAY-SEND-M: which key goes with which request, what each refusal means, and the kept week after an answer. */
-import { keyFor, refusalLine, withDay, type OpenKeys } from '../planSend';
+import { keyFor, laterWords, refusalLine, sentWords, withDay, type OpenKeys } from '../planSend';
 import type { PlanDay, PlanWeek } from '../planTypes';
 
 const refusal = (status: number, code?: unknown) => ({ response: { status, data: { code, message: 'words of the server' } } });
@@ -17,6 +17,11 @@ describe('one key for one request', () => {
     const open: OpenKeys = {};
     const keys = [keyFor(open, 'tue', body), keyFor(open, 'thu', body), keyFor(open, 'tue', { ...body, version: 'v2' }), keyFor(open, 'tue', { version: 'v1', exercises: [{ from: 1 }] })];
     expect(new Set(keys).size).toBe(4);
+  });
+  it('the later days are part of the request: other days, another key', () => {
+    const open: OpenKeys = {};
+    const keys = [body, { ...body, also: ['a'] }, { ...body, also: ['a', 'b'] }].map((b) => keyFor(open, 'tue', b));
+    expect([new Set(keys).size, keyFor(open, 'tue', { ...body, also: ['a'] })]).toEqual([3, keys[1]]);
   });
   it('with nothing open the same words get a new key', () => {
     expect(keyFor({}, 'tue', body)).not.toBe(keyFor({}, 'tue', body));
@@ -57,5 +62,27 @@ describe('the kept week', () => {
   });
   it('a day of another week changes nothing', () => {
     expect(withDay(week, day('other', '2026-10-14'))).toEqual(week);
+  });
+});
+
+describe('the words about later days (PLAN-DAY-LATER-M)', () => {
+  const sees = 'Jordan sees the change the next time this workout opens. Done days and a workout in progress stay as they were.';
+  it.each([
+    [3, 0, ['This day and 3 later ones are changed.']], [1, 0, ['This day and 1 later one are changed.']], [0, 0, []],
+    [3, 1, ['This day and 3 later ones are changed. 1 stays as it was.']], [1, 2, ['This day and 1 later one are changed. 2 stay as they were.']],
+    [0, 1, ['1 stays as it was.']], [0, 2, ['2 stay as they were.']],
+  ])('%i changed and %i as they were', (later, stayed, lines) => {
+    expect(sentWords('Jordan', { later, stayed })).toEqual(['Changed for Jordan', ...lines, sees]);
+  });
+  it('a change of this day alone says what it said before', () => {
+    expect(sentWords('Jordan')).toEqual(['Changed for Jordan', sees]);
+  });
+  it('each choice has its name and its count', () => {
+    const [name, some] = [(id: string) => `<${id}>`, { ids: ['a', 'b', 'c'], until: '2026-11-03' }];
+    const under = '3 later workouts, until Nov 3';
+    expect(laterWords({ kind: 'program', weekday: 'Tuesday', ...some }, name)).toEqual({ title: 'Every Tuesday from now on', under });
+    expect(laterWords({ kind: 'program', weekday: null, ...some }, name)).toEqual({ title: 'This workout in later weeks', under });
+    expect(laterWords({ kind: 'exercise', exercise: 'squat', ...some }, name)).toEqual({ title: 'Every workout with <squat>', under });
+    expect(laterWords({ kind: 'exercise', exercise: null, ids: ['a'], until: '2026-11-03' }, name)).toEqual({ title: 'Every workout with these exercises', under: '1 later workout, until Nov 3' });
   });
 });
