@@ -522,7 +522,7 @@ describe('11, 12: the check-in', () => {
     mockPost.mockImplementation(async (url: string, body: never) => { if (url.endsWith('/preview')) return made(url, body); throw { response: { status: 500, data: {} } }; });
     await press('ask-send');
     await answer('Ask');
-    await waitFor(() => expect(words('ask-error')).toMatch(/nothing was sent/));
+    await waitFor(() => expect(screen.getByTestId('ask-error').props.children).toMatch(/nothing was sent/));
     mockPost.mockImplementation(made);
     await press('ask-send');
     await answer('Ask');
@@ -532,7 +532,7 @@ describe('11, 12: the check-in', () => {
     await start();
     await fireEvent.changeText(screen.getByTestId('ask-body'), '  ');
     await press('ask-send');
-    expect(words('ask-error')).toBe('Write the message first.');
+    expect(screen.getByTestId('ask-error').props.children).toBe('Write the message first.');
     await cleanup();
     blocked = ['c13', 'c2', 'c1', 'c15'];
     await start();
