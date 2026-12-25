@@ -26,6 +26,7 @@ import {
 import { countWaterWeight, flush as flushFoodLogQueue, getQueueLength as foodQueueLength } from './foodLogQueue';
 import { BROWSE_COPY_KEY_PREFIX } from '../utils/log/browseCache';
 import { OUTBOX_KEY_PREFIX, outboxLength, releaseOutbox, sendOutboxBeforeSignOut } from './messageOutbox';
+import { wipe as wipeChatPhotos } from './chatPhotos';
 import { signOutQueues } from './signOutQueues';
 import { activeWorkoutSessionKey } from '../storage/activeWorkoutSession';
 import { AUTOSAVE_MIRROR_KEY_PREFIX } from '../storage/autosaveMirror';
@@ -642,6 +643,8 @@ async function signOutWhileHealthRetires(
         opts.sessionFence ? secureStorage.removeItem(k, opts.sessionFence) : secureStorage.removeItem(k),
       ),
       AsyncStorage.removeMany([...ASYNC_SIGN_OUT_KEYS, ...prefixedKeys, ...perUserKeys]),
+      // CHAT-PHOTO-LINE-M: the photos of the messages removed here, and those still in a tray.
+      signingOutUserId ? wipeChatPhotos(signingOutUserId) : undefined,
       // R15 (PR #161): route new user-scoped MMKV keys through proper storage
       // wrappers so native MMKV is actually cleared and the AsyncStorage-shim's
       // `prefs:` / `cache:` namespaces are honored.
