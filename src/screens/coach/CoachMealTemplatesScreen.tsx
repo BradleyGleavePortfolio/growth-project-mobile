@@ -156,7 +156,7 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
   const failed = createMut.error ?? updateMut.error ?? archiveMut.error;
   // Null without foods, or when one of them has no numbers: then the typed ones count.
   const sum = mealSum(foods);
-  const items = itemsToSend(meal?.items, foods);
+  const items = foods.length ? foods : itemsToSend(meal?.items, foods);
   const input: CreateMealTemplateInput = {
     name: name.trim(),
     description: description.trim(),
@@ -229,7 +229,7 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
         {note ? <Text style={[styles.note, { color: sc.textOnMastheadMuted }]}>{`“${note}”`}</Text> : null}
       </Masthead>
       </View>
-      <MealFoodsBlock foods={foods} typed={typed} over={sum && over ? OVER : undefined} onOpen={openFood}
+      <MealFoodsBlock foods={foods} typed={typed} over={undefined} onOpen={openFood}
         onAdd={() => navigation.navigate('MealFoods', { mealName: name.trim(), foods })} />
       <OptionsBlock rows={optionRows(options, live, answered)} editing={editing} onEditing={setEditing} onChange={setOptions}
         onAdd={() => navigation.navigate('MealOptionsPicker', { mealId: meal?.id, mealName: name.trim(), chosen: options })} />

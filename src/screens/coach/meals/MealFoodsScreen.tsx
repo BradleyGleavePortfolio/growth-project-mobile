@@ -88,7 +88,7 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
             emptyWords={NO_FOODS} onSelectFood={(food) => { Keyboard.dismiss(); setAt(amountOf(food, bank.first(food))); }} />
         </View>
       </Screen>
-      <FoodAmountPage at={at} onChange={setAt} mealName={mealName} full={foods.length + added.length >= MAX_FOODS}
+      <FoodAmountPage at={at} onChange={setAt} mealName={mealName} full={foods.length >= MAX_FOODS}
         onSave={(food) => { setAdded((before) => [...before, food]); bank.view.onClearSearch(); }} />
     </>
   );
