@@ -89,6 +89,15 @@ export const COACH_INTENT_CODE_MESSAGES: Readonly<
     SESSION_STARTED:
       'The requested time has already passed, so it can no longer be confirmed. Tap Decline on this request so your client can choose another time.',
   },
+  // COACH-BOOK-M: said on the page Book a session, where every choice stands and can be changed.
+  book: {
+    COACH_NOT_BOOKABLE: 'This client cannot book sessions with you.',
+    WELCOME_ALREADY_BOOKED: 'This client has a welcome call already.',
+    SESSION_IN_PAST: 'Pick a time at least 5 minutes from now.',
+    BEYOND_BOOKING_HORIZON: 'Pick a date within the next year.',
+    INVALID_TIME: 'That time could not be read. Pick it again.',
+    SESSION_TYPE_UNAVAILABLE: 'This appointment type is archived. Pick another one.',
+  },
   // U-04-3: SESSION_STATE_CHANGED / SESSION_NOT_ACTIVE on the outcome buttons
   // mean the session was already closed or has not started yet.
   complete: {
@@ -98,15 +107,6 @@ export const COACH_INTENT_CODE_MESSAGES: Readonly<
   no_show: {
     SESSION_NOT_ACTIVE: 'This session has not started yet. You can mark it missed once the start time has passed.',
     SESSION_STATE_CHANGED: 'This session was already closed or cancelled. Refresh the inbox to see where it stands now.',
-  },
-  // COACH-BOOK-M: said on the page Book a session, where every choice stands and can be changed.
-  book: {
-    COACH_NOT_BOOKABLE: 'This client cannot book sessions with you.',
-    WELCOME_ALREADY_BOOKED: 'This client has a welcome call already.',
-    SESSION_IN_PAST: 'Pick a time at least 5 minutes from now.',
-    BEYOND_BOOKING_HORIZON: 'Pick a date within the next year.',
-    INVALID_TIME: 'That time could not be read. Pick it again.',
-    SESSION_TYPE_UNAVAILABLE: 'This appointment type is archived. Pick another one.',
   },
 };
 
