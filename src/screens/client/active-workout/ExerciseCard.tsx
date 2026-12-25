@@ -10,33 +10,10 @@ import type { SessionExercise, SessionSet } from './types';
 import type { ActiveWorkoutStyles } from './styles';
 import { SetLogger } from './SetLogger';
 import { blockLetter } from './blockLetter';
+import { nextSet as nextIn } from './supersetRounds';
 import { readsBW } from '../../../utils/workout/bodyWeight';
 
-export function ExerciseCard({
-  exercise,
-  exIdx,
-  onUpdateSet,
-  onToggleSetComplete,
-  onAddSet,
-  onRemoveSet,
-  onRemoveExercise,
-  onOpenExerciseDetail,
-  colors,
-  styles,
-  previous,
-  onMove,
-  onSwap,
-  onChangeNotes,
-  onChangeRest,
-  isLast,
-  disabled = false,
-  active = false,
-  foldable = false,
-  notStarted = false,
-  bodyWeight = false,
-  needsWeight = false,
-  best,
-}: {
+export type ExerciseCardProps = {
   exercise: SessionExercise;
   exIdx: number;
   onUpdateSet: <K extends keyof SessionSet>(exIdx: number, setIdx: number, field: K, value: SessionSet[K]) => void;
@@ -53,7 +30,12 @@ export function ExerciseCard({
   onSwap?: (index: number) => void;
   onChangeNotes?: (index: number, notes: string) => void;
   onChangeRest?: (index: number, seconds: number) => void;
+  /** LOGGER-SUPERSET-M: the block's letter; a superset has one for all its exercises. */
+  letter?: string;
+  isFirst?: boolean;
   isLast?: boolean;
+  /** LOGGER-SUPERSET-M: only the name, the star line, the tools, Add set and the notes: SupersetCard draws the letter, the sets and the rest. */
+  inSuperset?: boolean;
   disabled?: boolean;
   /** C1 v2: the exercise in progress sits on the scheme's cream card. */
   active?: boolean;
@@ -67,7 +49,32 @@ export function ExerciseCard({
   needsWeight?: boolean;
   /** PR-ALERTS-M: this block holds the exercise's recent best (blockBest.ts); `event` fades the star in once. */
   best?: { text: string; spoken: string; event?: string } | null;
-}) {
+};
+
+export function ExerciseCard(card: ExerciseCardProps) {
+  const {
+    exercise,
+    exIdx,
+    onAddSet,
+    onRemoveExercise,
+    onOpenExerciseDetail,
+    colors,
+    styles,
+    onMove,
+    onSwap,
+    onChangeNotes,
+    onChangeRest,
+    letter = blockLetter(exIdx),
+    isFirst = exIdx === 0,
+    isLast,
+    inSuperset = false,
+    disabled = false,
+    active = false,
+    foldable = false,
+    notStarted = false,
+    bodyWeight = false,
+    best,
+  } = card;
   const [open, setOpen] = useState(false);
   // PR-ALERTS-M: the star sits centred on the sub line's first row at any text size; the row grows, the star does not.
   const { fontScale } = useWindowDimensions();
@@ -80,7 +87,7 @@ export function ExerciseCard({
   const waiting = notStarted && !open && !active;
   const done = exercise.sets.length > 0 && exercise.sets.every((set) => set.completed);
   // The first set still to do gets the filled "As planned" in the active block.
-  const nextSet = active ? exercise.sets.findIndex((set) => !set.completed) : -1;
+  const nextSet = active ? nextIn([exercise])?.set ?? -1 : -1;
   const summary = (
     <Text style={styles.exerciseSummary}>
       {exercise.sets.filter((set) => set.completed).length} of {exercise.sets.length} {exercise.sets.length === 1 ? 'set' : 'sets'} complete
@@ -95,59 +102,36 @@ export function ExerciseCard({
     </View>
   ) : null;
   // C1 v2 (MOCKUP3/C1/style-c-v2/C2_logger): lettered blocks A, B, C...
-  const letter = (
-    <View style={[local.letter, done ? local.letterDone : active ? local.letterActive : local.letterOpen]}
-      testID={`exercise-letter-${exIdx}`} accessible={false} importantForAccessibility="no-hide-descendants">
-      {done
-        ? <Ionicons name="checkmark" size={16} color={sc.textOnAccent} />
-        : <Text style={[local.letterText, { color: active ? sc.textOnAccent : sc.accentText }]}>{blockLetter(exIdx)}</Text>}
-    </View>
-  );
+  const tile = <LetterTile letter={letter} done={done} active={active} testID={`exercise-letter-${exIdx}`} />;
   // C1 v2: "C  Romanian deadlift  3 × 8 · 135 lb", one tap opens the block.
   if (waiting) {
     const plan = planLine(exercise.sets, exercise.unit === 'seconds', bodyWeight);
     return (
-      <HapticPressable intent="light" style={styles.exerciseCard} onPress={() => setOpen(true)}
-        accessibilityRole="button" accessibilityState={{ expanded: false }}
-        accessibilityLabel={`Show sets for ${exercise.exerciseName}${plan ? `, ${plan.replace(/ · BW$/, ' · body weight')}` : ''}`}
-        testID={`exercise-waiting-${exIdx}`}>
-        <View style={[styles.exerciseHeader, local.foldedHeader]}>
-          {letter}
-          <View style={styles.exerciseHeaderText}>
-            <Text style={styles.exerciseName}>{exercise.exerciseName}</Text>
-            {plan ? <Text style={styles.exerciseSummary}>{plan}</Text> : null}
-          </View>
-        </View>
-      </HapticPressable>
+      <ClosedBlock styles={styles} tile={tile} name={exercise.exerciseName} onOpen={() => setOpen(true)} testID={`exercise-waiting-${exIdx}`}
+        label={`Show sets for ${exercise.exerciseName}${plan ? `, ${plan.replace(/ · BW$/, ' · body weight')}` : ''}`}>
+        {plan ? <Text style={styles.exerciseSummary}>{plan}</Text> : null}
+      </ClosedBlock>
     );
   }
   if (folded) {
     const sets = exercise.sets.length;
     return (
-      <HapticPressable intent="light" style={styles.exerciseCard} onPress={() => setOpen(true)}
-        accessibilityRole="button" accessibilityState={{ expanded: false }}
-        accessibilityLabel={`Show sets for ${exercise.exerciseName}, ${sets} of ${sets} ${sets === 1 ? 'set' : 'sets'} complete${best ? `. ${best.spoken}` : ''}`}
-        testID={`exercise-folded-${exIdx}`}>
-        <View style={[styles.exerciseHeader, local.foldedHeader, best ? local.foldedBest : null]}>
-          {letter}
-          <View style={styles.exerciseHeaderText}>
-            <Text style={styles.exerciseName}>{`${blockLetter(exIdx)} · ${exercise.exerciseName}`}</Text>
-            {best ? bestLine(false) : summary}
-          </View>
-          <Ionicons name="chevron-down" size={20} color={sc.textPrimary} />
-        </View>
-      </HapticPressable>
+      <ClosedBlock styles={styles} tile={tile} name={`${letter} · ${exercise.exerciseName}`} onOpen={() => setOpen(true)} testID={`exercise-folded-${exIdx}`}
+        label={`Show sets for ${exercise.exerciseName}, ${sets} of ${sets} ${sets === 1 ? 'set' : 'sets'} complete${best ? `. ${best.spoken}` : ''}`}
+        done tall={!!best}>
+        {best ? bestLine(false) : summary}
+      </ClosedBlock>
     );
   }
   return (
-    <View style={[styles.exerciseCard, active && local.activeCard]} testID={active ? `exercise-active-${exIdx}` : undefined}>
+    <View style={inSuperset ? local.part : [styles.exerciseCard, active && local.activeCard]} testID={active ? `exercise-active-${exIdx}` : undefined}>
       <View pointerEvents={disabled ? 'none' : 'auto'}>
       {/* C1 v2: a lettered block; the open one is the cream card. */}
       <View style={styles.exerciseHeader}>
-        {letter}
+        {inSuperset ? null : tile}
         <View style={styles.exerciseHeaderText}>
           <Headline level="h3">{exercise.exerciseName}</Headline>
-          {summary}
+          {inSuperset ? null : summary}
           {bestLine(true)}
         </View>
         {foldable ? (
@@ -159,7 +143,7 @@ export function ExerciseCard({
       </View>
       {/* FU-WORKLOG-126: the coach's note used to show only on the screen
           before Start, never while the client was doing the sets. */}
-      {exercise.coachNote ? (
+      {exercise.coachNote && !inSuperset ? (
         <Text style={styles.coachNote} testID={`coach-note-${exIdx}`}>
           Coach note: {exercise.coachNote}
         </Text>
@@ -188,8 +172,8 @@ export function ExerciseCard({
           >
             <Ionicons name="trash-outline" size={24} color={sc.textMuted} />
           </HapticPressable>
-      {onMove && <>
-        <HapticPressable intent="light" style={[styles.toolButton, exIdx === 0 && styles.toolButtonDisabled]} disabled={exIdx === 0} onPress={() => onMove(exIdx, -1)} accessibilityLabel={`Move ${exercise.exerciseName} up`}>
+      {onMove && !exercise.swappedAway && <>
+        <HapticPressable intent="light" style={[styles.toolButton, isFirst && styles.toolButtonDisabled]} disabled={isFirst} onPress={() => onMove(exIdx, -1)} accessibilityLabel={`Move ${exercise.exerciseName} up`}>
           <Ionicons name="arrow-up-outline" size={24} color={sc.textMuted} />
         </HapticPressable>
         <HapticPressable intent="light" style={[styles.toolButton, isLast && styles.toolButtonDisabled]} disabled={isLast} onPress={() => onMove(exIdx, 1)} accessibilityLabel={`Move ${exercise.exerciseName} down`}>
@@ -200,41 +184,18 @@ export function ExerciseCard({
         </HapticPressable>
       </>}
       </View>
-      {onMove && <View style={styles.exerciseRestTools}>
-        <Text style={styles.setHeaderText}>Rest</Text>
-        {[60, 90, 120].map((seconds) => <HapticPressable key={seconds} intent="light" style={styles.toolButton} onPress={() => onChangeRest?.(exIdx, seconds)} accessibilityLabel={`Set rest for ${exercise.exerciseName} to ${seconds} seconds`} accessibilityState={{ selected: exercise.restSec === seconds }}>
-          <Text style={[styles.addSetText, exercise.restSec !== seconds && { color: sc.textMuted }]}>{seconds}s</Text>
-        </HapticPressable>)}
-      </View>}
-      {onChangeRest && ![60, 90, 120].includes(exercise.restSec ?? 0) && <Text style={styles.previousSetText}>Rest: {exercise.restSec ?? 0}s · From the plan</Text>}
+      {inSuperset ? null : <RestTools styles={styles} restSec={exercise.restSec} of={exercise.exerciseName} buttons={!!onMove} onChange={onChangeRest && ((seconds) => onChangeRest(exIdx, seconds))} />}
 
       {/* C1 v2: each set is its own text row ("Set 2  155 lb × 6"), so no column headers. */}
 
-      {exercise.sets.map((set, setIdx) => (
-        <SetLogger
-          key={`${cuts}-${setIdx}`}
-          set={set}
-          setIdx={setIdx}
-          exIdx={exIdx}
-          onUpdate={onUpdateSet}
-          onToggleComplete={onToggleSetComplete}
-          colors={colors}
-          styles={styles}
-          previous={previous?.[setIdx]}
-          editable={!disabled}
-          nextUp={setIdx === nextSet}
-          timed={exercise.unit === 'seconds'}
-          bodyWeight={bodyWeight}
-          needsWeight={needsWeight}
-          onRemove={onRemoveSet ? (ex, at) => onRemoveSet(ex, at, () => setCuts((n) => n + 1)) : undefined}
-          exerciseName={exercise.exerciseName}
-        />
+      {inSuperset ? null : exercise.sets.map((_set, setIdx) => (
+        <SetOf key={`${cuts}-${setIdx}`} card={card} setIdx={setIdx} nextUp={setIdx === nextSet} onRemoved={() => setCuts((n) => n + 1)} />
       ))}
 
-      <HapticPressable intent="medium" style={styles.addSetBtn} onPress={() => onAddSet(exIdx)} accessibilityRole="button">
+      {exercise.swappedAway ? null : <HapticPressable intent="medium" style={styles.addSetBtn} onPress={() => onAddSet(exIdx)} accessibilityRole="button">
         <Ionicons name="add-outline" size={20} color={colors.primary} />
         <Text style={styles.addSetText}>Add set</Text>
-      </HapticPressable>
+      </HapticPressable>}
       {onChangeNotes && <TextInput
         style={styles.notesInput}
         value={exercise.notes ?? ''}
@@ -248,6 +209,81 @@ export function ExerciseCard({
       />}
       </View>
     </View>
+  );
+}
+
+/** One set of an exercise as its row, on its own card or under a round of a superset (`round`, from 1). */
+export function SetOf({ card, setIdx, nextUp, round, onRemoved }: {
+  card: ExerciseCardProps; setIdx: number; nextUp: boolean; round?: number; onRemoved: () => void;
+}) {
+  const { exercise, exIdx, onRemoveSet } = card;
+  return (
+    <SetLogger
+      set={exercise.sets[setIdx]}
+      setIdx={setIdx}
+      exIdx={exIdx}
+      onUpdate={card.onUpdateSet}
+      onToggleComplete={card.onToggleSetComplete}
+      colors={card.colors}
+      styles={card.styles}
+      previous={card.previous?.[setIdx]}
+      editable={!card.disabled}
+      nextUp={nextUp}
+      timed={exercise.unit === 'seconds'}
+      bodyWeight={card.bodyWeight}
+      needsWeight={card.needsWeight}
+      onRemove={onRemoveSet ? (ex, at) => onRemoveSet(ex, at, onRemoved) : undefined}
+      exerciseName={exercise.exerciseName}
+      round={round}
+    />
+  );
+}
+
+/** The block's letter beside its name, or the check once it is done. */
+export function LetterTile({ letter, done, active, testID }: { letter: string; done: boolean; active: boolean; testID: string }) {
+  return (
+    <View style={[local.letter, done ? local.letterDone : active ? local.letterActive : local.letterOpen]}
+      testID={testID} accessible={false} importantForAccessibility="no-hide-descendants">
+      {done
+        ? <Ionicons name="checkmark" size={16} color={sc.textOnAccent} />
+        : <Text style={[local.letterText, { color: active ? sc.textOnAccent : sc.accentText }]}>{letter}</Text>}
+    </View>
+  );
+}
+
+/** A block closed to its name and one line (`children`): before its turn, or done and left. A tap opens it. */
+export function ClosedBlock({ styles, tile, name, label, testID, onOpen, done = false, tall = false, children }: {
+  styles: ActiveWorkoutStyles; tile: React.ReactNode; name: string; label: string; testID: string; onOpen: () => void; done?: boolean; tall?: boolean; children: React.ReactNode;
+}) {
+  return (
+    <HapticPressable intent="light" style={styles.exerciseCard} onPress={onOpen} accessibilityRole="button" accessibilityState={{ expanded: false }}
+      accessibilityLabel={label} testID={testID}>
+      <View style={[styles.exerciseHeader, local.foldedHeader, tall ? local.foldedBest : null]}>
+        {tile}
+        <View style={styles.exerciseHeaderText}>
+          <Text style={styles.exerciseName}>{name}</Text>
+          {children}
+        </View>
+        {done ? <Ionicons name="chevron-down" size={20} color={sc.textPrimary} /> : null}
+      </View>
+    </HapticPressable>
+  );
+}
+
+/** The rest of an exercise, or of a superset (`of`). A coach's own number stands under the three buttons. */
+export function RestTools({ styles, restSec, of, buttons, onChange }: {
+  styles: ActiveWorkoutStyles; restSec?: number; of: string; buttons: boolean; onChange?: (seconds: number) => void;
+}) {
+  return (
+    <>
+      {buttons && <View style={styles.exerciseRestTools}>
+        <Text style={styles.setHeaderText}>Rest</Text>
+        {[60, 90, 120].map((seconds) => <HapticPressable key={seconds} intent="light" style={styles.toolButton} onPress={() => onChange?.(seconds)} accessibilityLabel={`Set rest for ${of} to ${seconds} seconds`} accessibilityState={{ selected: restSec === seconds }}>
+          <Text style={[styles.addSetText, restSec !== seconds && { color: sc.textMuted }]}>{seconds}s</Text>
+        </HapticPressable>)}
+      </View>}
+      {onChange && ![60, 90, 120].includes(restSec ?? 0) && <Text style={styles.previousSetText}>Rest: {restSec ?? 0}s · From the plan</Text>}
+    </>
   );
 }
 
@@ -288,4 +324,9 @@ const local = StyleSheet.create({
     paddingHorizontal: 16,
     marginVertical: 12,
   },
+  // LOGGER-SUPERSET-M: one exercise's tools on the superset's card, under a line.
+  part: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.border, paddingTop: 12, marginTop: 12 },
 });
+
+/** The cream card of the block in progress, for a superset too. */
+export const activeCard = local.activeCard;

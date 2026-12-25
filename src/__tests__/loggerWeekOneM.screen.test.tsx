@@ -306,14 +306,14 @@ describe('3. the same weight again', () => {
     const view = await open(
       { ...PRESS, superset: 'a' }, { ...LEG_PRESS, superset: 'a' }, { ...PULL_UP }, { ...PRESS, unit: 'seconds', reps: 40 },
     );
-    for (const at of [1, 2, 3]) await tap(view, `exercise-waiting-${at}`);
+    for (const at of [2, 3]) await tap(view, `exercise-waiting-${at}`); // the superset is one open card (LOGGER-SUPERSET-M)
     await tap(view, 'set-value-0-1');
     await type(view, 'set-weight-0-1', '40');
     await tap(view, 'set-done-0-1');
     const read = (at: number, set: number) => view.getByTestId(`set-value-${at}-${set}`).props.accessibilityLabel;
     expect(view.getByTestId('set-weight-0-0').props.value).toBe('');
-    expect(read(0, 2)).toBe('Set 3, 40 pounds, 10 reps. Change the numbers');
-    expect(read(1, 2)).toBe('Set 3, 0 pounds, 10 reps. Change the numbers');
+    expect(read(0, 2)).toBe(`${PRESS.name}, set 3, 40 pounds, 10 reps. Change the numbers`);
+    expect(read(1, 2)).toBe(`${LEG_PRESS.name}, set 3, 0 pounds, 10 reps. Change the numbers`);
     for (const at of [2, 3]) {
       await tap(view, `set-value-${at}-0`);
       await type(view, `set-weight-${at}-0`, '20');
