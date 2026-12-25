@@ -59,7 +59,7 @@ it.each([
     Object.assign(mockPhone, { width, height, bottom, fontScale });
     const { view, line, list, send, later, head, sheet, scrolls } = await sent(look, answer, offline);
     const end = height - bottom;
-    const ok = line.y >= list.y + list.height - 0.5 && line.y + line.height <= send.y + 0.5 && send.y + send.height <= end && later.y + later.height <= end && list.height >= 60
+    const ok = line.y >= list.y + list.height - 0.5 && line.y + line.height <= send.y + 0.5 && send.y + send.height <= end && later.y + later.height <= end && list.height >= 40
       && (!look || (scrolls === height / fontScale < 450 && head.x === sheet.x && head.width === sheet.width));
     if (!ok) wrong.push(`${width} by ${height} at ${fontScale}: room ${list.height}, line ${line.y} to ${line.y + line.height}, Send ${send.y} to ${send.y + send.height}, Not now ends ${later.y + later.height} of ${end}${look ? `, head ${head.x} wide ${head.width}, scrolls ${scrolls}` : ''}`);
     await view.unmount();

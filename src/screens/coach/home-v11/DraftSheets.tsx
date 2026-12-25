@@ -6,7 +6,7 @@
  * cannot be closed while Roman writes or the draft sends. HomeSheet is the Home's one sheet (LO B1).
  */
 import React, { useMemo, useRef, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
 import api from '../../../services/api';
@@ -159,6 +159,19 @@ export function HomeSheet({ list, ask, onCloseList, onCloseAsk, onSent }: { list
   );
 }
 
+/** The head over the page. On a short phone with large text it scrolls with the page (as CheckInDraftSheet), so what is
+ * pinned under it stays on the glass. */
+function HeadAndPage({ head, children }: { head: React.ReactElement | null; children: React.ReactNode }) {
+  const { height, fontScale } = useWindowDimensions();
+  const scrolls = head !== null && height / fontScale < 450;
+  return (
+    <>
+      {scrolls ? null : head}
+      <ScrollView bounces={false} style={scrolls && { marginHorizontal: -ROMAN_GUTTER }} contentContainerStyle={scrolls && { paddingHorizontal: ROMAN_GUTTER }}>{scrolls ? head : null}{children}</ScrollView>
+    </>
+  );
+}
+
 /** Mounted fresh for each ask, so a new ask never shows the last one's step. `onSent`: the lists behind read again, after
  * a Send that went and after one that may have gone. */
 function DraftSteps({ ask, s, close: closeRef, onClose, onSent }: { ask: DraftAsk; s: S; close: React.RefObject<() => void>; onClose: () => void; onSent: () => void }) {
@@ -218,7 +231,7 @@ function DraftSteps({ ask, s, close: closeRef, onClose, onSent }: { ask: DraftAs
   const title = step.kind === 'sent' ? `Sent to ${first}` : draft ? `Roman's draft for ${first}` : `Ask Roman to write to ${first}?`;
   return (
     <>
-      {ask.look === 'roman' ? (
+      <HeadAndPage head={ask.look === 'roman' ? (
         <View style={s.head} testID="home-draft-head">
           <View style={[s.grab, s.grabOnDeep]} testID="home-draft-grab" />
           <View style={s.headMark}>
@@ -238,8 +251,7 @@ function DraftSteps({ ask, s, close: closeRef, onClose, onSent }: { ask: DraftAs
             </View>
           ) : null}
         </View>
-      ) : null}
-      <ScrollView bounces={false}>
+      ) : null}>
         {ask.look === 'roman' ? null : <Text style={s.title} accessibilityRole="header">{title}</Text>}
         {step.kind === 'ask' && ask.look !== 'roman' ? <Text style={s.body}>{ask.about}</Text> : null}
         {step.kind === 'ask' && ask.look !== 'roman' ? <Text style={s.muted}>You read it before it goes. Nothing is sent until you tap Send.</Text> : null}
@@ -247,7 +259,7 @@ function DraftSteps({ ask, s, close: closeRef, onClose, onSent }: { ask: DraftAs
         {draft ? <View style={[s.draft, roman && s.draftBoxRoman]} testID="home-draft-box"><Text style={[s.body, roman && s.draftRoman]} testID="home-draft-text">{draft.reply}</Text></View> : null}
         {step.kind === 'failed' && step.refusal ? <RefusedInSheet refusal={step.refusal} onAgain={() => void write()} onLeave={close} /> : null}
         {step.kind === 'failed' && step.words ? <Text style={s.error} accessibilityLiveRegion="polite">{step.words}</Text> : null}
-      </ScrollView>
+      </HeadAndPage>
       <View style={[s.actions, roman && s.actionsRoman, roman && (step.kind === 'ask' || step.kind === 'sent') && s.actionsBare]} testID="home-draft-actions">
         {step.kind === 'ask' || (step.kind === 'failed' && step.again) ? (
           <HapticPressable intent="light" style={[s.primary, roman && s.primaryRoman]} onPress={write} accessibilityRole="button" accessibilityLabel={step.kind === 'failed' ? 'Try again' : 'Ask Roman'} testID="home-draft-ask">

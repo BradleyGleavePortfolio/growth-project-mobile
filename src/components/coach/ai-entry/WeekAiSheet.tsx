@@ -13,6 +13,7 @@ import { DAY_LABELS, type ProgramDay } from '../../../api/programsApi';
 import {
   aiBuilderApi, applyAnswer, toAiBuilderError, type AiBuilderChange, type AiBuilderErrorCode, type AiBuilderProposal, type AiBuilderStatus,
 } from '../../../api/aiBuilderApi';
+import type { SendAnswer } from '../../../lib/ai/draftAnswer';
 import {
   AI_LABEL, AI_STAGES, appliedToast, APPLY_LOST, applyLabel, describeAiBuilderError, droppedLine, formatRow, KIND_LABELS, noCreditsCopy, PAUSED_COPY, QUICK_ACTIONS,
   SCREENING_COPY, UNNAMED_CHANGE,
@@ -44,14 +45,14 @@ export function blockedCopy(status: AiBuilderStatus | null): string | null {
   return st === 'no_credits' ? noCreditsCopy(status?.credits.resets_at ?? null) : null;
 }
 
-/** Turns a day's draft down; true when its changes stand already, because an Apply before it did arrive. Any other failed
- * reject leaves the draft pending server-side (it expires). */
-async function quietDiscard(draftId: string): Promise<boolean> {
+/** Turns a day's draft down; 'sent' when its changes stand already, because an Apply before it did arrive, 'unknown' when
+ * they may. Any other failed reject leaves the draft pending server-side (it expires). */
+async function quietDiscard(draftId: string): Promise<SendAnswer> {
   try {
     await aiBuilderApi.discard(draftId);
-    return false;
+    return 'notSent';
   } catch (err) {
-    return applyAnswer(err) === 'sent';
+    return applyAnswer(err, true);
   }
 }
 
@@ -121,7 +122,7 @@ export default function WeekAiSheet({ action, week, days, status, onClose, onApp
   /** Turns the days that are left down. One whose lost Apply did arrive is told to the page, so it never shows an old workout. */
   const discardAll = async () => {
     const stood = await Promise.all(pending.map(async (r) => {
-      const stands = !!r.proposal?.draft_id && (await quietDiscard(r.proposal.draft_id));
+      const stands = !!r.proposal?.draft_id && (await quietDiscard(r.proposal.draft_id)) === 'sent';
       return stands ? r.lost ?? accepted(r).length : 0;
     }));
     const applied = stood.filter(Boolean);
@@ -152,11 +153,13 @@ export default function WeekAiSheet({ action, week, days, status, onClose, onApp
       if (!draftId) continue; // explain-only replies write no draft; week actions never send explain
       try {
         if (ids.length) await aiBuilderApi.apply(draftId, ids);
-        else if (!(await quietDiscard(draftId))) continue;
+        else if ((await quietDiscard(draftId)) !== 'sent') continue;
         changes += ids.length || (r.lost ?? 0);
         applied += 1;
       } catch (err) {
-        const answer = applyAnswer(err, r.lost !== undefined);
+        let answer = applyAnswer(err, r.lost !== undefined);
+        // After a lost Apply the discard settles it: the server says "moved on" also when this one met the first at work.
+        if (r.lost !== undefined && answer !== 'sent' && answer !== 'unknown') answer = await quietDiscard(draftId);
         if (answer === 'sent') {
           changes += r.lost ?? ids.length;
           applied += 1;
