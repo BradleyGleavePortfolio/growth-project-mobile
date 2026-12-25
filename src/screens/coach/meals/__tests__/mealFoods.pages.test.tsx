@@ -200,7 +200,7 @@ describe('2: two states of a meal', () => {
     await open({ mealId: 'foods' });
     expect(top()).toContain('620 kcal · P 56 · C 62 · F 17');
     expect(strip()).toBe('Dinner bowl · 620 kcal · P 56 · C 62 · F 17');
-    expect([boxes(), screen.queryByText('Macros')]).toEqual([[undefined, undefined, undefined, undefined], null]);
+    expect([boxes(), !!screen.queryByText('Macros')]).toEqual([[undefined, undefined, undefined, undefined], false]);
     await type('Name', 'Lunch bowl');
     await save();
     expect(mockDb.sent).toEqual([{ key: 'PATCH /coach/meal-templates/foods', body: { name: 'Lunch bowl', description: '', calories_kcal: 620, protein_g: 56, carbs_g: 62, fats_g: 17, swap_template_ids: [], recipe_id: null } }]);
@@ -304,7 +304,7 @@ describe('4: the food page', () => {
     await press(screen.getByText('Frequent'));
     expect(listed()).toEqual(['White rice', 'Chicken breast', 'Broccoli', 'Avocado']); // in two meals before in one
     expect(mockDb.asked).toHaveLength(before);
-    expect([screen.queryByTestId('foods-done'), screen.queryByText('Quick add'), screen.queryByText('Not found? Quick add it')]).toEqual([null, null, null]);
+    expect([!!screen.queryByTestId('foods-done'), !!screen.queryByText('Quick add'), !!screen.queryByText('Not found? Quick add it')]).toEqual([false, false, false]);
   });
 
   it('4: a new meal without a name has no line under the title', async () => {
@@ -318,17 +318,17 @@ describe('4: the food page', () => {
     mockDb.hold['GET /coach/meal-templates'] = new Promise<void>((ok) => { come = ok; });
     await open();
     await openFoods();
-    expect([!!screen.queryByTestId('food-browse-loading'), screen.queryByText('No foods yet')]).toEqual([true, null]);
+    expect([!!screen.queryByTestId('food-browse-loading'), !!screen.queryByText('No foods yet')]).toEqual([true, false]);
     await act(async () => come());
     await wait();
-    expect([screen.queryByTestId('food-browse-loading'), listed().length]).toEqual([null, 4]);
+    expect([!!screen.queryByTestId('food-browse-loading'), listed().length]).toEqual([false, 4]);
   });
 
   it('4: meals that did not load are said so, and the search still works', async () => {
     mockDb.fail['GET /coach/meal-templates'] = new Error('Network Error');
     await open();
     await openFoods();
-    expect([!!screen.queryByText('Recent foods could not load'), screen.queryByText('No foods yet')]).toEqual([true, null]);
+    expect([!!screen.queryByText('Recent foods could not load'), !!screen.queryByText('No foods yet')]).toEqual([true, false]);
     await find('avocado');
     expect(listed()).toEqual(['Avocado']);
   });
@@ -389,10 +389,12 @@ describe('5: one food after another', () => {
   it('5: after an added food the search is empty, the top has counted on, the food is named and said with the new sum, and Done stands there', async () => {
     await open({ mealId: 'typed' });
     await openFoods();
+    const list = screen.getByTestId('food-search-line');
     await add('chicken', '150', 'g');
+    expect(screen.getByTestId('food-search-line') === list).toBe(false); // the list starts anew, at its top, also when it was scrolled
     expect([search().props.value, foodsTop()[1], !!screen.queryByText('Added Chicken breast, grilled.')]).toEqual(['', 'Chicken rice bowl · 248 kcal · P 47 · C 0 · F 5', true]);
     await add('white rice', '1', 'cup');
-    expect([foodsTop()[1], !!screen.queryByText('Added White rice, cooked.'), screen.queryByText('Added Chicken breast, grilled.')]).toEqual(['Chicken rice bowl · 453 kcal · P 51 · C 45 · F 6', true, null]);
+    expect([foodsTop()[1], !!screen.queryByText('Added White rice, cooked.'), !!screen.queryByText('Added Chicken breast, grilled.')]).toEqual(['Chicken rice bowl · 453 kcal · P 51 · C 45 · F 6', true, false]);
     await wait(1000);
     const SPOKEN = ['Added Chicken breast, grilled. 248 kcal, P 47, C 0, F 5', 'Added White rice, cooked. 453 kcal, P 51, C 45, F 6'];
     expect(jest.mocked(AccessibilityInfo.announceForAccessibilityWithOptions).mock.calls.map(([said]) => said)).toEqual(SPOKEN);
@@ -438,7 +440,7 @@ describe('5: one food after another', () => {
     await wait();
     expect([here(), rows().length]).toEqual(['MealEditor', 1]);
     const { params } = nav.getCurrentRoute() as { params: object };
-    await act(async () => { nav.setParams({ ...params }); });
+    await act(async () => { nav.setParams(JSON.parse(JSON.stringify(params))); });
     await wait();
     expect(rows()).toHaveLength(1);
   });
@@ -510,6 +512,7 @@ describe('6: one food later', () => {
     const remove = screen.getByText('Remove');
     await act(async () => { await fireEvent.press(remove); await fireEvent.press(remove); });
     await wait();
+    expect(screen.queryByTestId('quantity-log-food')).toBeNull();
     expect(cardWords().filter((w) => / kcal$/.test(w))).toEqual(['205 kcal', '411 kcal']);
   });
 });
