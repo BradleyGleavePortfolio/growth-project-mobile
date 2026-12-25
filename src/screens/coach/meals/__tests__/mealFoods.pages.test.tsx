@@ -54,7 +54,7 @@ jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 const mockAmount: { last?: Row } = {};
 jest.mock('../../../../components/log/QuantityPickerModal', () => {
   const actual = jest.requireActual('../../../../components/log/QuantityPickerModal');
-  return { ...actual, default: (props: Row) => { if (props.visible || mockAmount.last?.confirmLabel === props.confirmLabel) mockAmount.last = props; return <actual.default {...props} />; } };
+  return { ...actual, __esModule: true, default: (props: Row) => { if (props.visible || mockAmount.last?.confirmLabel === props.confirmLabel) mockAmount.last = props; return require('react').createElement(actual.default, props); } };
 });
 
 import ProgramsStackNavigator from '../../../../navigation/ProgramsStackNavigator';
@@ -142,6 +142,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: new Date('2026-12-25T09:00:00Z') });
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   mockOnline = true;
+  mockAmount.last = undefined;
   androidBack = [];
   const found = [CHICKEN, RICE, AVOCADO, BROCCOLI, BAR, PLAIN];
   Object.assign(mockDb, { fail: {}, hold: {}, sent: [], asked: [], notices: 0, recipes: [],
