@@ -1349,6 +1349,7 @@ export default function ActiveWorkoutScreen() {
   // The question is answered: closing the logger fires beforeRemove, which would ask again. The mark holds for this one
   // call only, so a logger that did not close asks at the next Back.
   const answeredRef = useRef(false);
+  const notSentRef = useRef(false);
   const answered = (way: () => void) => {
     answeredRef.current = true;
     way();
@@ -1425,7 +1426,14 @@ export default function ActiveWorkoutScreen() {
   useEffect(
     () =>
       navigation.addListener('beforeRemove', (e) => {
-        if (finishingRef.current || answeredRef.current) return;
+        if (answeredRef.current) return;
+        // Trial: saved on this phone alone, Android's Back goes where the arrow goes.
+        if (notSentRef.current) {
+          e.preventDefault();
+          answered(toTrain);
+          return;
+        }
+        if (finishingRef.current) return;
         e.preventDefault();
         // C5: back from the summary (Android back) is back to the logger, nothing saved.
         if (summaryOpenRef.current) {
@@ -1483,6 +1491,7 @@ export default function ActiveWorkoutScreen() {
 
   // FIX-974R1 (LO-974R1 C3): Android back while Send is saving does nothing; the save's answer leaves or comes back.
   const summaryBusy = summaryOpen && (saving || sentByPhone);
+  notSentRef.current = summaryOpen && notSent;
   useEffect(() => {
     if (!summaryBusy) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true);

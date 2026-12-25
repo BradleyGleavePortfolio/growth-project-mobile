@@ -217,6 +217,13 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
   const sessionId = session?.id ?? null;
   const openEpoch = useRef(authEpoch());
   const restoredFor = useRef<string | null>(null);
+  // Trial: a strip that came back with the kept quote goes when the answer in the other tab empties the shared words.
+  const restoredStrip = useRef<string | null>(null);
+  const hadWords = useRef(draft);
+  useEffect(() => {
+    if (hadWords.current && !draft && !keptSend()) setReplyTarget((r) => (r && r.id === restoredStrip.current ? null : r));
+    hadWords.current = draft;
+  }, [draft, keptSend, setReplyTarget]);
   useEffect(() => {
     const kept = keptSend();
     const q = kept?.quote;
@@ -231,6 +238,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
       return;
     }
     if (withRomanQuote(q.excerpt, draft).trim() !== kept.text) return;
+    restoredStrip.current = q.id;
     setReplyTarget({ id: q.id, role: 'assistant', content: q.excerpt, interrupted: false, createdAt: '' });
   }, [chat, sessionId, draft, replyTarget, surface, keptSend, keepFailed, setReplyTarget]);
   // LS-988R1 C1: the strip this room shows now (none once the room has closed), for a send that ends later.
