@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
@@ -64,7 +64,6 @@ function NumericCell({
   keyboardType,
   accessibilityLabel,
   testID,
-  autoFocus = false,
   inputRef,
   fit,
 }: {
@@ -80,7 +79,6 @@ function NumericCell({
   keyboardType: 'decimal-pad' | 'number-pad';
   accessibilityLabel: string;
   testID?: string;
-  autoFocus?: boolean;
   inputRef?: React.Ref<TextInput>;
   /** C1 v2 inline numbers: as wide as their digits at the user's text size, never less than `min`. An iPhone drops the last
    *  letter of a field that is a point too narrow ("13" for 135), so the width is the letters' own (FitText's measured
@@ -110,7 +108,6 @@ function NumericCell({
       placeholder={placeholder}
       placeholderTextColor={placeholderTextColor}
       selectTextOnFocus
-      autoFocus={autoFocus}
       accessibilityLabel={accessibilityLabel}
       testID={testID}
     />
@@ -134,6 +131,7 @@ export function SetLogger({
   needsWeight = false,
   onRemove,
   exerciseName = '',
+  round,
 }: {
   set: SessionSet;
   setIdx: number;
@@ -157,7 +155,11 @@ export function SetLogger({
   onRemove?: (exIdx: number, setIdx: number) => void;
   /** SET-EDIT-M: names the exercise in the remove control's spoken label. */
   exerciseName?: string;
+  /** LOGGER-SUPERSET-M: the round (from 1) this row stands under in a superset. It says the number of the set, and each spoken label names the exercise. */
+  round?: number;
 }) {
+  const number = round ?? setIdx + 1;
+  const say = (label: string) => (round === undefined ? label : `${exerciseName}, ${label[0].toLowerCase()}${label.slice(1)}`);
   // The count's words: "reps" as on main, "seconds" / "sec" for a timed row.
   const spoken = timed ? 'seconds' : 'reps';
   const shownUnit = timed ? ' sec' : '';
@@ -169,6 +171,9 @@ export function SetLogger({
   // LOGGER-WEEK-ONE-M: when the pill asked for this set's weight (0: not yet).
   const [askedAt, setAskedAt] = useState(0);
   const weightInput = useRef<TextInput>(null);
+  // One call an opening, never autoFocus: an iPhone selects the old number only in a box that is told to come into use
+  // (React Native 0.85.3, as in StepperField), and with the cursor behind 135 a typed 140 becomes 135140.
+  useLayoutEffect(() => { if (editing) weightInput.current?.focus(); }, [editing]);
   // A 320 pt phone cannot fit the next set's fields beside its filled pill
   // (FR-917R3B renders): there the next set is its text row too (dashed, tap
   // to type) and the pill drops its tick, so the row stays on one line.
@@ -187,11 +192,10 @@ export function SetLogger({
   // placeholder) and no "lb"; a coach's 0 stays this set's weight, a load typed
   // in reads "lb" again. Last time's load still shows when the coach set none.
   const bwCell = !hideCompletion && readsBW(bodyWeight, set.weight) && (!!set.prescribedZero || readsBW(bodyWeight, ghost?.weight));
-  const weightCell = (style: React.ComponentProps<typeof TextInput>['style'], autoFocus = false, fit?: { min: number; size: number }) => (
+  const weightCell = (style: React.ComponentProps<typeof TextInput>['style'], fit?: { min: number; size: number }) => (
     <NumericCell
       inputRef={weightInput}
       fit={fit}
-      autoFocus={autoFocus}
       style={style}
       value={set.weight}
       sanitize={sanitizeWeightText}
@@ -203,7 +207,7 @@ export function SetLogger({
       keyboardType="decimal-pad"
       placeholderTextColor={sc.textMuted}
       // LO-928 C2: a body-weight cell is named "body weight", not "in pounds".
-      accessibilityLabel={bwCell ? `Set ${setIdx + 1} weight, body weight` : `Set ${setIdx + 1} weight in pounds`}
+      accessibilityLabel={say(bwCell ? `Set ${number} weight, body weight` : `Set ${number} weight in pounds`)}
       testID={`set-weight-${exIdx}-${setIdx}`}
     />
   );
@@ -219,7 +223,7 @@ export function SetLogger({
       placeholder={String(ghost?.reps ?? 0)}
       keyboardType="number-pad"
       placeholderTextColor={sc.textMuted}
-      accessibilityLabel={`Set ${setIdx + 1} ${spoken}`}
+      accessibilityLabel={say(`Set ${number} ${spoken}`)}
       testID={`set-reps-${exIdx}-${setIdx}`}
     />
   );
@@ -242,7 +246,7 @@ export function SetLogger({
       disabled={!editable}
       onPress={() => onRemove(exIdx, setIdx)}
       accessibilityRole="button"
-      accessibilityLabel={`Remove set ${setIdx + 1} from ${exerciseName}`}
+      accessibilityLabel={`Remove set ${number} from ${exerciseName}`}
       testID={`remove-set-${exIdx}-${setIdx}`}
     >
       <Ionicons name="trash-outline" size={22} color={sc.textMuted} />
@@ -257,7 +261,7 @@ export function SetLogger({
       // stands on the wrapper alone. On the button, inside a column, it is a height (WALK-MENDS-M, styles.previousLine).
       containerStyle={hideCompletion ? undefined : tools ? styles.previousBesideBin : styles.previousOwnLine}
       accessibilityRole="button"
-      accessibilityLabel={`Use previous set ${setIdx + 1}: ${readsBW(bodyWeight, previous.weight) ? 'body weight' : `${previous.weight} pounds`}, ${previous.reps} ${spoken}`}
+      accessibilityLabel={say(`Use previous set ${number}: ${readsBW(bodyWeight, previous.weight) ? 'body weight' : `${previous.weight} pounds`}, ${previous.reps} ${spoken}`)}
       onPress={() => {
         onUpdate(exIdx, setIdx, 'weight', previous.weight);
         onUpdate(exIdx, setIdx, 'reps', previous.reps);
@@ -292,17 +296,17 @@ export function SetLogger({
   return (
     <View style={[styles.setLine, nextUp && styles.setLineNext, tools && styles.setLineOpen]} pointerEvents={editable ? 'auto' : 'none'} testID={`set-row-${exIdx}-${setIdx}`}>
       <View style={styles.setLineMain}>
-        <Text style={styles.setLineLabel}>Set {setIdx + 1}</Text>
+        {round === undefined ? <Text style={styles.setLineLabel}>Set {setIdx + 1}</Text> : null}
         {fields ? (
           <View style={styles.setLineValue}>
-            {weightCell([styles.setLineInput, styles.setLineWeight, nextUp && styles.setLineInputNext], editing, { min: 40, size: 18 })}
+            {weightCell([styles.setLineInput, styles.setLineWeight, nextUp && styles.setLineInputNext], { min: 40, size: 18 })}
             <Text style={styles.setLineUnit} accessible={false}>{bwCell && weightBlank ? '×' : 'lb ×'}</Text>
             {repsCell([styles.setLineInput, styles.setLineReps, nextUp && styles.setLineInputNext], { min: 28, size: 18 })}
             {timed ? <Text style={styles.setLineUnit} accessible={false}>sec</Text> : null}
           </View>
         ) : (
           <HapticPressable intent="light" style={[styles.setLineValue, nextUp && styles.setLineInputNext]} onPress={() => setEditing(true)}
-            accessibilityRole="button" accessibilityLabel={`Set ${setIdx + 1}, ${bw ? 'body weight' : `${shownWeight} pounds`}, ${shownReps} ${spoken}. Change the numbers`}
+            accessibilityRole="button" accessibilityLabel={say(`Set ${number}, ${bw ? 'body weight' : `${shownWeight} pounds`}, ${shownReps} ${spoken}. Change the numbers`)}
             testID={`set-value-${exIdx}-${setIdx}`}>
             <Text style={[styles.setLineText, (quiet || (!set.completed && !nextUp)) && styles.setLineTextQuiet]}>{`${bw ? 'BW' : `${shownWeight} lb`} × ${shownReps}${shownUnit}`}</Text>
           </HapticPressable>
@@ -321,8 +325,8 @@ export function SetLogger({
           }
           if (asks) {
             setAskedAt(Date.now());
-            setEditing(true); // a text row opens with the cursor in its weight field
-            weightInput.current?.focus(); // the next set's field is there already
+            if (editing) weightInput.current?.focus(); // its field is open already
+            else setEditing(true); // the row opens with the cursor in its weight field
             return;
           }
           // The second of two fast taps on "Add weight" is the same tap, not a 0 (a phone clock set back does not hold the pill).
@@ -342,7 +346,7 @@ export function SetLogger({
         accessibilityRole={asks ? 'button' : 'checkbox'}
         accessibilityState={asks ? undefined : { checked: set.completed }}
         // LO-917R3 C3: the pill's words are in its name.
-        accessibilityLabel={asks ? `Add a weight for set ${setIdx + 1}` : asPlanned ? `As planned, mark set ${setIdx + 1} done` : `Mark set ${setIdx + 1} done`}
+        accessibilityLabel={say(asks ? `Add a weight for set ${number}` : asPlanned ? `As planned, mark set ${number} done` : `Mark set ${number} done`)}
         testID={`set-done-${exIdx}-${setIdx}`}
       >
         {asPlanned || asks ? <>

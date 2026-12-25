@@ -436,6 +436,11 @@
       "default": "'' → analytics no-ops",
       "reason": "PostHog key, legacy alias (App.tsx fallback; src/lib/analytics.ts primary)."
     },
+    "EXPO_PUBLIC_SCREENSHOT_CLOCK": {
+      "kind": "optional",
+      "default": "'' (the phone's own clock)",
+      "reason": "The hour at which the made-up day of the simulator walk begins (scripts/ios-walk/setup.js sets it; src/screenshots/clock.ts). Never set in release profiles."
+    },
     "EXPO_PUBLIC_SCREENSHOT_MODE": {
       "kind": "flag",
       "default": "off",

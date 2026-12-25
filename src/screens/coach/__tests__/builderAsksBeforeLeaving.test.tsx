@@ -44,7 +44,6 @@ jest.mock('../../../services/api', () => ({ __esModule: true, coachApi: { getCli
 } }));
 jest.mock('../../../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: {
   getById: async (id: string) => ({ data: { id, name: 'Back Squat' } }),
-  search: async () => ({ data: { items: [{ id: 'squat', name: 'Back Squat', bodyPart: 'upper legs' }], nextCursor: null, total: 1 } }),
 } }));
 jest.mock('../../../api/aiBuilderApi', () => ({ ...jest.requireActual('../../../api/aiBuilderApi'), aiBuilderApi: { getStatus: async () => ({ state: mockEnv.ai, credits: { remaining_pct: 80, resets_at: null } }) } }));
 jest.mock('../../../config/featureFlags', () => {
@@ -63,7 +62,7 @@ jest.mock('../../support/SupportInboxScreen', () => ({ __esModule: true, default
 
 import ProgramsStackNavigator from '../../../navigation/ProgramsStackNavigator';
 
-const { openRow, pressOn } = builderRows({ act, fireEvent, within });
+const { addExercises, openPicker, openRow, pressOn, tick } = builderRows({ act, fireEvent, within });
 type View = Awaited<ReturnType<typeof render>>;
 type Host = { props: Record<string, any>; queryAll: (match: (n: Host) => boolean) => Host[] };
 
@@ -130,9 +129,8 @@ async function openWith(params: object): Promise<View> {
   return v;
 }
 async function addSquat(v: View) {
-  await type(v, 'Search exercise catalog', 'squat');
   await pass(1_000);
-  await press(v.getAllByText('Back Squat').at(-1));
+  await addExercises(v, 'squat');
   expect(v.getByTestId('row-0-header')).toBeTruthy();
 }
 
@@ -384,7 +382,7 @@ describe('what counts as something in it', () => {
     ['a name typed and taken out again', async (v) => { await type(v, 'Plan name', 'Push'); await type(v, 'Plan name', ''); }],
     ['a type picked and put back', async (v) => { await press(v.getByText('Cardio')); await press(v.getByText('Strength')); }],
     ['an exercise added and taken out again', async (v) => { await addSquat(v); await pressOn(v, 'Remove exercise'); }],
-    ['only a search', async (v) => { await type(v, 'Search exercise catalog', 'squat'); await pass(1_000); }],
+    ['only a look at the page to add from, an exercise ticked there', async (v) => { await openPicker(v); await tick(v, 'squat'); await press(within(v.getByTestId('exercise-picker')).getByLabelText('Back')); }],
   ])('%s: the swipe and Back go at once, nothing asks', async (_what, put) => {
     const v = await openNew();
     await put(v);

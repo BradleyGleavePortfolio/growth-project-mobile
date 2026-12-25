@@ -22,7 +22,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.growthproject.app",
-      "buildNumber": "10",
+      "buildNumber": "11",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSFaceIDUsageDescription": "TGP Fitness uses Face ID only to unlock the app, when you turn on Biometric unlock in Settings.",
@@ -51,6 +51,13 @@
             "NSPrivacyAccessedAPITypeReasons": [
               "C617.1",
               "3B52.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "E174.1",
+              "85F4.1"
             ]
           }
         ],
@@ -263,7 +270,7 @@
         "backgroundColor": "#F7EED9"
       },
       "package": "com.growthproject.app",
-      "versionCode": 9,
+      "versionCode": 10,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.READ_CALENDAR",
