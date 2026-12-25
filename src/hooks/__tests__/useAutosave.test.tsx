@@ -1564,6 +1564,19 @@ describe('useAutosave — S-MWB-4 access refusal (OR-112-18)', () => {
     mockAutosave.mockReset();
   });
 
+  it('COPY-WEEK-M: a workout that was removed elsewhere (404) is a refusal too, and what was typed is kept', async () => {
+    mockAutosave.mockRejectedValueOnce(new WorkoutAutosaveApiError('gone', 404, 'Workout plan not found'));
+    const { result, rerender } = await renderHook(
+      ({ value }: { value: Copy }) => useAutosave<Copy>({ planId: 'p1', value, diff, baseRevisionIndex: 0, lockToken: TOKEN_A }),
+      { initialProps: { value: { n: 0 } } },
+    );
+    await rerender({ value: { n: 1 } });
+    await act(async () => { jest.advanceTimersByTime(AUTOSAVE_DEBOUNCE_MS + 10); });
+    await waitFor(() => expect(result.current.status).toBe('offline'));
+    expect([result.current.refusal, result.current.hasPending]).toEqual([{ status: 404, code: null }, true]);
+    expect(mockClear).not.toHaveBeenCalled();
+  });
+
   it('a network failure is not an access refusal', async () => {
     mockAutosave.mockRejectedValueOnce(new WorkoutAutosaveApiError('network', 0, 'offline'));
     const { result, rerender } = await renderHook(

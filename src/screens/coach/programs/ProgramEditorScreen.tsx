@@ -56,7 +56,7 @@ import {
   plural,
   weeksByDays,
 } from "./ProgramUi";
-import CopyWeekSheet, { type WeekCopied } from "./CopyWeekSheet";
+import CopyWeekSheet, { findCopy, type UnsureCopy, type WeekCopied } from "./CopyWeekSheet";
 import { copiedLine, sameDays } from "./copyWeek";
 import { ProgramPlain, ProgramTop, TopLine, TopName } from "./ProgramFormScreen";
 import type { ProgramsScreenProps } from "./types";
@@ -129,6 +129,7 @@ export default function ProgramEditorScreen({
   const [copyFrom, setCopyFrom] = useState<number | null>(null);
   const [copied, setCopied] = useState<CopyLine | null>(null);
   const copiedRef = useRef<View>(null);
+  const unsureCopy = useRef<UnsureCopy | null>(null); // its answer was lost, and the sheet is closed
   useEffect(() => {
     if (copied?.text !== UNDONE) return undefined;
     const gone = setTimeout(() => setCopied(null), UNDONE_FOR);
@@ -359,6 +360,28 @@ export default function ProgramEditorScreen({
     void invalidate();
   };
 
+  /** After a lost answer: a copy that did arrive gets its line with Undo, before the page offers another one (`then`). */
+  const lookForCopy = async (then?: () => void) => {
+    if (busy) return;
+    const one = unsureCopy.current;
+    if (!one) return then?.();
+    setBusy({ label: "look" });
+    setFailure(null);
+    try {
+      const found = await findCopy(one);
+      unsureCopy.current = null;
+      if (found && found.program.version === found.copy.version) weekCopied(found);
+      else {
+        void invalidate();
+        then?.();
+      }
+    } catch (err) {
+      setFailure({ f: describeProgramFailure(err, "look whether the week was copied"), retry: () => void lookForCopy(then) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const undoCopy = async (line: CopyLine, { version, before }: NonNullable<CopyLine["undo"]>) => {
     if (busy) return;
     setBusy({ label: "undo" });
@@ -574,7 +597,7 @@ export default function ProgramEditorScreen({
                 icon="copy-outline"
                 label={`Copy week ${at.week + 1}`}
                 disabled={!!busy}
-                onPress={() => setCopyFrom(at.week)}
+                onPress={() => void lookForCopy(() => setCopyFrom(at.week))}
                 accessibilityHint="Copies its workouts into other weeks of this program"
               />
               {aiEntry.visible ? (
@@ -718,7 +741,12 @@ export default function ProgramEditorScreen({
         <CopyWeekSheet
           program={data}
           week={copyFrom}
-          onClose={() => setCopyFrom(null)}
+          onClose={(unsure) => {
+            setCopyFrom(null);
+            if (!unsure) return;
+            unsureCopy.current = unsure;
+            void lookForCopy();
+          }}
           onCopied={weekCopied}
           onReload={() => void invalidate()}
           onCopyProgram={() => {

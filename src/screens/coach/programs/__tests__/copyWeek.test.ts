@@ -1,6 +1,6 @@
 /** COPY-WEEK-M, the plain functions; the number in a name is the point of the order. */
 import type { ProgramDay } from "../../../../api/programsApi";
-import { copiedLine, copyBody, sameDays, suggestedWeeks, weekLine, weeksWritten, workoutsByWeek, workoutsInTheWay } from "../copyWeek";
+import { copiedLine, copyBody, copyStands, sameDays, suggestedWeeks, weekLine, weeksWritten, workoutsByWeek, workoutsInTheWay } from "../copyWeek";
 
 const day = (week_index: number, day_index: number, name = "Full body A"): ProgramDay => ({
   week_index, day_index, plan_id: `plan-${week_index}-${day_index}`, name, type: "strength", duration_estimate_minutes: 45, exercise_count: 5, updated_at: "x",
@@ -51,6 +51,16 @@ it("7: a week that is filled on all these days gets nothing with \"keep\"", () =
   expect(weeksWritten(days, 0, { into: [1, 2, 3], if_filled: "keep" })).toEqual([2, 3]);
   expect(weeksWritten(days, 0, { into: [1, 2, 3], if_filled: "replace" })).toEqual([1, 2, 3]);
   expect(weeksWritten(days, 0, { into: [1], if_filled: "keep" })).toEqual([1]);
+});
+
+it("7: a copy stands when all its places have a new workout; a day that was kept, or one that another phone filled, is not it", () => {
+  const before = [day(0, 0), day(0, 1), day(1, 0)];
+  const made = (week: number, d: number) => ({ ...day(week, d), plan_id: `made-${week}-${d}` });
+  const replace = { into: [1], if_filled: "replace" as const };
+  const keep = { into: [1], if_filled: "keep" as const };
+  const stands = (now: ProgramDay[], body: typeof replace | typeof keep) => copyStands(before, now, 0, body);
+  expect([stands(before, replace), stands([...before, made(1, 1)], replace), stands([day(0, 0), day(0, 1), made(1, 0), made(1, 1)], replace)]).toEqual([false, false, true]);
+  expect([stands(before, keep), stands([...before, made(1, 1)], keep), stands([...before, made(1, 4)], keep)]).toEqual([false, true, false]);
 });
 
 it("8: the line, and what tells that an Undo did arrive", () => {

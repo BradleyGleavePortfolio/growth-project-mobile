@@ -58,6 +58,18 @@ export function weeksWritten(days: ProgramDay[], week: number, { into, if_filled
   return written.length > 0 ? written : into;
 }
 
+/**
+ * True when every place of this copy has a workout now and none of them is one the copy should have replaced. After a lost
+ * answer this tells that the copy did arrive.
+ */
+export function copyStands(before: ProgramDay[], now: ProgramDay[], week: number, { into, if_filled }: CopyWeekInput): boolean {
+  const at = (days: ProgramDay[]) => new Map(days.map((d) => [`${d.week_index}:${d.day_index}`, d.plan_id]));
+  const [was, is] = [at(before), at(now)];
+  const places = into.flatMap((w) => inWeek(before, week).map((d) => `${w}:${d.day_index}`));
+  const free = places.filter((place) => if_filled === "replace" || !was.has(place));
+  return free.length > 0 && free.every((place) => is.has(place) && is.get(place) !== was.get(place));
+}
+
 /** "Week 3 copied into 2 weeks. 3 filled days were kept." */
 export const copiedLine = (week: number, weeks: number, kept: number): string =>
   `Week ${week + 1} copied into ${plural(weeks, "week", "weeks")}.${

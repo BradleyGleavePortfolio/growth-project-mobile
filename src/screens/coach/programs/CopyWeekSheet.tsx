@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../../theme/ThemeProvider";
-import { programsApi, type CopyWeekAnswer, type ProgramDay, type ProgramDetail } from "../../../api/programsApi";
+import { programsApi, type CopyWeekAnswer, type CopyWeekInput, type ProgramDay, type ProgramDetail } from "../../../api/programsApi";
 import { describeProgramFailure, isOutcomeUnknown, type ProgramFailure } from "../../../utils/programErrors";
 import { generateIdempotencyKey } from "../../../utils/idempotency";
 import { useReducedMotion } from "../../../hooks/useReducedMotion";
@@ -17,7 +17,7 @@ import { PrimaryButton, TextLink } from "../../../ui/buttons/PrimaryButton";
 import { SegmentedRing } from "../../../ui/charts/StyleCMarks";
 import { HapticService } from "../../../ui/haptics/haptics.service";
 import { FailureBox, plural } from "./ProgramUi";
-import { copyBody, suggestedWeeks, weekLine, weeksWritten, workoutsByWeek, workoutsInTheWay, type IfFilled } from "./copyWeek";
+import { copyBody, copyStands, suggestedWeeks, weekLine, weeksWritten, workoutsByWeek, workoutsInTheWay, type IfFilled } from "./copyWeek";
 
 /** What the page needs once a week is copied. `before`: the days as they stood, `into`: the weeks that got a workout. */
 export interface WeekCopied extends CopyWeekAnswer {
@@ -26,14 +26,35 @@ export interface WeekCopied extends CopyWeekAnswer {
   before: ProgramDay[];
 }
 
+/** A press whose answer did not come: the program it was pressed on, what was sent, and its key. */
+export interface UnsureCopy {
+  program: ProgramDetail;
+  week: number;
+  body: CopyWeekInput;
+  key: string;
+}
+
+const send = async ({ program, week, body, key }: UnsureCopy): Promise<WeekCopied> => {
+  const answer = await programsApi.copyWeek(program.id, week, body, key);
+  // With "keep" a full week gets nothing: the server counts it among `weeks`, the coach is told of the others alone.
+  const into = weeksWritten(program.days, week, body).slice(0, Math.max(1, answer.copy.copied));
+  return { ...answer, week, into, before: program.days };
+};
+
+/** Reads the program after a lost answer. When the copy stands, the same key gives its answer; null when it does not. */
+export async function findCopy(one: UnsureCopy): Promise<WeekCopied | null> {
+  const { days } = await programsApi.get(one.program.id);
+  return copyStands(one.program.days, days, one.week, one.body) ? send(one) : null;
+}
+
 const LOST = "The connection dropped. Tap again: it is never copied twice.";
 const STILL_COPYING = "It is still copying. Tap again in a moment: it is never copied twice.";
 
-/** An answer that does not say what became of this copy: the same key goes with the next press of the same choice. */
-function tellsNothing(err: unknown): boolean {
+/** An answer that does not say what became of this copy. `before`: the press before this one had none either. */
+function tellsNothing(err: unknown, before: boolean): boolean {
   if (isOutcomeUnknown(err)) return true;
   const { status, data } = (err as { response: { status: number; data?: { code?: unknown } } }).response;
-  return status === 401 || status === 429 || (status === 409 && !data?.code); // 409 without a code: the first one still runs
+  return status === 409 ? !data?.code : before && (status === 401 || status === 429); // 409 without a code: the first one still runs
 }
 
 export default function CopyWeekSheet({
@@ -47,7 +68,8 @@ export default function CopyWeekSheet({
 }: {
   program: ProgramDetail;
   week: number;
-  onClose: () => void;
+  /** `unsure`: the last press has no answer yet; the page looks what became of it before it offers another copy. */
+  onClose: (unsure?: UnsureCopy) => void;
   onCopied: (copied: WeekCopied) => void;
   /** The program on the page may not be the newest one any more. */
   onReload: () => void;
@@ -59,18 +81,18 @@ export default function CopyWeekSheet({
   const insets = useScreenInsets();
   const reduced = useReducedMotion();
   /**
-   * The program as it was at the press, until the server says what became of it. If the first press did arrive, a read in
-   * between shows its workouts: they must not turn the same choice into a second copy.
+   * The press without an answer. Until the server says what became of it, this very choice is all the sheet offers, on the
+   * program it was pressed on: another choice would be a second copy, and Undo would bring back the first one in place of
+   * the coach's own workouts.
    */
-  const [pressed, setPressed] = useState<ProgramDetail | null>(null);
-  const { weeks, days, days_per_week } = pressed ?? live;
+  const [unsure, setUnsure] = useState<UnsureCopy | null>(null);
+  const { weeks, days, days_per_week } = unsure?.program ?? live;
   const counts = useMemo(() => workoutsByWeek(weeks, days), [weeks, days]);
   const [picks, setPicks] = useState<ReadonlySet<number>>(() => new Set(suggestedWeeks(counts, week)));
   const [choice, setChoice] = useState<IfFilled>("replace");
   const [copying, setCopying] = useState(false);
   const [failure, setFailure] = useState<ProgramFailure | null>(null);
   const sending = useRef(false); // two taps in one moment
-  const sent = useRef<{ body: string; key: string } | null>(null);
   // A long program: the first rows come with the sheet, the others right after it.
   const [whole, setWhole] = useState(weeks <= FIRST_TILES);
   useEffect(() => setWhole(true), []);
@@ -93,32 +115,33 @@ export default function CopyWeekSheet({
     void HapticService.selection();
     setPicks(allLater ? new Set() : new Set([...picks, ...later]));
   };
-  const close = (then: () => void = onClose) => {
-    if (sending.current) return;
-    if (pressed) onReload(); // the copy may stand
-    then();
+  const held = copying || unsure !== null;
+  const close = (then: () => void = () => onClose(unsure ?? undefined)) => {
+    if (!sending.current) then();
   };
 
   const copy = async () => {
     if (sending.current) return;
     sending.current = true;
-    const text = JSON.stringify(body);
-    if (sent.current?.body !== text) sent.current = { body: text, key: generateIdempotencyKey() };
-    setPressed(pressed ?? live);
+    const one = unsure ?? { program: live, week, body, key: generateIdempotencyKey() };
     setCopying(true);
     setFailure(null);
-    try {
-      const answer = await programsApi.copyWeek(live.id, week, body, sent.current.key);
+    const done = (copied: WeekCopied) => {
       void HapticService.success();
-      onCopied({ ...answer, week, into: weeksWritten(days, week, body), before: days });
+      onCopied(copied);
+    };
+    try {
+      done(await send(one));
     } catch (err) {
       const f = describeProgramFailure(err, "copy this week");
-      const unknown = tellsNothing(err);
+      const unknown = tellsNothing(err, unsure !== null);
+      const found = unknown ? await findCopy(one).catch(() => null) : null;
+      if (found) return done(found);
       void HapticService.error();
       if (unknown && f.status === null) setFailure({ ...f, message: LOST, support: false });
       else if (unknown && f.status === 409) setFailure({ ...f, message: STILL_COPYING, support: false });
       else setFailure(f);
-      if (!unknown) setPressed(null);
+      setUnsure(unknown ? one : null);
       if (f.reload) onReload();
     } finally {
       sending.current = false;
@@ -132,7 +155,7 @@ export default function CopyWeekSheet({
   const tiles = (of: number[], most = of.length) => (
     <View style={styles.tiles}>
       {of.slice(0, most).map((w) => (
-        <WeekTile key={w} week={w} workouts={counts[w]} segments={days_per_week} picked={picks.has(w)} width={tileWidth} onToggle={toggle} />
+        <WeekTile key={w} week={w} workouts={counts[w]} segments={days_per_week} picked={picks.has(w)} off={held} width={tileWidth} onToggle={toggle} />
       ))}
     </View>
   );
@@ -157,15 +180,16 @@ export default function CopyWeekSheet({
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={allLater ? "None" : "All weeks after this"}
-                      disabled={copying}
+                      accessibilityState={{ disabled: held }}
+                      disabled={held}
                       onPress={pickLater}
-                      style={({ pressed: down }) => [styles.all, down && styles.down]}
+                      style={({ pressed }) => [styles.all, (pressed || held) && styles.down]}
                     >
                       <Text style={[styles.allWords, { color: sc.accentText }]}>{allLater ? "None" : "All weeks after this"}</Text>
                     </Pressable>
                   ) : null}
                 </View>
-                <View pointerEvents={copying ? "none" : "auto"}>
+                <View>
                   {later.length > 0 ? tiles(later, whole ? undefined : FIRST_TILES) : null}
                   {/* The weeks after this one come first, as drawn; the picked ones are in sight, also from week 40 on. */}
                   {later.length > 0 && earlier.length > 0 ? <Text accessibilityRole="header" style={[eyebrow, styles.over]}>Earlier weeks</Text> : null}
@@ -181,7 +205,8 @@ export default function CopyWeekSheet({
                               key={is}
                               accessibilityRole="radio"
                               accessibilityLabel={label}
-                              accessibilityState={{ checked: on }}
+                              accessibilityState={{ checked: on, disabled: held }}
+                              disabled={held}
                               onPress={() => {
                                 void HapticService.selection();
                                 setChoice(is);
@@ -221,7 +246,7 @@ export default function CopyWeekSheet({
                 onPress={() => void copy()}
               />
             )}
-            <TextLink label="Copy the whole program" tone="accent" disabled={copying} onPress={() => close(onCopyProgram)} labelStyle={styles.link} />
+            <TextLink label="Copy the whole program" tone="accent" disabled={held} onPress={() => close(onCopyProgram)} labelStyle={styles.link} />
           </View>
         </View>
       </View>
@@ -230,11 +255,12 @@ export default function CopyWeekSheet({
 }
 
 /** One other week: its number in a ring with a part for each day it has a workout, as drawn. Drawn again only when it changes. */
-const WeekTile = React.memo(function WeekTile({ week, workouts, segments, picked, width, onToggle }: {
+const WeekTile = React.memo(function WeekTile({ week, workouts, segments, picked, off, width, onToggle }: {
   week: number;
   workouts: number;
   segments: number;
   picked: boolean;
+  off: boolean;
   width: number;
   onToggle: (week: number) => void;
 }) {
@@ -244,9 +270,10 @@ const WeekTile = React.memo(function WeekTile({ week, workouts, segments, picked
     <Pressable
       accessibilityRole="checkbox"
       accessibilityLabel={`Week ${week + 1}, ${has}${picked ? ", picked" : ""}`}
-      accessibilityState={{ checked: picked }}
+      accessibilityState={{ checked: picked, disabled: off }}
+      disabled={off}
       onPress={() => onToggle(week)}
-      style={({ pressed }) => [styles.tile, { width, borderColor: picked ? sc.accent : sc.border }, pressed && styles.down]}
+      style={({ pressed }) => [styles.tile, { width, borderColor: picked ? sc.accent : sc.border }, (pressed || off) && styles.down]}
     >
       <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <SegmentedRing

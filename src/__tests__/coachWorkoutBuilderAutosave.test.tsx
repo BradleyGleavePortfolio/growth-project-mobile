@@ -934,6 +934,29 @@ describe('CoachWorkoutBuilderScreen — mirror-degraded durability (P1, #36)', (
     );
   });
 
+  it('COPY-WEEK-M: a workout that was removed on another phone says so and never promises to sync', async () => {
+    setFlag(true);
+    jest.useFakeTimers();
+    const { WorkoutAutosaveApiError } = jest.requireMock('../api/workoutAutosaveApi') as {
+      WorkoutAutosaveApiError: new (kind: string, status: number, message: string) => Error;
+    };
+    mockAutosaveCall.mockRejectedValueOnce(new WorkoutAutosaveApiError('gone', 404, 'Workout plan not found'));
+    const Screen = loadScreen();
+    const { getByLabelText, getByTestId } = await render(<Screen />);
+    await act(async () => { await fireEvent.changeText(getByLabelText('Plan name'), 'Push day B'); });
+    await act(async () => {
+      jest.advanceTimersByTime(900);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const pill = () => String(getByTestId('mwb-autosave-pill').props.accessibilityLabel ?? '');
+    await waitFor(() => expect(pill()).toContain('Not saved \u2014 workout removed'));
+    expect(pill()).not.toMatch(/will sync|no edit access/);
+    expect(getByTestId('mwb-autosave-refusal').props.children).toBe(
+      'This workout was removed, so these changes are not saved. Go back to see the workouts that are there now.',
+    );
+  });
+
   it('clears the degraded state once a later mirror write succeeds', async () => {
     setFlag(true);
     jest.useFakeTimers();

@@ -90,7 +90,7 @@ import {
   type AutosaveDraftRow,
   type WorkoutBuilderWorkingCopy,
 } from './workoutBuilderAutosaveDiff';
-import { describeAutosaveRefusal } from './workoutBuilderAccess';
+import { describeAutosaveRefusal, isRemoved } from './workoutBuilderAccess';
 import BuilderExercisePage from '../../components/coach/workout-builder/BuilderExercisePage';
 import BuilderRows, { workoutLine } from '../../components/coach/workout-builder/BuilderRows';
 import ExercisePicker from '../../components/coach/workout-builder/ExercisePicker';
@@ -1245,7 +1245,7 @@ export default function CoachWorkoutBuilderScreen() {
               status={pillStatus}
               lastSavedAt={autosave.lastSavedAt}
               mirrorDegraded={autosave.mirrorDegraded}
-              refused={!!autosave.refusal}
+              refused={isRemoved(autosave.refusal) ? 'removed' : !!autosave.refusal}
               onPress={onPillPress}
             />
           ) : null}
@@ -1463,7 +1463,7 @@ export default function CoachWorkoutBuilderScreen() {
       {/* Inside the view that hears a box close, as the cards were. */}
       <BuilderExercisePage open={openRow} rows={rows} names={names} title={name.trim() || existingPlan?.name || 'New workout'} clientName={(clientId && route.params?.clientName) || null}
         ofProgram={!!existingPlan?.program_id} keepsLoad={featureFlags.mwbAutosave} busy={saving !== 'no' ? 'Saving' : editorLocked ? 'Working' : null} buttonsOff={buttonsOff} boxesOff={boxesOff}
-        paused={editorLocked && !historyBusy} pill={autosaveEnabled ? { status: pillStatus, mirrorDegraded: autosave.mirrorDegraded, refused: !!autosave.refusal } : null} onPill={onPillPress}
+        paused={editorLocked && !historyBusy} pill={autosaveEnabled ? { status: pillStatus, mirrorDegraded: autosave.mirrorDegraded, refused: isRemoved(autosave.refusal) ? 'removed' : !!autosave.refusal } : null} onPill={onPillPress}
         onChange={(ids, patch) => ids.forEach((id) => updateRow(id, patch))} onMove={moveRow} onSwap={swapRow} onRemove={removeRow} onClose={closeExercise} />
       {picking ? (
         <ExercisePicker title={name.trim()} rows={rows} ofProgram={!!existingPlan?.program_id} busy={buttonsOff} onAdd={addExercises} onClose={() => setPicking(false)}

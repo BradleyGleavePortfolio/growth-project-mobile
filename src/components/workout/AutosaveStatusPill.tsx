@@ -79,8 +79,9 @@ export interface AutosaveStatusPillProps {
    * edit is queued but will not sync on its own, so the offline "will sync"
    * copy would be false: the pill says it is not saved and the screen shows
    * the reason and the next step. Ignored outside the 'offline' state.
+   * 'removed' (COPY-WEEK-M): the workout is not there any more (404).
    */
-  refused?: boolean;
+  refused?: boolean | 'removed';
   /**
    * Optional tap handler for the recoverable states (offline/conflict) — e.g.
    * "retry now" / "refresh". When omitted the pill is non-interactive.
@@ -105,12 +106,13 @@ function relativeSavedLabel(lastSavedAt: number | null, now: number): string {
 /** What a tap can help with, in the words of the pill. BUILDER-ROWS-M: the page of one exercise says the same. */
 export const PILL_CALLS = {
   refused: { label: 'Not saved — no edit access', hint: 'Tap to try saving again' },
+  removed: { label: 'Not saved — workout removed', hint: 'Tap to try saving again' },
   degraded: { label: 'Unable to save on this device — keep the app open until synced', hint: 'Tap to retry syncing now' },
   offline: { label: 'Offline — saved on device, will sync', hint: 'Tap to retry syncing now' },
   conflict: { label: 'Edited elsewhere — tap to refresh', hint: 'Tap to reload the latest version' },
 };
 export const pillCall = ({ status, mirrorDegraded, refused }: Pick<AutosaveStatusPillProps, 'status' | 'mirrorDegraded' | 'refused'>) => (
-  status === 'conflict' ? PILL_CALLS.conflict : status !== 'offline' ? null : refused ? PILL_CALLS.refused : mirrorDegraded ? PILL_CALLS.degraded : PILL_CALLS.offline);
+  status === 'conflict' ? PILL_CALLS.conflict : status !== 'offline' ? null : refused ? PILL_CALLS[refused === 'removed' ? 'removed' : 'refused'] : mirrorDegraded ? PILL_CALLS.degraded : PILL_CALLS.offline);
 
 interface PillVisual {
   label: string;
@@ -206,8 +208,8 @@ export default function AutosaveStatusPill(props: AutosaveStatusPillProps) {
       case 'offline':
         if (refused) {
           return {
-            ...PILL_CALLS.refused,
-            icon: 'lock-closed-outline',
+            ...PILL_CALLS[refused === 'removed' ? 'removed' : 'refused'],
+            icon: refused === 'removed' ? 'alert-circle-outline' : 'lock-closed-outline',
             fg: semantic.warning.fg,
             bg: semantic.warning.bg,
             border: semantic.warning.border,

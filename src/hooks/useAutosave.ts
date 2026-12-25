@@ -429,7 +429,7 @@ export interface UseAutosaveResult<TWorkingCopy = unknown> {
    * `plan_not_yours`, `plan_access_denied`) or null when the body carried
    * none. The batch stays queued (never a silent loss), but the screen must
    * say why it is not saving instead of the offline "will sync" copy. Cleared
-   * by the next confirmed save.
+   * by the next confirmed save. A 404 is one too: the workout was removed.
    */
   refusal: AutosaveRefusal | null;
   /** ROW-NOTE-M: the server's copy was read outside a save: lay what waits over it. False, and nothing done, during a save: that reads its own. */
@@ -1286,7 +1286,8 @@ export function useAutosave<TWorkingCopy>(
         // Save indefinitely; the screen's onReplay already forced a cache
         // refetch (MWB-4 #237 R6/R8 P1).
         if (batch.isReplay) clearReplayInFlight();
-        if (err instanceof WorkoutAutosaveApiError && err.kind === 'forbidden') {
+        // COPY-WEEK-M: so does a workout that was taken out on another phone (404): it never syncs either.
+        if (err instanceof WorkoutAutosaveApiError && (err.kind === 'forbidden' || err.kind === 'gone')) {
           safeSet(setRefusal, { status: err.status, code: refusalCodeOf(err) });
         }
         safeSet(setStatus, 'offline');
