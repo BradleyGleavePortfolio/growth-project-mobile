@@ -837,12 +837,13 @@ function WeekNumbers({ weeks, week, over, onWeek }: { weeks: number; week: numbe
   // Over the line: it goes from edge to edge. Beside it: it starts after the word, and that much less of it is in sight.
   const before = over ? layout.gutter : 0;
   const room = over ? width : width - layout.gutter - WEEKS_WIDE * Math.min(fontScale, STRIP_GROWS) - spacing.sm;
+  const end = before + weeks * NUMBER_STEP - NUMBER_GAP + layout.gutter - room;
+  const whole = Math.floor(end / NUMBER_STEP) * NUMBER_STEP;
+  // Beside the word the line ends on whole numbers: a little before its end, or with that much more room at its end.
+  const more = !over && end - whole > layout.gutter ? whole + NUMBER_STEP - end : 0;
+  const last = over ? end : more > 0 ? whole + NUMBER_STEP : whole;
   /** As near to the middle as the line goes, in whole numbers, so that none is cut at the page's edge. */
   const show = (animated: boolean) => {
-    const end = before + weeks * NUMBER_STEP - NUMBER_GAP + layout.gutter - room;
-    const whole = Math.floor(end / NUMBER_STEP) * NUMBER_STEP;
-    // The end of the line, or a little before it: there the last number is whole too, and none is cut beside the word.
-    const last = !over && end - whole <= layout.gutter ? whole : end;
     const middle = before + week * NUMBER_STEP + layout.touchMin / 2 - room / 2;
     line.current?.scrollTo({ x: Math.max(0, Math.min(last, Math.round(middle / NUMBER_STEP) * NUMBER_STEP)), animated });
   };
@@ -859,7 +860,7 @@ function WeekNumbers({ weeks, week, over, onWeek }: { weeks: number; week: numbe
         showsHorizontalScrollIndicator={false}
         onContentSizeChange={() => show(false)}
         style={over ? mealStyles.bleed : styles.lineBeside}
-        contentContainerStyle={[mealStyles.bleedPad, { paddingLeft: before }, styles.numbers]}
+        contentContainerStyle={[mealStyles.bleedPad, { paddingLeft: before, paddingRight: layout.gutter + more }, styles.numbers]}
         testID="program-weeks"
       >
         {Array.from({ length: weeks }, (_, i) => (
