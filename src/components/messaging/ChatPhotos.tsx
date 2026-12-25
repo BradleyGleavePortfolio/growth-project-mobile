@@ -46,13 +46,15 @@ export function usePhotoGone<M extends Row>(there: RefObject<M[]>, setRows: Disp
   }, [there, setRows, asked]);
 }
 
-export function ChatPhotos({ id, photos, said, edge, onLongPress, onGone }: {
+export function ChatPhotos({ id, photos, said, edge, onSendAgain, onLongPress, onGone }: {
   id: string;
   photos: ThreadPhotos;
   /** What a screen reader hears of the message, when no bubble stands under the photos to say it. */
   said?: string;
   /** The line around each photo of a message that waits or failed. */
   edge?: StyleProp<ViewStyle>;
+  /** The message failed: a tap sends it again, as a tap on its words does. */
+  onSendAgain?: () => void;
   onLongPress: () => void;
   onGone?: PhotoGone;
 }): React.ReactElement {
@@ -95,17 +97,17 @@ export function ChatPhotos({ id, photos, said, edge, onLongPress, onGone }: {
         <Pressable
           key={i}
           testID={`chat-photo-${id}-${i}`}
-          onPress={url || own ? () => {
+          onPress={onSendAgain ?? (url || own ? () => {
             Keyboard.dismiss();
             void HapticService.softImpact();
             setLost((was) => Object.fromEntries(Object.entries(was).map(([k, { small, stays }]) => [k, { small, stays }])));
             full.open(i);
-          } : undefined}
+          } : undefined)}
           onLongPress={onLongPress}
           delayLongPress={350}
           accessibilityRole="button"
           accessibilityLabel={name(i)}
-          accessibilityHint={url || own ? 'Opens the photo full size' : undefined}
+          accessibilityHint={onSendAgain ? 'Not sent. Tap to send again' : url || own ? 'Opens the photo full size' : undefined}
           style={({ pressed }) => [s.photo, { aspectRatio: n > 1 ? 1 : Math.min(2, Math.max(0.75, width / height)) }, edge, pressed && s.pressed]}
         >
           {own ? <Image source={{ uri: own }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors testID={`chat-photo-own-${id}-${i}`} /> : null}

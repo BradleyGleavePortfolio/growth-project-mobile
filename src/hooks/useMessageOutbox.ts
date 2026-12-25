@@ -61,6 +61,8 @@ export function useMessageOutbox(uid: string | null | undefined, onEvent: (event
   return list;
 }
 
+/** How many open pages show a message's files: the chat can stand open in two tabs, and the files go with the last one. */
+const showing = new Map<string, number>();
 type SentRow = Row & { v2?: { client_message_id: string | null } };
 /**
  * CHAT-PHOTO-M: what puts the phone's own files into a row whose photos this page sends or sent. The page holds them from
@@ -71,14 +73,19 @@ export function useOwnPhotos<M extends SentRow>(uid: string | null | undefined, 
   const own = useRef(new Map<string, string[]>()).current;
   const [drawn, draw] = useState(0);
   const release = useCallback((key: string) => {
-    letGo(uid ?? '', own.get(key) ?? []);
+    const names = own.get(key);
+    if (!names) return;
     own.delete(key);
+    const others = (showing.get(key) ?? 1) - 1;
+    if (others) showing.set(key, others);
+    else if (showing.delete(key)) letGo(uid ?? '', names);
   }, [uid, own]);
   useEffect(() => {
     line.forEach(({ key, photos }) => {
       if (!uid || !photos || own.has(key)) return;
       const names = photos.map((p) => p.name);
       own.set(key, names);
+      showing.set(key, (showing.get(key) ?? 0) + 1);
       hold(uid, names);
     });
     const here = new Set([...line.map((i) => i.key), ...rows.map((m) => m.v2?.photos && m.v2.client_message_id)]);
