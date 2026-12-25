@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { CalendarStackParamList } from '../../../../navigation/calendarRoutes';
@@ -292,4 +292,24 @@ it.each([['coach.sam@example.org', 'your coach'], ['', 'your coach'], ['Sam Reid
 it('a coach saved as an address, in the same zone: no "With" line, as with no name', async () => {
   const r = await page({ coaches: [{ coach_id: 'coach-own', name: 'coach.sam@example.org', timezone: null }] });
   expect(r.queryByText(/@|With/)).toBeNull();
+});
+
+// SMALL-TRUTHS-3-M, 2: Sunday 18 October 2026, 23:59:30, with the page open and in front.
+it('as the day turns the open page has the new day: its week, its agenda, and Today on it', async () => {
+  jest.useFakeTimers({ now: new Date(2026, 9, 18, 23, 59, 30), doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+  try {
+    jest.mocked(schedulingApi.listMyCoaches).mockResolvedValue([]);
+    jest.mocked(schedulingApi.listMySessions).mockResolvedValue([]);
+    jest.mocked(workoutBuilderApi.listMyAssignments).mockResolvedValue([]);
+    jest.mocked(checkInsApi.list).mockResolvedValue({ data: [] } as never);
+    const r = await screen();
+    await act(async () => { await jest.advanceTimersByTimeAsync(100); });
+    expect(within(r.getByTestId('week-agenda-2026-10-18')).getByText(new RegExp(c['C4-S-82']))).toBeTruthy();
+    await act(async () => { await jest.advanceTimersByTimeAsync(40_000); });
+    expect(within(r.getByTestId('week-agenda-2026-10-19')).getByText(new RegExp(c['C4-S-82']))).toBeTruthy();
+    expect(r.queryByTestId('week-agenda-2026-10-18')).toBeNull();
+    expect(r.getByTestId('week-day-2026-10-25')).toBeTruthy();
+  } finally {
+    jest.useRealTimers();
+  }
 });

@@ -286,6 +286,28 @@ describe('once for each press', () => {
     expect([hand.went.length, seen(page.words)]).toEqual([1, true]);
   });
 
+  it.each(['375 by 667', '390 by 844'] as const)('Create account on an iPhone %s, the invite code in use: Paste code with nothing to paste is answered in sight', async (name) => {
+    const page = PAGES['Create account, Paste code with nothing to paste'];
+    await open({ ...page, field: 'Coach invite code' }, PHONES[name]);
+    const scroll = () => hand.view.getByTestId('create-account-register-scroll');
+    let inUse: object | null = { measureLayout: (_page: unknown, answer: (...at: number[]) => void) => { const { at, content } = glass(); const field = at('Coach invite code'); answer(0, field.top - content.top, 0, field.height); } };
+    jest.mocked(TextInput.State.currentlyFocusedInput).mockImplementation(() => inUse as never);
+    jest.mocked(Keyboard.dismiss).mockImplementation(() => { inUse = null; hand.hides = true; });
+    await keyboard(true);
+    await fireEvent(scroll(), 'layout', { nativeEvent: { layout: { height: glass().area.height } } });
+    roll(0);
+    await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenY: 0 } }); });
+    await frame();
+    reach('paste-invite-code');
+    await fireEvent.scroll(scroll(), { nativeEvent: { contentOffset: { y: hand.y } } });
+    await fireEvent.press(hand.view.getByTestId('paste-invite-code'));
+    await frame();
+    await fireEvent(scroll(), 'contentSizeChange', PHONES[name].width, glass().content.height);
+    await frame();
+    if (hand.hides) await keyboard(false);
+    expect(seen(page.words)).toBe(true);
+  });
+
   it.each([
     ['Sign in, a wrong password', 'Invalid email or password. Check the email and password, or reset your password.'],
     ['Create account, the address has an account', 'An account with this email already exists.'],

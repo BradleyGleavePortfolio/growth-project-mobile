@@ -203,3 +203,19 @@ describe('the step count on Check your inbox says what comes after it', () => {
     expect(count(view)).toBe('2 of 4');
   });
 });
+
+// SMALL-TRUTHS-3-M, 9: the answer to the last press stands alone.
+describe('Create account: a mistyped address after another answer', () => {
+  it.each([
+    ['the address has an account', refuse(409, 'Email already registered'), 'signup-issue-email_exists'],
+    ['a fault of the server', refuse(500, 'x'), 'signup-error-support'],
+  ])('%s', async (_name, answer, old) => {
+    mockApi.register.mockRejectedValue(answer);
+    const view = await signUp();
+    await view.findByTestId(old);
+    await fireEvent.changeText(view.getByLabelText('Email'), 'jordan@example');
+    await fireEvent.press(view.getByTestId('create-account-submit'));
+    expect(await view.findByText('Enter a valid email address.')).toBeTruthy();
+    expect(view.queryByTestId(old)).toBeNull();
+  });
+});

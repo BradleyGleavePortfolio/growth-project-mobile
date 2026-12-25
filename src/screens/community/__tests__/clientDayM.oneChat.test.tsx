@@ -84,6 +84,15 @@ it('the two have written and nobody else has: the list is not called empty', asy
   expect(view.queryByText('No conversations yet')).toBeNull();
 });
 
+it('a look at the list, the first message in the chat, the list again: it says when, not "No messages yet" (SMALL-TRUTHS-3-M, 4)', async () => {
+  const before = await list([], () => ({ data: [] }));
+  await before.findByText('No conversations yet');
+  await before.unmount();
+  const view = await list([], written);
+  expect(await view.findByText('Active 2h ago')).toBeTruthy();
+  expect(view.queryByText(/^No (messages|conversations) yet$/)).toBeNull();
+});
+
 it.each([['no signal', () => null], ['a server in trouble', () => ({ status: 503 })]])('%s for that one read: nothing is said of messages', async (_name, chat) => {
   const view = await list([], chat);
   await act(async () => { await new Promise((r) => setTimeout(r, 50)); });

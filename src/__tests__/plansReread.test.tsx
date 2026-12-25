@@ -32,10 +32,11 @@ jest.mock('../config/featureFlags', () => {
 jest.mock('../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => false }));
 let mockFocusAgain: (() => void) | null = null;
 let mockLeave: (() => void) | null = null;
+const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => {
   const ReactLib = jest.requireActual('react');
   return {
-    useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), canGoBack: () => true,
+    useNavigation: () => ({ navigate: (...a: unknown[]) => mockNavigate(...a), goBack: jest.fn(), canGoBack: () => true,
       getParent: () => ({ navigate: jest.fn() }) }),
     useFocusEffect: (cb: () => void | (() => void)) => ReactLib.useEffect(() => {
       let end = cb();
@@ -1284,6 +1285,33 @@ describe('only on the share link page', () => {
     });
     await fireEvent.press(share.buy(ui));
     expect(await ui.findByText('Link not found')).toBeTruthy();
+  });
+});
+
+// SMALL-TRUTHS-3-M, 11: growth-project-backend#1406 gives no free plan beside a plan whose payment is open, and says so with a code of its own.
+describe('a free plan is taken while a payment for the plan held is open', () => {
+  const WORDS = 'Your last payment did not go through. Update your card to keep access to your plan.';
+  const claim = async ({ open, buy }: Surface, code: string) => {
+    onSale = [{ ...RAW_PACKAGE, amount_cents: 0 }];
+    onLink = { ...PUBLIC_PACKAGE, priceCents: 0 };
+    mockPost.mockImplementation(async () => refuse(code));
+    const ui = await open();
+    await fireEvent.press(buy(ui));
+    await waitFor(() => expect(ui.getByTestId('payment-error')).toBeTruthy());
+    expect(mockPost).toHaveBeenCalledWith('/v1/packages/pkg-once/claim-free');
+    return ui;
+  };
+  it.each(SURFACES.slice(0, 2))('$name: the words of the banner, and its button opens Update card with no plan over it', async (surface) => {
+    const ui = await claim(surface, 'PLAN_PAYMENT_OPEN');
+    expect(ui.getByText(WORDS)).toBeTruthy();
+    await fireEvent.press(ui.getByRole('button', { name: 'Update card' }));
+    expect(mockNavigate).toHaveBeenCalledWith('UpdateCard', { autostart: true });
+    expect(ui.queryByTestId('client-plan-modal')).toBeNull();
+  });
+  it.each(SURFACES.slice(0, 2))('$name: another refusal keeps the line it had', async (surface) => {
+    const ui = await claim(surface, 'SOMETHING_ELSE');
+    expect(ui.queryByText(WORDS)).toBeNull();
+    expect(ui.queryByRole('button', { name: 'Update card' })).toBeNull();
   });
 });
 

@@ -16,6 +16,8 @@ jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: m
 jest.mock('../../../theme/useTheme', () => ({ useTheme: () => ({ semanticColors: mockColors }) }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../../../services/api', () => ({ profileApi: { update: (...args: unknown[]) => mockUpdate(...args) } }));
+const mockState = jest.fn();
+jest.mock('../../../api/consultationApi', () => ({ consultationApi: { getState: () => mockState() } }));
 jest.mock('../../../lib/userCache', () => ({
   patchUserCache: (...args: unknown[]) => mockPatch(...args),
   onUserCacheChange: () => () => undefined,
@@ -30,7 +32,7 @@ import EditProfileScreen from '../EditProfileScreen';
 import { ALL_THREE, NEVER_ASKED, NO_EQUIPMENT, SIGNED_UP } from '../../../lib/__fixtures__/savedProfileRows';
 
 beforeEach(() => {
-  jest.clearAllMocks(); mockColors = lightTokens; mockUpdate.mockResolvedValue({});
+  jest.clearAllMocks(); mockColors = lightTokens; mockUpdate.mockResolvedValue({}); mockState.mockResolvedValue(null);
   mockUser = { id: 'client', email: 'client@example.test', profile: {} };
 });
 
@@ -279,6 +281,18 @@ describe('Primary goal says what the server does with it (SMALL-TRUTHS-M)', () =
     await open({});
     for (const [label, words] of ROWS) expect([screen.getByLabelText(label), screen.getByText(words)]).toHaveLength(2);
     expect(screen.queryByText(/kcal|Aggressive|Lose weight fast|Lose weight steady|Gain mass|Mobility/)).toBeNull();
+  });
+  /** SMALL-TRUTHS-3-M, 1. The server takes nothing off and adds nothing for a client whose calories it holds (engine.ts, caloriesHeld). */
+  it.each<[string, object, () => unknown, readonly boolean[]]>([
+    ['a yes on the safety page', {}, async () => ({ answers: { P7: 'yes' } }), [false, true, false]],
+    ['a client under 18', { dob: `${new Date().getUTCFullYear() - 16}-01-01` }, async () => ({ answers: {} }), [false, true, true]],
+    ['the safety answers cannot be read', {}, async () => { throw new Error('offline'); }, [false, true, false]],
+    ['no yes on the safety page', {}, async () => ({ answers: { P7: 'no' } }), [true, true, true]],
+  ])('%s: the goals stand there, and a number only where it is true', async (_name, more, state, there) => {
+    mockState.mockImplementation(state);
+    await open(more);
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(ROWS.map(([label, words]) => [!!screen.getByLabelText(label), screen.queryByText(words) !== null])).toEqual(there.map((has) => [true, has]));
   });
   it.each(ROWS)('%s is picked and sent as before', async (label, _words, value) => {
     await open({ goal_type: 'performance' });
