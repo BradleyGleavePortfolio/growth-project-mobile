@@ -311,9 +311,9 @@ describe('it does not go', () => {
     expect([items(), kept()]).toEqual([[], 0]);
   });
 
-  it('a side longer than the server takes: refused as a file over 10 MB is, before anything of it leaves the phone', async () => {
+  it.each(['width', 'height'])('a %s longer than the server takes: refused as a file over 10 MB is, before anything of it leaves the phone', async (side) => {
     const [photo] = await pick(1);
-    void line.sendPhotosViaOutbox(A, { body: 'long', photos: [{ ...photo, width: 10_001 }], replyToId: null });
+    void line.sendPhotosViaOutbox(A, { body: 'long', photos: [{ ...photo, [side]: 10_001 }], replyToId: null });
     text('after');
     await wait();
     expect([mockServer.out, items().map((i) => [i.body, i.refused])]).toEqual([['send after'], [['long', true]]]);
