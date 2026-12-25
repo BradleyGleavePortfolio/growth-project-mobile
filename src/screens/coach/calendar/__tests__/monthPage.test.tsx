@@ -143,8 +143,14 @@ describe('the tab and its reads', () => {
     expect([r.top()[0], r.day('2-1').props.accessibilityState.disabled, r.day('12-31').props.accessibilityState.disabled]).toEqual(['January 2028', true, undefined]);
     for (let i = 0; i < 26; i += 1) await r.arrow('Previous month');
     expect([r.top()[0], r.bar()]).toEqual(['January 2026', ['Previous month, disabled', 'Next month', 'Today']]);
+    for (const beyond of ['Dec 01', 'Jan 31']) expect(reads()).not.toContain(beyond); // December 2025, February 2028
     await r.arrow('Today');
     expect(r.top()[0]).toBe('January');
+    for (let i = 0; i < 11; i += 1) await r.arrow('Next month');
+    const next = within(r.getByTestId('bar')).getByLabelText('Next month');
+    await act(async () => { void fireEvent.press(next); void fireEvent.press(next); }); // the second one before the arrow has turned pale
+    await wait(1);
+    expect(r.top()[0]).toBe('January 2028');
   });
 });
 
@@ -205,6 +211,8 @@ describe('the month', () => {
     await wait(61_000);
     expect([r.chosen(), r.below()]).toEqual([['2-3'], ['Wednesday, February 3', 'No sessions on Wednesday.']]);
     await r.arrow('Today');
+    await r.tap('1-14');
+    await r.tap('1-13'); // today by a tap is today too
     await act(async () => jest.setSystemTime(jan('14 0:10')));
     await wait(30_000);
     expect([r.chosen(), r.bar()]).toEqual([['1-14'], ['Previous month', 'Next month']]);
@@ -215,7 +223,7 @@ describe('the month', () => {
 
   it('6: one line for the marks under the grid', async () => {
     const r = await mount();
-    expect(words(r.getByTestId('calendar-marks'))).toEqual(['5', 'Sessions that day', 'Request']);
+    expect(words(r.getByTestId('calendar-marks', { includeHiddenElements: true }))).toEqual(['5', 'Sessions that day', 'Request']);
     expect(r.queryAllByText('5')).toHaveLength(0); // a sample, not a fact: a screen reader passes it by
   });
 
@@ -312,9 +320,13 @@ describe('11: a month that is not there', () => {
       const card = () => words(r.getByTestId('calendar-failed'));
       expect(card().slice(0, 2)).toEqual(['Your month did not load.', line]);
       expect([r.top(), r.has('calendar-month'), r.tabs()[2], r.has('calendar-month-day')]).toEqual([['January'], true, 'Month *', false]);
-      server = monthOf;
+      let come: (m: Month) => void = () => undefined;
+      server = () => new Promise((ok) => { come = ok; });
       await fireEvent.press(r.getByRole('button', { name: 'Try again' }));
       await wait(10);
+      expect([card()[0], r.queryAllByLabelText('Loading your month').length]).toEqual(['Your month did not load.', 0]); // it stands while it is tried again
+      await act(async () => come(monthOf(jan('1'), jan('31'))));
+      await wait(1);
       expect([r.top()[1], r.has('calendar-failed')]).toEqual(['79 sessions \u00B7 2 requests', false]);
     });
 

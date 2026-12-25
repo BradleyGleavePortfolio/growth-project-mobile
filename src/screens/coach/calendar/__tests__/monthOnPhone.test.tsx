@@ -43,7 +43,7 @@ afterEach(async () => { await cleanup(); for (const c of clients) c.clear(); cli
 const drawn = (p: Part | string): string => (typeof p === 'string' ? p : (p.children ?? []).map(drawn).join('')).replace(/\u00A0/g, ' ');
 const right = (p: Placed) => p.x + p.width;
 const under = (p: Placed) => p.y + p.height;
-const styleOf = (p: Placed) => Object.assign({}, ...[p.part.props.style].flat(9)) as { lineHeight?: number; paddingBottom?: number };
+const styleOf = (p: Placed) => Object.assign({}, ...[p.part.props.style].flat(9)) as { lineHeight?: number; paddingBottom?: number }; // of a head letter
 const inside = (p: Part, who: Part | string): boolean => (p.children ?? []).some((c) => c === who || (typeof c !== 'string' && inside(c, who)));
 
 /** The tab Month on a phone with `room` points between the bar and the tabs of the app. */
@@ -93,12 +93,12 @@ async function phone(width: number, room: number, fontScale: number) {
 }
 /** Every word of `box` stands whole on its lines, inside the page. */
 function whole(parts: Placed[], box: Placed, width: number, scale: number) {
-  for (const text of parts.filter((p) => p.part.type === 'Text' && inside(box.part, p.part) && drawn(p.part).trim())) {
+  for (const text of parts.filter((p) => p.part.type === 'Text' && inside(box.part, p.part) && /[a-z0-9]/i.test(drawn(p.part)))) { // not the sign of an arrow
     const said = drawn(text.part);
     const cap = Math.min(scale, Number(text.part.props.maxFontSizeMultiplier ?? Infinity));
     expect([said, text.x >= 0, right(text) <= width + 0.5, text.height >= styleOf(text).lineHeight! * cap - 0.5]).toEqual([said, true, true, true]);
     const longest = said.split(/[\s\n]/).reduce((a, b) => (b.length > a.length ? b : a), '');
-    const [word] = onPhone([{ ...text.part, children: [longest] }], { width: Math.ceil(text.width), height: 700, fontScale: scale }).filter((p) => p.part.type === 'Text');
+    const [word] = onPhone([{ ...text.part, props: { ...text.part.props, style: [text.part.props.style, { flex: 0 }] }, children: [longest] }], { width: Math.ceil(text.width), height: 700, fontScale: scale }).filter((p) => p.part.type === 'Text');
     if (!longest.startsWith('Maximiliana')) expect([longest, word.height - (styleOf(text).paddingBottom ?? 0) <= styleOf(text).lineHeight! * cap + 0.5]).toEqual([longest, true]); // no word breaks by letters
   }
 }
