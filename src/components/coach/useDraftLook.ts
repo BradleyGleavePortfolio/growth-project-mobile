@@ -4,6 +4,7 @@
  * "Ready" stands only for a draft of the kind that was asked for and that the server wrote after the tap. The server's own
  * times (createdAt) are compared with each other: the newest draft it listed at the tap, and each one it lists later. When
  * the list could not be read at the tap, the first one that can be read stands for it, and nothing in it is called ready.
+ * The coach may find it first, in the list of pending drafts: that list counts too, also while the phone still waits.
  * The client file holds the ask, so it goes on under another tab of the file; it ends when the file is closed.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -31,8 +32,11 @@ export function useDraftLook(clientId: string) {
     setFound(null);
   }, [clientId]);
 
+  /** The coach opened this draft: it is not called ready any more. */
+  const opened = (id: string) => setFound((draft) => (draft?.id === id ? null : draft));
+
   /** Sends the ask. The answer, or null when none came and the look has begun; an error the coach reads is thrown on. */
-  const ask = async <T>(kind: CoachAiDraftType, send: () => Promise<T>): Promise<T | null> => {
+  const ask = async <T extends { data: { draftId: string } }>(kind: CoachAiDraftType, send: () => Promise<T>): Promise<T | null> => {
     const tap = performance.now();
     let newestBefore: number | null = null;
     let looking = false;
@@ -46,14 +50,12 @@ export function useDraftLook(clientId: string) {
     };
     const saw = (listed: PendingDraftSummary[]) => {
       const before = newestBefore;
-      if (before === null) newestBefore = Math.max(-Infinity, ...listed.map((d) => Date.parse(d.createdAt)));
-      else if (looking) {
-        const asked = listed.find((d) => d.type === kind && Date.parse(d.createdAt) > before);
-        if (asked) end('idle', asked);
-      }
+      if (before === null) newestBefore = Math.max(...listed.map((d) => Date.parse(d.createdAt)));
+      const asked = before !== null && listed.find((d) => d.type === kind && Date.parse(d.createdAt) > before);
+      if (asked) end('idle', asked);
     };
     const read = async () => {
-      const last = looking && performance.now() - tap >= LOOK_UNTIL_MS;
+      const last = performance.now() - tap >= LOOK_UNTIL_MS;
       try {
         saw((await coachAiApi.listDrafts({ clientId, limit: 20 })).data);
       } catch {
@@ -63,7 +65,6 @@ export function useDraftLook(clientId: string) {
     };
     const timer = setInterval(() => { if (looking || newestBefore === null) void read(); }, LOOK_EVERY_MS);
 
-    run.current.stop();
     run.current = { stop, saw };
     setStep('asking');
     setFound(null);
@@ -71,6 +72,7 @@ export function useDraftLook(clientId: string) {
     try {
       const answer = await send();
       end('idle');
+      opened(answer.data.draftId);
       return answer;
     } catch (err) {
       if (!lostOnTheWay(err, performance.now() - tap)) {
@@ -87,10 +89,9 @@ export function useDraftLook(clientId: string) {
     step,
     found,
     ask,
+    opened,
     /** A list the coach opened: the look reads it too. */
     saw: (listed: PendingDraftSummary[]) => run.current.saw(listed),
-    /** The coach opened this draft: it is not called ready any more. */
-    opened: (id: string) => setFound((draft) => (draft?.id === id ? null : draft)),
   };
 }
 

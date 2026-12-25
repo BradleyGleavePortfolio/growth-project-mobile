@@ -288,6 +288,7 @@ describe('a connection that breaks without an answer', () => {
     ['422', refused(422, { message: 'This program is too long.' }), 'This program is too long.'],
     ['500', refused(500, {}), 'The service is temporarily unavailable. Try again in a moment.'],
     ['504', refused(504, {}), 'The service is temporarily unavailable. Try again in a moment.'],
+    ['504 that speaks of a timeout', { ...refused(504, {}), message: 'Gateway timeout' }, 'The service is temporarily unavailable. Try again in a moment.'],
     ['401, and the sign-in could not be renewed', lost('ERR_NETWORK', 401), UNREACHED],
   ])('a real answer never starts the look: %s at second 60', async (_, error, words) => {
     ending = { second: 60, error };
@@ -369,17 +370,20 @@ describe('the page', () => {
     expect([reads.length, shown(again), locked(again)]).toEqual([before, 'no line', [false, false]]);
   });
 
+  const section = (id: string) => <CoachAiSection clientId={id} clientName="Sam Lee" />;
   it.each([
-    ['the section', (id: string) => <CoachAiSection clientId={id} clientName="Sam Lee" />],
-    ['the file', file],
-  ])('%s of client A, then of client B: nothing of A shows on B', async (_, page) => {
+    ['the section', section, 60, 'no line'],
+    ['the section', section, 150, 'looking'],
+    ['the section', section, 210, 'ready'],
+    ['the file', file, 150, 'looking'],
+  ])('%s of client A, then of client B: nothing of A shows on B', async (_, page, when, line) => {
     pending = [draft('b-old', PROGRAM, -3600, 'c2')];
     const v = await open(page('c1'));
     await generate(v);
-    lands(170);
-    lands(180, draft('b-new', PROGRAM, 180, 'c2'));
-    await at(150);
-    expect(shown(v)).toBe('looking');
+    lands(200);
+    lands(220, draft('b-new', PROGRAM, 220, 'c2'));
+    await at(when);
+    expect(shown(v)).toBe(line);
     await v.rerender(page('c2'));
     await tick(0);
     const before = reads.length;
@@ -451,6 +455,37 @@ describe('the page', () => {
     expect(opened()).toEqual([['AIWorkoutDraft', 'asked']]);
     await at(400);
     expect([shown(v), locked(v)]).toEqual(['no line', [false, false]]);
+  });
+
+  it.each<[string, typeof ending]>([
+    ['is lost', { second: 120, error: GAVE_UP }],
+    ['comes after all', { second: 115, draftId: 'asked' }],
+  ])('the coach closes the form, and the draft stands in the pending ones before the answer, which %s: it is found once', async (_, how) => {
+    ending = how;
+    const v = await open();
+    await generate(v);
+    lands(90);
+    await at(100);
+    await fireEvent.press(v.getByRole('button', { name: 'Close' }));
+    await fireEvent.press(v.getByRole('button', { name: 'Check pending drafts' }));
+    await tick(0);
+    if (how.draftId) await fireEvent.press(v.getByRole('button', { name: 'Close' }));
+    else await fireEvent.press(v.getByText('Workout program'));
+    expect(shown(v)).toBe(how.draftId ? 'ready' : 'no line');
+    await at(200);
+    expect([opened(), shown(v), locked(v)]).toEqual([[['AIWorkoutDraft', 'asked']], 'no line', [false, false]]);
+  });
+
+  it('a draft that was found and not opened goes with the next Generate, and does not count for it', async () => {
+    const v = await open();
+    await generate(v);
+    lands(150);
+    await at(160);
+    expect(shown(v)).toBe('ready');
+    await generate(v);
+    expect(shown(v)).toBe('no line');
+    await at(200);
+    expect(shown(v)).toBe('looking');
   });
 
   it('the coach opens an older one there: the look goes on to the one that was asked for', async () => {
