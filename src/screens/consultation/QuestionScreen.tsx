@@ -10,6 +10,7 @@ import { PRIVACY_POLICY_URL } from '../../config/env';
 import { featureFlags } from '../../config/featureFlags';
 import type { AiConsentUpgradeCopy } from '../../api/aiConsentApi';
 import { SCREENS } from '../../lib/consultation/definitions';
+import { crisisWords } from '../../lib/crisisDial';
 import { schemeCard } from '../../theme/tokens';
 import CoachSharingNotice from '../../components/coachSharing/CoachSharingNotice';
 import type {
@@ -344,7 +345,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
           {list(P8_COPY.guidanceTitle, P8_COPY.guidance)}
           {list(P8_COPY.nextTitle, P8_COPY.next)}
           {tiles ? <View style={[s.discloseCard, s.creamCard, schemeCard]}>{physician}</View> : physician}
-          <Text style={[s.mutedSmall, tiles && s.grey, { marginTop: tiles ? 16 : 12 }]}>{P8_COPY.emergency}</Text>
+          <Text style={[s.mutedSmall, tiles && s.grey, { marginTop: tiles ? 16 : 12 }]} {...crisisWords(P8_COPY.emergency)} />
           <Text style={[s.mutedSmall, tiles && s.grey, { marginTop: 12 }]}>{P8_COPY.disclaimer}</Text>
         </View>,
         continueBtn(true),
