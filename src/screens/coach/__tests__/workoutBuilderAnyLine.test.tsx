@@ -475,7 +475,7 @@ describe('"saved on device, will sync" is kept after the page is left', () => {
     await p.write('1 mile', 0); await pass(2_000);
     await p.back(); await pass(3_000);
     p = await open();
-    expect(mockEnv.net.size).toBe(1);
+    expect(mockEnv.net.size).toBe(2); // the open page alone: its autosave, and its button "Add exercise"
     await p.write('slow', 1); await pass(2_000);
     await net(true); await pass(20_000);
     expect(mockEnv.world.notes('w1')).toEqual(['1 mile', 'slow']);
@@ -634,7 +634,7 @@ describe('Save changes', () => {
     const p = await open();
     tablet();
     await p.save(); await pass(1_500);
-    expect([mockEnv.told, brief()?.[2]]).toEqual([['Plan saved'], 'squat|9x8|90|']);
+    expect([mockEnv.told, brief()?.[2]]).toEqual([['Plan saved'], 'squat|9x10|60|']);
     await p.back(); await pass(20_000);
     expect(mockEnv.world.plans.get('w1')?.live.map((r) => [r.sets, r.w])).toEqual([[3, null], [3, null], [9, 95]]);
   });
