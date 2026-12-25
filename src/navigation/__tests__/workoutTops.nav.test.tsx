@@ -18,8 +18,18 @@ jest.mock('../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active', openPlans: jest.fn(), messageCoach: jest.fn() }),
 }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: (p: Record<string, unknown>) => require('react').createElement('Ionicons', p) }));
+/** The clocks that are asked for, in the order they came: the phone shows the last one (react-native StatusBar, _propsStack). */
+let mockClocks: string[][] = [];
 jest.mock('expo-status-bar', () => ({
-  StatusBar: ({ style }: { style: string }) => require('react').createElement(require('react-native').Text, null, `icons-${style}`),
+  StatusBar: ({ style }: { style: string }) => {
+    const { createElement, useEffect } = require('react');
+    useEffect(() => {
+      const mine = [style];
+      mockClocks.push(mine);
+      return () => { mockClocks = mockClocks.filter((c) => c !== mine); };
+    }, [style]);
+    return createElement(require('react-native').Text, null, `icons-${style}`);
+  },
 }));
 jest.mock('../../config/featureFlags', () => ({
   featureFlags: { clientCalendar: true, communityTab: true, romanChat: false, clientTutorial: false },
@@ -201,8 +211,7 @@ it('a rest goes on while another tab is open, and that tab has its own top', asy
 });
 
 describe('the sand sheet over the green workout', () => {
-  /** What the phone's clock was last told. Nothing here is the app's own dark clock (App.tsx). */
-  const icons = (view: View) => view.queryAllByText(/^icons-/, { includeHiddenElements: true }).map((t) => t.children.join('')).pop();
+  const icons = () => mockClocks[mockClocks.length - 1]?.[0];
   const search = 'Search exercises...';
   const on = async (os: 'ios' | 'android', run: () => Promise<void>) => {
     const before = Platform.OS;
@@ -214,15 +223,15 @@ describe('the sand sheet over the green workout', () => {
   it.each([['Add exercise', 'Add exercise'], ['Swap Bench Press', 'Choose replacement']])('Android, %s: the clock is dark before the sheet opens, the sheet has its own sand under it, and after it the clock is light', async (door, title) => {
     const { view } = await logger();
     await on('android', async () => {
-      expect(icons(view)).toBe('icons-light');
+      expect(icons()).toBe('light');
       await act(async () => { fireEvent.press(view.queryByLabelText(door) ?? view.getByText(door)); });
-      expect(icons(view)).toBe('icons-dark');
+      expect(icons()).toBe('dark');
       await waitFor(() => expect(view.getByPlaceholderText(search)).toBeTruthy());
-      expect([icons(view), view.getAllByText(title).length > 0]).toEqual(['icons-dark', true]);
+      expect([icons(), view.getAllByText(title).length > 0]).toEqual(['dark', true]);
       const sheet = view.getByTestId('exercise-sheet');
       expect([flat(sheet).paddingTop, flat(sheet).paddingBottom, flat(sheet).backgroundColor]).toEqual([47, 34, sc.bgPrimary]);
       await press(view, 'Close');
-      expect([icons(view), view.queryByPlaceholderText(search)]).toEqual(['icons-light', null]);
+      expect([icons(), view.queryByPlaceholderText(search)]).toEqual(['light', null]);
       await act(async () => { fireEvent.press(view.getByText('Add exercise')); });
       await press(view, 'Leave workout'); // the page is left before the sheet is there
     });
@@ -232,7 +241,7 @@ describe('the sand sheet over the green workout', () => {
     const { view } = await logger();
     await on('ios', async () => {
       await act(async () => { fireEvent.press(view.getByText('Add exercise')); });
-      expect([icons(view), !!view.getByPlaceholderText(search)]).toEqual(['icons-light', true]);
+      expect([icons(), !!view.getByPlaceholderText(search)]).toEqual(['light', true]);
       expect([flat(view.getByTestId('exercise-sheet')).paddingTop, flat(view.getByTestId('exercise-sheet')).paddingBottom]).toEqual([undefined, undefined]);
     });
   });

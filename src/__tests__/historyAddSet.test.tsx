@@ -202,9 +202,10 @@ describe('Add set', () => {
     await add(view);
     expect(view.queryByLabelText('Add set to Bench Press')).toBeNull();
     expect(view.getByLabelText('Add set to Seated Row')).toBeTruthy();
-    expect((await sent(view)).exercises[0].sets_completed).toBe(100);
     await press(view, 'Remove set 100 from Bench Press');
-    expect(view.getByLabelText('Add set to Bench Press')).toBeTruthy();
+    await add(view);
+    expect(view.queryByLabelText('Add set to Bench Press')).toBeNull();
+    expect((await sent(view)).exercises[0].sets_completed).toBe(100);
   });
 });
 
