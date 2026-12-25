@@ -119,8 +119,7 @@ const add = async (kind?: string) => {
   await act(async () => undefined);
   return view;
 };
-/** The card of a message is open by itself (PACKAGE-DAYS-M). */
-const timing = async (view: RenderResult, time: string) => { const arrow = view.queryByTestId('content-attach-cadence-disclosure'); if (arrow) await fireEvent.press(arrow); await fireEvent.press(view.getByLabelText(time)); };
+const timing = async (view: RenderResult, time: string) => { await fireEvent.press(view.getByTestId('content-attach-cadence-disclosure')); await fireEvent.press(view.getByLabelText(time)); };
 const ask = async () => { const view = await open(); await fireEvent.press(view.getByTestId('content-row-push-r1')); return view; };
 const confirm = async () => { const view = await ask(); await fireEvent.press(view.getByTestId('push-prompt-existing')); await act(async () => undefined); return view; };
 /** Taps before the page is drawn again, without waiting for what they start. */

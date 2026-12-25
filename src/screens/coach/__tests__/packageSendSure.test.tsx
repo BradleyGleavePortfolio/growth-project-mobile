@@ -320,6 +320,7 @@ describe('c, d. the calendar window of Android', () => {
   const form = async (view: RenderResult) => {
     await tap(view, 'content-add-button');
     await fireEvent.press(view.getByLabelText('Message'));
+    await tap(view, 'content-attach-cadence-disclosure');
     await fireEvent.press(view.getByLabelText('On a date'));
     await tap(view, 'content-attach-day');
     mockWindow!.marked = JAN4.getTime();
@@ -522,6 +523,7 @@ describe('the answer of an add, a change or a removal that comes under the next 
     await sendAndLeave(view, button);
     await tap(view, 'content-add-button');
     await write(view, 'Second');
+    await tap(view, 'content-attach-cadence-disclosure');
     await fireEvent.press(view.getByLabelText('On completion'));
     expect(view.getByText('Goes out when the client finishes Leg day.')).toBeTruthy();
     const list = held(`get ${AT}`);
@@ -539,6 +541,7 @@ describe('the answer of an add, a change or a removal that comes under the next 
     await say(() => { void (alert.mock.calls[0][2] as { text: string; onPress?: () => unknown }[]).find((b) => b.text === 'Remove')!.onPress!(); });
     await tap(view, 'content-add-button'); await later(400);
     await write(view, 'Second');
+    await tap(view, 'content-attach-cadence-disclosure');
     await fireEvent.press(view.getByLabelText('On completion'));
     expect(view.getByText('Goes out when the client finishes Leg day.')).toBeTruthy();
     const list = held(`get ${AT}`);

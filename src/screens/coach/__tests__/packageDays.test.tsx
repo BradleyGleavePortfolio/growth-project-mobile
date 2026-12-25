@@ -393,7 +393,7 @@ describe('the form: the words', () => {
 describe('the form: when', () => {
   it('14: a text has its card open and starts on a day, 3 or 7, until the coach touches the timing; another kind has its closed default back', async () => {
     const view = await add('Message');
-    expect(view.queryByTestId('content-attach-cadence-disclosure')).toBeNull();
+    expect(view.queryByLabelText('Advanced delivery timing')).toBeNull(); // no arrow
     expect(view.getByText('Delivery timing')).toBeTruthy();
     expect([time(view), daysField(view).props.value]).toEqual([['On a day'], '3']);
     await tapKind(view, 'Check-in');

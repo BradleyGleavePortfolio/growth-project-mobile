@@ -21,6 +21,10 @@
  * no new design dependency. COACH-PACKAGE-PARTS-C-M (Style C, drawing C_new): the
  * green top and the white fields are SheetTop.tsx, the round choices PickPill.tsx.
  *
+ * PACKAGE-DAYS-M: a "text" is a message or a check-in. It goes into the chat on a day of the client's plan or on a date,
+ * at an hour of the client's own clock, with the client's first name in it. The rules of the name are messageWords.ts,
+ * those of the day and the hour planWords.ts.
+ *
  * This form is mode-agnostic: passing an existing `content` puts it in edit
  * mode (it seeds the fields and the parent routes submit → patch); omitting it
  * is attach mode (parent routes submit → attach). The parent owns the API
@@ -32,6 +36,8 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Keyboard,
+  type HostInstance,
+  type LayoutChangeEvent,
   Modal,
   Platform,
   ScrollView,
@@ -54,7 +60,7 @@ import {
   PatchContentBody,
 } from '../../../../api/packageContentsApi';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { colors } from '../../../../theme/tokens';
+import { colors, typography } from '../../../../theme/tokens';
 import { mediumTap, warningTap } from '../../../../utils/haptics';
 import { featureFlags } from '../../../../config/featureFlags';
 import ProgramAssetPicker from '../../programs/ProgramAssetPicker';
@@ -62,68 +68,91 @@ import MediaAssetPicker from './MediaAssetPicker';
 import PickPill from './PickPill';
 import SheetTop, { usePickerLook, useSheetStyles } from './SheetTop';
 import { useToday } from '../../../../hooks/useToday';
+import { useCoachClients } from '../../../../hooks/useApi';
+import { firstNameFor, type NamedPerson } from '../../../../utils/userName';
+import { TextLink } from '../../../../ui/buttons/PrimaryButton';
+import { bringInSight, PhonePicker } from '../../../../ui/pickers/PhonePicker';
+import { MESSAGE_MAX, NAME, putName, wordsToKeep, wordsToRead, wordsToShow } from './messageWords';
+import { dayName, hourOf, isText, minutesOf, NINE, nineOn, quietLine, sentenceOf, TIMES } from './planWords';
 
 // ─── option tables (mirror the M1 ContentAssetType / CadenceKind unions) ──────
 
-const ASSET_TYPE_OPTIONS: Array<{ label: string; value: ContentAssetType }> = [
+/** A text has no library, but the server asks every piece for an asset_id: it says which of the two it is. */
+const CHECK_IN = 'check_in';
+const KINDS: Array<{ label: string; value: ContentAssetType; id?: string }> = [
   { label: 'Workout program', value: 'workout_program' },
   { label: 'Workout plan', value: 'workout_plan' },
   { label: 'Meal plan', value: 'meal_plan' },
   { label: 'PDF', value: 'pdf' },
   { label: 'Video', value: 'video' },
-  { label: 'Message', value: 'auto_message' },
+  { label: 'Message', value: 'auto_message', id: 'message' },
+  { label: 'Check-in', value: 'auto_message', id: CHECK_IN },
 ];
+const kindOf = (type: ContentAssetType, id: string) =>
+  KINDS.find((o) => o.value === type && (!o.id || (o.id === CHECK_IN) === (id === CHECK_IN)));
 
-/** A kind without a list is not offered: programs and saved workouts come with their switch. */
+/** A kind without a list is not offered: programs and saved workouts come with their switch. Video waits (#203-E208). */
 const isKindOffered = (kind: ContentAssetType) =>
-  featureFlags.mwbPrograms || (kind !== 'workout_program' && kind !== 'workout_plan');
-const firstKind = () => (ASSET_TYPE_OPTIONS.find((o) => isKindOffered(o.value)) as { value: ContentAssetType }).value;
+  kind !== 'video' && (featureFlags.mwbPrograms || (kind !== 'workout_program' && kind !== 'workout_plan'));
+const firstKind = () => (KINDS.find((o) => isKindOffered(o.value)) as { value: ContentAssetType }).value;
 
-/** The server asks every row for an asset_id. A message has none: its text goes out as display_caption. */
-const MESSAGE_ASSET_ID = 'message';
-const MESSAGE_MAX = 2000;
+export const assetTypeLabel = ({ asset_type, asset_id }: Pick<PackageContent, 'asset_type' | 'asset_id'>): string =>
+  kindOf(asset_type, asset_id)?.label ?? asset_type;
 
 const LIST_LABEL = { workout_program: 'Program', workout_plan: 'Saved workout', meal_plan: 'Meal plan' };
 
-// `immediate` is the safe default + the only option shown until the coach
-// opens the advanced disclosure (progressive disclosure / Hick's Law).
-const CADENCE_OPTIONS: Array<{ label: string; value: CadenceKind }> = [
-  { label: 'Right away', value: 'immediate' },
-  { label: 'After purchase', value: 'relative_to_purchase' },
-  { label: 'On a date', value: 'fixed_calendar' },
-  { label: 'On completion', value: 'on_completion' },
-  { label: 'On milestone', value: 'on_milestone' },
+/** The timing as it stands in the form. `open`: the card of a piece that is no text. `own`: the coach has set it. */
+interface When {
+  kind: CadenceKind;
+  day: string;
+  date: string; // ISO 8601; '' until a day is picked
+  at: string;
+  open: boolean;
+  own: boolean;
+}
+const FIRST_DAY: Record<string, string> = { message: '3', [CHECK_IN]: '7' };
+/** A new text starts on a day; any other piece goes out right away until the coach opens the card (progressive disclosure). */
+const startOf = (textId = ''): When => ({
+  kind: textId ? 'relative_to_purchase' : 'immediate',
+  day: FIRST_DAY[textId] ?? '',
+  date: '',
+  at: NINE,
+  open: false,
+  own: false,
+});
+function whenOf(content: PackageContent): When {
+  const { offset_days: offset, release_at: date, at } = content.cadence_payload ?? {};
+  const start = startOf(kindOf(content.asset_type, content.asset_id)?.id);
+  return {
+    kind: content.cadence_kind,
+    day: typeof offset === 'number' ? String(offset + 1) : start.day,
+    date: typeof date === 'string' ? date : '',
+    at: typeof at === 'string' ? at : NINE,
+    open: content.cadence_kind !== 'immediate',
+    own: true,
+  };
+}
+
+const READY = [
+  {
+    label: 'Day 1 welcome',
+    id: 'message',
+    day: '1',
+    words: `Hi ${NAME}, good to have you here. Have a look around, and write me if anything is unclear.`,
+  },
+  {
+    label: 'Day 3 soreness',
+    id: 'message',
+    day: '3',
+    words: `Hey ${NAME}, today you might feel pretty sore. If so, let me know and I will adjust your next workout.`,
+  },
+  { label: 'Day 7 check-in', id: CHECK_IN, day: '7', words: `Hey ${NAME}, how did this week go? Take a minute to check in.` },
 ];
-
-// Human cadence labels shared with the contents screen rows.
-export function cadenceLabel(kind: CadenceKind): string {
-  switch (kind) {
-    case 'immediate':
-      return 'Right away';
-    case 'relative_to_purchase':
-      return 'After purchase';
-    case 'fixed_calendar':
-      return 'On a date';
-    case 'on_completion':
-      return 'On completion';
-    case 'on_milestone':
-      return 'On milestone';
-    default:
-      return kind;
-  }
-}
-
-export function assetTypeLabel(type: ContentAssetType): string {
-  const found = ASSET_TYPE_OPTIONS.find((o) => o.value === type);
-  return found ? found.label : type;
-}
 
 const NOT_SENT = 'Nothing sends this yet. Pick another time.';
 
-/** Today or later goes out at 9 in the morning of that day, on this phone. */
-const nineOn = (day: Date) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9).toISOString();
-export const dayName = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+/** How far "Add first name", 44 high, stands over the line of its label. */
+const OVER_LABEL = 11;
 
 export interface ContentAttachFormProps {
   visible: boolean;
@@ -162,30 +191,35 @@ export default function ContentAttachForm({
     content?.asset_type ?? firstKind(),
   );
   const [assetId, setAssetId] = useState(content?.asset_id ?? '');
-  const [cadenceKind, setCadenceKind] = useState<CadenceKind>(
-    content?.cadence_kind ?? 'immediate',
-  );
+  const [when, setWhen] = useState<When>(() => (content ? whenOf(content) : startOf()));
+  const plan = useCallback((part: Partial<When>) => setWhen((now) => ({ ...now, own: true, ...part })), []);
+  const pickDate = useCallback((date: string) => plan({ date }), [plan]);
   // `own`: the coach wrote it; else it follows the thing chosen, and is no name for a file.
   const [title, setTitle] = useState({ text: content?.display_title ?? '', own: !!content?.display_title });
   const [caption, setCaption] = useState(content?.display_caption ?? '');
-  const [message, setMessage] = useState(content?.display_caption ?? '');
-  // One box: the caption of a piece, or the message itself. Each keeps its own text when the kind changes.
-  const isMessage = assetType === 'auto_message';
+  const [message, setMessage] = useState(wordsToShow(content?.display_caption ?? ''));
+  // One box: the caption of a piece, or the words of a text. Each keeps its own text when the kind changes.
+  const isMessage = isText({ asset_type: assetType });
   const text = isMessage ? message : caption;
-  // Advanced cadence is disclosed only when the seeded row already uses a
-  // non-immediate cadence, otherwise it stays collapsed on the safe default.
-  const [advancedOpen, setAdvancedOpen] = useState<boolean>(
-    Boolean(content && content.cadence_kind !== 'immediate'),
-  );
-  const [relativeDays, setRelativeDays] = useState<string>(() => {
-    const d = content?.cadence_payload?.offset_days;
-    return typeof d === 'number' ? String(d) : '';
-  });
-  // fixed_calendar → release_at (ISO 8601); '' until a day is picked.
-  const [releaseAt, setReleaseAt] = useState<string>(() => {
-    const r = content?.cadence_payload?.release_at;
-    return typeof r === 'string' ? r : '';
-  });
+  // Where "Add first name" writes: at the cursor, or at the end of a box nobody has been in. The phone keeps its own cursor;
+  // it is given one (`forced`) for the one draw in which the name comes.
+  const cursor = useRef<{ start: number; end: number } | null>(null);
+  const [forced, setForced] = useState<{ start: number; end: number }>();
+  useEffect(() => {
+    if (forced) setForced(undefined);
+  }, [forced]);
+  const writeMessage = (words: string) => {
+    cursor.current = null;
+    setMessage(words);
+  };
+  const addName = () => {
+    const { start, end } = cursor.current ?? { start: message.length, end: message.length };
+    const next = putName(message, start, end);
+    if (!next) return;
+    setMessage(next.text);
+    cursor.current = { start: next.at, end: next.at };
+    setForced(cursor.current);
+  };
   const [error, setError] = useState('');
 
   const writeTitle = (words: string) => setTitle({ text: words, own: words.trim() !== '' });
@@ -204,13 +238,16 @@ export default function ContentAttachForm({
     fillTitle(name);
     setError('');
   };
-  const changeKind = (kind: ContentAssetType) => {
-    if (kind === assetType) return;
+  const kind = kindOf(assetType, assetId);
+  const changeKind = (to: (typeof KINDS)[number]) => {
+    if (to === kind) return;
     setOpening((n) => n + 1);
-    setAssetType(kind);
-    setAssetId('');
+    setAssetType(to.value);
+    setAssetId(to.id ?? '');
     fillTitle('');
     setError('');
+    // To a text: its own first day, or what the coach has set. From a text to another kind: that one's closed default.
+    if (to.id ? !when.own : isMessage) setWhen(startOf(to.id));
   };
 
   // P1 #1 fix — re-sync ALL form state when the editing target or visibility
@@ -225,26 +262,18 @@ export default function ContentAttachForm({
     if (content) {
       setAssetType(content.asset_type);
       setAssetId(content.asset_id ?? '');
-      setCadenceKind(content.cadence_kind);
+      setWhen(whenOf(content));
       writeTitle(content.display_title ?? '');
       setCaption(content.display_caption ?? '');
-      setMessage(content.display_caption ?? '');
-      setAdvancedOpen(content.cadence_kind !== 'immediate');
-      const d = content.cadence_payload?.offset_days;
-      setRelativeDays(typeof d === 'number' ? String(d) : '');
-      const r = content.cadence_payload?.release_at;
-      setReleaseAt(typeof r === 'string' ? r : '');
+      writeMessage(wordsToShow(content.display_caption ?? ''));
     } else {
       // Add mode — reset to the safe defaults.
       setAssetType(firstKind());
       setAssetId('');
-      setCadenceKind('immediate');
+      setWhen(startOf());
       writeTitle('');
       setCaption('');
-      setMessage('');
-      setAdvancedOpen(false);
-      setRelativeDays('');
-      setReleaseAt('');
+      writeMessage('');
     }
     setError('');
     setOpening((n) => n + 1);
@@ -256,95 +285,51 @@ export default function ContentAttachForm({
   const isSent = (kind: CadenceKind) =>
     kind !== 'on_milestone' && (kind !== 'on_completion' || rowBefore?.asset_type === 'workout_plan');
   const ownKind = content?.cadence_kind;
-  const times = CADENCE_OPTIONS.filter((o) => isSent(o.value) || o.value === cadenceKind || o.value === ownKind);
-  const unsent = !isSent(cadenceKind);
+  const times = TIMES.filter((o) => isSent(o.value) || o.value === when.kind || o.value === ownKind);
+  const unsent = !isSent(when.kind);
 
-  const buildCadencePayload = useCallback((): {
-    payload: Record<string, unknown> | null;
-    message: string | null;
-  } => {
-    // Build the per-kind cadence_payload and validate the required field is
-    // present BEFORE submit (error-prevention, UI Bible). Every kind exposed in
-    // CADENCE_OPTIONS builds a payload the backend zod schema accepts:
-    //   immediate            → {} (ImmediatePayload is strict-empty)
-    //   relative_to_purchase → { offset_days } (int 0..365)
-    //   fixed_calendar       → { release_at } (ISO 8601 string)
-    //   on_completion        → {} (depends_on_content_id is optional)
-    //   on_milestone         → only on a row that has it already
-    if (cadenceKind === 'relative_to_purchase') {
-      const n = Number(relativeDays.trim());
-      if (!relativeDays.trim() || !Number.isInteger(n) || n < 0 || n > 365) {
-        return {
-          payload: null,
-          message: 'Days after purchase must be a whole number between 0 and 365.',
-        };
-      }
-      return { payload: { offset_days: n }, message: null };
+  /**
+   * What is saved for the timing, or the sentence that says why it cannot be (error-prevention, UI Bible). A key this form
+   * does not know was set by a newer app: it stays with the kind it was saved with.
+   */
+  const planned = (): { payload: Record<string, unknown> | null; wrong: string } => {
+    const saved = content?.cadence_kind === when.kind ? (content.cadence_payload ?? {}) : null;
+    const hour = isMessage ? { at: when.at } : null;
+    if (when.kind === 'relative_to_purchase') {
+      const day = /^\d+$/.test(when.day.trim()) ? Number(when.day) : 0;
+      return { payload: day >= 1 && day <= 366 ? { ...saved, offset_days: day - 1, ...hour } : null, wrong: 'Pick a day from 1 to 366.' };
     }
-    if (cadenceKind === 'fixed_calendar') {
-      return releaseAt
-        ? { payload: { release_at: releaseAt }, message: null }
-        : { payload: null, message: 'Pick the day it goes out.' };
+    if (when.kind === 'fixed_calendar') {
+      return { payload: when.date ? { ...saved, release_at: when.date, ...hour } : null, wrong: 'Pick the day it goes out.' };
     }
-    if (content && content.cadence_kind === cadenceKind) {
-      return { payload: content.cadence_payload ?? {}, message: null };
-    }
-    if (unsent) return { payload: null, message: NOT_SENT };
-    // `immediate` and `on_completion` carry no required payload field.
-    return { payload: {}, message: null };
-  }, [cadenceKind, relativeDays, releaseAt, content, unsent]);
+    return { payload: saved ?? (unsent ? null : {}), wrong: NOT_SENT };
+  };
+  const { payload, wrong } = planned();
+  const says = payload && sentenceOf({ asset_type: assetType, cadence_kind: when.kind, cadence_payload: payload });
 
-  const handleSubmit = useCallback(() => {
-    const missing = isMessage
-      ? !text.trim() && 'Write the message first.'
+  const handleSubmit = () => {
+    const words = isMessage ? wordsToKeep(message) : null;
+    const missing = words
+      ? words.kept
+        ? words.wrong
+        : 'Write the message first.'
       : !assetId && !isEdit && 'Pick what to add first.';
-    if (missing) {
-      setError(missing);
-      warningTap();
-      return;
-    }
-    const cad = buildCadencePayload();
-    if (!cad.payload) {
-      setError(cad.message ?? 'Check the cadence settings.');
+    if (missing || !payload) {
+      setError(missing || wrong);
       warningTap();
       return;
     }
     setError('');
     mediumTap();
-    const displayTitle = title.text.trim() || null;
-    const displayCaption = text.trim() || null;
-
-    if (isEdit) {
-      const patch: PatchContentBody = {
-        display_title: displayTitle,
-        display_caption: displayCaption,
-        cadence_kind: cadenceKind,
-        cadence_payload: cad.payload,
-      };
-      onSubmitPatch(patch);
-      return;
-    }
-    const body: AttachContentBody = {
-      asset_type: assetType,
-      asset_id: isMessage ? MESSAGE_ASSET_ID : assetId,
-      cadence_kind: cadenceKind,
-      cadence_payload: cad.payload,
-      display_title: displayTitle,
-      display_caption: displayCaption,
+    const body = {
+      display_title: words ? null : title.text.trim() || null,
+      display_caption: words ? words.kept : caption.trim() || null,
+      cadence_kind: when.kind,
+      cadence_payload: payload,
     };
-    onSubmitAttach(body);
-  }, [
-    assetId,
-    assetType,
-    cadenceKind,
-    title,
-    text,
-    isEdit,
-    isMessage,
-    buildCadencePayload,
-    onSubmitAttach,
-    onSubmitPatch,
-  ]);
+    if (isEdit) onSubmitPatch(body);
+    else onSubmitAttach({ asset_type: assetType, asset_id: assetId, ...body });
+  };
 
   // An iPhone page sheet starts below the top of the phone and ends at its foot. The keyboard view counts its place from
   // the sheet, so it is told how far down the sheet starts; without it the last part of the form stays behind the keys.
@@ -354,13 +339,22 @@ export default function ContentAttachForm({
   const scroll = useRef<ScrollView>(null);
   const textTop = useRef(0);
   const typing = useRef(false);
-  const showText = () => scroll.current?.scrollTo({ y: textTop.current, animated: true });
+  const showText = () => scroll.current?.scrollTo({ y: Math.max(0, textTop.current - OVER_LABEL), animated: true });
   useEffect(() => {
     const shown = Keyboard.addListener('keyboardDidShow', () => {
       if (typing.current) showText();
     });
     return () => shown.remove();
   }, []);
+  // A list that fails late says so above the box in use and pushes it down: with the keyboard up, the page moves with it.
+  const scrolled = useRef(0);
+  const listRoom = useRef({ list: '', height: 0 });
+  const onListLayout = ({ nativeEvent }: LayoutChangeEvent) => {
+    const { height } = nativeEvent.layout;
+    const more = listRoom.current.list === list ? height - listRoom.current.height : 0;
+    listRoom.current = { list, height };
+    if (more && Keyboard.isVisible()) scroll.current?.scrollTo({ y: Math.max(0, scrolled.current + more), animated: false });
+  };
 
   return (
     <Modal
@@ -390,20 +384,24 @@ export default function ContentAttachForm({
           onLayout={() => {
             if (typing.current && Keyboard.isVisible()) showText();
           }}
+          onScroll={(e) => {
+            scrolled.current = e.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={16}
           testID="content-attach-form"
         >
           {/* The kinds; locked in edit, because a piece never changes its kind. */}
           <View style={sheet.group}>
             <Text style={sheet.label}>What are you adding?</Text>
             <View style={styles.pills}>
-              {ASSET_TYPE_OPTIONS.filter((o) => isKindOffered(o.value) || o.value === assetType).map((opt) => (
-                <PickPill key={opt.value} label={opt.label} selected={assetType === opt.value} onPress={() => changeKind(opt.value)} disabled={isEdit} />
+              {KINDS.filter((o) => isKindOffered(o.value) || o === kind).map((opt) => (
+                <PickPill key={opt.label} label={opt.label} selected={opt === kind} onPress={() => changeKind(opt)} disabled={isEdit} />
               ))}
             </View>
           </View>
 
           {!isEdit && (assetType === 'workout_program' || assetType === 'workout_plan' || assetType === 'meal_plan') ? (
-            <View style={sheet.group}>
+            <View style={sheet.group} onLayout={onListLayout} testID="content-attach-list">
               <Text style={sheet.label}>{LIST_LABEL[assetType]}</Text>
               {/* A key each: a list is read when it comes on the page. */}
               <ProgramAssetPicker key={assetType} assetType={assetType} selectedId={assetId} onSelect={choose} />
@@ -412,24 +410,26 @@ export default function ContentAttachForm({
           {/* B-DROPS-125: PDFs and videos are picked from (or uploaded
               to) the coach's own media library instead of pasting an ID. */}
           {!isEdit && (assetType === 'pdf' || assetType === 'video') ? (
-            <View style={sheet.group}>
+            <View style={sheet.group} onLayout={onListLayout} testID="content-attach-list">
               <Text style={sheet.label}>{assetType === 'pdf' ? 'PDF' : 'Video'}</Text>
               <MediaAssetPicker key={assetType} kind={assetType} selectedId={assetId} title={title.own ? title.text : ''} onSelect={choose} />
             </View>
           ) : null}
 
-          <View style={sheet.group}>
-            <Text style={sheet.label}>Title (optional)</Text>
-            <TextInput
-              value={title.text}
-              onChangeText={writeTitle}
-              placeholder="What the client sees"
-              style={[sheet.field, sheet.fieldText]}
-              placeholderTextColor={sc.textMuted}
-              maxLength={120}
-              testID="content-attach-title"
-            />
-          </View>
+          {isMessage ? null : (
+            <View style={sheet.group}>
+              <Text style={sheet.label}>Title (optional)</Text>
+              <TextInput
+                value={title.text}
+                onChangeText={writeTitle}
+                placeholder="What the client sees"
+                style={[sheet.field, sheet.fieldText]}
+                placeholderTextColor={sc.textMuted}
+                maxLength={120}
+                testID="content-attach-title"
+              />
+            </View>
+          )}
 
           <View
             style={sheet.group}
@@ -438,11 +438,22 @@ export default function ContentAttachForm({
             }}
             testID="content-attach-text"
           >
-            <Text style={sheet.label}>{isMessage ? 'Message' : 'Caption (optional)'}</Text>
+            {isMessage ? (
+              <View style={styles.messageLabel}>
+                <Text style={sheet.label}>Message</Text>
+                <TextLink label="Add first name" tone="accent" underline={false} size="small" labelStyle={styles.link} onPress={addName} testID="content-attach-name" />
+              </View>
+            ) : (
+              <Text style={sheet.label}>Caption (optional)</Text>
+            )}
             <TextInput
               key={isMessage ? 'message' : 'caption'}
               value={text}
               onChangeText={isMessage ? setMessage : setCaption}
+              selection={isMessage ? forced : undefined}
+              onSelectionChange={(e) => {
+                if (isMessage) cursor.current = e.nativeEvent.selection;
+              }}
               onFocus={() => {
                 typing.current = true;
                 if (Keyboard.isVisible()) showText();
@@ -465,81 +476,127 @@ export default function ContentAttachForm({
               accessibilityLabel={isMessage ? 'Message' : undefined}
               testID={isMessage ? 'content-attach-message' : 'content-attach-caption'}
             />
+            {isMessage ? <Reads words={message} /> : null}
+            {isMessage && !isEdit && !message ? (
+              <>
+                <Text style={sheet.small}>Start from a ready text</Text>
+                <View style={styles.pills}>
+                  {READY.map(({ label, id, day, words }) => (
+                    <PickPill
+                      key={label}
+                      label={label}
+                      selected={false}
+                      onPress={() => {
+                        setAssetId(id);
+                        plan({ kind: 'relative_to_purchase', day });
+                        writeMessage(words);
+                        setError('');
+                      }}
+                    />
+                  ))}
+                </View>
+              </>
+            ) : null}
+            {kind?.id === CHECK_IN ? (
+              <Text style={sheet.small}>
+                Your client gets these words with a Check in button. It is not sent on a day the client has already checked in.
+              </Text>
+            ) : null}
           </View>
 
-          {/* Progressive disclosure: the default cadence is `immediate`. The
-              advanced cadence picker only appears once the coach opts in. */}
+          {/* Progressive disclosure: a piece goes out right away until the coach opens the card. A text has its day at once. */}
           <View style={sheet.card}>
-            <TouchableOpacity
-              style={styles.disclosureRow}
-              onPress={() => {
-                const next = !advancedOpen;
-                setAdvancedOpen(next);
-                if (!next) {
-                  // Collapsing returns to the safe default.
-                  setCadenceKind('immediate');
-                }
-              }}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: advancedOpen }}
-              accessibilityLabel="Advanced delivery timing"
-              testID="content-attach-cadence-disclosure"
-            >
-              <View style={styles.disclosureWords}>
-                <Text style={sheet.strong}>Delivery timing</Text>
-                <Text style={sheet.small}>
-                  {advancedOpen
-                    ? 'Choose when clients receive this'
-                    : `Default · ${cadenceLabel('immediate')}`}
-                </Text>
-              </View>
-              <Ionicons name={advancedOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.graphite} />
-            </TouchableOpacity>
+            {isMessage ? (
+              <Text style={sheet.label} testID="content-attach-cadence-disclosure">Delivery timing</Text>
+            ) : (
+              <TouchableOpacity
+                style={styles.disclosureRow}
+                // Closing it goes back to the safe default.
+                onPress={() => setWhen((now) => (now.open ? { ...now, open: false, own: false, kind: 'immediate' } : { ...now, open: true }))}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: when.open }}
+                accessibilityLabel="Advanced delivery timing"
+                testID="content-attach-cadence-disclosure"
+              >
+                <View style={styles.disclosureWords}>
+                  <Text style={sheet.strong}>Delivery timing</Text>
+                  <Text style={sheet.small}>
+                    {when.open ? 'Choose when clients receive this' : `Default · ${TIMES[0].label}`}
+                  </Text>
+                </View>
+                <Ionicons name={when.open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.graphite} />
+              </TouchableOpacity>
+            )}
 
-            {advancedOpen ? (
-              <View style={styles.times} testID="content-attach-cadence-advanced">
-                <View style={sheet.line} />
+            {isMessage || when.open ? (
+              <View style={isMessage ? styles.textTimes : styles.times} testID="content-attach-cadence-advanced">
+                {isMessage ? null : <View style={sheet.line} />}
                 <View style={styles.pills}>
                   {times.map((opt) => (
-                    <PickPill key={opt.value} label={opt.label} selected={cadenceKind === opt.value} onPress={() => setCadenceKind(opt.value)} />
+                    <PickPill key={opt.value} label={opt.label} selected={when.kind === opt.value} onPress={() => plan({ kind: opt.value })} />
                   ))}
                 </View>
 
-                {cadenceKind === 'relative_to_purchase' ? (
-                  <View style={sheet.group}>
-                    <Text style={sheet.label}>Days after purchase</Text>
+                {when.kind === 'relative_to_purchase' ? (
+                  <View style={styles.day}>
+                    <Text style={sheet.strong}>Day</Text>
                     <TextInput
-                      value={relativeDays}
-                      onChangeText={setRelativeDays}
+                      value={when.day}
+                      onChangeText={(day) => plan({ day })}
                       placeholder="7"
-                      style={[sheet.field, sheet.fieldText]}
+                      // Room for three figures at every text size.
+                      style={[sheet.field, sheet.fieldText, { width: 34 + 34 * fontScale }]}
                       placeholderTextColor={sc.textMuted}
                       keyboardType="number-pad"
                       maxLength={3}
+                      accessibilityLabel="Day"
                       testID="content-attach-relative-days"
                     />
                   </View>
                 ) : null}
 
-                {cadenceKind === 'fixed_calendar' ? (
+                {when.kind === 'fixed_calendar' ? (
                   <View style={sheet.group}>
                     <Text style={sheet.label}>When should this go out?</Text>
-                    <DayField value={releaseAt} onPick={setReleaseAt} onOpened={() => scroll.current?.scrollToEnd({ animated: true })} />
+                    <DayField
+                      value={when.date}
+                      onPick={pickDate}
+                      // Under the day of a text stands its hour: at the end of the page the calendar would lose its top.
+                      onOpened={(calendar) => (isMessage ? bringInSight(calendar) : scroll.current?.scrollToEnd({ animated: true }))}
+                    />
                   </View>
                 ) : null}
 
+                {isMessage && (when.kind === 'relative_to_purchase' || when.kind === 'fixed_calendar') ? (
+                  <HourField at={when.at} onPick={(at) => plan({ at })} last={!says} />
+                ) : null}
                 {unsent ? <Text style={sheet.small}>{NOT_SENT}</Text> : null}
-                {!unsent && cadenceKind === 'on_completion' && rowBefore ? (
+                {!unsent && when.kind === 'on_completion' && rowBefore ? (
                   <Text style={sheet.small}>
-                    {`Goes out when the client finishes ${rowBefore.display_title?.trim() || assetTypeLabel(rowBefore.asset_type)}.`}
+                    {`Goes out when the client finishes ${rowBefore.display_title?.trim() || assetTypeLabel(rowBefore)}.`}
                   </Text>
+                ) : null}
+                {says ? (
+                  <View>
+                    <Text style={sheet.strong}>{says}</Text>
+                    {isMessage && when.kind === 'relative_to_purchase' ? <Text style={sheet.small}>Day 1 is the day the client joins.</Text> : null}
+                  </View>
                 ) : null}
               </View>
             ) : null}
           </View>
 
+          {isEdit && isMessage ? (
+            <Text style={sheet.small}>New words go to everyone who has not had this yet. A new day or time counts for new clients.</Text>
+          ) : null}
+
           <View style={styles.end}>
-            {error ? <Text style={[sheet.small, { color: colors.error }]}>{error}</Text> : null}
+            {error ? (
+              // It takes the place of the button, which moves down: the page goes to its end, so that both are seen whole.
+              <View onLayout={() => scroll.current?.scrollToEnd({ animated: true })} testID="content-attach-error">
+                <Text style={[sheet.small, { color: colors.error }]}>{error}</Text>
+              </View>
+            ) : null}
             <TouchableOpacity
               style={[sheet.button, saving && styles.saving]}
               onPress={handleSubmit}
@@ -562,6 +619,61 @@ export default function ContentAttachForm({
 }
 
 /**
+ * What the first client with a name will read, letter by letter, or one without a name: while the coach has no such client,
+ * and while the list of clients is not there or could not be read. Nothing waits for it.
+ */
+function Reads({ words }: { words: string }) {
+  const { semanticColors: sc } = useTheme();
+  const sheet = useSheetStyles();
+  const clients: unknown = useCoachClients().data;
+  const name = Array.isArray(clients) ? clients.map((client) => firstNameFor(client as NamedPerson)).find(Boolean) : null;
+  const pieces = wordsToRead(words, name ?? null);
+  if (!pieces) return null;
+  return (
+    <Text style={sheet.small} numberOfLines={4} testID="content-attach-reads">
+      <Text style={sheet.label}>{`${pieces[1] ?? 'A client without a name'} reads: `}</Text>
+      {pieces.map((piece, i) => (i % 2 ? <Text key={i} style={{ color: sc.accentText }}>{piece}</Text> : piece))}
+    </Text>
+  );
+}
+
+/** The hour of a text on the client's clock. A tap opens the phone's own wheels under the row, the next one closes them. */
+function HourField({ at, onPick, last }: { at: string; onPick: (at: string) => void; last: boolean }) {
+  const sheet = useSheetStyles();
+  const [open, setOpen] = useState(false);
+  const quiet = quietLine(at);
+  return (
+    <View>
+      <View style={sheet.line} />
+      <TouchableOpacity
+        style={styles.hourRow}
+        onPress={() => setOpen(!open)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`Time, ${hourOf(at)}`}
+        testID="content-attach-time"
+      >
+        <Text style={sheet.strong}>Time</Text>
+        <Text style={[sheet.words, styles.hour]}>{hourOf(at)}</Text>
+        <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={18} color={colors.graphite} />
+      </TouchableOpacity>
+      {open ? (
+        <PhonePicker
+          mode="time"
+          // A day on which no clock changes: only its hour and minute are read, and as this phone shows them.
+          value={new Date(2001, 0, 1, 0, minutesOf(at))}
+          onPicked={(time) => onPick([time.getHours(), time.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':'))}
+          onClose={() => setOpen(false)}
+          testID="content-attach-wheel"
+        />
+      ) : null}
+      {quiet ? <Text style={[sheet.small, styles.quiet]}>{quiet}</Text> : null}
+      {last ? null : <View style={sheet.line} />}
+    </View>
+  );
+}
+
+/**
  * The day a piece goes out, with the phone's own date picker, today or later (the few lines of PushConfirmModal, which
  * picks a moment and not a day). The row always says what is sent; a tap on it opens the calendar, in line on iPhone. That
  * one marks today when nothing else can be marked and says nothing when the marked day is tapped, so the day it marks is
@@ -569,11 +681,12 @@ export default function ContentAttachForm({
  * calendar stays; a day that has passed cannot be marked, so its calendar comes with the tap too. It opens under the row,
  * often below the edge of the phone: `onOpened` brings it into sight. Android's window asks and answers OK or Cancel.
  */
-function DayField({ value, onPick, onOpened }: { value: string; onPick: (iso: string) => void; onOpened: () => void }) {
+function DayField({ value, onPick, onOpened }: { value: string; onPick: (iso: string) => void; onOpened: (calendar: HostInstance | null) => void }) {
   const sheet = useSheetStyles();
   const pickerLook = usePickerLook();
   const [open, setOpen] = useState(false);
   const tapped = useRef(false);
+  const calendar = useRef<View>(null);
   const inline = Platform.OS === 'ios';
   const today = useToday();
   const picked = value ? new Date(value) : null;
@@ -582,16 +695,16 @@ function DayField({ value, onPick, onOpened }: { value: string; onPick: (iso: st
   const unnamed = inline && open && !marked;
   useLayoutEffect(() => {
     if (!unnamed) return;
-    const day = nineOn(today);
+    const day = nineOn(today).toISOString();
     onPick(day);
-    AccessibilityInfo.announceForAccessibility(dayName(day));
+    AccessibilityInfo.announceForAccessibility(dayName(day, 'numeric'));
   }, [unnamed, today, onPick]);
   // The same function on every draw: Android's open window marks its first day again when it is given a new one.
   const onChange = useCallback((event: DateTimePickerEvent, day?: Date) => {
     if (!inline) setOpen(false); // Android's window has closed itself
-    if (event.type !== 'dismissed' && day && day >= today) onPick(nineOn(day));
+    if (event.type !== 'dismissed' && day && day >= today) onPick(nineOn(day).toISOString());
   }, [inline, today, onPick]);
-  const words = <Text style={sheet.words}>{value ? dayName(value) : 'Pick a day'}</Text>;
+  const words = <Text style={sheet.words}>{value ? dayName(value, 'numeric') : 'Pick a day'}</Text>;
   return (
     <>
       {inline && marked ? (
@@ -604,7 +717,7 @@ function DayField({ value, onPick, onOpened }: { value: string; onPick: (iso: st
             setOpen(true);
           }}
           accessibilityRole="button"
-          accessibilityLabel={value ? dayName(value) : 'Pick a day'}
+          accessibilityLabel={value ? dayName(value, 'numeric') : 'Pick a day'}
           testID="content-attach-day"
         >
           {words}
@@ -612,11 +725,12 @@ function DayField({ value, onPick, onOpened }: { value: string; onPick: (iso: st
       )}
       {shown ? (
         <View
+          ref={calendar}
           onLayout={(e) => {
             // The iPhone's calendar gets its height a moment after it comes.
             if (!tapped.current || e.nativeEvent.layout.height < 100) return;
             tapped.current = false;
-            onOpened();
+            onOpened(calendar.current);
           }}
           style={!inline && styles.window}
           testID="content-attach-calendar"
@@ -642,6 +756,14 @@ const styles = StyleSheet.create({
   disclosureRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
   disclosureWords: { flex: 1 },
   times: { gap: 16 },
+  textTimes: { gap: 16, marginTop: -8 }, // the pills stand as near to their label as the kinds do
+  // The link is 44 high and its words 22: what is over goes into the room around the row, and the box stays near its label.
+  messageLabel: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', marginTop: -OVER_LABEL, marginBottom: -8 },
+  link: { fontFamily: typography.micro.fontFamily, fontWeight: '600' },
+  day: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  hourRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  hour: { flex: 1, textAlign: 'right' },
+  quiet: { paddingBottom: 14 },
   window: { position: 'absolute' }, // Android draws its own window: nothing on the page moves
   end: { gap: 12 },
   saving: { opacity: 0.6 },

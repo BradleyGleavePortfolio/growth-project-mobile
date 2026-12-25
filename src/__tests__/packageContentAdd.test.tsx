@@ -118,8 +118,7 @@ async function openAdd(kind?: string): Promise<Page> {
 const comeBack = () => act(async () => { focus.forEach((again) => again()); });
 const openEdit = async (id = 'r1') => { const page = await openPage(); await fireEvent.press(page.getByTestId(`content-row-edit-${id}`)); return page; };
 const tap = async (page: Page, label: string) => fireEvent.press(await page.findByLabelText(label));
-/** The card of a message is open by itself (PACKAGE-DAYS-M). */
-const timing = async (page: Page, label?: string) => { const arrow = page.queryByTestId('content-attach-cadence-disclosure'); if (arrow) await fireEvent.press(arrow); if (label) await tap(page, label); };
+const timing = async (page: Page, label?: string) => { await fireEvent.press(page.getByTestId('content-attach-cadence-disclosure')); if (label) await tap(page, label); };
 const save = (page: Page) => fireEvent.press(page.getByTestId('content-attach-submit'));
 /** Taps in one go, without waiting for what they start. */
 const touch = (at: { props: Row }, times = 1) => act(async () => { for (let i = 0; i < times; i += 1) (at.props.onClick as (e: unknown) => void)({ stopPropagation: () => undefined }); });
@@ -708,7 +707,7 @@ describe('a list that is read again', () => {
 
   it.each([
     ['Workout program', PROGRAMS, 'Program 0, 4 workouts', /^Could not load your programs/],
-    ['Workout plan', WORKOUTS, 'Workout 0, 3 exercises', /^Could not load your programs/],
+    ['Workout plan', WORKOUTS, 'Workout 0, 3 exercises', /^Could not load your workouts/],
     ['Meal plan', PLANS, 'Day 1, 2 meals', /^Could not load your day plans/],
   ])('%s: a list that could not be read again keeps its rows and says so under them; Try again reads it once more', async (kind, url, known, sentence) => {
     const page = await openAdd(kind);
