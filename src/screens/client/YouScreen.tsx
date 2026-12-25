@@ -23,6 +23,7 @@ import { messageCoachLabel } from '../../components/home/HomeHeaderActions';
 import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import RomanAvatar from '../../components/roman/RomanAvatar';
+import TourTip from '../../components/tour/TourTip';
 import TutorialTarget from '../../components/tutorial/TutorialTarget';
 import { YOUR_PLANS_COPY, planPrice } from '../../components/purchase/YourPlansPanel';
 import { YOUR_PLANS_QUERY_KEY, listClientPlans, type ClientPlan } from '../../lib/packagePayment';
@@ -352,6 +353,7 @@ export default function YouScreen() {
         {identity}
       </View>
       <View style={styles.body}>
+        <TourTip id="you" style={{ marginBottom: 16 }} />
         {coachCard}
         {yourPlan.length > 0 ? section(yourPlan[0].section, yourPlan.map(itemRow)) : null}
         {section(YOU_COPY.account, row('plans', 'ticket-outline', YOU_COPY.yourPlans, () => navigation.navigate('ClientPackages'), {

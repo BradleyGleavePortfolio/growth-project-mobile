@@ -19,6 +19,7 @@ import { useWorkouts, type ApiWorkoutSession } from '../../../hooks/useApi';
 import { withProtectedScreen } from '../../../entitlements/withProtectedScreen';
 import { useClientNeedsCoach } from '../../../components/coachless/JoinCoachState';
 import { useStatusBarBand } from '../../../components/StatusBarBand';
+import TourTip from '../../../components/tour/TourTip';
 import { useNetworkStatus } from '../../../hooks/useNetworkStatus';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useToday } from '../../../hooks/useToday';
@@ -449,6 +450,7 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
       </View>
       {/* Solid tan page to the footer; only its content inks in (LO-769R B1). */}
       <View style={[styles.page, { backgroundColor: sc.bgPrimary }]} testID="week-page">
+        <TourTip id="calendar" style={{ marginBottom: 20 }} />
         <Animated.View style={{ opacity: fade }}>
           {data.offline ? <Text accessibilityRole="alert" style={body}>{c[data.hasData ? 'C4S1-S-01' : 'C4S1-S-03']}</Text> : null}
           {data.loading ? <QuietLoading label={c['C4-S-136']} rows={3} testID="week-loading" /> : null}

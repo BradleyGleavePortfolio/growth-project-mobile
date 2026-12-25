@@ -37,6 +37,7 @@ import HomeDial, { DIAL_SIZE, TRACK_ALPHA } from '../../../components/home/rings
 import { SkeletonList } from '../../../ui/skeletons/Skeleton';
 import { foodDial, lastNightSleep, noHealthSource, sleepDial, trainDial, type DialView, type ReadState } from '../../../components/home/rings/homeRings';
 import HomeRomanLine from '../../../components/home/rings/HomeRomanLine';
+import TourTip from '../../../components/tour/TourTip';
 import HomeTiles, { type HomeTilesProps } from '../../../components/home/rings/HomeTiles';
 import { HomeNoticeSlot } from '../../../components/home/HomeNoticeSlot';
 import { DunningBanner } from '../../../entitlements/dunning/DunningBanner';
@@ -198,6 +199,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
           <DunningBanner surface="HomeScreen" presentation="section" style={styles.pay} />
           <CoachlessHomeSlot part="join" />
           {/* Once the user is known, so a coached client never sees Roman locked first. */}
+          {currentUser ? <TourTip id="home" style={{ marginTop: 24 }} /> : null}
           {currentUser ? <HomeRomanLine coached={!!currentUser.coach_id} /> : null}
           <View style={styles.cta}>
             {workout.exists === 'loading' ? (

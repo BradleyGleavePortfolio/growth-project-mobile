@@ -69,6 +69,7 @@ import { ThemeContext, useTheme } from '../../theme/ThemeProvider';
 import { colors as palette, gold, layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
 import { Screen, Overline, PrimaryButton, TextLink, QuietTextButton, useScreenInsets, footerBottomPadding } from '../../ui';
 import HapticPressable from '../../components/HapticPressable';
+import TourTip from '../../components/tour/TourTip';
 import { errorMessage } from '../../types/common';
 import { Skeleton } from '../../ui/skeletons/Skeleton';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
@@ -862,6 +863,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
 
   const notesNode = (
     <>
+      <TourTip id="food" style={{ marginBottom: 20 }} />
       {pendingElsewhere > 0 ? (
         <Note accessibilityLiveRegion="polite" testID="log-offline-pending">
           {pendingElsewhere === 1

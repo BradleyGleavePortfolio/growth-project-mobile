@@ -29,6 +29,7 @@ import HapticPressable from '../../components/HapticPressable';
 import { useStatusBarBandWhile } from '../../components/StatusBarBand';
 import { Monogram, SpaceTree, useOpenSpaceTarget, useSpaceTree } from '../../components/community/SpaceTree';
 import { FormerCoachEntry, useFormerCoach } from '../../components/community/FormerCoach';
+import TourTip from '../../components/tour/TourTip';
 import CommunityChallengesScreen from './CommunityChallengesScreen';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
@@ -121,6 +122,7 @@ export default function CommunityHomeScreen(): React.ReactElement {
   } else {
     body = (
       <ScrollView contentContainerStyle={s.list} testID="community-home-list">
+        <TourTip id="community" style={{ marginHorizontal: 16, marginTop: 12, marginBottom: 8 }} />
         <SpaceTree
           sections={tree.sections}
           onOpen={openTarget}

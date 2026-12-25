@@ -1,5 +1,7 @@
 # src/tutorial — Roman-led client tour (prototype 46-66, TOUR-133)
 
+**No longer in the app (TOUR-CARDS-C-M, owner #203-E208).** Nothing mounts `TutorialHost`, so no card, cover or spotlight of this tour is drawn, and `startClientTutorial` has no caller. Roman's tips took its place: `src/tour/README.md`. What is still read is the place a phone kept from version 0.5 (`loadTutorial`, once, by `components/tour/TourHost.tsx`). The files go with TOUR-OLD-OUT-M; until then other files import them, and the text below describes them as they were.
+
 After the consultation reveal, "Show me around" starts Roman's tour of the real app. Each beat only moves forward when the client does the real thing. This folder holds the logic. The UI lives in `src/components/tutorial/`.
 
 The approach is Duolingo mechanics inside Quiet Luxury visuals: "Step n of 7", a rounded spotlight on the real tab, card or row, one success haptic and a short line from Roman when a beat finishes, and skip with resume. There is no confetti, no exclamation point and no emoji. Motion is one 280 ms fade with an 8 pt rise, and none at all when Reduce Motion is on. Corners come from the radius tokens only (owner 17:07, decision 133-4): the card `radius.card`, the skip sheet `radius.sheet`, buttons from `src/ui` (`PrimaryButton`, `TextLink`).
@@ -88,4 +90,4 @@ The overlay renders `RomanAvatar crop="neutral"`, which resolves `romanFaceAsset
 
 ## Tests
 
-`src/tutorial/__tests__/` (machine, store/persistence, opening again, completion detection, copy voice, push priming, the consultation hand-off, and `tutorialTruth.test.tsx` for clients without a coach or a plan), `src/screens/client/__tests__/RingsHomeTour.test.tsx` (all seven beats walked on the new Home with the real step list; it fails when Begin, Continue, "Take me there" or Got it is gone from the card, and leaves the other gates by a route or a signal), `src/navigation/__tests__/tourReopen.test.tsx` (the app opened again mid-tour, and the tabs, on the real navigator) and `src/components/tutorial/__tests__/` (overlay at 360x800 and 390x844, cards, Home slot, Settings row).
+`src/tutorial/__tests__/` (machine, store/persistence, opening again, completion detection, copy voice, push priming, and `tutorialTruth.test.tsx` for clients without a coach or a plan), `src/screens/client/__tests__/RingsHomeTour.test.tsx` (all seven beats walked on the new Home with the real step list; it fails when Begin, Continue, "Take me there" or Got it is gone from the card, and leaves the other gates by a route or a signal) and `src/components/tutorial/__tests__/` (overlay at 360x800 and 390x844, cards, Home slot, Settings row).

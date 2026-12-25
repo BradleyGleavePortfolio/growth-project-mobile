@@ -157,7 +157,7 @@ Trust Center policy links (2026-09-30): the footer links to the **Privacy Policy
 | Screen | Addition |
 | --- | --- |
 | `HomeScreen.tsx` | `<TutorialHomeSlot />` below the coach introduction banner: the pinned macro explanation card (C08, real `/me/macros/current` or onboarding numbers), and a "Message your coach" row into HomeStack `Messages`. A skipped tour is not offered again (`src/tour`). |
-| `WorkoutScreen.tsx` | `<PlanExplanationCard />` above the coach-assigned CTA: the assigned program, its weeks and days a week, and "Why this plan" with the reasons from onboarding complete. Its closing line says the coach can adjust the plan only when the client has a coach; a coachless client (`useCoachlessClient`) reads that in a workout they can swap an exercise, add a set or change the weight. |
+| `WorkoutScreen.tsx`, `LogScreen.tsx`, `calendar/CalendarWeekScreen.tsx`, `YouScreen.tsx`, `home/RingsHomeScreen.tsx`, and Community's home | `<TourTip id="..." />` as the first thing under the green top (on Home over Roman's line): Roman's one sentence about the page, the first time it is opened (`src/tour/README.md`). |
 | `MoreScreen.tsx` | "Health and sleep" (`Health`) and "Connected devices" (`Connections`) rows. Both were registered routes with no entry point. Connected devices reads "Apple Health" on an iPhone and "Health Connect" on Android. |
 | `MoreScreen.tsx`, `YouScreen.tsx` | Recipes and Prep guide are rows only with `RECIPES_READY` (`src/config/recipesAvailability.ts`), false until a recipe can be written in the app (STORE-ROWS-M, #203-E221). Their routes and pages stay. |
 | `SettingsScreen.tsx` | Settings > Support: resume or run the tour again. |

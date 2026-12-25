@@ -37,7 +37,7 @@ import { logger } from '../../utils/logger';
 import { buildCompletionLogBase, normalizeError } from './_completionLogging';
 import FadeInView from '../../components/FadeInView';
 import { useTheme } from '../../theme/ThemeProvider';
-import { typography, radius, type SemanticTokens } from '../../theme/tokens';
+import { layout, typography, radius, type SemanticTokens } from '../../theme/tokens';
 import { QuietTextButton, Screen } from '../../ui';
 import { QuietOverline } from '../../ui/sections/QuietSection';
 import QuietBar from '../../ui/progress/QuietBar';
@@ -51,9 +51,7 @@ import { useMyWorkoutAssignments } from '../../hooks/useWorkoutBuilder';
 import { assignmentPlanName } from '../../utils/workout/assignmentPrescription';
 import { dayStart, instantDay, workoutDay } from '../../utils/workout/workoutDay';
 import { setVolume } from '../../utils/workout/exerciseUnit';
-// Client tutorial (C08): pinned plan explanation card; flag-gated, renders
-// nothing unless featureFlags.clientTutorial and a program exists.
-import PlanExplanationCard from '../../components/tutorial/PlanExplanationCard';
+import TourTip from '../../components/tour/TourTip';
 import WorkoutSyncCards from '../../components/workout/WorkoutSyncCards';
 import { featureFlags } from '../../config/featureFlags';
 import { getTodayString } from '../../utils/date';
@@ -758,7 +756,7 @@ export default function WorkoutScreen() {
           {header}
         </TrainHead>
 
-        <PlanExplanationCard />
+        <TourTip id="train" style={{ marginHorizontal: layout.gutter, marginTop: 12, marginBottom: 20 }} />
 
         <WorkoutSyncCards userId={currentUser?.id} onSynced={loadData} assignments={Array.isArray(assignmentsQuery.data) ? assignmentsQuery.data : undefined} />
 
