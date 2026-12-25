@@ -9,14 +9,12 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useQueryClient } from '@tanstack/react-query';
 import type { CoachingSession, SchedulingSessionStatus } from '../../../api/schedulingApi';
 import { calendarErrorMessage } from '../../../calendar/schedulingErrors';
 import { useOpenSupport } from '../../../components/ai/useOpenSupport';
-import { useCoachAppointmentTypes, useEndedSessionsByStatus, usePastSessions, useUpcomingSessionsByStatus } from '../../../hooks/useCalendar';
+import { useEndedSessionsByStatus, usePastSessions, useUpcomingSessionsByStatus } from '../../../hooks/useCalendar';
 import { calendarUnavailable, useCoachCalendar, useMarkInWeeks } from '../../../hooks/useCoachCalendar';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
-import { useCoachAvailability } from '../../../hooks/useScheduling';
 import { forestBar } from '../../../navigation/forestBar';
 import { layout, radius, spacing, typography, voiceFaces, colors, gold } from '../../../theme/tokens';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -24,15 +22,16 @@ import { PrimaryButton, TextLink } from '../../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { QuietError, isConnectionFailure } from '../../../ui/states/QuietStates';
 import { firstNameOrNull } from '../../../utils/userName';
-import { FirstCard, Loading, Notice as GoldNote, mealStyles } from '../meals/mealUi';
+import { Loading, Notice as GoldNote, mealStyles } from '../meals/mealUi';
 import { CalendarDays, CalendarTabs, CalendarTop, type TopRing } from './CalendarTop';
 import { CalendarTimeline, LETTER, PressRow, drawn, type TimelineRow } from './CalendarTimeline';
+import type { FirstSteps } from '../CalendarFirstSteps';
 import { DayPage, DayTop, type Acts } from './DayPage';
 import { Facts, ShowMore, WhiteCard, cardStyles, notRefreshed } from './RequestCard';
 import { dayOf } from './calendarDay';
 import { DOT, requestsLine } from './requestWords';
 import {
-  NOT_BOOKABLE, byStart, clock, clockOn, dayAt, dayName, holds, mondayOf, namesOf, numbersLine, numbersOf, ofToday, ofWeek, place, count,
+  byStart, clock, clockOn, dayAt, dayName, holds, mondayOf, namesOf, numbersLine, numbersOf, ofToday, ofWeek, place, count,
   ringLabel, ringParts, sameDay, shortDay, spoken, todayWords, waitingWords, weekDays, weekRange, weekWords, type Placed,
 } from './calendarWeek';
 
@@ -50,7 +49,7 @@ export interface CalendarNavigation {
   addListener(event: 'focus' | 'blur', heard: () => void): () => void;
   setOptions?(options: { headerLeft?: () => React.ReactNode }): void;
   getState?(): { routes: { name: string }[] } | undefined;
-  navigate?(page: 'CoachAvailabilityEditor' | 'CoachAppointmentTypes', params: { coachId: string }): void;
+  navigate?(page: 'CoachAvailabilityEditor' | 'CoachAppointmentTypes' | 'CoachBookingOptions', params?: { coachId: string }): void;
 }
 /** The answer to an outcome, to Cancel session or to Save call link; `status` is what the server made of the session, absent when it refused or only took a link. */
 export interface OutcomeNotice { text: string; tone: 'ok' | 'error'; status?: 'completed' | 'no_show' | 'canceled' }
@@ -149,8 +148,8 @@ export interface WeekPageProps {
   onTheWay: (id: string) => boolean;
   endedCard: (s: CoachingSession, children: React.ReactNode) => React.ReactNode;
   requests: (requests: Read, onRefresh: () => void, inView: boolean, fresh: boolean) => React.ReactNode;
-  /** COACH-CALENDAR-FIRST-M: the three first steps, directly under the green top; left out where they do not stand. */
-  firstSteps?: React.ReactNode;
+  /** COACH-CALENDAR-FIRST-M: whether clients can book this coach, and the three first steps while they cannot, directly under the green top. */
+  firstSteps: FirstSteps;
 }
 
 export function WeekPage({ week, navigation, page, toTop, show, linkActions, outcomeActions, onTheWay, endedCard, requests, firstSteps }: WeekPageProps) {
@@ -172,33 +171,8 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const confirmedQ = useUpcomingSessionsByStatus(CONFIRMED, maybeFirst);
   const pastQ = usePastSessions(maybeFirst);
   const first = maybeFirst && empty(confirmedQ) && empty(pastQ);
-  // COACH-FIRST-DAY-M: a first booking can land only in hours that are set, and for a type of session clients can book.
-  // `hours` and `types` are undefined while that is not known; what the phone had kept from before says nothing while it
-  // is read for the first time, so that no card comes and goes, nor when that read failed.
-  const coachId = user?.id;
-  const [openedAt] = useState(() => Date.now());
-  const asking = (q: { isFetching: boolean; dataUpdatedAt: number; errorUpdatedAt: number }) => q.isFetching && Math.max(q.dataUpdatedAt, q.errorUpdatedAt) < openedAt;
-  const old = (q: { isError: boolean; dataUpdatedAt: number }) => q.isError && q.dataUpdatedAt < openedAt;
-  const hoursQ = useCoachAvailability(first ? coachId : undefined);
-  const hours = asking(hoursQ) || old(hoursQ) ? undefined : hoursQ.data && hoursQ.data.length > 0;
-  const typesQ = useCoachAppointmentTypes(first && hours ? coachId : undefined);
-  const types = asking(typesQ) || old(typesQ) ? undefined : typesQ.data?.some((type) => !type.archived_at);
-  // Until that is known an empty week claims nothing: the pale ring holds the place, so that the page does not jump twice.
-  const unsure = isThis && !!data && !list.length && (requestsQ.isPending || (maybeFirst && (confirmedQ.isPending || pastQ.isPending)) || asking(hoursQ) || asking(typesQ));
-  const queryClient = useQueryClient();
-  const setHours = () => {
-    if (!coachId) return;
-    // As on the page Hours: a read that still runs would land in the open editor and throw away what is typed there.
-    void queryClient.cancelQueries({ queryKey: ['scheduling', 'availability', coachId] });
-    navigation?.navigate?.('CoachAvailabilityEditor', { coachId });
-  };
-  // The page Hours says it in these words, with the same way to what is missing. The three first steps say it themselves.
-  const steps = firstSteps ?? (first && coachId && (hours === false || types === false) ? (
-    <FirstCard title={NOT_BOOKABLE.title} body={hours ? undefined : NOT_BOOKABLE.hours}>
-      {hours ? <TextLink label={NOT_BOOKABLE.addTypes} tone="accent" underline={false} align="start" style={styles.flush} onPress={() => navigation?.navigate?.('CoachAppointmentTypes', { coachId })} testID="calendar-add-types" />
-        : <PrimaryButton label={NOT_BOOKABLE.setHours} wrap onPress={setHours} testID="calendar-set-hours" />}
-    </FirstCard>
-  ) : null);
+  // Until that and whether clients can book is known an empty week claims nothing: the pale ring holds the place, so that the page does not jump twice.
+  const unsure = isThis && !!data && !list.length && (requestsQ.isPending || (maybeFirst && (confirmedQ.isPending || pastQ.isPending)) || (first && firstSteps.waiting));
 
   // A PRESS ON A SESSION, in one place: the row opens under itself, one at a time. `answer`: it was cancelled here, and
   // the row stays where it stood to say so. COACH-SESSION-C-M: press becomes navigation.navigate('CoachSession', { sessionId: p.s.id }).
@@ -241,8 +215,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     else { setOpen(null); news.current = false; toTop(); }
   }, [at, travel, toTop]);
   useArrows(navigation, ARROWS[tab], tab === 'day' ? step : travel, tab === 'day' ? sameDay(day, now) : isThis);
-  const readAll = () => Promise.all([week.refetch(), requestsQ.refetch(), endedQ.refetch(),
-    first && coachId && hoursQ.refetch(), first && coachId && hours && typesQ.refetch()]); // only while the first Calendar shows
+  const readAll = () => Promise.all([week.refetch(), requestsQ.refetch(), endedQ.refetch(), firstSteps.read(first)]);
   // The tab stays mounted: back in view it reads again. `fresh` is false from the moment it is left until that read is over.
   const away = useRef(false);
   const [fresh, setFresh] = useState(true);
@@ -279,7 +252,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const numbers = numbersOf(inWeek);
   const range = weekRange(monday);
   const name = firstNameOrNull(user?.name, user?.email);
-  const ring: TopRing | null = first ? { segments: ['missed'], label: 'No sessions yet', small: types ? 'Your first booking lands here' : 'No sessions yet' }
+  const ring: TopRing | null = first ? { segments: ['missed'], label: 'No sessions yet', small: firstSteps.bookable ? 'Your first booking lands here' : 'No sessions yet' }
     : numbers.all ? {
       segments: ringParts(numbers), label: ringLabel(numbers, isThis ? 'This week' : range), big: String(numbers.come || numbers.done),
       small: numbers.come ? 'to come' : 'done', event: `calendar ${+monday}`,
@@ -362,19 +335,21 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     };
   });
 
+  // The first steps stand alone while there is nothing else to say: no empty Today under them, and none before them that then goes.
+  const alone = isThis && (!!firstSteps.block || firstSteps.mayCome) && !rows.length && !waiting.length && !requestsQ.isError && !endedQ.isError && !rowsOf(endedQ).length && !Object.keys(said).length;
   return page(top, readAll, (
     <>
       {answering}
-      {isThis ? steps : null}
+      {isThis ? firstSteps.block : null}
       {stale}
-      {isThis ? (
+      {alone ? (firstSteps.block ? null : <Loading label="Loading your week" />) : isThis ? (
         <>
           <View style={styles.heads}>
             <Eyebrow>{`Today${width / fontScale < 165 ? '\n' : DOT}${dayName(now)}`}</Eyebrow>
             <Facts line={holds(today.filter((p) => p.s.id !== out))} letter={6.6} style={[typography.bodySmall, cardStyles.grey]} />
           </View>
           {timeline.length ? <CalendarTimeline rows={timeline} testID="calendar-today" />
-            : firstSteps ? null : <Text style={[typography.body, cardStyles.grey]}>No sessions today.</Text>}
+            : <Text style={[typography.body, cardStyles.grey]}>No sessions today.</Text>}
           {requestsQ.isError ? <Failed read={requestsQ} task="load booking requests" testID="coach-requests-error" /> : waiting.length ? <WaitingCard words={waitingWords(waiting, !!more, nameOf, now)} onPress={() => change('requests')} /> : null}
           {card.length ? <Eyebrow>Rest of the week</Eyebrow> : null}
         </>
@@ -518,7 +493,6 @@ const styles = StyleSheet.create({
   eyebrow: { fontFamily: voiceFaces.semibold, letterSpacing: 1.1, lineHeight: 22 },
   section: { gap: spacing.md },
   away: { display: 'none' },
-  flush: { paddingHorizontal: 0 }, // its word stands under the words over it
   below: { paddingBottom: spacing.lg, gap: spacing.sm },
   card: { padding: 0, gap: 0 },
   weekRow: { paddingHorizontal: spacing.lg },

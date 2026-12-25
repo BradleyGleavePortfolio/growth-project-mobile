@@ -3,7 +3,6 @@ import {
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
   TextInput,
   Alert,
   Modal,
@@ -15,7 +14,7 @@ import {
   type AlertButton,
 } from 'react-native';
 import HapticPressable from '../../components/HapticPressable';
-import { Headline, Overline, PrimaryButton, Screen, ScreenTopBar } from '../../ui';
+import { Headline, Overline, PrimaryButton, Screen } from '../../ui';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp, NavigationProp, ParamListBase, StackActions } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -92,10 +91,14 @@ import type {
   SessionSet,
 } from './active-workout/types';
 import { ExerciseImage, MUSCLES } from './active-workout/ExerciseImage';
-import { ExerciseCard } from './active-workout/ExerciseCard';
+import { ExerciseCard, type ExerciseCardProps } from './active-workout/ExerciseCard';
+import { SupersetCard } from './active-workout/SupersetCard';
+import { RestBand } from './active-workout/RestBand';
+import { closesRound, nextSet, roundOf, sessionBlocks, withoutLone } from './active-workout/supersetRounds';
 import { blockLetter } from './active-workout/blockLetter';
 import WorkoutFinishSummary from './active-workout/WorkoutFinishSummary';
 import { workoutApi } from '../../services/api';
+import { WorkoutBar } from './workouts/workoutStyleC';
 import { completedExercisePayload, moveExercise, newSessionExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
 import { carryWeight, enterWeight, lastTimeFirst, ownWeight, withoutSet } from './active-workout/carriedWeight';
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
@@ -139,12 +142,10 @@ function useOptionalQueryClient() {
 
 /** DES-R-127: rest-end alert copy. Names the next unlogged set from the exercise just rested on. */
 function restOverMessage(exercises: SessionExercise[], fromExercise: number): string {
-  for (let k = 0; k < exercises.length; k++) {
-    const exercise = exercises[(fromExercise + k) % exercises.length];
-    const setIndex = exercise.sets.findIndex((s) => !s.completed);
-    if (setIndex >= 0) return `Rest over. Next: ${exercise.exerciseName}, set ${setIndex + 1}.`;
-  }
-  return 'Rest over.';
+  const next = nextSet(exercises, fromExercise);
+  if (!next) return 'Rest over.';
+  const exercise = exercises[next.exercise];
+  return `Rest over. Next: ${exercise.exerciseName}, set ${roundOf(exercise, next.set) + 1}.`;
 }
 
 function dropRestAlert(id: string): void {
@@ -250,6 +251,7 @@ export default function ActiveWorkoutScreen() {
   const [restActive, setRestActive] = useState(false);
   const restIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const restEndsAtRef = useRef(0);
+  const restTotalRef = useRef(0); // its whole length in seconds, for the ring (RestBand)
   const [showAddModal, setShowAddModal] = useState(false);
   // True from the Finish confirmation until the server answers. Blocks a
   // second Finish (which logged the workout twice) and shows progress.
@@ -696,6 +698,7 @@ export default function ActiveWorkoutScreen() {
     setRestSeconds(seconds);
     setRestActive(true);
     restEndsAtRef.current = Date.now() + seconds * 1000;
+    restTotalRef.current = seconds;
     restIntervalRef.current = setInterval(refreshRest, 1000);
   };
   const endRest = () => {
@@ -715,8 +718,14 @@ export default function ActiveWorkoutScreen() {
     return `${m}:${String(s).padStart(2, '0')}`;
   };
 
+  // LOGGER-SUPERSET-M: what a tap on a set changes is in the ref at once: of two rows tapped in one moment the second one
+  // knows of the first, so the round is closed.
+  const change = (to: (list: SessionExercise[]) => SessionExercise[]) => {
+    sessionExercisesRef.current = to(sessionExercisesRef.current);
+    setSessionExercises(to);
+  };
   const updateSet = <K extends keyof SessionSet>(exIdx: number, setIdx: number, field: K, value: SessionSet[K]) => {
-    setSessionExercises((prev) => {
+    change((prev) => {
       const updated = [...prev];
       if (field === 'weight') {
         updated[exIdx] = enterWeight(updated[exIdx], setIdx, value as number);
@@ -733,19 +742,21 @@ export default function ActiveWorkoutScreen() {
     const wasCompleted = sessionExercises[exIdx].sets[setIdx].completed;
     updateSet(exIdx, setIdx, 'completed', !wasCompleted);
     if (!wasCompleted) {
-      const lastOrder = Math.max(0, ...sessionExercises.flatMap((e) => e.sets.map((s) => s.doneOrder ?? 0)));
+      const lastOrder = Math.max(0, ...sessionExercisesRef.current.flatMap((e) => e.sets.map((s) => s.doneOrder ?? 0)));
       updateSet(exIdx, setIdx, 'doneOrder', lastOrder + 1);
-      setSessionExercises((prev) => prev.map((e, i) => (i === exIdx ? ownWeight(e, setIdx) : e)));
+      change((prev) => prev.map((e, i) => (i === exIdx ? ownWeight(e, setIdx) : e)));
       // LOGGER-WEEK-ONE-M: one weight is typed once. Read inside the updater: this tap may also have filled a blank from
       // last time (SetLogger). A body-weight or timed row stays as it is.
       const { exerciseId, exerciseName, unit } = sessionExercises[exIdx];
       if (!bodyWeight[exerciseId] && !isTimedRow({ unit })) {
         const last = previousSets(history, exerciseName, unit);
-        setSessionExercises((prev) => prev.map((e, i) => (i === exIdx ? carryWeight(e, setIdx, last) : e)));
+        change((prev) => prev.map((e, i) => (i === exIdx ? carryWeight(e, setIdx, last) : e)));
       }
-      // Set just marked complete — start rest timer.
+      // Set just marked complete — start rest timer. In a superset the rest comes after the round; on to the next exercise of
+      // the round, a rest that still runs is over.
       const rest = sessionExercises[exIdx].restSec ?? 0;
-      startRest(rest, exIdx);
+      if (closesRound(sessionExercisesRef.current, exIdx, setIdx)) startRest(rest, exIdx);
+      else endRest();
     } else {
       // Toggling back to incomplete — cancel rest timer.
       if (restActive) {
@@ -770,6 +781,7 @@ export default function ActiveWorkoutScreen() {
           ...(lastSet?.prescribedZero ? { prescribedZero: true } : {}),
           // A copy of a carried weight follows the same set.
           ...(lastSet?.carriedFrom !== undefined ? { carriedFrom: lastSet.carriedFrom } : {}),
+          ...(lastSet?.round !== undefined ? { round: lastSet.round + 1 } : {}),
         }],
       };
       return updated;
@@ -779,7 +791,7 @@ export default function ActiveWorkoutScreen() {
   const removeExercise = (exIdx: number) => {
     const target = sessionExercises[exIdx];
     if (!target) return;
-    const drop = () => setSessionExercises((prev) => prev.filter((_, i) => i !== exIdx));
+    const drop = () => setSessionExercises((prev) => withoutLone(prev.filter((_, i) => i !== exIdx)));
     // A mis-tap on the trash icon used to delete an exercise and every set
     // already logged for it, with no undo. Ask first when there is logged work.
     if (!target.sets.some((s) => s.completed)) {
@@ -810,14 +822,14 @@ export default function ActiveWorkoutScreen() {
         restIntervalRef.current = null;
         setRestActive(false);
       }
-      setSessionExercises((prev) => prev.map((e, i) => (i === exIdx ? withoutSet(e, setIdx) : e)));
+      setSessionExercises((prev) => withoutLone(prev.map((e, i) => (i === exIdx ? withoutSet(e, setIdx) : e))));
       removed();
     };
     if (!target.completed) {
       drop();
       return;
     }
-    Alert.alert(`Remove set ${setIdx + 1}?`, 'This logged set will be removed from this workout.', [
+    Alert.alert(`Remove set ${roundOf(sessionExercises[exIdx], setIdx) + 1}?`, 'This logged set will be removed from this workout.', [
       { text: 'Keep', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: drop },
     ]);
@@ -1526,38 +1538,17 @@ export default function ActiveWorkoutScreen() {
   // REDO-LIVE-133: the rest timer sits in the pinned footer above Finish, so it
   // never covers a set row. Its handlers are unchanged (#474 rest alert).
   const restRow = restActive ? (
-    <View style={styles.restOverlay} testID="rest-timer">
-      <View style={styles.restLeft}>
-        <Ionicons name="timer-outline" size={20} color={colors.textMuted} />
-        <Text style={styles.restLabel}>Rest</Text>
-      </View>
-      <Text style={styles.restCountdown}>
-        {Math.floor(restSeconds / 60).toString().padStart(2, '0')}
-        :{(restSeconds % 60).toString().padStart(2, '0')}
-      </Text>
-      <HapticPressable intent="light" style={styles.toolButton} onPress={() => { restEndsAtRef.current += 30_000; cancelRestAlert(); refreshRest(); }} accessibilityLabel="Add 30 seconds to rest timer">
-        <Text style={styles.restSkip}>+30s</Text>
-      </HapticPressable>
-      <TouchableOpacity
-        style={styles.toolButton}
-        activeOpacity={0.6}
-        onPress={() => {
-          if (restIntervalRef.current) clearInterval(restIntervalRef.current);
-          restIntervalRef.current = null;
-          cancelRestAlert();
-          setRestActive(false);
-          HapticService.softImpact();
-        }}
-        accessibilityRole="button"
-        accessibilityLabel="Skip rest timer"
-      >
-        <Text style={styles.restSkip}>Skip</Text>
-      </TouchableOpacity>
-    </View>
+    <RestBand
+      time={formatTime(restSeconds)}
+      left={Math.min(1, restSeconds / restTotalRef.current)}
+      onAdd={() => { restEndsAtRef.current += 30_000; restTotalRef.current += 30; cancelRestAlert(); refreshRest(); }}
+      onSkip={endRest}
+    />
   ) : null;
 
-  // C1 v2: the exercise in progress is the first one with a set still to do.
-  const activeExercise = sessionExercises.findIndex((exercise) => exercise.sets.some((set) => !set.completed));
+  // C1 v2: the block in progress is the first one with a set still to do.
+  const blocks = sessionBlocks(sessionExercises);
+  const upNext = nextSet(sessionExercises);
   // The exercise holding the set ticked last stays open (its numbers and Add set stay at hand) until a set
   // in another exercise is ticked; then a done exercise folds to its header.
   const lastTicked = sessionExercises.reduce<{ at: number; order: number }>((best, exercise, at) => {
@@ -1566,8 +1557,8 @@ export default function ActiveWorkoutScreen() {
   }, { at: -1, order: 0 }).at;
 
   // The header's block line: the block in progress, else the last block.
-  const blockCount = sessionExercises.length;
-  const heroBlock = activeExercise >= 0 ? activeExercise : blockCount - 1;
+  const blockCount = blocks.length;
+  const heroBlock = upNext?.block ?? blockCount - 1;
 
   // C5: Send runs main's Finish body once (a second tap before it starts does nothing); Try again resends the same.
   const sendFromSummary = (again: boolean) => {
@@ -1610,7 +1601,7 @@ export default function ActiveWorkoutScreen() {
       contentStyle={styles.screenContent}
       testID="active-workout"
       header={
-        <ScreenTopBar
+        <WorkoutBar
           onBack={() => askBeforeLeaving(() => navigation.goBack())}
           backLabel="Leave workout"
           trailing={
@@ -1675,34 +1666,46 @@ export default function ActiveWorkoutScreen() {
         {sessionExercises.length === 0 ? (
           <Text style={styles.emptyList} testID="active-workout-empty">No exercises yet. Add the first one below.</Text>
         ) : null}
-        {sessionExercises.map((exercise, exIdx) => (
-          <ExerciseCard
-            active={exIdx === activeExercise}
-            notStarted={exIdx !== activeExercise && exercise.sets.length > 0 && !exercise.sets.some((set) => set.completed)}
-            foldable={activeExercise >= 0 && exIdx !== lastTicked && exercise.sets.length > 0 && exercise.sets.every((set) => set.completed)}
-            key={`${openedRef.current}-${exercise.exerciseId}-${exIdx}`}
-            exercise={exercise}
-            exIdx={exIdx}
-            onUpdateSet={updateSet}
-            onToggleSetComplete={toggleSetComplete}
-            onAddSet={addSet}
-            onRemoveSet={removeSet}
-            onRemoveExercise={removeExercise}
-            onOpenExerciseDetail={openExerciseDetail}
-            colors={colors}
-            styles={styles}
-            previous={previousSets(history, exercise.exerciseName, exercise.unit)}
-            bodyWeight={!!bodyWeight[exercise.exerciseId]}
-            needsWeight={needsWeight(exercise)}
-            best={bestOf(exIdx)}
-            isLast={exIdx === sessionExercises.length - 1}
-            disabled={saving}
-            onMove={(index, direction) => setSessionExercises((prev) => moveExercise(prev, index, direction))}
-            onSwap={requestSwap}
-            onChangeNotes={(index, notes) => setSessionExercises((prev) => prev.map((e, i) => i === index ? { ...e, notes } : e))}
-            onChangeRest={(index, restSec) => setSessionExercises((prev) => prev.map((e, i) => i === index ? { ...e, restSec } : e))}
-          />
-        ))}
+        {blocks.map((block, at) => {
+          const sets = block.flatMap((i) => sessionExercises[i].sets);
+          const state = {
+            letter: blockLetter(at),
+            active: at === upNext?.block,
+            notStarted: at !== upNext?.block && sets.length > 0 && !sets.some((set) => set.completed),
+            foldable: !!upNext && !block.includes(lastTicked) && sets.length > 0 && sets.every((set) => set.completed),
+          };
+          const changeRest = (restSec: number) => setSessionExercises((prev) => prev.map((e, i) => (block.includes(i) ? { ...e, restSec } : e)));
+          const cards = block.map((exIdx): ExerciseCardProps => {
+            const exercise = sessionExercises[exIdx];
+            return {
+              exercise,
+              exIdx,
+              onUpdateSet: updateSet,
+              onToggleSetComplete: toggleSetComplete,
+              onAddSet: addSet,
+              onRemoveSet: removeSet,
+              onRemoveExercise: removeExercise,
+              onOpenExerciseDetail: openExerciseDetail,
+              colors,
+              styles,
+              previous: previousSets(history, exercise.exerciseName, exercise.unit),
+              bodyWeight: !!bodyWeight[exercise.exerciseId],
+              needsWeight: needsWeight(exercise),
+              best: bestOf(exIdx),
+              isFirst: moveExercise(sessionExercises, exIdx, -1) === sessionExercises,
+              isLast: moveExercise(sessionExercises, exIdx, 1) === sessionExercises,
+              disabled: saving,
+              onMove: (index, direction) => setSessionExercises((prev) => moveExercise(prev, index, direction)),
+              onSwap: requestSwap,
+              onChangeNotes: (index, notes) => setSessionExercises((prev) => prev.map((e, i) => i === index ? { ...e, notes } : e)),
+              onChangeRest: (_index, restSec) => changeRest(restSec),
+            };
+          });
+          const { exerciseId, superset } = sessionExercises[block[0]];
+          return cards.length > 1
+            ? <SupersetCard key={`${openedRef.current}-superset-${superset}-${block[0]}`} {...state} cards={cards} next={upNext} onChangeRest={changeRest} />
+            : <ExerciseCard key={`${openedRef.current}-${exerciseId}-${block[0]}`} {...cards[0]} {...state} />;
+        })}
 
         <HapticPressable intent="medium" style={styles.addExerciseBtn} disabled={saving} onPress={() => { void openAddExercise(); }} accessibilityRole="button">
           <Ionicons name="add-outline" size={22} color={colors.primary} />

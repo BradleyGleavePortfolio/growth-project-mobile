@@ -12,7 +12,7 @@
  * Doctrine-clean: no emoji, no hex literals, theme tokens only.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -28,7 +28,7 @@ import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
-import coachAiApi, { isAiDisabledError, isTimeoutError } from '../../api/coachAi';
+import coachAiApi, { isAiDisabledError } from '../../api/coachAi';
 import type { PendingDraftSummary } from '../../api/coachAi';
 import type { ClientsStackParamList } from '../../navigation/CoachNavigator';
 import type { CoachAiDraftType, CoachAiStatus } from '../../types/coachAi';
@@ -36,11 +36,11 @@ import { errorMessage } from '../../types/common';
 import AiRefusalNotice from '../ai/AiRefusalNotice';
 import { aiRefusalOf, type AiRefusal } from '../../lib/ai/aiRefusal';
 import { layout, radius } from '../../theme/tokens';
+import { useDraftLook, type Refusal } from './useDraftLook';
 
-// How long the post-timeout poll runs (2 extra minutes) and the interval.
-const POLL_INTERVAL_MS = 10_000;
-const POLL_MAX_DURATION_MS = 120_000;
 const AI_UNAVAILABLE = 'AI is temporarily unavailable. Try again later.';
+const LOOKING = 'Still generating. This can take up to 5 minutes. You can leave this page and find it under Pending AI drafts later.';
+const NOTHING_CAME = 'No draft arrived. Look in Pending AI drafts before you generate again.';
 
 type Mode = 'workout' | 'insight' | null;
 
@@ -53,7 +53,8 @@ interface Props {
   clientName: string;
   /** AIB-6: the Workouts tab "Build a program with AI" entry asks for the program generator; handled once AI is ready. */
   openWorkoutRequest?: boolean;
-  onWorkoutRequestHandled?: () => void;
+  /** `opened`: the form is open. Else the page has something to say first, at its end. */
+  onWorkoutRequestHandled?: (opened: boolean) => void;
 }
 
 export default function CoachAiSection({
@@ -77,10 +78,23 @@ export default function CoachAiSection({
   // ai_egress_blocked, shown as a specific notice instead of the raw message.
   const [submitRefusal, setSubmitRefusal] = useState<AiRefusal | null>(null);
 
-  // Post-timeout state: message shown while background poll is active,
-  // and the draft that appeared (if any) so we can prompt the coach to review.
-  const [timeoutMessage, setTimeoutMessage] = useState<string | null>(null);
-  const [readyDraft, setReadyDraft] = useState<PendingDraftSummary | null>(null);
+  // An error that comes while no form is open, or after this section is gone, is said by the page instead.
+  const formOpen = useRef(false);
+  useEffect(() => {
+    formOpen.current = mode !== null;
+    return () => { formOpen.current = false; };
+  }, [mode]);
+
+  const ready = !!status?.ready;
+  const look = useDraftLook(clientId, true);
+  const { found: readyDraft, refusal: refused } = look;
+  // Asked before the line is drawn: the look ended while no page could say so, and the coach is to read that before a form opens.
+  const [endUnread] = useState(look.step === 'over' && !look.told);
+  // Until the phone's own wait is over the form says so; the section waits without it after that, or after another tab.
+  const looking = look.step === 'waiting' && !submitting;
+  // With the AI off its caption above says these very words already.
+  const refusedLine = ready || refused?.error !== AI_UNAVAILABLE ? refused?.error : null;
+  const lookLine = looking ? LOOKING : look.step === 'over' ? NOTHING_CAME : refusedLine;
 
   // Pending AI drafts inbox — shown when coach explicitly checks or after timeout.
   const [inboxOpen, setInboxOpen] = useState(false);
@@ -118,79 +132,42 @@ export default function CoachAiSection({
     fetchStatus();
   }, [fetchStatus]);
 
-  // ─── Post-timeout background poll ──────────────────────────────────────────────
-  // When the 120-second axios timeout fires, the backend continues working.
-  // Start polling GET /coach/ai/drafts?clientId=<id> every 10 s for 2 minutes
-  // so if the draft completes we can surface it immediately.
-  const startBackgroundPoll = useCallback((activeClientId: string) => {
-    setTimeoutMessage('Still generating \u2014 this can take up to 2 minutes. Check your drafts inbox once ready.');
-    setReadyDraft(null);
-
-    const pollInterval = setInterval(async () => {
-      try {
-        const res = await coachAiApi.listDrafts({ clientId: activeClientId, limit: 1 });
-        const drafts = res.data.filter(canOpenDraft);
-        if (drafts.length > 0) {
-          clearInterval(pollInterval);
-          setTimeoutMessage(null);
-          setReadyDraft(drafts[0]);
-        }
-      } catch {
-        // Poll silently; don't surface transient errors during background polling.
-      }
-    }, POLL_INTERVAL_MS);
-
-    // Stop after 2 extra minutes regardless.
-    const stopTimer = setTimeout(() => {
-      clearInterval(pollInterval);
-      setTimeoutMessage(null);
-    }, POLL_MAX_DURATION_MS);
-
-    // Return cleanup so callers can cancel early (e.g. component unmount).
-    return () => {
-      clearInterval(pollInterval);
-      clearTimeout(stopTimer);
-    };
-  }, []);
-
   // ─── Pending drafts inbox ─────────────────────────────────────────────────────
-  const openInbox = useCallback(async () => {
+  const openInbox = async () => {
     setInboxOpen(true);
     setInboxLoading(true);
     setInboxError(null);
     try {
       const res = await coachAiApi.listDrafts({ clientId, limit: 20 });
       setInboxDrafts(res.data.filter(canOpenDraft));
+      look.saw(res.data);
     } catch (err) {
       setInboxError(errorMessage(err, 'Could not load pending drafts.'));
     } finally {
       setInboxLoading(false);
     }
-  }, [clientId]);
+  };
 
   // Navigate to the correct draft screen based on draft type. Both
   // candidate routes (AIWorkoutDraft, ClientInsight) accept
   // the same `{ draftId, clientId, clientName }` param shape per
   // ClientsStackParamList, so we can dispatch via a typed switch instead of
   // an `as any` cast — satisfies @typescript-eslint/no-explicit-any.
-  const navigateToDraft = useCallback(
-    (draft: PendingDraftSummary) => {
-      setInboxOpen(false);
-      setReadyDraft(null);
-      const screen = draftTypeToScreen(draft.type);
-      if (!screen) return;
-      const params = { draftId: draft.id, clientId, clientName };
-      switch (screen) {
-        case 'AIWorkoutDraft':
-          navigation.navigate('AIWorkoutDraft', params);
-          return;
-        case 'ClientInsight':
-          navigation.navigate('ClientInsight', params);
-          return;
-      }
-    },
-    [clientId, clientName, navigation],
-  );
+  const navigateToDraft = (draft: PendingDraftSummary) => {
+    setInboxOpen(false);
+    look.opened(draft.id);
+    const screen = draftTypeToScreen(draft.type);
+    if (!screen) return;
+    const params = { draftId: draft.id, clientId, clientName };
+    switch (screen) {
+      case 'AIWorkoutDraft':
+        navigation.navigate('AIWorkoutDraft', params);
+        return;
+      case 'ClientInsight':
+        navigation.navigate('ClientInsight', params);
+        return;
+    }
+  };
 
   const closeModal = () => {
     setMode(null);
@@ -198,37 +175,34 @@ export default function CoachAiSection({
     setSubmitRefusal(null);
   };
 
+  /** Why nothing was written: said in the form while it is open, else given back for the page to say. */
+  const sayWhy = (kind: CoachAiDraftType, err: unknown, fallback: string): Refusal | null => {
+    const notice = aiRefusalOf(err);
+    const error = notice ? null : isAiDisabledError(err) ? AI_UNAVAILABLE : errorMessage(err, fallback);
+    if (!formOpen.current) return { kind, error, notice };
+    setSubmitRefusal(notice);
+    setSubmitError(error);
+    return null;
+  };
+
   const handleSubmitWorkout = async () => {
     setSubmitError(null);
     setSubmitRefusal(null);
-    setTimeoutMessage(null);
-    setReadyDraft(null);
     setSubmitting(true);
     try {
-      const res = await coachAiApi.generateWorkout({
+      const res = await look.ask('WORKOUT_PROGRAM', () => coachAiApi.generateWorkout({
         clientId,
         weeks,
         daysPerWeek,
         focus: focus || undefined,
         notes: workoutNotes.trim() || undefined,
-      });
+      }), (err) => sayWhy('WORKOUT_PROGRAM', err, 'Could not generate program.'));
+      if (!res) return closeModal();
       const draftId = res.data.draftId;
       closeModal();
       navigation.navigate('AIWorkoutDraft', { draftId, clientId, clientName });
     } catch (err) {
-      const refusal = aiRefusalOf(err);
-      if (refusal) {
-        setSubmitRefusal(refusal);
-      } else if (isTimeoutError(err)) {
-        // Backend may still be generating. Close the form and start polling.
-        closeModal();
-        startBackgroundPoll(clientId);
-      } else if (isAiDisabledError(err)) {
-        setSubmitError(AI_UNAVAILABLE);
-        await fetchStatus();
-      } else {
-        setSubmitError(errorMessage(err, 'Could not generate program.'));
-      }
+      if (isAiDisabledError(err)) await fetchStatus();
     } finally {
       setSubmitting(false);
     }
@@ -237,39 +211,28 @@ export default function CoachAiSection({
   const handleSubmitInsight = async () => {
     setSubmitError(null);
     setSubmitRefusal(null);
-    setTimeoutMessage(null);
-    setReadyDraft(null);
     setSubmitting(true);
     try {
-      const res = await coachAiApi.generateInsight({ clientId, windowDays });
+      const res = await look.ask('INSIGHT', () => coachAiApi.generateInsight({ clientId, windowDays }),
+        (err) => sayWhy('INSIGHT', err, 'Could not generate insight.'));
+      if (!res) return closeModal();
       const draftId = res.data.draftId;
       closeModal();
       navigation.navigate('ClientInsight', { draftId, clientId, clientName });
     } catch (err) {
-      const refusal = aiRefusalOf(err);
-      if (refusal) {
-        setSubmitRefusal(refusal);
-      } else if (isTimeoutError(err)) {
-        closeModal();
-        startBackgroundPoll(clientId);
-      } else if (isAiDisabledError(err)) {
-        setSubmitError(AI_UNAVAILABLE);
-        await fetchStatus();
-      } else {
-        setSubmitError(errorMessage(err, 'Could not generate insight.'));
-      }
+      if (isAiDisabledError(err)) await fetchStatus();
     } finally {
       setSubmitting(false);
     }
   };
 
-  const ready = !!status?.ready;
   useEffect(() => {
     if (!openWorkoutRequest || !ready) return;
     setSubmitError(null);
-    setMode('workout');
-    onWorkoutRequestHandled?.();
-  }, [openWorkoutRequest, ready, onWorkoutRequestHandled]);
+    const opens = !looking && !readyDraft && !endUnread;
+    if (opens) setMode('workout');
+    onWorkoutRequestHandled?.(opens);
+  }, [openWorkoutRequest, ready, looking, readyDraft, endUnread, onWorkoutRequestHandled]);
 
   return (
     <View style={styles.section}>
@@ -298,7 +261,7 @@ export default function CoachAiSection({
         <CoachAiCta
           icon="barbell-outline"
           label="Generate workout program"
-          disabled={!ready}
+          disabled={!ready || looking}
           onPress={() => {
             setSubmitError(null);
             setMode('workout');
@@ -308,7 +271,7 @@ export default function CoachAiSection({
         <CoachAiCta
           icon="sparkles-outline"
           label="Generate weekly insight"
-          disabled={!ready}
+          disabled={!ready || looking}
           onPress={() => {
             setSubmitError(null);
             setMode('insight');
@@ -318,10 +281,10 @@ export default function CoachAiSection({
       </View>
 
       {/* Post-timeout banners */}
-      {timeoutMessage ? (
+      {lookLine ? (
         <View style={styles.timeoutBanner} testID="coach-ai-timeout-banner">
           <Ionicons name="time-outline" size={14} color={colors.textMuted} />
-          <Text style={styles.timeoutBannerText}>{timeoutMessage}</Text>
+          <Text style={styles.timeoutBannerText}>{lookLine}</Text>
           <TouchableOpacity
             onPress={openInbox}
             accessibilityRole="button"
@@ -331,6 +294,21 @@ export default function CoachAiSection({
             <Text style={styles.timeoutInboxBtnText}>View pending drafts</Text>
           </TouchableOpacity>
         </View>
+      ) : null}
+
+      {refused?.notice ? (
+        <AiRefusalNotice
+          refusal={refused.notice}
+          audience="coach"
+          surface="draft"
+          // The form again, never a second ask unseen. After the coach's own consent sheet no form: iOS opens no sheet while one closes.
+          onRetry={() => {
+            look.done();
+            if (refused.notice?.kind === 'consent_required') setMode(refused.kind === 'INSIGHT' ? 'insight' : 'workout');
+          }}
+          compact
+          testID="coach-ai-refusal"
+        />
       ) : null}
 
       {readyDraft ? (
@@ -347,7 +325,7 @@ export default function CoachAiSection({
       ) : null}
 
       {/* Pending AI drafts inbox button */}
-      {ready && !timeoutMessage && !readyDraft ? (
+      {ready && !lookLine && !readyDraft ? (
         <TouchableOpacity
           style={styles.inboxBtn}
           onPress={openInbox}
