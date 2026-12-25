@@ -305,7 +305,7 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
           <Ionicons name="alert-circle-outline" size={32} color={semanticColors.textMuted} />
           <Text style={styles.errorTitle}>{error.title}</Text>
           <Text style={styles.errorBody}>{error.body}</Text>
-          <TouchableOpacity style={styles.retryBtn} onPress={load} accessibilityRole="button">
+          <TouchableOpacity style={styles.retryBtn} onPress={() => void load()} accessibilityRole="button">
             <Text style={styles.retryText}>Try again</Text>
           </TouchableOpacity>
           {error.support ? (

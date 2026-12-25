@@ -190,10 +190,11 @@ it('a strip day up to today opens in the ring, dashed gaps and its date, and tic
 // SMALL-TRUTHS-3-M, 2 (case F of the review of growth-project-mobile#1216): the server's last answer still says Wednesday.
 it('left open over night: the ring is the morning\'s at once, and the first tap ticks the morning, not yesterday away', async () => {
   let front: (() => void)[] = [];
-  const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_what: string, say: () => void) => {
+  const { addEventListener } = AppState; // put back by hand: it is a mock already, and mockRestore would empty it
+  AppState.addEventListener = ((_what: string, say: () => void) => {
     front.push(say);
     return { remove: () => { front = front.filter((one) => one !== say); } };
-  }) as never);
+  }) as never;
   const v = await mount();
   await waitFor(() => expect(v.getByLabelText('Today, 2 of 3 habits done')).toBeTruthy());
   let answer!: () => void;
@@ -205,7 +206,8 @@ it('left open over night: the ring is the morning\'s at once, and the first tap 
   expect(mockLog.mock.calls).toEqual([['h1', { date: '2026-10-15', completed: true, value: 1 }]]);
   await act(async () => answer());
   await waitFor(() => expect(v.getByText('Thursday')).toBeTruthy());
-  spy.mockRestore();
+  await v.unmount();
+  AppState.addEventListener = addEventListener;
 });
 
 // Tuesday 13 holds an every-day habit (open), a Tuesdays habit (done), a twice-a-week habit met Monday and Wednesday

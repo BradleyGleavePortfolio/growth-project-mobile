@@ -297,10 +297,11 @@ it('a coach saved as an address, in the same zone: no "With" line, as with no na
 // SMALL-TRUTHS-3-M, 2: open since Sunday 18 October 2026, 22:00, and in front again on Monday morning.
 it('left open over night: the new day, its week and Today are there before any read answers', async () => {
   let front: (() => void)[] = [];
-  const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_what: string, say: () => void) => {
+  const { addEventListener } = AppState; // put back by hand: it is a mock already, and mockRestore would empty it
+  AppState.addEventListener = ((_what: string, say: () => void) => {
     front.push(say);
     return { remove: () => { front = front.filter((one) => one !== say); } };
-  }) as never);
+  }) as never;
   jest.useFakeTimers({ now: new Date(2026, 9, 18, 22), doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
   try {
     const reads = [schedulingApi.listMyCoaches, schedulingApi.listMySessions, workoutBuilderApi.listMyAssignments] as unknown as jest.Mock[];
@@ -317,6 +318,6 @@ it('left open over night: the new day, its week and Today are there before any r
     expect(r.getByTestId('week-day-2026-10-25')).toBeTruthy();
   } finally {
     jest.useRealTimers();
-    spy.mockRestore();
+    AppState.addEventListener = addEventListener;
   }
 });
