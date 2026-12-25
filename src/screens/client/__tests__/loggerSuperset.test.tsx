@@ -5,7 +5,7 @@
  * A set is written as its exercise and its number: B2 is the second set of the second exercise. "*" after it: a rest runs.
  */
 import React from 'react';
-import { Alert, AppState, StyleSheet } from 'react-native';
+import { Alert, AppState, Dimensions, StyleSheet } from 'react-native';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -44,6 +44,7 @@ jest.mock('expo-notifications', () => ({
   scheduleNotificationAsync: (n: { content: { body: string } }) => mockAlert(n), SchedulableTriggerInputTypes: { TIME_INTERVAL: 'timeInterval' },
 }));
 
+import { onPhone, type Part } from '../../../testSupport/phoneScreen';
 import { lightTokens as sc } from '../../../theme/tokens';
 import { buildActiveWorkoutExercises } from '../../../utils/workout/buildActiveWorkout';
 import { isUntouchedSession, routineSessionExercises } from '../../../utils/workout/workoutLogging';
@@ -111,8 +112,15 @@ const swap = async (view: View, name: string, logged = true) => {
 };
 const block = (view: View) => view.getByTestId('live-block-line').props.children;
 
+const hold = (width: number, height: number, fontScale: number) => {
+  const size = { width, height, scale: 3, fontScale };
+  Dimensions.set({ window: size, screen: size });
+  return { ...size, insets: { top: 20, bottom: 0, left: 0, right: 0 } };
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
+  hold(390, 844, 1);
   mockLoad.mockResolvedValue(null);
   qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -202,7 +210,8 @@ describe('the card', () => {
   });
 
   it('one letter for a superset; closed before its turn, open at a tap, folded when it is done and left', async () => {
-    const view = await open({ ...SQUAT, sets: 1 }, { ...PULL, sets: 2 }, { ...PUSH, sets: 1 }, { ...CURL, sets: 2 });
+    const rows = [{ ...SQUAT, sets: 1 }, { ...PULL, sets: 2 }, { ...PUSH, sets: 1 }, { ...CURL, sets: 2 }];
+    let view = await open(...rows);
     expect(block(view)).toBe('Block A of C');
     const closed = within(view.getByTestId('exercise-waiting-1'));
     expect([closed.getByText('B', { includeHiddenElements: true }), closed.getByText('Pull-up + Push-up'), closed.getByText('Superset \u00b7 2 rounds')]).toHaveLength(3);
@@ -210,13 +219,44 @@ describe('the card', () => {
     expect(within(view.getByTestId('exercise-waiting-3')).getByText('C', { includeHiddenElements: true })).toBeTruthy();
     await press(view, 'exercise-waiting-1');
     expect(view.getByText('Pull-up, then Push-up, then rest 1:00')).toBeTruthy();
+    await view.unmount();
+    view = await open(...rows);
     expect(await play(view, 4)).toBe('A1* B1 C1* B2*');
     expect([block(view), view.queryByTestId('exercise-folded-1')]).toEqual(['Block C of C', null]);
     await tick(view, 'D1');
     const folded = within(view.getByTestId('exercise-folded-1'));
     expect([folded.getByText('B \u00b7 Pull-up + Push-up'), folded.getByText('3 of 3 sets complete')]).toHaveLength(2);
+    await press(view, 'exercise-folded-1');
+    expect(view.getByTestId('set-done-1-1').props.accessibilityState.checked).toBe(true);
+    await pressLabel(view, 'Hide sets for Pull-up + Push-up');
+    expect(view.getByTestId('exercise-folded-1').props.accessibilityLabel).toBe('Show sets for Pull-up + Push-up, 3 of 3 sets complete');
   });
 });
+
+it('no new line is cut off, off the card or broken inside a word: a name of 60 letters, each phone and text size', async () => {
+  const LONG = 'Single arm half kneeling landmine press with a slow lowering';
+  expect(LONG).toHaveLength(60);
+  const texts = (p: Part | string): string => (typeof p === 'string' ? p : (p.children ?? []).map(texts).join(''));
+  const wrong: string[] = [];
+  for (const [width, height] of [[320, 568], [375, 667], [390, 844]]) for (const text of [1, 1.3, 2]) {
+    const phone = hold(width, height, text);
+    const view = await open({ ...PULL, name: LONG, note: 'Slow.' }, { ...PUSH, unit: 'seconds' }, { ...CURL, group: 'g' });
+    const all = onPhone([view.toJSON() as unknown as Part], phone);
+    const card = all.find((p) => p.part.props.testID === 'exercise-active-0')!;
+    // The order, the note, three rounds, three names in each.
+    const ours = all.filter((p) => p.part.type === 'Text' && p.y > card.y && p.y < card.y + card.height && /, then |^Round \d$|: Slow\.$|^Single arm half kneeling landmine press with a slow lowering$|^Push-up$|^Curl$/.test(texts(p.part)));
+    expect(ours).toHaveLength(1 + 1 + 3 + 9 + 3); // and each name once more over its tools
+    ours.forEach((t) => {
+      const each = texts(t.part).split(/\s+/).map((w) => ({ ...t.part, children: [w] }));
+      const longest = Math.max(...onPhone([{ type: 'View', props: { style: { flexDirection: 'row' } }, children: each }], { ...phone, width: 9999 }).slice(2).map((w) => w.width));
+      const whole = t.x >= card.x && t.x + t.width <= card.x + card.width + 0.5 && t.y + t.height <= card.y + card.height + 0.5;
+      if (!whole || longest > t.width + 0.5) wrong.push(`${width} at ${text}: ${texts(t.part)}`);
+    });
+    await view.unmount();
+    qc.clear();
+  }
+  expect(wrong).toEqual([]);
+}, 120000);
 
 describe('changed on the way', () => {
   it('a swap in the middle of round 2 goes on in round 2, and the head names who is there now', async () => {
@@ -239,6 +279,51 @@ describe('changed on the way', () => {
     await swap(view, 'Chin-up');
     expect(view.getAllByText(/^Round \d$/)).toHaveLength(3);
     expect(await play(view)).toBe('A1 C1* A2 C2* A3 C3*');
+  });
+
+  it('a set removed after a swap: the question names the round, and the sets after it move up a round', async () => {
+    const view = await open(...PAIR);
+    await tick(view, 'A1');
+    await swap(view, 'Pull-up');
+    await tick(view, 'C1', 'B1'); // Chin-up's first set, done in round 2
+    await press(view, 'set-value-1-0');
+    await press(view, 'remove-set-1-0');
+    expect((Alert.alert as jest.Mock).mock.calls.slice(-1)[0][0]).toBe('Remove set 2?');
+    await answer('Remove');
+    expect(view.getByTestId('set-done-1-0').props.accessibilityLabel).toBe('Chin-up, as planned, mark set 2 done');
+    expect(await play(view)).toBe('B1 C2* C3*');
+  });
+
+  it('the one swapped away goes with the last of its sets, and has no more to add or to move', async () => {
+    const view = await open(...PAIR);
+    await tick(view, 'A1');
+    await swap(view, 'Pull-up');
+    expect(view.getByLabelText('How to do Pull-up')).toBeTruthy();
+    expect([view.queryByLabelText('Swap Pull-up'), view.queryByLabelText('Move Pull-up down'), view.getAllByText('Add set').length]).toEqual([null, null, 2]);
+    await press(view, 'set-value-0-0');
+    await press(view, 'remove-set-0-0');
+    await answer('Remove');
+    expect(view.queryByLabelText('How to do Pull-up')).toBeNull();
+    expect(view.getByText('Chin-up, then Push-up, then rest 1:00')).toBeTruthy();
+    expect(await play(view)).toBe('B1* A1 B2* A2 B3*');
+  });
+
+  it('a set added after a swap is the round after its last', async () => {
+    const view = await open({ ...PULL, sets: 2 }, { ...PUSH, sets: 2 });
+    await tick(view, 'A1', 'B1');
+    await swap(view, 'Pull-up');
+    await act(async () => { fireEvent.press(view.getAllByText('Add set')[0]); });
+    expect(view.getAllByText(/^Round \d$/)).toHaveLength(3);
+    expect(await play(view)).toBe('B1 C2* B2*');
+  });
+
+  it('the arrows inside: the order of the round changes with them, and an open number stays with its exercise', async () => {
+    const view = await open(PULL, { ...PUSH, sets: 2 });
+    await press(view, 'set-value-1-1');
+    await pressLabel(view, 'Move Push-up up');
+    expect(view.getByText('Push-up, then Pull-up, then rest 1:00')).toBeTruthy();
+    expect(view.getByTestId('set-value-1-1').props.accessibilityLabel).toMatch(/^Pull-up, set 2/);
+    expect([view.getByLabelText('Move Push-up up').props.accessibilityState?.disabled ?? view.getByLabelText('Move Push-up up').props.disabled, await play(view)]).toEqual([true, 'A1 B1* A2 B2* B3*']);
   });
 
   it('one of two removed: the other is a normal exercise again, with its sets', async () => {
