@@ -122,6 +122,12 @@ async function mount(params?: { clientId?: string; startAt?: string }, [width, h
     },
     focus: async (event: 'focus' | 'blur') => { await act(async () => heard[event]()); await wait(); },
     lay: () => onPhone([view.toJSON() as unknown as Part], size),
+    /** Whether a cover lies over it, which takes a tap and does nothing. */
+    covered: (testID: string) => {
+      const all = onPhone([view.toJSON() as unknown as Part], size);
+      const it_ = all.find((q) => q.part.props.testID === testID)!;
+      return all.some((c) => !!c.part.props.onStartShouldSetResponder && css(c.part).position === 'absolute' && c.y <= it_.y && c.y + c.height >= it_.y + it_.height - 0.01);
+    },
   };
 }
 const MON = 'Time, Mon, Jan 18, 9:00 AM, 12:00 PM for Jordan';
@@ -213,11 +219,7 @@ describe('4: one thing at a time', () => {
 
   it('a second tap of a double tap does nothing: the card lies under a cover for a moment after each tap', async () => {
     const p = await mount({ clientId: 'jordan' });
-    const covered = () => {
-      const all = p.lay();
-      const card = all.find((q) => q.part.props.testID === 'book-card')!;
-      return all.some((c) => !!c.part.props.onStartShouldSetResponder && css(c.part).position === 'absolute' && c.y <= card.y && c.height >= card.height - 0.01);
-    };
+    const covered = () => p.covered('book-card');
     expect(covered()).toBe(false);
     await p.press('book-time', 100);
     expect(covered()).toBe(true);
@@ -422,7 +424,7 @@ describe('7: one press, one booking', () => {
     book = (b) => new Promise((done) => { answer = () => done(booked(b)); });
     const p = await mount({ clientId: 'jordan' });
     const button = p.view.getByTestId('book-press');
-    await act(async () => { for (let i = 0; i < 5; i++) void fireEvent.press(button); }); // before the page is drawn again
+    await act(async () => { for (let i = 0; i < 5; i++) await fireEvent.press(button); }); // before the page is drawn again
     for (let i = 0; i < 5; i++) await fireEvent.press(p.view.getByTestId('book-press'));
     expect(post.mock.calls).toEqual([['/scheduling/coach/bookings', { ...BODY, starts: ['2027-01-18T17:00:00Z'] }]]);
     expect([p.view.getByTestId('book-press').props.accessibilityState, p.view.getByTestId('book-client').props.accessibilityState.disabled]).toEqual([expect.objectContaining({ busy: true }), true]);
@@ -575,6 +577,14 @@ describe('8: booked, on the same page', () => {
     await p.press('book-done');
     await fireEvent.press(p.view.getByLabelText('Back'));
     expect([p.navigation.goBack.mock.calls.length, presses().length]).toEqual([2, 1]);
+  });
+
+  it('the second tap of a double tap on the button takes neither Done nor Book another, which come under it', async () => {
+    const p = await mount({ clientId: 'jordan' });
+    await p.press('book-press', 100);
+    expect([p.covered('book-done'), p.covered('book-another')]).toEqual([true, true]);
+    await wait(400);
+    expect([p.covered('book-done'), p.covered('book-another')]).toEqual([false, false]);
   });
 
   it('says nothing of a call link that is there', async () => {

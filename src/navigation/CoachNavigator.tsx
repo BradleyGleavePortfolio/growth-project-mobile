@@ -749,7 +749,8 @@ function CalendarStackNavigator() {
           ),
         })}
       />
-      <CalendarStack.Screen name="CoachBook" component={CoachBookScreen} options={{ headerShown: false }} />
+      {/* COACH-BOOK-M: draws its own green top, and the strip behind the clock with it. */}
+      <CalendarStack.Screen name="CoachBook" component={CoachBookScreen} options={{ headerShown: false }} layout={({ children }) => <>{children}</>} />
       <CalendarStack.Screen name="CoachHours" component={CoachHoursScreen} />
       <CalendarStack.Screen name="CoachAvailabilityEditor" component={CoachAvailabilityEditorScreen} />
       <CalendarStack.Screen name="CoachBookingOptions" component={CoachBookingOptionsScreen} />
