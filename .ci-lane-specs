@@ -1,0 +1,4 @@
+src/screens/client/__tests__/loggerSuperset.test.tsx
+src/screens/client/__tests__/clientSeesChange.test.tsx
+src/utils/workout/__tests__/startedWorkout.test.ts
+src/__tests__/loggerWeekOneM.screen.test.tsx
