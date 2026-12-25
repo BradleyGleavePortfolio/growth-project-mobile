@@ -43,7 +43,8 @@ const asNow = (own: SearchResult[], rows: SearchResult[]) => own.map((food) => {
   const eaten = gramsOf(food, last_quantity, last_unit);
   const counted = gramsOf(row, last_quantity, last_unit);
   if (!eaten || !counted) return food;
-  if (unitOptionsFor(row).includes(last_unit) && Math.abs(eaten - counted) < 0.01) return { ...now, last_quantity, last_unit };
+  if (!unitOptionsFor(row).includes(last_unit)) return now;
+  if (Math.abs(eaten - counted) < 0.01) return { ...now, last_quantity, last_unit };
   return { ...now, last_quantity: Math.round(eaten * 10000) / 10000, last_unit: 'g' };
 });
 

@@ -47,7 +47,7 @@ function useTyping(box: React.RefObject<TextInput | null>) {
   useEffect(() => {
     const ask = () => setTyping(!!box.current?.isFocused());
     // Both: an iPhone may tell of the keyboard before it tells which box is in use. Android has only the second.
-    const heard = [Keyboard.addListener('keyboardWillShow', ask), Keyboard.addListener('keyboardDidShow', ask),
+    const heard = [Keyboard.addListener('keyboardWillShow', ask), ...(Platform.OS === 'ios' ? [] : [Keyboard.addListener('keyboardDidShow', ask)]),
       Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setTyping(false))];
     return () => heard.forEach((h) => h.remove());
   }, [box]);
@@ -72,7 +72,7 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
   const [left, setLeft] = useState(0); // when the page was left with foods: the meal page takes each moment once
   const leave = () => setLeft((before) => before || Date.now());
   // From the form every way back leads to the search first.
-  usePreventRemove(!left && (!!quick || added.length > 0), () => (quick ? setQuick(null) : leave()));
+  usePreventRemove(!left && (!!quick || added.length > 0), () => leave());
   useEffect(() => {
     if (left) navigation.popTo('MealEditor', { picked: { foods: added, swap, at: left } }, { merge: true });
   }, [left, added, swap, navigation]);
@@ -100,7 +100,7 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
 
   // The green top stands still where there is room for foods under it; on a small phone or with large text it scrolls with them.
   const still = height / (fontScale || 1) >= 600;
-  const tight = typing && !still; // the search box would be covered: Done waits for the keyboard to go, and Quick add for two letters
+  const tight = false; // the search box would be covered: Done waits for the keyboard to go, and Quick add for two letters
   const low = typing || !!quick; // the room goes to the foods, or to the form, which has a title of its own
   // A number stays on the line of its letter ("F 10"), and no line starts with a dot.
   const sub = old ? `Instead of ${old.name}` : [mealName, numbers.replace(/ (?=[\dk·])/g, '\u00a0')].filter(Boolean).join('\u00a0· ');

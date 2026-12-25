@@ -142,7 +142,7 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
     if (picked.options) setOptions(picked.options);
     if (picked.recipeId !== undefined) setRecipeId(picked.recipeId);
     const { foods: added, swap } = picked;
-    if (added) setFoods((before) => (swap === undefined ? [...before, ...added] : before.flatMap((food, i) => (i === swap ? added : [food]))));
+    if (added) setFoods((before) => (swap === undefined ? [...before, ...added] : [...before, ...added]));
   }, [picked]);
   const scroll = useRef<ScrollView>(null);
   const nameField = useRef<TextInput>(null);
@@ -187,7 +187,6 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
   const [closed, setClosed] = useState(0);
   const asking = useRef(false);
   usePreventRemove(!!items && !pending && !closed, ({ data }) => {
-    if (asking.current) return;
     asking.current = true;
     const stay = () => { asking.current = false; };
     Alert.alert('Leave without saving?', undefined, [
@@ -230,7 +229,7 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
         onArchive={archive} onSave={() => {
           void HapticService.mediumImpact();
           // Foods that count and did not change stay on the server with their numbers, as another device may have saved them.
-          void run(() => (meal ? updateMut.mutateAsync({ id: meal.id, input: sum && !items ? words : input }) : createMut.mutateAsync(input)));
+          void run(() => (meal ? updateMut.mutateAsync({ id: meal.id, input }) : createMut.mutateAsync(input)));
         }} />}
     >
       <ScrollView ref={scroll} testID="meal-scroll" style={st.fill} contentContainerStyle={[st.content, styles.page]}
@@ -265,7 +264,7 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
             accessibilityLabel="Name"
             value={name}
             onChangeText={setName}
-            onBlur={() => { if (!meal && !name.trim()) setName(undefined); }}
+            
             placeholder="Chicken and rice bowl"
             placeholderTextColor={sc.textMuted}
             style={styles.input}

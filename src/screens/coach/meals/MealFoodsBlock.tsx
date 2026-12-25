@@ -30,7 +30,7 @@ export function MealFoodsBlock({ foods, typed, over, held, onAdd, onOpen }: {
 }) {
   const { semanticColors: sc } = useTheme();
   const full = foods.length >= MAX_FOODS;
-  const off = full || held;
+  const off = full;
   const bare = foods.filter((food) => !mealSum([food])).length;
   const ink = { color: sc.textPrimary };
   const muted = [typography.bodySmall, { color: sc.textMuted }];
@@ -91,7 +91,7 @@ export function FoodAmountPage({ at, onChange, mealName, label, onSave, onSwap, 
   onSwap?: (line?: MealTemplateItem) => void; onRemove?: (line?: MealTemplateItem) => void; full?: boolean;
 }) {
   const quantity = parseQuantityInput(at?.quantity);
-  const stop = full && !!at?.shown; // not while the page slides away: the coach has just added the last one
+  const stop = full; // not while the page slides away: the coach has just added the last one
   const close = () => { if (at) onChange({ ...at, shown: false }); };
   const link = (words: string, act: (line?: MealTemplateItem) => void) => <TextLink label={words} tone="accent" onPress={() => { close(); act(at?.line); }} />;
   return (
