@@ -25,6 +25,10 @@ import {
 
 export { SUPPORT_EMAIL };
 
+/** An open payment, in the words of the banner; a free plan that has to wait for it says the same (lib/packagePayment). */
+export const LAST_PAYMENT_FAILED = 'Your last payment did not go through';
+export const KEEP_ACCESS = 'Update your card to keep access to your plan.';
+
 /**
  * `update_card`: before the card is saved (setup / quote). `confirm_card`:
  * the confirm call, after the card form finished; from here a lost answer
