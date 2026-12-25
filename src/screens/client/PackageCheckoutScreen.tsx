@@ -42,6 +42,8 @@ import { usePaymentSheetAppearance } from '../../components/purchase/usePaymentS
 import PlanTermsBlock from '../../components/purchase/PlanTermsBlock';
 import PurchaseFeedback, { styleCSuccess } from '../../components/purchase/PurchaseFeedback';
 import { PlanActiveBar, usePlanMoment } from '../../components/purchase/PlanActiveMoment';
+import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
+import { PACKAGE_PAYMENT_COPY } from '../../lib/packagePayment';
 import { isCurrentPlan, planTerms, purchasableFromPublicPackage, sameTerms } from '../../lib/planTerms';
 import { track } from '../../lib/analytics';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -90,10 +92,16 @@ interface LoadError {
   body: string;
   /** The server answered that this link sells nothing now, so there is no plan to keep on the page. */
   gone?: boolean;
+  /** Something can be done about it, so the way out is a mail to support. */
+  support?: boolean;
 }
 
 function loadErrorOf(err: unknown): LoadError {
   const httpCode = errorStatus(err);
+  // Also a 404 (backend storefront.service.ts): the link is good, its coach cannot take payments yet.
+  if (errorCode(err) === 'PACKAGE_UNAVAILABLE') {
+    return { title: 'Not available yet', body: PACKAGE_PAYMENT_COPY.coachNotConnected, gone: true, support: true };
+  }
   if (httpCode === 404) {
     return {
       title: 'Link not found',
@@ -134,8 +142,11 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
   const { refreshEntitlement } = useEntitlement();
   const { appearance, colorScheme } = usePaymentSheetAppearance();
 
+  const supportEmail = useSupportEmail(PACKAGE_PAYMENT_COPY.supportSubject(null));
+
   const load = useCallback(async () => {
     setError(null);
+    setLoading(true);
     // Defense-in-depth: a missing/null shareToken should never reach the API.
     // The backend share-token endpoint is a Wave 4 dependency (not yet
     // shipped), so the only valid path here today is a fully-formed token
@@ -294,9 +305,17 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
           <Ionicons name="alert-circle-outline" size={32} color={semanticColors.textMuted} />
           <Text style={styles.errorTitle}>{error.title}</Text>
           <Text style={styles.errorBody}>{error.body}</Text>
-          <TouchableOpacity style={styles.retryBtn} onPress={load}>
+          <TouchableOpacity style={styles.retryBtn} onPress={load} accessibilityRole="button">
             <Text style={styles.retryText}>Try again</Text>
           </TouchableOpacity>
+          {error.support ? (
+            <>
+              <TouchableOpacity style={styles.supportBtn} onPress={() => void supportEmail.open()} accessibilityRole="button">
+                <Text style={styles.supportText}>{PACKAGE_PAYMENT_COPY.supportAction}</Text>
+              </TouchableOpacity>
+              <SupportEmailFallback handle={supportEmail} textStyle={styles.errorBody} linkColor={semanticColors.accentText} />
+            </>
+          ) : null}
         </View>
       ) : pkg ? (
         <PackageDetailSurface
@@ -390,4 +409,6 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       minHeight: 44, justifyContent: 'center', backgroundColor: semanticColors.accent,
     },
     retryText: { ...tokens.typography.bodyMd, color: semanticColors.textOnAccent, fontSize: 14 },
+    supportBtn: { minHeight: 44, justifyContent: 'center' },
+    supportText: { ...tokens.typography.bodyMd, color: semanticColors.accentText, fontSize: 14, textDecorationLine: 'underline' },
   });
