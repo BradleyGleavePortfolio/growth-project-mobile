@@ -114,9 +114,8 @@ async function onlineNow(): Promise<boolean> {
 /** Reads the signed-in client's saved outbox once (async: the AsyncStorage shim has no synchronous read). */
 export function hydrateOutbox(uid: string): Promise<void> {
   if (owner !== uid) {
+    releaseOutbox();
     owner = uid;
-    items = [];
-    ready = null;
   }
   if (!ready) {
     const read: Promise<void> = AsyncStorage.getItem(storageKey(uid)).then((raw) => {
