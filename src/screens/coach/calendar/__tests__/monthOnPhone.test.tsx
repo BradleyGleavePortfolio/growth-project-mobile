@@ -26,12 +26,12 @@ jest.setTimeout(300_000);
 const api = schedulingApi as jest.Mocked<typeof schedulingApi>;
 const LONG = 'Maximiliana-Alexandrina-Wilhelmina-Konst';
 let clients: QueryClient[] = [];
-let server: () => Partial<CoachMonth> | Error;
+let server: () => Partial<CoachMonth> | Error | Promise<never>;
 beforeEach(() => {
   jest.useFakeTimers({ now: NOW, advanceTimers: true });
   server = () => ({});
   api.getCoachMonth.mockImplementation(async (from, to) => {
-    const got = server();
+    const got = await server();
     if (got instanceof Error) throw got;
     return answer({ from, to, ...monthOf(new Date(from), new Date(to)), ...got });
   });
@@ -43,7 +43,7 @@ afterEach(async () => { await cleanup(); for (const c of clients) c.clear(); cli
 const drawn = (p: Part | string): string => (typeof p === 'string' ? p : (p.children ?? []).map(drawn).join('')).replace(/\u00A0/g, ' ');
 const right = (p: Placed) => p.x + p.width;
 const under = (p: Placed) => p.y + p.height;
-const styleOf = (p: Placed) => Object.assign({}, ...[p.part.props.style].flat(9)) as { lineHeight?: number; paddingBottom?: number };
+const styleOf = (p: Placed) => Object.assign({}, ...[p.part.props.style].flat(9)) as { lineHeight?: number; paddingBottom?: number }; // of a head letter
 const inside = (p: Part, who: Part | string): boolean => (p.children ?? []).some((c) => c === who || (typeof c !== 'string' && inside(c, who)));
 
 /** The tab Month on a phone with `room` points between the bar and the tabs of the app. */
@@ -84,21 +84,21 @@ async function phone(width: number, room: number, fontScale: number) {
   await tell();
   const press = async (testID: string) => { await fireEvent.press(view.getByTestId(testID)); await tell(); };
   /** An arrow of the bar, which the navigator draws. */
-  const turn = async (at: 0 | 1) => {
+  const turn = async (at: 0 | 1, read = true) => {
     const bar = left!() as React.ReactElement<{ children: React.ReactElement<{ onPress: () => void }>[] }>;
     await act(async () => bar.props.children[at].props.onPress());
-    await waitFor(() => expect(view.queryByLabelText('Loading your month')).toBeNull());
+    if (read) await waitFor(() => expect(view.queryByLabelText('Loading your month')).toBeNull());
   };
   return { view, lay, id, tell, press, turn, setScroll, at: () => scroll };
 }
 /** Every word of `box` stands whole on its lines, inside the page. */
 function whole(parts: Placed[], box: Placed, width: number, scale: number) {
-  for (const text of parts.filter((p) => p.part.type === 'Text' && inside(box.part, p.part) && drawn(p.part).trim())) {
+  for (const text of parts.filter((p) => p.part.type === 'Text' && inside(box.part, p.part) && /[a-z0-9]/i.test(drawn(p.part)))) { // not the sign of an arrow
     const said = drawn(text.part);
     const cap = Math.min(scale, Number(text.part.props.maxFontSizeMultiplier ?? Infinity));
     expect([said, text.x >= 0, right(text) <= width + 0.5, text.height >= styleOf(text).lineHeight! * cap - 0.5]).toEqual([said, true, true, true]);
     const longest = said.split(/[\s\n]/).reduce((a, b) => (b.length > a.length ? b : a), '');
-    const [word] = onPhone([{ ...text.part, children: [longest] }], { width: Math.ceil(text.width), height: 700, fontScale: scale }).filter((p) => p.part.type === 'Text');
+    const [word] = onPhone([{ ...text.part, props: { ...text.part.props, style: [text.part.props.style, { flex: 0 }] }, children: [longest] }], { width: Math.ceil(text.width), height: 700, fontScale: scale }).filter((p) => p.part.type === 'Text');
     if (!longest.startsWith('Maximiliana')) expect([longest, word.height - (styleOf(text).paddingBottom ?? 0) <= styleOf(text).lineHeight! * cap + 0.5]).toEqual([longest, true]); // no word breaks by letters
   }
 }
@@ -127,9 +127,15 @@ it.each(GRID)('4, 6, 10: %i wide, text at %d: seven days beside each other, each
 });
 
 it.each(GRID)('12: %i wide, text at %d: a turn keeps the grid where it is, with four, five or six weeks, with a year in the title, and while the month is read', async (width, scale) => {
-  const { lay, id, turn } = await phone(width, 700, scale);
+  const { view, lay, id, turn } = await phone(width, 700, scale);
   const places = () => { const parts = lay(); const days = parts.filter((p) => /^calendar-date-/.test(String(p.part.props.testID))); return { first: [days[0].x, days[0].y], pitch: days[7].y - days[0].y, rows: days.length / 7, marks: id('calendar-marks', parts).y }; };
   const january = places();
+  server = () => new Promise<never>(() => undefined);
+  await turn(0);
+  await turn(0, false); // November 2026 is still being read
+  expect([!!view.queryByLabelText('Loading your month'), places()]).toEqual([true, { ...january, rows: 6, marks: expect.closeTo(january.marks + january.pitch, 1) }]);
+  server = () => ({});
+  for (let i = 0; i < 2; i += 1) await turn(1);
   for (const rows of [4, 5, 5, 6, 5, 5, 6, 5, 5, 5, 5, 6]) { // February 2027 to January 2028
     await turn(1);
     const month = places();

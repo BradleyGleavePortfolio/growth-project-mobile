@@ -56,10 +56,11 @@ const reads = () => api.getCoachMonth.mock.calls.map(([from]) => new Date(from).
 async function mount(tab = 'month', client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0, gcTime: Infinity }, mutations: { retry: false } } })) {
   clients.push(client);
   let put: (left?: () => React.ReactNode) => void = () => undefined;
+  let last: (() => React.ReactNode) | undefined;
   const heard: Record<string, () => void> = {};
   const navigation = {
     addListener: (event: 'focus' | 'blur', on: () => void) => { heard[event] = on; return () => undefined; },
-    setOptions: (o: { headerLeft?: () => React.ReactNode }) => put(o.headerLeft), getState: () => ({ routes: [{ name: 'CoachBookingInbox' }] }),
+    setOptions: (o: { headerLeft?: () => React.ReactNode }) => { last = o.headerLeft; put(last); }, getState: () => ({ routes: [{ name: 'CoachBookingInbox' }] }),
   };
   const Bar = () => { const [left, set] = React.useState<(() => React.ReactNode) | undefined>(); put = (next) => set(() => next); return <View testID="bar">{left?.()}</View>; };
   const r = await render(<QueryClientProvider client={client}><CoachBookingInboxScreen navigation={navigation} /><Bar /></QueryClientProvider>);
@@ -69,6 +70,12 @@ async function mount(tab = 'month', client = new QueryClient({ defaultOptions: {
     open: async (name: string) => { await fireEvent.press(r.getByTestId(`calendar-tab-${name}`)); await wait(1); },
     tabs: () => r.getAllByRole('tab').map((t) => `${t.props.accessibilityLabel}${t.props.accessibilityState.selected ? ' *' : ''}`),
     bar: () => bar().queryAllByRole('button').map((b) => `${b.props.accessibilityLabel}${b.props.accessibilityState?.disabled ? ', disabled' : ''}`),
+    /** The later arrow twice before the page has drawn itself anew. */
+    twice: async () => {
+      const { onPress } = (last!() as React.ReactElement<{ children: React.ReactElement<{ onPress: () => void }>[] }>).props.children[1].props;
+      await act(async () => { onPress(); onPress(); });
+      await wait(1);
+    },
     arrow: async (label: string) => { await fireEvent.press(bar().getByLabelText(label)); await wait(1); },
     top: () => words(r.getByTestId('calendar-top')).map((t) => t.trim()),
     /** A day of the grid by month and day: "1-14". */
@@ -143,8 +150,12 @@ describe('the tab and its reads', () => {
     expect([r.top()[0], r.day('2-1').props.accessibilityState.disabled, r.day('12-31').props.accessibilityState.disabled]).toEqual(['January 2028', true, undefined]);
     for (let i = 0; i < 26; i += 1) await r.arrow('Previous month');
     expect([r.top()[0], r.bar()]).toEqual(['January 2026', ['Previous month, disabled', 'Next month', 'Today']]);
+    for (const beyond of ['Dec 01', 'Jan 31']) expect(reads()).not.toContain(beyond); // December 2025, February 2028
     await r.arrow('Today');
     expect(r.top()[0]).toBe('January');
+    for (let i = 0; i < 11; i += 1) await r.arrow('Next month');
+    await r.twice();
+    expect(r.top()[0]).toBe('January 2028');
   });
 });
 
@@ -205,6 +216,8 @@ describe('the month', () => {
     await wait(61_000);
     expect([r.chosen(), r.below()]).toEqual([['2-3'], ['Wednesday, February 3', 'No sessions on Wednesday.']]);
     await r.arrow('Today');
+    await r.tap('1-14');
+    await r.tap('1-13'); // today by a tap is today too
     await act(async () => jest.setSystemTime(jan('14 0:10')));
     await wait(30_000);
     expect([r.chosen(), r.bar()]).toEqual([['1-14'], ['Previous month', 'Next month']]);
@@ -215,7 +228,7 @@ describe('the month', () => {
 
   it('6: one line for the marks under the grid', async () => {
     const r = await mount();
-    expect(words(r.getByTestId('calendar-marks'))).toEqual(['5', 'Sessions that day', 'Request']);
+    expect(words(r.getByTestId('calendar-marks', { includeHiddenElements: true }))).toEqual(['5', 'Sessions that day', 'Request']);
     expect(r.queryAllByText('5')).toHaveLength(0); // a sample, not a fact: a screen reader passes it by
   });
 
@@ -312,9 +325,13 @@ describe('11: a month that is not there', () => {
       const card = () => words(r.getByTestId('calendar-failed'));
       expect(card().slice(0, 2)).toEqual(['Your month did not load.', line]);
       expect([r.top(), r.has('calendar-month'), r.tabs()[2], r.has('calendar-month-day')]).toEqual([['January'], true, 'Month *', false]);
-      server = monthOf;
+      let come: (m: Month) => void = () => undefined;
+      server = () => new Promise((ok) => { come = ok; });
       await fireEvent.press(r.getByRole('button', { name: 'Try again' }));
       await wait(10);
+      expect([card()[0], r.queryAllByLabelText('Loading your month').length]).toEqual(['Your month did not load.', 0]); // it stands while it is tried again
+      await act(async () => come(monthOf(jan('1'), jan('31'))));
+      await wait(1);
       expect([r.top()[1], r.has('calendar-failed')]).toEqual(['79 sessions \u00B7 2 requests', false]);
     });
 
