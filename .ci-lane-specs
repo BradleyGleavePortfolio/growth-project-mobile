@@ -1,0 +1,2 @@
+src/__tests__/chatPhotosPage.test.tsx
+src/components/messaging/__tests__/chatPhotos.test.tsx
