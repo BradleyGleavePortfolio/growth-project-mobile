@@ -172,6 +172,7 @@ describe('Roman has written a new version', () => {
     await type(v, 'My own words');
     mockGet.mockResolvedValue(insight(NEW));
     await act(async () => { await qc.refetchQueries(); });
+    await waitFor(() => expect(v.getByText(NEW)).toBeTruthy()); // on the card behind the sheet
     expect([box(v), line(v), off(v, 'coach-insight-edit-send')]).toEqual(['My own words', null, false]);
   });
 });
