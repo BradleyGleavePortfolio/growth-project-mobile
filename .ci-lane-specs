@@ -1,0 +1,3 @@
+src/ui/pickers/__tests__/PhonePicker.test.tsx
+src/screens/coach/session/__tests__/timeChoice.test.ts
+src/screens/coach/session/__tests__/TimeChoice.test.tsx
