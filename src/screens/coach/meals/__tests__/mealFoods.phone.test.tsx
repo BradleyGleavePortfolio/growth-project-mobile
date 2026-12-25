@@ -148,6 +148,8 @@ describe.each(SIZES)('the second part, %i by %i (edges %i and %i), text %f', (..
     const box = id(all, 'food-search-line');
     const done = id(all, 'foods-done');
     expect([box.y >= size[2], ends(box) <= Math.min(over, id(all, 'foods-page-footer').y) + 0.5, !done || ends(done) <= over]).toEqual([true, true, true]);
+    await fireEvent.changeText(screen.getByPlaceholderText('Search foods...'), 'co');
+    expect(screen.getByText(/^(Enter manually|Not found\? Quick add it)$/)).toBeTruthy(); // a food that is not found can be typed in at every size
     await keyboard('keyboardWillHide', false);
     expect(screen.getByTestId('foods-done')).toBeTruthy();
   });
