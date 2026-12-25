@@ -1,0 +1,2 @@
+src/__tests__/signOutSilentDatabase.app.test.tsx
+src/services/__tests__/authActions.signOutUnsynced.test.ts
