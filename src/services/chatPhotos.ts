@@ -133,7 +133,7 @@ export async function upload(
   const chat = threadBase(scope);
   const asked = Date.now();
   const before = up.get(file);
-  if (before?.chat === chat && Math.abs(asked - before.asked) < KEY_KEPT_MS) return { key: before.key, width, height };
+  if (before?.chat === chat && asked - before.asked < KEY_KEPT_MS) return { key: before.key, width, height };
   const size = await sizeOf(file);
   if (!size) throw cannotGo('messaging.photo.gone');
   if (size > MAX_BYTES) throw cannotGo('messaging.photo.too_large');
@@ -141,11 +141,9 @@ export async function upload(
   let wasBack = AppState.currentState === 'background';
   let task: UploadTask | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let over = false;
   let stop: () => void = () => undefined;
   const stopped = new Promise<null>((resolve) => {
     stop = () => {
-      over = true;
       void task?.cancelAsync().catch(() => undefined);
       resolve(null);
     };
@@ -166,7 +164,7 @@ export async function upload(
   try {
     const link = await messagingV2Api.createPhotoUpload(scope, size);
     // Looked at again: iPhone closes the app when an upload starts from a file that is gone.
-    if (!(await sizeOf(file)) || over || !still()) throw noAnswer();
+    if (!(await sizeOf(file)) || !still()) throw noAnswer();
     task = createUploadTask(link.upload_url, file, { httpMethod: 'PUT', uploadType: FileSystemUploadType.BINARY_CONTENT, headers: { 'Content-Type': 'image/jpeg' } });
     const answer = await Promise.race([task.uploadAsync().catch(() => null), stopped]);
     if (!answer || answer.status < 200 || answer.status > 299 || !still()) throw noAnswer();
