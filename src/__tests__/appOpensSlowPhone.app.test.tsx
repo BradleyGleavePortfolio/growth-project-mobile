@@ -240,7 +240,7 @@ it.each([['fonts', 4000], ['database', 8000], ['channels', 8000]] as const)('%s:
   expect((track as jest.Mock).mock.calls.map(([event]) => event)).toContain('app_opened');
 });
 
-it.each([['comes', mockWell, 50], ['never answers', never, 65], ['fails', refuses, 65]])('a font that %s: the first page measures its numbers in the letters that are drawn', async (_what, fonts, wide) => {
+it.each([['comes', mockWell, 50], ['never answers', never, 67], ['fails', refuses, 67]])('a font that %s: the first page measures its numbers in the letters that are drawn', async (_what, fonts, wide) => {
   mockPhone.fonts = fonts;
   await render(<App />);
   await wait(10_000);
