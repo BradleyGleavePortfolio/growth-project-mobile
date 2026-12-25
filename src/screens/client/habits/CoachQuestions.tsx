@@ -45,12 +45,12 @@ function Question({ question: { kind, text }, value, onChange, insisted, sc, sty
   return (
     <View ref={part} style={styles.section}>
       <Text style={styles.prompt}>{text}</Text>
-      {kind === 'words' ? <TextInput {...field} style={styles.notesInput} multiline maxLength={1000} /> : null}
+      {kind === 'words' ? <TextInput {...field} style={[styles.notesInput, s.words]} multiline maxLength={1000} /> : null}
       {kind === 'scale' ? (
-        <>
+        <View style={s.scale}>
           <AnswerRow even value={value as number} answers={FIVE} onChange={again} styles={styles} />
           <Text style={styles.note}>1 is low, 5 is high</Text>
-        </>
+        </View>
       ) : null}
       {kind === 'yes_no' ? <AnswerRow even value={value as boolean} answers={YES_NO} onChange={again} styles={styles} /> : null}
       {kind === 'number' ? (
@@ -109,6 +109,8 @@ export function QuestionsNotLoaded({ onRetry, retrying, sc }: { onRetry: () => v
 
 const s = StyleSheet.create({
   heading: { ...typography.h2, marginBottom: 14 },
+  words: { minHeight: 56 }, // one line, as the hours box; it grows as it is written in
+  scale: { gap: 4 },
   number: { ...typography.h4, flex: 1, minHeight: layout.touchMin, paddingHorizontal: 10, fontVariant: ['tabular-nums'] },
   minus: { minWidth: layout.touchMin, minHeight: layout.touchMin, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
   // Side by side while both fit whole; else Try again stands under the words.

@@ -533,7 +533,7 @@ describe('10: the check-in page gets the message it was opened for', () => {
     const view = await start();
     await go(at, form('m1'));
     await fireEvent.changeText(await view.findByLabelText('Asked by m1'), 'For the first');
-    await go(at, form('m2'));
+    await go('Habits', form('m2').params); // as the chat of this tab opens it
     expect(view.getByLabelText('Asked by m2').props.value).toBe('');
     expect(view.queryByLabelText('Asked by m1')).toBeNull();
   });

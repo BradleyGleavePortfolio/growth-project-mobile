@@ -316,6 +316,7 @@ describe('Save', () => {
     const [TOP, BOX, ROOM] = [700, 760, 320];
     const down = (tall: number) => jest.spyOn(TextInput.prototype as unknown as { measureLayout: (page: unknown, done: (...at: number[]) => void) => void }, 'measureLayout').mockImplementation((_page, done) => done(24, BOX, 342, tall));
     const start = async () => {
+      DeviceEventEmitter.emit('keyboardDidHide'); // the one of the case before
       Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'ios' });
       jest.spyOn(TextInput.prototype, 'isFocused').mockReturnValue(true);
       jest.spyOn(View.prototype as unknown as { measureLayout: (page: unknown, done: (...at: number[]) => void) => void }, 'measureLayout').mockImplementation((_page, done) => done(24, TOP, 342, 200));

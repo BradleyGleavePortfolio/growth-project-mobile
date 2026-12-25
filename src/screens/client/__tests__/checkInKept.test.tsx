@@ -262,9 +262,8 @@ describe('11: opened from Home or the list of habits, the page is the one of tod
     cards = [card('m1', [Q.words, Q.yes], ['energy'])];
     rows[WED] = row(WED, { energy: 3, answers: answered(cards[0], { 'q-words': 'The stairs' }) });
     const view = await open();
-    expect(paper(view).slice(0, 5)).toEqual(['Kim asks', Q.words.text, `[${Q.words.text}]`, Q.yes.text, 'Yes']);
+    expect(paper(view).slice(0, 6)).toEqual([SAVED, 'Kim asks', Q.words.text, `[${Q.words.text}]`, Q.yes.text, 'Yes']);
     expect([field(view, Q.words.text), button(view)]).toEqual(['The stairs', 'Update check-in']);
-    expect(view.getByText(SAVED)).toBeTruthy();
     await tap(view, 'Good');
     await saved(view);
     await tap(view, 'No');
@@ -393,12 +392,15 @@ describe('13: what a save sends', () => {
 
   it('13: two quick taps on Save send one check-in', async () => {
     cards = [card('m1', [Q.yes], [])];
+    let answer!: () => void;
+    mockSave.mockImplementation((body: Sent) => { posted.push(body); return new Promise((done) => { answer = () => done(keep(body)); }); });
     const view = await open('m1');
     await tap(view, 'Yes');
     await save(view);
     await save(view);
+    await act(async () => answer());
     await still();
-    expect(posted).toHaveLength(1);
+    expect([posted.length, button(view)]).toEqual([1, 'Update check-in']);
   });
 });
 
@@ -441,7 +443,8 @@ describe('15: the questions did not load', () => {
     let answer!: () => void;
     mockAsk.mockImplementationOnce(() => new Promise((done) => { answer = () => done(asks('m1')); }));
     await tap(view, 'Try again');
-    expect([view.queryByTestId('checkin-loading'), chosen(view, 'Good'), view.getByLabelText('Try again').props.accessibilityState.disabled]).toEqual([null, true, true]);
+    await waitFor(() => expect(view.getByLabelText('Try again').props.accessibilityState.disabled).toBe(true));
+    expect([view.queryByTestId('checkin-loading'), chosen(view, 'Good')]).toEqual([null, true]);
     await act(async () => answer());
     await still();
     expect(paper(view)).toEqual(['Kim asks', Q.yes.text, 'Yes', 'No', ...MOOD, ...ENERGY, ...NOTE]);
