@@ -13,7 +13,7 @@ import { coachLine, coachTakenOutLine, restSpoken, restWords, setsWords, weightW
 import { TRAIN_COPY } from '../../client/train/TrainToday';
 import { useCoachItalic, wsc } from '../../client/workouts/workoutStyleC';
 import { blocksIn, canAdd, takenOut, wasOf, type DraftRow, type PlanDraft } from './planDraft';
-import type { LaterChoice } from './planLater';
+import { keepsItsOwn, type LaterChoice } from './planLater';
 import type { PlanDay, PlanWeek } from './planTypes';
 import { dayLine, letterAt, weekdayName, workoutName, workoutsOn } from './planWeek';
 import { JUST_THIS_DAY, KEEPS_ITS_OWN, laterWords, leftOutWords, sentWords, TOO_MANY, type Reached } from './planSend';
@@ -78,7 +78,7 @@ export function PlanDayBody({ week, day, draft, first, names, onOpen, card, late
             <WhichDaysCard
               rows={[{ key: 'day', title: JUST_THIS_DAY }, ...later.choices.map((c) => ({ key: c.kind, ...laterWords(c, (id) => names[id] ?? prettifyExerciseName(id)) }))]}
               set={later.set?.kind ?? 'day'} onPick={(key) => later.onPick(later.choices.find((c) => c.kind === key) ?? null)}
-              words={[KEEPS_ITS_OWN, getsOnDay(first)]} off={taps?.off === true}
+              words={[...(keepsItsOwn(draft) ? [KEEPS_ITS_OWN] : []), getsOnDay(first)]} off={taps?.off === true}
             />
           ) : null}
           <StateCard day={draft.day} first={first} />

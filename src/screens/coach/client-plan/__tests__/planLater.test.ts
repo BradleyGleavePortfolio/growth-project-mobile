@@ -1,6 +1,6 @@
 /** PLAN-DAY-LATER-M: which later days a change can go to. Six weeks with squats on Tuesday and Friday, read on Tue, Oct 13. */
 import { addRow, changeRow, moveRow, openDraft, removeRow, setNote, swapRow, type PlanDraft } from '../planDraft';
-import { laterChoices, tooManyAhead } from '../planLater';
+import { keepsItsOwn, laterChoices, tooManyAhead } from '../planLater';
 import { laterWords } from '../planSend';
 import type { PlanDay, PlanRow, PlanWeek } from '../planTypes';
 import { plusDays } from '../planWeek';
@@ -89,6 +89,11 @@ it('200 ahead are counted; with 201 the server names the first 200 only: no choi
   expect(tooManyAhead(week(many), draft)).toBe(false);
   const cut = week(many, { ahead_complete: false });
   expect([read(reps(), cut), tooManyAhead(cut, draft), tooManyAhead(cut, setNote(openDraft(TUE), 'Easy'))]).toEqual([[], true, false]);
+});
+it('that a workout keeps its own numbers is said of every change but a swap, which leaves the old weight behind', () => {
+  const said = (change: (d: PlanDraft) => PlanDraft) => keepsItsOwn(change(openDraft(TUE)));
+  expect([reps(), (d: PlanDraft) => removeRow(d, at(d, 'bench')), (d: PlanDraft) => addRow(d, 'curl')].map(said)).toEqual([true, true, true]);
+  expect([swap, (d: PlanDraft) => reps('bench')(swap(d))].map(said)).toEqual([false, false]);
 });
 it('a read without the days ahead gives no choice', () => {
   expect(read(reps(), week([], { ahead: undefined, ahead_complete: undefined }))).toEqual([]);

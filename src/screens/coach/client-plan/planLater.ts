@@ -42,5 +42,9 @@ export function laterChoices(w: PlanWeek, draft: PlanDraft): LaterChoice[] {
   ];
 }
 
+/** Every exercise that is not swapped keeps its own numbers on a later day. A swapped one does not keep its old weight, so then the card does not say it. */
+export const keepsItsOwn = (draft: PlanDraft): boolean =>
+  !saveBody(draft)?.exercises?.some((r) => r.from !== undefined && r.exercise_external_id !== undefined);
+
 /** The server named only the first of the planned days, so no choice could count them. */
 export const tooManyAhead = (w: PlanWeek, draft: PlanDraft): boolean => w.ahead_complete === false && changeOf(draft) !== null;
