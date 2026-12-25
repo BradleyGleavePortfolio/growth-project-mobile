@@ -1,0 +1,3 @@
+src/__tests__/LS1235R1.previousTapArea.btest.test.tsx
+src/__tests__/lsWaiting.attack.test.tsx
+src/__tests__/lsBreaks.attack.test.ts
