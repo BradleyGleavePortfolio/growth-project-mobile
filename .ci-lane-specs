@@ -1,0 +1,4 @@
+src/screens/coach/__tests__/calendarFirstSteps.test.tsx
+src/screens/coach/__tests__/calendarFirstStepsWhen.test.tsx
+src/__tests__/coachFirstDay.test.tsx
+src/screens/coach/__tests__/coachCalendarStyleC.test.tsx
