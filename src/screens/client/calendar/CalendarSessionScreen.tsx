@@ -16,7 +16,7 @@ import { resolveCallLink, resolveClientTimezone, type CallLink, type CoachingSes
 import { useMyCoaches } from '../../../hooks/useCalendar';
 import { useCancelSession, useSession } from '../../../hooks/useScheduling';
 import { changesLockedLine, lockHours } from '../../../calendar/bookingRules';
-import { coachTimeLabel, formatDayLabel, formatRange } from '../../../calendar/calendarTime';
+import { coachTimeLabel, formatDayLabel, formatRange, formatWhen } from '../../../calendar/calendarTime';
 import { addSessionToPhoneCalendar, phoneCalendarResultMessage } from '../../../calendar/phoneCalendar';
 import { calendarErrorMessage } from '../../../calendar/schedulingErrors';
 import type { CalendarStackParamList } from '../../../navigation/calendarRoutes';
@@ -176,6 +176,8 @@ export default function CalendarSessionScreen({ route, navigation }: Props) {
 
   const joinable = canJoin(s, now) && !!link;
   const start = new Date(s.start_at);
+  // COACH-SESSION-MOVE-M: a coach's move is told until the session begins, or until the client moves it again.
+  const movedFrom = live && start.getTime() > now && s.moved_by_role === 'coach' && Date.parse(s.moved_from_start_at ?? '') ? s.moved_from_start_at : null;
   const locksAt = lockHours(s.start_at, s.change_locked_at); // the coach's number of hours; whether it is locked says the server
   const when = (
     <>
@@ -213,6 +215,13 @@ export default function CalendarSessionScreen({ route, navigation }: Props) {
         />
       ) : undefined}
     >
+      {movedFrom ? (
+        <NoteBox testID="calendar-moved">
+          <SmallLine strong icon="sync-outline" text={`${atStart(coachName)} moved this session`} />
+          <SmallLine text={`It was ${formatWhen(movedFrom)}.`} />
+          <SmallLine text={`If the new time does not suit you, ${changeable && movable ? 'reschedule or message' : 'message'} ${coachName}.`} />
+        </NoteBox>
+      ) : null}
       <PartHead text="When" first />
       {joinable ? <GoldCard testID="calendar-when-card">{when}</GoldCard> : when}
 

@@ -1,0 +1,8 @@
+src/screens/coach/calendar/__tests__/lsPhoenix.test.tsx
+src/screens/coach/calendar/__tests__/lsSydney.test.tsx
+src/screens/coach/calendar/__tests__/lsBreak1.test.tsx
+src/screens/coach/calendar/__tests__/lsBreak2.test.tsx
+src/screens/coach/calendar/__tests__/lsBreak3.test.tsx
+src/screens/client/calendar/__tests__/lsBreakClient.test.tsx
+src/screens/client/calendar/__tests__/lsZones.test.tsx
+src/screens/client/calendar/__tests__/coachMovedSession.test.tsx
