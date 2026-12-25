@@ -1,0 +1,7 @@
+src/__tests__/chatPhotoSend.test.tsx
+src/__tests__/chatPhotosPage.test.tsx
+src/components/messaging/__tests__/chatPhotos.test.tsx
+src/components/messaging/__tests__/chatPhotosCloseSeen.test.tsx
+src/services/__tests__/chatPhotoLine.test.ts
+src/config/__tests__/iosPrivacyManifest.test.js
+src/config/__tests__/declaredDependencies.test.ts
