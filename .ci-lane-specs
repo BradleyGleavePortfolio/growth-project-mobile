@@ -1,0 +1,3 @@
+src/screens/auth/__tests__/lo1227Boxes.test.tsx
+src/screens/auth/__tests__/lo1227Walks.test.tsx
+src/screens/auth/__tests__/lo1227Sight.phone.test.tsx
