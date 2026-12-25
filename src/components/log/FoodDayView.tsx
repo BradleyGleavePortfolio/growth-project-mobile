@@ -23,6 +23,7 @@ import { mealTemplatesApi } from '../../api/mealTemplatesApi';
 import { useMyWorkoutAssignments } from '../../hooks/useWorkoutBuilder';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import HapticPressable from '../HapticPressable';
+import PlanFoods from '../mealplan/PlanFoods';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { PrimaryButton, useScreenInsets } from '../../ui';
@@ -36,8 +37,9 @@ import { assignmentDay } from '../../utils/workout/workoutDay';
 import { buildPlanDay, buildUsualDay, dayWord, joinNames, loggedOn, nextSlot, type DaySlot, type FoodDay, type PastDay } from '../../utils/log/foodDay';
 import { buildTimeline, clockOf, dayLeft, logMinutes, minutesOf, type TimelineItem } from '../../utils/log/foodTimeline';
 import type { PlanLink } from '../../utils/log/planLink';
+import { hasParts } from '../../utils/log/mealFoods';
 import { countsInDay } from '../../utils/log/queuedDay';
-import { changeNote, firstName, updatedSlotIds } from '../../screens/client/mealplan/planMeal';
+import { changeNote, firstName, mealDoor, updatedSlotIds } from '../../screens/client/mealplan/planMeal';
 import { firstNameOrNull } from '../../utils/userName';
 
 const n = (v: number) => Math.round(v).toLocaleString('en-US');
@@ -89,6 +91,8 @@ export interface FoodDayViewProps {
    */
   onSomethingElse: (mealType: MealType, link?: PlanLink, manual?: boolean) => void;
   onEditFood: (log: FoodLog) => void;
+  /** MEAL-FOODS-EAT-M: opens the sheet of a plan meal's foods ("Only part of it"); without it no link shows. */
+  onPartOf?: (slot: DaySlot) => void;
   /** PLAN-SWAPS-M (R7): opens a plan meal's own page ("Recipe and grocery list"); without it no link shows. */
   onOpenPlanMeal?: (slotId: string) => void;
 }
@@ -405,16 +409,21 @@ export default function FoodDayView(p: FoodDayViewProps) {
   // PLAN-SWAPS-M (R11): "Updated" on a meal the coach changed today, by slot id; (R7) the plan meals with a recipe.
   const updated = isToday && isPlan ? updatedSlotIds(plan.data?.changes_today, plans) : new Set<string>();
   const recipeOf = new Map(plans.flatMap((x) => x.slots.map((sl) => [sl.id, sl.recipe_id] as const)));
-  const recipeLink = (x: DaySlot, inCard = false) => (isPlan && p.onOpenPlanMeal && recipeOf.get(x.key) ? (
-    <View key={`recipe-${x.key}`} style={inCard ? undefined : s.linkRow}>
-      {inCard ? null : <View style={[s.rail, s.nowRail]}><View style={s.line} /></View>}
-      <HapticPressable intent="light" disableAnimation onPress={() => p.onOpenPlanMeal?.(x.key)} accessibilityRole="button"
-        accessibilityLabel={`Recipe and grocery list for ${x.name}`} testID={`food-day-recipe-${x.key}`}
-        containerStyle={inCard ? undefined : s.linkStart} style={[s.link, !inCard && s.linkStart]}>
-        <Text style={s.linkText}>Recipe and grocery list</Text>
-      </HapticPressable>
-    </View>
-  ) : null);
+  // The next meal has foods to leave out: its card then has three links, so they are a little smaller.
+  const twoLinks = !!(isPlan && p.onPartOf && next && hasParts(next.foods));
+  const door = (x: DaySlot, inCard = false) => {
+    const words = isPlan && p.onOpenPlanMeal ? mealDoor(recipeOf.get(x.key), x.foods) : null;
+    return words ? (
+      <View key={`door-${x.key}`} style={inCard ? undefined : s.linkRow}>
+        {inCard ? null : <View style={[s.rail, s.nowRail]}><View style={s.line} /></View>}
+        <HapticPressable intent="light" disableAnimation onPress={() => p.onOpenPlanMeal?.(x.key)} accessibilityRole="button"
+          accessibilityLabel={`${words} for ${x.name}`} testID={`food-day-${recipeOf.get(x.key) ? 'recipe' : 'foods'}-${x.key}`}
+          containerStyle={inCard ? undefined : s.linkStart} style={[s.link, !inCard && s.linkStart]}>
+          <Text style={[s.linkText, inCard && twoLinks && s.linkTextOfTwo]}>{words}</Text>
+        </HapticPressable>
+      </View>
+    ) : null;
+  };
   const tag = (x: DaySlot) => (x.plan ? (
     <View style={s.tag} testID={`food-day-tag-${x.key}`}>
       <View style={[s.dot, dotOf(x.planNo)]} />
@@ -435,8 +444,6 @@ export default function FoodDayView(p: FoodDayViewProps) {
       {kcal != null ? <Text style={s.kcal}>{` ${n(kcal)} KCAL`}</Text> : null}
     </Text>
   ));
-  // A one-line list of a plan meal's foods: "Banana 1 medium, Whey protein 30 g".
-  const foodsLine = (x: DaySlot) => x.foods.map((f) => (f.portion ? `${f.name} ${f.portion}` : f.name)).join(', ');
 
   const slotRow = (x: DaySlot, min: number | null) => {
     const isDone = x.logs.length > 0;
@@ -463,7 +470,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
             {tag(x)}
           </View>
         </HapticPressable>
-        {recipeLink(x)}
+        {door(x)}
         {expanded ? foodRows(x.logs) : null}
       </View>
     );
@@ -477,18 +484,25 @@ export default function FoodDayView(p: FoodDayViewProps) {
         {head(x.usual ? `Up next, your usual ${x.mealType}` : `Up next, ${x.label}`, x.kcal, updated.has(x.key) ? x.key : undefined, true)}
         <Text style={s.serifName}>{x.name}</Text>
         {tag(x)}
-        <View style={s.card}>
-          {x.usual ? <Text style={s.cardText}>{loggedOn(x.usual.days, yesterday)}</Text>
-            : x.foods.length > 0 ? <Text style={s.cardText}>{foodsLine(x)}</Text> : null}
+        <View style={s.card} testID="food-day-card">
+          {x.usual ? <Text style={s.cardText}>{loggedOn(x.usual.days, yesterday)}</Text> : <PlanFoods meal={x.name} foods={x.foods} few={5} />}
           {!x.usual && x.label === 'Pre-workout' && workoutLine ? <Text style={s.cardMeta}>{workoutLine}</Text> : null}
           <PrimaryButton label={x.usual ? `Repeat ${dayWord(x.usual.meal.date, yesterday)}'s ${x.mealType}` : 'Ate it as planned'} loading={p.saving}
             haptic={false} wrap style={s.cardPrimary} testID="food-day-primary" onPress={() => (x.usual ? p.onRepeat(x) : p.onLogPlanned(x))} />
-          <Pressable disabled={p.saving} onPress={() => p.onSomethingElse(x.mealType, x.usual ? { fillsUsualMeal: true } : { planSlotId: x.key })}
-            accessibilityRole="button" accessibilityLabel="Something else" accessibilityState={{ disabled: p.saving }}
-            testID="food-day-something-else" style={s.link}>
-            <Text style={s.linkText}>Something else</Text>
-          </Pressable>
-          {recipeLink(x, true)}
+          <View style={twoLinks ? s.links : undefined}>
+            {twoLinks ? (
+              <Pressable disabled={p.saving} onPress={() => p.onPartOf?.(x)} accessibilityRole="button" accessibilityLabel="Only part of it"
+                accessibilityState={{ disabled: p.saving }} testID="food-day-part" style={[s.link, s.linkOfTwo]}>
+                <Text style={[s.linkText, s.linkTextOfTwo]}>Only part of it</Text>
+              </Pressable>
+            ) : null}
+            <Pressable disabled={p.saving} onPress={() => p.onSomethingElse(x.mealType, x.usual ? { fillsUsualMeal: true } : { planSlotId: x.key })}
+              accessibilityRole="button" accessibilityLabel="Something else" accessibilityState={{ disabled: p.saving }}
+              testID="food-day-something-else" style={twoLinks ? [s.link, s.linkOfTwo] : s.link}>
+              <Text style={[s.linkText, twoLinks && s.linkTextOfTwo]}>Something else</Text>
+            </Pressable>
+          </View>
+          {door(x, true)}
         </View>
       </View>
     </View>
@@ -744,6 +758,10 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   cardPrimary: { marginTop: 6, paddingHorizontal: 12 },
   link: { minHeight: layout.touchMin, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', paddingHorizontal: 8 },
   linkText: { ...typography.bodyMd, color: sc.accentText, textDecorationLine: 'underline' },
+  // Side by side while they fit with room between them, else one under the other, each in the middle.
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-around', columnGap: 12 },
+  linkOfTwo: { paddingHorizontal: 0 },
+  linkTextOfTwo: { fontSize: 15 },
   addEnd: { alignSelf: 'flex-end' },
   // PLAN-SWAPS-M: C_day's "Recipe and grocery list" (style_c.py :157, flex-start under the meal's lines) and C_changed's
   // pill (.c-tag: Inter 600 10/1.4, tracked 1, ink on gold, radius 999, padding 1 7, 6 after the label).
