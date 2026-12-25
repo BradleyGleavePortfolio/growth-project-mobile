@@ -1,0 +1,9 @@
+src/screens/coach/__tests__/loPicker.test.tsx
+src/screens/coach/__tests__/loM1.test.tsx
+src/screens/coach/__tests__/loM2.test.tsx
+src/screens/coach/__tests__/loM3.test.tsx
+src/screens/coach/__tests__/loM4.test.tsx
+src/screens/coach/__tests__/loM5.test.tsx
+src/screens/coach/__tests__/loM6.test.tsx
+src/screens/coach/__tests__/loM8.test.tsx
+src/screens/coach/client-plan/__tests__/loM7.test.tsx
