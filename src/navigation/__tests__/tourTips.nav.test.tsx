@@ -59,6 +59,7 @@ for (const nav of ['ClientNavigator.tsx', 'CommunityNavigator.tsx']) {
   for (const [, page] of fs.readFileSync(path.join(__dirname, '..', nav), 'utf8').matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
     if (REAL.some((name) => page.endsWith(name))) continue;
     jest.doMock(`../${page}`, () => ({
+      ...(page.endsWith('/MoreScreen') ? jest.requireActual(`../${page}`) as object : {}), // You draws its rows
       __esModule: true,
       default: page.endsWith('/client/SettingsScreen')
         ? function Settings() { const Row = require('../../screens/client/settings/ClientTutorialSetting').default; return <Row />; }

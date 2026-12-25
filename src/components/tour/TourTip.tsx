@@ -81,7 +81,7 @@ function Card({ id, line, style }: { id: TipId; line: string; style?: StyleProp<
       {/* "Got it" comes first for a screen reader and stands at the right. Large text puts the two under each other. */}
       <View style={styles.foot}>
         <PrimaryButton label="Got it" tone="cream" haptic={false} onPress={() => closeTip(id)} style={styles.gotIt} testID="tour-tip-ok" />
-        <TextLink label="Skip tips" tone="onForest" size="small" onPress={() => setAsking(true)} testID="tour-tip-skip" />
+        <TextLink label="Skip tips" tone="onForest" size="small" onPress={() => setAsking(true)} style={styles.skip} testID="tour-tip-skip" />
       </View>
       <StyleCSheet
         visible={asking}
@@ -104,4 +104,5 @@ const styles = StyleSheet.create({
   line: { ...typography.body, lineHeight: 22, marginTop: 10 },
   foot: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, marginTop: 10 },
   gotIt: { minHeight: layout.touchMin },
+  skip: { marginLeft: -4 }, // the link's own side space: its word begins where the sentence does
 });
