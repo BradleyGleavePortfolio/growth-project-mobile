@@ -182,15 +182,13 @@ export const featureFlags = {
 
   // ─── Launch — Roman-led client tutorial (C08 + C09) ──────────────────────
   /**
-   * The action-gated Roman tour after the plan reveal, the pinned macro and
-   * plan explanation cards on Home and Train, the Home "Message your coach"
-   * row, the Profile and more "Connected devices" / "Health and sleep" rows at
+   * Roman's tips, one card at the top of each page the first time it is opened
+   * (src/tour/README.md), the pinned macro card and the "Message your coach"
+   * row on the older Home, the Profile and more "Connected devices" / "Health and sleep" rows at
    * the top of the list (AUDIT-11-125: without it they still show after the
    * plan rows on iPhone and in Health Connect builds), and Settings > Tutorial. OFF by default unconditionally (owner decision
    * T-1); ON only in the `clinic` EAS build profile. Turning it off is the
-   * whole rollback: no overlay, no cards, no rows, and startClientTutorial()
-   * returns false. See src/tutorial/README.md for the companion flags the
-   * clinic build needs.
+   * whole rollback: no tips, no cards, no rows.
    *
    * env: EXPO_PUBLIC_FF_CLIENT_TUTORIAL
    */
