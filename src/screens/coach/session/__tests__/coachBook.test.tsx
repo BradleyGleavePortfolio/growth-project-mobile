@@ -14,6 +14,7 @@ import type { BookingDate, BookingDates, BookedSessions, SessionType } from '../
 import type { AssignableClient } from '../../../../api/programsApi';
 
 jest.mock('../../../../services/sentry', () => ({ captureError: jest.fn() }));
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useFocusEffect: (run: () => void) => require('react').useEffect(run, [run]) })); // the page stands in no navigator here
 jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1', role: 'coach', name: 'Sam Doe' }) }));
 jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, default: (props: { display: string; style?: object }) =>
   require('react').createElement(require('react-native').View, { ...props, style: [props.style, { width: 310, height: props.display === 'inline' ? 380 : 216 }] }) }));
@@ -79,8 +80,13 @@ beforeEach(() => {
 });
 afterEach(async () => { await cleanup(); queries.forEach((c) => c.clear()); queries = []; jest.restoreAllMocks(); jest.clearAllMocks(); jest.useRealTimers(); });
 
-const wait = (ms = 0) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+/** Time goes by in steps, for what is drawn after an answer asks for the next one. */
+async function wait(ms = 0) {
+  const step = Math.max(50, ms / 10);
+  for (const by of [0, 0, 0, ...Array.from({ length: Math.ceil(ms / step) }, (_, i) => Math.min(step, ms - i * step)), 0]) await act(async () => { await jest.advanceTimersByTimeAsync(by); });
+}
 const plain = (words: string) => words.replace(/\u00A0/g, ' ');
+const css = (p?: Part) => (StyleSheet.flatten(p?.props.style as object) ?? {}) as { position?: string; flexShrink?: number };
 const drawn = (p: Part | string): string => (typeof p === 'string' ? plain(p) : (p.children ?? []).map(drawn).join(''));
 
 async function mount(params?: { clientId?: string; startAt?: string }, [width, height, fontScale] = [390, 746, 1], settle = 400) {
@@ -210,7 +216,7 @@ describe('4: one thing at a time', () => {
     const covered = () => {
       const all = p.lay();
       const card = all.find((q) => q.part.props.testID === 'book-card')!;
-      return all.some((c) => !!c.part.props.onStartShouldSetResponder && StyleSheet.flatten(c.part.props.style as object).position === 'absolute' && c.y <= card.y && c.height >= card.height - 0.01);
+      return all.some((c) => !!c.part.props.onStartShouldSetResponder && css(c.part).position === 'absolute' && c.y <= card.y && c.height >= card.height - 0.01);
     };
     expect(covered()).toBe(false);
     await p.press('book-time', 100);
@@ -611,7 +617,7 @@ describe('on the phone', () => {
         if (drawn(text.part).includes('\u00B7')) expect([drawn(text.part), /\n[^]*\u00B7|\u00B7[^]*\n/.test(drawn(text.part))]).toEqual([drawn(text.part), false]);
       }
       for (const b of all.filter((q) => ['button', 'radio'].includes(String(q.part.props.accessibilityRole)))) expect([b.part.props.accessibilityLabel, b.height >= 43.99, b.x + b.width <= width]).toEqual([b.part.props.accessibilityLabel, true, true]);
-      expect(StyleSheet.flatten(id(all, 'coach-book-footer')?.part.props.style as object)?.flexShrink ?? 0).toBe(0);
+      expect(css(id(all, 'coach-book-footer')?.part).flexShrink ?? 0).toBe(0);
     };
     check();
     await p.press('book-client');
