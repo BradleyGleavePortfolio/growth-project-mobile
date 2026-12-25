@@ -4,7 +4,7 @@
  * is stood in. What a phone does with the bar, the box and the keyboard is laid out by its own engine (phoneScreen).
  */
 import React from 'react';
-import { DeviceEventEmitter, StyleSheet, Text } from 'react-native';
+import { ActionSheetIOS, DeviceEventEmitter, StyleSheet, Text } from 'react-native';
 import { act, cleanup, fireEvent, render, within, type RenderResult } from '@testing-library/react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -14,6 +14,7 @@ import { queryClient } from '../../../services/queryClient';
 import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
 import { STATUS_BAR_BONE, StatusBarBand } from '../../../components/StatusBarBand';
 import { MuteBell } from '../../../components/messaging/ThreadV2Parts';
+import { THREAD_PAGE } from '../../../components/messaging/threadPage';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
 import { colors, gold, lightTokens as sc } from '../../../theme/tokens';
 import ClientMessagesScreen from '../ClientMessagesScreen';
@@ -174,8 +175,9 @@ describe('the green bar', () => {
     const u = await chat();
     await settle();
     expect(inkOf(u.getByTestId('thread-mute-button'), 'notifications-outline')).toBe(sc.textOnAccent);
+    const menu = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
     await fireEvent.press(u.getByLabelText('Mute or unmute this conversation'));
-    expect(u.getByText('Notifications for this conversation')).toBeTruthy();
+    expect(menu.mock.calls.map(([asked]) => asked.title)).toEqual(['Notifications for this conversation']);
     await u.unmount();
     const client = await render(<MuteBell muted onPress={jest.fn()} />);
     expect(inkOf(client.getByTestId('thread-mute-button'), 'notifications-off-outline')).toBe(sc.textPrimary);
@@ -216,6 +218,7 @@ describe('the messages', () => {
   });
 
   it('Load older: forest, 44 high, the same words', async () => {
+    mockServer.rows = Array.from({ length: THREAD_PAGE }, (_, i) => row(`m${i}`, 'client'));
     const u = await chat();
     await settle();
     expect(flat(u.getByLabelText('Load older messages'))).toMatchObject({ minHeight: 44 });

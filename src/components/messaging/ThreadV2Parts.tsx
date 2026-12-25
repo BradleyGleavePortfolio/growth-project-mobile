@@ -74,7 +74,7 @@ export function ThreadV2Menus(p: ThreadV2MenusProps): React.ReactElement {
   );
 }
 
-export function MuteBell({ muted, onPress }: { muted: boolean | null; onPress: () => void }): React.ReactElement {
+export function MuteBell({ muted, onPress, color }: { muted: boolean | null; onPress: () => void; /** For a bell on the green bar. */ color?: string }): React.ReactElement {
   const colors = useThreadColors();
   return (
     <TouchableOpacity
@@ -85,7 +85,7 @@ export function MuteBell({ muted, onPress }: { muted: boolean | null; onPress: (
       testID="thread-mute-button"
       style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
     >
-      <Ionicons name={muted ? 'notifications-off-outline' : 'notifications-outline'} size={22} color={colors.textPrimary} />
+      <Ionicons name={muted ? 'notifications-off-outline' : 'notifications-outline'} size={22} color={color ?? colors.textPrimary} />
     </TouchableOpacity>
   );
 }
