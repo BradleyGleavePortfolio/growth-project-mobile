@@ -189,15 +189,17 @@ describe('5. the cream of the portion sheet goes to the foot of the glass', () =
   /** The colour a person sees there: of the parts under that point the last one drawn that has one. */
   const ground = (all: Placed[], x: number, y: number) => all.filter((q) => q.x <= x && right(q) >= x && q.y <= y && foot(q) >= y)
     .map((q) => (StyleSheet.flatten(q.part.props.style as object) as { backgroundColor?: string } | undefined)?.backgroundColor).filter((c) => c && c !== 'transparent').pop();
+  const large = { top: 62, bottom: 34, left: 0, right: 0 };
   it.each([
-    ['the large phone', { ...GLASS[3], fontScale: 1, insets: { top: 62, bottom: 34, left: 0, right: 0 } }],
-    ['the large phone with large text', { ...GLASS[3], fontScale: 1.353, insets: { top: 62, bottom: 34, left: 0, right: 0 } }],
-    ['the small phone', { ...GLASS[1], fontScale: 1, insets: { top: 20, bottom: 0, left: 0, right: 0 } }],
-  ])('%s', async (_name, p) => {
+    ['the large phone', true, { ...GLASS[3], fontScale: 1, insets: large }],
+    ['the large phone with large text', true, { ...GLASS[3], fontScale: 1.353, insets: large }],
+    ['the small phone', true, { ...GLASS[1], fontScale: 1, insets: { ...large, top: 20, bottom: 0 } }],
+    ['the search before it stays white to the foot', false, { ...GLASS[3], fontScale: 1, insets: large }],
+  ])('%s', async (_name, portion, p) => {
     setPhone(p);
-    const view = await render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: p.width, height: p.height }, insets: p.insets }}>{sheet(true)}</SafeAreaProvider>);
+    const view = await render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: p.width, height: p.height }, insets: p.insets }}>{sheet(portion)}</SafeAreaProvider>);
     const all = lay(view, p);
-    const colour = [100, 40, 20, 1].map((up) => ground(all, 12, p.height - up));
-    expect(colour).toEqual([sc.bgPrimary, sc.bgPrimary, sc.bgPrimary, sc.bgPrimary]);
+    const colour = portion ? sc.bgPrimary : sc.bgSurface;
+    expect([100, 40, 20, 1].map((up) => ground(all, 1, p.height - up))).toEqual([colour, colour, colour, colour]);
   });
 });
