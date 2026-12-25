@@ -13,7 +13,7 @@ import type { CoachingSession, SchedulingSessionStatus } from '../../../api/sche
 import { calendarErrorMessage } from '../../../calendar/schedulingErrors';
 import { useOpenSupport } from '../../../components/ai/useOpenSupport';
 import { useEndedSessionsByStatus, usePastSessions, useUpcomingSessionsByStatus } from '../../../hooks/useCalendar';
-import { calendarUnavailable, useCoachCalendar, useMarkInWeeks } from '../../../hooks/useCoachCalendar';
+import { calendarUnavailable, useCoachCalendar, useMarkInWeeks, useMoveInWeeks } from '../../../hooks/useCoachCalendar';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { forestBar } from '../../../navigation/forestBar';
 import { layout, radius, spacing, typography, voiceFaces, colors, gold } from '../../../theme/tokens';
@@ -51,8 +51,11 @@ export interface CalendarNavigation {
   getState?(): { routes: { name: string }[] } | undefined;
   navigate?(page: 'CoachAvailabilityEditor' | 'CoachAppointmentTypes' | 'CoachBookingOptions', params?: { coachId: string }): void;
 }
-/** The answer to an outcome, to Cancel session or to Save call link; `status` is what the server made of the session, absent when it refused or only took a link. */
-export interface OutcomeNotice { text: string; tone: 'ok' | 'error'; status?: 'completed' | 'no_show' | 'canceled' }
+/**
+ * The answer to an outcome, to Cancel session, to Move session or to Save call link; `status` is what the server made of the session, absent
+ * when it refused, moved it or only took a link. `moved`: the session at its new time; `aloud`: said instead of `text`.
+ */
+export interface OutcomeNotice { text: string; tone: 'ok' | 'error'; status?: 'completed' | 'no_show' | 'canceled'; moved?: CoachingSession; aloud?: string }
 /** The last answer to each session, when it came, and what was pressed: the row's outcome, Save or Cancel session in its box, or a card under Past sessions. */
 type Said = Record<string, { s: CoachingSession; n: OutcomeNotice; by: 'row' | 'link' | 'card'; at: number }>;
 
@@ -174,25 +177,38 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   // Until that and whether clients can book is known an empty week claims nothing: the pale ring holds the place, so that the page does not jump twice.
   const unsure = isThis && !!data && !list.length && (requestsQ.isPending || (maybeFirst && (confirmedQ.isPending || pastQ.isPending)) || (first && firstSteps.waiting));
 
-  // A PRESS ON A SESSION, in one place: the row opens under itself, one at a time. `answer`: it was cancelled here, and
-  // the row stays where it stood to say so. COACH-SESSION-C-M: press becomes navigation.navigate('CoachSession', { sessionId: p.s.id }).
-  const [open, setOpen] = useState<{ p: Placed; at: number; answer?: string } | null>(null);
-  const press = (p: Placed) => setOpen((row) => (row && row.p.s.id === p.s.id ? null : { p, at: Date.now() }));
+  // A PRESS ON A SESSION, in one place: the row opens under itself, one at a time. `answer`: it was cancelled or moved here, and
+  // the row stays where it stood to say so; `moved`: the start it was moved to, and where the page shows that one, its row there says so.
+  // COACH-SESSION-C-M: press becomes navigation.navigate('CoachSession', { sessionId: p.s.id }).
+  const [open, setOpen] = useState<{ p: Placed; at: number; answer?: string; moved?: number } | null>(null);
+  const press = (p: Placed) => setOpen((row) => (row && !row.moved && row.p.s.id === p.s.id ? null : { p, at: Date.now() })); // a moved row that shows as a button stands closed
+  // That answer goes for good once a new week in hand has the session at another time, or no more: it was moved again, by either side, or
+  // cancelled. Of a time in another week it knows nothing. Only as the week changes: the answer comes before the week in hand has it.
+  useLayoutEffect(() => {
+    setOpen((row) => {
+      if (!row?.moved) return row;
+      const there = list.find((p) => p.s.id === row.p.s.id);
+      return (there ? +there.start === row.moved : row.moved < +monday || row.moved >= +dayAt(monday, 7)) ? row : null;
+    });
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Heard here and kept until the page is out of view, so no refusal is lost when the coach has moved on in the page.
   const [said, setSaid] = useState<Said>({});
   const news = useRef(false); // an answer came while this tab and this week stand: only then it brings itself into sight
   const bring: WeekPageProps['show'] = (block, answer) => { if (answer !== true || news.current) show(block, answer); };
   const mark = useMarkInWeeks();
+  const moveInWeeks = useMoveInWeeks();
   const heard = (s: CoachingSession, n: OutcomeNotice, by: Said[string]['by']) => {
-    // A link that was taken is told in its own box alone; what was refused before it is over.
-    if (!n.status && n.tone === 'ok') { setSaid(({ [s.id]: _over, ...rest }) => rest); return; }
-    AccessibilityInfo.announceForAccessibility(n.text);
-    setSaid((all) => ({ ...all, [s.id]: { s, n, by, at: Date.now() } }));
+    // A link that was taken is told in its own box alone, a move where the session stands; what was refused before it is over.
+    if (!n.status && n.tone === 'ok') setSaid(({ [s.id]: _over, ...rest }) => rest);
+    else setSaid((all) => ({ ...all, [s.id]: { s, n, by, at: Date.now() } }));
+    if (!n.status && !n.moved && n.tone === 'ok') return;
+    AccessibilityInfo.announceForAccessibility(n.aloud ?? n.text);
     news.current = true;
-    if (!n.status) { void HapticService.error(); return; }
+    if (n.tone === 'error') { void HapticService.error(); return; }
     void HapticService.success();
-    mark(s.id, n.status);
+    if (n.status) mark(s.id, n.status);
+    if (n.moved) moveInWeeks(n.moved);
     setOpen((row) => (row?.p.s.id === s.id ? null : row));
   };
 
@@ -266,12 +282,13 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     return page(pinned ? <DayTop day={day} facts={null} /> : top, readAll, <>{answering}{failure ? <WeekFailed error={failure} onRetry={() => void week.refetch()} retrying={week.isFetching} /> : <Loading label="Loading your week" />}</>, pinned);
   }
 
-  // A row that stands open, or says that it was cancelled, stays when a new answer leaves its session out. `out`: cancelled
-  // here, or gone, which only a read that ended after the press can tell. It is not next, not counted, and has no clock.
+  // A row that stands open, or says that it was cancelled or moved, stays when a new answer leaves its session out. `out`: cancelled
+  // or moved away here, or gone, which only a read that ended after the press can tell. It is not next, not counted, and has no clock.
   // Day shows one day alone: there a session that was moved to another day has gone as well. On Week its row moves.
   const stands = (p: Placed) => p.s.id === open?.p.s.id && (tab === 'week' || +p.start === +open.p.start || sameDay(p.start, day));
   const kept = open && !list.some(stands) ? place([open.p.s], now) : [];
-  const out = open && (open.answer || (kept.length && week.readAt >= open.at && !onTheWay(open.p.s.id))) ? open.p.s.id : null;
+  const stood = open?.moved && !kept.length ? null : open; // moved to a time that is shown as well: it stands there
+  const out = stood && (stood.answer || (kept.length && week.readAt >= stood.at && !onTheWay(stood.p.s.id))) ? stood.p.s.id : null;
   const rows = [...list, ...kept.map((p): Placed => (out ? { ...p, is: 'coming' } : p))].sort(byStart);
   const today = isThis ? ofToday(rows, now) : [];
   const card = isThis ? rows.filter((p) => p.start >= dayAt(now, 1) && p.start < dayAt(monday, 7)) : ofWeek(rows, monday);
@@ -279,29 +296,31 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   /** What a press does, what stands under the row, and its second button. */
   const acts = (p: Placed, lead = ''): Acts => {
     const { id } = p.s;
-    const row = open?.p.s.id === id ? open : null;
+    const row = stood?.p.s.id === id ? stood : null;
     const over = p.is === 'mark' && p.s.status === 'scheduled'; // the server takes no outcome for pending_provider
     // A row opened with its call link keeps it, also when the session ends or goes meanwhile: a half typed link is not lost.
     const link = row ? row.p.is !== 'mark' : !over;
     const mine = row && (row.answer || link || over) ? row : null; // one opened for its outcome closes once that is recorded
     const opens = over || p.is === 'coming' || p.is === 'now' || !!mine;
+    const here = !stood && open?.p.s.id === id ? open.answer : null; // its new place: the row says from where, this under it where to
     const why = said[id] && !said[id].n.status ? said[id] : null;
     const box = !mine || mine.answer ? null : link ? linkActions(p.s, (n) => {
       heard(p.s, n, 'link');
-      if (n.status) setOpen((other) => other ?? { p, at: 0, answer: n.text }); // the row stays where it stood to say so
+      if (n.status || n.moved) setOpen((other) => other ?? { p, at: 0, answer: n.text, moved: n.moved && Date.parse(n.moved.start_at) }); // the row stays where it stood to say so
     }, why?.by === 'link' ? why.n.text : undefined) : outcomeActions(p.s, (n) => heard(p.s, n, 'row'));
     // What was refused in the box is said in it. Under the row a refusal stands only while the session still waits for its
     // answer: not once it has its outcome, or has gone.
     const under = why && id !== out && p.is !== 'done' && p.is !== 'missed' && !(box && link && why.by === 'link') ? why.n.text : null;
     return {
-      label: '', testID: `calendar-row-${id}`, onGrow: (block) => bring(block, !mine), answer: mine?.answer ?? (id === out ? GONE : undefined), refused: why?.at,
+      label: '', testID: `calendar-row-${id}`, onGrow: (block, whole) => bring((here && whole) || block, !mine), answer: mine?.answer ?? (id === out ? GONE : undefined), refused: why?.at,
       onPress: mine?.answer ? undefined : p.is === 'request' ? () => change('requests') : opens ? () => press(p) : undefined,
       expanded: opens && !mine?.answer ? !!mine : undefined,
       action: over && !(mine && !link) ? outcomeActions(p.s, (n) => heard(p.s, n, 'row'), lead) : null,
-      below: under || box ? (
+      below: under || box || here ? (
         <View style={styles.below}>
           {under ? <Text style={[typography.bodySmall, { color: c.error }]} testID="calendar-refused">{under}</Text> : null}
           {box ? <WhiteCard testID="calendar-open">{box}</WhiteCard> : null}
+          {here ? <Text style={[typography.bodySmall, cardStyles.grey]}>{here}</Text> : null}
         </View>
       ) : null,
     };
@@ -329,7 +348,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     const { answer, refused: _at, ...act } = acts(p, width / fontScale < 185 ? '' : DOT.trimStart()); // under that "Mark done" stands on a line of its own
     const words = todayWords(p, nameOf(p.s), p.s.id === nextId, now);
     return {
-      ...act, id: p.s.id, time: clock(p.start), title: words.title, line: answer ?? words.line, label: answer ? spoken(words.title, answer) : words.label,
+      ...act, id: p.s.id, time: clock(p.start), title: words.title, moved: answer ? null : words.moved, line: answer ?? words.line, label: answer ? spoken(words.title, answer) : words.label,
       mark: p.is === 'request' ? 'request' : p.is === 'missed' ? 'missed' : p.is === 'done' || p.is === 'mark' ? 'check'
         : (p.is === 'now' && p.s.id !== out) || (!busyNow && p.s.id === nextId) ? 'next' : 'later',
     };
