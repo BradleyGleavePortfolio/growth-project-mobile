@@ -16,7 +16,7 @@ const LABEL: ReadonlyMap<string, string> = new Map(
   SPECIALTY_OPTIONS.filter((o) => o.value !== 'other').map((o) => [o.value, o.label]),
 );
 
-/** "Specialises in strength, fat loss and beginners." or null (unknown keys and "other" dropped). */
+/** "Specializes in strength, fat loss and beginners." or null (unknown keys and "other" dropped). */
 export function specialtiesSentence(keys: readonly string[] | null | undefined): string | null {
   const labels = (keys ?? []).flatMap((k) => {
     const label = LABEL.get(k);
@@ -25,7 +25,7 @@ export function specialtiesSentence(keys: readonly string[] | null | undefined):
   if (labels.length === 0) return null;
   const list =
     labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
-  return `Specialises in ${list}.`;
+  return `Specializes in ${list}.`;
 }
 
 interface Props {

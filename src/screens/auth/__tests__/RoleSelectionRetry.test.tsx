@@ -88,7 +88,7 @@ describe('RoleSelection retry step', () => {
     await fireEvent.changeText(view.getByTestId('role-invite-code-input'), 'GP-TEST1');
     await fireEvent(view.getByTestId('role-invite-code-input'), 'blur');
     expect(await view.findByTestId('role-coach-card-headline')).toHaveTextContent('Strength for busy parents');
-    expect(view.getByTestId('role-coach-card-specialties')).toHaveTextContent('Specialises in strength and busy professionals.');
+    expect(view.getByTestId('role-coach-card-specialties')).toHaveTextContent('Specializes in strength and busy professionals.');
 
     mockPreview.mockResolvedValue({ data: { valid: true, coach_name: 'Coach Blake', headline: null, specialties: [] } });
     await fireEvent.changeText(view.getByTestId('role-invite-code-input'), 'GP-TEST2');
