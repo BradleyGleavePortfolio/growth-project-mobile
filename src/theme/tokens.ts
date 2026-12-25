@@ -60,6 +60,9 @@ export const colors = {
   warningBg:     '#F8F2E5',
   warningBorder: '#C5A253',
   warningInk:    '#8A6A2A',
+  // The ground of a client's food limits (coach, meals/FoodLimitsNote) and of nothing else: an allergy has to be seen, and
+  // warningBg nearly vanishes on the page.
+  limitsBg:      '#F6E9C6',
   // Cross-pillar brand cohesion (Wave 5): oxblood (#4A0404) is reserved
   // as the Earnings/Wealth pillar primary brand color. The Body pillar
   // uses #B91C1C — a clearer alarm red that pairs with bone, passes WCAG

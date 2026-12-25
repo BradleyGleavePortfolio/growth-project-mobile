@@ -28,7 +28,7 @@ One calm look across `EmptyState`, `EmptyStateNoClients` and `src/components/Emp
 
 - Headlines in Cormorant (`typography.h2`; the components variant uses `typography.h3`), body in Inter with the one muted grey (`textMuted`).
 - The CTA is a forest button with radius 4, at least 44 pt tall, with an Inter 16 sentence-case label (`typography.bodyMd`). The base and components variants press through `HapticPressable` (light).
-- `EmptyStateNoClients` (prototype 86 K-LAND): Roman's neutral face, "No clients yet." and "Share your link and your first client lands here."; one forest "Share my link" (or "Open invite codes" when there is no code yet; it opens the Invite codes screen); a quiet 44 pt "Copy code <code>" whose tap goes through `HapticService`, so the Haptics switch is honoured; a plain line when the share sheet does not open.
+- `EmptyStateNoClients` (prototype 86 K-LAND): Roman's neutral face, "No clients yet." and "Share your link and your first client lands here."; one forest "Share my link" (or "Open invite codes" when there is no code yet; it opens the Invite codes screen); a quiet 44 pt "Copy code <code>" whose tap goes through `HapticService`, so the Haptics switch is honoured; a plain line when the share sheet does not open. Until the coach has finished Get paid the block of `FinishGetPaid` stands in place of the line, the share button and the code, and "Open invite codes" is a quiet `TextLink` under it. For a member of a team the block itself leads to Codes, so that link is not drawn (COACH-WORDS-M). A page that can be pulled down hands on the count of its `pulls`, so each pull asks again (INVITE-STRIPE-STOP-M).
 
 ## Props
 

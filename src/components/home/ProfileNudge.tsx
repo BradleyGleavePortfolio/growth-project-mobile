@@ -37,7 +37,7 @@ export default function ProfileNudge({ hasCoachPlan, hasTargets }: { hasCoachPla
   }, [key]);
   const until = hidden && hidden.key === key ? hidden.until : null;
   const hiddenNow = !!key && (until === null || Date.now() < until);
-  const shown = useNoticeSlot('profile', !hiddenNow && !completion.isComplete && completion.missing.length > 0);
+  const shown = useNoticeSlot('profile', !!currentUser && !hiddenNow && !completion.isComplete && completion.missing.length > 0);
 
   // Fire impression once per user/session combination so we can attribute cold-outbound conversion to nudge exposure later.
   useEffect(() => {

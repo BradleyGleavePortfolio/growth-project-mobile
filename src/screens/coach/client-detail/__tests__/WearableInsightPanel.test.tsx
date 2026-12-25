@@ -233,9 +233,9 @@ describe('review sheet', () => {
     expect(queryByTestId('coach-insight-expanded')).toBeNull();
   });
 
-  it("the server refusing an approve whose text is not Roman's (400) shows the existing error line", async () => {
-    mockUseCoachInsight.mockReturnValue(queryState({ data: fullInsight() }));
-    // The panel keys on the status, so the refusal's error code needs no copy of its own.
+  it("the server refusing an approve whose text is not Roman's (400), and the read brings nothing new: the existing error line", async () => {
+    const refetch = jest.fn(async () => ({ data: fullInsight(), isError: false }));
+    mockUseCoachInsight.mockReturnValue(queryState({ data: fullInsight(), refetch }));
     const mismatch = Object.assign(new Error('Request failed with status code 400'), {
       isAxiosError: true,
       response: { status: 400, data: { error: 'WEARABLE_SUGGESTION_MISMATCH' } },
@@ -247,6 +247,7 @@ describe('review sheet', () => {
     await fireEvent.press(getByTestId('coach-insight-approve'));
     await waitFor(() => expect(getByTestId('coach-insight-sheet-error')).toBeTruthy());
     expect(getByText("Couldn't send right now. Try again.")).toBeTruthy();
+    expect(refetch).toHaveBeenCalledTimes(1);
     expect(getByTestId('coach-insight-draft-input')).toBeTruthy();
     expect(queryByTestId('coach-insight-sent')).toBeNull();
   });
@@ -310,17 +311,18 @@ describe('review sheet', () => {
     ).toBe(false);
   });
 
-  it('on a thrown error, surfaces sanitized copy + retry beneath the input', async () => {
+  // ROMAN-REFUSED-M: a send without an answer may have gone, so it has no Retry any more (wearableInsightLost.test.tsx).
+  it('on an approve with no answer, says that it may have gone, with no retry', async () => {
     mockUseCoachInsight.mockReturnValue(queryState({ data: fullInsight() }));
     mockMutate.mockImplementation((_vars, opts) => {
       opts.onError(new Error('network blew up'));
     });
-    const { getByTestId } = await openSheet();
+    const { getByTestId, queryByTestId } = await openSheet();
     await fireEvent.press(getByTestId('coach-insight-approve'));
     await waitFor(() =>
       expect(getByTestId('coach-insight-sheet-error')).toBeTruthy(),
     );
-    expect(getByTestId('coach-insight-sheet-retry')).toBeTruthy();
+    expect(queryByTestId('coach-insight-sheet-retry')).toBeNull();
   });
 });
 
@@ -328,9 +330,9 @@ describe('Retry semantics (F4 — replay the failed action + its body)', () => {
   /** Open the sheet, with the first mutate attempt failing via onError. */
   async function openSheetWithFailingFirstAttempt() {
     mockUseCoachInsight.mockReturnValue(queryState({ data: fullInsight() }));
-    // First attempt fails; later attempts succeed quietly (no further onError).
+    // First attempt is refused (a send with no answer has no Retry); later attempts succeed quietly (no further onError).
     mockMutate.mockImplementationOnce((_vars, opts) => {
-      opts.onError(new Error('network blew up'));
+      opts.onError(Object.assign(new Error('Request failed with status code 429'), { isAxiosError: true, response: { status: 429 } }));
     });
     const utils = await render(<WearableInsightPanel {...baseProps} />);
     await fireEvent.press(utils.getByTestId('coach-insight-panel'));

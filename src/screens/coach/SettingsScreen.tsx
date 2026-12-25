@@ -29,6 +29,7 @@ import {
 } from '../../services/api';
 import { helpUrl } from '../../config/env';
 import { featureFlags } from '../../config/featureFlags';
+import { IMPORT_FROM_OTHER_APPS_READY } from '../../config/importAvailability';
 
 import { mediumTap, warningTap, successTap } from '../../utils/haptics';
 import { updateSupabasePassword } from '../../utils/supabaseAuth';
@@ -515,9 +516,10 @@ export default function SettingsScreen() {
         </View>
         <View style={styles.divider} />
         {/* Importer v0.3 — coach-facing Import Data entry. Rendered ONLY when
-            featureFlags.extensionImport is true (default OFF). Distinct from the
-            Day-1 client-invite pairing flow. */}
-        {featureFlags.extensionImport && (
+            featureFlags.extensionImport is true (default OFF) and the flow behind
+            it is real (IMPORT_FROM_OTHER_APPS_READY, the page's own constant).
+            Distinct from the Day-1 client-invite pairing flow. */}
+        {featureFlags.extensionImport && IMPORT_FROM_OTHER_APPS_READY && (
           <>
             <TouchableOpacity
               style={styles.row}
@@ -634,7 +636,8 @@ export default function SettingsScreen() {
           style={styles.row}
           onPress={() => {
             mediumTap();
-            navigation.navigate('ClientsStack', { screen: 'CoachWorkoutBuilder' });
+            // Where new workouts live: in the Clients tab, Home's rows to that tab's list took it away unasked.
+            navigation.navigate('Templates', { screen: 'CoachWorkoutBuilder', initial: false });
           }}
           accessibilityRole="button"
           accessibilityLabel="Open workout builder"
@@ -874,12 +877,12 @@ export default function SettingsScreen() {
           onPress={() => navigation.navigate('SupportInbox')}
           accessibilityRole="button"
           accessibilityLabel="Contact support"
-          accessibilityHint="Opens the live support inbox"
+          accessibilityHint="Opens the support page"
         >
           <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.textSecondary} />
           <View style={{ flex: 1 }}>
             <Text style={styles.rowLabel}>Support</Text>
-            <Text style={styles.rowSubLabel}>Live chat with the support team</Text>
+            <Text style={styles.rowSubLabel}>Write to the support team.</Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
         </TouchableOpacity>

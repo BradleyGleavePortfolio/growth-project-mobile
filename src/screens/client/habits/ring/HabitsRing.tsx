@@ -22,6 +22,7 @@ import { PrimaryButton, Screen, TextLink } from '../../../../ui';
 import { QuietLoading } from '../../../../ui/states/QuietStates';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { colors, layout, radius, typography, type SemanticTokens } from '../../../../theme/tokens';
+import { FitText, fitShare } from '../../../../ui/text/FitText';
 import { getTodayString } from '../../../../utils/date';
 import { firstNameOrNull } from '../../../../utils/userName';
 import { plannedToday } from '../../../../components/home/rings/homeTiles';
@@ -235,8 +236,8 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
       <View style={s.row} testID={first ? 'habits-ring-first' : 'habits-ring-empty'}>
         {left(<Text style={[s.serif, s.light, s.centerText]} accessibilityRole="header">{first ? C.yourRing : C.noHabitsYet}</Text>)}
         <View style={s.flex}>
-          {first || coachName ? <Text style={[typography.eyebrow, s.muted]}>{first ? C.startHere : C.fromCoach(coachName as string)}</Text> : null}
-          {first || coachName ? <Text style={[typography.body, s.light]}>{first ? C.onePart : C.coachCanAdd(coachName as string)}</Text> : null}
+          <Text style={[typography.eyebrow, s.muted]}>{C.startHere}</Text>
+          <Text style={[typography.body, s.light]}>{C.onePart}</Text>
         </View>
       </View>
     );
@@ -246,7 +247,7 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
         <View style={s.row}>
           {dayUnknown ? (dayLogs.isError ? left(<Text style={[typography.eyebrow, s.muted]}>{weekdayName(day)}</Text>) : waitRing) : unplanned ? left(
             // "Wednesday" fills the ring's width at 32 pt, so this line holds its size like the ring's count.
-            <Text style={[s.serif, s.light, s.centerText]} numberOfLines={3} adjustsFontSizeToFit maxFontSizeMultiplier={1} accessibilityRole="header" testID="habits-ring-unplanned">
+            <Text style={[s.serif, s.light, s.centerText, { fontSize: 32 * fitShare(ring, 1, [['Wednesday', s.serif]]) }]} numberOfLines={3} maxFontSizeMultiplier={1} accessibilityRole="header" testID="habits-ring-unplanned">
               {day === today ? C.nothingToday : C.nothingOn(weekdayName(day))}
             </Text>,
           ) : (
@@ -255,7 +256,7 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
               label={day === today ? C.ring(done, parts.length) : C.day(dayName(day), { planned: parts.length, done })}
               drawIndex={draw?.index} event={draw?.key} testID="habits-ring"
             >
-              <Text style={[s.count, s.light, { maxWidth: ring * 0.72 }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1} testID="habits-ring-count">{C.of(done, parts.length)}</Text>
+              <FitText style={[s.count, s.light]} room={ring * 0.72} maxFontSizeMultiplier={1} testID="habits-ring-count">{C.of(done, parts.length)}</FitText>
               <Text style={[typography.eyebrow, s.muted]}>{day === today ? C.today : weekdayName(day)}</Text>
             </SegmentedRing>
           )}

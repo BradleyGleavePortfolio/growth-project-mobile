@@ -212,18 +212,16 @@ describe('the card, every refused state', () => {
     await waitFor(() => expect(view.queryByTestId('refused-workouts')).toBeNull());
   });
 
-  // B1: the coach chat is on the Home stack; the card is on the Train stack. It opens through the tabs, Home's first
-  // screen under it (the real navigators: LSWRM1.B1.tellOpensCoachChat.btest.test.tsx).
+  // The coach's chat opens over Train, where the card stands (the real navigators: LSWRM1.B1.tellOpensCoachChat.btest.test.tsx).
   it.each([
     ['the card', 'refused-card-tell', false],
     ['the sheet (it closes first)', 'refused-sheet-tell', true],
-  ])('Tell Sam from %s opens the coach chat on the Home stack', async (_name, testID, fromSheet) => {
+  ])('Tell Sam from %s opens the coach chat over Train', async (_name, testID, fromSheet) => {
     const view = await show([invalid()]);
     if (fromSheet) await act(async () => { fireEvent.press(view.getByTestId('refused-card-open')); });
     await act(async () => { fireEvent.press(view.getByTestId(testID)); });
-    expect(mockTabNavigate).toHaveBeenCalledTimes(1);
-    expect(mockTabNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages', initial: false });
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockNavigate.mock.calls).toEqual([['Messages']]);
+    expect(mockTabNavigate).not.toHaveBeenCalled();
     expect(view.queryByTestId('refused-sheet')).toBeNull();
   });
 

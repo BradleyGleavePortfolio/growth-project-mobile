@@ -202,6 +202,21 @@ export interface AutosaveNewest<TWorkingCopy> {
 const owners = new Map<string, object>();
 /** ROW-NOTE-M: the save of a plan that is on its way. A page that opens meanwhile reads the plan once more after it. */
 const onTheWay = new Map<string, Promise<unknown>>();
+/**
+ * BUILDER-SAVE-M: "Save changes" on its way, by plan, from the tap to its answer. The server refuses one of two writes that meet,
+ * and an older name could land after the newer: so no autosave leaves before the save has its answer, and the save waits for the
+ * one that has left (`autosaveAnswered`). A workout that is opened again meanwhile is shut until then: the list on its way would
+ * write over whatever is changed on it.
+ */
+export const savesOnTheirWay = new Map<string, Promise<void>>();
+/** Done when the autosaves of this plan that have left have their answers, or can have none any more. */
+export const autosaveAnswered = (planId: string) => onTheWay.get(planId);
+/** As long as a request may take (services/api.ts). */
+const ANSWER_MS = 30_000;
+const inTime = (answer: Promise<void>) => new Promise<void>((done) => {
+  const late = setTimeout(done, ANSWER_MS);
+  void answer.then(() => { clearTimeout(late); done(); });
+});
 
 /**
  * ROW-NOTE-M: the pages that have closed and still have something to save, by plan, and the one listener for the line that
@@ -229,6 +244,7 @@ function waitForLine(planId: string, page: object, onLine: (state: NetInfoState)
 authEvents.on('logout', () => {
   signIn += 1;
   onTheWay.clear();
+  savesOnTheirWay.clear();
   closedPages.clear();
   stopLineIfNoneWaits();
 });
@@ -881,13 +897,15 @@ export function useAutosave<TWorkingCopy>(
         void openRef.current();
         return;
       }
-      if (currentInFlightRef.current !== null || readBackRef.current !== null) {
+      const save = savesOnTheirWay.get(planId);
+      if (save || currentInFlightRef.current !== null || readBackRef.current !== null) {
         // A request is already running — this batch becomes the queued next one
         // (its own key) so the in-flight completion picks it up. We never drop
         // it and never overwrite the in-flight batch.
         pendingNextRef.current = batch;
         safeSet(setHasPending, true);
         if (readBackRef.current !== null) safeSet(setStatus, 'saving');
+        if (save) void save.then(() => pumpRef.current());
         return;
       }
       currentInFlightRef.current = batch;
@@ -915,7 +933,8 @@ export function useAutosave<TWorkingCopy>(
           },
           signal: controller.signal,
         });
-        const settled = request.then(() => undefined, () => undefined);
+        // With one of the page before this one that is on its way still.
+        const settled = Promise.all([onTheWay.get(planId), inTime(request.then(() => undefined, () => undefined))]);
         onTheWay.set(planId, settled);
         void settled.then(() => onTheWay.get(planId) === settled && onTheWay.delete(planId));
         const res: AutosaveResponse = await request;
@@ -948,6 +967,9 @@ export function useAutosave<TWorkingCopy>(
         clearBackoffTimer();
         indexRef.current = res.head_revision_index;
         tokenRef.current = res.lock_token;
+        // A page that is taken over sends no more, and leaves its starting point where it is: what its "Save changes" has read may be
+        // older than this save, and would be taken for newer.
+        if (isTakenOver()) return;
         // The user's ops landed — advance the diff baseline to the EXACT working
         // copy this batch's ops were diffed up to (batch.snapshot), NOT the
         // current latest value. An edit made while this request was in flight
@@ -957,9 +979,10 @@ export function useAutosave<TWorkingCopy>(
         lastSavedValueRef.current = newestRef.current
           ? newestRef.current.stored(lastSavedValueRef.current, batch.snapshot)
           : batch.snapshot;
-        sentRef.current = [];
+        // What came up to this copy is part of it. What "Save changes" put on the list since may still land, so it stays; so does
+        // the whole list when this copy is not on it: one copy too few adds an exercise twice.
+        sentRef.current = sentRef.current.slice(sentRef.current.indexOf(batch.snapshot) + 1);
         retriedRefusalRef.current = false;
-        if (isTakenOver()) return;
         // Recompute the dirty signal against the freshly-advanced baseline. If
         // an edit landed WHILE this request was in flight (so latestValueRef
         // already diverges from batch.snapshot) we stay dirty and the queued
@@ -1340,7 +1363,7 @@ export function useAutosave<TWorkingCopy>(
     if (!openedRef.current) return void openRef.current();
     if (currentInFlightRef.current !== null) return;
     const next = pendingNextRef.current;
-    if (!next) return;
+    if (!next) return letGoWhenDone();
     pendingNextRef.current = null;
     void sendBatch(next);
   }, [sendBatch, isTakenOver, letGoWhenDone]);

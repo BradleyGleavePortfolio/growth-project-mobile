@@ -86,7 +86,19 @@ describe('checkInTile', () => {
   });
   it('dashes with no check-in today', () => {
     expect(checkInTile(null).value).toBe('—');
-    expect(checkInTile({ energy: 3 }).value).toBe('—');
+  });
+  // CHECKIN-FINISH-M: a check-in holds only what the client chose, so each mix of answers is one the tile meets.
+  it.each<[string, Parameters<typeof checkInTile>[0], string, string]>([
+    ['a line only', { mood: null, energy: null, sleep_hours: null }, 'Done', ''],
+    ['energy only', { energy: 3 }, 'Done', 'Energy normal'],
+    ['sleep only', { mood: null, energy: null, sleep_hours: 7 }, 'Done', 'Slept 7\u00a0h'],
+    ['energy and sleep', { energy: 3, sleep_hours: 7 }, 'Done', 'Energy normal, slept 7\u00a0h'],
+    ['a mood only', { mood: 4 }, 'Good', ''],
+    ['a mood and energy', { mood: 4, energy: 2 }, 'Good', 'Energy low'],
+    ['a mood and sleep', { mood: 4, energy: null, sleep_hours: 7 }, 'Good', 'Slept 7\u00a0h'],
+    ['all three', { mood: 4, energy: 2, sleep_hours: 7 }, 'Good', 'Energy low, slept 7\u00a0h'],
+  ])('%s: the mood, or Done, over what there is', (_name, row, value, sub) => {
+    expect(checkInTile(row)).toEqual({ value, small: '', sub, progress: null });
   });
 });
 

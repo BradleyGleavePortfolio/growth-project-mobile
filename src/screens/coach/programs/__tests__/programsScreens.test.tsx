@@ -20,8 +20,9 @@ jest.mock("@react-navigation/native", () => ({
 }));
 
 jest.mock("react-native-safe-area-context", () => {
+  // COACH-PROGRAMS-C-M: the green top (mealUi's Masthead) reads the insets, so the rest of the package stays real.
   const { View } = jest.requireActual("react-native");
-  return { SafeAreaView: View };
+  return { ...jest.requireActual("react-native-safe-area-context"), SafeAreaView: View };
 });
 
 jest.mock("../../../../theme/ThemeProvider", () => ({
@@ -147,10 +148,14 @@ describe("ProgramsLibraryScreen", () => {
     mockProgramList.mockReturnValue(listResult());
     const screen = await render(<ProgramsLibraryScreen />);
     expect(screen.getByText("Men's intro")).toBeTruthy();
+    // DECISION on COACH-PROGRAMS-C-M: the card as drawn; its whole sentence stays as the spoken label.
+    for (const line of ["2 weeks x 3 days", "2 of 6 days filled", "14", "clients"])
+      expect(screen.getByText(line)).toBeTruthy();
     expect(
-      screen.getByText(/2 weeks x 3 days · 2 of 14 days filled/),
+      screen.getByLabelText(
+        "Men's intro, goal Intro, 2 weeks x 3 days, 2 workouts, 14 clients assigned, 1 package",
+      ),
     ).toBeTruthy();
-    expect(screen.getByText(/14 clients assigned · in 1 package/)).toBeTruthy();
     expect(screen.getByLabelText("Goal Strength")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(/^Men's intro, goal Intro/));
     expect(mockNavigate).toHaveBeenCalledWith("ProgramEditor", {
@@ -335,21 +340,24 @@ describe("ProgramEditorScreen", () => {
     alert.mockRestore();
   });
 
-  it("K3-WORDING: Promote to regime asks first, in the approved words", async () => {
+  // SMALL-TRUTHS-M, 8: the app has no list of regimes; the button could only set a tag.
+  it("no Promote to regime, and the tag of a program that has it stays", async () => {
     mockProgram.mockReturnValue({
-      data: { ...SUMMARY, days: [], packages: [] },
+      data: { ...SUMMARY, is_regime: false, days: [], packages: [] },
       error: null,
       isLoading: false,
       refetch: mockRefetch,
     });
-    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     const screen = await renderEditor();
-    await fireEvent.press(screen.getByLabelText("Promote to regime"));
-    expect(alert).toHaveBeenCalledWith(
-      "Promote to a named regime?",
-      "Named regimes appear in the regime list for your packages. The program itself does not change.",
-      expect.any(Array),
-    );
-    alert.mockRestore();
+    expect(screen.getByLabelText("Duplicate")).toBeTruthy();
+    expect(screen.queryByText(/promote|regime/i)).toBeNull();
+    await screen.unmount();
+    mockProgram.mockReturnValue({
+      data: { ...SUMMARY, is_regime: true, days: [], packages: [] },
+      error: null,
+      isLoading: false,
+      refetch: mockRefetch,
+    });
+    expect((await renderEditor()).getByText(/regime/i)).toBeTruthy();
   });
 });

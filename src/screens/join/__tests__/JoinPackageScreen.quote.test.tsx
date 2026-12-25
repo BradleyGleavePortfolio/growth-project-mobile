@@ -35,7 +35,7 @@ jest.mock('../../../services/api', () => ({
   },
 }));
 jest.mock('../../../api/coachSharingApi', () => ({ acceptFirstSignInSharing: jest.fn(async () => true) }));
-jest.mock('../../../lib/userCache', () => ({ patchUserCache: (p: unknown) => mockPatch(p) }));
+jest.mock('../../../lib/userCache', () => ({ readUserCacheSync: () => null, patchUserCache: (p: unknown) => mockPatch(p) }));
 
 const OLD = '2026-10-20T12:00:00.000Z';
 const NEXT = '2026-11-16T12:00:00.000Z';

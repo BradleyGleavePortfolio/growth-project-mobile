@@ -16,7 +16,7 @@
  *     actions are de-emphasized; the safe default cadence lives in the form.
  *   • Miller's Law — each row exposes ≤5 elements (title, type, cadence, and a
  *     compact action group).
- *   • Warm copy — the empty state reads "No content yet — add the first piece",
+ *   • Warm copy — the empty state reads "No content yet. Add the first piece.",
  *     never "No data".
  *   • Consistency — reuses useTheme() semantic tokens (forest accent / cream
  *     background, never literal hex),
@@ -34,9 +34,12 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -54,7 +57,7 @@ import {
   PushAudience,
 } from '../../../api/packageContentsApi';
 import { generateIdempotencyKey } from '../../../utils/idempotency';
-import { errorMessage } from '../../../types/common';
+import { errorCode, errorMessage } from '../../../types/common';
 import {
   lightTap,
   mediumTap,
@@ -62,22 +65,26 @@ import {
   warningTap,
 } from '../../../utils/haptics';
 import { useTheme } from '../../../theme/ThemeProvider';
-import type { SemanticTokens, Tokens } from '../../../theme/tokens';
-import { layout, radius } from '../../../theme/tokens';
+import type { SemanticTokens } from '../../../theme/tokens';
+import { colors, layout, radius, typography } from '../../../theme/tokens';
 import { Screen } from '../../../ui';
 import HapticPressable from '../../../components/HapticPressable';
+import { useStatusBarBand } from '../../../components/StatusBarBand';
+import GreenBack from '../../../components/coach/GreenBack';
+import { Masthead } from '../meals/mealUi';
 import ContentAttachForm, {
   assetTypeLabel,
   cadenceLabel,
+  dayName,
 } from './contents/ContentAttachForm';
 import PushPromptSheet from './contents/PushPromptSheet';
 import PushConfirmModal from './contents/PushConfirmModal';
 
 // Resolved audience for THIS push (decision #1, per-push). M5 defaults to
-// 'active' (active buyers); the confirm modal shows the resolved count/label.
+// 'active' (active clients); the confirm modal shows the resolved count/label.
 // Module-scope constants so handlers don't need them in their dependency lists.
 const PUSH_AUDIENCE: PushAudience = 'active';
-const PUSH_AUDIENCE_LABEL = 'active buyers';
+const activeClients = (count: number) => (count === 1 ? 'active client' : 'active clients');
 
 type ParamList = {
   CoachPackageContents: { packageId: string; title?: string };
@@ -87,9 +94,33 @@ interface Props {
   route: RouteProp<ParamList, 'CoachPackageContents'>;
 }
 
+/**
+ * Whether the piece at this place is ever sent: not on a milestone, and on completion only when a saved workout that is
+ * sent itself stands right before it.
+ */
+function goesOut(rows: PackageContent[], at: number): boolean {
+  const row = rows[at];
+  if (!row || row.cadence_kind === 'on_milestone') return false;
+  if (row.cadence_kind !== 'on_completion') return true;
+  return rows[at - 1]?.asset_type === 'workout_plan' && goesOut(rows, at - 1);
+}
+
+/** The strip behind the clock lies over the page: while the veil is there it lets the dimmed green through. */
+function DimmedClock() {
+  useStatusBarBand('transparent');
+  return null;
+}
+
+/** When a piece goes out; a picked day is named, written as the form writes it. */
+function timeOf({ cadence_kind, cadence_payload }: PackageContent): string {
+  const day = cadence_kind === 'fixed_calendar' ? cadence_payload?.release_at : null;
+  return typeof day === 'string' && !Number.isNaN(Date.parse(day)) ? dayName(day) : cadenceLabel(cadence_kind);
+}
+
 export default function CoachPackageContentsScreen({ navigation, route }: Props) {
-  const { semanticColors, tokens } = useTheme();
-  const styles = useMemo(() => makeStyles(semanticColors, tokens), [semanticColors, tokens]);
+  const { semanticColors } = useTheme();
+  const styles = useMemo(() => makeStyles(semanticColors), [semanticColors]);
+  const { fontScale } = useWindowDimensions();
   const { packageId, title } = route.params;
 
   const [contents, setContents] = useState<PackageContent[]>([]);
@@ -153,16 +184,38 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   const previewInFlightRef = useRef(false);
   const intentTokenRef = useRef(0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  // ── One sheet at a time (PACKAGE-SEND-SURE-M) ─────────────────────────────
+  // An iPhone shows no sheet while the one before it still slides away, and nobody asks it again. There the last sheet
+  // waits for two things, in either order: the answer, and the phone's word that the question is gone (Modal's onDismiss,
+  // which Android never calls). `questions` is the key of the question, so each opening is a Modal of its own: the late
+  // word of an earlier one reaches nobody, and one that the iPhone did not show comes with the next tap.
+  const [questions, setQuestions] = useState(0);
+  const questionGone = useRef<() => void>(() => undefined);
+  const questionClosedAt = useRef(0);
+  const questionAskedAt = useRef(0);
+
+  // Rows on the page, null until the first read has answered; only the newest read may speak.
+  const known = useRef<number | null>(null);
+  const newestRead = useRef(0);
+  const load = useCallback(async (behind = false, quiet = behind) => {
+    const read = (newestRead.current += 1);
+    if (!behind) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const res = await coachPackageContentsApi.list(packageId);
-      setContents(res.data.contents ?? []);
+      if (read !== newestRead.current) return;
+      const rows = res.data.contents ?? [];
+      known.current = rows.length;
+      setContents(rows);
+      setError('');
     } catch (err) {
-      setError(errorMessage(err, 'Could not load content. Pull to try again.'));
+      if (read !== newestRead.current) return;
+      known.current ??= 0;
+      if (!quiet) setError(errorMessage(err, 'Could not load content. Try again.'));
     } finally {
-      setLoading(false);
+      if (read === newestRead.current) setLoading(false);
     }
   }, [packageId]);
 
@@ -170,13 +223,27 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     load();
   }, [load]);
 
+  // The page stays mounted under its tab: it is read again when it comes back to the front, behind the rows it shows.
+  // With none it shows the spinner, so "No content yet" is never said while a read runs.
+  useEffect(
+    () =>
+      navigation.addListener('focus', () => {
+        if (known.current !== null) load(known.current > 0);
+      }),
+    [navigation, load],
+  );
+
+  // Counts the openings of the form: an answer closes only the one it was sent from, never one opened since.
+  const formOpening = useRef(0);
   const openAdd = useCallback(() => {
+    formOpening.current += 1;
     mediumTap();
     setEditing(null);
     setFormVisible(true);
   }, []);
 
   const openEdit = useCallback((content: PackageContent) => {
+    formOpening.current += 1;
     lightTap();
     setEditing(content);
     setFormVisible(true);
@@ -187,8 +254,13 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     setEditing(null);
   }, []);
 
+  // Set in the same tap, before the button is drawn disabled: two fast taps add one piece.
+  const attaching = useRef(false);
   const handleAttach = useCallback(
     async (body: AttachContentBody) => {
+      if (attaching.current) return;
+      attaching.current = true;
+      const opening = formOpening.current;
       setSaving(true);
       try {
         // Idempotency key per the shared util (decision #8) — guards against a
@@ -199,15 +271,19 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
           body,
           generateIdempotencyKey(),
         );
-        closeForm();
-        await load();
+        const own = opening === formOpening.current;
+        if (own) closeForm();
+        await load(!own && !!known.current, false); // under a form opened since, the rows stand while they are read
       } catch (err) {
         warningTap();
         Alert.alert(
           'Could not add content',
-          errorMessage(err, 'Please check the asset and try again.'),
+          errorCode(err) === 'ASSET_NOT_FOUND'
+            ? 'This is no longer in your library. Pick another one.'
+            : errorMessage(err, 'Please try again.'),
         );
       } finally {
+        attaching.current = false;
         setSaving(false);
       }
     },
@@ -217,6 +293,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   const handlePatch = useCallback(
     async (body: PatchContentBody) => {
       if (!editing) return;
+      const opening = formOpening.current;
       setSaving(true);
       try {
         await coachPackageContentsApi.patch(
@@ -225,8 +302,9 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
           body,
           generateIdempotencyKey(),
         );
-        closeForm();
-        await load();
+        const own = opening === formOpening.current;
+        if (own) closeForm();
+        await load(!own && !!known.current, false); // under a form opened since, the rows stand while they are read
       } catch (err) {
         warningTap();
         Alert.alert(
@@ -245,20 +323,21 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
       warningTap();
       Alert.alert(
         'Remove this content?',
-        'Buyers who already received it keep it. New buyers will no longer get it.',
+        'Clients who already received it keep it. New clients will no longer get it.',
         [
           { text: 'Cancel', style: 'cancel' },
           {
             text: 'Remove',
             style: 'destructive',
             onPress: async () => {
+              const opening = formOpening.current;
               try {
                 await coachPackageContentsApi.remove(
                   packageId,
                   content.id,
                   generateIdempotencyKey(),
                 );
-                await load();
+                await load(opening !== formOpening.current && !!known.current, false); // the same as after an add
               } catch (err) {
                 Alert.alert(
                   'Could not remove',
@@ -283,14 +362,11 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
 
   // ── Per-card push flow (PR-17 M5, decision #12) ──────────────────────────
 
-  // Reset all transient push state — used when the flow closes (dismiss / cancel
-  // / future-only / success) so a later tap starts clean.
+  // Reset the transient push state — used when the flow closes (dismiss / cancel
+  // / future-only / success) so a later tap starts clean. What the two sheets show
+  // stays until the next opening sets it (onPushPress, onPushExisting): an iPhone
+  // draws a sheet until it is gone, and it leaves as it was.
   const resetPushState = useCallback(() => {
-    setPushTarget(null);
-    setAudienceCount(0);
-    setBuyerNotify(true);
-    setFireAt(null);
-    setPushSubmitting(false);
     setPreviewLoading(false);
     // Clear the synchronous push guards: this push intent is over, so a later
     // tap starts a brand-new intent (and will mint a fresh idempotency key).
@@ -306,6 +382,9 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   // mode='new_content' is the per-card "push this existing content" entry
   // (cadence_edit/full_edit belong to the edit-save flow, out of M5 scope).
   const onPushPress = useCallback((content: PackageContent) => {
+    // The second of two fast taps: an iPhone still brings the question up, and would refuse a new one.
+    if (promptVisible && performance.now() - questionAskedAt.current < 500) return;
+    questionAskedAt.current = performance.now();
     lightTap();
     setPushTarget(content);
     setConfirmVisible(false);
@@ -322,14 +401,16 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     // preview from a previous intent can never act on this fresh one.
     previewInFlightRef.current = false;
     intentTokenRef.current += 1;
+    setQuestions((n) => n + 1);
     setPromptVisible(true);
-  }, []);
+  }, [promptVisible]);
 
   // Step 2 — future-only / dismiss: close the sheet, NO push (decision #5).
   const closePrompt = useCallback(() => {
+    if (!promptVisible) return; // an iPhone draws the question until it is gone: it has its answer
     setPromptVisible(false);
     resetPushState();
-  }, [resetPushState]);
+  }, [promptVisible, resetPushState]);
 
   // Step 3 — "push to existing": close the prompt, preview the audience, then
   // open the M4 confirm modal with the resolved count. A preview FAILURE shows
@@ -337,7 +418,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   // surface a real error as a benign empty state).
   const onPushExisting = useCallback(async () => {
     const target = pushTarget;
-    if (!target) return;
+    if (!target || !promptVisible) return;
     // SYNCHRONOUS preview/intent guard FIRST — before any await. A fast second
     // tap on "Send to existing buyers" in the SAME tick sees the ref already
     // claimed and bails, so only ONE preview ever starts for this intent. Refs
@@ -350,6 +431,11 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     // stale/late one that slipped through) is ignored entirely.
     const myToken = (intentTokenRef.current += 1);
     setPromptVisible(false);
+    const gone = new Promise<void>((done) => {
+      questionGone.current = done;
+      if (Platform.OS !== 'ios') done();
+    });
+    questionClosedAt.current = performance.now();
     // P2: show a calm loading affordance for the duration of the preview
     // round-trip so there is no dead moment between the sheet closing and the
     // confirm modal opening.
@@ -359,6 +445,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
         audience: PUSH_AUDIENCE,
         mode: 'push_existing',
       });
+      await gone;
       // STALE-SAFE resolution: if this is no longer the current intent (a newer
       // tap bumped the token, or the flow was reset/closed), IGNORE this result
       // completely — do NOT mint a key, do NOT touch submitInFlightRef, do NOT
@@ -387,12 +474,12 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
       previewInFlightRef.current = false;
       warningTap();
       Alert.alert(
-        'Could not check buyers',
+        'Could not check clients',
         errorMessage(err, 'Please try again.'),
       );
       resetPushState();
     }
-  }, [pushTarget, packageId, resetPushState]);
+  }, [pushTarget, promptVisible, packageId, resetPushState]);
 
   // Step 4 — confirm modal field changes.
   const onChangeBuyerNotify = useCallback((next: boolean) => {
@@ -439,7 +526,8 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
         target.id,
         {
           audience: PUSH_AUDIENCE,
-          fire_at: fireAt.toISOString(),
+          // Today goes out now. Its start has passed, and the server, whose day is UTC's, can take it for yesterday.
+          fire_at: new Date(Math.max(fireAt.getTime(), Date.now())).toISOString(),
           mode: 'push_existing',
           notify: buyerNotify,
         },
@@ -451,7 +539,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
       // Warm success copy in the decision #10 preview language.
       Alert.alert(
         'Scheduled',
-        `This delivers to ${res.data.scheduled} ${PUSH_AUDIENCE_LABEL}.`,
+        `This delivers to ${res.data.scheduled} ${activeClients(res.data.scheduled)}.`,
       );
       await load();
     } catch (err) {
@@ -460,7 +548,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
       // the synchronous lock so a deliberate retry tap can proceed.
       submitInFlightRef.current = false;
       setPushSubmitting(false);
-      Alert.alert('Could not push', errorMessage(err, 'Please try again.'));
+      Alert.alert('Could not send', errorMessage(err, 'Please try again.'));
     }
   }, [
     pushTarget,
@@ -472,18 +560,27 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   ]);
 
   const renderRow = useCallback(
-    ({ item }: { item: PackageContent }) => {
+    ({ item, index }: { item: PackageContent; index: number }) => {
       const rowTitle = contentTitleOf(item);
+      const dot = 11.97 * fontScale; // a space, the dot and 4 pt
       return (
-        <View style={styles.row} testID={`content-row-${item.id}`}>
-          <View style={styles.rowMain}>
-            <Text style={styles.rowTitle} numberOfLines={1}>
+        <View style={[styles.row, index === 0 && styles.firstRow]} testID={`content-row-${item.id}`}>
+          {/* With large text the name has the whole line, and the signs stand under it at the right. */}
+          <View style={[styles.rowMain, fontScale >= 1.3 && styles.rowMainWhole]}>
+            {/* 1.7: a word like "transformation" stands whole on a 320 pt phone at the largest text. */}
+            <Text style={styles.rowTitle} numberOfLines={2} maxFontSizeMultiplier={1.7}>
               {rowTitle}
             </Text>
-            <View style={styles.rowMetaLine}>
-              <Text style={styles.rowMeta}>{assetTypeLabel(item.asset_type)}</Text>
-              <Text style={styles.rowMetaDot}>·</Text>
-              <Text style={styles.rowMeta}>{cadenceLabel(item.cadence_kind)}</Text>
+            {/* A picked day stays whole: it takes the next line when it does not fit beside the kind. The dot goes with
+                it, and at the start of a line it stands outside the edge, where it is cut off. */}
+            <View style={styles.rowMetaEdge}>
+              <View style={[styles.rowMetaLine, { marginLeft: -dot }]}>
+                <Text style={[styles.rowMeta, { marginLeft: dot }]}>{assetTypeLabel(item.asset_type)}</Text>
+                <View style={styles.rowTime}>
+                  <Text style={[styles.rowMeta, { width: dot }]} accessibilityElementsHidden importantForAccessibility="no">{' ·'}</Text>
+                  <Text style={styles.rowMeta}>{timeOf(item)}</Text>
+                </View>
+              </View>
             </View>
           </View>
           <View style={styles.rowActions}>
@@ -492,10 +589,10 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
               onPress={() => onPushPress(item)}
               style={styles.rowActionBtn}
               accessibilityRole="button"
-              accessibilityLabel={`Push ${rowTitle} to existing buyers`}
+              accessibilityLabel={`Send ${rowTitle} to existing clients`}
               testID={`content-row-push-${item.id}`}
             >
-              <Ionicons name="paper-plane-outline" size={18} color={semanticColors.accent} />
+              <Ionicons name="paper-plane-outline" size={20} color={semanticColors.accent} />
             </HapticPressable>
             <HapticPressable
               intent="light"
@@ -505,7 +602,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
               accessibilityLabel={`Edit ${rowTitle}`}
               testID={`content-row-edit-${item.id}`}
             >
-              <Ionicons name="create-outline" size={18} color={semanticColors.textMuted} />
+              <Ionicons name="create-outline" size={20} color={colors.graphite} />
             </HapticPressable>
             <HapticPressable
               intent="warning"
@@ -515,83 +612,85 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
               accessibilityLabel={`Remove ${rowTitle}`}
               testID={`content-row-remove-${item.id}`}
             >
-              <Ionicons name="trash-outline" size={18} color={tokens.semantic.warning.icon} />
+              <Ionicons name="trash-outline" size={20} color={colors.graphite} />
             </HapticPressable>
           </View>
         </View>
       );
     },
-    [styles, semanticColors, contentTitleOf, onPushPress, openEdit, handleRemove],
+    [styles, semanticColors, fontScale, contentTitleOf, onPushPress, openEdit, handleRemove],
   );
 
   const renderBody = () => {
-    if (loading) {
+    if (!loading && !error && contents.length > 0) {
       return (
-        <View style={styles.center} testID="content-loading">
-          <ActivityIndicator color={semanticColors.accent} />
-        </View>
+        <FlatList
+          data={contents}
+          keyExtractor={(c) => c.id}
+          renderItem={renderRow}
+          contentContainerStyle={styles.listContent}
+          testID="content-list"
+        />
       );
     }
-    if (error) {
-      return (
-        <View style={styles.center} testID="content-error">
-          <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity
-            style={styles.retryBtn}
-            onPress={load}
-            accessibilityRole="button"
-            accessibilityLabel="Try again"
-          >
-            <Text style={styles.retryBtnText}>Try again</Text>
-          </TouchableOpacity>
-        </View>
-      );
-    }
-    if (contents.length === 0) {
-      return (
-        <View style={styles.center} testID="content-empty">
-          <Ionicons
-            name="document-text-outline"
-            size={32}
-            color={semanticColors.textMuted}
-          />
-          <Text style={styles.emptyTitle}>No content yet — add the first piece</Text>
-          <Text style={styles.emptyHint}>
-            Attach a workout, plan, PDF, video, or message and choose when buyers
-            receive it.
-          </Text>
-        </View>
-      );
-    }
+    // The other states stand at the top, and scroll when the text is too large for the room between the green and the foot.
     return (
-      <FlatList
-        data={contents}
-        keyExtractor={(c) => c.id}
-        renderItem={renderRow}
-        contentContainerStyle={styles.listContent}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
-        testID="content-list"
-      />
+      <ScrollView contentContainerStyle={styles.listContent}>
+        {loading ? (
+          <View testID="content-loading" accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }}>
+            {[0, 1, 2, 3].map((i) => (
+              <View key={i} style={[styles.row, styles.still, i === 0 && styles.firstRow]}>
+                <View style={[styles.stillLine, styles.stillName]} />
+                <View style={[styles.stillLine, styles.stillMeta]} />
+              </View>
+            ))}
+          </View>
+        ) : error ? (
+          <View style={styles.card} testID="content-error">
+            <Text style={styles.cardText}>{error}</Text>
+            <TouchableOpacity
+              style={styles.retryBtn}
+              onPress={() => load()}
+              accessibilityRole="button"
+              accessibilityLabel="Try again"
+            >
+              <Text style={styles.retryBtnText}>Try again</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={styles.card} testID="content-empty">
+            <Text style={styles.cardTitle}>No content yet. Add the first piece.</Text>
+            <Text style={styles.cardText}>
+              Attach a workout, plan, PDF, video, or message and choose when clients
+              receive it.
+            </Text>
+          </View>
+        )}
+      </ScrollView>
     );
   };
 
-  // COACH-INSETS-B-134 (B13 B28 B39): the shared Screen owns the status-bar
-  // inset (Android edge-to-edge included); the tab bar owns the bottom.
+  // The piece right before the one in the form (the last one when adding); null while the order is not known, and when
+  // that piece never goes out: nobody can finish it.
+  const at = editing ? contents.findIndex((c) => c.id === editing.id) : contents.length;
+  const rowBefore = !loading && !error && goesOut(contents, at - 1) ? contents[at - 1] : null;
+
+  // The green top (shared Masthead) owns the room under the status bar and stands still over the list; the tab bar owns
+  // the bottom.
+  const name = title?.trim() || 'Package content';
+  const longName = name.length > 40;
   return (
-    <Screen edges={['top']} scroll={false} contentStyle={styles.page} testID="coach-package-contents">
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={24} color={semanticColors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.topTitle} numberOfLines={1}>
-          {title?.trim() || 'Package content'}
-        </Text>
-        <View style={styles.backBtn} />
+    <Screen edges={[]} scroll={false} contentStyle={styles.page} testID="coach-package-contents">
+      <View style={styles.top}>
+        <Masthead
+          // The name stands whole. The green does not scroll, so a long name is smaller and grows less: the list keeps its room.
+          title={
+            <Text accessibilityRole="header" maxFontSizeMultiplier={longName ? 1.1 : 1.3} style={[styles.title, longName && styles.longTitle]}>
+              {name}
+            </Text>
+          }
+          trailing={<GreenBack onPress={() => navigation.goBack()} />}
+        />
       </View>
 
       <View style={styles.body}>{renderBody()}</View>
@@ -613,6 +712,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
       <ContentAttachForm
         visible={formVisible}
         content={editing}
+        rowBefore={rowBefore}
         saving={saving}
         onCancel={closeForm}
         onSubmitAttach={handleAttach}
@@ -621,19 +721,21 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
 
       {/* PR-17 M5 — per-card push: prompt (M3) → confirm (M4) → push API. */}
       <PushPromptSheet
+        key={questions}
         visible={promptVisible}
         contentTitle={pushTarget ? contentTitleOf(pushTarget) : ''}
         mode="new_content"
         onPushExisting={onPushExisting}
         onFutureOnly={closePrompt}
         onDismiss={closePrompt}
+        onGone={() => questionGone.current()}
       />
 
       <PushConfirmModal
         visible={confirmVisible}
         contentTitle={pushTarget ? contentTitleOf(pushTarget) : ''}
         audienceCount={audienceCount}
-        audienceLabel={PUSH_AUDIENCE_LABEL}
+        audienceLabel={activeClients(audienceCount)}
         buyerNotify={buyerNotify}
         onChangeBuyerNotify={onChangeBuyerNotify}
         fireAt={fireAt}
@@ -650,13 +752,19 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
       {previewLoading ? (
         <View
           style={styles.previewOverlay}
+          // If the phone's word never comes, a touch says it: none reaches the page while the question lies over it. One in
+          // the first second does not count, it can be the second of two fast taps on the question.
+          onTouchEnd={() => {
+            if (performance.now() - questionClosedAt.current >= 1000) questionGone.current();
+          }}
           testID="push-preview-loading"
           accessibilityRole="progressbar"
-          accessibilityLabel="Checking your buyers"
+          accessibilityLabel="Checking your clients"
         >
+          <DimmedClock />
           <View style={styles.previewCard}>
             <ActivityIndicator color={semanticColors.accent} />
-            <Text style={styles.previewText}>Checking your buyers…</Text>
+            <Text style={styles.previewText}>Checking your clients…</Text>
           </View>
         </View>
       ) : null}
@@ -664,125 +772,87 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   );
 }
 
-const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
-  StyleSheet.create({
-    // The list and footer keep their own sides and foot.
+const makeStyles = (semanticColors: SemanticTokens) => {
+  const white = {
+    backgroundColor: semanticColors.bgSurface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: semanticColors.border,
+    borderRadius: radius.card,
+  };
+  const still = { borderRadius: radius.control, backgroundColor: semanticColors.data.trackLight };
+  return StyleSheet.create({
+    // The green, the list and the foot keep their own sides.
     page: { paddingHorizontal: 0, paddingBottom: 0 },
-    topBar: {
+    top: { paddingHorizontal: layout.gutter },
+    title: { ...typography.h1, fontVariant: ['lining-nums'], color: semanticColors.textOnAccent },
+    longTitle: typography.h2,
+    body: { flex: 1 },
+    listContent: { paddingHorizontal: layout.gutter, paddingVertical: 16 },
+    row: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 16,
-      paddingBottom: 12,
+      justifyContent: 'flex-end',
+      columnGap: 4, // the first sign has 12 pt of its own beside it
+      minHeight: 72,
+      paddingVertical: 10,
+      borderColor: semanticColors.border,
+      borderBottomWidth: StyleSheet.hairlineWidth,
     },
-    backBtn: {
+    firstRow: { borderTopWidth: StyleSheet.hairlineWidth },
+    // It may grow and never shrink: a phone gives the only part that does both a width of 0, and the signs never turn.
+    rowMain: { flexGrow: 1, flexShrink: 0, flexBasis: 160, gap: 2 },
+    rowMainWhole: { flexBasis: '100%' },
+    rowTitle: { ...typography.h2, fontVariant: ['lining-nums'], color: semanticColors.textPrimary },
+    rowMetaEdge: { overflow: 'hidden' },
+    rowMetaLine: { flexDirection: 'row', flexWrap: 'wrap' },
+    rowTime: { flexDirection: 'row', maxWidth: '100%' }, // a long day at large text turns inside the row
+    rowMeta: { ...typography.bodySmall, color: colors.graphite },
+    // The last sign has 12 pt of its own at its side: this puts it on the page's side line.
+    rowActions: { flexDirection: 'row', marginRight: -12 },
+    rowActionBtn: {
       width: layout.touchMin,
       height: layout.touchMin,
       justifyContent: 'center',
       alignItems: 'center',
     },
-    topTitle: {
-      flex: 1,
-      textAlign: 'center',
-      fontSize: 18,
-      fontWeight: '500',
-      color: semanticColors.textPrimary,
-    },
-    body: { flex: 1 },
-    center: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      paddingHorizontal: 32,
-      gap: 10,
-    },
-    listContent: { paddingHorizontal: 24, paddingVertical: 12 },
-    separator: { height: 1, backgroundColor: semanticColors.border },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: 14,
-      gap: 12,
-    },
-    rowMain: { flex: 1 },
-    rowTitle: { fontSize: 15, fontWeight: '500', color: semanticColors.textPrimary },
-    rowMetaLine: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      marginTop: 4,
-    },
-    rowMeta: { fontSize: 12, color: semanticColors.textMuted },
-    rowMetaDot: { fontSize: 12, color: semanticColors.textMuted },
-    rowActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    rowActionBtn: {
-      width: 36,
-      height: 36,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    emptyTitle: {
-      fontSize: 16,
-      fontWeight: '500',
-      color: semanticColors.textPrimary,
-      textAlign: 'center',
-    },
-    emptyHint: {
-      fontSize: 13,
-      color: semanticColors.textMuted,
-      textAlign: 'center',
-    },
-    errorText: { fontSize: 14, color: tokens.colors.error, textAlign: 'center' },
+    still: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'flex-start', justifyContent: 'center', gap: 10 },
+    stillLine: still,
+    stillName: { width: '60%', height: 20 },
+    stillMeta: { width: '40%', height: 12 },
+    card: { ...white, padding: 20, gap: 12 },
+    cardTitle: { ...typography.h2, color: semanticColors.textPrimary },
+    cardText: { ...typography.body, color: semanticColors.textPrimary },
     retryBtn: {
-      marginTop: 4,
-      paddingVertical: 10,
-      paddingHorizontal: 20,
+      minHeight: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
       borderRadius: radius.button,
       borderWidth: 1,
       borderColor: semanticColors.accent,
     },
-    retryBtnText: { color: semanticColors.accent, fontSize: 14, fontWeight: '500' },
-    footer: {
-      paddingHorizontal: 24,
-      paddingTop: 12,
-      paddingBottom: 28,
-      borderTopWidth: 1,
-      borderTopColor: semanticColors.border,
-    },
+    retryBtnText: { ...typography.bodyMd, color: semanticColors.accent },
+    footer: { paddingHorizontal: layout.gutter, paddingTop: 12, paddingBottom: 24 },
     primaryBtn: {
+      minHeight: layout.buttonHeight,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 8,
       backgroundColor: semanticColors.accent,
-      paddingVertical: 14,
+      paddingVertical: 12,
       borderRadius: radius.button,
     },
-    primaryBtnText: {
-      color: semanticColors.textOnAccent,
-      fontSize: 15,
-      fontWeight: '500',
-    },
+    primaryBtnText: { ...typography.bodyMd, color: semanticColors.textOnAccent },
+    // It covers the whole page, so that no second tap gets through; the light clock stays readable over the green.
     previewOverlay: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
+      ...StyleSheet.absoluteFill,
       justifyContent: 'center',
       alignItems: 'center',
-      backgroundColor: semanticColors.bgPrimary,
-      opacity: 0.96,
+      paddingHorizontal: layout.gutter,
+      backgroundColor: semanticColors.overlay,
     },
-    previewCard: {
-      alignItems: 'center',
-      gap: 12,
-      paddingVertical: 24,
-      paddingHorizontal: 32,
-    },
-    previewText: {
-      fontSize: 14,
-      color: semanticColors.textMuted,
-      textAlign: 'center',
-    },
+    previewCard: { ...white, alignItems: 'center', gap: 12, paddingVertical: 24, paddingHorizontal: 32 },
+    previewText: { ...typography.body, color: semanticColors.textPrimary, textAlign: 'center' },
   });
+};

@@ -235,6 +235,8 @@ export interface OpenSlotsPayload {
   /** S-AVAIL-122: the coach's booking options echoed (older backends omit them). */
   min_notice_minutes?: number;
   booking_window_days?: number;
+  /** Hours before the start until which a client can move or cancel; 0 is until the start. */
+  cancel_notice_hours?: number;
 }
 
 /** Server-derived call link state on a session (S-SCHED-2 SessionView). */
@@ -340,6 +342,11 @@ export interface CoachingSession {
   end_reason: string | null;
   created_at: string;
   updated_at: string;
+  // COACH-REQUESTS-M: until when a request can be answered, and who last moved it from where and when (an older server or a saved answer has none).
+  request_expires_at?: string | null;
+  moved_from_start_at?: string | null;
+  moved_by_role?: 'coach' | 'client' | null;
+  last_moved_at?: string | null;
   // Server-authoritative cancellation flag (R16). When the backend
   // includes this, clients must prefer it over any device-clock check
   // because a user with a backdated device clock could otherwise cancel
@@ -349,6 +356,8 @@ export interface CoachingSession {
   cancellable?: boolean;
   // S-SCHED-2 SessionView (optional so older backends still render).
   reschedulable?: boolean;
+  /** When the coach's rule locks the session for a client; null for a coach. */
+  change_locked_at?: string | null;
   meeting_link_status?: MeetingLinkStatus;
   session_type?: {
     id: string;
@@ -360,6 +369,30 @@ export interface CoachingSession {
   } | null;
   coach_name?: string | null;
   client_name?: string | null;
+}
+
+/** What a part of a coach's day without a session is. A later server may add one: leave out what is not known. */
+export type CalendarStretchKind = 'open' | 'not_bookable' | 'outside_hours' | 'time_off' | 'break';
+export interface CalendarStretch {
+  kind: CalendarStretchKind | string;
+  start_at: string;
+  end_at: string;
+  note: string | null;
+}
+
+/** GET /scheduling/coach/calendar: the signed-in coach's own calendar for up to 8 days (backend #1375). */
+export interface CoachCalendar {
+  from: string;
+  to: string;
+  /** The zone of the coach's hours; the phone's may differ. */
+  timezone: string;
+  generated_at: string;
+  min_notice_minutes: number;
+  booking_window_days: number;
+  /** Open requests, confirmed, completed and missed sessions that touch these days, in order of start. */
+  sessions: CoachingSession[];
+  stretches: CalendarStretch[];
+  full_days: { date: string; taken: number; max: number }[];
 }
 
 export interface RequestSessionInput {
@@ -419,11 +452,14 @@ export interface BookingOptions {
   buffer_after_minutes: number;
   /** 1..50, or null for no daily maximum. */
   daily_max_sessions: number | null;
+  /** 0..168. Clients move or cancel on their own until this many hours before the start (older backends omit it). */
+  cancel_notice_hours?: number;
 }
 
 export type BookingOptionKey = keyof BookingOptions;
 
-export type BookingOptionLimits = Record<BookingOptionKey, { min: number; max: number }>;
+type Range = { min: number; max: number };
+export type BookingOptionLimits = Record<Exclude<BookingOptionKey, 'cancel_notice_hours'>, Range> & { cancel_notice_hours?: Range };
 
 export interface BookingOptionsView extends BookingOptions {
   coach_id: string;
@@ -524,6 +560,13 @@ export const schedulingApi = {
 
   deleteAvailabilityOverride: async (id: string): Promise<void> => {
     await api.delete(`/scheduling/coach/availability-overrides/${encodeURIComponent(id)}`);
+  },
+
+  getCoachCalendar: async (from: string, to: string): Promise<CoachCalendar> => {
+    const res = await api.get<CoachCalendar>('/scheduling/coach/calendar', { params: { from, to } });
+    // An answer that is no calendar (a sign-in page of a network) is a failed read, never an empty week.
+    if (!Array.isArray(res.data?.sessions)) throw new Error('The calendar answer held no sessions.');
+    return res.data;
   },
 
   // Coach booking options (S-AVAIL-122). PATCH takes any subset; null

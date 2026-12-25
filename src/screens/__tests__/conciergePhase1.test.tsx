@@ -17,6 +17,8 @@ import { isWithinLockout } from '../client/ClientUpcomingSessionsScreen';
 import type { CoachingSession } from '../../api/schedulingApi';
 
 // Mock the API module.
+// COACH-WEEK-M: this server has no week (404), so the page is the lists.
+jest.mock('../../hooks/useCoachCalendar', () => ({ calendarUnavailable: () => true, useCoachCalendar: () => ({ error: new Error('404') }) }));
 jest.mock('../../api/schedulingApi', () => ({
   schedulingApi: {
     listMySessions: jest.fn(),
@@ -105,7 +107,7 @@ describe('CoachBookingInboxScreen', () => {
       status: 'scheduled',
     });
     const { findByLabelText } = await withQc(<CoachBookingInboxScreen />);
-    const btn = await findByLabelText('Confirm session Intro call');
+    const btn = await findByLabelText('Confirm this request');
     await fireEvent.press(btn);
     await waitFor(() =>
       // S-SCHED-3: the start time on the card goes with the answer.
@@ -122,7 +124,7 @@ describe('CoachBookingInboxScreen', () => {
       status: 'declined',
     });
     const { findByLabelText } = await withQc(<CoachBookingInboxScreen />);
-    const btn = await findByLabelText('Decline session Intro call');
+    const btn = await findByLabelText('Decline this request');
     await fireEvent.press(btn);
     await waitFor(() =>
       expect(mockApi.declineSession).toHaveBeenCalledWith('sess-pending', {

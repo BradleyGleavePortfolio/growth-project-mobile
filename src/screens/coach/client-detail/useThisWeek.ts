@@ -10,7 +10,7 @@ import { checkInWeek, foodWeek, needsNextMealPage, workoutWeek, type ClientWeek,
 export type ThisWeekRead =
   | { kind: 'loading' }
   | { kind: 'error' }
-  | { kind: 'ok'; week: WorkoutWeek; food: { logged: number; average: number | null }; target: MacroTarget | null; checkIns: { count: number; toReview: number } };
+  | { kind: 'ok'; week: WorkoutWeek; today: string; mayEditPlan: boolean; food: { logged: number; average: number | null }; target: MacroTarget | null; checkIns: { count: number; toReview: number } };
 
 /** `on`: the Style C file is showing. `active`: This week is the open tab. */
 export function useThisWeek(clientId: string, on: boolean, active: boolean) {
@@ -36,7 +36,7 @@ export function useThisWeek(clientId: string, on: boolean, active: boolean) {
       }
       if (mine !== seq.current) return;
       setRead({
-        kind: 'ok', week: workoutWeek(week), target,
+        kind: 'ok', week: workoutWeek(week, true), today: week.today, mayEditPlan: week.can_edit_days !== false, target,
         food: foodWeek(meals, week.today), checkIns: checkInWeek(first.checkIns ?? [], week.week_start),
       });
     } catch {

@@ -9,9 +9,9 @@
  *    paged on (start_at, id).
  *  - B-325-1: the coach can save a phone number as the call link.
  *  - U-04-3: ended sessions still confirmed are listed under Past sessions
- *    with Mark complete / Mark missed.
- *  - U-04-4: inbox times read "Wed, Oct 7 · 9:00–9:30 AM"; Confirm shows a
- *    success line that is not error-coloured.
+ *    with Mark done / Mark missed.
+ *  - U-04-4: session times read "Wed, Oct 7", then "9:00–9:30 AM" under it;
+ *    Confirm shows a success line that is not error-coloured.
  */
 import React from 'react';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
@@ -34,6 +34,7 @@ jest.mock('../../../api/schedulingApi', () => {
       deleteAvailabilityOverride: jest.fn(),
       getOpenSlots: jest.fn(),
       listMySessions: jest.fn(),
+      getCoachCalendar: () => Promise.reject(Object.assign(new Error('404'), { response: { status: 404 } })), // no week on this server: the lists
       approveSession: jest.fn(),
       declineSession: jest.fn(),
       attachManualVideoLink: jest.fn(),
@@ -52,6 +53,7 @@ jest.mock('../../../hooks/useCurrentUser', () => ({
 import { schedulingApi } from '../../../api/schedulingApi';
 import { COACH_CODE_MESSAGES, COACH_INTENT_CODE_MESSAGES } from '../../../calendar/schedulingErrors';
 import { formatSessionSpan } from '../../../calendar/calendarTime';
+import { whenLine } from '../calendar/requestWords';
 import CoachAppointmentTypesScreen from '../CoachAppointmentTypesScreen';
 import CoachTimeOffScreen from '../CoachTimeOffScreen';
 import CoachBookingInboxScreen from '../CoachBookingInboxScreen';
@@ -114,11 +116,11 @@ describe('CoachBookingInboxScreen (S-SCHED-3)', () => {
     serveByStatus([session(), session({ id: 'ok-1', status: 'scheduled', start_at: '2030-10-06T18:00:00.000Z', end_at: '2030-10-06T18:20:00.000Z' })]);
     api.approveSession.mockResolvedValue(session({ status: 'scheduled' }));
     const r = await renderQ(<CoachBookingInboxScreen />);
-    await waitFor(() => expect(r.getByLabelText('Confirm session Quick Q/A Call')).toBeTruthy());
+    await waitFor(() => expect(r.getByLabelText('Confirm this request')).toBeTruthy());
     expect(api.listMySessions).toHaveBeenCalledWith(50, { status: ['requested'], after: undefined, afterId: undefined });
     expect(api.listMySessions).toHaveBeenCalledWith(50, { status: ['scheduled', 'pending_provider'], after: undefined, afterId: undefined });
     expect(r.getByTestId('coach-agenda-ok-1')).toBeTruthy();
-    await fireEvent.press(r.getByLabelText('Confirm session Quick Q/A Call'));
+    await fireEvent.press(r.getByLabelText('Confirm this request'));
     await waitFor(() =>
       expect(api.approveSession).toHaveBeenCalledWith('rq-1', { expected_start_at: '2030-10-06T17:00:00.000Z' }),
     );
@@ -128,9 +130,9 @@ describe('CoachBookingInboxScreen (S-SCHED-3)', () => {
     serveByStatus([session()]);
     api.declineSession.mockRejectedValue(coded(409, 'SESSION_MOVED'));
     const r = await renderQ(<CoachBookingInboxScreen />);
-    await waitFor(() => expect(r.getByLabelText('Decline session Quick Q/A Call')).toBeTruthy());
+    await waitFor(() => expect(r.getByLabelText('Decline this request')).toBeTruthy());
     const before = api.listMySessions.mock.calls.length;
-    await fireEvent.press(r.getByLabelText('Decline session Quick Q/A Call'));
+    await fireEvent.press(r.getByLabelText('Decline this request'));
     await waitFor(() => expect(r.getByText(COACH_CODE_MESSAGES.SESSION_MOVED)).toBeTruthy());
     expect(api.declineSession).toHaveBeenCalledWith('rq-1', { expected_start_at: '2030-10-06T17:00:00.000Z' });
     expect(COACH_CODE_MESSAGES.SESSION_MOVED).not.toMatch(CLIENT_ONLY);
@@ -148,7 +150,7 @@ describe('CoachBookingInboxScreen (S-SCHED-3)', () => {
     const r = await renderQ(<CoachBookingInboxScreen />);
     await waitFor(() => expect(r.getByTestId('coach-requests-more')).toBeTruthy());
     await fireEvent.press(r.getByTestId('coach-requests-more'));
-    await waitFor(() => expect(r.getByText('Last request')).toBeTruthy());
+    await waitFor(() => expect(r.getByText('A client asks for a last request')).toBeTruthy());
     expect(api.listMySessions).toHaveBeenCalledWith(50, {
       status: ['requested'],
       after: '2030-10-06T17:00:00.000Z',
@@ -191,11 +193,12 @@ describe('CoachBookingInboxScreen past sessions and times (U-04-3, U-04-4)', () 
     await waitFor(() => expect(r.getByTestId('coach-ended-past-1')).toBeTruthy());
     expect(api.listMySessions).toHaveBeenCalledWith(20, { scope: 'past', status: ['scheduled'], before: undefined, beforeId: undefined });
     expect(r.queryByTestId('coach-agenda-past-1')).toBeNull();
-    expect(r.getByText(formatSessionSpan(ended.start_at, ended.end_at))).toBeTruthy();
+    // The day, a line break, the hours: no dot hangs at the end of the day. Read as drawn, no space folded away.
+    expect(r.getByText(formatSessionSpan(ended.start_at, ended.end_at).replace(' \u00B7 ', '\n'), { normalizer: (words) => words })).toBeTruthy();
     await fireEvent.press(r.getByTestId('coach-complete-past-1'));
     await waitFor(() => expect(api.completeSession).toHaveBeenCalledWith('past-1', undefined));
     await waitFor(() =>
-      expect(r.getByText('Marked complete. Quick Q/A Call shows as completed in Calendar for Jamie.')).toBeTruthy(),
+      expect(r.getByText('Marked done. Quick Q/A Call shows as completed in Calendar for Jamie.')).toBeTruthy(),
     );
   });
 
@@ -230,17 +233,18 @@ describe('CoachBookingInboxScreen past sessions and times (U-04-3, U-04-4)', () 
     await waitFor(() => expect(r.getByTestId('coach-ended-empty')).toBeTruthy());
   });
 
-  it('request times read weekday, date and range; Confirm shows a success line', async () => {
+  it('request times read weekday, date and time on one line; Confirm shows a success line', async () => {
     const rq = session();
     serveByStatus([rq]);
     api.approveSession.mockResolvedValue({ ...rq, status: 'scheduled' });
     const r = await renderQ(<CoachBookingInboxScreen />);
-    await waitFor(() => expect(r.getByLabelText('Confirm session Quick Q/A Call')).toBeTruthy());
-    expect(r.getByText(formatSessionSpan(rq.start_at, rq.end_at))).toBeTruthy();
+    await waitFor(() => expect(r.getByLabelText('Confirm this request')).toBeTruthy());
+    expect(r.getByText(whenLine(rq.start_at, Date.now())!)).toBeTruthy();
+    expect(r.getByText('20 min')).toBeTruthy();
     expect(r.queryByText(/\d{1,2}\/\d{1,2}\/\d{4}/)).toBeNull();
-    await fireEvent.press(r.getByLabelText('Confirm session Quick Q/A Call'));
+    await fireEvent.press(r.getByLabelText('Confirm this request'));
     await waitFor(() => expect(r.getByTestId('coach-request-message')).toBeTruthy());
-    expect(r.getByTestId('coach-request-message').props.children).toMatch(/^Confirmed\. Quick Q\/A Call is now under Upcoming sessions/);
+    expect(r.getByTestId('coach-request-message').props.children).toMatch(/^Confirmed\. Quick Q\/A Call is now in your Calendar and in your client's\.$/);
   });
 });
 
@@ -311,8 +315,8 @@ describe('S-SCHED-4 B-325-2: an expired request gets the action the card actuall
     api.approveSession.mockRejectedValue(tooLate);
     api.declineSession.mockResolvedValue({ ...row, status: 'declined' });
     const r = await renderQ(<CoachBookingInboxScreen />);
-    await waitFor(() => expect(r.getByLabelText('Confirm session Quick Q/A Call')).toBeTruthy());
-    await fireEvent.press(r.getByLabelText('Confirm session Quick Q/A Call'));
+    await waitFor(() => expect(r.getByLabelText('Confirm this request')).toBeTruthy());
+    await fireEvent.press(r.getByLabelText('Confirm this request'));
     await waitFor(() =>
       expect(
         r.getByText(
@@ -324,7 +328,7 @@ describe('S-SCHED-4 B-325-2: an expired request gets the action the card actuall
     // impossible ones (complete / no-show on a request) are neither offered
     // as controls nor suggested.
     expect(r.queryByText(/complete|no-show/i)).toBeNull();
-    const declineBtn = await waitFor(() => r.getByLabelText('Decline session Quick Q/A Call'));
+    const declineBtn = await waitFor(() => r.getByLabelText('Decline this request'));
     await fireEvent.press(declineBtn);
     await waitFor(() =>
       expect(api.declineSession).toHaveBeenCalledWith('rq-late', { expected_start_at: row.start_at }),

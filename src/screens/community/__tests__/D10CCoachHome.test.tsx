@@ -86,7 +86,7 @@ jest.mock('../../../components/community/CommunityTermsGate', () => ({
     jest.doMock(`../../../${modulePath}`, () => ({
       ...(keep ? jest.requireActual(keep) : {}),
       __esModule: true,
-      default: () => require('react').createElement(require('react-native').Text, null, label),
+      default: function Screen() { return require('react').createElement(require('react-native').Text, null, label); },
     }));
   }
 }
@@ -592,7 +592,8 @@ describe('H5: Direct messages, Events and Back follow their switches', () => {
       ...schemeCard, borderRadius: 0, minHeight: 64, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth,
       borderTopColor: lightTokens.border, borderBottomColor: lightTokens.border,
     }));
-    await waitFor(() => expect(within(band).getByText('No conversations yet')).toBeTruthy());
+    // COACH-FIRST-DAY-M: an empty list is not told here, so the row does not read as if nobody had written.
+    expect(within(band).queryByTestId('coach-dm-entry-count')).toBeNull();
     await act(async () => { fireEvent.press(band); });
     expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityDmList');
   });

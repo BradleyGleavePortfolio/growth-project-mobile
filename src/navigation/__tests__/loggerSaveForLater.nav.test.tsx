@@ -117,8 +117,13 @@ const tap = (view: View, testID: string) => act(async () => { fireEvent.press(vi
 const note = (view: View, text: string) => act(async () => { fireEvent.changeText(view.getByLabelText('Workout notes'), text); });
 /** The app goes to the background: what is pending is written at once. */
 const writtenNow = () => act(async () => { [...appListeners].forEach((l) => l('background')); });
-const realNow = Date.now;
-const hoursLater = (n: number) => jest.spyOn(Date, 'now').mockImplementation(() => realNow() + n * 3_600_000);
+/** Only the clock is held, every timer runs: a workout is saved on the day it began and O1 reads the phone's day at the
+ * end, so a run that crossed midnight between the two failed it (12-23 and 12-24). */
+const HELD = Date.now();
+const holdClock = () => jest.useFakeTimers({ now: HELD, doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask',
+  'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate',
+  'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+const hoursLater = (n: number) => jest.spyOn(Date, 'now').mockImplementation(() => HELD + n * 3_600_000);
 async function finish(view: View) {
   await tap(view, 'finish-workout');
   const ask = (Alert.alert as jest.Mock).mock.calls.find((c) => c[0] === 'Finish workout?');
@@ -149,6 +154,7 @@ async function expectWhole(view: View) {
 let appListeners: Array<(state: AppStateStatus) => void> = [];
 beforeEach(async () => {
   jest.clearAllMocks();
+  holdClock();
   await AsyncStorage.clear();
   mockQueue.mockResolvedValue({ id: 'queued', alreadySynced: false });
   appListeners = [];
@@ -459,5 +465,130 @@ describe('one workout at a time: its exercises and the name, assignment and day 
     await openLogger(ref, view, { ...COACH_DAY, logDay: MISSED });
     await openLogger(ref, view, { ...WEDNESDAY, logDay: '2026-01-07' });
     await expectOne(ref, view, { ...MONDAY_IS, day: MISSED });
+  });
+});
+
+// BACK-TO-ORIGIN-M: the workout's own page stands in Train's stack under the logger when it was opened from Train.
+const fromItsPage = async () => {
+  const ref = createNavigationContainerRef<ParamListBase>();
+  const view = await render(<NavigationContainer ref={ref}><ClientNavigator /></NavigationContainer>);
+  await act(async () => ref.navigate('WorkoutTab', { screen: 'WorkoutAssignmentDetail', params: { assignmentId: 'asg-monday' }, initial: false }));
+  await openLogger(ref, view);
+  expect(trainStack(ref)).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail', 'ActiveWorkout']);
+  await act(async () => { fireEvent.press(view.getByTestId('set-done-0-0')); });
+  return { ref, view };
+};
+type Answer = { onSuccess: (d: unknown) => void; onError: (e: unknown) => void };
+it.each<[string, () => void]>([
+  ['the server has it', () => mockMutate.mockImplementation((_body, answers: Answer) => answers.onSuccess({ id: 'srv-1' }))],
+  ['the server has it and names no id', () => mockMutate.mockImplementation((_body, answers: Answer) => answers.onSuccess({}))],
+  ['the server had it already', () => mockQueue.mockResolvedValue({ id: 'queued', alreadySynced: true })],
+  ['there is no signal and it is saved on this phone alone', () => mockMutate.mockImplementation((_body, answers: Answer) => answers.onError(new Error('Network Error')))],
+])("L6: Finish, when %s, leads to Train's first page and not to the page of the finished workout", async (_name, server) => {
+  server();
+  const { ref, view } = await fromItsPage();
+  await finish(view);
+  await waitFor(() => expect(trainStack(ref)).toEqual(['WorkoutMain']));
+  expect(focusedTab(ref)).toBe('WorkoutTab');
+});
+
+it('L7: Save for later leads back to the page the workout was started from', async () => {
+  const { ref, view } = await fromItsPage();
+  await press(view, 'Leave workout');
+  await answer('Save for later');
+  expect(trainStack(ref)).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail']);
+});
+
+// BACK-TO-ORIGIN-M-2. Android's Back is the navigator's own goBack.
+const LEAVE_BY: [string, (ref: Ref, view: View) => Promise<void>, string][] = [
+  ['the Leave arrow', (_ref, view) => press(view, 'Leave workout'), 'WorkoutTab'],
+  ["Android's Back", (ref) => act(async () => ref.goBack()), 'WorkoutTab'],
+  ['another tab', (_ref, view) => press(view, 'Calendar'), 'CalendarTab'],
+];
+const REFUSED = { response: { status: 400, data: { code: 'WORKOUT_INVALID', message: 'weight must not be greater than 2000', next_step: 'Check the sets, then send it again.' } } };
+it.each(LEAVE_BY)("L8: the server refused the finished workout, which is kept with its card on Train: Leave by %s leads to Train's first page, not to a Start of that workout", async (_way, leave, tab) => {
+  mockMutate.mockImplementation((_body, answers: Answer) => answers.onError(REFUSED));
+  const { ref, view } = await fromItsPage();
+  await finish(view);
+  expect(trainStack(ref)).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail', 'ActiveWorkout']);
+  await leave(ref, view);
+  await answer('Leave');
+  await waitFor(() => expect(trainStack(ref)).toEqual(['WorkoutMain']));
+  await waitFor(() => expect(focusedTab(ref)).toBe(tab));
+});
+
+describe("L9: the logger over a workout's page, taken over untouched by another workout started from another tab", () => {
+  const TUESDAY = { routineName: 'Tuesday lower', assignmentId: 'asg-tuesday',
+    exercises: JSON.stringify([{ exerciseId: 'seed:legs-004', exerciseName: 'Leg Press', sets: 2, reps: 8, restSec: 90, weightLbs: 200 }]) };
+  const over = async (params: object) => {
+    const ref = createNavigationContainerRef<ParamListBase>();
+    const view = await render(<NavigationContainer ref={ref}><ClientNavigator /></NavigationContainer>);
+    await act(async () => ref.navigate('WorkoutTab', { screen: 'WorkoutAssignmentDetail', params: { assignmentId: 'asg-monday' }, initial: false }));
+    await openLogger(ref, view);
+    await press(view, 'Home');
+    await openLogger(ref, view, params);
+    expect(trainStack(ref)).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail', 'ActiveWorkout']);
+    return { ref, view };
+  };
+  const back = LEAVE_BY.slice(0, 2);
+
+  it.each(back)("untouched: %s leads to Train's first page, not to the page of the first workout", async (_way, leave) => {
+    const { ref, view } = await over(TUESDAY);
+    await leave(ref, view);
+    await waitFor(() => expect(trainStack(ref)).toEqual(['WorkoutMain']));
+    expect(await saved()).toBeNull();
+  });
+
+  it.each(back)('with a note: the same by %s, and the note is kept', async (_way, leave) => {
+    const { ref, view } = await over(TUESDAY);
+    await note(view, 'Left knee');
+    await leave(ref, view);
+    await waitFor(() => expect(trainStack(ref)).toEqual(['WorkoutMain']));
+    expect((await saved()).workoutNotes).toBe('Left knee');
+  });
+
+  it.each(back)('with a set done: Save for later by %s does the same, asks once, and the workout is kept', async (_way, leave) => {
+    const { ref, view } = await over(TUESDAY);
+    await tap(view, 'set-done-0-0');
+    await leave(ref, view);
+    await answer('Save for later');
+    await waitFor(() => expect(trainStack(ref)).toEqual(['WorkoutMain']));
+    expect(questions()).toHaveLength(1);
+    expect((await saved()).assignmentId).toBe('asg-tuesday');
+  });
+
+  it.each(back)("a routine of the client's own started there: the same by %s", async (_way, leave) => {
+    const { ref, view } = await over({ routineName: 'My legs', exercises: TUESDAY.exercises });
+    await leave(ref, view);
+    await waitFor(() => expect(trainStack(ref)).toEqual(['WorkoutMain']));
+  });
+
+  it.each(back)('started from another tab over a page left open in Train, with no logger there yet: the same by %s', async (_way, leave) => {
+    const ref = createNavigationContainerRef<ParamListBase>();
+    const view = await render(<NavigationContainer ref={ref}><ClientNavigator /></NavigationContainer>);
+    await act(async () => ref.navigate('WorkoutTab', { screen: 'WorkoutAssignmentDetail', params: { assignmentId: 'asg-monday' }, initial: false }));
+    await press(view, 'Home');
+    await openLogger(ref, view, TUESDAY);
+    await leave(ref, view);
+    await waitFor(() => expect(trainStack(ref)).toEqual(['WorkoutMain']));
+  });
+
+  it.each(back)('Start on that page, answered with the unfinished workout of before: %s leads back to that page, where the client was', async (_way, leave) => {
+    const { ref, view } = await started(TUESDAY);
+    await tap(view, 'set-done-0-0');
+    await press(view, 'Leave workout');
+    await answer('Save for later');
+    await act(async () => ref.navigate('WorkoutTab', { screen: 'WorkoutAssignmentDetail', params: { assignmentId: 'asg-monday' }, initial: false }));
+    await openLogger(ref, view);
+    await waitFor(() => expect(view.getByText('1 / 2 sets')).toBeTruthy());
+    await leave(ref, view);
+    await answer('Save for later');
+    await waitFor(() => expect(trainStack(ref)).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail']));
+  });
+
+  it.each(back)('the same workout opened again: %s leads to its own page', async (_way, leave) => {
+    const { ref, view } = await over(COACH_DAY);
+    await leave(ref, view);
+    await waitFor(() => expect(trainStack(ref)).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail']));
   });
 });

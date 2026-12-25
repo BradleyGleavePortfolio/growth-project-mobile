@@ -149,9 +149,9 @@ describe('Messages list, client with a coach', () => {
     await fireEvent.press(await u.findByLabelText(COACH_LABEL));
     expect(navigation.navigate).toHaveBeenLastCalledWith('Messages');
     await fireEvent.press(await u.findByLabelText(ROMAN_LABEL));
-    expect(navigation.navigate).toHaveBeenLastCalledWith('MoreTab', { screen: 'RomanChat', initial: false });
+    expect(navigation.navigate).toHaveBeenLastCalledWith('RomanChat');
     await fireEvent.press(u.getByLabelText('Sam never sees this chat, with one safety exception.'));
-    expect(navigation.navigate).toHaveBeenLastCalledWith('MoreTab', { screen: 'RomanConversations', initial: false });
+    expect(navigation.navigate).toHaveBeenLastCalledWith('RomanConversations');
     expect(HapticService.selection).toHaveBeenCalledTimes(3);
     await fireEvent.press(u.getByLabelText('Back'));
     expect(navigation.goBack).toHaveBeenCalledTimes(1);
@@ -184,7 +184,7 @@ describe('Messages list, client with a coach', () => {
     expect(u.getByText('Message your coach')).toBeTruthy();
     expect(u.getByTestId('icon-person-outline')).toBeTruthy();
     await fireEvent.press(u.getByLabelText('Roman, your assistant'));
-    expect(navigation.navigate).toHaveBeenLastCalledWith('MoreTab', { screen: 'RomanChat', initial: false });
+    expect(navigation.navigate).toHaveBeenLastCalledWith('RomanChat');
     expect(u.getByLabelText('Your coach never sees this chat, with one safety exception.')).toBeTruthy();
   });
 
@@ -359,7 +359,7 @@ describe('Messages list, client with no coach', () => {
     expect(u.getByText('Messages open once you join a coach. Need help finding one? Contact support.')).toBeTruthy();
     expect(u.getByText('Roman works with a coach')).toBeTruthy();
     expect(u.getByText(/^Roman reads your plan and a coach's guidance/)).toBeTruthy();
-    expect(u.getByTestId('inbox-crisis').props.children).toBe(COMMUNITY_REPORT_CRISIS_LINE);
+    expect(u.getByTestId('inbox-crisis')).toHaveTextContent(COMMUNITY_REPORT_CRISIS_LINE);
     expect(u.getByText('Your assistant')).toBeTruthy();
     expect(u.queryByTestId('inbox-privacy')).toBeNull();
     expect(u.queryByText(/never sees this chat/)).toBeNull();
@@ -368,7 +368,7 @@ describe('Messages list, client with no coach', () => {
     await fireEvent.press(u.getByLabelText('Contact support'));
     expect(mockSupport).toHaveBeenCalledTimes(1);
     await fireEvent.press(u.getByLabelText('Your conversations with Roman'));
-    expect(navigation.navigate).toHaveBeenLastCalledWith('MoreTab', { screen: 'RomanConversations', initial: false });
+    expect(navigation.navigate).toHaveBeenLastCalledWith('RomanConversations');
     expect(HapticService.selection).toHaveBeenCalledTimes(3);
     expect(mockGet).not.toHaveBeenCalled();
     expect(mockInbox).not.toHaveBeenCalled();
@@ -406,14 +406,14 @@ describe('Messages list motion, reach and wiring', () => {
     expect(u.queryAllByText(/!/)).toHaveLength(0);
   });
 
-  it('is registered in the Home stack beside the thread; Roman chat and the chat list are in the You stack', () => {
+  it('is registered in the Home stack beside the thread, Roman chat and the chat list', () => {
     const nav = fs.readFileSync(path.join(__dirname, '../../../navigation/ClientNavigator.tsx'), 'utf8');
     const block = (stack: string) => nav.slice(nav.indexOf(`<${stack}.Navigator`), nav.indexOf(`</${stack}.Navigator>`));
     expect(block('HomeStackNav')).toMatch(/<HomeStackNav\.Screen name="MessagesInbox"\s+component=\{MessagesInboxScreen\} \/>/);
     expect(block('HomeStackNav')).toMatch(/<HomeStackNav\.Screen name="Messages"\s+component=\{MessagesScreen\} \/>/);
     expect(nav).toContain("import MessagesInboxScreen from '../screens/client/MessagesInboxScreen';");
-    expect(block('MoreStackNav')).toContain('name="RomanChat"');
-    expect(block('MoreStackNav')).toMatch(/name="RomanConversations" component=\{RomanConversationsScreen\}/);
+    expect(block('HomeStackNav')).toContain('name="RomanChat"');
+    expect(block('HomeStackNav')).toMatch(/name="RomanConversations" component=\{RomanConversationsScreen\}/);
   });
 });
 
@@ -489,6 +489,17 @@ describe('D10-BUILD-CLOSE: the Roman card on the list (C3 Style B, B_inbox and B
       expect(u.queryByText(ANSWER)).toBeNull();
     });
 
+    // MESSAGES-NO-COACH-C-M: 320 wide the row has 236 pt: the number ("99+" is 46 pt), "conversations" (104 pt) and the arrow (20 pt).
+    it('the row keeps "conversations" whole beside any number, with the largest text; the number stands 14 before it, as drawn', async () => {
+      mockList.mockResolvedValue(chats(100));
+      const { u } = await show();
+      const count = await u.findByText('99+');
+      const gap = Number(flat(u.getByTestId('inbox-chats')).gap);
+      expect(gap + Number(flat(count).marginRight)).toBe(14);
+      const left = 236 - 20 - 2 * gap - Number(flat(count).marginRight) - 46 * count.props.maxFontSizeMultiplier;
+      expect(left).toBeGreaterThanOrEqual(104 * u.getByText('Your conversations with Roman').props.maxFontSizeMultiplier);
+    });
+
     it.each([
       ['no chats', chats(0)],
       ['more than one page (no guessed total)', chats(100, 'rs100')],
@@ -555,7 +566,9 @@ describe('D10-BUILD-CLOSE: the Roman card on the list (C3 Style B, B_inbox and B
       const { u } = await show();
       expect(flat(u.getByTestId('inbox-join'))).toMatchObject({ paddingHorizontal: 0, minHeight: 48 });
       expect(flat(u.getByTestId('inbox-support'))).toMatchObject({ paddingHorizontal: 0, minHeight: 48 });
-      expect(SRC).toMatch(/actions: \{ flexDirection: 'row', flexWrap: 'wrap', gap: 10,/);
+      // MESSAGES-NO-COACH-C-M: the card is its own file now; the thread's no-coach page draws the same one.
+      const CARD = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'components', 'coachless', 'NoCoachCard.tsx'), 'utf8');
+      expect(CARD).toMatch(/actions: \{ flexDirection: 'row', flexWrap: 'wrap', gap: 10,/);
     });
   });
 });

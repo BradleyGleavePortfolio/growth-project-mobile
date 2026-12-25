@@ -48,6 +48,8 @@ import CommunityVoiceNoteDetail from '../screens/community/CommunityVoiceNoteDet
 import CommunitySafetyScreen from '../screens/community/CommunitySafetyScreen';
 import LeaderboardScreen from '../screens/client/LeaderboardScreen';
 import LeaderboardSettingsScreen from '../screens/client/LeaderboardSettingsScreen';
+import MessagesScreen from '../screens/client/MessagesScreen';
+import ContactView from '../screens/messaging/ContactView';
 import type { CommunityStackParamList } from '../screens/community/communityNavTypes';
 import { CoachOnlyGate, COMMUNITY_LOCK_BODY, COMMUNITY_LOCK_TITLE } from '../components/coachless/JoinCoachState';
 import PublicSpacePreviewScreen from '../screens/community/PublicSpacePreviewScreen';
@@ -75,13 +77,14 @@ function CommunityNavigatorStack(): React.ReactElement {
     <CommunityStack.Navigator
       screenOptions={{
         headerShown: false,
+        title: '', // never a route's own name beside an iPhone's Back arrow (ClientNavigator)
         contentStyle: { backgroundColor: colors.bone },
       }}
     >
       {/* C6-M1S: the Forest Pop Community Home replaces today's shell while communityHomeV2 is on. FX-871 (Sol B1, m#871):
           communitySpaceChat selects it too, so every space opens through SpaceTree's one opener as a chat (today's shell
           shows a space inline and its Today page opens the old space page). */}
-      <CommunityStack.Screen name="CommunityTab" component={featureFlags.communityHomeV2 || featureFlags.communitySpaceChat ? CommunityHomeScreen : CommunityTabScreen} />
+      <CommunityStack.Screen name="CommunityTab" component={featureFlags.communityHomeV2 || featureFlags.communitySpaceChat ? CommunityHomeScreen : CommunityTabScreen} options={{ title: 'Community' }} />
       {/* PUBLIC-SPACE-JOIN-M: a public space link's preview (one per link, getId), full screen (ClientNavigator). */}
       <CommunityStack.Screen name="PublicSpacePreview" component={PublicSpacePreviewScreen} getId={({ params }) => params?.token} />
       <CommunityStack.Screen name="CommunityToday" component={CommunityTodayScreen} />
@@ -98,6 +101,9 @@ function CommunityNavigatorStack(): React.ReactElement {
       <CommunityStack.Screen name="Leaderboard" component={LeaderboardScreen} />
       <CommunityStack.Screen name="LeaderboardSettings" component={LeaderboardSettingsScreen} />
       <CommunityStack.Screen name="CommunityDmThread" component={CommunityDmThreadScreen} />
+      {/* BACK-TO-ORIGIN-M: the coach under Direct messages opens here, over the page the client is on. */}
+      <CommunityStack.Screen name="Messages" component={MessagesScreen} />
+      <CommunityStack.Screen name="ContactView" component={ContactView} />
       <CommunityStack.Screen name="CommunityComposer" component={CommunityComposerScreen} />
       {featureFlags.communityChallenges ? (
         <CommunityStack.Screen

@@ -63,7 +63,7 @@ const ROUTES: Route[] = [
     handler: () => ({ invite_code_required: false, coach_code_required: false, providers: ['email', 'google', 'apple'] }) },
 
   // Profile / preferences ────────────────────────────────────────────────────
-  { method: 'GET',  pattern: /^\/profile$/,                 handler: () => ({ ...DEMO_USER.profile, coach_id: DEMO_USER.coach_id, coach_name: 'Sam Carter' }) },
+  { method: 'GET',  pattern: /^\/profile$/,                 handler: () => ({ user_id: DEMO_USER.id, ...DEMO_USER.profile }) },
   { method: 'GET',  pattern: /^\/users\/me\/preferences$/,
     handler: () => ({ units: 'imperial', tone: 'direct' }) },
   { method: 'GET',  pattern: /^\/notifications\/preferences$/,
@@ -215,6 +215,8 @@ const ROUTES: Route[] = [
   // The Clients tab mounts with the app and asks whether its Broadcasts button shows (BroadcastsEntry).
   { method: 'GET', pattern: /^\/coach\/broadcasts$/, handler: () => ({ items: [], next_cursor: null }) },
   { method: 'GET', pattern: /^\/coach\/invite-codes$/, handler: () => [] },
+  // The Clients tab opens with the app and asks whether the coach may share yet (INVITE-STRIPE-STOP-M): the demo coach may.
+  { method: 'GET', pattern: /^\/coaches\/me\/invite-link$/, handler: () => ({ code: 'TGP-SAMC472', url: 'https://app.trygrowthproject.com/join/TGP-SAMC472', share_needs_get_paid: false }) },
   { method: 'GET', pattern: /^\/v1\/coach\/money\/charges$/, handler: () => ({ charges: [{ id: 'demo-charge' }] }) },
   { method: 'GET', pattern: /^\/v1\/coach\/money\/summary$/, handler: (config) => ({
     currency: 'usd', currencies: ['usd'], window: { from: config.params.from, to: config.params.to },

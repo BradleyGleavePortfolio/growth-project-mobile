@@ -83,7 +83,7 @@ const GOAL_FROM_TYPE: Record<string, string> = {
 
 type SavedProfile = NonNullable<CurrentUser['profile']>;
 
-/** Where and with what the client trains, from the sign-up consultation: nothing else fills this list. */
+/** Where and with what the client trains, from the sign-up consultation: nothing else fills an empty list (equipmentForPlace). */
 function equipmentList(p: SavedProfile): string[] {
   return Array.isArray(p.equipment_access) ? p.equipment_access : [];
 }
@@ -99,6 +99,20 @@ function gymFromServer(p: SavedProfile): string | undefined {
 }
 
 /**
+ * PROFILE-TRUE-M: the saved equipment list for a place picked on Edit profile, as sign-up writes it (backend
+ * consultation-answers.ts), the single pieces kept. The server keeps gym_membership as yes or no only, so without the
+ * list Profile would go on naming the old place. Undefined for an empty list, which stays empty: a filled one says the
+ * food question was asked (askedWhatToAvoid) and would silence the safety prompt for a client nobody asked.
+ */
+export function equipmentForPlace(p: SavedProfile | null | undefined, place: string): string[] | undefined {
+  const saved = p ? equipmentList(p) : [];
+  if (saved.length === 0) return undefined;
+  if (place === 'no_gym') return ['bodyweight_only'];
+  const pieces = saved.filter((word) => !['full_gym', 'home_gym', 'bodyweight_only'].includes(word));
+  return [place === 'home_gym' ? 'home_gym' : 'full_gym', ...pieces];
+}
+
+/**
  * PROFILE-NOTICE-M: an empty server restrictions list means "Nothing" only for a client who finished the sign-up
  * consultation. The server finishes it only once "Anything you can't or won't eat?" is answered (409
  * consultation_incomplete), and only its answers fill the equipment list. An account that finished an older
@@ -106,6 +120,16 @@ function gymFromServer(p: SavedProfile): string | undefined {
  */
 function askedWhatToAvoid(p: SavedProfile): boolean {
   return p.onboardingCompleted === true && !!p.dietary_pattern && equipmentList(p).length > 0;
+}
+
+/**
+ * PROFILE-DATE-M: the day of birth as YYYY-MM-DD. The server keeps a point in time and answers "1990-01-01T00:00:00.000Z";
+ * the copy on the phone may hold that or the day alone, under either name. The day is taken as it is written, so no time
+ * zone moves it. Cut here, where Edit profile, Profile and the completion read it, a copy saved before is right too.
+ */
+function dayOfBirth(p: SavedProfile): string | undefined {
+  const [own, server] = [p.dob, p.date_of_birth].map((date) => (typeof date === 'string' ? /^\d{4}-\d{2}-\d{2}/.exec(date)?.[0] : undefined));
+  return own ?? server;
 }
 
 /**
@@ -118,14 +142,13 @@ function askedWhatToAvoid(p: SavedProfile): boolean {
 export function resolveProfileFields(
   p: SavedProfile,
 ): Record<ProfileField, unknown> {
-  const dobIso = typeof p.date_of_birth === 'string' ? p.date_of_birth.slice(0, 10) : undefined;
   const serverRestrictions =
     Array.isArray(p.dietary_restrictions) && (p.dietary_restrictions.length > 0 || askedWhatToAvoid(p))
       ? p.dietary_restrictions
       : undefined;
   return {
     sex: p.sex,
-    dob: p.dob ?? dobIso,
+    dob: dayOfBirth(p),
     target_weight: p.target_weight ?? p.target_weight_lbs,
     diet_type: p.diet_type ?? (p.dietary_pattern ? DIET_FROM_PATTERN[p.dietary_pattern] : undefined),
     workout_days_per_week: p.workout_days_per_week,

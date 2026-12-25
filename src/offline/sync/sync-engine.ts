@@ -68,8 +68,8 @@ export const conflictToastEvents = new EventEmitter();
 export const deadLetterEvents = new EventEmitter();
 
 // Emitted after queued workouts reach the server so open screens (the
-// Workouts tab, the "From your coach" card) can refresh. 'queued': a refused
-// workout sent again went back to the queue unanswered (the waiting row counts it).
+// Workouts tab, the "From your coach" card) can refresh. 'queued': one workout
+// waits on this phone, or no longer does (the waiting row counts again).
 export const workoutSyncEvents = new EventEmitter();
 
 // ---------------------------------------------------------------------------
@@ -362,6 +362,7 @@ export async function releaseQueuedWorkout(clientKey: string, error?: unknown): 
     }
   } finally {
     heldKeys.delete(clientKey);
+    workoutSyncEvents.emit('queued', { count: 1 });
   }
 }
 
@@ -394,6 +395,7 @@ async function markSynced(id: string, serverId: string): Promise<void> {
     `UPDATE workout_logs SET sync_status = 'synced', server_id = ? WHERE id = ?`,
     [serverId, id],
   );
+  workoutSyncEvents.emit('queued', { count: 1 });
 }
 
 async function markConflict(id: string): Promise<void> {
@@ -410,6 +412,7 @@ async function markDeadLetter(id: string, err?: unknown): Promise<void> {
     `UPDATE workout_logs SET sync_status = 'dead_letter' WHERE id = ?`,
     [id],
   );
+  workoutSyncEvents.emit('queued', { count: 1 });
   await keepRefusal(err, 'id = ?', id);
 }
 

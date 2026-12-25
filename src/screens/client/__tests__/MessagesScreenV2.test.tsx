@@ -28,19 +28,22 @@ jest.mock('../../../storage/mmkv', () => {
   return { prefsStorage: store, cacheStorage: store };
 });
 const mockList = jest.fn();
-const mockProfileGet = jest.fn();
+/** GET /v1/clients/me/coach, as the server sends it (backend src/packages/packages.controller.ts, coachProfile). */
+const mockCoachGet = jest.fn();
+const mockGet = jest.fn(); // every other GET
 const mockLegacySend = jest.fn();
 const mockLegacyRead = jest.fn(async () => ({ data: {} }));
 jest.mock('../../../services/api', () => ({
   __esModule: true,
-  default: { get: jest.fn(), post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn() },
+  default: { get: (url: string, ...a: unknown[]) => (url === '/v1/clients/me/coach' ? mockCoachGet() : mockGet(url, ...a)), post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn() },
   messagesApi: {
     list: (...a: unknown[]) => mockList(...a),
     coachReview: jest.fn(async () => ({ data: { coachReviewedAt: null } })),
     send: (...a: unknown[]) => mockLegacySend(...a),
     markRead: () => mockLegacyRead(),
   },
-  profileApi: { get: () => mockProfileGet() },
+  // The health profile's row alone, with no coach in it (backend src/profile/profile.service.ts, getProfile).
+  profileApi: { get: async () => ({ data: { user_id: 'client-1' } }) },
 }));
 jest.mock('../../../services/realtime', () => ({ subscribeToMessages: () => () => undefined }));
 jest.mock('../../../hooks/useFeatureFlags', () => ({
@@ -48,6 +51,7 @@ jest.mock('../../../hooks/useFeatureFlags', () => ({
 }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'client-1' }) }));
 jest.mock('../../../hooks/useBlockedUsersHydration', () => ({
+  ...jest.requireActual('../../../hooks/useBlockedUsersHydration'), // the chat reads the list itself when the server says another thing
   useBlockedUsersHydration: () => ({ serverHydrationComplete: true }),
 }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
@@ -70,7 +74,9 @@ jest.mock('@react-navigation/native', () => {
 import MessagesScreen from '../MessagesScreen';
 import { featureFlags } from '../../../config/featureFlags';
 
-const getMock = api.get as unknown as jest.Mock;
+const getMock = mockGet;
+/** The coach as the server sends one. */
+const coach = (name: string) => ({ data: { id: 'coach-9', name, avatar_url: null } });
 const postMock = api.post as unknown as jest.Mock;
 const putMock = api.put as unknown as jest.Mock;
 const recent = new Date(Date.now() - 60 * 60 * 1000).toISOString();
@@ -89,7 +95,7 @@ beforeEach(() => {
   // Pins EXPO_PUBLIC_FF_C3_STYLE_B off: this file is main's thread; Style B has MessagesScreenStyleB.test.tsx.
   jest.replaceProperty(featureFlags, 'c3StyleB', false);
   jest.clearAllMocks();
-  mockProfileGet.mockResolvedValue({ data: {} });
+  mockCoachGet.mockRejectedValue(new Error('Network Error')); // no name, unless a test sends one
   mockList.mockResolvedValue({
     data: {
       messages: [
@@ -115,7 +121,7 @@ beforeEach(() => {
 describe('client MessagesScreen with messaging_core_v2 ON', () => {
   it('the real client adapter marks each drafted coach message, not typed, voice or deleted rows', async () => {
     Object.defineProperty(featureFlags, 'romanDraftMark', { value: true });
-    mockProfileGet.mockResolvedValueOnce({ data: { coach_id: 'coach-9', coach_name: 'Sam' } });
+    mockCoachGet.mockResolvedValueOnce(coach('Sam'));
     mockList.mockResolvedValue({ data: [
       row({ id: 'draft1', sender_id: 'coach-9', body: 'First draft', ai_draft_id: 'd1' }),
       row({ id: 'draft2', sender_id: 'coach-9', body: 'Edited draft', ai_draft_id: 'd2', edited_at: recent }),
@@ -132,7 +138,7 @@ describe('client MessagesScreen with messaging_core_v2 ON', () => {
     } finally { Object.defineProperty(featureFlags, 'romanDraftMark', { value: false }); }
   });
   it('groups timestamps without hiding Edited, and names never imply online presence', async () => {
-    mockProfileGet.mockResolvedValueOnce({ data: { coach_id: 'coach-9', coach_name: 'Coach Nine' } });
+    mockCoachGet.mockResolvedValueOnce(coach('Coach Nine'));
     mockList.mockResolvedValue({ data: [
       row({ id: 'a', sender_id: 'coach-9', body: 'first', edited_at: recent }),
       row({ id: 'b', sender_id: 'coach-9', body: 'second' }),
@@ -150,7 +156,7 @@ describe('client MessagesScreen with messaging_core_v2 ON', () => {
   });
 
   it('parity: back, contact, copy, reply/cancel, report/close and send remain reachable', async () => {
-    mockProfileGet.mockResolvedValueOnce({ data: { coach_id: 'coach-9', coach_name: 'Coach Nine' } });
+    mockCoachGet.mockResolvedValueOnce(coach('Coach Nine'));
     const u = await render(<MessagesScreen />);
     await fireEvent.press(await u.findByLabelText('View Coach Nine contact details'));
     expect(mockNavigate).toHaveBeenCalledWith('ContactView', { contactId: 'coach-9', displayName: 'Coach Nine', role: 'coach' });
@@ -289,9 +295,23 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
   const { useBlockedUsersStore } = jest.requireActual('../../../store/blockedUsersStore');
   const { closedRefusals } = jest.requireActual('../../../components/messaging/closedRefusal');
   const { queryClient } = jest.requireActual('../../../services/queryClient');
+  /** A block of the coach, as the server says it: the send is refused, and from then on the thread read is closed. */
+  const refusesASend = () => postMock.mockImplementation(async (url: string) => {
+    if (url !== '/messages') return { data: {} };
+    mockList.mockResolvedValue({ data: [], headers: { 'x-conversation-closed': 'blocked_by_them' } });
+    throw axiosErr({ response: { status: 403, data: { error: 'BLOCKED', message: 'Messages cannot be sent to blocked users' } } });
+  });
+  /** My block, as the server has it too (GET /users/blocks, backend src/messages-safety/messages-safety.service.ts). */
+  const iBlockedMyCoach = () => {
+    useBlockedUsersStore.setState({ blocked: [{ id: 'coach-9', displayName: 'Sam', blockedAt: recent }] });
+    getMock.mockImplementation(async (url: string) => {
+      if (url === '/users/blocks') return { data: [{ blockedId: 'coach-9', displayName: 'Sam', blockedAt: recent }] };
+      return url === '/messages/inbox' ? inbox(false) : { data: { items: [] } };
+    });
+  };
   afterEach(async () => {
     await cleanup(); // unmount first, so no screen reads the inbox again into the cleared cache
-    useBlockedUsersStore.setState({ blocked: [] });
+    useBlockedUsersStore.setState({ blocked: [], userId: null });
     closedRefusals.clear('coach-9');
     queryClient.clear();
   });
@@ -305,7 +325,7 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
       }
       return { data: { items: [] } };
     });
-    mockProfileGet.mockResolvedValueOnce({ data: { coach_id: 'coach-9', coach_name: 'Sam' } });
+    mockCoachGet.mockResolvedValueOnce(coach('Sam'));
     const u = await render(<MessagesScreen />);
     expect(await u.findByTestId('messages-closed')).toBeTruthy();
     expect(u.queryByLabelText('Message text')).toBeNull();
@@ -315,7 +335,7 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
   it('FR-872 (Opus C3): closed by the header with an empty thread shows no Start a conversation invite', async () => {
     getMock.mockImplementation(async () => ({ data: { items: [], next_cursor: null, total_unread: 0 } }));
     mockList.mockResolvedValue({ data: [], headers: { 'x-conversation-closed': 'blocked_by_them' } });
-    mockProfileGet.mockResolvedValueOnce({ data: { coach_id: 'coach-9', coach_name: 'Sam' } });
+    mockCoachGet.mockResolvedValueOnce(coach('Sam'));
     const u = await render(<MessagesScreen />);
     expect(await u.findByTestId('messages-closed')).toBeTruthy();
     expect(u.queryByText('Start a conversation with your coach')).toBeNull();
@@ -324,7 +344,7 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
   it('FR-872 (Opus C3) control: open with an empty thread shows the invite', async () => {
     getMock.mockImplementation(async () => ({ data: { items: [], next_cursor: null, total_unread: 0 } }));
     mockList.mockResolvedValue({ data: [], headers: {} });
-    mockProfileGet.mockResolvedValueOnce({ data: { coach_id: 'coach-9', coach_name: 'Sam' } });
+    mockCoachGet.mockResolvedValueOnce(coach('Sam'));
     const u = await render(<MessagesScreen />);
     expect(await u.findByText('Start a conversation with your coach')).toBeTruthy();
   });
@@ -332,7 +352,7 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
   it('FX-872 (b#1141 CONTRACT 6370968268): the inbox is empty and the thread read carries x-conversation-closed: closed, no box', async () => {
     getMock.mockImplementation(async () => ({ data: { items: [], next_cursor: null, total_unread: 0 } }));
     mockList.mockResolvedValueOnce({ data: [], headers: { 'x-conversation-closed': 'blocked_by_them' } });
-    mockProfileGet.mockResolvedValueOnce({ data: { coach_id: 'coach-9', coach_name: 'Sam' } });
+    mockCoachGet.mockResolvedValueOnce(coach('Sam'));
     const u = await render(<MessagesScreen />);
     expect(await u.findByTestId('messages-closed')).toBeTruthy();
     expect(u.queryByLabelText('Message text')).toBeNull();
@@ -340,7 +360,7 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
 
   it('FX-872: nothing to type until the server answered (the inbox read is still out)', async () => {
     getMock.mockImplementation(async (url: string) => (url === '/messages/inbox' ? new Promise(() => undefined) : { data: { items: [] } }));
-    mockProfileGet.mockResolvedValueOnce({ data: { coach_id: 'coach-9', coach_name: 'Sam' } });
+    mockCoachGet.mockResolvedValueOnce(coach('Sam'));
     const u = await render(<MessagesScreen />);
     await waitFor(() => expect(mockList).toHaveBeenCalled());
     expect(u.queryByLabelText('Message text')).toBeNull();
@@ -348,7 +368,7 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
   });
 
   it('open: the message box is there and the closed line is not', async () => {
-    mockProfileGet.mockResolvedValueOnce({ data: { coach_id: 'coach-9', coach_name: 'Sam' } });
+    mockCoachGet.mockResolvedValueOnce(coach('Sam'));
     const u = await render(<MessagesScreen />);
     await u.findByLabelText(/Message: from the coach/);
     expect(await u.findByLabelText('Message text')).toBeTruthy(); // once the inbox row answered too
@@ -359,7 +379,7 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
     getMock.mockImplementation(async () => ({ data: { items: [], next_cursor: null, total_unread: 0 } })); // inbox empty
     mockList.mockRejectedValueOnce(new Error('offline'));
-    mockProfileGet.mockResolvedValueOnce({ data: { coach_id: 'coach-9', coach_name: 'Sam' } });
+    mockCoachGet.mockResolvedValueOnce(coach('Sam'));
     const u = await render(<MessagesScreen />);
     await u.findByLabelText('Retry loading messages');
     expect(u.queryByLabelText('Message text')).toBeNull();
@@ -368,7 +388,7 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
   });
 
   it('FR-872 (Sol B5): an edit sheet already open goes when the chat closes; nothing left to save', async () => {
-    mockProfileGet.mockResolvedValueOnce({ data: { coach_id: 'coach-9', coach_name: 'Sam' } });
+    mockCoachGet.mockResolvedValueOnce(coach('Sam'));
     const u = await render(<MessagesScreen />);
     await fireEvent(await u.findByLabelText(/Message: answer/), 'longPress');
     await fireEvent.press(await waitFor(() => u.getByLabelText('Edit')));
@@ -379,22 +399,20 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
   });
 
   it('I blocked my coach: no message box, only the closed line; an unblock opens it again', async () => {
-    useBlockedUsersStore.setState({ blocked: [{ id: 'coach-9', displayName: 'Sam', blockedAt: recent }] });
-    mockProfileGet.mockResolvedValueOnce({ data: { coach_id: 'coach-9', coach_name: 'Sam' } });
+    iBlockedMyCoach();
+    mockCoachGet.mockResolvedValueOnce(coach('Sam'));
     const u = await render(<MessagesScreen />);
     expect(await u.findByTestId('messages-closed')).toBeTruthy();
     expect(u.queryByLabelText('Message text')).toBeNull();
     expect(u.queryByLabelText('Send message')).toBeNull();
-    await act(async () => useBlockedUsersStore.setState({ blocked: [] }));
-    expect(u.getByLabelText('Message text')).toBeTruthy();
+    getMock.mockImplementation(async (url: string) => (url === '/messages/inbox' ? inbox(false) : { data: { items: [] } })); // lifted on the server too
+    await act(async () => useBlockedUsersStore.setState({ blocked: [], userId: 'client-1' })); // the list has its person, as the app loads it
+    expect(await u.findByLabelText('Message text')).toBeTruthy(); // once the server has said open to a read asked for after it
     expect(u.queryByTestId('messages-closed')).toBeNull();
   });
 
   it('my coach blocked me (server 403 BLOCKED on send): closed at once, nothing sent twice, no "Not sent" bubble', async () => {
-    postMock.mockImplementation(async (url: string) => {
-      if (url !== '/messages') return { data: {} };
-      throw axiosErr({ response: { status: 403, data: { error: 'BLOCKED', message: 'Messages cannot be sent to blocked users' } } });
-    });
+    refusesASend();
     const u = await render(<MessagesScreen />);
     await u.findByLabelText(/Message: from the coach/);
     await fireEvent.changeText(u.getByLabelText('Message text'), 'running late');
@@ -414,15 +432,15 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
   ])('the thread read says x-conversation-closed: %s -> "%s" before any send (b#1141 CONTRACT 6370968268)', async (side, line) => {
     getMock.mockImplementation(async () => ({ data: { items: [], next_cursor: null, total_unread: 0 } }));
     mockList.mockResolvedValueOnce({ data: [], headers: { 'x-conversation-closed': side } });
-    mockProfileGet.mockResolvedValueOnce({ data: { coach_id: 'coach-9', coach_name: 'Sam' } });
+    mockCoachGet.mockResolvedValueOnce(coach('Sam'));
     const u = await render(<MessagesScreen />);
     expect(await u.findByLabelText(line)).toBeTruthy();
     expect(u.queryByLabelText('Message text')).toBeNull();
   });
 
   it('I blocked my coach: "You blocked them. Unblock in Settings" before any send, no "start a conversation"', async () => {
-    useBlockedUsersStore.setState({ blocked: [{ id: 'coach-9', displayName: 'Sam', blockedAt: recent }] });
-    mockProfileGet.mockResolvedValueOnce({ data: { coach_id: 'coach-9', coach_name: 'Sam' } });
+    iBlockedMyCoach();
+    mockCoachGet.mockResolvedValueOnce(coach('Sam'));
     mockList.mockResolvedValue({ data: { messages: [] } });
     const u = await render(<MessagesScreen />);
     expect(await u.findByLabelText('You blocked them. Unblock in Settings')).toBeTruthy();
@@ -431,11 +449,8 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
   });
 
   it('my coach blocked me: the refused send says "Sam has blocked you" (the name on this screen)', async () => {
-    mockProfileGet.mockResolvedValueOnce({ data: { coach_id: 'coach-9', coach_name: 'Sam' } });
-    postMock.mockImplementation(async (url: string) => {
-      if (url !== '/messages') return { data: {} };
-      throw axiosErr({ response: { status: 403, data: { error: 'BLOCKED', message: 'Messages cannot be sent to blocked users' } } });
-    });
+    mockCoachGet.mockResolvedValueOnce(coach('Sam'));
+    refusesASend();
     const u = await render(<MessagesScreen />);
     await u.findByLabelText(/Message: from the coach/);
     await fireEvent.changeText(u.getByLabelText('Message text'), 'running late');

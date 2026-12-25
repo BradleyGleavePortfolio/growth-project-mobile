@@ -91,7 +91,7 @@ jest.mock('../../../components/community/CommunityTermsGate', () => ({
     const label = modulePath.split('/').pop() as string;
     jest.doMock(`../../../${modulePath}`, () => ({
       __esModule: true,
-      default: () => require('react').createElement(require('react-native').Text, null, label),
+      default: function Screen() { return require('react').createElement(require('react-native').Text, null, label); },
     }));
   }
 }

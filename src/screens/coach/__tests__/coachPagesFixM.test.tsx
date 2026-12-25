@@ -70,6 +70,11 @@ jest.mock("expo-sharing", () => ({
   isAvailableAsync: jest.fn().mockResolvedValue(true),
 }));
 
+// The green top of Codes paints the clock's strip on focus; the navigator above has no focus (COACH-INVITES-C-M).
+jest.mock("../../../components/StatusBarBand", () => ({
+  ForestStatusBar: () => null,
+  useStatusBarBand: () => undefined,
+}));
 jest.mock("../../../components/coach/setup/GetPaidPanel", () => {
   const { Text: T } = jest.requireActual("react-native");
   return () => <T testID="get-paid-panel">Get paid panel</T>;
@@ -110,6 +115,7 @@ const mockNavigate = jest.fn();
 let mockRouteParams: { planId?: string } = {};
 jest.mock("@react-navigation/native", () => ({
   __esModule: true,
+  usePreventRemove: jest.fn(),
   useRoute: () => ({ name: "CoachWorkoutBuilder", params: mockRouteParams }),
   useNavigation: () => ({
     goBack: mockGoBack,
@@ -189,7 +195,10 @@ jest.mock("@tanstack/react-query", () => {
   };
 });
 
-jest.mock("../../../services/sentry", () => ({ captureError: jest.fn() }));
+jest.mock("../../../services/sentry", () => ({
+  captureError: jest.fn(),
+  setSentryUser: jest.fn(),
+}));
 const mockCreateProgram = jest.fn();
 jest.mock("../../../api/programsApi", () => ({
   ...jest.requireActual("../../../api/programsApi"),
@@ -435,12 +444,21 @@ describe.each(DEVICES)(
   ({ os, top }) => {
     const want = top + layout.statusBarGap;
 
+    // COACH-INVITES-C-M: the green of Codes reaches the top edge, so its room stands in the green top instead of the page's root.
+    it("Codes (W1): the first row sits the inset plus the gap below the edge, in a green top that starts at it", async () => {
+      setOs(os);
+      const { view } = await mountCodes(top);
+      const back = view.getByTestId("coach-codes-back");
+      expect(roomAbove(back)).toBe(want);
+      const green = hostAncestors(back).find(
+        (n) => num(flat(n.props.style).paddingTop) === want,
+      );
+      expect(flat(green?.props.style).backgroundColor).toBe(
+        lightTokens.surface.masthead,
+      );
+    });
+
     it.each([
-      [
-        "Codes (W1)",
-        async () => (await mountCodes(top)).view,
-        "coach-codes-back",
-      ],
       ["Get paid (W2)", async () => mountSetup(top), "coach-setup-back"],
       ["Workout editor (W3)", async () => mountBuilder(top), "builder-top-bar"],
     ] as const)(
@@ -480,7 +498,7 @@ describe("top room on the pages that already hold it (W3)", () => {
 // ─── Codes: W1 Back and title, W15 counts, W16 Rotate, U1 ────────────────────
 
 describe("Codes (CO_A)", () => {
-  it('W1: a 44 pt Back with arrow-back 24 goes back; the title is the h1 headline "Codes"', async () => {
+  it('W1: a 44 pt Back with chevron-back 24 goes back; the title "Codes" is a header in Cormorant 400 at 40', async () => {
     const { view, nav } = await mountCodes(47);
     const back = view.getByTestId("coach-codes-back");
     expect(back.props.accessibilityLabel).toBe("Back");
@@ -488,7 +506,7 @@ describe("Codes (CO_A)", () => {
     const box = flat(back.props.style);
     expect(box.width).toBe(layout.touchMin);
     expect(box.height).toBe(layout.touchMin);
-    const icon = view.getByTestId("icon-arrow-back");
+    const icon = view.getByTestId("icon-chevron-back");
     expect(icon.props.iconSize).toBe(24);
     await fireEvent.press(back);
     expect(nav.goBack).toHaveBeenCalledTimes(1);
@@ -497,7 +515,7 @@ describe("Codes (CO_A)", () => {
     expect(flat(title.props.style).fontFamily).toBe(
       "CormorantGaramond_400Regular",
     );
-    expect(flat(title.props.style).fontSize).toBe(32);
+    expect(flat(title.props.style).fontSize).toBe(40);
   });
 
   it("W1: no Back when there is no back stack", async () => {
@@ -505,6 +523,7 @@ describe("Codes (CO_A)", () => {
     expect(view.getByText("Codes")).toBeTruthy();
     expect(view.queryByTestId("coach-codes-back")).toBeNull();
     expect(view.queryByTestId("icon-arrow-back")).toBeNull();
+    expect(view.queryByTestId("icon-chevron-back")).toBeNull();
   });
 
   it('W15: the counts read "Signups: N today · N in 7 days · N in total", and keep "· N of M used"', async () => {

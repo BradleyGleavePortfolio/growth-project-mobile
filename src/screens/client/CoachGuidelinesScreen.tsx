@@ -71,7 +71,7 @@ export default function CoachGuidelinesScreen() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentUser]);
+  }, [currentUser?.id, currentUser?.coach_id]);
 
   // After a 402, once the plan is active again the read runs.
   useEffect(() => {

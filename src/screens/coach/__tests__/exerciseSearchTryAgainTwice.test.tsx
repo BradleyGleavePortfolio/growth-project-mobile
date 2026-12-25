@@ -41,6 +41,7 @@ jest.mock('../../../api/aiBuilderApi', () => ({
 jest.mock('../../client/wearables/components/useReduceMotion', () => ({ __esModule: true, useReduceMotion: () => true }));
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
+  usePreventRemove: jest.fn(),
   useRoute: () => ({ name: 'CoachWorkoutBuilder', params: mockRoute.params }),
   useNavigation: () => ({
     goBack: jest.fn(),
@@ -293,7 +294,7 @@ describe('t five quick taps where Try again is are one Try again and never a sav
     }
     await wait(20_000);
     expect(saves()).toBe(0);
-    expect(view.queryAllByLabelText('Remove exercise')).toHaveLength(0);
+    expect(view.queryAllByTestId(/^row-\d+-header$/)).toHaveLength(0);
     expect(mockSearch).toHaveBeenCalledTimes(searches);
   });
 });
@@ -318,7 +319,7 @@ describe('s a tap that is not one of those quick taps does what it says', () => 
     await view.tapAt(view.thumb);
     await wait(500);
     await view.tapAt(view.thumb);
-    expect(view.getAllByLabelText('Remove exercise')).toHaveLength(1);
+    expect(view.getAllByTestId(/^row-\d+-header$/)).toHaveLength(1);
   });
 
   it('s3 Try again searches again half a second after the last of them', async () => {

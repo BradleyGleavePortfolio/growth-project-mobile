@@ -6,7 +6,7 @@
  * Coachless clients get every row; only Roman needs a coach (owner 10-17). Detail: src/screens/client/README.md.
  */
 import React, { useCallback, useEffect, useReducer, useState } from 'react';
-import { Alert, Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, Image, Platform, Pressable, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
@@ -18,8 +18,10 @@ import type { ClientWorkoutAssignment } from '../../api/workoutBuilderApi';
 import { useClientNeedsCoach } from '../../components/coachless/JoinCoachState';
 import { JOIN_COACH_BODY, JOIN_COACH_TITLE } from '../../components/coachless/JoinCoachBanner';
 import CoachCodeSheet from '../../components/coachless/CoachCodeSheet';
+import { useStatusBarBand } from '../../components/StatusBarBand';
 import { messageCoachLabel } from '../../components/home/HomeHeaderActions';
 import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
+import { useNextWindow } from '../../hooks/useNextWindow';
 import RomanAvatar from '../../components/roman/RomanAvatar';
 import TutorialTarget from '../../components/tutorial/TutorialTarget';
 import { YOUR_PLANS_COPY, planPrice } from '../../components/purchase/YourPlansPanel';
@@ -124,6 +126,7 @@ export default function YouScreen() {
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
   const insets = useScreenInsets();
+  useStatusBarBand(sc.surface.masthead); // the strip behind the clock, as Train; before the page's own focus read below
   // Large text: Edit moves under the name so the name keeps the width (no word split mid-name).
   const editUnder = useWindowDimensions().fontScale > 1.15;
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -131,7 +134,14 @@ export default function YouScreen() {
   const needsCoach = useClientNeedsCoach();
   // A join from the sheet patches the cached user; re-read it then.
   const [, reread] = useReducer((n: number) => n + 1, 0);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  // A new sheet for each tap: one that an iPhone refused comes with the next one.
+  const { open: openSheet, close: closeSheet, ...sheet } = useNextWindow<null>();
+  // Android draws the sheet over the whole page and keeps the clock it opened with: dark first, or it is white on cream.
+  const showCodeSheet = (open: boolean) => {
+    if (Platform.OS === 'android') StatusBar.setBarStyle(open ? 'dark-content' : 'light-content');
+    if (open) openSheet(null);
+    else closeSheet();
+  };
   const user = readUserCacheSync() ?? currentUser;
   const coachId = user?.coach_id ?? null;
 
@@ -168,18 +178,11 @@ export default function YouScreen() {
   // Only from a read that worked and nothing has outdated since (a purchase, End, Keep or a code join).
   const charge = plans.isSuccess && !plans.isStale ? nextCharge(plans.data) : null;
 
-  const open = (item: MoreItem) => {
-    if (item.target.type === 'stack') {
-      navigation.navigate(item.target.screen, item.target.params);
-      return;
-    }
-    // Another tab's screen: keep that stack's first screen underneath, so Back works.
-    (navigation.getParent() ?? navigation).navigate(item.target.tab, { screen: item.target.screen, initial: false });
-  };
+  const open = (item: MoreItem) => navigation.navigate(item.target.screen, item.target.params);
   // FR-880R3 (operator ruling, agent 173; owner 10-23): no "Message {coach}" while the coaching chat is closed.
   const coachChat = useCoachChatClosed(coachId);
-  // The coach thread lives on the Home stack (as from Home's Message {coach}).
-  const openCoachThread = () => (navigation.getParent() ?? navigation).navigate('Home', { screen: 'Messages', initial: false });
+  // The coach's chat opens over You, so Back leads here (BACK-TO-ORIGIN-M).
+  const openCoachThread = () => navigation.navigate('Messages');
 
   const handleSignOut = async () => {
     // SESSION-KEEP-130: the same confirm as Settings (names anything still unsent).
@@ -246,7 +249,7 @@ export default function YouScreen() {
       <View style={styles.card} testID="you-join-coach">
         <Overline accessibilityRole="header" style={styles.cardOverline}>{JOIN_COACH_TITLE}</Overline>
         <Text style={styles.cardBody}>{JOIN_COACH_BODY}</Text>
-        <PrimaryButton label={YOU_COPY.enterCode} onPress={() => setSheetOpen(true)} style={styles.cardButton} testID="you-enter-code" />
+        <PrimaryButton label={YOU_COPY.enterCode} onPress={() => showCodeSheet(true)} style={styles.cardButton} testID="you-enter-code" />
       </View>
     );
   } else if (coachId && coach.data?.id) {
@@ -342,6 +345,8 @@ export default function YouScreen() {
   return (
     <Screen edges={[]} testID="you-screen" contentStyle={styles.screenContent}>
       <View style={[styles.masthead, { paddingTop: insets.top + layout.statusBarGap + 16 }]}>
+        {/* A pull-down shows forest above the masthead, never a bone gap (as MetricDetailV2). */}
+        <View style={styles.bleed} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="you-masthead-bleed" />
         <Text style={styles.title} accessibilityRole="header">{YOU_COPY.title}</Text>
         <Text style={styles.lede}>{YOU_COPY.lede}</Text>
         {identity}
@@ -359,10 +364,11 @@ export default function YouScreen() {
         <TextLink label={YOU_COPY.signOut} tone="ink" underline={false} align="start" onPress={() => { void handleSignOut(); }} testID="you-sign-out" style={styles.signOut} />
         <Text style={styles.version}>{YOU_COPY.version}</Text>
       </View>
-      {sheetOpen ? (
+      {sheet.visible ? (
         <CoachCodeSheet
+          key={sheet.opening}
           visible
-          onClose={() => setSheetOpen(false)}
+          onClose={() => showCodeSheet(false)}
           onAttached={refresh}
           onChoosePlan={() => navigation.navigate('ClientPackages')}
           onMessageCoach={openCoachThread}
@@ -386,6 +392,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
     paddingHorizontal: layout.gutter,
     paddingBottom: 28,
   },
+  bleed: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000, backgroundColor: sc.surface.masthead },
   title: { ...typography.h1, color: sc.textOnAccent },
   lede: { ...typography.body, color: sc.textOnMastheadMuted, marginTop: 4 },
   identity: { flexDirection: 'row', alignItems: 'center', marginTop: 20, gap: 16 },

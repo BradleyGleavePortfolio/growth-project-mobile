@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   RefreshControl,
   Alert,
+  AppState,
   StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -78,6 +79,7 @@ function ClientFile({ navigation, route }: Props) {
     safetyAlert,
     dismissSafetyAlert,
     profile,
+    answer,
     totals,
     weightLogs,
     workoutSessions,
@@ -98,6 +100,7 @@ function ClientFile({ navigation, route }: Props) {
     setWeekSummaries,
     setRefreshing,
     loadData,
+    readAgain,
     loadTimeline,
     markCheckInReviewed,
     loadWeeklySummaries,
@@ -129,6 +132,9 @@ function ClientFile({ navigation, route }: Props) {
   const [askAiVisible, setAskAiVisible] = useState(false);
   // R-DISPUTE-PAUSE: pull-to-refresh also re-reads the dispute-paused plans.
   const [planReloadKey, setPlanReloadKey] = useState(0);
+  // COACH-REMOVES-ANY-M: what is on the client's plan (Workouts) is read again with the file, and brings its answers into sight.
+  const [planReads, setPlanReads] = useState(0);
+  const page = useRef<ScrollView>(null);
 
   // Hunter #2 P2-7: a new client's file is a new mount (the key above), so its state starts fresh; a return to the
   // same client with another initial tab (Workouts) still opens that tab.
@@ -139,6 +145,19 @@ function ClientFile({ navigation, route }: Props) {
   useEffect(() => {
     loadData();
   }, [clientId, loadData]);
+
+  // Back on the file, from the chat over it, another tab or another app: read it again, so a food limit named meanwhile is
+  // there. The first focus is the opening, which reads already.
+  useEffect(() => {
+    let away = false;
+    const again = () => { void readAgain(); setPlanReads((n) => n + 1); };
+    const offs = [
+      navigation.addListener?.('blur', () => { away = true; }),
+      navigation.addListener?.('focus', () => { if (away) again(); away = false; }),
+    ];
+    const app = AppState.addEventListener('change', (state) => { if (state === 'active' && !away) again(); });
+    return () => { offs.forEach((off) => off?.()); app?.remove(); };
+  }, [navigation, readAgain]);
 
   useEffect(() => {
     if (activeTab === 'timeline') {
@@ -152,6 +171,7 @@ function ClientFile({ navigation, route }: Props) {
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     setPlanReloadKey((k) => k + 1);
+    setPlanReads((n) => n + 1);
     await Promise.all([loadData(), loadArchiveStatus(true), styleC ? thisWeek.refresh() : null, nudgeGate.reload()]);
     setRefreshing(false);
   }, [loadData, loadArchiveStatus, setRefreshing, styleC, thisWeek, nudgeGate]);
@@ -414,6 +434,7 @@ function ClientFile({ navigation, route }: Props) {
       </>) : null}
 
       <ScrollView
+        ref={page}
         contentContainerStyle={styleC ? { paddingBottom: 24 } : styles.scrollContent}
         stickyHeaderIndices={styleC ? [1] : undefined}
         showsVerticalScrollIndicator={false}
@@ -444,6 +465,8 @@ function ClientFile({ navigation, route }: Props) {
         {activeTab === 'summary' && (
           <SummaryTab
             profile={profile}
+            answer={answer}
+            weightLogs={weightLogs}
             totals={totals}
             clientId={clientId}
             clientName={clientName}
@@ -496,6 +519,11 @@ function ClientFile({ navigation, route }: Props) {
             onBuildWithAi={() => {
               setAiProgramRequest(true);
               setActiveTab('summary');
+            }}
+            plan={thisWeek.read.kind === 'ok' && !thisWeek.read.mayEditPlan ? undefined : {
+              clientId, reload: planReads, page,
+              today: thisWeek.read.kind === 'ok' ? thisWeek.read.today : undefined,
+              onChanged: () => { if (styleC) void thisWeek.refresh(); },
             }}
             colors={colors}
             styles={styles}

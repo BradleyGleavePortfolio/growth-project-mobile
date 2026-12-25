@@ -29,6 +29,7 @@ jest.mock('../../../api/aiBuilderApi', () => ({
 jest.mock('../../client/wearables/components/useReduceMotion', () => ({ __esModule: true, useReduceMotion: () => true }));
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
+  usePreventRemove: jest.fn(),
   useRoute: () => ({ name: 'CoachWorkoutBuilder', params: {} }),
   useNavigation: () => ({
     goBack: jest.fn(),
@@ -330,7 +331,7 @@ describe('EXERCISE-SEARCH-M: a search that works looks as it did', () => {
     await wait(PAUSE_MS);
     await land();
     await act(async () => { await fireEvent.press(view.getByText('Walking lunge')); });
-    expect(view.getAllByLabelText('Remove exercise')).toHaveLength(1);
+    expect(view.getAllByTestId(/^row-\d+-header$/)).toHaveLength(1);
   });
 
   it('c3 rows already listed stay when a later read of the same text fails', async () => {

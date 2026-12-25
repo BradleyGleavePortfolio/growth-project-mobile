@@ -21,8 +21,15 @@ it('prints saved server fields with honest labels and units instead of raw enums
     Name: 'Client', Email: 'client@example.test', Sex: 'Prefer not to say', 'Date of birth': 'May 12, 1990',
     Height: '180 cm', 'Current weight': '175 lbs', 'Target weight': '165 lbs',
     'Activity level': 'Moderately active', Goal: 'Lose weight', Diet: 'Omnivore',
-    'Allergies and restrictions': 'Nut allergy, Gluten free', 'Workout days': '3 per week', Equipment: 'Gym access',
+    'Allergies and restrictions': 'Nut Allergy, Gluten-Free', 'Workout days': '3 per week', Equipment: 'A gym',
   });
+});
+
+it('names the sign-up food answers as Edit profile does, each once (PROFILE-TRUE-M)', () => {
+  const said = (list: string[]) => values({ dietary_restrictions: list })['Allergies and restrictions'];
+  expect(said(['nuts', 'pork', 'halal', 'other', 'kiwi'])).toBe('Nut Allergy, No Pork, Halal only, Something else, Kiwi');
+  expect(said(['nuts', 'Nut Allergy'])).toBe('Nut Allergy');
+  expect(said(['None'])).toBe('None');
 });
 
 it('preserves legacy answers, including an explicit no-restrictions answer', () => {
@@ -33,9 +40,16 @@ it('preserves legacy answers, including an explicit no-restrictions answer', () 
   });
   expect(legacy).toMatchObject({
     'Date of birth': 'April 15, 1992', 'Current weight': '180 lbs', 'Target weight': '165 lbs',
-    Goal: 'Lose weight fast', Diet: 'Mediterranean', Equipment: 'Home setup',
+    Goal: 'Lose weight', Diet: 'Mediterranean', Equipment: 'Home setup',
     'Allergies and restrictions': 'None', 'Activity level': 'Lightly active',
   });
+});
+
+it.each([
+  ['lose_fast', 'Lose weight'], ['lose_moderate', 'Lose weight'], ['maintain', 'Maintain'],
+  ['gain', 'Build muscle'], ['gain_fast', 'Build muscle'], ['mobility', 'Maintain'],
+])('names the goal %s as Edit profile does: %s (SMALL-TRUTHS-M)', (goal, name) => {
+  expect(values({ primary_goal: goal }).Goal).toBe(name);
 });
 
 it('does not invent gym access or a restrictions answer', () => {

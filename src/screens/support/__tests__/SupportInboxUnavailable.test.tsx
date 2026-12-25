@@ -1,8 +1,8 @@
 /**
  * #306 r5 (Opus C-306-4, owner 13:34): every coach notice and every unknown
  * auth failure routes to Support. When live chat is not available in the
- * build (no Crisp website id), the screen says so and offers email, instead
- * of "should open automatically".
+ * build (no Crisp website id), the screen offers email, instead of "should
+ * open automatically". SMALL-TRUTHS-M, 5: and names no chat at all.
  */
 delete process.env.EXPO_PUBLIC_CRISP_WEBSITE_ID;
 
@@ -20,11 +20,12 @@ jest.mock('../../../theme/ThemeProvider', () => ({
 import SupportInboxScreen from '../SupportInboxScreen';
 
 describe('SupportInboxScreen when live chat is unavailable', () => {
-  it('says chat is not available and offers a working email action', async () => {
+  it('names no chat and offers a working email action', async () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
     const utils = await render(<SupportInboxScreen navigation={{ goBack: jest.fn(), navigate: jest.fn() } as never} />);
     expect(utils.getByTestId('support-chat-unavailable')).toBeTruthy();
-    expect(utils.queryByText(/should open automatically/)).toBeNull();
+    expect(utils.getByText('Support by email')).toBeTruthy();
+    expect(utils.queryByText(/chat|Live Support/i)).toBeNull();
     expect(utils.queryByTestId('support-chat-open')).toBeNull();
     // S-ERRORS: the one support address (owner ruling 2026-10-01) is shown in words too.
     expect(utils.getByText(/support@thegrowthproject\.site/)).toBeTruthy();

@@ -627,7 +627,7 @@ function LegacyProgressScreen({ onSaved, logWeightAt }: ProgressProps) {
           />
         </QuietSection>
 
-        {/* Round 3: Progress lives inside MoreStack, so Report is a sibling. The
+        {/* Round 3: Report stands beside Progress in every stack that holds it. The
             single quiet link at the foot, as in the reference. */}
         {/* TIMELINE (#TIMELINE-DOOR op 1): the Timeline's door, at the foot. */}
         {featureFlags.clientTimelineV2 ? (

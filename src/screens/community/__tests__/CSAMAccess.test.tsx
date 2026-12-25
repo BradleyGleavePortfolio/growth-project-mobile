@@ -43,6 +43,7 @@ jest.mock('../../../theme/ThemeProvider', () => ({
   useTheme: () => mockTheme(),
   LightTheme: ({ children }: { children: React.ReactNode }) => children,
 }));
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../../testSupport/phoneWindows').MODAL_THAT_SAYS);
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@expo/vector-icons', () => {
   const R = require('react');
@@ -82,7 +83,7 @@ jest.mock('../../../components/community/CommunityTermsGate', () => ({
     jest.doMock(`../../../${modulePath}`, () => ({
       ...(keep ? jest.requireActual(keep) : {}),
       __esModule: true,
-      default: () => require('react').createElement(require('react-native').Text, null, label),
+      default: function Screen() { return require('react').createElement(require('react-native').Text, null, label); },
     }));
   }
 }

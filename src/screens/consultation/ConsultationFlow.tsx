@@ -74,6 +74,7 @@ import { CONSULTATION_VERSION, screenById } from '../../lib/consultation/definit
 import { CONSULT_CONSENT_OFFERS_BOX_COPY_VERSIONS } from '../../lib/consultation/consentVersion';
 import {
   answersForSave,
+  caloriesHeld,
   chapterProgress,
   CopyContext,
   defaultAnswerFor,
@@ -124,6 +125,7 @@ import {
   SummaryScreen,
 } from './RevealScreens';
 import { nameOrNull } from '../../utils/userName';
+import { MastheadBand } from '../client/workouts/workoutStyleC';
 
 export type ConsultationApi = Pick<typeof consultationApi, 'save' | 'getState' | 'complete'> & {
   /** Box 2 on P0 shows the ledger's state: GET /me/ai-consent (R2a). */
@@ -243,6 +245,7 @@ export default function ConsultationFlow({
   const [screenId, setScreenId] = useState<string>('W1');
   const [answers, setAnswersState] = useState<Answers>({});
   const [result, setResult] = useState<CompleteOnboardingResponse | null>(null);
+  const [held, setHeld] = useState(false);
   const [problem, setProblem] = useState<CompleteProblem>('unknown');
   /** Short support reference shown with an unexpected failure (owner rule 13:34). */
   const [problemRef, setProblemRef] = useState<string | null>(null);
@@ -628,7 +631,9 @@ export default function ConsultationFlow({
       if (aiWant.current !== null) reconcileAi(gen);
       void refreshAiFromLedger(gen);
       if (completed && server?.result) {
-        setAnswers((server.answers ?? local?.answers ?? {}) as Answers, false);
+        const given = (server.answers ?? local?.answers ?? {}) as Answers;
+        setAnswers(given, false);
+        setHeld(caloriesHeld(given, server.completed_at ? new Date(server.completed_at) : nowFn()));
         setResult(server.result);
         setPhaseBoth('macro');
         return;
@@ -971,8 +976,10 @@ export default function ConsultationFlow({
       if (value === undefined) delete next[key];
       setAnswers(next);
       persistLocal(next, screenRef.current);
-      if (opts?.advance) {
-        const from = screenRef.current;
+      // Only the question it was made on moves on: a second tap that still meets the old page, in the moment the next one
+      // comes, never leaves that next one unseen.
+      const from = screenRef.current;
+      if (opts?.advance && key === from) {
         if (autoAdvanceMs <= 0) goNext(from, next);
         else timer.current = setTimeout(() => goNext(from, answersRef.current), autoAdvanceMs);
       }
@@ -1145,6 +1152,7 @@ export default function ConsultationFlow({
     await hold();
     if (!live()) return;
     if (outcome.kind === 'ok') {
+      setHeld(caloriesHeld(answersRef.current, nowFn()));
       setResult(outcome.data);
       setPhaseBoth('macro');
       return;
@@ -1216,8 +1224,9 @@ export default function ConsultationFlow({
   function renderPhase() {
     if (phase === 'loading') {
       return (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.bg }} testID="consult-loading">
-          <ActivityIndicator color={palette.accent} accessibilityLabel="Loading your consultation" />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.forest }} testID="consult-loading">
+          <MastheadBand color={palette.forest} />
+          <ActivityIndicator color={palette.onAccent} accessibilityLabel="Loading your consultation" />
         </View>
       );
     }
@@ -1262,7 +1271,7 @@ export default function ConsultationFlow({
       );
     }
     if (phase === 'macro' && result) {
-      return <MacroRevealScreen result={result} answers={answers} ctx={ctx} onNext={() => setPhaseBoth('plan')} />;
+      return <MacroRevealScreen result={result} held={held} answers={answers} ctx={ctx} onNext={() => setPhaseBoth('plan')} />;
     }
     if (phase === 'plan' && result) {
       return <PlanRevealScreen result={result} answers={answers} ctx={ctx} now={now} onBack={() => setPhaseBoth('macro')} onFinish={finish} />;

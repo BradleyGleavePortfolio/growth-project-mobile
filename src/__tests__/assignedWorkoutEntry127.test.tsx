@@ -23,10 +23,13 @@ jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({ params: { assignmentId: 'assignment-127' } }),
   useFocusEffect: (callback: () => void) => {
     const ReactActual = jest.requireActual('react');
-    ReactActual.useEffect(callback, [callback]);
+    const [visit, setVisit] = ReactActual.useState(0);
+    ReactActual.useEffect(() => { mockOnFocus = () => setVisit((n: number) => n + 1); }, []);
+    ReactActual.useEffect(callback, [callback, visit]);
   },
 }));
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
+jest.mock('../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: undefined }) }));
 jest.mock('../hooks/useMacroTargets', () => ({ useMacroTargets: () => null }));
 jest.mock('../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active' }),
@@ -110,9 +113,7 @@ describe('U-V1-5: assigned workout entry from Home', () => {
     expect(screen.queryByTestId('home-explore-cta')).toBeNull();
     expect(screen.queryByText(/Workout complete/)).toBeNull();
     await fireEvent.press(continueButton);
-    expect(mockNavigate).toHaveBeenCalledWith('MoreTab', {
-      screen: 'WorkoutAssignmentDetail', initial: false, params: { assignmentId: PLAN.id },
-    });
+    expect(mockNavigate).toHaveBeenCalledWith('WorkoutAssignmentDetail', { assignmentId: PLAN.id });
     expect(mockListAssignments).toHaveBeenCalledTimes(1);
   });
 

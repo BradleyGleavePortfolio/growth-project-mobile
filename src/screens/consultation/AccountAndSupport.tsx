@@ -3,9 +3,10 @@
  * actions). The age step (AgeCheckScreen) and the name question (screens/auth/NameAskScreen, NAME-ASK-2-M) draw it.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert } from 'react-native';
 import { type AccountExits as Exits, CONSULT_SUPPORT_SUBJECT, ESCAPE_COPY } from './RevealScreens';
 import { useConsultationStyles } from './components';
+import { InSight } from './inSight';
 import { TextLink } from '../../ui';
 import ActionMenu, { type ActionMenuOption } from '../../components/messaging/ActionMenu';
 import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
@@ -58,10 +59,10 @@ export function AccountAndSupport({ disabled, subject = CONSULT_SUPPORT_SUBJECT,
     signOut: onSignOut && (() => void confirmSignOut(onSignOut, mounted)),
   };
   return (
-    <View style={{ marginTop: 24 }}>
+    <InSight on={support.state !== 'idle' && support.state} style={{ marginTop: 24 }}>
       <TextLink label="Account and support" onPress={() => setOpen(true)} disabled={disabled} testID="age-account-support" />
       <SupportEmailFallback handle={support} textStyle={s.body} linkColor={palette.accentText} testID="consult-support-fallback" />
       <ActionMenu visible={open} options={MENU.filter((o) => run[o.key])} onSelect={(key) => run[key]?.()} onClose={() => setOpen(false)} />
-    </View>
+    </InSight>
   );
 }

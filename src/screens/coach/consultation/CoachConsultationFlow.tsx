@@ -5,8 +5,9 @@
  * Money (Get paid, first package, invite) is never asked here: those stay as
  * optional next steps on the Overview checklist after the coach lands (B02).
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, StyleSheet, View } from 'react-native';
+import { NavigationContext } from '@react-navigation/native';
 import { Screen } from '../../../ui/layout/Screen';
 import { PrimaryButton, TextLink } from '../../../ui/buttons/PrimaryButton';
 import { Headline, Lede } from '../../../ui/text/Headline';
@@ -19,6 +20,7 @@ import { progressFor, resumeStep, stepForMissing, type FlowContext } from '../..
 import { purgeDraft, readDraft, writeDraft } from '../../../lib/coachConsultation/draft';
 import { coachConsultApi, type CoachConsultApi } from '../../../lib/coachConsultation/api';
 import { withStartupTimeout } from '../../../lib/startupTimebox';
+import { useLastShareWord, useShareStop, useTeamMember } from '../../../lib/coachSetup/shareStop';
 import type { CoachConsultAnswers, CoachStepId } from '../../../lib/coachConsultation/types';
 import { STEP_COMPONENTS, type StepRegistry } from './registry';
 import type { CoachCredits } from '../../../components/coach/credits/useCoachCredits';
@@ -48,9 +50,13 @@ export default function CoachConsultationFlow(props: CoachConsultationFlowProps)
   const credits = props.credits ?? null;
   const creditsOn = credits !== null;
   const { semanticColors: sc } = useTheme();
+  // Asked from the first page on, so the talk knows by K6 whether there is a link to show (COACH-WORDS-M).
+  useShareStop(useContext(NavigationContext));
+  const linkStopped = useLastShareWord(userId) === 'stop';
+  useTeamMember(linkStopped); // and K8 what to say
   const ctx: FlowContext = useMemo(
-    () => ({ built: new Set(Object.keys(steps) as CoachStepId[]), importOn, creditsOn }),
-    [steps, importOn, creditsOn],
+    () => ({ built: new Set(Object.keys(steps) as CoachStepId[]), importOn, creditsOn, linkStopped }),
+    [steps, importOn, creditsOn, linkStopped],
   );
   const [phase, setPhase] = useState<Phase>('loading');
   const [step, setStep] = useState<CoachStepId>('K0');
@@ -180,6 +186,11 @@ export default function CoachConsultationFlow(props: CoachConsultationFlowProps)
     if (next) goTo(next);
     else void complete();
   }, [complete, ctx, goTo, step]);
+
+  // The answer came while K6 was asking too: on, as if the page had not been there.
+  useEffect(() => {
+    if (phase === 'step' && step === 'K6' && linkStopped) onNext();
+  }, [linkStopped, onNext, phase, step]);
 
   const prev = previousStep(step, answers, ctx);
   const onBack = useMemo(() => (prev ? () => goTo(prev) : null), [goTo, prev]);

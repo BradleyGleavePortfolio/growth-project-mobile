@@ -66,10 +66,11 @@ import {
   type PaymentsResult,
 } from '../../api/clientPaymentsApi';
 import { useTheme } from '../../theme/ThemeProvider';
-import { QuietOverline, Screen } from '../../ui';
+import { PrimaryButton, QuietOverline, Screen } from '../../ui';
+import { PayCard, PayLoadingCard, PayPage, payText, usePayInk } from './packageDetail/PayPage';
 import { ForestStatusBar } from '../../components/StatusBarBand';
 import { DunningBanner as SmartDunningBanner } from '../../entitlements/dunning/DunningBanner';
-import type { SemanticTokens, Tokens } from '../../theme/tokens';
+import { layout, type SemanticTokens, type Tokens } from '../../theme/tokens';
 import { featureFlags } from '../../config/featureFlags';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { usePackagePurchase } from '../../hooks/usePackagePurchase';
@@ -82,6 +83,7 @@ import YourPlansPanel from '../../components/purchase/YourPlansPanel';
 import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
 import { PACKAGE_PAYMENT_COPY } from '../../lib/packagePayment';
 import { money, planTerms, priceLabel, sameTerms, type PurchasablePackage } from '../../lib/planTerms';
+import { PastPlans, usePlanFiles } from './packageDetail/PastPlans';
 import { CLIENT_PLAN_COPY, ClientPlanPage, PlanMasthead, PlanOfferCard } from './packageDetail/ClientPlanPresentation';
 import { useCoachlessClient } from '../../hooks/useCoachlessClient';
 import { nameOrNull } from '../../utils/userName';
@@ -183,6 +185,9 @@ function keepDrawn<T>(was: PaymentsResult<T> | null, next: PaymentsResult<T>): P
   return was?.ok && !next.ok && next.reason === 'error' ? was : next;
 }
 
+/** The answers that say this coach has no plans. */
+const saysNone = (r: PaymentsResult<unknown[]> | null): boolean => !!r && (r.ok ? r.data.length === 0 : r.reason === 'not_configured');
+
 /** The parts of the current plan that Your plans draws too. */
 const planKey = (r: PaymentsResult<ClientPaymentStatus> | null): string =>
   r?.ok ? JSON.stringify([r.data.purchase_id, r.data.state, r.data.current_period_end, r.data.cancel_at_period_end]) : '';
@@ -191,6 +196,7 @@ const planKey = (r: PaymentsResult<ClientPaymentStatus> | null): string =>
 
 export default function ClientPackagesScreen() {
   const { semanticColors, tokens } = useTheme();
+  const ink = usePayInk();
   const styles = useMemo(() => makeStyles(semanticColors, tokens), [semanticColors, tokens]);
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const noCoach = useCoachlessClient();
@@ -226,13 +232,16 @@ export default function ClientPackagesScreen() {
         if (mountedRef.current && mine === coachAsk.current) setCoachNameFailed(true);
       });
   }, []);
+  const signedOut = React.useRef(false);
   useEffect(() => {
     mountedRef.current = true;
-    readCoachName();
+    // Once for each coach: as the page opens, or when one is joined from it. Nothing of an earlier coach stays.
+    if (noCoach) { coachAsk.current += 1; setCoachName(null); setCoachRead(false); alone.current = true; }
+    else if (!signedOut.current) readCoachName();
     return () => {
       mountedRef.current = false;
     };
-  }, [readCoachName]);
+  }, [readCoachName, noCoach]);
 
   const [packages, setPackages] = useState<PaymentsResult<ClientCoachPackage[]> | null>(null);
   const [status, setStatus] = useState<PaymentsResult<ClientPaymentStatus> | null>(null);
@@ -241,6 +250,10 @@ export default function ClientPackagesScreen() {
   // FW-MONEY-128 U-7: purchase ids Your plans shows (null until it answers).
   const [shownPlanIds, setShownPlanIds] = useState<string[] | null>(null);
   const [openPlanId, setOpenPlanId] = useState<string | null>(null);
+  const [plansTitled, setPlansTitled] = useState(false); // its title stands, over cards or over a list that failed
+  const onShownPlans = useCallback((ids: string[] | null, titled: boolean) => { setShownPlanIds(ids); setPlansTitled(titled); }, []);
+  const [person, setPerson] = useState(0); // another number for each sign-in and sign-out
+  const planFiles = usePlanFiles(featureFlags.deliverables ? plansTick : 0, person);
   // FW-MONEY-128 B-1: the refund line's own support action.
   const refundSupport = useSupportEmail('Refund request');
 
@@ -249,7 +262,12 @@ export default function ClientPackagesScreen() {
   const tappedOn = React.useRef<string | null>(null);
   // PLANS-REREAD-M: every read of this page goes through one rule (useFreshRead).
   const drawnPlan = React.useRef('');
+  // "No plans" is said of the newest read alone, once it has answered: a coach may have been joined since the last one.
+  const plansAsk = React.useRef(0);
+  const alone = React.useRef(false); // the page stood without a coach: a list that failed then is no news of the one joined since
   const askPlans = useCallback(async (why: FreshReadReason) => {
+    const mine = ++plansAsk.current;
+    setPackages((was) => (saysNone(was) || (alone.current && !was?.ok) ? null : was));
     const [pkgs, st] = await Promise.all([
       clientPaymentsApi.getPackages(),
       clientPaymentsApi.getPaymentStatus(),
@@ -257,7 +275,7 @@ export default function ClientPackagesScreen() {
     return {
       good: pkgs.ok && st.ok,
       show: () => {
-        setPackages((was) => keepDrawn(was, pkgs));
+        if (mine === plansAsk.current || (pkgs.ok && pkgs.data.length > 0)) setPackages((was) => keepDrawn(was, pkgs));
         setStatus((was) => keepDrawn(was, st));
         // Your plans reads again with the page; after a return to the front only when the plan changed.
         const plan = planKey(st);
@@ -288,8 +306,11 @@ export default function ClientPackagesScreen() {
       setTappedId(null);
       setCoachName(null);
       setCoachRead(false);
+      setPerson((n) => n + 1);
+      setPlansTick(0);
       drawnPlan.current = '';
       coachAsk.current += 1;
+      signedOut.current = !signedIn;
       if (!signedIn) return;
       readCoachName();
       void load();
@@ -302,10 +323,13 @@ export default function ClientPackagesScreen() {
   }, [load]);
 
   // Refresh on focus — covers the case where the user returns from the
-  // Stripe Checkout sheet via the success / cancel deep link.
+  // Stripe Checkout sheet via the success / cancel deep link. A coach joined on another tab is already on this phone,
+  // so the page draws again at once (noCoach) and does not say there is none while it reads.
+  const [, drawAgain] = useState(0);
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
+      drawAgain((n) => n + 1);
       void load();
       return () => {
         focused.current = false;
@@ -380,12 +404,13 @@ export default function ClientPackagesScreen() {
   }, [purchase, read]);
 
   // C5 Style C: from the success moment to what the purchase unlocks.
+  const boughtName = packages?.ok ? packages.data.find((p) => p.id === noticeFor)?.name : undefined;
   const seeUnlocks = useCallback(
     (purchaseId: string) => {
       finishPurchase();
-      navigation.navigate('PurchaseUnpack', { purchaseId });
+      navigation.navigate('PurchaseUnpack', { purchaseId, packageName: boughtName });
     },
-    [finishPurchase, navigation],
+    [finishPurchase, navigation, boughtName],
   );
   // LS-914R2 B2 / LS-914R3 B2: the success actions always sit in one pinned
   // host (C5): the plan page footer while that page is open, else a bar pinned
@@ -411,40 +436,40 @@ export default function ClientPackagesScreen() {
     }
   }, [navigation]);
 
+  const onBack = navigation.canGoBack?.() ? () => navigation.goBack() : undefined;
+  const openFiles = (purchaseId: string, packageName: string | null) =>
+    navigation.navigate('Deliverables', { purchaseId, packageName: packageName ?? undefined });
+  /** PLAN-FILES-DOOR-M: the plans with files that have none of these cards. null: the page has no plan cards. */
+  const pastPlans = (cards: string[] | null) =>
+    featureFlags.deliverables ? <PastPlans key={person} files={planFiles} onSale={packages?.ok ? packages.data : []} cards={cards} titled={plansTitled} onOpen={openFiles} /> : null;
   if (noCoach) {
     return (
-      <Screen edges={['top']} contentStyle={styles.content}>
-        {navigation.canGoBack?.() ? (
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={styles.backBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            testID="client-packages-back"
-          >
-            <Ionicons name="arrow-back" size={24} color={semanticColors.textPrimary} />
-          </TouchableOpacity>
-        ) : null}
-        <View style={styles.gate} testID="client-packages-coachless">
-          <Text style={styles.gateTitle}>{COACHLESS_TITLE}</Text>
-          <Text style={styles.gateBody}>{COACHLESS_BODY}</Text>
-          <TouchableOpacity
-            style={styles.cta}
+      <PayPage title={COACHLESS_TITLE} onBack={onBack} backTestID="client-packages-back"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={semanticColors.accent} />}>
+        <PayCard edge="top" testID="client-packages-coachless" style={{ gap: 16 }}>
+          <Text style={[payText.body, { color: ink.body, marginTop: 6 }]}>{COACHLESS_BODY}</Text>
+          <PrimaryButton
+            label={COACHLESS_CTA}
+            haptic={false}
             onPress={() => navigation.getParent()?.navigate('Home', {
               screen: 'Messages', params: { openCoachCode: true },
             })}
-            accessibilityRole="button"
-            accessibilityLabel={COACHLESS_CTA}
-          >
-            <Text style={styles.ctaText}>{COACHLESS_CTA}</Text>
-          </TouchableOpacity>
-        </View>
-      </Screen>
+          />
+        </PayCard>
+        {pastPlans(null)}
+      </PayPage>
     );
   }
 
-  if (!packages || !status) {
-    return <SkeletonScreen count={5} />;
+  // An empty list that is read again leaves the page of a plan in hand, or of one just ended, as it is; a still card stands in the list's place.
+  if (!status || (!packages && !shownPlanIds && !(status.ok && status.data.state !== 'none'))) {
+    if (!featureFlags.clientBillingV2) return <SkeletonScreen count={5} />;
+    // C_loading: the loaded page's own title and Back, over still cards.
+    return (
+      <PayPage title={oneToOneCoachingLabel(coachName)} coach={coachName} onBack={onBack} backTestID="client-packages-back" topGap={layout.statusBarGap}>
+        {[0, 1, 2].map((i) => <PayLoadingCard key={i} rows={1} testID="client-packages-loading" />)}
+      </PayPage>
+    );
   }
 
   // PR-1: derive "your coach has not enabled self-serve checkout" from
@@ -454,24 +479,22 @@ export default function ClientPackagesScreen() {
   // call is the other. A 404 / transport error on either now arrives as
   // `reason: 'error'` and lands in the retryable error branches below
   // instead of being silently mapped to the calm "not enabled yet" gate.
-  const packagesNotConfigured = !packages.ok && packages.reason === 'not_configured';
-  const packagesEmptyOk = packages.ok && packages.data.length === 0;
   const statusUnavailable = !status.ok && status.reason === 'not_configured';
   const statusNone = status.ok && status.data.state === 'none';
-  const notConfigured =
-    (packagesNotConfigured || packagesEmptyOk) && (statusUnavailable || statusNone);
+  const notConfigured = saysNone(packages) && (statusUnavailable || statusNone);
   const currentId = status.ok && status.data.state !== 'none' ? status.data.purchase_id : null;
-  // PR-13 buyer-facing Deliverables entry, on the plan's one place (U-7):
+  // Only for a plan Your plans does not show (one-time or complimentary plans, or when that list did not load).
+  const currentCard = status.ok && status.data.state !== 'none' && status.data.package_name &&
+    shownPlanIds !== null && !(currentId && shownPlanIds.includes(currentId)) ? status.data : null;
+  // PR-13 buyer-facing Deliverables entry, on every plan's card (PLAN-FILES-DOOR-M):
   // gated by `featureFlags.deliverables` and a real purchase id.
   const viewIncluded = (purchaseId: string, packageName: string | null) =>
-    featureFlags.deliverables ? (
+    featureFlags.deliverables && planFiles.listed[purchaseId] !== false ? (
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel="View what's included in your plan"
+        accessibilityLabel={`View what's included in your plan${packageName ? `, ${packageName}` : ''}`}
         testID="view-deliverables-cta"
-        onPress={() =>
-          navigation.navigate('Deliverables', { purchaseId, packageName: packageName ?? undefined })
-        }
+        onPress={() => openFiles(purchaseId, packageName)}
         style={styles.currentPlanCta}
       >
         <Text style={styles.currentPlanCtaText}>View what&apos;s included</Text>
@@ -482,7 +505,7 @@ export default function ClientPackagesScreen() {
   // A read that failed says so at the plan that is open, else at the one tapped last (a purchase starts with a
   // tap), else, or when that plan has left the list, above the list.
   const rereadId = openPlanId ?? tappedId;
-  const rereadFor = packages.ok && packages.data.some((p) => p.id === rereadId) ? rereadId : null;
+  const rereadFor = packages?.ok && packages.data.some((p) => p.id === rereadId) ? rereadId : null;
   const rereadRetry = failed ? (
     <TouchableOpacity onPress={load} style={styles.errorBanner} accessibilityRole="button" testID="plans-reread-retry">
       <Ionicons name="alert-circle-outline" size={18} color={semanticColors.textPrimary} />
@@ -541,30 +564,27 @@ export default function ClientPackagesScreen() {
       <SmartDunningBanner surface="ClientPackagesScreen" />
 
       {/* Renewing plans: next charge, End my plan / Keep my plan, and (U-7)
-          what the current plan includes, so a renewing plan shows once. */}
+          what each plan includes, so a renewing plan shows once. */}
       <YourPlansPanel
         reloadKey={plansTick}
         onUpdateCard={handleUpdateCard}
         onPlanChanged={onPlanChanged}
-        onShownPlans={setShownPlanIds}
-        renderPlanExtra={(plan) =>
-          currentId === plan.purchaseId ? viewIncluded(plan.purchaseId, plan.packageName) : null
-        }
+        onShownPlans={onShownPlans}
+        renderPlanExtra={(plan) => viewIncluded(plan.purchaseId, plan.packageName)}
       />
 
-      {/* Current plan summary, only for a plan Your plans does not show
-          (one-time or complimentary plans, or when that list did not load). */}
-      {status.ok && status.data.state !== 'none' && status.data.package_name &&
-      shownPlanIds !== null && !(currentId && shownPlanIds.includes(currentId)) ? (
+      {/* Current plan summary */}
+      {currentCard ? (
         <View style={styles.currentPlanCard} testID="current-plan-card">
           <Text style={styles.currentPlanLabel}>Current plan</Text>
-          <Text style={styles.currentPlanName}>{status.data.package_name}</Text>
+          <Text style={styles.currentPlanName}>{currentCard.package_name}</Text>
           <Text style={styles.currentPlanSub} testID="current-plan-line">
-            {currentPlanLine(status.data)}
+            {currentPlanLine(currentCard)}
           </Text>
-          {currentId ? viewIncluded(currentId, status.data.package_name) : null}
+          {currentId ? viewIncluded(currentId, currentCard.package_name) : null}
         </View>
       ) : null}
+      {status.ok && shownPlanIds ? pastPlans(currentCard && currentId ? [...shownPlanIds, currentId] : shownPlanIds) : null}
 
       {/* Packages list */}
       {notConfigured ? (
@@ -585,6 +605,8 @@ export default function ClientPackagesScreen() {
             <Text style={styles.ctaText}>Message your coach</Text>
           </TouchableOpacity>
         </View>
+      ) : !packages ? (
+        <PayLoadingCard rows={1} testID="client-packages-loading" />
       ) : packages.ok ? (
         packages.data.length === 0 ? (
           <View style={styles.gate}>

@@ -1,14 +1,29 @@
 # Client Community
 
 Every page a client opens from Community home has a way back in every state. The space
-chat, a lesson, a challenge and an event use `communityBack`: one page back, or Community
-home when nothing is beneath it. `CommunityPage` holds the keyboard view of the last three around the bar and the page.
+chat, a lesson, a challenge, an event and a post use `communityBack`: one page back, or Community
+home when nothing is beneath it. `CommunityPage` holds the keyboard view of the last four around the bar and the page.
+`CommunityStates` holds their wait (three still rows), their "did not load", and the rule that a true "none yet" is read
+again when its page is back in front (`useReadAgainWhenEmpty`).
 In a member's space chat the space list button stands beside the bell, whose place is kept before it comes, and a long
 space name takes the size at which its words stay whole (`space-chat/fitSpaceName`); the member line is never larger.
 Tests: `COMMUNITYCM.back.test.tsx`, `challengeKeyboard.test.tsx`.
 
-CommunityComposerScreen uses the shared deep bar, Inter hairline inputs, DTO character
-limits and one forest Post/Send action. Workspace failures retry; rejected drafts stay.
+CommunityComposerScreen uses the shared deep bar, white fields on the sand, DTO character
+limits and one forest Post/Send action in a white foot, with "Post published." right over it
+(`communityAnswersInSight.test.tsx`). A read that failed under a field that is open is a quiet line
+with Try again under the count, so the words never move; the large "did not load" stands only where
+there is nothing to write into. On an iPhone the line being typed stays over the foot while the
+keyboard is up (`useFieldInView`); not when the "You are offline" band comes or the keyboard gets
+taller, and not after a tap at the end of a long text. Rejected drafts stay.
+CommunityClassroomScreen, one lesson and one event stand on white cards. A lesson and an event
+carry their whole title on the bar's green, which scrolls and stays green on a bounce; an event's
+answer that failed, or a link that did not open, says so right over its buttons and is brought
+into view. The event itself stays when the read after it finds no signal or a server in trouble,
+and goes when the server refuses it: that read forgets the old event (`lib/refusedRead`), so only a
+good answer brings it back. From 160 percent text on its two quiet buttons stand one under the
+other. "No lessons yet" is read again when Classroom is back in front. Tests:
+`communityPagesStyleC.test.tsx`, `communityAnswersInSight.test.tsx`.
 A message, post, challenge note or reply whose send fails after Back is told in an
 alert, and its words are back where they were written, with their send-once key
 (`hooks/useUnsentWords`, `lib/chatDrafts`; a first message is also in the box of the
@@ -16,13 +31,22 @@ chat with that person). They stay on the phone until they are sent, cleared or c
 A first message or a post that fails on the open page is kept the same way when it is
 left; a note or a reply is not. The message list and a challenge's notes are read again
 when their page is back in front, and say that there is nothing only after a finished
-read. Tests: `COMMUNITYCM.unsent.test.tsx`.
+read. The message list keeps its conversations when a read again fails, its own or that of
+`/community/me`, unless the server refuses it; then it stays closed until the server answers again
+(`lib/refusedRead`). Tests: `COMMUNITYCM.unsent.test.tsx`.
 CommunitySpaceScreen uses a serif space name and unfilled hairline post rows.
 Post, coach-message, safety and flag-gated voice-note pathways remain reachable.
-CommunityThreadScreen reads posts in Inter 17 pt, separates replies with hairlines,
-distinguishes loading/failure/empty, and focuses the reply input from its empty action.
-A Back row returns (or opens the Community tab when a link opened the thread). The post
-and each reply carry a muted author/time line: "You" and "Your coach" come from ids, any
+CommunityThreadScreen is one list under the green bar: the post is its first part, a white card
+that scrolls away with the replies, so the reply box stays in sight under a post of any length
+(`postReplyBoxInSight.test.tsx` lays the page out with the phone's own engine). The replies are the
+rows of a second card, each reply's three dots on the line of its name (`postFirstSight.test.tsx`:
+how many stand whole without a scroll). A reply just sent is brought into view, however many stand
+above it and also through a slow read of the list; a drag or a tap on the iPhone's status bar ends
+that (`sentReplyInView.test.tsx`). A drag, or a tap on the words, puts the keyboard away. The post
+and the replies each distinguish loading and failure, the replies a true empty too, whose action
+focuses the reply input.
+The post and each reply carry a letter tile, whose letter comes from a sent name alone, and
+an author/time line: "You" and "Your coach" come from ids, any
 other name only from the server's `author_name` (first name), otherwise only the time.
 Reactions show the server's summary (the post's `reactions`, else the state the last tap
 returned), flip while a tap is in flight, and a second tap removes the reaction. The
@@ -74,13 +98,14 @@ author is the client's coach.
 the tab opens on the shell below) is the Forest Pop Community Home (C6CHAT-S-V2 c01,
 MOCK-COMMX2). A deep masthead holds the community's gold monogram and name (GET
 /community/workspaces/:id, "Community" until it loads) and Search with `communitySearch`.
-The segment on a forest track is Home, then Challenges with `communityChallenges` (the
-embedded Challenges list); Activity takes its place between them when its feed ships,
+The segment on a forest track is Home, then Challenges with `communityChallenges` once
+there is one to show this client (owner #203-E222, COACH-FIRST-DAY-M; the embedded list); Activity takes its place between them when its feed ships,
 and one segment draws no control. The leaf pill slides 180 ms with a selection tick;
 Reduce Motion moves it at once. Home is `components/community/SpaceTree`: a Spaces
 section (the server's spaces in its order, announcement spaces with a megaphone, the
-rest with #; Leaderboard with a Private chip for coached clients; Classroom with
-`communityClassroom`) and Direct messages (the coach's first name and "Your coach",
+rest with #; Leaderboard with a Private chip for coached clients; Classroom only with both
+`communityClassroom` and `learnHub`, so version 1 has no such row, LEARN-SOON-M)
+and Direct messages (the coach's first name and "Your coach",
 opening the C3 coach thread, with its `/messages/unread-count` in a leaf badge capped at
 99+), then Community safety. Sections fold. Spaces render flat and carry no count until
 B-LAYERS (layers) and B3 (per-space unread) ship; section spaces wait for layers. A space
@@ -143,7 +168,16 @@ a members-only space) and "+ New space", which opens `CoachNewSpaceScreen.tsx`
 packages). The create goes through `useCreateCohort` with exactly the keys the
 coach chose. On v2 and v3 the top bar's Back, Android's Back and the iPhone edge
 swipe step back one step with the entries kept (`usePreventRemove`, which
-native-stack can hold against the swipe); Close on v1 and a Create leave once. With both switches off the K2 page (`CoachCommunityHomeScreen.tsx`)
+native-stack can hold against the swipe); Close on v1 and a Create leave once.
+
+While the Messages tab opens this page (`chatOpensSpaces()` in `navigation/coachInbox.ts`), its first row, over Reports
+and over the welcome card, is "Client messages" (CLIENT-MESSAGES-ROW-M, owner #203-E227): "{n} new" and the round number,
+or "All read", or the name alone until the number was read once. The number is the tab badge's own, handed on by
+`CoachNavigator` (`CoachUnread`), never a second read. The row opens the list of client chats (`openClientMessages`:
+Messages > `MessagesInbox`, whatever was left open over it), and Back leads here. A coaching chat is never merged with
+a Community direct message: the row "Direct messages" stays its own. Test: `navigation/__tests__/chatCommunityM.test.tsx`, t11.
+
+With both switches off the K2 page (`CoachCommunityHomeScreen.tsx`)
 is unchanged. Search, Activity, layers, public spaces and the welcome card are
 left out here (each its own v1 row, 203-D62). Tests: `D10CCoachHome.test.tsx`, `D10CNewSpace.test.tsx`,
 `navigation/__tests__/D10CCoachHomeSwitch.test.tsx`, `api/__tests__/D10CCreateBody.test.ts`.

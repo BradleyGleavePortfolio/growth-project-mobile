@@ -18,6 +18,7 @@ import { useMyWorkoutAssignments } from '../../../hooks/useWorkoutBuilder';
 import { useWorkouts, type ApiWorkoutSession } from '../../../hooks/useApi';
 import { withProtectedScreen } from '../../../entitlements/withProtectedScreen';
 import { useClientNeedsCoach } from '../../../components/coachless/JoinCoachState';
+import { useStatusBarBand } from '../../../components/StatusBarBand';
 import { useNetworkStatus } from '../../../hooks/useNetworkStatus';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { formatDayLabel, formatRange, formatTime, zonesDiffer } from '../../../calendar/calendarTime';
@@ -74,6 +75,7 @@ export function monthGrid(first: string): string[] {
 }
 
 function CalendarWeekScreen({ navigation, coachless = false }: Props & { coachless?: boolean }) {
+  useStatusBarBand(useTheme().semanticColors.surface.masthead); // YOU-TOP-BAND-M: the masthead's green behind the clock
   // Scheduling routes need a coach (402 otherwise): a coachless client never calls them.
   const coaches = useMyCoaches(!coachless);
   const sessions = useMySessions(50, !coachless);
@@ -261,7 +263,7 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
   const workoutsOn = (day: string) => [
     ...data.workouts.filter((w) => assignmentDay(w) === day).map((w) => ({
       id: w.id, testID: `week-workout-${w.id}`, name: planName(w), done: !!w.completed_at,
-      open: () => nav.navigate('MoreTab', { screen: 'WorkoutAssignmentDetail', params: { assignmentId: w.id }, initial: false }),
+      open: () => nav.navigate('WorkoutAssignmentDetail', { assignmentId: w.id }),
     })),
     ...logs.filter((l) => workoutDay(l) === day).map((l) => ({
       id: l.id, testID: `week-log-${l.id}`, name: l.workout_name || c['C4-S-84'], done: true,

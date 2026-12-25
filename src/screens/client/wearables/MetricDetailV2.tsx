@@ -10,6 +10,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
+import { useLast30Days } from '../../../hooks/useLast30Days';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
 import { configFor } from '../../../api/wearablesConnectionsApi';
 import type { WearableMetricBucket, WearableMetricType } from '../../../api/wearablesSamplesApi';
@@ -24,9 +25,9 @@ import { layout, radius, semantic, spacing, typography } from '../../../theme/to
 import { useReduceMotion } from './components/useReduceMotion';
 import { localDayTotals, savedAt, useFitnessSamples } from './HealthFitnessTab';
 import WeekStepBars, { type StepDay } from './cards/WeekStepBars';
+import { MastheadBand } from '../workouts/workoutStyleC';
 import { goalDetail } from './MetricDetailScreen';
 
-const HOUR_MS = 60 * 60 * 1000;
 const DAYS = 30;
 type Range = 'week' | 'month';
 const whole = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -69,16 +70,12 @@ export default function MetricDetailV2({ metric, bucket, title, goal, unit }: Pr
 
   // The Fitness tab's own query (30 days to the end of this hour, every metric of the bucket), stable for the hour:
   // online it is already loaded, and offline a first open finds the copy the tab saved. The series is picked below.
-  const span = useMemo(() => {
-    const to = new Date();
-    to.setMinutes(0, 0, 0);
-    const end = to.getTime() + HOUR_MS;
-    return { from: new Date(end - DAYS * 24 * HOUR_MS).toISOString(), to: new Date(end).toISOString() };
-  }, []);
+  const { span } = useLast30Days(navigation);
   const query = useFitnessSamples({ bucket, ...span, granularity: 'day' }, online, user?.id);
   const { data, isLoading } = query;
   const series = data?.series.find((s) => s.metric === metric);
-  const all = useMemo(() => localDayTotals(series, new Date(), DAYS), [series]);
+  // Today is the day of this hour: a page left open over midnight moves on, also when no reading has come since.
+  const all = useMemo(() => localDayTotals(series, new Date(Date.parse(span.to) - 1), DAYS), [series, span.to]);
   const days = range === 'week' ? all.slice(-7) : all;
   const average = dayAverage(days.slice(0, -1));
   const sub = average == null ? null : subLine(all, range);
@@ -142,6 +139,8 @@ export default function MetricDetailV2({ metric, bucket, title, goal, unit }: Pr
         <View style={[styles.masthead, { backgroundColor: sc.surface.masthead, paddingTop: insets.top + layout.statusBarGap }]}>
           {/* A pull-down shows forest above the masthead, never a bone gap. */}
           <View style={[styles.bleed, { backgroundColor: sc.surface.masthead }]} />
+          {/* The strip behind the clock too, as on Health and sleep and every other page it opens. */}
+          <MastheadBand color={sc.surface.masthead} />
           <View style={styles.top}>{back}{share}</View>
           <Overline style={{ color: sc.textOnMastheadMuted }}>Fitness</Overline>
           <Headline level="h1" style={{ color: sc.textOnAccent }}>{title}</Headline>

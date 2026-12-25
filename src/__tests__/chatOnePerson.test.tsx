@@ -19,12 +19,12 @@ jest.mock('../lib/userCache', () => ({
   readUserCacheSync: () => mockPhone.person,
 }));
 const mockList = jest.fn();
-const mockProfile = jest.fn(async () => ({ data: {} }));
 jest.mock('../services/api', () => ({
   __esModule: true,
   default: { get: jest.fn(), post: jest.fn(async () => ({ data: {} })), delete: jest.fn() },
   messagesApi: { list: (...a: unknown[]) => mockList(...a), coachReview: async () => ({ data: { coachReviewedAt: null } }), send: jest.fn(), markRead: async () => ({ data: {} }) },
-  profileApi: { get: () => mockProfile() },
+  // The health profile's row alone, with no coach in it (backend src/profile/profile.service.ts, getProfile).
+  profileApi: { get: jest.fn(async () => ({ data: { user_id: 'client-1' } })) },
   coachApi: { getClientMessages: (...a: unknown[]) => mockList(...a), markClientThreadRead: async () => ({ data: {} }), sendClientMessage: jest.fn() },
 }));
 jest.mock('../services/realtime', () => ({ subscribeToMessages: () => () => undefined }));
@@ -33,10 +33,10 @@ jest.mock('../hooks/useBlockedUsersHydration', () => ({ useBlockedUsersHydration
 jest.mock('../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../components/coachless/CoachCodeSheet', () => {
   const RN = jest.requireActual('react-native');
-  return ({ onClose }: { onClose: () => void }) => <RN.Text testID="code-sheet" onPress={onClose}>Coach code sheet</RN.Text>;
+  return ({ visible, onClose }: { visible: boolean; onClose: () => void }) => (visible ? <RN.Text testID="code-sheet" onPress={onClose}>Coach code sheet</RN.Text> : null);
 });
 
-import api from '../services/api';
+import api, { profileApi } from '../services/api';
 import MessagesScreen from '../screens/client/MessagesScreen';
 import ClientMessagesScreen from '../screens/coach/ClientMessagesScreen';
 import { featureFlags } from '../config/featureFlags';
@@ -154,9 +154,9 @@ describe('Join a coach opens Messages with the code sheet, and it stays once the
 });
 
 const chats = [
-  { chat: "the client's chat", Page: MessagesScreen, styleB: true, a: 'client-1', b: 'client-2', reads: { chat: 2, pins: 1, profile: 1 } },
-  { chat: "the client's chat, the plain look", Page: MessagesScreen, styleB: false, a: 'client-1', b: 'client-2', reads: { chat: 2, pins: 1, profile: 1 } },
-  { chat: "the coach's chat", Page: ClientMessagesScreen, styleB: true, a: 'coach-1', b: 'coach-2', reads: { chat: 2, pins: 1, profile: 0 } },
+  { chat: "the client's chat", Page: MessagesScreen, styleB: true, a: 'client-1', b: 'client-2', reads: { chat: 2, pins: 1, coach: 1, profile: 0 } },
+  { chat: "the client's chat, the plain look", Page: MessagesScreen, styleB: false, a: 'client-1', b: 'client-2', reads: { chat: 2, pins: 1, coach: 1, profile: 0 } },
+  { chat: "the coach's chat", Page: ClientMessagesScreen, styleB: true, a: 'coach-1', b: 'coach-2', reads: { chat: 2, pins: 1, coach: 0, profile: 0 } },
 ];
 describe.each(chats)('$chat', ({ Page, styleB, a, b, reads }) => {
   /** Every list the page drew: whose phone it was then, and the messages in it. */
@@ -189,11 +189,11 @@ describe.each(chats)('$chat', ({ Page, styleB, a, b, reads }) => {
   const signOut = async () => { mockPhone.person = null; await act(async () => { authEvents.emit('logout'); }); await settle(); };
   const signIn = async (id: string) => { mockPhone.person = person(id); await act(async () => { authEvents.emit('login'); }); await settle(); };
 
-  it('each opening reads as often as before: the chat twice, the pins and the profile once', async () => {
+  it('each opening reads as often as before: the chat twice, the pins and the coach once', async () => {
     await open();
     await settle();
-    const pins = (api.get as jest.Mock).mock.calls.filter(([url]) => String(url).endsWith('/pins'));
-    expect({ chat: mockList.mock.calls.length, pins: pins.length, profile: mockProfile.mock.calls.length }).toEqual(reads);
+    const asked = (end: string) => (api.get as jest.Mock).mock.calls.filter(([url]) => String(url).endsWith(end)).length;
+    expect({ chat: mockList.mock.calls.length, pins: asked('/pins'), coach: asked('/v1/clients/me/coach'), profile: jest.mocked(profileApi.get).mock.calls.length }).toEqual(reads);
   });
 
   it('nobody, then the first person: the page and a half typed text stay', async () => {

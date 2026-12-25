@@ -28,6 +28,7 @@ import K7ImportOffer from '../K7ImportOffer';
 import K8PracticeReady from '../K8PracticeReady';
 import CoachConsultationFlow from '../../CoachConsultationFlow';
 import { STEP_COMPONENTS } from '../../registry';
+import { featureFlags } from '../../../../../config/featureFlags';
 
 it('the default registry carries K5-K8', () => {
   // Pins EXPO_PUBLIC_FF_COACH_AI_CREDITS off: this test checks the shipped registry (practiceSteps.ts:3 adds KC when on).
@@ -171,12 +172,14 @@ describe('K8 Practice ready', () => {
 
   it('summarises the card, specialties and link, with no bar and no Finish later', async () => {
     const p = props({ answers, progress: null, eyebrow: 'Your practice' });
+    const tabs = jest.replaceProperty(featureFlags, 'coachTabsV2', false); // the older tabs: the coach lands on Clients
     const ui = await render(<K8PracticeReady {...p} />);
     expect(ui.getByText('Your practice is ready.')).toBeTruthy();
     expect(ui.getByText('Jordan Reyes, Reyes Strength.')).toBeTruthy();
     expect(ui.getByText('Strength, fat loss and beginners.')).toBeTruthy();
     expect(ui.getByText('Your link is ready to share.')).toBeTruthy();
     expect(ui.getByText('Next is your Clients page. Share your link there to bring in your first client.')).toBeTruthy();
+    tabs.restore();
     expect(ui.queryByText('Finish later')).toBeNull();
     await fireEvent.press(ui.getByTestId('k8-show-me-around'));
     expect(p.onNext).toHaveBeenCalledTimes(1);

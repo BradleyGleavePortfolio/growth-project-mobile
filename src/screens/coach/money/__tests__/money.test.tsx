@@ -603,6 +603,8 @@ describe("MoneyScreen", () => {
     );
     await findByTestId("money-setup");
     await findByTestId("money-empty");
+    // COACH-WORDS-M: a free package waits for Get paid too, so it is no way round.
+    await findByText("No sales yet. Connect Stripe so clients can pay you.");
     await findByText("Nothing needs you right now.");
     await findByTestId("money-payouts-empty");
     await fireEvent.press(getByTestId("money-payout-settings"));
@@ -610,6 +612,44 @@ describe("MoneyScreen", () => {
     expect(mockNavigate).toHaveBeenCalledWith("CoachSetup", {
       section: "get_paid",
     });
+  });
+
+  // SMALL-TRUTHS-M (C2 of LS and C1 of LO on growth-project-mobile#1220). The two states with the server's own answers.
+  const connected = { account_id: "acct_1", charges_enabled: true, payouts_enabled: false, details_submitted: true };
+  const none = { currently_due: [], past_due: [], current_deadline: null };
+  const noSale = {
+    "/v1/coach/money/summary": { ...SUMMARY, totals: totals({ net_cents: 0, charge_count: 0, gross_cents: 0 }), compare_totals: null, change_cents: null, change_pct: null, attention_count: 0 },
+    "/v1/coach/money/attention": { count: 0, items: [] },
+    "/v1/coach/money/charges": { charges: [], next_cursor: null },
+    "/coach/connect/payouts": [],
+  };
+  it.each([
+    ["checks", { state: "pending_verification", action_required: false, requirements: none }, "Stripe is checking your details", "Get paid"],
+    ["has paused payouts and lists nothing", { state: "restricted", action_required: false, disabled_reason: "under_review", requirements: none }, "Stripe has paused your payouts", "Update details with Stripe"],
+  ])("Stripe %s, no sale yet: nothing asks to connect Stripe, and each button names Get paid, which it opens", async (_name, over, title, button) => {
+    routeGets({ ...noSale, "/coach/connect/status": { ...connected, ...over } });
+    const r = await render(<MoneyScreen />);
+    await r.findByText(`No sales yet. ${title}.`);
+    expect(r.getByText(title)).toBeTruthy();
+    expect(r.queryAllByText(/Connect Stripe|Set up payouts/)).toHaveLength(0);
+    expect(r.getByTestId("money-setup-open")).toHaveTextContent(button);
+    expect(r.getByTestId("money-setup-open").props.accessibilityLabel).toBe(button);
+    expect(r.getByTestId("money-empty-action")).toHaveTextContent("Get paid");
+    for (const id of ["money-setup-open", "money-empty-action"]) {
+      mockNavigate.mockClear();
+      await fireEvent.press(r.getByTestId(id));
+      expect(mockNavigate).toHaveBeenCalledWith("CoachSetup", { section: "get_paid" });
+    }
+  });
+  it.each([[true, "Finish by"], [false, "Stripe has paused your payouts."]])("the row for what Stripe asks, payouts on %s: %s", async (on, words) => {
+    const [, asks] = ATTENTION.items;
+    routeGets({
+      "/v1/coach/money/attention": { count: 1, items: [{ ...asks, stripe_requirements: { currently_due: ["external_account"], past_due: [], current_deadline: "2099-10-20T18:00:00Z", disabled_reason: null } }] },
+      "/coach/connect/status": { ...connected, payouts_enabled: on, state: on ? "active" : "restricted", action_required: true, requirements: { currently_due: ["external_account"], past_due: [], current_deadline: "2099-10-20T18:00:00Z" } },
+    });
+    const r = await render(<MoneyScreen />);
+    await r.findByText(new RegExp(`^Stripe asks for: Bank account for payouts\\. ${words}`));
+    expect(r.queryAllByText(/to keep payouts running/)).toHaveLength(on ? 1 : 0);
   });
 
   it("a failed section shows specific copy with the reference and retries on its own", async () => {

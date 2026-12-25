@@ -1,7 +1,7 @@
 /**
  * KEYBOARD-COACH-M, KEYBOARD-COACH-2-M: what a page keeps in view when the keyboard shortens it, or when it grows.
  */
-import { useCallback, useEffect, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import {
   AccessibilityInfo, Keyboard, Platform, TextInput,
   type FlatList, type HostInstance, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView, type View,
@@ -85,8 +85,13 @@ export function placeOnPage(page: ScrollView | null, box: Pick<HostInstance, 'me
  * view that lifts itself, and one that did both would lift twice; so this does it there, no further than the top of the
  * box. Android does it by itself as the scroll view gets shorter. A box that grows as it is typed in keeps its end in
  * view, if that is where the page was.
+ *
+ * `under` (COACH-PACKAGES-C-M): room kept under the box too, for what stands there and belongs to it, such as the rule of a
+ * price. A box nearly as tall as the page gets what is left under `above`, what covers the page's top (the clock), so its
+ * first line stays in sight. With it Android is helped as well, which brings up the box alone, and so is a box that is
+ * tapped with the keyboard already up. Left out, a page is as it was on both phones.
  */
-export function useFieldInView() {
+export function useFieldInView(under = 0, above = 0) {
   const scroll = useRef<ScrollView>(null);
   const [room, y, end] = [useRef(0), useRef(0), useRef<number | null>(null)]; // end: of the box in use, null with no keyboard
   const goTo = useCallback((to: number, animated: boolean) => {
@@ -96,24 +101,31 @@ export function useFieldInView() {
   }, [y]);
   const inUse = useCallback(() => {
     const box = placeOnPage(scroll.current, TextInput.State.currentlyFocusedInput());
+    if (box) box.height = Math.max(box.height, Math.min(box.height + under, room.current - above));
     end.current = box && box.top + box.height;
     return box;
-  }, [end]);
+  }, [end, room, under, above]);
+  const bring = useCallback(() => {
+    const box = inUse();
+    if (!box) return;
+    const to = Math.min(box.top, box.top + box.height - room.current);
+    // Asked here and not kept: every page with a footer has this, and few of them ever open a keyboard.
+    void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => goTo(to, !reduced));
+  }, [room, inUse, goTo]);
+  const android = Platform.OS === 'android' && under > 0;
   useEffect(() => {
-    if (Platform.OS !== 'ios') return undefined;
-    const shown = Keyboard.addListener('keyboardDidShow', () => {
-      const box = inUse();
-      if (!box) return;
-      const to = Math.min(box.top, box.top + box.height - room.current);
-      // Asked here and not kept: every page with a footer has this, and few of them ever open a keyboard.
-      void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => goTo(to, !reduced));
-    });
+    if (Platform.OS !== 'ios' && !android) return undefined;
+    const shown = android ? null : Keyboard.addListener('keyboardDidShow', bring);
     const hidden = Keyboard.addListener('keyboardDidHide', () => { end.current = null; });
-    return () => { shown.remove(); hidden.remove(); };
-  }, [room, end, inUse, goTo]);
+    return () => { shown?.remove(); hidden.remove(); };
+  }, [android, end, bring]);
   return {
     ref: scroll,
-    onLayout: (e: LayoutChangeEvent) => { room.current = e.nativeEvent.layout.height; },
+    onLayout: (e: LayoutChangeEvent) => {
+      room.current = e.nativeEvent.layout.height;
+      if (android && Keyboard.isVisible()) bring(); // the page is shorter only now, after the keyboard's own event
+    },
+    ...(under > 0 ? { onFocus: () => { if (room.current > 0 && Keyboard.isVisible()) bring(); } } : null),
     onContentSizeChange: () => {
       const before = end.current;
       if (before === null) return;
@@ -128,19 +140,22 @@ export function useFieldInView() {
 /**
  * For a list whose search is low on its page: while the keyboard is up and the search is in use, the search stands at the
  * top, so what it finds is seen under it. The phone stops at the end of the page. A page that is further down is left
- * alone. `list` goes on the list, `row` on the view around the search box and `box` on the box.
+ * alone. `list` goes on the list, `row` on the view around the search box (or on the box itself) and `box` on the box. On a
+ * Screen that ends its scroll area at the keyboard, `list` is its scrollArea, and its scrollRef is given here as `page`.
  */
-export function useSearchOnTop() {
+export function useSearchOnTop<Row extends View | TextInput = View>(page?: RefObject<ScrollView | null>) {
   const reduced = useReducedMotion();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- one page can draw two lists with it, of different rows
   const list = useRef<FlatList<any>>(null);
-  const row = useRef<View>(null);
+  const row = useRef<Row>(null);
   const [inUse, y] = [useRef(false), useRef(0)];
   const bring = useCallback((animated: boolean) => {
     if (!inUse.current || !Keyboard.isVisible()) return;
-    const place = placeOnPage((list.current?.getNativeScrollRef() ?? null) as unknown as ScrollView | null, row.current);
-    if (place && place.top - ABOVE > y.current) list.current?.scrollToOffset({ offset: place.top - ABOVE, animated });
-  }, [inUse, y]);
+    const place = placeOnPage(page ? page.current : (list.current?.getNativeScrollRef() ?? null) as unknown as ScrollView | null, row.current);
+    if (!place || place.top - ABOVE <= y.current) return;
+    if (page) page.current?.scrollTo({ y: place.top - ABOVE, animated });
+    else list.current?.scrollToOffset({ offset: place.top - ABOVE, animated });
+  }, [inUse, page, y]);
   useEffect(() => {
     const shown = Keyboard.addListener('keyboardDidShow', () => bring(!reduced));
     return () => shown.remove();
@@ -155,5 +170,32 @@ export function useSearchOnTop() {
     },
     row,
     box: { onFocus: () => { inUse.current = true; bring(!reduced); }, onBlur: () => { inUse.current = false; } },
+  };
+}
+
+/**
+ * For a page where something opens over a list when one of its rows is tapped: the row stays under the finger. The phone holds
+ * the page itself, in one step with what opens (maintainVisibleContentPosition), by the first part in sight from number
+ * `from` on. It must know which before the change, so the last touch says it: on the list the list is held, on anything else
+ * the top, so that what a tap up there opens is seen. At the top of the page the top is held in any case and what opens is in
+ * sight. That is also so while the page is scrolled by no more than the height of `over`, which holds all that opens: an
+ * iPhone does not stop at the page's own top, and would leave it below when that closes.
+ */
+export function useListInPlace(from: number) {
+  const [first, hold] = useState(0);
+  const at = useRef({ y: 0, over: 0, list: false, touched: false });
+  const tell = useCallback((news: Partial<typeof at.current>) => {
+    const { y, over, list } = Object.assign(at.current, news);
+    hold(list && y > over ? from : 0);
+  }, [from]);
+  return {
+    page: {
+      maintainVisibleContentPosition: { minIndexForVisible: first },
+      scrollEventThrottle: 16,
+      onScroll: (e: Scrolled) => tell({ y: e.nativeEvent.contentOffset.y }),
+      onTouchStart: () => tell({ list: at.current.touched, touched: false }), // the list, if touched, has said so just before
+    },
+    list: { onTouchStart: () => { at.current.touched = true; } },
+    over: { onLayout: (e: LayoutChangeEvent) => tell({ over: e.nativeEvent.layout.height }) },
   };
 }
