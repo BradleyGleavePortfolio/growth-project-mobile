@@ -1,0 +1,2 @@
+src/navigation/__tests__/tourTips.nav.test.tsx
+src/tour/__tests__/tourLeaving.test.tsx

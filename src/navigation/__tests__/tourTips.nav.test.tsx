@@ -85,7 +85,7 @@ const WORKSPACE = '00000001-0000-4000-8000-000000000000';
 const SPACE = { id: '00000003-0000-4000-8000-000000000000', workspace_id: WORKSPACE, name: 'Everyone', is_default: true, kind: 'chat', member_count: 4, my_role: 'client' };
 
 /** The server: each account's tour, and who is signed in. `held` keeps the answer about the tour back, `routines` the one Train waits for. */
-let server: { tours: Record<string, Tour>; who: Person; coach: unknown; held: Promise<void> | null; routines: Promise<void> | null; up: boolean; macros: unknown };
+let server: { tours: Record<string, Tour>; who: Person; coach: unknown; held: Promise<void> | null; routines: Promise<void> | null; up: boolean; macros: unknown; workouts?: unknown[] };
 const tour = (id = server.who.id) => (server.tours[id] ??= { skipped: false, seen: [] });
 api.defaults.adapter = async (config: { url?: string; method?: string; data?: string }) => {
   const url = String(config.url).split('?')[0];
@@ -112,6 +112,7 @@ api.defaults.adapter = async (config: { url?: string; method?: string; data?: st
   if (url === `/community/workspaces/${WORKSPACE}`) return answer({ id: WORKSPACE, name: "Sam's Strength Club" });
   if (/\/challenges$/.test(url)) return answer({ challenges: [], next_cursor: null });
   if (url === '/routines') await server.routines;
+  if (url === '/assignments/me' && server.workouts) return answer(server.workouts);
   const read = await anyRead(config);
   if (read.status === 404) throw Object.assign(new Error(`no answer for ${url}`), { isAxiosError: true, config, response: { status: 404, data: {}, headers: {} } });
   return read;
@@ -469,6 +470,42 @@ describe('a page that was left scrolled down', () => {
     await settle();
     expect(tips()).toEqual([SAM.train]);
     expect(moves()).toEqual([['train', TOP]]);
+  });
+});
+
+/** DECISION 8075828621 on growth-project-mobile#1256: a tip opens in view, or it does not count. */
+describe('a tip opens in view', () => {
+  it('Food: it counts with the day the client reads, never in the first frame, which is the older food log before the account is known', async () => {
+    const older: boolean[] = [];
+    await open();
+    const stop = useTourStore.subscribe((s: { open: string | null }) => { if (s.open === 'food') older.push(!!screen.queryByTestId('food-log-page')); });
+    await go('food');
+    stop();
+    expect([tips(), older[0]]).toEqual([[SAM.food], false]);
+  });
+
+  it('Train with a missed day this week: between the green top and the missed-day card, and whole on a phone of 375 by 667', async () => {
+    jest.useFakeTimers({
+      now: new Date('2026-11-25T12:00:00'), // a Wednesday; Monday was missed
+      doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'hrtime', 'performance'],
+    });
+    const phone = { width: 375, height: 667, scale: 2, fontScale: 1 };
+    Dimensions.set({ window: phone, screen: phone });
+    server.workouts = [{
+      id: 'mon', workout_plan_id: 'p1', client_id: 'u1', assigned_by_coach_id: 'c1', scheduled_for: '2026-11-23T00:00:00.000Z', completed_at: null, skipped_at: null,
+      post_rpe: null, post_notes: null, workout_plan: { id: 'p1', name: 'Upper body', type: 'strength', duration_estimate_minutes: 50, exercises: [] },
+      exercises: [{ exercise_external_id: 'bench', order: 0, sets: 3, reps_or_duration_seconds: 8, weight_lbs: 135, rest_seconds: 90, superset_group_id: null, notes: null }],
+    }];
+    await open();
+    await go('train');
+    let page = screen.getByTestId('train-masthead');
+    while (page.parent?.type && !/^RNSScreen/.test(page.parent.type)) page = page.parent;
+    // The status bar's 20 and the tab bar's 64 are taken off the height.
+    const laid = onPhone([page as unknown as Part], { width: 375, height: 667 - 84, fontScale: 1, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
+    const of = (id: string) => laid.find((p) => p.part.props.testID === id)!;
+    const [top, tip, missed] = [of('train-masthead'), of('tour-tip-train'), of('missed-day-card')];
+    jest.useRealTimers();
+    expect({ under: tip.y >= top.y + top.height, over: missed.y >= tip.y + tip.height, whole: tip.y + tip.height <= 667 - 84 }).toEqual({ under: true, over: true, whole: true });
   });
 });
 
