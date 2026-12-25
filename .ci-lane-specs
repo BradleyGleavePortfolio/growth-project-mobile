@@ -1,0 +1,5 @@
+src/__tests__/lsRoman1231.attack.test.tsx
+src/__tests__/lsRoman1231.sizes.test.tsx
+src/screens/coach/client-detail/__tests__/wearableInsightLost.test.tsx
+src/screens/coach/client-detail/__tests__/WearableInsightPanel.test.tsx
+src/components/coach/ai-entry/__tests__/weekAiLost.test.tsx

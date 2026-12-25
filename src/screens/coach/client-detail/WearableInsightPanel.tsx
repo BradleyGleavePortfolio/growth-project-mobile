@@ -150,7 +150,7 @@ export function WearableInsightPanel({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [draftPreviewExpanded, setDraftPreviewExpanded] = useState(false);
   // Roman's text of the last send whose answer was lost: the sheet says so again when it is opened again.
-  const [maybeSent, setMaybeSent] = useState<string | null>(null);
+  const [maybeSent, setMaybeSent] = useState<{ roman: string; text: string } | null>(null);
   // Holds the forward-hook copy after a successful send (§5.3); null otherwise.
   const [sentHook, setSentHook] = useState<string | null>(null);
 
@@ -382,8 +382,8 @@ export function WearableInsightPanel({
           bucket={bucket}
           clientFirstName={clientFirstName}
           accentInk={toneInk}
-          maybeSent={maybeSent === insight.suggested_message_draft}
-          onMaybeSent={() => setMaybeSent(insight.suggested_message_draft)}
+          maybeSent={maybeSent?.roman === insight.suggested_message_draft ? maybeSent.text : null}
+          onMaybeSent={(text) => setMaybeSent({ roman: insight.suggested_message_draft, text })}
           onReadAgain={query.refetch}
           onClose={onCloseSheet}
           onSent={onSent}
@@ -474,8 +474,8 @@ function MessageDraftReviewSheet({
   /** AA-safe foreground/fill threaded from the host (see {@link ToneTokens}). */
   accentInk: string;
   /** An earlier send of this text got no answer; the coach was told to look first. */
-  maybeSent: boolean;
-  onMaybeSent: () => void;
+  maybeSent: string | null;
+  onMaybeSent: (text: string) => void;
   /** Reads the insight again; this sheet stays open and gets it as `insight`. */
   onReadAgain: () => Promise<{ data?: CoachInsightResponse }>;
   onClose: () => void;
@@ -483,7 +483,7 @@ function MessageDraftReviewSheet({
   onDismissed: () => void;
 }) {
   const original = insight.suggested_message_draft;
-  const [body, setBody] = useState(original);
+  const [body, setBody] = useState(maybeSent ?? original);
   // Set when the mutation throws a real error (the only failure path now the
   // HK-6a endpoint is live). Drives the sanitized, recoverable error row.
   const [errorCopy, setErrorCopy] = useState<string | null>(null);
@@ -550,7 +550,7 @@ function MessageDraftReviewSheet({
             inFlight.current = false;
             if (action !== 'dismiss' && sendAnswer(err) === 'unknown') {
               setLost(true);
-              onMaybeSent();
+              onMaybeSent(draftBody);
             } else setErrorCopy(sanitizeSendError(err));
           },
         },
@@ -562,8 +562,8 @@ function MessageDraftReviewSheet({
   const busy = approve.isPending || reading;
   const canApprove = !busy && !edited && !lost;
   const canEdit = !busy && edited && !lost;
-  const line = errorCopy ?? (lost || maybeSent ? maybeSentLine(clientFirstName) : newVersion ? NEW_VERSION : null);
-  const close = () => { if (!inFlight.current) onClose(); };
+  const line = errorCopy ?? (lost || maybeSent !== null ? maybeSentLine(clientFirstName) : newVersion ? NEW_VERSION : null);
+  const close = () => { if (!inFlight.current || reading) onClose(); };
 
   const onRetrySend = useCallback(() => {
     // Guard against replaying an already-in-flight request (#28 race). Retry
