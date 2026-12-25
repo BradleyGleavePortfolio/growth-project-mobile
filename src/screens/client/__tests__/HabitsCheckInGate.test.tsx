@@ -96,6 +96,7 @@ it('calendar entry opens the real today check-in form directly, including withou
   mockCoachId = undefined;
   const r = await render(<QueryClientProvider client={queryClient}><HabitsScreen initialTab="checkin" /></QueryClientProvider>);
   await waitFor(() => expect(r.getByText('Save check-in')).toBeTruthy());
+  await fireEvent.press(r.getByLabelText('Good')); // CHECKIN-FINISH-M: a check-in needs one answer
   await fireEvent.press(r.getByText('Save check-in'));
   await waitFor(() => expect(mockSaveCheckIn).toHaveBeenCalledWith(expect.objectContaining({ date: TODAY })));
   expect(r.queryByText('Drink water')).toBeNull();
@@ -208,6 +209,7 @@ it('keeps mood, energy, sleep, notes and save reachable for active access', asyn
   await waitFor(() => expect(screen.getByText('Save check-in')).toBeTruthy());
   await fireEvent.press(screen.getByLabelText('Great'));
   await fireEvent.press(screen.getByLabelText('High'));
+  await fireEvent.press(screen.getByLabelText('Increase sleep hours')); // 7 h, the first tap
   await fireEvent.press(screen.getByLabelText('Increase sleep hours'));
   await fireEvent.changeText(screen.getByPlaceholderText('Anything worth noting about today'), 'Slept well.');
   await fireEvent.press(screen.getByText('Save check-in'));
