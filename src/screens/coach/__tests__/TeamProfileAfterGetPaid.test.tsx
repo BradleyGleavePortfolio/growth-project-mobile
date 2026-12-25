@@ -68,7 +68,9 @@ it('the page stays as it is while it reads again, and when that read fails', asy
   expect(view.getByText('Example Coaching')).toBeTruthy(); // no grey rows, no jump
   await act(async () => { fail(new Error('Network Error')); });
   expect(view.getByText('Example Coaching')).toBeTruthy();
-  expect(view.getByText(LINE)).toBeTruthy();
+  // SMALL-TRUTHS-5-M: Stripe could not be asked again, so nobody is asked to connect on the answer of before.
+  expect(view.getByText('Payouts are not enabled.')).toBeTruthy();
+  expect(view.queryByText(/Connect Stripe/)).toBeNull();
 });
 
 it('a name saved while the page reads again stands', async () => {
@@ -138,4 +140,31 @@ it('Stripe has finished and the page still has the older row: the line is gone',
   const view = await open();
   expect(view.getByText('Example Coaching')).toBeTruthy();
   expect(view.queryByText(/Payouts are not enabled|Connect Stripe/)).toBeNull();
+});
+
+// SMALL-TRUTHS-5-M: no signal at all on the way back from Get paid, so neither the page nor Stripe can be asked again.
+it('the details are sent on Get paid and the way back has no signal: the line does not ask to connect, seen or spoken', async () => {
+  const view = await open();
+  expect(view.getByLabelText('Payouts are not enabled. Connect Stripe')).toBeTruthy();
+  await act(async () => ref.navigate('CoachSetup'));
+  mockTeam.mockRejectedValue(new Error('Network Error'));
+  mockStripe = () => Promise.reject(new Error('Network Error'));
+  await back();
+  expect(view.getByText('Payouts are not enabled.')).toBeTruthy();
+  expect(view.getByLabelText('Payouts are not enabled. Get paid')).toBeTruthy();
+  expect(view.queryByText(/Connect Stripe/)).toBeNull();
+});
+it.each<[string, object, string | null]>([
+  ['Stripe checks the details', { state: 'pending_verification' }, 'Stripe is checking your details.'],
+  ['Stripe has finished', { state: 'active', payouts_enabled: true }, null],
+])('%s, then a way back without a signal: what the page said stays', async (_case, over, line) => {
+  mockStripe = async () => ({ data: { ...STATE, ...over } });
+  const view = await open();
+  const said = () => [/^Stripe is /, /^Payouts are not enabled/].map((words) => view.queryByText(words)?.props.children ?? null);
+  expect(said()).toEqual([line, null]);
+  await act(async () => ref.navigate('CoachSetup'));
+  mockTeam.mockRejectedValue(new Error('Network Error'));
+  mockStripe = () => Promise.reject(new Error('Network Error'));
+  await back();
+  expect(said()).toEqual([line, null]);
 });

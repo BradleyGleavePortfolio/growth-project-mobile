@@ -75,6 +75,7 @@ import MealPicker from '../MealPickerScreen';
 import MealPlanAssign from '../MealPlanAssignScreen';
 import ClientDailyMealPlanScreen from '../../../client/ClientDailyMealPlanScreen';
 import { toIsoDate } from '../../../../api/programsApi';
+import api from '../../../../services/api';
 import { EATS_EVERYTHING, SIGNED_UP } from '../../../../lib/__fixtures__/savedProfileRows';
 import { HapticService } from '../../../../ui/haptics/haptics.service';
 
@@ -400,6 +401,25 @@ it('Assign conflicts: the same plan blocks, an overlap (any start day) explains,
   expect([haptic('error').mock.calls.length, mockNav.popTo.mock.calls.length]).toEqual([2, 0]);
 });
 
+it.each<[string, object, RegExp]>([
+  ['the client has another coach by now', { response: { status: 404, data: { message: 'Client not found' } } }, /^Jordan is no longer your client\.$/],
+  ['no signal', Object.assign(new Error('Network Error'), { isAxiosError: true }), /did not save/],
+])('while an assignment is on its way no other client can be picked, so what failed is said of the client it was for: %s', async (_case, why, line) => {
+  const s = await open(MealPlanAssign, { planId: 'p2' });
+  await fireEvent.press(await s.findByTestId('client-c2'));
+  await waitFor(() => expect(s.getByTestId('assign-submit')).toBeEnabled());
+  let fail: (e: object) => void = () => undefined;
+  jest.spyOn(api, 'post').mockImplementationOnce(() => new Promise((_ok, no) => { fail = no; }));
+  await fireEvent.press(s.getByTestId('assign-submit'));
+  await waitFor(() => expect(['c1', 'c2', 'c3', 'c4'].filter((c) => s.getByTestId(`client-${c}`).props.accessibilityState.disabled)).toHaveLength(4));
+  await fireEvent.press(s.getByTestId('client-c4'));
+  await act(async () => fail(why));
+  expect(await s.findByText(line)).toBeTruthy();
+  expect([s.getByTestId('client-c2'), s.getByTestId('client-c4')].map((row) => row.props.accessibilityState.checked)).toEqual([true, false]);
+  await fireEvent.press(s.getByTestId('client-c4')); // it has ended: the next client can be picked, and is told nothing
+  expect(s.getByTestId('client-c4').props.accessibilityState.checked).toBe(true);
+  expect(s.queryByText(line)).toBeNull();
+});
 it("#MEAL-2: the picker lists the coach's meals first, then the food bank; a food becomes a meal at the portion picked and fills the slot", async () => {
   const s = await open(MealPicker, { planId: 'p1' });
   expect([await s.findByText('Your meals'), s.getByText('Food bank'), s.getByText('Search above to add a food at the portion you pick.')]).toBeTruthy();
