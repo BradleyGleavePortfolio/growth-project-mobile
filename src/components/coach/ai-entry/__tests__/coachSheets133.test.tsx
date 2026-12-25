@@ -49,7 +49,7 @@ describe.each(SHEETS)('%s sheet', (file) => {
 
 // BUILDER-TOP-M: it is the last line behind the three dots now, a line like the others.
 it('the client-copy action has no fill, so the builder keeps one filled forest button', () => {
-  const line = /  line: \{([^}]*)\}/.exec(read('workout-builder/BuilderMenu.tsx'))?.[1];
+  const line = / {2}line: \{([^}]*)\}/.exec(read('workout-builder/BuilderMenu.tsx'))?.[1];
   expect(line).toMatch(/minHeight: layout\.rowMinHeight/);
   expect(line).not.toMatch(/backgroundColor/);
 });
