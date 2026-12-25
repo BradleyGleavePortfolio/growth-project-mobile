@@ -160,7 +160,7 @@ describe('the card', () => {
     await fireEvent.press(screen.getByText('Leg Press'));
     await act(async () => onDismiss()); // an iPhone closes the page once the sheet has gone
     expect([screen.queryByTestId('plan-exercise-page'), rows(), toTop.mock.calls.length]).toEqual([null, [`* ${DAY}`, WEEKLY, EVERY], 1]);
-    expect(which()).toHaveTextContent(/until Nov 7Jordan gets this when you tap Send\.$/); // the old weight goes on every day
+    expect(which()).toHaveTextContent(/until Nov 7Jordan gets this when you tap Send\.$/); // a later day may lose its old weight
     await pick('exercise');
     await send();
     expect(sent()[0].body).toMatchObject({ exercises: [{ from: 1, exercise_external_id: 'press' }, { from: 2 }], also: SQUATS });

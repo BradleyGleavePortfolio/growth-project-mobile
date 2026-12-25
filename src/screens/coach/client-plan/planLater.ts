@@ -42,9 +42,21 @@ export function laterChoices(w: PlanWeek, draft: PlanDraft): LaterChoice[] {
   ];
 }
 
-/** Every exercise that is not swapped keeps its own numbers on a later day. A swapped one does not keep its old weight, so then the card does not say it. */
-export const keepsItsOwn = (draft: PlanDraft): boolean =>
-  !saveBody(draft)?.exercises?.some((r) => r.from !== undefined && r.exercise_external_id !== undefined);
+/**
+ * Whether a later workout surely keeps its own numbers, so that the card may say it. The server lets a weight go that was
+ * not given for the work: after a swap, in another unit, and where the count is more than a quarter higher than before.
+ * One taken out and added again counts as changed in all of it.
+ */
+export function keepsItsOwn(draft: PlanDraft): boolean {
+  const sent = saveBody(draft)?.exercises ?? [];
+  const read = draft.day.exercises;
+  const out = read.filter((r) => !sent.some((s) => s.from === r.order)).flatMap((r) => [r.key, r.exercise_external_id]);
+  return sent.every((s) => {
+    const was = read.find((r) => r.order === s.from);
+    if (!was) return !out.includes(s.exercise_external_id ?? '');
+    return s.exercise_external_id === undefined && s.unit === undefined && (s.reps_or_duration_seconds ?? 0) <= was.reps_or_duration_seconds * 1.25;
+  });
+}
 
 /** The server named only the first of the planned days, so no choice could count them. */
 export const tooManyAhead = (w: PlanWeek, draft: PlanDraft): boolean => w.ahead_complete === false && changeOf(draft) !== null;
