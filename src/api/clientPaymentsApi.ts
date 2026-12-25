@@ -366,6 +366,9 @@ export type PaymentsResult<T> =
   | { ok: false; reason: 'not_configured' }
   | { ok: false; reason: 'error'; message: string };
 
+/** `closed_unpaid`: the plan closed on day 10 of a failed payment, so its list is empty until it is paid (UNPAID-PLAN-CLOSES-BE). */
+export type PurchaseDropsResult = PaymentsResult<ScheduledDropView[]> & { closed_unpaid?: true };
+
 function normalizeClientPackage(raw: Record<string, unknown>): ClientCoachPackage {
   const amountCents = typeof raw.amount_cents === 'number' ? raw.amount_cents : null;
   const price = typeof raw.price === 'number' ? raw.price : (amountCents != null ? amountCents / 100 : 0);
@@ -743,7 +746,7 @@ export const clientPaymentsApi = {
    */
   getPurchaseDrops: async (
     purchaseId: string,
-  ): Promise<PaymentsResult<ScheduledDropView[]>> => {
+  ): Promise<PurchaseDropsResult> => {
     // PR-15B audit P2-1 — restore PR-1's "404 ≠ not_configured" rule.
     // PR-13 mapped 404 → not_configured while the buyer-facing drops
     // route was a documented gap; that justification expired when
@@ -768,7 +771,8 @@ export const clientPaymentsApi = {
         : Array.isArray((r.data as { drops?: ScheduledDropView[] })?.drops)
           ? ((r.data as { drops: ScheduledDropView[] }).drops)
           : [];
-      return { ok: true, data };
+      const closed = (r.data as { closed_unpaid?: unknown } | null)?.closed_unpaid === true;
+      return { ok: true, data, ...(closed && { closed_unpaid: true as const }) };
     } catch (err) {
       const status = (err as { response?: { status?: number } })?.response?.status;
       if (status === 501) {

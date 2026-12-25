@@ -207,6 +207,52 @@ describe('coach Home, flag on, with home (b#1123) and on an older server without
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     expect(blockReads()).toBe(1);
   });
+  describe('UNPAID-CHOICE-M: the card of the unpaid plans', () => {
+    const waits = (id: string, client_name: string, state = 'waiting') => ({
+      id, client_id: id, client_name, plan_name: 'Strength Coaching', amount_cents: 7900, currency: 'usd', unpaid_since: '2026-12-18T17:00:00.000Z',
+      closed_since: '2026-12-28T17:00:00.000Z', plan_ended: false, free_plan_names: ['Getting started'], state,
+    });
+    const unpaid = (answer: () => Promise<unknown>) => {
+      const base = mockGet.getMockImplementation()!;
+      mockGet.mockImplementation((url: string, ...rest: unknown[]) => (url === '/v1/coach/unpaid-choices' ? answer() : base(url, ...rest)));
+    };
+    const cards = (v: View) => v.getByTestId('home-page').children.map((c) => (typeof c === 'string' ? c : c.props.testID));
+    it('point 1: right under Needs you, above everything else; point 3: Needs you, its number and its list as before', async () => {
+      const before = cards(await renderHome());
+      expect(before[0]).toBe('home-needs');
+      unpaid(async () => ({ data: { total: 2, items: [waits('c3', 'Riley Hart'), waits('c4', 'Jordan Lee', 'removing')] } }));
+      const v = await renderHome();
+      await waitFor(() => expect(v.getByTestId('home-unpaid')).toBeTruthy());
+      expect(cards(v)).toEqual(['home-needs', 'home-unpaid', ...before.slice(1)]);
+      expect(label(v, 'home-unpaid')).toBe("Riley's plan is unpaid. Choose what happens next");
+      expect(label(v, 'home-needs')).toMatch(/^Needs you, 2\. /);
+      expect(v.getByTestId('home-needs').props.accessibilityLabel).not.toMatch(/unpaid|Riley/);
+      await press(v, 'home-unpaid');
+      expect(mockNavigate).toHaveBeenCalledWith('ClientsStack', { screen: 'UnpaidChoices', params: { from: 'home' }, initial: false });
+    });
+    it.each([
+      ['an older server (404)', () => Promise.reject({ response: { status: 404 } })],
+      ['an assistant coach (403)', () => Promise.reject({ response: { status: 403 } })],
+      ['nobody waits', async () => ({ data: { total: 0, items: [] } })],
+    ])('point 2, attack e: %s: the Home as it is today', async (_, answer) => {
+      const before = cards(await renderHome());
+      unpaid(answer);
+      const v = await renderHome();
+      expect([cards(v), v.queryByTestId('home-unpaid')]).toEqual([before, null]);
+    });
+    it('point 2: a pull on the Home reads it again', async () => {
+      const answer = jest.fn(async () => ({ data: { total: 0, items: [] as unknown[] } }));
+      unpaid(answer);
+      const v = await renderHome();
+      expect(answer).toHaveBeenCalledTimes(1);
+      answer.mockResolvedValue({ data: { total: 1, items: [waits('c3', 'Riley Hart')] } });
+      type Host = { props: { refreshControl?: { props: { onRefresh: () => void } } }; children: (Host | string)[] };
+      const pull = (n: Host): Host['props']['refreshControl'] => n.props.refreshControl ?? n.children.map((c) => (typeof c === 'string' ? undefined : pull(c))).find(Boolean);
+      await act(async () => { pull(v.container as unknown as Host)!.props.onRefresh(); });
+      await waitFor(() => expect(v.getByTestId('home-unpaid')).toBeTruthy());
+      expect(answer).toHaveBeenCalledTimes(2);
+    });
+  });
   it.each([
     ['home-drafts', 'ClientsStack', { screen: 'PendingAiDrafts', initial: false }],
     ['home-ask-roman', 'SettingsStack', { screen: 'RomanChat', initial: false }],

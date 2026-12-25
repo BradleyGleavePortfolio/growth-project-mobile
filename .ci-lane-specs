@@ -1,0 +1,8 @@
+src/screens/coach/unpaid/__tests__/unpaidChoices.test.tsx
+src/screens/coach/unpaid/__tests__/unpaidChoices.phone.test.tsx
+src/screens/coach/unpaid/__tests__/unpaidWords.test.ts
+src/__tests__/coachHomeV11.test.tsx
+src/__tests__/deliverablesClosedUnpaid.test.tsx
+src/entitlements/dunning/__tests__/planClosedLine.test.tsx
+src/services/__tests__/pushTapRouter.test.ts
+src/navigation/__tests__/coachTabsV2.test.tsx
