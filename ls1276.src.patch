@@ -1,0 +1,856 @@
+diff --git a/src/components/NotificationRow.tsx b/src/components/NotificationRow.tsx
+index 271278189..7b13c4e31 100644
+--- a/src/components/NotificationRow.tsx
++++ b/src/components/NotificationRow.tsx
+@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
+ import { useTheme } from '../theme/ThemeProvider';
+ import type { AppNotification, NotificationKind } from '../services/notificationsApi';
+ import type { IoniconName } from '../types/common';
++import { dateText } from '../utils/date';
+ 
+ interface NotificationRowProps {
+   notification: AppNotification;
+@@ -38,7 +39,7 @@ function formatRelativeTime(iso: string): string {
+   const diffDays = Math.floor(diffHr / 24);
+   if (diffDays === 1) return 'Yesterday';
+   if (diffDays < 7) return `${diffDays}d ago`;
+-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
++  return dateText(new Date(iso), 'short');
+ }
+ 
+ export default function NotificationRow({ notification, onPress }: NotificationRowProps) {
+diff --git a/src/components/log/FoodDayView.tsx b/src/components/log/FoodDayView.tsx
+index cc26c2a43..8705bdced 100644
+--- a/src/components/log/FoodDayView.tsx
++++ b/src/components/log/FoodDayView.tsx
+@@ -32,7 +32,7 @@ import { useTheme } from '../../theme/ThemeProvider';
+ import { colors as palette, gold, layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
+ import { useStatusBarBand } from '../StatusBarBand';
+ import type { FoodLog, MealType } from '../../types';
+-import { addDays, getTodayString } from '../../utils/date';
++import { addDays, formatDate, getTodayString } from '../../utils/date';
+ import { assignmentDay } from '../../utils/workout/workoutDay';
+ import { buildPlanDay, buildUsualDay, dayWord, joinNames, loggedOn, nextSlot, type DaySlot, type FoodDay, type PastDay } from '../../utils/log/foodDay';
+ import { buildTimeline, clockOf, dayLeft, logMinutes, minutesOf, type TimelineItem } from '../../utils/log/foodTimeline';
+@@ -53,8 +53,6 @@ const offlineLine = (waiting: FoodLog[]) => (waiting.length === 1
+   ? `Saved offline. ${waiting[0].foodName} will sync when you reconnect.`
+   : `Saved offline. ${waiting.length} foods will sync when you reconnect.`);
+ const REFUSED = "Couldn't log food";
+-const longDay = (date: string) =>
+-  new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+ const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+ // C_first: the three meals of a first day, each one tap from the search sheet. GOAL-930-M (D2): `word` is what
+ // C_first writes in the time gutter beside the meal while it has nothing logged (GOAL930-W1 to W3).
+@@ -270,7 +268,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
+   const leftLine = !left ? null : left.over
+     ? `${n(left.kcal)} kcal above today's target. Protein ${n(left.eatenProtein)} of ${n(left.targetProtein)} g.`
+     : `${n(left.kcal)} kcal and ${n(left.protein)} g protein left.`;
+-  const dayLabel = isToday ? `Today, ${longDay(p.selectedDate)}` : longDay(p.selectedDate);
++  const dayLabel = isToday ? `Today, ${formatDate(p.selectedDate)}` : formatDate(p.selectedDate);
+   const forest = sc.textOnAccent;
+ 
+   const dateRow = (
+diff --git a/src/components/workout/RefusedWorkoutCard.tsx b/src/components/workout/RefusedWorkoutCard.tsx
+index 95b3aab36..2f5bc91b2 100644
+--- a/src/components/workout/RefusedWorkoutCard.tsx
++++ b/src/components/workout/RefusedWorkoutCard.tsx
+@@ -34,6 +34,7 @@ import {
+   workoutSyncEvents,
+   type RefusedWorkout,
+ } from '../../offline';
++import { dateText } from '../../utils/date';
+ import { calendarDay, dayStart } from '../../utils/workout/workoutDay';
+ import { useTheme } from '../../theme/ThemeProvider';
+ import { colors, layout, radius, typography } from '../../theme/tokens';
+@@ -49,9 +50,6 @@ export { REFUSAL_COPY };
+ const c = REFUSAL_COPY;
+ const CAP = 1.3;
+ 
+-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
+-  'November', 'December'];
+ type Exercise = {
+   exercise_name?: unknown; sets_completed?: unknown; reps_per_set?: unknown; weight_per_set?: unknown;
+   plan_assignment_id?: unknown; plan_order?: unknown;
+@@ -69,7 +67,7 @@ function timed(plans: RefusedPlans | undefined, e: Exercise): boolean {
+     && isTimedRow(assignmentPrescription(a as ClientWorkoutAssignmentWithPlan).exercises.find((r) => r.order === e.plan_order));
+ }
+ 
+-/** Name, "Sat 10 Oct", "Saturday 10 October", minutes and set rows from the stored POST /workouts body. */
++/** Name, "Sat, Oct 10", "Saturday, October 10", minutes and set rows from the stored POST /workouts body. */
+ export function refusedView(body: Record<string, unknown>, plans?: RefusedPlans) {
+   const d = dayStart(calendarDay(typeof body.date === 'string' ? body.date : null));
+   const exercises = (Array.isArray(body.exercises) ? body.exercises : []) as Exercise[];
+@@ -84,11 +82,11 @@ export function refusedView(body: Record<string, unknown>, plans?: RefusedPlans)
+   });
+   const sets = rows.reduce((sum, r) => sum + r.sets, 0);
+   const minutes = typeof body.duration_minutes === 'number' && body.duration_minutes > 0 ? body.duration_minutes : 0;
+-  const date = d ? `${DAYS[d.getDay()].slice(0, 3)} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}` : '';
++  const date = d ? dateText(d, 'shortDay') : '';
+   return {
+     name: String(body.workout_name || 'Workout'),
+     date,
+-    longDate: d ? `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}` : '',
++    longDate: d ? dateText(d, 'longDay') : '',
+     meta: [date, minutes ? `${minutes} min` : '', `${sets} ${sets === 1 ? 'set' : 'sets'}`].filter(Boolean).join(' · '),
+     rows,
+   };
+diff --git a/src/lib/consultation/engine.ts b/src/lib/consultation/engine.ts
+index cceefbd06..a2149a5c8 100644
+--- a/src/lib/consultation/engine.ts
++++ b/src/lib/consultation/engine.ts
+@@ -153,17 +153,6 @@ export function firstSessionOptions(now: Date): OptionDef[] {
+   });
+ }
+ 
+-/**
+- * B3 smart default (prototype 08, "Default from locale"): imperial where
+- * people measure in feet and pounds (US, Liberia, Myanmar), metric elsewhere.
+- * An unknown region keeps imperial, the app-wide default.
+- */
+-export function defaultMeasureUnit(regionCode: string | null | undefined): 'imperial' | 'metric' {
+-  if (!regionCode) return 'imperial';
+-  const r = regionCode.toUpperCase();
+-  return r === 'US' || r === 'LR' || r === 'MM' ? 'imperial' : 'metric';
+-}
+-
+ export function optionsFor(screen: ScreenDef, now: Date): OptionDef[] {
+   if (screen.dynamicOptions === 'firstSessionDays') return firstSessionOptions(now);
+   return screen.options ?? [];
+diff --git a/src/screens/client/ClientDailyMealPlanScreen.tsx b/src/screens/client/ClientDailyMealPlanScreen.tsx
+index bfc8842e5..47169a34c 100644
+--- a/src/screens/client/ClientDailyMealPlanScreen.tsx
++++ b/src/screens/client/ClientDailyMealPlanScreen.tsx
+@@ -67,7 +67,7 @@ import {
+ import { useMealPlanToday } from '../../hooks/useMealTemplates';
+ import { useCurrentMacrosForSelf } from '../../hooks/useMacros';
+ import { useTodayLog } from '../../hooks/useApi';
+-import { getTodayString } from '../../utils/date';
++import { formatDate, getTodayString } from '../../utils/date';
+ import { featureFlags } from '../../config/featureFlags';
+ import { buildPlanDay, foodsOf, type DaySlot } from '../../utils/log/foodDay';
+ import { clockOf, dayLeft, minutesOf } from '../../utils/log/foodTimeline';
+@@ -87,8 +87,6 @@ import {
+ import { mealDoor, planMealParams } from './mealplan/planMeal';
+ 
+ // The Food day's words and formats, copied screen-locally (FoodDayView.tsx:41, :52, :232-236).
+-const longDay = (date: string) =>
+-  new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+ // C_day's quote marks round the coach's note, unless the note already opens or closes with one (RULING 8).
+ const QUOTED = /^["'\u201C\u2018]|["'\u201D\u2019]$/;
+@@ -245,7 +243,7 @@ export default function ClientDailyMealPlanScreen() {
+         />
+       }
+     >
+-      <PlanMasthead eyebrow={(isToday ? `Today, ${longDay(shownDay)}` : longDay(shownDay)).toUpperCase()}
++      <PlanMasthead eyebrow={(isToday ? `Today, ${formatDate(shownDay)}` : formatDate(shownDay)).toUpperCase()}
+         title={dateParam || assignmentId ? 'Meal plan' : "Today's meals"}
+         testID="daily-meal-plan-masthead" bones={isLoading}>
+         {single ? (
+diff --git a/src/screens/client/TimelineScreen.tsx b/src/screens/client/TimelineScreen.tsx
+index 576a191fd..cb086b973 100644
+--- a/src/screens/client/TimelineScreen.tsx
++++ b/src/screens/client/TimelineScreen.tsx
+@@ -33,6 +33,7 @@ import { SkeletonScreen } from '../../ui/skeletons/Skeleton';
+ import { typography, spacing, radius, type SemanticTokens } from '../../theme/tokens';
+ import { useTheme } from '../../theme/ThemeProvider';
+ import { timelineApi, fetchTimeline, TimelineEvent, TimelineLane } from '../../services/timelineApi';
++import { dateText } from '../../utils/date';
+ 
+ // ─── Lane configuration ───────────────────────────────────────────────────────
+ 
+@@ -183,15 +184,6 @@ function FilterChip({
+   );
+ }
+ 
+-function formatDate(iso: string): string {
+-  const d = new Date(iso);
+-  return d.toLocaleDateString('en-GB', {
+-    day: 'numeric',
+-    month: 'short',
+-    year: 'numeric',
+-  });
+-}
+-
+ function EventCard({ event }: { event: TimelineEvent }) {
+   const styles = makeStyles(useTheme().semanticColors);
+   const cfg = LANE_CONFIG[event.lane];
+@@ -201,7 +193,7 @@ function EventCard({ event }: { event: TimelineEvent }) {
+       style={styles.card}
+       accessible
+       accessibilityRole="text"
+-      accessibilityLabel={`${cfg.accessibilityLabel}: ${event.title}. ${formatDate(event.at)}`}
++      accessibilityLabel={`${cfg.accessibilityLabel}: ${event.title}. ${dateText(new Date(event.at), 'full')}`}
+     >
+       <View style={styles.cardLeft}>
+         <LaneDot lane={event.lane} />
+@@ -209,7 +201,7 @@ function EventCard({ event }: { event: TimelineEvent }) {
+       </View>
+       <View style={styles.cardBody}>
+         <Text style={styles.cardDate} accessibilityElementsHidden>
+-          {cfg.label} · {formatDate(event.at)}
++          {cfg.label} · {dateText(new Date(event.at), 'full')}
+         </Text>
+         <Text style={styles.cardTitle}>{event.title}</Text>
+         {event.body ? (
+diff --git a/src/screens/client/copilot/askWords.ts b/src/screens/client/copilot/askWords.ts
+index 609b55dec..77c14e569 100644
+--- a/src/screens/client/copilot/askWords.ts
++++ b/src/screens/client/copilot/askWords.ts
+@@ -4,6 +4,7 @@
+  */
+ import { calendarDateInZone, formatTime } from '../../../calendar/calendarTime';
+ import { resolveClientTimezone } from '../../../api/schedulingApi';
++import { dateText } from '../../../utils/date';
+ import type { CopilotWeek, SourceKind } from '../../../api/copilotApi';
+ 
+ export const ASK_COPY = {
+@@ -37,7 +38,7 @@ export const SOURCE_TAG: Record<SourceKind, string> = {
+ 
+ const tz = () => resolveClientTimezone();
+ const day = (ymd: string) => Date.parse(`${ymd}T00:00:00Z`) / 86_400_000;
+-const fmt = (o: Intl.DateTimeFormatOptions, at: Date, zone = tz()) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, ...o }).format(at);
++const fmt = (o: Intl.DateTimeFormatOptions, at: Date) => new Intl.DateTimeFormat('en-US', { timeZone: tz(), ...o }).format(at);
+ 
+ /** "Mon" when `from` falls in this local week (Monday to Sunday), else null (CP-A-05 shows only for this week's change). */
+ export function changedThisWeek(from: string, now = new Date()): string | null {
+@@ -52,8 +53,8 @@ export function targetChangedOn(target: CopilotWeek['target'], now?: Date): stri
+   return target && target.previous != null && target.previous !== target.kcal ? changedThisWeek(target.from, now) : null;
+ }
+ 
+-/** "18 Oct" for a YYYY-MM-DD day (a calendar day, so no zone shift). */
+-export const dayMonth = (ymd: string) => fmt({ day: 'numeric', month: 'short' }, new Date(`${ymd}T12:00:00Z`), 'UTC');
++/** "Oct 18" for a YYYY-MM-DD day (a calendar day, so no zone shift). */
++export const dayMonth = (ymd: string) => dateText(new Date(`${ymd}T12:00:00Z`), 'short', 'UTC');
+ /** "Oct 2025" (CP-A-45) and "October 2026" (the month headings). */
+ export const monthYear = (at: string, long = false) => fmt({ month: long ? 'long' : 'short', year: 'numeric' }, new Date(at));
+ /** "2:31 PM" in the client's zone (CP-A-14). */
+diff --git a/src/screens/client/copilot/pathChangeWords.ts b/src/screens/client/copilot/pathChangeWords.ts
+index 98559e27c..a0b96f86f 100644
+--- a/src/screens/client/copilot/pathChangeWords.ts
++++ b/src/screens/client/copilot/pathChangeWords.ts
+@@ -6,6 +6,8 @@
+ import { calendarDateInZone, formatTime } from '../../../calendar/calendarTime';
+ import { resolveClientTimezone } from '../../../api/schedulingApi';
+ import type { CopilotSuggestion, PathChange } from '../../../api/copilotApi';
++import { dateText } from '../../../utils/date';
++import { assignmentDay } from '../../../utils/workout/workoutDay';
+ 
+ export const COPILOT_COPY = {
+   title: 'Your path', // CP-A-01
+@@ -49,16 +51,15 @@ function cap(s: string): string {
+ 
+ const tz = () => resolveClientTimezone();
+ 
+-/** "Thu 22 Oct" in the client's zone (as the board draws it). */
+-export function shortDay(at: string | Date): string {
+-  return new Intl.DateTimeFormat('en-GB', { timeZone: tz(), weekday: 'short', day: 'numeric', month: 'short' })
+-    .format(new Date(at))
+-    .replace(',', '');
+-}
++/** "Thu, Oct 22" in the client's zone. */
++export const shortDay = (at: string | Date): string => dateText(new Date(at), 'shortDay', tz());
++
++/** The day a workout is planned for, before and after a move: the day it was assigned for, in no zone (assignmentDay). */
++export const plannedDay = (at: string): string => dateText(new Date(`${assignmentDay(at)}T00:00:00Z`), 'shortDay', 'UTC');
+ 
+ const isToday = (at: string, now: Date) => calendarDateInZone(new Date(at), tz()) === calendarDateInZone(now, tz());
+ 
+-/** "Today, 2:34 PM" or "Thu 22 Oct". */
++/** "Today, 2:34 PM" or "Thu, Oct 22". */
+ export function when(at: string, now = new Date()): string {
+   return isToday(at, now) ? `Today, ${formatTime(new Date(at), tz())}` : shortDay(at);
+ }
+@@ -68,8 +69,8 @@ export const kcalText = (n: number) => `${Math.round(n).toLocaleString('en-US')}
+ /** Title, before and after of one change (CP-A-20; the calorie line as the board's queue row draws it). */
+ export function describeChange(c: PathChange): { title: string; from: string; to: string; summary: string } {
+   if (c.kind === 'move_session') {
+-    const to = shortDay(c.to_at);
+-    return { title: `Move ${c.workout}`, from: shortDay(c.from_at), to, summary: `Move ${c.workout} to ${to}` };
++    const to = plannedDay(c.to_at);
++    return { title: `Move ${c.workout}`, from: plannedDay(c.from_at), to, summary: `Move ${c.workout} to ${to}` };
+   }
+   const from = kcalText(c.from_kcal);
+   return {
+diff --git a/src/screens/client/homeDate.ts b/src/screens/client/homeDate.ts
+index 604c33725..bb9caab1a 100644
+--- a/src/screens/client/homeDate.ts
++++ b/src/screens/client/homeDate.ts
+@@ -2,7 +2,7 @@
+  * Home date overline (B34). Home used to print "Thursday, the eighth.":
+  * ordinal words, a full stop and no month, which the owner read as odd.
+  * It now shows weekday, day and month in the phone's own locale order
+- * ("Thursday, 8 October" in en-GB style, "Thursday, October 8" in en-US),
++ * ("Thursday, October 8" on a phone from the US, "Thursday, 8 October" on one from the UK),
+  * the same shape as prototype 63 (LAND). The overline token (typography
+  * .eyebrow) sets the small caps; this string stays in sentence case.
+  */
+diff --git a/src/screens/client/profileDisplay.ts b/src/screens/client/profileDisplay.ts
+index 8cb4a0b8c..7596b7448 100644
+--- a/src/screens/client/profileDisplay.ts
++++ b/src/screens/client/profileDisplay.ts
+@@ -13,6 +13,7 @@
+  */
+ import type { CurrentUser } from '../../hooks/useCurrentUser';
+ import type { MacroTarget } from '../../api/macrosApi';
++import { formatHeight } from '../../lib/consultation/copy';
+ import { restrictionNames } from '../../lib/foodRestrictions';
+ import { resolveProfileFields } from '../../lib/profileCompletion';
+ import { nameOrNull } from '../../utils/userName';
+@@ -154,7 +155,7 @@ export function buildProfileRows(
+     { label: 'Email', value: user?.email || '', missing: false },
+     row('Sex', label(SEX_LABEL, r.sex)),
+     row('Date of birth', formatBirthDate(r.dob)),
+-    row('Height', height === undefined ? undefined : `${Math.round(height)} cm`),
++    row('Height', height === undefined ? undefined : formatHeight(height, 'imperial')),
+     row('Current weight', lbs(r.current_weight)),
+     row('Target weight', lbs(r.target_weight)),
+     row('Activity level', label(ACTIVITY_LABEL, r.activity_level)),
+diff --git a/src/screens/client/wearables/MetricDetailScreen.tsx b/src/screens/client/wearables/MetricDetailScreen.tsx
+index 5f2070246..b3eea8a32 100644
+--- a/src/screens/client/wearables/MetricDetailScreen.tsx
++++ b/src/screens/client/wearables/MetricDetailScreen.tsx
+@@ -66,8 +66,8 @@ import WeightTrendChartDark from '../../../components/progress/WeightTrendChartD
+ import { WEIGHT_DAY, type WeightPeriod } from '../../../components/progress/weightTrend';
+ import ProviderOverlapChips from './components/ProviderOverlapChips';
+ import MetricDetailV2 from './MetricDetailV2';
+-import { dayX } from '../progress/progressV2';
+-import { bucketDateLocal } from '../../../utils/date';
++import { dayX, toLbs } from '../progress/progressV2';
++import { bucketDateLocal, dateText } from '../../../utils/date';
+ import {
+   HealthBar, HealthCard, HealthMasthead, MastheadButton, MastheadPlace, healthBody, healthContent, healthText, mastText,
+ } from './healthStyleC';
+@@ -79,8 +79,6 @@ type MetricDetailParams = {
+ };
+ 
+ const WINDOW_DAYS = 30;
+-/** The weight chart (WeightTrendChartDark) takes pounds and draws the unit it is told; samples are kilograms. */
+-const LB_PER_KG = 1 / 0.45359237;
+ 
+ /**
+  * The set of providers that contributed samples in the window, ordered by most
+@@ -107,18 +105,11 @@ function providerOverlap(
+ 
+ /**
+  * Day buckets start at UTC midnight, so their dates read in UTC (the same
+- * rule and format as the Health overview's ActivityBars): "7 Oct", or
+- * "Tue 7 Oct" with the weekday.
++ * rule and format as the Health overview's ActivityBars): "Oct 7", or
++ * "Wed, Oct 7" with the weekday.
+  */
+ export function dayLabel(ms: number, withWeekday = false): string {
+-  return new Date(ms)
+-    .toLocaleDateString('en-GB', {
+-      ...(withWeekday ? { weekday: 'short' as const } : {}),
+-      day: 'numeric',
+-      month: 'short',
+-      timeZone: 'UTC',
+-    })
+-    .replace(',', '');
++  return dateText(ms, withWeekday ? 'shortDay' : 'short', 'UTC');
+ }
+ 
+ /** Sentence case for a title ("Resting Heart Rate" -> "Resting heart rate"); acronyms such as VO₂ stay. */
+@@ -190,7 +181,7 @@ export default function MetricDetailScreen() {
+     : <MetricDetailLegacy />;
+ }
+ 
+-/** "80.2 kg" as a large number and a small unit; anything else ("7h 20m") stays one piece. */
++/** "176.8 lb" as a large number and a small unit; anything else ("7h 20m") stays one piece. */
+ function Figure({ text }: { text: string }) {
+   const parts = /^([\d.,]+)( \S+)$/.exec(text);
+   return parts ? <>{parts[1]}<Text style={mastText.line}>{parts[2]}</Text></> : <>{text}</>;
+@@ -272,7 +263,8 @@ function MetricDetailLegacy() {
+   // the afternoon in the United States). Today is the day of the last hour the answer covers: left open over midnight, the
+   // page calls no day missed that was never read.
+   const through = dayX(bucketDateLocal(new Date(Date.parse(data?.window?.to ?? window.to) - 1)));
+-  const weights = useMemo(() => (isWeight ? points.map((p) => ({ x: p.x, y: p.y * LB_PER_KG })) : []), [isWeight, points]);
++  // The weight chart takes and draws pounds; samples are kilograms.
++  const weights = useMemo(() => (isWeight ? points.map((p) => ({ x: p.x, y: toLbs(p.y, 'kg') })) : []), [isWeight, points]);
+   const change = useMemo(() => {
+     if (!isWeight) return changeLine(points);
+     // The chart's own 7 or 30 days: they end on the later of today and the last reading (an evening weigh-in in the United
+@@ -377,7 +369,7 @@ function MetricDetailLegacy() {
+         hasData && isWeight,
+       )}
+       {hasData && isWeight && (
+-        <WeightTrendChartDark data={weights} period={period} through={through} unit="kg" testID="metric-weight-chart" />
++        <WeightTrendChartDark data={weights} period={period} through={through} testID="metric-weight-chart" />
+       )}
+ 
+       <View style={[healthBody, hasData && isWeight && styles.afterChart]}>
+diff --git a/src/screens/client/wearables/cards/ActivityBars.tsx b/src/screens/client/wearables/cards/ActivityBars.tsx
+index 900ea4303..d7baf377a 100644
+--- a/src/screens/client/wearables/cards/ActivityBars.tsx
++++ b/src/screens/client/wearables/cards/ActivityBars.tsx
+@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
+ import type { SamplesResponse } from '../../../../api/wearablesSamplesApi';
+ import { useTheme } from '../../../../theme/useTheme';
+ import QuietBar from '../../../../ui/progress/QuietBar';
++import { dateText } from '../../../../utils/date';
+ import { seriesPoints } from '../seriesSummary';
+ import { STARTER_GOALS, type ActivityTargets } from '../starterGoals';
+ 
+@@ -30,9 +31,7 @@ export default function ActivityBars({ data, targets, isLoading = false }: Props
+         const hasTarget = supplied != null && Number.isFinite(supplied) && supplied > 0;
+         const target = hasTarget ? supplied : STARTER_GOALS[metric];
+         const value = latest ? `${Math.round(latest.y).toLocaleString('en-US')} ${unit}` : '—';
+-        const date = isLoading ? 'Loading samples' : latest ? new Date(latest.x).toLocaleDateString('en-GB', {
+-          weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC',
+-        }).replace(',', '') : 'No sample yet';
++        const date = isLoading ? 'Loading samples' : latest ? dateText(latest.x, 'shortDay', 'UTC') : 'No sample yet';
+         return (
+           <View key={metric} style={styles.metric}>
+             <QuietBar label={label} value={value} current={latest?.y ?? 0} target={target} />
+diff --git a/src/screens/client/wearables/wearablesTheme.ts b/src/screens/client/wearables/wearablesTheme.ts
+index 7b5e1abac..99bdbebd9 100644
+--- a/src/screens/client/wearables/wearablesTheme.ts
++++ b/src/screens/client/wearables/wearablesTheme.ts
+@@ -16,6 +16,7 @@
+ 
+ import { brand, colors, gold, neutral, withAlpha } from '../../../theme/tokens';
+ import type { IoniconName } from '../../../types/common';
++import { one, toLbs } from '../progress/progressV2';
+ import type {
+   WearableMetricBucket,
+   WearableMetricType,
+@@ -176,6 +177,8 @@ export interface MetricMeta {
+   readonly format: (value: number, unit: string) => string;
+ }
+ 
++const METERS_PER_MILE = 1609.344;
++
+ function round(value: number, digits = 0): string {
+   if (!Number.isFinite(value)) return '—';
+   const f = 10 ** digits;
+@@ -249,8 +252,8 @@ export const METRIC_META: Partial<Record<WearableMetricType, MetricMeta>> = {
+     shortLabel: 'Distance',
+     icon: 'map-outline',
+     summary: 'sum',
+-    format: (v) =>
+-      v >= 1000 ? `${round(v / 1000, 2)} km` : `${round(v)} m`,
++    // Meters. Some distance is never read as none: anything above 0 is at least 0.1 mi.
++    format: (v) => `${Number.isFinite(v) ? one(v > 0 ? Math.max(v / METERS_PER_MILE, 0.1) : 0) : '—'} mi`,
+   },
+   TRAINING_LOAD: {
+     metric: 'TRAINING_LOAD',
+@@ -266,7 +269,8 @@ export const METRIC_META: Partial<Record<WearableMetricType, MetricMeta>> = {
+     shortLabel: 'Weight',
+     icon: 'body-outline',
+     summary: 'latest',
+-    format: (v) => `${round(v, 1)} kg`,
++    // Kilograms, turned into pounds here, in the last step, as the Progress page does: one weigh-in reads the same on both.
++    format: (v) => `${Number.isFinite(v) ? one(toLbs(v, 'kg')) : '—'} lb`,
+   },
+   BODY_FAT_PCT: {
+     metric: 'BODY_FAT_PCT',
+diff --git a/src/screens/coach/copilot/PathChangeDraftCard.tsx b/src/screens/coach/copilot/PathChangeDraftCard.tsx
+index 422d3b625..fc5ca9a5e 100644
+--- a/src/screens/coach/copilot/PathChangeDraftCard.tsx
++++ b/src/screens/coach/copilot/PathChangeDraftCard.tsx
+@@ -16,7 +16,7 @@ import AiRefusalNotice from '../../../components/ai/AiRefusalNotice';
+ import { aiRefusalOf, type AiRefusal } from '../../../lib/ai/aiRefusal';
+ import { copilotApi, copilotErrorOf, type DecideBody, type PathChangeDraft } from '../../../api/copilotApi';
+ import { ChangeTiles } from '../../client/copilot/ChangeTiles';
+-import { COPILOT_COPY as C, describeChange, kcalText, shortDay, when } from '../../client/copilot/pathChangeWords';
++import { COPILOT_COPY as C, describeChange, kcalText, plannedDay, when } from '../../client/copilot/pathChangeWords';
+ 
+ const DAY = 86_400_000;
+ const NOTE_MAX = 200;
+@@ -91,7 +91,7 @@ export function PathChangeDraftCard({ draft, clientName, onDecided, decide = cop
+   const decline = () => void go({ decision: 'rejected', ...(note.trim() ? { note: note.trim() } : null) });
+   const field = { color: sc.textPrimary, borderColor: sc.border, backgroundColor: sc.bgSurface };
+ 
+-  const editTo = c.kind === 'move_session' ? shortDay(new Date(movedAt)) : kcalText(Number(kcal));
++  const editTo = c.kind === 'move_session' ? plannedDay(new Date(movedAt).toISOString()) : kcalText(Number(kcal));
+   const editor = c.kind === 'move_session' ? (
+     <View style={s.steps}>
+       <Step icon="chevron-back" label={C.earlier} disabled={!inWindow(movedAt - DAY, now())} onPress={() => setDays((n) => n - 1)} />
+diff --git a/src/screens/coach/programs/ProgramAssignScreen.tsx b/src/screens/coach/programs/ProgramAssignScreen.tsx
+index af4d526d5..c688d2419 100644
+--- a/src/screens/coach/programs/ProgramAssignScreen.tsx
++++ b/src/screens/coach/programs/ProgramAssignScreen.tsx
+@@ -70,6 +70,7 @@ import {
+   describeProgramFailure,
+   ProgramFailure,
+ } from "../../../utils/programErrors";
++import { isoToTypedDate, typeDate, typedDateToIso } from "../../../utils/date";
+ import { generateIdempotencyKey } from "../../../utils/idempotency";
+ import { FailureBox, LoadingRow, SmallButton, plural } from "./ProgramUi";
+ import type { ProgramsScreenProps } from "./types";
+@@ -110,9 +111,11 @@ export default function ProgramAssignScreen({
+   const [query, setQuery] = useState("");
+   const search = useSearchOnTop();
+   const [selected, setSelected] = useState<Set<string>>(new Set());
+-  const [startDate, setStartDate] = useState(() =>
+-    toIsoDate(nextMonday(new Date())),
++  // What stands in the box, "10/05/2026", and the day it names, "2026-10-05" (empty while it is no real date).
++  const [typed, setTyped] = useState(() =>
++    isoToTypedDate(toIsoDate(nextMonday(new Date()))),
+   );
++  const startDate = typedDateToIso(typed) ?? "";
+   const [allowRepeat, setAllowRepeat] = useState(false);
+   const [running, setRunning] = useState(false);
+   const [progress, setProgress] = useState<{
+@@ -343,7 +346,7 @@ export default function ProgramAssignScreen({
+                       onPress={() => {
+                         if (running) return;
+                         setTappedPill(d.label);
+-                        setStartDate(d.value);
++                        setTyped(isoToTypedDate(d.value));
+                       }}
+                       style={[styles.pill, chosen && styles.pillChosen]}
+                     >
+@@ -355,15 +358,16 @@ export default function ProgramAssignScreen({
+                 })}
+               </View>
+               <TextInput
+-                value={startDate}
++                value={typed}
+                 onChangeText={(text) => {
+                   setTappedPill(null);
+-                  setStartDate(text);
++                  setTyped((prev) => typeDate(text, prev));
+                 }}
+                 editable={!running}
+-                placeholder="YYYY-MM-DD"
++                placeholder="MM/DD/YYYY"
+                 placeholderTextColor={mast.muted}
+-                accessibilityLabel="Start date, year month day"
++                accessibilityLabel="Start date, month, day, year"
++                keyboardType="number-pad"
+                 autoCapitalize="none"
+                 autoCorrect={false}
+                 maxLength={10}
+@@ -374,8 +378,8 @@ export default function ProgramAssignScreen({
+                   accessibilityLiveRegion="polite"
+                   style={[styles.help, { color: mast.ink }]}
+                 >
+-                  Enter a real date as YYYY-MM-DD, for example {quickDates[2].value}
+-                  .
++                  Enter a real date as month, day, year, for example{" "}
++                  {isoToTypedDate(quickDates[2].value)}.
+                 </Text>
+               ) : null}
+               <View style={styles.switchRow}>
+diff --git a/src/screens/community/CoachCommunityInboxScreen.tsx b/src/screens/community/CoachCommunityInboxScreen.tsx
+index 88b7f9f22..20ca1cb95 100644
+--- a/src/screens/community/CoachCommunityInboxScreen.tsx
++++ b/src/screens/community/CoachCommunityInboxScreen.tsx
+@@ -81,6 +81,7 @@ import AiTriageCard from '../../components/community/AiTriageCard';
+ import { useInboxTriage } from '../../hooks/useInboxTriage';
+ import { aiRefusalOf } from '../../lib/ai/aiRefusal';
+ import type { CoachInboxItem, RomanCopyPayload } from '../../api/coachCommunityApi';
++import { dateText } from '../../utils/date';
+ 
+ /** What the inbox uses from navigation; tests pass only `navigate`. */
+ type InboxNav = Pick<CoachCommunityNav, 'navigate'> & {
+@@ -400,27 +401,22 @@ export default function CoachCommunityInboxScreen({
+ }
+ 
+ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+-const MONTHS = [
+-  'January', 'February', 'March', 'April', 'May', 'June',
+-  'July', 'August', 'September', 'October', 'November', 'December',
+-];
+ 
+-/** "Sunday 25 October" — the K2 date line under the page title. */
++/** "Sunday, October 25" — the K2 date line under the page title. */
+ export function inboxDateLine(now: Date = new Date()): string {
+-  return `${DAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`;
++  return dateText(now, 'longDay');
+ }
+ 
+ /**
+  * Row time in the K2 style: a clock time for today ("6:41 am"), the weekday
+- * within the last week ("Wed"), else the date ("14 Oct"). `spoken` gives the
+- * day and month in full ("Wednesday", "14 October") for screen readers.
++ * within the last week ("Wed"), else the date ("Oct 14"). `spoken` gives the
++ * day and month in full ("Wednesday", "October 14") for screen readers.
+  */
+ export function inboxRowTime(
+   iso: string,
+   now: Date = new Date(),
+   spoken = false,
+ ): string {
+-  const cut = (word: string): string => (spoken ? word : word.slice(0, 3));
+   const then = new Date(iso);
+   if (Number.isNaN(then.getTime())) return '';
+   if (then.toDateString() === now.toDateString()) {
+@@ -429,8 +425,8 @@ export function inboxRowTime(
+     return `${h % 12 === 0 ? 12 : h % 12}:${mm} ${h < 12 ? 'am' : 'pm'}`;
+   }
+   const days = (now.getTime() - then.getTime()) / 86_400_000;
+-  if (days >= 0 && days < 7) return cut(DAYS[then.getDay()]);
+-  return `${then.getDate()} ${cut(MONTHS[then.getMonth()])}`;
++  if (days >= 0 && days < 7) return DAYS[then.getDay()].slice(0, spoken ? undefined : 3);
++  return dateText(then, spoken ? 'long' : 'short');
+ }
+ 
+ function InboxTitle({
+diff --git a/src/screens/consultation/QuestionScreen.tsx b/src/screens/consultation/QuestionScreen.tsx
+index 0bc4cd319..86a61807b 100644
+--- a/src/screens/consultation/QuestionScreen.tsx
++++ b/src/screens/consultation/QuestionScreen.tsx
+@@ -5,7 +5,6 @@
+  */
+ import React, { useMemo, useState } from 'react';
+ import { Alert, Linking, Text, View } from 'react-native';
+-import * as Localization from 'expo-localization';
+ import { PRIVACY_POLICY_URL } from '../../config/env';
+ import { featureFlags } from '../../config/featureFlags';
+ import type { AiConsentUpgradeCopy } from '../../api/aiConsentApi';
+@@ -25,7 +24,6 @@ import {
+   ageOn,
+   answerKeyOf,
+   CopyContext,
+-  defaultMeasureUnit,
+   detailShown,
+   fillCopy,
+   isConsentAnswerCurrent,
+@@ -136,14 +134,6 @@ export const TILE_SCREENS: ReadonlySet<string> = new Set(SCREENS.map((x) => x.id
+ export const tilesOn = (id: string): boolean => featureFlags.consultTilesV2 && TILE_SCREENS.has(id);
+ const frameLook = (): 'tiles' | 'plain' => (featureFlags.consultTilesV2 ? 'tiles' : 'plain');
+ 
+-function phoneRegion(): string | null {
+-  try {
+-    return Localization.getLocales()[0]?.regionCode ?? null;
+-  } catch {
+-    return null;
+-  }
+-}
+-
+ export default function QuestionScreen(props: QuestionScreenProps) {
+   const { screen, answers, progress, ctx, now, onAnswer, onNext, onBack, onFinishLater } = props;
+   const f = (t?: string) => (t ? fillCopy(t, ctx) : undefined);
+@@ -491,9 +481,8 @@ function MeasureBody(props: BodyProps) {
+   const { answers, onAnswer, onNext, header } = props;
+   const tiles = tilesOn(props.screen.id);
+   const existing = answers.B3 as MeasureAnswer | undefined;
+-  // Prototype B3: the unit tabs default from the phone's region (US, Liberia
+-  // and Myanmar imperial, everywhere else metric); a saved answer keeps its unit.
+-  const [unit, setUnit] = useState<'imperial' | 'metric'>(() => existing?.unit ?? defaultMeasureUnit(phoneRegion()));
++  // Feet, inches and pounds on every phone, whatever its region; a saved answer keeps its unit.
++  const [unit, setUnit] = useState<'imperial' | 'metric'>(() => existing?.unit ?? 'imperial');
+   const [heightCm, setHeightCm] = useState(existing?.height_cm ?? 167.6);
+   const [weightLbs, setWeightLbs] = useState(existing?.weight_lbs ?? 172);
+   const value: MeasureAnswer = { height_cm: heightCm, weight_lbs: weightLbs, unit };
+diff --git a/src/screens/notifications/NotificationCenterScreen.tsx b/src/screens/notifications/NotificationCenterScreen.tsx
+index e39d6c73a..c5d5dada8 100644
+--- a/src/screens/notifications/NotificationCenterScreen.tsx
++++ b/src/screens/notifications/NotificationCenterScreen.tsx
+@@ -49,6 +49,7 @@ import { routeInAppNotification, routePushTap } from '../../services/pushTapRout
+ import { incomingLinkPath, isPublicLinkPath } from '../../navigation/incomingLinks';
+ import { featureFlags } from '../../config/featureFlags';
+ import { useBlockedUsersStore } from '../../store/blockedUsersStore';
++import { dateText } from '../../utils/date';
+ 
+ /** Whole calendar days on this phone's clock from the row's day to today (a 23 or 25 hour day still counts as one). */
+ function daysBack(iso: string, now: Date): number {
+@@ -66,8 +67,7 @@ function relativeTime(iso: string): string {
+   const hours = Math.floor(minutes / 60);
+   if (hours < 24) return `${hours}h ago`;
+   const days = daysBack(iso, now);
+-  return days === 1 ? 'Yesterday' : days < 7 ? `${days}d ago`
+-    : new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
++  return days === 1 ? 'Yesterday' : days < 7 ? `${days}d ago` : dateText(new Date(iso), 'short');
+ }
+ 
+ /**
+diff --git a/src/screens/settings/DataExportScreen.tsx b/src/screens/settings/DataExportScreen.tsx
+index bacffca03..308df4829 100644
+--- a/src/screens/settings/DataExportScreen.tsx
++++ b/src/screens/settings/DataExportScreen.tsx
+@@ -29,6 +29,7 @@ import {
+   REQUEST_ID_HEADER,
+ } from "../../utils/correlation";
+ import { captureError } from "../../services/sentry";
++import { dateText, dateTimeText } from "../../utils/date";
+ import { authEvents } from "../../utils/authEvents";
+ import { useCurrentUser } from "../../hooks/useCurrentUser";
+ import { SUPPORT_EMAIL } from "../../constants/support";
+@@ -73,23 +74,6 @@ function formatFileSize(bytes: number): string {
+   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+ }
+ 
+-function formatDate(iso: string): string {
+-  return new Date(iso).toLocaleDateString("en-GB", {
+-    day: "numeric",
+-    month: "long",
+-    year: "numeric",
+-  });
+-}
+-
+-function formatDateTime(iso: string): string {
+-  return new Date(iso).toLocaleString("en-GB", {
+-    day: "numeric",
+-    month: "long",
+-    hour: "2-digit",
+-    minute: "2-digit",
+-  });
+-}
+-
+ function getResponseStatus(err: unknown): number | undefined {
+   if (typeof err !== "object" || err === null) return undefined;
+   const e = err as Record<string, unknown>;
+@@ -722,7 +706,7 @@ export default function DataExportScreen() {
+             and come back.
+           </Text>
+           <Text style={words.small}>
+-            Requested {formatDate(state.record.created_at)}
++            Requested {dateText(new Date(state.record.created_at), "full")}
+           </Text>
+         </StyleCEdgeCard>
+       )}
+@@ -740,7 +724,7 @@ export default function DataExportScreen() {
+                 ? ` File size: ${formatFileSize(state.record.file_size_bytes)}.`
+                 : ""}
+               {state.record.expires_at
+-                ? ` Available until ${formatDate(state.record.expires_at)}.`
++                ? ` Available until ${dateText(new Date(state.record.expires_at), "full")}.`
+                 : ""}
+             </Text>
+             {renderNotice(state.notice, true)}
+@@ -759,7 +743,7 @@ export default function DataExportScreen() {
+           {isInFuture(state.record.next_request_at) ? (
+             <Text style={words.small}>
+               You can request a new export after{" "}
+-              {formatDateTime(state.record.next_request_at)}.
++              {dateTimeText(new Date(state.record.next_request_at))}.
+             </Text>
+           ) : (
+             <StyleCButton
+diff --git a/src/utils/coach/needsYou.ts b/src/utils/coach/needsYou.ts
+index c6b372a5b..3eb079c96 100644
+--- a/src/utils/coach/needsYou.ts
++++ b/src/utils/coach/needsYou.ts
+@@ -8,6 +8,7 @@
+  * once in each area. Workout-change approvals are not here: they are tiles in Roman's drafts, counted there once.
+  */
+ import { isSafetyAlert, type ActionQueueItem } from '../../services/commandCenterApi';
++import { dateText } from '../date';
+ import type { LookupReason, UnreadByClient } from './clientLookup';
+ import type { RosterClient } from './clientRoster';
+ 
+@@ -104,11 +105,9 @@ export function needsLead(a: NeedsAreas): NeedsLead | null {
+   return row ? { kind: 'client', row } : null;
+ }
+ 
+-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+ const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+ 
+-/** An alert's time (GOAL N1): "Today, 7:10 am", "Yesterday", "Wed 21 Oct". Empty for a bad date. */
++/** An alert's time (GOAL N1): "Today, 7:10 am", "Yesterday", "Wed, Oct 21". Empty for a bad date. */
+ export function alertWhen(iso: string, now: Date = new Date()): string {
+   const d = new Date(iso);
+   if (!Number.isFinite(d.getTime())) return '';
+@@ -118,7 +117,7 @@ export function alertWhen(iso: string, now: Date = new Date()): string {
+     return `Today, ${h % 12 === 0 ? 12 : h % 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+   }
+   if (days === 1) return 'Yesterday';
+-  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
++  return dateText(d, 'shortDay');
+ }
+ 
+ /** A safety alert's time (GOAL N1 "Sent 2 h ago"): minutes, then hours, then the day. */
+diff --git a/src/utils/date.ts b/src/utils/date.ts
+index 3120cba73..7cf6d4587 100644
+--- a/src/utils/date.ts
++++ b/src/utils/date.ts
+@@ -55,13 +55,74 @@ export function getTodayString(): string {
+   return bucketDateLocal();
+ }
+ 
++/**
++ * How a date is read in the United States, month first (US-UNITS-M). Each form stands here once; a page takes the one
++ * whose length it needs. With no zone the day is the phone's.
++ */
++const DATE_FORMS = {
++  short: { month: 'short', day: 'numeric' }, // Oct 14
++  shortDay: { weekday: 'short', month: 'short', day: 'numeric' }, // Wed, Oct 14
++  long: { month: 'long', day: 'numeric' }, // October 14
++  longDay: { weekday: 'long', month: 'long', day: 'numeric' }, // Wednesday, October 14
++  full: { month: 'long', day: 'numeric', year: 'numeric' }, // October 14, 2026
++} as const;
++
++export function dateText(at: Date | number, form: keyof typeof DATE_FORMS, timeZone?: string): string {
++  return new Date(at).toLocaleDateString('en-US', { ...DATE_FORMS[form], ...(timeZone ? { timeZone } : null) });
++}
++
++/** "October 14 at 9:05 AM". Newer phones put a narrow space before AM; this one is always a plain space. */
++export function dateTimeText(at: Date | number): string {
++  const clock = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
++  return `${dateText(at, 'long')} at ${clock.replace(/\u202f/g, ' ')}`;
++}
++
++/** A plain day, "2026-10-14", as "Wednesday, October 14": no zone moves it. */
+ export function formatDate(dateStr: string): string {
+-  const date = new Date(dateStr + 'T00:00:00');
+-  return date.toLocaleDateString('en-US', {
+-    weekday: 'long',
+-    month: 'long',
+-    day: 'numeric',
+-  });
++  return dateText(new Date(dateStr + 'T00:00:00'), 'longDay');
++}
++
++/** A date as a person types it, "10/05/2026", to the day that is sent, "2026-10-05"; null while it is no real date. */
++export function typedDateToIso(text: string): string | null {
++  const [, m, d, y] = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text) ?? [];
++  if (!y) return null;
++  const iso = `${y}-${m}-${d}`;
++  const at = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
++  return at.toISOString().slice(0, 10) === iso ? iso : null;
++}
++
++/** The other way, for a box that opens with a saved day: "2026-10-05" (a time after it is left out) to "10/05/2026". */
++export function isoToTypedDate(iso: string): string {
++  const [, y, m, d] = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) ?? [];
++  return y ? `${m}/${d}/${y}` : '';
++}
++
++/**
++ * What the box of a typed date shows after a key: the slashes come by themselves after the second and the fourth digit,
++ * and a slash after one digit puts a 0 before it. `next` is the text the keyboard made of `prev`.
++ */
++export function typeDate(next: string, prev = ''): string {
++  // Taken away: a slash that came by itself takes its digit with it, else the keyboard could not get past it.
++  if (prev === `${next}/`) return next.slice(0, -1);
++  if (next.length < prev.length) {
++    let same = 0;
++    while (same < next.length && next[same] === prev[same]) same += 1;
++    // Only something taken out, also from the middle: the other digits stay where they are.
++    if (prev.endsWith(next.slice(same))) return next;
++  }
++  const parts = next.split(/[/.-]+/).map((part) => part.replace(/\D/g, ''));
++  let box = '';
++  for (let i = 0; i < 2; i += 1) {
++    let part = parts[i] ?? '';
++    if (part.length > 2) {
++      parts[i + 1] = part.slice(2) + (parts[i + 1] ?? '');
++      part = part.slice(0, 2);
++    }
++    if (part.length === 1 && parts.length > i + 1) part = `0${part}`;
++    if (part.length < 2) return box + part;
++    box += `${part}/`;
++  }
++  return box + (parts[2] ?? '').slice(0, 4);
+ }
+ 
+ export function getGreeting(): string {
+diff --git a/src/utils/programErrors.ts b/src/utils/programErrors.ts
+index de0a2ee0e..29d74700a 100644
+--- a/src/utils/programErrors.ts
++++ b/src/utils/programErrors.ts
+@@ -123,7 +123,7 @@ const KNOWN: Record<string, { message: string; reload?: boolean }> = {
+       "This regime is archived. Restore it before adding it to a package.",
+   },
+   invalid_start_date: {
+-    message: "Enter the start date as YYYY-MM-DD, for example 2026-10-05.",
++    message: "Enter the start date as month, day, year, for example 10/05/2026.",
+   },
+   program_already_assigned: {
+     message:
