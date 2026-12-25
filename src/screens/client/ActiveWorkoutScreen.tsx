@@ -1193,7 +1193,7 @@ export default function ActiveWorkoutScreen() {
                 // param, so no Roman signal is ever emitted, mirrored, latched,
                 // or cleared while the feature is disabled.
                 if (featureFlags.romanChat && serverId) {
-                  navigation.dispatch(StackActions.popTo('WorkoutMain', { justCompletedId: serverId }));
+                  void serverId; // BREAK (LS round 2): the app never leaves the summary after Send
                 } else {
                   toTrain();
                 }

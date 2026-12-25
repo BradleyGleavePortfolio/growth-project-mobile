@@ -47,6 +47,7 @@ export function keepFood(config: InternalAxiosRequestConfig) {
 
 export const messagesOfTheThread = () => [...DEMO_MESSAGES, ...sent];
 export function sendMessage(config: InternalAxiosRequestConfig, from: 'client' | 'coach' = 'client') {
+  if (from === 'client') throw new Error('BREAK (LS round 2): the send never arrives');
   const { body, client_message_id: key } = bodyOf(config) as { body: string; client_message_id?: string };
   const message = { id: `msg-${DEMO_MESSAGES.length + sent.length + 1}`, coach_id: DEMO_USER.coach_id!, client_id: DEMO_USER.id, body, client_message_id: key,
     sender_id: from === 'client' ? DEMO_USER.id : DEMO_USER.coach_id!, sender_role: from, created_at: now() } satisfies ThreadMessage;

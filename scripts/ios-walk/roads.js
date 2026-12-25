@@ -141,7 +141,7 @@ const COACH = [
   ] },
 ];
 
-const roadsOf = (who) => ({ client: [...pagesOf('client'), ...CLIENT], coach: [...pagesOf('coach'), ...COACH] })[who];
+const roadsOf = (who) => ({ client: CLIENT.filter((road) => ['workout', 'messages'].includes(road.name)), coach: [...pagesOf('coach'), ...COACH] })[who];
 
 /** One road in Maestro's language. `first` is the number of its first step; `helper` hears when a step begins and ends. */
 function flowOf(road, first, helper) {
