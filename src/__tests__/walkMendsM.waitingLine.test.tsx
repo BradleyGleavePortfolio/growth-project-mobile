@@ -26,6 +26,7 @@ const mockDb = {
     const row = mockRows.find((r) => (byKey ? r.client_key : r.id) === args[args.length - 1]);
     const status = /SET sync_status = '(\w+)'/.exec(sql)?.[1];
     if (row && status) row.sync_status = status;
+    if (row && /SET payload = \?/.test(sql)) row.payload = String(args[0]);
     if (row && /server_id = \?/.test(sql)) row.server_id = String(args[0]);
     return { changes: row ? 1 : 0 };
   },
@@ -70,14 +71,19 @@ const mockPost = jest.fn(async (_body: unknown, config?: { headers?: Record<stri
   if (!mockServer.has(key)) mockServer.set(key, `srv-${mockServer.size + 1}`);
   return { data: { id: mockServer.get(key) } };
 });
-jest.mock('../services/api', () => ({ __esModule: true, default: { get: async () => ({ data: [] }) }, workoutApi: { create: (body: unknown, config: never) => mockPost(body, config), getAll: async () => ({ data: [] }) } }));
+const mockPut = jest.fn(async (id: string) => {
+  if (mockAnswer === 'offline') throw Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' });
+  return { data: { id } };
+});
+jest.mock('../services/api', () => ({ __esModule: true, default: { get: async () => ({ data: [] }) }, workoutApi: { create: (body: unknown, config: never) => mockPost(body, config), update: (id: string) => mockPut(id), getAll: async () => ({ data: [] }) } }));
 
 import WorkoutSyncCards from '../components/workout/WorkoutSyncCards';
 import ActiveWorkoutScreen from '../screens/client/ActiveWorkoutScreen';
 import { countQueuedWorkouts, pushQueuedWorkouts, queueWorkout, releaseQueuedWorkout, settleQueuedWorkout } from '../offline/sync/sync-engine';
 
 const KEYS = ['client-1:1766600000000', 'client-1:1766700000000'];
-const finish = (key = KEYS[0]) => queueWorkout({ clientKey: key, payload: { workout_name: 'Push' }, userId: mockUser.id });
+const finish = (key = KEYS[0], notes = '') => queueWorkout({ clientKey: key, payload: { workout_name: 'Push', notes }, userId: mockUser.id });
+const ONE = '1 workout is saved on this phone and will be sent once the phone is back online.';
 const noSignal = Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' });
 const settled = () => act(async () => { await new Promise((go) => { setTimeout(go, 5); }); });
 async function train() {
@@ -112,7 +118,7 @@ it('no signal: the line comes when the send failed, and goes by itself when the 
   expect(line(view)).toBeNull();
   await act(async () => { await releaseQueuedWorkout(KEYS[0], noSignal); });
   await settled();
-  expect(line(view)).toBe('1 workout is saved on this phone and will be sent once the phone is back online.');
+  expect(line(view)).toBe(ONE);
   mockAnswer = 'ok';
   await act(async () => { await pushQueuedWorkouts(); });
   await settled();
@@ -126,11 +132,50 @@ it('one waits for signal and one is on its way: the line counts the one that wai
   await releaseQueuedWorkout(KEYS[0], noSignal);
   await finish(KEYS[1]);
   const view = await train();
-  expect(line(view)).toBe('1 workout is saved on this phone and will be sent once the phone is back online.');
+  expect(line(view)).toBe(ONE);
   expect(await countQueuedWorkouts(mockUser.id, { includeParked: true })).toBe(2);
   await act(async () => { await releaseQueuedWorkout(KEYS[1], noSignal); });
   await settled();
   expect(line(view)).toBe('2 workouts are saved on this phone and will be sent once the phone is back online.');
+});
+
+it('the app was closed during the send: it is sent when the app opens, and the line stands until it has arrived, not a moment less', async () => {
+  // A new start holds nothing: the workout stands in the phone's table as Finish left it.
+  mockRows.push({ id: 'row', user_id: mockUser.id, payload: '{"workout_name":"Push"}', client_key: KEYS[0], assignment_json: null, sync_status: 'pending', server_id: null });
+  mockAnswer = 'offline';
+  const view = await train();
+  expect(line(view)).toBe(ONE);
+  mockAnswer = 'ok';
+  let arrive = () => undefined as void;
+  const road = new Promise<void>((go) => { arrive = go; });
+  const server = mockPost.getMockImplementation()!;
+  mockPost.mockImplementationOnce(async (body, config) => { await road; return server(body, config); });
+  const sent = pushQueuedWorkouts();
+  await act(async () => { await finish(KEYS[1]); await releaseQueuedWorkout(KEYS[1], noSignal); }); // something else asks for a new count meanwhile
+  await settled();
+  expect(line(view)).toBe('2 workouts are saved on this phone and will be sent once the phone is back online.');
+  await act(async () => { arrive(); await sent; await pushQueuedWorkouts(); });
+  await settled();
+  expect(line(view)).toBeNull();
+  expect([...mockServer.keys()].sort()).toEqual(KEYS);
+});
+
+it('changed after a send without an answer: the workout is there, its change is not, and the line says so by itself', async () => {
+  await finish();
+  await releaseQueuedWorkout(KEYS[0], noSignal);
+  const view = await train(); // sent as it was; the answer comes to the queue
+  mockRows[0].sync_status = 'pending'; mockRows[0].server_id = null; // the answer was lost on the way
+  await finish(KEYS[0], 'Left shoulder felt better');
+  mockAnswer = 'offline';
+  await act(async () => { await settleQueuedWorkout(KEYS[0], 'srv-1'); });
+  await settled();
+  expect(line(view)).toBe(ONE);
+  mockAnswer = 'ok';
+  await act(async () => { await pushQueuedWorkouts(); });
+  await settled();
+  expect(line(view)).toBeNull();
+  expect(mockPut).toHaveBeenLastCalledWith('srv-1');
+  expect(mockServer.size).toBe(1);
 });
 
 describe('the logger is left with Back while its workout is being saved: the page is gone when the answer comes', () => {
@@ -167,7 +212,7 @@ describe('the logger is left with Back while its workout is being saved: the pag
 
   it('it did not arrive: the line comes, the next send takes the workout, and then the line goes', async () => {
     const { view, onTheWay } = await leaveWhileSaving('offline');
-    expect({ onTheWay, failed: line(view) }).toEqual({ onTheWay: null, failed: '1 workout is saved on this phone and will be sent once the phone is back online.' });
+    expect({ onTheWay, failed: line(view) }).toEqual({ onTheWay: null, failed: ONE });
     mockAnswer = 'ok';
     await act(async () => { await pushQueuedWorkouts(); });
     await settled();
