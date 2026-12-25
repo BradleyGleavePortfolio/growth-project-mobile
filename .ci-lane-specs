@@ -1,0 +1,3 @@
+src/navigation/__tests__/lsLink.test.tsx
+src/navigation/__tests__/lsLinkMain.test.tsx
+src/components/messaging/__tests__/lsInside.test.tsx
