@@ -225,14 +225,14 @@ describe("the bar and the green top", () => {
 });
 
 describe("one program", () => {
-  it("says its words in this order: the green, the notices, Ask AI, the seven days, and under them the sentence, the description, the packages and the buttons", async () => {
+  it("says its words in this order: the green, the notices, Copy week and Ask AI, the seven days, and under them the sentence, the description, the packages and the buttons", async () => {
     mockServer.program = program({ weeks: 1, name: `${NAME60} at home`, description: "Four days, simple lifts.", is_regime: true });
     mockAutosave = false;
     await openProgram();
     expect(said()).toEqual([
       `${NAME60} at home`, "Strength · 1 week x 3 days · Named regime", "3 of 3 days filled · 14 clients assigned · in 1 package",
       "Week 1 of 1", "Previous week", "Next week", "Workouts save when you tap Save in the builder.",
-      "Ask AI", "Week 1, Day 1: Full body A, 6 exercises", "Week 1, Day 2: rest day, empty", "Week 1, Day 3: Upper body, 6 exercises", "Week 1, Day 4: rest day, empty",
+      "Copy week 1", "Ask AI", "Week 1, Day 1: Full body A, 6 exercises", "Week 1, Day 2: rest day, empty", "Week 1, Day 3: Upper body, 6 exercises", "Week 1, Day 4: rest day, empty",
       "Week 1, Day 5: Conditioning, 1 exercise", "Week 1, Day 6: rest day, empty", "Week 1, Day 7: rest day, empty",
       SENTENCE, "Four days, simple lifts.", "In packages", "Partner intro",
       "Add to package", "Edit details", "Duplicate", "History and clients", "Archive",
