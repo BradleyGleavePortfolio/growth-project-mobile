@@ -1,0 +1,4 @@
+src/__tests__/loSavedHead.test.tsx
+src/__tests__/loSavedMain.test.tsx
+src/__tests__/loSavedCure.test.tsx
+src/screens/coach/__tests__/loFirstLine.test.tsx
