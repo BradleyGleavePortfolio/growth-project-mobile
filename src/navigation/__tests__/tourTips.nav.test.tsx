@@ -72,7 +72,7 @@ const api = require('../../services/api').default;
 const ClientNavigator = require('../ClientNavigator').default;
 const { setUserCache } = require('../../lib/userCache');
 const { resetUserScopedStores } = require('../../services/authActions');
-const { useTourStore } = require('../../tour/tourStore');
+const { restartTour, useTourStore } = require('../../tour/tourStore');
 const { useMacroDisplayStore } = require('../../macros/macroDisplayStore');
 require('../../screenshots/mockAdapter').installAxiosMockAdapter();
 const anyRead = api.defaults.adapter;
@@ -84,8 +84,8 @@ const ANA: Person = { ...MAYA, id: 'u2', name: 'Ana Silva', firstName: 'Ana', em
 const WORKSPACE = '00000001-0000-4000-8000-000000000000';
 const SPACE = { id: '00000003-0000-4000-8000-000000000000', workspace_id: WORKSPACE, name: 'Everyone', is_default: true, kind: 'chat', member_count: 4, my_role: 'client' };
 
-/** The server: each account's tour, and who is signed in. `held` keeps the answer about the tour back. */
-let server: { tours: Record<string, Tour>; who: Person; coach: unknown; held: Promise<void> | null; up: boolean; macros: unknown };
+/** The server: each account's tour, and who is signed in. `held` keeps the answer about the tour back, `routines` the one Train waits for. */
+let server: { tours: Record<string, Tour>; who: Person; coach: unknown; held: Promise<void> | null; routines: Promise<void> | null; up: boolean; macros: unknown };
 const tour = (id = server.who.id) => (server.tours[id] ??= { skipped: false, seen: [] });
 api.defaults.adapter = async (config: { url?: string; method?: string; data?: string }) => {
   const url = String(config.url).split('?')[0];
@@ -111,6 +111,7 @@ api.defaults.adapter = async (config: { url?: string; method?: string; data?: st
   if (url === '/community/cohorts') return answer({ feature_flag_state: 'enabled', cohorts: who.coach_id ? [SPACE] : [] });
   if (url === `/community/workspaces/${WORKSPACE}`) return answer({ id: WORKSPACE, name: "Sam's Strength Club" });
   if (/\/challenges$/.test(url)) return answer({ challenges: [], next_cursor: null });
+  if (url === '/routines') await server.routines;
   const read = await anyRead(config);
   if (read.status === 404) throw Object.assign(new Error(`no answer for ${url}`), { isAxiosError: true, config, response: { status: 404, data: {}, headers: {} } });
   return read;
@@ -159,7 +160,7 @@ const SAM = {
 };
 
 beforeEach(async () => {
-  server = { tours: {}, who: MAYA, coach: { id: 'c1', name: 'Sam Carter' }, held: null, up: true, macros: null };
+  server = { tours: {}, who: MAYA, coach: { id: 'c1', name: 'Sam Carter' }, held: null, routines: null, up: true, macros: null };
   mockLocked = false;
   appState.clear();
   jest.spyOn(AppState, 'addEventListener').mockImplementation(((_type: string, handler: (state: AppStateStatus) => void) => {
@@ -288,6 +289,15 @@ describe('who reads', () => {
     expect(await walk()).toEqual([]);
   });
 
+  it('no coach, and one later: the tips of Community and Home are still to come', async () => {
+    await open({ ...MAYA, coach_id: undefined });
+    await walk();
+    server.who = MAYA;
+    await act(async () => { await setUserCache(MAYA); });
+    await settle();
+    expect(await walk()).toEqual([SAM.community, SAM.home]);
+  });
+
   it('a coach whose saved name is an address: "your coach"', async () => {
     server.coach = { id: 'c1', name: 'sam@example.com' };
     await open();
@@ -360,8 +370,8 @@ describe('nothing moves under a finger', () => {
 
 /**
  * Audit LS round 1, B1. A tab keeps its place in the page. The tip opens at the top of a page that was left further down: it
- * stands above the screen, is counted as seen in that moment, and never comes again. Either way out is fine here: the page
- * is brought to its top when the tip opens, or the tip waits, uncounted, for a visit that finds the page at its top.
+ * stood above the screen, was counted as seen in that moment, and never came again. So the page goes to its top as the tip
+ * opens (decision after round 1), and for no other reason. The first three cases are the audit's own, as they came.
  */
 describe('a page that was left scrolled down', () => {
   const scrollTo = ScrollView.prototype.scrollTo as unknown as jest.Mock;
@@ -374,6 +384,15 @@ describe('a page that was left scrolled down', () => {
   };
   const toTop = () => scrollTo.mock.calls.some(([to]) => to === 0 || to?.y === 0);
   const lost = (id: Id) => tour().seen.includes(id) && !toTop();
+  const AREA: Record<Id, string> = {
+    train: 'workout-scroll', food: 'log-screen-scroll', calendar: 'calendar-week-scroll', you: 'you-screen-scroll', community: 'community-home-list', home: 'home-scroll',
+  };
+  const TOP = { y: 0, animated: false };
+  /** Which of the six pages were moved, in order, and what each was told. */
+  const moves = () => scrollTo.mock.calls.flatMap(([to], i) => {
+    const id = ALL.find((one) => AREA[one] === (scrollTo.mock.contexts[i] as ScrollView).props.testID);
+    return id ? [[id, to]] : [];
+  });
 
   it('at its top, for comparison: Home has its tip after another one', async () => {
     await open();
@@ -405,6 +424,50 @@ describe('a page that was left scrolled down', () => {
     await settle();
     expect(navigation.getCurrentRoute()?.name).toBe('MoreIndex');
     expect(lost('you')).toBe(false);
+  });
+
+  it('each of the six goes to its top at once as its tip opens, and never without one: not on a visit before it, not after "Got it", not on the next visit', async () => {
+    server.tours.u1 = { skipped: false, seen: [...ALL] };
+    await open();
+    for (const id of ALL) { await go(id); await leftAt(AREA[id], 900); }
+    expect(await walk()).toEqual([]);
+    expect(moves()).toEqual([]);
+    await act(async () => { restartTour(); });
+    expect(await walk()).toEqual(ALL.map((id) => SAM[id]));
+    const once = ALL.map((id) => [id, TOP]);
+    expect(moves()).toEqual(once);
+    await press('Got it');
+    expect(await walk()).toEqual([]);
+    expect(moves()).toEqual(once);
+  });
+
+  it('a tip that stands there already moves nothing: another day on Food, and the app back in front', async () => {
+    server.tours.u1 = { skipped: false, seen: [...ALL] };
+    await open();
+    await go('food');
+    await go('train');
+    await act(async () => { restartTour(); });
+    scrollTo.mockClear();
+    await go('food');
+    await fireEvent.press(screen.getByLabelText('Previous day'));
+    await settle();
+    await act(async () => { appState.forEach((heard) => { heard('background'); heard('active'); }); });
+    await settle();
+    expect(tips()).toEqual([SAM.food]);
+    expect(moves()).toEqual([['food', TOP]]);
+  });
+
+  it('Train, moved down on its grey bars while it loads: at its top as the page comes with its tip', async () => {
+    let loaded = () => {};
+    server.routines = new Promise<void>((r) => { loaded = r; });
+    await open();
+    await go('train');
+    await leftAt(AREA.train, 300);
+    expect(tips()).toEqual([]);
+    await act(async () => loaded());
+    await settle();
+    expect(tips()).toEqual([SAM.train]);
+    expect(moves()).toEqual([['train', TOP]]);
   });
 });
 

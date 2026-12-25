@@ -4,7 +4,7 @@
  * real tabs are in navigation/__tests__/tourTips.nav.test.tsx.
  */
 import React from 'react';
-import { AccessibilityInfo, Animated, Dimensions, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Dimensions, StyleSheet, View, type ScrollView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
@@ -50,8 +50,12 @@ import { YOUR_COACH } from '../../../utils/userName';
 const SAM: TipReader = { coached: true, coachFirst: 'Sam' };
 const ALONE: TipReader = { coached: false, coachFirst: YOUR_COACH };
 const flush = () => act(async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0)); });
+/** What the page around the card scrolls in, and what it was told. */
+const scrollTo = jest.fn();
+const area = { current: { scrollTo } as unknown as ScrollView };
+const TOP = [{ y: 0, animated: false }];
 const page = (who: TipReader | null | undefined, id: TipId = 'train', key = 'a') => (
-  <TipReaderContext.Provider value={who}><TourTip key={key} id={id} /></TipReaderContext.Provider>
+  <TipReaderContext.Provider value={who}><TourTip key={key} id={id} page={area} /></TipReaderContext.Provider>
 );
 /** Compare it as `!!tip()`: a case that fails on the part itself prints the whole tree and the worker runs out of memory. */
 const tip = (id: TipId = 'train') => screen.queryByTestId(`tour-tip-${id}`);
@@ -69,6 +73,7 @@ beforeEach(async () => {
   mockBlur.clear();
   mockSent.length = 0;
   mockHaptic.mockClear();
+  scrollTo.mockClear();
   useTourStore.setState(useTourStore.getInitialState(), true);
   await hydrateTour('u1');
   useTourStore.setState({ fresh: false }); // as TourHost does once it has looked for a tour of version 0.5
@@ -166,9 +171,9 @@ describe('the card', () => {
 
 describe('when it comes', () => {
   /** What stood in the page at the moment its first content did, before anything else was drawn. */
-  const frames: boolean[] = [];
+  const frames: { tip: boolean; told: unknown[] }[] = [];
   function Content({ who }: { who: TipReader }) {
-    React.useLayoutEffect(() => { frames.push(!!screen.queryByTestId('tour-tip-train')); });
+    React.useLayoutEffect(() => { frames.push({ tip: !!screen.queryByTestId('tour-tip-train'), told: [...scrollTo.mock.calls] }); });
     return <>{page(who)}<View testID="content" /></>;
   }
 
@@ -176,7 +181,27 @@ describe('when it comes', () => {
     frames.length = 0;
     await render(<View />);
     await screen.rerender(<Content who={SAM} />);
-    expect(frames[0]).toBe(true);
+    expect(frames[0].tip).toBe(true);
+  });
+
+  it('the page stands at its top in that same frame, without an animation', async () => {
+    frames.length = 0;
+    await render(<View />);
+    await screen.rerender(<Content who={SAM} />);
+    expect(frames[0]).toEqual({ tip: true, told: [TOP] });
+  });
+
+  it('and moves for nothing else: not when it is drawn again, not for a later name, not at "Got it", not when it is left or opened again', async () => {
+    await render(page({ coached: true, coachFirst: YOUR_COACH }));
+    await screen.rerender(page(SAM));
+    await screen.rerender(page(SAM, 'train', 'drawn again'));
+    expect(!!tip()).toBe(true);
+    expect(scrollTo.mock.calls).toEqual([TOP]);
+    await fireEvent.press(within(tip()!).getByText('Got it'));
+    await leave(page(SAM, 'train', 'drawn again'));
+    await back(page(SAM, 'train', 'drawn again'));
+    expect(!!tip()).toBe(false);
+    expect(scrollTo.mock.calls).toEqual([TOP]);
   });
 
   it('without a host around the tabs there is none, and nothing is counted', async () => {
@@ -198,9 +223,11 @@ describe('when it comes', () => {
     expect(!!tip()).toBe(false);
     await screen.rerender(page(SAM, 'train', 'drawn again')); // the page is drawn anew in the same visit
     expect(!!tip()).toBe(false);
+    expect(scrollTo).not.toHaveBeenCalled(); // a visit without a tip leaves the page where it is
     await leave(page(SAM, 'train', 'drawn again'));
     await back(page(SAM, 'train', 'drawn again'));
     expect(tip()).toBeTruthy();
+    expect(scrollTo.mock.calls).toEqual([TOP]);
   });
 
   it('the client or the coach\'s name is known only later: the first waits, the second does not change the sentence', async () => {

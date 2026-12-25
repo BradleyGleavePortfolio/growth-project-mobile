@@ -4,7 +4,7 @@
  * host, card, stores and what the phone kept; only the account's answers are ours.
  */
 import React from 'react';
-import { AppState, Text, type AppStateStatus } from 'react-native';
+import { AppState, Text, type AppStateStatus, type ScrollView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, cleanup, render, screen } from '@testing-library/react-native';
 
@@ -55,6 +55,7 @@ import { saveTutorial } from '../../../tutorial/tutorialStorage';
 import type { TutorialStatus } from '../../../tutorial/types';
 
 const appState = new Set<(state: AppStateStatus) => void>();
+const area = React.createRef<ScrollView>();
 const settle = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
 const front = async () => { await act(async () => { appState.forEach((heard) => { heard('background'); heard('active'); }); }); await settle(); };
 const old = (status: TutorialStatus) => saveTutorial('u1', { state: { ...initialTutorialState(), status, stepIndex: 1 }, payload: null });
@@ -96,14 +97,14 @@ describe('a tour of version 0.5, which left no copy on the phone', () => {
 
   it('skipped there: no page has a tip, on this phone and on a new one', async () => {
     await old('paused');
-    const page = () => render(<TourHost><TourTip id="train" /></TourHost>);
+    const page = () => render(<TourHost><TourTip id="train" page={area} /></TourHost>);
     await page();
     await settle();
     expect(!!screen.queryByTestId('tour-tip-train')).toBe(false);
     await close();
     await AsyncStorage.clear();
     await app();
-    await screen.rerender(<TourHost><TourTip id="train" /></TourHost>);
+    await screen.rerender(<TourHost><TourTip id="train" page={area} /></TourHost>);
     expect([!!screen.queryByTestId('tour-tip-train'), mockAccount.tour.skipped]).toEqual([false, true]);
   });
 
@@ -165,6 +166,50 @@ describe('what the account is asked', () => {
     expect(mockAccount.reads).toBe(1);
   });
 
+  it('without a coach: again while one of their own four is left, and not after that', async () => {
+    mockUser = { id: 'u1' };
+    mockAccount.tour = { skipped: false, seen: ['train', 'food', 'calendar'] };
+    await app();
+    await front();
+    expect(mockAccount.reads).toBe(2);
+    await close();
+    mockAccount.tour = { skipped: false, seen: ['train', 'food', 'calendar', 'you'] };
+    mockAccount.reads = 0;
+    await app();
+    await front();
+    await front();
+    expect(mockAccount.reads).toBe(1);
+  });
+
+  it('a coach later: asked at once and at each return to the front, and the tip of Community comes with the coach\'s name', async () => {
+    mockUser = { id: 'u1' };
+    mockAccount.tour = { skipped: false, seen: ['train', 'food', 'calendar', 'you'] };
+    await app();
+    await front();
+    expect([mockAccount.reads, new Set(mockAsked)]).toEqual([1, new Set([null])]);
+    mockUser = { id: 'u1', coach_id: 'c1' };
+    await screen.rerender(<TourHost><Text>Home</Text></TourHost>);
+    await settle();
+    expect([mockAccount.reads, mockAsked.at(-1)]).toEqual([2, 'c1']);
+    await front();
+    expect(mockAccount.reads).toBe(3);
+    await screen.rerender(<TourHost><TourTip id="community" page={area} /></TourHost>);
+    expect(screen.getByText(/^This is Community\. Sam's spaces/)).toBeTruthy();
+  });
+
+  it('a coach later, and the tips skipped on another phone since this one asked: none comes', async () => {
+    mockUser = { id: 'u1' };
+    mockAccount.tour = { skipped: false, seen: ['train', 'food', 'calendar', 'you'] };
+    await app();
+    mockAccount.tour = { ...mockAccount.tour, skipped: true };
+    await front();
+    mockUser = { id: 'u1', coach_id: 'c1' };
+    await screen.rerender(<TourHost><Text>Home</Text></TourHost>);
+    await settle();
+    await screen.rerender(<TourHost><TourTip id="community" page={area} /></TourHost>);
+    expect([!!screen.queryByTestId('tour-tip-community'), mockAccount.sent]).toEqual([false, []]);
+  });
+
   it('the coach\'s name only while a tip may still come', async () => {
     mockAccount.tour = { skipped: true, seen: [] };
     await app();
@@ -187,7 +232,7 @@ it('hands on how the numbers are shown, once for each answer', async () => {
 
 it('without featureFlags.clientTutorial it only passes the tabs through: no question, no tip', async () => {
   mockOn = false;
-  await render(<TourHost><Text>Home</Text><TourTip id="train" /></TourHost>);
+  await render(<TourHost><Text>Home</Text><TourTip id="train" page={area} /></TourHost>);
   await settle();
   expect(screen.getByText('Home')).toBeTruthy();
   expect([mockAccount.reads, useTourStore.getState().visit]).toEqual([0, null]);
