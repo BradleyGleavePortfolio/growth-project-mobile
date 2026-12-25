@@ -21,7 +21,7 @@ jest.mock('../../../ui/haptics/haptics.service', () => ({ HapticService: { softI
 jest.mock('../../../utils/haptics', () => ({ mediumTap: jest.fn() }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1' }) }));
 let mockOptionsMissing = false; // an older server answers 404 for the booking options
-const mockNotRead = () => ({ isError: false });
+const mockNotRead = () => ({ isError: false, refetch: () => undefined });
 jest.mock('../../../hooks/useCalendar', () => ({
   useBookingOptions: () => ({ isError: mockOptionsMissing }), bookingOptionsUnavailable: () => mockOptionsMissing,
   useSchedulingTimezone: () => mockNotRead(), useCoachAppointmentTypes: () => mockNotRead(), useMyAvailabilityOverrides: () => mockNotRead(),

@@ -120,7 +120,7 @@ describe('orphan guard — every P3 surface stays imported into its host, flag-g
 
   it('§2.12 RomanPayoutNotice → MoneyScreen (Money page)', () => {
     expect(EARNINGS).toMatch(/import RomanPayoutNotice from ["']\.\.\/\.\.\/\.\.\/components\/roman\/RomanPayoutNotice["']/);
-    expect(EARNINGS).toMatch(/featureFlags\.romanChat &&\s*lastPaid != null &&\s*shortDate\(lastPaid\.arrivalDate\)/);
+    expect(EARNINGS).toMatch(/featureFlags\.romanChat &&\s*lastPaid != null &&\s*payoutDate\(lastPaid\.arrivalDate\)/);
     expect(EARNINGS).toContain('testID="roman-payout-card"');
   });
 
