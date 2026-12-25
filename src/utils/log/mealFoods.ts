@@ -69,7 +69,8 @@ export function portionWords(food: SearchResult, quantity: number, unit: string)
   if (unit !== 'serving') return formatPortion(quantity, unit);
   const words = food.serving_size?.trim();
   const perServing = food.nutrient_basis === 'PER_SERVING';
-  const grams = food.serving_size_grams ?? (perServing ? undefined : 100);
+  // A portion somebody typed in and nobody weighed has the weight 0 (logSubmit.ts): that is no weight.
+  const grams = perServing ? food.serving_size_grams || undefined : food.serving_size_grams ?? 100;
   // Words nobody weighed ("1 cup" of a food per 100 g) are not what the numbers count.
   const own = !!words && (perServing || (food.serving_size_grams ?? 0) > 0) && !(grams != null && ONLY_GRAMS.test(words));
   if (own) return Math.round(quantity * 100) === 100 ? words : `${Math.round(quantity * 100) / 100} x ${words}`;

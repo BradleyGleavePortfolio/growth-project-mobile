@@ -59,6 +59,10 @@ describe('1: the line', () => {
       expect(mealLine(back, 1.5, unit)).toEqual(mealLine(food, 1.5, unit));
     });
 
+  it('its grams have two decimals at most, as its words do', () => {
+    expect([1 / 3, 33.335, 150].map((quantity) => { const { grams, portion } = mealLine(chicken, quantity, 'g'); return [grams, portion]; })).toEqual([[0.33, '0.33 g'], [33.34, '33.34 g'], [150, '150 g']]);
+  });
+
   it('nothing of a person and no picture is in it', () => {
     const line = mealLine({ ...shake, last_quantity: 3, last_unit: 'g', from_log: true }, 1, 'serving');
     expect(JSON.stringify(line)).not.toMatch(/last_|from_log|typed_|image|example/);
