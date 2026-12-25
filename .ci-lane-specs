@@ -1,0 +1,13 @@
+src/screens/coach/programs/__tests__/copyWeek.test.ts
+src/screens/coach/programs/__tests__/copyWeekPage.test.tsx
+src/screens/coach/programs/__tests__/programPageStyleC.test.tsx
+src/screens/coach/programs/__tests__/programsScreens.test.tsx
+src/screens/coach/programs/__tests__/programsFixRound.test.tsx
+src/components/coach/ai-entry/__tests__/weekAiLost.test.tsx
+src/components/coach/ai-entry/__tests__/aiEntry.test.tsx
+src/components/ai/__tests__/coachAiConsent152.test.tsx
+src/api/__tests__/programsApi.test.ts
+src/services/__tests__/queryCacheErrorReaders.test.ts
+src/__tests__/copyVoice.guard.test.ts
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/screenAreaCensus.test.ts
