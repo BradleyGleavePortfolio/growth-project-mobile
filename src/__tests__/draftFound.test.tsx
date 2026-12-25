@@ -13,6 +13,7 @@ import CoachAiSection from '../components/coach/CoachAiSection';
 import AIWorkoutDraftScreen from '../screens/coach/AIWorkoutDraftScreen';
 import ClientDetailScreen from '../screens/coach/ClientDetailScreen';
 import type { Props } from '../screens/coach/client-detail/types';
+import { coachAiConsentApi } from '../api/coachAiConsentApi';
 import { authEvents } from '../utils/authEvents';
 
 const mockNavigate = jest.fn();
@@ -749,6 +750,40 @@ it('after the approve of an older draft the coach is back on the open file and i
   alert.mockRestore();
 });
 
+describe('one ask for each client', () => {
+  it('the form stands open in two copies of the file: the ask of one is the only one, and the other then says that it is on its way', async () => {
+    const under = await open(file('c1'));
+    const over = await open(file('c1'));
+    await fireEvent.press(over.getByTestId('coach-ai-cta-workout'));
+    await generate(under);
+    await act(async () => { void fireEvent.press(over.getByText('Generate')); });
+    await tick(0);
+    expect([asks(), formOpen(over), shown(over), locked(over)]).toEqual([1, false, 'looking', SHUT]);
+  });
+
+  it('the first one was found while the phone still waited, and is refused after the next one was sent: the next one keeps its line and its shut buttons', async () => {
+    ending = { second: 100, error: refused(504, {}) };
+    const v = await open(file('c1'));
+    await generate(v);
+    lands(50);
+    await at(55);
+    await fireEvent.press(v.getByRole('button', { name: 'Close' }));
+    await fireEvent.press(v.getByRole('button', { name: 'Check pending drafts' }));
+    await tick(0);
+    await fireEvent.press(v.getByRole('button', { name: 'Close' }));
+    expect(shown(v)).toBe('ready');
+    await tab(v, 'Logs');
+    await tab(v, 'Summary');
+    ending = { second: 120, error: GAVE_UP };
+    await generate(v); // from here on the seconds of the next one: 55 less
+    await fireEvent.press(v.getByRole('button', { name: 'Close' }));
+    await tab(v, 'Logs');
+    await tab(v, 'Summary');
+    await at(50);
+    expect([asks(), shown(v), locked(v)]).toEqual([2, 'looking', SHUT]);
+  });
+});
+
 // ─── The last reading ────────────────────────────────────────────────────────
 describe('one more try when the last reading fails', () => {
   it('the phone wakes at second 500 and its first reading fails: the program of second 200 is found ten seconds later', async () => {
@@ -794,6 +829,19 @@ describe('one more try when the last reading fails', () => {
   });
 });
 
+it('the phone\'s own wait never ends: the look has its end all the same, and the buttons work again', async () => {
+  ending = { second: 100_000 };
+  const v = await open(file('c1'));
+  await generate(v);
+  await at(20);
+  await v.unmount();
+  const again = await open(file('c1'));
+  await at(329);
+  expect([shown(again), locked(again)]).toEqual(['looking', SHUT]);
+  await at(341);
+  expect([shown(again), locked(again)]).toEqual(['nothing came', FREE]);
+});
+
 // ─── "No draft arrived" goes with the draft ──────────────────────────────────
 describe('the coach opens a draft from the pending ones', () => {
   it.each([['that very draft, which came at second 345', true, 'no line'], ['an older one', false, 'nothing came']])('after the end, %s', async (_, came, line) => {
@@ -805,6 +853,19 @@ describe('the coach opens a draft from the pending ones', () => {
     expect(shown(v)).toBe('nothing came');
     await openPending(v);
     expect([opened(), shown(v)]).toEqual([[['AIWorkoutDraft', came ? 'asked' : 'old-program']], line]);
+  });
+
+  it('after the end the coach only looks at the pending ones, and the program is there: the page says ready in place of "No draft arrived", also when the file is opened again', async () => {
+    const v = await open(file('c1'));
+    await generate(v);
+    lands(345);
+    await at(350);
+    await fireEvent.press(v.getByRole('button', { name: 'View pending drafts' }));
+    await tick(0);
+    await fireEvent.press(v.getByRole('button', { name: 'Close' }));
+    expect(shown(v)).toBe('ready');
+    await v.unmount();
+    expect(shown(await open(file('c1')))).toBe('ready');
   });
 
   it.each([155, 345])('no list could be read until the coach opened the pending ones at second %d, and that very draft there: no "No draft arrived" stands or comes', async (when) => {
@@ -917,6 +978,20 @@ describe('the server refuses after the coach closed the form', () => {
     await fireEvent.press(v.getByText('Try again'));
     expect([v.queryByText('Window') !== null, asks(), v.queryAllByText('AI help is off for this client').length]).toEqual([true, 1, 0]);
   });
+});
+
+it('the coach turns Roman on under a refusal: its words go, no form opens over the closing sheet, and nothing is sent', async () => {
+  jest.spyOn(coachAiConsentApi, 'grant').mockResolvedValue({ kind: 'ok', status: { state: 'granted', granted: true, asked: true } } as never);
+  ending = { second: 60, error: refused(403, { code: 'coach_ai_consent_required' }) };
+  const v = await open(file('c1'));
+  await generate(v);
+  await fireEvent.press(v.getByRole('button', { name: 'Close' }));
+  await at(61);
+  expect(v.queryAllByText('Roman is off')).toHaveLength(1);
+  await fireEvent.press(v.getByTestId('coach-ai-refusal-turn-on'));
+  await fireEvent.press(v.getByTestId('coach-ai-refusal-coach-sheet-allow'));
+  await tick(0);
+  expect([v.queryAllByText('Roman is off').length, formOpen(v), locked(v), asks()]).toEqual([0, false, FREE, 1]);
 });
 
 // ─── What the tests of DRAFT-FOUND-M did not catch ───────────────────────────
