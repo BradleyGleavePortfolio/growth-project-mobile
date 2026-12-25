@@ -160,7 +160,7 @@ describe('4: a food to stay away from', () => {
       expect([ask, found]).toEqual([ask, word === code && ['dairy', 'gluten'].includes(word) ? titles(list.filter((r) => r.tags!.includes(`${word}-free`))) : []]);
     }
   });
-  it.each(['egg and dairy free', 'egg, dairy free', 'egg dairy free', 'egg & dairy-free', 'no dairy or eggs', 'no dairy, eggs', 'without gluten and eggs', 'no eggs and no gluten', 'dairy free no eggs', 'gluten-free egg-free dinner', 'no soy, egg and gluten'])(
+  it.each(['egg and dairy free', 'egg, dairy free', 'egg dairy free', 'egg & dairy-free', 'egg and dairy-free', 'egg dairy-free', 'no dairy or eggs', 'no dairy, eggs', 'without gluten and eggs', 'no eggs and no gluten', 'dairy free no eggs', 'gluten-free egg-free dinner', 'no soy, egg and gluten'])(
     '4: "%s" asks both away, so nothing is found', (words) => expect(titles(withWords(list, words))).toEqual([]));
   it.each([['dairy and gluten free', []], ['dairy free and gluten free', []], ['no dairy or gluten', []], ['no dairy and no gluten', []], ['no gluten, dairy', []], ['gluten free dairy free noodles', ['Plain rice']]] as const)('4: "%s" asks for both tags', (words, not) => {
     const both = titles(list.filter((r) => free('').every((tag) => r.tags!.includes(tag))));
