@@ -1,0 +1,13 @@
+src/screens/coach/session/__tests__/openDayKept.test.tsx
+src/screens/coach/session/__tests__/loAttack.test.tsx
+src/screens/coach/session/__tests__/loZoneKolkata.test.ts
+src/screens/coach/session/__tests__/loZonePhoenix.test.ts
+src/screens/coach/session/__tests__/loZoneSydney.test.ts
+src/screens/coachM1/session/__tests__/TimeChoice.test.tsx
+src/screens/coachM1/session/__tests__/timeChoice.test.ts
+src/screens/coachM2/session/__tests__/TimeChoice.test.tsx
+src/screens/coachM2/session/__tests__/timeChoice.test.ts
+src/screens/coachM3/session/__tests__/TimeChoice.test.tsx
+src/screens/coachM3/session/__tests__/timeChoice.test.ts
+src/ui/pickersM4/__tests__/PhonePicker.test.tsx
+src/ui/pickersM5/__tests__/PhonePicker.test.tsx
