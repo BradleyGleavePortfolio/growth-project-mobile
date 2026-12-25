@@ -1,0 +1,3 @@
+src/screens/client/__tests__/lo1251.test.tsx
+src/screens/client/__tests__/lo1251.words.test.tsx
+src/screens/client/mealplan/__tests__/lo1251.phone.test.tsx
