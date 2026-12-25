@@ -1,14 +1,15 @@
 /**
  * MEALBUILD: Swap a slot's meal or Add a meal (MOCK-K5 Style C "builder" tap
- * map). The pick saves the plan's whole slot list (PATCH replaces all slots).
+ * map). The pick saves the plan's whole slot list (planSlots.ts).
  * #MEAL-2 (3/3): the coach's own meals first, then the food bank (GET foods/search;
  * a coach passes its student route by role hierarchy). A food becomes one of the
  * coach's meals at the portion picked, then fills the slot.
+ * MEAL-FOODS-PLAN-M: "New meal" opens the meal page for this place of the plan. The food bank is the search of the food page
+ * (useFoodBank), and a food's meal carries it as a line, as a meal built there.
  */
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Image, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { radius, typography } from '../../../theme/tokens';
 import { Screen } from '../../../ui/layout/Screen';
@@ -19,102 +20,85 @@ import OpenFoodFactsCredit from '../../../components/log/OpenFoodFactsCredit';
 import QuantityPickerModal from '../../../components/log/QuantityPickerModal';
 import { QuietOverline } from '../../../ui/sections/QuietSection';
 import { HapticService } from '../../../ui/haptics/haptics.service';
-import { useCreateMealTemplate, useDailyMealPlan, useMealTemplates, useUpdateDailyMealPlan } from '../../../hooks/useMealTemplates';
-import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
+import { useDailyMealPlan, useMealTemplates } from '../../../hooks/useMealTemplates';
 import { SLOT_LABELS, type SlotLabel } from '../../../api/mealTemplatesApi';
-import { foodApi } from '../../../services/api';
-import { mapFoodItem, type RawFoodItem } from '../../../utils/log/mapFoodItem';
-import { calcMacros, parseQuantityInput } from '../../../utils/log/macros';
-import { formatPortion } from '../../../utils/log/quickLog';
+import { foodRowFacts } from '../../../components/log/FoodSearchView';
+import { parseQuantityInput } from '../../../utils/log/macros';
+import { foodsOfMeals, mealLine, mealSum } from '../../../utils/log/mealFoods';
 import type { SearchResult } from '../../../utils/log/types';
 import type { ProgramsScreenProps } from '../programs/types';
-import { Chips, FirstCard, LoadFailed, Loading, Masthead, SLOT_NAMES, macroLine, mealStyles as ms, planSaveFailed, saveFailed, sortedSlots } from './mealUi';
+import { Chips, FirstCard, LoadFailed, Loading, Masthead, SLOT_NAMES, macroLine, mealStyles as ms, saveFailed, sortedSlots } from './mealUi';
 import { PlanFoodLimits } from './FoodLimitsNote';
-
-type SlotPick = { meal_template_id: string; slot_label: SlotLabel; order: number };
-/**
- * MEALPLAN-SLOT-KEEP-M: the server keeps a meal's row, and so the foods a client logged for it, only while its kind
- * and order are sent again (updatePlan, FOODLINK), so every save keeps each meal's own order. A new meal goes after
- * every meal; past the DTO's cap (20) it takes the lowest order no meal uses, then the lowest no meal of its kind uses.
- */
-const freeOrder = (kind: SlotLabel, taken: SlotPick[]) => {
-  const free = (n: number, same?: boolean) => !taken.some((x) => x.order === n && (!same || x.slot_label === kind));
-  const top = Math.max(-1, ...taken.map((x) => x.order)) + 1;
-  const tries = [top, ...Array.from({ length: 21 }, (_, n) => n)].filter((n) => n <= 20);
-  return tries.find((n) => free(n)) ?? tries.find((n) => free(n, true)) ?? top;
-};
-const known = (f: SearchResult) => [f.calories, f.protein, f.carbs, f.fat].every(Number.isFinite);
-/** "Per 100g · 165 kcal · P 31 · C 0 · F 4", the food log's basis words (FoodSearchView). */
-const foodLine = (f: SearchResult) => `${f.nutrient_basis === 'PER_SERVING' ? 'Per portion' : 'Per 100g'} · ${macroLine(
-  { calories_kcal: f.calories, protein_g: f.protein, carbs_g: f.carbs, fats_g: f.fat })}`;
+import { useNewMeal, usePlanSlots } from './planSlots';
+import { useFoodBank } from './useFoodBank';
 
 export default function MealPickerScreen({ route, navigation }: ProgramsScreenProps<'MealPicker'>) {
   const { semanticColors: sc } = useTheme();
   const { planId, index } = route.params;
   const plan = useDailyMealPlan(planId);
   const meals = useMealTemplates();
-  const update = useUpdateDailyMealPlan();
+  const planSlots = usePlanSlots(planId);
   const slots = plan.data ? sortedSlots(plan.data) : [];
-  const current = index === undefined ? undefined : slots[index];
+  // The meal that was tapped, by its row: the plan may be read again under this page, and its places move.
+  const [tapped, setTapped] = useState<string>();
+  const opened = index === undefined ? undefined : slots[index]?.id;
+  if (!tapped && opened) setTapped(opened);
+  const current = slots.find((x) => x.id === (tapped ?? opened));
   const [picked, setKind] = useState<SlotLabel>();
   const kind = picked ?? current?.slot_label ?? SLOT_LABELS.find((k) => !slots.some((x) => x.slot_label === k)) ?? 'snack';
   const slot = current && SLOT_NAMES[current.slot_label].toLowerCase();
-  const create = useCreateMealTemplate();
-  const [q, setQ] = useState('');
-  const term = useDebouncedValue(q.trim(), 300);
-  const bank = useQuery({ queryKey: ['food-search', term], enabled: term.length >= 2, staleTime: 60_000,
-    queryFn: async () => (((await foodApi.search(term, 20)).data?.results ?? []) as RawFoodItem[]).map(mapFoodItem).filter(known) });
+  const newMeal = useNewMeal();
+  const own = useMemo(() => foodsOfMeals(meals.data ?? []), [meals.data]);
+  const bank = useFoodBank(own.recent, own.frequent);
+  const { searchQuery: q, searchResults, didYouMean, searchError } = bank.view;
   const [food, setFood] = useState<SearchResult | null>(null);
   const [qty, setQty] = useState('1');
   const [unit, setUnit] = useState('serving');
   const amount = parseQuantityInput(qty);
-  const made = food && calcMacros(food, amount ?? 0, unit);
-  const meal = made && { calories_kcal: made.calories, protein_g: Math.round(made.protein), carbs_g: Math.round(made.carbs), fats_g: Math.round(made.fat) };
+  const line = food && amount ? mealLine(food, amount, unit) : null;
+  const meal = line && mealSum([line]);
   // The meal DTO's limits, as the meal editor (CoachMealTemplatesScreen).
   const over = !!meal && (meal.calories_kcal > 2000 || meal.protein_g > 300 || meal.carbs_g > 400 || meal.fats_g > 200);
 
-  const write = async (next: SlotPick[]) => {
+  const running = useRef(false); // two taps before the rows are off are one
+  const run = async (work: () => Promise<unknown>) => {
+    if (running.current) return;
+    running.current = true;
     try {
-      const input = { slots: next.map(({ meal_template_id, slot_label, order }) => ({ meal_template_id, slot_label, order })) };
-      await update.mutateAsync({ id: planId, input });
+      await work();
       void HapticService.success();
+      setFood(null);
       navigation.goBack();
     } catch {
       void HapticService.error();
     }
+    running.current = false;
   };
-  const pick = (id: string) => {
-    const others = slots.filter((x) => x !== current);
-    // A Swap keeps the meal's order; moved to a kind that already holds that order, it takes a free one.
-    const order = current && !others.some((x) => x.slot_label === kind && x.order === current.order) ? current.order : freeOrder(kind, others);
-    const mine = { meal_template_id: id, slot_label: kind, order };
-    void write(current ? slots.map((x) => (x === current ? mine : x)) : [...slots, mine]);
+  const place = { kind, slotId: current?.id };
+  const pick = (id: string) => void run(() => planSlots.put(id, place));
+  const addFood = () => {
+    if (!food || !line || !meal || over) return;
+    const input = { name: line.name.slice(0, 120), ...meal, items: [line] };
+    void run(async () => planSlots.put(await newMeal.mutateAsync({ input, of: food.id ?? food.name }), place, true));
   };
-  const addFood = async () => {
-    if (!food || !meal || !amount || over) return;
-    try {
-      const m = await create.mutateAsync({ name: food.name.slice(0, 120), description: formatPortion(amount, unit), ...meal });
-      setFood(null);
-      pick(m.id);
-    } catch {
-      void HapticService.error();
-    }
-  };
+
+  const make = () => navigation.navigate('MealEditor', { from: { planId, ...place } });
 
   const list = meals.data;
   const mine = list?.filter((m) => m.name.toLowerCase().includes(q.trim().toLowerCase()));
   const card = [ms.card, styles.list, { backgroundColor: sc.bgSurface, borderColor: sc.border }];
   const row = (i: number) => [styles.row, i > 0 && { borderTopColor: sc.border, borderTopWidth: StyleSheet.hairlineWidth }];
   const muted = [typography.bodySmall, { color: sc.textMuted }];
-  const busy = update.isPending || create.isPending;
+  const busy = planSlots.isPending || newMeal.isPending;
+  const foods = searchResults.length ? searchResults : didYouMean;
   return (
     <Screen edges={['bottom']} contentStyle={styles.content}
-      footer={slot ? <TextLink label={`Remove ${slot}`} onPress={() => void write(slots.filter((x) => x !== current))} /> : undefined}>
+      footer={slot ? <TextLink label={`Remove ${slot}`} onPress={() => void run(() => planSlots.remove(place.slotId as string))} /> : undefined}>
       <Masthead title={slot ? `Swap ${slot}` : 'Add a meal'} sub={plan.data?.name} onBack={() => navigation.goBack()}>
         <Chips items={SLOT_LABELS.map((k): [SlotLabel, string] => [k, SLOT_NAMES[k]])} value={kind} onChange={setKind} label="Meal" />
       </Masthead>
       <PlanFoodLimits planId={planId} short />
-      {update.error ? <Text accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{planSaveFailed(update.error)}</Text> : null}
+      {planSlots.said ? <Text accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{planSlots.said}</Text> : null}
       {!list || !plan.data ? (
         !(meals.error ?? plan.error) ? <Loading label="Loading your meals" /> : (
           <LoadFailed title="Your meals didn’t load." error={meals.error ?? plan.error}
@@ -122,14 +106,20 @@ export default function MealPickerScreen({ route, navigation }: ProgramsScreenPr
         )
       ) : (
         <>
-          <TextInput value={q} onChangeText={setQ} placeholder="Search your meals and the food bank" placeholderTextColor={sc.textMuted}
+          <TextInput value={q} onChangeText={bank.view.onSearchChange} placeholder="Search your meals and the food bank" placeholderTextColor={sc.textMuted}
             accessibilityLabel="Search your meals and the food bank" autoCorrect={false} returnKeyType="search" testID="pick-search"
             style={[styles.field, { color: sc.textPrimary, borderColor: sc.border, backgroundColor: sc.bgSurface }]} />
           {!list.length ? (
             <FirstCard title="No meals yet." body="Add the meals you use most, with their calories and macros. Day plans are built from them.">
-              <TextLink label="New meal" align="start" onPress={() => navigation.navigate('MealEditor')} />
+              <TextLink label="New meal" align="start" disabled={busy} onPress={make} />
             </FirstCard>
-          ) : mine?.length ? (
+          ) : (
+            <HapticPressable accessibilityRole="button" accessibilityLabel="New meal" accessibilityState={{ disabled: busy }} disabled={busy} style={styles.add} onPress={make}>
+              <Ionicons name="add" size={22} color={sc.accentText} />
+              <Text style={[typography.bodyMd, { color: sc.accentText }]}>New meal</Text>
+            </HapticPressable>
+          )}
+          {mine?.length ? (
             <View style={styles.section}>
               <QuietOverline accessibilityRole="header">Your meals</QuietOverline>
               <View style={card}>
@@ -151,34 +141,46 @@ export default function MealPickerScreen({ route, navigation }: ProgramsScreenPr
           ) : null}
           <View style={styles.section}>
             <QuietOverline accessibilityRole="header">Food bank</QuietOverline>
-            {term.length < 2 ? <Text style={muted}>Search above to add a food at the portion you pick.</Text>
-              : bank.error ? <LoadFailed title="The food bank didn’t load." error={bank.error} onRetry={() => void bank.refetch()} retrying={bank.isFetching} />
-              : !bank.data ? <Loading label="Searching the food bank" />
-              : !bank.data.length ? <Text style={muted}>{`No foods match “${term}”.`}</Text> : (
-                <>
-                  <View style={card}>
-                    {bank.data.map((f, i) => (
-                      <HapticPressable key={`${f.id}-${i}`} accessibilityRole="button" accessibilityLabel={`${f.name}, ${foodLine(f)}`} accessibilityHint="Opens the portion"
+            {q.length < 2 ? <Text style={muted}>Search above to add a food at the portion you pick.</Text> : null}
+            {foods.length && bank.view.correctedQuery ? <Text style={muted}>{`Showing results for “${bank.view.correctedQuery}”`}</Text> : null}
+            {searchError ? (
+              <>
+                <Text accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{searchError}</Text>
+                <TextLink label="Try again" tone="accent" align="start" onPress={bank.view.onRetrySearch} />
+              </>
+            ) : null}
+            {q.length < 2 || searchError || foods.length ? null : bank.view.searching ? <Loading label="Searching the food bank" />
+              : <Text style={muted}>{`No foods match “${q.trim()}”.`}</Text>}
+            {didYouMean.length ? <Text style={muted}>Did you mean</Text> : null}
+            {foods.length ? (
+              <>
+                <View style={card}>
+                  {foods.map((f, i) => {
+                    const facts = foodRowFacts(f);
+                    return (
+                      <HapticPressable key={`${f.id}-${i}`} accessibilityRole="button" accessibilityLabel={`${f.name}, ${facts.line}, ${facts.kcal} kcal`} accessibilityHint="Opens the portion"
                         accessibilityState={{ disabled: busy }} disabled={busy} testID={`food-${i}`} style={row(i)}
-                        onPress={() => { create.reset(); setQty('1'); setUnit('serving'); setFood(f); }}>
+                        onPress={() => { const first = bank.first(f); newMeal.reset(); planSlots.reset(); setQty(String(first.quantity)); setUnit(first.unit); setFood(f); }}>
                         {f.image_url ? <Image source={{ uri: f.image_url }} style={styles.thumb} /> : <FoodImage name={f.name} brand={f.brand ?? undefined} size={44} />}
                         <View style={ms.fill}>
                           <Text style={[typography.bodyMd, { color: sc.textPrimary }]}>{f.name}</Text>
-                          <Text style={muted}>{foodLine(f)}</Text>
+                          <Text style={muted}>{facts.line}</Text>
                         </View>
+                        <Text style={muted}><Text style={[styles.kcal, { color: sc.textPrimary }]}>{facts.kcal}</Text> kcal</Text>
                       </HapticPressable>
-                    ))}
-                  </View>
-                  {bank.data.some((f) => f.from_open_food_facts) ? <OpenFoodFactsCredit /> : null}
-                </>
-              )}
+                    );
+                  })}
+                </View>
+                {foods.some((f) => f.from_open_food_facts) ? <OpenFoodFactsCredit /> : null}
+              </>
+            ) : null}
           </View>
         </>
       )}
       <QuantityPickerModal visible={!!food} selectedFood={food} quantityInput={qty} selectedUnit={unit} onQuantityChange={setQty}
-        onUnitChange={setUnit} onConfirm={() => void addFood()} onCancel={() => setFood(null)} saving={busy} mealLabel={SLOT_NAMES[kind]}
+        onUnitChange={setUnit} onConfirm={addFood} onCancel={() => setFood(null)} saving={busy} mealLabel={SLOT_NAMES[kind]}
         confirmLabel="Use this food" emptyHint="Enter a quantity greater than zero to use this food." blocked={over}
-        notice={over ? 'Up to 2,000 kcal, 300 g protein, 400 g carbs and 200 g fat.' : create.error ? saveFailed(create.error) : null} />
+        notice={over ? 'Up to 2,000 kcal, 300 g protein, 400 g carbs and 200 g fat.' : newMeal.error ? saveFailed(newMeal.error) : planSlots.said} />
     </Screen>
   );
 }
@@ -188,5 +190,7 @@ const styles = StyleSheet.create({
   list: { paddingVertical: 0, paddingHorizontal: 0, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 16, paddingVertical: 12 },
   field: { ...typography.body, minHeight: 48, paddingHorizontal: 14, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.input },
+  add: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, alignSelf: 'flex-start' },
+  kcal: { fontFamily: typography.micro.fontFamily, fontSize: 16 },
   section: { gap: 8 }, thumb: { width: 44, height: 44, borderRadius: radius.input },
 });
