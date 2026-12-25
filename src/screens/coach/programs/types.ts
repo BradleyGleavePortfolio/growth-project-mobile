@@ -21,8 +21,8 @@ export type ProgramsStackParamList = {
   ProgramHistory: { programId: string };
   CoachWorkoutBuilder: { planId?: string; openAi?: boolean } | undefined;
   SupportInbox: undefined;
-  /** MEAL-FOODS-PLAN-M: `from` is the day plan it was opened from; a new meal goes into it at that place. */
-  MealEditor: { mealId?: string; from?: { planId: string } & Partial<PlanPlace>; picked?: { options?: string[]; recipeId?: string | null; foods?: MealTemplateItem[]; swap?: number; at: number } } | undefined;
+  /** MEAL-FOODS-PLAN-M: `from` is the place in a day plan it was opened from; a new meal, and a change for that plan alone, goes there. */
+  MealEditor: { mealId?: string; from?: { planId: string } & PlanPlace; picked?: { options?: string[]; recipeId?: string | null; foods?: MealTemplateItem[]; swap?: number; at: number } } | undefined;
   DayPlanBuilder: { planId?: string; assigned?: string } | undefined;
   MealPicker: { planId: string; index?: number };
   MealOptionsPicker: { mealId?: string; mealName: string; chosen: string[] };
