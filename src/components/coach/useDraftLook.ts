@@ -5,13 +5,18 @@
  * times (createdAt) are compared with each other: the newest draft it listed at the tap, and each one it lists later. When
  * the list could not be read at the tap, the first one that can be read stands for it, and nothing in it is called ready.
  * The coach may find it first, in the list of pending drafts: that list counts too, also while the phone still waits.
- * The client file holds the ask, so it goes on under another tab of the file; it ends when the file is closed.
+ *
+ * DRAFT-FOUND-M-2: the asks are kept here, beside the pages, one for each client, as long as the app is open. The coach may
+ * leave the client file and open it again: it goes on where it was. The list is read only while a page of that client is
+ * open. Nothing is written to the phone, and a sign-out forgets every ask.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import type { AxiosError } from 'axios';
 import coachAiApi, { isTimeoutError } from '../../api/coachAi';
 import type { PendingDraftSummary } from '../../api/coachAi';
+import type { AiRefusal } from '../../lib/ai/aiRefusal';
 import type { CoachAiDraftType } from '../../types/coachAi';
+import { authEvents } from '../../utils/authEvents';
 
 const LOOK_EVERY_MS = 10_000;
 /** From the tap: the server waits up to 300 seconds for the model (growth-project-backend#1411), and 30 more for the rest. */
@@ -19,78 +24,158 @@ const LOOK_UNTIL_MS = 330_000;
 /** A connection that breaks sooner reads as an error: most often there is no signal and nothing was sent. */
 const BROKE_EARLY_MS = 10_000;
 
-export type DraftLook = ReturnType<typeof useDraftLook>;
+/** A refusal as the form says it: a sentence, or the notice of AiRefusalNotice. */
+interface Refusal { kind: CoachAiDraftType; error: string | null; notice: AiRefusal | null }
 
-export function useDraftLook(clientId: string) {
-  const [step, setStep] = useState<'idle' | 'waiting' | 'over'>('idle');
-  const [found, setFound] = useState<PendingDraftSummary | null>(null);
-  const run = useRef({ stop: () => {}, saw: (_listed: PendingDraftSummary[]) => {} });
+/** What a page draws of the ask. Refused: only when no form was open to say why. */
+interface Shown { step: 'idle' | 'waiting' | 'over' | 'refused'; found: PendingDraftSummary | null; refusal: Refusal | null }
+const IDLE: Shown = { step: 'idle', found: null, refusal: null };
 
-  useEffect(() => () => {
-    run.current.stop();
-    setStep('idle');
-    setFound(null);
-  }, [clientId]);
+interface Ask {
+  kind: CoachAiDraftType;
+  tap: number;
+  /** The time of the newest draft in the first list that could be read. */
+  newestBefore: number | null;
+  /** That list came long after the tap: this draft of the kind, its newest, may be the one that was asked for. */
+  perhaps?: string;
+  perhapsOpened?: boolean;
+  /** The phone does not wait for the answer any more. */
+  lost?: boolean;
+  /** The page has said how it ended, so the file opened again does not say it a second time. */
+  told?: boolean;
+  timer?: ReturnType<typeof setInterval>;
+  shown: Shown;
+}
 
-  /** The coach opened this draft: it is not called ready any more. */
-  const opened = (id: string) => setFound((draft) => (draft?.id === id ? null : draft));
+const asks = new Map<string, Ask>();
+/** The open pages of each client: told when what they draw has changed. */
+const pages = new Map<string, Set<() => void>>();
+/** Moves at every sign-out and sign-in, so an answer that is still on its way then goes nowhere. */
+let signIn = 0;
 
-  /** Sends the ask. The answer, or null when none came and the look goes on; an error the coach reads is thrown on. */
-  const ask = async <T extends { data: { draftId: string } }>(kind: CoachAiDraftType, send: () => Promise<T>): Promise<T | null> => {
-    const tap = performance.now();
-    let newestBefore: number | null = null;
-    let looking = false;
-    let ended = false;
-    const stop = () => { ended = true; clearInterval(timer); };
-    const end = (next: 'idle' | 'over', draft: PendingDraftSummary | null = null) => {
-      if (ended) return;
-      stop();
-      setStep(next);
-      setFound(draft);
-    };
-    const saw = (listed: PendingDraftSummary[]) => {
-      const before = newestBefore;
-      if (before === null) newestBefore = Math.max(...listed.map((d) => Date.parse(d.createdAt)));
-      const asked = before !== null && listed.find((d) => d.type === kind && Date.parse(d.createdAt) > before);
-      if (asked) end('idle', asked);
-    };
-    const read = async () => {
-      const last = performance.now() - tap >= LOOK_UNTIL_MS;
-      try {
-        saw((await coachAiApi.listDrafts({ clientId, limit: 20 })).data);
-      } catch {
-        // No word of it: the next reading tries again.
-      }
-      if (last) end('over');
-    };
-    const timer = setInterval(() => { if (looking || newestBefore === null) void read(); }, LOOK_EVERY_MS);
+const draw = (clientId: string) => pages.get(clientId)?.forEach((page) => page());
 
-    run.current = { stop, saw };
-    setStep('waiting');
-    setFound(null);
-    void read();
+function forgetAll(): void {
+  signIn += 1;
+  asks.forEach((ask) => clearInterval(ask.timer));
+  asks.clear();
+  pages.forEach((_, clientId) => draw(clientId));
+}
+authEvents.on('logout', forgetAll);
+authEvents.on('login', forgetAll);
+
+/** The look is over: with this on the page, or with nothing left of the ask. */
+function settle(clientId: string, ask: Ask, shown: Shown | null): void {
+  if (asks.get(clientId) !== ask) return;
+  clearInterval(ask.timer);
+  if (shown) ask.shown = shown;
+  else asks.delete(clientId);
+  draw(clientId);
+}
+
+/** A list of the server, newest first. */
+function saw(clientId: string, ask: Ask, listed: PendingDraftSummary[]): void {
+  const ofKind = listed.filter((d) => d.type === ask.kind);
+  const before = ask.newestBefore;
+  if (before === null) {
+    ask.newestBefore = Math.max(...listed.map((d) => Date.parse(d.createdAt)));
+    if (performance.now() - ask.tap >= LOOK_EVERY_MS) ask.perhaps = ofKind[0]?.id;
+    return;
+  }
+  const asked = ofKind.find((d) => Date.parse(d.createdAt) > before);
+  if (asked && (ask.shown.step === 'waiting' || ask.shown.step === 'over')) settle(clientId, ask, { ...IDLE, found: asked });
+}
+
+/** Reads the list now and every 10 seconds, until the look is over or the last page of the client is closed. */
+function look(clientId: string, ask: Ask): void {
+  let onceMore = true;
+  const read = async () => {
+    const last = performance.now() - ask.tap >= LOOK_UNTIL_MS;
     try {
-      const answer = await send();
-      end('idle');
-      opened(answer.data.draftId);
-      return answer;
-    } catch (err) {
-      if (!lostOnTheWay(err, performance.now() - tap)) {
-        end('idle');
-        throw err;
+      saw(clientId, ask, (await coachAiApi.listDrafts({ clientId, limit: 20 })).data);
+    } catch {
+      // No word of it: the next reading tries again, and after the last one there is one more.
+      if (last && onceMore) {
+        onceMore = false;
+        return;
       }
-      looking = true;
-      return null;
     }
+    if (last && ask.shown.step === 'waiting') settle(clientId, ask, ask.perhapsOpened ? null : { ...IDLE, step: 'over' });
   };
+  const turn = () => { if (ask.lost || ask.newestBefore === null) void read(); };
+  ask.timer = setInterval(turn, LOOK_EVERY_MS);
+  turn();
+}
+
+function openPage(clientId: string, page: () => void): () => void {
+  const open: Set<() => void> = pages.get(clientId) ?? new Set();
+  pages.set(clientId, open.add(page));
+  const ask = asks.get(clientId);
+  if (open.size === 1 && ask?.shown.step === 'waiting') look(clientId, ask);
+  return () => {
+    open.delete(page);
+    if (open.size) return;
+    const left = asks.get(clientId);
+    clearInterval(left?.timer);
+    if (left?.told && left.shown.step !== 'idle') asks.delete(clientId);
+  };
+}
+
+/** `draws`: the section with the line in it; the client file only keeps the look going while another tab is open. */
+export function useDraftLook(clientId: string, draws = false) {
+  const open = useCallback((page: () => void) => openPage(clientId, page), [clientId]);
+  const shown = useSyncExternalStore(open, () => asks.get(clientId)?.shown ?? IDLE);
+  useEffect(() => {
+    const ask = asks.get(clientId);
+    if (draws && ask && (shown.step === 'over' || shown.step === 'refused')) ask.told = true;
+  }, [clientId, draws, shown]);
 
   return {
-    step,
-    found,
-    ask,
-    opened,
+    ...shown,
+
+    /** Sends the ask. The answer, or null when none came and the look goes on; an error the coach reads is thrown on. */
+    ask: async <T extends { data: { draftId: string } }>(kind: CoachAiDraftType, send: () => Promise<T>): Promise<T | null> => {
+      const mine: Ask = { kind, tap: performance.now(), newestBefore: null, shown: { ...IDLE, step: 'waiting' } };
+      const was = signIn;
+      clearInterval(asks.get(clientId)?.timer);
+      asks.set(clientId, mine);
+      look(clientId, mine);
+      draw(clientId);
+      try {
+        const answer = await send();
+        settle(clientId, mine, null);
+        return was === signIn ? answer : null;
+      } catch (err) {
+        if (was !== signIn) return null;
+        if (lostOnTheWay(err, performance.now() - mine.tap)) {
+          mine.lost = true;
+          return null;
+        }
+        settle(clientId, mine, null);
+        throw err;
+      }
+    },
+
+    /** The coach opened this draft: it is not called ready any more, nor missing. */
+    opened: (id: string) => {
+      const ask = asks.get(clientId);
+      if (!ask) return;
+      if (ask.shown.found?.id === id || (ask.perhaps === id && ask.shown.step === 'over')) settle(clientId, ask, null);
+      else if (ask.perhaps === id) ask.perhapsOpened = true;
+    },
+
     /** A list the coach opened: the look reads it too. */
-    saw: (listed: PendingDraftSummary[]) => run.current.saw(listed),
+    saw: (listed: PendingDraftSummary[]) => {
+      const ask = asks.get(clientId);
+      if (ask) saw(clientId, ask, listed);
+    },
+
+    /** The ask was refused and no form is open to say why: it stands here until the next ask, or until null takes it away. */
+    refused: (refusal: Refusal | null) => {
+      if (!refusal) asks.delete(clientId);
+      else if (!asks.has(clientId)) asks.set(clientId, { kind: refusal.kind, tap: 0, newestBefore: null, shown: { ...IDLE, step: 'refused', refusal } });
+      draw(clientId);
+    },
   };
 }
 
