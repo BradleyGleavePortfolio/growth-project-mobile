@@ -33,42 +33,16 @@
  *    sooner. iPhone also asks on first Home, because the consultation skips
  *    the Day 1 sheet, and when it does not offer the sheet it saves the time,
  *    so the entitlement read runs at most once a day. Android asks only after
- *    a skip, as before. Never while Roman's tour is unfinished or about to
- *    start, also after a restart (tourAtStart, #836 Opus C4, Sol B2): the
- *    tour comes first, nothing is saved, and a later start offers the sheet.
+ *    a skip, as before.
  */
 import { Platform } from 'react-native';
 import { clientPaymentsApi } from '../api/clientPaymentsApi';
-import { consultationApi } from '../api/consultationApi';
-import { featureFlags } from '../config/featureFlags';
 import { dunningApi } from '../entitlements/dunning/dunningApi';
-import { useTutorialStore } from '../tutorial/tutorialStore';
-import { loadTutorial } from '../tutorial/tutorialStorage';
-import { readTourCopy } from '../tour/tourStore';
-import type { TutorialStatus } from '../tutorial/types';
 import { prefsStorage } from '../storage/mmkv';
 import { readUserCache } from './userCache';
 import { readRenewal, shownOnce, type Renewal } from './planRenewal';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * Roman's tour on the Home this start opens. RootNavigator decides before TutorialHost mounts, so the live
- * store is empty after a restart: read this user's saved tour. 'ask' = nothing saved, so TutorialHost starts
- * the tour if the server has the finished consultation (Sol B-310-4). TOUR-KEEP-M: skipped on any phone, or seen to the
- * end on another one, is a finished tour; without that a person who did it elsewhere would be 'ask' for ever.
- */
-async function tourAtStart(userId: string): Promise<TutorialStatus | 'starting' | 'ask' | 'off'> {
-  if (!featureFlags.clientTutorial) return 'off';
-  const tour = await readTourCopy(userId);
-  if (tour?.skipped) return 'completed';
-  const live = useTutorialStore.getState();
-  if (live.pendingStart) return 'starting';
-  if (live.hydrated && live.userId === userId) return live.tutorial.status;
-  const saved = (await loadTutorial(userId))?.state.status ?? 'not_started';
-  if (saved === 'not_started' && tour?.seen.includes('story')) return 'completed';
-  return saved === 'not_started' && featureFlags.consultationOnboarding ? 'ask' : saved;
-}
 
 async function readOffer(): Promise<{ renewal: Renewal | undefined } | null> {
   if (!(await readUserCache())?.coach_id) return null;
@@ -97,12 +71,8 @@ export async function packagePromptDueAtStart(userId: string, now: number = Date
     const lastAt = await prefsStorage.getStringAsync(key);
     const ios = Platform.OS === 'ios';
     if (lastAt ? !(now - new Date(lastAt).getTime() > DAY_MS) : !ios) return false;
-    const tour = await tourAtStart(userId);
-    if (tour === 'starting' || tour === 'active') return false;
     const offer = await readOffer();
-    if (offer && offer.renewal?.state !== 'ended' && !(await shownOnce(userId))) {
-      return !(tour === 'ask' && (await consultationApi.getState())?.completed === true);
-    }
+    if (offer && offer.renewal?.state !== 'ended' && !(await shownOnce(userId))) return true;
     if (ios) await prefsStorage.set(key, new Date(now).toISOString());
     return false;
   } catch {

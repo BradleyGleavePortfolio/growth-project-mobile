@@ -9,13 +9,12 @@ import { profileApi, notificationsApi } from '../../../../services/api';
 import { signOut } from '../../../../services/authActions';
 import { updateSupabasePassword } from '../../../../utils/supabaseAuth';
 import { setBiometricOptIn } from '../../../../hooks/useBiometricGate';
-import { startClientTutorial } from '../../../../tutorial/tutorialStore';
+import { restartTour } from '../../../../tour/tourStore';
 
 const mockUpdateSetting = jest.fn();
 const mockParentNavigate = jest.fn();
 let mockRomanEnabled = true;
 let mockTutorialEnabled = true;
-let mockTutorialStatus = 'paused';
 jest.mock('../../../../hooks/useCurrentUser', () => ({
   useCurrentUser: () => ({ id: 'settings-client', name: 'Alex', email: 'alex@example.com' }),
 }));
@@ -51,9 +50,7 @@ jest.mock('../../../../hooks/useBiometricGate', () => ({
 jest.mock('expo-local-authentication', () => ({
   authenticateAsync: jest.fn(async () => ({ success: true })),
 }));
-jest.mock('../../../../tutorial/tutorialStore', () => ({
-  useTutorialStore: () => mockTutorialStatus, startClientTutorial: jest.fn(),
-}));
+jest.mock('../../../../tour/tourStore', () => ({ restartTour: jest.fn() }));
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ getParent: () => ({ navigate: mockParentNavigate }) }),
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, [cb]),
@@ -77,7 +74,6 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   mockRomanEnabled = true;
   mockTutorialEnabled = true;
-  mockTutorialStatus = 'paused';
 });
 
 it('groups every existing row into seven ordered sections without disclosure taps', async () => {
@@ -189,15 +185,11 @@ it('keeps every navigation row, preference, biometric and tutorial action on thi
   await waitFor(() => expect(setBiometricOptIn).toHaveBeenCalledWith(true));
   await fireEvent(view.getByLabelText('Biometric unlock'), 'valueChange', false);
   await waitFor(() => expect(setBiometricOptIn).toHaveBeenLastCalledWith(false));
-  // TOUR-KEEP-M: one label in every state, never dead (#203-E165).
-  for (const status of ['paused', 'completed', 'active', 'not_started']) {
-    mockTutorialStatus = status;
-    jest.mocked(startClientTutorial).mockClear();
-    mockParentNavigate.mockClear();
-    await view.rerender(<ThemeProvider><SettingsScreen navigation={navigation} /></ThemeProvider>);
+  // One label, never dead (#203-E165): each tap brings the tips back and goes Home.
+  for (const times of [1, 2]) {
     await fireEvent.press(view.getByLabelText('Show the tips again'));
-    expect(startClientTutorial).toHaveBeenCalledWith(null, { restart: true });
-    expect(mockParentNavigate).toHaveBeenCalledWith('Home', { screen: 'HomeMain', pop: true });
+    expect(restartTour).toHaveBeenCalledTimes(times);
+    expect(mockParentNavigate).toHaveBeenLastCalledWith('Home', { screen: 'HomeMain', pop: true });
   }
 });
 

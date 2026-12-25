@@ -41,13 +41,14 @@ jest.mock('../../services/api', () => ({
   default: { get: (path: string) => mockAnswer(path), patch: (path: string, body: Record<string, unknown>) => mockAnswer(path, body) },
 }));
 
-import { hydrateTour, markSeen, readTourCopy, restartTour, skipTour, tourCopyKey, useTourStore } from '../tourStore';
+import { hydrateTour, markSeen, restartTour, skipTour, tourCopyKey, useTourStore } from '../tourStore';
 
 const flush = async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0)); };
 const now = () => { const { known, skipped, seen } = useTourStore.getState(); return { known, skipped, seen }; };
 /** The app is closed, or the person signs out: memory is empty, the phone's copy stays. */
 const close = () => useTourStore.setState(useTourStore.getInitialState(), true);
 const open = async (userId = 'u1') => { void hydrateTour(userId); await flush(); };
+const copyOf = async (id: string) => JSON.parse((await AsyncStorage.getItem(tourCopyKey(id))) ?? 'null');
 const newPhone = async () => { close(); await AsyncStorage.clear(); };
 /** Puts one phone away and takes the other one up, each with its own storage. */
 const otherPhone = async (storage: Record<string, string> = {}) => {
@@ -85,7 +86,7 @@ describe('a skip is for good', () => {
       mockServer.status = status;
       await open();
       expect(now()).toEqual({ known: false, skipped: false, seen: [] });
-      expect(await readTourCopy('u1')).toBeNull(); // and nothing is written that would say so later
+      expect(await copyOf('u1')).toBeNull(); // and nothing is written that would say so later
       close();
     }
     mockServer.status = 200;
@@ -229,7 +230,7 @@ describe('what a person has seen', () => {
     markSeen('home');
     await flush();
     expect(now().known).toBe(false);
-    expect(await readTourCopy('u1')).toBeNull();
+    expect(await copyOf('u1')).toBeNull();
   });
 });
 
@@ -343,7 +344,7 @@ describe('two people on one phone', () => {
     go();
     await flush();
     expect({ user: useTourStore.getState().userId, ...now() }).toEqual({ user: 'b', known: true, skipped: false, seen: [] });
-    expect(await readTourCopy('a')).toBeNull();
+    expect(await copyOf('a')).toBeNull();
   });
 
   it('A signs out while the read is out and nobody signs in: the answer finds nobody', async () => {
@@ -388,7 +389,7 @@ describe('two people on one phone', () => {
     await flush();
     spy.mockRestore();
     expect({ user: useTourStore.getState().userId, ...now(), sent: mockServer.sent }).toEqual({ user: 'b', known: true, skipped: false, seen: [], sent: [] });
-    expect(await readTourCopy('a')).toMatchObject({ skipped: true });
+    expect(await copyOf('a')).toMatchObject({ skipped: true });
   });
 
   it('nobody signed in: nothing is kept and nothing is sent', async () => {
@@ -399,13 +400,13 @@ describe('two people on one phone', () => {
     expect({ ...now(), sent: mockServer.sent }).toEqual({ known: false, skipped: false, seen: [], sent: [] });
   });
 
-  it('the copy is one per person, and a caller before the store is up reads only that one', async () => {
+  it('the copy is one per person', async () => {
     await open('a');
     skipTour();
     await flush();
     close();
-    expect(await readTourCopy('a')).toMatchObject({ skipped: true, seen: [] });
-    expect(await readTourCopy('b')).toBeNull();
+    expect(await copyOf('a')).toMatchObject({ skipped: true, seen: [] });
+    expect(await copyOf('b')).toBeNull();
     expect((await AsyncStorage.getAllKeys())).toEqual([tourCopyKey('a')]);
     expect(tourCopyKey('a')).toBe('tgp.tour.v1:a');
   });

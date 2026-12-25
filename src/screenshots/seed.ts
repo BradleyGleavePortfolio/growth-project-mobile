@@ -5,8 +5,6 @@ import { DEMO_USER, DEMO_WORKOUT_PARAMS } from './fixtures';
 import { setUserCache } from '../lib/userCache';
 import { CHAT_DRAFT_KEY_PREFIX } from '../lib/chatDrafts';
 import { cacheStorage } from '../storage/mmkv';
-import { saveTutorial } from '../tutorial/tutorialStorage';
-import { TUTORIAL_STEPS } from '../tutorial/tutorialSteps';
 import { tourCopyKey } from '../tour/tourStore';
 import { clearActiveWorkoutSession, saveActiveWorkoutSession } from '../storage/activeWorkoutSession';
 import { useClientStore } from '../store/clientStore';
@@ -71,22 +69,10 @@ export async function seedDemoUser(audience: 'client' | 'coach' = 'client'): Pro
     }),
   );
 
-  // A finished tour plus the onboarding payload the backend returns
-  // (coach id + display name), so Home names the coach as it does live.
   if (audience === 'client') {
     await clearActiveWorkoutSession(DEMO_USER.id); // only the workout frame has one
-    const done = '2026-04-15T09:30:00Z';
-    await saveTutorial(DEMO_USER.id, {
-      state: { version: 3, status: 'completed', stepIndex: TUTORIAL_STEPS.length - 1, gateIndex: 0,
-        outcomes: {}, startedAt: done, completedAt: done, updatedAt: done },
-      payload: {
-        macros: { calories: 2200, protein_g: 165, carbs_g: 230, fat_g: 70 },
-        // The tour of the walk points at the plan (doing.ts); the store frames show no plan card.
-        program: process.env.EXPO_PUBLIC_SCREENSHOT_CLOCK ? { id: 'demo-plan', name: 'Upper body', days_per_week: 4, weeks: 4 } : null, spaces: [], coach: { id: DEMO_USER.coach_id!, display_name: 'Sam Carter' },
-      },
-    });
-    // The account knows it; without this copy it reads as a tour of version 0.5, and a frame would tell the account.
-    await AsyncStorage.setItem(tourCopyKey(DEMO_USER.id), JSON.stringify({ skipped: false, seen: ['story'] }));
+    // The demo client skipped the tips, so no frame has one (tour/tourStore). The walk brings them back in Settings.
+    await AsyncStorage.setItem(tourCopyKey(DEMO_USER.id), JSON.stringify({ skipped: true, seen: [] }));
   }
 }
 
