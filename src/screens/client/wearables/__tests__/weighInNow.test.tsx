@@ -236,9 +236,9 @@ describe('left open since 7:05, with a weigh-in at 8:05', () => {
     expect(screen.queryAllByText(/79\.3 kg/).length).toBeGreaterThan(0);
   });
 
-  it('in the same hour a return asks nothing, and a pull asks again', async () => {
+  it('in the same minute a return asks nothing, and a pull asks again', async () => {
     await open('Fitness');
-    await awayAndBack(() => clock(at(22, 7, 40)));
+    await awayAndBack(() => clock(at(22, 7, 5) + 50_000));
     await foreground();
     await settled();
     expect(asked()).toHaveLength(1);
@@ -263,6 +263,72 @@ describe('left open since 7:05, with a weigh-in at 8:05', () => {
     await settled();
     expect(screen.queryAllByText(before).length).toBeGreaterThan(0);
     expect(screen.queryAllByText(shown)).toHaveLength(0);
+  });
+});
+
+// SMALL-TRUTHS-3-M, 5: a return inside the hour asks again for an answer that failed or is older than a minute.
+describe('inside one hour', () => {
+  it.each(PAGES)('%s, open since 7:05, has the weigh-in of 7:25 when the person is back at 7:30', async (_name, route, params, shown) => {
+    await open(route, params);
+    await awayAndBack(() => { clock(at(22, 7, 30)); fiveMinutesAgo(); });
+    await settled();
+    expect(screen.queryAllByText(shown).length).toBeGreaterThan(0);
+    expect(asked()).toHaveLength(2);
+  });
+
+  it.each(PAGES)('%s asked at 8:10 without a signal: back at 8:20 it has the weigh-in of 8:05', async (_name, route, params, shown) => {
+    await open(route, params);
+    down = true;
+    await awayAndBack(() => { clock(at(22, 8, 10)); fiveMinutesAgo(); });
+    await settled();
+    down = false;
+    await awayAndBack(() => clock(at(22, 8, 20)));
+    await settled();
+    expect(screen.queryAllByText(shown).length).toBeGreaterThan(0);
+  });
+
+  it('the Fitness tab, back from Weight, names the weight that Weight showed', async () => {
+    await open('Fitness');
+    clock(at(22, 7, 11));
+    fiveMinutesAgo();
+    await goTo('WearableMetricDetail', WEIGHT);
+    await settled();
+    expect(screen.queryAllByText(/79\.3 kg/).length).toBeGreaterThan(0);
+    await act(async () => nav.goBack());
+    await settled();
+    expect(screen.queryAllByText(/79\.3 kg/).length).toBeGreaterThan(0);
+  });
+
+  it('returns ask once a minute and no more, and not while the answer is on its way', async () => {
+    let go = () => {};
+    await open('Fitness');
+    for (let second = 10; second <= 300; second += 10) {
+      await awayAndBack(() => clock(at(22, 7, 5) + second * 1000));
+      await foreground();
+      await settled();
+    }
+    expect(asked().length).toBeGreaterThan(1);
+    expect(asked().length).toBeLessThanOrEqual(6); // the first, and one for each of the five minutes since
+    mockAsk.mockClear();
+    hold = new Promise((r) => { go = r; });
+    await awayAndBack(() => clock(at(22, 7, 40)));
+    await foreground();
+    await awayAndBack(() => {});
+    await act(async () => go());
+    await settled();
+    expect(asked()).toHaveLength(1);
+  });
+
+  it.each(PAGES)('%s could not be read at 7:58: Try again at 8:07 asks for the hour that is now', async (_name, route, params, shown) => {
+    down = true;
+    clock(at(22, 7, 58));
+    await open(route, params);
+    down = false;
+    clock(at(22, 8, 7));
+    fiveMinutesAgo();
+    await fireEvent.press(screen.getAllByText('Try again')[0]);
+    await settled();
+    expect(screen.queryAllByText(shown).length).toBeGreaterThan(0);
   });
 });
 

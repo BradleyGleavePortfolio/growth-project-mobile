@@ -22,7 +22,7 @@ export default function K2Specialties({ answers, setAnswers, onNext, onBack, onF
       progress={progress}
       eyebrow={eyebrow}
       sub="Choose up to five."
-      headline="What do you specialise in?"
+      headline="What do you specialize in?"
       onBack={onBack}
       onFinishLater={onFinishLater}
       footer={

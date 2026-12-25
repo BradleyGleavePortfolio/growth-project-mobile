@@ -216,7 +216,7 @@ function MetricDetailLegacy() {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const { span: window } = useLast30Days(navigation);
+  const { span: window, renew } = useLast30Days(navigation);
 
   // preferredOnly=false → ALL providers' samples, so the compare-sources chips
   // see every source that has data for this metric (§3 service contract).
@@ -328,7 +328,7 @@ function MetricDetailLegacy() {
         {masthead(
           <MastheadPlace accessibilityRole="alert" accessibilityLiveRegion="polite" testID="metric-detail-error-state">
             <Text style={[styles.placeText, mastText.ink]}>{loadFailureMessage(query.error, title)}</Text>
-            <MastheadButton label="Try again" onPress={() => void refetch()} accessibilityHint={`Loads ${inline} again`} testID="metric-detail-error-state-retry" />
+            <MastheadButton label="Try again" onPress={() => { if (!renew()) void refetch(); }} accessibilityHint={`Loads ${inline} again`} testID="metric-detail-error-state-retry" />
           </MastheadPlace>,
         )}
       </Screen>

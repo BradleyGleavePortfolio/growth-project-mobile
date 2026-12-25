@@ -128,7 +128,7 @@ describe('trustCenterLinks', () => {
       'Privacy Policy',
       'Consumer Health Data Privacy Policy',
       'Terms of Service',
-      'Visit the help centre',
+      'Visit the help center',
     ]);
     for (const l of links) {
       expect(l.url).toMatch(/^https:\/\//);
@@ -262,7 +262,7 @@ describe('TrustCenterScreen render', () => {
     expect(screen.getByText('Privacy Policy')).toBeTruthy();
     expect(screen.getByText('Consumer Health Data Privacy Policy')).toBeTruthy();
     expect(screen.getByText('Terms of Service')).toBeTruthy();
-    expect(screen.getByText('Visit the help centre')).toBeTruthy();
+    expect(screen.getByText('Visit the help center')).toBeTruthy();
 
     await tap(screen, 'trust-link-privacy');
     await waitFor(() => expect(openUrl).toHaveBeenCalledTimes(1));
@@ -335,7 +335,7 @@ describe('TrustCenterScreen render', () => {
     await tap(screen, 'trust-link-help');
     await waitFor(() => expect(screen.getByTestId('trust-link-failure')).toBeTruthy());
     expect(shownMessage(screen)).toBe(
-      'This phone is offline, so the help centre did not open. Connect to Wi-Fi or mobile data, then tap the link again.',
+      'This phone is offline, so the help center did not open. Connect to Wi-Fi or mobile data, then tap the link again.',
     );
   });
 
@@ -504,7 +504,7 @@ describe('TrustCenterScreen render', () => {
     const screen = await renderScreen();
     await tap(screen, 'trust-link-help');
     await waitFor(() => expect(screen.getByTestId('trust-link-failure-email')).toBeTruthy());
-    expect(shownMessage(screen)).toMatch(/^The help centre did not open on this phone\./);
+    expect(shownMessage(screen)).toMatch(/^The help center did not open on this phone\./);
     await fireEvent.press(screen.getByTestId('trust-link-failure-email'));
     await waitFor(() => expect(screen.getByTestId('trust-link-failure-support')).toBeTruthy());
     expect(screen.getByTestId('trust-link-failure-support-address').props.children).toBe(
@@ -561,7 +561,7 @@ describe('link failure copy rules (OR-112-15)', () => {
       'Privacy Policy',
       'Consumer Health Data Privacy Policy',
       'Terms of Service',
-      'help centre',
+      'help center',
     ]);
   });
 
