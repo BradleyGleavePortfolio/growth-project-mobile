@@ -106,10 +106,13 @@ it('the answer to a question from the one behind leaves what is typed in the one
   expect([0, 1].map((i) => box(i).props.value)).toEqual(['And how much sleep do I need', 'And how much sleep do I need']);
 });
 
-it('with nothing typed since, the answer empties both, also when the words were sent with spaces around them', async () => {
+it('with nothing typed since but a space, the answer empties both', async () => {
+  let answer: (outcome: 'sent') => void = () => undefined;
+  state.send = jest.fn(() => new Promise<'sent'>((done) => { answer = done; }));
   const r = await render(<><RomanChatScreen surface="client" /><RomanChatScreen surface="client" /></>);
-  await fireEvent.changeText(r.getAllByTestId(INPUT)[0], ' What should I eat? ');
+  await fireEvent.changeText(r.getAllByTestId(INPUT)[0], 'What should I eat?');
   await act(async () => { fireEvent.press(r.getAllByTestId('roman-composer-send')[0]); });
-  expect(state.send).toHaveBeenCalledTimes(1);
+  await fireEvent.changeText(r.getAllByTestId(INPUT)[1], 'What should I eat? ');
+  await act(async () => { answer('sent'); });
   expect(r.getAllByTestId(INPUT).map((b) => b.props.value)).toEqual(['', '']);
 });
