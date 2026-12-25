@@ -4,7 +4,7 @@
  * words and first amounts, right after typing and after the answer. Only the server and the phone's signal are made up.
  */
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LogScreen from '../../../client/LogScreen';
@@ -75,9 +75,11 @@ const box = () => screen.getByPlaceholderText('Search foods...');
 const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
 const WORDS = ['Did you mean', /^Showing results for/, 'Search unavailable. Check your connection.', 'Search unavailable', 'No results found', 'Not found? Quick add it', 'Enter manually',
   'Searching the food catalog…', 'Try again', /Open Food Facts/, 'Recent', 'Frequent'];
+/** The client's sheet without the day behind it; the coach's page is the search alone. */
+const page = () => { const sheet = screen.queryByTestId('food-search-sheet'); return sheet ? within(sheet) : screen; };
 /** Everything a person reads of a search: the words that stand there and the rows, from the top. */
-const shown = () => [WORDS.flatMap((w) => screen.queryAllByText(w).map((node) => String(node.props.children))), screen.queryAllByLabelText(/ kcal$/).map((r) => r.props.accessibilityLabel),
-  !!screen.queryByLabelText('Clear food search')];
+const shown = () => [WORDS.flatMap((w) => page().queryAllByText(w).map((node) => String(node.props.children))), page().queryAllByLabelText(/ kcal$/).map((r) => r.props.accessibilityLabel),
+  !!page().queryByLabelText('Clear food search')];
 let bank: ReturnType<typeof useFoodBank>;
 let mine: SearchResult[];
 /** The amount the page was given for the row that was tapped. */
@@ -129,7 +131,7 @@ describe('7: the search as a part', () => {
       await wait(3000);
       steps.push(shown());
       // The amount the first row opens with: the client's portion page, the coach's own plain function.
-      const first = screen.queryAllByLabelText(/ kcal$/)[0];
+      const first = page().queryAllByLabelText(/ kcal$/)[0];
       if (first) {
         await fireEvent.press(first);
         steps.push(open === client
@@ -235,9 +237,9 @@ describe('7: the search as a part', () => {
   it('a page that is left while a search waits or runs asks nothing more and says nothing', async () => {
     const said = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     jest.mocked(foodApi.search).mockImplementation(later(1000, answer([egg])) as never);
-    const page = await coach();
+    const left = await coach();
     await fireEvent.changeText(box(), 'egg');
-    await page.unmount();
+    await left.unmount();
     await wait(5000);
     expect(foodApi.search).not.toHaveBeenCalled();
     const again = await coach();
@@ -252,11 +254,11 @@ describe('7: the search as a part', () => {
   it('foods of the page that are read after a word was typed stand there with the next letter', async () => {
     mine = [];
     jest.mocked(foodApi.search).mockImplementation(answer([]) as never);
-    const page = await coach();
+    const open = await coach();
     await fireEvent.changeText(box(), 'roll');
     expect(shown()[1]).toEqual([]);
     mine = own;
-    await page.rerender(<Page />);
+    await open.rerender(<Page />);
     await fireEvent.changeText(box(), 'rolle');
     expect(shown()[1]).toEqual(['Rolled oats, 60 g, 6 g protein, 227 kcal']);
   });
