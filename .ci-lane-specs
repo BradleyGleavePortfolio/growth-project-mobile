@@ -1,0 +1,8 @@
+src/tour/__tests__/zzTourBreaks.test.ts
+src/tour/__tests__/tourStore.test.ts
+src/tour/__tests__/tourSkipped.test.tsx
+src/components/tutorial/__tests__/tutorialCards.test.tsx
+src/screens/client/__tests__/RingsHomeTour.test.tsx
+src/tutorial/__tests__/tutorialStore.test.ts
+src/navigation/__tests__/tourReopen.test.tsx
+src/navigation/__tests__/tourTwoPeople.test.tsx
