@@ -16,7 +16,7 @@ import AiConsentSheet from '../../../components/ai/AiConsentSheet';
 import RomanAiConsentScreen, { ROMAN_AI_COPY } from '../../../screens/settings/RomanAiConsentScreen';
 import { NOW } from '../../consultation/__fixtures__/consultFixtures';
 import { resetStores } from '../../consultation/__fixtures__/flowHarness';
-import { resetAiLedgerWritesForTests, ROMAN_HEALTH_ASK, servesHealthNotes } from '../../consultation/aiConsent';
+import { isLiveRomanGrant, resetAiLedgerWritesForTests, romanFamilyOf, ROMAN_HEALTH_ASK, servesHealthNotes } from '../../consultation/aiConsent';
 import * as copy from '../../consultation/copy';
 
 jest.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
@@ -56,6 +56,8 @@ const TEXT: Record<string, string> = {
   'client-ai-v11': copy.withHealthNotes(V9),
   'client-ai-v12': copy.AI_CONSENT_PARAGRAPH_HEALTH,
   'client-ai-v13': copy.AI_CONSENT_PARAGRAPH_HEALTH_CRISIS,
+  'client-ai-v14': copy.withHealthNotes(copy.AI_CONSENT_PARAGRAPH_PRE57C),
+  'client-ai-v15': copy.withHealthNotes(B_V5),
 };
 const LABEL = copy.AI_CONSENT_CHECKBOX_LABEL;
 const sha = (t: string) => createHash('sha256').update(t, 'utf8').digest('hex');
@@ -66,6 +68,7 @@ const FAMILIES = {
   crisis: ['client-ai-v8', 'client-ai-v9'],
   health: ['client-ai-v12', 'client-ai-v10'],
   health_crisis: ['client-ai-v13', 'client-ai-v11'],
+  health_quiet: ['client-ai-v14', 'client-ai-v15'],
 } as const;
 type Family = keyof typeof FAMILIES;
 const familyOf = (v: string) => (Object.keys(FAMILIES) as Family[]).find((f) => (FAMILIES[f] as readonly string[]).includes(v)) as Family;
@@ -85,14 +88,20 @@ const copyOf = (v: string) => ({
  * b#1117 toStatus (client with a coach): a live grant keeps the copies on file; otherwise the copies asked for:
  * health_notes = the Health-notes family, crisis by the server's switch (`on`). The memory offer follows the ask.
  * `old` (before b#1117): health_notes is no variant (the copies on file, else v4 / v5) and v10 to v13 are refused.
+ * `quiet` (ROMAN-QUIET-BE, nobody is alerted any more): no copy with the exception is served. health_notes offers v14 /
+ * v15, every other ask v4 / v5; a live grant reads the copy without it (one with the Health notes only on
+ * health_notes), and `version` names the copy served.
  */
-function server(on: boolean, held: string | null, { old = false, memoryOn = true } = {}) {
+function server(on: boolean, held: string | null, { old = false, memoryOn = true, quiet = false } = {}) {
   let row: { version: string; grant: boolean } | null = held ? { version: held, grant: true } : null;
   const raw = (sent: string | null) => {
     const variant = old && sent === 'health_notes' ? null : sent;
-    const asked: Family = variant === 'health_notes' ? (on ? 'health_crisis' : 'health') : variant === 'crisis_alert' && on ? 'crisis' : 'coached';
+    const asked: Family = quiet
+      ? (variant === 'health_notes' ? 'health_quiet' : 'pre57c')
+      : variant === 'health_notes' ? (on ? 'health_crisis' : 'health') : variant === 'crisis_alert' && on ? 'crisis' : 'coached';
     const granted = row?.grant === true;
-    const family: Family = granted || !variant ? (row ? familyOf(row.version) : 'pre57c') : asked;
+    const onFile = (v: string): Family => (!quiet ? familyOf(v) : isHealth(v) ? asked : 'pre57c');
+    const family: Family = granted || !variant ? (row ? onFile(row.version) : 'pre57c') : asked;
     const memory = !!row && granted && isMemory(row.version);
     const current = FAMILIES[family][memory ? 1 : 0];
     return {
@@ -100,7 +109,7 @@ function server(on: boolean, held: string | null, { old = false, memoryOn = true
       processor: 'anthropic',
       granted,
       state: granted ? 'granted' : row ? 'withdrawn' : 'not_granted',
-      version: row?.version ?? null,
+      version: quiet && granted ? current : (row?.version ?? null),
       granted_at: granted ? NOW.toISOString() : null,
       withdrawn_at: row && !granted ? NOW.toISOString() : null,
       current_version: current,
@@ -141,7 +150,7 @@ const settings = (on: boolean | null, srv: ReturnType<typeof server>) =>
       <RomanAiConsentScreen navigation={nav} api={srv.api} sessionUserId={() => 'u1'} />
     </QueryClientProvider>,
   );
-const sheet = (on: boolean, srv: ReturnType<typeof server>, onGranted = jest.fn()) =>
+const sheet = (on: boolean | null, srv: ReturnType<typeof server>, onGranted = jest.fn()) =>
   render(
     <QueryClientProvider client={flagClient(on)}>
       <AiConsentSheet visible onGranted={onGranted} onClose={jest.fn()} api={srv.api} sessionUserId={() => 'u1'} testID="s" />
@@ -212,16 +221,38 @@ const SWITCHES: Array<[boolean, boolean | null]> = [
   [false, true],
 ];
 
+// ROMAN-QUIET-M point 5: from the day on, for each copy on file. [on file, memory on, the server serves v14 / v15]
+const QUIET: Array<[string | null, boolean, boolean]> = [
+  [null, true, true],
+  [null, false, true],
+  ['client-ai-v14', true, true],
+  ['client-ai-v14', false, true],
+  ['client-ai-v15', true, true],
+  ['client-ai-v13', true, true],
+  ['client-ai-v11', true, true],
+  ['client-ai-v6', true, true], // its memory offer
+  ['client-ai-v9', true, false], // nothing new to offer, so the copies without the Health notes
+  ['client-ai-v5', true, false],
+];
+const DAYS = [
+  ...SETTINGS.flatMap(([name, ...rest]) => SWITCHES.map(([on, flag]) => [name, on, flag, ...rest, false] as const)),
+  ...QUIET.map(
+    ([held, memoryOn, health]) =>
+      [`5: nobody is alerted, on file ${held}, memory ${memoryOn ? 'on' : 'off'}`, false, null, held, false, memoryOn, health, true] as const,
+  ),
+];
+
 describe('CONSENT-SETTINGS: Settings > Roman and AI makes every choice in what the server served', () => {
-  it.each(SETTINGS.flatMap(([name, ...rest]) => SWITCHES.map(([on, flag]) => [name, on, flag, ...rest] as const)))(
+  it.each(DAYS)(
     '%s (server switch %s, phone flag %s)',
-    async (_name, on, flag, held, old, memoryOn, health) => {
-      const srv = server(on, held, { old, memoryOn });
+    async (_name, on, flag, held, old, memoryOn, health, quiet) => {
+      const srv = server(on, held, { old, memoryOn, quiet });
       const today = TODAY(flag === true);
       // The copies the server serves for each ask: Health-notes by its switch; today's crisis_alert as the server
       // answers it (asked only while the flag reads on: its offer, else its copies), safety_exception v6 / v7. A live
       // grant's copies are its own, so with no offer the phone keeps the copies it asked for (B-A, b#1047).
       const servedFamily = (h: boolean) => {
+        if (quiet) return FAMILIES[h ? 'health_quiet' : 'pre57c'];
         if (h) return FAMILIES[on ? 'health_crisis' : 'health'];
         const answer = srv.raw(variantOf(today));
         if (flag !== true) return FAMILIES.coached;
@@ -237,8 +268,9 @@ describe('CONSENT-SETTINGS: Settings > Roman and AI makes every choice in what t
       // P0's fallback: the Health-notes ask first; today's again only when the server did not serve them.
       expect(srv.api.getStatus.mock.calls).toEqual(health ? [[ROMAN_HEALTH_ASK]] : [[ROMAN_HEALTH_ASK], [today]]);
       // Nobody is asked again: a live grant shows its own words.
-      expect(paragraph(r)).toBe(TEXT[held ?? servedFamily(health)[memoryOn ? 1 : 0]]);
-      const steps = held === null ? ['allow'] : isMemory(held) ? ['memory off', 'memory on'] : ['memory on', 'memory off'];
+      const own = held && quiet ? srv.raw(health ? 'health_notes' : 'safety_exception').current_version : held;
+      expect(paragraph(r)).toBe(TEXT[own ?? servedFamily(health)[memoryOn ? 1 : 0]]);
+      const steps = held === null ? ['allow'] : !memoryOn ? [] : isMemory(held) ? ['memory off', 'memory on'] : ['memory on', 'memory off'];
       for (const step of [...steps, 'withdraw', 'allow']) {
         const ask = served ? ROMAN_HEALTH_ASK : today;
         const family = servedFamily(served);
@@ -308,6 +340,57 @@ describe('CONSENT-SETTINGS: Settings > Roman and AI makes every choice in what t
     confirmLast();
     await waitFor(() => expect(srv.recorded()).toEqual({ version: 'client-ai-v11', grant: true }));
     expect(srv.api.grantRoman.mock.calls[0][1]).toEqual(ROMAN_HEALTH_ASK);
+  });
+});
+
+describe('ROMAN-QUIET-M point 5: client-ai-v14 / v15 are one more family with Health notes', () => {
+  const quiet = {
+    coachFree: false,
+    baseVersion: 'client-ai-v14',
+    baseSha256: 'bb2afc9a4bcecd760a59dc4aec62067c1649d05b57c64b49290319cbdcf911fb',
+    memoryVersion: 'client-ai-v15',
+    memorySha256: '8159853f155221ada837902e05cd4ad696ecdc2ebaad169f8d2a099d9caab2e5',
+    paragraph: copy.withHealthNotes(copy.AI_CONSENT_PARAGRAPH_PRE57C),
+    boxLabel: LABEL,
+  };
+  const read = (srv: ReturnType<typeof server>) => parseStatus(srv.raw('health_notes')) as AiConsentStatusResponse;
+
+  it('5: both pins are the digests of the texts, and neither text says that the coach sees a message', () => {
+    for (const v of ['client-ai-v14', 'client-ai-v15']) {
+      const family = romanFamilyOf(read(server(false, v, { quiet: true })));
+      expect(family).toEqual(quiet);
+      expect(pinOf(v)).toBe(v === family.baseVersion ? family.baseSha256 : family.memorySha256);
+      expect(TEXT[v]).not.toMatch(/One exception|your coach is told/);
+    }
+  });
+
+  it('5: servesHealthNotes is true for them, as the current copy and as the memory offer', () => {
+    for (const held of ['client-ai-v14', 'client-ai-v15', null, 'client-ai-v4']) {
+      expect([held, servesHealthNotes(read(server(false, held, { quiet: true })))]).toEqual([held, true]);
+    }
+    expect(servesHealthNotes(read(server(false, 'client-ai-v5', { quiet: true })))).toBe(false); // v5, nothing new to offer
+  });
+
+  it('5: a live grant of either counts, so Roman opens and nobody is asked again', async () => {
+    for (const v of ['client-ai-v14', 'client-ai-v15']) {
+      const srv = server(false, v, { quiet: true });
+      expect([v, isLiveRomanGrant(read(srv))]).toEqual([v, true]);
+      const r = await sheet(null, srv);
+      await waitFor(() => r.getByTestId('s-already-on'));
+      await r.unmount();
+    }
+  });
+
+  it.each([true, false])('5: the sheet shows and grants the copy the server served, memory on %s', async (memoryOn) => {
+    const srv = server(false, null, { quiet: true, memoryOn });
+    const onGranted = jest.fn();
+    const r = await sheet(null, srv, onGranted);
+    await waitFor(() => r.getByTestId('s-allow'));
+    const version = memoryOn ? 'client-ai-v15' : 'client-ai-v14';
+    expect(paragraph(r, 's-paragraph')).toBe(TEXT[version]);
+    await fireEvent.press(r.getByTestId('s-allow'));
+    await waitFor(() => expect(onGranted).toHaveBeenCalledTimes(1));
+    expect(srv.api.grantRoman.mock.calls[0]).toEqual([expect.objectContaining({ version, copy_sha256: pinOf(version) }), ROMAN_HEALTH_ASK]);
   });
 });
 
