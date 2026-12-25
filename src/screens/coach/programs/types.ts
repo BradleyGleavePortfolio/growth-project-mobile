@@ -15,7 +15,8 @@ export type ProgramsStackParamList = {
     day: number;
     mode: "saved" | "copy";
   };
-  ProgramAssign: { programId: string };
+  /** SEVERAL-GIVE-M: `clientIds`, here and at MealPlanAssign: for the clients picked on the client list. */
+  ProgramAssign: { programId: string; clientIds?: string[] };
   ProgramPackages: { programId: string };
   ProgramHistory: { programId: string };
   CoachWorkoutBuilder: { planId?: string; openAi?: boolean } | undefined;
@@ -27,7 +28,7 @@ export type ProgramsStackParamList = {
   /** MEAL-FOODS-M: `foods` are those the meal has now, `swap` the place of the one to be swapped; what was added comes back in `picked`. No name: none was typed. */
   MealFoods: { mealName?: string; foods: MealTemplateItem[]; swap?: number };
   MealRecipePicker: { mealId?: string; mealName: string; recipeId: string | null };
-  MealPlanAssign: { planId: string };
+  MealPlanAssign: { planId: string; clientIds?: string[] };
 };
 
 export type ProgramsNav = NativeStackNavigationProp<ProgramsStackParamList>;

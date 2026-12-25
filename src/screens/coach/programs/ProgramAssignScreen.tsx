@@ -23,6 +23,9 @@
  * day_index), display only; "{N} selected"; each client's initial; "Already on this program" from every page of
  * useProgramAssignees (an assignee with completed < workouts: the server's already_assigned rule); the foot line with
  * the end day by the server's end_date rule. What the screen sends, its key and every control stay main's.
+ *
+ * SEVERAL-GIVE-M: opened with `clientIds` (the client list's picking) it shows these clients, ticked, with "Show all
+ * clients" under them, and the press opens the results page that is the same for everything given to several.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -35,6 +38,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { StackActions } from "@react-navigation/native";
 import { useTheme } from "../../../theme/ThemeProvider";
 import {
   layout,
@@ -71,6 +75,9 @@ import {
   ProgramFailure,
 } from "../../../utils/programErrors";
 import { generateIdempotencyKey } from "../../../utils/idempotency";
+import { useCoachStore } from "../../../store/coachStore";
+import { rosterDisplayName } from "../../../utils/coach/clientRoster";
+import { startGiving, whyRefused } from "../several/giving";
 import { FailureBox, LoadingRow, SmallButton, plural } from "./ProgramUi";
 import type { ProgramsScreenProps } from "./types";
 import { assignmentDay } from "../../../utils/workout/workoutDay";
@@ -79,7 +86,7 @@ export default function ProgramAssignScreen({
   route,
   navigation,
 }: ProgramsScreenProps<"ProgramAssign">) {
-  const { programId } = route.params;
+  const { programId, clientIds } = route.params;
   const { colors, semanticColors } = useTheme();
   // The default theme's light tokens when a theme carries none (ThemeProvider's default context is built from them).
   const sc = semanticColors ?? lightTokens;
@@ -109,7 +116,9 @@ export default function ProgramAssignScreen({
   );
   const [query, setQuery] = useState("");
   const search = useSearchOnTop();
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(clientIds));
+  const [everyone, setEveryone] = useState(!clientIds);
+  const given = useRef(false);
   const [startDate, setStartDate] = useState(() =>
     toIsoDate(nextMonday(new Date())),
   );
@@ -142,7 +151,10 @@ export default function ProgramAssignScreen({
     });
   }, [navigation, program.data]);
 
-  const all = useMemo(() => clients.data ?? [], [clients.data]);
+  const all = useMemo(
+    () => (clients.data ?? []).filter((c) => everyone || clientIds?.includes(c.id)),
+    [clients.data, everyone, clientIds],
+  );
   const nameById = useMemo(
     () => new Map(all.map((c) => [c.id, c.name])),
     [all],
@@ -263,6 +275,27 @@ export default function ProgramAssignScreen({
       setRunning(false);
       await invalidate();
     }
+  };
+
+  /** The picked clients: the run and its results stand on a page of their own, in the place of this one. */
+  const give = () => {
+    if (given.current || selected.size === 0 || !dateOk) return;
+    given.current = true;
+    const key = keyRef.current;
+    const known = useCoachStore.getState().clients;
+    const nameOf = (id: string) => {
+      const left = known.find((c) => c.id === id); // gone from the roster since the picking: the results say so by name
+      return nameById.get(id) ?? (left ? rosterDisplayName(left) : "Unnamed client");
+    };
+    const run = startGiving({
+      name: program.data?.name ?? "Program",
+      from: startDate,
+      people: Array.from(selected, (id) => ({ id, name: nameOf(id) })),
+      send: (ids) => programsApi.assign(programId, { client_ids: ids, start_date: startDate, allow_repeat: allowRepeat || undefined }, key),
+      refusal: (err) => whyRefused(err, "assign the program"),
+      after: () => void invalidate(),
+    });
+    navigation.dispatch(StackActions.replace("SeveralGiven", { run }));
   };
 
   // LO-987R1 C1: the band is forest over the forest route bar while the screen loads, too.
@@ -498,6 +531,11 @@ export default function ProgramAssignScreen({
             </Pressable>
           );
         }}
+        ListFooterComponent={everyone || clients.error ? null : (
+          <View style={styles.showAll}>
+            <SmallButton label="Show all clients" onPress={() => setEveryone(true)} />
+          </View>
+        )}
         ListEmptyComponent={
           clients.error ? null : (
             <Text style={[styles.help, styles.empty]}>
@@ -538,7 +576,7 @@ export default function ProgramAssignScreen({
           accessibilityLabel={assignLabel}
           accessibilityState={{ disabled: assignDisabled }}
           disabled={assignDisabled}
-          onPress={() => void assign(Array.from(selected))}
+          onPress={() => (clientIds ? give() : void assign(Array.from(selected)))}
           style={({ pressed }) => [
             styles.primary,
             assignDisabled && styles.primaryDisabled,
@@ -742,6 +780,7 @@ function makeStyles(sc: SemanticTokens) {
     // "Already on this program" (rows 1174-1199): the muted line under the name.
     clientSub: { ...typography.bodySmall, color: sc.textMuted },
     result: { ...typography.bodySmall, marginTop: 2 },
+    showAll: { alignItems: "flex-start", paddingHorizontal: layout.gutter, paddingTop: spacing.md },
     empty: { color: sc.textMuted, textAlign: "center", paddingVertical: spacing.xl, paddingHorizontal: layout.gutter },
     // The pinned foot: 12 pt above, the gutter at the sides and under it (Screen's foot when the tab bar owns the edge).
     foot: {

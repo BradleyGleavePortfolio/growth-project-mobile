@@ -2,9 +2,11 @@
  * MEALBUILD 2/2: Assign to a client (MOCK-K5 Style C, conflict state) on POST
  * coach/daily-meal-plans/:id/assignments. The server takes any overlap and
  * the client sees every plan that covers a day, so conflicts are read here.
+ * SEVERAL-GIVE-M: with `clientIds` (picked on the client list) it gives the plan to all of them in one press.
  */
 import React, { useRef, useState } from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, type ScrollView } from 'react-native';
+import { StackActions } from '@react-navigation/native';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -15,10 +17,14 @@ import { PrimaryButton, TextLink } from '../../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { useAssignDailyMealPlan, useDailyMealPlan, useMealPlanRuns } from '../../../hooks/useMealTemplates';
 import { useCurrentMacrosForClient } from '../../../hooks/useMacros';
+import { mealTemplatesApi } from '../../../api/mealTemplatesApi';
 import { toIsoDate } from '../../../api/programsApi';
 import { featureFlags } from '../../../config/featureFlags';
 import { joinNames } from '../../../utils/log/foodDay';
 import { limitsSpoken } from '../../../utils/coach/foodLimits';
+import { HAS_IT, shortDay, startGiving, whyRefused } from '../several/giving';
+import { PeopleCard, PersonRow } from '../several/PeopleRows';
+import { clientsWord, usePickedNames } from '../several/several';
 import type { ProgramsScreenProps } from '../programs/types';
 import { Chips, FirstCard, LoadFailed, Loading, Masthead, Notice, count, covering, dayTotals, httpStatus, mealStyles as ms, num, saveFailed, sortedSlots } from './mealUi';
 import { FoodLimitsNote, LimitsAtRow, limitsNow, useLimitsRoster } from './FoodLimitsNote';
@@ -31,12 +37,13 @@ const fmt = (iso: string, o: Intl.DateTimeFormatOptions = { weekday: 'short', mo
 /** Any length the coach picks (#MEAL-1): whole weeks say weeks, anything else days; 0 is no end date. */
 const span = (d: number) => (!d ? 'No end date' : d % 7 ? count(d, 'day', 'days') : count(d / 7, 'week', 'weeks'));
 const LENGTHS = [0, 7, 14, 28];
+const ARCHIVED = 'This day plan was archived.';
 
 export default function MealPlanAssignScreen({ route, navigation }: ProgramsScreenProps<'MealPlanAssign'>) {
   const { semanticColors: sc } = useTheme();
-  const { planId } = route.params;
-  const p = useDailyMealPlan(planId).data;
-  const { runs: read, error: readError } = useMealPlanRuns();
+  const { planId, clientIds } = route.params;
+  const { plans, runs: read, error: readError } = useMealPlanRuns();
+  const p = useDailyMealPlan(planId).data ?? (clientIds ? plans.data?.find((x) => x.id === planId) : undefined);
   const qc = useQueryClient();
   const rereading = useIsFetching({ queryKey: ['daily-meal-plans'] }) > 0;
   const roster = useLimitsRoster();
@@ -69,7 +76,8 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
   const runs = read ?? [];
   const client = roster.data?.find((c) => c.id === clientId);
   const first = client?.name.split(' ')[0] ?? '';
-  const mine = runs.filter((r) => r.client === clientId && r.from <= (ends ?? '9999-12-31') && (!r.to || r.to >= starts));
+  const onTheseDays = (id?: string) => runs.filter((r) => r.client === id && r.from <= (ends ?? '9999-12-31') && (!r.to || r.to >= starts));
+  const mine = onTheseDays(clientId);
   const same = mine.find((r) => r.plan.id === planId);
   const other = mine.find((r) => r.plan.id !== planId);
   const kcal = p ? dayTotals(sortedSlots(p)).calories_kcal : 0;
@@ -77,6 +85,37 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
   const shown = (roster.data ?? []).filter((c) => c.name.toLowerCase().includes(q.trim().toLowerCase()));
   // Overlaps are read from every plan's assignments: until all of them are in, Assign waits (button and handler alike).
   const blocked = !client || !p || !read || !!same;
+
+  // The picked: whose food limits are named or not known first, who has the plan on these days last and not asked for again.
+  const pickedName = usePickedNames(clientIds ?? []);
+  const picked = (clientIds ?? []).map((id) => {
+    const known = roster.data?.find((c) => c.id === id);
+    const had = onTheseDays(id).some((r) => r.plan.id === planId);
+    const limits = known && limitsNow(roster, known);
+    const now = covering(runs, id, today);
+    const on = now.length ? `On ${joinNames([...new Set(now.map((r) => r.plan.name))])}${now.length === 1 && now[0].to ? ` until ${shortDay(now[0].to)}` : ''}` : 'No meal plan now';
+    return { id, name: known?.name ?? pickedName([id])[0] ?? 'Unnamed client', had, limits,
+      line: had ? HAS_IT : !read ? undefined : known ? on : 'Not on your list any more',
+      place: had ? 3 : limits?.kind === 'named' ? 0 : !limits || limits.kind === 'none' ? 2 : 1 };
+  }).sort((a, b) => a.place - b.place);
+  const to = picked.filter((c) => !c.had);
+  // It waits until the food limits and the plans of everyone are read; what they say never blocks.
+  const waits = !p || !read || !roster.data || roster.isError || !roster.isFetchedAfterMount;
+  const given = useRef(false);
+  const give = () => {
+    if (waits || given.current) return;
+    given.current = true;
+    const run = startGiving({
+      name: p.name, from: starts, people: picked.map(({ id, name }) => ({ id, name })), had: picked.filter((c) => c.had).map((c) => c.id),
+      send: (client_ids) => mealTemplatesApi.assignPlanToSeveral(planId, { client_ids, starts_on: starts, ...(ends ? { ends_on: ends } : {}) }).then((r) => r.data),
+      refusal: (err) => (httpStatus(err) === 404 ? ARCHIVED : whyRefused(err, 'give the meal plan')),
+      after: () => {
+        void qc.invalidateQueries({ queryKey: ['daily-meal-plans', planId, 'assignments'] });
+        void qc.invalidateQueries({ queryKey: ['meal-plan', 'today'] });
+      },
+    });
+    navigation.dispatch(StackActions.replace('SeveralGiven', { run }));
+  };
 
   const submit = async () => {
     if (blocked || !client || !p) return;
@@ -95,17 +134,20 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
   };
   const message = String((assign.error as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message ?? '');
   const failed = assign.error && (httpStatus(assign.error) !== 404 ? saveFailed(assign.error)
-    : /client/i.test(message) ? `${first} is no longer your client.` : 'This day plan was archived.');
+    : /client/i.test(message) ? `${first} is no longer your client.` : ARCHIVED);
 
   return (
     // As on the page that assigns a program: the button stays at the foot, under the keyboard, so that what the search finds
     // is seen. One client is picked here: a pick puts the keyboard away, and the button is there.
-    <Screen edges={['bottom']} contentStyle={styles.content} inPlace={held.page} keyboardAware={false} scrollClearsKeyboard scrollRef={page} scrollArea={search.list} footer={<>
+    <Screen edges={['bottom']} contentStyle={styles.content} inPlace={held.page} keyboardAware={false} scrollClearsKeyboard scrollRef={page} scrollArea={search.list} footer={clientIds ? (
+      to.length ? <PrimaryButton label={`Give to ${clientsWord(to.length)}`} wrap disabled={waits} onPress={give} testID="give-submit" />
+        : <Text style={[typography.body, { color: sc.textPrimary }]} testID="give-none">Everyone has it already.</Text>
+    ) : <>
       {failed ? <Text accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{failed}</Text> : null}
       <PrimaryButton label={client ? `Assign to ${first}` : 'Assign to a client'} haptic={false} disabled={blocked}
         accessibilityHint={client ? undefined : 'Pick a client first'}
         loading={assign.isPending} onPress={() => void submit()} testID="assign-submit" /></>}>
-      <Masthead title="Assign to a client" sub={p ? `${p.name} · ${num(kcal)} kcal a day` : undefined} onBack={() => navigation.goBack()}>
+      <Masthead title={clientIds ? 'Give a meal plan' : 'Assign to a client'} sub={p ? `${p.name} · ${num(kcal)} kcal a day` : undefined} onBack={() => navigation.goBack()}>
         <Chips label="Starts" items={startChips} value={starts} onChange={setStarts} scroll
           pick={{ label: 'Pick a start date', open: picking === 'start', chosen: customStart, onPress: () => toggle('start') }} />
         <Chips label="Ends" items={lengthChips} value={days} onChange={setDays}
@@ -116,7 +158,7 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
       </Masthead>
       <View style={styles.over} testID="over-the-list" {...held.over}>
         <View />
-        <FoodLimitsNote roster={roster} ids={client ? [client.id] : []} />
+        <FoodLimitsNote roster={roster} ids={clientIds ?? (client ? [client.id] : [])} />
         {picking ? (
           <View style={Platform.OS === 'ios' ? [ms.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }] : undefined}>
             <DateTimePicker mode="date" display={Platform.OS === 'ios' ? 'inline' : 'default'} accentColor={sc.accent} onChange={onPick} testID="assign-date"
@@ -139,6 +181,13 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
         roster.isLoading ? <Loading label="Loading your clients" /> : (
           <LoadFailed title="Your clients didn’t load." error={roster.error} onRetry={() => void roster.refetch()} retrying={roster.isFetching} />
         )
+      ) : clientIds ? (
+        <PeopleCard>
+          {picked.map((c, i) => (
+            <PersonRow key={c.id} id={c.id} name={c.name} first={i === 0} heavy={<LimitsAtRow limits={c.limits} />} line={c.line}
+              spoken={[c.name, c.limits && limitsSpoken(c.limits), c.line].filter(Boolean).join(', ')} />
+          ))}
+        </PeopleCard>
       ) : !roster.data.length ? (
         <FirstCard title="No clients yet." body="When a client joins you, you can assign this plan here." />
       ) : (

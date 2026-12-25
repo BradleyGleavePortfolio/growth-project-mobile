@@ -35,6 +35,7 @@ import { retireOnDeviceStateAtSignOut } from './health/onDeviceState';
 import { stopOnDeviceHealthWork } from './health/sessionFence';
 import { LEGACY_DRAFT_PREFIX, purgeConsultationDraft } from '../lib/consultation/storage';
 import { useCoachStore } from '../store/coachStore';
+import { useGiving } from '../store/givingStore';
 import { useClientStore } from '../store/clientStore';
 import { useFastingStore } from '../store/fastingStore';
 import { foregroundBannerStore } from '../store/foregroundBannerStore';
@@ -717,6 +718,8 @@ export function resetUserScopedStores(): void {
     ['blockedUsersStore', () => useBlockedUsersStore.getState().retire()],
     // NAME-LEFTOVERS-M: the tour holds one client's numbers, plan and coach name; the place in it stays saved on the phone.
     ['tutorialStore', () => useTutorialStore.setState(useTutorialStore.getInitialState(), true)],
+    // SEVERAL-GIVE-M: what a coach was giving holds clients' names; emptied, a run under way stops too.
+    ['giving', () => useGiving.setState({ runs: [] })],
   ];
   for (const [name, reset] of stores) {
     try {
