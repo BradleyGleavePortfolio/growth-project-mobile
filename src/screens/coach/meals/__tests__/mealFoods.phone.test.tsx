@@ -53,7 +53,7 @@ const id = (all: Placed[], testID: string) => all.find((p) => p.part.props.testI
 const inside = (all: Placed[], box: Placed) => { const own = new Set<unknown>(); const walk = (p: Part) => { own.add(p); (p.children ?? []).forEach((c) => typeof c !== 'string' && walk(c)); }; walk(box.part); return all.filter((p) => own.has(p.part)); };
 /** What is wrong with these parts: words cut or past the edge, a button lower than a finger, two words over each other. */
 const faults = (parts: Placed[], width: number) => {
-  const texts = parts.filter((p) => p.part.type === 'Text');
+  const texts = parts.filter((p) => p.part.type === 'Text' && [...(p.part.children ?? []).join('')].length > 1); // an icon is one letter
   return [
     ...texts.filter((p) => p.x + p.width > width - 23.5 || p.x < 23.5).map((p) => `${words(p)} passes the edge`),
     ...texts.filter((p) => p.part.props.numberOfLines === 1).map((p) => `${words(p)} can be cut`),
@@ -121,6 +121,14 @@ describe.each(SIZES)('the second part, %i by %i (edges %i and %i), text %f', (..
     const form = all.find((p) => /ScrollView/.test(p.part.type))!;
     expect([id(all, 'foods-done'), form.height > floor * 0.55, form.y < 150]).toEqual([undefined, true, true]);
     expect(faults(inside(all, form).filter((p) => p.part.type !== 'Text' || !/Add to meal/.test(words(p))), width)).toEqual([]);
+  });
+
+  it('10: with the keyboard up a box of the form can be brought into sight whole', async () => {
+    const Foods = require('../MealFoodsScreen').default;
+    await show(Foods, { mealName: 'Chicken rice bowl', foods: FOUR() }, FOUR(), size);
+    await fireEvent.press(screen.getByLabelText('Quick add, enter a food manually'));
+    const form = laid(size, height - (width === 390 ? 336 : 260)).find((p) => /ScrollView/.test(p.part.type))!;
+    expect(form.height).toBeGreaterThan(72 * fontScale); // the tile of a number
   });
 
   it('11: "Swap for another food" stands beside Remove, or over it where the two do not fit', async () => {

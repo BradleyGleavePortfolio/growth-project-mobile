@@ -19,6 +19,7 @@ import { macroLine, mealStyles as ms } from './mealUi';
 /** The most lines the server takes for one meal (CreateMealTemplateDto, items). */
 export const MAX_FOODS = 20;
 const FULL = 'Up to 20 foods. Remove one to add another.';
+export const SWAP = 'Swap for another food';
 
 /** The first card of the page. `typed` says what the coach had typed before the foods counted; `over` that they are too much. */
 export function MealFoodsBlock({ foods, typed, over, onAdd, onOpen }: {
@@ -77,20 +78,24 @@ export interface FoodAmount { food: SearchResult; quantity: string; unit: string
 export const amountOf = (food: SearchResult, { quantity, unit }: { quantity: number; unit: string }, line?: MealTemplateItem): FoodAmount =>
   ({ food, quantity: String(quantity), unit, line, shown: true });
 
-/** The portion page of the client's food log over a page of the coach. What it hands back is the line a meal keeps. */
-export function FoodAmountPage({ at, onChange, mealName, onSave, onRemove, full }: {
-  at: FoodAmount | null; onChange: (at: FoodAmount) => void; mealName: string; onSave: (next: MealTemplateItem, line?: MealTemplateItem) => void;
-  onRemove?: (line?: MealTemplateItem) => void; full?: boolean;
+/**
+ * The portion page of the client's food log over a page of the coach. What it hands back is the line a meal keeps. A food that
+ * stands in the meal can be swapped and removed there too.
+ */
+export function FoodAmountPage({ at, onChange, mealName, label, onSave, onSwap, onRemove, full }: {
+  at: FoodAmount | null; onChange: (at: FoodAmount) => void; mealName: string; label: string; onSave: (next: MealTemplateItem, line?: MealTemplateItem) => void;
+  onSwap?: (line?: MealTemplateItem) => void; onRemove?: (line?: MealTemplateItem) => void; full?: boolean;
 }) {
   const quantity = parseQuantityInput(at?.quantity);
   const close = () => { if (at) onChange({ ...at, shown: false }); };
+  const link = (words: string, act: (line?: MealTemplateItem) => void) => <TextLink label={words} tone="accent" onPress={() => { close(); act(at?.line); }} />;
   return (
     <QuantityPickerModal visible={!!at?.shown} selectedFood={at?.food ?? null} quantityInput={at?.quantity ?? ''} selectedUnit={at?.unit ?? 'serving'}
       onQuantityChange={(typed) => { if (at) onChange({ ...at, quantity: typed }); }} onUnitChange={(unit) => { if (at) onChange({ ...at, unit }); }}
       onConfirm={() => { if (!at?.shown || quantity == null) return; onSave(mealLine(at.food, quantity, at.unit), at.line); close(); }} onCancel={close}
-      confirmLabel={onRemove ? 'Save amount' : 'Add to meal'} emptyHint="Enter a quantity greater than zero to use this food."
+      confirmLabel={label} emptyHint="Enter a quantity greater than zero to use this food."
       mealLabel={mealName || undefined} blocked={full} notice={full ? FULL : null}
-      under={onRemove ? <TextLink label="Remove" tone="accent" onPress={() => { onRemove(at?.line); close(); }} /> : undefined} />
+      under={onSwap && onRemove ? <View style={st.under}>{link(SWAP, onSwap)}{link('Remove', onRemove)}</View> : undefined} />
   );
 }
 
@@ -107,5 +112,6 @@ const st = StyleSheet.create({
   // flexBasis: for the one part of a row that can grow, a phone takes a basis as 0 and never turns the row.
   words: { flex: 1, minWidth: 130 },
   end: { flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 'auto' },
+  under: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 24 }, // side by side, or Swap over Remove
   kcal: { fontFamily: typography.micro.fontFamily, fontSize: 16 },
 });
