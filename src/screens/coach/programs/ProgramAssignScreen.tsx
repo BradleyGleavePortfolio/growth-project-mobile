@@ -70,6 +70,7 @@ import {
   describeProgramFailure,
   ProgramFailure,
 } from "../../../utils/programErrors";
+import { isoToTypedDate, typeDate, typedDateToIso } from "../../../utils/date";
 import { generateIdempotencyKey } from "../../../utils/idempotency";
 import { FailureBox, LoadingRow, SmallButton, plural } from "./ProgramUi";
 import type { ProgramsScreenProps } from "./types";
@@ -110,9 +111,11 @@ export default function ProgramAssignScreen({
   const [query, setQuery] = useState("");
   const search = useSearchOnTop();
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [startDate, setStartDate] = useState(() =>
-    toIsoDate(nextMonday(new Date())),
+  // What stands in the box, "10/05/2026", and the day it names, "2026-10-05" (empty while it is no real date).
+  const [typed, setTyped] = useState(() =>
+    isoToTypedDate(toIsoDate(nextMonday(new Date()))),
   );
+  const startDate = typedDateToIso(typed) ?? "";
   const [allowRepeat, setAllowRepeat] = useState(false);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<{
@@ -343,7 +346,7 @@ export default function ProgramAssignScreen({
                       onPress={() => {
                         if (running) return;
                         setTappedPill(d.label);
-                        setStartDate(d.value);
+                        setTyped(isoToTypedDate(d.value));
                       }}
                       style={[styles.pill, chosen && styles.pillChosen]}
                     >
@@ -355,15 +358,16 @@ export default function ProgramAssignScreen({
                 })}
               </View>
               <TextInput
-                value={startDate}
+                value={typed}
                 onChangeText={(text) => {
                   setTappedPill(null);
-                  setStartDate(text);
+                  setTyped((prev) => typeDate(text, prev));
                 }}
                 editable={!running}
-                placeholder="YYYY-MM-DD"
+                placeholder="MM/DD/YYYY"
                 placeholderTextColor={mast.muted}
-                accessibilityLabel="Start date, year month day"
+                accessibilityLabel="Start date, month, day, year"
+                keyboardType="number-pad"
                 autoCapitalize="none"
                 autoCorrect={false}
                 maxLength={10}
@@ -374,8 +378,8 @@ export default function ProgramAssignScreen({
                   accessibilityLiveRegion="polite"
                   style={[styles.help, { color: mast.ink }]}
                 >
-                  Enter a real date as YYYY-MM-DD, for example {quickDates[2].value}
-                  .
+                  Enter a real date as month, day, year, for example{" "}
+                  {isoToTypedDate(quickDates[2].value)}.
                 </Text>
               ) : null}
               <View style={styles.switchRow}>

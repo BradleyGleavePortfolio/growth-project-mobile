@@ -123,7 +123,7 @@ const KNOWN: Record<string, { message: string; reload?: boolean }> = {
       "This regime is archived. Restore it before adding it to a package.",
   },
   invalid_start_date: {
-    message: "Enter the start date as YYYY-MM-DD, for example 2026-10-05.",
+    message: "Enter the start date as month, day, year, for example 10/05/2026.",
   },
   program_already_assigned: {
     message:
