@@ -59,6 +59,7 @@ for (const nav of ['ClientNavigator.tsx', 'CommunityNavigator.tsx']) {
   for (const [, page] of fs.readFileSync(path.join(__dirname, '..', nav), 'utf8').matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
     if (REAL.some((name) => page.endsWith(name))) continue;
     jest.doMock(`../${page}`, () => ({
+      ...(page.endsWith('/MoreScreen') ? jest.requireActual(`../${page}`) as object : {}), // You draws its rows
       __esModule: true,
       default: page.endsWith('/client/SettingsScreen')
         ? function Settings() { const Row = require('../../screens/client/settings/ClientTutorialSetting').default; return <Row />; }
@@ -81,7 +82,7 @@ type Person = { id: string; role: string; name: string; firstName: string; email
 const MAYA: Person = { id: 'u1', role: 'student', name: 'Maya Hart', firstName: 'Maya', email: 'maya@example.com', coach_id: 'c1', profile: { onboardingCompleted: true } };
 const ANA: Person = { ...MAYA, id: 'u2', name: 'Ana Silva', firstName: 'Ana', email: 'ana@example.com', coach_id: 'c2' };
 const WORKSPACE = '00000001-0000-4000-8000-000000000000';
-const SPACE = { id: '00000003-0000-4000-8000-000000000000', workspace_id: WORKSPACE, name: 'Everyone', is_default: true, kind: 'chat', member_count: 4, my_role: 'member' };
+const SPACE = { id: '00000003-0000-4000-8000-000000000000', workspace_id: WORKSPACE, name: 'Everyone', is_default: true, kind: 'chat', member_count: 4, my_role: 'client' };
 
 /** The server: each account's tour, and who is signed in. `held` keeps the answer about the tour back. */
 let server: { tours: Record<string, Tour>; who: Person; coach: unknown; held: Promise<void> | null; up: boolean; macros: unknown };
@@ -107,7 +108,7 @@ api.defaults.adapter = async (config: { url?: string; method?: string; data?: st
       flags: { community_api: true, community_dm: false, community_realtime: false, community_push: false, community_telemetry: false },
     });
   }
-  if (url === '/community/cohorts') return answer({ cohorts: who.coach_id ? [SPACE] : [] });
+  if (url === '/community/cohorts') return answer({ feature_flag_state: 'enabled', cohorts: who.coach_id ? [SPACE] : [] });
   if (url === `/community/workspaces/${WORKSPACE}`) return answer({ id: WORKSPACE, name: "Sam's Strength Club" });
   if (/\/challenges$/.test(url)) return answer({ challenges: [], next_cursor: null });
   const read = await anyRead(config);

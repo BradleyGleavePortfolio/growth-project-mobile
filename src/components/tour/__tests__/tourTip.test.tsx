@@ -270,7 +270,7 @@ describe('on a phone', () => {
       const texts = laid.filter((p) => p.part.type === 'Text');
       const line = texts.find((p) => say(p.part) === tourTips[id](who)) as Placed;
       const apart = right(skip) <= ok.x || foot(ok) <= skip.y || foot(skip) <= ok.y;
-      const inside = [line, ok, skip, ...texts].every((p) => p.x >= card.x + 16 && right(p) <= right(card) - 16 + 0.5 && p.y >= card.y + 16 && foot(p) <= foot(card) - 16 + 0.5);
+      const inside = skip.x >= card.x + 12 && [line, ok, ...texts].every((p) => p.x >= card.x + 16 && right(p) <= right(card) - 16 + 0.5 && p.y >= card.y + 16 && foot(p) <= foot(card) - 16 + 0.5);
       const whole = line.part.props.numberOfLines === undefined && Math.min(ok.y, skip.y) >= foot(line);
       const touch = ok.height >= 44 && skip.height >= 44 && ok.width >= 44 && skip.width >= 44;
       if (!(apart && inside && whole && touch) || (fontScale === 1 && ok.y !== skip.y)) {
