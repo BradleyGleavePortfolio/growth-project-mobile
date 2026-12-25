@@ -71,10 +71,16 @@ describe('SAVED-MEAL-SAVE-M: saveMeal.ts', () => {
     const groups = dayGroups(day() as never);
     expect(firstPicks(groups)).toEqual(['e5', 'e6', 'e7']);
     k = 10;
-    const odd = dayGroups([entry('lunch', at(12, 0), 'Old row', 100, 1, 60), entry('lunch', at(12, 0), 'Tiny', 100, 1, 0.001),
+    const odd = dayGroups([entry('lunch', at(12, 0), 'Old row', 100, 1, 60), entry('lunch', at(12, 0), 'Tiny', 100, 1, 0.0009),
       entry('lunch', at(12, 0), 'Fine', 100, 1, 1)] as never);
     expect(odd[0].foods.map((f) => f.savable)).toEqual([false, false, true]);
     expect(firstPicks(odd)).toEqual(['e13']);
+  });
+
+  it('0.3 g of a dried herb is part of the meal: the server takes a thousandth from growth-project-backend#1403 on', () => {
+    const [lunch] = dayGroups([entry('lunch', at(12, 0), 'Rice, cooked', 130, 2.7, 2), entry('lunch', at(12, 0), 'Basil, dried', 233, 23, 0.003),
+      entry('lunch', at(12, 0), 'Salt', 0, 0, 0.001)] as never);
+    expect(lunch.foods.map((f) => f.savable)).toEqual([true, true, true]);
   });
 
   it('R5: the default name: each name up to its first comma, as stored, joined by the Kitchen foods line, cut at a word end to 80', () => {

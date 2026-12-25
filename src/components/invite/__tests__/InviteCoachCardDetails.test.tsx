@@ -17,14 +17,14 @@ describe('COACH-CARD-134 InviteCoachCardDetails', () => {
     );
     expect(screen.getByTestId('card-headline')).toHaveTextContent('Strength for busy parents');
     expect(screen.getByTestId('card-specialties')).toHaveTextContent(
-      'Specialises in strength, fat loss and beginners.',
+      'Specializes in strength, fat loss and beginners.',
     );
   });
 
   it('no blank rows: only the line that has content renders', async () => {
     await render(<InviteCoachCardDetails headline="  " specialties={['mobility']} testID="card" />);
     expect(screen.queryByTestId('card-headline')).toBeNull();
-    expect(screen.getByTestId('card-specialties')).toHaveTextContent('Specialises in mobility.');
+    expect(screen.getByTestId('card-specialties')).toHaveTextContent('Specializes in mobility.');
   });
 
   it('renders nothing for a coach who never did the consultation (null, [] or an older backend)', async () => {
@@ -36,7 +36,7 @@ describe('COACH-CARD-134 InviteCoachCardDetails', () => {
 
   it('drops unknown keys and "other"; two labels join with "and"', () => {
     expect(specialtiesSentence(['other', 'nope'])).toBeNull();
-    expect(specialtiesSentence(['older', 'other', 'busy'])).toBe('Specialises in older adults and busy professionals.');
+    expect(specialtiesSentence(['older', 'other', 'busy'])).toBe('Specializes in older adults and busy professionals.');
     expect(specialtiesSentence(undefined)).toBeNull();
   });
 });

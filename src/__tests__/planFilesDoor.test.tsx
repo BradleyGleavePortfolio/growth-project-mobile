@@ -199,7 +199,7 @@ describe('what is no row', () => {
     expect(asked(dropsOf('p1'))).toBe(0);
   });
 
-  it.each(['pending', 'payment_failed', 'expired', 'incomplete', 'incomplete_expired'])('a checkout that ended as %s, also when no list can be read, with and without a coach', async (status) => {
+  it.each(['pending', 'pending_consent', 'payment_failed', 'expired', 'incomplete', 'incomplete_expired'])('a checkout that ended as %s, also when no list can be read, with and without a coach', async (status) => {
     for (const coach of ['coach-1', null]) {
       mockUser = { id: 'client-1', role: 'student', coach_id: coach };
       const failed = Object.assign(new Error('501'), { response: { status: 501 } });
@@ -296,6 +296,16 @@ describe('reading', () => {
     expect(reads).toBe(2); // Your plans, then the group
     expect(s.getByTestId('your-plans-failed')).toBeTruthy();
     expect(past(s)).toEqual([]);
+  });
+
+  it('Your plans did not load at first; Try again there brings the row of the plan that ended (SMALL-TRUTHS-3-M, 7)', async () => {
+    server = { [PURCHASES]: [buy('p1', 'k1', { status: 'canceled', entitlement_active: false })], [PLANS]: new Error('Network Error'), [dropsOf('p1')]: [file()] };
+    const s = await open();
+    expect(past(s)).toEqual([]);
+    server[PLANS] = [plan('p1', 'k1', 'Monthly coaching', ENDED)];
+    await fireEvent.press(s.getByTestId('your-plans-retry'));
+    await settle(); await settle();
+    expect(spoken(s)).toEqual(['Monthly coaching']);
   });
 
   it('without a coach, pulling asks again too', async () => {

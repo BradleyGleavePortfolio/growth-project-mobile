@@ -12,6 +12,7 @@ import { render, screen } from '@testing-library/react-native';
 
 let mockCoach: { id: string; name: string } | undefined = { id: 'c1', name: 'Sam Lee' };
 let mockSetBy: string | undefined = 'c1'; // the coach who set the target
+let mockId = 't1';
 jest.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: mockCoach }) }));
 jest.mock('../../../hooks/useApi', () => ({
   useTodayLog: () => ({ data: { total_calories: 600 }, isError: false, isLoading: false, refetch: jest.fn() }),
@@ -21,7 +22,7 @@ const TARGET = {
   notes: 'Keep protein high on lifting days.', effective_from: '2026-12-01T00:00:00Z', created_at: '2026-12-01T00:00:00Z', archived_at: null,
 };
 jest.mock('../../../hooks/useMacros', () => ({
-  useCurrentMacrosForSelf: () => ({ data: { ...TARGET, coach_id: mockSetBy }, isLoading: false, isError: false, refetch: jest.fn(), isRefetching: false }),
+  useCurrentMacrosForSelf: () => ({ data: { ...TARGET, id: mockId, coach_id: mockSetBy }, isLoading: false, isError: false, refetch: jest.fn(), isRefetching: false }),
 }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'u1', email: 'client.lee@example.org' }) }));
 
@@ -37,6 +38,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   __resetMacroDisplayStoreForTests();
   mockSetBy = 'c1';
+  mockId = 't1';
 });
 
 describe('t1: the daily targets never name a coach address', () => {
@@ -66,6 +68,17 @@ describe('t3: a target the own coach did not set, or a coach not known yet', () 
     expect(screen.queryByText('Note from your coach')).toBeNull();
     expect(drawn(screen.toJSON())).not.toMatch(/coach\.sam|Sam/);
   });
+});
+
+// growth-project-backend#1410: the server writes its own number under the coach's id, and the id of that row begins with auto-.
+it('a number the server worked out: "Your target" and "Target note", never the coach', async () => {
+  mockId = 'auto-6f1c2f2e-0c1f-4f57-9f0e-2d4f1c9a7b10';
+  mockCoach = { id: 'c1', name: 'Sam Lee' };
+  await render(<ClientMacrosScreen />);
+  expect(screen.getByText('Your target')).toBeTruthy();
+  expect(screen.getByText('Target note')).toBeTruthy();
+  expect(screen.queryByText('Note from your coach')).toBeNull();
+  expect(drawn(screen.toJSON())).not.toMatch(/Sam/);
 });
 
 describe('t3: a real coach name is unchanged', () => {
