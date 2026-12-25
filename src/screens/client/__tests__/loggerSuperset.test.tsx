@@ -147,7 +147,7 @@ describe('a client who only taps the filled pill', () => {
   });
 
   it.each<[string, number | null, number | null, string]>([
-    ['the longest that is written', 90, 45, '01:30'], ['one is left empty', 30, null, '00:30'], ['none is written', null, null, '01:00'],
+    ['the longest that is written', 90, 45, '1:30'], ['one is left empty', 30, null, '0:30'], ['none is written', null, null, '1:00'],
   ])('the rest after a round: %s', async (_what, a, b, time) => {
     const view = await open({ ...PULL, rest: a }, { ...PUSH, rest: b });
     await tick(view, 'A1', 'B1');
@@ -198,7 +198,7 @@ describe('the card', () => {
     await pressLabel(view, 'Set rest for the superset to 90 seconds');
     expect(view.getByText('Pull-up, then Push-up, then rest 1:30')).toBeTruthy();
     await tick(view, 'A1', 'B1');
-    expect(within(view.getByTestId('rest-timer')).getByText('01:30')).toBeTruthy();
+    expect(within(view.getByTestId('rest-timer')).getByText('1:30')).toBeTruthy();
   });
 
   it.each<[string, number, string, RegExp | null]>([

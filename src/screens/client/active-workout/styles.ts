@@ -24,7 +24,8 @@ export const makeStyles = (colors: ThemeColors) =>
   },
   topCenter: { alignItems: 'center', flex: 1, paddingHorizontal: 8 },
   topTitle: { fontFamily: 'Inter_500Medium', fontSize: 16, fontWeight: '500', color: colors.textPrimary },
-  timerText: { fontFamily: 'Inter_500Medium', fontVariant: ['tabular-nums'], fontSize: 17, lineHeight: 22, fontWeight: '500', color: colors.textPrimary, letterSpacing: 0.3 },
+  // The workout's clock on the green bar (WORKOUT-C-2-M), its last figure on the page's gutter: the bar's row ends 7 from the edge.
+  timerText: { fontFamily: 'Inter_500Medium', fontVariant: ['tabular-nums'], fontSize: 17, lineHeight: 22, fontWeight: '500', color: sc.textOnAccent, letterSpacing: 0.3, marginRight: layout.gutter - 7 },
   finishBtn: {
     backgroundColor: colors.primary,
     borderRadius: radius.button,
@@ -338,47 +339,6 @@ export const makeStyles = (colors: ThemeColors) =>
     color: sc.textMuted,
     textAlign: 'center',
     paddingHorizontal: 32,
-  },
-
-  // Rest timer: a hairline row in the pinned footer, above Finish (no shadow, no float).
-  restOverlay: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minHeight: layout.rowMinHeight,
-    paddingLeft: 16,
-    paddingRight: 4,
-    borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: sc.border,
-    backgroundColor: colors.background,
-  },
-  restLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flex: 1,
-  },
-  restLabel: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 13,
-    color: colors.textSecondary,
-    fontWeight: '500',
-  },
-  restCountdown: {
-    fontFamily: 'Inter_500Medium',
-    fontVariant: ['tabular-nums'],
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: '500',
-    color: colors.textPrimary,
-    marginRight: 4,
-  },
-  restSkip: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 14,
-    color: colors.primary,
-    fontWeight: '500',
   },
 
   });
