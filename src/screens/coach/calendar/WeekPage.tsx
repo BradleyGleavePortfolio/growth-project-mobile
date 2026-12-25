@@ -182,11 +182,15 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   // COACH-SESSION-C-M: press becomes navigation.navigate('CoachSession', { sessionId: p.s.id }).
   const [open, setOpen] = useState<{ p: Placed; at: number; answer?: string; moved?: number } | null>(null);
   const press = (p: Placed) => setOpen((row) => (row && !row.moved && row.p.s.id === p.s.id ? null : { p, at: Date.now() })); // a moved row that shows as a button stands closed
-  // That answer goes for good once the session was moved again, by either side, or cancelled. Of a time in another week this read knows nothing.
-  if (open?.moved && data) {
-    const there = list.find((p) => p.s.id === open.p.s.id);
-    if (there ? +there.start !== open.moved : open.moved >= +monday && open.moved < +dayAt(monday, 7)) setOpen(null);
-  }
+  // That answer goes for good once a new week in hand has the session at another time, or no more: it was moved again, by either side, or
+  // cancelled. Of a time in another week it knows nothing. Only as the week changes: the answer comes before the week in hand has it.
+  useLayoutEffect(() => {
+    setOpen((row) => {
+      if (!row?.moved || !data) return row;
+      const there = list.find((p) => p.s.id === row.p.s.id);
+      return (there ? +there.start === row.moved : row.moved < +monday || row.moved >= +dayAt(monday, 7)) ? row : null;
+    });
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Heard here and kept until the page is out of view, so no refusal is lost when the coach has moved on in the page.
   const [said, setSaid] = useState<Said>({});

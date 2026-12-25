@@ -573,6 +573,19 @@ describe('FIX ROUND 1: the answer to a move that was taken', () => {
       expect([seen(row), p.row()]).toEqual([true, expect.stringContaining(`Moved by you from ${['Wed', 'Thu', 'Fri', 'Sat'][Number(from) - 13]}`)]);
     });
 
+  it.each(['calendar-tab-week', 'calendar-tab-day'] as const)('1, 3: %s: the answer comes a moment before the week in hand has the new time, and is not taken for an old one', async (tab) => {
+    let done: () => void = () => undefined;
+    api.rescheduleSession.mockImplementation((id, { start_at, end_at }) => new Promise((ok) => { done = () => ok(take(id, { start_at, end_at })); }));
+    const p = await mount();
+    await p.press(tab);
+    await p.move();
+    await p.choose(14, '10:00');
+    await p.send();
+    await act(async () => done()); // no timer runs: the page draws with the week as it was
+    await wait(500);
+    expect(new Set(told(p))).toEqual(new Set(['Moved to Thu, Jan 14, 10:00 AM.']));
+  });
+
   const AGAIN: [string, () => void, string | null][] = [
     ['the client moves it again', () => take('jordan', { start_at: iso('15 11:00'), end_at: iso('15 12:00') }, 'client'), 'Moved by Jordan from Thu'],
     ['the coach does, on another phone', () => take('jordan', { start_at: iso('15 11:00'), end_at: iso('15 12:00') }), 'Moved by you from Thu'],
