@@ -74,6 +74,9 @@ export default function CoachMacrosReviewScreen({
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
     >
+      <Text style={[typography.eyebrow, { color: sc.textMuted }]}>
+        Macros
+      </Text>
       <Text style={[typography.h2, { color: sc.textPrimary }]}>
         {clientName ?? 'Client'}
       </Text>

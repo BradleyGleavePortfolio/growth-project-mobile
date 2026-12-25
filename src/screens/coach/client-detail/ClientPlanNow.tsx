@@ -84,7 +84,6 @@ export function ClientPlanNow(props: Props) {
   const { clientId, reload, first, look } = props;
   const [plan, setPlan] = useState<PlannedWorkouts | null>(null);
   const [read, setRead] = useState<'loading' | 'ok' | 'failed' | 'absent'>('loading');
-  const [readFor, setReadFor] = useState(reload); // the number the list on the page was read for
   const newest = useRef(0); // an older answer that comes in late is not drawn
   const load = useCallback(async () => {
     const mine = ++newest.current;
@@ -94,7 +93,6 @@ export function ClientPlanNow(props: Props) {
       if (!Array.isArray(answer?.programs) || !Array.isArray(answer.single_workouts)) throw new Error('not a plan');
       if (mine !== newest.current) return;
       setPlan(answer);
-      setReadFor(reload);
       setRead('ok');
     } catch (err) {
       if (mine !== newest.current) return;
@@ -102,11 +100,11 @@ export function ClientPlanNow(props: Props) {
       if (refused) setPlan(null);
       setRead(refused ? 'absent' : 'failed');
     }
-  }, [clientId, reload]);
+  }, [clientId]);
   useEffect(() => {
     void load();
     return () => { newest.current += 1; };
-  }, [load]);
+  }, [load, reload]);
 
   if (read === 'absent') return null;
   const failed = read === 'failed' ? <QuietError layout="inline" message="The plan did not load." onRetry={() => void load()} /> : null;
@@ -116,14 +114,14 @@ export function ClientPlanNow(props: Props) {
         <>
           <Text accessibilityRole="header" style={[look.heading, { marginBottom: spacing.sm }]}>{`On ${first}'s plan now`}</Text>
           {failed}
-          <PlanRows {...props} plan={plan} readFor={readFor} onGone={(ids) => { setPlan((now) => now && without(now, ids)); void load(); }} />
+          <PlanRows {...props} plan={plan} onGone={(ids) => { setPlan((now) => now && without(now, ids)); void load(); }} />
         </>
       ) : failed ?? <Text style={look.body}>{`Loading ${first}'s plan`}</Text>}
     </View>
   );
 }
 
-function PlanRows({ clientId, reload, first, today: clientDay, look, page, onChanged, plan, readFor, onGone }: Props & { plan: PlannedWorkouts; readFor: number; onGone: (ids: string[]) => void }) {
+function PlanRows({ clientId, first, today: clientDay, look, page, onChanged, plan, onGone }: Props & { plan: PlannedWorkouts; onGone: (ids: string[]) => void }) {
   const { semanticColors: sc } = useTheme();
   const invalidatePrograms = useInvalidatePrograms();
   const support = useOpenSupport();
@@ -133,9 +131,6 @@ function PlanRows({ clientId, reload, first, today: clientDay, look, page, onCha
     onChanged();
     void invalidatePrograms();
   });
-  // What went is said until the list is read for a later number: the same program may be on the plan again by then.
-  const [came, setCame] = useState({ answer, reload });
-  if (came.answer !== answer) setCame({ answer, reload });
   useEffect(() => {
     if (Platform.OS === 'ios' && answer && answer.is !== 'running') AccessibilityInfo.announceForAccessibility(answer.line);
   }, [answer]);
@@ -197,7 +192,7 @@ function PlanRows({ clientId, reload, first, today: clientDay, look, page, onCha
       </>
     );
   };
-  const done = answer?.is === 'done' && readFor <= came.reload ? answer : null;
+  const done = answer?.is === 'done' ? answer : null;
   const doneAt = done ? Math.min(done.what.at, rows.length) : -1;
   const line = done ? <InSight page={page} style={row}><Text style={name}>{done.line}</Text></InSight> : null;
 

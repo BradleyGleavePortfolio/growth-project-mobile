@@ -452,8 +452,6 @@ function ClientsStackNavigator() {
       <ClientsStack.Screen
         name="CoachMacrosReview"
         component={CoachMacrosReviewScreen}
-        options={{ ...forestBar, headerShown: true, title: 'Macros', headerBackTitle: 'Back' }}
-        layout={forestBarLayout}
       />
       {/* S-REACH: consultation answers (GET /coach/clients/:clientId/consultation). */}
       <ClientsStack.Screen

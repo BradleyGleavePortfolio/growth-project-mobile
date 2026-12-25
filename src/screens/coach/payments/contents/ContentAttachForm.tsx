@@ -165,8 +165,7 @@ export default function ContentAttachForm({
   const [cadenceKind, setCadenceKind] = useState<CadenceKind>(
     content?.cadence_kind ?? 'immediate',
   );
-  // `own`: the coach wrote it; else it follows the thing chosen, and is no name for a file.
-  const [title, setTitle] = useState({ text: content?.display_title ?? '', own: !!content?.display_title });
+  const [title, setTitle] = useState(content?.display_title ?? '');
   const [caption, setCaption] = useState(content?.display_caption ?? '');
   const [message, setMessage] = useState(content?.display_caption ?? '');
   // One box: the caption of a piece, or the message itself. Each keeps its own text when the kind changes.
@@ -188,8 +187,13 @@ export default function ContentAttachForm({
   });
   const [error, setError] = useState('');
 
-  const writeTitle = (words: string) => setTitle({ text: words, own: words.trim() !== '' });
-  const fillTitle = (name: string) => setTitle((now) => (now.own ? now : { text: name, own: false }));
+  // The title follows the thing chosen until the coach writes one.
+  const filledTitle = useRef('');
+  const fillTitle = (name: string) => {
+    const filled = filledTitle.current;
+    filledTitle.current = name;
+    setTitle((now) => (now.trim() === '' || now === filled ? name : now));
+  };
   // A long upload can answer after the coach has moved on: only a list that is still on the page may choose. The same
   // kind opened again is another list, in the same form too, so each opening of a list has its number.
   const [opening, setOpening] = useState(0);
@@ -226,7 +230,7 @@ export default function ContentAttachForm({
       setAssetType(content.asset_type);
       setAssetId(content.asset_id ?? '');
       setCadenceKind(content.cadence_kind);
-      writeTitle(content.display_title ?? '');
+      setTitle(content.display_title ?? '');
       setCaption(content.display_caption ?? '');
       setMessage(content.display_caption ?? '');
       setAdvancedOpen(content.cadence_kind !== 'immediate');
@@ -239,13 +243,14 @@ export default function ContentAttachForm({
       setAssetType(firstKind());
       setAssetId('');
       setCadenceKind('immediate');
-      writeTitle('');
+      setTitle('');
       setCaption('');
       setMessage('');
       setAdvancedOpen(false);
       setRelativeDays('');
       setReleaseAt('');
     }
+    filledTitle.current = '';
     setError('');
     setOpening((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -311,7 +316,7 @@ export default function ContentAttachForm({
     }
     setError('');
     mediumTap();
-    const displayTitle = title.text.trim() || null;
+    const displayTitle = title.trim() || null;
     const displayCaption = text.trim() || null;
 
     if (isEdit) {
@@ -414,15 +419,15 @@ export default function ContentAttachForm({
           {!isEdit && (assetType === 'pdf' || assetType === 'video') ? (
             <View style={sheet.group}>
               <Text style={sheet.label}>{assetType === 'pdf' ? 'PDF' : 'Video'}</Text>
-              <MediaAssetPicker key={assetType} kind={assetType} selectedId={assetId} title={title.own ? title.text : ''} onSelect={choose} />
+              <MediaAssetPicker key={assetType} kind={assetType} selectedId={assetId} title={title} onSelect={choose} />
             </View>
           ) : null}
 
           <View style={sheet.group}>
             <Text style={sheet.label}>Title (optional)</Text>
             <TextInput
-              value={title.text}
-              onChangeText={writeTitle}
+              value={title}
+              onChangeText={setTitle}
               placeholder="What the client sees"
               style={[sheet.field, sheet.fieldText]}
               placeholderTextColor={sc.textMuted}

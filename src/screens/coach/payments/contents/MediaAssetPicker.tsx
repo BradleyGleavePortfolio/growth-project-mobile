@@ -30,7 +30,7 @@ export default function MediaAssetPicker({
 }: {
   kind: CoachMediaKind;
   selectedId: string;
-  title: string; // the title the coach wrote, used as the file title; '' while there is none
+  title: string; // the form's title, used as the file title when filled in
   onSelect: (id: string, name: string) => void;
 }) {
   const { semanticColors: sc } = useTheme();

@@ -9,7 +9,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useQueryClient } from '@tanstack/react-query';
 import type { CoachingSession, SchedulingSessionStatus } from '../../../api/schedulingApi';
 import { calendarErrorMessage } from '../../../calendar/schedulingErrors';
 import { useOpenSupport } from '../../../components/ai/useOpenSupport';
@@ -174,29 +173,21 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const first = maybeFirst && empty(confirmedQ) && empty(pastQ);
   // COACH-FIRST-DAY-M: a first booking can land only in hours that are set, and for a type of session clients can book.
   // `hours` and `types` are undefined while that is not known; what the phone had kept from before says nothing while it
-  // is read for the first time, so that no card comes and goes, nor when that read failed.
+  // is read for the first time, so that no card comes and goes.
   const coachId = user?.id;
   const [openedAt] = useState(() => Date.now());
   const asking = (q: { isFetching: boolean; dataUpdatedAt: number; errorUpdatedAt: number }) => q.isFetching && Math.max(q.dataUpdatedAt, q.errorUpdatedAt) < openedAt;
-  const old = (q: { isError: boolean; dataUpdatedAt: number }) => q.isError && q.dataUpdatedAt < openedAt;
   const hoursQ = useCoachAvailability(first ? coachId : undefined);
-  const hours = asking(hoursQ) || old(hoursQ) ? undefined : hoursQ.data && hoursQ.data.length > 0;
+  const hours = asking(hoursQ) ? undefined : hoursQ.data && hoursQ.data.length > 0;
   const typesQ = useCoachAppointmentTypes(first && hours ? coachId : undefined);
-  const types = asking(typesQ) || old(typesQ) ? undefined : typesQ.data?.some((type) => !type.archived_at);
+  const types = asking(typesQ) ? undefined : typesQ.data?.some((type) => !type.archived_at);
   // Until that is known an empty week claims nothing: the pale ring holds the place, so that the page does not jump twice.
   const unsure = isThis && !!data && !list.length && (requestsQ.isPending || (maybeFirst && (confirmedQ.isPending || pastQ.isPending)) || asking(hoursQ) || asking(typesQ));
-  const queryClient = useQueryClient();
-  const setHours = () => {
-    if (!coachId) return;
-    // As on the page Hours: a read that still runs would land in the open editor and throw away what is typed there.
-    void queryClient.cancelQueries({ queryKey: ['scheduling', 'availability', coachId] });
-    navigation?.navigate?.('CoachAvailabilityEditor', { coachId });
-  };
   // The page Hours says it in these words, with the same way to what is missing. The three first steps say it themselves.
   const steps = firstSteps ?? (first && coachId && (hours === false || types === false) ? (
     <FirstCard title={NOT_BOOKABLE.title} body={hours ? undefined : NOT_BOOKABLE.hours}>
       {hours ? <TextLink label={NOT_BOOKABLE.addTypes} tone="accent" underline={false} align="start" style={styles.flush} onPress={() => navigation?.navigate?.('CoachAppointmentTypes', { coachId })} testID="calendar-add-types" />
-        : <PrimaryButton label={NOT_BOOKABLE.setHours} wrap onPress={setHours} testID="calendar-set-hours" />}
+        : <PrimaryButton label={NOT_BOOKABLE.setHours} wrap onPress={() => navigation?.navigate?.('CoachAvailabilityEditor', { coachId })} testID="calendar-set-hours" />}
     </FirstCard>
   ) : null);
 

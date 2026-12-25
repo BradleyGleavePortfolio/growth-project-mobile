@@ -8,7 +8,7 @@
  * Five reads, each of which can fail alone. What was read stays when a later read fails; "none" and "clients can’t book
  * you yet" are only said after a read that finished since the page opened, never from what the phone had kept.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -78,12 +78,6 @@ export default function CoachHoursScreen() {
     }
     if (today) void off.refetch(join);
   }, { readFirstFocus: true });
-  // The phone learns who is signed in a moment after the opening: hours and types that it had kept are read then.
-  useEffect(() => {
-    if (!coachId) return;
-    void hours.refetch({ cancelRefetch: false });
-    void types.refetch({ cancelRefetch: false });
-  }, [coachId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const readSinceOpened = (q: { data?: unknown; dataUpdatedAt: number }) => q.data !== undefined && q.dataUpdatedAt >= openedAt;
   const hoursRead = readSinceOpened(hours);
