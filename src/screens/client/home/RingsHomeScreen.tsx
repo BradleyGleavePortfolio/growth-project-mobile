@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, typography, withAlpha, type SemanticTokens } from '../../../theme/tokens';
+import { openTrain } from '../../../navigation/openTrain';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useTodayCheckIn } from '../../../hooks/useApi';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
@@ -187,7 +188,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
             <HomeDial label="Food" view={food} testID="home-dial-food" accessibilityLabel={dialLabel('Food', food)}
               onPress={() => { emitTutorialSignal('macro_card_opened'); navigation.navigate('Log'); }} />
             <HomeDial label="Train" view={train} testID="home-dial-train" accessibilityLabel={dialLabel('Train', train)}
-              onPress={() => navigation.navigate('WorkoutTab')} />
+              onPress={() => openTrain(navigation)} />
             <HomeDial label="Sleep" view={sleep} testID="home-dial-sleep" prompt={sleep.source === 'none'}
               accessibilityLabel={dialLabel('Sleep', sleep)}
               onPress={() => (noSource && sleep.source !== 'health' ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'recovery' }))} />

@@ -174,9 +174,8 @@ describe('You home', () => {
     expect(mockNavigate).toHaveBeenLastCalledWith('NotificationSettings');
 
     const more = stackRoutes('MoreStackNav');
-    const tabs: Record<string, string[]> = { Home: stackRoutes('HomeStackNav'), WorkoutTab: stackRoutes('WorkoutStackNav') };
     expect(more).toEqual(expect.arrayContaining(['ProfileMain', 'ClientPackages', 'NotificationSettings']));
-    expect(tabs.Home).toContain('Messages');
+    expect(stackRoutes('HomeStackNav')).toContain('Messages');
     const rows = screen.getAllByTestId(/^you-row-/).filter((r) => !/-(plans|notifications)$/.test(r.props.testID));
     expect(rows.map((r) => r.props.accessibilityLabel.split(',')[0])).toEqual([
       'Health and sleep', 'Connected devices', 'Meal plan', 'Macro targets', 'Food this week', 'Progress', 'Habits and check-in', 'Timeline',
@@ -186,10 +185,8 @@ describe('You home', () => {
       mockNavigate.mockClear();
       mockParentNavigate.mockClear();
       await fireEvent.press(r);
-      const [stack] = mockNavigate.mock.calls;
-      const [tab] = mockParentNavigate.mock.calls;
-      if (stack) expect(more).toContain(stack[0]);
-      else expect(tabs[tab[0]]).toContain(tab[1].screen);
+      expect(more).toContain(mockNavigate.mock.calls[0]?.[0]);
+      expect(mockParentNavigate).not.toHaveBeenCalled(); // no row leaves You (BACK-TO-ORIGIN-M-2)
     }
     expect(screen.queryByText('Profile')).toBeNull(); // Profile's home is Edit
   });
