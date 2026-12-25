@@ -1,5 +1,5 @@
 /**
- * MEAL-FOODS-M, points 1 to 9: a coach builds a meal from foods, and the numbers add up. The real Programs stack with the
+ * MEAL-FOODS-M, points 1 to 13: a coach builds a meal from foods, and the numbers add up. The real Programs stack with the
  * real meal page and food page; only the server, the phone's signal and what the phone itself sends (an iPhone's swipe,
  * Android's Back) are made up. The server keeps a list as its database does (keys in another order) and counts its notices
  * by the server's own rule (real-meal-plans.service.ts): a list that came and differs from the one before, null included.
@@ -306,7 +306,7 @@ describe('4: the food page', () => {
     await press(screen.getByText('Frequent'));
     expect(listed()).toEqual(['White rice', 'Chicken breast', 'Broccoli', 'Avocado']); // in two meals before in one
     expect(mockDb.asked).toHaveLength(before);
-    expect([!!screen.queryByTestId('foods-done'), !!screen.queryByText('Quick add'), !!screen.queryByText('Not found? Quick add it')]).toEqual([false, false, false]);
+    expect([!!screen.queryByTestId('foods-done'), !!screen.queryByText('Quick add'), !!screen.queryByText('Not found? Quick add it')]).toEqual([false, true, false]);
   });
 
   it('4: a new meal without a name has no line under the title', async () => {
@@ -356,7 +356,7 @@ describe('4: the food page', () => {
     await find('rice');
     expect(listed()).toEqual(['White rice', 'Wild rice', 'Protein bar']);
     expect(screen.getByText(/^Contains information from Open Food Facts/)).toBeTruthy();
-    expect(screen.queryByText(/Quick add|Enter manually/)).toBeNull();
+    expect(screen.getByText('Not found? Quick add it')).toBeTruthy();
     mockDb.search = async () => ({ data: { results: [], suggestions: [AVOCADO] } });
     await find('avokado');
     expect([!!screen.queryByText('Did you mean'), listed()]).toEqual([true, ['Avocado']]);
@@ -529,7 +529,7 @@ describe('7: a line without numbers', () => {
     await press(rows()[0]);
     expect(screen.queryByTestId('quantity-log-food')).toBeNull();
     expect(jest.mocked(Alert.alert).mock.calls[0][0]).toBe('Remove Oats?');
-    expect(buttons().map((b) => b.text).sort()).toEqual(['Keep it', 'Remove']);
+    expect(buttons().map((b) => b.text).sort()).toEqual(['Keep it', 'Remove', 'Swap for another food']);
     await act(async () => { buttons().find((b) => b.text === 'Keep it')?.onPress?.(); });
     expect(rows()).toHaveLength(2);
     await act(async () => { buttons().find((b) => b.text === 'Remove')?.onPress?.(); });
@@ -585,6 +585,282 @@ it('9: beside a recipe the foods decide the numbers; taking the link off changes
   expect([here(), counted(), rows().length]).toEqual(['MealEditor', '620 kcal · P 56 · C 62 · F 17', 4]);
   await save();
   expect([bodies()[0].recipe_id, bodies()[0].calories_kcal, 'items' in bodies()[0]]).toEqual(['r1', 620, false]);
+});
+
+const QUICK = 'Quick add, enter a food manually';
+/** The boxes of the client's own form: its number boxes stand in the order calories, protein, carbs, fat. */
+const numbersOfForm = () => screen.getAllByPlaceholderText('0');
+const fill = async (name: string | null, numbers: string[], portion?: [string, string]) => {
+  if (name !== null) await act(async () => { await fireEvent.changeText(screen.getByPlaceholderText('Food name'), name); });
+  for (const [i, value] of numbers.entries()) await act(async () => { await fireEvent.changeText(numbersOfForm()[i], value); });
+  if (portion) {
+    await act(async () => { await fireEvent.changeText(screen.getByPlaceholderText('1'), portion[0]); });
+    await act(async () => { await fireEvent.changeText(screen.getByPlaceholderText('serving'), portion[1]); });
+  }
+};
+const addQuick = async () => { await press(screen.getByTestId('manual-log-food')); await wait(); };
+const alerts = () => jest.mocked(Alert.alert).mock.calls;
+const answer = async (label: string) => { const button = (alerts().at(-1)?.[2] as AlertButton[]).find((b) => b.text === label); expect(button).toBeDefined(); await act(async () => { button?.onPress?.(); }); await wait(); };
+
+describe('10: an own food', () => {
+  it('10: Quick add opens the form with one button; the food goes into the meal as one serving of the portion typed, and none is made on the server', async () => {
+    await open({ mealId: 'typed' });
+    await openFoods();
+    await add('avocado', '70', 'g');
+    await press(screen.getByLabelText(QUICK));
+    expect([!!screen.queryByText('Food details'), text(screen.getByTestId('manual-log-food') as never), !!screen.queryByTestId('foods-done'), !!screen.queryByText('Add foods')]).toEqual([true, 'Add to meal', false, false]);
+    await fill('Protein pancakes', ['280', '30.4', '40', '0'], ['2', 'pieces']);
+    await addQuick();
+    expect([!!screen.queryByText('Food details'), !!screen.queryByText('Added Protein pancakes.'), !!screen.queryByTestId('foods-done'), foodsTop()[1]]).toEqual([false, true, true, 'Chicken rice bowl · 392 kcal · P 31 · C 46 · F 10']);
+    await done();
+    expect(cardWords().slice(-3)).toEqual(['Protein pancakes', '2 pieces · P 30 · C 40 · F 0', '280 kcal']);
+    await save();
+    expect(bodies()[0].items[1]).toEqual({ name: 'Protein pancakes', portion: '2 pieces', kcal: 280, protein_g: 30, carbs_g: 40, fats_g: 0, quantity: 1, unit: 'serving',
+      food: { name: 'Protein pancakes', calories: 280, protein: 30.4, carbs: 40, fat: 0, nutrient_basis: 'PER_SERVING', serving_size: '2 pieces' } });
+    expect(mockDb.asked.filter((a) => a.includes('foods'))).toEqual([]);
+    await act(async () => { nav.navigate('MealEditor', undefined); });
+    await wait();
+    await openFoods();
+    expect(listed()).toContain('Protein pancakes'); // from now on one of the coach's own
+  });
+
+  it('10: "Not found? Quick add it" takes the typed words as the name; Back to search has them still', async () => {
+    await open({ mealId: 'typed' });
+    await openFoods();
+    await find('grandma pancakes');
+    await press(screen.getByText('Not found? Quick add it'));
+    expect(screen.getByPlaceholderText('Food name').props.value).toBe('grandma pancakes');
+    await press(screen.getByText('Back to search'));
+    expect([search().props.value, !!screen.queryByText('Food details')]).toEqual(['grandma pancakes', false]);
+  });
+
+  it('10: 0 is a number, an empty box is not; what cannot be counted is said, and nothing is added', async () => {
+    await open({ mealId: 'typed' });
+    await openFoods();
+    await press(screen.getByLabelText(QUICK));
+    await fill('Water', ['0', '0', '0']);
+    expect(screen.getByTestId('manual-log-food').props.accessibilityState.disabled).toBe(true);
+    await fill('', ['0', '0', '0', '0']);
+    for (const [name, numbers, portion, said] of [['', ['0'], ['1', 'cup'], 'A food name is required.'], ['Water', ['0'], ['0', 'cup'], 'Enter a portion quantity greater than zero.'],
+      ['Water', ['-5'], ['1', 'cup'], 'Calories must be zero or a positive number.'], ['Water', ['0', 'a lot'], ['1', 'cup'], 'Protein must be zero or a positive number.']] as [string, string[], [string, string], string][]) {
+      await fill(name, numbers, portion);
+      await addQuick();
+      expect([alerts().at(-1)?.slice(0, 2), !!screen.queryByText('Food details')]).toEqual([['Missing info', said], true]);
+    }
+    await fill('Water', ['0', '0', '0', '0'], ['1', 'cup']);
+    await addQuick();
+    await done();
+    expect(cardWords().slice(-3)).toEqual(['Water', '1 cup · P 0 · C 0 · F 0', '0 kcal']);
+  });
+
+  it('10: a portion typed in grams can be weighed later', async () => {
+    await open({ mealId: 'typed' });
+    await openFoods();
+    await press(screen.getByLabelText(QUICK));
+    await fill('Stew', ['300', '20', '30', '10,5'], ['200', 'g']);
+    await addQuick();
+    await done();
+    expect(cardWords().slice(-3)).toEqual(['Stew', '200 g · P 20 · C 30 · F 11', '300 kcal']);
+    await press(rows()[0]);
+    await press(screen.getByLabelText('Portion unit g'));
+    await type('Food quantity', '100');
+    await press(screen.getByTestId('quantity-log-food'));
+    await wait();
+    expect(cardWords().slice(-3)).toEqual(['Stew', '100 g · P 10 · C 15 · F 5', '150 kcal']);
+  });
+
+  it.each([['the Back arrow', back], ["an iPhone's swipe", swipe], ["Android's Back", androidsBack]])('10: %s in the form goes back to the search first, then hands the added foods over', async (_, leave) => {
+    await open({ mealId: 'typed' });
+    await openFoods();
+    await add('avocado');
+    await press(screen.getByLabelText(QUICK));
+    await leave();
+    expect([here(), !!screen.queryByText('Food details'), !!screen.queryByText('Added Avocado.')]).toEqual(['MealFoods', false, true]);
+    await leave();
+    expect([here(), rows().length]).toEqual(['MealEditor', 1]);
+  });
+
+  it('10: with 20 foods neither link is there', async () => {
+    mockDb.meals = [meal('m', 'Many', [0, 0, 0, 0], Array.from({ length: 19 }, () => line(PLAIN, 10, 'g')))];
+    await open({ mealId: 'm' });
+    await openFoods();
+    expect(screen.getByText('Quick add')).toBeTruthy();
+    await add('avocado');
+    expect(screen.queryByText('Quick add')).toBeNull();
+    await find('zzz');
+    expect(screen.queryByText(/Quick add/)).toBeNull();
+  });
+});
+
+describe('11: swap for another food', () => {
+  const swap = async (i: number) => { await press(rows()[i]); await press(screen.getByText('Swap for another food')); await wait(); expect(here()).toBe('MealFoods'); };
+  it('11: from the amount: the page says what goes; the food tapped there, with its amount, takes its place and the coach is back', async () => {
+    await open({ mealId: 'foods' });
+    await swap(1);
+    expect(words(screen.getAllByRole('header').find((h) => text(h as never) === 'Swap for another food')?.parent as never)).toEqual(['Swap for another food', 'Instead of White rice, cooked']);
+    await find('plain');
+    await press(screen.getAllByLabelText(/ kcal$/)[0]);
+    expect(text(screen.getByTestId('quantity-log-food') as never)).toBe('Use this food');
+    await press(screen.getByLabelText('Portion unit g'));
+    await type('Food quantity', '300');
+    await press(screen.getByTestId('quantity-log-food'));
+    await wait();
+    expect([here(), cardWords().filter((w) => /^(Chicken|White|Plain|Avocado|Broccoli)/.test(w)), counted()]).toEqual(['MealEditor', ['Chicken breast, grilled', 'Plain', 'Avocado', 'Broccoli, steamed'], '715 kcal · P 55 · C 20 · F 19']);
+    await save();
+    expect(bodies()[0].items).toEqual([FOUR()[0], line(PLAIN, 300, 'g'), FOUR()[2], FOUR()[3]]);
+    expect(mockDb.notices).toBe(1);
+  });
+
+  it.each([['the Back arrow', back], ["an iPhone's swipe", swipe], ["Android's Back", androidsBack]])('11: %s without a pick changes nothing', async (_, leave) => {
+    await open({ mealId: 'foods' });
+    await swap(1);
+    await find('plain');
+    await leave();
+    expect([here(), rows().length, counted(), !!screen.queryByTestId('quantity-log-food')]).toEqual(['MealEditor', 4, '620 kcal · P 56 · C 62 · F 17', false]);
+    await save();
+    expect('items' in bodies()[0]).toBe(false);
+  });
+
+  it('11: of two of one food only the tapped one goes, also with 20 foods; Quick add can take its place too', async () => {
+    mockDb.meals = [meal('m', 'Many', [0, 0, 0, 0], Array.from({ length: 20 }, () => line(PLAIN, 10, 'g')))];
+    await open({ mealId: 'm' });
+    await swap(4);
+    await press(screen.getByLabelText(QUICK));
+    expect(text(screen.getByTestId('manual-log-food') as never)).toBe('Use this food');
+    await fill('Stew', ['300', '20', '30', '10']);
+    await addQuick();
+    expect([here(), rows().length, rows().map((r) => r.props.accessibilityLabel.split(',')[0]).indexOf('Stew')]).toEqual(['MealEditor', 20, 4]);
+  });
+
+  it('11: a food without numbers can be swapped from its question', async () => {
+    mockDb.meals[0].items = [OATS, line(RICE, 1, 'cup')];
+    await open({ mealId: 'typed' });
+    await press(rows()[0]);
+    await answer('Swap for another food');
+    expect(screen.getByText('Instead of Oats')).toBeTruthy();
+    await find('avocado');
+    await press(screen.getAllByLabelText(/ kcal$/)[0]);
+    await press(screen.getByTestId('quantity-log-food'));
+    await wait();
+    expect([here(), rows().map((r) => r.props.accessibilityLabel.split(',')[0]), counted()?.split(' · ')[0]]).toEqual(['MealEditor', ['Avocado', 'White rice'], '317 kcal']);
+  });
+});
+
+describe('12: the name of a new meal', () => {
+  it('12: it follows the foods, so a meal is saved with not one letter typed', async () => {
+    await open();
+    await openFoods();
+    expect(foodsTop()).toEqual(['Add foods']);
+    await add('chicken', '150', 'g');
+    await add('white rice', '1', 'cup');
+    expect(foodsTop()[1]).toBe('Chicken breast and white rice · 453 kcal · P 51 · C 45 · F 6');
+    await done();
+    expect(screen.getByLabelText('Name').props.value).toBe('Chicken breast and white rice');
+    await openFoods();
+    await add('avocado', '70', 'g');
+    await done();
+    expect([screen.getByLabelText('Name').props.value, saveButton().props.accessibilityState.disabled]).toEqual(['Chicken breast, white rice and avocado', false]);
+    await save();
+    expect(mockDb.sent.map((s) => [s.key, s.body.name, s.body.items.length])).toEqual([['POST /coach/meal-templates', 'Chicken breast, white rice and avocado', 3]]);
+  });
+
+  it('12: a typed name stays; a box left empty follows the foods again', async () => {
+    await open();
+    await openFoods();
+    await add('avocado');
+    await done();
+    await type('Name', '');
+    expect(screen.getByLabelText('Name').props.value).toBe(''); // while the coach types it stays empty
+    await type('Name', 'Snack');
+    await press(rows()[0]);
+    await press(screen.getByText('Remove'));
+    expect(screen.getByLabelText('Name').props.value).toBe('Snack');
+    await openFoods();
+    expect(foodsTop()[1]).toBe('Snack');
+    await add('white rice');
+    await done();
+    expect(screen.getByLabelText('Name').props.value).toBe('Snack');
+    await type('Name', ' ');
+    await act(async () => { await fireEvent(screen.getByLabelText('Name'), 'blur'); });
+    expect(screen.getByLabelText('Name').props.value).toBe('White rice');
+  });
+
+  it('12: the name of a saved meal is never touched', async () => {
+    await open({ mealId: 'foods' });
+    await press(rows()[0]);
+    await press(screen.getByText('Remove'));
+    await wait();
+    expect(screen.getByLabelText('Name').props.value).toBe('Dinner bowl');
+    await type('Name', '');
+    await act(async () => { await fireEvent(screen.getByLabelText('Name'), 'blur'); });
+    expect(screen.getByLabelText('Name').props.value).toBe('');
+  });
+});
+
+describe('13: leaving', () => {
+  const WAYS: [string, () => Promise<void>][] = [['the Back arrow', back], ["an iPhone's swipe", swipe], ["Android's Back", androidsBack], ['the tab Programs', programsTab]];
+  const change: Record<string, () => Promise<void>> = {
+    added: async () => { await openFoods(); await add('avocado'); await done(); },
+    changed: async () => { await press(rows()[0]); await type('Food quantity', '200'); await press(screen.getByTestId('quantity-log-food')); await wait(); },
+    'taken out': async () => { await press(rows()[0]); await press(screen.getByText('Remove')); await wait(); },
+  };
+  it.each(WAYS.flatMap(([name, leave]) => Object.keys(change).map((what) => [name, what, leave] as const)))('13: %s with a food %s asks once; Stay keeps everything, Leave goes and sends nothing', async (_, what, leave) => {
+    await open({ mealId: 'foods' });
+    await change[what]();
+    const before = cardWords();
+    await leave();
+    expect([here(), alerts().map(([title, line, buttons]) => [title, line, (buttons as AlertButton[]).map((b) => b.text)])]).toEqual(['MealEditor', [['Leave without saving?', undefined, ['Stay', 'Leave']]]]);
+    await answer('Stay');
+    expect([here(), cardWords()]).toEqual(['MealEditor', before]);
+    await leave();
+    await answer('Leave');
+    expect([here(), alerts().length, mockDb.sent]).toEqual(['ProgramsLibrary', 2, []]);
+  });
+
+  it('13: two taps on Back ask one question', async () => {
+    await open({ mealId: 'foods' });
+    await change.added();
+    await back();
+    await back();
+    expect(alerts()).toHaveLength(1);
+  });
+
+  it.each(WAYS)('13: %s asks nothing when nothing about the foods is new: not for a name, nor for an amount changed and changed back', async (_, leave) => {
+    await open({ mealId: 'foods' });
+    await type('Name', 'Late dinner');
+    for (const quantity of ['200', '150']) { await press(rows()[0]); await type('Food quantity', quantity); await press(screen.getByTestId('quantity-log-food')); await wait(); }
+    await leave();
+    expect([here(), alerts()]).toEqual(['ProgramsLibrary', []]);
+  });
+
+  it('13: saved or archived, nothing is asked; after a save that failed it is', async () => {
+    mockDb.fail['PATCH /coach/meal-templates/foods'] = new Error('Network Error');
+    await open({ mealId: 'foods' });
+    await change.added();
+    await save();
+    await back();
+    expect([here(), alerts().map(([title]) => title)]).toEqual(['MealEditor', ['Leave without saving?']]);
+    await answer('Stay');
+    mockDb.fail = {};
+    await save();
+    expect([here(), alerts().length]).toEqual(['ProgramsLibrary', 1]);
+    await act(async () => { nav.navigate('MealEditor', { mealId: 'rice2' }); });
+    await wait();
+    await change.added();
+    await press(screen.getByText('Archive this meal'));
+    await answer('Archive');
+    expect([here(), alerts().length]).toEqual(['ProgramsLibrary', 2]);
+  });
+
+  it('13: a tap on the tab from Add foods with nothing added asks for the foods that wait on the meal page', async () => {
+    await open({ mealId: 'foods' });
+    await change['taken out']();
+    await openFoods();
+    await programsTab();
+    expect([here(), alerts().map(([title]) => title)]).toEqual(['MealFoods', ['Leave without saving?']]);
+    await answer('Leave');
+    expect(here()).toBe('ProgramsLibrary');
+  });
 });
 
 describe('what else can happen', () => {

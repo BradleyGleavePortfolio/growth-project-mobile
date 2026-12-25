@@ -107,6 +107,36 @@ describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
   });
 });
 
+describe.each(SIZES)('the second part, %i by %i (edges %i and %i), text %f', (...size) => {
+  const [width, height, , bottom, fontScale] = size;
+  const floor = height - TAB_BAR - bottom;
+
+  it('10: the form of an own food: nothing passes the edge, its boxes have the room of the page, and no second green button stands there', async () => {
+    const Foods = require('../MealFoodsScreen').default;
+    await show(Foods, { mealName: 'Chicken rice bowl', foods: FOUR() }, FOUR(), size);
+    await fireEvent.press(screen.getAllByLabelText(/ kcal$/)[0]);
+    await fireEvent.press(screen.getByTestId('quantity-log-food'));
+    await fireEvent.press(screen.getByLabelText('Quick add, enter a food manually'));
+    const all = laid(size, floor);
+    const form = all.find((p) => /ScrollView/.test(p.part.type))!;
+    expect([id(all, 'foods-done'), form.height > floor * 0.55, form.y < 150]).toEqual([undefined, true, true]);
+    expect(faults(inside(all, form).filter((p) => p.part.type !== 'Text' || !/Add to meal/.test(words(p))), width)).toEqual([]);
+  });
+
+  it('11: "Swap for another food" stands beside Remove, or over it where the two do not fit', async () => {
+    await show(MealEditor, { mealId: 'm' }, FOUR(), size);
+    await fireEvent.press(screen.getByTestId('meal-food-0'));
+    const sheet = ([screen.toJSON()].flat() as unknown as Part[]);
+    const find = (parts: (Part | string)[]): Part | undefined => { for (const p of parts) { if (typeof p === 'string') continue; if (p.type === 'Modal') return p; const inner = find(p.children ?? []); if (inner) return inner; } return undefined; };
+    const all = onPhone(find(sheet)!.children as Part[], { width, height, fontScale });
+    const [swap, remove, cancel] = ['Swap for another food', 'Remove', 'Cancel'].map((label) => all.find((p) => p.part.props.accessibilityLabel === label)!);
+    expect([swap, remove, cancel].map((p) => p.height >= 43.9 && p.x >= 20 && p.x + p.width <= width - 20)).toEqual([true, true, true]);
+    if (width === 390 && fontScale === 1) expect([Math.abs(swap.y - remove.y) < 1, swap.x + swap.width <= remove.x]).toEqual([true, true]);
+    else expect(Math.abs(swap.y - remove.y) < 1 ? swap.x + swap.width <= remove.x : ends(swap) <= remove.y + 1).toBe(true);
+    expect(cancel.y).toBeGreaterThanOrEqual(ends(remove) - 1);
+  });
+});
+
 it.each([['no food added yet', false, 'co'], ['a food added', true, 'co'], ['a food added and a corrected word', true, 'riice']])('4: 375 by 667 with the keyboard up, %s: the search box and two foods are in sight; the title goes, the numbers stay', async (_, one, typed) => {
   const size = [375, 667, 20, 0, 1] as const;
   const Foods = require('../MealFoodsScreen').default;
