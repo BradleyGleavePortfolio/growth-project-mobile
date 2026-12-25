@@ -109,7 +109,7 @@ describe('the card', () => {
     await show();
     expect(which()).toBeNull();
     await more();
-    expect([rows(), card(), screen.getAllByRole('radiogroup').length]).toEqual([[`* ${DAY}`, WEEKLY, EVERY], null, 1]);
+    expect([rows(), card(), new Set(radios().map((r) => r.parent)).size, radios()[0].parent?.props.accessibilityRole]).toEqual([[`* ${DAY}`, WEEKLY, EVERY], null, 1, 'radiogroup']);
     expect(which()).toHaveTextContent('Just this dayEvery Tuesday from now on3 later workouts, until Nov 3Every workout with Back squat5 later workouts, until Nov 7A workout with its own numbers keeps them.Jordan gets this when you tap Send.');
     await pick('program');
     expect(rows()).toEqual([DAY, `* ${WEEKLY}`, EVERY]);
@@ -119,7 +119,7 @@ describe('the card', () => {
     expect(rows()).toEqual([`* ${DAY}`, WEEKLY, EVERY]);
   });
   it.each<[string, () => PlanWeek]>([
-    ['the server does not know later days', () => week([TUE, THU], { can: ['save'] })],
+    ['the server does not know later days', () => week([TUE, THU], { can: ['save'], ahead_complete: false })],
     ['nothing comes after this day', () => week([TUE], { ahead: AHEAD.slice(0, 1) })],
   ])('is the line of before when %s', async (_, server) => {
     read = server;
@@ -231,6 +231,20 @@ describe('sending', () => {
     await send();
     expect([also()[2], sent()[2].key === first.key, sent()[3]]).toEqual([TUESDAYS, false, first]);
   });
+  it('no answer, then the change is discarded: what is made anew is counted from the newest read', async () => {
+    put.mockRejectedValue(LOST);
+    await show();
+    await more();
+    await pick('program');
+    await send();
+    read = () => week([TUE, THU], { ahead: AHEAD.filter((d) => d.id !== 'tue3') });
+    await reread();
+    await tap('Thursday 15, planned, Lower body');
+    await act(async () => (Alert.alert as jest.Mock).mock.calls[0][2][1].onPress());
+    await tap('Tuesday 13, today, Full body A');
+    await more();
+    expect(rows().slice(0, 2)).toEqual([`* ${DAY}`, 'Every Tuesday from now on. 2 later workouts, until Nov 3']);
+  });
   it('an unanswered request does not hold a server that no longer takes later days', async () => {
     put.mockRejectedValue(LOST);
     await show();
@@ -318,10 +332,24 @@ describe('after it', () => {
     client.setQueryData(['coach-client-plan', 'c1', '2026-10-19'], week([NEXT], { week_start: '2026-10-19' }));
     await more();
     await pick('program');
+    read = () => week([TUE, THU], { ahead: AHEAD.filter((d) => d.id !== 'tue3') }); // changed there and set back: the same version again
     await send();
     expect([which(), get.mock.calls.length, kept()]).toEqual([null, 2, ['2026-10-12']]);
     await more();
-    expect(rows()[0]).toBe(`* ${DAY}`);
+    expect(rows().slice(0, 2)).toEqual([`* ${DAY}`, 'Every Tuesday from now on. 2 later workouts, until Nov 3']);
+  });
+  it('a day that somebody has set back since is counted anew, and the same change is a new request', async () => {
+    await show();
+    await more();
+    await pick('program');
+    read = () => week([TUE, THU], { ahead: AHEAD.filter((d) => d.id !== 'tue3') });
+    await send();
+    await tick();
+    await more();
+    expect(rows().slice(0, 2)).toEqual([`* ${DAY}`, 'Every Tuesday from now on. 2 later workouts, until Nov 3']);
+    await pick('program');
+    await send();
+    expect([also(), sent()[0].key === sent()[1].key]).toEqual([[TUESDAYS, ['tue2', 'tue4']], false]);
   });
   it('an answer after the coach has left, or opened another client, says nothing there; no old week is left', async () => {
     const it = later();
@@ -384,12 +412,14 @@ it.each([
   each((all, id, { width, height, fontScale }) => {
     const [box, foot] = [id('plan-which-days'), id('plan-send')];
     expect([box.x, box.width, foot.y + foot.height <= height - 8, foot.height >= 54]).toEqual([24, width - 48, true, true]);
-    const texts = all.filter((p) => p.part.type === 'Text' && inside(p, box));
+    // What stands in the card, by the page's own order: the foot lies over the part of the page that is out of sight.
+    const own = all.slice(all.indexOf(box) + 1, all.indexOf(id('plan-block-A')));
+    const texts = own.filter((p) => p.part.type === 'Text' && inside(p, box));
     expect(texts.length).toBe(7); // three names, two counts, two sentences
     let end = box.y;
     for (const kind of ['day', 'program', 'exercise']) {
       const line = id(`plan-days-${kind}`);
-      const [round, ...words] = all.slice(all.indexOf(line) + 1).filter((p) => inside(p, line) && (p.part.type === 'Text' || p.width === 22));
+      const [round, ...words] = own.slice(own.indexOf(line) + 1).filter((p) => inside(p, line) && (p.part.type === 'Text' || p.width === 22));
       expect([line.height >= 44, line.y >= end, inside(line, box), round.width, round.height, words.length]).toEqual([true, true, true, 22, 22, kind === 'day' ? 1 : 2]);
       for (const w of words) expect([w.x, w.x + w.width <= line.x + line.width]).toEqual([round.x + 34, true]);
       if (words[1]) expect(words[1].y).toBeGreaterThanOrEqual(words[0].y + words[0].height - 0.5);
@@ -402,7 +432,7 @@ it.each([
   await send();
   each((all, id, { fontScale }) => {
     const box = id('plan-send-card');
-    const texts = all.filter((p) => p.part.type === 'Text' && inside(p, box) && /\w/.test(textOf(p.part)));
+    const texts = all.slice(all.indexOf(box) + 1, all.indexOf(id('plan-block-A'))).filter((p) => p.part.type === 'Text' && inside(p, box) && /\w/.test(textOf(p.part)));
     expect(texts.length).toBe(4);
     whole(texts, fontScale);
   });

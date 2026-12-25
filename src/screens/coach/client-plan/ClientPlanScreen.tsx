@@ -277,7 +277,7 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
       {data && place ? (
         <PlanDayBody
           week={data} day={place.day} draft={draft} first={first} names={names} onOpen={(id) => leave(() => go({ ...place, id }))}
-          later={{ choices, set: picked, tooMany: canLater && !!draft && !old && tooManyAhead(data, draft), onPick: (choice) => { setPick(choice); setSaid(null); } }}
+          later={{ choices, set: picked, tooMany: canLater && !!draft && tooManyAhead(data, draft), onPick: (choice) => { setPick(choice); setSaid(null); } }}
           card={said ?? (canChange && body ? 'unsent' : null)} onMessage={() => openInboxChat(navigation, clientId, clientName)}
           taps={canChange ? { off: sending, onExercise: (key) => begin({ exercise: key }), onNote: () => begin('note'), onAdd: () => begin('add') } : null}
         />
