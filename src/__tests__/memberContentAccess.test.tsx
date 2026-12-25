@@ -758,6 +758,7 @@ const NOT_CONTENT: Record<string, string> = {
   'coachCommunityApi.getCohorts': 'coach admin: the coach\'s own spaces (names)',
   'coachCommunityApi.getCohortDetail': 'coach admin: a space and its roster, which the coach needs to invite or remove a member',
   'coachCommunityApi.getCoachEmptyStates': 'which empty states to draw (flags only)',
+  'coachApi.markClientMessagesDone': 'the coach\'s mark "no answer needed" up to a message (its id), as markClientThreadRead marks a chat read; no words go out or come back',
 };
 
 const notContent = (o: Origin) =>

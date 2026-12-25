@@ -14,6 +14,25 @@ export const RECENT_MAX = 4;
 export type LookupFilter = 'review' | 'messages' | 'quiet' | 'new';
 export type UnreadByClient = Record<string, number>;
 
+/** NEEDS-ANSWER-M: the messages of a client no one answered, read or not: when the oldest came, and the newest of them. */
+export interface Waiting { since: string; lastAt: string; lastId: string }
+export type WaitingByClient = Record<string, Waiting>;
+
+const isTime = (x: unknown): x is string => typeof x === 'string' && Number.isFinite(Date.parse(x));
+
+/** Who waits, in GET /coach/messages/unread-count's answer. An older server names no one; a malformed entry drops alone. */
+export function readWaiting(data: unknown): WaitingByClient {
+  const map = (data as { unanswered_by_client?: unknown } | null | undefined)?.unanswered_by_client;
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return {};
+  const out: WaitingByClient = {};
+  for (const [id, x] of Object.entries(map as Record<string, Partial<Record<'count' | 'since' | 'last_at' | 'last_message_id', unknown>> | null>)) {
+    if (x && typeof x.count === 'number' && x.count > 0 && isTime(x.since) && isTime(x.last_at) && typeof x.last_message_id === 'string' && x.last_message_id) {
+      out[id] = { since: x.since, lastAt: x.last_at, lastId: x.last_message_id };
+    }
+  }
+  return out;
+}
+
 export const FILTER_LABELS: Record<LookupFilter, string> = {
   review: 'To review', messages: 'New messages', quiet: 'Quiet 3+ days', new: 'New this week',
 };
@@ -74,20 +93,30 @@ export function matchesLookupFilter(
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export type LookupAction = 'review' | 'reply' | 'nudge' | 'hello';
-/** text: the line under the name; action: what the client needs (null when steady); ok: logged recently (forest dot). */
-export interface LookupReason { text: string; action: LookupAction | null; ok: boolean }
+/**
+ * text: the line under the name; action: what the client needs (null when steady); ok: logged recently (forest dot).
+ * since: only for a client who was read and not answered, when the oldest message came. Only that row offers Done.
+ */
+export interface LookupReason { text: string; action: LookupAction | null; ok: boolean; since?: string }
 
-/** `variant` keeps each mockup's own words: "New, no logs yet" (under 15), "New, nothing logged yet" (recent). */
+export const notAnswered = (w: Waiting): LookupReason => ({ text: 'Read, not answered', action: 'reply', ok: false, since: w.since });
+
+/**
+ * `variant` keeps each mockup's own words: "New, no logs yet" (under 15), "New, nothing logged yet" (recent).
+ * `waiting`: Needs you's alone (useWaiting: without the blocked and the marked); the plain list hands none in.
+ */
 export function lookupReason(
   c: RosterClient,
   unread: UnreadByClient,
   variant: 'needs' | 'recent',
   today: Date = new Date(),
+  waiting: WaitingByClient = {},
 ): LookupReason {
   const review = c.activity?.checkInsToReview ?? 0;
   if (review > 0) return { text: `${plural(review, 'check-in', 'check-ins')} to review`, action: 'review', ok: false };
   const messages = unread[c.id] ?? 0;
   if (messages > 0) return { text: plural(messages, 'new message', 'new messages'), action: 'reply', ok: false };
+  if (waiting[c.id]) return notAnswered(waiting[c.id]);
   const line = rosterActivityLine(c, today);
   const isNew = isNewThisWeek(c, today);
   if (isNew && !c.activity?.lastActiveOn) {
