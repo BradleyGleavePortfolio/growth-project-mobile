@@ -14,7 +14,6 @@
 import React, { useState } from 'react';
 import {
   AccessibilityInfo,
-  Alert,
   Platform,
   View,
   Text,
@@ -41,6 +40,7 @@ import {
   useMyCoachName,
 } from '../../hooks/useCommunity';
 import { describeCommunityFailure } from '../../api/communityErrors';
+import { crisisAlert } from '../../lib/crisisDial';
 import { useDraftSendKey } from '../../lib/sendOnce';
 import { useUnsentWords } from '../../hooks/useUnsentWords';
 import { useConversationClosed, useServerAnswered, useClosedBy, ConversationClosedLine } from '../../components/messaging/ConversationClosed';
@@ -134,7 +134,7 @@ export default function CommunityComposerScreen(): React.ReactElement {
   // The draft stays in the fields so the member can rephrase.
   const alertFailure = (err: unknown) => {
     const failure = describeCommunityFailure(err, mode === 'dm' ? 'send_message' : 'send_post');
-    Alert.alert(failure.title, failure.message);
+    crisisAlert(failure.title, failure.message);
   };
   const showSendError = (err: unknown) => { if (!close(err)) alertFailure(err); };
 

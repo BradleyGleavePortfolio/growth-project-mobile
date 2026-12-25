@@ -7,7 +7,7 @@
  * message" and BAM-2b falls back to BAM-1, as the client's screen does.
  */
 import React from 'react';
-import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -17,6 +17,7 @@ import { SafetyHold, useSafetyHolds } from '../../../components/community/Safety
 import { ForestStatusBar } from '../../../components/StatusBarBand';
 import { ConversationClosedLine, useClosedBy, useConversationClosed, useServerAnswered } from '../../../components/messaging/ConversationClosed';
 import { describeCommunityFailure } from '../../../api/communityErrors';
+import { crisisAlert } from '../../../lib/crisisDial';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { communityKeys, useCommunityMe, useDmMessages, useSendDm } from '../../../hooks/useCommunity';
 import { useTheme } from '../../../theme/useTheme';
@@ -67,7 +68,7 @@ export default function CoachDmThreadScreen(): React.ReactElement {
       (err: unknown) => {
         if (!close(err)) {
           const failure = describeCommunityFailure(err, 'send_message');
-          Alert.alert(failure.title, isDmOff(err) ? OFF_SEND_LINE : failure.message); // not the client's "message your coach"
+          crisisAlert(failure.title, isDmOff(err) ? OFF_SEND_LINE : failure.message); // not the client's "message your coach"
         }
         throw err; // the composer keeps the draft
       },

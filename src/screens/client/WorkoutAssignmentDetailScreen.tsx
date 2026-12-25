@@ -97,8 +97,9 @@ export default function WorkoutAssignmentDetailScreen() {
       });
       // In Train this page stays under the logger. In any other tab it closes behind it, so that tab is where the client
       // was, never on a Start of a workout that is done by then (BACK-TO-ORIGIN-M).
+      // Only this page: a second tap in the same instant finds it closed, and closes nothing under it.
       const here = navigation.getState?.();
-      if (here && here.index > 0 && !here.routeNames.includes('ActiveWorkout')) navigation.goBack();
+      if (here && here.index > 0 && here.routes[here.index].key === route.key && !here.routeNames.includes('ActiveWorkout')) navigation.goBack();
       return;
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

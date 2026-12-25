@@ -25,7 +25,6 @@
  */
 import React, { useEffect, useRef, useState, type RefObject } from 'react';
 import {
-  Alert,
   View,
   Text,
   StyleSheet,
@@ -61,6 +60,7 @@ import VoiceRemovedPlaceholder from '../../components/community/removed/VoiceRem
 import { removedRowLine } from '../../components/community/removed/removedRowLine';
 import { useQuery } from '@tanstack/react-query';
 import { describeCommunityFailure } from '../../api/communityErrors';
+import { crisisAlert } from '../../lib/crisisDial';
 import { useConversationClosed, useServerAnswered, ConversationClosedLine } from '../../components/messaging/ConversationClosed';
 import { SafetyHold, useSafetyHolds } from '../../components/community/SafetyHold';
 import SafetyMenu from '../../components/community/SafetyMenu';
@@ -398,7 +398,7 @@ export default function CommunityThreadScreen(): React.ReactElement {
                 // gets specific copy or a support reference.
                 if (!close(err)) {
                   const failure = describeCommunityFailure(err, 'send_reply');
-                  Alert.alert(failure.title, failure.message);
+                  crisisAlert(failure.title, failure.message);
                 }
                 throw err;
               },

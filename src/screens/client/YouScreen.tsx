@@ -178,14 +178,7 @@ export default function YouScreen() {
   // Only from a read that worked and nothing has outdated since (a purchase, End, Keep or a code join).
   const charge = plans.isSuccess && !plans.isStale ? nextCharge(plans.data) : null;
 
-  const open = (item: MoreItem) => {
-    if (item.target.type === 'stack') {
-      navigation.navigate(item.target.screen, item.target.params);
-      return;
-    }
-    // Another tab's screen: keep that stack's first screen underneath, so Back works.
-    (navigation.getParent() ?? navigation).navigate(item.target.tab, { screen: item.target.screen, initial: false });
-  };
+  const open = (item: MoreItem) => navigation.navigate(item.target.screen, item.target.params);
   // FR-880R3 (operator ruling, agent 173; owner 10-23): no "Message {coach}" while the coaching chat is closed.
   const coachChat = useCoachChatClosed(coachId);
   // The coach's chat opens over You, so Back leads here (BACK-TO-ORIGIN-M).

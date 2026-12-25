@@ -61,6 +61,7 @@ jest.mock('../../../../utils/logger', () => ({ logger: { info: (...a: unknown[])
 
 import { authEvents } from '../../../../utils/authEvents';
 import { CRISIS_LINE_911_988 } from '../../../../constants/crisisLines';
+import { crisisButtons } from '../../../../testSupport/crisisCall';
 import { MEAL_PHOTO_OPTIONS } from '../../../../utils/log/mealPhoto';
 import { spaceChatKey } from '../useSpaceChat';
 import { setSpaceOutboxOnline, spaceOutbox, startSpaceOutbox } from '../spaceChatOutbox';
@@ -591,7 +592,7 @@ describe('SCM4 T9: the crisis reader', () => {
     sendAnswers.push(created('srv-1', { crisis_flag: true }));
     await pick();
     expect(alert).toHaveBeenCalledTimes(1);
-    expect(alert).toHaveBeenCalledWith('', CRISIS_LINE_911_988);
+    expect(alert).toHaveBeenCalledWith('', CRISIS_LINE_911_988, crisisButtons());
   });
 
   it('SCM4 T9: the account changed before the answer: no line', async () => {
@@ -607,7 +608,7 @@ describe('SCM4 T9: the crisis reader', () => {
   it('SCM4 T9: a 422 with the mark leads its alert with the line; no mark, no line', async () => {
     sendAnswers.push(reject(fail(422, { code: 'PHOTO_NOT_ALLOWED', crisis_flag: true })));
     await pick();
-    expect(alert).toHaveBeenCalledWith('Photo not sent', `${CRISIS_LINE_911_988}\n\n${W5}`);
+    expect(alert).toHaveBeenCalledWith('Photo not sent', `${CRISIS_LINE_911_988}\n\n${W5}`, crisisButtons());
     alert.mockClear();
     sendAnswers.push(reject(fail(422, { code: 'PHOTO_NOT_ALLOWED' })));
     await pick({ uri: FILE2 });
