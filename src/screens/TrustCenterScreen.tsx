@@ -359,7 +359,7 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
         <View style={[styleCCard(sc), styles.card]}>
           <Text style={words.strong}>Security and storage</Text>
           <BulletItem text="Data sent to TGP Fitness servers is encrypted in transit." />
-          <BulletItem text="Authentication tokens use iOS Keychain or Android Keystore-backed secure storage." />
+          <BulletItem text="Authentication tokens use the phone’s own secure storage." />
           <BulletItem text="Some app data is cached on this device. The Privacy Policy describes server storage and access." />
         </View>
       </StyleCSection>
