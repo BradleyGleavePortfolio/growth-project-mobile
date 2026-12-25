@@ -756,7 +756,8 @@ export default function WorkoutScreen() {
           {header}
         </TrainHead>
 
-        <TourTip id="train" style={{ marginHorizontal: layout.gutter, marginTop: 12, marginBottom: 20 }} />
+        {/* Twelve points under the green top, which leaves 24 itself. */}
+        <TourTip id="train" style={{ marginHorizontal: layout.gutter, marginTop: trainV2 ? -12 : 12, marginBottom: 20 }} />
 
         <WorkoutSyncCards userId={currentUser?.id} onSynced={loadData} assignments={Array.isArray(assignmentsQuery.data) ? assignmentsQuery.data : undefined} />
 
