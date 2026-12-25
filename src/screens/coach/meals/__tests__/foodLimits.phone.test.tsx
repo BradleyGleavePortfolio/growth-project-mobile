@@ -22,9 +22,9 @@ jest.mock('../../../../hooks/useMealTemplates', () => {
   const idle = () => ({ isPending: false, error: null, mutateAsync: jest.fn(), reset: jest.fn() });
   const runs = () => ['c1', 'c2', 'c3', 'c4'].map((client) => ({ plan: mockPlan, client, from: '2026-01-01' }));
   return { useDailyMealPlan: () => ({ data: mockPlan }), useMealPlanRuns: () => ({ runs: runs(), error: null }), useMealTemplates: () => ({ data: [mockMeal] }),
-    useAssignDailyMealPlan: idle, useCreateDailyMealPlan: idle, useUpdateDailyMealPlan: idle, useCreateMealTemplate: idle };
+    useAssignDailyMealPlan: idle, useCreateDailyMealPlan: idle, useUpdateDailyMealPlan: idle, useCreateMealTemplate: idle, useUpdateMealTemplate: idle };
 });
-jest.mock('@tanstack/react-query', () => ({ ...jest.requireActual('@tanstack/react-query'), useQuery: () => ({}), useQueries: () => [], useIsFetching: () => 0, useQueryClient: () => ({}) }));
+jest.mock('@tanstack/react-query', () => ({ ...jest.requireActual('@tanstack/react-query'), useQuery: () => ({}), useMutation: () => ({ isPending: false, error: null }), useQueries: () => [], useIsFetching: () => 0, useQueryClient: () => ({}) }));
 jest.mock('../../../../services/api', () => ({ __esModule: true, default: {}, foodApi: {}, coachApi: {} }));
 jest.mock('../../../../theme/ThemeProvider', () => ({ useTheme: () => ({ colors: require('../../../../constants/colors').default,
   tokens: require('../../../../theme/tokens').default, semanticColors: require('../../../../theme/tokens').lightTokens }) }));

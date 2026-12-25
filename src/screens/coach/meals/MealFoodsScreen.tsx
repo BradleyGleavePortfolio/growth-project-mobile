@@ -2,7 +2,8 @@
  * MEAL-FOODS-M (owner's sheet 47, frame 3): Add foods. The client's food search over the coach's own foods, one food after
  * another. Done, Back and the swipe hand the added foods to the meal page under it, once; the meal page saves them.
  * A food that is not found is typed in (the client's Quick add); it goes into the meal alone, none is made on the server.
- * Opened to swap a food, the first food that is picked takes its place and the coach is back on the meal.
+ * Opened to swap a food, the first food that is picked takes its place and the coach is back on the meal. With `planId`, a meal
+ * opened from a day plan, the food limits of that plan's clients stand under the green top.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, Keyboard, Platform, StyleSheet, Text, View, useWindowDimensions, type TextInput } from 'react-native';
@@ -20,6 +21,7 @@ import { foodsOfMeals, joinShortNames, mealLine, mealSum, shortName } from '../.
 import type { ProgramsScreenProps } from '../programs/types';
 import { FoodAmountPage, MAX_FOODS, SWAP, amountOf, type FoodAmount } from './MealFoodsBlock';
 import { Masthead, macroLine } from './mealUi';
+import { PlanFoodLimits } from './FoodLimitsNote';
 import { useFoodBank } from './useFoodBank';
 
 const NO_FOODS = { title: 'No foods yet', line: 'Search above. Foods you use in meals will stand here.' };
@@ -57,7 +59,7 @@ function useTyping(box: React.RefObject<TextInput | null>) {
 
 export default function MealFoodsScreen({ route, navigation }: ProgramsScreenProps<'MealFoods'>) {
   const { semanticColors: sc } = useTheme();
-  const { foods, swap } = route.params;
+  const { foods, swap, planId } = route.params;
   const old = swap === undefined ? undefined : foods[swap];
   const { data, isError } = useMealTemplates();
   const own = useMemo(() => foodsOfMeals(data ?? []), [data]);
@@ -107,9 +109,12 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
   // A number stays on the line of its letter ("F 10"), and no line starts with a dot.
   const sub = old ? `Instead of ${old.name}` : [mealName, numbers.replace(/ (?=[\dk·])/g, '\u00a0')].filter(Boolean).join('\u00a0· ');
   const top = (
-    <Masthead title={low ? null : <Text accessibilityRole="header" style={[typography.h1, { color: sc.textOnAccent }]}>{old ? SWAP : 'Add foods'}</Text>}
-      sub={low ? undefined : sub || undefined} onBack={() => navigation.goBack()}
-      trailing={numbers && (typing || (quick && still)) ? <Text style={[typography.body, st.numbers, { color: sc.textOnMastheadMuted }]}>{numbers}</Text> : undefined} />
+    <View style={st.top}>
+      <Masthead title={low ? null : <Text accessibilityRole="header" style={[typography.h1, { color: sc.textOnAccent }]}>{old ? SWAP : 'Add foods'}</Text>}
+        sub={low ? undefined : sub || undefined} onBack={() => navigation.goBack()}
+        trailing={numbers && (typing || (quick && still)) ? <Text style={[typography.body, st.numbers, { color: sc.textOnMastheadMuted }]}>{numbers}</Text> : undefined} />
+      {planId ? <View style={low && height / (fontScale || 1) < 800 && st.away}><PlanFoodLimits planId={planId} short /></View> : null}
+    </View>
   );
   const shown = last && [last, shortName(last)].find((name) => name.length <= NAME_IN_FOOT);
   return (
@@ -142,6 +147,8 @@ export default function MealFoodsScreen({ route, navigation }: ProgramsScreenPro
 
 const st = StyleSheet.create({
   page: { paddingBottom: 0 },
+  top: { gap: 14 }, // as the pages the coach came from have it between the green top and this line
+  away: { display: 'none' }, // on a small phone the foods, or the form, need its room while the coach types
   list: { flex: 1, marginHorizontal: -layout.gutter }, // FoodSearchView keeps the page's margins itself
   over: { paddingHorizontal: layout.gutter },
   numbers: { flexShrink: 1, textAlign: 'right' },

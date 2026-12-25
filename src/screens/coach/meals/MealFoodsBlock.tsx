@@ -23,10 +23,10 @@ export const SWAP = 'Swap for another food';
 
 /**
  * The first card of the page. `typed` says what the coach had typed before the foods counted; `over` that they are too much;
- * `held` that a save is on its way: no food is added, opened or swapped then.
+ * `held` that a save is on its way: no food is added, opened or swapped then; `reach` in how many plans the meal stands.
  */
-export function MealFoodsBlock({ foods, typed, over, held, onAdd, onOpen }: {
-  foods: MealTemplateItem[]; typed?: string; over?: string; held?: boolean; onAdd: () => void; onOpen: (line: MealTemplateItem) => void;
+export function MealFoodsBlock({ foods, typed, over, held, reach, onAdd, onOpen }: {
+  foods: MealTemplateItem[]; typed?: string; over?: string; held?: boolean; reach?: string; onAdd: () => void; onOpen: (line: MealTemplateItem) => void;
 }) {
   const { semanticColors: sc } = useTheme();
   const full = foods.length >= MAX_FOODS;
@@ -73,6 +73,7 @@ export function MealFoodsBlock({ foods, typed, over, held, onAdd, onOpen }: {
         );
       })}</View>
       {foods.length ? null : <View style={[st.addRow, rule]}>{add}</View>}
+      {reach ? <Text testID="meal-reach" style={[muted, st.reach, rule]}>{reach}</Text> : null}
     </View>
   );
 }
@@ -112,6 +113,7 @@ const st = StyleSheet.create({
   grow: { flexGrow: 1 },
   add: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: layout.touchMin },
   addRow: { borderTopWidth: StyleSheet.hairlineWidth },
+  reach: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: spacing.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, minHeight: layout.rowMinHeight, paddingVertical: spacing.xs,
     borderTopWidth: StyleSheet.hairlineWidth },
   // The name keeps room for a whole word; where the calories do not fit beside that, they stand under it. A width, not a
