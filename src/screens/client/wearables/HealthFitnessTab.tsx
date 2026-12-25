@@ -140,7 +140,7 @@ export default function HealthFitnessTab({ renderNotice, aiPanelSlot }: Props) {
     go('WearableMetricDetail', { metric, bucket: metric === 'RESTING_HEART_RATE_BPM' ? 'SLEEP_RECOVERY' : 'HEALTH_FITNESS' });
   // Error haptic only when a Try again fails (board 12).
   const retry = async () => {
-    if ((await query.refetch()).isError) void HapticService.error();
+    if (!renew() && (await query.refetch()).isError) void HapticService.error(); // a new hour is a read of its own
   };
   const rhr = find(rhrQuery.data, 'RESTING_HEART_RATE_BPM') ?? find(data, 'RESTING_HEART_RATE_BPM');
   const [weight, bodyFat, workouts] = [find(data, 'BODY_WEIGHT_KG'), find(data, 'BODY_FAT_PCT'), find(data, 'WORKOUT_DURATION_MIN')];

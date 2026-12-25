@@ -4,7 +4,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { layout, typography, type SemanticTokens } from '../../theme/tokens';
 import { QuietOverline, QuietSection, quietActions } from '../../ui/sections/QuietSection';
 import { formatDunningAmount, formatDunningDate, type ClientDunningStatus } from './dunningApi';
-import { disputePauseFacts } from './dunningErrorCopy';
+import { disputePauseFacts, KEEP_ACCESS, LAST_PAYMENT_FAILED } from './dunningErrorCopy';
 import { useDunning } from './DunningLockoutProvider';
 import { isDisputeCycle, isRefundCycle, lockoutTitle } from './DunningLockoutScreen';
 
@@ -45,13 +45,13 @@ export function bannerCopy(status: ClientDunningStatus, now: number = Date.now()
     };
   }
   const failedOn = formatDunningDate(status.failed_at);
-  const charge = amount ? `Your payment of ${amount} did not go through` : 'Your last payment did not go through';
+  const charge = amount ? `Your payment of ${amount} did not go through` : LAST_PAYMENT_FAILED;
   const when = amount && failedOn ? ` on ${failedOn}` : '';
   const keep = lockOn
     ? `Update your card by ${lockOn} to keep access to your plan.`
     : status.lock_waived
       ? 'Update your card to settle it.'
-      : 'Update your card to keep access to your plan.';
+      : KEEP_ACCESS;
   return { title: 'Your payment did not go through', body: `${charge}${when}. ${keep}` };
 }
 

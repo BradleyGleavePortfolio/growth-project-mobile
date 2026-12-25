@@ -185,7 +185,7 @@ export default function HealthFitnessScreen({
           Check the connection and try again.
         </Text>
         <Pressable
-          onPress={() => void refetch()}
+          onPress={() => { if (!renew()) void refetch(); }}
           accessibilityRole="button"
           accessibilityLabel="Try again"
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}

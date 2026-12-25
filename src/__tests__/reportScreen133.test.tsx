@@ -21,8 +21,11 @@ jest.mock('../theme/ThemeProvider', () => ({
   useTheme: () => ({ colors: jest.requireActual('../constants/colors').default, semanticColors: jest.requireActual('../theme/tokens').lightTokens }),
 }));
 jest.mock('../hooks/useCurrentUser', () => ({
-  useCurrentUser: () => ({ id: 'u1', firstName: 'Ada', profile: { current_weight: 180, calorie_target: 1600, primary_goal: 'maintain' } }),
+  useCurrentUser: () => ({ id: 'u1', firstName: 'Ada', profile: { current_weight: 180, calorie_target: 1600, primary_goal: 'maintain', ...mockProfile } }),
 }));
+let mockProfile: object = {};
+const mockState = jest.fn();
+jest.mock('../api/consultationApi', () => ({ consultationApi: { getState: () => mockState() } }));
 // R5m: the server's target (R4 floor, R5 holds) as on Home and Food Log.
 let mockServerTargets: { calories: number; protein: number; carbs: number; fat: number } | null = null;
 jest.mock('../hooks/useMacroTargets', () => ({ useMacroTargets: () => mockServerTargets }));
@@ -43,6 +46,8 @@ const mount = (d: (typeof DEVICES)[number]) => render(
 );
 
 beforeEach(() => {
+  mockProfile = {};
+  mockState.mockReset().mockResolvedValue(null);
   mockServerTargets = null;
   mockCurrentForSelf.mockReset().mockResolvedValue({ data: null });
   jest.mocked(weightApi.getHistory).mockResolvedValue({ data: [] } as Awaited<ReturnType<typeof weightApi.getHistory>>);
@@ -105,4 +110,29 @@ it('uses the rounded tokens only and the shared wrapper', () => {
   expect(src.match(/borderRadius:\s*\d/g)).toBeNull();
   expect(src).toMatch(/import \{ Screen \} from '\.\.\/\.\.\/ui'/);
   expect(src).not.toMatch(/paddingTop:\s*56/);
+});
+
+/** SMALL-TRUTHS-3-M, 1. Whose calories the server holds (engine.ts, caloriesHeld) is not told to eat less, or more. */
+describe('the general guidance', () => {
+  const HOLD = 'This is set to hold your weight steady.';
+  const [LESS, MORE, NEITHER] = [/caloric deficit .* HIIT cardio/, /^Keep surplus calories clean/, /^Maintain consistent nutrition habits/];
+  const answers = (more: object) => ({ answers: { B2: '1990-01-01', ...more }, completed: true });
+  const child = { dob: `${new Date().getUTCFullYear() - 16}-01-01` };
+  it.each<[string, object, () => unknown, string | RegExp]>([
+    ['a yes on the safety page, to lose', { primary_goal: 'lose_moderate' }, async () => answers({ P7: 'yes' }), HOLD],
+    ['a yes on the safety page, to gain', { primary_goal: 'gain' }, async () => answers({ P1: 'yes' }), HOLD],
+    ['under 18, to lose', { primary_goal: 'lose_fast', ...child }, async () => answers({}), HOLD],
+    ['under 18, to gain', { primary_goal: 'gain', ...child }, async () => answers({}), MORE],
+    ['no yes, to lose', { primary_goal: 'lose_moderate' }, async () => answers({ P7: 'no' }), LESS],
+    ['no safety page yet, to lose', { primary_goal: 'lose_moderate' }, async () => null, LESS],
+    ['the safety answers cannot be read, to lose', { primary_goal: 'lose_moderate' }, async () => { throw new Error('offline'); }, NEITHER],
+    ['the safety answers are on their way, to lose', { primary_goal: 'lose_moderate' }, () => new Promise(() => undefined), NEITHER],
+  ])('%s', async (_name, profile, state, words) => {
+    mockProfile = profile;
+    mockState.mockImplementation(state);
+    jest.mocked(logApi.getDaily).mockResolvedValue({ data: { entries: [] } } as Awaited<ReturnType<typeof logApi.getDaily>>);
+    const s = await mount(DEVICES[1]);
+    expect(await s.findByText(words)).toBeTruthy();
+    for (const other of [HOLD, LESS, MORE, NEITHER].filter((w) => w !== words)) expect(s.queryByText(other)).toBeNull();
+  });
 });

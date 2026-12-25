@@ -21,14 +21,13 @@ import { layout, radius, typography } from '../../../theme/tokens';
 import { featureFlags } from '../../../config/featureFlags';
 
 const mockGetClients = jest.fn();
-const mockListInviteCodes = jest.fn();
+const mockInviteLink = jest.fn();
 const mockCopy = jest.fn();
 let mockUseRealEmpty = false;
 jest.mock('../../../services/api', () => ({
-  coachApi: {
-    getClients: (...a: unknown[]) => mockGetClients(...a),
-    listInviteCodes: () => mockListInviteCodes(),
-  },
+  __esModule: true,
+  default: { get: (url: string) => (url === '/coaches/me/invite-link' ? mockInviteLink() : Promise.reject(new Error(`no answer for ${url}`))) },
+  coachApi: { getClients: (...a: unknown[]) => mockGetClients(...a) },
 }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: (code: string) => mockCopy(code) }));
 jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), ImpactFeedbackStyle: { Light: 'light' } }));
@@ -123,7 +122,7 @@ beforeEach(() => {
   // Pins EXPO_PUBLIC_FF_COACH_CLIENT_LOOKUP off: this file is the classic Clients roster (ClientsListScreen.tsx:60 swaps in the lookup).
   jest.replaceProperty(featureFlags, 'coachClientLookup', false);
   mockUseRealEmpty = false;
-  mockListInviteCodes.mockReset();
+  mockInviteLink.mockReset();
   mockCopy.mockReset().mockResolvedValue(undefined);
   mockGetClients.mockReset();
   navigate.mockReset();
@@ -398,15 +397,15 @@ describe('DES-O-127: honest landing and action parity', () => {
   it('keeps real empty-roster Share and Copy actions, and the invite-management fallback', async () => {
     mockUseRealEmpty = true;
     mockGetClients.mockResolvedValue({ data: [] });
-    mockListInviteCodes.mockResolvedValue({ data: [{ id: 'i1', code: 'GP-TEST' }] });
+    mockInviteLink.mockResolvedValue({ data: { code: 'GP-TEST', url: 'https://app.example.test/join/GP-TEST' } });
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
     const view = await mount();
     await fireEvent.press(await screen.findByTestId('share-code-btn'));
-    expect(share).toHaveBeenCalledWith({ message: 'Join me on TGP Fitness. Use code GP-TEST or tap: https://app.trygrowthproject.com/join/GP-TEST' });
+    expect(share).toHaveBeenCalledWith({ message: 'Join me on TGP Fitness. Use code GP-TEST or tap: https://app.example.test/join/GP-TEST' });
     await fireEvent.press(screen.getByTestId('copy-code-btn'));
     expect(mockCopy).toHaveBeenCalledWith('GP-TEST');
     await view.unmount();
-    mockListInviteCodes.mockResolvedValue({ data: [] });
+    mockInviteLink.mockRejectedValue(new Error('no signal'));
     await mount();
     await fireEvent.press(await screen.findByTestId('empty-no-clients-settings-btn'));
     expect(navigate).toHaveBeenCalledWith('InviteCodes');
