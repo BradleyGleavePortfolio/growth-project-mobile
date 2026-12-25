@@ -17,7 +17,7 @@ import { mealTemplatesApi, type ClientTodayResponse } from '../../../api/mealTem
 import { useTodayLog } from '../../../hooks/useApi';
 import { featureFlags } from '../../../config/featureFlags';
 import { getTodayString } from '../../../utils/date';
-import { buildPlanDay } from '../../../utils/log/foodDay';
+import { buildPlanDay, foodsOf } from '../../../utils/log/foodDay';
 import { foodLogFromDailyEntry, type DailyLogEntry } from '../../../utils/log/dailyEntry';
 import { countsInDay, withQueuedFoods } from '../../../utils/log/queuedDay';
 import { useClientStore } from '../../../store/clientStore';
@@ -189,6 +189,8 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
   const who = firstName(coach.data?.name);
   const note = t.description?.trim();
   const shownRecipe = recipeId ? recipe.data ?? null : null;
+  // MEAL-FOODS-EAT-M: beside a recipe the meal's own foods are what this client eats of it.
+  const portion = recipeId ? ingredientRows(null, t.items) : [];
   const rows = recipeId ? (shownRecipe ? ingredientRows(shownRecipe, null) : []) : ingredientRows(null, t.items);
   const groceries = recipeId ? (shownRecipe ? groceryItems(shownRecipe, null) : []) : groceryItems(null, t.items);
   // A meal still on the phone reads as the Food day reads it: main's waiting line, never "Logged as planned".
@@ -206,6 +208,12 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
           <MastLine style={styles.perServing} testID="plan-meal-per-serving">{perServingLine(t)}</MastLine>
         </PlanMasthead>
         <PaperPage bg={sc.bgPrimary}>
+          {portion.length > 0 ? (
+            <View style={styles.portion} testID="plan-meal-portion">
+              <Text style={styles.eyebrow} accessibilityRole="header">YOUR PORTION</Text>
+              {portion.map((r, i) => <Ingredient key={`${i}-${r.name}`} row={r} styles={styles} sc={sc} />)}
+            </View>
+          ) : null}
           {recipeId && recipe.isLoading ? (
             <View testID="plan-meal-recipe-loading"><StyleCLoadingLines rows={4} label="Loading" /></View>
           ) : recipeId && !shownRecipe ? (
@@ -240,7 +248,7 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
       <View style={[styles.foot, { paddingBottom: bottom + 12 }]}>
         {showButton ? <View pointerEvents={reading ? 'none' : 'auto'} accessibilityElementsHidden={reading} testID="plan-meal-log"
           importantForAccessibility={reading ? 'no-hide-descendants' : 'auto'}>
-          <LogPlannedMealButton meal={plannedMealFromSlot(slot)} slot={slot.slot_label} planSlotId={slot.id} planned /></View> : null}
+          <LogPlannedMealButton meal={plannedMealFromSlot(slot)} slot={slot.slot_label} planSlotId={slot.id} planned foods={foodsOf(t.items)} /></View> : null}
         {status ? <Text style={styles.status} testID="plan-meal-status">{status}</Text> : null}
         {groceries.length > 0 ? (
           <HapticPressable intent="light" disableAnimation onPress={() => { if (!addToGrocery.isPending) addToGrocery.mutate(groceries); }}
@@ -303,6 +311,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   // C_recipe .ov on the paper: Inter 600 11, tracked, muted; 14 between sections.
   eyebrow: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', lineHeight: 14, color: sc.textMuted, marginBottom: 4 },
   sectionGap: { marginTop: 18 },
+  portion: { marginBottom: 18 },
   body: { ...typography.body, flex: 1, color: sc.textPrimary },
   muted: { ...typography.body, color: sc.textMuted },
   // RecipeDetail's hairline ingredient row (RecipeDetailScreen.tsx:330).

@@ -300,7 +300,7 @@ describe.each(DEVICES)('at $name', (device) => {
 
 // The navigator bars (H1, LO-927 B1): options objects of the two routes with native headers, read from source. Train and
 // You hold both pages with the same two (BACK-TO-ORIGIN-M-2).
-it('the library bar takes the masthead ground and light tint, no rule; the detail bar loses its rule', () => {
+it('the library bar takes the masthead ground and light tint, no rule, and the detail bar is the same one', () => {
   const nav = source('../../../navigation/ClientNavigator.tsx');
   const options = (name: string) => nav.slice(nav.indexOf(`const ${name} = `)).split(' as const;')[0];
   for (const [page, bar] of [['ExerciseLibrary', 'LIBRARY_BAR'], ['ExerciseDetail', 'EXERCISE_BAR']]) {
@@ -312,7 +312,6 @@ it('the library bar takes the masthead ground and light tint, no rule; the detai
   expect(lib).toMatch(/headerTintColor: lightTokens\.textOnAccent/);
   expect(lib).toMatch(/headerShadowVisible: false/);
   const detail = options('EXERCISE_BAR');
-  expect(detail).toMatch(/title: 'Exercise'/);
-  expect(detail).toMatch(/headerShadowVisible: false/);
+  expect(detail).toMatch(/\.\.\.LIBRARY_BAR, title: 'Exercise'/);
   expect(source('../ExerciseLibraryScreen.tsx')).toMatch(/MastheadBand/);
 });
