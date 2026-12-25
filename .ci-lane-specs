@@ -1,0 +1,10 @@
+src/screens/client/__tests__/restBand.test.tsx
+src/navigation/__tests__/workoutTops.nav.test.tsx
+src/navigation/__tests__/lsTopsAttack.nav.test.tsx
+src/__tests__/restAlertQuietFinish127.test.tsx
+src/__tests__/refine986.screen.test.tsx
+src/__tests__/liveWorkoutRedo133.test.tsx
+src/__tests__/workoutSetRows127.test.tsx
+src/screens/client/__tests__/StyleWorkouts.goal.test.tsx
+src/screens/client/__tests__/AssignedWorkoutQuiet127.test.tsx
+src/screens/client/__tests__/loggerSuperset.test.tsx
