@@ -230,11 +230,11 @@ export function DayAndTime({ day, time, timeTestID, cap }: { day: string; time: 
   );
 }
 
-/** A small line, with a line icon before it when the drawing has one. Read out when it changes, as before. */
-export function SmallLine({ text, icon, testID, cap }: { text: string; icon?: IconName; testID?: string; cap?: number }) {
+/** A small line, with a line icon before it when the drawing has one; `strong`: the head of its box. Read out when it changes, as before. */
+export function SmallLine({ text, icon, testID, cap, strong }: { text: string; icon?: IconName; testID?: string; cap?: number; strong?: boolean }) {
   const { semanticColors: sc } = useTheme();
   const { fontScale } = useWindowDimensions();
-  const line = <Text maxFontSizeMultiplier={cap} style={[s.small, icon ? s.grow : null]} testID={testID} accessibilityLiveRegion="polite">{text}</Text>;
+  const line = <Text maxFontSizeMultiplier={cap} style={[s.small, strong && [s.strong, { color: sc.textPrimary }], icon ? s.grow : null]} testID={testID} accessibilityLiveRegion="polite">{text}</Text>;
   if (!icon) return line;
   return (
     <View style={s.iconLine}>
@@ -245,8 +245,8 @@ export function SmallLine({ text, icon, testID, cap }: { text: string; icon?: Ic
 }
 
 /** C_locked, C_missed: a quiet warm box for something to know. */
-export function NoteBox({ children }: { children: React.ReactNode }) {
-  return <View style={s.noteBox}>{children}</View>;
+export function NoteBox({ children, testID }: { children: React.ReactNode; testID?: string }) {
+  return <View style={s.noteBox} testID={testID}>{children}</View>;
 }
 
 /** The answer to a pinned button, over it in the foot. A long one at large text scrolls in itself: the buttons stay in view. */
@@ -329,6 +329,7 @@ const s = StyleSheet.create({
   bookedTime: { ...typography.bodyMd, lineHeight: 22, letterSpacing: 0, fontVariant: ['tabular-nums'] },
   words: { ...typography.h2, fontSize: 19, lineHeight: 25, letterSpacing: 0, color: colors.graphite, marginTop: spacing.sm },
   small: { ...typography.bodySmall, color: colors.graphite, marginTop: spacing.xs },
+  strong: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: typography.bodyMd.fontSize },
   text: { ...typography.body, color: colors.graphite },
   centred: { textAlign: 'center' },
   dayRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.lg, marginBottom: 10 },

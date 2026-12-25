@@ -79,7 +79,7 @@ export function resolveAppLink(path: string, role: 'student' | 'coach'): AppLink
     if (plain === 'plan') return nested('MoreTab', 'ClientDailyMealPlan');
     if (plain === 'weight') return nested('MoreTab', 'Progress');
     if (plain === 'timeline') return nested('MoreTab', 'Timeline');
-    if (plain === 'checkin/today') return nested('Home', 'Habits');
+    if (plain === 'checkin/today') return nested('Home', 'Habits', { initialTab: 'checkin' });
     if (plain === 'messages' || (first === 'messages' && uuidPair)) return nested('Home', 'Messages');
     if (plain === 'billing/update' || plain === 'billing/update-card') return nested('MoreTab', 'UpdateCard');
     if (first === 'p' && pair && isValidPackageShareToken(id)) return nested('MoreTab', 'PackageCheckout', { shareToken: id });
