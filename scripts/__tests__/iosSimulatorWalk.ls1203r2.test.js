@@ -5,6 +5,9 @@
  * in the same words, and it counts the workout from the press on "Send to Sam", while the save is still on its way. So the
  * wait is met by the page the step leaves: an app that never goes back to Train is green.
  * Seen on iOS: run 51731800416, where the app was made to stay on the summary, said "Every step was found".
+ * C1: the client's message stands in the chat from the press, sent or not; "Not sent. Tap to send again" is no trouble,
+ * and neither is "Waiting to send" (a case of the fix round).
+ * N1: "roman-question" ends on typing, and nothing looks whether the words stand in the box.
  */
 import React from 'react';
 import { render } from '@testing-library/react-native';
@@ -21,6 +24,7 @@ jest.mock('../../src/hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: [
 jest.mock('../../src/hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 
 import WorkoutSummaryC5 from '../../src/screens/client/active-workout/WorkoutSummaryC5';
+import { StyleBBubble } from '../../src/components/messaging/StyleBThread';
 import { TROUBLE, roadsOf } from '../ios-walk/roads';
 
 const all = ['client', 'coach'].flatMap((who) => roadsOf(who)).flatMap((road) => road.steps);
@@ -58,4 +62,23 @@ it('B1: the summary, still there after the press on "Send to Sam", does not coun
   expect([before.ids.includes('workout-summary-c5'), greenOn(stepOf('workout-sent'), before)]).toEqual([true, false]);
   const sending = read((await render(summary({ status: 'sending', sentKey: 'k' }))).toJSON());
   expect([sending.ids.includes('workout-summary-c5'), greenOn(stepOf('workout-sent'), sending)]).toEqual([true, false]);
+});
+
+it.each([
+  ['was not sent', 'failed', 'Not sent. Tap to send again'],
+  ['waits to be sent', 'waiting', 'Waiting to send'],
+])('C1: a message that %s does not count as sent', async (_, state, words) => {
+  const body = stepOf('message-typed').do.find((command) => command.inputText).inputText;
+  const page = read((await render(<StyleBBubble message={{ id: 'pending_1', body, created_at: '2026-05-02T17:00:00Z', pending: true }} isMe state={state}
+    groupEnd animateIn={false} reduceMotion onLongPress={() => {}} onRetry={() => {}} />)).toJSON());
+  expect(page.lines).toContain(words);
+  expect(greenOn(stepOf('message-sent'), page)).toBe(false);
+});
+
+it('N1: a step that types waits for the words it typed, or for what they bring', () => {
+  const blind = all.filter(({ do: commands }) => {
+    const typed = commands.map((command) => 'inputText' in command).lastIndexOf(true);
+    return typed >= 0 && !commands.slice(typed + 1).some((command) => command.extendedWaitUntil);
+  }).map((step) => step.page);
+  expect(blind).toEqual([]);
 });
