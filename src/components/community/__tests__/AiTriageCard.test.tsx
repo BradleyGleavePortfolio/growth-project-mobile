@@ -143,7 +143,7 @@ describe('AiTriageCard — empty', () => {
     );
     const empty = getByTestId(`${TID}-empty`);
     expect(empty.props.accessibilityLabel).toBe(
-      'AI triage: no unanswered items to summarise right now.',
+      'AI triage: no unanswered items to summarize right now.',
     );
     // The typed empty path needs no payload and renders no header/breakdown.
     expect(queryByTestId(`${TID}-header`)).toBeNull();
@@ -156,7 +156,7 @@ describe('AiTriageCard — empty', () => {
     );
     const empty = getByTestId(`${TID}-empty`);
     expect(empty.props.accessibilityLabel).toBe(
-      'AI triage: no unanswered items to summarise right now.',
+      'AI triage: no unanswered items to summarize right now.',
     );
     // No populated header / breakdown when there is nothing to triage.
     expect(queryByTestId(`${TID}-header`)).toBeNull();

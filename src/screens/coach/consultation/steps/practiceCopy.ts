@@ -37,7 +37,7 @@ export const K7_COPY = {
 export const K8_COPY = {
   question: 'Your practice is ready.',
   cardLabel: 'Your card',
-  specialtiesLabel: 'You specialise in',
+  specialtiesLabel: 'You specialize in',
   linkLabel: 'Your link',
   linkReady: 'Your link is ready to share.',
   linkInSettings: 'Your link is in Settings > Invite Codes.',

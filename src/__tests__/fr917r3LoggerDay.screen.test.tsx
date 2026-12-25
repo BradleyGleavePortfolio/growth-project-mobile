@@ -5,6 +5,7 @@
 import React from 'react';
 import { Alert, Dimensions, StyleSheet } from 'react-native';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { lineWidth } from '../ui/text/FitText';
 import { buildActiveWorkoutExercises } from '../utils/workout/buildActiveWorkout';
 
 jest.mock('../config/featureFlags', () => ({
@@ -139,9 +140,10 @@ it('a set row is never cut at 320 or 360 pt with 100% or 130% text: one line at 
   // Nothing has a fixed width that text at 130% could overflow; the row wraps.
   expect(row.flexWrap).toBe('wrap');
   for (const s of [label, pill]) expect(s.width).toBeUndefined();
-  // The numbers are as wide as their digits (0.62 em each for Inter's tabular figures), never less than the minimum.
+  // The numbers are as wide as their digits (WALK-MENDS-M: as FitText's table has them), the field's padding and 2 for the
+  // cursor, never less than the minimum; walkMendsM.phone.test.tsx holds them against the letters themselves.
   const fitted = (style: { minWidth?: unknown; fontSize?: unknown }, text: string, scale: number) =>
-    Math.max(n(style.minWidth), Math.ceil(text.length * n(style.fontSize) * 0.62 * scale) + 4);
+    Math.max(n(style.minWidth), Math.ceil(lineWidth([[text, { fontSize: n(style.fontSize) }]]) * scale) + 6);
   // (The test renderer's window reports its own text scale.)
   const testScale = Dimensions.get('window').fontScale || 1;
   expect(weight.width).toBe(fitted(weight, '155', testScale));
