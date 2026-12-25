@@ -77,6 +77,9 @@ async function show(user: Record<string, unknown> = COACH): Promise<Ui> {
 }
 const press = async (node: unknown) => { await act(async () => { await fireEvent.press(node as never); }); await settle(); };
 const flat = (node: unknown) => (StyleSheet.flatten((node as Node).props.style as never) ?? {}) as Record<string, any>;
+/** A part of the page points at its whole tree: a test that fails with one in its hands cannot be reported, so none is handed to expect. */
+const gone = (node: unknown) => !node;
+const plain = (node: unknown) => { const { children: _, ...props } = (node as Node).props; return props; };
 const up = (node: unknown): Node[] => { const p = (node as Node).parent; return p ? [p, ...up(p)] : []; };
 const around = (node: unknown, style: Record<string, unknown>) => up(node).find((n) => Object.entries(style).every(([k, v]) => flat(n)[k] === v));
 const inCard = (node: unknown) => !!around(node, { backgroundColor: lightTokens.bgSurface, borderRadius: radius.card });
@@ -139,7 +142,7 @@ it.each([['a page to go back to', true, true], ['nothing to go back to', true, f
   const scroll = drawn(ui).find((n) => /ScrollView/.test(n.type))!;
   expect(StyleSheet.flatten(scroll.props.contentContainerStyle)).toMatchObject({ paddingHorizontal: 0, paddingBottom: 0 });
   if (!tabs || !canGoBack) {
-    expect(ui.queryByTestId('settings-back')).toBeNull();
+    expect(gone(ui.queryByTestId('settings-back'))).toBe(true);
     return;
   }
   expect(ui.getByTestId('settings-back').props.accessibilityLabel).toBe('Back');
@@ -228,8 +231,8 @@ it('3: with the five tabs the booking rows and Money lead where they do today; w
   await press(row(ui, 'Money'));
   await press(row(ui, 'Time off'));
   expect(mockNav.navigate.mock.calls).toEqual([['CoachMoney'], ['ClientsStack', { screen: 'CoachTimeOff' }]]);
-  expect(ui.queryByText('Booking options')).toBeNull();
-  expect(ui.queryByText('Import my records')).toBeNull();
+  expect(gone(ui.queryByText('Booking options'))).toBe(true);
+  expect(gone(ui.queryByText('Import my records'))).toBe(true);
 });
 
 it('4: a screen reader hears the words that stand there, what more was said is the hint, and every testID is still there', async () => {
@@ -275,7 +278,7 @@ it('6: Account says what is saved, the bio on one line; Active clients is no but
   expect([after('Name'), after('Email'), after('Bio')]).toEqual(['Marcus Bell', COACH.email, BIO]);
   expect(ui.getByText(BIO).props.numberOfLines).toBe(1);
   expect(ui.getAllByText(COACH.email).every((n) => !n.props.numberOfLines)).toBe(true);
-  expect(ui.getByTestId('settings-active-clients').props).toMatchObject({ accessibilityLabel: 'Active clients, 2', accessible: true });
+  expect(plain(ui.getByTestId('settings-active-clients'))).toMatchObject({ accessibilityLabel: 'Active clients, 2', accessible: true });
   expect(ui.getByTestId('settings-active-clients').props.accessibilityRole).toBeUndefined();
   expect(ui.getByTestId('settings-ai-credits').props.accessibilityLabel).toBe('AI credits, loading');
   expect(ui.getByTestId('settings-ai-credits').props.accessibilityRole).toBeUndefined();
@@ -286,7 +289,7 @@ it('6: Account says what is saved, the bio on one line; Active clients is no but
   ui = await show({ ...COACH, name: undefined });
   expect([after('Name'), after('Bio')]).toEqual(['Not added yet', 'Add a bio']);
   expect(ui.getByTestId('settings-active-clients').props.accessibilityLabel).toBe('Active clients, not loaded');
-  expect(ui.getByTestId('settings-ai-credits').props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: 'AI credits. The balance did not load. Tap to try again.' });
+  expect(plain(ui.getByTestId('settings-ai-credits'))).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: 'AI credits. The balance did not load. Tap to try again.' });
   await press(ui.getByTestId('settings-ai-credits'));
   expect(mockBudget.refetch).toHaveBeenCalledTimes(1);
 });
@@ -298,15 +301,15 @@ it('7: the title Security comes and goes with its one row', async () => {
   await ui.unmount();
   mockFaceId = false;
   ui = await show();
-  expect(ui.queryByText('Biometric unlock')).toBeNull();
-  expect(ui.queryByText('Security')).toBeNull();
+  expect(gone(ui.queryByText('Biometric unlock'))).toBe(true);
+  expect(gone(ui.queryByText('Security'))).toBe(true);
 });
 
 it('7: Haptics and Roman are switches in forest; the whole Roman row is pressed, one part of it speaks, and what was not saved is an alert in the card', async () => {
   wire['DELETE /me/ai-consent/coach'] = refuses(503);
   const ui = await show();
   for (const name of ['Haptics', 'Roman (AI by Anthropic)']) {
-    expect(ui.getByLabelText(name).props).toMatchObject({ accessibilityRole: 'switch', value: true });
+    expect(plain(ui.getByLabelText(name))).toMatchObject({ accessibilityRole: 'switch', value: true });
     expect(JSON.stringify(ui.getByLabelText(name).props)).toContain(lightTokens.accent);
   }
   expect(ui.getByTestId('coach-settings-roman-ai').props.accessible).toBe(false);
@@ -339,7 +342,7 @@ it('8: Sign out is a quiet line of ink that asks first, Help center is a link wi
   const ui = await show();
   const out = ui.getByText('Sign out');
   expect(flat(out).color).toBe(lightTokens.textPrimary);
-  expect([inCard(out), flat(button(out)).borderWidth, ui.queryByTestId('icon-log-out-outline')]).toEqual([false, undefined, null]);
+  expect([inCard(out), flat(button(out)).borderWidth, gone(ui.queryByTestId('icon-log-out-outline'))]).toEqual([false, undefined, true]);
   await press(out);
   const [title, body, buttons] = jest.mocked(Alert.alert).mock.calls.at(-1)!;
   expect([title, body]).toEqual(['Sign out', 'Are you sure you want to sign out?']);
@@ -360,13 +363,13 @@ it('9: the bio comes from the coach card, and a new one is saved there: the row 
   wire['PATCH /coach/card'] = says({ bio: 'As the server keeps it.' });
   const ui = await show();
   await openBio(ui);
-  expect(box(ui).props).toMatchObject({ value: BIO, maxLength: 280 });
+  expect(plain(box(ui))).toMatchObject({ value: BIO, maxLength: 280 });
   expect(ui.getByText(`${BIO.length}/280`)).toBeTruthy();
   await act(async () => { await fireEvent.changeText(box(ui), 'New words'); });
   expect(ui.getByText('9/280')).toBeTruthy();
   await press(ui.getByLabelText('Save bio'));
   expect(sent).toEqual([['PATCH /coach/card', { bio: 'New words' }]]);
-  expect(ui.queryByPlaceholderText(PLACE)).toBeNull();
+  expect(gone(ui.queryByPlaceholderText(PLACE))).toBe(true);
   expect(ui.getByText('As the server keeps it.')).toBeTruthy();
   expect(await AsyncStorage.getItem('gp_coach_bio_c1')).toBe('As the server keeps it.');
   expect(HapticService.success).toHaveBeenCalledTimes(1);
@@ -416,7 +419,7 @@ it.each([['no answer', silent, NO_ANSWER], ['a refusal (404)', refuses(404), REF
     expect(await AsyncStorage.getItem('gp_coach_bio_c1')).toBe(BIO);
     // The next try takes the line away.
     await act(async () => { await fireEvent.changeText(box(ui), 'New words.'); });
-    expect(ui.queryByText(why)).toBeNull();
+    expect(gone(ui.queryByText(why))).toBe(true);
   });
 
 it('11: two coaches on one phone: the kept copy is of the one signed in, and an answer after the change of account is dropped', async () => {
@@ -433,10 +436,10 @@ it('11: two coaches on one phone: the kept copy is of the one signed in, and an 
   mockUser = other;
   await ui.rerender(page());
   await settle();
-  expect(ui.queryByPlaceholderText(PLACE)).toBeNull();
+  expect(gone(ui.queryByPlaceholderText(PLACE))).toBe(true);
   await late.give({ bio: 'New words of c1' });
   expect(ui.getByText('Kept words of c2')).toBeTruthy();
-  expect(ui.queryByText(/of c1/)).toBeNull();
+  expect(gone(ui.queryByText(/of c1/))).toBe(true);
   expect(await AsyncStorage.getItem('gp_coach_bio_c2')).toBe('Kept words of c2');
   // The same for a read.
   wire['GET /coach/card'] = slow.answer;
@@ -453,7 +456,7 @@ it('11: two coaches on one phone: the kept copy is of the one signed in, and an 
 
 it('12: a sub-coach has no Bio row and the server is not asked for one', async () => {
   const ui = await show({ ...COACH, role: 'sub_coach' });
-  expect(ui.queryByText('Bio')).toBeNull();
+  expect(gone(ui.queryByText('Bio'))).toBe(true);
   expect(ui.getByText('Change password')).toBeTruthy();
   expect(jest.mocked(api.get).mock.calls.map(([url]) => url)).not.toContain('/coach/card');
 });
@@ -494,7 +497,7 @@ it('13: the password sheet keeps its fields, its autofill, its rules and what Ca
   const ui = await show();
   await press(row(ui, 'Change password'));
   const fields = () => ['New password', 'Confirm new password'].map((name) => ui.getByLabelText(name));
-  for (const f of fields()) expect(f.props).toMatchObject({ secureTextEntry: true, textContentType: 'newPassword' });
+  for (const f of fields()) expect(plain(f)).toMatchObject({ secureTextEntry: true, textContentType: 'newPassword' });
   const type = async (a: string, b: string) => { for (const [f, w] of [[0, a], [1, b]] as const) await act(async () => { await fireEvent.changeText(fields()[f], w); }); };
   const go = () => press(ui.getByLabelText('Update password'));
   await type('longenough1', 'other');
@@ -507,12 +510,12 @@ it('13: the password sheet keeps its fields, its autofill, its rules and what Ca
   await press(ui.getByLabelText('Cancel'));
   await press(row(ui, 'Change password'));
   expect(fields().map((f) => f.props.value)).toEqual(['', '']);
-  expect(ui.queryByText('Choose another one.')).toBeNull();
+  expect(gone(ui.queryByText('Choose another one.'))).toBe(true);
   update.mockResolvedValue({ ok: true } as never);
   await type('longenough1', 'longenough1');
   await go();
   expect(update).toHaveBeenLastCalledWith('longenough1');
-  expect(ui.queryByLabelText('New password')).toBeNull();
+  expect(gone(ui.queryByLabelText('New password'))).toBe(true);
   expect(jest.mocked(Alert.alert).mock.calls.at(-1)).toEqual(['Password updated', 'Your password has been changed.']);
 });
 
@@ -523,17 +526,17 @@ it.each([['Cancel', async (ui: Ui) => press(ui.getByLabelText('Cancel'))], ['the
     const ui = await show();
     await openBio(ui, 'Half a thou');
     await leave(ui);
-    expect(ui.queryByPlaceholderText(PLACE)).toBeNull();
+    expect(gone(ui.queryByPlaceholderText(PLACE))).toBe(true);
     expect(ui.getByText(BIO)).toBeTruthy();
     await openBio(ui);
     expect(box(ui).props.value).toBe(BIO);
     await act(async () => { await fireEvent.changeText(box(ui), 'New words'); });
     await press(ui.getByLabelText('Save bio'));
     await leave(ui);
-    expect(box(ui).props).toMatchObject({ value: 'New words', editable: false });
+    expect(plain(box(ui))).toMatchObject({ value: 'New words', editable: false });
     await answer.give({ bio: 'New words' });
     await settle();
-    expect(ui.queryByPlaceholderText(PLACE)).toBeNull();
+    expect(gone(ui.queryByPlaceholderText(PLACE))).toBe(true);
   });
 
 it('15: the Back of an Android phone closes the password sheet as Cancel does, and not while the password is sent', async () => {
@@ -544,7 +547,7 @@ it('15: the Back of an Android phone closes the password sheet as Cancel does, a
   const back = () => phoneBack(ui, 'Change password');
   await act(async () => { await fireEvent.changeText(ui.getByLabelText('New password'), 'longenough1'); });
   await back();
-  expect(ui.queryByLabelText('New password')).toBeNull();
+  expect(gone(ui.queryByLabelText('New password'))).toBe(true);
   await press(row(ui, 'Change password'));
   expect(ui.getByLabelText('New password').props.value).toBe('');
   for (const f of ['New password', 'Confirm new password']) await act(async () => { await fireEvent.changeText(ui.getByLabelText(f), 'longenough1'); });
@@ -567,6 +570,6 @@ it('16: back from a page behind a row nothing on the page goes and comes again, 
   // The new answers still count.
   await practice.give({ practice_type: 'fitness_only' });
   await deletion.give({ state: 'none' });
-  expect(ui.queryByText('Both pillars view')).toBeNull();
+  expect(gone(ui.queryByText('Both pillars view'))).toBe(true);
   expect(ui.getByText('Delete my account')).toBeTruthy();
 });

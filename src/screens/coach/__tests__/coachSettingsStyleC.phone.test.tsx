@@ -13,10 +13,8 @@ import SettingsScreen from '../SettingsScreen';
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: ({ size }: { size: number }) => require('react').createElement(require('react-native').View, { style: { width: size, height: size } }),
 }));
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'), useIsFocused: () => true,
-  useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), canGoBack: () => true }),
-}));
+const mockNav = { navigate: jest.fn(), goBack: jest.fn(), canGoBack: () => true }; // one for the whole suite: a new one at each draw reads again without end
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useIsFocused: () => true, useNavigation: () => mockNav }));
 let mockName = 'Marcus Bell';
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'c1', role: 'coach', name: mockName, email: 'marcus.bell-coaching@example.org' }) }));
 jest.mock('../../../hooks/useAIBudget', () => ({ useAIBudget: () => ({ isError: true }) }));
