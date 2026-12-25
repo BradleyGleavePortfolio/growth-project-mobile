@@ -4,7 +4,7 @@
  * small letter; an id outside that rule would stay unsent for ever). A client without a coach never reads of one.
  */
 import { featureFlags } from '../config/featureFlags';
-import { atStart } from '../utils/userName';
+import { atStart, YOUR_COACH } from '../utils/userName';
 
 /** Who reads the tip. `coachFirst` is the coach's first name, or YOUR_COACH while none is known. */
 export interface TipReader {
@@ -39,3 +39,7 @@ export const tourTips = {
 
 export type TipId = keyof typeof tourTips;
 export const TIP_IDS = Object.keys(tourTips) as TipId[];
+
+/** This client can come to meet the tip: there is a sentence for them, and the page opens to them (Community's own only with a coach). */
+export const canMeet = (id: TipId, coached: boolean): boolean =>
+  (coached || id !== 'community') && tourTips[id]({ coached, coachFirst: YOUR_COACH }) !== null;

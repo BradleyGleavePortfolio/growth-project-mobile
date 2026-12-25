@@ -1,13 +1,14 @@
 /**
  * TourTip - Roman's one card at the top of a page, the first time the client opens it (TOUR-CARDS-C-M; sheet 49, panels
- * 5 to 12). It stands in the page and scrolls with it: it covers nothing and blocks no tap. `<TourTip id="train" />` is
- * all a page writes; the words are in tour/tourTips.ts, what was seen or skipped in tour/tourStore.ts.
+ * 5 to 12). It stands in the page and scrolls with it: it covers nothing and blocks no tap. `<TourTip id="train" page={...} />`
+ * is all a page writes; the words are in tour/tourTips.ts, what was seen or skipped in tour/tourStore.ts.
  *
  * Nothing moves under a finger. The card is there with the first of the page's content or not at all on this visit, so
  * an answer of the account that comes late waits for the next one. The sentence stays as it was when the card came up.
+ * A page that was left scrolled down stands at its top as the card opens, or nobody would see it and it would count as seen.
  */
-import React, { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
-import { Animated, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useState, type RefObject } from 'react';
+import { Animated, StyleSheet, Text, View, type ScrollView, type StyleProp, type ViewStyle } from 'react-native';
 import { useIsFocused, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import RomanAvatar from '../roman/RomanAvatar';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -25,6 +26,8 @@ export const TipReaderContext = createContext<TipReader | null | undefined>(unde
 
 interface Props {
   id: TipId;
+  /** What the page scrolls in, given in its loading state too: it goes to its top as the tip opens, and for nothing else. */
+  page: RefObject<ScrollView | null>;
   /** The room around the card; the gutter is the page's own. */
   style?: StyleProp<ViewStyle>;
 }
@@ -34,7 +37,7 @@ export default function TourTip(props: Props): React.ReactElement | null {
   return who === undefined ? null : <Tip {...props} who={who} />;
 }
 
-function Tip({ id, style, who }: Props & { who: TipReader | null }): React.ReactElement | null {
+function Tip({ id, page, style, who }: Props & { who: TipReader | null }): React.ReactElement | null {
   // False as well once another page is pushed over this one, or its tab is left.
   const inFront = useIsFocused();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -49,12 +52,13 @@ function Tip({ id, style, who }: Props & { who: TipReader | null }): React.React
   useLayoutEffect(() => {
     if (!inFront || useTourStore.getState().visit === id) return;
     showTip(id, line);
+    if (line !== null) page.current?.scrollTo({ y: 0, animated: false }); // null while the page itself is new: it is at its top
     // Not taken off with the card: a page that is on its skeleton when the client leaves has no card then.
     const off = navigation.addListener('blur', () => {
       off();
       leaveTip(id);
     });
-  }, [inFront, id, line, navigation]);
+  }, [inFront, id, line, navigation, page]);
   return line === null ? null : <Card id={id} line={line} style={style} />;
 }
 

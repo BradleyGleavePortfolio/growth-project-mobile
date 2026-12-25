@@ -402,6 +402,7 @@ export default function WorkoutScreen() {
   const [muscleVolume, setMuscleVolume] = useState<MuscleVolume[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const pageArea = useRef<ScrollView>(null); // of both Screens below: they are one to React
   const [loadError, setLoadError] = useState(false);
   const [retrying, setRetrying] = useState(false);
   // FU-WORKLOG-126: workouts in the last 7 days, counted from the 50-workout
@@ -703,7 +704,7 @@ export default function WorkoutScreen() {
 
   if (isLoading && trainV2) {
     return (
-      <Screen edges={[]} testID="workout" contentStyle={styles.content}>
+      <Screen edges={[]} scrollRef={pageArea} testID="workout" contentStyle={styles.content}>
         <TrainHead on rows={[]} today={today} state="loading">{header}</TrainHead>
         <TrainDay workout={null} hasAny={false} state="loading" coachless={coachless} userId={currentUser?.id}
           onStart={startAssigned} onRetry={refreshAssignments} today={today} />
@@ -748,6 +749,7 @@ export default function WorkoutScreen() {
   return (
     <Screen
       edges={trainV2 ? [] : ['top']}
+      scrollRef={pageArea}
       testID="workout"
       contentStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={sc.accent} colors={[sc.accent]} />}
@@ -757,7 +759,7 @@ export default function WorkoutScreen() {
         </TrainHead>
 
         {/* Twelve points under the green top, which leaves 24 itself. */}
-        <TourTip id="train" style={{ marginHorizontal: layout.gutter, marginTop: trainV2 ? -12 : 12, marginBottom: 20 }} />
+        <TourTip id="train" page={pageArea} style={{ marginHorizontal: layout.gutter, marginTop: trainV2 ? -12 : 12, marginBottom: 20 }} />
 
         <WorkoutSyncCards userId={currentUser?.id} onSynced={loadData} assignments={Array.isArray(assignmentsQuery.data) ? assignmentsQuery.data : undefined} />
 

@@ -92,6 +92,7 @@ export default function CommunityHomeScreen(): React.ReactElement {
   const challenges = useCommunityChallenges(me.data?.workspace_id ?? null, focused);
   const tabs: Tab[] = challenges.data?.pages.some((p) => p.challenges.length > 0) ? ['home', 'challenges'] : ['home'];
   const [chosen, setTab] = useState<Tab>('home');
+  const pageArea = useRef<ScrollView>(null);
   const tab = tabs.includes(chosen) ? chosen : 'home';
   const ready = !tree.loading && !tree.failed;
 
@@ -121,8 +122,8 @@ export default function CommunityHomeScreen(): React.ReactElement {
     body = <CommunityChallengesScreen embedded />;
   } else {
     body = (
-      <ScrollView contentContainerStyle={s.list} testID="community-home-list">
-        <TourTip id="community" style={{ marginHorizontal: 16, marginTop: 12, marginBottom: 8 }} />
+      <ScrollView ref={pageArea} contentContainerStyle={s.list} testID="community-home-list">
+        <TourTip id="community" page={pageArea} style={{ marginHorizontal: 16, marginTop: 12, marginBottom: 8 }} />
         <SpaceTree
           sections={tree.sections}
           onOpen={openTarget}
