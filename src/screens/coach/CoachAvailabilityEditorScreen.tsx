@@ -11,9 +11,12 @@
  *
  * COACH-HOURS-C-M: drawn as K5 Style C's C_availability, as Hours and rules is. In every state the forest top goes on
  * under the bar's own forest (navigation/forestBar.tsx); under it, a white card for each day.
+ *
+ * COACH-HOURS-PICK-M: each time is a button that opens the phone's wheels under its row (ui/pickers/PhonePicker.tsx), one
+ * at a time. The rows keep their place until Save; what they show is what is kept and what Save sends.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -27,6 +30,7 @@ import {
   useSetAvailability,
 } from '../../hooks/useScheduling';
 import { useSchedulingTimezone } from '../../hooks/useCalendar';
+import { zoneLine } from '../../calendar/calendarTime';
 import { calendarErrorMessage } from '../../calendar/schedulingErrors';
 import type {
   AvailabilityWindow,
@@ -35,6 +39,10 @@ import type {
 import { colors as palette, layout, radius, spacing, typography, voiceFaces } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
+import { PhonePicker } from '../../ui/pickers/PhonePicker';
+import type { Span } from './calendar/hoursWeek';
+import { END_FIRST, fromWheels, nextWindow, timeWord, toWheels, withStart, wrong } from './calendar/pickHours';
+import { PressAnswer } from './calendar/PressAnswer';
 import { Loading, Masthead } from './meals/mealUi';
 
 export type CoachAvailabilityEditorParams = { coachId: string };
@@ -56,14 +64,6 @@ const DAY_LABELS = [
   'Saturday',
 ] as const;
 
-function minutesToLabel(min: number): string {
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  const hh = String(h).padStart(2, '0');
-  const mm = String(m).padStart(2, '0');
-  return `${hh}:${mm}`;
-}
-
 type DraftWindow = UpsertAvailabilityWindowInput & { _key: string };
 
 function toDraft(w: AvailabilityWindow): DraftWindow {
@@ -76,71 +76,81 @@ function toDraft(w: AvailabilityWindow): DraftWindow {
   };
 }
 
+const spanOf = (w: DraftWindow): Span => ({ start: w.start_minute, end: w.end_minute });
+const sameHours = (a: DraftWindow[], b: DraftWindow[]) => a.length === b.length && a.every((w, i) =>
+  w.day_of_week === b[i].day_of_week && w.start_minute === b[i].start_minute && w.end_minute === b[i].end_minute && w.session_type_id === b[i].session_type_id);
+
+type Field = 'start' | 'end';
+/** The rows, and the time whose wheels are open; `was`: its row as they opened. */
+interface Page { rows: DraftWindow[]; open: { key: string; field: Field; was: Span } | null }
+
 export default function CoachAvailabilityEditorScreen({ route }: Props) {
   const { coachId } = route.params;
   const { colors, semanticColors: sc } = useTheme();
   const { data, isLoading, isError, error, refetch } = useCoachAvailability(coachId);
   const calendarZone = useSchedulingTimezone(coachId);
   const setAvailability = useSetAvailability(coachId);
-  const [draft, setDraft] = useState<DraftWindow[]>([]);
-  const typed = useRef(false); // from the coach's first change on, no late answer takes these hours away
+  const [{ rows, open }, setPage] = useState<Page>({ rows: [], open: null });
+  const [sent, setSent] = useState<DraftWindow[]>(); // the rows of the last Save, as long as nothing is changed after it
+  const [refused, setRefused] = useState<DraftWindow[]>(); // the rows that Save did not send
+  const saving = useRef(false);
+  const typed = useRef(false); // from the coach's first change or Save on, no late answer takes these hours away
 
+  // An equal answer changes nothing; another one closes the wheels, whose row may be gone.
   useEffect(() => {
-    if (data && !typed.current) setDraft(data.map(toDraft));
+    if (!data || typed.current) return;
+    const next = data.map(toDraft);
+    setPage((cur) => (sameHours(cur.rows, next) ? cur : { rows: next, open: null }));
   }, [data]);
 
-  const groupedByDay = useMemo(() => {
-    const out: Record<number, DraftWindow[]> = {};
-    for (let i = 0; i < 7; i += 1) out[i] = [];
-    for (const w of draft) out[w.day_of_week].push(w);
-    for (let i = 0; i < 7; i += 1) {
-      out[i].sort((a, b) => a.start_minute - b.start_minute);
-    }
-    return out;
-  }, [draft]);
-
-  const addWindow = useCallback((dayOfWeek: number) => {
+  const change = (make: (rows: DraftWindow[]) => DraftWindow[]) => {
     typed.current = true;
+    setPage((cur) => ({ rows: make(cur.rows), open: null }));
+  };
+  const addWindow = (day: number) => {
     const _key = `new-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setDraft((cur) => [
-      ...cur,
-      {
-        _key,
-        day_of_week: dayOfWeek,
-        start_minute: 9 * 60,
-        end_minute: 10 * 60,
-      },
-    ]);
-  }, []);
-
-  const removeWindow = useCallback((key: string) => {
+    change((cur) => {
+      const { start, end } = nextWindow(cur.filter((w) => w.day_of_week === day).map(spanOf));
+      return [...cur, { _key, day_of_week: day, start_minute: start, end_minute: end }];
+    });
+  };
+  const close = () => setPage((cur) => ({ ...cur, open: null }));
+  const toggle = (w: DraftWindow, field: Field) => setPage((cur) => ({
+    ...cur, open: cur.open?.key === w._key && cur.open.field === field ? null : { key: w._key, field, was: spanOf(w) },
+  }));
+  const pick = (date: Date) => {
     typed.current = true;
-    setDraft((cur) => cur.filter((w) => w._key !== key));
-  }, []);
+    setPage((cur) => {
+      const row = cur.rows.find((w) => w._key === cur.open?.key);
+      if (!cur.open || !row) return cur;
+      const minute = fromWheels(date, cur.open.field);
+      const { start, end } = cur.open.field === 'start' ? withStart(cur.open.was, minute) : { start: row.start_minute, end: minute };
+      if (start === row.start_minute && end === row.end_minute) return cur;
+      return { ...cur, rows: cur.rows.map((w) => (w === row ? { ...w, start_minute: start, end_minute: end } : w)) };
+    });
+  };
 
-  const updateTime = useCallback(
-    (key: string, field: 'start_minute' | 'end_minute', minute: number) => {
-      typed.current = true;
-      setDraft((cur) =>
-        cur.map((w) => (w._key === key ? { ...w, [field]: minute } : w)),
-      );
-    },
-    [],
-  );
-
-  const onSave = useCallback(() => {
-    if (!calendarZone.data || setAvailability.isPending) return;
-    const windows: UpsertAvailabilityWindowInput[] = draft.map(
-      ({ _key: _unused, ...rest }) => rest,
-    );
-    setAvailability.mutate({ windows });
-  }, [draft, setAvailability, calendarZone.data]);
+  const onSave = () => {
+    if (!calendarZone.data || saving.current || setAvailability.isPending) return;
+    close();
+    if (rows.some((w) => wrong(spanOf(w)))) {
+      setRefused(rows);
+      return;
+    }
+    saving.current = true;
+    typed.current = true;
+    setSent(rows);
+    setAvailability.mutate({ windows: rows.map(({ _key: _unused, ...rest }) => rest) }, {
+      onSuccess: (saved) => {
+        const next = saved.map(toDraft);
+        setSent(next);
+        setPage({ rows: next, open: null });
+      },
+      onSettled: () => { saving.current = false; },
+    });
+  };
 
   const card = [styles.card, { backgroundColor: sc.bgSurface, borderColor: colors.border }];
-  // V-5 fix: the previous copy claimed "Times shown in <deviceTZ>" but the editor stores minute-of-day that the
-  // backend interprets relative to the coach's profile timezone, not the device TZ. That's correct behaviour
-  // (DST-stable, no client-clock drift) but the label was misleading and the audit caught it. Make the contract explicit.
-  const zoneLine = `Times use your coach calendar time zone: ${calendarZone.data ?? 'loading the coach calendar time zone'}.`;
   const page = (body: React.ReactNode) => (
     <ScrollView
       style={{ backgroundColor: colors.background }}
@@ -148,7 +158,10 @@ export default function CoachAvailabilityEditorScreen({ route }: Props) {
     >
       {/* A pull down shows the top's forest above it, never a light line under the bar. */}
       <View style={[styles.pull, { backgroundColor: sc.surface.masthead }]} />
-      <Masthead underBar title="Weekly availability" sub={zoneLine} />
+      {/* While the zone is not known its line keeps its height and says nothing. */}
+      <Masthead underBar title="Weekly availability">
+        <Text accessible={!!calendarZone.data} style={[typography.body, { color: sc.textOnMastheadMuted }]}>{calendarZone.data ? zoneLine(new Date(), calendarZone.data) : ' '}</Text>
+      </Masthead>
       <View style={styles.body}>{body}</View>
     </ScrollView>
   );
@@ -167,6 +180,21 @@ export default function CoachAvailabilityEditorScreen({ route }: Props) {
   }
 
   const isSaving = setAvailability.isPending;
+  const answer = refused === rows ? { text: 'Fix the times marked above, then save again.', bad: true }
+    : isSaving ? null
+      : setAvailability.isError ? { text: calendarErrorMessage(setAvailability.error, 'save weekly availability', 'coach'), bad: true }
+        : setAvailability.isSuccess && sent === rows ? { text: 'Saved.', bad: false } : null;
+  /** While Save runs nothing can be changed: its answer takes the place of the rows. */
+  const timeButton = (w: DraftWindow, day: string, field: Field) => {
+    const isOpen = open?.key === w._key && open.field === field;
+    return (
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${day}, ${field} time`} accessibilityValue={{ text: timeWord(spanOf(w)[field]) }}
+        accessibilityState={{ expanded: isOpen, disabled: isSaving }} disabled={isSaving} onPress={() => toggle(w, field)}
+        style={[styles.timeChip, { borderColor: isOpen ? sc.accent : colors.border }]}>
+        <Text style={[typography.body, styles.time, { color: sc.accentText }]} maxFontSizeMultiplier={2}>{timeWord(spanOf(w)[field])}</Text>
+      </TouchableOpacity>
+    );
+  };
 
   return page(
     <>
@@ -179,133 +207,42 @@ export default function CoachAvailabilityEditorScreen({ route }: Props) {
         </View>
       ) : null}
 
-      {DAY_LABELS.map((label, dayIdx) => (
-        <View
-          key={label}
-          style={card}
-        >
-          <Text style={[typography.h3, { color: colors.textPrimary }]}>
-            {label}
-          </Text>
-          {groupedByDay[dayIdx].length === 0 ? (
-            <Text
-              style={[
-                typography.bodySmall,
-                { color: palette.graphite, marginTop: spacing.xs },
-              ]}
-            >
-              No windows.
-            </Text>
-          ) : null}
-          {groupedByDay[dayIdx].map((w, n) => (
-            <View key={w._key} style={[styles.windowRow, n > 0 && [styles.nextWindow, { borderColor: colors.border }]]}>
-              <View style={styles.stepperGroup}>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel="Start time minus 30 minutes"
-                  onPress={() =>
-                    updateTime(
-                      w._key,
-                      'start_minute',
-                      Math.max(0, w.start_minute - 30),
-                    )
-                  }
-                  hitSlop={4}
-                  style={[styles.stepBtn, { borderColor: colors.border }]}
-                >
-                  <Text style={[typography.body, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.3}>−</Text>
-                </TouchableOpacity>
-                <View style={[styles.timeChip, { borderColor: colors.border }]}>
-                  <Text style={[typography.body, styles.time, { color: sc.accentText }]} maxFontSizeMultiplier={2}>
-                    {minutesToLabel(w.start_minute)}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel="Start time plus 30 minutes"
-                  onPress={() =>
-                    updateTime(
-                      w._key,
-                      'start_minute',
-                      Math.min(w.end_minute - 30, w.start_minute + 30),
-                    )
-                  }
-                  hitSlop={4}
-                  style={[styles.stepBtn, { borderColor: colors.border }]}
-                >
-                  <Text style={[typography.body, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.3}>+</Text>
-                </TouchableOpacity>
-              </View>
-              <Text
-                style={[typography.body, { color: palette.graphite, marginHorizontal: spacing.sm }]}
-                maxFontSizeMultiplier={2}
-              >
-                to
-              </Text>
-              {/* The end time and Remove go to the next line together, so no step button is cut or stands alone. */}
-              <View style={styles.endAndRemove}>
-                <View style={styles.stepperGroup}>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel="End time minus 30 minutes"
-                    onPress={() =>
-                      updateTime(
-                        w._key,
-                        'end_minute',
-                        Math.max(w.start_minute + 30, w.end_minute - 30),
-                      )
-                    }
-                    hitSlop={4}
-                    style={[styles.stepBtn, { borderColor: colors.border }]}
-                  >
-                    <Text style={[typography.body, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.3}>−</Text>
-                  </TouchableOpacity>
-                  <View style={[styles.timeChip, { borderColor: colors.border }]}>
-                    <Text style={[typography.body, styles.time, { color: sc.accentText }]} maxFontSizeMultiplier={2}>
-                      {minutesToLabel(w.end_minute)}
-                    </Text>
+      {DAY_LABELS.map((label, dayIdx) => {
+        const windows = rows.filter((w) => w.day_of_week === dayIdx);
+        return (
+          <View key={label} style={card}>
+            <Text style={[typography.h3, { color: colors.textPrimary }]}>{label}</Text>
+            {windows.length === 0 ? <Text style={[typography.bodySmall, { color: palette.graphite, marginTop: spacing.xs }]}>No windows.</Text> : null}
+            {windows.map((w, n) => {
+              const wheels = open?.key === w._key ? open.field : null;
+              return (
+                <React.Fragment key={w._key}>
+                  <View style={[styles.windowRow, n > 0 && [styles.nextWindow, { borderColor: colors.border }]]}>
+                    {timeButton(w, label, 'start')}
+                    <Text style={[typography.body, styles.to, { color: palette.graphite }]} maxFontSizeMultiplier={2}>to</Text>
+                    {/* The end time and Remove go to the next line together, so neither is cut or stands alone. */}
+                    <View style={styles.endAndRemove}>
+                      {timeButton(w, label, 'end')}
+                      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Remove window" accessibilityState={{ disabled: isSaving }} disabled={isSaving}
+                        onPress={() => change((cur) => cur.filter((x) => x._key !== w._key))} style={styles.removeBtn}>
+                        <Text style={[typography.body, { color: colors.error }]} maxFontSizeMultiplier={2}>Remove</Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel="End time plus 30 minutes"
-                    onPress={() =>
-                      updateTime(
-                        w._key,
-                        'end_minute',
-                        Math.min(1440, w.end_minute + 30),
-                      )
-                    }
-                    hitSlop={4}
-                    style={[styles.stepBtn, { borderColor: colors.border }]}
-                  >
-                    <Text style={[typography.body, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.3}>+</Text>
-                  </TouchableOpacity>
-                </View>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel="Remove window"
-                  onPress={() => removeWindow(w._key)}
-                  style={styles.removeBtn}
-                >
-                  <Text style={[typography.body, { color: colors.error }]}>
-                    Remove
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ))}
-          <TouchableOpacity
-            accessibilityRole="button"
-            onPress={() => addWindow(dayIdx)}
-            style={[styles.outlined, { borderColor: colors.border }]}
-          >
-            <Text style={[typography.bodyMd, styles.buttonText, { color: sc.accentText }]} maxFontSizeMultiplier={1.6}>
-              Add window
-            </Text>
-          </TouchableOpacity>
-        </View>
-      ))}
+                  {wheels ? <PhonePicker key={wheels} mode="time" value={toWheels(spanOf(w)[wheels])} onPicked={pick} onClose={close} testID="hours-wheels" /> : null}
+                  {!wheels && wrong(spanOf(w)) ? <PressAnswer inPlace bad text={END_FIRST} /> : null}
+                </React.Fragment>
+              );
+            })}
+            <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: isSaving }} disabled={isSaving} onPress={() => addWindow(dayIdx)}
+              style={[styles.outlined, { borderColor: colors.border }]}>
+              <Text style={[typography.bodyMd, styles.buttonText, { color: sc.accentText }]} maxFontSizeMultiplier={1.6}>Add window</Text>
+            </TouchableOpacity>
+          </View>
+        );
+      })}
 
+      {answer ? <PressAnswer {...answer} /> : null}
       <PrimaryButton
         wrap
         label={isSaving ? 'Saving...' : 'Save availability'}
@@ -313,31 +250,20 @@ export default function CoachAvailabilityEditorScreen({ route }: Props) {
         disabled={isSaving || !calendarZone.data}
         style={styles.save}
       />
-
-      {setAvailability.isError ? (
-        <Text style={[typography.bodySmall, { color: colors.error }]}>
-          {calendarErrorMessage(setAvailability.error, 'save weekly availability', 'coach')}
-        </Text>
-      ) : null}
-      {setAvailability.isSuccess ? (
-        <Text style={[typography.bodySmall, { color: palette.graphite }]}>
-          Saved.
-        </Text>
-      ) : null}
     </>,
   );
 }
 
 const styles = StyleSheet.create({
-  // Masthead steps out of the 24 at the sides. The room at the end is for the answer under Save: it shows without a scroll.
-  container: { paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] * 2 },
+  // Masthead steps out of the 24 at the sides.
+  container: { paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
   pull: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000 },
   body: { marginTop: layout.gutter, gap: spacing.md },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, padding: spacing.lg },
   gap: { marginTop: spacing.lg },
   windowRow: {
     flexDirection: 'row',
-    // Two steppers and Remove are wider than a phone's card: the second one wraps, with Remove.
+    // On a small phone or with large text the end time wraps, with Remove.
     flexWrap: 'wrap',
     alignItems: 'center',
     rowGap: spacing.sm,
@@ -346,24 +272,15 @@ const styles = StyleSheet.create({
   nextWindow: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md },
   // No flexShrink: with both, the phone's layout engine counts this part as 0 wide and never puts it on the next line.
   endAndRemove: { flexGrow: 1, maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
-  stepperGroup: { flexDirection: 'row', alignItems: 'center' },
-  stepBtn: {
-    borderWidth: 1,
-    borderRadius: radius.button,
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   timeChip: {
     borderWidth: 1,
     borderRadius: radius.input,
     paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    minWidth: 64,
+    minHeight: layout.touchMin,
     alignItems: 'center',
-    marginHorizontal: 4,
+    justifyContent: 'center',
   },
+  to: { marginHorizontal: spacing.sm },
   time: { fontFamily: voiceFaces.semibold },
   removeBtn: {
     marginLeft: 'auto',

@@ -476,6 +476,12 @@ export interface AttachManualVideoLinkInput {
   video_url: string;
 }
 
+/** An answer that is no list or no set of values (a sign-in page of a network) is a failed read: no page falls over it. */
+function read<T>(data: T, whole: boolean): T {
+  if (!whole) throw new Error('The scheduling answer held no data.');
+  return data;
+}
+
 // ─── Client methods ─────────────────────────────────────────────────────────
 
 export const schedulingApi = {
@@ -517,7 +523,7 @@ export const schedulingApi = {
     const res = opts.includeArchived
       ? await api.get<SessionType[]>(url, { params: { include_archived: 'true' } })
       : await api.get<SessionType[]>(url);
-    return res.data;
+    return read(res.data, Array.isArray(res.data));
   },
 
   // Open slots (server-computed; max 14-day range). With a session type the
@@ -573,7 +579,7 @@ export const schedulingApi = {
   // daily_max_sessions removes the daily maximum. Both return the saved set.
   getMyBookingOptions: async (): Promise<BookingOptionsView> => {
     const res = await api.get<BookingOptionsView>('/scheduling/coach/booking-options');
-    return res.data;
+    return read(res.data, typeof res.data?.min_notice_minutes === 'number');
   },
 
   updateMyBookingOptions: async (
@@ -606,7 +612,7 @@ export const schedulingApi = {
     const res = await api.get<AvailabilityWindow[]>(
       `/scheduling/coaches/${encodeURIComponent(coachId)}/availability`,
     );
-    return res.data;
+    return read(res.data, Array.isArray(res.data));
   },
 
   setAvailability: async (
@@ -617,7 +623,7 @@ export const schedulingApi = {
       `/scheduling/coaches/${encodeURIComponent(coachId)}/availability`,
       input,
     );
-    return res.data;
+    return read(res.data, Array.isArray(res.data));
   },
 
   // Sessions. scope=upcoming (default): not ended, soonest first; page with

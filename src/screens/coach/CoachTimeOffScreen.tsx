@@ -7,10 +7,15 @@
  *
  * COACH-HOURS-C-M: drawn as K5 Style C. In every state the forest top goes on under the bar's own forest
  * (navigation/forestBar.tsx); under it one white card holds the form and each entry is a white card.
+ *
+ * COACH-HOURS-PICK-M: the date, From and To are buttons that open the phone's own calendar or wheels under them, one at a
+ * time (ui/pickers/PhonePicker.tsx). The answer to Add stands over it and names the sessions that are still on that day:
+ * time off cancels none.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import type { AvailabilityOverride } from '../../api/schedulingApi';
+import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { toIsoDate } from '../../api/programsApi';
+import { schedulingApi, type AvailabilityOverride, type CreateAvailabilityOverrideInput } from '../../api/schedulingApi';
 import {
   useCreateAvailabilityOverride,
   useDeleteAvailabilityOverride,
@@ -21,43 +26,36 @@ import { colors as palette, layout, radius, spacing, typography, voiceFaces } fr
 import { useTheme } from '../../theme/ThemeProvider';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
+import { PhonePicker } from '../../ui/pickers/PhonePicker';
 import { calendarErrorMessage } from '../../calendar/schedulingErrors';
-import { calendarDateInZone } from '../../calendar/calendarTime';
+import { calendarDateInZone, zoneLine } from '../../calendar/calendarTime';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import type { Span } from './calendar/hoursWeek';
+import {
+  aroundDay, dayWord, describeOverride, END_FIRST, fromWheels, standingWords, stillStanding, timeCode, timeWord, toCalendar, toWheels, withStart, wrong,
+} from './calendar/pickHours';
+import { PressAnswer } from './calendar/PressAnswer';
 import { Loading, Masthead } from './meals/mealUi';
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-function hhmm(min: number | null): string {
-  if (min === null) return '';
-  return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
-}
-
-export function describeOverride(o: AvailabilityOverride): string {
-  const date = o.date.slice(0, 10);
-  if (o.kind === 'extra') return `${date}, extra hours ${hhmm(o.start_minute)} to ${hhmm(o.end_minute)}`;
-  if (o.start_minute === null) return `${date}, full day off`;
-  return `${date}, off ${hhmm(o.start_minute)} to ${hhmm(o.end_minute)}`;
-}
-
 /** Returns an error message, or null when the entry can be saved. */
-export function validateTimeOff(date: string, fullDay: boolean, start: string, end: string, today: string): string | null {
-  if (!DATE_RE.test(date)) return 'Enter the date as YYYY-MM-DD.';
-  const parsed = new Date(`${date}T00:00:00.000Z`);
-  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return 'That date does not exist. Choose a valid calendar date.';
+export function validateTimeOff(date: string, fullDay: boolean, hours: Span, today: string): string | null {
   if (date < today) return 'Pick today or a later date.';
-  if (fullDay) return null;
-  if (!TIME_RE.test(start) || !TIME_RE.test(end)) return 'Enter times as HH:MM, for example 13:00.';
-  if (start >= end) return 'The end time must be after the start time.';
-  return null;
+  return !fullDay && wrong(hours) ? END_FIRST : null;
 }
+
+type Field = 'date' | 'start' | 'end';
+/** What stands over Add. `more`: the sessions that are still on that day, once they are read. */
+interface Answer { text: string; more?: string; bad?: boolean }
 
 export default function CoachTimeOffScreen() {
   const { colors, semanticColors: sc } = useTheme();
   const me = useCurrentUser();
   const timezone = useSchedulingTimezone(me?.id);
-  const today = timezone.data ? calendarDateInZone(new Date(), timezone.data) : '';
+  const { width, fontScale } = useWindowDimensions();
+  const timeWidth = 100 * Math.min(Math.max(fontScale, 1), 2); // "12:30 PM" in its box
+  const stacked = 2 * timeWidth + spacing.md > width - 2 * (layout.gutter + spacing.lg); // To stands under From
+  const todayNow = () => (timezone.data ? calendarDateInZone(new Date(), timezone.data) : '');
+  const today = todayNow();
   const until = useMemo(() => {
     if (!today) return '';
     const d = new Date(`${today}T00:00:00Z`);
@@ -69,47 +67,92 @@ export default function CoachTimeOffScreen() {
   const [date, setDate] = useState('');
   useEffect(() => { if (today) setDate((current) => current || today); }, [today]);
   const [fullDay, setFullDay] = useState(true);
-  const [start, setStart] = useState('09:00');
-  const [end, setEnd] = useState('12:00');
+  const [hours, setHours] = useState<Span>({ start: 9 * 60, end: 12 * 60 });
+  const [open, setOpen] = useState<{ field: Field; was: Span } | null>(null); // `was`: From and To as the wheels opened
   const [note, setNote] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<Answer | null>(null);
   const saving = useRef(false);
-  const q = useMyAvailabilityOverrides(today, DATE_RE.test(date) && date > until ? date : until);
+  const asked = useRef('');
+  if (open?.field !== 'date') asked.current = date; // while the calendar is turned the list is not read for each day of it
+  const q = useMyAvailabilityOverrides(today, asked.current > until ? asked.current : until);
+  // The full day added last, until the list has been read again: a second tap must not make it twice.
+  const added = useRef('');
+  useEffect(() => { added.current = ''; }, [q.data]);
+
+  const close = () => setOpen(null);
+  const toggle = (field: Field) => {
+    if (field === 'date' && date < todayNow()) setDate(todayNow()); // the page stood open past midnight
+    setOpen(open?.field === field ? null : { field, was: hours });
+  };
+  /** Every change by the coach takes the last answer away. */
+  const pick = (picked: Date) => {
+    if (!open) return;
+    setAnswer(null);
+    if (open.field === 'date') setDate(toIsoDate(picked));
+    else {
+      const minute = fromWheels(picked, open.field);
+      setHours(open.field === 'start' ? withStart(open.was, minute) : { ...hours, end: minute });
+    }
+  };
+
+  /** Time off cancels nothing, so the coach is told who still stands before a closed door. A failed read says nothing. */
+  const lookForSessions = async (entry: Omit<AvailabilityOverride, 'id' | 'coach_id' | 'note'>, told: Answer, zone: string) => {
+    try {
+      const { sessions } = await schedulingApi.getCoachCalendar(...aroundDay(entry.date));
+      const more = standingWords(stillStanding(sessions, entry, zone, new Date()), entry.start_minute === null);
+      if (more) setAnswer((now) => (now === told ? { ...told, more } : now));
+    } catch { /* the day off itself is saved, and that is what stands there */ }
+  };
 
   const add = () => {
-    if (saving.current || !timezone.data) return;
-    const problem = validateTimeOff(date.trim(), fullDay, start.trim(), end.trim(), today);
+    const zone = timezone.data;
+    if (saving.current || !zone) return;
+    Keyboard.dismiss(); // the answer needs its room
+    close();
+    const problem = validateTimeOff(date, fullDay, hours, todayNow());
     if (problem) {
-      setError(problem);
+      setAnswer({ text: problem, bad: true });
+      return;
+    }
+    if (fullDay && (added.current === date || rows.some((o) => o.kind !== 'extra' && o.start_minute === null && o.date.slice(0, 10) === date))) {
+      setAnswer({ text: `${dayWord(date, today)} is off already.` });
       return;
     }
     saving.current = true;
-    setError(null);
-    create.mutate(
-      {
-        date: date.trim(),
-        kind: fullDay ? 'holiday' : 'block',
-        ...(fullDay ? {} : { start_time: start.trim(), end_time: end.trim() }),
-        ...(note.trim() ? { note: note.trim() } : {}),
+    setAnswer(null);
+    const kind = fullDay ? 'holiday' as const : 'block' as const;
+    const input: CreateAvailabilityOverrideInput = {
+      date,
+      kind,
+      ...(fullDay ? {} : { start_time: timeCode(hours.start), end_time: timeCode(hours.end) }),
+      ...(note.trim() ? { note: note.trim() } : {}),
+    };
+    create.mutate(input, {
+      onSuccess: () => {
+        const entry = { date, kind, start_minute: fullDay ? null : hours.start, end_minute: fullDay ? null : hours.end };
+        const told = { text: `Time off added: ${describeOverride(entry, today)}.` };
+        if (fullDay) added.current = date;
+        setNote((now) => (now === note ? '' : now));
+        setAnswer(told);
+        void lookForSessions(entry, told, zone);
       },
-      {
-        onSuccess: () => setNote(''),
-        onError: (err) => setError(calendarErrorMessage(err, 'save time off', 'coach')),
-        onSettled: () => {
-          saving.current = false;
-        },
+      onError: (err) => setAnswer({ text: calendarErrorMessage(err, 'save time off', 'coach'), bad: true }),
+      onSettled: () => {
+        saving.current = false;
       },
-    );
+    });
   };
 
   const confirmRemove = (o: AvailabilityOverride) => {
-    Alert.alert('Remove this time off?', describeOverride(o), [
+    Alert.alert('Remove this time off?', describeOverride(o, today), [
       { text: 'Keep', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: () => {
         if (saving.current || remove.isPending) return;
         saving.current = true;
+        added.current = '';
+        setAnswer(null);
         remove.mutate({ id: o.id }, {
-          onError: (err) => setError(calendarErrorMessage(err, 'remove time off', 'coach')),
+          onError: (err) => setAnswer({ text: calendarErrorMessage(err, 'remove time off', 'coach'), bad: true }),
           onSettled: () => { saving.current = false; },
         });
       } },
@@ -123,16 +166,31 @@ export default function CoachTimeOffScreen() {
   const outlined = [styles.outlined, { borderColor: colors.border }];
   const buttonWord = [typography.bodyMd, styles.buttonText, { color: colors.textPrimary }];
   const label = [styles.label, { color: colors.textPrimary }];
-  const input = [styles.input, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.background }];
+  const box = [styles.input, { borderColor: colors.border, backgroundColor: colors.background }];
+  const input = [box, { color: colors.textPrimary }];
+  /** A button with the look of the boxes; its picker stands under it while it is open. */
+  const pickButton = (field: Field, name: string, value: string, disabled = false) => (
+    <Pressable onPress={() => toggle(field)} disabled={disabled} accessibilityRole="button" accessibilityLabel={name} accessibilityValue={{ text: value }}
+      accessibilityState={{ expanded: open?.field === field, disabled }} style={[box, open?.field === field && { borderColor: sc.accent }]} testID={`time-off-${field}`}>
+      <Text style={[typography.body, styles.value, { color: sc.accentText }]} maxFontSizeMultiplier={2}>{value || ' '}</Text>
+    </Pressable>
+  );
+  const picker = (field: Field, value: Date) => (
+    <View style={styles.picker}><PhonePicker key={field} mode={field === 'date' ? 'day' : 'time'} value={value} onPicked={pick} onClose={close} testID="time-off-picker"
+      {...(field === 'date' ? { minDay: toCalendar(today) } : null)} /></View>
+  );
 
   return (
     <AndroidKeyboardSpace style={{ backgroundColor: colors.background }}><ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets testID="coach-time-off">
       {/* A pull down shows the top's forest above it, never a light line under the bar. */}
       <View style={[styles.pull, { backgroundColor: sc.surface.masthead }]} />
-      <Masthead underBar title="Time off" sub={timezone.data ? `Coach calendar time zone: ${timezone.data.replace(/_/g, ' ')}.` : 'Loading the coach calendar time zone.'} />
+      <Masthead underBar title="Time off">
+        {/* While the zone is not known its line keeps its height and says nothing. */}
+        <Text accessible={!!timezone.data} style={[typography.body, { color: sc.textOnMastheadMuted }]}>{timezone.data ? zoneLine(new Date(), timezone.data) : ' '}</Text>
+      </Masthead>
       <View style={styles.body}>
         <Text style={[typography.bodySmall, grey]}>
-          Time off removes open times in Calendar. Existing bookings are not cancelled. Dates and times use your coach profile time zone, which may differ from this device.
+          Time off removes open times in Calendar. Existing bookings are not cancelled.
         </Text>
         {timezone.isError ? (
           <View style={card}>
@@ -144,31 +202,33 @@ export default function CoachTimeOffScreen() {
         ) : null}
 
         <View style={card}>
-          <Text style={[label, styles.first]}>Date (YYYY-MM-DD)</Text>
-          <TextInput value={date} onChangeText={setDate} maxLength={10} autoCorrect={false} accessibilityLabel="Date" style={input} testID="time-off-date" />
+          <Text style={[label, styles.first]}>Date</Text>
+          {pickButton('date', 'Date', date ? dayWord(date, today) : '', !timezone.data)}
+          {open?.field === 'date' ? picker('date', toCalendar(date)) : null}
           <View style={styles.switchRow}>
             <Text style={[typography.body, { color: colors.textPrimary, flex: 1 }]}>Full day</Text>
-            <Switch value={fullDay} onValueChange={setFullDay} trackColor={{ false: colors.border, true: colors.primary }} thumbColor={sc.textOnAccent} ios_backgroundColor={colors.border} accessibilityLabel="Full day" testID="time-off-full-day" />
+            <Switch value={fullDay} onValueChange={(on) => { setAnswer(null); close(); setFullDay(on); }} trackColor={{ false: colors.border, true: colors.primary }} thumbColor={sc.textOnAccent} ios_backgroundColor={colors.border} accessibilityLabel="Full day" testID="time-off-full-day" />
           </View>
           {!fullDay ? (
-            <View style={styles.timeRow}>
-              <View style={styles.timeCol}>
-                <Text style={label}>From (HH:MM)</Text>
-                <TextInput value={start} onChangeText={setStart} maxLength={5} accessibilityLabel="From" style={input} testID="time-off-start" />
+            <>
+              <View style={styles.timeRow}>
+                <View style={[styles.timeCol, { flexBasis: timeWidth }]}>
+                  <Text style={label}>From</Text>
+                  {pickButton('start', 'From', timeWord(hours.start))}
+                  {stacked && open?.field === 'start' ? picker('start', toWheels(hours.start)) : null}
+                </View>
+                <View style={[styles.timeCol, { flexBasis: timeWidth }]}>
+                  <Text style={label}>To</Text>
+                  {pickButton('end', 'To', timeWord(hours.end))}
+                </View>
               </View>
-              <View style={styles.timeCol}>
-                <Text style={label}>To (HH:MM)</Text>
-                <TextInput value={end} onChangeText={setEnd} maxLength={5} accessibilityLabel="To" style={input} testID="time-off-end" />
-              </View>
-            </View>
+              {open?.field === 'end' || (!stacked && open?.field === 'start') ? picker(open.field, toWheels(hours[open.field])) : null}
+              {wrong(hours) && !(open && open.field !== 'date') && answer?.text !== END_FIRST ? <View style={styles.close}><PressAnswer inPlace bad text={END_FIRST} /></View> : null}
+            </>
           ) : null}
           <Text style={label}>Note for yourself (optional)</Text>
-          <TextInput value={note} onChangeText={setNote} maxLength={200} accessibilityLabel="Note" style={input} />
-          {error ? (
-            <Text style={[typography.bodySmall, { color: colors.error, marginTop: spacing.md }]} testID="time-off-error" accessibilityLiveRegion="polite">
-              {error}
-            </Text>
-          ) : null}
+          <TextInput value={note} onChangeText={(text) => { setAnswer(null); setNote(text); }} onFocus={close} maxLength={200} accessibilityLabel="Note" style={input} />
+          {answer ? <View style={styles.answer}><PressAnswer text={answer.text + (answer.more ?? '')} bad={answer.bad} testID={answer.bad ? 'time-off-error' : 'time-off-told'} /></View> : null}
           <PrimaryButton label="Add time off" onPress={add} disabled={!timezone.data} loading={create.isPending} style={styles.add} testID="time-off-add" />
         </View>
 
@@ -193,9 +253,9 @@ export default function CoachTimeOffScreen() {
         ) : null}
         {rows.map((o) => (
           <View key={o.id} style={card} testID={`time-off-${o.id}`}>
-            <Text style={[typography.body, { color: colors.textPrimary }]}>{describeOverride(o)}</Text>
+            <Text style={[typography.body, { color: colors.textPrimary }]}>{describeOverride(o, today)}</Text>
             {o.note ? <Text style={[typography.bodySmall, grey, styles.close]}>{o.note}</Text> : null}
-            <Pressable onPress={() => confirmRemove(o)} disabled={remove.isPending || create.isPending} accessibilityRole="button" accessibilityLabel={`Remove ${describeOverride(o)}`} style={outlined} testID={`time-off-remove-${o.id}`}>
+            <Pressable onPress={() => confirmRemove(o)} disabled={remove.isPending || create.isPending} accessibilityRole="button" accessibilityLabel={`Remove ${describeOverride(o, today)}`} style={outlined} testID={`time-off-remove-${o.id}`}>
               <Text style={buttonWord} maxFontSizeMultiplier={1.6}>Remove</Text>
             </Pressable>
           </View>
@@ -215,8 +275,12 @@ const styles = StyleSheet.create({
   first: { marginTop: 0 },
   input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.input, padding: spacing.md, ...typography.body },
   switchRow: { flexDirection: 'row', alignItems: 'center', minHeight: layout.touchMin, marginTop: spacing.md, gap: spacing.md },
-  timeRow: { flexDirection: 'row', gap: spacing.md },
-  timeCol: { flex: 1 },
+  value: { fontFamily: voiceFaces.semibold },
+  picker: { marginTop: spacing.sm },
+  // One under the other when the two do not fit. No flexShrink: with both, the phone's layout engine never wraps them.
+  timeRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md },
+  timeCol: { flexGrow: 1, maxWidth: '100%' },
+  answer: { marginTop: spacing.md },
   close: { marginTop: spacing.xs },
   add: { marginTop: spacing.xl },
   head: { marginTop: spacing.md },

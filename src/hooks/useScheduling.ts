@@ -88,10 +88,14 @@ export function useCreateSessionType() {
   const qc = useQueryClient();
   return useMutation<SessionType, Error, CreateSessionTypeInput>({
     mutationFn: (input) => schedulingApi.createSessionType(input),
-    onSuccess: (created) => {
+    onSuccess: async (created) => {
       // The saved type stands in the coach's list at once: "none yet" is not said while the list is read again, nor when that fails.
-      qc.setQueryData<SessionType[]>(['scheduling', 'sessionTypes', created.coach_id, 'all'], (rows) =>
-        Array.isArray(rows) ? [...rows.filter((row) => row.id !== created.id).map((row) => (created.is_welcome ? { ...row, is_welcome: false } : row)), created] : rows);
+      // A read that still runs is older than the save: it ends here. The other rows are as old as they were.
+      const queryKey = ['scheduling', 'sessionTypes', created.coach_id, 'all'];
+      await qc.cancelQueries({ queryKey });
+      qc.setQueryData<SessionType[]>(queryKey, (rows) =>
+        Array.isArray(rows) ? [...rows.filter((row) => row.id !== created.id).map((row) => (created.is_welcome ? { ...row, is_welcome: false } : row)), created] : rows,
+        { updatedAt: qc.getQueryState(queryKey)?.dataUpdatedAt });
       qc.invalidateQueries({
         queryKey: ['scheduling', 'sessionTypes', created.coach_id],
       });

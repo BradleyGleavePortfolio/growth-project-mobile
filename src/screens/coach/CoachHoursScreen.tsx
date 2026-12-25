@@ -14,9 +14,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
-import { resolveClientTimezone, type BookingOptionKey, type BookingOptions } from '../../api/schedulingApi';
+import type { BookingOptionKey, BookingOptions } from '../../api/schedulingApi';
 import { bookAheadLine, formatDuration, hoursWords, moveOrCancelLine } from '../../calendar/bookingRules';
-import { calendarDateInZone, zonesDiffer, zoneWord } from '../../calendar/calendarTime';
+import { calendarDateInZone, zoneLine } from '../../calendar/calendarTime';
 import { calendarErrorMessage } from '../../calendar/schedulingErrors';
 import { bookingOptionsUnavailable, useBookingOptions, useCoachAppointmentTypes, useMyAvailabilityOverrides, useSchedulingTimezone } from '../../hooks/useCalendar';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
@@ -42,13 +42,6 @@ const RULES: [key: BookingOptionKey, name: string, value: (o: BookingOptions) =>
   ['daily_max_sessions', 'Most sessions in a day', (o) => (o.daily_max_sessions === null ? 'No limit' : String(o.daily_max_sessions))],
   ['cancel_notice_hours', 'Clients can move or cancel', (o) => (o.cancel_notice_hours === undefined ? null : o.cancel_notice_hours === 0 ? 'Until the start' : `${hoursWords(o.cancel_notice_hours)} before`)],
 ];
-
-/** "In your time, Eastern (New York)"; on a phone in another zone that would be false, so there Time off's own words. */
-function zoneLine(now: Date, tz: string): string {
-  if (zonesDiffer(now, tz, resolveClientTimezone())) return `Coach calendar time zone: ${tz.replace(/_/g, ' ')}.`;
-  const place = tz.startsWith('Etc/') ? '' : tz.split('/').slice(1).pop()?.replace(/_/g, ' ');
-  return `In your time, ${zoneWord(now, tz)}${place ? ` (${place})` : ''}`;
-}
 
 export default function CoachHoursScreen() {
   const { colors, semanticColors: sc } = useTheme();
