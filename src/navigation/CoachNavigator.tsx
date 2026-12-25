@@ -749,7 +749,7 @@ function CalendarStackNavigator() {
           ),
         })}
       />
-      <CalendarStack.Screen name="CoachBook" component={CoachBookScreen} options={{ headerShown: false }} layout={({ children }) => <>{children}</>} />
+      <CalendarStack.Screen name="CoachBook" component={CoachBookScreen} options={{ headerShown: false }} />
       <CalendarStack.Screen name="CoachHours" component={CoachHoursScreen} />
       <CalendarStack.Screen name="CoachAvailabilityEditor" component={CoachAvailabilityEditorScreen} />
       <CalendarStack.Screen name="CoachBookingOptions" component={CoachBookingOptionsScreen} />

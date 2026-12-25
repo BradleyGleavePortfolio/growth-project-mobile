@@ -29,7 +29,8 @@ interface BookRowProps {
   open: boolean;
   first?: boolean;
   disabled?: boolean;
-  onPress: () => void;
+  /** Absent: nothing can be chosen here yet, so it is no button. */
+  onPress?: () => void;
   /** Stands under the row, open or not. */
   under?: React.ReactNode;
   /** What the row opens. `bring`: it comes into sight, with the row over it, as it is laid out, until it is touched. */
@@ -45,14 +46,14 @@ export function BookRow({ word, value, quiet = false, small, open, first = false
   const touched = useRef(false);
   return (
     <View style={!first && [styles.next, { borderTopColor: sc.border }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={[word, value, small].filter(Boolean).map((words) => said(String(words))).join(', ')} accessibilityState={{ expanded: open, disabled }}
-        disabled={disabled} onPress={() => { void HapticService.selection(); onPress(); }} testID={testID} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={[word, value, small].filter(Boolean).map((words) => said(String(words))).join(', ')} accessibilityState={onPress && { expanded: open, disabled }}
+        disabled={disabled || !onPress} onPress={() => { void HapticService.selection(); onPress?.(); }} testID={testID} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
         <View style={styles.fill}>
           <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{word}</Text>
           {value ? <Facts line={value} letter={11.3} beside={BESIDE} style={[typography.h2, styles.value, { color: quiet ? sc.textMuted : sc.textPrimary }]} testID={`${testID}-value`} /> : null}
           {small ? <Text style={[typography.bodySmall, { color: sc.textPrimary }]}>{small}</Text> : null}
         </View>
-        <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={CHEVRON} color={sc.textMuted} />
+        {onPress ? <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={CHEVRON} color={sc.textMuted} /> : null}
       </Pressable>
       {under ? <View style={styles.under}>{under}</View> : null}
       {open && children ? (

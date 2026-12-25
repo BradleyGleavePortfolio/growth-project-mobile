@@ -8,31 +8,29 @@ import { schedulingApi, schedulingErrorCode, schedulingErrorStatus, type BookedS
 import { bookingOutcomeUncertain } from '../calendar/schedulingErrors';
 
 const AFTER_TAP_MS = 300;
-type Asked = BookingDatesQuery & { round: number };
-const same = (a: Asked | null, b: Asked | null) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: BookingDatesQuery | null, b: BookingDatesQuery | null) => JSON.stringify(a) === JSON.stringify(b);
 
 /** A server without the route: 404 and no word of its own about why. */
 export const bookingUnavailable = (err: unknown) => schedulingErrorStatus(err) === 404 && !schedulingErrorCode(err);
 
 /**
- * What stands on the dates of `query`: asked once, 300 ms after the last change of it. `round`: the same choice, asked anew.
+ * What stands on the dates of `query`: asked once, 300 ms after the last change of it.
  * `dates` is the last answer there is, `fresh` says that it is the answer to this very choice. A failed read stays `failed`
  * while it is tried again.
  */
-export function useBookingDates(query: BookingDatesQuery | null, round: number) {
-  const wish: Asked | null = query && { ...query, round };
-  const [asked, ask] = useState<Asked | null>(null);
-  const settled = same(wish, asked);
+export function useBookingDates(query: BookingDatesQuery | null) {
+  const [asked, ask] = useState<BookingDatesQuery | null>(null);
+  const settled = same(query, asked);
   useEffect(() => {
     if (settled) return undefined;
-    const timer = setTimeout(() => ask(wish), AFTER_TAP_MS);
+    const timer = setTimeout(() => ask(query), AFTER_TAP_MS);
     return () => clearTimeout(timer);
-  }, [JSON.stringify(wish), settled]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(query), settled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const read = useQuery<BookingDates & { of: string }>({
     queryKey: ['scheduling', 'bookingDates', asked],
     queryFn: async () => {
-      const { round: _round, ...params } = asked as Asked;
+      const params = asked as BookingDatesQuery;
       return { ...(await schedulingApi.getBookingDates(params)), of: params.client_id };
     },
     enabled: !!asked,
@@ -48,8 +46,8 @@ export function useBookingDates(query: BookingDatesQuery | null, round: number) 
     dates: read.data?.dates,
     /** The zone of the client the last answer was about. */
     zoneOf: (clientId?: string) => (read.data && read.data.of === clientId ? read.data.client_time_zone : null),
-    fresh: !!wish && settled && answered,
-    failed: !!wish && settled && read.errorUpdateCount > 0 && !answered,
+    fresh: !!query && settled && answered,
+    failed: !!query && settled && read.errorUpdateCount > 0 && !answered,
     error: read.error,
     trying: read.isFetching,
     again: () => void read.refetch(),

@@ -54,5 +54,8 @@ export function whatStands(dates: readonly BookingDate[]): { line: string | null
 /** The words of the one button: what it books, or what it waits for. */
 export const buttonWords = (client: boolean, start: string | null) => (!client ? 'Pick a client' : start ? `Book ${longWords(start)}` : 'Pick a time');
 
+/** Where a line breaks, "Jan 18" and "9:00 AM" stay whole. */
+export const whole = (words: string) => words.replace(/([a-z]) (?=\d)| (?=[AP]M\b)/g, '$1\u00A0');
+
 export const DROPPED = 'The connection dropped. Tap again to see whether it was booked. It is never booked twice.';
 export const justTaken = (start: string) => `${clockWords(start)} was just taken. Pick a different time.`;

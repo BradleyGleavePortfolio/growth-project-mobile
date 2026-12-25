@@ -106,7 +106,7 @@ async function mount(params?: { clientId?: string; startAt?: string }, [width, h
     view, client, navigation, press, texts, label,
     rows: () => ['client', 'kind', 'time'].map((r) => label(`book-${r}`)),
     /** The rows that stand open. */
-    opened: () => ['client', 'kind', 'time'].filter((r) => view.getByTestId(`book-${r}`).props.accessibilityState.expanded),
+    opened: () => ['client', 'kind', 'time'].filter((r) => view.getByTestId(`book-${r}`).props.accessibilityState?.expanded),
     /** The words of the button, in brackets while it takes no press. */
     button: () => { const { accessibilityLabel: words, accessibilityState: state } = view.getByTestId('book-press').props; return state.disabled ? `(${words})` : words as string; },
     line: () => texts('book-line')[0] ?? null,
@@ -237,10 +237,12 @@ describe('4: one thing at a time', () => {
   });
 
   it('the clients: a search from eight names on, over a list of 200 too', async () => {
-    clients = Array.from({ length: 7 }, (_, i) => person(`c${i}`, `Client ${i}`));
-    const few = await mount();
-    expect(few.there('book-search')).toBe(false);
-    await few.view.unmount();
+    for (const [length, searched] of [[7, false], [8, true]] as const) {
+      clients = Array.from({ length }, (_, i) => person(`c${i}`, `Client ${i}`));
+      const few = await mount();
+      expect([length, few.there('book-search')]).toEqual([length, searched]);
+      await few.view.unmount();
+    }
     clients = Array.from({ length: 200 }, (_, i) => person(`c${i}`, `Client ${i}`));
     const p = await mount();
     await fireEvent.changeText(p.view.getByTestId('book-search'), ' client 19');
@@ -302,7 +304,7 @@ describe('4: one thing at a time', () => {
     const p = await mount();
     expect([p.has('No appointment types yet.'), p.button()]).toEqual([true, '(Pick a client)']);
     await p.press('book-client-jordan');
-    expect([p.button(), p.view.getByTestId('book-time').props.accessibilityState.disabled]).toEqual(['(Pick a time)', true]);
+    expect([p.button(), ['kind', 'time'].map((row) => p.view.getByTestId(`book-${row}`).props.accessibilityRole)]).toEqual(['(Pick a time)', [undefined, undefined]]); // no dead button
     await p.press('book-add-kind');
     expect(p.navigation.navigate).toHaveBeenCalledWith('CoachAppointmentTypes', { coachId: 'coach-1' });
     kinds = [type('strength', 'Strength session')];
@@ -364,19 +366,18 @@ describe('5: the look before the press', () => {
     await act(async () => answers[iso('18 10:00')]());
     await wait();
     expect([p.line(), p.pale(), p.button()]).toEqual(['Outside your hours.', true, '(Book Tue, Jan 19, 9:00 AM)']);
+    expect(aloud.mock.calls.flat()).toEqual(['Outside your hours.']); // the old line is not read out again
     await act(async () => answers[iso('19 9:00')]());
     await wait();
     expect([p.line(), p.button()]).toEqual([null, 'Book Tue, Jan 19, 9:00 AM']);
   });
 
   it('the client is changed while the dates are read: the answer about the other one gives no clock and no button', async () => {
-    let first: () => void = () => undefined;
-    look = (q) => (q.client_id === 'jordan' ? new Promise((done) => { first = () => done(dates(q)); }) : never());
+    look = (q) => (q.client_id === 'jordan' ? dates(q) : never());
     const p = await mount({ clientId: 'jordan' });
+    expect(p.rows()[2]).toBe(MON);
     await p.press('book-client');
     await p.press('book-client-ana');
-    await act(async () => first());
-    await wait();
     expect([p.rows()[2], p.button()]).toEqual(['Time, Mon, Jan 18, 9:00 AM', `(${BOOK})`]);
   });
 
@@ -420,7 +421,9 @@ describe('7: one press, one booking', () => {
     look = async (q) => ({ ...(await dates(q)), dates: [{ ...(await dates(q)).dates[0], start_at: '2027-01-18T17:00:00Z' }] });
     book = (b) => new Promise((done) => { answer = () => done(booked(b)); });
     const p = await mount({ clientId: 'jordan' });
-    for (let i = 0; i < 10; i++) await fireEvent.press(p.view.getByTestId('book-press'));
+    const button = p.view.getByTestId('book-press');
+    await act(async () => { for (let i = 0; i < 5; i++) void fireEvent.press(button); }); // before the page is drawn again
+    for (let i = 0; i < 5; i++) await fireEvent.press(p.view.getByTestId('book-press'));
     expect(post.mock.calls).toEqual([['/scheduling/coach/bookings', { ...BODY, starts: ['2027-01-18T17:00:00Z'] }]]);
     expect([p.view.getByTestId('book-press').props.accessibilityState, p.view.getByTestId('book-client').props.accessibilityState.disabled]).toEqual([expect.objectContaining({ busy: true }), true]);
     await act(async () => answer());
@@ -491,6 +494,7 @@ describe('7: one press, one booking', () => {
   it('just taken: nothing is booked, the row Time opens with that time dim, and the next press has a new id', async () => {
     book = async (b) => { throw refused(409, 'SLOT_TAKEN', { starts: b.starts }); };
     const p = await mount({ clientId: 'jordan' });
+    for (let i = 0; i < 2; i++) await p.press('book-client'); // looked at and closed again
     await p.press('book-press');
     expect([p.said(), p.opened(), p.button(), p.has('Jordan will be told.')]).toEqual(['9:00 AM was just taken. Pick a different time.', ['time'], '(Pick a time)', true]);
     const dim = p.view.getByTestId(`time-${iso('18 9:00')}`).props;
@@ -502,13 +506,17 @@ describe('7: one press, one booking', () => {
     expect([presses()[0].id === presses()[1].id, presses()[1].starts, p.there('coach-booked')]).toEqual([false, [iso('18 10:00')], true]);
   });
 
-  it('just taken, and the same time picked again on the wheels: it is looked at anew', async () => {
+  it('just taken, and the same time picked again on the wheels: it is looked at anew, and pressed anew when it is free by then', async () => {
     book = async () => { throw refused(409, 'SLOT_TAKEN'); };
     const p = await mount({ clientId: 'jordan' });
     await p.press('book-press');
+    await p.wheels('18 9:00');
+    expect([looks().length, p.line(), p.button()]).toEqual([2, null, BOOK]);
+    await p.press('book-press');
+    expect([presses().length, presses()[0].id === presses()[1].id]).toEqual([2, false]);
     states[iso('18 9:00')] = { state: 'taken', skipped: true, taken_by: { client_name: 'Leo Park', start_at: iso('18 9:00'), end_at: later('18 9:00') } };
     await p.wheels('18 9:00');
-    expect([looks().length, p.line(), p.button()]).toEqual([2, 'Leo has 9:00 AM.', `(${BOOK})`]);
+    expect([looks().length, p.line(), p.button()]).toEqual([3, 'Leo has 9:00 AM.', `(${BOOK})`]);
   });
 
   it.each([
@@ -697,10 +705,17 @@ describe('on the phone', () => {
     jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
     await fireEvent(p.view.getByTestId('book-search'), 'focus');
     await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenX: 0, screenY: height - keys, width, height: keys }, duration: 0, easing: 'keyboard' }); });
+    const top = place((q) => q.part.props.testID === 'book-search').y;
+    expect([top - y >= 0, top - y <= 24]).toEqual([true, true]); // up to the page's edge, for the most names under it
     await fireEvent.changeText(p.view.getByTestId('book-search'), 'client 44');
     y = Math.min(y, long());
     const [search, found] = ['book-search', 'book-client-c44'].map((testID) => place((q) => q.part.props.testID === testID));
     expect([search.y - y >= 0, end(found) - y <= height - keys]).toEqual([true, true]);
+    // A coach who has scrolled on is not brought back when the list gets shorter.
+    const goes = (ScrollView.prototype.scrollTo as jest.Mock).mock.calls.length;
+    await fireEvent.scroll(p.view.getByTestId('coach-book-scroll'), { nativeEvent: { contentOffset: { x: 0, y: top + 200 } } });
+    await fireEvent(p.view.getByTestId('coach-book-scroll'), 'contentSizeChange', width, 900);
+    expect(ScrollView.prototype.scrollTo).toHaveBeenCalledTimes(goes);
     await p.press('book-client-c44');
     expect(p.rows()[0]).toBe('Client, Client 44');
   });

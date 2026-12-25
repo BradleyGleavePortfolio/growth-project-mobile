@@ -26,7 +26,7 @@ import { SecondTapCover } from '../../client/calendar/calendarStyleC';
 import { Facts, WhiteCard } from '../calendar/RequestCard';
 import { Masthead } from '../meals/mealUi';
 import { BookRow, ClientList, KindList, minutes, withDot } from './BookRows';
-import { buttonWords, DROPPED, firstKind, firstOpen, justTaken, listFrom, offered, wayIn, whatStands, whoIs } from './bookSession';
+import { buttonWords, DROPPED, firstKind, firstOpen, justTaken, listFrom, offered, wayIn, whatStands, whoIs, whole } from './bookSession';
 import { TimeChoice } from './TimeChoice';
 import { clientWords, clockWords, longWords, sameMoment } from './timeChoice';
 
@@ -58,7 +58,6 @@ function BookForm({ clientId, startAt, kindId, navigation, onBooked }: FormProps
   const [opened] = useState(() => { const now = new Date(); const way = wayIn(startAt, now); return { way, from: listFrom(way, now) }; });
   const [picked, pick] = useState<{ client?: string; kind?: string; time?: string | null }>({ client: clientId, kind: kindId, time: opened.way.start });
   const [taken, setTaken] = useState<string>();
-  const [round, setRound] = useState(0);
   const [said, say] = useState<{ words: string; n: number } | null>(null);
 
   // Who and what.
@@ -78,7 +77,7 @@ function BookForm({ clientId, startAt, kindId, navigation, onBooked }: FormProps
   const start = picked.time ?? (kind ? firsts[kind.id] : null) ?? null;
   const stands = start && !sameMoment(start, taken) ? start : null;
 
-  const look = useBookingDates(client && kind && stands ? { client_id: client.id, session_type_id: kind.id, start_at: stands, count: 1 } : null, round);
+  const look = useBookingDates(client && kind && stands ? { client_id: client.id, session_type_id: kind.id, start_at: stands, count: 1 } : null);
   const book = useBookSessions();
   const busy = book.isPending;
 
@@ -99,7 +98,7 @@ function BookForm({ clientId, startAt, kindId, navigation, onBooked }: FormProps
     Keyboard.dismiss();
     const now: typeof picked = { client: client?.id, kind: kind?.id, time: stands };
     if ((Object.keys(to) as (keyof typeof picked)[]).some((part) => to[part] !== now[part])) say(null);
-    if (to.time && sameMoment(to.time, taken)) { setTaken(undefined); setRound(round + 1); } // once more: it may be free by now
+    if (to.time && sameMoment(to.time, taken)) setTaken(undefined); // once more: it may be free by now
     pick({ ...picked, ...to });
     setAt({ row: 'next', n: at.n + 1 });
   };
@@ -152,7 +151,7 @@ function BookForm({ clientId, startAt, kindId, navigation, onBooked }: FormProps
       {said ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[typography.body, { color: sc.textPrimary }]} testID="book-said">{said.words}</Text> : null}
       {client ? small(`${who} will be told.`, styles.centred) : null}
       <View onLayout={(e) => { if (!busy) setHigh(e.nativeEvent.layout.height); }}>
-        <PrimaryButton label={words.replace(/ (?=[AP]M\b)/, '\u00A0')} accessibilityLabel={words} wrap haptic={false} disabled={!ready && !busy} loading={busy} style={busy && { minHeight: high }}
+        <PrimaryButton label={whole(words)} accessibilityLabel={words} wrap haptic={false} disabled={!ready && !busy} loading={busy} style={busy && { minHeight: high }}
           onPress={() => { void HapticService.mediumImpact(); void press(); }} testID="book-press" />
       </View>
     </>}>
@@ -164,13 +163,13 @@ function BookForm({ clientId, startAt, kindId, navigation, onBooked }: FormProps
               : roster.isError && !roster.isFetching ? <QuietError layout="inline" message={loadFailureMessage(roster.error, 'Your clients')} onRetry={() => void roster.refetch()} testID="book-clients-error" />
                 : roster.isFetching || roster.isPending ? <QuietLoading label="Loading your clients" testID="book-clients-loading" /> : small('No clients yet.')}
           </BookRow>
-          <BookRow word="Session" {...row('kind')} open={open === 'kind' && !!kinds.length} disabled={busy || !kinds.length} value={kind?.name ?? (waits.kind ? 'Loading' : '')} quiet={!kind} small={kind && minutes(kind)}
+          <BookRow word="Session" {...row('kind')} open={open === 'kind' && !!kinds.length} onPress={kinds.length ? () => toggle('kind') : undefined} value={kind?.name ?? (waits.kind ? 'Loading' : '')} quiet={!kind} small={kind && minutes(kind)}
             under={!kind && noKinds ? (types.isError
               ? <QuietError layout="inline" message={loadFailureMessage(types.error, 'Your appointment types')} onRetry={() => void types.refetch()} testID="book-kinds-error" />
               : <View>{small('No appointment types yet.')}<TextLink label="Add one" tone="accent" underline={false} align="start" labelStyle={styles.semibold} style={styles.flush} onPress={() => navigation.navigate('CoachAppointmentTypes', { coachId })} testID="book-add-kind" /></View>) : null}>
             {kinds.length ? <KindList kinds={kinds} chosen={kind?.id} onChoose={(k) => choose({ kind: k })} /> : null}
           </BookRow>
-          <BookRow word="Time" {...row('time')} disabled={busy || !kind}
+          <BookRow word="Time" {...row('time')} onPress={kind && (() => toggle('time'))}
             value={start ? withDot(longWords(start).slice(0, -clockWords(start).length - 2), clockWords(start)) : waits.time ? 'Loading' : open === 'time' ? '' : 'Pick a time'} quiet={!start}
             small={start && open !== 'time' ? clientWords(start, look.zoneOf(client?.id), who === 'Your client' ? undefined : who) : null}
             under={look.failed && !refusal ? <QuietError layout="inline" message="The time could not be checked." onRetry={look.again} retrying={look.trying} testID="book-look-error" />
@@ -204,7 +203,7 @@ function Booked({ answer, who, kind, onDone, onAnother }: Done & { onDone: () =>
         <View style={styles.booked}>
           <Ionicons name="checkmark-circle" size={24} color={sc.data.moss} />
           <View style={styles.fill}>
-            <Text accessibilityRole="header" style={[typography.h2, styles.figures, { color: sc.textPrimary }]}>{when}</Text>
+            <Text accessibilityRole="header" style={[typography.h2, styles.figures, { color: sc.textPrimary }]}>{whole(when)}</Text>
             <Facts line={withDot(who, kind)} letter={9} beside={BESIDE_TICK} style={[typography.body, { color: sc.textPrimary }]} />
           </View>
         </View>

@@ -70,7 +70,7 @@ it('1: the plus stands left of the bell on every tab, and opens Book a session w
     expect([tab, names]).toEqual([tab, ['Book a session', 'Notifications, 99+ unread', 'Hours and rules']]);
   }
   await fireEvent.press(view.getByLabelText('Book a session'));
-  expect([ref.getCurrentRoute()?.name, ref.getCurrentRoute()?.params]).toEqual(['CoachBook', undefined]);
+  expect([ref.getCurrentRoute()?.name, ref.getCurrentRoute()?.params, (ref.getCurrentOptions() as { headerShown?: boolean }).headerShown]).toEqual(['CoachBook', undefined, false]); // it draws its own top
   await act(async () => ref.goBack());
   expect(ref.getCurrentRoute()?.name).toBe('CoachBookingInbox');
 });

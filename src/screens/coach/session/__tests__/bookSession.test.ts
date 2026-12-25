@@ -7,7 +7,7 @@
 import type { BookingDate, SessionType } from '../../../../api/schedulingApi';
 import { calendarErrorMessage, COACH_INTENT_CODE_MESSAGES } from '../../../../calendar/schedulingErrors';
 import { jan, NOW } from '../../../../testSupport/coachDay';
-import { buttonWords, firstKind, firstOpen, justTaken, listFrom, offered, wayIn, whatStands, whoIs } from '../bookSession';
+import { buttonWords, firstKind, firstOpen, justTaken, listFrom, offered, wayIn, whatStands, whoIs, whole } from '../bookSession';
 
 const kind = (id: string, over: Partial<SessionType> = {}) => ({ id, name: id, duration_minutes: 60, archived_at: null, is_welcome: false, ...over }) as SessionType;
 const date = (at: string, state: BookingDate['state'] = 'open', over: Partial<BookingDate> = {}): BookingDate =>
@@ -56,6 +56,7 @@ it('6, 7: the words of the button and of a time that was just taken', () => {
   const start = jan('18 9:00').toISOString();
   expect([buttonWords(true, start), buttonWords(false, start), buttonWords(true, null), justTaken(start)])
     .toEqual(['Book Mon, Jan 18, 9:00 AM', 'Pick a client', 'Pick a time', '9:00 AM was just taken. Pick a different time.']);
+  expect(whole(buttonWords(true, start))).toBe('Book Mon, Jan\u00A018, 9:00\u00A0AM');
 });
 
 it('6: whom the page speaks of', () => {
