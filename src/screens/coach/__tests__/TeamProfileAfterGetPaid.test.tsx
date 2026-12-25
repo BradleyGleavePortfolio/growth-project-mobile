@@ -109,11 +109,33 @@ it('the details are sent on Get paid, then Back: the line follows Stripe, and ne
   await back();
   expect(view.getByText('Stripe is checking your details.')).toBeTruthy(); // a later read that fails keeps the last answer
 });
-it('before Stripe has answered the line says only what is known; when it cannot, the line of today stands', async () => {
+it('before Stripe has answered, and when it cannot, the line says only what is known, and that is what is spoken', async () => {
   let answer: (e: Error) => void = () => undefined;
   mockStripe = () => new Promise((_done, no) => { answer = no; });
   const view = await open();
-  expect(view.getByText('Payouts are not enabled.')).toBeTruthy();
+  const known = () => {
+    expect(view.getByText('Payouts are not enabled.')).toBeTruthy();
+    expect(view.getByLabelText('Payouts are not enabled. Get paid')).toBeTruthy();
+    expect(view.queryByText(/Connect Stripe/)).toBeNull();
+  };
+  known();
   await act(async () => { answer(new Error('Network Error')); });
-  expect(view.getByText(LINE)).toBeTruthy();
+  known();
+  await fireEvent.press(view.getByLabelText('Payouts are not enabled. Get paid'));
+  expect(ref.getCurrentRoute()?.name).toBe('CoachSetup');
+});
+it('Stripe waited for the coach, and the read after Get paid fails: nobody is asked to connect on an old answer', async () => {
+  const view = await open();
+  expect(view.getByLabelText('Payouts are not enabled. Connect Stripe')).toBeTruthy();
+  await act(async () => ref.navigate('CoachSetup'));
+  mockStripe = () => Promise.reject(new Error('Network Error'));
+  await back();
+  expect(view.queryByText(/Connect Stripe/)).toBeNull();
+  expect(view.getByText('Payouts are not enabled.')).toBeTruthy();
+});
+it('Stripe has finished and the page still has the older row: the line is gone', async () => {
+  mockStripe = async () => ({ data: { ...STATE, state: 'active', payouts_enabled: true } });
+  const view = await open();
+  expect(view.getByText('Example Coaching')).toBeTruthy();
+  expect(view.queryByText(/Payouts are not enabled|Connect Stripe/)).toBeNull();
 });

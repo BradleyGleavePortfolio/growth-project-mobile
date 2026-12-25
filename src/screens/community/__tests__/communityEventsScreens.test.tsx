@@ -280,9 +280,9 @@ describe('CoachCommunityEventsScreen', () => {
     mockEventHooks.list = { ...mockEventHooks.list, data: { pages: [{ events: [], next_before: null }], pageParams: [undefined] } };
     const { getByTestId, getByText, queryByText } = await render(<CoachCommunityEventsScreen />);
     expect(getByTestId('coach-community-events-empty')).toBeTruthy();
-    // SMALL-TRUTHS-M, 10: no list of events exists on a client's side.
-    expect(getByText('Schedule a live session or workshop and keep its link in one place.')).toBeTruthy();
-    expect(queryByText(/members|RSVP/)).toBeNull();
+    // SMALL-TRUTHS-M, 10: no list of events exists on a client's side, and no page shows the coach the link again (B1 of LO).
+    expect(getByText('Schedule a live session or workshop.')).toBeTruthy();
+    expect(queryByText(/members|RSVP|link/)).toBeNull();
     await fireEvent.press(getByTestId('coach-community-events-empty-action'));
     expect(getByTestId('coach-community-events-create-modal')).toBeTruthy();
   });
@@ -374,16 +374,41 @@ describe('CoachCommunityEventsScreen', () => {
   });
 
   // SMALL-TRUTHS-M, 10. What the server takes: growth-project-backend src/community/events/community-event-state-machine.ts:64-86,
-  // and a replay only with a link (community-events.service.ts:381-386).
+  // and a replay only with a link, given now or saved with the event (community-events.service.ts:381-386; round 1, B2 of LO, C1 of LS).
+  const LINK = 'https://zoom.us/j/1';
   it.each([
-    ['scheduled', 'Move to Tomorrow', true, false], ['tomorrow', 'Move to Live now', true, false], ['live', null, true, false],
-    ['replay', 'Move to Recap posted', true, true], ['reflected', null, false, false],
-  ] as const)('an event that is %s: only the steps the server takes', async (state, move, replay, reflect) => {
-    mockEventHooks.list = { ...mockEventHooks.list, data: { pages: [{ events: [makeEvent({ id: 'ev-4', state })], next_before: null }], pageParams: [undefined] } };
+    ['scheduled', null, 'Move to Tomorrow', true, false], ['tomorrow', null, 'Move to Live now', true, false], ['live', null, null, true, false],
+    ['live', LINK, 'Move to Replay available', true, false], ['replay', LINK, 'Move to Recap posted', true, true], ['reflected', LINK, null, false, false],
+  ] as const)('an event that is %s, its link %s: every step the server takes, and no other', async (state, external_url, move, replay, reflect) => {
+    mockEventHooks.list = { ...mockEventHooks.list, data: { pages: [{ events: [makeEvent({ id: 'ev-4', state, external_url })], next_before: null }], pageParams: [undefined] } };
     const { getByTestId, queryByTestId, queryByText } = await render(<CoachCommunityEventsScreen />);
     await fireEvent.press(getByTestId('coach-community-event-row-ev-4'));
     expect(queryByText(/^Move to/)?.props.children?.join('') ?? null).toBe(move);
     expect([!!queryByTestId('coach-community-events-attach-replay'), !!queryByTestId('coach-community-events-reflect')]).toEqual([replay, reflect]);
+    if (state !== 'live' || !move) return;
+    await fireEvent.press(getByTestId('coach-community-events-advance'));
+    expect(mockMutate.transition).toHaveBeenCalledWith('replay', expect.any(Object));
+  });
+
+  // DECISION 8050689889, 3: else members can get the recording of another session.
+  it('a link typed for one event, and its error, do not stand in the window of the next one', async () => {
+    mockEventHooks.list = { ...mockEventHooks.list, data: { pages: [{ events: [makeEvent({ id: 'ev-1', state: 'live' }), makeEvent({ id: 'ev-2', state: 'live' })], next_before: null }], pageParams: [undefined] } };
+    mockMutate.attachReplay.mockImplementation((_link: string, answer: { onError: (e: unknown) => void }) => answer.onError(new Error('offline')));
+    const { getByTestId, queryByTestId } = await render(<CoachCommunityEventsScreen />);
+    const open = (id: string) => fireEvent.press(getByTestId(`coach-community-event-row-${id}`));
+    const box = () => [getByTestId('coach-community-events-replay-input').props.value, !!queryByTestId('coach-community-events-manage-error')];
+    await open('ev-1');
+    await fireEvent.changeText(getByTestId('coach-community-events-replay-input'), 'https://example.com/first');
+    await fireEvent.press(getByTestId('coach-community-events-attach-replay'));
+    expect(box()).toEqual(['https://example.com/first', true]);
+    await fireEvent.press(getByTestId('coach-community-events-manage-close'));
+    await open('ev-1'); // its own link stays, as before
+    expect(box()[0]).toBe('https://example.com/first');
+    await fireEvent.press(getByTestId('coach-community-events-manage-close'));
+    await open('ev-2');
+    expect(box()).toEqual(['', false]);
+    await fireEvent.press(getByTestId('coach-community-events-attach-replay'));
+    expect(mockMutate.attachReplay).toHaveBeenCalledTimes(1);
   });
 
   it('F13: the manage modal shows status-honest lifecycle labels', async () => {
