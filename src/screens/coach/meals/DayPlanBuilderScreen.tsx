@@ -137,7 +137,7 @@ export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScre
               <View style={[ms.card, styles.meal, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}>
                 <HapticPressable accessibilityRole="button" testID={`plan-meal-${i}`} containerStyle={ms.fill} style={styles.open}
                   accessibilityLabel={[slot, m.name, ...(m.archived_at ? ['archived', `opens Swap ${slot.toLowerCase()}`] : [`${num(m.calories_kcal)} kcal`, 'opens the meal'])].join(', ')}
-                  onPress={m.archived_at ? swap : () => { void flush(); navigation.navigate('MealEditor', { mealId: m.id, from: { planId: p.id } }); }}>
+                  onPress={m.archived_at ? swap : () => { void flush(); navigation.navigate('MealEditor', { mealId: m.id, from: { planId: p.id, kind: x.slot_label, slotId: x.id } }); }}>
                   <View style={[styles.tile, { backgroundColor: sc.bgPrimary }]}><Ionicons name="restaurant-outline" size={22} color={sc.textPrimary} /></View>
                   <View style={ms.fill}>
                     <Text style={[typography.bodyMd, { color: sc.textPrimary }]}>{m.name}</Text>
