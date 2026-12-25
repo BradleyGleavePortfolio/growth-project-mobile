@@ -1,0 +1,9 @@
+src/screens/auth/__tests__/ls1227.attack.phone.test.tsx
+src/screens/auth/__tests__/ls1227.attack.test.tsx
+src/screens/auth/__tests__/ls1227.same.phone.test.tsx
+src/screens/authmain/__tests__/red.signInPagesTrue.test.tsx
+src/screens/authmain/__tests__/red.answerInSight.phone.test.tsx
+src/screens/authmain/__tests__/red.signInAnswers.realRequest.test.tsx
+src/screens/authmain/__tests__/red.fr913r2StepCount.test.tsx
+src/screens/authmain/__tests__/red.lastSignupPagesStyleB.test.tsx
+src/screens/authmain/__tests__/red.ForgotPasswordReadiness.test.tsx
