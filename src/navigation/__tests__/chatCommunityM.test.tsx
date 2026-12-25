@@ -981,6 +981,129 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       expect((card?.y ?? 0) - (row?.height ?? 0)).toBe(12);
     });
 
+    // ---- LO seat, attack tests ----
+    it('LO1 slow signal: the spaces have not answered yet and a client has written; the row stands there already', async () => {
+      const http = require('../../services/api').default;
+      const get = http.get;
+      http.get = (url: string) => (String(url).startsWith('/community/cohorts') ? new Promise(() => undefined) : get(url));
+      try {
+        server(1);
+        const view = await mount();
+        await tapMessages(view);
+        expect(view.getByTestId('coach-home-loading')).toBeTruthy();
+        expect(view.getByRole('tab', { name: 'Messages, 1, tab, 5 of 6' })).toBeTruthy();
+        expect(view.queryByTestId(ROW)).toBeTruthy();
+      } finally { http.get = get; }
+    });
+
+    it('LO2 the only message was read; back on the spaces at once (no half minute later) nothing says 1 new', async () => {
+      server(1);
+      const view = await openHome();
+      await tapRow(view);
+      await fireEvent.press(view.getByLabelText(/^Open messages with Dana Cruz/));
+      await settle();
+      expect(where()).toEqual(DANAS_CHAT);
+      server(0);
+      mockLists.inbox = [{ ...thread(DANA), unread_count: 0 }];
+      await back();
+      expect(where()).toEqual(LIST);
+      expect(view.queryByLabelText(/^Open messages with Dana Cruz, 1 unread/)).toBeNull(); // the list knows
+      await back();
+      expect(community()).toEqual(SPACES_HOME);
+      expect(shown(view)).toEqual(ALL_READ);
+    });
+
+    it('LO3 the whole way twice: row, list, chat, the tab from inside the chat, row, list, the same chat again, and Back to Home', async () => {
+      server(1);
+      const view = await openHome();
+      for (let i = 0; i < 2; i += 1) {
+        await tapRow(view);
+        expect([where(), stackOf('Messages')]).toEqual([LIST, ['MessagesInbox']]);
+        await fireEvent.press(view.getByLabelText(/^Open messages with Dana Cruz/));
+        await settle();
+        expect([where(), stackOf('Messages')]).toEqual([DANAS_CHAT, ['MessagesInbox', 'ClientMessages']]);
+        await tapMessages(view);
+        expect(community()).toEqual(SPACES_HOME);
+      }
+      await tapRow(view);
+      await back();
+      expect(community()).toEqual(SPACES_HOME);
+      await fireEvent.press(view.getByTestId('community-back'));
+      await settle();
+      expect(focusedTab()).toBe('CommandCenter');
+    });
+
+    it('LO4 a chat opened from Overview before Messages was ever open: the row opens the list, not that chat, also on two quick taps', async () => {
+      const view = await mount();
+      await fireEvent.press(view.getByText('Overview probe'));
+      await settle();
+      expect(where()).toEqual(DANAS_CHAT);
+      await tapMessages(view);
+      await act(async () => { view.getByTestId(ROW).props.onClick?.({ stopPropagation: () => undefined, preventDefault: () => undefined, nativeEvent: {} }); });
+      await tapRow(view);
+      expect([where(), stackOf('Messages')]).toEqual([LIST, ['MessagesInbox']]);
+      await back();
+      expect(community()).toEqual(SPACES_HOME);
+      await back();
+      expect(focusedTab()).toBe('CommandCenter');
+    });
+
+    it('LO5 the iPhone way back from the list, its button Community: Back there is the list, and Back again Home, no circle', async () => {
+      const view = await openHome();
+      await tapRow(view);
+      await fireEvent.press(view.getByTestId('messages-community-entry'));
+      await settle();
+      expect(community()).toEqual(SPACES_HOME);
+      await fireEvent.press(view.getByTestId('community-back'));
+      await settle();
+      expect(where()).toEqual(LIST);
+      await back();
+      expect(focusedTab()).toBe('CommandCenter');
+    });
+
+    it('LO6 an unsent broadcast: Discard leads to the list, Keep leaves it open with its words', async () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      const view = await mount();
+      await openIn('Messages', 'CoachBroadcastComposer');
+      await fireEvent.changeText(view.getByTestId('composer-body'), 'Gym closed Monday');
+      await tapMessages(view);
+      await tapRow(view);
+      const buttons = alert.mock.calls[0][2] as { text: string; style?: string; onPress?: () => void }[];
+      expect(top()).toBe('CoachBroadcastComposer');
+      await act(async () => buttons.find((b) => /discard/i.test(b.text))?.onPress?.());
+      await settle();
+      expect([where(), stackOf('Messages')]).toEqual([LIST, ['MessagesInbox']]);
+      await back();
+      expect(community()).toEqual(SPACES_HOME);
+      alert.mockRestore();
+    });
+
+    it('LO7 no client at all: the row says All read and the list behind it has its own empty page', async () => {
+      mockLists.inbox = [];
+      mockLists.roster = [];
+      const view = await openHome();
+      expect(shown(view)).toEqual(ALL_READ);
+      await tapRow(view);
+      expect(where()).toEqual(LIST);
+      expect(view.queryAllByTestId(/^inbox-(row|client)-/)).toHaveLength(0);
+    });
+
+    it('LO8 back from the bag: the phone wakes on the spaces home, and the row counts at once with the badge', async () => {
+      const { AppState } = require('react-native');
+      const heard: ((s: string) => void)[] = [];
+      const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((type: string, cb: (s: string) => void) => {
+        if (type === 'change') heard.push(cb);
+        return { remove: () => undefined };
+      }) as never);
+      const view = await openHome();
+      expect(shown(view)).toEqual(ALL_READ);
+      server(2);
+      await act(async () => heard.forEach((cb) => cb('active')));
+      await settle();
+      expect(shown(view)).toEqual(counted(2));
+      spy.mockRestore();
+    });
+
     it('chatOpensSpaces() off: on the older bar Community is a tab of its own, and the row is not there', async () => {
       mockFlags.coachTabsV2 = false;
       const view = await mount();
