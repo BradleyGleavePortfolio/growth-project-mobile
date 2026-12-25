@@ -1,6 +1,7 @@
 /**
  * MEAL-FOODS-PLAN-M: how the phone writes the meals of a day plan. The Add page, the Swap page and a new meal made from
  * either save through here, so every other meal of the plan goes back as it stands.
+ * MEAL-PLAN-SAFE-M: a meal whose save got no answer is not put in twice, and a meal that is gone is not replaced by one more.
  */
 import { useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -9,6 +10,10 @@ import { useCreateMealTemplate, useUpdateDailyMealPlan, useUpdateMealTemplate } 
 import { httpStatus, planSaveFailed, sortedSlots } from './mealUi';
 
 type SlotPick = Pick<DailyMealPlanSlot, 'meal_template_id' | 'slot_label' | 'order' | 'time_of_day'>;
+/** Where a save put a meal, and the row that was tapped for it. */
+type Try = SlotPick & { slotId?: string };
+/** The meal to be replaced in this plan alone stands there no more: another phone swapped it or took it out. */
+class NoLongerThere extends Error {}
 /** A place in a day plan: its kind, and the row that stands there; without a row it is a new place. */
 export interface PlanPlace { kind: SlotLabel; slotId?: string }
 
@@ -31,12 +36,13 @@ const sent = ({ meal_template_id, slot_label, order, time_of_day }: SlotPick) =>
  * The plan's meals with this one in its place. A Swap keeps the meal's order, and its time while the kind stays; moved to a
  * kind that already holds that order, it takes a free one. A place that is gone from the plan meanwhile is a new one, unless
  * it stands where the last try put it (`tried`): the plan took it and only the answer was lost. In place of a certain meal
- * (`was`, 4) it goes where that meal stands now, and keeps the kind it has there.
+ * (`was`, 4) it goes where that meal stands now, and keeps the kind it has there; a meal that is gone is not replaced.
  */
 function inPlace(slots: DailyMealPlanSlot[], meal_template_id: string, place: PlanPlace, tried?: SlotPick, was?: string): { mine: SlotPick; all: SlotPick[] } {
   const old = slots.find((x) => x.id === place.slotId && (!was || x.meal_template_id === was))
     ?? slots.find((x) => tried && x.meal_template_id === tried.meal_template_id && x.slot_label === tried.slot_label && x.order === tried.order)
     ?? slots.find((x) => x.meal_template_id === was);
+  if (was && !old) throw new NoLongerThere();
   const kind = (was && old?.slot_label) || place.kind;
   const others = slots.filter((x) => x !== old);
   const order = old && !others.some((x) => x.slot_label === kind && x.order === old.order) ? old.order : freeOrder(kind, others);
@@ -45,8 +51,10 @@ function inPlace(slots: DailyMealPlanSlot[], meal_template_id: string, place: Pl
 }
 
 /** 5: a meal was made and the plan did not take it. */
-const notThereYet = (err: unknown) => `The meal is saved, but it is not in the day plan yet. ${httpStatus(err) === 404
-  ? 'The plan may have been archived on another device.' : planSaveFailed(err).replace('That did not save. ', '')}`;
+const notThereYet = (err: unknown) => {
+  const why = err instanceof NoLongerThere ? '' : httpStatus(err) === 404 ? 'The plan may have been archived on another device.' : planSaveFailed(err).replace('That did not save. ', '');
+  return `The meal is saved, but it is not in the day plan yet. ${why}`.trim();
+};
 
 /**
  * The write. The server takes the whole list, so the plan is read again first and the change is made in what stands there
@@ -56,19 +64,35 @@ export function usePlanSlots(planId = '') {
   const qc = useQueryClient();
   const update = useUpdateDailyMealPlan();
   const tried = useRef<SlotPick>(undefined);
+  const lastTry = ['meal-plan-try', planId]; // for the pages opened after this one, until a save lands
+  const read = () => qc.fetchQuery<DailyMealPlan>({ queryKey: ['daily-meal-plans', planId], queryFn: () => mealTemplatesApi.getPlan(planId).then((r) => r.data), staleTime: 0, retry: false });
   const { mutateAsync, isPending, error, variables, reset } = useMutation({
     mutationFn: async ({ next }: { next: (slots: DailyMealPlanSlot[]) => SlotPick[]; made?: boolean }) => {
-      const plan = await qc.fetchQuery<DailyMealPlan>({ queryKey: ['daily-meal-plans', planId], queryFn: () => mealTemplatesApi.getPlan(planId).then((r) => r.data), staleTime: 0, retry: false });
-      await update.mutateAsync({ id: planId, input: { slots: next(sortedSlots(plan)).map(sent) } });
+      await update.mutateAsync({ id: planId, input: { slots: next(sortedSlots(await read())).map(sent) } });
+      qc.removeQueries({ queryKey: lastTry });
+    },
+  });
+  const look = useMutation({
+    mutationFn: async (was: string) => {
+      const plan = await read().catch(() => undefined); // not read: the write reads it again, and says why when it cannot
+      if (!plan || plan.slots.some((x) => x.meal_template_id === was)) return;
+      void qc.invalidateQueries({ queryKey: ['daily-meal-plans'], exact: true }); // the next question (4) knows it
+      throw new NoLongerThere(`This meal is no longer in ${plan.name}. Nothing was changed.`);
     },
   });
   return {
-    isPending,
-    reset,
-    said: error ? (variables?.made ? notThereYet(error) : planSaveFailed(error)) : undefined,
+    isPending: isPending || look.isPending,
+    reset: () => { reset(); look.reset(); },
+    said: look.error ? look.error.message : error ? (variables?.made ? notThereYet(error) : planSaveFailed(error)) : undefined,
+    /** Before a new meal is made for the place of `was` alone: is `was` still in the plan? Refused when it is not. */
+    look: look.mutateAsync,
     put: (mealId: string, place: PlanPlace, made?: boolean, was?: string) => mutateAsync({ made, next: (slots) => {
-      const { mine, all } = inPlace(slots, mealId, place, tried.current, was);
+      // A try of an earlier page counts for the row that was tapped then, and for the same meal at the same kind.
+      const before = qc.getQueryData<Try>(lastTry);
+      const again = before && ((place.slotId && before.slotId === place.slotId) || (before.meal_template_id === mealId && before.slot_label === place.kind)) ? before : undefined;
+      const { mine, all } = inPlace(slots, mealId, place, tried.current ?? again, was);
       tried.current = mine;
+      qc.setQueryData<Try>(lastTry, { ...mine, slotId: place.slotId });
       return all;
     } }),
     remove: (slotId: string) => mutateAsync({ next: (slots) => slots.filter((x) => x.id !== slotId) }),

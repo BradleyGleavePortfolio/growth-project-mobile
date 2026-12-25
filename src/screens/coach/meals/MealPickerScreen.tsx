@@ -6,10 +6,12 @@
  * coach's meals at the portion picked, then fills the slot.
  * MEAL-FOODS-PLAN-M: "New meal" opens the meal page for this place of the plan. The food bank is the search of the food page
  * (useFoodBank), and a food's meal carries it as a line, as a meal built there.
+ * MEAL-PLAN-SAFE-M: the page is held while a pick is saved, as the meal page is; the save that lands closes it.
  */
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { usePreventRemove } from '@react-navigation/native';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { radius, typography } from '../../../theme/tokens';
 import { Screen } from '../../../ui/layout/Screen';
@@ -43,7 +45,10 @@ export default function MealPickerScreen({ route, navigation }: ProgramsScreenPr
   const [tapped, setTapped] = useState<string>();
   const opened = index === undefined ? undefined : slots[index]?.id;
   if (!tapped && opened) setTapped(opened);
-  const current = slots.find((x) => x.id === (tapped ?? opened));
+  const [busy, setBusy] = useState(false); // from the tap to the last answer, also between the two saves of a food
+  const shown = useRef<(typeof slots)[number]>(undefined);
+  if (!busy) shown.current = slots.find((x) => x.id === (tapped ?? opened));
+  const current = shown.current; // while a save runs the page stays as it was: its answer may have that row no more
   const [picked, setKind] = useState<SlotLabel>();
   const kind = picked ?? current?.slot_label ?? SLOT_LABELS.find((k) => !slots.some((x) => x.slot_label === k)) ?? 'snack';
   const slot = current && SLOT_NAMES[current.slot_label].toLowerCase();
@@ -61,20 +66,28 @@ export default function MealPickerScreen({ route, navigation }: ProgramsScreenPr
   const over = !!meal && (meal.calories_kcal > 2000 || meal.protein_g > 300 || meal.carbs_g > 400 || meal.fats_g > 200);
 
   const running = useRef(false); // two taps before the rows are off are one
+  const [closed, setClosed] = useState(false);
+  usePreventRemove(busy && !closed, () => undefined);
+  useEffect(() => { if (closed) navigation.goBack(); }, [closed, navigation]);
   const run = async (work: () => Promise<unknown>) => {
     if (running.current) return;
     running.current = true;
+    setBusy(true);
+    setKind(kind); // the plan is read again after a save, also a failed one: the place keeps its kind
+    newMeal.reset();
+    planSlots.reset();
     try {
       await work();
       void HapticService.success();
       setFood(null);
-      navigation.goBack();
+      setClosed(true);
     } catch {
       void HapticService.error();
+      running.current = false;
+      setBusy(false);
     }
-    running.current = false;
   };
-  const place = { kind, slotId: current?.id };
+  const place = { kind, slotId: tapped ?? opened };
   const pick = (id: string) => void run(() => planSlots.put(id, place));
   const addFood = () => {
     if (!food || !line || !meal || over) return;
@@ -82,14 +95,17 @@ export default function MealPickerScreen({ route, navigation }: ProgramsScreenPr
     void run(async () => planSlots.put(await newMeal.mutateAsync({ input, of: food.id ?? food.name }), place, true));
   };
 
-  const make = () => navigation.navigate('MealEditor', { from: { planId, ...place } });
+  const make = () => {
+    if (running.current) return;
+    setKind(kind);
+    navigation.navigate('MealEditor', { from: { planId, ...place } });
+  };
 
   const list = meals.data;
   const mine = list?.filter((m) => m.name.toLowerCase().includes(q.trim().toLowerCase()));
   const card = [ms.card, styles.list, { backgroundColor: sc.bgSurface, borderColor: sc.border }];
   const row = (i: number) => [styles.row, i > 0 && { borderTopColor: sc.border, borderTopWidth: StyleSheet.hairlineWidth }];
   const muted = [typography.bodySmall, { color: sc.textMuted }];
-  const busy = planSlots.isPending || newMeal.isPending;
   const foods = searchResults.length ? searchResults : didYouMean;
   return (
     <Screen edges={['bottom']} contentStyle={styles.content}

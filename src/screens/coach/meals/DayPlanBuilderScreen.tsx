@@ -9,6 +9,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { usePreventRemove, type NavigationAction } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { radius, schemeCard, typography } from '../../../theme/tokens';
 import { Screen } from '../../../ui/layout/Screen';
@@ -18,6 +19,7 @@ import { HapticService } from '../../../ui/haptics/haptics.service';
 import {
   useCreateDailyMealPlan, useDailyMealPlan, useMealPlanRuns, useUpdateDailyMealPlan,
 } from '../../../hooks/useMealTemplates';
+import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import type { UpdateDailyMealPlanInput } from '../../../api/mealTemplatesApi';
 import type { ProgramsScreenProps } from '../programs/types';
 import {
@@ -31,6 +33,9 @@ export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScre
   const { semanticColors: sc } = useTheme();
   const { planId, assigned } = route.params ?? {};
   const plan = useDailyMealPlan(planId);
+  const qc = useQueryClient();
+  // The read after a save that failed can fail too, on the same weak signal: coming back here reads the plan once more.
+  useRefreshOnOpen(() => void qc.refetchQueries({ queryKey: ['daily-meal-plans', planId], exact: true, stale: true }, { cancelRefetch: false }));
   const create = useCreateDailyMealPlan();
   const update = useUpdateDailyMealPlan();
   const { runs } = useMealPlanRuns();

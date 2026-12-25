@@ -612,8 +612,8 @@ describe('4: a change for this plan alone', () => {
     mockDb.asked = [];
     await save();
     await tap(ONLY);
-    // The coach's meals, the new one, the coach's meals with it, the plan as it stands now, the plan with it.
-    expect(mockDb.asked.slice(0, 5)).toEqual([MEALS, POST, MEALS, READ, PLAN]);
+    // Is the meal still in the plan; the coach's meals, the new one, the coach's meals with it, the plan as it stands now, the plan with it.
+    expect(mockDb.asked.slice(0, 6)).toEqual([READ, MEALS, POST, MEALS, READ, PLAN]);
     expect(mockDb.sent).toEqual([
       { key: POST, body: { ...TODAY, calories_kcal: 620, protein_g: 56, carbs_g: 62, fats_g: 17, items: JSON.parse(JSON.stringify(FOUR())) } },
       { key: PLAN, body: { slots: [{ meal_template_id: 'oats', slot_label: 'breakfast', order: 0, time_of_day: '07:30' }, { meal_template_id: 'new1', slot_label: 'lunch', order: 1, time_of_day: '12:30' }, { meal_template_id: 'yogurt', slot_label: 'snack', order: 3 }] } },
@@ -1218,6 +1218,19 @@ describe('MEAL-PLAN-SAFE-M', () => {
       for (const leave of [swipe, back, programsTab]) { await leave(); expect([here(), alerts()]).toEqual(['MealPicker', []]); }
       await land();
       expect([here(), stack(), alerts(), sentKeys()]).toEqual(['DayPlanBuilder', ['DayPlanBuilder'], [], sent]);
+    });
+
+    it('what the page says does not change under a save: the plan is read and has that row no more', async () => {
+      await open();
+      await press(top().getByLabelText('Swap lunch'));
+      const land = hold(PLAN);
+      await press(top().getByText('Remove lunch'));
+      plan().slots.splice(1, 1);
+      await act(async () => { void client.invalidateQueries({ queryKey: ['daily-meal-plans'] }); });
+      await wait();
+      expect([!!top().queryByRole('header', { name: 'Swap lunch' }), says('Remove lunch')]).toEqual([true, true]);
+      await land();
+      expect([here(), places().length]).toEqual(['DayPlanBuilder', 2]);
     });
 
     it('a second pick and "New meal" beside the first, in one moment and while it runs, start nothing', async () => {
