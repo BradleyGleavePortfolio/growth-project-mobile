@@ -119,6 +119,15 @@ describe.each<['the week' | 'the lists', Answer<CoachingSession[]>]>([['the week
     expect(seen(r, [SENTENCE, NO_TODAY, ...EMPTY])).toEqual(week instanceof Error ? EMPTY : [NO_TODAY]);
     expect(r.queryByLabelText(/^Loading/)).toBeNull();
   });
+
+  it('a coach who could be booked when the phone last knew it does not wait: the page of before at once', async () => {
+    const qc = newClient();
+    qc.setQueryData(['scheduling', 'availability', 'coach-1'], [windowFor()], { updatedAt: Date.now() - HOUR });
+    qc.setQueryData(['scheduling', 'sessionTypes', 'coach-1', 'all'], [type()], { updatedAt: Date.now() - HOUR });
+    Object.assign(server, { hours: 'waits', types: 'waits' });
+    const r = await mount(qc);
+    expect(seen(r, [SENTENCE, NO_TODAY, ...EMPTY])).toEqual(week instanceof Error ? EMPTY : [NO_TODAY]);
+  });
 });
 
 describe('the week around the steps', () => {
@@ -171,6 +180,16 @@ describe('the lists around the steps', () => {
     expect(seen(r, HEADS)).toEqual(HEADS);
     expect(seen(r, EMPTY)).toEqual(empty);
     expect(r.getAllByRole('header').map((h) => h.props.children)).toEqual(['Calendar', SENTENCE, ...HEADS]);
+  });
+
+  it('"Refresh sessions" reads the hours and the types again as well', async () => {
+    server.requests = [session('requested')];
+    const r = await mount();
+    expect(stands(r)).toBe(true);
+    Object.assign(server, { hours: [windowFor()], types: [type()] });
+    await fireEvent.press(r.getByText('Refresh sessions'));
+    await settle();
+    expect([stands(r), seen(r, HEADS)]).toEqual([false, HEADS]);
   });
 
   it('a list that did not load still says so under the steps', async () => {
