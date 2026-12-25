@@ -1,0 +1,6 @@
+src/navigation/__tests__/ls1233Logger.test.tsx
+src/navigation/__tests__/ls1233Home.test.tsx
+src/navigation/__tests__/ls1233Pages.test.tsx
+src/screens/client/__tests__/ls1233Habits.test.tsx
+src/__tests__/ls1233Chats.test.tsx
+src/screens/roman/__tests__/ls1233Roman.test.tsx
