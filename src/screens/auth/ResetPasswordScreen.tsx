@@ -29,7 +29,7 @@
  *   - Supabase update returns an error → mapped to a friendly
  *     sentence; a Sentry breadcrumb is left for ops.
  */
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -50,6 +50,7 @@ import { Headline, Lede, PrimaryButton, Screen } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { authStyleB, FieldCard, RoundBack, styleBFieldStyles } from './AuthStyleB';
+import { useAnswerInSight } from './useAnswerInSight';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'ResetPassword'>;
 
@@ -84,6 +85,8 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const pageRef = useRef<ScrollView>(null);
+  const answer = useAnswerInSight(pageRef, error ?? '');
 
   // Without a token pair we cannot even attempt the update; surface
   // the failure straight away so the user can request a fresh link
@@ -98,6 +101,7 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
   }, [tokensPresent]);
 
   const handleSubmit = async () => {
+    answer.asked();
     setError(null);
     if (password !== confirmPassword) {
       setError('Passwords do not match.');
@@ -152,6 +156,7 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
     return (
       <Screen
         testID="reset-password-b"
+        scrollRef={pageRef}
         header={<RoundBack onBack={() => navigation.navigate('Login')} label="Back to login" testID="reset-back" />}
         footer={
           done ? (
@@ -187,7 +192,7 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
           </>
         )}
         {error ? (
-          <Text style={styles.errorText} accessibilityLiveRegion="assertive" accessibilityRole="alert">
+          <Text ref={answer.box} testID="reset-error" style={styles.errorText} accessibilityLiveRegion="assertive" accessibilityRole="alert">
             {error}
           </Text>
         ) : null}

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -11,12 +11,14 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { AuthStackParamList } from '../../navigation/AuthNavigator';
 import { authApi } from '../../services/api';
+import { isEmailShape, SIGNUP_INVALID_EMAIL_MESSAGE, toFriendlySignupError } from '../../utils/authErrorMessage';
 import { useTheme } from '../../theme/ThemeProvider';
 import { lightTokens, radius, type SemanticTokens } from '../../theme/tokens';
 import { Headline, Lede, PrimaryButton, Screen, TextLink } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { authStyleB, FieldCard, RoundBack, styleBFieldStyles } from './AuthStyleB';
+import { useAnswerInSight } from './useAnswerInSight';
 
 type Props = {
   navigation: NativeStackNavigationProp<AuthStackParamList, 'ForgotPassword'>;
@@ -29,21 +31,21 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  // Minimal email shape check — full validation lives on the backend, but a
-  // pre-flight gate keeps users from chasing typos through a fake "sent"
-  // screen.
-  const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+  const pageRef = useRef<ScrollView>(null);
+  const sentWords = `The request for ${email.trim()} was submitted. For account privacy, this screen cannot confirm whether an email was sent. If no reset link arrives, contact support.`;
+  const answer = useAnswerInSight(pageRef, submitted ? `Reset request submitted. Check your inbox and spam folder. ${sentWords}` : error);
 
   const handleReset = async () => {
     const trimmed = email.trim();
+    answer.asked();
     setError('');
     if (!trimmed) {
       setError('Enter your email to continue.');
       return;
     }
-    if (!isValidEmail(trimmed)) {
-      setError('Enter a valid email address.');
+    // Before anything is sent: a typo must not end in the "submitted" card.
+    if (!isEmailShape(trimmed)) {
+      setError(SIGNUP_INVALID_EMAIL_MESSAGE);
       return;
     }
     setLoading(true);
@@ -55,12 +57,10 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
       setSubmitted(true);
       if (authStyleB()) void HapticService.softImpact();
     } catch (err) {
-      const msg =
-        (err as { response?: { data?: { message?: string } }; message?: string })?.response
-          ?.data?.message ||
-        (err as { message?: string })?.message ||
-        'Could not send reset email. Please try again.';
-      setError(msg);
+      // Known words only, never the server's own.
+      const { kind, message } = toFriendlySignupError(err);
+      const known = kind === 'invalid_email' || kind === 'network' || kind === 'rate_limited';
+      setError(known ? message : 'Could not send reset email. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -73,6 +73,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
     return (
       <Screen
         testID="forgot-password-b"
+        scrollRef={pageRef}
         header={<RoundBack onBack={() => navigation.goBack()} testID="forgot-back" />}
         footer={
           submitted ? (
@@ -92,17 +93,16 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
             placeholder="your@email.com" placeholderTextColor={colors.textMuted} keyboardType="email-address" autoCapitalize="none"
             autoCorrect={false} accessibilityLabel="Email" textContentType="emailAddress" />
         </FieldCard>
-        {error ? <Text style={styles.errorText} accessibilityRole="alert">{error}</Text> : null}
+        {error ? <Text ref={answer.box} style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="assertive" testID="forgot-error">{error}</Text> : null}
         {submitted ? (
-          <View style={[styles.bSent, { backgroundColor: colors.surface.forestBand }]} accessible accessibilityRole="alert" testID="forgot-sent">
+          <View ref={answer.box} style={[styles.bSent, { backgroundColor: colors.surface.forestBand }]} accessible accessibilityRole="alert" accessibilityLiveRegion="assertive" testID="forgot-sent">
             <View style={styles.bSentRow}>
               <Ionicons name="checkmark" size={17} color={colors.textOnAccent} />
               <Text style={[styles.bSentTitle, onForest]}>Reset request submitted</Text>
             </View>
             <Text style={[styles.successText, styles.bSentBody, onForest]}>Check your inbox and spam folder</Text>
             <Text style={[styles.successText, styles.bSentBody, { color: colors.textOnMastheadMuted }]}>
-              The request for {email.trim()} was submitted. For account privacy, this screen cannot confirm whether an email was
-              sent. If no reset link arrives, contact support.
+              {sentWords}
             </Text>
           </View>
         ) : null}
@@ -138,9 +138,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
         <View style={styles.successContainer} accessible accessibilityRole="alert">
           <Ionicons name="checkmark-circle-outline" size={32} color={colors.textMuted} />
           <Text style={styles.successText}>
-            The request for {email.trim()} was submitted. For account privacy,
-            this screen cannot confirm whether an email was sent. If no reset
-            link arrives, contact support.
+            {sentWords}
           </Text>
           <TouchableOpacity
             style={styles.backToLogin}

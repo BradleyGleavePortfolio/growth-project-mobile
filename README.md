@@ -37,7 +37,7 @@ Calendar's optional Style C week is controlled independently by `EXPO_PUBLIC_FF_
 - **Intermittent Fasting** — Timer with protocol selection and streak tracking
 - **AI Guide** — Context-aware nutrition chatbot
 - **Coach Dashboard** — Multi-client management, reports, and invite system
-- **Support Inbox** — In-app live support chat via Crisp (accessible from Settings -> Support). Separate from Coach AI and the Client Bot. See `docs/support-inbox.md`.
+- **Support Inbox** — Support by email, or in-app live chat via Crisp when the build carries its website id (accessible from Settings -> Support). Separate from Coach AI and the Client Bot. See `docs/support-inbox.md`.
 - **Coach Risk Board (OWNER-gated in this release)** — PTM Phase 1E surface that lists clients sorted by churn risk, with a per-client "why" drawer and a one-tap check-in nudge. See `src/screens/coach/RISK_BOARD.md`.
 - **Weekly Reports** — Shareable progress summaries
 

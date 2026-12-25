@@ -40,9 +40,16 @@ it('preserves legacy answers, including an explicit no-restrictions answer', () 
   });
   expect(legacy).toMatchObject({
     'Date of birth': 'April 15, 1992', 'Current weight': '180 lbs', 'Target weight': '165 lbs',
-    Goal: 'Lose weight fast', Diet: 'Mediterranean', Equipment: 'Home setup',
+    Goal: 'Lose weight', Diet: 'Mediterranean', Equipment: 'Home setup',
     'Allergies and restrictions': 'None', 'Activity level': 'Lightly active',
   });
+});
+
+it.each([
+  ['lose_fast', 'Lose weight'], ['lose_moderate', 'Lose weight'], ['maintain', 'Maintain'],
+  ['gain', 'Build muscle'], ['gain_fast', 'Build muscle'], ['mobility', 'Maintain'],
+])('names the goal %s as Edit profile does: %s (SMALL-TRUTHS-M)', (goal, name) => {
+  expect(values({ primary_goal: goal }).Goal).toBe(name);
 });
 
 it('does not invent gym access or a restrictions answer', () => {

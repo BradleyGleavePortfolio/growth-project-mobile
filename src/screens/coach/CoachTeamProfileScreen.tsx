@@ -29,6 +29,8 @@ import {
   type TeamProfile,
   type TeamResult,
 } from '../../api/coachTeamApi';
+import { coachSetupApi, type ConnectView } from '../../api/coachSetupApi';
+import { stripeHolds } from '../../lib/coachSetup/connectCopy';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { featureFlags } from '../../config/featureFlags';
 import { useComeBack } from '../../hooks/useComeBack';
@@ -55,6 +57,20 @@ export default function CoachTeamProfileScreen() {
   const [savingName, setSavingName] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+
+  // Payouts are off: why, asked with each answer of the page; null while it is not known. A question that fails leaves
+  // only what Stripe holds standing: nobody is asked to connect Stripe on an old answer.
+  const [stripe, setStripe] = useState<ConnectView | null>(null);
+  const held = stripe && stripeHolds(stripe);
+  useEffect(() => {
+    if (!team?.ok || team.data.payouts_enabled) return undefined;
+    let live = true;
+    coachSetupApi.connectStatus().then(
+      (view) => { if (live) setStripe(view); },
+      () => { if (live) setStripe((last) => (last && stripeHolds(last) ? last : null)); },
+    );
+    return () => { live = false; };
+  }, [team]);
 
   const load = useCallback(async () => {
     setTeam(null);
@@ -224,16 +240,16 @@ export default function CoachTeamProfileScreen() {
         </View>
       </View>
 
-      {!profile.payouts_enabled ? (
+      {!profile.payouts_enabled && stripe?.state !== 'active' ? (
         <TouchableOpacity
           onPress={() => navigation.navigate('CoachSetup', { section: 'get_paid' })}
           accessibilityRole="button"
-          accessibilityLabel="Payouts are not enabled. Connect Stripe"
+          accessibilityLabel={held ? `${held}. Get paid` : stripe ? 'Payouts are not enabled. Connect Stripe' : 'Payouts are not enabled. Get paid'}
           style={styles.warnBanner}
         >
           <Ionicons name="warning-outline" size={16} color={colors.textMuted} />
           <Text style={styles.warnText}>
-            Payouts are not enabled. Connect Stripe to enable revenue.
+            {held ? `${held}.` : stripe ? 'Payouts are not enabled. Connect Stripe to enable revenue.' : 'Payouts are not enabled.'}
           </Text>
         </TouchableOpacity>
       ) : null}

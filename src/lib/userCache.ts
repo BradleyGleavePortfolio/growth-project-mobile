@@ -192,10 +192,14 @@ export async function setUserCache(user: CurrentUser): Promise<void> {
  * not present in `patch`. Hydrates first when needed so a patch can never
  * wipe fields it has not seen; merges against the CURRENT mirror at merge
  * time, so a patch that raced a newer `set`/`clear` respects it.
+ *
+ * CLIENT-DAY-M: `of` is whom the answer is about. When that person is no longer
+ * the one on this phone, nothing is written.
  */
-export async function patchUserCache(patch: Partial<CurrentUser>): Promise<void> {
+export async function patchUserCache(patch: Partial<CurrentUser>, of?: string): Promise<void> {
   if (!hydrated) await readUserCache();
   const existing = mirror;
+  if (of && existing?.id !== of) return;
   // FIXAGE2 R7: the profile keeps one date of birth under both names (the
   // server's date_of_birth and Edit Profile's dob), so a new date never
   // leaves an older one behind for the age decision (lib/ageGate).
