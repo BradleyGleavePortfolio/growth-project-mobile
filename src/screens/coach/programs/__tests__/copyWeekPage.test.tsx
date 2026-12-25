@@ -486,7 +486,7 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     checkAll(all, width);
     // A tile's words stand on one line each, inside it.
     for (const tile of all.filter((p) => p.part.props.accessibilityRole === "checkbox")) {
-      const own = onPhoneWords(tile.part);
+      const own = onPhoneWords(tile.part).filter((p) => (p.children ?? []).join("").length > 2); // the ring's number and the sign have their own size
       for (const p of all.filter((x) => own.includes(x.part))) expect([p.x >= tile.x + 2, p.x + p.width <= tile.x + tile.width - 2, p.height <= 18 * text + 1.5]).toEqual([true, true, true]);
     }
   });
@@ -528,7 +528,7 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     const at = (is: (p: Part) => boolean) => all.find(({ part }) => is(part))!;
     const [box, undo] = [at((p) => p.props.testID === "program-copied"), at((p) => p.props.accessibilityLabel === "Undo")];
     const words = at((p) => p.type === "Text" && (p.children ?? []).join("") === "Week 1 copied into 3 weeks. 1 filled day was kept.");
-    expect([box.x, box.x + box.width, undo.height >= 44, undo.width >= 44, undo.x + undo.width <= box.x + box.width - 16, words.width >= 140]).toEqual([24, width - 24, true, true, true, true]);
+    expect([box.x, box.x + box.width, undo.height >= 44, undo.width >= 44, undo.x + undo.width <= box.x + box.width - 16, words.width >= (text > 1.3 ? 180 : 140)]).toEqual([24, width - 24, true, true, true, true]);
     expect(undo.y >= words.y + words.height - 0.5 || undo.x >= words.x + words.width).toBe(true);
     expect(StyleSheet.flatten(words.part.props.style as never)).toMatchObject({ fontSize: 14 });
     // Without Undo beside them the words stand in the middle of their box.

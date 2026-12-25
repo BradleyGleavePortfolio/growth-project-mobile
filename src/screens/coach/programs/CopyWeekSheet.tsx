@@ -165,7 +165,7 @@ export default function CopyWeekSheet({
     <Modal visible transparent animationType={reduced ? "fade" : "slide"} onRequestClose={() => close()} testID="copy-week">
       <View style={[styles.scrim, { backgroundColor: sc.overlay }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessibilityRole="button" accessibilityLabel="Close" />
-        <View style={[styles.sheet, { backgroundColor: sc.bgSurface, paddingBottom: footerBottomPadding(insets.bottom) }]} accessibilityViewIsModal testID="copy-week-sheet">
+        <View style={[styles.sheet, { backgroundColor: sc.bgSurface, paddingBottom: footerBottomPadding(insets.bottom) }]} onAccessibilityEscape={() => close()} testID="copy-week-sheet">
           <View style={[styles.grab, { backgroundColor: sc.border }]} />
           <ScrollView style={styles.scroll} bounces={false} testID="copy-week-scroll">
             <Text accessibilityRole="header" style={[typography.h2, { color: sc.textPrimary }]}>Copy week {week + 1}</Text>

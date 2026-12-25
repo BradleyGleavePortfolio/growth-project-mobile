@@ -780,6 +780,9 @@ function CopiedLine({ line, undoing, box, onLayout, onUndo }: {
 }) {
   const { semanticColors: sc } = useTheme();
   const { text, undo, failure } = line;
+  // With large text on a narrow phone Undo goes under the words: they never lose their room to it.
+  const { width, fontScale } = useWindowDimensions();
+  const under = width / fontScale < UNDO_BESIDE;
   useEffect(() => {
     if (Platform.OS !== "ios") return undefined; // Android reads the live region
     // An iPhone drops what is said while the sheet still goes down.
@@ -788,9 +791,11 @@ function CopiedLine({ line, undoing, box, onLayout, onUndo }: {
   }, [text]);
   return (
     <View ref={box} onLayout={onLayout} style={[styles.copied, { backgroundColor: sc.surface.sage, borderColor: sc.surface.sageLine }]} testID="program-copied">
-      <View style={styles.copiedRow}>
-        {undo || text === UNDONE ? <Ionicons name="checkmark-circle" size={20} color={sc.accent} accessibilityElementsHidden importantForAccessibility="no" /> : null}
-        <Text accessibilityLiveRegion="polite" style={[styles.copiedWords, { color: sc.textPrimary }]}>{text}</Text>
+      <View style={under ? null : styles.copiedRow}>
+        <View style={[styles.copiedRow, !under && styles.words]}>
+          {undo || text === UNDONE ? <Ionicons name="checkmark-circle" size={20} color={sc.accent} accessibilityElementsHidden importantForAccessibility="no" /> : null}
+          <Text accessibilityLiveRegion="polite" style={[styles.copiedWords, { color: sc.textPrimary }]}>{text}</Text>
+        </View>
         {undo ? (
           <Pressable
             accessibilityRole="button"
@@ -802,7 +807,7 @@ function CopiedLine({ line, undoing, box, onLayout, onUndo }: {
               void HapticService.softImpact();
               onUndo?.(line, undo);
             }}
-            style={({ pressed }) => [styles.undo, (pressed || !onUndo) && styles.pressed]}
+            style={({ pressed }) => [styles.undo, under && styles.undoUnder, (pressed || !onUndo) && styles.pressed]}
           >
             <Text style={[styles.undoWord, { color: sc.accentText }]}>{undoing ? "Undoing" : "Undo"}</Text>
           </Pressable>
@@ -1055,6 +1060,8 @@ function Notice({ text }: { text: string }) {
 
 const UNDONE = "Undone. The program is as it was.";
 const UNDONE_FOR = 6000;
+/** Less width than this at normal text, and Undo stands under the words. */
+const UNDO_BESIDE = 230;
 const UNDO_LOST = "The connection dropped. Tap Undo again.";
 const UNDO_GONE = { response: { status: 409, data: { code: "copy_undo_gone" } } };
 /** Between two facts of a line; it ends the line it is on and never starts the next one. */
@@ -1104,9 +1111,9 @@ const styles = StyleSheet.create({
     borderLeftColor: gold[500],
   },
   copied: { marginTop: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, borderRadius: radius.button, borderWidth: 1 },
-  // With large text Undo goes under the words: they never lose their room to it.
-  copiedRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", alignContent: "center", columnGap: spacing.sm, minHeight: layout.touchMin },
-  copiedWords: { ...typography.bodySmall, fontFamily: voiceFaces.medium, lineHeight: 20, flexGrow: 1, flexShrink: 1, flexBasis: 150, paddingVertical: spacing.xs },
+  copiedRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: layout.touchMin },
+  copiedWords: { ...typography.bodySmall, fontFamily: voiceFaces.medium, lineHeight: 20, flex: 1, paddingVertical: spacing.xs },
+  undoUnder: { alignSelf: "flex-end" },
   undo: { minWidth: layout.touchMin, minHeight: layout.touchMin, alignItems: "flex-end", justifyContent: "center" },
   undoWord: { fontFamily: voiceFaces.semibold, fontSize: 14, lineHeight: 20 },
   notice: { ...typography.body, fontSize: 15, lineHeight: 22 },
