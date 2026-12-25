@@ -153,10 +153,11 @@ describe('the card', () => {
     expect(TIP_FADE_MS).toBe(180);
     await cleanup();
     useTourStore.setState({ seen: [], visit: null, open: null, line: null });
-    timing.mockClear();
+    timing.mockReturnValue({ start: () => undefined, stop: () => undefined, reset: () => undefined }); // a fade that takes its time
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
     await render(page(SAM));
     await flush();
+    await screen.rerender(page(SAM)); // the value is drawn with the next frame here
     const opacity = StyleSheet.flatten(tip()!.props.style).opacity;
     expect(typeof opacity === 'number' ? opacity : opacity.__getValue()).toBe(1);
   });
@@ -212,6 +213,17 @@ describe('when it comes', () => {
     expect(screen.getByText(/^This is Train\. Your coach's workouts/)).toBeTruthy();
     await screen.rerender(page(SAM, 'train', 'drawn again'));
     expect(screen.getByText(/^This is Train\. Your coach's workouts/)).toBeTruthy();
+  });
+
+  it('the page stood there before the phone knew whose it is: the answer about that person brings nothing up in this visit', async () => {
+    await render(page(null));
+    await act(async () => { await hydrateTour('u2'); useTourStore.setState({ fresh: false }); });
+    await screen.rerender(page(SAM));
+    expect(useTourStore.getState()).toMatchObject({ userId: 'u2', answered: true, open: null });
+    expect(tip()).toBeNull();
+    await leave(page(SAM));
+    await back(page(SAM));
+    expect(tip()).toBeTruthy();
   });
 
   it('the page is on its skeleton when the client leaves: the tip is over all the same', async () => {

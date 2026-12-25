@@ -49,7 +49,7 @@ jest.mock('../../../services/api', () => ({
 import TourHost from '../TourHost';
 import TourTip from '../TourTip';
 import { TIP_IDS } from '../../../tour/tourTips';
-import { markSeen, tourCopyKey, useTourStore } from '../../../tour/tourStore';
+import { markSeen, restartTour, tourCopyKey, useTourStore } from '../../../tour/tourStore';
 import { initialTutorialState } from '../../../tutorial/tutorialMachine';
 import { saveTutorial } from '../../../tutorial/tutorialStorage';
 import type { TutorialStatus } from '../../../tutorial/types';
@@ -131,6 +131,17 @@ describe('a tour of version 0.5, which left no copy on the phone', () => {
     mockAccount.tour = { skipped: true, seen: [] };
     await app();
     expect(mockAccount).toMatchObject({ reads: 1, sent: [] });
+  });
+
+  it('skipped there, and "Show the tips again" tapped before the account has answered: the tap is the newer word', async () => {
+    await old('paused');
+    mockAccount.up = false;
+    await app();
+    await act(async () => restartTour());
+    mockAccount.up = true;
+    await front();
+    await settle();
+    expect(mockAccount).toMatchObject({ sent: [{ restart: true }], tour: { skipped: false, seen: [] } });
   });
 
   it('a copy beside it: it is not of 0.5, and says nothing', async () => {

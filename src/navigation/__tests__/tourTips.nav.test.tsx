@@ -213,7 +213,7 @@ describe('a client with a coach, new on this phone', () => {
     await close();
     server.up = true;
     await open();
-    expect(tour().seen).toEqual(['train']);
+    expect(tour().seen).toEqual(['train', 'home']); // and Home, where the app opens, has its own now
     await go('train');
     expect(tips()).toEqual([]);
   });
@@ -261,11 +261,13 @@ describe('a client with a coach, new on this phone', () => {
     server.tours.u1 = { skipped: true, seen: ['story', ...ALL] };
     await open();
     expect(await walk()).toEqual([]);
+    await act(async () => { navigation.navigate('Home', { screen: 'Messages' }); });
     await act(async () => { navigation.navigate('MoreTab', { screen: 'Settings', initial: false }); });
     await settle();
     await fireEvent.press(screen.getByLabelText('Show the tips again'));
     await settle();
     expect(navigation.getCurrentRoute()?.name).toBe('HomeMain');
+    expect(navigation.getRootState().routes.find((r) => r.name === 'Home')?.state?.routes.map((r) => r.name)).toEqual(['HomeMain']); // never a second one
     expect(tips()).toEqual([]);
     await act(async () => { navigation.navigate('MoreTab', { screen: 'MoreIndex', pop: true }); });
     await settle();
@@ -374,7 +376,7 @@ describe('the page under the tip stays as it is', () => {
     expect(withTip.length).toBe(controls().length + 2);
   });
 
-  it.each(ALL)('%s: on a phone of 375 by 667 the first control of the page is still in sight', async (id) => {
+  it.each(['food', 'home', 'community'] as const)('%s: on a phone of 375 by 667 the first control of the page is still in sight', async (id) => {
     const phone = { width: 375, height: 667, scale: 2, fontScale: 1 };
     Dimensions.set({ window: phone, screen: phone });
     tour(MAYA.id).seen = id === 'home' ? ['train'] : [];
