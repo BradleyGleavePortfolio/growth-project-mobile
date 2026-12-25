@@ -119,8 +119,10 @@ async function mount(width = 390, room = 659, fontScale = 1) {
       for (let i = 0; i < 2; i++) { await act(async () => view.getByTestId('time-wheels').props.onValueChange({}, typeof to === 'string' ? jan(to) : to)); await press('time-wheels-done'); }
     },
     send: async () => { await fireEvent.press(view.getByTestId('coach-move-send-jordan')); await wait(500); },
-    foot: () => within(view.getByTestId('move-foot')).queryAllByText(/./, hidden).map((n) => n.props.children),
+    foot: () => within(view.getByTestId('move-foot')).queryAllByText(/./, hidden).map((n) => plain(String(n.props.children))),
     row: (name = 'jordan') => plain(view.getByTestId(`calendar-row-${name}`).props.accessibilityLabel),
+    /** Whether it stands there: never the element itself, which no failing case could print. */
+    there: (testID: string) => !!view.queryByTestId(testID), opened: () => !!box(),
     /** The arrows of the bar: 0 a week back, 1 a week on. */
     turn: (arrow: 0 | 1) => act(async () => { (bar?.() as { props: { children: { props: { onPress: () => void } }[] } }).props.children[arrow].props.onPress(); await jest.advanceTimersByTimeAsync(0); }),
   };
@@ -192,8 +194,8 @@ describe('3: the move', () => {
     const before = p.moves();
     await act(async () => done(session()));
     await wait();
-    expect([bodies(), p.box(), p.row(), p.moves() - before]).toEqual([[{ start_at: iso('14 10:00'), end_at: iso('14 11:00'), expected_start_at: iso('13 13:00') }],
-      null, 'Thu 14, 10:00 AM, Jordan, Strength session, Moved by you from Wed, no call link yet', 0]);
+    expect([bodies(), p.opened(), p.row(), p.moves() - before]).toEqual([[{ start_at: iso('14 10:00'), end_at: iso('14 11:00'), expected_start_at: iso('13 13:00') }],
+      false, 'Thu 14, 10:00 AM, Jordan, Strength session, Moved by you from Wed, no call link yet', 0]);
     expect(said.mock.calls).toEqual([['Moved to Thursday, January 14 at 10:00 AM.']]);
     await p.press('calendar-row-jordan');
     expect(p.view.getByTestId('coach-call-link-jordan').props.value).toBe('https://meet.exam');
@@ -202,13 +204,13 @@ describe('3: the move', () => {
   it('3: to another week: the row stays where it stood and says where the session is now, and that week has it', async () => {
     const p = await mount();
     await p.turn(1);
-    expect(p.view.queryByTestId('calendar-row-jordan')).toBeNull();
+    expect(p.there('calendar-row-jordan')).toBe(false);
     await p.turn(0);
     await p.move();
     await p.choose(19, '10:00');
     api.getCoachCalendar.mockImplementation(() => new Promise(() => undefined));
     await p.send();
-    expect([bodies(), p.box(), p.row()]).toEqual([[TUE], null, 'Jordan, Strength session, Moved to Tue, Jan 19, 10:00 AM.']);
+    expect([bodies(), p.opened(), p.row()]).toEqual([[TUE], false, 'Jordan, Strength session, Moved to Tue, Jan 19, 10:00 AM.']);
     expect(said.mock.calls).toEqual([['Moved to Tuesday, January 19 at 10:00 AM.']]);
     await p.turn(1);
     expect(p.row()).toBe('Tue 19, 10:00 AM, Jordan, Strength session, Moved by you from Wed, no call link yet');
@@ -220,7 +222,7 @@ describe('3: the move', () => {
     await p.move();
     await p.press(`time-${iso('13 15:00')}`);
     await p.send();
-    expect([p.box(), p.view.queryByTestId('calendar-day-answer'), p.row()]).toEqual([null, null, expect.stringMatching(/^3:00 to 4:00 PM, Jordan|3:00 PM/)]);
+    expect([p.opened(), p.there('calendar-day-answer'), p.row()]).toEqual([false, false, expect.stringMatching(/^3:00 to 4:00 PM, Jordan|3:00 PM/)]);
     await p.move();
     await p.choose(14, '11:00');
     await p.send();
@@ -271,7 +273,7 @@ describe('3, 4: attacks', () => {
     expect(api.rescheduleSession.mock.calls.map(([id]) => id)).toEqual(['jordan', 'leo']);
     expect(said.mock.calls.flat()).toEqual(['Moved to Thursday, January 14 at 10:00 AM.', 'Moved to Wednesday, January 13 at 4:00 PM.']);
     await p.press('calendar-tab-week');
-    expect([p.box(), p.row()]).toEqual([null, expect.stringContaining('Thu 14, 10:00 AM')]);
+    expect([p.opened(), p.row()]).toEqual([false, expect.stringContaining('Thu 14, 10:00 AM')]);
   });
 });
 
@@ -331,6 +333,21 @@ describe('4: when it does not work', () => {
     expect(bodies()[1]).toEqual({ ...TUE, expected_start_at: iso(to) });
   });
 
+  it('4: on Week its row goes to its new day, and the moving stays open in it, with the words over the button', async () => {
+    api.rescheduleSession.mockRejectedValueOnce(refused(409, 'SESSION_MOVED'));
+    const p = await mount();
+    await p.move();
+    await p.choose(19, '10:00');
+    take('jordan', { start_at: iso('14 11:00'), end_at: iso('14 12:00') }, 'client');
+    await p.send();
+    expect([p.row(), p.texts()[0], p.foot().slice(0, 2)]).toEqual([expect.stringMatching(/^Thu 14, 11:00 AM, Jordan, .*Moved by Jordan from Wed/), 'Now Thu, 11:00 AM', [MOVED, 'Pick a time']]);
+    await p.choose(19, '10:00');
+    await p.send();
+    expect([bodies()[1], p.row()]).toEqual([{ ...TUE, expected_start_at: iso('14 11:00') }, expect.stringContaining('Moved to Tue, Jan 19, 10:00 AM.')]);
+    await p.press('calendar-row-leo');
+    expect(p.labels()).toContain('Move Check-in call'); // another row opens with its buttons
+  });
+
   it('4: the client moves it between the look and the press: the row has the new time, and goes by it', async () => {
     const p = await mount();
     await p.move();
@@ -348,7 +365,7 @@ describe('4: when it does not work', () => {
     await p.move();
     await p.choose(14, '10:00');
     await p.send();
-    expect([p.box(), p.row(), bodies().length, said.mock.calls]).toEqual([null, 'Thu 14, 10:00 AM, Jordan, Strength session, Moved by you from Wed, no call link yet', 1, [['Moved to Thursday, January 14 at 10:00 AM.']]]);
+    expect([p.opened(), p.row(), bodies().length, said.mock.calls]).toEqual([false, 'Thu 14, 10:00 AM, Jordan, Strength session, Moved by you from Wed, no call link yet', 1, [['Moved to Thursday, January 14 at 10:00 AM.']]]);
   });
 
   it('4: before the server had moved it: "Try again", and the button works', async () => {
@@ -359,7 +376,7 @@ describe('4: when it does not work', () => {
     await p.send();
     expect([p.foot().slice(0, 2), bodies().length]).toEqual([[NOT, 'Move to Thu 10:00 AM'], 1]);
     await p.send();
-    expect([p.box(), bodies().length]).toEqual([null, 2]);
+    expect([p.opened(), bodies().length]).toEqual([false, 2]);
   });
 
   it('4: nor can the session be read: Try again reads and does not move; another time chosen meanwhile is sent with the old start', async () => {
@@ -378,7 +395,7 @@ describe('4: when it does not work', () => {
     api.rescheduleSession.mockRejectedValueOnce(refused(409, 'SESSION_MOVED'));
     api.getSession.mockImplementation(async (id) => held.find((s) => s.id === id)!);
     await p.send(); // the first one was taken: the session stands where it should
-    expect([p.box(), p.row()]).toEqual([null, expect.stringContaining('Thu 14, 10:00 AM')]);
+    expect([p.opened(), p.row()]).toEqual([false, expect.stringContaining('Thu 14, 10:00 AM')]);
   });
 
   it.each([
@@ -423,7 +440,7 @@ describe('4: when it does not work', () => {
     await wait();
     expect(p.view.getByTestId('calendar-refused').props.children).toBe('10:00 AM was just taken. Pick a different time.');
     await p.move();
-    expect([p.foot()[0], p.view.queryByTestId('calendar-refused')]).toEqual(['Pick a time', null]);
+    expect([p.foot()[0], p.there('calendar-refused')]).toEqual(['Pick a time', false]);
   });
 });
 
@@ -458,7 +475,7 @@ describe('on the phone', () => {
     await p.tell();
     const top = p.id('coach-move-jordan');
     expect([top.y - p.at() >= 0, top.y - p.at() < room / 2]).toEqual([true, true]);
-    if (tab === 'calendar-tab-day') expect(p.view.getByTestId('coach-calendar').props.stickyHeaderIndices).toBeUndefined();
+    if (tab === 'calendar-tab-day') expect(p.view.getByTestId('coach-calendar').props.stickyHeaderIndices).toEqual([]);
     await fireEvent(p.view.getByTestId('time-choice'), 'touchStart');
     const before = p.moves();
     await p.choose(19, '10:00');

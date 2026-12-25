@@ -83,11 +83,11 @@ function useRowOverKeyboard() {
   const inUse = useRef<View | null>(null);
   const pinned = useRef(0); // how high the part is that stays when the page scrolls (COACH-DAY-M)
   const drafts = useRef<Record<string, string>>({}); // a half typed link, by session: it outlives its row while the page stands
-  // COACH-SESSION-MOVE-M: a new time is picked in the open row. All the room goes to it, so nothing is pinned; and once the coach has
-  // touched it the page follows it no more, for each part of it that grows (calendar, wheels, words) comes into sight by itself.
-  const [picking, setPicking] = useState(false);
+  // COACH-SESSION-MOVE-M: the session a new time is picked for, in its open row. All the room goes to it, so nothing is pinned; and once
+  // the coach has touched it the page follows it no more, for each part of it that grows (calendar, wheels, words) comes into sight by itself.
+  const [picking, setPicking] = useState<string | null>(null);
   const still = useRef(false);
-  const pick = useCallback((on: boolean) => { still.current = false; setPicking(on); }, []);
+  const pick = useCallback((id: string | null) => { still.current = false; setPicking(id); }, []);
   const bring = useCallback(() => {
     const keyboardTop = inUse.current ? Keyboard.metrics()?.screenY : undefined;
     if (keyboardTop === undefined) return;
@@ -162,7 +162,7 @@ function CalendarPage({ keyboard, top, pinned, onPull, children }: { keyboard: R
       onScroll={(e) => { keyboard.y.current = e.nativeEvent.contentOffset.y; }}
       onScrollBeginDrag={() => { keyboard.dragged.current = true; }}
       scrollEventThrottle={16}
-      stickyHeaderIndices={pins && !typing && !keyboard.picking ? [2] : undefined}
+      stickyHeaderIndices={pins && !typing && !keyboard.picking ? [2] : []} // never undefined: a browser would build the open row anew, with what stands in it
       onLayout={(e) => {
         keyboard.height.current = e.nativeEvent.layout.height;
         keyboard.bring(); // Android has made room for the keyboard: there is a way to scroll now
@@ -268,9 +268,14 @@ function CoachSessionActions({ session, keyboard, answers, onAnswer, refused, in
   useEffect(() => () => { if (inUse.current) keyboard.inUse.current = null; }, [keyboard.inUse]);
   useEffect(() => { if (!inView) setMessage(null); }, [inView]);
   const { pick, still } = keyboard;
-  const [asked, setAsked] = useState(false); // Move session was pressed
+  // Move session was pressed: also in the row this one takes the place of, when the session stands at another day of the week by now.
+  const [asked, setAsked] = useState(keyboard.picking === session.id);
   const moving = asked && canMove(session);
-  useEffect(() => (moving ? () => pick(false) : undefined), [moving, pick]);
+  useEffect(() => {
+    if (!moving) return undefined;
+    pick(session.id);
+    return () => pick(null);
+  }, [moving, pick, session.id]);
 
   /** A link that was taken is said here; what the page keeps or shows is not said twice. */
   const hear = (n: OutcomeNotice) => { setMessage(onAnswer && (n.status || n.moved || n.tone === 'error') ? null : n.text); if (n.moved) setAsked(false); onAnswer?.(n); };
@@ -280,7 +285,7 @@ function CoachSessionActions({ session, keyboard, answers, onAnswer, refused, in
     if (inUse.current) { inUse.current = false; keyboard.inUse.current = null; }
     Keyboard.dismiss();
     quiet();
-    pick(to);
+    pick(to ? session.id : null);
     setAsked(to);
   };
   const save = () => {
