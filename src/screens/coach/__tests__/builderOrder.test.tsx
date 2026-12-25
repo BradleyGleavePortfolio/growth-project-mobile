@@ -720,6 +720,22 @@ describe('"Link as superset"', () => {
     await press(button(w));
     expect(line(w)).toBe(1);
   });
+  it('two taps at once link once; without a connection it is kept on the phone, and sent when it is back', async () => {
+    const v = await open();
+    await online(false);
+    mockWorld.refuse = -1;
+    await openLink(v);
+    await tick(v, SQUAT, PUSH);
+    const link = button(v);
+    await press(link); await press(link);
+    await saved();
+    expect([(HapticService.mediumImpact as jest.Mock).mock.calls.length, page(v).slice(0, 22), v.getByTestId('mwb-autosave-pill').props.accessibilityLabel]).toEqual([1, 'A Back Squat + Push Up ', expect.stringContaining('saved on device')]);
+    mockWorld.refuse = 0;
+    await online(true);
+    await press(v.getByTestId('mwb-autosave-pill'));
+    await saved();
+    expect([kept(), mockWorld.sent.length]).toEqual(['Back Squat + Push Up | Barbell Bench Press | Romanian Deadlift | Pull Up', 1]);
+  });
   it('off while a save runs: nothing is ticked and nothing linked', async () => {
     const v = await open();
     await openLink(v);
