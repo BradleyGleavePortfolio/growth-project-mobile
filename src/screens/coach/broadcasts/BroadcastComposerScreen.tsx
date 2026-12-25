@@ -234,7 +234,8 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
         label={isPending ? 'Sending' : repeat.kind !== 'none' ? 'Start repeating' : later ? 'Schedule' : picked && count ? `Send to ${who}` : 'Send now'} />
     </>}>
       {masthead}
-      {picked ? <PickedTo ids={picked} /> : (
+      {/* Who is left out stands under the names, not under the text: on a small phone it would be out of sight there. */}
+      {picked ? <><PickedTo ids={picked} />{count === undefined ? countLine : <PickedLeftOut ids={picked} preview={preview.data} />}</> : (
         <View style={card}>
           <Text style={[styles.label, muted]}>Send to</Text>
           <View style={styles.wrap}>
@@ -291,7 +292,6 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
           {body.length} of {BODY_MAX}. Type {'{first_name}'} to greet each client by first name.
         </Text>
       </View>
-      {picked ? (count === undefined ? countLine : <PickedLeftOut ids={picked} preview={preview.data} />) : null}
 
       <View style={card}>
         <Text style={[styles.label, muted]}>When</Text>

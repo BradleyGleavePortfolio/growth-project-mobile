@@ -102,6 +102,10 @@ describe.each(SIZES)('%s wide, text at %s', (width, text) => {
     expect(whole(laid)).toEqual([]);
     expect(footIn(laid, 'composer-send')).toBe(true);
     const error = at(laid, 'composer-error');
+    if (text < 2) { // the reason stands in sight before the press, without a scroll
+      const why = laid.find((p) => p.part.type === 'Text' && /does not get it/.test(said(p.part)))!;
+      if (width > 320) expect(why.y + why.height).toBeLessThanOrEqual(at(laid, 'composer-send').y);
+    }
     expect(error.y >= 0 && error.y + error.height <= at(laid, 'composer-send').y).toBe(true);
   });
 
