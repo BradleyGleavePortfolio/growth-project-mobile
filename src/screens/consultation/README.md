@@ -150,7 +150,7 @@ Every failure says what happened and offers a next step that works; known status
 
 - Roman's chapter lines use the serif italic voice (`ROMAN_VOICE_FONT`, Cormorant Garamond 400 italic from the font package the app already ships; regular serif until it loads), 18/25, never clipped.
 - Wheels show serif numerals: the selected value 28/34 in ink, neighbours fading (`wheelOpacity`: 1, 0.6, 0.3), the hairline band behind the selected value.
-- B3 Imperial / Metric are quiet text tabs with a forest underline, not a second filled control (with `consultTilesV2` on they are two pills, the chosen one forest, as the owner picked). They open on the phone's region (`defaultMeasureUnit`: US, Liberia and Myanmar imperial, everywhere else metric, unknown imperial), the rule the lean flow had; a resumed answer keeps its unit.
+- B3 Imperial / Metric are quiet text tabs with a forest underline, not a second filled control (with `consultTilesV2` on they are two pills, the chosen one forest, as the owner picked). They open on Imperial on every phone, whatever its region (US-UNITS-M); a resumed answer keeps its unit.
 - S1 and N3 (`big`) use the large two-column grid (56 pt, serif numerals). Chips are pills (owner 17:07: rounded corners).
 - Coach names: a coached client sees the coach's name from the server or the coach-sharing notice. A coachless client (`coachless`, from `!user.coach_id` in the navigator; owner 15:29) gets `COACHLESS_COPY` in place of every line that names a coach, and P8's "Your coach will be told" line is dropped. P0 is never changed this way (its copy is hashed).
 - P8 opens "Thanks for answering honestly, {first}." with Roman: "That helps me keep you safe."
