@@ -1,0 +1,15 @@
+src/__tests__/appOpensSlowPhone.app.test.tsx
+src/__tests__/workoutWithoutPhoneDatabase.screen.test.tsx
+src/services/__tests__/persistedQueryCache.opens.test.tsx
+src/services/__tests__/persistedQueryCache.identityGate.test.tsx
+src/__tests__/appOpensWhateverWasLeft.root.test.tsx
+src/__tests__/rootNavigatorPersistedCacheGate.test.tsx
+src/__tests__/rootNavigatorStartupHang.test.tsx
+src/__tests__/signedInStaysIn.test.tsx
+src/services/__tests__/queryCacheSaves.test.ts
+src/services/__tests__/queryCacheErrors.test.ts
+src/services/__tests__/queryCacheEncryption.test.ts
+src/__tests__/workoutSync124.engine.test.ts
+src/__tests__/clientDayM.train.test.tsx
+src/__tests__/fontsLoaded.guard.test.ts
+App.analytics.test.tsx
