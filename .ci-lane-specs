@@ -1,0 +1,14 @@
+src/screens/coach/__tests__/lsPickerServer.test.tsx
+src/screens/coach/client-plan/__tests__/lsMutM14.test.tsx
+src/screens/coach/__tests__/lsMutM1.test.tsx
+src/screens/coach/__tests__/lsMutM2.test.tsx
+src/screens/coach/__tests__/lsMutM3.test.tsx
+src/screens/coach/__tests__/lsMutM4.test.tsx
+src/screens/coach/__tests__/lsMutM5.test.tsx
+src/screens/coach/__tests__/lsMutM6.test.tsx
+src/screens/coach/__tests__/lsMutM7.test.tsx
+src/screens/coach/__tests__/lsMutM8.test.tsx
+src/screens/coach/__tests__/lsMutM9.test.tsx
+src/screens/coach/__tests__/lsMutM10.test.tsx
+src/screens/coach/__tests__/lsMutM11.test.tsx
+src/screens/coach/__tests__/lsMutM12.test.tsx
