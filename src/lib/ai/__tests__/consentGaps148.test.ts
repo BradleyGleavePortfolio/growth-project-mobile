@@ -8,7 +8,8 @@
 import fs from 'fs';
 import path from 'path';
 import { clearUserCache, setUserCache } from '../../userCache';
-import { clientPrivacyText, withSafetyException, withoutCoachSentences } from '../aiCoachless';
+import { clientPrivacyText, withoutCoachSentences } from '../aiCoachless';
+import { romanPrivacyText } from '../../romanCrisisSentence';
 import {
   AI_CONSENT_PARAGRAPH,
   AI_CONSENT_PARAGRAPH_PRE57C,
@@ -78,7 +79,7 @@ const ROWS: Row[] = [
       expect(clientPrivacyText(ROMAN_CHATS_COPY.intro, true)).toBe(
         'Your conversations with Roman are kept until you delete them or your account. Deleting a conversation removes it for good.',
       );
-      expect(source('screens/settings/RomanConversationsScreen.tsx')).toContain('{clientPrivacyText(crisisText(ROMAN_CHATS_COPY.intro))}');
+      expect(source('screens/settings/RomanConversationsScreen.tsx')).toContain('{clientPrivacyText(romanPrivacyText(ROMAN_CHATS_COPY.intro, coachAlert))}');
     },
   },
   {
@@ -173,9 +174,9 @@ const ROWS: Row[] = [
     row: 'Settings > Roman and AI, a live client-ai-v4 grant (paragraph)',
     where: '148',
     check: () => {
-      expect(withSafetyException(AI_CONSENT_PARAGRAPH_PRE57C)).toBe(AI_CONSENT_PARAGRAPH);
+      expect(romanPrivacyText(AI_CONSENT_PARAGRAPH_PRE57C, 'on')).toBe(AI_CONSENT_PARAGRAPH);
       // B-A: a live grant's paragraph takes the exception; a new choice shows the asked copy exactly (it carries it).
-      expect(source('screens/settings/RomanAiConsentScreen.tsx')).toMatch(/testID="roman-ai-paragraph">[^<]*\? \/\/ B-A[^<]*: withSafetyException\(/);
+      expect(source('screens/settings/RomanAiConsentScreen.tsx')).toMatch(/testID="roman-ai-paragraph">[^<]*\? \/\/ B-A[^<]*: romanPrivacyText\(/);
     },
   },
   {
@@ -183,7 +184,7 @@ const ROWS: Row[] = [
     row: 'Settings > Roman and AI, a live client-ai-v5 grant and the memory-on confirmation',
     where: '148',
     check: () => {
-      expect(withSafetyException(V5)).toBe(V7);
+      expect(romanPrivacyText(V5, 'on')).toBe(V7);
       // B-A: the memory-on confirmation is the asked family's text (it carries the exception), as sent.
       expect(source('screens/settings/RomanAiConsentScreen.tsx')).toContain(
         'Alert.alert(ROMAN_AI_COPY.confirmMemoryOnTitle, offer.paragraph.text, [',
@@ -195,10 +196,9 @@ const ROWS: Row[] = [
     row: 'Roman conversations intro and Trust & Privacy Roman line (main #703)',
     where: 'stack',
     check: () => {
-      expect(ROMAN_CHATS_COPY.intro).toBe(INTRO_COACHED);
-      expect(clientPrivacyText(ROMAN_CHATS_COPY.intro, false)).toBe(INTRO_COACHED);
-      expect(trustRomanLine({ kind: 'unread' })).toBe(TRUST_ROMAN_COACHED);
-      expect(clientPrivacyText(trustRomanLine({ kind: 'unread' }), false)).toBe(TRUST_ROMAN_COACHED);
+      // ROMAN-QUIET-M: the literals no longer hold the exception; the function adds it while the coach is alerted.
+      expect(clientPrivacyText(romanPrivacyText(ROMAN_CHATS_COPY.intro, 'on'), false)).toBe(INTRO_COACHED);
+      expect(clientPrivacyText(romanPrivacyText(trustRomanLine({ kind: 'unread' }), 'on'), false)).toBe(TRUST_ROMAN_COACHED);
     },
   },
   {
@@ -206,10 +206,10 @@ const ROWS: Row[] = [
     row: 'the guard adds the exception once, right after the promise, and leaves other text alone',
     where: '148',
     check: () => {
-      for (const text of [AI_CONSENT_PARAGRAPH, V7, INTRO_COACHED, TRUST_ROMAN_COACHED]) expect(withSafetyException(text)).toBe(text);
-      expect(withSafetyException('Not your coach — your Roman conversations')).toBe(`Not your coach — your Roman conversations. ${AI_CONSENT_SAFETY_EXCEPTION}`);
-      expect(withSafetyException(ROMAN_CHATS_COPY.confirmAllBody)).toBe(ROMAN_CHATS_COPY.confirmAllBody);
-      expect(withSafetyException(COMMUNITY)).toBe(COMMUNITY);
+      for (const text of [AI_CONSENT_PARAGRAPH, V7, INTRO_COACHED, TRUST_ROMAN_COACHED]) expect(romanPrivacyText(text, 'on')).toBe(text);
+      expect(romanPrivacyText('Not your coach — your Roman conversations', 'on')).toBe(`Not your coach — your Roman conversations. ${AI_CONSENT_SAFETY_EXCEPTION}`);
+      expect(romanPrivacyText(ROMAN_CHATS_COPY.confirmAllBody, 'on')).toBe(ROMAN_CHATS_COPY.confirmAllBody);
+      expect(romanPrivacyText(COMMUNITY, 'on')).toBe(COMMUNITY);
     },
   },
 ];
@@ -223,12 +223,12 @@ describe('consent release, both rule lists (FIXCONSENT)', () => {
     await r.check();
   });
 
-  it('reads the signed-in client: no coach drops the coach lines, a coach keeps them with the exception', async () => {
+  it('reads the signed-in client: no coach drops the coach lines, a coach keeps them', async () => {
     await setUserCache({ id: 'client-1', email: 'a@example.invalid' });
     expect(clientPrivacyText(ROMAN_CHATS_COPY.intro)).not.toMatch(COACH);
     await setUserCache({ id: 'client-1', email: 'a@example.invalid', coach_id: 'coach-1' });
-    expect(clientPrivacyText(ROMAN_CHATS_COPY.intro)).toBe(INTRO_COACHED);
+    expect(clientPrivacyText(INTRO_COACHED)).toBe(INTRO_COACHED);
     await clearUserCache();
-    expect(clientPrivacyText(AI_CONSENT_PARAGRAPH_PRE57C)).toBe(AI_CONSENT_PARAGRAPH);
+    expect(clientPrivacyText(AI_CONSENT_PARAGRAPH)).toBe(AI_CONSENT_PARAGRAPH);
   });
 });
