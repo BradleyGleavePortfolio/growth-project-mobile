@@ -116,6 +116,7 @@ const { DunningLockoutProvider } = require('../../entitlements/dunning/DunningLo
 const { dunningLockoutStore } = require('../../entitlements/dunning/dunningLockoutStore');
 const { useBlockedUsersStore } = require('../../store/blockedUsersStore');
 const { getTodayString } = require('../../utils/date');
+const { opensOpenScreen } = require('../../components/ForegroundNotificationBanner') as typeof import('../../components/ForegroundNotificationBanner');
 const { CalendarWeekPage } = real<{ CalendarWeekPage: React.ComponentType<Record<string, unknown>> }>('../../screens/client/calendar/CalendarWeekScreen');
 const Inbox = real<{ default: React.ComponentType<Record<string, unknown>> }>('../../screens/client/MessagesInboxScreen').default;
 const You = real<{ default: React.ComponentType }>('../../screens/client/YouScreen').default;
@@ -533,20 +534,61 @@ describe('10: the check-in page gets the message it was opened for', () => {
     const view = await start();
     await go(at, form('m1'));
     await fireEvent.changeText(await view.findByLabelText('Asked by m1'), 'For the first');
-    await go(at, form('m2'));
+    await go('Habits', form('m2').params); // as the chat of this tab opens it
     expect(view.getByLabelText('Asked by m2').props.value).toBe('');
     expect(view.queryByLabelText('Asked by m1')).toBeNull();
   });
 
-  it('10: the link to the check-in of today, over the form in Home, keeps the form and what was typed', async () => {
+  const openLink = async () => {
     /* eslint-disable-next-line @typescript-eslint/no-var-requires */
     const { resolveAppLink } = require('../incomingLinks') as typeof import('../incomingLinks');
     const link = resolveAppLink('checkin/today', 'student') as { root: string; screen: string; params: object };
+    await go(link.root, { screen: link.screen, params: link.params, initial: false });
+  };
+
+  it('10: the link to the check-in of today, over the form in Home, keeps the form and what was typed', async () => {
     const view = await start();
     await go('Home', form('m1'));
     await fireEvent.changeText(await view.findByLabelText('Asked by m1'), 'Still here');
-    await go(link.root, { screen: link.screen, params: link.params, initial: false });
+    await openLink();
     expect([stack('Home'), front().params]).toEqual([['HomeMain', 'Habits'], { initialTab: 'checkin' }]); // the link names no message
+    expect(view.getByLabelText('Asked by m1').props.value).toBe('Still here');
+  });
+
+  // The side that is open, the list or the form, stands in the route: what opens the form knows which one is there.
+  const missed = () => opensOpenScreen(ref as never, { actionScreen: null, actionParams: {}, deepLink: 'tgp://checkin/today' } as never);
+  const side = (view: Awaited<ReturnType<typeof start>>) => (view.queryByTestId('checkin-save') ? 'form' : 'list');
+  const turn = async (view: Awaited<ReturnType<typeof start>>, to: 'habits' | 'checkin') => fireEvent.press(view.getByTestId(`habits-tab-${to}`));
+  const line = (view: Awaited<ReturnType<typeof start>>) => view.getByLabelText('Check-in notes').props.value as string;
+
+  it.each([['opened as the list and turned to the form by hand', undefined, true], ['opened as the form', { initialTab: 'checkin' }, false]])('the link to the check-in of today keeps a typed line: %s', async (_name, params, byHand) => {
+    const view = await start();
+    await go('Home', { screen: 'Habits', params, initial: false });
+    if (byHand) await turn(view, 'checkin');
+    await fireEvent.changeText(await view.findByLabelText('Check-in notes'), 'Knee sore');
+    expect(missed()).toBe(true); // a push that leads to the form shows nothing over the form
+    await openLink();
+    expect([stack('Home'), side(view), line(view)]).toEqual([['HomeMain', 'Habits'], 'form', 'Knee sore']);
+  });
+
+  it('the link opens the form where the client had turned to the list by hand, with what was typed', async () => {
+    const view = await start();
+    await go('Home', { screen: 'Habits', params: { initialTab: 'checkin' }, initial: false });
+    await fireEvent.changeText(await view.findByLabelText('Check-in notes'), 'Knee sore');
+    await turn(view, 'habits');
+    expect([side(view), missed()]).toEqual(['list', false]); // so the push is shown
+    await openLink();
+    expect([stack('Home'), side(view), line(view)]).toEqual([['HomeMain', 'Habits'], 'form', 'Knee sore']);
+  });
+
+  it.each(Object.keys(ROOTS))('in %s the two tabs turn the page, and the route says which side is open', async (at) => {
+    const view = await start();
+    await go(at, form('m1'));
+    await fireEvent.changeText(await view.findByLabelText('Asked by m1'), 'Still here');
+    await turn(view, 'habits');
+    expect([side(view), front().params]).toEqual(['list', { initialTab: 'habits', ask: 'm1' }]);
+    await turn(view, 'checkin');
+    expect([side(view), front().params]).toEqual(['form', { initialTab: 'checkin', ask: 'm1' }]);
     expect(view.getByLabelText('Asked by m1').props.value).toBe('Still here');
   });
 });
