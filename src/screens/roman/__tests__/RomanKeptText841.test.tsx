@@ -92,3 +92,27 @@ it('a sign-out removes the kept Roman text from memory and the device', async ()
   await waitFor(() => expect([...mockDisk.keys()]).toEqual([]));
   expect(boxOf(await open())).toBe('');
 });
+
+// BACK-TO-ORIGIN-M-2: Roman can stand open over Home and over You, with one half-typed text.
+it('the answer to a question from the one behind leaves what is typed in the one in front', async () => {
+  let answer: (outcome: 'sent') => void = () => undefined;
+  state.send = jest.fn(() => new Promise<'sent'>((done) => { answer = done; }));
+  const r = await render(<><RomanChatScreen surface="client" /><RomanChatScreen surface="client" /></>);
+  const box = (i: number) => r.getAllByTestId(INPUT)[i];
+  await fireEvent.changeText(box(0), 'What should I eat?');
+  await act(async () => { fireEvent.press(r.getAllByTestId('roman-composer-send')[0]); });
+  await fireEvent.changeText(box(1), 'And how much sleep do I need');
+  await act(async () => { answer('sent'); });
+  expect([0, 1].map((i) => box(i).props.value)).toEqual(['And how much sleep do I need', 'And how much sleep do I need']);
+});
+
+it('with nothing typed since but a space, the answer empties both', async () => {
+  let answer: (outcome: 'sent') => void = () => undefined;
+  state.send = jest.fn(() => new Promise<'sent'>((done) => { answer = done; }));
+  const r = await render(<><RomanChatScreen surface="client" /><RomanChatScreen surface="client" /></>);
+  await fireEvent.changeText(r.getAllByTestId(INPUT)[0], 'What should I eat?');
+  await act(async () => { fireEvent.press(r.getAllByTestId('roman-composer-send')[0]); });
+  await fireEvent.changeText(r.getAllByTestId(INPUT)[1], 'What should I eat? ');
+  await act(async () => { answer('sent'); });
+  expect(r.getAllByTestId(INPUT).map((b) => b.props.value)).toEqual(['', '']);
+});
