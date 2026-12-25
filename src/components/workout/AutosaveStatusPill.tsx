@@ -265,7 +265,6 @@ export default function AutosaveStatusPill(props: AutosaveStatusPillProps) {
       {dot}
       <Text
         style={[typography.caption, styles.label, { color: visual.fg }]}
-        numberOfLines={1}
       >
         {visual.label}
       </Text>
@@ -320,6 +319,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     paddingHorizontal: spacing.sm,
     alignSelf: 'flex-start',
+    maxWidth: '100%',
   },
   interactivePadding: {
     paddingVertical: spacing.sm,
@@ -329,8 +329,11 @@ const styles = StyleSheet.create({
     minHeight: 48,
     justifyContent: 'center',
     alignSelf: 'flex-start',
+    maxWidth: '100%',
   },
+  // BUILDER-TOP-M: the longest words take a second line; the pill never leaves the page.
   label: {
+    flexShrink: 1,
     fontWeight: '600',
   },
 });

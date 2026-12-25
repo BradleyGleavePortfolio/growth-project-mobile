@@ -20,8 +20,8 @@ Onboarding contract v1, addition 8 (owner ruling 2026-09-30 18:11). A client who
 
 ## Who reports the field
 
-- `startClientTutorial(payload)` (onboarding complete payload) and the `GET /me/onboarding` fallback in `TutorialHost`.
-- `useMacroTargets()` (Log), `ClientMacrosScreen`, and `TutorialHost` (all read `GET /me/macros/current`).
+- `ConsultationFlow` (the answer of `POST /me/onboarding/complete`).
+- `useMacroTargets()` (Log), `ClientMacrosScreen`, and `TourHost` around the tabs (all read `GET /me/macros/current`).
 
 ## Surfaces
 
