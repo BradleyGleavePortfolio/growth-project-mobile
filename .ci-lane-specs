@@ -1,0 +1,5 @@
+src/__tests__/walkMendsM.phone.test.tsx
+src/__tests__/walkMendsM.waitingLine.test.tsx
+src/navigation/__tests__/walkMendsM.programBars.test.tsx
+src/tutorial/__tests__/tutorialCopy.test.ts
+src/tutorial/__tests__/tutorialTruth.test.tsx
