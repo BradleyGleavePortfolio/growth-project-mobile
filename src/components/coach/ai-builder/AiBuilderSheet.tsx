@@ -93,7 +93,11 @@ export default function AiBuilderSheet({ open, onClose, ai, isBlank, sc, clientF
     setInjuryPicker(false);
     void ai.propose({ instruction, quickAction, injuryArea });
   };
-  const close = () => { if (p) void ai.discard(); onClose(); };
+  const close = () => {
+    if (ai.phase === 'applying') return; // the answer says what the workout is now
+    if (p || busy) void ai.discard();
+    onClose();
+  };
   const chip = (key: string, label: string, a11y: string, onPress: () => void) => (
     <HapticPressable key={key} intent="light" testID={key} accessibilityRole="button" accessibilityLabel={a11y} accessibilityState={{ disabled: busy }}
       disabled={busy} onPress={onPress} style={[styles.chip, { borderColor: sc.border }]}>
@@ -114,7 +118,7 @@ export default function AiBuilderSheet({ open, onClose, ai, isBlank, sc, clientF
           <View style={[styles.handle, { backgroundColor: sc.border }]} accessible={false} />
           <View style={styles.row}>
             <Text accessibilityRole="header" style={[typography.h2, styles.grow, { color: sc.textPrimary }]}>Ask AI</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close Ask AI" onPress={close} hitSlop={12} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close Ask AI" onPress={close} disabled={ai.phase === 'applying'} hitSlop={12} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
               <Text style={[typography.bodyMd, { color: sc.accentText }]}>Close</Text>
             </Pressable>
           </View>
@@ -161,7 +165,7 @@ export default function AiBuilderSheet({ open, onClose, ai, isBlank, sc, clientF
             ) : null}
             {ai.romanOff ? (
               <AiRefusalNotice refusal={{ kind: 'coach_consent_required' }} audience="coach" surface="draft" onRetry={() => send(...lastAsk.current)} compact testID="ai-builder-roman-off" />
-            ) : ai.error ? line('ai-builder-error', ai.error, true) : null}
+            ) : ai.error && !p ? line('ai-builder-error', ai.error, true) : null}
             {p ? (
               <View testID="ai-builder-review">
                 <Text style={[typography.bodyMd, { color: sc.textPrimary }]}>{p.summary}</Text>
@@ -174,6 +178,7 @@ export default function AiBuilderSheet({ open, onClose, ai, isBlank, sc, clientF
                   <Text style={[typography.caption, { color: sc.textMuted }]}>{droppedLine(p.dropped.length, p.dropped[0]?.reason ?? null)}</Text>
                 ) : null}
                 <Text style={[typography.caption, { color: sc.textMuted, marginTop: spacing.xs }]}>{AI_LABEL}</Text>
+                {ai.error && !ai.romanOff ? line('ai-builder-error', ai.error, true) : null /* over the buttons, where the tap was, however long the list */}
                 <View style={[styles.row, { marginTop: spacing.md }]}>
                   <Pressable testID="ai-builder-discard" accessibilityRole="button" accessibilityLabel={p.changes.length ? 'Discard all suggestions' : 'Done'}
                     disabled={busy} onPress={() => void ai.discard()} style={({ pressed }) => [styles.button, styles.outline, { borderColor: sc.border }, pressed && styles.pressed]}>
