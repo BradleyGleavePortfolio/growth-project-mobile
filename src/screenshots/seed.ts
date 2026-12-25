@@ -3,6 +3,8 @@ import { isScreenshotMode } from './mode';
 import { secureStorage } from '../services/secureStorage';
 import { DEMO_USER, DEMO_WORKOUT_PARAMS } from './fixtures';
 import { setUserCache } from '../lib/userCache';
+import { CHAT_DRAFT_KEY_PREFIX } from '../lib/chatDrafts';
+import { cacheStorage } from '../storage/mmkv';
 import { saveTutorial } from '../tutorial/tutorialStorage';
 import { TUTORIAL_STEPS } from '../tutorial/tutorialSteps';
 import { clearActiveWorkoutSession, saveActiveWorkoutSession } from '../storage/activeWorkoutSession';
@@ -45,6 +47,8 @@ export async function seedDemoUser(audience: 'client' | 'coach' = 'client'): Pro
   // The food day's store reads the date when it loads, before the walk's clock (clock.ts) stands: read it again.
   useClientStore.setState({ selectedDate: getTodayString(), selectedOn: getTodayString() });
   await AsyncStorage.removeItem('needs_role_selection');
+  // The app keeps a message that was typed and not sent. A road that is walked again types it anew: into an empty box.
+  for (const key of await cacheStorage.getAllKeys()) if (key.startsWith(CHAT_DRAFT_KEY_PREFIX)) await cacheStorage.delete(key);
 
   // ProgressScreen reads `macro_targets` from AsyncStorage rather than from
   // the user profile. Mirror what OnboardingResults writes plus the extras

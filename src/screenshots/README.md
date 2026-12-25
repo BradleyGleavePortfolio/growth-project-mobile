@@ -130,10 +130,13 @@ side, one full-size picture per step, one video per phone and walk, `walk.json`,
 **What a green walk proves.** Every step found its button by name and the page it leads
 to, on iOS itself: the real iPhone keyboard and number pad, the phone's own fonts and
 safe areas, real scrolling, on an iPhone 16 Pro Max and on an iPhone SE (375 by 667).
+A search that finds nothing is red (`to` in `roads.js`).
 What is cut, covered or misplaced shows in the pictures, and a person has to look at
 them: a walk does not judge how a page looks.
 A road that stops is walked once more from its start, as a person would who was not heard.
-The walk is red when it stops twice; what stopped once is named at the top of `index.html`.
+The walk is red when it stops twice; what stopped once is named at the top of `index.html`,
+with a link to the picture of what stood there. A chat box is empty at each start (`seed.ts`):
+the app keeps a message that was not sent, and a second try would type into the middle of it.
 A new phone that answers no link at all is replaced once by another new one; a picture of
 what stood on it (`no-start-large.png`) is in the download.
 

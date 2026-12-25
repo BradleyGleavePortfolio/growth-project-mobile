@@ -42,7 +42,11 @@ const weights = [...DEMO_WEIGHT_HISTORY].reverse(); // the server gives the newe
 const fileSummary = () => {
   const entries = foodsOfTheDay();
   const sum = (key: 'calories' | 'protein_g' | 'carbs_g' | 'fat_g') => entries.reduce((all, e) => all + (e.food_item?.[key] ?? 0) * e.quantity_multiplier, 0);
-  return { client_name: DEMO_USER.name, profile: DEMO_USER.profile, open_safety_alert: null, weight_logs: weights, recent_workouts: workoutsSaved(),
+  // The server sends the profile's row, and its targets have names of their own there (foodReview.ts reads them).
+  const own = DEMO_USER.profile;
+  const profile = { ...own, macro_target_calories: own?.calorie_target, macro_target_protein_g: own?.protein_target,
+    macro_target_carbs_g: own?.carbs_target, macro_target_fat_g: own?.fat_target };
+  return { client_name: DEMO_USER.name, profile, open_safety_alert: null, weight_logs: weights, recent_workouts: workoutsSaved(),
     today: { entries, total_calories: sum('calories'), total_protein_g: sum('protein_g'), total_carbs_g: sum('carbs_g'), total_fat_g: sum('fat_g') } };
 };
 

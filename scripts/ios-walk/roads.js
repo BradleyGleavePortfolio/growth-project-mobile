@@ -50,11 +50,13 @@ const row = (words) => ({ text: `${plain(words)}(,.*)?` });
 const whole = (words) => ({ tapOn: row(words).text });
 const type = (words) => ({ inputText: words });
 /** Scrolls down, a short slow push at a time, until its top is above what is pinned to the foot of the page (the tab bar,
- * or the bar given); then a little more, for a thing that only peeks out over the foot is tapped in its middle, the foot. */
+ * or the bar given); then a little more, for a thing that only peeks out over the foot is tapped in its middle, the foot.
+ * The pushes stop after 25 and never fail, so the wait at the end does: a thing that is not on the page is red. */
 const push = (end) => ({ swipe: { start: '50%,58%', end, duration: 700 } });
-const to = (what, foot = row('Home')) => [
-  { repeat: { times: 25, while: { notVisible: { ...(typeof what === 'string' ? { id: what } : what), above: foot } }, commands: [push('50%,38%')] } }, push('50%,48%'),
-];
+const to = (what, foot = row('Home')) => {
+  const thing = { ...(typeof what === 'string' ? { id: what } : what), above: foot };
+  return [{ repeat: { times: 25, while: { notVisible: thing }, commands: [push('50%,38%')] } }, push('50%,48%'), wait(thing)];
+};
 const step = (page, route, ...what) => ({ page, route, do: what.flat() });
 
 const SETTINGS = { ...row('Settings'), below: row('Fasting') }; // the row, not the heading of the same name
@@ -96,7 +98,7 @@ const CLIENT = [
     step('tour-6-hello', 'Messages', tap('tutorial-take-me-there'), see('a quick hello')),
     step('tour-6-sent', 'Messages', press('Message text'), type('Hello Sam. I want to feel strong by the summer.'), press('Send message'), see('will see it in your conversation', 'That is everything')),
     step('tour-7-complete', 'Messages', see('That is everything')),
-    step('tour-end', 'Messages', tap('tutorial-ack'), tap('tutorial-push-later')),
+    step('tour-end', 'HomeMain', tap('tutorial-ack'), tap('tutorial-push-later'), see('Message Sam')),
   ] },
   { name: 'roman', open: '02-roman', steps: [
     step('roman-question', 'RomanChat', see('top of your food log'), press('Message Roman'), type('What is for dinner tonight?')),
@@ -105,6 +107,7 @@ const CLIENT = [
   { name: 'calendar', open: '01-home', steps: [step('calendar', 'CalendarHome', see('Message Sam'), whole('Calendar'), see('Weekly call'), to({ text: 'Upper body.*' }))] },
 ];
 const RILEY = 'Riley Hartwell';
+const FILE = { id: 'file-footer' }; // "Message Riley", pinned over the client's file
 const COPIES = 'Each client gets their own copy'; // the first line pinned to the foot of the program page
 const COACH = [
   { name: 'coach-gives-food', open: '06-coach-overview', steps: [
@@ -124,7 +127,7 @@ const COACH = [
   { name: 'coach-client', open: '06-coach-overview', steps: [
     step('clients', 'ClientsList', see('win this week'), whole('Clients'), see('active clients'), to(row(RILEY))),
     step('client-file', 'ClientDetail', whole(RILEY), whole('Full profile'), seeId('file-this-week')),
-    step('client-food', 'ClientDetail', tap('file-card-food'), to({ text: 'Oats with berries.*' })),
+    step('client-food', 'ClientDetail', to('file-card-food', FILE), tap('file-card-food'), to({ text: 'Oats with berries.*' }, FILE)),
   ] },
   { name: 'coach-messages', open: '06-coach-overview', steps: [
     step('coach-message-typed', 'ClientMessages', see('win this week'), whole('Clients'), see('active clients'), to(row(RILEY)),

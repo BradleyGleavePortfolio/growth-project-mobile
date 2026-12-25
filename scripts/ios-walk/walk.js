@@ -72,6 +72,7 @@ async function walkOnce({ id, size, walk, steps }) {
     phone: size, walk, found: false, seconds: null, picture: null })));
   steps.push(...mine);
   let open = null; // the step that has begun and not ended
+  let recorder = null;
   const picture = (n, end = '') => {
     const name = `${String(n - base + 1).padStart(2, '0')}-${walk}-${steps[n].page}-${size}${end}.png`;
     sim('io', id, 'screenshot', '--type=png', path.join(out, name));
@@ -79,7 +80,12 @@ async function walkOnce({ id, size, walk, steps }) {
   };
   const hear = async (what, which) => {
     const n = Number(which);
-    if (what === 'open') { await openPage(id, which); return; }
+    if (what === 'open') {
+      await openPage(id, which);
+      // From the first page on: before it the walker wakes up for a minute, and nothing moves on the glass.
+      recorder ??= spawn('xcrun', ['simctl', 'io', id, 'recordVideo', '--codec=h264', '--force', path.join(out, `${walk}-${size}.mp4`)], { stdio: 'ignore' });
+      return;
+    }
     if (what === 'begin') { open = { n, at: Date.now() }; return; }
     if (what === 'end') {
       steps[n].seconds = Math.round((Date.now() - open.at) / 100) / 10;
@@ -104,19 +110,19 @@ async function walkOnce({ id, size, walk, steps }) {
   });
   const go = (roads, folder) => ended(spawn('maestro', ['--device', id, 'test', '--debug-output', path.join(out, 'walker', folder), '--flatten-debug-output',
     ...roads.map((road) => road.file)], { stdio: 'inherit' }));
-  const video = path.join(out, `${walk}-${size}.mp4`);
-  const recorder = spawn('xcrun', ['simctl', 'io', id, 'recordVideo', '--codec=h264', '--force', video], { stdio: 'ignore' });
   await go(files, `${walk}-${size}`);
   // A press can get lost on a busy machine. As a person would, the walk takes a road that stopped once more from its start;
   // only what stops twice is red, and the list names what stopped once (its picture ends in -NOT-FOUND).
   const stopped = files.filter((road) => road.steps.some((step) => !step.found));
   for (const { steps: all } of stopped) {
-    all.find((step) => !step.found).stoppedOnce = true;
+    const first = all.find((step) => !step.found);
+    first.stoppedOnce = true;
+    first.firstPicture = first.picture; // the second try puts another in its place
     for (const step of all) step.found = false;
   }
   if (stopped.length) await go(stopped, `${walk}-${size}-again`);
-  recorder.kill('SIGINT'); // it writes the end of the file, without which nothing opens it
-  await ended(recorder);
+  recorder?.kill('SIGINT'); // it writes the end of the file, without which nothing opens it
+  if (recorder) await ended(recorder);
   helper.close();
   // The phone's own log is 70 MB a road and says nothing of the app; the rest of what the walker saw stays.
   for (const file of fs.readdirSync(out, { recursive: true })) if (file.endsWith('device-simulator.log')) fs.rmSync(path.join(out, file));
