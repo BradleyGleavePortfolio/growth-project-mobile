@@ -1,0 +1,4 @@
+src/navigation/__tests__/lo1221r2Walk.test.tsx
+src/navigation/__tests__/lo1221r2HoursOnMain.test.tsx
+src/navigation/__tests__/lo1221r2HoursMended.test.tsx
+src/screens/coach/__tests__/lo1221r2HoursPageMended.test.tsx
