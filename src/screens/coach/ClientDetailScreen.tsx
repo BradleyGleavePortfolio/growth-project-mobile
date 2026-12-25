@@ -116,7 +116,7 @@ function ClientFile({ navigation, route }: Props) {
   const [aiProgramRequest, setAiProgramRequest] = useState(false);
   // DRAFT-FOUND-M: while a draft is on its way no form opens; the line that says so ends the Summary tab, so the page goes there.
   const aiLook = useDraftLook(clientId);
-  const draftOnItsWay = aiLook.step === 'asking' || aiLook.step === 'looking';
+  const draftOnItsWay = aiLook.step === 'waiting';
   const clearAiProgramRequest = useCallback(() => {
     setAiProgramRequest(false);
     if (draftOnItsWay) page.current?.scrollToEnd({ animated: false });

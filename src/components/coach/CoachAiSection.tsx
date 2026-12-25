@@ -83,8 +83,8 @@ export default function CoachAiSection({
   const ownLook = useDraftLook(clientId);
   const look = fileLook ?? ownLook;
   const readyDraft = look.found;
-  // An ask this section did not send itself was sent before the coach went to another tab of the file and back.
-  const looking = look.step === 'looking' || (look.step === 'asking' && !submitting);
+  // Until the phone's own wait is over the form says so; the section waits without it after that, or after another tab.
+  const looking = look.step === 'waiting' && !submitting;
   const lookLine = looking ? LOOKING : look.step === 'over' ? NOTHING_CAME : null;
 
   // Pending AI drafts inbox — shown when coach explicitly checks or after timeout.

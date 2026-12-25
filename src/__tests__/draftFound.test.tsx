@@ -241,6 +241,7 @@ describe('the look goes on until the server can no longer be at work', () => {
     await generate(v);
     await at(125);
     expect(formOpen(v)).toBe(false);
+    expect(v.queryByTestId('coach-ai-inbox-btn') === null).toBe(true); // the line has a button to the pending ones of its own
     for (const k of ['workout', 'insight']) await fireEvent.press(v.getByTestId(`coach-ai-cta-${k}`));
     expect(formOpen(v)).toBe(false);
     expect(api.post).toHaveBeenCalledTimes(1);
@@ -283,12 +284,24 @@ describe('a connection that breaks without an answer', () => {
     expect(opened()).toEqual([['AIWorkoutDraft', 'asked']]);
   });
 
+  it('at second 15, and the insight was written at second 8: it is found', async () => {
+    pending = [OLD_INSIGHT];
+    ending = { second: 15, error: BROKE };
+    const v = await open();
+    await generate(v, INSIGHT);
+    lands(8, draft('asked', INSIGHT, 8));
+    await at(20);
+    await review(v);
+    expect(opened()).toEqual([['ClientInsight', 'asked']]);
+  });
+
   it.each([
     ['402', refused(402, { message: 'Your AI credits are used up.' }), 'Your AI credits are used up.'],
     ['422', refused(422, { message: 'This program is too long.' }), 'This program is too long.'],
     ['500', refused(500, {}), 'The service is temporarily unavailable. Try again in a moment.'],
     ['504', refused(504, {}), 'The service is temporarily unavailable. Try again in a moment.'],
     ['504 that speaks of a timeout', { ...refused(504, {}), message: 'Gateway timeout' }, 'The service is temporarily unavailable. Try again in a moment.'],
+    ['none, the app itself called it off', { ...lost('ERR_CANCELED'), message: 'canceled' }, 'canceled'],
     ['401, and the sign-in could not be renewed', lost('ERR_NETWORK', 401), UNREACHED],
   ])('a real answer never starts the look: %s at second 60', async (_, error, words) => {
     ending = { second: 60, error };
@@ -323,10 +336,10 @@ describe('the list cannot be read at the tap', () => {
     unread = (_, nth) => nth <= times;
     const v = await open();
     await generate(v);
-    lands(235);
-    await at(232);
+    lands(125);
+    await at(124);
     expect(shown(v)).toBe('looking');
-    await at(240);
+    await at(130);
     await review(v);
     expect(opened()).toEqual([['AIWorkoutDraft', 'asked']]);
   });
@@ -488,17 +501,17 @@ describe('the page', () => {
     expect(shown(v)).toBe('looking');
   });
 
-  it('the coach opens an older one there: the look goes on to the one that was asked for', async () => {
+  it.each([['before', 160], ['after', 215]])('the coach opens an older one there, %s the one that was asked for is found: that one is still called ready', async (_, when) => {
     pending = [OLD_PROGRAM];
     const v = await open();
     await generate(v);
+    lands(200);
     await at(150);
     await fireEvent.press(v.getByRole('button', { name: 'View pending drafts' }));
-    await tick(0);
+    await at(when);
     await fireEvent.press(v.getByText('Workout program'));
     expect(opened()).toEqual([['AIWorkoutDraft', 'old-program']]);
-    lands(50, draft('asked', PROGRAM, 200));
-    await at(210);
+    await at(216);
     expect(shown(v)).toBe('ready');
   });
 });

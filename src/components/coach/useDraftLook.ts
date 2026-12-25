@@ -22,7 +22,7 @@ const BROKE_EARLY_MS = 10_000;
 export type DraftLook = ReturnType<typeof useDraftLook>;
 
 export function useDraftLook(clientId: string) {
-  const [step, setStep] = useState<'idle' | 'asking' | 'looking' | 'over'>('idle');
+  const [step, setStep] = useState<'idle' | 'waiting' | 'over'>('idle');
   const [found, setFound] = useState<PendingDraftSummary | null>(null);
   const run = useRef({ stop: () => {}, saw: (_listed: PendingDraftSummary[]) => {} });
 
@@ -35,7 +35,7 @@ export function useDraftLook(clientId: string) {
   /** The coach opened this draft: it is not called ready any more. */
   const opened = (id: string) => setFound((draft) => (draft?.id === id ? null : draft));
 
-  /** Sends the ask. The answer, or null when none came and the look has begun; an error the coach reads is thrown on. */
+  /** Sends the ask. The answer, or null when none came and the look goes on; an error the coach reads is thrown on. */
   const ask = async <T extends { data: { draftId: string } }>(kind: CoachAiDraftType, send: () => Promise<T>): Promise<T | null> => {
     const tap = performance.now();
     let newestBefore: number | null = null;
@@ -66,7 +66,7 @@ export function useDraftLook(clientId: string) {
     const timer = setInterval(() => { if (looking || newestBefore === null) void read(); }, LOOK_EVERY_MS);
 
     run.current = { stop, saw };
-    setStep('asking');
+    setStep('waiting');
     setFound(null);
     void read();
     try {
@@ -80,7 +80,6 @@ export function useDraftLook(clientId: string) {
         throw err;
       }
       looking = true;
-      if (!ended) setStep('looking');
       return null;
     }
   };
