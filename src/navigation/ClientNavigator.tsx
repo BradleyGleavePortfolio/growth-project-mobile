@@ -165,16 +165,11 @@ import UnreadBadge from '../components/community/UnreadBadge';
 import { withProtectedScreen } from '../entitlements/withProtectedScreen';
 import { backBarLayout } from '../components/EdgeMasthead';
 import { withCommunityTerms } from '../components/community/CommunityTermsGate';
-// Launch — Roman-led client tutorial (C09). The host is a pass-through
-// unless featureFlags.clientTutorial is on.
-import TutorialHost from '../components/tutorial/TutorialHost';
+// Roman's tips on the six pages; a pass-through unless featureFlags.clientTutorial is on.
+import TourHost from '../components/tour/TourHost';
 import { useAiWithdrawalDrain } from '../hooks/useAiWithdrawalDrain';
 import { useMessageOutboxDrain } from '../hooks/useMessageOutbox';
 import { useServerCoachRefresh } from '../hooks/useServerCoachRefresh';
-import { setTutorialRoute } from '../tutorial/tutorialStore';
-import { focusedRoutePath, withInitialLeaf, type NavStateLike } from '../tutorial/navigationFocus';
-import type { TutorialNavTarget } from '../tutorial/tutorialSteps';
-import { logger } from '../utils/logger';
 // S-SCHED — client Calendar tab (featureFlags.clientCalendar, default OFF).
 import CalendarHomeScreen from '../screens/client/calendar/CalendarHomeScreen';
 import CalendarWeekScreen from '../screens/client/calendar/CalendarWeekScreen';
@@ -810,17 +805,6 @@ function CommunityTabBarIcon({ color }: { color: string }) {
   );
 }
 
-// Order must match the rendered <Tab.Screen> order (the overlay spotlights
-// tab N of this list).
-const TUTORIAL_TABS = [
-  'Home',
-  'WorkoutTab',
-  'Log',
-  ...(featureFlags.clientCalendar ? ['CalendarTab'] : []),
-  'MoreTab',
-  ...(featureFlags.communityTab ? ['CommunityTab'] : []),
-];
-
 export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1SaveProps = {}) {
   const { semanticColors: sc } = useTheme();
   const insets = useSafeAreaInsets();
@@ -831,22 +815,8 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
   useMessageOutboxDrain();
   // FIX-913M (LS-913M B1): a coach joined on the web reaches this account on app open and foreground.
   useServerCoachRefresh();
-  // Latest tab-screen navigation object, captured from screenListeners, so
-  // the tutorial overlay (which sits outside the navigator) can offer
-  // "Take me there" for screens behind a menu.
-  const tabNavRef = React.useRef<{ navigate: (name: string, params?: object) => void } | null>(null);
-  const onTutorialNavigate = React.useCallback((t: TutorialNavTarget) => {
-    try {
-      tabNavRef.current?.navigate(
-        t.tab,
-        t.screen ? { screen: t.screen, ...(t.params ? { params: t.params } : {}), ...(t.pop ? { pop: true } : {}) } : undefined,
-      );
-    } catch (err) {
-      logger.warn('ClientNavigator', 'tutorial navigate failed', err);
-    }
-  }, []);
   return (
-    <TutorialHost tabs={TUTORIAL_TABS} onNavigate={onTutorialNavigate}>
+    <TourHost>
     <Tab.Navigator
       screenOptions={({ route, navigation }) => ({
         headerShown: false,
@@ -885,28 +855,18 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
           summaryHidesTabBar(route, navigation) && { display: 'none' },
         ],
       })}
-      screenListeners={({ navigation, route }) => {
-        if (featureFlags.clientTutorial) tabNavRef.current = navigation;
-        return {
-          tabPress: (e) => {
-            // Phase 11 / Track 3: haptic selection feedback on tab switch
-            HapticService.selection();
-            // TRAIN-GATE-128: a live workout asks whether to log it before
-            // another tab opens; the workout itself is never closed here.
-            const guard = route.name === 'WorkoutTab' ? null : workoutLeaveGuard();
-            if (!guard) return;
-            e.preventDefault();
-            guard(() => navigation.navigate(route.name));
-          },
-          // Client tutorial: report the focused route path so route gates
-          // (e.g. "tap Train") are satisfied by real navigation only.
-          state: (e) => {
-            if (!featureFlags.clientTutorial) return;
-            const data = e.data as { state?: NavStateLike } | undefined;
-            setTutorialRoute(withInitialLeaf(focusedRoutePath(data?.state)));
-          },
-        };
-      }}
+      screenListeners={({ navigation, route }) => ({
+        tabPress: (e) => {
+          // Phase 11 / Track 3: haptic selection feedback on tab switch
+          HapticService.selection();
+          // TRAIN-GATE-128: a live workout asks whether to log it before
+          // another tab opens; the workout itself is never closed here.
+          const guard = route.name === 'WorkoutTab' ? null : workoutLeaveGuard();
+          if (!guard) return;
+          e.preventDefault();
+          guard(() => navigation.navigate(route.name));
+        },
+      })}
     >
       <Tab.Screen
         name="Home"
@@ -994,7 +954,7 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
       )}
     </Tab.Navigator>
     <JoinPackageHost />
-    </TutorialHost>
+    </TourHost>
   );
 }
 
