@@ -32,6 +32,7 @@ import { radius, spacing } from '../../theme/tokens';
 import { prefsStorage } from '../../storage/mmkv';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { COMMUNITY_GUIDELINES } from '../../api/communitySafetyApi';
+import { crisisWords } from '../../lib/crisisDial';
 import { openTermsOfService } from '../../lib/legalLinks';
 import { logger } from '../../utils/logger';
 import { consultationApi, type OnboardingStateResponse } from '../../api/consultationApi';
@@ -196,9 +197,7 @@ export default function CommunityTermsGate({
         <Text style={[styles.body, { color: sc.textMuted }]}>{COMMUNITY_TERMS_COPY.intro}</Text>
         <View style={[styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}>
           {COMMUNITY_GUIDELINES.map((line) => (
-            <Text key={line} style={[styles.bullet, { color: sc.textPrimary }]}>
-              {`\u2022 ${line}`}
-            </Text>
+            <Text key={line} style={[styles.bullet, { color: sc.textPrimary }]} {...crisisWords(`\u2022 ${line}`)} />
           ))}
         </View>
         <Text
