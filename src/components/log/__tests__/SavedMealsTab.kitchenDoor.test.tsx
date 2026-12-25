@@ -32,7 +32,7 @@ const mockUser = { id: 'jordan', role: 'client' };
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../../../hooks/useCommunity', () => ({ useCommunityBadge: () => ({ total: 0 }) }));
 jest.mock('../../../components/community/UnreadBadge', () => () => null);
-jest.mock('../../../components/tutorial/TutorialHost', () => ({ children }: { children: React.ReactNode }) => children);
+jest.mock('../../../components/tour/TourHost', () => ({ children }: { children: React.ReactNode }) => children);
 jest.mock('../../../entitlements/withProtectedScreen', () => ({ withProtectedScreen: (s: unknown) => s }));
 jest.mock('../../../entitlements/dunning/UpdateCardScreen', () => () => null);
 jest.mock('../../../components/community/CommunityTermsGate', () => ({ withCommunityTerms: (s: unknown) => s }));

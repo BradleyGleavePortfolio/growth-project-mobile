@@ -16,8 +16,9 @@
  *     T-3). The store shows a pending step's line once, with Continue (66).
  *   - A route gate that is already satisfied by where the client is standing
  *     advances immediately (no pointless "tap Home" while on Home).
- *   - PAUSE is the "Skip the tour" action: progress is kept, and RESUME picks
- *     up at the same gate. START with `restart` begins again from step one.
+ *   - PAUSE is what "Skip tips" sends; the place is kept, and RESUME picks up
+ *     at the same gate. After a Skip the store lets through only START with
+ *     `restart` (tour/tourStore), which begins again from step one.
  */
 import {
   stepRequirements,

@@ -19,8 +19,8 @@
  *   - The completion (60): face, a serif line, a quiet paragraph and one ink
  *     "Got it". Then the push priming card (61) when the OS can still ask
  *     (only "Turn on notifications" shows the OS dialog), then Home (63).
- *   - Skip asks first in a bottom sheet (64); progress is kept and Home
- *     re-offers it with one quiet line (65).
+ *   - Skip asks first in a bottom sheet (64) and is for good, on every phone
+ *     (#203-E165, tour/tourStore); only the row in Settings brings it back.
  *   - One 280 ms fade with an 8 pt rise per card, none under Reduce Motion.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -54,6 +54,7 @@ import {
 } from '../../tutorial/tutorialStore';
 import { currentGate, currentStep, progressOf } from '../../tutorial/tutorialMachine';
 import { answerPushPriming, shouldOfferPushPriming } from '../../tutorial/pushPriming';
+import { skipTour } from '../../tour/tourStore';
 import {
   pushPrimingLine,
   TOUR_LENGTH,
@@ -426,14 +427,15 @@ export default function TutorialOverlay({ tabs, onNavigate }: Props): React.Reac
             accessibilityViewIsModal
           >
             <View style={[styles.grabber, { backgroundColor: sc.border }]} />
-            <Headline level="h2">Skip the tour?</Headline>
+            <Headline level="h2">Skip the tips?</Headline>
             <Text style={[styles.bodySmall, styles.sheetLede, { color: sc.textMuted }]}>
-              You can pick it up again from Settings, under Tutorial.
+              They will not come back on their own. You can see them again in Settings.
             </Text>
             <PrimaryButton
-              label="Skip tour"
+              label="Skip tips"
               onPress={() => {
                 setConfirmSkip(false);
+                skipTour(); // first, so the phone writes it before the place in the tour
                 dispatchTutorial({ type: 'PAUSE' });
               }}
               testID="tutorial-skip-confirm-button"
