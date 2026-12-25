@@ -191,7 +191,7 @@ export function MessageBubble({
 
 const ground = StyleSheet.create({
   box: { borderRadius: radius.card, paddingBottom: 16 },
-  button: { minHeight: layout.touchMin, marginTop: 4 },
+  button: { minHeight: layout.touchMin },
 });
 
 const makeStyles = (colors: ThreadColors) =>
