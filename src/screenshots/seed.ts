@@ -5,6 +5,7 @@ import { DEMO_USER, DEMO_WORKOUT_PARAMS } from './fixtures';
 import { setUserCache } from '../lib/userCache';
 import { saveTutorial } from '../tutorial/tutorialStorage';
 import { TUTORIAL_STEPS } from '../tutorial/tutorialSteps';
+import { tourCopyKey } from '../tour/tourStore';
 import { clearActiveWorkoutSession, saveActiveWorkoutSession } from '../storage/activeWorkoutSession';
 import { routineSessionExercises } from '../utils/workout/workoutLogging';
 
@@ -67,6 +68,8 @@ export async function seedDemoUser(audience: 'client' | 'coach' = 'client'): Pro
         program: null, spaces: [], coach: { id: DEMO_USER.coach_id!, display_name: 'Sam Carter' },
       },
     });
+    // The account knows it; without this copy it reads as a tour of version 0.5, and a frame would tell the account.
+    await AsyncStorage.setItem(tourCopyKey(DEMO_USER.id), JSON.stringify({ skipped: false, seen: ['story'] }));
   }
 }
 
