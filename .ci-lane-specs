@@ -1,0 +1,2 @@
+src/components/coach/workout-builder/__tests__/programWeek.test.ts
+src/screens/coach/__tests__/workoutBuilderAutosaveDiff.test.ts
