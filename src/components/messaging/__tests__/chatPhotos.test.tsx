@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { Keyboard, Platform, StyleSheet, View } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, userEvent } from '@testing-library/react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 const mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
@@ -57,6 +57,8 @@ const places = (u: View_, width: number, fontScale = 1) => {
   };
 };
 const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(0.6);
+/** How many parts of photos are drawn (a number: a drawn part in a failed comparison is a circle no test worker can send). */
+const parts = (u: View_) => u.queryAllByTestId(/^chat-photo/).length;
 const says = (u: View_) => reached(u.container as unknown as Drawn).map((e) => e.says);
 
 beforeEach(() => { jest.clearAllMocks(); Object.assign(mockWindow, { width: 390, height: 844 }); });
@@ -80,12 +82,12 @@ describe('what is read', () => {
     const raw = row(null, { card: bad });
     expect(readThreadV2Fields(raw).photos).toBeUndefined();
     const u = await draw(raw);
-    expect([u.queryAllByTestId(/^chat-photo/), u.getByText(BODY), says(u)[0]]).toEqual([[], expect.anything(), `Message: ${BODY}. Long press for actions.`]);
+    expect([parts(u), !!u.getByText(BODY), says(u)[0]]).toEqual([0, true, `Message: ${BODY}. Long press for actions.`]);
   });
 
   it('the older bubble shows the plain word', async () => {
     const u = await render(<MessageBubble message={bubbleOf(silent(some(2)))} isMe onLongPress={jest.fn()} />);
-    expect([u.getByText('2 photos'), u.queryAllByTestId(/^chat-photo/)]).toEqual([expect.anything(), []]);
+    expect([!!u.getByText('2 photos'), parts(u)]).toEqual([true, 0]);
   });
 });
 
@@ -111,7 +113,7 @@ describe.each([320, 375, 390])('how it stands on a phone %i wide', (width) => {
       expect(bubble.w).toBeLessThanOrEqual(room + 0.6);
       expect(time.y).toBeGreaterThanOrEqual(bubble.end);
     } else {
-      expect([bubble, u.queryByText(/^Photo|photos$/)]).toEqual([undefined, null]);
+      expect([bubble, !!u.queryByText(/^Photo|photos$/)]).toEqual([undefined, false]);
       expect(time.y).toBeGreaterThanOrEqual(photos[0].end);
       expect(time.y - photos[0].end).toBeLessThan(6);
     }
@@ -158,9 +160,9 @@ it('a photo has round corners of 16, no edge and no bubble, and is cut to fill; 
 
 it('Pinned, Edited, the time, Read and Sent stay where they are; a deleted message shows no photo', async () => {
   const u = await draw(row(some(1), { pinned_at: AT, edited_at: AT }), { showSent: true });
-  expect([u.getByText(/^Pinned Edited \d/), u.getByText('Sent')]).toEqual([expect.anything(), expect.anything()]);
+  expect([!!u.getByText(/^Pinned Edited \d/), !!u.getByText('Sent')]).toEqual([true, true]);
   await u.rerender(chat(row(some(1), { deleted: true })));
-  expect([u.queryAllByTestId(/^chat-photo/), u.getByText('Message deleted')]).toEqual([[], expect.anything()]);
+  expect([parts(u), !!u.getByText('Message deleted')]).toEqual([0, true]);
 });
 
 it('a screen reader hears how many photos, then the message as today; each photo is a button', async () => {
@@ -178,7 +180,7 @@ it('a screen reader hears how many photos, then the message as today; each photo
 it('a hold on a photo opens the menu of its message, with the same haptic, also where there is no picture', async () => {
   const onLongPress = jest.fn();
   const u = await draw(silent([shot(0), { ...shot(1), url: null }], ANSWERED), { onLongPress });
-  for (const name of ['Photo 1 of 2', 'Photo 2 of 2', 'Replying to: Send me your squat', '2 photos. Long press for actions.']) await fireEvent(u.getByLabelText(name), 'longPress');
+  for (const name of ['Photo 1 of 2', 'Photo 2 of 2', 'Replying to: Send me your squat', '2 photos. Long press for actions.']) await userEvent.setup().longPress(u.getByLabelText(name), { duration: 400 }); // a finger, not a handler found above it
   expect(onLongPress.mock.calls.map(([m]) => m.id)).toEqual(['m1', 'm1', 'm1', 'm1']);
   expect(HapticService.selection).toHaveBeenCalledTimes(4);
   expect(u.queryByTestId('chat-photo-viewer')).toBeNull();
