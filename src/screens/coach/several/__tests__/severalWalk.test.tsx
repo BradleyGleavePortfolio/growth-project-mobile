@@ -29,6 +29,7 @@ jest.mock('../../../../components/home/PushPermissionCard', () => () => null);
 jest.mock('../../../../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, default: () => null }));
 
+import { featureFlags } from '../../../../config/featureFlags';
 import type { ClientsStackParamList } from '../../../../navigation/CoachNavigator';
 import { appQueryClient } from '../../../../lib/blockSync';
 import { useCoachStore } from '../../../../store/coachStore';
@@ -48,6 +49,9 @@ const row = (id: string, name: string, ago: number | null = 0, review = 0) => ({
 const NAMES = ['Ana Lopez', 'Ben Carter', 'Chris Hall', 'Dana Fox', 'Eli Moss', 'Finn Walsh', 'Grace Kim', 'Hugo Reed', 'Ivy Stone', 'Jo Banks', 'Kai Moon', 'Lea Brandt', 'Maya Chen', 'Nina Shah'];
 const SHORT = NAMES.map((n, i) => row(`c${i + 1}`, n, i)); // 14: c1 logged today, c14 13 days ago
 const LONG = [...SHORT, row('c15', 'Omar Reyes', 4)]; // 15
+
+/** SEVERAL-GIVE-M: these rows stand on the switches of the Programs tab, not on broadcasts. */
+const GIVES = [...(featureFlags.mwbPrograms ? ['several-program'] : []), ...(featureFlags.mealPlansV2 ? ['several-meal-plan'] : [])];
 
 const Stack = createNativeStackNavigator<ClientsStackParamList>();
 const ref = createNavigationContainerRef<ParamListBase>();
@@ -339,7 +343,7 @@ describe('7: what to do', () => {
     await waitFor(() => screen.getByTestId('several-message'));
     expect(screen.getByTestId('several-message').props.accessibilityLabel).toBe('Send a message. Each gets it in their own chat.');
     expect(screen.getByTestId('several-check-in').props.accessibilityLabel).toBe('Ask for a check-in. Mood, energy, sleep and a line.');
-    expect(screen.queryAllByTestId(/^several-(?!actions)/)).toHaveLength(2);
+    expect(screen.queryAllByTestId(/^several-(?!actions)/).map((r) => r.props.testID)).toEqual(['several-message', 'several-check-in', ...GIVES]);
     await act(async () => ref.goBack());
     expect(checked()).toHaveLength(4);
     for (const id of ['c13', 'c2', 'c1']) await press(`select-row-${id}`);
@@ -356,7 +360,7 @@ describe('7: what to do', () => {
     mockGet.mockRejectedValue({ response: { status: 503, data: { code: 'broadcasts.disabled' } } });
     await press('select-next');
     await act(async () => undefined);
-    expect(screen.queryAllByTestId(/^several-(?!actions)/)).toEqual([]);
+    expect(screen.queryAllByTestId(/^several-(?!actions)/).map((r) => r.props.testID)).toEqual(GIVES);
   });
 });
 
