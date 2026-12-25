@@ -1,7 +1,7 @@
 /**
  * INVITE-STRIPE-STOP-M, fix round 1: the empty Clients page where it stands. A pull on each page that draws it asks again
- * whether the coach may share, and while the stop stands "Get paid" is the one loud action: "Open invite codes" is the quiet
- * second button. The answers are the server's (growth-project-backend#1383, src/invite-codes/invite-codes.controller.ts linkAnswer).
+ * whether the coach may share, and while the stop stands "Get paid" is the one way on: nothing stands under it (FIRST-LINK-M).
+ * The answers are the server's (growth-project-backend#1383, src/invite-codes/invite-codes.controller.ts linkAnswer).
  */
 import React from 'react';
 import { StyleSheet } from 'react-native';
@@ -17,18 +17,18 @@ for (const entry of ['broadcasts/BroadcastsEntry', 'CommunityReportsEntry', 'Com
   jest.doMock(`../screens/coach/${entry}`, () => ({ [entry.split('/').pop()!]: () => null }));
 }
 jest.mock('../components/home/PushPermissionCard', () => () => null);
-jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1' }) }));
+jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: mockCoach }) }));
+let mockCoach = 'coach-1';
 let mockV2 = false;
 jest.mock('../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: { messaging_core_v2: mockV2 }, isLoading: false }) }));
 const mockStore = { clients: [], isLoading: false, loadError: null, searchQuery: '', filterStatus: 'active', loadClients: async () => undefined, setSearchQuery: () => undefined, setFilterStatus: () => undefined, getFilteredClients: () => [] };
 jest.mock('../store/coachStore', () => ({ useCoachStore: () => mockStore }));
 let mockNeeds = true;
-let mockCodes: object[] = [];
 const mockLink = jest.fn(async () => ({ data: { code: 'TGP-LNKK234', url: 'https://app.example.test/join/TGP-LNKK234', share_needs_get_paid: mockNeeds } }));
 jest.mock('../services/api', () => ({
   __esModule: true,
   default: { get: async (url: string) => (url === '/coaches/me/invite-link' ? mockLink() : { data: { items: [], next_cursor: null, total_unread: 0 } }) },
-  coachApi: { listInviteCodes: async () => ({ data: mockCodes }), getUnreadCounts: async () => ({ data: { total: 0, by_client: {} } }) },
+  coachApi: { getUnreadCounts: async () => ({ data: { total: 0, by_client: {} } }) },
 }));
 
 import { featureFlags } from '../config/featureFlags';
@@ -43,12 +43,11 @@ const PAGES: Array<[string, () => React.ReactElement, boolean]> = [
   ['the older messages page', () => <MessagesScreen />, false],
   ['the inbox', () => <MessagesScreen />, true],
 ];
-async function open(page: () => React.ReactElement, v2: boolean): Promise<RenderResult> {
+async function open(page: () => React.ReactElement, v2: boolean, says = SENTENCE): Promise<RenderResult> {
   mockV2 = v2;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const view = await render(<QueryClientProvider client={client}><NavigationContext.Provider value={nav as never}>{page()}</NavigationContext.Provider></QueryClientProvider>);
-  await view.findByText(SENTENCE); // every case opens with the stop, once the list is known to be empty
-  await waitFor(() => expect(view.queryByTestId(OPEN_CODES) === null).toBe(mockCodes.length > 0));
+  await view.findByText(says); // once the list is known to be empty
   return view;
 }
 type Host = { props: Record<string, unknown>; children: Array<Host | string> | null };
@@ -59,11 +58,10 @@ const pull = (view: RenderResult) => act(async () => {
 });
 const look = (view: RenderResult) => StyleSheet.flatten(view.getByTestId(OPEN_CODES).props.style as object) as { backgroundColor?: string; minHeight?: number };
 
-beforeEach(() => { jest.clearAllMocks(); mockNeeds = true; mockCodes = []; jest.replaceProperty(featureFlags, 'coachClientLookup', false); });
+beforeEach(() => { jest.clearAllMocks(); mockCoach = 'coach-1'; mockNeeds = true; jest.replaceProperty(featureFlags, 'coachClientLookup', false); });
 afterEach(() => jest.restoreAllMocks());
 
 it.each(PAGES)('%s: a pull asks again whether the coach may share', async (_name, page, v2) => {
-  mockCodes = [{ id: 'c1', code: 'TGP-FRNT234' }];
   const view = await open(page, v2);
   expect(view.getAllByText(SENTENCE)).toHaveLength(1);
   expect(mockLink).toHaveBeenCalledTimes(1);
@@ -78,16 +76,24 @@ it.each(PAGES)('%s: a pull asks again whether the coach may share', async (_name
   expect(mockLink).toHaveBeenCalledTimes(3);
 });
 
-it.each(PAGES)('%s, no code yet: with the stop "Open invite codes" is the quiet second button, without it the forest one of today', async (_name, page, v2) => {
-  const view = await open(page, v2);
-  expect(view.getByRole('button', { name: 'Get paid' })).toBeTruthy();
-  expect(look(view).backgroundColor).toBeUndefined();
+it.each(PAGES)('%s: with the stop "Get paid" is the one button; without the link "Open invite codes" is the forest one, until a pull brings it', async (_name, page, v2) => {
+  const stopped = await open(page, v2);
+  expect(stopped.getByRole('button', { name: 'Get paid' })).toBeTruthy();
+  expect(stopped.queryByTestId(OPEN_CODES)).toBeNull();
+  expect(stopped.queryByTestId('share-code-btn')).toBeNull();
+  await stopped.unmount();
+
+  mockCoach = `no-link-${_name}`; // a coach whom no read has stopped before
+  mockNeeds = false;
+  mockLink.mockRejectedValueOnce(new Error('Network Error'));
+  const view = await open(page, v2, 'Open invite codes');
+  expect(view.queryByRole('button', { name: 'Get paid' })).toBeNull();
+  expect(look(view).backgroundColor).toBe(sc.accent);
   expect(look(view).minHeight).toBeGreaterThanOrEqual(44);
   nav.navigate.mockClear();
   await fireEvent.press(view.getByRole('button', { name: 'Open invite codes' }));
   expect(JSON.stringify(nav.navigate.mock.calls)).toContain('InviteCodes');
-  mockNeeds = false;
   await pull(view);
-  await waitFor(() => expect(look(view).backgroundColor).toBe(sc.accent));
-  expect(view.queryByRole('button', { name: 'Get paid' })).toBeNull();
+  await waitFor(() => expect(view.getByTestId('share-code-btn')).toBeTruthy());
+  expect(view.queryByTestId(OPEN_CODES)).toBeNull();
 });

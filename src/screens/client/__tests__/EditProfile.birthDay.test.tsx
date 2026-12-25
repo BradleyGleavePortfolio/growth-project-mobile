@@ -147,7 +147,7 @@ describe('a box Save refuses comes into sight', () => {
     [DAY, '1990-02-30', REASON, 300], // no such day: it would be kept as March 2
     [DAY, '01/01/1990', REASON, 300],
     [WEIGHT, '40', 'Enter a current weight between 60 and 700 lbs.', 430],
-    ['Height in centimetres', '80', 'Enter a height between 90 and 250 cm.', 540],
+    ['Height in centimeters', '80', 'Enter a height between 90 and 250 cm.', 540],
     ['Target weight in pounds', '40', 'Enter a weight between 50 and 700 lbs.', 680],
   ])('%s, %s: nothing is sent, the page comes to the box, and the reason stands under it', async (label, value, reason, y) => {
     await open({});
@@ -159,7 +159,7 @@ describe('a box Save refuses comes into sight', () => {
   it('several are wrong: the page comes to them from the top, one by one, and a reason goes as soon as its own box is typed in', async () => {
     await open({});
     await laidOut();
-    const boxes = [DAY, WEIGHT, 'Height in centimetres', 'Target weight in pounds'];
+    const boxes = [DAY, WEIGHT, 'Height in centimeters', 'Target weight in pounds'];
     for (const label of boxes) await types(label, label === DAY ? '1990-13-40' : '40');
     for (const [i, y] of [300, 430, 540, 680].entries()) {
       await save();
@@ -175,11 +175,11 @@ describe('a box Save refuses comes into sight', () => {
   it('mended, and another box is wrong: only that one has a reason; all right, it is saved', async () => {
     await open({});
     await laidOut();
-    await types(DAY, '1990-13-40'); await types('Height in centimetres', '80'); await save();
+    await types(DAY, '1990-13-40'); await types('Height in centimeters', '80'); await save();
     await types(DAY, '1990-01-01'); await save();
     expect(comesTo.mock.calls.map(([to]) => (to as { y: number }).y)).toEqual([300, 540]);
     expect(screen.queryAllByText(/^Enter a/).map((t) => t.props.children)).toEqual(['Enter a height between 90 and 250 cm.']);
-    await types('Height in centimetres', '180'); await save();
+    await types('Height in centimeters', '180'); await save();
     expect(screen.queryAllByText(/^Enter a/)).toEqual([]);
     expect(mockUpdate.mock.calls.map(([body]) => [body.dob, body.height_cm])).toEqual([['1990-01-01', 180]]);
   });
