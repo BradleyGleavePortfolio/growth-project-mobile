@@ -1,0 +1,7 @@
+src/screens/coach/several/__tests__/lsAttack.test.tsx
+src/screens/coach/several/__tests__/lsPhone.test.tsx
+src/screens/coach/several/__tests__/lsUndoneA.test.tsx
+src/screens/coach/several/__tests__/lsUndoneB.test.tsx
+src/screens/coach/several/__tests__/lsUndoneC.test.tsx
+src/screens/coach/several/__tests__/lsUndoneD.test.tsx
+src/screens/coach/broadcasts/__tests__/lsParity.test.tsx
