@@ -18,7 +18,7 @@ import { layout, radius, spacing, typography, type SemanticTokens } from '../../
 import { footerBottomPadding, PrimaryButton, useScreenInsets, useWindowInsets } from '../../../ui';
 import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
 import { keepRecentExercises, readRecentExercises } from '../../../utils/coach/recentExercises';
-import { exerciseById, PICKER_ROWS, pickExercises, type PickerExercise } from '../../../utils/workout/exerciseSearch';
+import { exerciseById, exerciseByName, PICKER_ROWS, pickExercises, type PickerExercise } from '../../../utils/workout/exerciseSearch';
 
 export interface ExercisePickerProps {
   title: string; // the workout's name; '' while it has none
@@ -42,11 +42,16 @@ type Kind = keyof typeof CHOICES;
 /** A line of the list: a small heading, an exercise, or a choice of the open pill. */
 type Line = { key: string; head?: string; exercise?: PickerExercise; choice?: string };
 
-/** What answers: the rows of the chosen muscle, and while something is typed those of every other muscle under them. */
+/**
+ * What answers: the rows of the chosen muscle, and while something is typed those of every other muscle under them. An exercise
+ * that is called just what is typed comes first in any case: on Legs ten rows of its kind would stand over "deadlift".
+ */
 function answersTo(q: string, muscle: string, equipment: string): Line[] {
   const rows = equipment === ALL ? PICKER_ROWS : PICKER_ROWS.filter((row) => row.equipment === equipment);
-  const found = pickExercises(rows, q, muscle);
-  const others = q && muscle !== ALL ? pickExercises(rows, q, ALL).filter((row) => row.muscle !== muscle) : [];
+  const ofMuscle = pickExercises(rows, q, muscle);
+  const named = q && ofMuscle.length ? exerciseByName(PICKER_ROWS, q) : undefined;
+  const found = named && rows.includes(named) ? [named, ...ofMuscle.filter((row) => row !== named)] : ofMuscle;
+  const others = q && muscle !== ALL ? pickExercises(rows, q, ALL).filter((row) => row.muscle !== muscle && row !== found[0]) : [];
   const under = (head: string, group: PickerExercise[]): Line[] => (group.length ? [{ key: head, head }, ...group.map((exercise) => ({ key: exercise.id, exercise }))] : []);
   return [...under(`${found.length} ${found.length === 1 ? 'result' : 'results'}`, found), ...under('Other muscles', others)];
 }
@@ -174,7 +179,7 @@ export default function ExercisePicker({ title, under, rows, ofProgram, busy, on
             {pill('equipment', equipment === ALL ? 'Equipment' : `Equipment: ${capital(equipment)}`)}
           </View>
         </View>
-        <FlatList ref={list} testID="picker-list" data={lines} renderItem={line} keyExtractor={({ key }) => key} style={s.flex} contentContainerStyle={s.list}
+        <FlatList ref={list} testID="picker-list" initialNumToRender={choosing ? lines.length : 10} data={lines} renderItem={line} keyExtractor={({ key }) => key} style={s.flex} contentContainerStyle={s.list}
           keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
           onLayout={toPlace} onScrollBeginDrag={() => { moved.current = true; }}
           ListHeaderComponent={lately.length && !choosing ? (
