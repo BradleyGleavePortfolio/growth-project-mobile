@@ -7,7 +7,7 @@ import type { MealType } from '../types';
 import type { CurrentUser } from '../hooks/useCurrentUser';
 import { restrictionNames } from './foodRestrictions';
 import { resolveProfileFields } from './profileCompletion';
-import { listWords, type RecipeAllergenFields } from './recipeAllergens';
+import { allergenName, listWords, type RecipeAllergenFields } from './recipeAllergens';
 
 export interface LibraryRecipe extends RecipeAllergenFields {
   id: string;
@@ -68,15 +68,50 @@ export function withChip<T extends LibraryRecipe>(recipes: T[], label: string): 
   return tag ? recipes.filter((recipe) => hasTag(recipe, tag)) : recipes;
 }
 
-/** Every word asked for, in the title, the tags or the ingredients. The iPhone's keyboard types a curly apostrophe. */
+/** The iPhone's keyboard types a curly apostrophe. */
+const plain = (text: string) => text.toLowerCase().replace(/[\u2018\u2019]/g, "'");
+/** Whole words alone, a space around each: "No-Bake Bites" is " no bake bites ". */
+const spaced = (text: string) => ` ${plain(text).replace(/[^\p{L}\p{N}']+/gu, ' ').trim()} `;
+
+/**
+ * A food to stay away from is one ask: "egg free", "no eggs", "without eggs", "free of eggs". So is a list of them, "egg and
+ * milk free", also where an allergen's name stands beside another with nothing between: "egg dairy free", "no dairy, eggs".
+ * What stands after "x free" is wanted: "dairy free fish".
+ */
+const AND = '(?:and|or|nor|&|\\+)';
+const ALLERGEN = '(?:(?:tree|nuts?|peanuts?|dairy|milk|eggs?|fish|shellfish|soy|sesame|gluten|wheat)(?= |$))';
+const AFTER = `(?:no|without|free of|free from|non(?= ${ALLERGEN})) (\\S+(?: ${AND} (?!no |without )\\S+| ${ALLERGEN})*)`;
+const BEFORE = `((?:\\S+ ${AND} |${ALLERGEN} )*\\S+) (?:free|less)`;
+const AWAY = new RegExp(`(?:^| )(${AFTER}|${BEFORE})(?: ${AND}(?= ))?(?= |$)`, 'g');
+const JOINS = new RegExp(`^${AND}$`);
+
+/**
+ * Every word asked for, in the title, the tags, the ingredients or the chips that hold the recipe. An ask to stay away from a
+ * food is never answered by the food's own name: it takes the tag "x-free" for each, or a title that says the same as one phrase.
+ */
 export function withWords<T extends LibraryRecipe>(recipes: T[], search: string): T[] {
-  const plain = (text: string) => text.toLowerCase().replace(/[\u2018\u2019]/g, "'");
-  const asked = plain(search).split(/\s+/).filter(Boolean);
-  if (asked.length === 0) return recipes;
+  const away: { phrase: string; tags: string[] }[] = [];
+  const line = plain(search).replace(/[,;]/g, ' ').replace(/-free\b/g, ' free').replace(/(^|\s)(no|non)-/g, '$1$2 ').replace(/\s+/g, ' ').trim();
+  const asked = line.replace(AWAY, (_, phrase: string, after?: string, before?: string) => {
+    const foods = (after ?? before ?? '').split(' ').filter((word) => !JOINS.test(word));
+    away.push({ phrase: spaced(phrase), tags: foods.map((food) => `${food}-free`) });
+    return ' ';
+  }).split(' ').filter(Boolean);
+  if (asked.length === 0 && away.length === 0) return recipes;
   return recipes.filter((recipe) => {
-    const text = plain([recipe.title, ...(recipe.tags ?? []), ...(recipe.ingredients ?? [])].join('\n'));
-    return asked.every((word) => text.includes(word));
+    const chips = CHIPS.filter(({ tag }) => tag && hasTag(recipe, tag)).map(({ label }) => label);
+    const text = plain([recipe.title, ...(recipe.tags ?? []), ...(recipe.ingredients ?? []), ...chips].join('\n'));
+    return asked.every((word) => text.includes(word)) && away.every(({ phrase, tags }) => tags.every((tag) => hasTag(recipe, tag)) || spaced(recipe.title).includes(phrase));
   });
+}
+
+/**
+ * Without the recipes that list what "Recipes that list ... are hidden." names: the server leaves them out too, but the list on
+ * the phone can be older than that line. A recipe the client wrote stays, as on the server.
+ */
+export function withoutListed<T extends LibraryRecipe>(recipes: T[], names: readonly string[], me: string | undefined): T[] {
+  const lists = ({ allergens }: T) => Array.isArray(allergens) && allergens.some((code) => names.includes(allergenName(String(code))));
+  return recipes.filter((recipe) => !lists(recipe) || (me !== undefined && recipe.created_by_id === me));
 }
 
 // The profile: what the client eats, and whether the food question was answered

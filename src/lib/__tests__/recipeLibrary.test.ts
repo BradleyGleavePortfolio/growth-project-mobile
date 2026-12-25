@@ -152,7 +152,7 @@ describe('4: a food to stay away from', () => {
   const holds = (code: string) => titles(list.filter((r) => r.allergens!.includes(code) || (code === 'tree_nuts' && r.allergens!.includes('peanuts'))));
 
   it.each(Object.entries(FOODS).flatMap(([code, words]) => words.map((word) => [word, code])))('4: "%s" asked away in every way: no dish that lists %s', (word, code) => {
-    const asks = [`${word} free`, `${word}-free`, `no ${word}`, `without ${word}`, `  ${word.toUpperCase()}   Free `, `NO   ${word}`, `${word} free dinner`, `dinner without ${word}`, `free of ${word}`, `free from ${word}`, `non-${word}`];
+    const asks = [`${word} free`, `${word}-free`, `no ${word}`, `without ${word}`, `  ${word.toUpperCase()}   Free `, `NO   ${word}`, `${word} free dinner`, `dinner without ${word}`, `free of ${word}`, `free from ${word}`, `non-${word}`, `non ${word}`, `no-${word}`, `${word} less`];
     for (const ask of asks) {
       const found = titles(withWords(list, ask));
       expect([ask, found.filter((title) => holds(code).includes(title))]).toEqual([ask, []]);
@@ -162,7 +162,7 @@ describe('4: a food to stay away from', () => {
   });
   it.each(['egg and dairy free', 'egg, dairy free', 'egg dairy free', 'egg & dairy-free', 'no dairy or eggs', 'no dairy, eggs', 'without gluten and eggs', 'no eggs and no gluten', 'dairy free no eggs', 'gluten-free egg-free dinner', 'no soy, egg and gluten'])(
     '4: "%s" asks both away, so nothing is found', (words) => expect(titles(withWords(list, words))).toEqual([]));
-  it.each([['dairy and gluten free', []], ['dairy free and gluten free', []], ['no dairy or gluten', []], ['gluten free dairy free noodles', ['Plain rice']]] as const)('4: "%s" asks for both tags', (words, not) => {
+  it.each([['dairy and gluten free', []], ['dairy free and gluten free', []], ['no dairy or gluten', []], ['no dairy and no gluten', []], ['no gluten, dairy', []], ['gluten free dairy free noodles', ['Plain rice']]] as const)('4: "%s" asks for both tags', (words, not) => {
     const both = titles(list.filter((r) => free('').every((tag) => r.tags!.includes(tag))));
     expect(titles(withWords(list, words))).toEqual(both.filter((title) => !(not as readonly string[]).includes(title)));
   });
@@ -170,6 +170,8 @@ describe('4: a food to stay away from', () => {
     expect(titles(withWords(list, 'gluten free eggs'))).toEqual(['egg noodles']);
     expect(titles(withWords(list, 'dairy free fish'))).toEqual(['fish noodles', 'shellfish noodles']);
     expect(titles(withWords(list, 'plain rice, no dairy'))).toEqual(['Plain rice']);
+    expect(titles(withWords(list, 'dairy free and plain'))).toEqual(['Plain rice']);
+    expect(titles(withWords([recipe('Dip', [], { ingredients: ['1 cup nonfat yogurt'] })], 'non-fat yogurt'))).toEqual(['Dip']); // the word on the pack, not an ask
   });
   it('4: a name that says it as one phrase counts, a name that only holds the letters does not', () => {
     const named = [recipe('No-Bake Oat Bites'), recipe('Egg Free Pancakes'), recipe('Egg Freezer Muffins', ['gluten-free']), recipe('Volcano Egg Rice', ['dairy-free'])];

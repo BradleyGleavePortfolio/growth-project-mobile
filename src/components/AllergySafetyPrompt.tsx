@@ -67,7 +67,7 @@ const RESTRICTION_OPTIONS = [
 interface Props {
   visible: boolean;
   onDismiss: () => void;
-  /** Called with the chosen restrictions array (possibly empty if user picked "None"). */
+  /** Called with the chosen words; None is the word "None", as Edit profile saves it. */
   onSubmit: (restrictions: string[]) => Promise<void> | void;
   /** Called when the user chooses "Set this up later" without selecting. */
   onLater: () => Promise<void> | void;
@@ -105,9 +105,7 @@ export default function AllergySafetyPrompt({
   const handleSubmit = async () => {
     setSubmitting(true);
     try {
-      // "None" answer → empty array (the canonical "I have no restrictions").
-      const payload = selected.includes('None') ? [] : selected;
-      await onSubmit(payload);
+      await onSubmit(selected);
     } finally {
       setSubmitting(false);
       onDismiss();

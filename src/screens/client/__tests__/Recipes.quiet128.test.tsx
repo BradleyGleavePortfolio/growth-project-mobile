@@ -18,7 +18,8 @@ jest.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: mockData, i
 jest.mock('../../../theme/ThemeProvider', () => ({ useTheme: () => ({ semanticColors: require('../../../theme/tokens').lightTokens, colors: new Proxy({}, { get: () => 'legacy' }) }) }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'client', profile: { diet_restrictions: mockRestrictions } }) }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
-jest.mock('../../../services/api', () => ({ recipesApi: { save: jest.fn(async () => ({})), unsave: jest.fn(async () => ({})) }, profileApi: { update: jest.fn(async () => ({})) } }));
+jest.mock('../../../services/api', () => ({ recipesApi: { save: jest.fn(async () => ({})), unsave: jest.fn(async () => ({})) }, profileApi: { update: jest.fn(async () => ({})) },
+  authApi: { me: async () => ({ data: { id: 'client', profile: { dietary_restrictions: [] } } }) } })); // the sheet reads the saved list first (RECIPES-M)
 jest.mock('../../../components/FadeInView', () => ({ children }: { children: React.ReactNode }) => children);
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 beforeEach(() => { jest.clearAllMocks(); mockError = false; mockLoading = false; mockRestrictions = []; });
@@ -94,7 +95,7 @@ it.each(['save', 'later'])('retains allergy prompt %s and dismiss callbacks', as
   if (action === 'save') {
     await fireEvent.press(ui.getByRole('button', { name: 'None' }));
     await fireEvent.press(ui.getByRole('button', { name: 'Save restrictions' }));
-    expect(profileApi.update).toHaveBeenCalledWith({ diet_restrictions: [] });
+    expect(profileApi.update).toHaveBeenCalledWith({ diet_restrictions: ['None'] }); // as Edit profile saves it (RECIPES-M)
   } else await fireEvent.press(ui.getByRole('button', { name: 'Set this up later' }));
   await waitFor(() => expect(AsyncStorage.setItem).toHaveBeenCalledWith('allergy_prompt_shown', 'true'));
   await waitFor(() => expect(ui.queryByRole('button', { name: 'Set this up later' })).toBeNull());
