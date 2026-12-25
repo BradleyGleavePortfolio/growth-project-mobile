@@ -238,6 +238,7 @@ describe('7: the search as a part', () => {
   const spoons = { ...oats, serving_description: '2 tbsp (32 g)', serving_size_grams: 32, supports_volume_units: true, cup_grams: 256, tbsp_grams: 16, tsp_grams: 5.33 };
   it.each([
     ['the row has no spoons: what two of them weigh', spoons, 2, 'tbsp', listed, 'Rolled oats, 32 g, 3 g protein, 121 kcal', 32, 'g'],
+    ['the row has no cups, and a cup weighs just the 100 g it is counted by: its weight', { ...spoons, cup_grams: 100 }, 1, 'cup', listed, 'Rolled oats, 100 g, 10 g protein, 379 kcal', 100, 'g'],
     ['nobody knows what its own portion weighs: it stays as the meal kept it', glass, 2, 'serving', oats, 'Rolled oats, 2 servings, 20 g protein, 300 kcal', 2, 'serving'],
     ['nobody knows what the portion of the row weighs: it stays as the meal kept it', oats, 200, 'g', glass, 'Rolled oats, 200 g, 20 g protein, 758 kcal', 200, 'g'],
     ['the row has another portion: its weight, in a number for the box', bag, 1, 'serving', listed, 'Rolled oats, 57 g, 6 g protein, 216 kcal', 57, 'g'],
