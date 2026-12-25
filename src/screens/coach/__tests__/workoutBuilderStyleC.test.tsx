@@ -33,7 +33,7 @@ const FIVE = [
   rowOf('squat', 0, { notes: 'Pause one second at the bottom.' }), rowOf('bench', 1), rowOf('plank', 2, { unit: 'seconds', reps_or_duration_seconds: 45 }),
   rowOf('row', 3), rowOf('hinge', 4),
 ];
-const mockEnv = { plan: 'here' as 'here' | 'never' | 'fail', exercises: FIVE as object[], name: 'Full body A', search: 'three' as 'three' | 'fail', undo: 'ok' as 'ok' | 'lost' | 'refused', head: 0 };
+const mockEnv = { plan: 'here' as 'here' | 'never' | 'fail', exercises: FIVE as object[], name: 'Full body A', undo: 'ok' as 'ok' | 'lost' | 'refused', head: 0 };
 const mockTok = () => (0xabc000 + mockEnv.head).toString(16).padStart(16, '0');
 const mockHttp = (status: number, data: object = {}) => Promise.reject(Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data, headers: {} } }));
 jest.mock('../../../services/api', () => ({ __esModule: true, default: {
@@ -50,8 +50,6 @@ jest.mock('../../../services/api', () => ({ __esModule: true, default: {
 } }));
 jest.mock('../../../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: {
   getById: async (id: string) => ({ data: { id, name: mockNames[id] } }),
-  search: async () => { if (mockEnv.search === 'fail') throw { response: { status: 403, data: {} } };
-    return { data: { items: ['Back Squat', 'Goblet Squat', 'Split Squat'].map((name) => ({ id: name, name, bodyPart: 'upper legs' })), nextCursor: null, total: 3 } }; },
 } }));
 jest.mock('../../../api/aiBuilderApi', () => ({ ...jest.requireActual('../../../api/aiBuilderApi'), aiBuilderApi: { getStatus: async () => ({ state: 'on', credits: { remaining_pct: 80, resets_at: null } }) } }));
 jest.mock('../../../config/featureFlags', () => ({ featureFlags: { mwbAutosave: true }, isFeatureEnabled: () => false }));
@@ -102,7 +100,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
-  Object.assign(mockEnv, { plan: 'here', exercises: FIVE, name: 'Full body A', search: 'three', undo: 'ok', head: 0 });
+  Object.assign(mockEnv, { plan: 'here', exercises: FIVE, name: 'Full body A', undo: 'ok', head: 0 });
 });
 afterEach(() => { authEvents.emit('logout'); client.clear(); Dimensions.set({ window: window0, screen: window0 }); jest.useRealTimers(); jest.restoreAllMocks(); });
 
@@ -185,7 +183,7 @@ it('what is read, and in which order: the words of today, each exercise as one s
     'Back', 'Edit workout plan', 'Plan name', 'Plan name', 'Ask AI to change this workout', 'Undo last change', 'Redo change', 'Show the history of this workout',
     '2 exercises, 6 sets.', 'Type', 'Strength', 'Cardio', 'Mobility', 'Estimated duration (minutes, optional)', 'Estimated duration in minutes', '2 exercises \u00b7 about 55 min',
     'A, Back Squat, 3 by 10, rest 1 minute. Pause one second at the bottom.', 'B, Bench Press, 3 by 10, rest 1 minute',
-    'Add exercise (search)', 'Search exercise catalog', 'Save changes', 'Ask AI to change this workout',
+    'Add exercise', 'Save changes', 'Ask AI to change this workout',
   ]);
   // The page of one exercise, from its top to its end.
   await openRow(v, 0);
@@ -250,28 +248,13 @@ it.each([['never', 'Loading workout plan'], ['fail', 'This workout plan could no
     expect(within(card).getByText(words)).toBeTruthy();
     expect(card.props.accessibilityLiveRegion).toBe('polite');
     expect(flat(card)).toMatchObject({ backgroundColor: lightTokens.bgSurface, borderRadius: radius.card });
-    expect(v.queryByText(/No exercises yet\. Search/)).toBeNull();
+    expect(v.queryByText(/No exercises yet\. Add/)).toBeNull();
     if (plan !== 'fail') return;
     mockEnv.plan = 'here';
     await press(within(card).getByLabelText('Try loading the workout plan again'));
     await wait(1_000);
     expect(v.getByText('Back Squat')).toBeTruthy();
   });
-
-it('what the search finds: white rows with the name, the muscle and a round plus that is not read; a tap adds the exercise and empties the search', async () => {
-  mockEnv.exercises = [];
-  const v = await open('p1');
-  expect(v.getByText('No exercises yet. Search below to add some.')).toBeTruthy();
-  await type(v, 'Search exercise catalog', 'squat');
-  await wait(600);
-  const hit = up(v.getByText('Goblet Squat')).find((n) => n.props.accessibilityRole === 'button') as Node;
-  expect(spoken(hit)).toEqual(['Goblet Squat upper legs']);
-  expect(flat(hit).minHeight).toBe(56);
-  await press(hit);
-  expect(within(v.getByTestId('row-0-header')).getByText('Goblet Squat')).toBeTruthy();
-  expect(v.getByLabelText('Search exercise catalog').props.value).toBe('');
-  expect(v.queryByText('Split Squat')).toBeNull();
-});
 
 // ─── On the phone ────────────────────────────────────────────────────────────
 
@@ -323,8 +306,6 @@ describe('on the phone', () => {
       await size(phone, fontScale);
       mockEnv.name = 'Upper body strength, week three, heavy top sets and back off';
       const v = await open('p1', phone);
-      await type(v, 'Search exercise catalog', 'squat');
-      await wait(600);
       const { all, at, buttons, inside, text } = await laid(v, phone, fontScale);
       const seen = all.filter((p) => p.width > 0 && p.height > 0 && flat(p.part).position !== 'absolute');
       expect(seen.filter((p) => p.x < -0.5 || wide(p) > width + 0.5).map((p) => said(p.part) || p.part.props.testID)).toEqual([]);

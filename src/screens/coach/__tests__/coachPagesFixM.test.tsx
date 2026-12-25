@@ -146,26 +146,6 @@ jest.mock("../../../hooks/useWorkoutBuilder", () => ({
   useAssignWorkoutPlan: () => ({ mutateAsync: jest.fn(), isPending: false }),
 }));
 
-type SearchState = {
-  data?: { items: Array<Record<string, unknown>> };
-  isFetching: boolean;
-  isSuccess: boolean;
-  isError: boolean;
-};
-let mockSearch: SearchState = {
-  data: undefined,
-  isFetching: false,
-  isSuccess: false,
-  isError: false,
-};
-const mockSearchParams = jest.fn();
-jest.mock("../../../hooks/useExerciseLibrary", () => ({
-  __esModule: true,
-  useExerciseSearch: (params: unknown, opts: unknown) => {
-    mockSearchParams(params, opts);
-    return mockSearch;
-  },
-}));
 jest.mock("../../../api/workoutAutosaveApi", () => {
   class WorkoutAutosaveApiError extends Error {}
   return {
@@ -387,12 +367,6 @@ const read = (rel: string) =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockRouteParams = {};
-  mockSearch = {
-    data: undefined,
-    isFetching: false,
-    isSuccess: false,
-    isError: false,
-  };
   mockAiStatus.mockResolvedValue({
     state: "on",
     create: true,
@@ -589,7 +563,7 @@ describe("Codes (CO_A)", () => {
   });
 });
 
-// ─── Workout editor: W4 pills, W5 search lines, W6 AI bar, U2, U5 ────────────
+// ─── Workout editor: W4 pills, W6 AI bar, U2 (W5 and U5, the search lines: client-plan/exerciseSearchPause) ────
 
 describe("Workout editor (WE_A)", () => {
   it("W4: the pills read Strength / Cardio / Mobility, grow in a wrapping row with 12 pt sides", async () => {
@@ -625,77 +599,6 @@ describe("Workout editor (WE_A)", () => {
     expect(mockCreatePlan.mock.calls[0][0]).toEqual(
       expect.objectContaining({ type: "cardio" }),
     );
-  });
-
-  const typeSearch = async (text: string) => {
-    const view = await mountBuilder(47);
-    await act(async () => {
-      await fireEvent.changeText(
-        view.getByLabelText("Search exercise catalog"),
-        text,
-      );
-    });
-    return view;
-  };
-
-  it('W5: "Searching exercises…" shows while the search runs', async () => {
-    mockSearch = {
-      data: undefined,
-      isFetching: true,
-      isSuccess: false,
-      isError: false,
-    };
-    const view = await typeSearch("lunge");
-    expect(view.getByText("Searching exercises…")).toBeTruthy();
-    expect(view.queryByText(/No exercise matches/)).toBeNull();
-  });
-
-  it("W5: the no-match line shows only after a successful empty answer, with the trimmed search", async () => {
-    mockSearch = {
-      data: { items: [] },
-      isFetching: false,
-      isSuccess: true,
-      isError: false,
-    };
-    const view = await typeSearch("  lunge twst ");
-    expect(
-      view.getByText("No exercise matches “lunge twst”. Try a shorter word."),
-    ).toBeTruthy();
-    expect(view.queryByText("Searching exercises…")).toBeNull();
-  });
-
-  it("W5: a failed search shows neither line (10c needs the operator)", async () => {
-    mockSearch = {
-      data: undefined,
-      isFetching: false,
-      isSuccess: false,
-      isError: true,
-    };
-    const view = await typeSearch("lunge twst");
-    expect(view.queryByText(/No exercise matches/)).toBeNull();
-    expect(view.queryByText("Searching exercises…")).toBeNull();
-  });
-
-  it("U5: search hits still list, with no search lines", async () => {
-    mockSearch = {
-      data: {
-        items: [
-          {
-            id: "lunge",
-            external_id: "lunge",
-            name: "Walking lunge",
-            muscle_groups: [],
-            equipment: [],
-          },
-        ],
-      },
-      isFetching: false,
-      isSuccess: true,
-      isError: false,
-    };
-    const view = await typeSearch("lunge");
-    expect(view.getByText("Walking lunge")).toBeTruthy();
-    expect(view.queryByText(/No exercise matches/)).toBeNull();
   });
 
   it("W6: the AI bar is outlined (1 pt accent, radius 12) with sparkles-outline 20 and accent words", async () => {
