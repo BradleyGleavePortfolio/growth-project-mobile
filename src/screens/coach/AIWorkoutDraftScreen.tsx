@@ -287,7 +287,7 @@ export default function AIWorkoutDraftScreen() {
       fireAiHaptic('warning');
       setShowRejectModal(false);
       Alert.alert('Rejected', 'Draft rejected.', [
-        { text: 'OK', onPress: () => navigation.goBack() },
+        { text: 'OK', onPress: () => navigation.dispatch({ ...StackActions.pop(), target: navigation.getState().key }) },
       ]);
     } catch (err) {
       fireAiHaptic('error');
