@@ -169,6 +169,11 @@ describe('2. "Previous" and the bin stand inside the white card of the open set'
       if (bin && bin.y - foot(done) < 6 - EPS) bad.push(`${name}: the bin starts ${(bin.y - foot(done)).toFixed(1)} under the button`);
       if (bin && right(button) > bin.x + EPS) bad.push(`${name}: Previous reaches over the bin`);
       const value = words(all, /^130 |^20 /);
+      // On one line or, at the largest text, on two: the words stand level with their button and the bin.
+      const middle = (previous.y + Math.max(foot(previous), foot(value))) / 2;
+      for (const q of [button, bin]) {
+        if (q && Math.abs(q.y + q.height / 2 - middle) > 0.5) bad.push(`${name}: the words of Previous stand at ${middle.toFixed(1)}, not level with ${(q.y + q.height / 2).toFixed(1)}`);
+      }
       if (bin && value.y < foot(bin) && foot(value) > bin.y && right(value) > bin.x + EPS) bad.push(`${name}: the words of Previous run into the bin`);
       await view.unmount();
     }
