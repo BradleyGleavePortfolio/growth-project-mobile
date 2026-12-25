@@ -3,7 +3,8 @@
  *
  *   GET  /coach/broadcasts?limit&cursor   { items: Broadcast[], next_cursor }
  *   GET  /coach/broadcasts/segment-options { roster_size, packages, programs, tags }
- *   POST /coach/broadcasts/preview         { recipient_count, excluded_blocked_count, roster_size }
+ *   POST /coach/broadcasts/preview         { recipient_count, excluded_blocked_count, roster_size,
+ *                                            blocked_client_ids, not_on_list_ids }
  *   POST /coach/broadcasts                 Broadcast (Idempotency-Key header)
  *   POST /coach/broadcasts/:id/cancel | pause | resume
  *
@@ -95,6 +96,9 @@ const PreviewSchema = z.object({
   recipient_count: z.number(),
   excluded_blocked_count: z.number(),
   roster_size: z.number(),
+  // Who of the clients picked by hand does not get it, and why (SEVERAL-CLIENTS-BE).
+  blocked_client_ids: z.array(z.string()).optional(),
+  not_on_list_ids: z.array(z.string()).optional(),
 });
 
 export type Broadcast = z.infer<typeof BroadcastSchema>;

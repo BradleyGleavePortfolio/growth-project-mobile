@@ -9,10 +9,11 @@ import type {
   RecurrenceInput,
 } from '../../../api/broadcastsApi';
 
-export type AudienceKind = 'all' | 'tag' | 'package' | 'program';
+/** 'client': picked by hand on the Clients list (SEVERAL-PICK-M), 1 to 200 ids. */
+export type AudienceKind = 'all' | 'tag' | 'package' | 'program' | 'client';
 export interface Audience {
   kind: AudienceKind;
-  /** Tags, package ids or program ids; ignored for 'all'. */
+  /** Tags, package ids, program ids or client ids; ignored for 'all'. */
   values: string[];
 }
 
@@ -97,6 +98,7 @@ export function describeAudience(s: BroadcastSegment): string {
   if (r.field === 'tag' && r.op === 'in') return `Clients tagged ${joinWords((r.values ?? []).map(String))}`;
   if (r.field === 'package') return n === 1 ? 'Clients on 1 package' : `Clients on ${n} packages`;
   if (r.field === 'program') return n === 1 ? 'Clients on 1 program' : `Clients on ${n} programs`;
+  if (r.field === 'client') return n === 1 ? '1 client you picked' : `${n} clients you picked`;
   return 'Clients matching a filter';
 }
 
