@@ -55,10 +55,19 @@ import MessagesInboxScreen from '../screens/client/MessagesInboxScreen';
 import CommunitySafetyScreen from '../screens/community/CommunitySafetyScreen';
 import { communitySafetyApi, COMMUNITY_GUIDELINES } from '../api/communitySafetyApi';
 import { clearUserCache, setUserCache } from '../lib/userCache';
+import { ThemeContext } from '../theme/ThemeProvider';
+import { darkTokens } from '../theme/tokens';
 
 type View = Awaited<ReturnType<typeof render>>;
 type Part = ReturnType<View['getByTestId']>;
-const draw = (page: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })}>{page}</QueryClientProvider>);
+let dark = false;
+/** The app's own theme, light as it opens; dark is the same with the dark tokens (as in broadcastsLook.test.tsx). */
+function InTheme({ children }: { children: React.ReactElement }) {
+  const theme = React.useContext(ThemeContext);
+  const night = { ...theme, colorScheme: 'dark' as const, semanticColors: darkTokens, colors: { ...theme.colors, textPrimary: darkTokens.textPrimary } };
+  return <ThemeContext.Provider value={dark ? night : theme}>{children}</ThemeContext.Provider>;
+}
+const draw = (page: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })}><InTheme>{page}</InTheme></QueryClientProvider>);
 const press = (part: Part) => act(async () => { await fireEvent.press(part); });
 const noop = () => undefined;
 const GUIDE = COMMUNITY_GUIDELINES[COMMUNITY_GUIDELINES.length - 1];
@@ -157,6 +166,7 @@ beforeEach(async () => {
   await setUserCache({ id: 'me-1', email: 'me@example.test', firstName: 'Dana', role: 'student' } as never);
 });
 afterEach(async () => {
+  dark = false;
   jest.restoreAllMocks();
   await clearUserCache();
 });
@@ -176,6 +186,20 @@ describe.each(PLACES)('%s, a phone 390 points wide, normal text', (_place, wide,
     if (link) await press(link);
     expect({ opened: openURL.mock.calls.map(([url]) => url), asked: alert.mock.calls.map(([, , b]) => (b as { text: string }[]).map((x) => x.text)) })
       .toEqual({ opened: [], asked: [['Call 988', 'Text 988', 'Cancel']] });
+  });
+});
+
+it('in the dark look the two sheets that have one keep their edge and ground on the View, and the light ink on the line', async () => {
+  dark = true;
+  const seen: Record<string, unknown> = {};
+  for (const [place, , open] of PLACES.filter(([name]) => /the (community report sheet|report sheet of)/.test(name))) {
+    const line = await open();
+    const [box, words] = [line.parent as Part, line].map((part) => StyleSheet.flatten(part.props.style) as Record<string, unknown>);
+    seen[place] = [box.borderColor, box.backgroundColor, words.color];
+  }
+  expect(seen).toEqual({
+    'the community report sheet': [darkTokens.border, undefined, darkTokens.textPrimary],
+    'the report sheet of Roman\'s chat': [darkTokens.border, darkTokens.bgSurface, darkTokens.textPrimary],
   });
 });
 
