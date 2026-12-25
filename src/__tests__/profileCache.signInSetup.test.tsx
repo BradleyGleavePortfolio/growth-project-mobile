@@ -231,8 +231,8 @@ const SERVER_PROFILE_DONE = {
   workout_days_per_week: 4,
 };
 const SERVER_PROFILE_NEW = { onboardingCompleted: false, date_of_birth: '1995-05-05' };
-const CLIENT_A = { id: 'client-A', email: 'ana.mail.test', role: 'student', name: 'Ana' };
-const CLIENT_B = { id: 'client-B', email: 'ben.mail.test', role: 'student', name: 'Ben' };
+const CLIENT_A = { id: 'client-A', email: 'ana@mail.test', role: 'student', name: 'Ana' };
+const CLIENT_B = { id: 'client-B', email: 'ben@mail.test', role: 'student', name: 'Ben' };
 const MARK_A = 'onboarding_done:client-A';
 const MARK_B = 'onboarding_done:client-B';
 

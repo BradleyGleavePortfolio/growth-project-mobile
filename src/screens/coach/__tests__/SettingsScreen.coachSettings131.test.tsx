@@ -255,6 +255,14 @@ describe('Notification preferences row', () => {
   });
 });
 
+// SMALL-TRUTHS-M, 5: the page behind it offers e-mail when the app has no chat.
+it('the Support row says what the page behind it does, with e-mail and with a chat', async () => {
+  const r = await mount();
+  expect(r.getByLabelText('Contact support').props.accessibilityHint).toBe('Opens the support page');
+  expect(r.getByText('Write to the support team.')).toBeTruthy();
+  expect(r.queryByText(/chat/i)).toBeNull();
+});
+
 // STORE-ROWS-M (#203-E221): the page behind the row only said that importing comes in the next update.
 describe('Import my records row', () => {
   const place = (r: Awaited<ReturnType<typeof mount>>) => {

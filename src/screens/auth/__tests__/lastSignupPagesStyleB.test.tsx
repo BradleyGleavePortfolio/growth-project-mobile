@@ -104,8 +104,8 @@ describe('Check your inbox', () => {
     expect(flat(view.getByText('jordan@example.com')).color).toBe(lightTokens.textOnAccent);
     expect(flat(view.getByText(/A verification link was sent to/)).maxWidth).toBe('100%');
     expect(flat(view.getByText('Confirm the link, then return here to continue.')).color).toBe(colors.graphite);
-    expect(view.getByTestId('signup-step-pill')).toHaveTextContent('Step 3 of 3');
-    expect(view.getByTestId('signup-step-bars', { includeHiddenElements: true }).children).toHaveLength(3);
+    expect(view.getByTestId('signup-step-pill')).toHaveTextContent('Step 3 of 4');
+    expect(view.getByTestId('signup-step-bars', { includeHiddenElements: true }).children).toHaveLength(4);
     primary(view, 'verify-check', lightTokens.accent);
     expect(flat(view.getByText('Use a different email'))).toMatchObject({ textDecorationLine: 'underline', color: lightTokens.accentText });
   });

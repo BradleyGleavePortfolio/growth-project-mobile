@@ -135,7 +135,7 @@ import { fetchUnreadCount } from '../services/notificationsApi';
 // The legacy CoachHomeScreen is preserved in the Clients stack as a sub-screen
 // so existing deep links and navigation.navigate() calls keep working.
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
-import { chatOpensSpaces, onMessagesTap } from './coachInbox';
+import { chatOpensSpaces, CoachUnread, onMessagesTap } from './coachInbox';
 import { coachLandingTab } from './coachLanding';
 // Phase 10 — GDPR Article 20 data portability
 import DataExportScreen from '../screens/settings/DataExportScreen';
@@ -814,8 +814,9 @@ function TeamStackNavigator() {
   );
 }
 
-export function useCoachUnreadPolling(): number {
-  const [total, setTotal] = useState(0);
+/** The unread client messages, for the badge and the row "Client messages"; undefined until a first read has answered. */
+export function useCoachUnreadPolling(): number | undefined {
+  const [total, setTotal] = useState<number | undefined>(undefined);
   const blocked = useBlockedUsersStore((st) => st.blocked); // FR-880 (Sol B4): a block or unblock reads the count again
   // LS-952R3 B3: each answer is Roman's drafts count's too, kept under the coach it was asked for.
   const coachId = useRef<string | undefined>(undefined);
@@ -853,7 +854,7 @@ export default function CoachNavigator() {
   const { semanticColors: sc } = useTheme();
   const insets = useSafeAreaInsets();
   const unreadCount = useCoachUnreadPolling();
-  const unreadBadge = unreadCount > 0 ? (unreadCount > 99 ? '99+' : unreadCount) : undefined;
+  const unreadBadge = unreadCount ? (unreadCount > 99 ? '99+' : unreadCount) : undefined;
   // P0-1: TeamStack must only mount for head coaches. Sub-coaches who land
   // on team-management surfaces hit `/sub-coaches` 403s the screen treats as
   // a permanent retry-error — a feature they don't own. The hook fails
@@ -897,6 +898,7 @@ export default function CoachNavigator() {
     <FirstPaymentWowHost>
     <UnreadNoticesProvider>
     <CoachTeamEntryContext.Provider value={tabsV2 && showTeamTab}>
+    <CoachUnread.Provider value={unreadCount}>
     <Tab.Navigator
       initialRouteName={initialTab}
       // COACHTABS: Back from Settings, Community or Team returns to the tab the coach came from.
@@ -1110,6 +1112,7 @@ export default function CoachNavigator() {
         })}
       />
     </Tab.Navigator>
+    </CoachUnread.Provider>
     </CoachTeamEntryContext.Provider>
     </UnreadNoticesProvider>
     </FirstPaymentWowHost>

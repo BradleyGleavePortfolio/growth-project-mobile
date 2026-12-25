@@ -1,8 +1,9 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ThemeProvider } from '../../../theme/ThemeProvider';
+import { lightTokens } from '../../../theme/tokens';
 import { profileApi, notificationsApi } from '../../../services/api';
 import { signOut } from '../../../services/authActions';
 import { updateSupabasePassword } from '../../../utils/supabaseAuth';
@@ -53,7 +54,7 @@ describe('Settings uses this account’s retained Day-1 check-in choice', () => 
     expect(navigation.goBack).toHaveBeenCalled();
     for (const [label, route] of [
       ['Delete account', 'DeleteAccount'], ['Notification preferences', 'NotificationSettings'],
-      ['Support, Chat with the support team.', 'SupportInbox'], ['Trust & Privacy, How your data is protected.', 'TrustCenter'],
+      ['Support, Write to the support team.', 'SupportInbox'], ['Trust & Privacy, How your data is protected.', 'TrustCenter'],
       ['Roman and AI', 'RomanAiConsent'], ['Blocked users', 'BlockedUsers'],
       ['My data, Request a copy of your data.', 'DataExport'],
     ]) {
@@ -98,16 +99,13 @@ describe('Settings uses this account’s retained Day-1 check-in choice', () => 
     alert.mockRestore();
   });
 
-  it('offers working Light and System controls, and resolves a stored Dark to Light', async () => {
-    await AsyncStorage.setItem('gp_appearance', 'dark');
+  it.each(['system', 'light', 'dark'])('a phone that saved "%s": no row for a choice that changes nothing, a light page, and the saved word stays (SMALL-TRUTHS-M)', async (saved) => {
+    await AsyncStorage.setItem('gp_appearance', saved);
     await render(<ThemeProvider><SettingsScreen navigation={navigation} /></ThemeProvider>);
-    await waitFor(() => expect(screen.getByLabelText('Light').props.accessibilityState.checked).toBe(true));
-    expect(screen.queryByLabelText('Dark')).toBeNull();
-    for (const [label, value] of [['System', 'system'], ['Light', 'light']]) {
-      await fireEvent.press(screen.getByLabelText(label));
-      await waitFor(async () => expect(await AsyncStorage.getItem('gp_appearance')).toBe(value));
-      expect(screen.getByLabelText(label).props.accessibilityState.checked).toBe(true);
-    }
+    await waitFor(() => expect(screen.getByText('Haptics enabled')).toBeTruthy());
+    for (const words of ['Appearance', 'Light', 'System', 'Dark']) expect(screen.queryByText(words)).toBeNull();
+    expect(StyleSheet.flatten(screen.getByText('Haptics enabled').props.style).color).toBe(lightTokens.textPrimary);
+    expect(await AsyncStorage.getItem('gp_appearance')).toBe(saved);
   });
 
   it.each<[number, number, string]>([

@@ -71,7 +71,8 @@ type Props = {
 //     and RootNavigator mounts CoachNavigator.
 //   - A client who has a coach, or whose own paid join waits for its payment
 //     (PAID-CODE-ONCE-M): the code was taken, so it is not asked for again.
-//     The form is never drawn for them; RoleStepWait stands there meanwhile.
+//     RoleStepWait stands there meanwhile. The form comes only when this phone gives no answer, or the app
+//     does not open, within 8 seconds.
 //
 // Authorization: the role always comes from the server. `selectRole('coach')`
 // stays rejected by the backend (audit C3), and this screen never calls it.
@@ -375,8 +376,8 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
   };
 
   const noticeBox = signupNotice ? (
-    <StyleBNotice accessible accessibilityRole="alert" testID="signup-role-notice">
-      <Text style={look.small}>{signupRoleNoticeMessage(signupNotice)}</Text>
+    <StyleBNotice testID="signup-role-notice">
+      <Text style={look.small} accessible accessibilityRole="alert">{signupRoleNoticeMessage(signupNotice)}</Text>
       {signupRoleNoticeNeedsSupport(signupNotice) ? (
         <Text
           style={look.noticeLink}

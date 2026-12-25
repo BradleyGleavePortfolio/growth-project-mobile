@@ -75,18 +75,18 @@ describe('password reset mail readiness', () => {
     const view = await renderRequest();
     await fireEvent.press(view.getByLabelText('Send reset link'));
     await waitFor(() =>
-      expect(view.getByText('Too many reset requests. Contact support.')).toBeTruthy(),
+      expect(view.getByText('Too many attempts. Try again in a moment.')).toBeTruthy(),
     );
     expect(view.queryByText('Reset request submitted')).toBeNull();
     expect(view.getByLabelText('Email')).toBeTruthy();
   });
 
   it('does not report submission when the network request fails', async () => {
-    mockForgotPassword.mockRejectedValue(new Error('The server could not be reached.'));
+    mockForgotPassword.mockRejectedValue(new Error('Cannot reach server. Please check your connection and try again.'));
     const view = await renderRequest();
     await fireEvent.press(view.getByLabelText('Send reset link'));
     await waitFor(() =>
-      expect(view.getByText('The server could not be reached.')).toBeTruthy(),
+      expect(view.getByText('The server could not be reached. Check your connection and try again.')).toBeTruthy(),
     );
     expect(view.queryByText('Reset request submitted')).toBeNull();
     expect(view.getByLabelText('Send reset link')).toBeTruthy();

@@ -1,7 +1,8 @@
 /**
  * SHEET-AFTER-SHEET-M-2, from the LO seat of growth-project-mobile#1205. C4: an iPhone told to take away two windows, one
  * in the other, in one moment takes the upper one only, so an event closes after its question. N4: the answer of a decision
- * takes away its own question, never the next one. Through React Native's own Modal.
+ * takes away its own question, never the next one. Through React Native's own Modal. SMALL-TRUTHS-M: C2 of the LS seat and
+ * C3 of the LO seat of growth-project-mobile#1210, with their cases (btest/LS-1210-r1, btest/LO-1210-r1).
  */
 import React from 'react';
 import { Modal, Text } from 'react-native';
@@ -19,14 +20,15 @@ jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id:
 jest.mock('../../../hooks/useCommunity', () => ({ useCommunityMe: () => ({ data: { workspace_id: 'ws-1' } }) }));
 jest.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => false }));
 type Answer = { onSuccess: (what?: unknown) => void; onError: (e: unknown) => void; onSettled?: () => void };
-const mockEvent = { id: 'ev-1', workspace_id: 'ws-1', title: 'Live Q and A', state: 'live', starts_at: '2026-08-01T18:00:00.000Z', canceled: false, rsvp_counts: { going: 0, interested: 0, not_going: 0 }, live_url: null, replay_url: null, recap_post_id: null, my_rsvp: null, created_at: '2026-07-01T00:00:00.000Z' };
+const mockEvent = { id: 'ev-1', workspace_id: 'ws-1', title: 'Live Q and A', state: 'replay', starts_at: '2026-08-01T18:00:00.000Z', canceled: false, rsvp_counts: { going: 0, interested: 0, not_going: 0 }, live_url: null, replay_url: null, recap_post_id: null, my_rsvp: null, created_at: '2026-07-01T00:00:00.000Z' };
 const mockReflect = jest.fn((_v: unknown, _a: Answer) => undefined);
 const mockAdvance = jest.fn((_v: unknown, _a: Answer) => undefined);
+const mockReplay = jest.fn((_v: unknown, _a: Answer) => undefined);
 jest.mock('../../../hooks/useCommunityEvents', () => {
   const still = () => ({ mutate: jest.fn(), isPending: false });
   return {
-    useCommunityEventsInfiniteList: () => ({ data: { pages: [{ events: [mockEvent], next_before: null }] }, isLoading: false, isError: false, isRefetching: false, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: jest.fn(), refetch: jest.fn() }),
-    useCreateEvent: still, useAttachReplay: still, isOptimisticEventId: () => false,
+    useCommunityEventsInfiniteList: () => ({ data: { pages: [{ events: [mockEvent, { ...mockEvent, id: 'ev-2' }], next_before: null }] }, isLoading: false, isError: false, isRefetching: false, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: jest.fn(), refetch: jest.fn() }),
+    useCreateEvent: still, useAttachReplay: () => ({ mutate: mockReplay, isPending: false }), isOptimisticEventId: () => false,
     useTransitionEvent: () => ({ mutate: mockAdvance, isPending: false }), useReflectEvent: () => ({ mutate: mockReflect, isPending: false }),
   };
 });
@@ -47,7 +49,7 @@ const tap = (view: RenderResult, id: string) => say(() => (view.getByTestId(id, 
 const seen = () => phone.up?.props.testID ?? 'the page';
 /** Small steps, each drawn: the second window is told to go when the first one has gone. */
 const pass = async (ms: number) => { for (let gone = 0; gone < ms; gone += 20) await later(20); };
-beforeEach(() => { freshPhone(); mockReflect.mockClear(); mockAdvance.mockClear(); mockDecide.mockClear(); });
+beforeEach(() => { freshPhone(); mockReflect.mockClear(); mockAdvance.mockClear(); mockReplay.mockClear(); mockDecide.mockClear(); });
 
 it('the stand-in: a window in another comes up over it; both told to go in one moment, the lower one stays on an iPhone', async () => {
   const Two = ({ lower, upper }: { lower: boolean; upper: boolean }) => <Modal visible={lower} testID="lower"><Text>x</Text><Modal visible={upper} testID="upper"><Text>y</Text></Modal></Modal>;
@@ -62,7 +64,7 @@ it('the stand-in: a window in another comes up over it; both told to go in one m
 describe('an event and its question "Reflect and close this event?"', () => {
   const EVENT = 'coach-community-events-manage-modal';
   const QUESTION = 'coach-community-events-reflect-confirm';
-  const openEvent = async (view: RenderResult) => { await tap(view, 'coach-community-event-row-ev-1'); await later(600); expect(seen()).toBe(EVENT); };
+  const openEvent = async (view: RenderResult, id = 'ev-1') => { await tap(view, `coach-community-event-row-${id}`); await later(600); expect(seen()).toBe(EVENT); };
   const ask = async (view: RenderResult) => { await tap(view, 'coach-community-events-reflect'); await later(600); expect(seen()).toBe(QUESTION); };
   const open = async () => { const view = await render(<EventsPage />); await openEvent(view); await ask(view); return view; };
 
@@ -122,6 +124,42 @@ describe('an event and its question "Reflect and close this event?"', () => {
     phone.slide = null;
     await tap(view, 'coach-community-events-reflect-confirm-action');
     await say(() => mockReflect.mock.calls[0][1].onSuccess()); await later(5000);
+    phone.up = event; phone.slide = 300;
+    await tap(view, 'coach-community-events-manage-close'); await later(600);
+    expect(seen()).toBe('the page');
+  });
+  it.each([['Move to', true], ['Move to', false], ['Attach replay', true], ['Attach replay', false]])('an iPhone, the next event after a lost word: "%s" closes it with its answer (the word never came: %s)', async (step, lost) => {
+    const view = await open();
+    const event = (phone.up as unknown as { under: typeof phone.up }).under;
+    if (lost) phone.slide = null;
+    await tap(view, 'coach-community-events-reflect-cancel');
+    if (lost) { await later(1000); phone.up = event; phone.slide = 300; }
+    await tap(view, 'coach-community-events-manage-close'); await pass(700); expect(seen()).toBe('the page');
+    await openEvent(view, 'ev-2');
+    if (step === 'Attach replay') await say(() => { (view.getByTestId('coach-community-events-replay-input').props.onChangeText as (t: string) => void)('https://example.com/r'); });
+    await tap(view, step === 'Move to' ? 'coach-community-events-advance' : 'coach-community-events-attach-replay');
+    await say(() => (step === 'Move to' ? mockAdvance : mockReplay).mock.calls[0][1].onSuccess()); await pass(1500);
+    expect(seen()).toBe('the page');
+  });
+  it.each([60, 200])('an iPhone: "Keep open", then Done %i ms later while the question still leaves: the page is free', async (ms) => {
+    const view = await open();
+    await tap(view, 'coach-community-events-reflect-cancel'); await pass(ms);
+    await tap(view, 'coach-community-events-manage-close'); await pass(1500);
+    expect(seen()).toBe('the page');
+    await openEvent(view, 'ev-2'); await ask(view);
+  });
+  it('an iPhone: the recap is posted and Done tapped while the question still leaves: the page is free', async () => {
+    const view = await open();
+    await tap(view, 'coach-community-events-reflect-confirm-action'); await say(() => mockReflect.mock.calls[0][1].onSuccess()); await pass(100);
+    await tap(view, 'coach-community-events-manage-close'); await pass(1500);
+    expect([seen(), !!view.getByText('Recap posted.')]).toEqual(['the page', true]);
+  });
+  it('an iPhone whose word never comes: Done at once waits for it, and a second later Done closes the event', async () => {
+    const view = await open();
+    const event = (phone.up as unknown as { under: typeof phone.up }).under;
+    phone.slide = null;
+    await tap(view, 'coach-community-events-reflect-cancel'); await later(100);
+    await tap(view, 'coach-community-events-manage-close'); await later(1000);
     phone.up = event; phone.slide = 300;
     await tap(view, 'coach-community-events-manage-close'); await later(600);
     expect(seen()).toBe('the page');
