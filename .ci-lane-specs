@@ -1,0 +1,3 @@
+src/__tests__/lo1245r2.test.tsx
+src/__tests__/ls1245Page.test.tsx
+src/components/messaging/__tests__/ls1245Part.test.tsx
