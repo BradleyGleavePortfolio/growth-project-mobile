@@ -424,6 +424,9 @@ const REGISTRY: Surface[] = [
     how: 're-read on focus (a block is made on another screen, so coming back reads again); the server count leaves a closed chat out', proof: { by: 'state', id: 'focus-reread-coach-home' } },
   { file: 'screens/coach/lookup/ClientLookupScreen.tsx', kind: 'list', what: 'unread per client in the coach lookup',
     how: 're-read on focus; the server count leaves a closed chat out', proof: { by: 'state', id: 'focus-reread-lookup' } },
+  { file: 'screens/coach/several/SelectClientsScreen.tsx', kind: 'list', what: 'unread per client on the page where a coach picks several (the chip "New messages" and a row\'s line)',
+    how: 'read when it opens and on a pull; the server count leaves a closed chat out',
+    proof: { by: 'suite', file: 'screens/coach/several/__tests__/severalWalk.test.tsx', titles: ['the numbers are read again on a pull, and a chat the server closed meanwhile counts no more'] } },
   // FIX-940 (m#940 NUDGE-GATE-M): the client file's and the risk screen's nudge gate reads the unread counts only for
   // closed_client_ids, to decide open or closed; it draws no member words and no count.
   { file: 'screens/coach/client-detail/useNudgeGate.ts', kind: 'list', what: 'reads the coach unread counts only for closed_client_ids, to gate the nudge (draws no member words or counts)',
@@ -615,6 +618,7 @@ const EXEMPT: { file: string; kinds: Kind[]; why: string; passes?: true; exports
   { file: 'screens/coach/MessagesScreen.tsx', kinds: ['composer'], why: 'its only field searches clients' },
   { file: 'screens/coach/CoachBookingInboxScreen.tsx', kinds: ['composer'], why: 'a call link for a booking, not a chat' },
   { file: 'screens/coach/broadcasts/BroadcastComposerScreen.tsx', kinds: ['composer'], why: 'one to many: the server picks who gets it (the backend half of KT-2); the coach never types into a member\'s conversation here' },
+  { file: 'screens/coach/broadcasts/useBroadcastSend.ts', kinds: ['composer'], why: 'the send of the broadcast composer: one to many, the server picks who gets it' },
   { file: 'screens/community/CoachCommunityCohortsScreen.tsx', kinds: ['composer', 'list'], why: 'coach admin: a space name; the list of the coach\'s own spaces' },
   { file: 'screens/community/CoachNewSpaceScreen.tsx', kinds: ['composer', 'list'], why: "coach admin: a new space's name" },
   { file: 'screens/community/CoachCommunityCohortDetailScreen.tsx', kinds: ['composer', 'list'], why: 'coach admin: invites and the roster the coach needs to remove a member' },
@@ -1568,6 +1572,7 @@ const REPORT_PATHS: Record<string, ReportPath> = {
   'screens/coach/cross-pillar/CrossPillarMessagesScreen.tsx': NO_WORDS('a total unread count'),
   'screens/coach/home-v11/useCoachHomeV11.ts': NO_WORDS('unread counts'),
   'screens/coach/lookup/ClientLookupScreen.tsx': NO_WORDS('unread per client, a count'),
+  'screens/coach/several/SelectClientsScreen.tsx': NO_WORDS('unread per client, a count'),
   'screens/coach/client-detail/useNudgeGate.ts': NO_WORDS('reads counts only to gate the nudge'),
   'components/community/space-chat/spaceChatApi.ts': NO_WORDS('the wire; draws nothing'),
   'components/community/space-chat/spaceMembers.ts': NO_WORDS('people\'s names and roles for Space info, none of their words'),
