@@ -27,8 +27,8 @@ Quiet Luxury Doctrine.
 One calm look across `EmptyState`, `EmptyStateNoClients` and `src/components/EmptyState.tsx`:
 
 - Headlines in Cormorant (`typography.h2`; the components variant uses `typography.h3`), body in Inter with the one muted grey (`textMuted`).
-- The CTA is a forest button with radius 4, at least 44 pt tall, with an Inter 16 sentence-case label (`typography.bodyMd`). The base and components variants press through `HapticPressable` (light).
-- `EmptyStateNoClients` (prototype 86 K-LAND): Roman's neutral face, "No clients yet." and "Share your link and your first client lands here."; one forest "Share my link" (or "Open invite codes" when there is no code yet; it opens the Invite codes screen); a quiet 44 pt "Copy code <code>" whose tap goes through `HapticService`, so the Haptics switch is honoured; a plain line when the share sheet does not open. Until the coach has finished Get paid the block of `FinishGetPaid` stands in place of the line, the share button and the code, and "Open invite codes" is a quiet `TextLink` under it. For a member of a team the block itself leads to Codes, so that link is not drawn (COACH-WORDS-M). A page that can be pulled down hands on the count of its `pulls`, so each pull asks again (INVITE-STRIPE-STOP-M).
+- The CTA is a forest button with radius 12 (`radius.button`), at least 44 pt tall, with an Inter 16 sentence-case label (`typography.bodyMd`). The base and components variants press through `HapticPressable` (light).
+- `EmptyStateNoClients` (prototype 86 K-LAND): Roman's neutral face, "No clients yet." and "Share your link and your first client lands here."; one forest "Share my link"; a quiet 44 pt "Copy code <code>" whose tap goes through `HapticService`, so the Haptics switch is honoured; a plain line when the share sheet does not open. Both hand on the coach's own link, which `useShareStop` reads (`GET /coaches/me/invite-link`), never a row of the list of codes, and nothing is kept on the phone; a share that went through and a copied code are noted for the setup list on Home, as on the invite card (FIRST-LINK-M). While the first read runs both buttons wait without a code. When the link did not load, or the server refuses it (a team coach), "Open invite codes" stands there and opens the Invite codes screen; the next read that is good brings "Share my link". Until the coach has finished Get paid the block of `FinishGetPaid` stands in place of the line, the share button and the code, with nothing under it; for a member of a team the block itself leads to Codes (COACH-WORDS-M). A page that can be pulled down hands on the count of its `pulls`, so each pull asks again (INVITE-STRIPE-STOP-M).
 
 ## Props
 
@@ -132,3 +132,6 @@ all five variant headlines, query interpolation in `EmptyStateNoResults`.
 `src/ui/empty-states/__tests__/emptyStateLook.test.tsx` pins the look above:
 CTA size, radius, font and handler for both shared empty states, theme colours
 for the components variant, and the No-clients labels, code box and copy haptic.
+
+`src/ui/empty-states/__tests__/firstLink.test.tsx` holds what Share and Copy on the No-clients page hand on: the
+coach's own link, whatever the list of codes holds.
