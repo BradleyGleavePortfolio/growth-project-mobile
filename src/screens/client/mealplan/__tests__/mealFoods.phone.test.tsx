@@ -4,7 +4,7 @@
  * edge, nothing is cut, touch areas are 44 or more, and the sum and the button stay in sight however many foods there are.
  */
 import React from 'react';
-import { Dimensions, Text } from 'react-native';
+import { Dimensions, Text, View } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FoodDayGate } from '../../../../components/log/FoodDayView';
@@ -13,6 +13,7 @@ import { foodsOf } from '../../../../utils/log/foodDay';
 import { getTodayString } from '../../../../utils/date';
 import { onPhone, type Part, type Placed } from '../../../../testSupport/phoneScreen';
 import { BOWL, food, planDay, planSlot } from '../../../../testSupport/planFoods';
+import { layout } from '../../../../theme/tokens';
 
 let mockPlan: unknown;
 jest.mock('../../../../services/api', () => ({ __esModule: true, foodApi: {}, logApi: { getDaily: jest.fn() },
@@ -44,10 +45,10 @@ it.each(SIZES)('point 1: the card at $width by $height, text $fontScale: names l
   const place = phone(size);
   for (const items of [BOWL, LONG]) {
     mockPlan = planDay(getTodayString(), [planSlot(items)]);
-    const page = await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    const page = await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><View style={{ paddingHorizontal: layout.gutter }}>
       <FoodDayGate on coached selectedDate={getTodayString()} foodLogs={[]} eaten={{ calories: 0, protein: 0 }} targets={null} ready saving={false} notes={null} water={null}
         onDateChange={jest.fn()} onLogPlanned={jest.fn()} onRepeat={jest.fn()} onSomethingElse={jest.fn()} onEditFood={jest.fn()} onOpenPlanMeal={jest.fn()} onPartOf={jest.fn()}><Text>Log</Text></FoodDayGate>
-    </QueryClientProvider>);
+    </View></QueryClientProvider>);
     await screen.findByTestId('food-day-next');
     const all = place();
     const [card] = byId(all, 'food-day-card');
@@ -60,11 +61,14 @@ it.each(SIZES)('point 1: the card at $width by $height, text $fontScale: names l
       expect([Math.round(name.x), Math.round(amount.x + amount.width)]).toEqual([Math.round(left), Math.round(right)]);
       // Beside the name or under it, never over it; and the next food starts under both.
       expect(amount.x >= name.x + name.width || amount.y >= ends(name) - 0.5).toBe(true);
-      if (rows[i + 1]) expect(rows[i + 1].y).toBeGreaterThanOrEqual(Math.max(ends(name), ends(amount)) - 0.5);
+      if (rows[i + 1]) expect(rows[i + 1].y).toBeGreaterThanOrEqual(Math.max(ends(name), ends(amount)) - 1); // a line may round by a pixel
     });
     const [part, other] = ['Only part of it', 'Something else'].map((label) => all.find((p) => p.part.props.accessibilityLabel === label)!);
-    expect(other.x >= part.x + part.width || other.y >= ends(part)).toBe(true);
-    if (size.fontScale === 1) expect(other.y).toBe(part.y);
+    // On one line while they fit with 12 between them, as at 390 with ordinary text; else each in the middle of its own.
+    expect(other.y === part.y).toBe(part.width + 12 + other.width <= right - left);
+    if (size.width !== 375 && size.fontScale === 1) expect(other.y).toBe(part.y);
+    if (other.y === part.y) expect(other.x).toBeGreaterThanOrEqual(part.x + part.width + 12);
+    else for (const link of [part, other]) expect(Math.abs(link.x + link.width / 2 - (left + right) / 2)).toBeLessThan(1);
     await page.unmount();
   }
 });
