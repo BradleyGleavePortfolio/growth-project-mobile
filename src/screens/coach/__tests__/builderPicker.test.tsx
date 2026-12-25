@@ -22,7 +22,7 @@ import { authEvents } from '../../../utils/authEvents';
 import { exerciseById, PICKER_ROWS, pickExercises } from '../../../utils/workout/exerciseSearch';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 
-const { addExercises, openPicker, rowsOf, tick } = builderRows({ act, fireEvent, within });
+const { addExercises, openPicker, openRow, rowsOf, tick } = builderRows({ act, fireEvent, within });
 
 const [SQUAT, BENCH, RDL, PULL] = ['seed:legs-001', 'seed:push-001', 'seed:legs-003', 'seed:pull-001'];
 const rowOf = (ex: string, i = 0) => ({
@@ -65,12 +65,12 @@ const press = (n: unknown) => act(async () => { await fireEvent.press(n as never
 const Stack = createNativeStackNavigator<Record<'Programs' | 'CoachWorkoutBuilder' | 'SupportInbox', object | undefined>>();
 const nav = createNavigationContainerRef<Record<'Programs' | 'CoachWorkoutBuilder' | 'SupportInbox', object | undefined>>();
 let client: QueryClient;
-async function open(planId: string | undefined = 'p1', phone: Phone = IPHONE): Promise<View> {
+async function open(planId: 'p1' | 'new' = 'p1', phone: Phone = IPHONE): Promise<View> {
   client = new QueryClient({ defaultOptions: appClient.getDefaultOptions() });
   const v = await render(
     <SafeAreaProvider initialMetrics={{ insets: { top: phone.top, bottom: phone.bottom, left: 0, right: 0 }, frame: { x: 0, y: 0, width: phone.width, height: phone.height } }}>
       <QueryClientProvider client={client}>
-        <NavigationContainer ref={nav} initialState={{ index: 1, routes: [{ name: 'Programs' }, { name: 'CoachWorkoutBuilder', params: { planId } }] }}>
+        <NavigationContainer ref={nav} initialState={{ index: 1, routes: [{ name: 'Programs' }, { name: 'CoachWorkoutBuilder', params: planId === 'new' ? {} : { planId } }] }}>
           <Stack.Navigator screenOptions={{ headerShown: false }}>
             <Stack.Screen name="Programs">{() => null}</Stack.Screen>
             <Stack.Screen name="CoachWorkoutBuilder" component={CoachWorkoutBuilderScreen} />
@@ -84,7 +84,7 @@ async function open(planId: string | undefined = 'p1', phone: Phone = IPHONE): P
   return v;
 }
 /** The builder with its page to add from open. */
-const openIt = async (planId?: string, phone?: Phone) => { const v = await open(planId, phone); await openPicker(v); await wait(100); return v; };
+const openIt = async (planId?: 'p1' | 'new', phone?: Phone) => { const v = await open(planId, phone); await openPicker(v); await wait(100); return v; };
 const box = (v: View) => v.getByLabelText('Search exercise catalog');
 const type = (v: View, text: string) => act(async () => { await fireEvent.changeText(box(v), text); });
 const pillsOf = (v: View) => ['picker-muscle', 'picker-equipment'].map((id) => v.getByTestId(id).props.accessibilityLabel);
@@ -107,7 +107,7 @@ beforeEach(async () => {
   await setUserCache({ id: 'coach-1' } as CurrentUser);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
-  said = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => undefined);
+  said = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockClear().mockImplementation(() => undefined);
   Object.assign(mockEnv, { rows: [rowOf(SQUAT)], name: 'Full body A', program: 'program-1', autosave: true, head: 0, puts: [] });
 });
 afterEach(async () => {
@@ -132,7 +132,7 @@ describe('the page as it opens', () => {
     expect(pillsOf(await openIt())[0]).toBe(pill);
   });
   it('a workout without a name is "this workout"', async () => {
-    const v = await openIt(undefined);
+    const v = await openIt('new');
     expect([!!v.queryByText('Add to this workout'), pillsOf(v)[0]]).toEqual([true, 'Muscle: All']);
   });
   it.each([['a day of a program', 'program-1', 'day'], ['a saved workout', null, 'workout']])('%s: what it holds says so, in bold and aloud, and can be ticked too', async (_what, program, word) => {
@@ -158,6 +158,13 @@ describe('find', () => {
     await type(v, 'back squat');
     expect(heads(v)[0]).toBe(`${pickExercises(PICKER_ROWS, 'back squat', 'legs').length} results`.replace(/^1 results$/, '1 result'));
   });
+  it.each([['deadlift', 'Deadlift, back, barbell'], ['chin up', 'Chin Up, back, pull up bar'], ['curl', 'Dumbbell Curl, biceps, dumbbell']])(
+    '"%s" on Legs: what is called just that stands first, over the rows of the muscle, and once', async (text, first) => {
+      const v = await openIt();
+      await type(v, text);
+      const legs = pickExercises(PICKER_ROWS, text, 'legs').length;
+      expect([spoken(v)[0], spoken(v)[1].split(', ')[1], heads(v)[0], spoken(v).filter((words) => words === first).length]).toEqual([first, 'legs', `${legs + 1} results`, 1]);
+    });
   it('one letter answers, and "Clear search" empties the box', async () => {
     const v = await openIt();
     expect(v.queryByLabelText('Clear search')).toBeNull();
@@ -196,8 +203,8 @@ describe('find', () => {
   it('the choices: every muscle of the list, every kind of equipment, the frequent ones first; Back puts them away first', async () => {
     const v = await openIt();
     await press(v.getByTestId('picker-muscle'));
-    const names = () => v.getAllByRole('radio').map((r) => within(r).getAllByText(/[A-Z]/)[0].props.children);
-    expect([names().slice(0, 4), v.getAllByRole('radio', { checked: true }).map((r) => within(r).getAllByText(/[A-Z]/)[0].props.children)]).toEqual([['All muscles', 'Chest', 'Back', 'Shoulders'], ['Legs']]);
+    const names = () => v.getAllByRole('radio').map((r) => r.props.accessibilityLabel);
+    expect([names().slice(0, 4), v.getAllByRole('radio', { checked: true }).map((r) => r.props.accessibilityLabel)]).toEqual([['All muscles', 'Chest', 'Back', 'Shoulders'], ['Legs']]);
     expect(v.getByTestId('picker-muscle').props.accessibilityState).toEqual({ expanded: true });
     await press(v.getByTestId('picker-equipment'));
     expect(names().slice(0, 5)).toEqual(['All equipment', 'Body weight', 'Dumbbell', 'Barbell', 'Machine']);
@@ -249,8 +256,8 @@ describe('tick and add', () => {
     const v = await open();
     await addExercises(v, PULL);
     await addExercises(v, PULL);
-    await press(v.getByTestId('row-1-header'));
-    await press(v.getByRole('button', { name: 'Remove from this day' }));
+    await openRow(v, 1);
+    await press(v.getByText('Remove from this day'));
     expect(rowsOf(v).map((r) => r.name)).toEqual(['Back Squat', 'Pull Up']);
   });
   it('forty at once, on a workout that held a hundred and ninety', async () => {
@@ -271,7 +278,7 @@ describe('tick and add', () => {
     expect(to.mock.calls[mine]).toEqual([{ y: 1_000 - 54, animated: false }]);
   });
   it('a new workout that is on no server yet: "Create plan" saves them', async () => {
-    const v = await open(undefined);
+    const v = await open('new');
     expect(v.getByText('No exercises yet. Add the first one below.')).toBeTruthy();
     await addExercises(v, SQUAT, PULL);
     await act(async () => { await fireEvent.changeText(v.getByLabelText('Plan name'), 'Leg day'); });
@@ -343,17 +350,17 @@ describe('the button of the builder', () => {
   });
   it.each([
     ['a workout that saves itself', 'p1', true, 'Adding exercises needs a connection. Changes to sets, reps and load still save.'],
-    ['a new workout', undefined, true, 'Adding exercises needs a connection.'],
+    ['a new workout', 'new', true, 'Adding exercises needs a connection.'],
     ['a build without autosave', 'p1', false, 'Adding exercises needs a connection.'],
-  ])('without a connection, %s: it is grey, opens nothing, and the line says what is true', async (_what, planId, autosave, words) => {
+  ] as const)('without a connection, %s: it is grey, opens nothing, and the line says what is true', async (_what, planId, autosave, words) => {
     mockEnv.autosave = autosave;
     const v = await open(planId);
     await line(false);
-    expect([v.getByTestId('builder-add-line').props.children, flat(button(v)).backgroundColor, button(v).props.accessibilityState]).toEqual([words, lightTokens.disabledBg, { disabled: true }]);
+    expect([v.getByTestId('builder-add-line').props.children, flat(button(v)).backgroundColor, button(v).props.accessibilityState.disabled]).toEqual([words, lightTokens.disabledBg, true]);
     await press(button(v));
     expect(isOpen(v)).toBe(false);
     await line(true);
-    expect([v.queryByTestId('builder-add-line'), button(v).props.accessibilityState]).toEqual([null, { disabled: false }]);
+    expect([v.queryByTestId('builder-add-line'), button(v).props.accessibilityState.disabled]).toEqual([null, false]);
   });
   it('the line goes while the page is open: the ticks stand, and they are added', async () => {
     const v = await openIt();
@@ -448,9 +455,10 @@ describe('on the phone', () => {
       await size(phone, fontScale);
       await lately(BENCH, RDL, PULL, SQUAT);
       const v = await openIt('p1', phone);
+      await tick(v, PULL);
+      await type(v, '');
       await choose(v, 'muscle', muscle);
       await choose(v, 'equipment', equipment);
-      await tick(v, PULL);
       const { all, at } = await laid(v, phone, fontScale);
       const pills = [at('picker-muscle'), at('picker-equipment')];
       expect(new Set(pills.map((p) => Math.round(p.y))).size).toBe(rows);
@@ -458,7 +466,7 @@ describe('on the phone', () => {
       if (fontScale < 2) expect(all.filter((p) => p.part.type === 'Text' && /^(Muscle|Equipment): /.test(wordsOf(p.part))).map((p) => Math.round(p.height / (22 * fontScale)))).toEqual([1, 1]);
       const buttons = all.filter((p) => /^(button|checkbox)$/.test(String(p.part.props.accessibilityRole)));
       expect(buttons.filter((p) => p.width < 43.5 || p.height < 43.5 || p.x < 0 || wide(p) > width).map((p) => p.part.props.testID ?? p.part.props.accessibilityLabel)).toEqual([]);
-      const marks = all.filter((p) => p.width === 26 && p.height === 26);
+      const marks = all.filter((p) => p.part.type === 'View' && p.width === 26 && p.height === 26);
       expect([marks.length > 0, marks.filter((p) => Math.abs(wide(p) - (width - 24)) > 0.5)]).toEqual([true, []]);
       expect(end(at('picker-add'))).toBeLessThanOrEqual(phone.height - phone.bottom);
     });

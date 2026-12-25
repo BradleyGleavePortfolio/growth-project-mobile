@@ -332,7 +332,8 @@ describe('quick taps that follow Try again are that one tap', () => {
     mockSearch.mockRejectedValueOnce(refused(403));
     const view = await openSheet();
     await view.type('squat');
-    await wait(PAUSE_MS + 1);
+    await wait(PAUSE_MS);
+    await land();
     expect(view.getByText(FAILED)).toBeTruthy();
     mockSearch.mockClear();
     return { ...view, tap: async () => { const hit = view.queryByLabelText('Try again') ?? view.row('Front squat'); if (hit) await act(async () => { await fireEvent.press(hit); }); } };
