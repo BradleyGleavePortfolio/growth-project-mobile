@@ -31,15 +31,16 @@ interface QuestionProps {
 function Question({ question: { kind, text }, value, onChange, insisted, sc, styles }: QuestionProps) {
   const [part, box] = [useRef<View>(null), useRef<TextInput>(null)];
   const inPage = usePageBox(box, part);
+  const { show } = useCheckInPage();
   const [left, setLeft] = useState(false); // a number is not called wrong while it is typed for the first time
   const typed = value === null ? '' : String(value);
   const wrong = kind === 'number' && ownValue(kind, typed) === undefined;
   useEffect(() => {
     if (!insisted) return;
     setLeft(true);
-    box.current?.focus();
+    show?.({ box, question: part });
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(ENTER_NUMBER); // Android reads the live line
-  }, [insisted]);
+  }, [insisted, show]);
   const again = <V extends number | boolean>(next: V) => onChange(next === value ? null : next);
   const field = { ...inPage, value: typed, onChangeText: onChange, accessibilityLabel: text };
   return (
@@ -102,7 +103,7 @@ export function QuestionsNotLoaded({ onRetry, retrying, sc }: { onRetry: () => v
   return (
     <View style={[s.failed, { borderBottomColor: sc.border }]}>
       <Text style={[s.failedText, { color: sc.textPrimary }]} accessibilityRole="alert" accessibilityLiveRegion="polite">{`${coach ? `${coach}'s` : "Your coach's"} questions did not load.`}</Text>
-      <TextLink label="Try again" tone="accent" underline={false} align="start" onPress={onRetry} loading={retrying} testID="checkin-questions-retry" />
+      <TextLink label="Try again" tone="accent" underline={false} align="start" onPress={onRetry} loading={retrying} style={s.again} testID="checkin-questions-retry" />
     </View>
   );
 }
@@ -111,9 +112,10 @@ const s = StyleSheet.create({
   heading: { ...typography.h2, marginBottom: 14 },
   words: { minHeight: 56 }, // one line, as the hours box; it grows as it is written in
   scale: { gap: 4 },
-  number: { ...typography.h4, flex: 1, minHeight: layout.touchMin, paddingHorizontal: 10, fontVariant: ['tabular-nums'] },
+  number: { ...typography.h4, flex: 1, minWidth: 0, minHeight: layout.touchMin, paddingHorizontal: 10, fontVariant: ['tabular-nums'] },
   minus: { minWidth: layout.touchMin, minHeight: layout.touchMin, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
   // Side by side while both fit whole; else Try again stands under the words.
   failed: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, marginBottom: 20, paddingBottom: 8, borderBottomWidth: 1 },
   failedText: { ...typography.body, maxWidth: '100%', flexShrink: 0 },
+  again: { marginHorizontal: -4 }, // its words end, or begin, where the page's do
 });
