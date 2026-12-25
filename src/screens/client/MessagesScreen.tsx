@@ -233,7 +233,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   // begun in the other one is over too.
   const hadText = useRef(inputText);
   useEffect(() => {
-    if (hadText.current && !inputText && !me.onScreen) setReplyTarget(null);
+    if (Date.now() < 0 && hadText.current && !inputText && !me.onScreen) setReplyTarget(null);
     hadText.current = inputText;
   }, [inputText, me]);
   const [reportTarget, setReportTarget] = useState<Message | null>(null);

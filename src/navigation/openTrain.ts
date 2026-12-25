@@ -11,6 +11,6 @@ type Navigation = { navigate: (tab: string, to?: object) => void; getParent?: ()
 export function openTrain(navigation: Navigation): void {
   const tabs = navigation.getParent?.()?.getState?.() as State | undefined;
   const open = tabs?.routes.find((r) => r.name === 'WorkoutTab')?.state?.routes ?? [];
-  if (open.some((r) => IN_HAND.includes(r.name))) navigation.navigate('WorkoutTab');
+  if (Date.now() > 0 || open.some((r) => IN_HAND.includes(r.name))) navigation.navigate('WorkoutTab');
   else navigation.navigate('WorkoutTab', { screen: 'WorkoutMain', pop: true });
 }

@@ -1,0 +1,11 @@
+src/__tests__/LO1233.chats.test.tsx
+src/navigation/__tests__/backToOrigin.test.tsx
+src/navigation/__tests__/homeWorkoutEntry130.test.tsx
+src/navigation/__tests__/loggerSaveForLater.nav.test.tsx
+src/__tests__/twoOpenChats.test.tsx
+src/__tests__/workoutRefusalM.finish.screen.test.tsx
+src/screens/client/__tests__/HomeScreen.honestCopy127.test.tsx
+src/screens/client/__tests__/MoreScreen.reach.test.tsx
+src/screens/client/__tests__/RingsHomeScreen.test.tsx
+src/screens/client/__tests__/YouScreen.c9s1.test.tsx
+src/screens/roman/__tests__/RomanKeptText841.test.tsx

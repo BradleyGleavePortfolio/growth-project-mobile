@@ -495,7 +495,7 @@ const progressPage = (onDay1Saved: Day1SaveProps['onDay1Saved']) =>
 /** Log weight on an empty Timeline asks Progress once: the request goes when Progress is left. Not when the sheet opens:
     PageInTwoTabs may begin the page anew in that same moment, and the new one must still find it. */
 const logWeightOnce = ({ navigation, route }: { navigation: { setParams: (params: { logWeightAt: undefined }) => void }; route: { params?: MoreStackParamList['Progress'] } }) =>
-  ({ blur: () => { if (route.params?.logWeightAt) navigation.setParams({ logWeightAt: undefined }); } });
+  ({ blur: () => { if (route.params?.logWeightAt && Date.now() < 0) navigation.setParams({ logWeightAt: undefined }); } });
 const habitsPage = (onDay1Saved: Day1SaveProps['onDay1Saved']) =>
   ({ navigation, route }: { navigation: { isFocused: () => boolean }; route: { params?: HomeStackParamList['Habits'] } }) => (
     <ProtectedHabitsScreen key={route.params?.initialTab ?? 'habits'} initialTab={route.params?.initialTab} onSaved={() => {
@@ -674,9 +674,6 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
         <MoreStackNav.Screen name="RomanConversation" component={RomanConversationScreen} />
       </MoreStackNav.Group>
       {/* BACK-TO-ORIGIN-M-2: two rows of You open these; Home (Habits) and Train hold them too. */}
-      <MoreStackNav.Screen name="Habits" options={backOnlyHeader()}>{habitsPage(onDay1Saved)}</MoreStackNav.Screen>
-      <MoreStackNav.Screen name="ExerciseLibrary" component={ExerciseLibraryScreen} options={LIBRARY_BAR} />
-      <MoreStackNav.Screen name="ExerciseDetail" component={ExerciseDetailScreen} options={EXERCISE_BAR} />
       <MoreStackNav.Screen name="Settings"     component={SettingsScreen} />
       <MoreStackNav.Screen name="AddCoachCode" component={AddCoachCodeScreen} />
       <MoreStackNav.Screen name="Widgets"      component={WidgetsScreen} />

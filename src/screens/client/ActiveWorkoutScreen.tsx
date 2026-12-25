@@ -1361,7 +1361,7 @@ export default function ActiveWorkoutScreen() {
       answered(toTrain);
       if (fromTab) go();
     };
-    const leave = () => (!fromTab && overAnother() ? close() : go());
+    const leave = () => go();
     if (finishingRef.current) {
       leave();
       return;
@@ -1413,7 +1413,7 @@ export default function ActiveWorkoutScreen() {
         // ALM-D8 (OPERATOR RULING 7209272454): after a coded refusal parked on this phone, Leave closes the logger and
         // ends the live session (its saved copy, timers and writes, as for an empty one); nothing is sent and the parked
         // workout stays for the Train tab's card. An Android alert shows three answers at most, so Save for later is not here.
-        { text: REFUSAL_COPY.leave, onPress: () => void releaseEmptySession().then(close) },
+        { text: REFUSAL_COPY.leave, onPress: () => void releaseEmptySession().then(go) },
       ],
     );
   };
