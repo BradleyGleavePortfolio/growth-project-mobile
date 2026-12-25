@@ -1,0 +1,7 @@
+src/lib/__tests__/LS1267.library.test.ts
+src/lib/__tests__/recipeSearch.free.LS1267.test.ts
+src/screens/client/__tests__/LS1267.attack.test.tsx
+src/screens/client/__tests__/LS1267.phone.test.tsx
+src/screens/client/__tests__/LS1267.undoneA.test.tsx
+src/screens/client/__tests__/LS1267.undoneB.test.tsx
+src/screens/client/__tests__/LS1267.undoneC.test.tsx
