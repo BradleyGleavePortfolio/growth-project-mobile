@@ -68,7 +68,7 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
   const summary = useQuery(summaryOf(mondayOf(phoneDay), phoneDay));
   const today = summary.data?.today ?? phoneDay;
   // Asked at midnight itself, a server a moment behind still says yesterday: asked again on the next return.
-  useComeBack(navigation, () => { if (today !== phoneDay) void summary.refetch(); }, { foreground: true });
+  useComeBack(navigation, () => { if (today === phoneDay) void summary.refetch(); }, { foreground: true });
   const list = habits ?? [];
   // The day the ring shows: today, or a day picked in the strip from the first habit's start (#WORDING-HB3).
   const start = firstDay(list, today);
@@ -184,7 +184,7 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
     if (on > today) { fade.setValue(reduceMotion ? 1 : 0); setFuture((n) => n + 1); return; }
     void HapticService.selection();
     setDraw(null);
-    setPicked(on === today ? null : on); // as in the Calendar: today is no pick, so the next morning is the new day's
+    setPicked(on); // as in the Calendar: today is no pick, so the next morning is the new day's
   };
 
   // First run (coachless): an idea becomes the client's habit in one tap.

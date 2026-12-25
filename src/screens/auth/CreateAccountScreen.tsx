@@ -570,8 +570,6 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   /** A sign-up button was pressed: the older answer, and its way to support, are over, whatever the form says now. */
   const pressed = () => {
     answer.asked();
-    setErrorSupport(false);
-    setSignupIssue(null);
   };
 
   const handleRegister = async () => {

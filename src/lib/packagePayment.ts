@@ -873,7 +873,7 @@ export function describeBackendFailure(
     );
   // growth-project-backend#1406: no free plan beside a plan whose payment is open. The code also comes for a plan that is
   // paused after a refund or a dispute, and there no card helps.
-  if (code === "PLAN_PAYMENT_OPEN" && ctx.paymentFailed)
+  if (code === "PLAN_PAYMENT_OPEN" && (ctx.paymentFailed || ctx.surface !== "plans"))
     return {
       ...notice("plan_payment_open", PACKAGE_PAYMENT_COPY.planPaymentOpen),
       updateCard: true,

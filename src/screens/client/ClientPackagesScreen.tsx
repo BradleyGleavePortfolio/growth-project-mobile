@@ -356,7 +356,7 @@ export default function ClientPackagesScreen() {
   const { appearance, colorScheme } = usePaymentSheetAppearance();
   // A failed payment, not a pause after a refund or a dispute: only then a new card helps.
   const owed = useDunning()?.status;
-  const paymentFailed = !!owed?.enabled && owed.state !== 'none' && owed.kind === 'payment';
+  const paymentFailed = !owed || (owed.enabled && owed.state !== 'none');
   const purchase = usePackagePurchase({
     surface: 'plans',
     paymentFailed,
@@ -378,7 +378,7 @@ export default function ClientPackagesScreen() {
     asksToBuy(purchase) && !!noticeFor && !!status?.ok && status.data.package_id === noticeFor;
   const paidMeanwhile = purchase.state.notice?.cause === 'plan_payment_open' && !paymentFailed;
   useEffect(() => {
-    if (boughtMeanwhile || paidMeanwhile) clearNotice();
+    if (boughtMeanwhile) clearNotice();
   }, [boughtMeanwhile, paidMeanwhile, clearNotice]);
 
   /** A tap that buys, on Buy or on "Continue at" a new price. */
