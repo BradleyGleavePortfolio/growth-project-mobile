@@ -226,7 +226,7 @@ export function SetOf({ card, setIdx, nextUp, round, onRemoved }: {
       onToggleComplete={card.onToggleSetComplete}
       colors={card.colors}
       // Under a round no "Set 2" stands before the numbers, so "Previous" begins where they do.
-      styles={round === undefined ? styles : { ...styles, previousLine: { ...styles.previousLine, paddingLeft: 0 } }}
+      styles={round === undefined ? styles : { ...styles, previousLine: { ...styles.previousLine, paddingLeft: 0, flexBasis: 'auto' } }}
       previous={card.previous?.[setIdx]}
       editable={!card.disabled}
       nextUp={nextUp}
