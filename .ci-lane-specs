@@ -1,0 +1,11 @@
+src/__tests__/payoutDay.test.tsx
+src/components/roman/__tests__/romanP3HostWiring.test.tsx
+src/screens/coach/__tests__/TeamProfileAfterGetPaid.test.tsx
+src/__tests__/coachWeekly131.test.tsx
+src/screens/coach/meals/__tests__/mealPlansV2.test.tsx
+src/__tests__/clientPlanNow.test.tsx
+src/__tests__/clientPlanNowFile.test.tsx
+src/__tests__/coachFirstDay.test.tsx
+src/navigation/__tests__/coachForestBars.test.tsx
+src/screens/coach/__tests__/CoachMacrosReviewScreen.setTargets.test.tsx
+src/__tests__/packageContentAdd.test.tsx
