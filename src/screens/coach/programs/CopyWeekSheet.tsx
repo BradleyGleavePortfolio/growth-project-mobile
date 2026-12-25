@@ -128,7 +128,7 @@ export default function CopyWeekSheet({
 
   const room = width - 2 * layout.gutter;
   const inARow = Math.max(1, Math.min(3, Math.floor((room + TILE_GAP) / (TILE_WORDS * fontScale + TILE_AROUND + TILE_GAP))));
-  const tileWidth = Math.floor((room - (inARow - 1) * TILE_GAP) / inARow);
+  const tileWidth = Math.floor(((room - (inARow - 1) * TILE_GAP) / inARow) * 10) / 10; // rounded down, or the last one turns
   const tiles = (of: number[], most = of.length) => (
     <View style={styles.tiles}>
       {of.slice(0, most).map((w) => (
@@ -261,7 +261,7 @@ const WeekTile = React.memo(function WeekTile({ week, workouts, segments, picked
         <Text style={[styles.tileName, { color: sc.textPrimary }]}>Week {week + 1}</Text>
         <Text style={[styles.tileHas, { color: palette.graphite }]}>{has}</Text>
       </View>
-      {picked ? <Ionicons name="checkmark-circle" size={20} color={sc.accent} style={styles.check} /> : null}
+      {picked ? <Ionicons name="checkmark-circle" size={18} color={sc.accent} style={styles.check} /> : null}
     </Pressable>
   );
 });
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
   number: { fontFamily: voiceFaces.semibold, fontSize: 13 },
   tileName: { fontFamily: voiceFaces.semibold, fontSize: 14, lineHeight: 18, textAlign: "center" },
   tileHas: { fontFamily: voiceFaces.regular, fontSize: 13, lineHeight: 18, textAlign: "center" },
-  check: { position: "absolute", top: 5, right: 5 },
+  check: { position: "absolute", top: 4, right: 4 },
   choices: { borderWidth: 1, borderRadius: radius.card, overflow: "hidden" },
   choice: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 48, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
   line: { borderTopWidth: StyleSheet.hairlineWidth },

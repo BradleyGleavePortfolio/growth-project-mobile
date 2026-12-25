@@ -480,5 +480,10 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     expect([box.x, box.x + box.width, undo.height >= 44, undo.width >= 44, undo.x + undo.width <= box.x + box.width - 16, words.width >= 140]).toEqual([24, width - 24, true, true, true, true]);
     expect(undo.y >= words.y + words.height - 0.5 || undo.x >= words.x + words.width).toBe(true);
     expect(StyleSheet.flatten(words.part.props.style as never)).toMatchObject({ fontSize: 14 });
+    // Without Undo beside them the words stand in the middle of their box.
+    await press("Undo");
+    const then = onPhone(tree(), { width, height, fontScale: text });
+    const [card, undone] = [(p: Part) => p.props.testID === "program-copied", (p: Part) => p.type === "Text" && (p.children ?? []).join("") === UNDONE].map((is) => then.find(({ part }) => is(part))!);
+    expect(Math.abs(card.y + card.height / 2 - (undone.y + undone.height / 2))).toBeLessThan(1);
   });
 });

@@ -1077,7 +1077,7 @@ const styles = StyleSheet.create({
   },
   copied: { marginTop: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, borderRadius: radius.button, borderWidth: 1 },
   // With large text Undo goes under the words: they never lose their room to it.
-  copiedRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: spacing.sm, minHeight: layout.touchMin },
+  copiedRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", alignContent: "center", columnGap: spacing.sm, minHeight: layout.touchMin },
   copiedWords: { ...typography.bodySmall, fontFamily: voiceFaces.medium, lineHeight: 20, flexGrow: 1, flexShrink: 1, flexBasis: 150, paddingVertical: spacing.xs },
   undo: { minWidth: layout.touchMin, minHeight: layout.touchMin, alignItems: "flex-end", justifyContent: "center" },
   undoWord: { fontFamily: voiceFaces.semibold, fontSize: 14, lineHeight: 20 },
