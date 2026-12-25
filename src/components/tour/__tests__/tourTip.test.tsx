@@ -53,6 +53,7 @@ const flush = () => act(async () => { for (let i = 0; i < 4; i++) await new Prom
 const page = (who: TipReader | null | undefined, id: TipId = 'train', key = 'a') => (
   <TipReaderContext.Provider value={who}><TourTip key={key} id={id} /></TipReaderContext.Provider>
 );
+/** Compare it as `!!tip()`: a case that fails on the part itself prints the whole tree and the worker runs out of memory. */
 const tip = (id: TipId = 'train') => screen.queryByTestId(`tour-tip-${id}`);
 const leave = async (again: React.ReactElement) => {
   mockInFront = false;
@@ -120,7 +121,7 @@ describe('the card', () => {
     walk(card as unknown as Part);
     expect(order).toEqual(['From Roman', tourTips.train(SAM), 'Got it', 'Skip tips']);
     await fireEvent.press(within(card).getByText('Got it'));
-    expect(tip()).toBeNull();
+    expect(!!tip()).toBe(false);
     expect(mockHaptic).not.toHaveBeenCalled();
   });
 
@@ -141,7 +142,7 @@ describe('the card', () => {
     await fireEvent.press(within(tip()!).getByText('Skip tips'));
     await fireEvent.press(within(screen.getByText('Skip the tips?').parent!).getByText('Skip tips'));
     await flush();
-    expect(tip()).toBeNull();
+    expect(!!tip()).toBe(false);
     expect(useTourStore.getState()).toMatchObject({ open: null, skipped: true });
   });
 
@@ -180,7 +181,7 @@ describe('when it comes', () => {
 
   it('without a host around the tabs there is none, and nothing is counted', async () => {
     await render(page(undefined));
-    expect([tip(), useTourStore.getState().visit]).toEqual([null, null]);
+    expect([!!tip(), useTourStore.getState().visit]).toEqual([false, null]);
   });
 
   it.each<[string, Partial<ReturnType<typeof useTourStore.getState>>]>([
@@ -192,11 +193,11 @@ describe('when it comes', () => {
   ])('%s: none, and what is learned during the visit waits for the next one', async (_name, state) => {
     useTourStore.setState(state);
     await render(page(SAM));
-    expect(tip()).toBeNull();
+    expect(!!tip()).toBe(false);
     await act(async () => { useTourStore.setState({ known: true, answered: true, fresh: false, skipped: false, seen: [] }); });
-    expect(tip()).toBeNull();
+    expect(!!tip()).toBe(false);
     await screen.rerender(page(SAM, 'train', 'drawn again')); // the page is drawn anew in the same visit
-    expect(tip()).toBeNull();
+    expect(!!tip()).toBe(false);
     await leave(page(SAM, 'train', 'drawn again'));
     await back(page(SAM, 'train', 'drawn again'));
     expect(tip()).toBeTruthy();
@@ -205,7 +206,7 @@ describe('when it comes', () => {
   it('the client or the coach\'s name is known only later: the first waits, the second does not change the sentence', async () => {
     await render(page(null));
     await screen.rerender(page(SAM));
-    expect(tip()).toBeNull();
+    expect(!!tip()).toBe(false);
     await leave(page(SAM));
     await back(page({ coached: true, coachFirst: YOUR_COACH }));
     expect(screen.getByText(/^This is Train\. Your coach's workouts/)).toBeTruthy();
@@ -220,7 +221,7 @@ describe('when it comes', () => {
     await act(async () => { await hydrateTour('u2'); useTourStore.setState({ fresh: false }); });
     await screen.rerender(page(SAM));
     expect(useTourStore.getState()).toMatchObject({ userId: 'u2', answered: true, open: null });
-    expect(tip()).toBeNull();
+    expect(!!tip()).toBe(false);
     await leave(page(SAM));
     await back(page(SAM));
     expect(tip()).toBeTruthy();
@@ -235,19 +236,19 @@ describe('when it comes', () => {
     expect(useTourStore.getState().open).toBeNull();
     expect(mockBlur.size).toBe(0);
     await back(page(SAM));
-    expect(tip()).toBeNull();
+    expect(!!tip()).toBe(false);
   });
 
   it('a page that is not in front shows none and has none counted', async () => {
     mockInFront = false;
     await render(page(SAM));
-    expect([tip(), useTourStore.getState().seen]).toEqual([null, []]);
+    expect([!!tip(), useTourStore.getState().seen]).toEqual([false, []]);
   });
 
   it('Home\'s comes only after another one, and "story" is none', async () => {
     useTourStore.setState({ seen: ['story'] });
     await render(page(SAM, 'home'));
-    expect(tip('home')).toBeNull();
+    expect(!!tip('home')).toBe(false);
     useTourStore.setState({ seen: ['story', 'food'] });
     await leave(page(SAM, 'home'));
     await back(page(SAM, 'home'));

@@ -99,12 +99,12 @@ describe('a tour of version 0.5, which left no copy on the phone', () => {
     const page = () => render(<TourHost><TourTip id="train" /></TourHost>);
     await page();
     await settle();
-    expect(screen.queryByTestId('tour-tip-train')).toBeNull();
+    expect(!!screen.queryByTestId('tour-tip-train')).toBe(false);
     await close();
     await AsyncStorage.clear();
     await app();
     await screen.rerender(<TourHost><TourTip id="train" /></TourHost>);
-    expect([screen.queryByTestId('tour-tip-train'), mockAccount.tour.skipped]).toEqual([null, true]);
+    expect([!!screen.queryByTestId('tour-tip-train'), mockAccount.tour.skipped]).toEqual([false, true]);
   });
 
   it('the first opening after the update has no connection: told at the next one', async () => {
