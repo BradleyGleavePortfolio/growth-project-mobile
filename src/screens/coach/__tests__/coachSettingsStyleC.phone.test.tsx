@@ -103,7 +103,7 @@ it.each(SMALL.flatMap((g) => TEXT.flatMap((t) => SHEETS.map((s) => [s[0], g, t, 
     const [list, inner] = [own[at], own[at + 1]];
     const head = words(own, title)[0];
     expect(own.indexOf(head)).toBeLessThan(at); // it does not scroll
-    expect(head.y).toBeGreaterThanOrEqual(top);
+    expect(own.find((p) => p.part.props.testID === 'settings-sheet-grab')!.y).toBeGreaterThanOrEqual(top + 10 - EPS); // the sheet itself begins under the status bar
     expect(foot(head)).toBeLessThanOrEqual(list.y + EPS);
     expect(foot(list)).toBeLessThanOrEqual(height - keys + EPS);
     const furthest = Math.max(0, foot(inner) - foot(list));

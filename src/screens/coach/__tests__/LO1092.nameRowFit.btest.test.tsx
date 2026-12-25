@@ -89,6 +89,9 @@ async function mount() {
 }
 
 const said = (part: Part | string): string => (typeof part === 'string' ? part : (part.children ?? []).map(said).join(''));
+/** The page itself: the layout engine does not know the frame the navigator puts round it. */
+const pageIn = (part: Part | string): Part | null =>
+  typeof part === 'string' ? null : /ScrollView/.test(part.type) ? part : ((part.children ?? []).map(pageIn).find(Boolean) ?? null);
 const realWindow = Dimensions.get('window');
 afterEach(() => Dimensions.set({ window: realWindow }));
 
@@ -101,7 +104,7 @@ describe('LO-1092 B1: a long saved name keeps the Name label whole', () => {
       mockUser = { id: 'c1', role: 'coach', email: ADDRESS, name };
       const view = await mount();
       expect(view.getAllByText(name)).toHaveLength(2); // under the title and in the Name row
-      const placed = onPhone([view.toJSON() as unknown as Part].flat(), { width, height: 844, fontScale });
+      const placed = onPhone([[view.toJSON() as unknown as Part].flat().map(pageIn).find(Boolean)!], { width, height: 844, fontScale });
       const text = (words: string) => placed.filter((p) => p.part.type === 'Text' && said(p.part) === words);
       const [label, value] = [text('Name')[0], text(name)[1]];
       expect(label.height).toBeLessThan(1.5 * 22 * fontScale);
