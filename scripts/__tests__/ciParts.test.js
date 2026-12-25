@@ -25,10 +25,11 @@ describe.each(CASES)('%s', (file, collector, first, guard) => {
   const { jobs, permissions } = load(file);
   const last = jobs[collector];
 
-  it('the collecting job always runs, needs every other job, and nothing in it is allowed to fail', () => {
+  it('the collecting job always runs and needs every other job; no part can be skipped or is allowed to fail', () => {
     expect(last.if).toBe('${{ always() }}');
     expect(last.needs).toEqual(Object.keys(jobs).filter((id) => id !== collector));
-    for (const job of Object.values(jobs)) {
+    for (const [id, job] of Object.entries(jobs)) {
+      if (id !== collector) expect([job.if, job.needs]).toEqual([undefined, undefined]);
       expect(job['continue-on-error']).toBeUndefined();
       for (const s of job.steps) expect(s['continue-on-error']).toBeUndefined();
     }
