@@ -14,7 +14,6 @@ import { layout, radius, spacing, typography, type SemanticTokens } from '../../
 import { footerBottomPadding, PrimaryButton, useScreenInsets } from '../../../ui';
 import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
 import { useFieldInView } from '../../../ui/layout/keepInView';
-import { useAssignCopy, type CopyToAssign } from '../ai-entry/ClientCopyBar';
 
 export const WORKOUT_TYPES: WorkoutType[] = ['strength', 'cardio', 'mobility'];
 /** Item 9 (WE_A): the pill shows "Strength"; the type sent to the server stays lower case. */
@@ -31,9 +30,6 @@ export interface MenuLine {
   words: string;
   end?: string; // what it is now, at the end of the line
   off?: boolean;
-  busy?: boolean;
-  /** The sheet stays: the answer comes in it. */
-  stays?: boolean;
   /** "minutes": the line opens that part of the sheet. */
   onPress: (() => void) | 'minutes';
 }
@@ -45,19 +41,9 @@ export interface TypeAndMinutes {
   off: boolean;
   onDone: () => void; // however the sheet closes
 }
-interface SheetProps { window: ReturnType<typeof useNextWindow<true>>; lines: MenuLine[]; details: TypeAndMinutes; note?: string | null }
+interface SheetProps { window: ReturnType<typeof useNextWindow<true>>; lines: MenuLine[]; details: TypeAndMinutes }
 
-/** `copy`: the client's copy this workout is. Fixed for the life of the page. */
-export default function BuilderMenu({ copy, ...sheet }: SheetProps & { copy: CopyToAssign | null }) {
-  return copy ? <CopyMenu copy={copy} {...sheet} /> : <Sheet {...sheet} />;
-}
-/** Outside the window, so "Assigned" is still known when the sheet is opened again. */
-function CopyMenu({ copy, lines, ...sheet }: SheetProps & { copy: CopyToAssign }) {
-  const { note, ...line } = useAssignCopy(copy);
-  return <Sheet {...sheet} lines={[...lines, { key: 'assign', stays: true, ...line }]} note={note} />;
-}
-
-function Sheet({ window: w, ...inside }: SheetProps) {
+export default function BuilderMenu({ window: w, ...inside }: SheetProps) {
   const { semanticColors: sc } = useTheme();
   const reduceMotion = useReduceMotion();
   const leave = () => { inside.details.onDone(); w.close(); };
@@ -71,7 +57,7 @@ function Sheet({ window: w, ...inside }: SheetProps) {
   );
 }
 
-function Inside({ close, leave, lines, details, note, sc }: Omit<SheetProps, 'window'> & { close: (next?: () => void) => void; leave: () => void; sc: SemanticTokens }) {
+function Inside({ close, leave, lines, details, sc }: Omit<SheetProps, 'window'> & { close: (next?: () => void) => void; leave: () => void; sc: SemanticTokens }) {
   const s = useMemo(() => makeStyles(sc), [sc]);
   const { bottom } = useScreenInsets();
   const { fontScale } = useWindowDimensions();
@@ -100,14 +86,13 @@ function Inside({ close, leave, lines, details, note, sc }: Omit<SheetProps, 'wi
                 selectTextOnFocus placeholder="45" placeholderTextColor={sc.textMuted} style={[s.box, { width: 88 * Math.max(1, fontScale / 1.5) }]} />
             </View>
           </>
-        ) : lines.map(({ key, words, end, busy, stays, onPress, off: dim }, i) => (
-          <HapticPressable key={key} testID={`menu-${key}`} accessibilityRole="button" accessibilityLabel={end ? `${words}, ${end}` : words} accessibilityState={{ disabled: !!dim, busy: !!busy }} disabled={dim}
-            onPress={() => (onPress === 'minutes' ? setMinutes(true) : stays ? onPress() : close(onPress))} style={[s.line, i > 0 && s.under, dim && s.dim]}>
+        ) : lines.map(({ key, words, end, onPress, off: dim }, i) => (
+          <HapticPressable key={key} testID={`menu-${key}`} accessibilityRole="button" accessibilityLabel={end ? `${words}, ${end}` : words} accessibilityState={{ disabled: !!dim }} disabled={dim}
+            onPress={() => (onPress === 'minutes' ? setMinutes(true) : close(onPress))} style={[s.line, i > 0 && s.under, dim && s.dim]}>
             <Text style={s.words}>{words}</Text>
             {end ? <Text style={s.end}>{end}</Text> : null}
           </HapticPressable>
         ))}
-        {note && !minutes ? <Text testID="client-copy-note" accessibilityLiveRegion="polite" style={s.note}>{note}</Text> : null}
       </ScrollView>
       {/* Not in the part that scrolls: over the keyboard of a small phone it is in sight too. */}
       {minutes ? <PrimaryButton label="Done" testID="menu-done" onPress={leave} style={s.done} /> : null}
@@ -129,7 +114,6 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   dim: { opacity: 0.4 },
   words: { ...typography.body, flexShrink: 0, maxWidth: '100%', color: sc.textPrimary },
   end: { ...typography.bodySmall, flexShrink: 0, maxWidth: '100%', color: sc.textMuted },
-  note: { ...typography.bodySmall, color: sc.textPrimary, paddingBottom: spacing.sm },
   head: { ...typography.h2, color: sc.textPrimary, marginBottom: spacing.md },
   types: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   // Item 2 (WE_A): each pill grows to its share and is never narrower than its word plus 12 pt a side.
