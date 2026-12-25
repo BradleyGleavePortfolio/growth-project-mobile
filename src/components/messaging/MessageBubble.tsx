@@ -21,6 +21,7 @@ import { colors as palette, typography, radius } from '../../theme/tokens';
 import { RomanDraftFrame, romanMarked, romanMarkedBubble, type RomanDraftContext } from './RomanDraftMark';
 import { SharedCard, sharedCardLabel } from '../share/shareCards';
 import type { ShareSnapshot } from '../../api/shareCardApi';
+import type { ThreadPhotos } from './threadV2';
 
 export interface BubbleMessage {
   id: string;
@@ -40,6 +41,8 @@ export interface BubbleMessage {
   drafted?: boolean;
   /** SHARE-B: the share card this message is (it has no text). */
   card?: ShareSnapshot;
+  /** CHAT-PHOTO-SEE-M: its photos, drawn by StyleBBubble; this bubble shows the body, which names them. */
+  photos?: ThreadPhotos;
 }
 
 export interface MessageBubbleProps {

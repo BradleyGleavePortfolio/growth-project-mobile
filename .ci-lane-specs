@@ -1,0 +1,8 @@
+src/screens/coach/__tests__/loAttack1247.test.tsx
+src/screens/coach/__tests__/clientMessagesStyleC.test.tsx
+src/screens/client/__tests__/MessagesScreenStyleB.test.tsx
+src/components/messaging/__tests__/chatPhotos.test.tsx
+src/components/messaging/__tests__/chatPhotosCloseSeen.test.tsx
+src/__tests__/chatPhotosPage.test.tsx
+src/__tests__/chatKeepsPlace.test.tsx
+src/screens/coach/__tests__/ClientMessagesScreenV2.test.tsx
