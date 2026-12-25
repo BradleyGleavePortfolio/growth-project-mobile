@@ -406,8 +406,8 @@ export function MacroRevealScreen({
   onNext,
 }: {
   result: CompleteOnboardingResponse;
-  /** caloriesHeld: these numbers keep the weight as it is. */
-  held: boolean;
+  /** caloriesHeld: these numbers keep the weight as it is. null: an answer was changed since they were made. */
+  held: boolean | null;
   answers: Answers;
   ctx: CopyContext;
   onNext: () => void;
