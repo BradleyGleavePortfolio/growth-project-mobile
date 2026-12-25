@@ -1,0 +1,13 @@
+src/screens/coach/several/__tests__/several.test.ts
+src/screens/coach/several/__tests__/severalPhone.test.tsx
+src/screens/coach/several/__tests__/severalWalk.test.tsx
+src/screens/coach/broadcasts/__tests__/broadcastLeaveGuard131.test.tsx
+src/screens/coach/broadcasts/__tests__/broadcasts.test.tsx
+src/screens/coach/broadcasts/__tests__/broadcastsLook.test.tsx
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/copyVoice.guard.test.ts
+src/__tests__/keyboardCoachPages.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/navigation/__tests__/coachForestBars.test.tsx

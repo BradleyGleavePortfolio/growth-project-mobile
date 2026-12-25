@@ -90,6 +90,7 @@ import CoachBroadcastsScreen from '../screens/coach/broadcasts/CoachBroadcastsSc
 import FeaturedCoachEditorScreen from '../screens/coach/featured/FeaturedCoachEditorScreen';
 import BroadcastComposerScreen from '../screens/coach/broadcasts/BroadcastComposerScreen';
 import SelectClientsScreen from '../screens/coach/several/SelectClientsScreen';
+import AskCheckInScreen from '../screens/coach/several/AskCheckInScreen';
 import SeveralActionsScreen from '../screens/coach/several/SeveralActionsScreen';
 import type { LookupFilter } from '../utils/coach/clientLookup';
 // Coach AI v1 — generate/edit/approve workout and insight drafts per client.
@@ -207,6 +208,7 @@ export type ClientsStackParamList = {
   /** SEVERAL-PICK-M: `from` is the list's filter and words, `ids` who is picked at the start, `change` the picking laid over a message. */
   SelectClients: { from?: { filter: LookupFilter | 'ended' | null; query: string }; ids?: string[]; change?: boolean };
   SeveralActions: { ids: string[] };
+  AskCheckIn: { ids: string[] };
   /** initialTab: opens on that tab (the daily brief opens Workouts). */
   ClientDetail: { clientId: string; clientName: string; initialTab?: 'workouts' | 'logs' | 'timeline' };
   /**
@@ -526,6 +528,7 @@ function ClientsStackNavigator() {
       {/* SEVERAL-PICK-M: pick several clients, then one thing for all of them. Each draws its own green top. */}
       <ClientsStack.Screen name="SelectClients" component={SelectClientsScreen} />
       <ClientsStack.Screen name="SeveralActions" component={SeveralActionsScreen} />
+      <ClientsStack.Screen name="AskCheckIn" component={AskCheckInScreen} />
       {/* AUDIT-10-125 B-1 — opened from CommunityReportsEntry (coach Messages header). */}
       <ClientsStack.Screen
         name="CoachCommunityModeration"
