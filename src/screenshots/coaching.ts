@@ -66,6 +66,7 @@ export const COACH_ANSWERS: { method: string; pattern: RegExp; handler: Answer }
   { method: 'GET', pattern: /^\/ai\/gateway\/workout-builder\/status$/, handler: () => ({ state: 'on', create: true, edit: true, label: 'AI-suggested, coach-approved',
     credits: { remaining_pct: 80, resets_at: null } }) satisfies AiBuilderStatus },
   { method: 'GET', pattern: /^\/v1\/coach\/purchases$/, handler: () => ({ purchases: [], next_cursor: null }) },
+  { method: 'GET', pattern: /^\/v1\/coach\/unpaid-choices$/, handler: () => ({ items: [] }) }, // nobody's plan stayed unpaid
   { method: 'GET', pattern: /^\/coach\/daily-meal-plans$/, handler: () => mealPlans },
   { method: 'GET', pattern: /^\/coach\/daily-meal-plans\/([^/]+)$/, handler: (_c, [, id]) => mealPlans.find((p) => p.id === id) },
   { method: 'GET', pattern: /^\/coach\/daily-meal-plans\/([^/]+)\/assignments$/, handler: (_c, [, id]) => given.filter((g) => g.daily_meal_plan_id === id) },

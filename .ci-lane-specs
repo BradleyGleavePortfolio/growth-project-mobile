@@ -1,0 +1,3 @@
+src/screenshots/__tests__/storeFrameRoutes.test.tsx
+src/screenshots/__tests__/storeFrameFacts.test.ts
+src/screenshots/__tests__/screenshotCoachHome.test.tsx
