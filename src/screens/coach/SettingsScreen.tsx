@@ -21,7 +21,6 @@ import { useHeadCoachHandlesMoney } from '../../lib/money/headCoachRole';
 import { signOut } from '../../services/authActions';
 import {
   coachApi,
-  profileApi,
   notificationsApi,
   deletionApi,
   AccountStatus,
@@ -51,6 +50,7 @@ import { DangerZone } from './settings/DangerZone';
 import { BookingOptionsEntry } from './settings/BookingOptionsEntry';
 import { AICreditsRow } from './settings/AICreditsRow';
 import { CoachRomanSwitch } from './settings/CoachRomanSwitch';
+import { BIO_LIMIT, useCoachBio } from './settings/useCoachBio';
 import { HELP_UNAVAILABLE_COPY, deletionErrorCopy } from '../settings/deletionErrors';
 import { Headline, Overline, useScreenInsets } from '../../ui';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
@@ -78,10 +78,6 @@ export default function SettingsScreen() {
   // signOut imported directly — no store wiring needed.
   const [settings, setSettings] = useState<CoachSettings>(DEFAULT_SETTINGS);
   const [clientCount, setClientCount] = useState<number | null>(null);
-  const [bioText, setBioText] = useState('');
-  const [showBioModal, setShowBioModal] = useState(false);
-  const [bioSaveError, setBioSaveError] = useState('');
-  const [bioSaving, setBioSaving] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -92,6 +88,9 @@ export default function SettingsScreen() {
   const [deletionBusy, setDeletionBusy] = useState(false);
 
   const userId = currentUser?.id || '';
+  // The server keeps no bio for a sub-coach.
+  const hasBio = currentUser?.role !== 'sub_coach';
+  const bio = useCoachBio(userId, hasBio);
   const [bothPillars, setBothPillars] = useState(false);
 
   useEffect(() => {
@@ -141,25 +140,9 @@ export default function SettingsScreen() {
         const raw = await AsyncStorage.getItem(COACH_SETTINGS_KEY + '_' + userId);
         if (raw) setSettings(JSON.parse(raw));
       }
-      // Bio: try backend first (source of truth); fall back to AsyncStorage cache
-      try {
-        const profileRes = await profileApi.get();
-        const backendBio: string | null = profileRes.data?.bio ?? null;
-        if (backendBio !== null) {
-          setBioText(backendBio);
-          // Keep local cache in sync
-          await AsyncStorage.setItem('gp_coach_bio_' + userId, backendBio);
-        } else {
-          const localBio = await AsyncStorage.getItem('gp_coach_bio_' + userId);
-          if (localBio) setBioText(localBio);
-        }
-      } catch {
-        const localBio = await AsyncStorage.getItem('gp_coach_bio_' + userId);
-        if (localBio) setBioText(localBio);
-      }
     } catch (err) {
-      // Best-effort read: coach settings fall back to defaults and the bio
-      // stays empty. No user action is useful here.
+      // Best-effort read: coach settings fall back to defaults. No user
+      // action is useful here.
       console.error('coach SettingsScreen: loadSettings failed', err);
     }
   }, [userId]);
@@ -256,29 +239,6 @@ export default function SettingsScreen() {
       // Non-backend settings (haptics, display prefs) — persist locally only.
       await AsyncStorage.setItem(COACH_SETTINGS_KEY + '_' + userId, JSON.stringify(updated));
     }
-  };
-
-  const handleSaveBio = async () => {
-    setBioSaveError('');
-    setBioSaving(true);
-    try {
-      await profileApi.update({ bio: bioText });
-    } catch (err) {
-      console.warn('coach SettingsScreen: failed to sync bio to backend', errorMessage(err));
-      setBioSaveError('The bio was not saved. Check the connection and try again.');
-      setBioSaving(false);
-      return;
-    }
-
-    // Keep the local cache in sync only after the source of truth accepts the bio.
-    try {
-      await AsyncStorage.setItem('gp_coach_bio_' + userId, bioText);
-    } catch (err) {
-      console.warn('coach SettingsScreen: failed to cache saved bio', errorMessage(err));
-    }
-    successTap();
-    setShowBioModal(false);
-    setBioSaving(false);
   };
 
   const handleChangePassword = async () => {
@@ -464,11 +424,8 @@ export default function SettingsScreen() {
         initials={initials}
         name={fullNameFor(currentUser)}
         email={currentUser?.email}
-        bioText={bioText}
-        onOpenBio={() => {
-          setBioSaveError('');
-          setShowBioModal(true);
-        }}
+        bio={hasBio ? bio.saved : null}
+        onOpenBio={bio.edit}
         onOpenPassword={() => setShowPasswordModal(true)}
         colors={colors}
         styles={styles}
@@ -909,54 +866,48 @@ export default function SettingsScreen() {
       </View>
 
       {/* Bio Modal */}
-      <Modal visible={showBioModal} transparent animationType="fade">
+      <Modal visible={bio.open} transparent animationType="fade">
         <KeyboardAvoidingView style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Edit bio</Text>
             <TextInput
               style={styles.bioInput}
-              value={bioText}
-              onChangeText={(value) => {
-                setBioText(value);
-                setBioSaveError('');
-              }}
+              value={bio.words}
+              onChangeText={bio.type}
               placeholder="Tell your clients about yourself..."
               placeholderTextColor={colors.textMuted}
               multiline
-              maxLength={300}
+              maxLength={BIO_LIMIT}
               textAlignVertical="top"
-              editable={!bioSaving}
+              editable={!bio.saving}
             />
-            <Text style={styles.charCount}>{bioText.length}/300</Text>
-            {bioSaveError ? (
+            <Text style={styles.charCount}>{bio.words.length}/{BIO_LIMIT}</Text>
+            {bio.error ? (
               <Text
                 style={{ color: colors.error, fontSize: 13, marginTop: 10, textAlign: 'center' }}
                 accessibilityLiveRegion="assertive"
               >
-                {bioSaveError}
+                {bio.error}
               </Text>
             ) : null}
             <View style={styles.modalButtons}>
               <TouchableOpacity
                 style={styles.modalCancelBtn}
-                onPress={() => {
-                  setShowBioModal(false);
-                  setBioSaveError('');
-                }}
-                disabled={bioSaving}
+                onPress={bio.close}
+                disabled={bio.saving}
                 accessibilityRole="button"
                 accessibilityLabel="Cancel"
               >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.modalSaveBtn, bioSaving && { opacity: 0.6 }]}
-                onPress={handleSaveBio}
-                disabled={bioSaving}
+                style={[styles.modalSaveBtn, bio.saving && { opacity: 0.6 }]}
+                onPress={() => void bio.save()}
+                disabled={bio.saving}
                 accessibilityRole="button"
                 accessibilityLabel="Save bio"
               >
-                <Text style={styles.modalSaveText}>{bioSaving ? 'Saving…' : 'Save'}</Text>
+                <Text style={styles.modalSaveText}>{bio.saving ? 'Saving…' : 'Save'}</Text>
               </TouchableOpacity>
             </View>
           </View>
