@@ -15,7 +15,7 @@ jest.mock('../../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ refreshEntitlement: jest.fn(async () => undefined) }),
 }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
-jest.mock('../../../lib/userCache', () => ({ patchUserCache: async () => undefined }));
+jest.mock('../../../lib/userCache', () => ({ readUserCacheSync: () => null, patchUserCache: async () => undefined }));
 
 import CoachCodeSheet from '../CoachCodeSheet';
 import { resetCoachSharingNoticeForTests } from '../../../lib/coachSharingNotice';
@@ -65,7 +65,7 @@ it('shows the headline and the specialties sentence under the coach name', async
   expect(await screen.findByText('Coach: Alex Rivera')).toBeTruthy();
   expect(screen.getByTestId('coach-code-card-headline')).toHaveTextContent('Strength for busy parents');
   expect(screen.getByTestId('coach-code-card-specialties')).toHaveTextContent(
-    'Specialises in strength and busy professionals.',
+    'Specializes in strength and busy professionals.',
   );
 });
 

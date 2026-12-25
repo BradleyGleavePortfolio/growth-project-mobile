@@ -553,15 +553,19 @@ export function buildSummary(a: Answers, now: Date = new Date()): SummarySection
 
 const PLANT_BASED = new Set(['vegetarian', 'vegan']);
 
-/** Macro reveal: Roman's short line, by goal. */
-export function macroRomanLine(goal: unknown, firstName: string | null | undefined, floorApplied: boolean): string {
+/** Said of calories the server holds (engine.ts caloriesHeld): here, and by the weekly report. */
+export const HELD_STEADY = 'This is set to hold your weight steady.';
+
+/** Macro reveal: Roman's short line, by goal. `held` (engine.ts caloriesHeld): the number makes nobody lose or gain; null: not known. */
+export function macroRomanLine(goal: unknown, firstName: string | null | undefined, floorApplied: boolean, held: boolean | null): string {
   const name = firstName?.trim() ? `, ${firstName.trim()}` : '';
-  const aim =
-    goal === 'fat_loss'
+  const aim = held
+    ? HELD_STEADY
+    : held === false && goal === 'fat_loss'
       ? 'This is set to help you lose fat at a steady pace.'
-      : goal === 'muscle_gain'
+      : held === false && goal === 'muscle_gain'
         ? 'This is set to help you build muscle steadily.'
-        : 'This is set to keep you fuelled and steady.';
+        : 'This is set to keep you fueled and steady.';
   const floor = floorApplied
     ? " I've kept this at a steady minimum so you have enough energy to train."
     : '';

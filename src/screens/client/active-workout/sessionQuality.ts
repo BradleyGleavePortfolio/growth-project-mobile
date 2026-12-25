@@ -1,4 +1,5 @@
 import type { Exercise, SessionExercise, SessionSet } from './types';
+import { partsOf, roundOf, sessionBlocks } from './supersetRounds';
 import { exerciseNameKey, savedName } from '../../../utils/workout/exerciseSearch';
 import { toServerMuscleGroup } from '../../../utils/workout/muscleGroup';
 import { setVolume, unitField, unitOf } from '../../../utils/workout/exerciseUnit';
@@ -66,12 +67,18 @@ function weightsBefore(history: LoggedWorkout[], name: string): number[] {
     .flatMap((e) => e.weight_per_set);
 }
 
+/**
+ * One place on, as on the coach's page (moveRow in planDraft.ts): inside a superset past the next exercise, at its edge the
+ * whole superset, past a neighbouring one in one jump. The same list when there is no place to go.
+ */
 export function moveExercise(exercises: SessionExercise[], index: number, direction: -1 | 1) {
-  const target = index + direction;
-  if (target < 0 || target >= exercises.length) return exercises;
-  const next = [...exercises];
-  [next[index], next[target]] = [next[target], next[index]];
-  return next;
+  const blocks = sessionBlocks(exercises);
+  const at = blocks.findIndex((b) => b.includes(index));
+  const parts = partsOf(exercises, blocks[at]);
+  const beside = parts[parts.indexOf(index) + direction];
+  if (beside === undefined && !blocks[at + direction]) return exercises;
+  if (beside === undefined) [blocks[at], blocks[at + direction]] = [blocks[at + direction], blocks[at]];
+  return blocks.flat().map((i) => exercises[beside === undefined ? i : i === index ? beside : i === beside ? index : i]);
 }
 
 export function newSessionExercise(exercise: Exercise): SessionExercise {
@@ -84,18 +91,24 @@ export function newSessionExercise(exercise: Exercise): SessionExercise {
   };
 }
 
-/** A swap affects unlogged work only; logged sets retain their real exercise identity. */
+/**
+ * A swap affects unlogged work only; logged sets retain their real exercise identity. In a superset every set keeps its
+ * round, so the new exercise goes on where the old one stopped; with nothing left to do it takes all its rounds again.
+ */
 export function swapExercise(exercises: SessionExercise[], index: number, replacement: Exercise) {
   const original = exercises[index];
-  const remaining = original.sets.filter((s) => !s.completed);
-  const next = newSessionExercise(replacement);
+  const superset = original.superset === undefined ? null : { superset: original.superset };
+  const sets = superset ? original.sets.map((s, i) => ({ ...s, round: roundOf(original, i) })) : original.sets;
+  const open = sets.filter((s) => !s.completed);
+  const remaining = open.length || !superset ? open : sets;
+  const next = { ...newSessionExercise(replacement), ...superset };
   next.restSec = original.restSec ?? 60;
   if (remaining.length) {
-    next.sets = remaining.map((s) => ({ reps: s.reps, weight: 0, completed: false }));
+    next.sets = remaining.map((s) => ({ reps: s.reps, weight: 0, completed: false, ...(superset ? { round: s.round } : {}) }));
   }
   const result = [...exercises];
-  const logged = original.sets.filter((s) => s.completed);
-  if (logged.length) result.splice(index, 1, { ...original, sets: logged }, next);
+  const logged = sets.filter((s) => s.completed);
+  if (logged.length) result.splice(index, 1, { ...original, sets: logged, ...(superset ? { swappedAway: true as const } : {}) }, next);
   else result.splice(index, 1, next);
   return result;
 }

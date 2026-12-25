@@ -4,8 +4,7 @@
  * nudge side by side, then the chips. Opens from any client row on the lookup. Every button opens today's real
  * screen for it. Payments shows only while the server flag coach_payment_actions is on. `children` (today's
  * nudge form) render inside this Modal so "Send nudge" opens over the sheet and returns to it. The drawn Meal plan
- * chip is kept as drawn but opens nothing for v1 (owner #197-E6: "keep the chip, it doesn't open anywhere more for
- * v1"; MEALPLAN-M removed the file's Plan tab): it is display only, not a button, and is read as plain text.
+ * chip is left out until it has a page (owner #203-E222, in place of #197-E6): every chip that stands opens something.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -19,6 +18,7 @@ import { useCurrentMacrosForClient } from '../../../hooks/useMacros';
 import { coachApi } from '../../../services/api';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { colors as palette, layout, radius, typography } from '../../../theme/tokens';
+import { FitText } from '../../../ui/text/FitText';
 import { useScreenInsets } from '../../../ui';
 import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
 import { firstName, initialsOf } from '../../../utils/coach/clientLookup';
@@ -104,10 +104,9 @@ export default function ClientPeekSheet({ client, onClose, onOpen, onNudge, pair
   const muted = { color: sc.textOnMastheadMuted };
   const ring = slices?.workouts.week ?? null;
   const lastDone = ring ? ring.segments.lastIndexOf('done') : -1;
-  // C_peek's order. Meal plan has no target: display only (owner #197-E6).
-  const chips: Array<[string, PeekTarget | null]> = [
+  // C_peek's order, without Meal plan, which has no page yet (owner #203-E222).
+  const chips: Array<[string, PeekTarget]> = [
     ['Food log', { screen: 'ClientDetail', tab: 'logs' }],
-    ['Meal plan', null],
     ['Workouts', { screen: 'ClientDetail', tab: 'workouts' }],
     ...(payments ? [['Payments', { screen: 'ClientPayments' }] as [string, PeekTarget]] : []),
     ['Full profile', { screen: 'ClientDetail' }],
@@ -148,7 +147,7 @@ export default function ClientPeekSheet({ client, onClose, onOpen, onNudge, pair
                   onDark size={RING} segments={ring.segments} label={doneLine(ring)} testID="peek-week-ring"
                   drawIndex={lastDone >= 0 ? lastDone : undefined} event={`${client.id}:${ring.week}`}
                 >
-                  <Text maxFontSizeMultiplier={1} numberOfLines={1} adjustsFontSizeToFit style={[s.ringCount, light]}>{`${ring.done} of ${ring.total}`}</Text>
+                  <FitText maxFontSizeMultiplier={1} room={RING - 12} style={[s.ringCount, light]}>{`${ring.done} of ${ring.total}`}</FitText>
                   <Text maxFontSizeMultiplier={1} style={[typography.eyebrow, s.ringDone, muted]}>done</Text>
                 </SegmentedRing>
               ) : (
@@ -196,15 +195,11 @@ export default function ClientPeekSheet({ client, onClose, onOpen, onNudge, pair
             </View>
             {gate.closed ? <ConversationClosedLine line={closedLine} style={s.closedLine} testID="peek-closed" /> : null}
             <View style={s.chips}>
-              {chips.map(([label, t]) => (t ? (
+              {chips.map(([label, t]) => (
                 <HapticPressable key={label} intent="light" style={s.chip} onPress={() => open(t)} accessibilityRole="button" accessibilityLabel={label} testID={`peek-chip-${label}`}>
                   <Text style={s.chipText}>{label}</Text>
                 </HapticPressable>
-              ) : (
-                <View key={label} style={s.chip} accessible accessibilityRole="text" accessibilityLabel={label} testID={`peek-chip-${label}`}>
-                  <Text style={s.chipText}>{label}</Text>
-                </View>
-              )))}
+              ))}
             </View>
           </ScrollView>
         </View>

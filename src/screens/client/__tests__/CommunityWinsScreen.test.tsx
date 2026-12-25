@@ -12,7 +12,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CommunityScreen, { formatTimeAgo } from '../CommunityScreen';
 
 jest.mock('../../../theme/ThemeProvider', () => ({
-  useTheme: () => ({ colors: new Proxy({}, { get: () => '#000000' }) }),
+  useTheme: () => ({ colors: new Proxy({}, { get: () => '#000000' }), semanticColors: jest.requireActual('../../../theme/tokens').lightTokens }),
 }));
 jest.mock('../../../theme/useTheme', () => {
   const { lightTokens } = jest.requireActual('../../../theme/tokens');
@@ -59,8 +59,9 @@ jest.mock('../../../api/communityWinsApi', () => ({
   },
 }));
 const mockNavigate = jest.fn();
+const mockGoBack = jest.fn();
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate }),
+  useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack }),
 }));
 const mockReport = jest.fn();
 const mockBlock = jest.fn();
@@ -135,6 +136,22 @@ function pressAlertButton(text: string) {
 }
 
 describe('More > Community wins', () => {
+  // BACK-TO-ORIGIN-M: the page had no way back but the swipe, which Android phones without gestures do not have.
+  it.each<[string, () => void, string]>([
+    ['with wins', () => undefined, 'Deadlift PR'],
+    ['while the wins load', () => mockGetFeed.mockReturnValue(new Promise(() => undefined)), 'Community'],
+    ['with no wins yet', () => mockGetFeed.mockResolvedValue([]), 'No wins yet'],
+    ['when the wins could not be loaded', () => mockGetFeed.mockRejectedValue(new Error('Network Error')), 'Try again'],
+  ])('%s, Back stands above the title and leads to the page before', async (_state, server, shows) => {
+    mockGoBack.mockReset();
+    server();
+    const { findByText, getByLabelText, getByText } = await renderScreen();
+    expect(await findByText(shows)).toBeTruthy();
+    expect(getByText('Wins from your team')).toBeTruthy();
+    await fireEvent.press(getByLabelText('Back'));
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+  });
+
   it('renders the real feed: first name, title, description and a readable time', async () => {
     const { findByText, getByText } = await renderScreen();
     expect(await findByText('Deadlift PR')).toBeTruthy();

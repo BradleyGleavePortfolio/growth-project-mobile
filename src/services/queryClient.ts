@@ -24,7 +24,7 @@
 // can opt in per-query with `refetchOnWindowFocus: true` and shorter
 // staleTime — see HabitsScreen for an example.
 
-import { QueryClient, hydrate } from '@tanstack/react-query';
+import { MutationCache, QueryClient, hydrate } from '@tanstack/react-query';
 import type { Query } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { persistQueryClientSubscribe } from '@tanstack/react-query-persist-client';
@@ -33,13 +33,25 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isSealedCacheValue, openCacheValue, sealCacheValue } from './queryCacheCrypto';
 import { CLOSED_CODES, COACHING_BLOCKED, isClosedRefusal } from '../components/messaging/closedRefusal';
 import { registerBlockSyncClient } from '../lib/blockSync';
+import { logger } from '../utils/logger';
+import { withStartupTimeout } from '../lib/startupTimebox';
+import { captureErrorWithoutPii } from './sentry';
 import type { CommunityApiError } from '../api/apiCall';
 
 function getHttpStatus(err: unknown): number | undefined {
   return (err as { response?: { status?: number } })?.response?.status;
 }
 
+// Sign-out empties this cache too, so a save no longer in it is of a person who left: it never answers, no list, no box (LATE-ANSWERS-M; as utils/log/logSubmit.ts).
+const left = (mutation: unknown) =>
+  ((mutationCache.getAll() as unknown[]).includes(mutation) ? undefined : new Promise<never>(() => undefined));
+const mutationCache: MutationCache = new MutationCache({
+  onSuccess: (_data, _variables, _context, mutation) => left(mutation),
+  onError: (_error, _variables, _context, mutation) => left(mutation),
+});
+
 export const queryClient = new QueryClient({
+  mutationCache,
   defaultOptions: {
     queries: {
       // 30s is the sweet spot for "fresh enough that opening the same screen
@@ -81,12 +93,11 @@ registerBlockSyncClient(queryClient); // FX-872: blocking and unblocking update 
  *
  * What we DON'T persist:
  *   Queries tagged with `meta: { persist: false }` are evicted before write.
- *   Mutations are not re-run from the cache. The library's default does save
- *   a mutation that is paused (waiting for the network), with its variables,
- *   and persistableError cuts its error and failure reason down as for a
- *   query. The app sets no mutation defaults, so a restored paused mutation
- *   has no function to run and sends nothing. Re-issuing a write is the
- *   queue's job (foodLogQueue.ts), not the query cache's.
+ *   Reads that have no answer yet (hasAnswer): the page asks again.
+ *   Mutations: none is written, and none in an older blob comes back. A
+ *   restored one has no function to run, so it would wait for good, and every
+ *   later save of its scope (useUpdateBookingOptions) behind it. Re-issuing a
+ *   write is the queue's job (foodLogQueue.ts), not the query cache's.
  *
  * Cache TTL:
  *   24h max age. Anything older is treated as cold and refetched on first
@@ -119,6 +130,8 @@ const QUERY_CACHE_THROTTLE_MS = 1000;
 /** Upper bound signOut() waits for a retired identity's in-flight writes
  *  (same bound as PersistedQueryCacheGate's drain step). */
 export const QUERY_CACHE_SIGN_OUT_DRAIN_TIMEOUT_MS = 1000;
+/** Upper bound on the removal of a broken or old file at the start (APP-OPENS-M-2). */
+const QUERY_CACHE_REMOVAL_TIMEOUT_MS = 1000;
 
 export function persisterKeyForUser(userId: string | null | undefined): string {
   const suffix = userId && userId.trim() ? userId : 'anonymous';
@@ -129,8 +142,13 @@ export function persisterKeyForUser(userId: string | null | undefined): string {
 // written to disk (unchanged semantics from the PersistQueryClientProvider
 // composition this replaces).
 function shouldDehydrateQuery(query: Query): boolean {
-  return query.meta?.persist !== false;
+  return query.meta?.persist !== false && hasAnswer(query);
 }
+
+// APP-OPENS-M: a read that has no answer yet (it runs, or it failed and is tried again) is not written, and one in an
+// older file is not brought back. The library lays the running promise beside such a read, JSON makes {} of it, and
+// hydrate() throws on that {}: the app did not open. A read that has data and runs again is 'success' and is kept.
+const hasAnswer = (query: { state: { status: string } }) => query.state.status !== 'pending';
 
 // TOKEN-CACHE-M: a saved error is a closed record. With the default
 // JSON.stringify an AxiosError writes its request config (the headers carry
@@ -225,9 +243,9 @@ export function persistableError(error: unknown): unknown {
 
 /**
  * The persister's serialize: the dehydrated client as JSON, with the error
- * and failure reason of every saved query (and of every saved paused
- * mutation) cut down by persistableError. Which queries are saved is
- * unchanged (shouldDehydrateQuery).
+ * and failure reason of every saved query (and of a paused
+ * mutation) cut down by persistableError. Of the queries that
+ * shouldDehydrateQuery lets through, those with an answer are saved.
  */
 export function serializePersistedClient(client: PersistedClient): string {
   const { queries, mutations } = client.clientState;
@@ -235,7 +253,7 @@ export function serializePersistedClient(client: PersistedClient): string {
     ...client,
     clientState: {
       ...client.clientState,
-      queries: queries.map((query) => ({
+      queries: queries.filter(hasAnswer).map((query) => ({
         ...query,
         state: {
           ...query.state,
@@ -271,8 +289,9 @@ export interface IdentityPersistence {
    *                at the restore→hydrate boundary when it finally completes;
    *   'retired'  — `retire()` was called before the read settled: nothing is
    *                hydrated and nothing is subscribed;
-   *   'failed'   — the read/deserialize threw: the blob is removed, persistence
-   *                is subscribed for new writes.
+   *   'failed'   — the read/deserialize/hydrate threw: the blob is removed, no
+   *                query of it stays in memory, persistence is subscribed for
+   *                new writes.
    */
   restore(options?: { timeoutMs?: number }): Promise<RestoreOutcome>;
   /**
@@ -398,16 +417,27 @@ export function createIdentityPersistence(
       queryClient: client,
       persister,
       buster: QUERY_CACHE_BUSTER,
-      dehydrateOptions: { shouldDehydrateQuery },
+      dehydrateOptions: { shouldDehydrateQuery, shouldDehydrateMutation: () => false },
     });
   };
 
   const removeBlob = async () => {
     try {
-      await persister.removeClient();
+      // Waited for one second and no longer: the app does not stay shut for it. A removal that lands late does no harm,
+      // the next change is written again.
+      await withStartupTimeout(Promise.resolve(persister.removeClient()), 'saved cache removal', QUERY_CACHE_REMOVAL_TIMEOUT_MS);
     } catch {
       // Non-fatal: see purgePersistedQueryCacheForAllUsers().
     }
+  };
+
+  /** A file that cannot be read goes. The crash report hears it in one fixed sentence: not what was in it, nor whose it was. */
+  const dropBroken = async (): Promise<RestoreOutcome> => {
+    captureErrorWithoutPii(new Error('The saved cache could not be read and is removed'), {});
+    await removeBlob();
+    if (retired) return 'retired';
+    subscribe();
+    return 'failed';
   };
 
   type ReadResult =
@@ -457,12 +487,7 @@ export function createIdentityPersistence(
         subscribe();
         return 'timeout';
       }
-      if (result.kind === 'error') {
-        await removeBlob();
-        if (retired) return 'retired';
-        subscribe();
-        return 'failed';
-      }
+      if (result.kind === 'error') return dropBroken();
       const persisted = result.client;
       if (!persisted) {
         subscribe();
@@ -476,7 +501,16 @@ export function createIdentityPersistence(
         subscribe();
         return 'empty';
       }
-      hydrate(client, persisted.clientState);
+      const cache = client.getQueryCache();
+      const before = new Set(cache.getAll());
+      try {
+        hydrate(client, { queries: persisted.clientState.queries.filter(hasAnswer), mutations: [] });
+      } catch {
+        // Whatever is in the file, the app opens. Of a half-read file nothing stays, in memory or on the phone.
+        logger.warn('queryClient', 'the saved cache could not be brought back and is removed');
+        cache.getAll().filter((query) => !before.has(query)).forEach((query) => cache.remove(query));
+        return dropBroken();
+      }
       subscribe();
       return 'restored';
     },

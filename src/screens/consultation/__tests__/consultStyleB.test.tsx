@@ -226,7 +226,7 @@ describe('the result pages', () => {
   });
 
   it.each([['full', ['Protein', 'Carbs', 'Fat']], ['simple', ['Protein']]] as const)('daily targets, %s: forest from edge to edge, a tile for each number, a cream button', async (mode, tiles) => {
-    const r = await render(<MacroRevealScreen result={{ ...RESULT, macro_display_mode: mode }} answers={fullAnswers()} ctx={ctx} onNext={noop} />);
+    const r = await render(<MacroRevealScreen result={{ ...RESULT, macro_display_mode: mode }} answers={fullAnswers()} ctx={ctx} held={false} onNext={noop} />);
     expect(flat(r.getByTestId('consult-screen-MACRO')).backgroundColor).toBe(FOREST);
     expect(flat(r.getByTestId('macro-calories')).color).toBe(lightTokens.textOnAccent);
     for (const l of tiles) expect(flat(r.getByLabelText(new RegExp(`^${l} \\d+ grams$`)))).toMatchObject({ borderWidth: 1, borderRadius: radius.card });
@@ -281,7 +281,9 @@ describe('a small phone and the largest text', () => {
     mockWindow = { ...mockWindow, width: 320, fontScale: 2 };
     const r = await render(<PlanRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} now={NOW} onBack={noop} onFinish={noop} />);
     for (const word of ['Calories', 'Protein']) expect(r.getByText(word).props.maxFontSizeMultiplier).toBeLessThanOrEqual(1.3);
-    expect(r.getByText('1,789').props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    const total = r.getByText('1,789');
+    expect([total.props.numberOfLines, total.props.adjustsFontSizeToFit]).toEqual([1, undefined]);
+    expect(serif('1,789') * drawn(total)).toBeLessThanOrEqual((320 - 2 * layout.gutter - 10) / 2 - 2 * 15);
   });
 
   /** How wide words are, in parts of their size, read from the font file itself. */
@@ -338,7 +340,7 @@ describe('a small phone and the largest text', () => {
     it("daily targets: each number's name stays whole in its tile", async () => {
       for (const fontScale of SIZES) {
         mockWindow = { ...mockWindow, width, fontScale };
-        const r = await render(<MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} onNext={noop} />);
+        const r = await render(<MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} held={false} onNext={noop} />);
         const page = width - 2 * layout.gutter;
         for (const name of ['Protein', 'Carbs', 'Fat']) {
           const word = r.getByText(name);
@@ -353,12 +355,12 @@ describe('a small phone and the largest text', () => {
       }
     });
 
-    it("daily targets: the day's total stays in the page, on one line that shrinks to fit", async () => {
+    it("daily targets: the day's total stays in the page, on one line, at a size the app works out", async () => {
       mockWindow = { ...mockWindow, width, fontScale: 3.1 };
-      const r = await render(<MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} onNext={noop} />);
+      const r = await render(<MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} held={false} onNext={noop} />);
       const total = r.getByTestId('macro-calories');
       expect(serif('1,789') * drawn(total)).toBeLessThanOrEqual(width - 2 * layout.gutter);
-      expect([total.props.numberOfLines, total.props.adjustsFontSizeToFit]).toEqual([1, true]); // five figures
+      expect([total.props.numberOfLines, total.props.adjustsFontSizeToFit]).toEqual([1, undefined]);
     });
   });
 
@@ -386,7 +388,7 @@ describe('the status bar', () => {
   );
   const band = (r: Awaited<ReturnType<typeof render>>) => flat(r.getByTestId('status-bar-band', HIDDEN)).backgroundColor;
   const plan = <PlanRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} now={NOW} onBack={noop} onFinish={noop} />;
-  const macros = <MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} onNext={noop} />;
+  const macros = <MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} held={false} onNext={noop} />;
 
   it('is forest on the forest pages and goes back when the page closes', async () => {
     const r = await render(page(macros));

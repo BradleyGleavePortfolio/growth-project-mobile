@@ -87,7 +87,7 @@ it('Summary actions keep their existing destinations', async () => {
     ['Ask AI to draft a check-in nudge', jest.fn()],
   ] as const;
   const v = await render(<SummaryTab {...props}
-    profile={null} totals={{ calories: 0, protein: 0, carbs: 0, fat: 0 }}
+    profile={null} answer="read" weightLogs={[]} totals={{ calories: 0, protein: 0, carbs: 0, fat: 0 }}
     nudgeSuccess={false} colors={colors} styles={styles}
     onOpenMessages={actions[0][1]} onOpenNudge={actions[1][1]}
     onOpenMacrosReview={actions[2][1]} onOpenWorkoutBuilder={actions[3][1]}
@@ -164,7 +164,7 @@ it.each(['summary', 'food'])('CF2: %s retry has the shared 44 pt target and retr
   if (surface === 'food') read.mockRejectedValueOnce(new Error('offline'));
   const v = await render(surface === 'food'
     ? <FoodLogReviewSection {...props} colors={colors} styles={styles} />
-    : <SummaryTab {...props} profile={null} totals={{ calories: 0, protein: 0, carbs: 0, fat: 0 }}
+    : <SummaryTab {...props} profile={null} answer="read" weightLogs={[]} totals={{ calories: 0, protein: 0, carbs: 0, fat: 0 }}
         nudgeSuccess={false} colors={colors} styles={styles} onOpenMessages={jest.fn()}
         onOpenNudge={jest.fn()} onOpenMacrosReview={jest.fn()} onOpenWorkoutBuilder={jest.fn()} />);
   const retry = await v.findByRole('button', { name: surface === 'food' ? 'Retry' : 'Retry target' });
@@ -264,7 +264,7 @@ it('CF2: timeout link opens the inbox and the rounded ready-draft action opens t
     await fireEvent.press(link);
     expect(await v.findByText('No pending drafts for this client.')).toBeTruthy();
     await fireEvent.press(v.getByRole('button', { name: 'Close' }));
-    jest.mocked(coachAiApi.listDrafts).mockResolvedValueOnce({ data: [{ id: 'draft1', type: 'WORKOUT_PROGRAM' }] } as never);
+    jest.mocked(coachAiApi.listDrafts).mockResolvedValueOnce({ data: [{ id: 'draft1', type: 'WORKOUT_PROGRAM', createdAt: '2026-12-25T12:00:00.000Z' }] } as never);
     await act(async () => { jest.advanceTimersByTime(10_000); });
     const ready = await v.findByTestId('coach-ai-draft-ready-banner');
     expect(flat(ready.props.style)).toMatchObject({ borderRadius: radius.button, minHeight: layout.touchMin });

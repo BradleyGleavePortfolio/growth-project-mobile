@@ -1,25 +1,55 @@
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useQuery } from '@tanstack/react-query';
 import CoachAiSection from '../../../components/coach/CoachAiSection';
-import {
-  extractClientAllergies,
-  extractClientDietaryRestrictions,
-  type LooseProfileRecord,
-} from '../../../utils/coach/clientSafetyContext';
+import { consultationQueryKey, loadClientConsultation } from '../../../api/coachConsultationApi';
+import { MAYBE_OLD, UNREAD, foodLimitsOf, limitsInFile, ownWords, saysSomethingElse } from '../../../utils/coach/foodLimits';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
-import type { ClientProfile } from '../../../types';
+import type { ClientProfile, WeightLog } from '../../../types';
+import type { FileAnswer } from './useClientDetailData';
 import type { ClientDetailStyles } from './styles';
 import { MacroCard } from './MacroCard';
 import { ProfileRow } from './ProfileRow';
 import { ConsultationSummaryCard } from './ConsultationSummaryCard';
 import { useCurrentMacrosForClient } from '../../../hooks/useMacros';
+import { buildProfileRows, type ProfileValues } from '../../client/profileDisplay';
+import { screenById } from '../../../lib/consultation/definitions';
 import { useCoachTeamStatus } from '../../../hooks/useCoachRoleType';
 import { useHeadCoachHandlesMoney } from '../../../lib/money/headCoachRole';
 import { resolveCoachTargets } from '../../../utils/coach/foodReview';
 
+/**
+ * The rows of "Profile", from the client's row as the server stores it (its prisma/schema.prisma, UserProfile), in the
+ * words the client reads on Profile and, for fitness, at sign-up. The server fills goal, activity and fitness in before
+ * anyone is asked: they are the client's own only once sign-up is finished. Weights are pounds, as on every coach page.
+ * The profile keeps the weight of sign-up or Edit profile, so "Weight" is the newest day the client weighed in on, the one the
+ * tab Progress calls Latest; without a weigh-in in the answer the profile's own stands under its own name.
+ */
+function profileFacts(row: ProfileValues | null, weighIns: WeightLog[]): [string, string | undefined][] {
+  const said = (values: ProfileValues | null, label: string) => buildProfileRows(null, values).find((r) => r.label === label && !r.missing)?.value;
+  const says = (label: string) => said(row, label);
+  const newest = [...weighIns].sort((a, b) => a.date.localeCompare(b.date)).pop();
+  const weighed = said({ current_weight_lbs: newest?.weight }, 'Current weight');
+  const kept = says('Current weight');
+  const own = (value: string | undefined) => (row?.onboardingCompleted === true ? value : undefined);
+  const fitness = screenById('T1')?.options?.find((o) => o.value === (row as { workout_experience?: string } | null)?.workout_experience)?.label;
+  return [
+    ['Goal', own(says('Goal'))], ['Activity', own(says('Activity level'))], [weighed || !kept ? 'Weight' : 'Profile weight', weighed ?? kept],
+    ['Target', says('Target weight')], ['Fitness', own(fitness)],
+  ];
+}
+
+/** "Something else" in the file: what the client wrote, from the sign-up answers, which the card under it reads too. */
+function SomethingElseRow({ clientId, says }: { clientId: string; says: (other?: string) => string }) {
+  const { data } = useQuery({ queryKey: consultationQueryKey(clientId), queryFn: () => loadClientConsultation(clientId), meta: { persist: false }, retry: false, staleTime: 30_000 });
+  return <ProfileRow label="Food limits" value={says(data?.kind === 'ok' ? ownWords(data.view) : undefined)} />;
+}
+
 export function SummaryTab({
   profile,
+  answer,
+  weightLogs,
   totals,
   clientId,
   clientName,
@@ -37,6 +67,9 @@ export function SummaryTab({
   styles,
 }: {
   profile: ClientProfile | null;
+  /** What the last read of the file brought: `none` is no answer, `old` an answer of before. */
+  answer: FileAnswer;
+  weightLogs: WeightLog[];
   totals: { calories: number; protein: number; carbs: number; fat: number };
   clientId: string;
   clientName: string;
@@ -59,7 +92,7 @@ export function SummaryTab({
   onOpenPayments?: () => void;
   /** AIB-6: open the AI program generator once (from the Workouts tab entry). */
   openWorkoutRequest?: boolean;
-  onWorkoutRequestHandled?: () => void;
+  onWorkoutRequestHandled?: (opened: boolean) => void;
   colors: ThemeColors;
   styles: ClientDetailStyles;
 }) {
@@ -69,8 +102,8 @@ export function SummaryTab({
     : null;
   const calTarget = targets?.calories ?? 0;
   const calPct = calTarget > 0 ? Math.round((totals.calories / calTarget) * 100) : 0;
-  const allergies = extractClientAllergies(profile as unknown as LooseProfileRecord | null);
-  const restrictions = extractClientDietaryRestrictions(profile as unknown as LooseProfileRecord | null);
+  const limits = answer === 'none' ? UNREAD : foodLimitsOf(profile);
+  const saysLimits = (other?: string) => `${limitsInFile(limits, clientName.split(' ')[0], other)}${answer === 'old' && limits.kind !== 'unread' ? `. ${MAYBE_OLD}` : ''}`;
 
   return (
     <>
@@ -105,38 +138,14 @@ export function SummaryTab({
       {/* Profile Info */}
       <Text style={styles.sectionTitle}>Profile</Text>
       <View style={styles.profileGrid}>
-        <ProfileRow label="Goal" value={profile?.primaryGoal?.replace(/_/g, ' ') || '—'} />
-        <ProfileRow label="Activity" value={profile?.activityLevel?.replace(/_/g, ' ') || '—'} />
-        <ProfileRow label="Weight" value={profile?.currentWeight ? `${profile.currentWeight} lbs` : '—'} />
-        <ProfileRow label="Target" value={profile?.targetWeight ? `${profile.targetWeight} lbs` : '—'} />
-        <ProfileRow label="TDEE" value={profile?.tdee ? `${Math.round(profile.tdee)} kcal` : '—'} />
-        <ProfileRow label="Fitness" value={profile?.fitnessLevel || '—'} />
+        {profileFacts(profile as unknown as ProfileValues | null, weightLogs).map(([label, value]) => (
+          <ProfileRow key={label} label={label} value={value ?? '—'} />
+        ))}
       </View>
 
-      {/* B14: surface allergies + dietary restrictions so the coach can
-          eyeball safety constraints before assigning a meal plan. */}
-      <Text style={styles.sectionTitle}>Safety</Text>
-      <View style={styles.profileGrid}>
-        <ProfileRow
-          label="Allergies"
-          value={
-            allergies === undefined
-              ? 'Not asked'
-              : allergies.length === 0
-              ? 'None reported'
-              : allergies.join(', ')
-          }
-        />
-        <ProfileRow
-          label="Restrictions"
-          value={
-            restrictions === undefined
-              ? 'Not asked'
-              : restrictions.length === 0
-              ? 'None'
-              : restrictions.join(', ')
-          }
-        />
+      {/* B14, FOOD-LIMITS-M: what the client cannot or will not eat, before the coach gives a meal plan. */}
+      <View ph-no-capture style={styles.profileGrid}>
+        {saysSomethingElse(limits) ? <SomethingElseRow clientId={clientId} says={saysLimits} /> : <ProfileRow label="Food limits" value={saysLimits()} />}
       </View>
 
       {/* S-REACH: the client's consultation answers, one tap away. */}

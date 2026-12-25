@@ -24,7 +24,8 @@ export const makeStyles = (colors: ThemeColors) =>
   },
   topCenter: { alignItems: 'center', flex: 1, paddingHorizontal: 8 },
   topTitle: { fontFamily: 'Inter_500Medium', fontSize: 16, fontWeight: '500', color: colors.textPrimary },
-  timerText: { fontFamily: 'Inter_500Medium', fontVariant: ['tabular-nums'], fontSize: 17, lineHeight: 22, fontWeight: '500', color: colors.textPrimary, letterSpacing: 0.3 },
+  // The workout's clock on the green bar (WORKOUT-C-2-M), its last figure on the page's gutter: the bar's row ends 7 from the edge.
+  timerText: { fontFamily: 'Inter_500Medium', fontVariant: ['tabular-nums'], fontSize: 17, lineHeight: 22, fontWeight: '500', color: sc.textOnAccent, letterSpacing: 0.3, marginRight: layout.gutter - 7 },
   finishBtn: {
     backgroundColor: colors.primary,
     borderRadius: radius.button,
@@ -175,9 +176,10 @@ export const makeStyles = (colors: ThemeColors) =>
   },
   // The next set is lifted: a white row with a forest bar on the left.
   setLineNext: { backgroundColor: sc.bgSurface, borderLeftColor: colors.primary },
-  setLineMain: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, columnGap: 4 },
+  // At the largest text of a phone the numbers go under "Set 2" and part between them, rather than out of the card.
+  setLineMain: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', flexShrink: 1, columnGap: 4 },
   setLineLabel: { fontFamily: 'Inter_500Medium', fontSize: 14, lineHeight: 20, fontWeight: '500', color: sc.textMuted, minWidth: 36, marginRight: 6 },
-  setLineValue: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  setLineValue: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', flexShrink: 1 },
   setLineInput: {
     minHeight: 44,
     paddingVertical: 8,
@@ -199,7 +201,14 @@ export const makeStyles = (colors: ThemeColors) =>
   setLineText: { fontFamily: 'Inter_600SemiBold', fontVariant: ['tabular-nums'], fontSize: 18, lineHeight: 24, fontWeight: '600', color: colors.textPrimary, paddingVertical: 10 },
   // A set still to do (not next) reads quieter than a done one.
   setLineTextQuiet: { color: sc.textMuted },
-  previousLine: { flexBasis: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 40 },
+  // Never a flexGrow or a flexBasis here: this button stands in HapticPressable's column, where both are heights. An iPhone
+  // measures the row twice, the second time with its height known, and there the button grew to the height of the whole
+  // card, so "Previous" and the bin hung half out of it (a browser gives such a column no free height, so no web picture
+  // showed it). Where the text is too large for one line, the numbers go under the word.
+  previousLine: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 40 },
+  // From the left, not stretched: on one line the button ends with its words, so a finger on the empty rest changes nothing.
+  previousOwnLine: { flexBasis: '100%', alignItems: 'flex-start' },
+  previousBesideBin: { flexGrow: 1, flexShrink: 1, alignItems: 'flex-start' },
   // SET-EDIT-M: under an open set, "Previous" (when shown) on the left and the
   // remove control on the right, on one line.
   setLineTools: { flexBasis: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
@@ -208,7 +217,6 @@ export const makeStyles = (colors: ThemeColors) =>
   // cannot land on the bin drawn under it, and between the numbers and a pill
   // that wraps under them.
   setLineOpen: { rowGap: 6 },
-  previousLineShared: { flexBasis: 'auto', flexGrow: 1, flexShrink: 1 },
   // C1 v2 "As planned": an outlined pill, filled forest on the next set to do.
   asPlannedBtn: {
     minWidth: 44,
@@ -331,47 +339,6 @@ export const makeStyles = (colors: ThemeColors) =>
     color: sc.textMuted,
     textAlign: 'center',
     paddingHorizontal: 32,
-  },
-
-  // Rest timer: a hairline row in the pinned footer, above Finish (no shadow, no float).
-  restOverlay: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minHeight: layout.rowMinHeight,
-    paddingLeft: 16,
-    paddingRight: 4,
-    borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: sc.border,
-    backgroundColor: colors.background,
-  },
-  restLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flex: 1,
-  },
-  restLabel: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 13,
-    color: colors.textSecondary,
-    fontWeight: '500',
-  },
-  restCountdown: {
-    fontFamily: 'Inter_500Medium',
-    fontVariant: ['tabular-nums'],
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: '500',
-    color: colors.textPrimary,
-    marginRight: 4,
-  },
-  restSkip: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 14,
-    color: colors.primary,
-    fontWeight: '500',
   },
 
   });

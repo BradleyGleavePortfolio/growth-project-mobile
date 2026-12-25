@@ -13,6 +13,8 @@
  * and note (see `src/api/invites.ts`), then lists each email's result with
  * a copy of the failed list and a retry that puts the failed rows back,
  * names and notes included. Style C (C7 C_create, the nearest drawing).
+ * Until Get paid is finished no invite is mailed: FinishGetPaid stands in the
+ * foot in place of Send, and what is typed stays (INVITE-STRIPE-STOP-M).
  */
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -43,6 +45,8 @@ import type {
   BulkInviteResult,
   BulkInviteResultStatus,
 } from '../../types/invites';
+import FinishGetPaid from '../../components/coach/setup/FinishGetPaid';
+import { useShareStop } from '../../lib/coachSetup/shareStop';
 import { useTheme } from '../../theme/ThemeProvider';
 import { layout, radius, typography } from '../../theme/tokens';
 import { Screen } from '../../ui/layout/Screen';
@@ -146,6 +150,9 @@ export default function BulkInviteScreen() {
   const { semanticColors: sc, colors } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const scrollRef = useRef<ScrollView>(null);
+  const { state: share } = useShareStop(navigation);
+  const open = useRef(false); // for the yes to "Send 51 invites?", which can come after the answer has turned
+  open.current = share === 'open';
 
   const [mode, setMode] = useState<InputMode>('paste');
   const [paste, setPaste] = useState('');
@@ -197,7 +204,7 @@ export default function BulkInviteScreen() {
   }, []);
 
   const doSubmit = useCallback(async () => {
-    if (parsed.valid.length === 0) return;
+    if (parsed.valid.length === 0 || !open.current) return;
     const sent = { rows: parsed.valid, message: message.trim() };
     setSubmitting(true);
     setProblem(null);
@@ -301,16 +308,16 @@ export default function BulkInviteScreen() {
       edges={[]}
       scrollRef={scrollRef}
       contentStyle={styles.content}
-      footer={
+      footer={share === 'stop' ? <FinishGetPaid navigation={navigation} /> : (
         <PrimaryButton
           label={`Send ${validCount} invite${validCount === 1 ? '' : 's'}`}
           accessibilityLabel={`Send ${validCount} invites`}
           onPress={onSubmit}
           loading={submitting}
-          disabled={validCount === 0 || overCap || messageTooLong}
+          disabled={validCount === 0 || overCap || messageTooLong || share === 'checking'}
           testID="bulk-submit"
         />
-      }
+      )}
     >
       <Masthead
         title="Invite clients by email"
@@ -347,7 +354,7 @@ export default function BulkInviteScreen() {
           {failed.length > 0 && (
             <View style={styles.failedActions}>
               <OutlineButton label="Copy failed list" a11y="Copy failed emails" onPress={onCopyFailed} testID="bulk-copy-failed" />
-              <OutlineButton label={`Retry ${failed.length}`} a11y="Retry failed emails" onPress={onRetryFailed} testID="bulk-retry-failed" />
+              <OutlineButton label={`Retry ${failed.length}`} a11y="Retry failed emails" onPress={onRetryFailed} disabled={share !== 'open'} testID="bulk-retry-failed" />
             </View>
           )}
         </View>
@@ -356,6 +363,10 @@ export default function BulkInviteScreen() {
       {mode === 'paste' ? (
         <View>
           <Text style={label}>Emails</Text>
+          {/* Over the box: under it the foot cut the sentence in two (COACH-WORDS-M). */}
+          <Text style={[muted, styles.hint]} testID="bulk-paste-hint">
+            One per line, or comma / tab separated with optional name and note.
+          </Text>
           <TextInput
             accessibilityLabel="Paste emails"
             value={paste}
@@ -370,9 +381,6 @@ export default function BulkInviteScreen() {
             keyboardType="email-address"
             testID="bulk-paste-input"
           />
-          <Text style={[muted, styles.helper]}>
-            One per line, or comma / tab separated with optional name and note.
-          </Text>
         </View>
       ) : (
         <View>
@@ -474,14 +482,15 @@ export default function BulkInviteScreen() {
   );
 }
 
-function OutlineButton({ label, a11y, onPress, testID }: { label: string; a11y: string; onPress: () => void; testID: string }) {
+function OutlineButton({ label, a11y, onPress, disabled, testID }: { label: string; a11y: string; onPress: () => void; disabled?: boolean; testID: string }) {
   const { semanticColors: sc } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={a11y}
       onPress={onPress}
-      style={({ pressed }) => [styles.outline, { borderColor: sc.accent }, pressed && styles.pressed]}
+      disabled={disabled}
+      style={({ pressed }) => [styles.outline, { borderColor: sc.accent }, disabled && styles.waits, pressed && styles.pressed]}
       testID={testID}
     >
       <Text style={[typography.bodyMd, { color: sc.accentText }]}>{label}</Text>
@@ -518,6 +527,7 @@ const styles = StyleSheet.create({
   message: { minHeight: 90, textAlignVertical: 'top' },
   upload: { minHeight: layout.buttonHeight, alignItems: 'center', justifyContent: 'center', borderStyle: 'dashed' },
   helper: { marginTop: 6 },
+  hint: { marginBottom: 8 },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, padding: 20, gap: 4 },
   // Email on its own line (full width, so it wraps less), then the badge and the name, then the note.
   row: { gap: 4, paddingVertical: 12 },
@@ -540,6 +550,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   pressed: { opacity: 0.6 },
+  waits: { opacity: 0.5 },
 });
 
 // Exported for tests.

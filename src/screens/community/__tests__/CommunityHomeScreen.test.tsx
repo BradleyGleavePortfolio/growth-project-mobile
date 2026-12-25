@@ -40,6 +40,12 @@ jest.mock('../../../ui/haptics/haptics.service', () => ({
 
 let mockCoach: { name?: unknown } | Error = { name: 'Sam Rivera' };
 let mockUnread = 3;
+/** One challenge to show, as the server lists it: the tab stands only then (COACH-FIRST-DAY-M). */
+const mockChallenge = {
+  id: '00000008-0000-4000-8000-000000000000', workspace_id: '00000001-0000-4000-8000-000000000000', cohort_id: null, created_by_user_id: '00000002-0000-4000-8000-000000000000',
+  title: 'Walk week', description: null, status: 'active', starts_at: null, ends_at: null, metric_key: null, target_value: null, unit: null, leaderboard_enabled: false,
+  created_at: '2026-12-20T09:00:00.000Z', updated_at: '2026-12-20T09:00:00.000Z', archived: false,
+};
 let mockCoachClosed = false; // FR-880R2: the coaching thread read's x-conversation-closed header (b#1141), either block
 let mockCoachReadFails = false; // FR-880R3: the coaching thread read fails (offline)
 jest.mock('../../../services/api', () => ({
@@ -49,6 +55,7 @@ jest.mock('../../../services/api', () => ({
       if (url === '/messages/unread-count') return { data: { total: mockUnread } };
       if (url === '/messages?limit=1' && mockCoachReadFails) throw new Error('offline');
       if (url === '/messages?limit=1') return { data: [], headers: mockCoachClosed ? { 'x-conversation-closed': 'blocked_by_them' } : {} };
+      if (url === '/community/workspaces/ws-1/challenges') return { data: { challenges: [mockChallenge], next_cursor: null } };
       if (mockCoach instanceof Error) throw mockCoach;
       return { data: mockCoach };
     }),
@@ -118,7 +125,7 @@ describe('Community Home', () => {
   });
 
   it('every row lands on a real route', async () => {
-    Object.assign(mockFlags, { communitySearch: true, communityClassroom: true });
+    Object.assign(mockFlags, { communitySearch: true, communityClassroom: true, learnHub: true });
     await mount(<CommunityHomeScreen />);
     await fireEvent.press(screen.getByTestId('space-row-c-ann'));
     expect(mockNavigate).toHaveBeenLastCalledWith('CommunitySpace', { space: 'cohort', cohortId: 'c-ann' });
@@ -127,7 +134,7 @@ describe('Community Home', () => {
     await fireEvent.press(screen.getByTestId('space-row-classroom'));
     expect(mockNavigate).toHaveBeenLastCalledWith('CommunityClassroom');
     await fireEvent.press(await screen.findByTestId('space-row-coach'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('Home', { screen: 'Messages', initial: false });
+    expect(mockNavigate).toHaveBeenLastCalledWith('Messages');
     await fireEvent.press(screen.getByTestId('community-home-search'));
     expect(mockNavigate).toHaveBeenLastCalledWith('CommunityFind');
     await fireEvent.press(screen.getByTestId('community-home-safety'));
@@ -137,7 +144,7 @@ describe('Community Home', () => {
   it('Home then Challenges: a selection tick, the Challenges list, and back to Home', async () => {
     mockFlags.communityChallenges = true;
     await mount(<CommunityHomeScreen />);
-    const tabs = screen.getAllByRole('tab');
+    const tabs = await screen.findAllByRole('tab');
     expect(tabs.map((t) => t.props.accessibilityState.selected)).toEqual([true, false]);
     await fireEvent.press(screen.getByTestId('community-home-tab-challenges'));
     expect(mockHaptics.selection).toHaveBeenCalledTimes(1);
@@ -206,7 +213,7 @@ describe('Space list drawer', () => {
     await fireEvent.press(screen.getByLabelText('Open space list'));
     await fireEvent.changeText(screen.getByLabelText('Jump to a space or person'), 'sam');
     await fireEvent.press(await screen.findByTestId('space-row-coach'));
-    expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages', initial: false });
+    expect(mockNavigate).toHaveBeenCalledWith('Messages');
   });
 });
 

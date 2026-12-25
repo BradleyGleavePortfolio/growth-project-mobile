@@ -33,6 +33,7 @@ import { ThreadHeader } from '../../components/community';
 import { useTheme } from '../../theme/useTheme';
 import { spacing, radius } from '../../theme/tokens';
 import { describeCommunityFailure } from '../../api/communityErrors';
+import { crisisWords } from '../../lib/crisisDial';
 import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
 import { SUPPORT_EMAIL } from '../../constants/support';
 import {
@@ -193,9 +194,7 @@ export default function CommunitySafetyScreen(): React.ReactElement {
         <View style={card}>
           {info.isLoading ? <ActivityIndicator color={semanticColors.accent} /> : null}
           {guidelines.map((g) => (
-            <Text key={g} style={[body, styles.item]}>
-              {g}
-            </Text>
+            <Text key={g} style={[body, styles.item]} {...crisisWords(g)} />
           ))}
         </View>
 

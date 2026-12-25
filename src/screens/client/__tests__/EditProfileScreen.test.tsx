@@ -16,8 +16,11 @@ jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: m
 jest.mock('../../../theme/useTheme', () => ({ useTheme: () => ({ semanticColors: mockColors }) }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../../../services/api', () => ({ profileApi: { update: (...args: unknown[]) => mockUpdate(...args) } }));
+const mockState = jest.fn();
+jest.mock('../../../api/consultationApi', () => ({ consultationApi: { getState: () => mockState() } }));
 jest.mock('../../../lib/userCache', () => ({
   patchUserCache: (...args: unknown[]) => mockPatch(...args),
+  onUserCacheChange: () => () => undefined,
   readUserCacheSync: () => ({ id: 'client' }), readUserCache: async () => ({ id: 'client' }), // the same person is signed in throughout
 }));
 jest.mock('../../../services/queryClient', () => ({ queryClient: { invalidateQueries: (...args: unknown[]) => mockInvalidate(...args) } }));
@@ -29,7 +32,7 @@ import EditProfileScreen from '../EditProfileScreen';
 import { ALL_THREE, NEVER_ASKED, NO_EQUIPMENT, SIGNED_UP } from '../../../lib/__fixtures__/savedProfileRows';
 
 beforeEach(() => {
-  jest.clearAllMocks(); mockColors = lightTokens; mockUpdate.mockResolvedValue({});
+  jest.clearAllMocks(); mockColors = lightTokens; mockUpdate.mockResolvedValue({}); mockState.mockResolvedValue(null);
   mockUser = { id: 'client', email: 'client@example.test', profile: {} };
 });
 
@@ -37,10 +40,10 @@ it.each([lightTokens, darkTokens])('uses semantic hairlines, readable units and 
   mockColors = palette; await render(<EditProfileScreen />);
   for (const heading of ['ABOUT YOU', 'BODY', 'GOAL']) expect(screen.getByText(heading)).toBeTruthy();
   expect(screen.queryByText(/nothing leaves the app|Your coach sees|no caloric target/)).toBeNull();
-  expect(screen.getByText('Maintenance calorie target')).toBeTruthy();
+  expect(screen.getByText('As many calories as you burn')).toBeTruthy();
   expect(StyleSheet.flatten(screen.getByLabelText('Save profile').props.style).backgroundColor).toBe(palette.accent);
   expect(StyleSheet.flatten(screen.getByLabelText('Back').props.style).minHeight).toBeGreaterThanOrEqual(44);
-  for (const label of ['Date of birth', 'Current weight in pounds', 'Height in centimetres', 'Target weight in pounds']) {
+  for (const label of ['Date of birth', 'Current weight in pounds', 'Height in centimeters', 'Target weight in pounds']) {
     const style = StyleSheet.flatten(screen.getByLabelText(label).props.style);
     expect(style.borderBottomWidth).toBe(StyleSheet.hairlineWidth);
     expect(style.color).toBe(palette.textPrimary);
@@ -54,7 +57,7 @@ it('keeps all eleven fields and every choice reachable, then saves the same payl
   const groups = [
     ['Female', 'Male'], ['Omnivore', 'Vegetarian', 'Vegan', 'Pescatarian', 'Keto', 'Paleo', 'Mediterranean', 'Other'],
     ['Sedentary', 'Lightly active', 'Moderately active', 'Active', 'Very active'],
-    ['Lose weight fast', 'Lose weight steady', 'Maintain', 'Build muscle', 'Gain mass', 'Mobility & wellness'],
+    ['Lose weight', 'Maintain', 'Build muscle'],
     ['A gym', 'A gym, now and then', 'Home setup', 'Bodyweight only'],
     ['1', '2', '3', '4', '5', '6', '7'],
   ];
@@ -69,11 +72,11 @@ it('keeps all eleven fields and every choice reachable, then saves the same payl
   }
   await fireEvent.press(screen.getByLabelText('None')); await fireEvent.press(screen.getByLabelText('Female'));
   for (const [label, value] of [['Date of birth', '1992-04-15'], ['Current weight in pounds', '180'],
-    ['Height in centimetres', '178'], ['Target weight in pounds', '165']]) await fireEvent.changeText(screen.getByLabelText(label), value);
+    ['Height in centimeters', '178'], ['Target weight in pounds', '165']]) await fireEvent.changeText(screen.getByLabelText(label), value);
   await act(async () => fireEvent.press(screen.getByLabelText('Save profile')));
   expect(mockUpdate).toHaveBeenCalledWith(expect.objectContaining({
     sex: 'female', dob: '1992-04-15', current_weight: 180, height_cm: 178, target_weight: 165,
-    diet_type: 'other', activity_level: 'very_active', primary_goal: 'mobility',
+    diet_type: 'other', activity_level: 'very_active', primary_goal: 'gain',
     gym_membership: 'no_gym', workout_days_per_week: 7, diet_restrictions: ['None'],
     calorie_target: expect.any(Number), protein_target: expect.any(Number),
   }));
@@ -81,10 +84,10 @@ it('keeps all eleven fields and every choice reachable, then saves the same payl
 });
 
 it.each([
-  ['Height in centimetres', '80', 'Enter a height between 90 and 250 cm.'],
+  ['Height in centimeters', '80', 'Enter a height between 90 and 250 cm.'],
   ['Current weight in pounds', '40', 'Enter a current weight between 60 and 700 lbs.'],
   ['Target weight in pounds', '40', 'Enter a weight between 50 and 700 lbs.'],
-  ['Date of birth', 'not-a-date', 'Enter a date as YYYY-MM-DD for an age between 13 and 110.'],
+  ['Date of birth', 'not-a-date', 'Enter a date as YYYY-MM-DD for an age between 16 and 110.'],
 ])('puts specific validation beside %s and does not save', async (label, value, message) => {
   await render(<EditProfileScreen />); await fireEvent.changeText(screen.getByLabelText(label), value);
   await act(async () => fireEvent.press(screen.getByLabelText('Save profile')));
@@ -109,7 +112,7 @@ it.each([null, 'coach'])('never promises sharing or a plan with coach state %s',
   await render(<EditProfileScreen />);
   expect(screen.getByText('Update the details used for daily targets and training preferences.')).toBeTruthy();
   expect(screen.queryByText(/coach sees|Coaches will|nothing leaves|your plan can prescribe|hides anything/)).toBeNull();
-  expect(screen.getByLabelText('Height in centimetres').props.value).toBe(coach ? '178' : '');
+  expect(screen.getByLabelText('Height in centimeters').props.value).toBe(coach ? '178' : '');
   expect(screen.getByLabelText('Current weight in pounds').props.value).toBe(coach ? '180' : '');
 });
 
@@ -133,7 +136,7 @@ it('prefills saved details when the user cache finishes loading after mount', as
     diet_restrictions: ['None'], workout_days_per_week: 3, gym_membership: 'home_gym',
   } };
   await view.rerender(<EditProfileScreen />);
-  expect(screen.getByLabelText('Height in centimetres').props.value).toBe('178');
+  expect(screen.getByLabelText('Height in centimeters').props.value).toBe('178');
   expect(screen.getByLabelText('Date of birth').props.value).toBe('1992-04-15');
   expect(screen.getByText('Save')).toBeTruthy();
 });
@@ -150,6 +153,18 @@ it('reads the recipe lists again after saving allergies, so newly hidden recipes
   await act(async () => fireEvent.press(screen.getByLabelText('Save profile')));
   expect(mockInvalidate).not.toHaveBeenCalled();
   alert.mockRestore();
+});
+
+it('asks for the numbers of the day again once the profile is saved, and not before (growth-project-backend#1410)', async () => {
+  let finish: () => void = () => {};
+  mockUpdate.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+  await render(<EditProfileScreen />);
+  await fireEvent.press(screen.getByLabelText('Build muscle'));
+  await act(async () => { void screen.getByLabelText('Save profile').props.onPress(); });
+  expect(mockUpdate).toHaveBeenCalledTimes(1);
+  expect(mockInvalidate).not.toHaveBeenCalled();
+  await act(async () => finish());
+  expect(mockInvalidate.mock.calls).toEqual([[{ queryKey: ['macros', 'me'] }]]);
 });
 
 it('offers Soy and Sesame and keeps every saved answer when one is added (ALLERGY-CHOICES-131)', async () => {
@@ -176,7 +191,7 @@ it('shows a Fish answer saved from the Recipes sheet and lets the client remove 
 });
 
 describe('the answers of today\'s sign-up (PROFILE-NOTICE-M)', () => {
-  const GOALS = ['Lose weight fast', 'Lose weight steady', 'Maintain', 'Build muscle', 'Gain mass', 'Mobility & wellness'];
+  const GOALS = ['Lose weight', 'Maintain', 'Build muscle'];
   const PLACES = ['A gym', 'A gym, now and then', 'Home setup', 'Bodyweight only'];
   const chosen = (labels: string[]) => labels.filter((l) => screen.getByLabelText(l).props.accessibilityState.selected);
   const open = async (row: object) => {
@@ -250,5 +265,60 @@ describe('the answers of today\'s sign-up (PROFILE-NOTICE-M)', () => {
     expect(chosen(['None'])).toEqual([]);
     expect(screen.getByText('Save progress')).toBeTruthy();
     expect(await save()).not.toHaveProperty('diet_restrictions');
+  });
+});
+
+/**
+ * SMALL-TRUTHS-M, 1. Only the server makes a client's number, and it knows three goals: growth-project-backend
+ * src/profile/profile.service.ts:312-326 (GOAL_FROM_LEGACY), src/macros/macro-calculator.ts:50-55 (-500, +300, 0).
+ */
+describe('Primary goal says what the server does with it (SMALL-TRUTHS-M)', () => {
+  const LESS = 500, MORE = 300;
+  const ROWS = [
+    ['Lose weight', `Up to ${LESS} calories a day less than you burn`, 'lose_moderate'],
+    ['Maintain', 'As many calories as you burn', 'maintain'],
+    ['Build muscle', `Up to ${MORE} calories a day more than you burn`, 'gain'],
+  ] as const;
+  const picked = () => ROWS.map(([label]) => label).filter((label) => screen.getByLabelText(label).props.accessibilityState.selected);
+  const open = async (goal: object) => {
+    mockUser = { id: 'client', email: 'client@example.test', profile: { ...SIGNED_UP, ...goal } };
+    await render(<EditProfileScreen />);
+  };
+  const saved = async () => {
+    await act(async () => fireEvent.press(screen.getByLabelText('Save profile')));
+    return mockUpdate.mock.calls[0][0] as Record<string, unknown>;
+  };
+
+  it('three rows, each with the number of the server and no other', async () => {
+    await open({});
+    for (const [label, words] of ROWS) expect([screen.getByLabelText(label), screen.getByText(words)]).toHaveLength(2);
+    expect(screen.queryByText(/kcal|Aggressive|Lose weight fast|Lose weight steady|Gain mass|Mobility/)).toBeNull();
+  });
+  /** SMALL-TRUTHS-3-M, 1. The server takes nothing off and adds nothing for a client whose calories it holds (engine.ts, caloriesHeld). */
+  it.each<[string, object, () => unknown, readonly boolean[]]>([
+    ['a yes on the safety page', {}, async () => ({ answers: { P7: 'yes' } }), [false, true, false]],
+    ['a client under 18', { dob: `${new Date().getUTCFullYear() - 16}-01-01` }, async () => ({ answers: {} }), [false, true, true]],
+    ['the safety answers cannot be read', {}, async () => { throw new Error('offline'); }, [false, true, false]],
+    ['no yes on the safety page', {}, async () => ({ answers: { P7: 'no' } }), [true, true, true]],
+  ])('%s: the goals stand there, and a number only where it is true', async (_name, more, state, there) => {
+    mockState.mockImplementation(state);
+    await open(more);
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(ROWS.map(([label, words]) => [!!screen.getByLabelText(label), screen.queryByText(words) !== null])).toEqual(there.map((has) => [true, has]));
+  });
+  it.each(ROWS)('%s is picked and sent as before', async (label, _words, value) => {
+    await open({ goal_type: 'performance' });
+    expect(picked()).toEqual([]);
+    await fireEvent.press(screen.getByLabelText(label));
+    expect(picked()).toEqual([label]);
+    expect(await saved()).toMatchObject({ primary_goal: value, calorie_target: expect.any(Number) });
+  });
+  it.each([
+    ['lose_fast', ['Lose weight'], 'lose_moderate'], ['lose_moderate', ['Lose weight'], 'lose_moderate'], ['mobility', ['Maintain'], 'maintain'],
+    ['maintain', ['Maintain'], 'maintain'], ['gain_fast', ['Build muscle'], 'gain'], ['gain', ['Build muscle'], 'gain'], ['performance', [], undefined],
+  ])('a phone that still holds %s marks the row the server keeps for it, and a save without a touch sends that row', async (goal, rows, value) => {
+    await open({ primary_goal: goal });
+    expect(picked()).toEqual(rows);
+    expect((await saved()).primary_goal).toBe(value);
   });
 });

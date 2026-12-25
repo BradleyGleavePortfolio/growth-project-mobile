@@ -9,6 +9,7 @@
  */
 import api, { coachApi } from "../services/api";
 import { generateIdempotencyKey } from "../utils/idempotency";
+import { foodLimitsOf, type FoodLimits } from "../utils/coach/foodLimits";
 
 export type WorkoutType = "strength" | "cardio" | "mobility";
 export type ProgramStatusFilter = "active" | "archived";
@@ -147,10 +148,32 @@ export interface AssignableClient {
   id: string;
   name: string;
   email: string;
+  /** What the client cannot or will not eat; without it nothing was read (utils/coach/foodLimits). */
+  limits?: FoodLimits;
 }
+
+/**
+ * COACH-REMOVES-ANY-M: what is on one client's plan and not finished, whoever made it. Days are plain dates in the
+ * client's own time zone. `from`: "you", "team", "former_coach" or "sign_up". `done` is null when it is not shown.
+ */
+export interface PlannedProgram {
+  id: string; name: string; from: string;
+  first_on: string; last_on: string;
+  workouts: number; done: number | null; left: number; missed: number;
+}
+export interface PlannedWorkout { id: string; name: string; from: string; planned_on: string }
+/** At most 200 single workouts, as many as one removal takes; the total counts them all. */
+export interface PlannedWorkouts {
+  programs: PlannedProgram[]; single_workouts: PlannedWorkout[];
+  single_workouts_total: number; programs_on_same_days: number;
+}
+export type PlannedTarget = { program_id: string } | { workout_ids: string[] };
+/** `kept`: finished ones, which stay. */
+export interface TakenOff { removed: number; kept: number }
 
 const BASE = "/v1/coach/programs";
 const enc = encodeURIComponent;
+const planOf = (clientId: string) => `/coach/clients/${enc(clientId)}/planned-workouts`;
 
 function idem(key?: string) {
   return { headers: { "Idempotency-Key": key ?? generateIdempotencyKey() } };
@@ -268,6 +291,13 @@ export const programsApi = {
       )
     ).data,
 
+  plannedWorkouts: async (clientId: string): Promise<PlannedWorkouts> =>
+    (await api.get<PlannedWorkouts>(planOf(clientId))).data,
+
+  /** The same key AND the same body, its list in the same order, answer the first numbers again. */
+  removePlanned: async (clientId: string, target: PlannedTarget, key: string): Promise<TakenOff> =>
+    (await api.post<TakenOff>(`${planOf(clientId)}/remove`, target, idem(key))).data,
+
   /**
    * One request (at most BULK_ASSIGN_CHUNK clients). The key MUST be reused
    * when retrying the same clients so the server never assigns twice.
@@ -341,6 +371,7 @@ export const programsApi = {
           name?: unknown;
           email?: unknown;
           archived_at?: unknown;
+          profile?: unknown;
         };
         if (typeof r.id !== "string" || r.archived_at) continue;
         const email = typeof r.email === "string" ? r.email : "";
@@ -348,7 +379,9 @@ export const programsApi = {
           typeof r.name === "string" && r.name.trim() !== ""
             ? r.name.trim()
             : email || "Unnamed client";
-        byId.set(r.id, { id: r.id, name, email });
+        const limits =
+          r.profile === undefined ? undefined : foodLimitsOf(r.profile);
+        byId.set(r.id, { id: r.id, name, email, limits });
       }
       if (rows.length < ROSTER_PAGE_SIZE) break;
       const last = rows[rows.length - 1] as { id?: unknown } | null;

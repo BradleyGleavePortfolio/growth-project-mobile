@@ -84,11 +84,11 @@ it('keeps Messages registered on Home and reachable from More/Membership', () =>
 });
 it.each([
   ['assigned', 'One meal logged. Foundations is ready.', 'Start Foundations',
-    ['MoreTab', { screen: 'WorkoutAssignmentDetail', initial: false, params: { assignmentId: 'pending-assignment' } }]],
+    ['WorkoutAssignmentDetail', { assignmentId: 'pending-assignment' }]],
   ['active', 'One meal logged. A workout is in progress.', 'Resume workout', mockResumeDestination],
   ['active-only', 'One meal logged. A workout is in progress.', 'Resume workout', mockResumeDestination],
   ['active-assigned', 'One meal logged. A workout is in progress.', 'Resume workout', mockResumeDestination],
-  ['done', 'One meal logged. Workout complete.', 'Open Train', ['WorkoutTab']],
+  ['done', 'One meal logged. Workout complete.', 'Open Train', ['WorkoutTab', { screen: 'WorkoutMain', pop: true }]],
   ['empty', 'One meal logged.', 'Log a meal', ['Log']],
   ['coachless', 'One meal logged.', 'Log a meal', ['Log']],
 ] as const)('%s: truthful line and a CTA that opens what it names', async (state, line, label, destination) => {
@@ -122,15 +122,13 @@ it('opens the first unfinished assignment, not a completed workout or a differen
   ]);
   await render(<HomeScreen />);
   await fireEvent.press(await screen.findByLabelText('Start Next session'));
-  expect(mockNavigate).toHaveBeenCalledWith('MoreTab', {
-    screen: 'WorkoutAssignmentDetail', initial: false, params: { assignmentId: 'next-assignment' },
-  });
+  expect(mockNavigate).toHaveBeenCalledWith('WorkoutAssignmentDetail', { assignmentId: 'next-assignment' });
 });
 it.each(['history', 'assignments'] as const)('keeps Train reachable when the %s read fails', async (failedRead) => {
   (failedRead === 'history' ? mockHistory : mockAssignments).mockRejectedValueOnce(new Error('Offline'));
   await render(<HomeScreen />);
   await fireEvent.press(await screen.findByLabelText('Open Train'));
-  expect(mockNavigate).toHaveBeenCalledWith('WorkoutTab');
+  expect(mockNavigate).toHaveBeenCalledWith('WorkoutTab', { screen: 'WorkoutMain', pop: true });
   expect(screen.queryByText(/is ready|Workout complete/)).toBeNull();
 });
 it.each([false, true])('profile copy reflects coach plan presence: %s', async (hasPlan) => {

@@ -22,7 +22,7 @@ export default function LearnGuidelinesScreen() {
   const q = learn.guidelinesQuery;
   const g = learn.guidelines;
   const updated = g && g !== 'plan' ? updatedOn(g.updatedAt) : null;
-  const openThread = () => (navigation.getParent() ?? navigation).navigate('Home', { screen: 'Messages', initial: false });
+  const openThread = () => navigation.navigate('Messages');
 
   const say = (title: string, text: string, testID: string) => (
     <View testID={testID}>

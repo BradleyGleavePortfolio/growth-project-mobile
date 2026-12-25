@@ -74,6 +74,7 @@ import { CONSULTATION_VERSION, screenById } from '../../lib/consultation/definit
 import { CONSULT_CONSENT_OFFERS_BOX_COPY_VERSIONS } from '../../lib/consultation/consentVersion';
 import {
   answersForSave,
+  caloriesHeld,
   chapterProgress,
   CopyContext,
   defaultAnswerFor,
@@ -244,6 +245,9 @@ export default function ConsultationFlow({
   const [screenId, setScreenId] = useState<string>('W1');
   const [answers, setAnswersState] = useState<Answers>({});
   const [result, setResult] = useState<CompleteOnboardingResponse | null>(null);
+  const [held, setHeld] = useState<boolean | null>(false);
+  // The answers of each Prepare whose answer was lost: the server may have made the plan from them, and sends that plan again.
+  const triedWith = useRef<Answers[]>([]);
   const [problem, setProblem] = useState<CompleteProblem>('unknown');
   /** Short support reference shown with an unexpected failure (owner rule 13:34). */
   const [problemRef, setProblemRef] = useState<string | null>(null);
@@ -629,7 +633,11 @@ export default function ConsultationFlow({
       if (aiWant.current !== null) reconcileAi(gen);
       void refreshAiFromLedger(gen);
       if (completed && server?.result) {
-        setAnswers((server.answers ?? local?.answers ?? {}) as Answers, false);
+        const given = (server.answers ?? local?.answers ?? {}) as Answers;
+        setAnswers(given, false);
+        // Answers saved after the plan was made do not say how it was made (SMALL-TRUTHS-3-M).
+        const made = server.completed_at ? new Date(server.completed_at) : nowFn();
+        setHeld(server.saved_at && new Date(server.saved_at) > made ? null : caloriesHeld(given, made));
         setResult(server.result);
         setPhaseBoth('macro');
         return;
@@ -1145,9 +1153,13 @@ export default function ConsultationFlow({
       dropConsent('version_mismatch');
       return fail('consent_version_mismatch');
     }
+    const given = answersRef.current;
+    if (outcome.kind === 'error') triedWith.current.push(given);
     await hold();
     if (!live()) return;
     if (outcome.kind === 'ok') {
+      const steady = caloriesHeld(given, nowFn());
+      setHeld(triedWith.current.every((a) => a.G1 === given.G1 && caloriesHeld(a, nowFn()) === steady) ? steady : null);
       setResult(outcome.data);
       setPhaseBoth('macro');
       return;
@@ -1266,7 +1278,7 @@ export default function ConsultationFlow({
       );
     }
     if (phase === 'macro' && result) {
-      return <MacroRevealScreen result={result} answers={answers} ctx={ctx} onNext={() => setPhaseBoth('plan')} />;
+      return <MacroRevealScreen result={result} held={held} answers={answers} ctx={ctx} onNext={() => setPhaseBoth('plan')} />;
     }
     if (phase === 'plan' && result) {
       return <PlanRevealScreen result={result} answers={answers} ctx={ctx} now={now} onBack={() => setPhaseBoth('macro')} onFinish={finish} />;

@@ -9,6 +9,7 @@ import { PaywallSheet } from './PaywallSheet';
 import { readRenewal, type Renewal } from '../lib/planRenewal';
 import { dunningLockoutStore } from './dunning/dunningLockoutStore';
 import { useCoachlessClient } from '../hooks/useCoachlessClient';
+import { AskAgain, useNextWindow } from '../hooks/useNextWindow';
 
 export type EntitlementStatus =
   | 'unknown'
@@ -77,6 +78,7 @@ export function EntitlementProvider({ children, onOpenPlans, onMessageCoach }: E
   const [confirmedActive, setConfirmedActive] = useState(false);
   const [paywallVisible, setPaywallVisible] = useState(false);
   const [paywallMessage, setPaywallMessage] = useState<string | null>(null);
+  const [paywallAsks, setPaywallAsks] = useState(0);
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
   const hasSettledRef = useRef(false);
 
@@ -143,11 +145,21 @@ export function EntitlementProvider({ children, onOpenPlans, onMessageCoach }: E
     setPaywallVisible(false);
   }, []);
 
+  // "Join a coach" on the sheet leads to a page with a sheet of its own: on an iPhone once this one has gone. The button
+  // of a page leads there at once: a finger that reaches it proves that no sheet stands.
+  const { open: sheetAsked, close: sheetLeaves, onGone: sheetGone } = useNextWindow<null>();
+  useEffect(() => { if (paywallVisible) sheetAsked(null); }, [paywallVisible, sheetAsked]);
   const messageCoach = useCallback(() => {
+    sheetAsked(null); // what still waited for the sheet's word is done here
     setPaywallVisible(false);
     if (noCoach) onMessageCoach?.(true);
     else onMessageCoach?.();
-  }, [onMessageCoach, noCoach]);
+  }, [onMessageCoach, noCoach, sheetAsked]);
+  const messageCoachFromSheet = useCallback(() => {
+    if (!noCoach) return messageCoach();
+    setPaywallVisible(false);
+    sheetLeaves(() => onMessageCoach?.(true));
+  }, [messageCoach, noCoach, onMessageCoach, sheetLeaves]);
 
   // Bootstrap on login
   useEffect(() => {
@@ -216,14 +228,18 @@ export function EntitlementProvider({ children, onOpenPlans, onMessageCoach }: E
       }}
     >
       {children}
+      {/* An iPhone refuses the sheet while a window of a page stands or closes: the next touch on the page asks again. */}
+      <AskAgain asked={paywallVisible && !dunningLocked} again={() => setPaywallAsks((n) => n + 1)} />
       <PaywallSheet
+        key={paywallAsks}
         // A payment lockout has its own full-screen state; never stack the
         // plan picker on top of it (S-DUNNING).
         visible={paywallVisible && !dunningLocked}
         message={paywallMessage}
         onClose={dismissPaywall}
         onSubscribe={handleSubscribe}
-        onMessageCoach={onMessageCoach ? messageCoach : undefined}
+        onMessageCoach={onMessageCoach ? messageCoachFromSheet : undefined}
+        onGone={sheetGone}
       />
     </EntitlementContext.Provider>
   );

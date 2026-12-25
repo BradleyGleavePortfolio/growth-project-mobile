@@ -27,6 +27,7 @@ jest.mock('expo-video', () => ({
 }));
 jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_400Regular_Italic: 1, useFonts: () => [true, null] }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'client-1', role: 'client' }) }));
+jest.mock('../../../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: undefined }) }));
 jest.mock('../../../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: async () => null }));
 jest.mock('../../../hooks/useExerciseNames', () => ({
   useExerciseNames: () => ({ names: { squat: 'Back squat', bench: 'Bench press', rdl: 'Romanian deadlift',
@@ -217,7 +218,7 @@ describe.each(DEVICES)('at $name', (device) => {
     }
     expect(chips.map(textOf)).toEqual(['A', 'B', 'C', 'D']); // ruling (5): one superset block under D
     expect(view.getByText('Pull-up + Push-up')).toBeTruthy();
-    expect(view.getByText('Superset · 3 rounds')).toBeTruthy();
+    expect(view.getByText('Superset · 3 rounds · rest 1:30')).toBeTruthy(); // LOGGER-SUPERSET-M: its one rest
     expect(flat(view.getAllByText('D', { includeHiddenElements: true })[0]).fontFamily).toBe(typography.h3.fontFamily);
     for (const order of [1, 2, 3, 4, 5]) expect(view.getByTestId(`assignment-row-${order}`)).toBeTruthy();
   });
@@ -297,16 +298,20 @@ describe.each(DEVICES)('at $name', (device) => {
   });
 });
 
-// The navigator bars (H1, LO-927 B1): options objects of the two routes with native headers, read from source.
-it('the library bar takes the masthead ground and light tint, no rule; the detail bar loses its rule', () => {
+// The navigator bars (H1, LO-927 B1): options objects of the two routes with native headers, read from source. Train and
+// You hold both pages with the same two (BACK-TO-ORIGIN-M-2).
+it('the library bar takes the masthead ground and light tint, no rule, and the detail bar is the same one', () => {
   const nav = source('../../../navigation/ClientNavigator.tsx');
-  const lib = nav.slice(nav.indexOf('name="ExerciseLibrary"'), nav.indexOf('name="ExerciseDetail"'));
+  const options = (name: string) => nav.slice(nav.indexOf(`const ${name} = `)).split(' as const;')[0];
+  for (const [page, bar] of [['ExerciseLibrary', 'LIBRARY_BAR'], ['ExerciseDetail', 'EXERCISE_BAR']]) {
+    expect(nav.match(new RegExp(`name="${page}" [^>]*options=\\{${bar}\\}`, 'g'))).toHaveLength(2);
+  }
+  const lib = options('LIBRARY_BAR');
   expect(lib).toMatch(/title: 'Exercise Library'/);
   expect(lib).toMatch(/headerStyle: \{ backgroundColor: lightTokens\.surface\.masthead \}/);
   expect(lib).toMatch(/headerTintColor: lightTokens\.textOnAccent/);
   expect(lib).toMatch(/headerShadowVisible: false/);
-  const detail = nav.slice(nav.indexOf('name="ExerciseDetail"'), nav.indexOf('featureFlags.learnCourses &&'));
-  expect(detail).toMatch(/title: 'Exercise'/);
-  expect(detail).toMatch(/headerShadowVisible: false/);
+  const detail = options('EXERCISE_BAR');
+  expect(detail).toMatch(/\.\.\.LIBRARY_BAR, title: 'Exercise'/);
   expect(source('../ExerciseLibraryScreen.tsx')).toMatch(/MastheadBand/);
 });

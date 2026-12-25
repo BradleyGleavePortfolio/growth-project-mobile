@@ -131,12 +131,12 @@ export const OfflineNote = ({ at }: { at: number }) => (
     { hour: 'numeric', minute: '2-digit' })}. Saving needs a connection.`}</Notice>
 );
 
-export function FirstCard({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
+export function FirstCard({ title, body, children }: { title: string; body?: string; children?: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
   return (
     <View style={[s.card, schemeCard]}>
       <Text accessibilityRole="header" style={[s.cardTitle, { color: sc.textPrimary }]}>{title}</Text>
-      <Text style={[typography.body, { color: sc.textPrimary }]}>{body}</Text>
+      {body ? <Text style={[typography.body, { color: sc.textPrimary }]}>{body}</Text> : null}
       {children}
     </View>
   );

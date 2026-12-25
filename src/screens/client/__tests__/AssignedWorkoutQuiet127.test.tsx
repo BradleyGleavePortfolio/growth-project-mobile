@@ -32,7 +32,7 @@ jest.mock('../../../hooks/useWorkoutBuilder', () => ({
 jest.mock('../../../hooks/useExerciseNames', () => ({
   useExerciseNames: () => ({ names: { bench: 'Bench press' }, loading: false }),
 }));
-jest.mock('@tanstack/react-query', () => ({ QueryClient: jest.requireActual('@tanstack/react-query').QueryClient, useQueryClient: () => ({ invalidateQueries: mockInvalidate }) }));
+jest.mock('@tanstack/react-query', () => ({ QueryClient: jest.requireActual('@tanstack/react-query').QueryClient, MutationCache: jest.requireActual('@tanstack/react-query').MutationCache, useQueryClient: () => ({ invalidateQueries: mockInvalidate }) }));
 jest.mock('../../../services/api', () => ({ __esModule: true, default: { put: (...args: unknown[]) => mockPut(...args) } }));
 jest.mock('../../../theme/ThemeProvider', () => ({
   useTheme: () => ({ colors: require('../wearables/recoveryTestColors').testColors,
@@ -109,7 +109,7 @@ it.each([false, true])('uses semantic-theme hairlines and one serif title in edi
   expect(input.borderBottomColor).toBe(sc.surface.sageLine);
   expect(input.minHeight).toBeGreaterThanOrEqual(44);
   const save = StyleSheet.flatten(view.getByLabelText('Save workout changes').props.style);
-  expect(save.backgroundColor).toBe(sc.accent);
+  expect(save.backgroundColor).toBe(sc.textOnAccent); // cream on the green bar (WORKOUT-C-2-M)
   expect(save.minHeight).toBeGreaterThanOrEqual(44);
 });
 it('keeps edits, save payload, query invalidation and back navigation', async () => {

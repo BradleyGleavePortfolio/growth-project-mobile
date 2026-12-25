@@ -10,13 +10,16 @@
  */
 import React from 'react';
 import { AppState, Dimensions } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { queryClient as appQueryClient } from '../../../services/queryClient';
 import { autosaveMirrorKey, clearAutosaveMirrorIfKey, readAutosaveMirror, writeAutosaveMirror } from '../../../storage/autosaveMirror';
+import { builderRows } from '../../../testSupport/builderRows';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
+
+const { addExercises, closeRow, noteBox, noteOn, openRow, pressOn, rowsOf } = builderRows({ act, fireEvent, within });
 
 type Row = {
   id: string; exercise_external_id: string; order: number; sets: number; reps_or_duration_seconds: number;
@@ -162,7 +165,7 @@ jest.mock('../../../services/api', () => ({
     post: (...a: Parameters<Server['post']>) => mockServer.post(...a),
   },
 }));
-const NAMES: Record<string, string> = { bench: 'Bench Press', squat: 'Back Squat', plank: 'Plank' };
+const NAMES: Record<string, string> = { bench: 'Bench Press', 'seed:legs-001': 'Back Squat', plank: 'Plank' };
 let mockNameLag = (_id: string) => 0;
 jest.mock('../../../api/exerciseLibraryApi', () => ({
   exerciseLibraryApi: {
@@ -170,7 +173,6 @@ jest.mock('../../../api/exerciseLibraryApi', () => ({
       if (mockNameLag(id)) await new Promise((r) => setTimeout(r, mockNameLag(id)));
       return { data: { id, name: NAMES[id] ?? `Name ${id}` } };
     },
-    search: () => Promise.resolve({ data: { items: [{ id: 'squat', name: 'Back Squat', bodyPart: 'legs' }], nextCursor: null, total: 1 } }),
   },
 }));
 jest.mock('../../../api/aiBuilderApi', () => ({
@@ -193,6 +195,7 @@ jest.mock('@react-native-community/netinfo', () => ({
 let mockDraws = 0;
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
+  usePreventRemove: jest.fn(),
   useRoute: () => { mockDraws += 1; return { name: 'CoachWorkoutBuilder', params: { planId: 'plan-1' } }; },
   useNavigation: () => ({
     goBack: jest.fn(), replace: jest.fn(), navigate: jest.fn(),
@@ -258,20 +261,19 @@ async function openBuilder(wait = 20 + mockServer.lag.read) {
     </SafeAreaInsetsContext.Provider>,
   );
   await tick(wait);
-  const box = (row = 0) => view.getByTestId(`row-${row}-note`);
   return {
     ...view,
-    box,
+    box: (row = 0) => noteBox(view, row) as ReturnType<typeof view.getByTestId>,
     /** The notes as the page shows them, top to bottom. */
-    shown: () => view.queryAllByTestId(/^row-\d+-note$/).map((b) => b.props.value),
-    type: (text: string, row = 0) => act(async () => { await fireEvent.changeText(box(row), text); }),
-    press: (label: string, at = 0) => act(async () => { await fireEvent.press(view.getAllByLabelText(label)[at]); }),
+    shown: () => rowsOf(view).map((r) => r.note),
+    type: (text: string, row = 0) => noteOn(view, text, row),
+    press: (label: string, at = 0) => pressOn(view, label, at),
     rename: (text: string) => act(async () => { await fireEvent.changeText(view.getByLabelText('Plan name'), text); }),
     addSquat: async () => {
-      await act(async () => { await fireEvent.changeText(view.getByLabelText('Search exercise catalog'), 'squat'); });
+      await closeRow(view);
       await tick(400);
       await tick(1);
-      await act(async () => { await fireEvent.press(view.getByText('Back Squat')); });
+      await addExercises(view, 'squat');
     },
     /** The back arrow: the page's own leave listener, then the page goes. */
     leave: async () => {
@@ -344,7 +346,7 @@ describe('a workout opened again keeps its exercises', () => {
     await view.leave();
     await tick(15 * MINUTE);
     await reopen();
-    expect(mockServer.kinds).toEqual(['bench', 'squat', 'plank']);
+    expect(mockServer.kinds).toEqual(['bench', 'seed:legs-001', 'plank']);
   });
 
   it('a note with no line, the app ended, started again with nothing kept of the workout', async () => {
@@ -370,7 +372,7 @@ describe('a workout opened again keeps its exercises', () => {
     mockServer.readFates = [];
     await reopen();
     expect(removals()).toEqual([]);
-    expect(mockServer.kinds).toEqual(['bench', 'plank', 'squat']);
+    expect(mockServer.kinds).toEqual(['bench', 'plank', 'seed:legs-001']);
     expect(mockServer.name).toBe('Leg day');
   });
 });
@@ -481,7 +483,7 @@ describe('what is typed is not lost by leaving', () => {
     await view.leave();
     await tick(1_000);
     const again = await reopen();
-    expect(mockServer.view).toEqual([['bench', null, 3], ['plank', null, 3], ['squat', NOTE, 3]]);
+    expect(mockServer.view).toEqual([['bench', null, 3], ['plank', null, 3], ['seed:legs-001', NOTE, 3]]);
     expect(again.shown()).toEqual(['', '', NOTE]);
   });
 
@@ -492,10 +494,10 @@ describe('what is typed is not lost by leaving', () => {
     mockServer.saveFates = ['answerLost'];
     await view.addSquat();
     await tick(WAIT_MS + 250);
-    expect(mockServer.kinds).toEqual(['bench', 'plank', 'squat']);
+    expect(mockServer.kinds).toEqual(['bench', 'plank', 'seed:legs-001']);
     await endApp(view);
     const again = await reopen();
-    expect(mockServer.kinds).toEqual(['bench', 'plank', 'squat']);
+    expect(mockServer.kinds).toEqual(['bench', 'plank', 'seed:legs-001']);
     expect(again.shown()).toEqual(['slow', '', '']);
   });
 
@@ -507,7 +509,7 @@ describe('what is typed is not lost by leaving', () => {
     await tick(500);
     await view.leave();
     await settle();
-    expect(mockServer.view).toEqual([['bench', null, 3], ['plank', null, 3], ['squat', NOTE, 3]]);
+    expect(mockServer.view).toEqual([['bench', null, 3], ['plank', null, 3], ['seed:legs-001', NOTE, 3]]);
   });
 });
 
@@ -559,6 +561,7 @@ describe('what was changed elsewhere stays', () => {
     mockServer.elsewhere((rows) => rows.map((r) => ({ ...r, sets: 5 })));
     mockServer.lag.read = 1_000;
     const again = await openBuilder(100);
+    await openRow(again);
     await act(async () => {
       await fireEvent.changeText(again.box(), NOTE);
       await jest.advanceTimersByTimeAsync(1_000);
@@ -574,7 +577,7 @@ describe('what was changed elsewhere stays', () => {
     await view.type(NOTE);
     void client.invalidateQueries({ queryKey: ['workout-plans', 'plan-1'] });
     await tick(300);
-    expect(view.getAllByLabelText('Sets').map((s) => s.props.value)).toEqual(['5', '5']);
+    expect(rowsOf(view).map((r) => r.sets)).toEqual(['5', '5']);
     expect(view.shown()).toEqual([NOTE, '']);
     expect(mockServer.saves).toEqual([]);
     await settle();
@@ -589,7 +592,7 @@ describe('what was changed elsewhere stays', () => {
     await view.type(NOTE, 0);
     await settle();
     expect(mockServer.view).toEqual([['bench', NOTE, 3], ['plank', null, 5]]);
-    expect(view.getAllByLabelText('Sets')[1].props.value).toBe('5');
+    expect(rowsOf(view)[1].sets).toBe('5');
   });
 
   it('a second phone changed the sets of the very exercise: both changes stay', async () => {
@@ -639,12 +642,12 @@ describe('a change an older version of the app left on the phone, the steps alon
     const [bench, plank] = mockServer.rows;
     await keep([
       { op: 'plan_meta', meta: { name: 'Leg day' } },
-      { op: 'upsert_exercise', payload: { exercise_external_id: 'squat', order: 1, sets: 4, reps_or_duration_seconds: 8, weight_lbs: null, rest_seconds: 60, superset_group_id: null, notes: null } },
+      { op: 'upsert_exercise', payload: { exercise_external_id: 'seed:legs-001', order: 1, sets: 4, reps_or_duration_seconds: 8, weight_lbs: null, rest_seconds: 60, superset_group_id: null, notes: null } },
       { op: 'remove_exercise', row_id: bench.id },
       { op: 'remove_exercise', row_id: plank.id },
     ]);
     const view = await reopen();
-    expect(mockServer.kinds).toEqual(['bench', 'plank', 'squat']);
+    expect(mockServer.kinds).toEqual(['bench', 'plank', 'seed:legs-001']);
     expect(mockServer.name).toBe('Leg day');
     expect(view.shown()).toHaveLength(3);
   });
@@ -701,7 +704,7 @@ describe('one visit', () => {
     await tick(500);
     await view.press('Move exercise up', 2);
     await settle();
-    expect(mockServer.kinds).toEqual(['bench', 'squat', 'plank']);
+    expect(mockServer.kinds).toEqual(['bench', 'seed:legs-001', 'plank']);
     expect(mockServer.refused).toEqual([409]);
   });
 
@@ -711,7 +714,7 @@ describe('one visit', () => {
     await view.press('Move exercise up', 2);
     await view.leave();
     await tick(10_000);
-    expect(mockServer.kinds).toEqual(['bench', 'squat', 'plank']);
+    expect(mockServer.kinds).toEqual(['bench', 'seed:legs-001', 'plank']);
   });
 
   it('an exercise added and two others swapped within one save, and a note after it', async () => {
@@ -722,7 +725,7 @@ describe('one visit', () => {
     await settle();
     await view.type(NOTE, 0);
     await settle();
-    expect(mockServer.view).toEqual([['plank', NOTE, 3], ['bench', null, 3], ['squat', null, 3]]);
+    expect(mockServer.view).toEqual([['plank', NOTE, 3], ['bench', null, 3], ['seed:legs-001', null, 3]]);
     expect(mockServer.refused).toEqual([409]);
   });
 
@@ -794,27 +797,33 @@ describe('the box', () => {
     for (const fontScale of [1, 1.3]) {
       jest.spyOn(Dimensions, 'get').mockReturnValue({ ...size, fontScale });
       const view = await openBuilder();
-      expect(view.box()).toHaveStyle({ minHeight: 52, textAlignVertical: 'top' });
+      await openRow(view);
+      expect(view.box().props.style.flat(3).at(-1).minHeight).toBeCloseTo(26 * fontScale + 26); // one line of that size
+      expect(view.box()).toHaveStyle({ textAlignVertical: 'top' });
       expect(view.box().props.style.flat().some((s: { height?: number }) => s && 'height' in s)).toBe(false);
       await view.unmount();
     }
     jest.spyOn(Dimensions, 'get').mockReturnValue({ ...size, fontScale: 2 });
     const view = await openBuilder();
+    await openRow(view);
     expect(view.box().props.style.flat(3).at(-1).minHeight).toBeGreaterThan(52);
   });
 
   it('the same exercise twice: the spoken names have the rows\' numbers', async () => {
     mockServer = new Server([{}, { exercise_external_id: 'plank' }, {}]);
     const view = await openBuilder();
-    expect([0, 1, 2].map((i) => view.box(i).props.accessibilityLabel)).toEqual([
-      'Note for Bench Press, exercise 1', 'Note for Plank', 'Note for Bench Press, exercise 3',
-    ]);
+    const spoken: string[] = [];
+    for (const i of [0, 1, 2]) { await openRow(view, i); spoken.push(view.box(i).props.accessibilityLabel); }
+    expect(spoken).toEqual(['Note for Bench Press, exercise 1', 'Note for Plank', 'Note for Bench Press, exercise 3']);
   });
 
   it('until a name has loaded, the spoken name is the words above the box', async () => {
     mockNameLag = (id) => (id === 'plank' ? 5_000 : 0);
     const view = await openBuilder();
-    expect([0, 1].map((i) => view.box(i).props.accessibilityLabel)).toEqual(['Note for Bench Press', 'Note for your client']);
+    await openRow(view, 0);
+    expect(view.box().props.accessibilityLabel).toBe('Note for Bench Press');
+    await openRow(view, 1);
+    expect(view.box(1).props.accessibilityLabel).toBe('Note for the client');
     await tick(5_000);
     expect(view.box(1).props.accessibilityLabel).toBe('Note for Plank');
   });
@@ -824,6 +833,7 @@ describe('the box', () => {
     mockNameLag = (id) => 1_000 + 50 * Number(id.slice(3));
     const view = await openBuilder();
     await tick(500);
+    await openRow(view, 29);
     const before = mockDraws;
     await tick(3_000);
     expect(view.box(29).props.accessibilityLabel).toBe('Note for Name ex-29');
@@ -836,6 +846,7 @@ describe('the box', () => {
       await settle();
       return at;
     };
+    await openRow(view, 3);
     const tap = await count(() => view.press('Increase sets', 3));
     expect(await count(() => view.type('1', 3))).toBeLessThanOrEqual(tap);
   });

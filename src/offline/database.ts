@@ -32,6 +32,7 @@
  */
 import * as SQLite from 'expo-sqlite';
 import { Platform } from 'react-native';
+import { withStartupTimeout } from '../lib/startupTimebox';
 
 const DB_NAME = 'tgp_offline.db';
 
@@ -135,15 +136,18 @@ async function openAndBootstrap(): Promise<SQLite.SQLiteDatabase> {
  * runs the schema bootstrap; subsequent calls return the cached handle.
  *
  * The promise is itself cached so concurrent first calls do not race to
- * open two databases.
+ * open two databases. A database that does not answer within the start's
+ * limit is like one that cannot be opened (APP-OPENS-M-2): Finish goes on to
+ * the server instead of waiting for good. A late answer is used from then on.
  */
 export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
   if (_database) return _database;
   if (!_initPromise) {
-    _initPromise = openAndBootstrap().then((db) => {
+    const opening = openAndBootstrap().then((db) => {
       _database = db;
       return db;
     });
+    _initPromise = withStartupTimeout(opening, 'workout database');
   }
   return _initPromise;
 }

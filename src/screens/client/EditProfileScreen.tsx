@@ -24,8 +24,17 @@
  * PROFILE-TRUE-M: while a save works every choice and box is off, so what is
  * shown as picked is what is saved; a failed save turns them on again. Back
  * stays on, and the answer closes this page alone.
+ *
+ * PROFILE-REOPEN-M: the page shows the copy on this phone, with only what was
+ * tapped or typed here on top (Picks). So a page opened again while a save
+ * still runs takes over what that save changed. Save fills the request from
+ * the copy as it is then, after any save of this client that is on its way.
+ *
+ * PROFILE-DATE-M: a box that Save refuses comes into sight with its reason. What
+ * a save without an answer may have left on the server stands in the copy
+ * (food_unsure), so also after a new start no older food list goes over it.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -34,6 +43,8 @@ import {
   Alert,
   ActivityIndicator,
   Keyboard,
+  type LayoutChangeEvent,
+  type ScrollView,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import HapticPressable from '../../components/HapticPressable';
@@ -41,7 +52,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { CommonActions, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-import { useCurrentUser, CurrentUser } from '../../hooks/useCurrentUser';
+import { useCaloriesHeld } from '../../hooks/useCaloriesHeld';
+import { useCurrentUser, type CurrentUser } from '../../hooks/useCurrentUser';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { profileApi } from '../../services/api';
 import { queryClient } from '../../services/queryClient';
 import { refreshRecipeReads } from '../../lib/recipeAllergens';
@@ -59,8 +72,9 @@ import {
   resolveProfileFields,
   ProfileField,
 } from '../../lib/profileCompletion';
-import { applyRestrictionPicks, restrictionNames, RESTRICTION_CHOICES, toggleRestriction } from '../../lib/foodRestrictions';
+import { applyRestrictionPicks, restrictionName, restrictionNames, RESTRICTION_CHOICES, toggleRestriction } from '../../lib/foodRestrictions';
 import { readServerProfile } from '../../lib/profileOnboarding';
+import { confirmsMinClientAge } from '../../lib/ageGate';
 import { calcBMR, calcTDEE, calcMacros, calculateAge } from '../../utils/nutrition';
 import { patchUserCache, readUserCache, readUserCacheSync } from '../../lib/userCache';
 
@@ -128,14 +142,15 @@ const ACTIVITY_OPTIONS: {
   { value: 'very_active', label: 'Very active',   description: 'Two-a-days or physical job' },
 ];
 
+// Only the server makes a client's number, and it knows these three goals (backend macros/macro-calculator.ts: -500, 0,
+// +300). "Up to": it keeps to a lowest number. Whose calories it holds sees the goal without the number (useCaloriesHeld).
 const GOAL_OPTIONS: { value: PrimaryGoal; label: string; description: string }[] = [
-  { value: 'lose_fast',     label: 'Lose weight fast',   description: 'Aggressive deficit (~750 kcal)' },
-  { value: 'lose_moderate', label: 'Lose weight steady', description: 'Calorie adjustment (~500 kcal deficit)' },
-  { value: 'maintain',      label: 'Maintain',           description: 'Hold the line' },
-  { value: 'gain',          label: 'Build muscle',       description: 'Calorie adjustment (+350 kcal)' },
-  { value: 'gain_fast',     label: 'Gain mass',          description: 'Aggressive surplus (+700 kcal)' },
-  { value: 'mobility',      label: 'Mobility & wellness', description: 'Maintenance calorie target' },
+  { value: 'lose_moderate', label: 'Lose weight',  description: 'Up to 500 calories a day less than you burn' },
+  { value: 'maintain',      label: 'Maintain',     description: 'As many calories as you burn' },
+  { value: 'gain',          label: 'Build muscle', description: 'Up to 300 calories a day more than you burn' },
 ];
+/** Answers without a row of their own, as the server keeps them (backend profile.service.ts, GOAL_FROM_LEGACY). */
+const GOAL_KEPT_AS: Record<string, PrimaryGoal> = { lose_fast: 'lose_moderate', gain_fast: 'gain', mobility: 'maintain' };
 
 interface FormState {
   sex: Sex | null;
@@ -144,8 +159,6 @@ interface FormState {
   dietType: DietType | null;
   workoutDaysPerWeek: number | null;
   gymMembership: GymMembership | null;
-  /** True once the client has tapped a place on this page: only then does the equipment list go along. */
-  gymTapped: boolean;
   // Wave 5: TDEE inputs + dietary safety.
   currentWeight: string;
   heightCm: string;
@@ -157,14 +170,41 @@ interface FormState {
   dietRestrictionsAnswered: boolean;
 }
 
-function profileToForm(user: CurrentUser | null): FormState {
+/** What was tapped or typed on this page. Of the food list: the names taken out, and the words picked. */
+type Picks = Partial<Omit<FormState, 'dietRestrictions' | 'dietRestrictionsAnswered'>> & { food?: { out: string[]; picked: string[] } };
+
+/** The copy on this phone with the picks on top. The food list keeps every answer nobody touched here. */
+function formWith(saved: FormState, { food, ...picks }: Picks): FormState {
+  if (!food) return { ...saved, ...picks };
+  // None takes out what was shown when it was tapped. An answer that has come in since stands, and None does not.
+  const came = restrictionNames(saved.dietRestrictions).some((name) => name !== 'None' && !food.out.includes(name));
+  const picked = came ? food.picked.filter((word) => restrictionName(word) !== 'None') : food.picked;
+  return { ...saved, ...picks, dietRestrictions: applyRestrictionPicks(saved.dietRestrictions, food.out, picked), dietRestrictionsAnswered: true };
+}
+
+/**
+ * One client's saves from this page while the app runs. `last` ends with the newest one: the next save waits for it, or
+ * it would send the old values back.
+ */
+let saves: { id?: string; last: Promise<void> } = { last: Promise.resolve() };
+
+/** Writes profile answers into the copy on this phone. It has them at once; the disk may refuse, and the save goes on. */
+async function keepOnPhone(profile: object): Promise<void> {
+  try {
+    await patchUserCache({ profile: profile as never });
+  } catch (err) {
+    console.warn('EditProfile: failed to refresh local user_data', err);
+  }
+}
+
+function profileToForm(profile: CurrentUser['profile']): FormState {
   // Older names first, then the server columns (resolveProfileFields).
-  const p = user?.profile ? resolveProfileFields(user.profile) : undefined;
+  const p = profile ? resolveProfileFields(profile) : undefined;
   const sexRaw = p?.sex;
   const dietRaw = p?.diet_type;
   const gymRaw = p?.gym_membership;
   const activityRaw = p?.activity_level;
-  const goalRaw = p?.primary_goal;
+  const goalRaw = GOAL_KEPT_AS[String(p?.primary_goal)] ?? p?.primary_goal;
   const restrictionsRaw = p?.diet_restrictions;
 
   const sex: Sex | null =
@@ -198,7 +238,6 @@ function profileToForm(user: CurrentUser | null): FormState {
     workoutDaysPerWeek:
       typeof p?.workout_days_per_week === 'number' ? p.workout_days_per_week : null,
     gymMembership,
-    gymTapped: false,
     currentWeight:
       typeof p?.current_weight === 'number' ? String(p.current_weight) : '',
     heightCm: typeof p?.height_cm === 'number' ? String(p.height_cm) : '',
@@ -214,11 +253,13 @@ const DOB_RE = /^\d{4}-\d{2}-\d{2}$/;
 function isValidDob(value: string): boolean {
   if (!DOB_RE.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return false;
+  // February 30 is read as March 2: the day kept would not be the day typed.
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return false;
   const now = new Date();
   if (date > now) return false;
   const yearsAgo = (now.getTime() - date.getTime()) / (365.25 * 24 * 3600 * 1000);
-  return yearsAgo >= 13 && yearsAgo <= 110;
+  // Younger than the server takes, and it refuses nearly every page until an older date stands there (backend auth.guard.ts).
+  return confirmsMinClientAge(value, now) && yearsAgo <= 110;
 }
 
 function isValidTargetWeight(raw: string): boolean {
@@ -278,34 +319,49 @@ export default function EditProfileScreen() {
   const styles = useStyles();
   const navigation = useNavigation<Nav>();
   const currentUser = useCurrentUser();
-  const initial = useMemo(() => profileToForm(currentUser), [currentUser]);
-  const [form, setForm] = useState<FormState>(initial);
+  const held = useCaloriesHeld();
+  const saved = useMemo(() => profileToForm(currentUser?.profile), [currentUser]);
+  const [page, setPage] = useState<{ id?: string; picks: Picks; also: string[] }>({ picks: {}, also: [] });
+  // The picks are one person's: they start anew when the copy is first read, and for the next person.
+  const own = page.id === currentUser?.id ? page : { id: currentUser?.id, picks: {}, also: [] };
+  // A saved answer without a choice of its own (Halal only, Something else) is shown after the choices, to be taken out.
+  // Shown once it stays, so nothing under it moves when the copy changes.
+  const also = restrictionNames([...own.also, ...saved.dietRestrictions]).filter((name) => !RESTRICTION_CHOICES.includes(name));
+  if (own !== page || also.length > own.also.length) setPage({ ...own, also });
+  const form = useMemo(() => formWith(saved, own.picks), [saved, own.picks]);
   const [saving, setSaving] = useState(false);
+  const pageArea = useRef<ScrollView>(null);
+  const tops = useRef<Record<string, number>>({}); // where the food answers, and the boxes Save can refuse, begin on the page
+  const placed = (part: string) => (e: LayoutChangeEvent) => { tops.current[part] = e.nativeEvent.layout.y; };
+  const still = useReducedMotion();
   const [dobError, setDobError] = useState<string | null>(null);
   const [weightError, setWeightError] = useState<{ field: string; message: string } | null>(null);
 
-  // The user cache resolves after mount; show the saved values once it loads.
-  useEffect(() => {
-    if (currentUser) setForm(initial);
-  }, [currentUser, initial]);
-
   const completion = getProfileCompletion(currentUser);
 
-  const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
+  const setField = <K extends Exclude<keyof Picks, 'food'>>(key: K, value: Picks[K]) => {
+    // A box typed in loses its reason now, not at the next Save: the boxes under it stand in their places again by then.
+    if (key === 'dob') setDobError(null); else if (key === weightError?.field) setWeightError(null);
+    setPage((prev) => ({ ...prev, picks: { ...prev.picks, [key]: value } }));
   };
 
   // Any tap answers the question, also one that takes "None" off again.
   const tapRestriction = (name: string) => {
-    setForm((prev) => ({
-      ...prev,
-      dietRestrictions: toggleRestriction(prev.dietRestrictions, name, initial.dietRestrictions),
-      dietRestrictionsAnswered: true,
-    }));
+    setPage((prev) => {
+      const { out = [], picked = [] } = prev.picks.food ?? {};
+      const before = formWith(saved, prev.picks).dietRestrictions;
+      const after = toggleRestriction(before, name, saved.dietRestrictions);
+      const shown = restrictionNames(after);
+      // Only an answer that was saved or sent can be taken out. One tapped on and off again here leaves the list as it is.
+      const known = restrictionNames([...saved.dietRestrictions, ...(currentUser?.profile?.food_unsure ?? [])]);
+      const food = {
+        out: [...out, ...restrictionNames(before).filter((n) => known.includes(n))].filter((n) => !shown.includes(n)),
+        picked: after.filter((word) => [name, ...restrictionNames(picked)].includes(restrictionName(word))),
+      };
+      return { ...prev, picks: { ...prev.picks, food } };
+    });
   };
   const pickedRestrictions = restrictionNames(form.dietRestrictions);
-  // A saved answer without a choice of its own (Halal only, Something else) is shown after the choices, to be taken out.
-  const savedOnly = restrictionNames(initial.dietRestrictions).filter((name) => !RESTRICTION_CHOICES.includes(name));
 
   /** The answer can come after Back, or with another page over this one: the target is this stack, the source this page. */
   const closeThisPage = () => {
@@ -314,49 +370,26 @@ export default function EditProfileScreen() {
     else navigation.goBack();
   };
 
+  const comeTo = (part: string) => pageArea.current?.scrollTo({ y: tops.current[part] ?? 0, animated: !still });
+
+  /** A box that cannot be saved: the reason stands under it, and the page comes to it, for Save stands far below. */
+  const refuse = (field: string, message: string) => {
+    HapticService.warning();
+    setDobError(field === 'dob' ? message : null);
+    setWeightError(field === 'dob' ? null : { field, message });
+    comeTo(field);
+  };
+
   const handleSave = async () => {
-    if (form.dob && !isValidDob(form.dob)) {
-      // Phase 11 / Track 3: warning haptic on form validation error
-      HapticService.warning();
-      setDobError('Enter a date as YYYY-MM-DD for an age between 13 and 110.');
-      return;
-    }
-    if (form.targetWeight && !isValidTargetWeight(form.targetWeight)) {
-      // Phase 11 / Track 3: warning haptic on form validation error
-      HapticService.warning();
-      setWeightError({ field: 'targetWeight', message: 'Enter a weight between 50 and 700 lbs.' });
-      return;
-    }
-    if (form.currentWeight && !isValidCurrentWeightLbs(form.currentWeight)) {
-      HapticService.warning();
-      setWeightError({ field: 'currentWeight', message: 'Enter a current weight between 60 and 700 lbs.' });
-      return;
-    }
-    if (form.heightCm && !isValidHeightCm(form.heightCm)) {
-      HapticService.warning();
-      setWeightError({ field: 'heightCm', message: 'Enter a height between 90 and 250 cm.' });
-      return;
-    }
+    // From the top of the page, so no reason above the box it comes to goes away at the same moment.
+    if (form.dob && !isValidDob(form.dob)) return refuse('dob', 'Enter a date as YYYY-MM-DD for an age between 16 and 110.');
+    if (!isValidCurrentWeightLbs(form.currentWeight)) return refuse('currentWeight', 'Enter a current weight between 60 and 700 lbs.');
+    if (!isValidHeightCm(form.heightCm)) return refuse('heightCm', 'Enter a height between 90 and 250 cm.');
+    if (!isValidTargetWeight(form.targetWeight)) return refuse('targetWeight', 'Enter a weight between 50 and 700 lbs.');
     setDobError(null);
     setWeightError(null);
 
-    const payload = buildProfileUpdatePayload(form);
-    const equipment = form.gymTapped && form.gymMembership ? equipmentForPlace(currentUser?.profile, form.gymMembership) : undefined;
-    if (equipment) payload.equipment_access = equipment;
-
-    // If we have every TDEE input, recompute targets so the user does NOT
-    // need to re-onboard. The lean flow only runs once; subsequent changes
-    // (weight, activity bump) flow through here.
-    const macros = tryComputeMacrosFromForm(form);
-    if (macros) {
-      payload.tdee = macros.tdee;
-      payload.calorie_target = macros.calories;
-      payload.protein_target = macros.protein;
-      payload.carbs_target = macros.carbs;
-      payload.fat_target = macros.fat;
-    }
-
-    if (Object.keys(payload).length === 0) {
+    if (Object.keys(buildProfileUpdatePayload(form)).length === 0) {
       navigation.goBack();
       return;
     }
@@ -368,22 +401,63 @@ export default function EditProfileScreen() {
       const now = readUserCacheSync();
       return who !== null && now !== null && now.id === who.id;
     };
+    if (saves.id !== who?.id) saves = { id: who?.id, last: Promise.resolve() };
+    const mine = saves, earlier = mine.last;
+    let ended: () => void = () => undefined;
+    mine.last = new Promise((resolve) => { ended = resolve; });
     try {
-      if (form.dietRestrictionsAnswered) {
+      await earlier;
+      if (who && !held()) return;
+      const { food, gymMembership } = own.picks;
+      // The server is asked first, and the copy taken after it: what Profile has read by then stands on this page too.
+      const row = food ? await readServerProfile(who?.id) : null;
+      if (who && !held()) return;
+      const copy = readUserCacheSync()?.profile ?? currentUser?.profile;
+      const onPhone = profileToForm(copy);
+      const now = formWith(onPhone, own.picks);
+      // None was tapped and stood here when Save was pressed, and an allergy has come in since: nothing is sent, and the
+      // page, which stays open, shows it. Left with Back there is no page to show it on: the save goes on, allergy kept.
+      if (pageArea.current && food && pickedRestrictions.includes('None') && !restrictionNames(now.dietRestrictions).includes('None')) {
+        comeTo('food');
+        return;
+      }
+      const payload = buildProfileUpdatePayload(now);
+      const equipment = gymMembership ? equipmentForPlace(copy, gymMembership) : undefined;
+      if (equipment) payload.equipment_access = equipment;
+
+      // If we have every TDEE input, recompute targets so the user does NOT
+      // need to re-onboard. The lean flow only runs once; subsequent changes
+      // (weight, activity bump) flow through here.
+      const macros = tryComputeMacrosFromForm(now);
+      if (macros) {
+        payload.tdee = macros.tdee;
+        payload.calorie_target = macros.calories;
+        payload.protein_target = macros.protein;
+        payload.carbs_target = macros.carbs;
+        payload.fat_target = macros.fat;
+      }
+
+      if (food) {
         // The server's list can hold more than this phone's copy (saved on another phone since, or at the end of a
         // sign-up whose last read had no answer): only what the client picked or took out here changes in it.
-        const row = await readServerProfile(who?.id);
-        if (who && !held()) return;
-        const copy = currentUser?.profile;
-        if (!row && copy?.dietary_restrictions === null && !Array.isArray(copy.diet_restrictions)) {
+        // So it can after a save nobody has answered. An answer in it that this page neither shows nor took out must not
+        // get lost unseen: without a read nothing is sent.
+        const shown = restrictionNames(now.dietRestrictions);
+        const unsure = copy?.food_unsure ?? [];
+        const unseen = shown.includes('None') ? [] : restrictionNames(unsure).filter((name) => ![...shown, ...food.out, 'None'].includes(name));
+        if (!row && (unseen.length > 0 || (copy?.dietary_restrictions === null && !Array.isArray(copy.diet_restrictions)))) {
           throw Object.assign(new Error('saved restrictions unknown'), { code: 'ERR_NETWORK' });
         }
-        payload.diet_restrictions = applyRestrictionPicks(
-          row?.dietary_restrictions ?? initial.dietRestrictions, initial.dietRestrictions, form.dietRestrictions,
-        );
+        const list = applyRestrictionPicks(row?.dietary_restrictions ?? onPhone.dietRestrictions, food.out, now.dietRestrictions);
+        // Until this save is answered the server may hold any of these. Kept with the copy, so a new start knows it too.
+        const may = [...new Set([...unsure, ...(row?.dietary_restrictions ?? []), ...list])].filter((word) => restrictionName(word) !== 'None');
+        if (who && may.length > 0) void keepOnPhone({ food_unsure: may });
+        payload.diet_restrictions = list;
       }
       await profileApi.update(payload);
       if (!held()) return;
+      // The server may have worked out new numbers: Macros, the meal plan and the food week ask again.
+      void queryClient.invalidateQueries({ queryKey: ['macros', 'me'] });
       // Saved allergies decide which shared recipes are hidden: read the recipe lists again.
       if (Array.isArray(payload.diet_restrictions)) refreshRecipeReads(queryClient);
 
@@ -400,11 +474,7 @@ export default function EditProfileScreen() {
 
       // Refresh local user_data so Home + Profile reflect the change without
       // requiring a /auth/me round-trip.
-      try {
-        await patchUserCache({ profile: payload as never });
-      } catch (err) {
-        console.warn('EditProfile: failed to refresh local user_data', err);
-      }
+      await keepOnPhone(food ? { ...payload, food_unsure: [] } : payload);
       if (!held()) return;
 
       track('profile_edit_saved', {
@@ -424,6 +494,7 @@ export default function EditProfileScreen() {
         errorMessage(err, 'Profile changes were not saved. Check the connection and try again.'),
       );
     } finally {
+      ended();
       setSaving(false);
     }
   };
@@ -447,7 +518,7 @@ export default function EditProfileScreen() {
   })();
 
   return (
-    <Screen edges={['top']} scrollClearsKeyboard contentStyle={styles.content}>
+    <Screen edges={['top']} scrollClearsKeyboard scrollRef={pageArea} contentStyle={styles.content}>
       <View style={styles.header}>
         <HapticPressable
           intent="light"
@@ -481,7 +552,7 @@ export default function EditProfileScreen() {
         </View>
       </Section>
 
-      <Section label="Date of birth" hint="Format: YYYY-MM-DD">
+      <Section label="Date of birth" hint="Format: YYYY-MM-DD" onLayout={placed('dob')}>
         <TextInput
           style={[styles.input, dobError ? styles.inputError : null]}
           value={form.dob}
@@ -499,7 +570,7 @@ export default function EditProfileScreen() {
       </Section>
 
       <Text style={styles.overline}>BODY</Text>
-      <Section label="Current weight">
+      <Section label="Current weight" onLayout={placed('currentWeight')}>
         <View style={styles.unitRow}>
           <TextInput
             style={[styles.input, weightError?.field === 'currentWeight' ? styles.inputError : null]}
@@ -516,7 +587,7 @@ export default function EditProfileScreen() {
         {weightError?.field === 'currentWeight' ? <Text style={styles.errorText}>{weightError.message}</Text> : null}
       </Section>
 
-      <Section label="Height">
+      <Section label="Height" onLayout={placed('heightCm')}>
         <View style={styles.unitRow}>
           <TextInput
             style={[styles.input, weightError?.field === 'heightCm' ? styles.inputError : null]}
@@ -527,7 +598,7 @@ export default function EditProfileScreen() {
             keyboardType="number-pad"
             maxLength={3}
             editable={!saving}
-            accessibilityLabel="Height in centimetres"
+            accessibilityLabel="Height in centimeters"
           />
           <Text style={styles.unit}>cm</Text>
         </View>
@@ -535,7 +606,7 @@ export default function EditProfileScreen() {
       </Section>
 
       <Text style={styles.overline}>GOAL</Text>
-      <Section label="Target weight">
+      <Section label="Target weight" onLayout={placed('targetWeight')}>
         <View style={styles.unitRow}>
           <TextInput
             style={[styles.input, weightError?.field === 'targetWeight' ? styles.inputError : null]}
@@ -576,7 +647,7 @@ export default function EditProfileScreen() {
           <SelectRow
             key={opt.value}
             label={opt.label}
-            description={opt.description}
+            description={opt.value === 'maintain' || held(opt.value) === false ? opt.description : undefined}
             selected={form.primaryGoal === opt.value}
             onPress={() => setField('primaryGoal', opt.value)}
             disabled={saving}
@@ -587,9 +658,10 @@ export default function EditProfileScreen() {
       <Section
         label="Allergies and restrictions"
         hint="Record allergies and dietary restrictions. Pick None if you have none."
+        onLayout={placed('food')}
       >
         <View style={styles.rowChoicesWrap}>
-          {[...RESTRICTION_CHOICES, ...savedOnly].map((label) => (
+          {[...RESTRICTION_CHOICES, ...also].map((label) => (
             <ChoicePill
               key={label}
               label={label}
@@ -639,7 +711,7 @@ export default function EditProfileScreen() {
             label={opt.label}
             description={opt.description}
             selected={form.gymMembership === opt.value}
-            onPress={() => setForm((prev) => ({ ...prev, gymMembership: opt.value, gymTapped: true }))}
+            onPress={() => setField('gymMembership', opt.value)}
             disabled={saving}
           />
         ))}
@@ -670,15 +742,17 @@ export default function EditProfileScreen() {
 function Section({
   label,
   hint,
+  onLayout,
   children,
 }: {
   label: string;
   hint?: string;
+  onLayout?: (e: LayoutChangeEvent) => void;
   children: React.ReactNode;
 }) {
   const styles = useStyles();
   return (
-    <View style={styles.section}>
+    <View style={styles.section} onLayout={onLayout}>
       <Text style={styles.sectionLabel}>{label}</Text>
       {hint ? <Text style={styles.sectionHint}>{hint}</Text> : null}
       <View style={styles.sectionBody}>{children}</View>
@@ -723,7 +797,7 @@ function SelectRow({
   disabled,
 }: {
   label: string;
-  description: string;
+  description?: string;
   selected: boolean;
   onPress: () => void;
   disabled: boolean;
@@ -744,7 +818,7 @@ function SelectRow({
         <Text style={[styles.selectRowLabel, selected ? styles.selectRowLabelSelected : null]}>
           {label}
         </Text>
-        <Text style={styles.selectRowDescription}>{description}</Text>
+        {description ? <Text style={styles.selectRowDescription}>{description}</Text> : null}
       </View>
       {selected ? (
         <Ionicons name="checkmark-outline" size={20} color={colors.accentText} />

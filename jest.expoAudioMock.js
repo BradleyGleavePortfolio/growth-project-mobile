@@ -1,8 +1,7 @@
 /**
  * Controllable fake of expo-audio (Expo SDK 56) for jest (B-314-2).
  *
- * jest.setup.js maps `expo-audio` to this module (virtual, so it works before
- * the shared node_modules carries the package). It mirrors the surface
+ * jest.setup.js maps `expo-audio` to this module. It mirrors the surface
  * src/services/voiceAudio.ts uses: createAudioPlayer, useAudioRecorder,
  * recording permissions, setAudioModeAsync, setIsAudioActiveAsync and
  * RecordingPresets. Plain

@@ -98,6 +98,11 @@ jest.mock('../../../theme/ThemeProvider', () => ({
   AppearanceOverride: {},
 }));
 
+let mockImportReady = false;
+jest.mock('../../../config/importAvailability', () => ({
+  get IMPORT_FROM_OTHER_APPS_READY() { return mockImportReady; },
+}));
+
 let mockRole: string | undefined = 'coach';
 jest.mock('../../../hooks/useCurrentUser', () => ({
   useCurrentUser: () => ({ id: 'me', email: 'me@example.com', role: mockRole }),
@@ -174,6 +179,7 @@ function SettingsStack() {
     <Settings.Navigator screenOptions={{ headerShown: false }}>
       <Settings.Screen name="SettingsHome" component={CoachSettings} />
       <Settings.Screen name="BothPillars" component={() => <Text>Cross pillar destination</Text>} />
+      <Settings.Screen name="ImportData" component={() => <Text>Import destination</Text>} />
     </Settings.Navigator>
   );
 }
@@ -199,6 +205,7 @@ function clientsRoutes(): string[] {
 
 beforeEach(() => {
   mockRole = 'coach';
+  mockImportReady = false;
   mockBudget = { data: undefined, isError: false, refetch: jest.fn(async () => undefined) };
   mockUseAIBudget.mockReset();
   mockUseAIBudget.mockImplementation(() => mockBudget);
@@ -245,6 +252,43 @@ describe('Notification preferences row', () => {
     await waitFor(() => expect(r.getByText('Notification preferences screen')).toBeTruthy());
     expect(ref.getCurrentRoute()?.name).toBe('NotificationPreferences');
     expect(clientsRoutes()).toEqual(['ClientsList', 'NotificationPreferences']);
+  });
+});
+
+// SMALL-TRUTHS-M, 5: the page behind it offers e-mail when the app has no chat.
+it('the Support row says what the page behind it does, with e-mail and with a chat', async () => {
+  const r = await mount();
+  expect(r.getByLabelText('Contact support').props.accessibilityHint).toBe('Opens the support page');
+  expect(r.getByText('Write to the support team.')).toBeTruthy();
+  expect(r.queryByText(/chat/i)).toBeNull();
+});
+
+// STORE-ROWS-M (#203-E221): the page behind the row only said that importing comes in the next update.
+describe('Import my records row', () => {
+  const place = (r: Awaited<ReturnType<typeof mount>>) => {
+    const words = JSON.stringify(r.toJSON());
+    return ['Active clients', 'Import my records', 'Invite codes', 'Bulk invite clients']
+      .map((w): [string, number] => [w, words.indexOf(`"${w}"`)]).filter(([, at]) => at >= 0).sort((a, b) => a[1] - b[1]).map(([w]) => w);
+  };
+
+  it.each([['the store build (import switch on)', true], ['the switch off', false]])('%s: no row while the flow is not ready', async (_what, on) => {
+    jest.replaceProperty(featureFlags, 'extensionImport', on);
+    const r = await mount();
+    expect(place(r)).toEqual(['Active clients', 'Invite codes', 'Bulk invite clients']);
+    expect(r.queryByTestId('settings-import-data')).toBeNull();
+    expect(r.queryByText(/import/i)).toBeNull();
+  });
+
+  it('ready with the switch on: the row is back at its old place and opens the page; ready with the switch off: no row', async () => {
+    mockImportReady = true;
+    jest.replaceProperty(featureFlags, 'extensionImport', true);
+    const r = await mount();
+    expect(place(r)).toEqual(['Active clients', 'Import my records', 'Invite codes', 'Bulk invite clients']);
+    await fireEvent.press(r.getByTestId('settings-import-data'));
+    expect(ref.getCurrentRoute()?.name).toBe('ImportData');
+    await r.unmount();
+    jest.replaceProperty(featureFlags, 'extensionImport', false);
+    expect((await mount()).queryByTestId('settings-import-data')).toBeNull();
   });
 });
 

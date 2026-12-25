@@ -1,4 +1,5 @@
 import { randomUUID } from 'expo-crypto';
+import { sessionGeneration } from '../../services/sessionFence';
 
 /**
  * FOOD-1-M R3 (operator ruling): one client key per intended save, made at the tap and kept through
@@ -6,7 +7,9 @@ import { randomUUID } from 'expo-crypto';
  * server error) keeps its key here, so the same food or water tapped again sends the same key and the
  * server keeps one row. A save the server answered, or refused, lets its key go.
  */
-const unanswered = new Map<string, string[]>();
+const unanswered = new Map<string, { session: number; key: string }[]>();
+/** Only the keys of the sign-in of now, as services/saveKeys.ts (LATE-ANSWERS-M): the next person never takes one. */
+const keptNow = (id: string) => (unanswered.get(id) ?? []).filter((k) => k.session === sessionGeneration());
 
 /** Sign-out (clientStore.reset): a key never passes from one account to the next on the same phone. */
 export const forgetSaveKeys = (): void => unanswered.clear();
@@ -37,7 +40,7 @@ export function foodSaveIntent(
 }
 
 /** Whether a save of this intent is still waiting on an answer (its key kept), so its next send carries that key. Reads only. */
-export const isSaveKeyKept = (intent: unknown): boolean => unanswered.has(JSON.stringify(intent));
+export const isSaveKeyKept = (intent: unknown): boolean => keptNow(JSON.stringify(intent)).length > 0;
 
 /**
  * Runs one intended save with its key. `intent` is everything the save sends except the key. Each lost
@@ -46,14 +49,16 @@ export const isSaveKeyKept = (intent: unknown): boolean => unanswered.has(JSON.s
  */
 export async function withSaveKey<T>(intent: unknown, save: (key: string) => Promise<T>): Promise<T> {
   const id = JSON.stringify(intent);
-  const kept = unanswered.get(id) ?? [];
-  const key = kept.shift() ?? newSaveKey();
-  if (kept.length === 0) unanswered.delete(id);
+  const session = sessionGeneration();
+  const [first, ...rest] = keptNow(id);
+  const key = first?.key ?? newSaveKey();
+  if (rest.length === 0) unanswered.delete(id);
+  else unanswered.set(id, rest);
   try {
     return await save(key);
   } catch (err) {
     const status = (err as { response?: { status?: number } } | null)?.response?.status;
-    if (!status || status >= 500) unanswered.set(id, [...(unanswered.get(id) ?? []), key]);
+    if ((!status || status >= 500) && session === sessionGeneration()) unanswered.set(id, [...keptNow(id), { session, key }]);
     throw err;
   }
 }

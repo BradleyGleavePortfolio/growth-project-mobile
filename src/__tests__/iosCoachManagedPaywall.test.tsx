@@ -14,6 +14,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 const mockState: { flag: boolean; build: string | null } = { flag: true, build: '6' };
 let mockCoachId: string | undefined = 'coach-1';
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../testSupport/phoneWindows').MODAL_THAT_SAYS);
 jest.mock('../config/featureFlags', () => {
   const actual = jest.requireActual('../config/featureFlags');
   return {

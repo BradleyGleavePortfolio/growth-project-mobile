@@ -75,7 +75,7 @@ Hairlines: `useTheme().colors.border` and `colors.divider` now equal `semanticCo
 
 Spacing: `tokens.spacing` (lg 16, xl 24) is canonical; the legacy `Spacing` in `index.ts` (md 16, lg 24, xl 32) shares key names with different values and is deprecated for new code. The primitives use `layout`.
 
-The fonts come from `@expo-google-fonts/cormorant-garamond` and `@expo-google-fonts/inter`. They are loaded by `App.tsx` via `expo-font.useFonts` before the splash screen hides — nothing renders until both families are ready.
+The fonts come from `@expo-google-fonts/cormorant-garamond` and `@expo-google-fonts/inter`. They are loaded by `App.tsx` via `expo-font.useFonts` before the splash screen hides. A font that fails, or takes longer than four seconds, keeps nobody out: the pages come with the phone's own letters, and `FitText` measures for those (APP-OPENS-M-2).
 
 ## Colour pairings (WCAG AA)
 
@@ -117,6 +117,9 @@ WCAG 2.x pairs, locked by `__tests__/contrastStyleC.test.ts` in both schemes (te
 | Error card title | `colors.ink` on `colors.warningBg` | 15.62 | 15.62 | text 4.5 |
 | Error card body | `colors.charcoal` on `colors.warningBg` | 9.77 | 9.77 | text 4.5 |
 | Error card border | `colors.warningInk` on `colors.warningBg` | 4.51 | 4.51 | mark 3 |
+| Food limits note, words (`colors.limitsBg` #F6E9C6, this note alone: an allergy has to be seen) | `colors.ink` on `colors.limitsBg` | 14.43 | 14.43 | text 4.5 |
+| Food limits note, icon | `colors.warningInk` on `colors.limitsBg` | 4.16 | 4.16 | mark 3 |
+| Food limits note, Try again | `accentText` on `colors.limitsBg` | 8.13 | light only | text 4.5 |
 | Effort 3-4 fill on the masthead | `data.fern` on `surface.masthead` | 5.00 | 5.00 | mark 3 |
 | Rest band text | `textOnAccent` on `surface.forestBand` | 9.19 | 9.19 | text 4.5 |
 | Rest band secondary text | `textOnMastheadMuted` on `surface.forestBand` | 5.81 | 5.81 | text 4.5 |

@@ -63,7 +63,10 @@ import CommunityChallengeDetailScreen from '../CommunityChallengeDetailScreen';
 import CommunityComposerScreen from '../CommunityComposerScreen';
 import CommunityDmListScreen from '../CommunityDmListScreen';
 import CommunityDmThreadScreen from '../CommunityDmThreadScreen';
+import CommunityTabScreen from '../CommunityTabScreen';
 import CommunityThreadScreen from '../CommunityThreadScreen';
+import { CLOSED_CODES } from '../../../components/messaging/closedRefusal';
+import { settleAndClearQueryCache } from '../../../services/queryClient';
 import { authEvents } from '../../../utils/authEvents';
 
 jest.setTimeout(60_000); // the first page of a run loads every module
@@ -90,6 +93,7 @@ const mount = () => render(
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="CommunityTab">{() => <Text testID="community-home">home</Text>}</Stack.Screen>
         <Stack.Screen name="CommunityDmList" component={CommunityDmListScreen} />
+        <Stack.Screen name="CommunitySpaces" component={CommunityTabScreen} />
         <Stack.Screen name="CommunityComposer" component={CommunityComposerScreen} />
         <Stack.Screen name="CommunityDmThread" component={CommunityDmThreadScreen} />
         <Stack.Screen name="CommunityChallengeDetail" component={CommunityChallengeDetailScreen} />
@@ -162,6 +166,7 @@ beforeEach(async () => {
       unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 },
     }),
     '/v1/clients/me/coach': () => ({ id: COACH, name: 'Sam Carter' }),
+    '/messages': () => [],
     [`/community/workspaces/${WS}/dms/${COACH}/messages`]: () => ({ messages: [], next_cursor: null }),
     [`/community/workspaces/${WS}/dms`]: () => ({ threads: sentOne ? [{ thread_id: `${WS}:t`, workspace_id: WS, other_user_id: COACH, created_at: AT, last_message_at: AT }] : [] }),
     [`/community/workspaces/${WS}/posts`]: () => ({ posts: [], next_before: null }),
@@ -742,5 +747,111 @@ describe('COMMUNITY-C-M E: "nothing yet" is said only after a finished read', ()
     await back();
     expect(view.queryByTestId(`dm-row-${WS}:t`)).toBeNull();
     expect(view.getByTestId('community-dmlist-threads-retry')).toBeTruthy();
+  });
+});
+
+describe('COMMUNITY-C-3-M: Messages when /community/me is read again and fails', () => {
+  const cases = (answers: [string, number][], stay: boolean) => ['CommunityDmList', 'CommunitySpaces'].flatMap((route) => answers.map(([code, status]) => [route, code, status, stay] as const));
+  it.each([
+    ...cases([['no signal', 0], ['a fault', 503], ['too many requests', 429]], true),
+    ...cases([...[...CLOSED_CODES].map((code): [string, number] => [code, 403]), ['signed out', 401], ['ACCOUNT_DELETED', 403], ['not there', 404], ['gone', 410]], false),
+  ])('E22 %s, %s (%i): the conversations stay %s', async (route, code, status, stay) => {
+    sentOne = true;
+    const view = await mount();
+    await go(route);
+    if (route === 'CommunitySpaces') await press(view, 'space-tab-dms'); // the part of the Community tab, which hands in its own isError
+    const shown = () => [`dm-row-${WS}:t`, 'community-dmlist-prereq-retry'].map((id) => !!view.queryByTestId(id));
+    await view.findByTestId(`dm-row-${WS}:t`, {}, { timeout: 20_000 });
+    reads['/community/me'] = () => { throw status ? httpError(status, { code }) : NO_ANSWER; };
+    await act(async () => { await client.refetchQueries({ queryKey: ['community', 'me'] }); });
+    await settle();
+    expect(shown()).toEqual([stay, !stay]);
+    expect(view.queryByText('No conversations yet')).toBeNull();
+  });
+
+  // Fix round 2: what the server closed stays closed without a signal, and opens with its first good answer.
+  const ALL = { row: true, none: false, didNotLoad: false };
+  const SHUT = { row: false, none: false, didNotLoad: true };
+  const RETRIES = ['community-dmlist-prereq-retry', 'community-dmlist-threads-retry'];
+  const list = (view: View) => ({ row: !!view.queryByTestId(`dm-row-${WS}:t`), none: !!view.queryByText('No conversations yet'), didNotLoad: RETRIES.some((id) => view.queryByTestId(id)) });
+  const tryAgain = (view: View) => press(view, RETRIES.find((id) => view.queryByTestId(id)) as string);
+  const enter = async (view: View, route: string) => { await go(route); if (route === 'CommunitySpaces') await press(view, 'space-tab-dms'); };
+  const again = async (what: string) => { await act(async () => { await client.refetchQueries({ queryKey: ['community', what] }); }); await settle(); };
+  const DMS = `/community/workspaces/${WS}/dms`;
+  const down = () => { throw NO_ANSWER; };
+  const open = async (route: string) => { sentOne = true; const view = await mount(); await enter(view, route); await view.findByTestId(`dm-row-${WS}:t`, {}, { timeout: 20_000 }); return view; };
+  const FORMS = ['CommunityDmList', 'CommunitySpaces'];
+
+  it.each(FORMS.flatMap((route) => ([[401, 'signed out'], [403, 'ACCOUNT_DELETED'], [403, 'community.workspace.no_access']] as const).map(([status, code]) => [route, status, code] as const)))(
+    'E23 %s, /community/me refused (%i %s), then a minute without a signal: closed, also when it is left and opened again; the first good answer opens it', async (route, status, code) => {
+      const view = await open(route);
+      const me = reads['/community/me'];
+      reads['/community/me'] = () => { throw httpError(status, { code }); };
+      await again('me');
+      const seen = [list(view)];
+      reads['/community/me'] = down;
+      await again('me');
+      seen.push(list(view));
+      await back();
+      await again('me'); // the minute of the page beneath
+      await enter(view, route);
+      seen.push(list(view));
+      expect(seen).toEqual([SHUT, SHUT, SHUT]);
+      reads['/community/me'] = me;
+      await again('me');
+      expect(list(view)).toEqual(ALL);
+    });
+
+  it.each(FORMS)('E24 %s, the list itself refused, then no signal at all: closed by Try again too, and when it is left and opened again; the first good answer opens it', async (route) => {
+    const view = await open(route);
+    const [me, threads] = [reads['/community/me'], reads[DMS]];
+    reads[DMS] = () => { throw httpError(404, { code: 'community.dm.not_found' }); };
+    await again('dms');
+    const seen = [list(view)];
+    reads[DMS] = down; reads['/community/me'] = down;
+    await again('me');
+    await tryAgain(view);
+    seen.push(list(view));
+    await back();
+    await enter(view, route);
+    seen.push(list(view));
+    expect(seen).toEqual([SHUT, SHUT, SHUT]);
+    reads[DMS] = threads; reads['/community/me'] = me;
+    await again('me');
+    await tryAgain(view);
+    expect(list(view)).toEqual(ALL);
+  });
+
+  it('E25 the list refused by an answer that closes nothing (404 alone), then no signal: the conversations stay, as before', async () => {
+    const view = await open('CommunityDmList');
+    const seen = [];
+    for (const read of [() => { throw httpError(404); }, down]) { reads[DMS] = read; await again('dms'); seen.push(list(view)); }
+    expect(seen).toEqual([ALL, ALL]);
+  });
+
+  it('E26 one read of /community/me with the tries of the app: refused, then no signal: the conversations go', async () => {
+    const view = await open('CommunityDmList');
+    client.setDefaultOptions({ queries: { retry: 2, retryDelay: 1 } });
+    let tries = 0;
+    reads['/community/me'] = () => { tries += 1; throw tries < 3 ? httpError(401) : NO_ANSWER; };
+    await back();
+    await act(async () => { await client.invalidateQueries({ queryKey: ['community', 'me'] }); });
+    await enter(view, 'CommunityDmList');
+    await settle();
+    expect([tries, list(view)]).toEqual([3, SHUT]);
+  });
+
+  it.each(FORMS)('E27 %s, refused, and the person signs in anew: the conversations are there with the first good answer', async (route) => {
+    const view = await open(route);
+    const me = reads['/community/me'];
+    reads['/community/me'] = () => { throw httpError(401); };
+    await again('me');
+    expect(list(view)).toEqual(SHUT);
+    await back();
+    await act(async () => { await settleAndClearQueryCache(client); });
+    reads['/community/me'] = me;
+    await enter(view, route);
+    await settle();
+    expect(list(view)).toEqual(ALL);
   });
 });

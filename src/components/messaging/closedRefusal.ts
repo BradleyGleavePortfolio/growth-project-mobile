@@ -50,19 +50,31 @@ export function closedByHeader(res: unknown): boolean {
 }
 
 /** Refusals this session already got, by the other person's id: leaving and coming back keeps the chat closed. Cleared
- * when I unblock that person or the server's own row says open again (FX-872, Opus B4). */
-const refusedWith = new Set<string>();
+ * when I unblock that person or the server's own row says open again (FX-872, Opus B4).
+ *
+ * BLOCK-MY-COACH-M-2: refusals and reads stand in one order. "Open" ends a refusal only when it was asked for after that
+ * refusal: a read asked for before it can land later, and a chat must never open by it. */
+let order = 0;
+const refusedWith = new Map<string, number>();
 const listeners = new Set<() => void>();
 
 export const closedRefusals = {
-  has: (userId: string | null | undefined) => !!userId && refusedWith.has(userId),
-  add(userId: string | null | undefined) {
-    if (!userId || refusedWith.has(userId)) return;
-    refusedWith.add(userId);
-    listeners.forEach((l) => l());
+  /** The place of a read in the order: take it before the read is asked for. */
+  next: () => ++order,
+  /** `openAt`: the place of a read that said open; only a refusal after it counts. */
+  has: (userId: string | null | undefined, openAt = 0) => !!userId && (refusedWith.get(userId) ?? 0) > openAt,
+  /** Returns the place of this refusal. */
+  add(userId: string | null | undefined): number {
+    const at = ++order;
+    if (userId) {
+      refusedWith.set(userId, at);
+      listeners.forEach((l) => l());
+    }
+    return at;
   },
-  clear(userId: string | null | undefined) {
-    if (!userId || !refusedWith.delete(userId)) return;
+  clear(userId: string | null | undefined, openAt = order) {
+    if (!userId || (refusedWith.get(userId) ?? Infinity) > openAt) return;
+    refusedWith.delete(userId);
     listeners.forEach((l) => l());
   },
   subscribe(l: () => void) {

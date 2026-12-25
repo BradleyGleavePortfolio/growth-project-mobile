@@ -7,9 +7,13 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { colors, radius, typography } from '../../../theme/tokens';
+import { colors, layout, radius, typography } from '../../../theme/tokens';
 import { HapticService } from '../../../ui/haptics/haptics.service';
+import { FitText } from '../../../ui/text/FitText';
 import type { TileView } from './homeTiles';
+
+/** Inside a tile: two in a row on the page, 12 between them, each with its 14 pt padding and 1 pt edge (HomeTiles). */
+const room = (w: number): number => (w - 2 * layout.gutter - 12) / 2 - 30;
 
 export interface HomeTileProps {
   label: string;
@@ -37,12 +41,9 @@ export default function HomeTile({ label, view, onPress, testID, prompt, childre
         accessibilityLabel={spoken}
         style={({ pressed }) => [styles.main, accessory ? styles.mainWithAccessory : null, { opacity: pressed ? 0.7 : 1 }]}
       >
-        <Text style={[typography.eyebrow, { color: colors.graphite }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{label}</Text>
-        <Text style={[prompt ? styles.prompt : styles.value, { color: prompt ? sc.accentText : sc.textPrimary }]}
-          numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.3}>
-          {view.value}
-          {view.small ? <Text style={[styles.small, { color: colors.graphite }]}>{` ${view.small}`}</Text> : null}
-        </Text>
+        <FitText style={[typography.eyebrow, { color: colors.graphite }]} room={room}>{label}</FitText>
+        <FitText style={[prompt ? styles.prompt : styles.value, { color: prompt ? sc.accentText : sc.textPrimary }]} room={room}
+          maxFontSizeMultiplier={1.3} tail={view.small ? [` ${view.small}`, [styles.small, { color: colors.graphite }]] : null}>{view.value}</FitText>
         {view.progress !== null ? (
           <View style={[styles.bar, { backgroundColor: sc.border }]}>
             <View testID={`${testID}-bar`} style={[styles.fill, { backgroundColor: sc.accent, width: `${Math.round(view.progress * 100)}%` }]} />
