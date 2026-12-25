@@ -710,6 +710,16 @@ describe('4: a change for this plan alone', () => {
     expect(places()).toEqual(['s1 breakfast#0 oats 07:30', 's3 snack#3 yogurt', 's9 dinner#5 new1 19:00']);
   });
 
+  it('4: on another phone lunch was swapped and the meal put at dinner: the new one takes the place where the meal stands, lunch stays', async () => {
+    inThree();
+    await openChanged();
+    plan().slots[1].meal_template_id = 'oats';
+    plan().slots.push(row('s4', 'bowl', 'dinner', 4));
+    await save();
+    await tap(ONLY);
+    expect(places()).toEqual(['s1 breakfast#0 oats 07:30', 's2 lunch#1 oats 12:30', 's3 snack#3 yogurt', 's4 dinner#4 new1']);
+  });
+
   it.each<[string, () => void]>([['swapped out of this plan', () => { plan().slots[1].meal_template_id = 'oats'; }], ['gone with this plan, which was archived', () => { plan().archived_at = '2026-12-25T08:59:00.000Z'; }]])('4: on another phone the meal is %s: the question names the plans that have it and offers no "Only"', async (_, happens) => {
     inThree();
     await openChanged();
@@ -733,6 +743,18 @@ describe('4: a change for this plan alone', () => {
     await save();
     await tap(ONLY);
     expect([here(), alerts().length, mockDb.meals.length, places()[1]]).toEqual(['DayPlanBuilder', 2, 4, 's2 lunch#1 new1 12:30']);
+  });
+
+  it('5: the new meal was refused and then the save for all fails: the page says what went wrong last', async () => {
+    inThree();
+    await openChanged();
+    Object.assign(mockDb.fail, { [POST]: mockNo(400, 'x', 'MEAL_RECIPE_INVALID'), [BOWL]: NO_SIGNAL() });
+    await save();
+    await tap(ONLY);
+    expect(top().queryByText(/^The recipe must be one of your own recipes/)).toBeTruthy();
+    await save();
+    await tap('In all 3 plans');
+    expect([here(), !!top().queryByText('That did not save. Check your connection, then try again.'), top().queryByText(/^The recipe must/)]).toEqual(['MealEditor', true, null]);
   });
 
   it.each([[PLAN, false], [READ, false], [PLAN, true]])('5: the new meal is made and %s fails (its answer alone lost: %s): said; Save meal finishes with that same meal and asks nothing', async (key, lost) => {
@@ -815,6 +837,7 @@ describe('4: a change for this plan alone', () => {
     mockDb.fail[PLANS] = NO_SIGNAL();
     await openChanged();
     await save();
+    expect(top().queryByTestId('meal-reach')).toBeNull();
     expect(question()).toEqual(['This meal may be in other day plans', 'They could not be read. Save the change in all of them, or only in Training day?', ['In all plans', ONLY, 'Cancel']]);
     await tap('Cancel');
     expect([here(), mockDb.sent]).toEqual(['MealEditor', []]);
