@@ -30,8 +30,8 @@ export interface PrimaryButtonProps {
   accessibilityHint?: string;
   /** What a screen reader says when it must be fuller than the visible label (default = label). */
   accessibilityLabel?: string;
-  /** A long label may take a second line and the button grows (default: one line). */
-  wrap?: boolean;
+  /** A long label may take a second line, or as many as the number says, and the button grows (default: one line). */
+  wrap?: boolean | number;
   /** The press hands back what `onPress` returned, as a TouchableOpacity does, so a caller can wait for it (default: nothing). */
   awaitable?: boolean;
   testID?: string;
@@ -103,7 +103,7 @@ export function PrimaryButton({
             <ActivityIndicator color={labelColor} testID={testID ? `${testID}-spinner` : undefined} />
           ) : (
             labelled(
-              <Text style={[styles.primaryLabel, { color: labelColor, ...(icon ? { flexShrink: 1 } : null) }]} numberOfLines={wrap ? 2 : 1} maxFontSizeMultiplier={1.6}>
+              <Text style={[styles.primaryLabel, { color: labelColor, ...(icon ? { flexShrink: 1 } : null) }]} numberOfLines={typeof wrap === 'number' ? wrap : wrap ? 2 : 1} maxFontSizeMultiplier={1.6}>
                 {label}
               </Text>,
             )
