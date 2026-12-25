@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
 import type { WeightLog } from '../../../types';
+import { formatDate } from '../../../utils/date';
 import type { ClientDetailStyles } from './styles';
 
 export function ProgressTab({
@@ -48,7 +49,7 @@ export function ProgressTab({
           {newestFirst.map((log) => (
             <View key={log.id} style={styles.logItem}>
               <View style={styles.logHeader}>
-                <Text style={styles.logMeal}>{log.date}</Text>
+                <Text style={styles.logMeal}>{formatDate(log.date, 'full')}</Text>
                 <Text style={styles.logCalories}>{log.weight} {log.unit || 'lbs'}</Text>
               </View>
               {log.notes ? <Text style={styles.logMacros}>{log.notes}</Text> : null}

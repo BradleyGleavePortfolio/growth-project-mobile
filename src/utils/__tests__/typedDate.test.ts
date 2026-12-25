@@ -77,6 +77,7 @@ it('12: a key that changes a date where it stands leaves the text as the keyboar
     ['7/05/2026', '7/16/2026'], // two digits pasted over the day, beside a month of one digit
     ['10/05/2026', '1005/2026'], // a slash taken away
     ['1005/2026', '10052026'], // and the other one
+    ['10/05/', '1005/'], // a slash taken away while the year is empty
     ['105/2026', '1015/2026'], // a digit where the slash is missing
     ['1052026', '10152026'], // and where both are
     ['1/', '1'], // a slash that did not come by itself goes alone
@@ -88,7 +89,7 @@ it('12: after a slash was taken away and the rest from the end, the slashes come
   for (const [away, keys] of [['<<<<<', '2026'], ['<<<<<<', '52026'], ['<<<<<<<', '052026'], ['<<<<<<<<<', '10052026']]) {
     expect(phoneBox('10/05/2026', 10, typeDate).at(3).put('<').at(9).put(...away, ...keys).text()).toBe('10/05/2026');
   }
-  expect(phoneBox('10/05/2026', 10, typeDate).at(6).put('<').at(9).put(...'<<<<2026').text()).toBe('10/05/2026');
+  for (const keys of ['<<<<2026', '<<<</2026']) expect(phoneBox('10/05/2026', 10, typeDate).at(6).put('<').at(9).put(...keys).text()).toBe('10/05/2026');
 });
 
 it('12: a sign typed where a slash was taken away is a slash again', () => {
@@ -101,6 +102,7 @@ it('12: digits typed faster than the box answers get their slashes', () => {
   let box = '';
   for (const text of ['1', '10', '100', '1005', '10052', '100520', '1005202', '10052026']) box = typeDate(text, box);
   expect(box).toBe('10/05/2026');
+  expect(typeDate('10/', '10/')).toBe('10/'); // a slash typed while the box puts its own
 });
 
 it.each([
@@ -112,7 +114,7 @@ it.each([
   expect(phoneBox('10/05/2026', 10, typeDate).at(0, 10).put(paste).text()).toBe(box);
 });
 
-it.each(['5/1/26 10:00', '5/1/26', '070427 1000', '2026-10-05T14:00', 'Oct 5, 2026', '10052026123', '10 5 2026'])(
+it.each(['5/1/26 10:00', '5/1/26', '070427 1000', '2026-10-05T14:00', 'Oct 5, 2026', '10152026123', '10 5 2026'])(
   '12: "%s" pasted stays as it is and is no date: the time never becomes a year', (paste) => {
     for (const box of [phoneBox('', 10, typeDate).put(paste), phoneBox('10/05/2026', 10, typeDate).at(0, 10).put(paste)]) {
       expect(box.text()).toBe(paste.slice(0, 10));
