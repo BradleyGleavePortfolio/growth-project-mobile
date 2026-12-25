@@ -75,12 +75,12 @@ describe('AllergySafetyPrompt copy (ALLERGY-128)', () => {
     expect(allText()).toMatch(/check each recipe's ingredients before you cook/i);
   });
 
-  it('says hiding is on only for rule on, and that undeclared recipes and diets do not hide', async () => {
+  it('7: says hiding is on only for rule on, that undeclared recipes still show, and what a diet does', async () => {
     await renderPrompt('on');
     const text = allText();
-    expect(text).toContain('Recipes that list an allergen you choose are hidden.');
-    expect(text).toContain('Vegetarian, Vegan and Pescatarian are saved but do not hide recipes.');
-    expect(text).toContain('Recipes without declared allergens still show');
+    // RECIPES-M: a diet narrows the app's own recipes since the page holds them, so the sentence that it does nothing went.
+    expect(text).toContain("This is saved to your profile. Recipes that list an allergen you choose are hidden. Vegetarian, Vegan and Pescatarian narrow the TGP recipes to yours. "
+      + "Recipes without declared allergens still show, so check each recipe's ingredients before you cook. Choose None if you have no restrictions.");
     expect(text).not.toMatch(/not filtered/);
   });
 

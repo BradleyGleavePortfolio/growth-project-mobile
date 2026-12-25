@@ -229,11 +229,12 @@ it.each(EACH)('D12: a Recipes row follows the drawn kitchen row (%s)', async (_s
   // prep-plan: .rrow{display:flex;align-items:flex-start;gap:16px;padding:14px 0;...} .tile 64 (52 at 130%, .big .rrow .tile)
   // .rname{font-size:21px;line-height:1.25} .meta2{font-size:13px;line-height:1.45}
   const ui = await mount(RecipesScreen, 'loaded', size);
-  const row = await waitFor(() => ui.getByRole('button', { name: 'Open Lentil soup' }) as unknown as Host);
+  const row = await waitFor(() => ui.getByRole('button', { name: /^Lentil soup, / }) as unknown as Host);
   const tile = flat(ui.getByTestId('stylec-thumb', { includeHiddenElements: true }) as unknown as Host);
   expect(tile.width).toBe(size.fontScale > 1.15 ? 52 : 64);
   const inside = hosts(row).map(flat);
-  expect(inside.filter((st) => st.paddingTop === 14 || st.paddingVertical === 14).length).toBeGreaterThanOrEqual(2);
+  // RECIPES-M point 1: the row itself has the 14, as on the Prep guide, no longer its tile and its words apart.
+  expect(inside.filter((st) => st.paddingTop === 14 || st.paddingVertical === 14)).toHaveLength(1);
   expect(inside.some((st) => st.paddingVertical === 20 || st.paddingTop === 20)).toBe(false);
   expect(flat(ui.getByText('Lentil soup') as unknown as Host)).toMatchObject({ fontSize: 21, lineHeight: 26.25 });
   expect(flat(ui.getByText(/^Declared free of/) as unknown as Host)).toMatchObject({ fontSize: 13, lineHeight: 18.85 });
