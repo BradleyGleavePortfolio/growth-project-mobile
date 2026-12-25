@@ -3,7 +3,7 @@
  * the tour, at the start, when a coach comes and each time the app comes back to the front, tells the tips who reads them,
  * and hands the server's macro display answer on. Without featureFlags.clientTutorial it only passes its children through.
  */
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { AppState } from 'react-native';
 import { featureFlags } from '../../config/featureFlags';
 import { useMyCoachName } from '../../hooks/useCommunity';
@@ -42,16 +42,19 @@ function Host({ children }: { children: React.ReactNode }): React.ReactElement {
   const left = useTourStore((s) => tipsLeft(s, coached));
   const coachName = useMyCoachName(left ? user?.coach_id : null).name;
   const macros = useCurrentMacrosForSelf().data;
+  const begun = useRef<string>(undefined);
 
   useEffect(() => {
     if (!userId) return undefined;
     // Asked anew while a tip may still come: the person may have skipped them on another phone since.
-    const ask = () => void hydrateTour(userId, tipsLeft(useTourStore.getState(), coached));
+    const ask = () => {
+      // The store is of nobody while an account that leaves is signed out (authActions): neither a coach nor the front fills it again.
+      if (begun.current === userId && useTourStore.getState().userId !== userId) return;
+      begun.current = userId;
+      void hydrateTour(userId, tipsLeft(useTourStore.getState(), coached));
+    };
     ask();
-    const sub = AppState.addEventListener('change', (state) => {
-      // The store is of nobody while an account that leaves is signed out (authActions).
-      if (state === 'active' && useTourStore.getState().userId === userId) ask();
-    });
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') ask(); });
     return () => sub.remove();
   }, [userId, coached]);
   useEffect(() => { if (userId && oldTour) void tellOldTour(userId); }, [userId, oldTour]);
