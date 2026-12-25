@@ -151,6 +151,8 @@ export const SIGNUP_PENDING_MESSAGE = 'Check your email to finish signing up, or
 export const SIGNUP_INVITE_INVALID_MESSAGE =
   'That invite code is not valid. Check it with your coach, or clear the field to sign up without one.';
 export const SIGNUP_INVALID_EMAIL_MESSAGE = 'Enter a valid email address.';
+/** SMALL-TRUTHS-2-M: a mistyped address is said before it is sent. Only the shape (an at sign, an ending); the server has the last word. */
+export const isEmailShape = (address: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address);
 export const SIGNUP_PASSWORD_RULE_FALLBACK =
   'Password must be at least 8 characters with one uppercase letter, one number, and one special character.';
 // Sol B-339-1: an unrecognized result is not proof that no account exists.

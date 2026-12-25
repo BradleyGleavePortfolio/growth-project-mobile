@@ -50,8 +50,8 @@ export default function SupportInboxScreen({ navigation, preSignIn = false }: Pr
   // failed, the chat stays closed and the screen offers a retry.
   const [blocked, setBlocked] = useState(false);
   // #306 r5 (Opus C-306-4, owner 13:34): when live chat is not available in
-  // this build (no Crisp website id, or no native module) the screen says so
-  // and offers email instead of "should open automatically".
+  // this build (no Crisp website id, or no native module) the screen offers
+  // email instead of "should open automatically", and names no chat.
   const [unavailable, setUnavailable] = useState(false);
   // Sol B-324-1: a failed email launch is shown, never swallowed.
   const supportEmail = useToldEachTime(useSupportEmail('Support request'));
@@ -80,13 +80,12 @@ export default function SupportInboxScreen({ navigation, preSignIn = false }: Pr
       {/* Shown while the SDK overlay is loading or as fallback */}
       <StyleCAnswer to={asked || null} style={[styleCCard(sc), styles.card]}>
         <View style={styles.head}>
-          <Ionicons name="chatbubble-ellipses-outline" size={26} color={sc.accentText} />
-          <Text style={[words.title, styles.fill]}>Live Support</Text>
+          <Ionicons name={unavailable ? 'mail-outline' : 'chatbubble-ellipses-outline'} size={26} color={sc.accentText} />
+          <Text style={[words.title, styles.fill]}>{unavailable ? 'Support by email' : 'Live Support'}</Text>
         </View>
         {unavailable ? (
           <Text style={words.body} accessibilityRole="alert" testID="support-chat-unavailable">
-            Live chat is not available in this version of the app. Email {SUPPORT_EMAIL} and
-            a person from the support team will reply.
+            Email {SUPPORT_EMAIL} and a person from the support team will reply.
           </Text>
         ) : blocked ? (
           <Text style={words.body} accessibilityRole="alert" testID="support-chat-blocked">

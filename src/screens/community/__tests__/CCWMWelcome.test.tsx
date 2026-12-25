@@ -431,7 +431,7 @@ describe('W8: R2, a return to the Home re-reads /community/me, so the card ends 
 });
 
 describe('W9: VoiceOver reads the page in the drawing\'s order, with the drawing\'s words', () => {
-  it('card words, then each space (name, tag, line) and its Rename, then the rows, then the footer', async () => {
+  it('Client messages, the card words, then each space (name, tag, line) and its Rename, then the rows, then the footer', async () => {
     serve(base());
     const view = await mount();
     await welcome(view);
@@ -448,6 +448,7 @@ describe('W9: VoiceOver reads the page in the drawing\'s order, with the drawing
     const order = () => view.getAllByRole('button').map((b) => b.props.testID as string).filter((id) => /^coach-(welcome|home)-/.test(id));
     await waitFor(() => expect(order()).toEqual([
       ...(search ? ['coach-home-search'] : []),
+      'coach-home-client-messages', // CLIENT-MESSAGES-ROW-M (owner #203-E227): on top of the page
       `coach-welcome-open-${uuid(11)}`, `coach-welcome-rename-${uuid(11)}`,
       `coach-welcome-open-${uuid(12)}`, `coach-welcome-rename-${uuid(12)}`,
       'coach-home-reports', 'coach-home-inbox', 'coach-home-events',

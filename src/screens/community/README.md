@@ -98,8 +98,8 @@ author is the client's coach.
 the tab opens on the shell below) is the Forest Pop Community Home (C6CHAT-S-V2 c01,
 MOCK-COMMX2). A deep masthead holds the community's gold monogram and name (GET
 /community/workspaces/:id, "Community" until it loads) and Search with `communitySearch`.
-The segment on a forest track is Home, then Challenges with `communityChallenges` (the
-embedded Challenges list); Activity takes its place between them when its feed ships,
+The segment on a forest track is Home, then Challenges with `communityChallenges` once
+there is one to show this client (owner #203-E222, COACH-FIRST-DAY-M; the embedded list); Activity takes its place between them when its feed ships,
 and one segment draws no control. The leaf pill slides 180 ms with a selection tick;
 Reduce Motion moves it at once. Home is `components/community/SpaceTree`: a Spaces
 section (the server's spaces in its order, announcement spaces with a megaphone, the
@@ -168,7 +168,16 @@ a members-only space) and "+ New space", which opens `CoachNewSpaceScreen.tsx`
 packages). The create goes through `useCreateCohort` with exactly the keys the
 coach chose. On v2 and v3 the top bar's Back, Android's Back and the iPhone edge
 swipe step back one step with the entries kept (`usePreventRemove`, which
-native-stack can hold against the swipe); Close on v1 and a Create leave once. With both switches off the K2 page (`CoachCommunityHomeScreen.tsx`)
+native-stack can hold against the swipe); Close on v1 and a Create leave once.
+
+While the Messages tab opens this page (`chatOpensSpaces()` in `navigation/coachInbox.ts`), its first row, over Reports
+and over the welcome card, is "Client messages" (CLIENT-MESSAGES-ROW-M, owner #203-E227): "{n} new" and the round number,
+or "All read", or the name alone until the number was read once. The number is the tab badge's own, handed on by
+`CoachNavigator` (`CoachUnread`), never a second read. The row opens the list of client chats (`openClientMessages`:
+Messages > `MessagesInbox`, whatever was left open over it), and Back leads here. A coaching chat is never merged with
+a Community direct message: the row "Direct messages" stays its own. Test: `navigation/__tests__/chatCommunityM.test.tsx`, t11.
+
+With both switches off the K2 page (`CoachCommunityHomeScreen.tsx`)
 is unchanged. Search, Activity, layers, public spaces and the welcome card are
 left out here (each its own v1 row, 203-D62). Tests: `D10CCoachHome.test.tsx`, `D10CNewSpace.test.tsx`,
 `navigation/__tests__/D10CCoachHomeSwitch.test.tsx`, `api/__tests__/D10CCreateBody.test.ts`.

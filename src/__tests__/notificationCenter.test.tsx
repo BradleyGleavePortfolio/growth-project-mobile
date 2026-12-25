@@ -430,8 +430,9 @@ describe('NotificationPreferencesScreen', () => {
       expect(getByText('Milestones')).toBeTruthy();
       expect(getByText('Check-in reminders')).toBeTruthy();
       expect(getByText('Direct messages')).toBeTruthy();
-      expect(getByText('Build week gates')).toBeTruthy();
     });
+    // SMALL-TRUTHS-M, 7: the app has no Build week, so its notice can come to nobody.
+    expect(queryByText('Build week gates')).toBeNull();
     // No backend column: a switch here would change nothing.
     expect(queryByText('Coach messages')).toBeNull();
     expect(queryByText('Platform updates')).toBeNull();
