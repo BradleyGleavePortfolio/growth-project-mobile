@@ -16,6 +16,7 @@ import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { typography, radius } from '../../theme/tokens';
 import { Screen } from '../../ui';
 import { SkeletonScreen } from '../../ui/skeletons/Skeleton';
+import { WorkoutBar, WorkoutMasthead, workoutContent } from './workouts/workoutStyleC';
 
 // #LEARN-LOCK (owner): guidelines never lock when a plan lapses, and the server
 // answers every client. B-SMALLFIX-135 (m#650 review U1): should it answer
@@ -71,7 +72,7 @@ export default function CoachGuidelinesScreen() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentUser]);
+  }, [currentUser?.id, currentUser?.coach_id]);
 
   // After a 402, once the plan is active again the read runs.
   useEffect(() => {
@@ -87,15 +88,11 @@ export default function CoachGuidelinesScreen() {
   return (
     <Screen
       edges={['top']}
-      contentStyle={styles.content}
-      header={<View style={styles.topBar}>
-        <TouchableOpacity style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Back" onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.topTitle}>Coach guidelines</Text>
-        <View style={{ width: 44 }} />
-      </View>}
+      contentStyle={[workoutContent(sc), styles.content]}
+      header={<WorkoutBar onBack={() => navigation.goBack()} />}
     >
+        <WorkoutMasthead title="Coach guidelines" />
+        <View style={styles.gap} />
         {accessRequired ? (
           <View style={styles.emptyCard} testID="coach-guidelines-access">
             <Ionicons name="clipboard-outline" size={48} color={colors.textMuted} />
@@ -190,18 +187,8 @@ export default function CoachGuidelinesScreen() {
 
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-  // Screen owns the inset top (insets.top + 12) and the page colour.
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  topTitle: { ...typography.h1, flexShrink: 1, textAlign: 'center', color: colors.textPrimary },
-  content: { paddingHorizontal: 24, paddingTop: 20, paddingBottom: 100 },
+  content: { paddingBottom: 100 },
+  gap: { height: 12 }, // with the masthead's own 8 the page begins 20 under the green, as it did under the bar
   headerCard: {
     backgroundColor: colors.primaryPale,
     borderRadius: radius.card,

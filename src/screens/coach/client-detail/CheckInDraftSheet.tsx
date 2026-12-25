@@ -8,7 +8,7 @@
  * Its state lives and dies with the sheet, which lives in one client's file (ClientDetailScreen keys it by client).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { coachApi } from '../../../services/api';
@@ -22,7 +22,8 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { colors as palette, forestPop, neutral, radius, schemeCard, typography } from '../../../theme/tokens';
 import { useScreenInsets } from '../../../ui';
 import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
-import { askRomanToDraft } from '../home-v11/DraftSheets';
+import { sendAnswer, type SendAnswer } from '../../../lib/ai/draftAnswer';
+import { askRomanToDraft, CANNOT, MAYBE_SENT, noDraft, RefusedInSheet, type NoDraft } from '../home-v11/DraftSheets';
 import { SEMI, styleA } from '../home-v11/HomeParts';
 import { RomanMark } from '../home-v11/RomanMark';
 import { sheetDayLine } from '../checkInDrafts';
@@ -30,25 +31,19 @@ import { CheckInSent } from './CheckInSent';
 import { checkInDraftFields } from './useClientDetailData';
 import type { CheckInDraftFields } from './types';
 
-/** Reused words (DraftSheets.tsx:135, :142, :176) and the approved new lines (ctx#503 CD-41, CD-49, CD-55, CD-60, CD-61). */
-const CANNOT = "Roman can't write this right now. Nothing was sent.";
-const COULD_NOT = "Roman couldn't write this. Nothing was sent. Try again in a moment.";
+/** The approved lines of this sheet (ctx#503 CD-41, CD-49, CD-55, CD-60, CD-61); why Roman wrote nothing, and a Send that may
+ * have gone, read as on Home (DraftSheets.tsx). */
 const READ_FIRST = 'You read it before it goes. Nothing is sent until you tap Send.';
 const OFFLINE_ASK = 'You’re offline. Connect to ask Roman for a draft. Nothing was sent.';
 const OFFLINE_DRAFT = 'You’re offline. Your edits are still here. Connect before sending.';
 const EDITS_STAY = 'Your edits stay here until you tap Send.';
 /** The server's edit rule (backend coach-message.materialiser.ts): 1 to 4,000 characters, trimmed. */
 const MAX_BODY = 4000;
-/** An invoke the server refused (b#1234 CONTRACT): asking again would get the same answer, so no Try again. */
-const REFUSED = new Set([400, 402, 403, 404, 422]);
+/** Roman is off on the server, or filed nothing. */
+const NOTHING: NoDraft = { words: CANNOT, again: false };
 
 type Step = 'idle' | 'writing' | 'refused' | 'failed' | 'ready' | 'editing' | 'sending' | 'sent';
 interface Draft { draftId: string; roman: string; text: string }
-
-const statusOf = (err: unknown): number | undefined => (err as { response?: { status?: number } })?.response?.status;
-/** A repeat's 403 "Draft already approved": the first Send went through (ai-approval.service.ts decide). */
-const alreadyApproved = (err: unknown) =>
-  statusOf(err) === 403 && /already approved/i.test(String((err as { response?: { data?: { message?: unknown } } }).response?.data?.message ?? ''));
 
 export interface CheckInDraftSheetProps {
   clientId: string;
@@ -74,7 +69,8 @@ export function CheckInDraftSheet({ clientId, clientName, first, checkInId, day,
   const [step, setStep] = useState<Step>(given ? 'ready' : 'idle');
   const [draft, setDraft] = useState<Draft | null>(given ? { draftId: given.draftId, roman: given.body, text: given.body } : null);
   const [editText, setEditText] = useState('');
-  const [sendFailed, setSendFailed] = useState(false);
+  const [why, setWhy] = useState<NoDraft>(NOTHING); // what a refused or failed step says
+  const [last, setLast] = useState<SendAnswer | null>(null); // the last Send, when it was not sent for sure
   const [reporting, setReporting] = useState(false);
   const [read, setRead] = useState<CheckInDraftFields | null | 'loading'>(source ?? 'loading');
   const alive = useRef(true);
@@ -90,9 +86,13 @@ export function CheckInDraftSheet({ clientId, clientName, first, checkInId, day,
       const d = await askRomanToDraft({ capability: 'draft.coach_message', subject_user_id: clientId, message: '', check_in_id: checkInId });
       if (!alive.current) return;
       if (d) setDraft({ draftId: d.draftId, roman: d.reply, text: d.reply });
+      setWhy(NOTHING);
       setStep(d ? 'ready' : 'refused');
     } catch (err) {
-      if (alive.current) setStep(REFUSED.has(statusOf(err) ?? 0) ? 'refused' : 'failed');
+      if (!alive.current) return;
+      const none = noDraft(err);
+      setWhy(none);
+      setStep(none.again ? 'failed' : 'refused');
     } finally {
       busy.current = false;
     }
@@ -122,7 +122,6 @@ export function CheckInDraftSheet({ clientId, clientName, first, checkInId, day,
   const send = async () => {
     if (!draft || busy.current || !online) return;
     busy.current = true;
-    setSendFailed(false);
     setStep('sending');
     const edited = draft.text !== draft.roman;
     try {
@@ -130,10 +129,9 @@ export function CheckInDraftSheet({ clientId, clientName, first, checkInId, day,
       if (alive.current) setStep('sent');
     } catch (err) {
       if (!alive.current) return;
-      const status = statusOf(err);
-      if (alreadyApproved(err)) setStep('sent');
-      else if (status === 404 || status === 403) setStep('refused');
-      else { setSendFailed(true); setStep('ready'); }
+      const answer = sendAnswer(err, last === 'unknown');
+      setLast(answer);
+      setStep(answer === 'sent' || answer === 'refused' ? answer : 'ready');
     } finally {
       busy.current = false;
       changed();
@@ -180,31 +178,46 @@ export function CheckInDraftSheet({ clientId, clientName, first, checkInId, day,
       <CheckInSent sent={read} style={s.sourceText} />
     </View>
   );
-  const banner = hasDraft && !online ? OFFLINE_DRAFT : hasDraft && sendFailed ? `Not sent to ${first}. Try again.` : null;
+  const maybe = last === 'unknown'; // what may have gone is not edited any more, and not called "Not sent"
+  // CHECKIN-FINISH-M: said right over Edit and Send, where the tap was, however long the note above it is.
+  const banner = step !== 'ready' ? null
+    : maybe ? (online ? MAYBE_SENT : `You’re offline. ${MAYBE_SENT}`)
+    : !online ? OFFLINE_DRAFT : last ? `Not sent to ${first}. Try again.` : null;
+  useEffect(() => {
+    if (banner && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(banner); // Android reads the live line
+  }, [banner]);
+  // Large text on a short phone: the head scrolls with the page, so what is pinned stays whole and leaves room to read.
+  const { height, fontScale } = useWindowDimensions();
+  const headScrolls = height / fontScale < 450;
+
+  const head = (
+    <View style={s.head}>
+      <View style={s.grab} />
+      <View style={s.headMark}>
+        <RomanMark size={32} r={17} gap={2} />
+        <Text style={s.headName} accessibilityElementsHidden importantForAccessibility="no">{'Roman'.toUpperCase()}</Text>
+      </View>
+      <Text style={s.title} accessibilityRole="header">{title}</Text>
+      {step === 'sent' ? null : (
+        <View style={s.chip}>
+          <Ionicons name="chatbubble-outline" size={16} color={styleA.onDeep} />
+          <View style={s.chipText}>
+            <Text style={s.chipLine}>{`${clientName} · Check-in`}</Text>
+            <Text style={s.chipLine}>{sheetDayLine(day)}</Text>
+          </View>
+        </View>
+      )}
+    </View>
+  );
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={dismiss}>
       <KeyboardAvoidingView style={s.scrim}>
         <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityRole="button" accessibilityLabel="Close" testID="checkin-draft-scrim" />
         <View style={[s.sheet, { paddingBottom: bottom + 12 }]} testID="checkin-draft-sheet">
-          <View style={s.head}>
-            <View style={s.grab} />
-            <View style={s.headMark}>
-              <RomanMark size={32} r={17} gap={2} />
-              <Text style={s.headName} accessibilityElementsHidden importantForAccessibility="no">{'Roman'.toUpperCase()}</Text>
-            </View>
-            <Text style={s.title} accessibilityRole="header">{title}</Text>
-            {step === 'sent' ? null : (
-              <View style={s.chip}>
-                <Ionicons name="chatbubble-outline" size={16} color={styleA.onDeep} />
-                <View style={s.chipText}>
-                  <Text style={s.chipLine}>{`${clientName} · Check-in`}</Text>
-                  <Text style={s.chipLine}>{sheetDayLine(day)}</Text>
-                </View>
-              </View>
-            )}
-          </View>
+          {headScrolls ? null : head}
           <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}>
+            {headScrolls ? <View style={s.headInPage}>{head}</View> : null}
             {panel}
             {step === 'writing' ? (
               <View accessibilityLiveRegion="polite">
@@ -214,21 +227,21 @@ export function CheckInDraftSheet({ clientId, clientName, first, checkInId, day,
               </View>
             ) : null}
             {step === 'idle' && !online ? <Text style={s.line} accessibilityLiveRegion="polite">{OFFLINE_ASK}</Text> : null}
-            {step === 'refused' ? (
+            {step === 'refused' && why.refusal ? <RefusedInSheet refusal={why.refusal} onAgain={() => void ask()} onLeave={onClose} /> : null}
+            {step === 'refused' && !why.refusal ? (
               <View accessibilityLiveRegion="polite">
                 <Ionicons name="chatbubble-outline" size={28} color={styleA.ink} style={s.refusedIcon} />
-                <Text style={s.line}>{CANNOT}</Text>
+                <Text style={s.line}>{why.words}</Text>
               </View>
             ) : null}
-            {step === 'failed' ? <Text style={s.line} accessibilityLiveRegion="polite">{COULD_NOT}</Text> : null}
+            {step === 'failed' ? <Text style={s.line} accessibilityLiveRegion="polite">{why.words}</Text> : null}
             {hasDraft && draft ? (
               <>
-                {banner ? <Text style={s.banner} accessibilityLiveRegion="polite">{banner}</Text> : null}
                 {edited ? <Text style={s.edited}>Edited by you</Text> : null}
                 <View style={s.byRow}>
                   <RomanMark size={20} r={12} />
                   <Text style={s.by}>Drafted by Roman</Text>
-                  <Text style={s.notSent}>Not sent</Text>
+                  {maybe ? null : <Text style={s.notSent}>Not sent</Text>}
                 </View>
                 <View style={s.draftBox}><Text style={s.draftText} testID="checkin-draft-text">{draft.text}</Text></View>
                 {/* ctx#503 report frame: Report this draft right under Roman's words, apart from Send, above CD-41. */}
@@ -270,6 +283,7 @@ export function CheckInDraftSheet({ clientId, clientName, first, checkInId, day,
             ) : null}
           </ScrollView>
           <View style={s.actions}>
+            {banner ? <Text style={s.banner} maxFontSizeMultiplier={2} accessibilityLiveRegion="polite">{banner}</Text> : null}
             {step === 'idle' ? (
               <Btn s={s} kind="primary" label="Draft a reply" disabled={!online} onPress={() => void ask()} testID="checkin-draft-ask" />
             ) : null}
@@ -278,7 +292,7 @@ export function CheckInDraftSheet({ clientId, clientName, first, checkInId, day,
             {step === 'refused' ? <Btn s={s} kind="outline" label="Not now" onPress={notNow} /> : null}
             {step === 'ready' ? (
               <View style={s.pair}>
-                <Btn s={s} kind="outline" label="Edit" a11y={`Edit reply to ${first}'s check-in`} onPress={startEdit} flex={1} />
+                {maybe ? null : <Btn s={s} kind="outline" label="Edit" a11y={`Edit reply to ${first}'s check-in`} onPress={startEdit} flex={1} />}
                 <Btn s={s} kind="primary" label="Send" a11y={`Send to ${first}`} disabled={!online} onPress={() => void send()} flex={1.6} />
               </View>
             ) : null}
@@ -340,6 +354,7 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     chipText: { flex: 1, minWidth: 0 },
     chipLine: { fontFamily: 'Inter_500Medium', fontSize: 14, lineHeight: 19, color: styleA.onDeep },
     body: { paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 8 },
+    headInPage: { marginHorizontal: -GUTTER, marginTop: -16, marginBottom: 16 },
     source: { borderRadius: radius.button, paddingVertical: 12, paddingHorizontal: 14, ...(light ? schemeCard : { backgroundColor: sem.bgSurface }), marginBottom: 14 },
     sourceHead: { fontFamily: SEMI, fontSize: 12, lineHeight: 16, letterSpacing: 1.4, textTransform: 'uppercase', color: palette.forest, marginBottom: 4 },
     sourceText: { ...typography.body, fontSize: 15, lineHeight: 21, color: ink },
@@ -348,7 +363,7 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     line: { ...typography.body, fontSize: 16, lineHeight: 23, color: ink },
     refusedIcon: { marginBottom: 12 },
     banner: {
-      overflow: 'hidden', borderRadius: radius.button, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 10,
+      overflow: 'hidden', borderRadius: radius.button, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 4,
       fontFamily: 'Inter_500Medium', fontSize: 13.5, lineHeight: 19, backgroundColor: palette.warningBg, color: palette.warningInk,
     },
     edited: { fontFamily: SEMI, fontSize: 13, lineHeight: 18, color: palette.forest, marginBottom: 6 },

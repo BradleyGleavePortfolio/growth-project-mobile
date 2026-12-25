@@ -28,8 +28,12 @@ function recordedAt(s: { date?: string; created_at?: string }): string {
 const openAlertOf = (data: { error?: unknown; open_safety_alert?: OpenSafetyAlert | null }) =>
   (data.error ? null : data.open_safety_alert ?? null);
 
+/** What the last read of the file brought: `none` is no answer (or the server refused), `old` the answer of before. */
+export type FileAnswer = 'none' | 'read' | 'old';
+
 export function useClientDetailData(clientId: string, colors: ThemeColors, coachId?: string) {
   const [profile, setProfile] = useState<(ClientProfile & { name?: string }) | null>(null);
+  const [answer, setAnswer] = useState<FileAnswer>('none');
   const [foodLogs, setFoodLogs] = useState<FoodLog[]>([]);
   const [totals, setTotals] = useState({ calories: 0, protein: 0, carbs: 0, fat: 0 });
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
@@ -84,15 +88,17 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
     void loadArchiveStatus();
   }, [loadArchiveStatus]);
 
-  const loadData = useCallback(async () => {
+  // `quiet` (the coach comes back to the file): no loading page, and what stands stays until the answer, also when none comes.
+  const load = useCallback(async (quiet: boolean) => {
     try {
-      if (!refreshingRef.current) setIsLoading(true);
-      setLoadError(null);
+      if (!quiet && !refreshingRef.current) setIsLoading(true);
+      if (!quiet) setLoadError(null);
       const today = getTodayString();
 
       const res = await coachApi.getClientSummary(clientId, today);
       const data = res.data;
       if (shownClient.current === clientId) setSafety({ clientId, alert: openAlertOf(data) });
+      setAnswer(data.error ? 'none' : 'read');
       if (data.error) return;
       // Set profile
       setProfile(data.profile ? {
@@ -129,9 +135,11 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
         fat: data.today?.total_fat_g || 0,
       });
 
-      // Weight logs
-      type WeightRow = { id: string; weight_lbs: number; date: string | number; notes?: string };
-      const weights = ((data.weight_logs as WeightRow[] | undefined) || []).map((w) => ({
+      // Weight logs. The server orders them by day alone: in the order they were entered here, so of two weigh-ins on one
+      // day the later one is the newest where Summary and Progress sort by day.
+      type WeightRow = { id: string; weight_lbs: number; date: string | number; logged_at?: string; notes?: string };
+      const rows = [...((data.weight_logs as WeightRow[] | undefined) || [])].sort((a, b) => (a.logged_at ?? '').localeCompare(b.logged_at ?? ''));
+      const weights = rows.map((w) => ({
         id: w.id,
         weight: w.weight_lbs,
         unit: 'lbs',
@@ -146,7 +154,7 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
       // completed_at / sets_data, which do not exist, so the coach saw every
       // client workout as "Workout", "In progress", 0/0 sets and 0 lbs.
       setWorkoutSessions(
-        mapCoachWorkoutSessions(data.recent_workouts) as unknown as WorkoutSession[],
+        mapCoachWorkoutSessions(data.recent_workouts, data.recent_assignments) as unknown as WorkoutSession[],
       );
 
     } catch (err) {
@@ -154,11 +162,15 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
       // an explicit error/retry block instead of leaving the user staring at
       // the skeleton header forever.
       console.error('ClientDetailScreen: load failed', err);
-      setLoadError(errorMessage(err, 'Could not load this client. Please try again.'));
+      const refused = [403, 404].includes((err as { response?: { status?: number } } | null)?.response?.status ?? 0);
+      setAnswer((before) => (refused || before === 'none' ? 'none' : 'old'));
+      if (!quiet) setLoadError(errorMessage(err, 'Could not load this client. Please try again.'));
     } finally {
-      setIsLoading(false);
+      if (!quiet) setIsLoading(false);
     }
   }, [clientId]);
+  const loadData = useCallback(() => load(false), [load]);
+  const readAgain = useCallback(() => load(true), [load]);
 
   const loadTimeline = useCallback(async (selectedDays: 7 | 30 | 90) => {
     setTimelineLoading(true);
@@ -362,16 +374,17 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
         }
       }
 
-      // Latest weight per week
+      // Latest weight per week: of its newest day the one entered last. The server orders them newest first by day alone.
       if (Array.isArray(weights)) {
-        for (const w of weights) {
+        const dayOf = new Map<WeekSummary, string>();
+        for (const w of [...weights].reverse().sort((a, b) => (a.logged_at ?? '').localeCompare(b.logged_at ?? ''))) {
           const dateStr = (w.date || '').slice(0, 10);
           if (!dateStr) continue;
           const week = ensureWeek(dateStr);
-          // weights are ordered desc, so first one per week is the latest
-          if (week.latestWeight === null) {
-            week.latestWeight = w.weight_lbs || w.weight || null;
-          }
+          const weight = w.weight_lbs || w.weight;
+          if (!weight || dateStr < (dayOf.get(week) ?? '')) continue;
+          week.latestWeight = weight;
+          dayOf.set(week, dateStr);
         }
       }
 
@@ -403,6 +416,7 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
     safetyAlert,
     dismissSafetyAlert,
     profile,
+    answer,
     foodLogs,
     totals,
     weightLogs,
@@ -424,6 +438,7 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
     setWeekSummaries,
     setRefreshing,
     loadData,
+    readAgain,
     loadTimeline,
     loadWeeklySummaries,
     markCheckInReviewed,

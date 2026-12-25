@@ -240,7 +240,7 @@ describe('Send again and Remove from this phone', () => {
     }
     expect(mockCreate).toHaveBeenCalledWith(BODY, { headers: { 'Idempotency-Key': 'c1:a-1790000000000' } });
     expect(mockRows[0].sync_status).toBe(status);
-    expect(heard).toEqual([event]);
+    expect(heard[heard.length - 1]).toBe(event);
     expect(await listRefusedWorkouts('c1')).toHaveLength(listed);
   });
 

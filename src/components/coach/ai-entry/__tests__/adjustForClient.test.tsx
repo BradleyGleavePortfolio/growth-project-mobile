@@ -13,6 +13,7 @@ jest.mock('../../../../services/api', () => ({
   __esModule: true,
   default: { get: (...a: unknown[]) => mockApi.get(...a), post: (...a: unknown[]) => mockApi.post(...a), put: (...a: unknown[]) => mockApi.put(...a), patch: (...a: unknown[]) => mockApi.patch(...a) },
 }));
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../../../testSupport/phoneWindows').MODAL_THAT_SAYS);
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(async () => undefined), selectionAsync: jest.fn(async () => undefined), notificationAsync: jest.fn(async () => undefined),
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' }, NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
@@ -27,8 +28,9 @@ jest.mock('../../../../config/featureFlags', () => {
 });
 function mockSavedWorkouts() { // a declaration, so the hoisted factory can reach it
   const saved = { id: 'w1', name: 'Push day', type: 'strength', duration_estimate_minutes: 45, exercise_count: 2, updated_at: '2026-10-06T00:00:00Z' };
-  return { data: { pages: [{ items: [saved], next_cursor: null }] }, isLoading: false, error: null };
+  return { data: { pages: [{ items: [saved], next_cursor: null }] }, isLoading: false, error: mockListError };
 }
+let mockListError: Error | null = null;
 jest.mock('../../../../hooks/usePrograms', () => ({ useSavedWorkouts: () => mockSavedWorkouts(), useRefreshSavedWorkouts: () => () => undefined }));
 const mockAssign = jest.fn();
 jest.mock('../../../../hooks/useWorkoutBuilder', () => ({ useAssignWorkoutPlan: () => ({ mutateAsync: mockAssign, isPending: false }) }));
@@ -50,7 +52,7 @@ const renderTab = (onOpenClientCopy?: (id: string) => void) => render(
 );
 
 beforeEach(() => {
-  [jest.clearAllMocks(), (mockAutosaveFlag = true)];
+  [jest.clearAllMocks(), (mockAutosaveFlag = true), (mockListError = null)];
   mockApi.get.mockImplementation((url: string) => Promise.resolve({ data: url.includes('workout-builder/status') ? STATUS_ON : PLAN }));
   mockApi.post.mockResolvedValue({ data: { ...PLAN, id: 'copy-1', exercises: [] } });
   mockApi.put.mockResolvedValue({ data: [] });
@@ -81,12 +83,14 @@ describe('Adjust a saved workout for <first name>', () => {
 
   it('a failed copy says so, keeps the sheet open and opens nothing', async () => {
     mockApi.post.mockRejectedValueOnce(httpError(500));
+    mockListError = httpError(500); // the list is there, and was read again without an answer
     const onOpen = jest.fn();
     const s = await renderTab(onOpen);
     await waitFor(() => expect(s.getByTestId('workouts-adjust-with-ai')).toBeTruthy());
     await press(s, 'workouts-adjust-with-ai');
     await press(s, 'adjust-for-client-w1');
     await waitFor(() => expect(s.getByTestId('adjust-for-client-error').props.children).toMatch(/^The copy was not made\. The saved workout is unchanged\./));
+    expect(s.queryByText(/did not load/)).toBeNull(); // the saved workouts stand there
     expect(onOpen).not.toHaveBeenCalled();
   });
 

@@ -278,6 +278,7 @@ describe('Habits — production DTO, check-off and server history', () => {
     expect(screen.queryByText('Saved for today. Change anything and update.')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Great'));
     await fireEvent.press(screen.getByLabelText('High'));
+    await fireEvent.press(screen.getByLabelText('Increase sleep hours')); // 7 h, the first tap
     await fireEvent.press(screen.getByLabelText('Increase sleep hours'));
     await fireEvent.press(screen.getByLabelText('Decrease sleep hours'));
     await fireEvent.changeText(screen.getByPlaceholderText('Anything worth noting about today'), 'Rested');

@@ -1,7 +1,7 @@
 // Phase 9: Bell icon + NotificationCenter added to CoachNavigator.
 // All existing routes preserved.
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { AppState, Platform, Pressable, Text, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { AppState, Platform, Pressable, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { BottomTabBar, createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { CommonActions, StackActions, getFocusedRouteNameFromRoute, type NavigationProp, type NavigatorScreenParams } from '@react-navigation/native';
@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { coachApi } from '../services/api';
 import { logger } from '../utils/logger';
 import { HapticService } from '../ui/haptics/haptics.service';
+import { FitText } from '../ui/text/FitText';
 import ClientsListScreen from '../screens/coach/ClientsListScreen';
 import CoachHomeScreen from '../screens/coach/CoachHomeScreen';
 import MessagesScreen from '../screens/coach/MessagesScreen';
@@ -122,6 +123,7 @@ import MoneyChargesScreen from '../screens/coach/money/MoneyChargesScreen';
 import MoneyChargeScreen from '../screens/coach/money/MoneyChargeScreen';
 import MoneyRedirect from '../screens/coach/money/MoneyRedirect';
 import type { ChargeFilter } from '../api/coachMoneyApi';
+import type { BookingOptionKey } from '../api/schedulingApi';
 import CoachTeamProfileScreen from '../screens/coach/CoachTeamProfileScreen';
 import InviteCodeRedeemersScreen from '../screens/coach/InviteCodeRedeemersScreen';
 // Phase 9 — Notification center
@@ -133,7 +135,7 @@ import { fetchUnreadCount } from '../services/notificationsApi';
 // The legacy CoachHomeScreen is preserved in the Clients stack as a sub-screen
 // so existing deep links and navigation.navigate() calls keep working.
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
-import { chatOpensSpaces, onMessagesTap } from './coachInbox';
+import { chatOpensSpaces, CoachUnread, onMessagesTap } from './coachInbox';
 import { coachLandingTab } from './coachLanding';
 // Phase 10 — GDPR Article 20 data portability
 import DataExportScreen from '../screens/settings/DataExportScreen';
@@ -194,6 +196,8 @@ export type SafetyAlertParams = {
   sentAt: string;
 };
 
+type CoachSetupParams = { section: 'get_paid' | 'invite' } | undefined;
+
 export type ClientsStackParamList = {
   /** view 'needs' (lookup flag on): the Needs you list at any roster size, for the coach Home's Needs you tile. */
   ClientsList: { view?: 'needs' } | undefined;
@@ -230,6 +234,8 @@ export type ClientsStackParamList = {
   ClientPayments:       { clientId: string; clientName?: string };
   /** AIB-FINISH-127 job 6: clientId/clientName open a client's copy with Ask AI using that client's context. */
   CoachWorkoutBuilder:  { planId?: string; openAi?: boolean; clientId?: string; clientName?: string } | undefined;
+  /** BUILDER-PICKER-M: asked for from a client's copy of a workout, so that Back is that workout. */
+  SupportInbox:         undefined;
   /** The one invite-by-email flow: paste (email, name, note) or CSV, preview, send (INVITE-ONE-M). */
   BulkInvite:           undefined;
   /** Email Pipeline v1 — invites list with delivery + resend / revoke. */
@@ -240,8 +246,8 @@ export type ClientsStackParamList = {
   /** S-SCHED — appointment types (create / edit / archive) and time off. */
   CoachAppointmentTypes:    { coachId?: string } | undefined;
   CoachTimeOff:             undefined;
-  /** S-AVAIL-122 — the coach's booking options. */
-  CoachBookingOptions:      undefined;
+  /** S-AVAIL-122 — the coach's booking options; with a rule it opens at that one (Your hours). */
+  CoachBookingOptions:      { rule?: BookingOptionKey } | undefined;
   /** M-BCAST-123 — coach broadcasts list and composer (server flag FEATURE_COACH_BROADCASTS). */
   CoachBroadcasts:          undefined;
   CoachBroadcastComposer:   undefined;
@@ -265,6 +271,8 @@ export type ClientsStackParamList = {
   Dashboard: undefined;
   /** TestFlight coach SaaS — invite code redeemer drilldown. */
   InviteCodeRedeemers: { inviteCodeId: string; code: string };
+  /** INVITE-STRIPE-STOP-M: Get paid, opened over a page that may not share yet, so Back shows that page. */
+  CoachSetup: CoachSetupParams;
   /**
    * iMessage-grade DM — Apple 1.2 compliance contact details surface.
    * Reachable from ClientMessagesScreen header tap.
@@ -306,7 +314,7 @@ export type SettingsStackParamList = {
   // Payments — Stripe Connect + coach package marketplace.
   CoachConnect: undefined;
   /** S-COACH — wizard "Get paid" / "Invite" steps, reachable after setup. */
-  CoachSetup: { section: 'get_paid' | 'invite' } | undefined;
+  CoachSetup: CoachSetupParams;
   CoachPackagesList: undefined;
   CoachPackageEdit: { packageId: string | null };
   CoachPackageSubscribers: { packageId: string; title: string };
@@ -331,7 +339,7 @@ export type SettingsStackParamList = {
 
 /** COACH-CHAT-BACK (owner op 1) — with the six tabs: the inbox and what opens from it (chats, Broadcasts, Community reports). */
 export type MessagesStackParamList = { MessagesInbox: { clientId?: string } | undefined } & Pick<ClientsStackParamList, 'ClientMessages' | 'ContactView' |
-  'CoachBroadcasts' | 'CoachBroadcastComposer' | 'CoachCommunityModeration' | 'CoachCommunityPostDetail'>;
+  'CoachBroadcasts' | 'CoachBroadcastComposer' | 'CoachCommunityModeration' | 'CoachCommunityPostDetail' | 'CoachSetup'>;
 
 /** Phase 11 / Track 7 — team management stack param list. */
 export type TeamStackParamList = {
@@ -446,6 +454,8 @@ function ClientsStackNavigator() {
       <ClientsStack.Screen
         name="CoachMacrosReview"
         component={CoachMacrosReviewScreen}
+        options={{ ...forestBar, headerShown: true, title: 'Macros', headerBackTitle: 'Back' }}
+        layout={forestBarLayout}
       />
       {/* S-REACH: consultation answers (GET /coach/clients/:clientId/consultation). */}
       <ClientsStack.Screen
@@ -461,6 +471,7 @@ function ClientsStackNavigator() {
         name="CoachWorkoutBuilder"
         component={CoachWorkoutBuilderScreen}
       />
+      <ClientsStack.Screen name="SupportInbox" component={SupportInboxScreen} />
       {/* Email Pipeline v1: bulk invite (every invite entry opens it) + invites list. */}
       <ClientsStack.Screen
         name="BulkInvite"
@@ -553,6 +564,7 @@ function ClientsStackNavigator() {
         name="InviteCodeRedeemers"
         component={InviteCodeRedeemersScreen}
       />
+      <ClientsStack.Screen name="CoachSetup" component={CoachSetupScreen} />
       {/* iMessage-grade DM — Apple 1.2 contact details surface. */}
       <ClientsStack.Screen name="ContactView" component={ContactView} />
     </ClientsStack.Navigator>
@@ -746,6 +758,7 @@ function MessagesStackNavigator() {
       <MessagesStack.Screen name="MessagesInbox" component={MessagesScreen} />
       <MessagesStack.Screen name="ClientMessages" component={ClientMessagesScreen} />
       <MessagesStack.Screen name="ContactView" component={ContactView} />
+      <MessagesStack.Screen name="CoachSetup" component={CoachSetupScreen} />
       <MessagesStack.Screen name="CoachBroadcasts" component={CoachBroadcastsScreen} options={header('Broadcasts')} layout={forestBarLayout} />
       <MessagesStack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} options={header('New broadcast')} layout={forestBarLayout} />
       <MessagesStack.Screen name="CoachCommunityModeration" component={CoachCommunityModerationScreen} options={header('Community reports')} layout={forestBarLayout} />
@@ -806,8 +819,9 @@ function TeamStackNavigator() {
   );
 }
 
-export function useCoachUnreadPolling(): number {
-  const [total, setTotal] = useState(0);
+/** The unread client messages, for the badge and the row "Client messages"; undefined until a first read has answered. */
+export function useCoachUnreadPolling(): number | undefined {
+  const [total, setTotal] = useState<number | undefined>(undefined);
   const blocked = useBlockedUsersStore((st) => st.blocked); // FR-880 (Sol B4): a block or unblock reads the count again
   // LS-952R3 B3: each answer is Roman's drafts count's too, kept under the coach it was asked for.
   const coachId = useRef<string | undefined>(undefined);
@@ -845,7 +859,7 @@ export default function CoachNavigator() {
   const { semanticColors: sc } = useTheme();
   const insets = useSafeAreaInsets();
   const unreadCount = useCoachUnreadPolling();
-  const unreadBadge = unreadCount > 0 ? (unreadCount > 99 ? '99+' : unreadCount) : undefined;
+  const unreadBadge = unreadCount ? (unreadCount > 99 ? '99+' : unreadCount) : undefined;
   // P0-1: TeamStack must only mount for head coaches. Sub-coaches who land
   // on team-management surfaces hit `/sub-coaches` 403s the screen treats as
   // a permanent retry-error — a feature they don't own. The hook fails
@@ -889,6 +903,7 @@ export default function CoachNavigator() {
     <FirstPaymentWowHost>
     <UnreadNoticesProvider>
     <CoachTeamEntryContext.Provider value={tabsV2 && showTeamTab}>
+    <CoachUnread.Provider value={unreadCount}>
     <Tab.Navigator
       initialRouteName={initialTab}
       // COACHTABS: Back from Settings, Community or Team returns to the tab the coach came from.
@@ -921,10 +936,8 @@ export default function CoachNavigator() {
           );
         },
         tabBarLabel: ({ focused, color, children }) => (
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
+          <FitText
+            room={(w) => w / navigation.getState().routes.filter((tab) => !entryTabOf(tab.name)).length}
             // COACHTABS (K4): six labels fit at 360 pt when they grow to at most 110%.
             maxFontSizeMultiplier={tabsV2 ? 1.1 : 1.3}
             style={[
@@ -933,7 +946,7 @@ export default function CoachNavigator() {
             ]}
           >
             {children}
-          </Text>
+          </FitText>
         ),
         tabBarStyle: {
           backgroundColor: sc.bgPrimary,
@@ -1104,6 +1117,7 @@ export default function CoachNavigator() {
         })}
       />
     </Tab.Navigator>
+    </CoachUnread.Provider>
     </CoachTeamEntryContext.Provider>
     </UnreadNoticesProvider>
     </FirstPaymentWowHost>

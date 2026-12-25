@@ -7,14 +7,17 @@
  */
 import React from 'react';
 import { Dimensions } from 'react-native';
-import { act, fireEvent, render, userEvent } from '@testing-library/react-native';
+import { act, fireEvent, render, userEvent, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { queryClient as appQueryClient } from '../../../services/queryClient';
 import { autosaveMirrorKey } from '../../../storage/autosaveMirror';
+import { builderRows } from '../../../testSupport/builderRows';
 import { typography } from '../../../theme/tokens';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
+
+const { addExercises, closeRow, noteBox, noteOn, openRow, pressOn } = builderRows({ act, fireEvent, within });
 
 type Row = {
   id: string; exercise_external_id: string; order: number; sets: number; reps_or_duration_seconds: number;
@@ -127,12 +130,11 @@ jest.mock('../../../services/api', () => ({
     post: (...a: Parameters<PlanServer['post']>) => mockServer.post(...a),
   },
 }));
-const NAMES: Record<string, string> = { bench: 'Bench Press', squat: 'Back Squat', plank: 'Plank' };
+const NAMES: Record<string, string> = { bench: 'Bench Press', 'seed:legs-001': 'Back Squat', plank: 'Plank' };
 const mockName = jest.fn((id: string) => Promise.resolve({ data: { id, name: NAMES[id] } }));
 jest.mock('../../../api/exerciseLibraryApi', () => ({
   exerciseLibraryApi: {
     getById: (id: string) => mockName(id),
-    search: () => Promise.resolve({ data: { items: [{ id: 'squat', name: 'Back Squat', bodyPart: 'legs' }], nextCursor: null, total: 1 } }),
   },
 }));
 jest.mock('../../../api/aiBuilderApi', () => ({
@@ -149,6 +151,7 @@ jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 let mockParams: { planId?: string } = {};
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
+  usePreventRemove: jest.fn(),
   useRoute: () => ({ name: 'CoachWorkoutBuilder', params: mockParams }),
   useNavigation: () => ({ goBack: jest.fn(), replace: jest.fn(), navigate: jest.fn(), addListener: () => jest.fn() }),
 }));
@@ -189,37 +192,39 @@ async function openBuilder() {
     </SafeAreaInsetsContext.Provider>,
   );
   await tick(20);
-  const box = (row = 0) => view.getByTestId(`row-${row}-note`);
   return {
     ...view,
-    box,
-    type: (text: string, row = 0) => act(async () => { await fireEvent.changeText(box(row), text); }),
-    press: (label: string, at = 0) => act(async () => { await fireEvent.press(view.getAllByLabelText(label)[at]); }),
-    /** Searches the catalog and taps the answer. */
+    box: (row = 0) => noteBox(view, row) as ReturnType<typeof view.getByTestId>,
+    type: (text: string, row = 0) => noteOn(view, text, row),
+    press: (label: string, at = 0) => pressOn(view, label, at),
+    /** Finds it on the page that adds, ticks it and adds it. */
     addSquat: async () => {
-      await act(async () => { await fireEvent.changeText(view.getByLabelText('Search exercise catalog'), 'squat'); });
+      await closeRow(view);
       await tick(400);
       await tick(1);
-      await act(async () => { await fireEvent.press(view.getAllByText('Back Squat').slice(-1)[0]); });
+      await addExercises(view, 'squat');
     },
   };
 }
 
 describe('ROW-NOTE-M: the box', () => {
   it('b1 every exercise has one, under its numbers: label, example, one line at rest, the exercise in its spoken name', async () => {
-    mockServer = new PlanServer([{}, { exercise_external_id: 'squat' }]);
+    mockServer = new PlanServer([{}, { exercise_external_id: 'seed:legs-001' }]);
     const view = await openBuilder();
-    expect(view.getAllByText('Note for your client')).toHaveLength(2);
-    expect(view.getByLabelText('Note for Bench Press')).toBe(view.box(0));
+    await openRow(view, 1);
     expect(view.getByLabelText('Note for Back Squat')).toBe(view.box(1));
-    expect(view.box().props).toMatchObject({ placeholder: '1 mile, easy pace', multiline: true, scrollEnabled: false, maxLength: 500, value: '' });
-    const atRest = Math.max(52, typography.body.lineHeight * Dimensions.get('window').fontScale + 18);
+    await openRow(view, 0);
+    expect(view.getAllByText('Note for the client')).toHaveLength(1);
+    expect(view.getByLabelText('Note for Bench Press')).toBe(view.box(0));
+    expect(view.box().props).toMatchObject({ multiline: true, maxLength: 500, value: '' });
+    expect(view.box().props.placeholder).toBeUndefined(); // the example of a run is not a bench press's
+    const atRest = Math.max(52, typography.body.lineHeight * Dimensions.get('window').fontScale + 26);
     expect(view.box()).toHaveStyle({ minHeight: atRest, textAlignVertical: 'top' });
     expect(view.box()).not.toHaveStyle({ height: atRest });
     const drawn = JSON.stringify(view.toJSON());
     expect(drawn.indexOf('row-0-note')).toBeGreaterThan(drawn.indexOf('row-0-steppers'));
     // The name is read from the service once per exercise, not again for the box.
-    expect(mockName.mock.calls.map(([id]) => id).sort()).toEqual(['bench', 'squat']);
+    expect(mockName.mock.calls.map(([id]) => id).sort()).toEqual(['bench', 'seed:legs-001']);
   });
 
   it('b2 the 501st letter is not taken, and 500 are saved', async () => {
@@ -254,6 +259,13 @@ describe('ROW-NOTE-M: the box', () => {
     expect(view.box().props.value).toBe('1 mile');
     undo.open();
   });
+});
+
+it('BUILDER-ROWS-M: without autosave nothing keeps a load, so its page has no line for it', async () => {
+  const lines = async () => { const view = await openBuilder(); await openRow(view); const at = view.queryAllByLabelText('Load in pounds').length; await view.unmount(); return at; };
+  const withIt = await lines();
+  mockAutosave = false;
+  expect([withIt, await lines()]).toEqual([1, 0]);
 });
 
 describe('ROW-NOTE-M: saving with autosave on', () => {
@@ -356,7 +368,7 @@ describe('ROW-NOTE-M: saving with autosave on', () => {
   });
 
   it('s6 two exercises edited in turn each keep their own note', async () => {
-    mockServer = new PlanServer([{}, { exercise_external_id: 'squat' }, {}]);
+    mockServer = new PlanServer([{}, { exercise_external_id: 'seed:legs-001' }, {}]);
     const view = await openBuilder();
     await view.type('Slow down', 0);
     await settle();
@@ -370,7 +382,7 @@ describe('ROW-NOTE-M: saving with autosave on', () => {
   });
 
   it('s7 a cleared note, or one of spaces only, is no note at all', async () => {
-    mockServer = new PlanServer([{ notes: 'Old' }, { exercise_external_id: 'squat', notes: 'Old too' }]);
+    mockServer = new PlanServer([{ notes: 'Old' }, { exercise_external_id: 'seed:legs-001', notes: 'Old too' }]);
     const view = await openBuilder();
     await view.type('', 0);
     await view.type('  \n ', 1);
@@ -379,14 +391,14 @@ describe('ROW-NOTE-M: saving with autosave on', () => {
   });
 
   it('s8 a note moves with its exercise', async () => {
-    mockServer = new PlanServer([{}, { exercise_external_id: 'squat' }]);
+    mockServer = new PlanServer([{}, { exercise_external_id: 'seed:legs-001' }]);
     const view = await openBuilder();
     await view.type('Heels flat', 1);
     await settle();
     await view.press('Move exercise up', 1);
     await settle();
     expect(view.box(0).props.value).toBe('Heels flat');
-    expect(mockServer.rows.map((r) => [r.exercise_external_id, r.notes])).toEqual([['squat', 'Heels flat'], ['bench', null]]);
+    expect(mockServer.rows.map((r) => [r.exercise_external_id, r.notes])).toEqual([['seed:legs-001', 'Heels flat'], ['bench', null]]);
   });
 
   it('s9 a note on an exercise that was just added is saved, once', async () => {
@@ -397,7 +409,7 @@ describe('ROW-NOTE-M: saving with autosave on', () => {
     await tick(WAIT_MS);
     await view.type('Heels flat', 1);
     await settle();
-    expect(mockServer.rows.map((r) => [r.exercise_external_id, r.notes])).toEqual([['bench', null], ['squat', 'Heels flat']]);
+    expect(mockServer.rows.map((r) => [r.exercise_external_id, r.notes])).toEqual([['bench', null], ['seed:legs-001', 'Heels flat']]);
     expect(view.getByLabelText('Note for Back Squat').props.value).toBe('Heels flat');
   });
 
@@ -421,7 +433,7 @@ describe('ROW-NOTE-M: saving with autosave on', () => {
   });
 
   it('s11 the same exercise twice, one added and moved up before its first save: each keeps its place and its note', async () => {
-    mockServer = new PlanServer([{ exercise_external_id: 'squat', notes: 'Working sets' }]);
+    mockServer = new PlanServer([{ exercise_external_id: 'seed:legs-001', notes: 'Working sets' }]);
     const view = await openBuilder();
     await view.addSquat();
     await view.press('Move exercise up', 1);
@@ -485,7 +497,7 @@ describe('ROW-NOTE-M: saving with autosave on', () => {
     await act(async () => { read.open(); });
     await settle();
     await settle();
-    expect(mockServer.rows.map((r) => [r.exercise_external_id, r.notes])).toEqual([['squat', 'Heels flat'], ['bench', 'Slow down']]);
+    expect(mockServer.rows.map((r) => [r.exercise_external_id, r.notes])).toEqual([['seed:legs-001', 'Heels flat'], ['bench', 'Slow down']]);
     expect(mockServer.saves.flat().filter((op) => op.op === 'remove_exercise')).toEqual([]);
   });
 
@@ -501,9 +513,9 @@ describe('ROW-NOTE-M: saving with autosave on', () => {
     await view.type('Heels flat', 0);
     await settle();
     await settle();
-    expect(mockServer.rows.map((r) => [r.exercise_external_id, r.notes])).toEqual([['squat', 'Heels flat'], ['bench', null]]);
+    expect(mockServer.rows.map((r) => [r.exercise_external_id, r.notes])).toEqual([['seed:legs-001', 'Heels flat'], ['bench', null]]);
     expect(mockServer.saves.flat().filter((op) => op.op === 'remove_exercise')).toEqual([]);
-    expect(view.queryByTestId('row-2-note')).toBeNull();
+    expect(view.queryByTestId('row-2-header')).toBeNull();
   });
 
   it('s16 letters typed before the new ids are known are there when their save is cut off and the workout is opened again', async () => {
@@ -532,7 +544,7 @@ describe('ROW-NOTE-M: saving with autosave on', () => {
   });
 
   it('s17 an exercise deleted and added again stays when a later read fails', async () => {
-    mockServer = new PlanServer([{}, { exercise_external_id: 'squat' }]);
+    mockServer = new PlanServer([{}, { exercise_external_id: 'seed:legs-001' }]);
     const view = await openBuilder();
     await view.press('Remove exercise', 1);
     await settle();
@@ -545,7 +557,7 @@ describe('ROW-NOTE-M: saving with autosave on', () => {
     await view.type('Slow down', 0);
     await settle();
     await settle();
-    expect(mockServer.rows.map((r) => [r.exercise_external_id, r.notes])).toEqual([['bench', 'Slow down'], ['squat', null]]);
+    expect(mockServer.rows.map((r) => [r.exercise_external_id, r.notes])).toEqual([['bench', 'Slow down'], ['seed:legs-001', null]]);
     expect(view.box(1).props.value).toBe('');
   });
 });
@@ -594,7 +606,7 @@ describe('ROW-NOTE-M: the old unit marker', () => {
 describe('ROW-NOTE-M: saving with the save button', () => {
   it('p1 with autosave off nothing is sent until the button, which sends the note, and a cleared one not at all', async () => {
     mockAutosave = false;
-    mockServer = new PlanServer([{}, { exercise_external_id: 'squat', notes: 'Old' }]);
+    mockServer = new PlanServer([{}, { exercise_external_id: 'seed:legs-001', notes: 'Old' }]);
     client.setQueryData(['workout-plans', 'plan-1'], (await mockServer.get('/workout-plans/plan-1')).data);
     const view = await openBuilder();
     await view.type('1 mile, easy pace ', 0);
@@ -613,6 +625,6 @@ describe('ROW-NOTE-M: saving with the save button', () => {
     await view.addSquat();
     await view.type('1 mile, easy pace');
     await act(async () => { await fireEvent.press(view.getByText('Create plan')); });
-    expect(mockServer.puts[0]).toMatchObject([{ exercise_external_id: 'squat', notes: '1 mile, easy pace' }]);
+    expect(mockServer.puts[0]).toMatchObject([{ exercise_external_id: 'seed:legs-001', notes: '1 mile, easy pace' }]);
   });
 });

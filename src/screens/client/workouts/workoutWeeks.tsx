@@ -88,7 +88,7 @@ export function weeksOf(rows: ReadonlyArray<Assignment>, today: string) {
 }
 
 /**
- * WORKOUT-C-M: both pages stay open under the You tab, so the list is read again each time the client opens one or comes
+ * WORKOUT-C-M: both pages can stay open under Train or You, so the list is read again each time the client opens one or comes
  * back to it. That read is quiet: no spinner, and if it fails what stands on the page stays. "No workouts assigned" waits
  * for its answer, and over a list the page holds "Could not load" is said only when a pull has failed, not while the pull
  * runs. `nothing`: what a page says that has no workout to draw.

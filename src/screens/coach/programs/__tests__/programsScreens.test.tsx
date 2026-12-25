@@ -343,21 +343,24 @@ describe("ProgramEditorScreen", () => {
     alert.mockRestore();
   });
 
-  it("K3-WORDING: Promote to regime asks first, in the approved words", async () => {
+  // SMALL-TRUTHS-M, 8: the app has no list of regimes; the button could only set a tag.
+  it("no Promote to regime, and the tag of a program that has it stays", async () => {
     mockProgram.mockReturnValue({
-      data: { ...SUMMARY, days: [], packages: [] },
+      data: { ...SUMMARY, is_regime: false, days: [], packages: [] },
       error: null,
       isLoading: false,
       refetch: mockRefetch,
     });
-    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     const screen = await renderEditor();
-    await fireEvent.press(screen.getByLabelText("Promote to regime"));
-    expect(alert).toHaveBeenCalledWith(
-      "Promote to a named regime?",
-      "Named regimes appear in the regime list for your packages. The program itself does not change.",
-      expect.any(Array),
-    );
-    alert.mockRestore();
+    expect(screen.getByLabelText("Duplicate")).toBeTruthy();
+    expect(screen.queryByText(/promote|regime/i)).toBeNull();
+    await screen.unmount();
+    mockProgram.mockReturnValue({
+      data: { ...SUMMARY, is_regime: true, days: [], packages: [] },
+      error: null,
+      isLoading: false,
+      refetch: mockRefetch,
+    });
+    expect((await renderEditor()).getByText(/regime/i)).toBeTruthy();
   });
 });

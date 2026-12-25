@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
-import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { AppState, StyleSheet, Text } from 'react-native';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { CalendarStackParamList } from '../../../../navigation/calendarRoutes';
@@ -112,7 +112,7 @@ it('every week day selects a real agenda; notification, booking and own workout 
   }
   await fireEvent.press(r.getByTestId(`week-day-${today}`));
   await fireEvent.press(r.getByTestId('week-workout-assignment-own'));
-  expect(mockNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'WorkoutAssignmentDetail', params: { assignmentId: 'assignment-own' }, initial: false });
+  expect(mockNavigate).toHaveBeenCalledWith('WorkoutAssignmentDetail', { assignmentId: 'assignment-own' });
   expect(r.getByText('Frozen plan')).toBeTruthy();
   expect(r.queryByText('Live plan')).toBeNull();
   await fireEvent.press(r.getByTestId('week-session-session-own'));
@@ -292,4 +292,32 @@ it.each([['coach.sam@example.org', 'your coach'], ['', 'your coach'], ['Sam Reid
 it('a coach saved as an address, in the same zone: no "With" line, as with no name', async () => {
   const r = await page({ coaches: [{ coach_id: 'coach-own', name: 'coach.sam@example.org', timezone: null }] });
   expect(r.queryByText(/@|With/)).toBeNull();
+});
+
+// SMALL-TRUTHS-3-M, 2: open since Sunday 18 October 2026, 22:00, and in front again on Monday morning.
+it('left open over night: the new day, its week and Today are there before any read answers', async () => {
+  let front: (() => void)[] = [];
+  const { addEventListener } = AppState; // put back by hand: it is a mock already, and mockRestore would empty it
+  AppState.addEventListener = ((_what: string, say: () => void) => {
+    front.push(say);
+    return { remove: () => { front = front.filter((one) => one !== say); } };
+  }) as never;
+  jest.useFakeTimers({ now: new Date(2026, 9, 18, 22), doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+  try {
+    const reads = [schedulingApi.listMyCoaches, schedulingApi.listMySessions, workoutBuilderApi.listMyAssignments] as unknown as jest.Mock[];
+    reads.forEach((read) => read.mockResolvedValue([]));
+    jest.mocked(checkInsApi.list).mockResolvedValue({ data: [] } as never);
+    const r = await screen();
+    await act(async () => { await jest.advanceTimersByTimeAsync(100); });
+    expect(within(r.getByTestId('week-agenda-2026-10-18')).getByText(new RegExp(c['C4-S-82']))).toBeTruthy();
+    for (const read of [...reads, checkInsApi.list as unknown as jest.Mock]) read.mockReturnValue(new Promise(() => undefined));
+    jest.setSystemTime(new Date(2026, 9, 19, 7));
+    await act(async () => { front.forEach((say) => say()); });
+    expect(within(r.getByTestId('week-agenda-2026-10-19')).getByText(new RegExp(c['C4-S-82']))).toBeTruthy();
+    expect(r.queryByTestId('week-agenda-2026-10-18')).toBeNull();
+    expect(r.getByTestId('week-day-2026-10-25')).toBeTruthy();
+  } finally {
+    jest.useRealTimers();
+    AppState.addEventListener = addEventListener;
+  }
 });

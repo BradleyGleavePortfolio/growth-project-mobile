@@ -35,6 +35,12 @@ describe('CoachMacrosReviewScreen set targets', () => {
     expect(screen.getByTestId('macros-set-form')).toBeTruthy();
   });
 
+  it('SMALL-TRUTHS-5-M: starts with the name of the client; the bar over it says Macros, once', async () => {
+    await renderScreen();
+    expect(screen.queryByText('Macros')).toBeNull();
+    expect(screen.getByText('Sam')).toBeTruthy();
+  });
+
   it('saves typed targets for this client and confirms', async () => {
     mockMutate.mockImplementation((_vars, opts: { onSuccess: () => void }) => opts.onSuccess());
     await renderScreen();

@@ -99,7 +99,7 @@ it('keeps every summary edit, back, prepare and preparing guard', async () => {
 
 it.each(['full', 'simple'] as const)('keeps %s macro targets, explanation toggle and next', async (mode) => {
   const action = jest.fn();
-  const r = await render(<MacroRevealScreen result={{ ...RESULT, macro_display_mode: mode }} answers={fullAnswers()} ctx={ctx} onNext={action} />);
+  const r = await render(<MacroRevealScreen result={{ ...RESULT, macro_display_mode: mode }} answers={fullAnswers()} ctx={ctx} held={false} onNext={action} />);
   expect(r.getByTestId('macro-calories').props.children).toBe('1,789');
   expect(r.getByTestId('macro-protein')).toBeTruthy();
   expect(!!r.queryByTestId('macro-carbs')).toBe(mode === 'full');
@@ -158,7 +158,7 @@ it.each(['not_attached', 'consultation_incomplete', 'consent_missing', 'consent_
 it.each([['coach.sam@example.org', 'your coach'], ['', 'your coach'], ['Sam Carter', 'Sam Carter']])(
   'the setup reveals name a coach saved as "%s" as %s', async (display_name, who) => {
     const [result, noHost] = [{ ...RESULT, coach: { id: 'coach-1', display_name } }, { firstName: 'Maya', coachName: null }];
-    const macros = await render(<MacroRevealScreen result={result} answers={fullAnswers()} ctx={noHost} onNext={jest.fn()} />);
+    const macros = await render(<MacroRevealScreen result={result} answers={fullAnswers()} ctx={noHost} held={false} onNext={jest.fn()} />);
     await fireEvent.press(macros.getByTestId('macro-why'));
     expect(macros.getByText(new RegExp(`Message ${who} any time`))).toBeTruthy();
     await macros.unmount();
@@ -170,7 +170,7 @@ it.each([['coach.sam@example.org', 'your coach'], ['', 'your coach'], ['Sam Cart
 
 it('a coach saved as an address on the result: the name the setup already holds is drawn', async () => {
   const [result, held] = [{ ...RESULT, coach: { id: 'coach-1', display_name: 'coach.sam@example.org' } }, { firstName: 'Maya', coachName: 'Sam Carter' }];
-  const macros = await render(<MacroRevealScreen result={result} answers={fullAnswers()} ctx={held} onNext={jest.fn()} />);
+  const macros = await render(<MacroRevealScreen result={result} answers={fullAnswers()} ctx={held} held={false} onNext={jest.fn()} />);
   await fireEvent.press(macros.getByTestId('macro-why'));
   expect(macros.getByText(/Message Sam Carter any time/)).toBeTruthy();
   await macros.unmount();

@@ -273,7 +273,7 @@ export default function BrandedCheckoutWebViewScreen() {
         setError({
           title: 'Checkout link not allowed',
           body:
-            'For your security, this checkout tried to send you to an unrecognised site, so it was blocked. Go back and try again.',
+            'For your security, this checkout tried to send you to an unrecognized site, so it was blocked. Go back and try again.',
           code: `TGPError: blocked_origin (${safeHostFor(request.url)})`,
         });
         return false;

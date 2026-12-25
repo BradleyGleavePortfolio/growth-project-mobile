@@ -6,6 +6,7 @@
  */
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { MoreStackParamList } from '../../navigation/ClientNavigator';
 
 export type CommunityStackParamList = {
   /** Container with the Space sub-tab switcher (Today / Hall / Cohorts / DMs). */
@@ -75,7 +76,8 @@ export type CommunityStackParamList = {
         recipientId?: string;
         recipientName?: string;
       };
-};
+  /** BACK-TO-ORIGIN-M: the chat with the coach, over the page the client is on, and its contact card. */
+} & Pick<MoreStackParamList, 'Messages' | 'ContactView'>;
 
 /** Typed nav prop for the Community sub-stack (route names + params checked). */
 export type CommunityNav = NativeStackNavigationProp<CommunityStackParamList>;

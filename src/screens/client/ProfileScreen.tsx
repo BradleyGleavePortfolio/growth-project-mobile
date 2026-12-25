@@ -9,7 +9,7 @@
  * SETTINGS-C-M (owner #ALM-E182, MOCKUP3/C9/style-c C_profile): the green Style C of the You page. The person stands
  * on the masthead; the tiles, saved answers, targets and milestones are white cards on the page colour.
  */
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -22,6 +22,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { onUserCacheChange, patchUserCache, readUserCacheSync } from '../../lib/userCache';
 import { prepareSignOutConfirm, signOut } from '../../services/authActions';
 import api, { profileApi } from '../../services/api';
 import { macrosApi, type MacroTarget } from '../../api/macrosApi';
@@ -47,6 +48,8 @@ type Nav = NativeStackNavigationProp<MoreStackParamList>;
 interface SavedValues {
   userId: string;
   profile?: ProfileValues;
+  /** What saves on this phone have written since the read of `profile` began. */
+  wrote?: ProfileValues;
   targets?: MacroTarget | null;
   targetStatus?: 'loading' | 'loaded' | 'error';
 }
@@ -57,18 +60,40 @@ export default function ProfileScreen() {
   const currentUser = useCurrentUser();
   const navigation = useNavigation<Nav>();
   // Saved values from the server, read on every focus (also after Edit).
-  // Until they arrive, or if the read fails, the cached profile stands in.
+  // Until they arrive, or if the read fails, the copy on this phone stands in.
   const [saved, setSaved] = useState<SavedValues>();
+  // PROFILE-REOPEN-M: a save puts what it wrote, and that alone, over the row read last, which may be from before it.
+  // The rest of the copy can be older than that row: after a save whose answer was lost it lacks an allergy the row has.
+  const read = useRef<{ userId?: string; wrote: ProfileValues }>({ wrote: {} }); // the newest read, and what was written since
+  useEffect(() => {
+    const stop = onUserCacheChange((user, wrote) => {
+      if (!wrote || user?.id !== read.current.userId) return;
+      read.current.wrote = { ...read.current.wrote, ...wrote };
+      setSaved((prev) => prev && { ...prev, wrote: { ...prev.wrote, ...wrote } });
+    });
+    return () => { stop(); read.current = { wrote: {} }; }; // a closed page no longer hears of saves: its read fills nothing
+  }, []);
   useFocusEffect(useCallback(() => {
     const userId = currentUser?.id;
     if (!userId) return;
     let alive = true;
+    const own = read.current = { userId, wrote: {} as ProfileValues };
     const keep = (patch: Partial<Omit<SavedValues, 'userId'>>) => {
       if (alive) setSaved((prev) => ({ ...(prev?.userId === userId ? prev : {}), userId, ...patch }));
     };
     keep({ targetStatus: 'loading' });
     profileApi.get()
-      .then((res: { data?: ProfileValues | null }) => { if (res.data && typeof res.data === 'object') keep({ profile: res.data }); })
+      .then((res: { data?: ProfileValues | null }) => {
+        if (!res.data || typeof res.data !== 'object') return;
+        keep({ profile: res.data, wrote: read.current.wrote });
+        // PROFILE-DATE-M: the copy can lack an allergy this row has (a save whose answer was lost, a sign-up whose last read
+        // failed). It learns it here, or Edit profile would go on from the old "None". An empty list says nothing (nobody
+        // may have asked), and a row that is older than a food save, or than the page's next read, never goes over it.
+        const list = res.data.dietary_restrictions;
+        if (own === read.current && Array.isArray(list) && list.length > 0 && !('diet_restrictions' in own.wrote) && readUserCacheSync()?.id === userId) {
+          patchUserCache({ profile: { dietary_restrictions: list, diet_restrictions: list } }).catch(() => logger.warn('ProfileScreen', 'Food answers not kept on this phone'));
+        }
+      })
       .catch(() => logger.warn('ProfileScreen', 'Saved profile did not load'));
     macrosApi.currentForSelf()
       .then((res) => keep({ targets: res.data ?? null, targetStatus: 'loaded' }))
@@ -131,7 +156,7 @@ export default function ProfileScreen() {
   };
 
   const mine = saved && saved.userId === currentUser?.id ? saved : undefined;
-  const shownProfile: ProfileValues | undefined = mine?.profile ?? currentUser?.profile;
+  const shownProfile: ProfileValues | undefined = mine?.profile ? { ...mine.profile, ...mine.wrote } : currentUser?.profile;
   const completion = getProfileCompletion({ profile: shownProfile });
   const profileItems = buildProfileRows(currentUser, shownProfile);
   const targetItems = buildTargetRows(mine ? mine.targets : undefined, shownProfile);

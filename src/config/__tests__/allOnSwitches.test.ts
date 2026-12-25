@@ -1,5 +1,5 @@
 /**
- * ALL-ON-M (V1 row ALL-ON, #ALM-E85): build 10 ships with every phone switch on, less the holds below.
+ * ALL-ON-M (V1 row ALL-ON, #ALM-E85): build 11, the store build, ships with every phone switch on, less the holds below.
  *
  * The class: every phone switch whose store value lives in eas.json. Each row below is one switch and the value
  * the three store profiles resolve it to, the way EAS resolves `extends` (scripts/eas-profile.js). "production"
@@ -138,7 +138,7 @@ const TABLE: Row[] = [
   ['EXPO_PUBLIC_NOTIFICATIONS_MOCK', F, F, F],
 ];
 
-describe('build 10: every phone switch on in the store profiles (ALL-ON-M)', () => {
+describe('build 11: every phone switch on in the store profiles (ALL-ON-M)', () => {
   it.each(TABLE)('%s resolves to production %s, launch A %s, launch B %s', (name, production, a, b) => {
     expect([STORE.production[name], STORE.launchA[name], STORE.launchB[name]]).toEqual([production, a, b]);
   });

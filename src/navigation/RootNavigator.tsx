@@ -413,6 +413,8 @@ export default function RootNavigator() {
   // holds, touches nothing); `null` = committed logged-out; string = user id.
   // Set on every bootstrap outcome, including the failure paths.
   const [sessionUserId, setSessionUserIdNow] = useState<string | null | undefined>(undefined);
+  // APP-OPENS-M-2: the page the gate falls back to starts the gate anew too; the same person alone would change nothing.
+  const [gateRound, setGateRound] = useState(0);
   useEffect(() => {
     // Audit #304 (Sol B3, Opus C3): explicit session state, not route names.
     setPushSession(pushSessionFor(authState, sessionUserId));
@@ -477,6 +479,7 @@ export default function RootNavigator() {
   // latest answer: the cached date is cleared (so no cold start trusts it),
   // and a client bootstrap past its age check commits nothing after it.
   // NAME-ASK-2-M: after the name question that bootstrap runs behind the question's own page, not `loading`.
+  // SIGNED-IN-STAYS-IN-M: after a sign-in it runs in `unauthenticated`, behind the waiting view (enteringApp).
   const clientPastAgeCheck = useRef(false);
   useEffect(
     () =>
@@ -494,7 +497,7 @@ export default function RootNavigator() {
         if (booting) bootGuard.begin();
         setAuthStateNow((s) =>
           s === 'student' || s === 'package_prompt' || s === 'day1win' ||
-          ((s === 'loading' || s === 'name_ask') && booting) ? 'age_check' : s,
+          ((s === 'loading' || s === 'name_ask' || s === 'unauthenticated') && booting) ? 'age_check' : s,
         );
       }),
     [],
@@ -1096,6 +1099,11 @@ export default function RootNavigator() {
     return <StartupErrorScreen kind="device" onRetry={retryStartup} />;
   }
 
+  // SIGNED-IN-STAYS-IN-M: a sign-in worked (the person is committed) and the first page is not known yet. Only the way
+  // from the sign-in pages into the app is both: nobody is committed while they stand for a person who belongs there
+  // (signed out, or at the role step), and with a page of the app open the state names that page.
+  const enteringApp = authState === 'unauthenticated' && typeof sessionUserId === 'string';
+
   const savedWin = day1SavedWin?.userId === sessionUserId ? day1SavedWin?.winType : undefined;
   const showingSavedWin = authState === 'day1win' && !!savedWin;
   // Initial selection needs no navigator. After a save, keep the logger
@@ -1133,12 +1141,23 @@ export default function RootNavigator() {
           stays false and the replay effects above keep waiting as before. */}
       <PersistedQueryCacheGate
         userId={sessionUserId}
-        renderRestoring={() => <StartupPending testID="persisted-cache-pending" onRetry={() => void bootstrapAuth()} />}
+        round={gateRound}
+        renderRestoring={() => (
+          <StartupPending
+            testID="persisted-cache-pending"
+            kind="device"
+            onRetry={() => { setGateRound((n) => n + 1); void bootstrapAuth(); }}
+          />
+        )}
       >
       {/* OFFLINE-BAND-ROOT-M: every navigator draws in the screen area, under the band, with the area's own insets;
           the band, the restoring view and the push slip draw from the window's top and stay outside it. */}
       <ScreenArea>
-      {authState === 'unauthenticated' ? (
+      {enteringApp ? (
+        // The start's own waiting view, never the sign-in pages again; it ends as at a cold start. No navigator is
+        // mounted, so a link that needs the sign-in pages waits for them (navigationRef.isReady() above).
+        <StartupPending onRetry={() => void bootstrapAuth()} />
+      ) : authState === 'unauthenticated' ? (
         <AuthNavigator />
       ) : authState === 'onboarding' ? (
         // B14: the consultation for every new client; it has no skip-to-finish path.

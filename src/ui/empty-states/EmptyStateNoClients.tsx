@@ -1,18 +1,16 @@
 /**
  * EmptyStateNoClients — Empty state for the coach's client roster screen.
  *
- * When the coach has no clients (prototype 86 K-LAND): Roman's neutral face,
- * "No clients yet.", and one forest "Share my link", with:
- * - Optimistic MMKV hydration from 'coach.wizard.step_2_invite_code'
- * - Background fetch from GET /coach/invite-codes
- * - Share + Copy actions (Copy shows the code)
- * - Skeleton while loading (no ActivityIndicator)
- * - Graceful fallback to Settings nudge on 404
+ * When the coach has no clients (prototype 86 K-LAND): Roman's neutral face, "No clients yet.", one forest "Share my
+ * link" and a quiet Copy that shows the code. Both hand on the coach's own link (GET /coaches/me/invite-link), which
+ * useShareStop reads; it is the page's one read, and nothing is kept on the phone (FIRST-LINK-M). While the first read
+ * runs both wait, without a code. No link, because the read failed or was refused: "Open invite codes".
+ * Until Get paid is finished FinishGetPaid stands in place of all that (INVITE-STRIPE-STOP-M).
  *
  * @module src/ui/empty-states/EmptyStateNoClients
  */
 
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useContext, useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -21,25 +19,21 @@ import {
   Share,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
+import { NavigationContext } from '@react-navigation/native';
+import { useTheme } from '../../theme/ThemeProvider';
 import { radius, typography, type SemanticTokens } from '../../theme/tokens';
 import { HapticService } from '../haptics/haptics.service';
 import { prefsStorage } from '../../storage/mmkv';
-import { coachApi } from '../../services/api';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import RomanAvatar from '../../components/roman/RomanAvatar';
-import { buildInviteUniversalLink } from '../../utils/deepLink';
+import FinishGetPaid from '../../components/coach/setup/FinishGetPaid';
+import { inviteSharedKey } from '../../lib/coachSetup/setupStatus';
+import { useShareStop } from '../../lib/coachSetup/shareStop';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface InviteCode {
-  id: string;
-  code: string;
-  deep_link_url?: string;
-}
-
 interface Props {
-  /** Called when the "Open invite codes" CTA is pressed (no code yet) */
+  /** Called when the "Open invite codes" CTA is pressed (the link did not load) */
   onGoToSettings?: () => void;
   /**
    * Alias for the primary invite CTA. Equivalent to `onGoToSettings`
@@ -48,108 +42,67 @@ interface Props {
    * to compile and behave correctly.
    */
   onInvite?: () => void;
+  /** How often the page around it was pulled down: each pull asks again whether the coach may share. */
+  pulls?: number;
 }
-
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-// R15: scoped to the signed-in coach so a different coach signing in cannot
-// inherit the previous coach's invite code.
-const MMKV_CODE_KEY_BASE = 'coach.wizard.step_2_invite_code';
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function EmptyStateNoClients({ onGoToSettings, onInvite }: Props) {
-  const { colors: legacy, semanticColors } = useTheme();
-  const styles = useMemo(() => makeStyles(semanticColors, legacy), [semanticColors, legacy]);
+export function EmptyStateNoClients({ onGoToSettings, onInvite, pulls }: Props) {
+  const { semanticColors } = useTheme();
+  const styles = useMemo(() => makeStyles(semanticColors), [semanticColors]);
   const handleInviteCta = onGoToSettings ?? onInvite;
-  const currentUser = useCurrentUser();
-  const cacheKey = useMemo(
-    () => (currentUser?.id ? `${MMKV_CODE_KEY_BASE}:${currentUser.id}` : null),
-    [currentUser?.id],
-  );
+  const coachId = useCurrentUser()?.id;
+  const navigation = useContext(NavigationContext);
+  const { state: share, link } = useShareStop(navigation, pulls);
+  const stopped = share === 'stop';
 
-  const [code, setCode] = useState<string | null>(null);
-  const [deepLink, setDeepLink] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  // 'notfound' means the API returned 404 — show Settings nudge
-  const [state, setState] = useState<'loading' | 'loaded' | 'notfound'>('loading');
-
-  // ── Hydrate from MMKV optimistically ──────────────────────────────────────
-  useEffect(() => {
-    (async () => {
-      try {
-        const cached = cacheKey ? await prefsStorage.getStringAsync(cacheKey) : null;
-        if (cached) {
-          setCode(cached);
-          setState('loaded');
-        }
-      } catch {
-        // best-effort; background fetch will fill in
-      }
-
-      // Background refresh
-      try {
-        const res = await coachApi.listInviteCodes();
-        const list = (res.data as InviteCode[] | undefined) ?? [];
-        if (list.length === 0) {
-          setState('notfound');
-          return;
-        }
-        const first = list[0];
-        setCode(first.code);
-        setDeepLink(first.deep_link_url ?? null);
-        setState('loaded');
-        // Cache for next render
-        if (cacheKey) {
-          prefsStorage.set(cacheKey, first.code).catch(() => {});
-        }
-      } catch (err) {
-        const status = (err as { response?: { status?: number } })?.response?.status;
-        if (status === 404) {
-          setState('notfound');
-        } else {
-          // Network error — if we have an optimistic code, stay 'loaded'
-          if (!code) setState('notfound');
-        }
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [cacheKey]);
+  // The coach's setup list on Home says it, as after a share from the invite card.
+  const markShared = useCallback(() => {
+    if (coachId) void prefsStorage.set(inviteSharedKey(coachId), 'true').catch(() => undefined);
+  }, [coachId]);
 
   const [shareProblem, setShareProblem] = useState(false);
-  const handleShare = useCallback(() => {
-    if (!code) return;
-    // "Share my link" always carries a join link: the list row's deep link, or the app's universal invite link.
-    const link = deepLink ?? buildInviteUniversalLink(code);
-    const message = `Join me on TGP Fitness. Use code ${code} or tap: ${link}`;
+  const handleShare = useCallback(async () => {
+    if (!link) return;
     setShareProblem(false);
-    Share.share({ message }).catch(() => setShareProblem(true));
-  }, [code, deepLink]);
+    try {
+      const result = await Share.share({ message: `Join me on TGP Fitness. Use code ${link.code} or tap: ${link.url}` });
+      if (result.action === Share.sharedAction) markShared();
+    } catch {
+      setShareProblem(true);
+    }
+  }, [link, markShared]);
 
   const handleCopyCode = useCallback(async () => {
-    if (!code) return;
+    if (!link) return;
     try {
-      await Clipboard.setStringAsync(code);
+      await Clipboard.setStringAsync(link.code);
+      markShared();
     } catch {
       // best-effort copy; if expo-clipboard is unavailable we silently skip
       // rather than crash the empty-state render
     }
     // HapticService honours the Haptics switch and no-ops where unsupported.
     await HapticService.softImpact();
-  }, [code]);
+  }, [link, markShared]);
 
   // Prototype 86 (K-LAND): Roman's neutral face, "No clients yet.", one forest button.
   const intro = (
     <>
       <RomanAvatar crop="neutral" size={64} testID="empty-no-clients-roman" />
       <Text style={styles.headline}>No clients yet.</Text>
-      <Text style={styles.body}>Share your link and your first client lands here.</Text>
+      {stopped
+        ? <FinishGetPaid navigation={navigation} style={styles.stop} sentenceStyle={styles.body} />
+        : <Text style={styles.body}>Share your link and your first client lands here.</Text>}
     </>
   );
 
-  // ── Not found — nudge to invite codes ─────────────────────────────────────
-  if (state === 'notfound') {
+  if (stopped) return <View style={styles.container} testID="empty-no-clients">{intro}</View>;
+
+  // ── No link: the read failed or was refused ───────────────────────────────
+  const waits = share === 'checking';
+  if (!waits && !link) {
     return (
       <View style={styles.container} testID="empty-no-clients">
         {intro}
@@ -168,23 +121,15 @@ export function EmptyStateNoClients({ onGoToSettings, onInvite }: Props) {
     );
   }
 
-  // ── Loading skeleton ───────────────────────────────────────────────────────
-  if (state === 'loading') {
-    return (
-      <View style={styles.container} testID="empty-no-clients">
-        {intro}
-        <View style={styles.skeletonBtn} />
-      </View>
-    );
-  }
-
-  // ── Loaded ─────────────────────────────────────────────────────────────────
+  // ── The link, or the first read: then the two wait, and no code is said ────
+  const shown = link?.code ?? '';
   return (
     <View style={styles.container} testID="empty-no-clients">
       {intro}
       <TouchableOpacity
-        style={styles.primaryBtn}
+        style={[styles.primaryBtn, waits && styles.waits]}
         onPress={handleShare}
+        disabled={waits}
         accessibilityRole="button"
         accessibilityLabel="Share my invite link"
         testID="share-code-btn"
@@ -195,13 +140,14 @@ export function EmptyStateNoClients({ onGoToSettings, onInvite }: Props) {
         <Text style={styles.note} testID="share-code-problem">The share sheet did not open. Copy the code instead.</Text>
       ) : null}
       <TouchableOpacity
-        style={styles.copyBtn}
+        style={[styles.copyBtn, waits && styles.waits]}
         onPress={handleCopyCode}
+        disabled={waits}
         accessibilityRole="button"
-        accessibilityLabel={`Copy invite code ${code ?? ''}`.trim()}
+        accessibilityLabel={`Copy invite code ${shown}`.trim()}
         testID="copy-code-btn"
       >
-        <Text style={styles.copyBtnText} testID="invite-code-text">{`Copy code ${code ?? ''}`.trim()}</Text>
+        <Text style={styles.copyBtnText} testID="invite-code-text">{`Copy code ${shown}`.trim()}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -209,7 +155,7 @@ export function EmptyStateNoClients({ onGoToSettings, onInvite }: Props) {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const makeStyles = (colors: SemanticTokens, legacy: ThemeColors) =>
+const makeStyles = (colors: SemanticTokens) =>
   StyleSheet.create({
     container: {
       alignItems: 'center',
@@ -232,6 +178,9 @@ const makeStyles = (colors: SemanticTokens, legacy: ThemeColors) =>
       marginTop: 8,
       marginBottom: 32,
     },
+    // The sentence where the line stood, the button where Share my link stood.
+    stop: { alignSelf: 'stretch', gap: 8 },
+    waits: { opacity: 0.5 },
     note: {
       ...typography.bodySmall,
       color: colors.textMuted,
@@ -262,12 +211,6 @@ const makeStyles = (colors: SemanticTokens, legacy: ThemeColors) =>
       fontFamily: 'Inter_400Regular',
       fontSize: 13,
       color: colors.textMuted,
-    },
-    skeletonBtn: {
-      width: '100%',
-      height: 48,
-      borderRadius: radius.button,
-      backgroundColor: legacy.surface,
     },
   });
 

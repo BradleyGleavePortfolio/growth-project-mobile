@@ -9,11 +9,10 @@
  *                                PUT /workout-plans/:id/exercises
  *                                contract on the backend)
  *
- * Exercise rows are populated by searching the ExerciseDB-backed
- * catalog via useExerciseSearch. Reorder is intentionally simple —
- * up/down arrow buttons on each row instead of pulling in a
- * drag-and-drop dependency. Sets, reps_or_duration_seconds and rest are
- * inline numeric inputs; the note for the client is a text box under them.
+ * BUILDER-ROWS-M: the list shows each exercise as a closed row (BuilderRows);
+ * its numbers, its note, its place and its removal stand on a page of its own
+ * (BuilderExercisePage). BUILDER-PICKER-M: "Add exercise" opens the page that
+ * adds several at once (ExercisePicker).
  *
  * Palette note: every color comes from useTheme() semantic tokens, including
  * the primary action's accent fill and its on-accent label.
@@ -32,10 +31,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { RouteProp, useNavigation, useRoute, type ParamListBase } from '@react-navigation/native';
+import { RouteProp, useNavigation, usePreventRemove, useRoute, type ParamListBase } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
-  ActivityIndicator,
+  AccessibilityInfo,
   Alert,
   Keyboard,
   Pressable,
@@ -46,7 +45,6 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import type { Exercise } from '../../api/exerciseLibraryApi';
 import type {
   UpsertExerciseRowInput,
   WorkoutPlan,
@@ -59,7 +57,7 @@ import {
   useUpdateWorkoutPlan,
   useWorkoutPlan,
 } from '../../hooks/useWorkoutBuilder';
-import { useExerciseSearch } from '../../hooks/useExerciseLibrary';
+import { isEffectivelyOnline, useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { layout, radius, schemeCard, schemeCardOutline, spacing, typography } from '../../theme/tokens';
 import HapticPressable from '../../components/HapticPressable';
 import { Overline, PrimaryButton, ScreenTopBar, useScreenInsets } from '../../ui';
@@ -93,28 +91,28 @@ import {
   type WorkoutBuilderWorkingCopy,
 } from './workoutBuilderAutosaveDiff';
 import { describeAutosaveRefusal } from './workoutBuilderAccess';
-import CoachExerciseName from '../../components/coach/workout-builder/CoachExerciseName';
-import RowNoteInput, { createFoundNames } from '../../components/coach/workout-builder/RowNoteInput';
-import StepperField from '../../components/coach/workout-builder/StepperField';
-import LoadFailedNotice from '../../components/coach/LoadFailedNotice';
+import BuilderExercisePage from '../../components/coach/workout-builder/BuilderExercisePage';
+import BuilderRows, { workoutLine } from '../../components/coach/workout-builder/BuilderRows';
+import ExercisePicker from '../../components/coach/workout-builder/ExercisePicker';
+import { createFoundNames } from '../../components/coach/workout-builder/foundNames';
+import { openSupportFrom } from '../../components/ai/useOpenSupport';
 import AiBuilderSheet from '../../components/coach/ai-builder/AiBuilderSheet';
 import { ClientCopyBar } from '../../components/coach/ai-entry/ClientCopyBar';
 import { AiMomentumLine, AiWinToast } from '../../components/coach/ai-builder/AiFunLayer';
 import { fireAiHaptic, useAiBuilder } from '../../components/coach/ai-builder/useAiBuilder';
 import type { AiBuilderRef } from '../../api/aiBuilderApi';
 import { appliedToast, NEW_WORKOUT_NAME, NEW_WORKOUT_PROMPT, NEW_WORKOUT_SAVE_FAILED, NEW_WORKOUT_SAVING } from '../../components/coach/ai-builder/aiBuilderCopy';
-import { unitField, unitOf, type ExerciseUnit } from '../../utils/workout/exerciseUnit';
-import { noteRoom, noteToSave, readRowNote } from '../../utils/coach/exerciseNote';
-import { MastheadBand, mast, sectionHead, useCoachItalic, wsc } from '../client/workouts/workoutStyleC';
+import { unitField, type ExerciseUnit } from '../../utils/workout/exerciseUnit';
+import { exerciseById, type PickerExercise } from '../../utils/workout/exerciseSearch';
+import { noteToSave, readRowNote } from '../../utils/coach/exerciseNote';
+import { MastheadBand, mast, sectionHead } from '../client/workouts/workoutStyleC';
+import { moveIn, type Way } from './client-plan/planDraft';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useFieldInView } from '../../ui/layout/keepInView';
 
 /** BUILDER-SAVE-M: how long a save waits for a box that never says that it has closed. */
 const BOX_CLOSES_MS = 400;
-
-/** Taps on Try again closer together than this are one tap. */
-const RETRY_TAPS_MS = 500;
 
 /** S-MWB-3: the undo / redo barrier phases (see the screen body). */
 type HistoryOutcome = 'applied' | 'elsewhere';
@@ -173,7 +171,7 @@ export interface DraftExerciseRow {
   /**
    * Stable per-row CLIENT identifier: for a row the server sent, the id it had
    * there when this page first saw it; for a brand-new row, one minted in
-   * `addExercise`. It persists with the row for its whole life, through every new
+   * `addExercises`. It persists with the row for its whole life, through every new
    * id a save gives the row (layChanges pairs them), and is NEVER sent to the
    * server (R69). A row the coach takes out is remembered by it (D-045), so a
    * plan read later does not bring the row back.
@@ -335,10 +333,6 @@ export default function CoachWorkoutBuilderScreen() {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
   const { fontScale } = useWindowDimensions();
-  // ROW-NOTE-M: the note box is one line high at rest, as every box here, and grows with its text.
-  const noteAtRest = { minHeight: Math.max(styles.input.minHeight, typography.body.lineHeight * fontScale + 2 * spacing.sm + 2) };
-  // COACH-BUILDER-C-M: the coach's words are in italic; the example in an empty box is not the coach's.
-  const voice = [styles.voice, useCoachItalic()];
   // On an iPhone the box in use stays over the keyboard, a note that grows too (as in every shared page with a foot).
   const fieldInView = useFieldInView();
 
@@ -391,50 +385,19 @@ export default function CoachWorkoutBuilderScreen() {
   }, [existingPlan, autosaveEnabled]);
   const planLoading = isEditing && !existingPlan;
   const [rows, setRows] = useState<DraftExerciseRow[]>(() => (existingPlan?.exercises ?? []).map(draftRow));
-  // ROW-NOTE-M: the catalog names the row headers have read, for the note box's spoken name.
+  // ROW-NOTE-M: the catalog names the rows have read, for their spoken words and for the page of one exercise.
   const [names] = useState(createFoundNames);
-  // The outline edit action focuses an already-visible field, never hides it.
-  const setsInputRefs = useRef(new Map<string, TextInput>());
+  /** The exercise whose page is open: its clientId, which stays through every save. */
+  const [openRow, setOpenRow] = useState<string | null>(null);
 
   // MWB-4 #237 (D-045): clientIds of the rows the coach took out. Only these are
   // ever removed on the server (diffWorkingCopy): a row that is missing for any
   // other reason, as on a page whose plan has not loaded, is left alone.
   const removedRef = useRef<Set<string>>(new Set());
 
-  // Search box state — local-only.
-  const [search, setSearch] = useState<string>('');
-  const searchEnabled = search.trim().length >= 2;
-  // The hook sends the search once typing has paused.
-  const {
-    data: searchResult,
-    isFetching: searchFetching,
-    isSuccess: searchDone,
-    isError: searchFailed,
-    refetch: searchAgain,
-  } = useExerciseSearch({ q: search.trim(), limit: 8 }, { enabled: searchEnabled });
-  // Set by Try again: until its answer is drawn the notice keeps its room, so no other button moves under the thumb.
-  const [retrying, setRetrying] = useState(false);
-  const holdNotice = retrying && searchFetching && !searchResult;
-  // Quick taps that follow Try again are that one tap: its answer may put a row or the save button where they land.
-  const lastRetryTap = useRef(0);
-  const inRetryTaps = () => {
-    const now = Date.now();
-    if (now - lastRetryTap.current >= RETRY_TAPS_MS) return false;
-    lastRetryTap.current = now;
-    return true;
-  };
-  const searchNotice = (
-    <LoadFailedNotice
-      message="Exercises did not load."
-      testID="exercise-search-error"
-      onRetry={() => {
-        if (savingRef.current || inRetryTaps()) return;
-        lastRetryTap.current = Date.now();
-        setRetrying(true);
-        void searchAgain();
-      }}
-    />
-  );
+  /** The page that adds exercises is open. */
+  const [picking, setPicking] = useState(false);
+  const online = isEffectivelyOnline(useNetworkStatus());
 
   // S-MWB-3 (B-328-5 / B-328-6): the history barrier. Raised BEFORE the
   // pre-undo flush and held until the server copy has been adopted (or the
@@ -500,43 +463,41 @@ export default function CoachWorkoutBuilderScreen() {
     });
   }, []);
 
-  const addExercise = useCallback((ex: Exercise) => {
+  // BUILDER-PICKER-M: where the rows end, and the place that is brought into sight once the new ones are drawn.
+  const rowsEnd = useRef(0);
+  const toShow = useRef<number | null>(null);
+  /** At the end, in the order they come. False, and nothing changes, while a save or an undo runs. */
+  const addExercises = useCallback((exercises: PickerExercise[]): boolean => {
+    if (historyGateRef.current || savingRef.current) return false;
+    exercises.forEach(({ id, name: known }) => names.set(id, known));
+    // Each has a clientId of its own, minted once: it tracks the row across the id-less insert / adoption window (D-045) and is
+    // never serialized. No row_id: the autosave diff emits an upsert_exercise without one, and the server assigns it on insert.
+    const fresh = exercises.map(({ id, name: known }) => ({
+      clientId: generateClientId(), exercise_external_id: id, display_name: known,
+      sets: 3, reps_or_duration_seconds: 8, rest_seconds: 90, weight_lbs: null, superset_group_id: null, notes: null,
+    }));
+    toShow.current = rowsEnd.current;
+    setRows((cur) => [...cur, ...fresh]);
+    AccessibilityInfo.announceForAccessibilityWithOptions(`${fresh.length} ${fresh.length === 1 ? 'exercise' : 'exercises'} added`, { queue: true });
+    return true;
+  }, [names]);
+  const { ref: pageArea } = fieldInView;
+  useEffect(() => {
+    if (toShow.current === null) return;
+    // The first new row, with the end of the one before it over it. The page that added it still covers this one: no slide.
+    pageArea.current?.scrollTo({ y: Math.max(0, toShow.current - layout.buttonHeight), animated: false });
+    toShow.current = null;
+  }, [rows, pageArea]);
+  const openPicker = useCallback(() => {
     if (historyGateRef.current || savingRef.current) return;
-    setRows((cur) => [
-      ...cur,
-      {
-        // Stable client identity for this on-device row, minted once at
-        // creation. Tracks the row across the id-less insert / adoption window
-        // (D-045) and is never serialized to the server.
-        clientId: generateClientId(),
-        // No row_id: a brand-new on-device row. The autosave diff emits an
-        // upsert_exercise WITHOUT a row_id (the server assigns one on insert,
-        // which the next refetch folds back in).
-        exercise_external_id: ex.id,
-        display_name: ex.name,
-        sets: 3,
-        reps_or_duration_seconds: 10,
-        rest_seconds: 60,
-        weight_lbs: null,
-        superset_group_id: null,
-        notes: null,
-      },
-    ]);
-    setSearch('');
+    Keyboard.dismiss();
+    setPicking(true);
   }, []);
 
-  const moveRow = useCallback((clientId: string, dir: -1 | 1) => {
+  /** Inside its superset, at its edge with the whole superset: nothing is torn apart. */
+  const moveRow = useCallback((clientId: string, way: Way) => {
     if (historyGateRef.current || savingRef.current) return;
-    setRows((cur) => {
-      const next = cur.slice();
-      const idx = cur.findIndex((r) => r.clientId === clientId);
-      const target = idx + dir;
-      if (idx < 0 || target < 0 || target >= next.length) return cur;
-      const tmp = next[idx] as DraftExerciseRow;
-      next[idx] = next[target] as DraftExerciseRow;
-      next[target] = tmp;
-      return next;
-    });
+    setRows((cur) => moveIn(cur, (r) => r.clientId === clientId, way));
   }, []);
 
   const removeRow = useCallback((clientId: string) => {
@@ -550,6 +511,23 @@ export default function CoachWorkoutBuilderScreen() {
     if (historyGateRef.current || shutRef.current) return;
     setRows((cur) => cur.map((r) => (r.clientId === clientId ? { ...r, ...patch } : r)));
   }, []);
+
+  /** Another exercise in the same place is another row: the old one goes with its load and its note. */
+  const swapRow = useCallback((clientId: string, exerciseId: string) => {
+    if (historyGateRef.current || savingRef.current) return;
+    removedRef.current.add(clientId);
+    const [fresh, known] = [generateClientId(), exerciseById(exerciseId)?.name];
+    if (known) names.set(exerciseId, known);
+    const other = { clientId: fresh, row_id: undefined, exercise_external_id: exerciseId, display_name: known ?? exerciseId, weight_lbs: null, notes: null, note_marker: undefined };
+    setRows((cur) => cur.map((r) => (r.clientId === clientId ? { ...r, ...other } : r)));
+    setOpenRow(fresh);
+  }, [names]);
+  const openExercise = useCallback((clientId: string) => {
+    if (historyGateRef.current || savingRef.current) return;
+    Keyboard.dismiss();
+    setOpenRow((now) => now ?? clientId); // of two taps at once the first counts
+  }, []);
+  const closeExercise = useCallback(() => setOpenRow(null), []);
 
   // ─── MWB-4 autosave wiring (flag-gated) ────────────────────────────────────
   // The hook is ALWAYS mounted (hooks cannot be conditional), but `enabled` is
@@ -743,6 +721,24 @@ export default function CoachWorkoutBuilderScreen() {
     return unsubscribe;
   }, [autosaveEnabled, navigation, autosaveFlush]);
 
+  // BUILDER-ASKS-M: a new workout is only on this page until "Create plan", so every way off it asks, once at a time. By
+  // usePreventRemove, so an iPhone's swipe is held too. While a save runs nothing asks; after one that failed it does again.
+  const onlyHere = !isEditing && saving === 'no' && (rows.length > 0 || type !== 'strength' || !!(name.trim() || duration.trim()));
+  const askingRef = useRef(false);
+  usePreventRemove(onlyHere, ({ data }) => {
+    if (askingRef.current) return;
+    askingRef.current = true;
+    const stay = () => { askingRef.current = false; };
+    Alert.alert('Leave without saving?', 'This workout is not saved yet.', [
+      { text: 'Keep working', style: 'cancel', onPress: stay },
+      { text: 'Leave', style: 'destructive', onPress: () => {
+        stay();
+        // This page and no other: `dispatch` adds the page, `target` is its stack. None once a save has closed this one.
+        if (!pageGoneRef.current) navigation.dispatch({ ...data.action, target: navigation.getState().key });
+      } },
+    ], { onDismiss: stay }); // Android takes the question down for a newer window
+  });
+
   // BUILDER-SAVE-M: an empty workout says so only when that is what the server has: not while it is read, nor when it did not load.
   // The page stays mounted under its tab, so an empty one is read again when it comes back to the front.
   const [readsAgain, setReadsAgain] = useState(false);
@@ -867,12 +863,14 @@ export default function CoachWorkoutBuilderScreen() {
         const kept = autosaveEnabled ? qc.getQueryData<WorkoutPlan>(['workout-plans', planId]) : undefined;
         if (kept && autosaveAdopt(serverCopyOf(kept))) laidPlanRef.current = kept;
       }
-      if (forAi && resolvedPlanId) return navigation.replace(route.name, { planId: resolvedPlanId, openAi: true });
+      // Left meanwhile with Back: the page on top now is another one, and is not replaced.
+      if (forAi && resolvedPlanId) return pageGoneRef.current ? undefined : navigation.replace(route.name, { planId: resolvedPlanId, openAi: true });
       Alert.alert('Plan saved', 'Workout plan saved successfully.');
       // Left meanwhile with the back arrow: the page on top now is another one.
       if (!pageGoneRef.current) navigation.goBack();
     } catch {
-      if (forAi) return setAiSaveError(NEW_WORKOUT_SAVE_FAILED);
+      // Left meanwhile with Back: nobody would read it on this page, so the window below says it.
+      if (forAi && !pageGoneRef.current) return setAiSaveError(NEW_WORKOUT_SAVE_FAILED);
       Alert.alert(
         'Could not save workout',
         'The workout could not be saved. Try again in a moment.',
@@ -1407,244 +1405,39 @@ export default function CoachWorkoutBuilderScreen() {
         </View>
         </View>
 
-        <Overline style={styles.sectionHeading} accessibilityRole="header">Exercises</Overline>
+        <Overline style={rows.length ? styles.overRows : styles.sectionHeading} accessibilityRole="header">{rows.length ? workoutLine(rows.length, duration) : 'Exercises'}</Overline>
 
-        {rows.length === 0 ? (
-          planLoading ? null : (
-            <View style={[styles.card, schemeCardOutline, schemeCard]}>
-              <Text style={[typography.body, { color: sc.textPrimary }]}>
-                {emptyUnread ? 'Loading workout plan' : 'No exercises yet. Search below to add some.'}
-              </Text>
-            </View>
-          )
-        ) : (
-          rows.map((row, idx) => (
-            <View
-              key={row.clientId}
-              style={styles.rowCard}
-            >
-              {/* The head of a row as C_day draws it: a square mark with a thin moss line, the name beside it. A number stands in it and
-                  not a letter: exercises that belong together share one letter on the client's page, and this page cannot show that yet.
-                  Both are read as one, as "1. Plank" was. */}
-              <View testID={`row-${idx}-header`} style={styles.rowHeader}>
-                <View accessible style={styles.rowIdentity}>
-                  <View style={styles.mark}><Text maxFontSizeMultiplier={1.3} style={styles.markNumber}>{idx + 1}</Text></View>
-                  <CoachExerciseName
-                    id={row.exercise_external_id}
-                    fallback={row.display_name}
-                    onName={names.set}
-                    prefix=""
-                    style={styles.rowName}
-                  />
-                </View>
-                <View style={styles.rowControls}>
-                  <HapticPressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Move exercise up"
-                    accessibilityState={{ disabled: buttonsOff || idx === 0 }}
-                    onPress={() => moveRow(row.clientId, -1)}
-                    disabled={buttonsOff || idx === 0}
-                    style={[styles.controlBtn, (editorLocked || idx === 0) && styles.historyButtonDisabled]}
-                  >
-                    <Ionicons name="chevron-up-outline" size={20} color={sc.textPrimary} />
-                  </HapticPressable>
-                  <HapticPressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Move exercise down"
-                    accessibilityState={{ disabled: buttonsOff || idx === rows.length - 1 }}
-                    onPress={() => moveRow(row.clientId, 1)}
-                    disabled={buttonsOff || idx === rows.length - 1}
-                    style={[styles.controlBtn, (editorLocked || idx === rows.length - 1) && styles.historyButtonDisabled]}
-                  >
-                    <Ionicons name="chevron-down-outline" size={20} color={sc.textPrimary} />
-                  </HapticPressable>
-                  <HapticPressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Edit exercise"
-                    accessibilityHint="Focuses sets. Reps and rest remain below."
-                    accessibilityState={{ disabled: buttonsOff }}
-                    disabled={buttonsOff}
-                    onPress={() => setsInputRefs.current.get(row.clientId)?.focus()}
-                    style={[styles.controlBtn, editorLocked && styles.historyButtonDisabled]}
-                  >
-                    <Ionicons name="create-outline" size={20} color={sc.textPrimary} />
-                  </HapticPressable>
-                  <HapticPressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Remove exercise"
-                    accessibilityState={{ disabled: buttonsOff }}
-                    disabled={buttonsOff}
-                    onPress={() => removeRow(row.clientId)}
-                    style={[styles.controlBtn, editorLocked && styles.historyButtonDisabled]}
-                  >
-                    <Ionicons name="trash-outline" size={20} color={sc.textPrimary} />
-                  </HapticPressable>
-                </View>
+        <View testID="builder-list" onLayout={({ nativeEvent: { layout: at } }) => { rowsEnd.current = rows.length ? at.y + at.height : at.y; }}>
+          {rows.length === 0 ? (
+            planLoading ? null : (
+              <View style={[styles.card, schemeCardOutline, schemeCard]}>
+                <Text style={[typography.body, { color: sc.textPrimary }]}>
+                  {emptyUnread ? 'Loading workout plan' : 'No exercises yet. Add the first one below.'}
+                </Text>
               </View>
-              <View style={styles.rowBody}>
-              {/* TIMED-SETS-M: K3 Style C row sheet, "Count by" Reps | Seconds (K3-C-19, K3-S-40, K3-S-41). */}
-              <View style={styles.countByRow}>
-                <Text style={[typography.bodyMd, styles.countByLabel, { color: sc.textPrimary }]}>Count by</Text>
-                <View
-                  testID={`row-${idx}-count-by`}
-                  style={[styles.countSegments, { borderColor: sc.accent }, editorLocked && styles.historyButtonDisabled]}
-                >
-                {(['reps', 'seconds'] as const).map((u, i) => {
-                  const on = unitOf(row) === u;
-                  return (
-                    <HapticPressable
-                      key={u}
-                      testID={`row-${idx}-count-${u}`}
-                      accessibilityRole="button"
-                      accessibilityState={{ disabled: buttonsOff, selected: on }}
-                      disabled={buttonsOff}
-                      onPress={() => updateRow(row.clientId, { unit: u })}
-                      style={[styles.countSegment, i === 0 ? styles.countSegmentFirst : styles.countSegmentLast, on && { backgroundColor: sc.accent }]}
-                    >
-                      {/* The two halves stand beside each other, so their words grow to 150 percent, as the numbers under them do. */}
-                      <Text maxFontSizeMultiplier={1.5} style={[typography.bodyMd, styles.countSegmentText, { color: on ? sc.textOnAccent : sc.textPrimary }]}>
-                        {u === 'reps' ? 'Reps' : 'Seconds'}
-                      </Text>
-                    </HapticPressable>
-                  );
-                })}
-                </View>
-              </View>
-              {/* LS-928 B5: the stepper card (C_row; the scheme's cream card, owner ruling 203-E91): one line per number, its
-                  label at the start and minus, the number, plus at the end. */}
-              <View testID={`row-${idx}-steppers`} style={[styles.stepperCard, schemeCardOutline, schemeCard]}>
-                <StepperField
-                  label="Sets"
-                  spoken="sets"
-                  inputRef={(input) => {
-                    if (input) setsInputRefs.current.set(row.clientId, input);
-                    else setsInputRefs.current.delete(row.clientId);
-                  }}
-                  editable={!boxesOff}
-                  held={saving !== 'no'}
-                  value={row.sets}
-                  step={1}
-                  min={1}
-                  onChange={(v) => updateRow(row.clientId, { sets: v })}
-                  sc={sc}
-                />
-                <StepperField
-                  label={unitOf(row) === 'seconds' ? 'Seconds' : 'Reps'}
-                  spoken={unitOf(row) === 'seconds' ? 'seconds' : 'reps'}
-                  editable={!boxesOff}
-                  held={saving !== 'no'}
-                  value={row.reps_or_duration_seconds}
-                  step={unitOf(row) === 'seconds' ? 5 : 1}
-                  min={1}
-                  onChange={(v) => updateRow(row.clientId, { reps_or_duration_seconds: v })}
-                  sc={sc}
-                  divider
-                />
-                <StepperField
-                  label="Rest (s)"
-                  spoken="rest"
-                  editable={!boxesOff}
-                  held={saving !== 'no'}
-                  value={row.rest_seconds ?? 0}
-                  step={15}
-                  onChange={(v) => updateRow(row.clientId, { rest_seconds: v })}
-                  sc={sc}
-                  divider
-                />
-              </View>
-              <Text style={[typography.bodyMd, styles.noteLabel, { color: sc.textPrimary }]}>Note for your client</Text>
-              <RowNoteInput
-                testID={`row-${idx}-note`}
-                names={names}
-                id={row.exercise_external_id}
-                name={row.display_name === row.exercise_external_id ? undefined : row.display_name}
-                twiceAt={rows.some((r) => r !== row && r.exercise_external_id === row.exercise_external_id) ? idx + 1 : undefined}
-                value={row.notes ?? ''}
-                // The unit is named with the note, so no word in it can change how the server counts the row.
-                onChangeText={(notes) => updateRow(row.clientId, { notes, unit: unitOf(row) })}
-                editable={!boxesOff}
-                multiline
-                scrollEnabled={false}
-                maxLength={noteRoom(row)}
-                placeholder="1 mile, easy pace"
-                placeholderTextColor={sc.textMuted}
-                style={[styles.input, styles.noteInput, row.notes ? voice : null, noteAtRest]}
-              />
-              </View>
-            </View>
-          ))
-        )}
+            )
+          ) : (
+            <BuilderRows rows={rows} names={names} off={buttonsOff} dim={editorLocked} onOpen={openExercise} />
+          )}
+        </View>
 
-        <Overline style={styles.label}>Add exercise (search)</Overline>
-        <View>
-        <TextInput
-          accessibilityLabel="Search exercise catalog"
-          value={search}
-          onChangeText={(text) => {
-            if (shutRef.current) return;
-            setSearch(text);
-            setRetrying(false);
-          }}
-          editable={!boxesOff}
-          placeholder="bench press, squat, ..."
-          placeholderTextColor={sc.textMuted}
-          style={[styles.input, styles.searchInput]}
-        />
-        <View style={styles.searchSign} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Ionicons name="search-outline" size={18} color={sc.textMuted} />
-        </View>
-        </View>
-        {searchEnabled && searchResult?.items?.length ? (
-          <View style={styles.searchResults}>
-            {searchResult.items.map((ex, i) => (
-              <HapticPressable
-                key={ex.id}
-                accessibilityRole="button"
-                disabled={buttonsOff}
-                onPress={() => { if (!inRetryTaps()) addExercise(ex); }}
-                style={[styles.searchHit, i > 0 && styles.hitLine]}
-              >
-                <View style={styles.hitWords}>
-                  <Text style={styles.hitName}>{ex.name}</Text>
-                  {ex.bodyPart ? <Text style={styles.hitPart}>{ex.bodyPart}</Text> : null}
-                </View>
-                <View style={styles.hitAdd} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Ionicons name="add" size={20} color={sc.textOnAccent} />
-                </View>
-              </HapticPressable>
-            ))}
-          </View>
-        ) : null}
-        {/* Item 10 (WE_A): a line while it searches, one after an empty answer, and the house notice after a failed one. */}
-        {searchEnabled && searchFetching ? (
-          <View>
-            {holdNotice ? (
-              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{searchNotice}</View>
-            ) : null}
-            <View style={holdNotice && styles.searchCover} pointerEvents="none">
-              <View style={styles.searchLine} accessibilityLiveRegion="polite">
-                <ActivityIndicator size="small" color={sc.textMuted} />
-                <Text style={[typography.body, { color: sc.textMuted }]}>Searching exercises…</Text>
-              </View>
-            </View>
-          </View>
-        ) : searchEnabled && searchDone && !searchResult?.items?.length ? (
-          <Text style={[typography.body, styles.searchNote, { color: sc.textMuted }]} accessibilityLiveRegion="polite">
-            {`No exercise matches “${search.trim()}”. Try a shorter word.`}
+        {/* Outlined: "Save changes" is the one filled button of this page. Without a connection as C_offline draws it. */}
+        {online ? null : (
+          <Text testID="builder-add-line" accessibilityLiveRegion="polite" style={styles.addLine}>
+            {`Adding exercises needs a connection.${autosaveEnabled ? ' Changes to sets, reps and load still save.' : ''}`}
           </Text>
-        ) : searchEnabled && searchFailed && !searchResult?.items?.length ? (
-          <View accessibilityLiveRegion="polite">{searchNotice}</View>
-        ) : null}
+        )}
+        <HapticPressable testID="builder-add" accessibilityRole="button" accessibilityState={{ disabled: buttonsOff || !online }} disabled={buttonsOff || !online}
+          onPress={openPicker} containerStyle={styles.addRoom} style={[styles.add, !online && styles.addOff, editorLocked && styles.historyButtonDisabled]}>
+          <Text style={[typography.bodyMd, { color: online ? sc.accentText : sc.textOnDisabled }]}>Add exercise</Text>
+        </HapticPressable>
 
         {/* The one filled forest action (DS-PRIMITIVES-133 PrimaryButton). */}
         <PrimaryButton
           label={isEditing ? 'Save changes' : 'Create plan'}
           disabled={!canSave}
           loading={saving !== 'no' || createMut.isPending || updateMut.isPending || setExercisesMut.isPending}
-          onPress={() => {
-            if (inRetryTaps()) return;
-            void onSave();
-          }}
+          onPress={() => void onSave()}
           style={styles.saveBtn}
           testID="builder-save"
         />
@@ -1667,6 +1460,16 @@ export default function CoachWorkoutBuilderScreen() {
         </View>
       ) : null}
       <AiBuilderSheet open={aiOpen} onClose={() => setAiOpen(false)} ai={ai} isBlank={isBlank} sc={sc} clientFirst={clientId ? clientFirst : undefined} />
+      {/* Inside the view that hears a box close, as the cards were. */}
+      <BuilderExercisePage open={openRow} rows={rows} names={names} title={name.trim() || existingPlan?.name || 'New workout'} clientName={(clientId && route.params?.clientName) || null}
+        ofProgram={!!existingPlan?.program_id} keepsLoad={featureFlags.mwbAutosave} busy={saving !== 'no' ? 'Saving' : editorLocked ? 'Working' : null} buttonsOff={buttonsOff} boxesOff={boxesOff}
+        paused={editorLocked && !historyBusy} pill={autosaveEnabled ? { status: pillStatus, mirrorDegraded: autosave.mirrorDegraded, refused: !!autosave.refusal } : null} onPill={onPillPress}
+        onChange={(ids, patch) => ids.forEach((id) => updateRow(id, patch))} onMove={moveRow} onSwap={swapRow} onRemove={removeRow} onClose={closeExercise} />
+      {picking ? (
+        <ExercisePicker title={name.trim()} rows={rows} ofProgram={!!existingPlan?.program_id} busy={buttonsOff} onAdd={addExercises} onClose={() => setPicking(false)}
+          onSupport={() => { setPicking(false); openSupportFrom(navigation); }} // the support inbox opens on the page under it, so it goes first
+        />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
@@ -1702,7 +1505,6 @@ function makeStyles(sc: SemanticTokens) {
     answer: { marginBottom: spacing.sm },
     pressed: { opacity: 0.6 },
     historyRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md },
-    label: { marginTop: spacing.xl, marginBottom: spacing.sm },
     // Item 11 (WE_A): an outlined button, not a text box.
     aiBar: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 52, marginHorizontal: layout.gutter, marginBottom: spacing.md,
@@ -1754,60 +1556,11 @@ function makeStyles(sc: SemanticTokens) {
     durationLabel: { flexGrow: 1, flexShrink: 0, maxWidth: '100%', color: sc.textPrimary },
     duration: { marginStart: 'auto', minHeight: 44, paddingHorizontal: spacing.sm, textAlign: 'center', backgroundColor: sc.bgPrimary },
     sectionHeading: sectionHead(sc),
-    // Each exercise is one calm white card (C_day, C_row): a hairline, no band.
-    rowCard: {
-      borderWidth: StyleSheet.hairlineWidth, borderColor: sc.border, backgroundColor: sc.bgSurface, borderRadius: radius.card, marginBottom: spacing.md,
-      paddingHorizontal: spacing.lg,
-    },
-    rowHeader: { paddingTop: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sc.border },
-    rowIdentity: { flexDirection: 'row', gap: wsc.letterGap },
-    mark: {
-      minWidth: wsc.letterChip, minHeight: wsc.letterChip, alignSelf: 'flex-start', marginTop: 1, alignItems: 'center', justifyContent: 'center',
-      borderWidth: wsc.letterLine, borderColor: sc.data.moss, borderRadius: radius.control,
-    },
-    markNumber: { ...typography.h3, fontSize: 18, lineHeight: 23, letterSpacing: 0, color: sc.textPrimary, fontVariant: ['lining-nums'] },
-    rowName: { ...typography.h2, flex: 1, color: sc.textPrimary, fontVariant: ['lining-nums'] },
-    // The last sign stands over the right edge of the numbers under it.
-    rowControls: { flexDirection: 'row', justifyContent: 'flex-end', marginRight: -spacing.md },
-    controlBtn: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
-    rowBody: { paddingVertical: spacing.lg },
-    stepperCard: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
-    rowInputs: { flexDirection: 'row', gap: spacing.sm },
-    // K3 Style C row: the note's label in the row's label type, as "Count by" above it.
-    noteLabel: { marginTop: spacing.md, marginBottom: spacing.sm },
-    noteInput: { textAlignVertical: 'top', borderWidth: 1, backgroundColor: sc.bgSurface },
-    voice: { fontFamily: typography.h1.fontFamily, fontSize: 19 }, // on the line of the body text, so the box stays as high
-    // K3 C row (BEAUTY-928, as drawn): "Count by" at the start in the row's
-    // label type, and one joined Reps | Seconds control at the end: a forest
-    // outline with radius 12 (radius.input, segmented controls), the chosen
-    // half filled forest with near-white type. It is a selection, not a
-    // second filled button. The control moves under the label as one group
-    // when they do not fit (320 wide, large text).
-    countByRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.md },
-    countByLabel: { flexGrow: 1 },
-    countSegments: { flexDirection: 'row', borderWidth: 1.5, borderRadius: radius.input },
-    countSegment: { minHeight: 44, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center' },
-    // Inner corners follow the outline (12 less the 1.5 border).
-    countSegmentFirst: { borderTopLeftRadius: radius.input - 1.5, borderBottomLeftRadius: radius.input - 1.5 },
-    countSegmentLast: { borderTopRightRadius: radius.input - 1.5, borderBottomRightRadius: radius.input - 1.5 },
-    countSegmentText: { fontFamily: 'Inter_600SemiBold' },
-    searchLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-    // Try again is running: the searching line covers the notice, which keeps its own height. Its button still takes a tap
-    // (one on empty space would close the keyboard and move the page). Not opacity 0: an iPhone gives such a view no taps.
-    searchCover: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: sc.bgPrimary },
-    searchNote: { marginTop: spacing.sm },
-    searchInput: { backgroundColor: sc.bgSurface, paddingLeft: spacing.md + 18 + spacing.sm },
-    searchSign: { position: 'absolute', left: spacing.md, top: 0, bottom: 0, justifyContent: 'center' },
-    // What the search found, as C_picker draws its rows: the name over a muted line, a round sign at the right, hairlines between.
-    searchResults: {
-      marginTop: spacing.sm, backgroundColor: sc.bgSurface, borderWidth: StyleSheet.hairlineWidth, borderColor: sc.border, borderRadius: radius.card, paddingHorizontal: spacing.lg,
-    },
-    searchHit: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingVertical: spacing.sm },
-    hitLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.border },
-    hitWords: { flex: 1 },
-    hitName: { ...typography.h4, color: sc.textPrimary },
-    hitPart: { ...typography.bodySmall, fontSize: 14, color: sc.textMuted },
-    hitAdd: { width: 32, height: 32, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: sc.accent },
+    overRows: { color: sc.textMuted, marginTop: spacing.xl, marginBottom: spacing.md }, // the first row brings its own hairline
+    addLine: { ...typography.bodySmall, color: sc.textPrimary, textAlign: 'center', marginTop: spacing.lg },
+    addRoom: { marginTop: spacing.lg },
+    add: { minHeight: layout.buttonHeight, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button },
+    addOff: { backgroundColor: sc.disabledBg, borderColor: sc.disabledBg },
     saveBtn: { marginTop: spacing['2xl'] },
   });
 }

@@ -162,18 +162,18 @@ describe('romanVoice — greeting interpolation (surface + first-open aware)', (
   it('uses the coach operational §2.3 register on the coach surface (never the client copy)', () => {
     const named = romanGreeting({ surface: 'coach', isFirstOpen: false, firstName: 'Sam' });
     expect(named).toMatch(/^Good (morning|afternoon|evening), Sam\./);
-    expect(named).toContain('What needs attention');
+    expect(named).toContain('Ask me about programming, food or running your practice.');
+    expect(named).not.toContain('What needs attention');
     expect(named).not.toContain('Welcome back');
     const nameless = romanGreeting({ surface: 'coach', isFirstOpen: false, firstName: null });
-    expect(nameless).not.toMatch(/Good morning,\s*\./);
-    expect(nameless).toContain('What needs attention');
+    expect(nameless).toBe('Ask me about programming, food or running your practice.');
   });
 
   it.each([[9, 'morning'], [14, 'afternoon'], [20, 'evening']])('coach greeting follows the device clock at %s:00', (hour, period) => {
     jest.useFakeTimers().setSystemTime(new Date(2026, 9, 7, Number(hour)));
     try {
       expect(romanGreeting({ surface: 'coach', isFirstOpen: false, firstName: 'Sam' })).toBe(
-        `Good ${period}, Sam. I am ready. What needs attention?`,
+        `Good ${period}, Sam. Ask me about programming, food or running your practice.`,
       );
     } finally { jest.useRealTimers(); }
   });

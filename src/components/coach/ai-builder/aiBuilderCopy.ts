@@ -55,10 +55,14 @@ const ERROR_COPY: Record<Exclude<AiBuilderErrorCode, 'no_credits'>, string> = {
   not_available: PAUSED_COPY,
   rate_limited: 'That is a lot of requests in an hour. Try again in a few minutes.',
   forbidden: 'This account cannot use Ask AI on this workout.',
+  timeout: 'This is taking longer than usual. Ask again in a minute.',
   network: 'No connection. Your workout is unchanged. Check your connection and ask again.',
   contract: 'The AI reply arrived in a format this app version cannot read. Your workout is unchanged.',
   server: 'The AI service did not answer. Your workout is unchanged. Ask again in a minute.',
 };
+
+/** ROMAN-REFUSED-M: an Apply without an answer may stand in the workout; the proposal and its ticks stay under this line. */
+export const APPLY_LOST = 'The answer did not arrive. Tap Apply again. Nothing is applied twice.';
 
 export function describeAiBuilderError(code: AiBuilderErrorCode, resetsAt: string | null = null): string {
   return code === 'no_credits' ? noCreditsCopy(resetsAt) : ERROR_COPY[code];

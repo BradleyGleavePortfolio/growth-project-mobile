@@ -115,6 +115,7 @@ describe('wired screens always show a way back (S-REACH)', () => {
     ['MoreStackNav', 'ClientMacros'],
     ['MoreStackNav', 'Fast'],
     ['HomeStackNav', 'Habits'],
+    ['MoreStackNav', 'Habits'],
   ])('%s %s registers with the back-only header', (stack, route) => {
     const re = new RegExp(`<${stack}\\.Screen\\s+name="${route}"\\s+(?:component=\\{\\w+\\}\\s+)?options=\\{backOnlyHeader\\(`);
     expect(CLIENT_NAV).toMatch(re);
@@ -187,5 +188,23 @@ describe('the retired Shopping list screen stays cut (SHOPPING-CUT-M, owner 203-
       path.join('screens', 'client', 'MoreScreen.tsx'),
       path.join('screens', 'client', 'PrepGuideScreen.tsx'),
     ]));
+  });
+});
+
+describe('no door to a page that is empty for everybody (STORE-ROWS-M, #203-E221)', () => {
+  // Every on-screen source that opens the route; the pages behind the doors open each other (Prep guide a recipe).
+  const openers = (route: string) => onScreenSources()
+    .filter(({ text }) => new RegExp(`(navigate\\(\\s*|screen:\\s*)['"]${route}['"]`).test(text))
+    .map(({ file }) => path.relative(path.join(SRC, 'screens'), file)).sort();
+
+  it.each([
+    ['Recipes', [path.join('client', 'MoreScreen.tsx'), path.join('client', 'kitchen', 'KitchenScreen.tsx')], 'RECIPES_READY'],
+    ['PrepGuide', [path.join('client', 'MoreScreen.tsx'), path.join('client', 'kitchen', 'KitchenScreen.tsx')], 'RECIPES_READY'],
+    ['CoachGuidelines', [path.join('client', 'learn', 'LearnScreen.tsx')], null], // Learn itself waits for learnHub
+    ['ImportData', [path.join('coach', 'SettingsScreen.tsx')], 'IMPORT_FROM_OTHER_APPS_READY'],
+  ])('%s: only these files hold a door, and each asks whether the page is ready', (route, files, ready) => {
+    expect(openers(route)).toEqual(files);
+    for (const file of ready ? files : []) expect(read('screens', file).split(ready as string).length).toBeGreaterThan(2); // import and use
+    expect(CLIENT_NAV.includes(`name="${route}"`) || COACH_NAV.includes(`name="${route}"`)).toBe(true); // the route stays
   });
 });

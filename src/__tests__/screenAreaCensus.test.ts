@@ -80,6 +80,7 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/community/CommunitySpaceChatScreen.tsx': ['SCREEN', 1, 'space chat'],
   'components/community/CommunityPage.tsx': ['SCREEN', 1, "a lesson, an event, a post with its reply box and a challenge with its comments' box: around the bar and the page"],
   'screens/consultation/components.tsx': ['SCREEN', 1, "a consultation page with buttons under it: the page and its buttons rise together"],
+  'components/coach/workout-builder/ExercisePicker.tsx': ['MODAL', 1, '<Modal> around the page that adds exercises'],
   'components/coach/ai-builder/AiBuilderSheet.tsx': ['MODAL', 1, '<Modal> :110'],
   'screens/coach/SubCoachInviteModal.tsx': ['MODAL', 1, '<Modal>: the invite card (Team Mode)'],
   'screens/coach/ClientReassignModal.tsx': ['SHEET', 1, "the root stack's modal page (Team Mode)"],
@@ -181,6 +182,7 @@ const MODAL_TOPS: Record<string, [ModalKind, RegExp, string]> = {
   'components/community/SpaceDrawer.tsx': ['MODAL-READS', /const insets = useWindowInsets\(\);/, "the space list drawer: the panel's top (insets.top + 12); m#944 merged (LS-OFFLINE-BAND-ROOT-M-1 B1)"],
   'components/workout/RefusedWorkoutCard.tsx': ['MODAL-READS', /const windowTop = useWindowInsets\(\)\.top;[\s\S]*paddingTop: windowTop \+ 8/, "the refusal sheet's scrim top (m#1000, merged); its bottom keeps the area's (the same)"],
   'screens/client/LogScreen.tsx': ['SCREEN-ONLY', /topForest, \{ height: insets\.top \+ layout\.statusBarGap \}/, "the top read is the page's own forest strip under the status bar, outside its Modal, which reads no top"],
+  'screens/client/CommunityScreen.tsx': ['SCREEN-ONLY', /paddingTop: insets\.top \+ layout\.statusBarGap/, "the top read is the room over the wins page's own Back bar, outside its Modal (Share a win), which reads no top"],
   'screens/client/RoutineBuilderScreen.tsx': ['SCREEN-ONLY', /paddingTop: insets\.top \+ spacing\.xs/, "the top read (:308) is the page's own masthead, outside its Modal (:415), which reads no top"],
 };
 const modalTopHint = (f: string) =>
