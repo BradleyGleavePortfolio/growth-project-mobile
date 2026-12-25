@@ -16,15 +16,16 @@
  * at a time. The rows keep their place until Save; what they show is what is kept and what Save sends.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import type { RouteProp } from '@react-navigation/native';
+import { NavigationContext, useNavigation, usePreventRemove, type RouteProp } from '@react-navigation/native';
 import {
   useCoachAvailability,
   useSetAvailability,
@@ -77,12 +78,35 @@ function toDraft(w: AvailabilityWindow): DraftWindow {
 }
 
 const spanOf = (w: DraftWindow): Span => ({ start: w.start_minute, end: w.end_minute });
-const sameHours = (a: DraftWindow[], b: DraftWindow[]) => a.length === b.length && a.every((w, i) =>
-  w.day_of_week === b[i].day_of_week && w.start_minute === b[i].start_minute && w.end_minute === b[i].end_minute && w.session_type_id === b[i].session_type_id);
+/** The same windows, in whatever order they stand on the page. */
+const sameHours = (a: DraftWindow[], b: DraftWindow[]) => {
+  const told = (all: DraftWindow[]) => all.map((w) => [w.day_of_week, w.start_minute, w.end_minute, w.session_type_id ?? ''].join()).sort().join(';');
+  return told(a) === told(b);
+};
 
 type Field = 'start' | 'end';
 /** The rows, and the time whose wheels are open; `was`: its row as they opened. */
 interface Page { rows: DraftWindow[]; open: { key: string; field: Field; was: Span } | null }
+
+/**
+ * Hours that are not saved are lost with the page: every way off it asks, once at a time (Back, the swipe, a tap on the tab).
+ * It stands on the page only while there are some.
+ */
+function AskBeforeLeaving() {
+  const navigation = useNavigation();
+  const asking = useRef(false);
+  usePreventRemove(true, ({ data }) => {
+    if (asking.current) return;
+    asking.current = true;
+    const stay = () => { asking.current = false; };
+    Alert.alert('Leave without saving?', undefined, [
+      { text: 'Stay', style: 'cancel', onPress: stay },
+      // This page and no other: `dispatch` adds the page, `target` is its stack.
+      { text: 'Leave', style: 'destructive', onPress: () => { stay(); navigation.dispatch({ ...data.action, target: navigation.getState()?.key }); } },
+    ], { onDismiss: stay });
+  });
+  return null;
+}
 
 export default function CoachAvailabilityEditorScreen({ route }: Props) {
   const { coachId } = route.params;
@@ -92,7 +116,8 @@ export default function CoachAvailabilityEditorScreen({ route }: Props) {
   const setAvailability = useSetAvailability(coachId);
   const [{ rows, open }, setPage] = useState<Page>({ rows: [], open: null });
   const [sent, setSent] = useState<DraftWindow[]>(); // the rows of the last Save, as long as nothing is changed after it
-  const [refused, setRefused] = useState<DraftWindow[]>(); // the rows that Save did not send
+  const [refused, setRefused] = useState<{ rows: DraftWindow[]; press: number }>(); // the rows that Save did not send, and which press it was
+  const inStack = !!useContext(NavigationContext); // a page drawn on its own has nowhere to leave to
   const saving = useRef(false);
   const typed = useRef(false); // from the coach's first change or Save on, no late answer takes these hours away
 
@@ -134,7 +159,7 @@ export default function CoachAvailabilityEditorScreen({ route }: Props) {
     if (!calendarZone.data || saving.current || setAvailability.isPending) return;
     close();
     if (rows.some((w) => wrong(spanOf(w)))) {
-      setRefused(rows);
+      setRefused((last) => ({ rows, press: (last?.press ?? 0) + 1 }));
       return;
     }
     saving.current = true;
@@ -180,10 +205,12 @@ export default function CoachAvailabilityEditorScreen({ route }: Props) {
   }
 
   const isSaving = setAvailability.isPending;
-  const answer = refused === rows ? { text: 'Fix the times marked above, then save again.', bad: true }
+  const kept = setAvailability.isSuccess && sent === rows;
+  const answer = refused?.rows === rows ? { text: 'Fix the times marked above, then save again.', bad: true }
     : isSaving ? null
       : setAvailability.isError ? { text: calendarErrorMessage(setAvailability.error, 'save weekly availability', 'coach'), bad: true }
-        : setAvailability.isSuccess && sent === rows ? { text: 'Saved.', bad: false } : null;
+        : kept ? { text: 'Saved.', bad: false } : null;
+  const unsaved = typed.current && !!data && !isSaving && !kept && !sameHours(rows, data.map(toDraft));
   /** While Save runs nothing can be changed: its answer takes the place of the rows. */
   const timeButton = (w: DraftWindow, day: string, field: Field) => {
     const isOpen = open?.key === w._key && open.field === field;
@@ -198,6 +225,7 @@ export default function CoachAvailabilityEditorScreen({ route }: Props) {
 
   return page(
     <>
+      {inStack && unsaved ? <AskBeforeLeaving /> : null}
       {calendarZone.isError ? (
         <View style={card}>
           <Text style={[typography.bodySmall, { color: colors.error }]}>{calendarErrorMessage(calendarZone.error, 'load the calendar time zone', 'coach')}</Text>
@@ -242,7 +270,7 @@ export default function CoachAvailabilityEditorScreen({ route }: Props) {
         );
       })}
 
-      {answer ? <PressAnswer {...answer} /> : null}
+      {answer ? <PressAnswer key={refused?.rows === rows ? refused.press : 'save'} still={!!open} {...answer} /> : null}
       <PrimaryButton
         wrap
         label={isSaving ? 'Saving...' : 'Save availability'}

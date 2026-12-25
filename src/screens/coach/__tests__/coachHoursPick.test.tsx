@@ -29,6 +29,7 @@ import { schedulingApi } from '../../../api/schedulingApi';
 import { bringInSight } from '../../../ui/pickers/PhonePicker';
 import CoachAvailabilityEditorScreen from '../CoachAvailabilityEditorScreen';
 import CoachTimeOffScreen from '../CoachTimeOffScreen';
+import { PressAnswer } from '../calendar/PressAnswer';
 
 const api = schedulingApi as jest.Mocked<typeof schedulingApi>;
 const h = (hour: number, minute = 0) => hour * 60 + minute;
@@ -252,6 +253,84 @@ describe('Weekly availability', () => {
   });
 });
 
+describe('B1: an answer is looked at once, as it comes', () => {
+  /** What a phone tells the box of the answer: also when only its place is another one. */
+  const told = (p: Awaited<ReturnType<typeof open>>, words: RegExp, y: number, height: number) =>
+    fireEvent(p.view.getByText(words).parent!, 'layout', { nativeEvent: { layout: { x: 0, y, width: 300, height } } });
+  const looks = () => jest.mocked(bringInSight).mock.calls.length;
+
+  it('B1: wheels opened, turned and closed and a window added above a refusal move nothing; the next refusal in the same words does', async () => {
+    api.setAvailability.mockRejectedValue(refused);
+    const p = await hours();
+    await p.press(SAVE);
+    const REFUSAL = /save weekly availability/;
+    await told(p, REFUSAL, 900, 88);
+    expect(looks()).toBe(1);
+    await p.press(START);
+    await told(p, REFUSAL, 1160, 88);
+    await p.turn(clock(h(8)));
+    await p.done();
+    await told(p, REFUSAL, 900, 88);
+    await p.press('Add window');
+    await told(p, REFUSAL, 956, 88);
+    expect(looks()).toBe(1);
+    await p.press(SAVE);
+    await told(p, REFUSAL, 956, 88);
+    expect(looks()).toBe(2);
+  });
+
+  it('B1: Save pressed again with the same wrong time: the same words are a new answer, in sight and read', async () => {
+    api.getAvailability.mockResolvedValue([win(1, h(9), h(8))]);
+    const p = await hours();
+    for (const n of [1, 2]) {
+      await p.press(SAVE);
+      await told(p, /^Fix the times/, 900, 22);
+      expect([looks(), spoken.filter((words) => words === FIX).length]).toEqual([n, n]);
+    }
+  });
+
+  const three = { sessions: Array(3).fill({ status: 'scheduled', start_at: '2026-12-23T18:00:00Z', end_at: '2026-12-23T19:00:00Z' }) } as unknown as CoachCalendar;
+  it.each([[false, 2], [true, 1]])('B1: the answer grows a moment later, the calendar open: %s', async (isOpen, times) => {
+    let answer: (c: CoachCalendar) => void = () => undefined;
+    api.getCoachCalendar.mockImplementation(() => new Promise((ok) => { answer = ok; }));
+    const p = await timeOff();
+    await p.press('Add time off');
+    await told(p, /^Time off added/, 0, 22);
+    if (isOpen) await p.press('Date');
+    await act(async () => answer(three));
+    await settle();
+    await told(p, /3.sessions still stand/, 0, 66);
+    expect(looks()).toBe(times);
+    if (isOpen) await p.done();
+    await told(p, /3.sessions still stand/, 10, 66);
+    expect(looks()).toBe(times);
+  });
+
+  it('B1: the first answer itself comes while the calendar is open: it stays where it is', async () => {
+    let done: (row: AvailabilityOverride) => void = () => undefined;
+    api.createAvailabilityOverride.mockImplementation(() => new Promise((ok) => { done = ok; }));
+    const p = await timeOff();
+    await p.press('Add time off');
+    await p.press('Date');
+    await act(async () => done(off('2026-12-23')));
+    await settle();
+    await told(p, /^Time off added/, 0, 22);
+    await p.done();
+    await told(p, /^Time off added/, 5, 22);
+    expect([p.view.getByTestId('time-off-told') !== null, looks()]).toEqual([true, 0]);
+  });
+
+  it('B1: new words that need no more room stand in sight already, and do not call the page later', async () => {
+    const box = (text: string) => <PressAnswer text={text} />;
+    const view = await render(box('One session.'));
+    const at = (y: number) => fireEvent(view.getByText(/session/).parent!, 'layout', { nativeEvent: { layout: { x: 0, y, width: 300, height: 22 } } });
+    await at(0);
+    await view.rerender(box('Two sessions.'));
+    await at(260);
+    expect(looks()).toBe(1);
+  });
+});
+
 describe('5: the zone, on both pages', () => {
   it.each([['Weekly availability', hours, SAVE], ['Time off', timeOff, 'Add time off']] as const)('5: %s', async (title, page, go) => {
     const line = (p: Awaited<ReturnType<typeof open>>) => p.view.getByRole('header', { name: title }).parent!.children.slice(1).map((c) => (c as { children: unknown[] }).children.join(''));
@@ -406,7 +485,7 @@ describe('Time off', () => {
     await p.press('Add time off');
     expect([p.has('Pick today or a later date.'), sentOff()]).toEqual([1, []]);
     await p.press('Date');
-    expect([p.says('Date'), p.picker()?.minDay]).toEqual(['Thu, Dec 24', new Date(2026, 11, 24, 12)]);
+    expect([p.says('Date'), p.picker()?.minDay, p.has('Pick today or a later date.')]).toEqual(['Thu, Dec 24', new Date(2026, 11, 24, 12), 0]);
     await p.press('Add time off');
     expect(sentOff()).toEqual([{ date: '2026-12-24', kind: 'holiday' }]);
   });

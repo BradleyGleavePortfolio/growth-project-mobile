@@ -57,7 +57,7 @@ it('N3: where no list was ever read, a saved type makes none: a list of one woul
 describe('N1: an answer that is no list, as the sign-in page of a network, is a failed read', () => {
   it.each<[string, () => Promise<unknown>]>([
     ['the weekly hours', () => schedulingApi.getAvailability('coach-1')], ['the appointment types', () => schedulingApi.listSessionTypes('coach-1')],
-    ['every appointment type', () => schedulingApi.listSessionTypes('coach-1', { includeArchived: true })], ['the booking options', () => schedulingApi.getMyBookingOptions()],
+    ['every appointment type', () => schedulingApi.listSessionTypes('coach-1', { includeArchived: true })], ['the booking options', () => schedulingApi.getMyBookingOptions()], ['the days off', () => schedulingApi.listMyAvailabilityOverrides({ from: '2026-12-23', to: '2027-06-21' })],
   ])('%s', async (_name, read) => {
     for (const data of ['<html>Sign in to this network</html>', {}, null, undefined]) {
       net.get.mockResolvedValue({ data });

@@ -551,7 +551,7 @@ export const schedulingApi = {
       '/scheduling/coach/availability-overrides',
       { params: args },
     );
-    return res.data;
+    return read(res.data, Array.isArray(res.data));
   },
 
   createAvailabilityOverride: async (

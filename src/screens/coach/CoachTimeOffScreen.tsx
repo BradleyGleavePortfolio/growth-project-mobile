@@ -44,8 +44,8 @@ export function validateTimeOff(date: string, fullDay: boolean, hours: Span, tod
 }
 
 type Field = 'date' | 'start' | 'end';
-/** What stands over Add. `more`: the sessions that are still on that day, once they are read. */
-interface Answer { text: string; more?: string; bad?: boolean }
+/** What stands over Add. `more`: the sessions that are still on that day, once they are read; `press`: whose answer it is. */
+interface Answer { text: string; more?: string; bad?: boolean; press: number }
 
 export default function CoachTimeOffScreen() {
   const { colors, semanticColors: sc } = useTheme();
@@ -71,6 +71,7 @@ export default function CoachTimeOffScreen() {
   const [open, setOpen] = useState<{ field: Field; was: Span } | null>(null); // `was`: From and To as the wheels opened
   const [note, setNote] = useState('');
   const [answer, setAnswer] = useState<Answer | null>(null);
+  const presses = useRef(0); // the same words after another press are a new answer
   const saving = useRef(false);
   const asked = useRef('');
   if (open?.field !== 'date') asked.current = date; // while the calendar is turned the list is not read for each day of it
@@ -82,7 +83,10 @@ export default function CoachTimeOffScreen() {
 
   const close = () => setOpen(null);
   const toggle = (field: Field) => {
-    if (field === 'date' && date < todayNow()) setDate(todayNow()); // the page stood open past midnight
+    if (field === 'date' && date < todayNow()) { // the page stood open past midnight
+      setDate(todayNow());
+      setAnswer(null);
+    }
     setOpen(open?.field === field ? null : { field, was: hours });
   };
   /** Every change by the coach takes the last answer away. */
@@ -108,15 +112,16 @@ export default function CoachTimeOffScreen() {
   const add = () => {
     const zone = timezone.data;
     if (saving.current || !zone) return;
+    const press = ++presses.current;
     Keyboard.dismiss(); // the answer needs its room
     close();
     const problem = validateTimeOff(date, fullDay, hours, todayNow());
     if (problem) {
-      setAnswer({ text: problem, bad: true });
+      setAnswer({ text: problem, bad: true, press });
       return;
     }
     if (fullDay && (added.current === date || rows.some((o) => !removed.current.has(o.id) && o.kind !== 'extra' && o.start_minute === null && o.date.slice(0, 10) === date))) {
-      setAnswer({ text: `${dayWord(date, today)} is off already.` });
+      setAnswer({ text: `${dayWord(date, today)} is off already.`, press });
       return;
     }
     saving.current = true;
@@ -131,13 +136,13 @@ export default function CoachTimeOffScreen() {
     create.mutate(input, {
       onSuccess: () => {
         const entry = { date, kind, start_minute: fullDay ? null : hours.start, end_minute: fullDay ? null : hours.end };
-        const told = { text: `Time off added: ${describeOverride(entry, today)}.` };
+        const told = { text: `Time off added: ${describeOverride(entry, today)}.`, press };
         if (fullDay) added.current = date;
         setNote((now) => (now === note ? '' : now));
         setAnswer(told);
         void lookForSessions(entry, told, zone);
       },
-      onError: (err) => setAnswer({ text: calendarErrorMessage(err, 'save time off', 'coach'), bad: true }),
+      onError: (err) => setAnswer({ text: calendarErrorMessage(err, 'save time off', 'coach'), bad: true, press }),
       onSettled: () => {
         saving.current = false;
       },
@@ -150,10 +155,11 @@ export default function CoachTimeOffScreen() {
       { text: 'Remove', style: 'destructive', onPress: () => {
         if (saving.current || remove.isPending) return;
         saving.current = true;
+        const press = ++presses.current;
         setAnswer(null);
         remove.mutate({ id: o.id }, {
           onSuccess: () => { removed.current.add(o.id); },
-          onError: (err) => setAnswer({ text: calendarErrorMessage(err, 'remove time off', 'coach'), bad: true }),
+          onError: (err) => setAnswer({ text: calendarErrorMessage(err, 'remove time off', 'coach'), bad: true, press }),
           onSettled: () => { saving.current = false; },
         });
       } },
@@ -229,7 +235,7 @@ export default function CoachTimeOffScreen() {
           ) : null}
           <Text style={label}>Note for yourself (optional)</Text>
           <TextInput value={note} onChangeText={(text) => { setAnswer(null); setNote(text); }} onFocus={close} maxLength={200} accessibilityLabel="Note" style={input} />
-          {answer ? <View style={styles.answer}><PressAnswer text={answer.text + (answer.more ?? '')} bad={answer.bad} testID={answer.bad ? 'time-off-error' : 'time-off-told'} /></View> : null}
+          {answer ? <View style={styles.answer}><PressAnswer key={answer.press} still={!!open} text={answer.text + (answer.more ?? '')} bad={answer.bad} testID={answer.bad ? 'time-off-error' : 'time-off-told'} /></View> : null}
           <PrimaryButton label="Add time off" onPress={add} disabled={!timezone.data} loading={create.isPending} style={styles.add} testID="time-off-add" />
         </View>
 
