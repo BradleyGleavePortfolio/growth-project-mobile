@@ -13,12 +13,13 @@ import { Overline } from '../../../ui';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { Screen } from '../../../ui/layout/Screen';
 import { Masthead, mealStyles as ms } from '../meals/mealUi';
-import { clientsWord, namesLine, useBroadcastsOn, usePickedNames } from './several';
+import { clientsWord, namesLine, useBroadcastsOn, usePickedNames, useQuietInk } from './several';
 
 type Action = { key: string; icon: keyof typeof Ionicons.glyphMap; name: string; line: string; open: () => void };
 
 export default function SeveralActionsScreen({ navigation, route }: NativeStackScreenProps<ClientsStackParamList, 'SeveralActions'>) {
   const { semanticColors: sc } = useTheme();
+  const quiet = useQuietInk();
   const { ids } = route.params;
   const names = usePickedNames(ids)();
   const messages = useBroadcastsOn();
@@ -39,7 +40,7 @@ export default function SeveralActionsScreen({ navigation, route }: NativeStackS
                 <Ionicons name={a.icon} size={23} color={sc.accent} />
                 <View style={ms.fill}>
                   <Text style={[typography.h3, { color: sc.textPrimary }]}>{a.name}</Text>
-                  <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{a.line}</Text>
+                  <Text style={[typography.bodySmall, { color: quiet }]}>{a.line}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={19} color={sc.textMuted} />
               </Pressable>

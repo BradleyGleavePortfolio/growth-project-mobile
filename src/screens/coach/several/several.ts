@@ -7,6 +7,8 @@ import { CommonActions, type NavigationState } from '@react-navigation/native';
 import { broadcastsAvailable, type Broadcast } from '../../../api/broadcastsApi';
 import { appQueryClient } from '../../../lib/blockSync';
 import { useCoachStore } from '../../../store/coachStore';
+import { useTheme } from '../../../theme/ThemeProvider';
+import { colors as palette } from '../../../theme/tokens';
 import { joinNames } from '../../../utils/log/foodDay';
 import { rosterDisplayName, type RosterClient } from '../../../utils/coach/clientRoster';
 import { formatWhen } from '../broadcasts/broadcastFormat';
@@ -68,6 +70,12 @@ export function usePickedNames(ids: string[]): (some?: string[]) => string[] {
   for (const c of clients) if (wanted.has(c.id)) known.current.set(c.id, c);
   const names = shortNames(ids.flatMap((id) => known.current.get(id) ?? []));
   return (some = ids) => some.flatMap((id) => names.get(id) ?? []);
+}
+
+/** Small grey words on a light ground are graphite, as on the client list (owner #168-13). */
+export function useQuietInk(): string {
+  const { colorScheme, semanticColors } = useTheme();
+  return colorScheme === 'dark' ? semanticColors.textMuted : palette.graphite;
 }
 
 const AVAILABLE = ['broadcasts', 'available'];

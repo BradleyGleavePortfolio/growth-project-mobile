@@ -142,6 +142,13 @@ describe('1: the way in', () => {
     mockGet.mockRejectedValue({ response: { status: 503, data: { code: 'broadcasts.disabled' } } });
     await open();
     expect(screen.queryByTestId('lookup-select')).toBeNull();
+    await fireEvent(screen.getByTestId('lookup-az-c2'), 'longPress');
+    expect(pages()).toEqual(['ClientsList']);
+    await cleanup();
+    appQueryClient()?.clear();
+    mockGet.mockRejectedValue(new Error('offline'));
+    await open();
+    expect(screen.queryByTestId('lookup-select')).toBeNull();
     mockGet.mockResolvedValue({ data: { items: [], next_cursor: null } });
     await act(async () => { await screen.getByTestId('lookup-scroll').props.refreshControl.props.onRefresh(); });
     await waitFor(() => expect(screen.getByTestId('lookup-select')).toBeTruthy());
@@ -348,7 +355,7 @@ describe('8 to 10, 12: the message', () => {
     await start();
     expect(screen.getByTestId('picked-to').props.children).toBe('Maya, Ben, Ana and Omar');
     expect(screen.queryByTestId('composer-audience-all')).toBeNull();
-    expect(screen.getByText('Ben does not get it: messages between you are closed.')).toBeTruthy();
+    await screen.findByText('Ben does not get it: messages between you are closed.');
     expect(words('composer-send')).toBe('Send to 3 clients');
     await fireEvent.changeText(screen.getByTestId('composer-body'), ' Hi {first_name}, all right? ');
     await press('composer-send');
@@ -394,13 +401,13 @@ describe('8 to 10, 12: the message', () => {
     blocked = ['c2'];
     gone = ['c15'];
     await start();
-    expect(screen.getByText('Omar is not on your list any more.')).toBeTruthy();
+    await screen.findByText('Omar is not on your list any more.');
     expect(words('composer-send')).toBe('Send to 2 clients');
     await cleanup();
     blocked = ['c13', 'c2', 'c1', 'c15'];
     gone = [];
     await start();
-    expect(screen.getByText('Maya, Ben, Ana and 1 more do not get it: messages between you are closed.')).toBeTruthy();
+    await screen.findByText('Maya, Ben, Ana and 1 more do not get it: messages between you are closed.');
     await fireEvent.changeText(screen.getByTestId('composer-body'), 'Hi');
     expect(screen.getByTestId('composer-send').props.accessibilityState.disabled).toBe(true);
     await press('composer-send');
