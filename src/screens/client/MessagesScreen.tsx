@@ -229,6 +229,13 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   // iMessage-grade action state.
   const [actionTarget, setActionTarget] = useState<Message | null>(null);
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
+  // BACK-TO-ORIGIN-M-2: this chat can stand open in two tabs with one text. Sent or emptied in the one on screen, the reply
+  // begun in the other one is over too.
+  const hadText = useRef(inputText);
+  useEffect(() => {
+    if (hadText.current && !inputText && !me.onScreen) setReplyTarget(null);
+    hadText.current = inputText;
+  }, [inputText, me]);
   const [reportTarget, setReportTarget] = useState<Message | null>(null);
   const [muteMenu, setMuteMenu] = useState(false);
 

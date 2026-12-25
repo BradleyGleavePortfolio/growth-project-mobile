@@ -401,7 +401,8 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
           });
         }
       } else if (outcome === 'sent' || outcome === 'stored-no-reply') {
-        if (outcome === 'sent') setDraft('');
+        // Only the words that went: another open Roman may hold the next ones by now (BACK-TO-ORIGIN-M-2).
+        if (outcome === 'sent') setDraft((d) => (d.trim() === text.trim() ? '' : d));
         // The quote goes once: a turn the server stored (answered or not) carries it,
         // so only the reply that went drops it; a failed send keeps both. While a stored turn's key is kept, the quote
         // stays too, so Send again rebuilds the same words.
