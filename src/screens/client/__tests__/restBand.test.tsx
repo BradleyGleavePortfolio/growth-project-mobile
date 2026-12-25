@@ -177,8 +177,8 @@ it('on the phone: 12 over Finish, all of it in the band; the pills go under the 
     const view = await open();
     await tick(view);
     const all = onPhone([view.toJSON() as unknown as Part], phone);
-    const at = (match: (p: Part) => boolean) => all.find(({ part }) => match(part))!;
-    const box = at((p) => p.props.testID === 'rest-timer');
+    const box = all.find(({ part }) => part.props.testID === 'rest-timer')!;
+    const at = (match: (p: Part) => boolean) => all.slice(all.indexOf(box)).find(({ part }) => match(part))!; // in the band or after it
     const finish = at((p) => p.props.testID === 'finish-workout');
     const time = at((p) => p.type === 'Text' && p.children?.join('') === '1:30');
     const pills = [ADD, SKIP].map((label) => at((p) => p.props.accessibilityLabel === label));

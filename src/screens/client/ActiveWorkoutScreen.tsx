@@ -3,7 +3,6 @@ import {
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
   TextInput,
   Alert,
   Modal,
@@ -15,7 +14,7 @@ import {
   type AlertButton,
 } from 'react-native';
 import HapticPressable from '../../components/HapticPressable';
-import { Headline, Overline, PrimaryButton, Screen, ScreenTopBar } from '../../ui';
+import { Headline, Overline, PrimaryButton, Screen } from '../../ui';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp, NavigationProp, ParamListBase, StackActions } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -94,10 +93,12 @@ import type {
 import { ExerciseImage, MUSCLES } from './active-workout/ExerciseImage';
 import { ExerciseCard, type ExerciseCardProps } from './active-workout/ExerciseCard';
 import { SupersetCard } from './active-workout/SupersetCard';
+import { RestBand } from './active-workout/RestBand';
 import { closesRound, nextSet, roundOf, sessionBlocks, withoutLone } from './active-workout/supersetRounds';
 import { blockLetter } from './active-workout/blockLetter';
 import WorkoutFinishSummary from './active-workout/WorkoutFinishSummary';
 import { workoutApi } from '../../services/api';
+import { WorkoutBar, workoutContent } from './workouts/workoutStyleC';
 import { completedExercisePayload, moveExercise, newSessionExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
 import { carryWeight, enterWeight, lastTimeFirst, ownWeight, withoutSet } from './active-workout/carriedWeight';
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
@@ -154,7 +155,7 @@ function dropRestAlert(id: string): void {
 }
 
 export default function ActiveWorkoutScreen() {
-  const { colors } = useTheme();
+  const { colors, semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const route = useRoute<RouteProp<RouteParams, 'ActiveWorkout'>>();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -250,6 +251,7 @@ export default function ActiveWorkoutScreen() {
   const [restActive, setRestActive] = useState(false);
   const restIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const restEndsAtRef = useRef(0);
+  const restTotalRef = useRef(0); // its whole length in seconds, for the ring (RestBand)
   const [showAddModal, setShowAddModal] = useState(false);
   // True from the Finish confirmation until the server answers. Blocks a
   // second Finish (which logged the workout twice) and shows progress.
@@ -683,6 +685,7 @@ export default function ActiveWorkoutScreen() {
     setRestSeconds(seconds);
     setRestActive(true);
     restEndsAtRef.current = Date.now() + seconds * 1000;
+    restTotalRef.current = seconds;
     restIntervalRef.current = setInterval(refreshRest, 1000);
   };
   const endRest = () => {
@@ -1522,34 +1525,12 @@ export default function ActiveWorkoutScreen() {
   // REDO-LIVE-133: the rest timer sits in the pinned footer above Finish, so it
   // never covers a set row. Its handlers are unchanged (#474 rest alert).
   const restRow = restActive ? (
-    <View style={styles.restOverlay} testID="rest-timer">
-      <View style={styles.restLeft}>
-        <Ionicons name="timer-outline" size={20} color={colors.textMuted} />
-        <Text style={styles.restLabel}>Rest</Text>
-      </View>
-      <Text style={styles.restCountdown}>
-        {Math.floor(restSeconds / 60).toString().padStart(2, '0')}
-        :{(restSeconds % 60).toString().padStart(2, '0')}
-      </Text>
-      <HapticPressable intent="light" style={styles.toolButton} onPress={() => { restEndsAtRef.current += 30_000; cancelRestAlert(); refreshRest(); }} accessibilityLabel="Add 30 seconds to rest timer">
-        <Text style={styles.restSkip}>+30s</Text>
-      </HapticPressable>
-      <TouchableOpacity
-        style={styles.toolButton}
-        activeOpacity={0.6}
-        onPress={() => {
-          if (restIntervalRef.current) clearInterval(restIntervalRef.current);
-          restIntervalRef.current = null;
-          cancelRestAlert();
-          setRestActive(false);
-          HapticService.softImpact();
-        }}
-        accessibilityRole="button"
-        accessibilityLabel="Skip rest timer"
-      >
-        <Text style={styles.restSkip}>Skip</Text>
-      </TouchableOpacity>
-    </View>
+    <RestBand
+      time={formatTime(restSeconds)}
+      left={Math.min(1, restSeconds / restTotalRef.current)}
+      onAdd={() => { restEndsAtRef.current += 30_000; restTotalRef.current += 30; cancelRestAlert(); refreshRest(); }}
+      onSkip={endRest}
+    />
   ) : null;
 
   // C1 v2: the block in progress is the first one with a set still to do.
@@ -1604,10 +1585,10 @@ export default function ActiveWorkoutScreen() {
       edges={['top']}
       keyboardAware={false}
       scrollClearsKeyboard
-      contentStyle={styles.screenContent}
+      contentStyle={[workoutContent(sc), styles.screenContent]}
       testID="active-workout"
       header={
-        <ScreenTopBar
+        <WorkoutBar
           onBack={() => askBeforeLeaving(() => navigation.goBack())}
           backLabel="Leave workout"
           trailing={
