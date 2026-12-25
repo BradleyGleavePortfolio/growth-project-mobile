@@ -216,8 +216,10 @@ describe('Done and Undo', () => {
     await tell('app inactive'); // a call or the control center: the coach is still on the list
     expect(mockPost).not.toHaveBeenCalled();
     await leave();
+    const once = [['/coach/clients/jordan/messages/done', { up_to_message_id: 'm1' }]];
+    expect(mockPost.mock.calls).toEqual(once); // by this way alone
     await tell('page blur');
-    expect(mockPost.mock.calls).toEqual([['/coach/clients/jordan/messages/done', { up_to_message_id: 'm1' }]]);
+    expect(mockPost.mock.calls).toEqual(once);
     await settled();
     expect([rows(), title(), home()]).toEqual([['ana', 'cy'], 'Needs you, 2', '2 Ana, Read, not answered']); // no Undo: the server has none
   });
