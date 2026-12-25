@@ -1,0 +1,6 @@
+src/screens/coach/session/__tests__/coachBook.test.tsx
+src/screens/coach/calendar/__tests__/weekOnPhone.test.tsx
+src/navigation/__tests__/calendarBell.test.tsx
+src/navigation/__tests__/coachForestBars.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/__tests__/copyVoice.guard.test.ts

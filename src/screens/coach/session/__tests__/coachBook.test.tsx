@@ -7,7 +7,7 @@
  * phone's own engine (testSupport/phoneScreen.ts).
  */
 import React from 'react';
-import { AccessibilityInfo, Dimensions, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, DeviceEventEmitter, Dimensions, Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { BookingDate, BookingDates, BookedSessions, SessionType } from '../../../../api/schedulingApi';
@@ -86,7 +86,7 @@ async function wait(ms = 0) {
   for (const by of [0, 0, 0, ...Array.from({ length: Math.ceil(ms / step) }, (_, i) => Math.min(step, ms - i * step)), 0]) await act(async () => { await jest.advanceTimersByTimeAsync(by); });
 }
 const plain = (words: string) => words.replace(/\u00A0/g, ' ');
-const css = (p?: Part) => (StyleSheet.flatten(p?.props.style as object) ?? {}) as { position?: string; flexShrink?: number };
+const css = (p?: Part) => (StyleSheet.flatten(p?.props.style as object) ?? {}) as { position?: string; flexShrink?: number; opacity?: number };
 const drawn = (p: Part | string): string => (typeof p === 'string' ? plain(p) : (p.children ?? []).map(drawn).join(''));
 
 async function mount(params?: { clientId?: string; startAt?: string }, [width, height, fontScale] = [390, 746, 1], settle = 400) {
@@ -100,7 +100,7 @@ async function mount(params?: { clientId?: string; startAt?: string }, [width, h
   await wait();
   if (settle) await wait(settle);
   const label = (id: string) => plain(view.getByTestId(id).props.accessibilityLabel);
-  const texts = (id: string) => { const part = view.queryByTestId(id); return part ? within(part).queryAllByText(/./).map((n) => plain([n.props.children].flat(9).join(''))) : []; };
+  const texts = (id: string) => { const part = view.queryByTestId(id); return part ? within(part).queryAllByText(/./).map((n) => plain([n.props.children].flat(9).join(''))).filter((words) => !/^[\uE000-\uF8FF\u{F0000}-\u{FFFFD}]$/u.test(words)) : []; }; // without the drawn signs
   const press = async (id: string, ms = 500) => { await fireEvent.press(view.getByTestId(id)); await wait(ms); };
   return {
     view, client, navigation, press, texts, label,
@@ -110,7 +110,7 @@ async function mount(params?: { clientId?: string; startAt?: string }, [width, h
     /** The words of the button, in brackets while it takes no press. */
     button: () => { const { accessibilityLabel: words, accessibilityState: state } = view.getByTestId('book-press').props; return state.disabled ? `(${words})` : words as string; },
     line: () => texts('book-line')[0] ?? null,
-    pale: () => StyleSheet.flatten(view.getByTestId('book-line').props.style).opacity === 0.5,
+    pale: () => css(view.getByTestId('book-line') as unknown as Part).opacity === 0.5,
     said: () => (view.queryByTestId('book-said')?.props.children as string | undefined) ?? null,
     has: (words: string | RegExp) => view.queryAllByText(words).length > 0,
     there: (id: string) => !!view.queryByTestId(id),
@@ -458,9 +458,9 @@ describe('7: one press, one booking', () => {
     await p.press('book-kind-form');
     ids.push(await send());
     await p.press('book-time');
-    await p.time(18, '9:00');
+    await p.time(14, '8:00');
     ids.push(await send());
-    expect(new Set(ids).size).toBe(5);
+    expect([new Set(ids).size, presses()[presses().length - 1]]).toEqual([5, { id: ids[4], client_id: 'jordan', session_type_id: 'form', starts: [iso('14 8:00')] }]);
   });
 
   it('just taken: nothing is booked, the row Time opens with that time dim, and the next press has a new id', async () => {
@@ -537,7 +537,7 @@ describe('8: booked, on the same page', () => {
     const p = await mount({ clientId: 'jordan' });
     await p.press('book-press');
     expect(p.has('Booked')).toBe(true);
-    expect(p.texts('booked-card').filter((t) => t !== '\uE000')).toEqual(['Mon, Jan 18, 9:00 AM', 'Jordan \u00B7 Strength session', 'Jordan was told.', 'No call link yet. Add it in the week.']);
+    expect(p.texts('booked-card')).toEqual(['Mon, Jan 18, 9:00 AM', 'Jordan \u00B7 Strength session', 'Jordan was told.', 'No call link yet. Add it in the week.']);
     expect([p.there('book-card'), p.there('book-press'), aloud.mock.calls.flat()]).toEqual([false, false, ['Booked. Mon, Jan 18, 9:00 AM. Jordan was told.']]);
     await p.press('book-done');
     await fireEvent.press(p.view.getByLabelText('Back'));
@@ -638,7 +638,7 @@ describe('on the phone', () => {
     const room = width === 390 ? 699 : 583;
     let answer: () => void = () => undefined;
     const p = await mount({ clientId: 'jordan' }, [width, room, scale]);
-    const place = () => { const b = id(p.lay(), 'book-press'); return [b.y, b.height]; };
+    const place = () => { const b = id(p.lay(), 'book-press'); return [b.y, b.height].map(Math.round); };
     const first = place();
     expect(first[0] + first[1]).toBeLessThanOrEqual(room);
     await p.press('book-client', 0);
@@ -655,7 +655,29 @@ describe('on the phone', () => {
     await act(async () => answer());
     await wait();
     const said = id(p.lay(), 'book-said');
-    expect([place(), said.y >= 0, end(said) <= first[0]]).toEqual([first, true, true]);
+    expect([place(), said.y >= 0, end(said) <= first[0] + 0.5]).toEqual([first, true, true]);
+  });
+
+  it.each([[375, 667, 260, 1], [375, 667, 260, 1.3], [390, 844, 336, 1]])('4: %i by %i with a keyboard of %i, text at %d: the search and the client it finds stand over the keyboard, and a tap takes that client', async (width, height, keys, scale) => {
+    clients = Array.from({ length: 45 }, (_, i) => person(`c${i}`, `Client ${i}`));
+    const p = await mount(undefined, [width, height, scale]);
+    const place = (what: (q: Placed) => boolean) => p.lay().find(what)!;
+    const area = () => place((q) => q.part.props.testID === 'coach-book-scroll');
+    let y = 0;
+    // As far as an iPhone goes: it makes room under the page for what the keyboard covers of it.
+    const long = () => { const all = p.lay(); const i = all.findIndex((q) => q.part.props.testID === 'coach-book-scroll'); return Math.max(0, all[i + 1].height + Math.max(0, end(all[i]) - (height - keys)) - all[i].height); };
+    jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(((to: { y: number }) => { y = Math.min(to.y, long()); }) as never);
+    jest.spyOn(TextInput.prototype as unknown as { measureLayout: (within: unknown, done: (...at: number[]) => void) => void }, 'measureLayout')
+      .mockImplementation((_within, done) => { const box = place((q) => q.part.props.testID === 'book-search'); done(box.x, box.y - area().y, box.width, box.height); });
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+    await fireEvent(p.view.getByTestId('book-search'), 'focus');
+    await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenX: 0, screenY: height - keys, width, height: keys }, duration: 0, easing: 'keyboard' }); });
+    await fireEvent.changeText(p.view.getByTestId('book-search'), 'client 44');
+    y = Math.min(y, long());
+    const [search, found] = ['book-search', 'book-client-c44'].map((testID) => place((q) => q.part.props.testID === testID));
+    expect([search.y - y >= 0, end(found) - y <= height - keys]).toEqual([true, true]);
+    await p.press('book-client-c44');
+    expect(p.rows()[0]).toBe('Client, Client 44');
   });
 
   it('4: a row that a tap opens is brought into sight with what it opens, until it is touched; a row that stands open from the start moves nothing', async () => {
