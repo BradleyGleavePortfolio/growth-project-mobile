@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { Keyboard, Platform, StyleSheet, View } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, userEvent } from '@testing-library/react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 const mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
@@ -178,7 +178,7 @@ it('a screen reader hears how many photos, then the message as today; each photo
 it('a hold on a photo opens the menu of its message, with the same haptic, also where there is no picture', async () => {
   const onLongPress = jest.fn();
   const u = await draw(silent([shot(0), { ...shot(1), url: null }], ANSWERED), { onLongPress });
-  for (const name of ['Photo 1 of 2', 'Photo 2 of 2', 'Replying to: Send me your squat', '2 photos. Long press for actions.']) await fireEvent(u.getByLabelText(name), 'longPress');
+  for (const name of ['Photo 1 of 2', 'Photo 2 of 2', 'Replying to: Send me your squat', '2 photos. Long press for actions.']) await userEvent.setup().longPress(u.getByLabelText(name), { duration: 400 }); // a finger, not a handler found above it
   expect(onLongPress.mock.calls.map(([m]) => m.id)).toEqual(['m1', 'm1', 'm1', 'm1']);
   expect(HapticService.selection).toHaveBeenCalledTimes(4);
   expect(u.queryByTestId('chat-photo-viewer')).toBeNull();
