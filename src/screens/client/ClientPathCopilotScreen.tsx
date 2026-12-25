@@ -104,7 +104,7 @@ function CoachLock() {
       <Text style={[s.lockBody, { color: ledger.muted }]} testID={`${id}-body`}>{ROMAN_LOCK_BODY}</Text>
       <LedgerButton label={JOIN_A_COACH} onPress={messageCoach} style={s.lockJoin} testID={`${id}-join`} />
       <Text style={[s.lockHelp, { color: ledger.muted }]} testID={`${id}-crisis`} {...crisisWords(COMMUNITY_REPORT_CRISIS_LINE)} />
-      {openSupport ? <TextLink label={AI_REFUSAL_ACTIONS.contactSupport} onPress={() => void openSupport()} size="small" align="start" tone="accent" testID={`${id}-support`} /> : null}
+      {openSupport ? <TextLink label={AI_REFUSAL_ACTIONS.contactSupport} onPress={() => void openSupport()} size="small" align="start" tone="accent" style={s.lockSupport} testID={`${id}-support`} /> : null}
     </Screen>
   );
 }
@@ -560,4 +560,5 @@ const s = StyleSheet.create({
   lockBody: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 24, marginTop: 10 },
   lockJoin: { alignSelf: 'stretch', marginTop: 24 },
   lockHelp: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 21, marginTop: 20 },
+  lockSupport: { marginTop: 8 }, // a TextLink can be pressed 8 points above its box: none of them over "call or text 988"
 });
