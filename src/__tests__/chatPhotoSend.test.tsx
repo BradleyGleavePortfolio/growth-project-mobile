@@ -125,6 +125,7 @@ import { featureFlags } from '../config/featureFlags';
 import { colors, lightTokens } from '../theme/tokens';
 import { useMessageOutboxDrain } from '../hooks/useMessageOutbox';
 import { hydrateOutbox, releaseOutbox } from '../services/messageOutbox';
+import { queryClient } from '../services/queryClient';
 import { authEvents } from '../utils/authEvents';
 import { as, freshPhone, later, phone } from '../testSupport/phoneWindows';
 import { onPhone, type Part } from '../testSupport/phoneScreen';
@@ -180,6 +181,7 @@ beforeEach(async () => {
   mockKept.clear();
   jest.requireMock('@react-native-community/netinfo').__reset();
   releaseOutbox();
+  queryClient.clear();
   await AsyncStorage.clear();
   alerts = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 });
@@ -205,7 +207,7 @@ describe('the plus', () => {
     const swipes = jest.spyOn(PanResponder, 'create');
     await open();
     const swipe = async (dy: number) => { const on = swipes.mock.calls[swipes.mock.calls.length - 1][0]; await act(async () => { on.onPanResponderRelease?.({} as never, { dy, dx: 0 } as never); }); };
-    const ways = [() => fireEvent.press(u.getByTestId('photo-sheet-scrim')), () => press('Cancel'), () => swipe(80), () => fireEvent(u.getByTestId('photo-sheet'), 'accessibilityEscape')];
+    const ways = [() => fireEvent.press(u.getByTestId('photo-sheet-scrim', { includeHiddenElements: true })), () => press('Cancel'), () => swipe(80), () => fireEvent(u.getByTestId('photo-sheet'), 'accessibilityEscape')];
     for (const out of ways) {
       await press('Add photos');
       expect([dismiss.mock.calls.length > 0, !!u.getByText('Add to your message'), !!u.getByLabelText('Photo library'), u.queryByLabelText('Take a photo')]).toEqual([true, true, true, null]);
