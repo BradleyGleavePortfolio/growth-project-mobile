@@ -205,8 +205,9 @@ export const makeStyles = (colors: ThemeColors) =>
   // card, so "Previous" and the bin hung half out of it (a browser gives such a column no free height, so no web picture
   // showed it). Where the text is too large for one line, the numbers go under the word.
   previousLine: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 40 },
-  previousOwnLine: { flexBasis: '100%' },
-  previousBesideBin: { flexGrow: 1, flexShrink: 1 },
+  // From the left, not stretched: on one line the button ends with its words, so a finger on the empty rest changes nothing.
+  previousOwnLine: { flexBasis: '100%', alignItems: 'flex-start' },
+  previousBesideBin: { flexGrow: 1, flexShrink: 1, alignItems: 'flex-start' },
   // SET-EDIT-M: under an open set, "Previous" (when shown) on the left and the
   // remove control on the right, on one line.
   setLineTools: { flexBasis: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
