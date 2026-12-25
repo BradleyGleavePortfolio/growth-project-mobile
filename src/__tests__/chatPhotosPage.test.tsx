@@ -67,6 +67,7 @@ const from = (u: U, id: string, i = 0) => {
   const picture = u.queryByTestId(`chat-photo-image-${id}-${i}`);
   return picture && Number(String(picture.props.source.uri).split('token=')[1]);
 };
+const parts = (u: U, id = /^chat-photo/) => u.queryAllByTestId(id).length;
 const fails = (u: U, id: string, i = 0) => fireEvent(u.getByTestId(`chat-photo-image-${id}-${i}`), 'error', { nativeEvent: { error: 'gone' } });
 const open = async (...rows: Row[]) => {
   server = rows;
@@ -108,7 +109,7 @@ describe('one link for as long as it lives', () => {
     expect([reads, from(u, 'm1', 0), from(u, 'm1', 1)]).toEqual([2, 1, 1]);
     await tick(13 * 60_000);
     expect([reads > 10, from(u, 'm1')]).toEqual([true, 1]);
-    await tick(2 * 60_000);
+    await tick(62_000); // 14 minutes and a moment: it has less than a minute left
     expect(from(u, 'm1')).toBeGreaterThan(10);
     expect(asks()).toEqual([]);
   });
@@ -168,7 +169,7 @@ describe('a picture that did not load', () => {
     server = [photo(1, 1, { deleted: true })];
     await fails(u, 'm1');
     await tick(10);
-    expect([u.getByText('Message deleted'), u.queryAllByTestId(/^chat-photo/)]).toEqual([expect.anything(), []]);
+    expect([!!u.getByText('Message deleted'), parts(u)]).toEqual([true, 0]);
   });
 
   it('a late answer brings links alone: words changed or a message deleted meanwhile stay so', async () => {
@@ -187,7 +188,7 @@ describe('a picture that did not load', () => {
     await tick(1000);
     late.forEach((go) => go());
     await tick(10);
-    expect([late.length, u.getByText('new words'), u.getByText('Message deleted'), from(u, 'm1'), from(u, 'm2')]).toEqual([2, expect.anything(), expect.anything(), 4, null]);
+    expect([late.length, !!u.getByText('new words'), !!u.getByText('Message deleted'), from(u, 'm1'), from(u, 'm2')]).toEqual([2, true, true, 4, null]);
   });
 });
 
@@ -204,7 +205,7 @@ describe('nothing of a photo stays behind', () => {
     answers = 'no signal';
     const next = await open(...server);
     expect(next.getAllByTestId(/^chat-photo-m/)).toHaveLength(3);
-    expect(next.queryAllByTestId(/^chat-photo-image/)).toEqual([]);
+    expect(parts(next, /^chat-photo-image/)).toBe(0);
     answers = 'yes';
     await tick(60_000);
     expect([from(next, 'm1'), from(next, 'm2')]).toEqual([reads, reads]);
@@ -219,7 +220,7 @@ describe('nothing of a photo stays behind', () => {
     if (how === 'closed') answers = 'closed';
     if (how === 'another account') { server = []; mockUser.id = 'client-2'; await u.rerender(<MessagesScreen />); } else await act(async () => mockPing.arrives());
     await tick(100);
-    expect(u.queryAllByTestId(/^chat-photo/)).toEqual([]);
+    expect(parts(u)).toBe(0);
   });
 });
 
