@@ -1,0 +1,136 @@
+# A walk through the app on a drawn iPhone, for whoever has none (src/screenshots/README.md, "Native capture").
+# Started by hand: Actions, "iPhone simulator walk", Run workflow. It builds the app of the branch picked there for Apple's
+# simulator, with the store build's switches and the made-up data of src/screenshots, walks it (scripts/ios-walk) and hands
+# back pictures, a video for each phone and walk, and index.html, as one download at the foot of the run.
+# No secret, no Apple account, no live server, nothing sent anywhere.
+name: iPhone simulator walk
+
+on:
+  push: { branches: [ci/WALK-MENDS-M-2] }
+  workflow_dispatch:
+    inputs:
+      phone:
+        description: 'Which phone (large: iPhone 16 Pro Max; small: iPhone SE)'
+        type: choice
+        options: [large, small, both]
+        default: both
+      walk:
+        description: Which walk
+        type: choice
+        options: [all, client, coach]
+        default: all
+      text:
+        description: Text size of the phone
+        type: choice
+        options: [normal, large]
+        default: normal
+
+permissions:
+  contents: read
+
+# Every run has a group of its own: a second walk waits for nothing and stops nothing.
+concurrency:
+  group: ios-simulator-walk-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  walk:
+    name: Walk
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      CI: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+      SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+      MAESTRO_VERSION: 2.11.0
+      MAESTRO_SHA256: 5384593cb4e7a106489e75a821d157dd43f4e438df6bc308b72e82c685e1283a
+      MAESTRO_CLI_NO_ANALYTICS: 'true'
+      MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true'
+      MAESTRO_DISABLE_UPDATE_CHECK: 'true'
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '600000'
+      WALK_PHONE: ${{ inputs.phone || 'both' }}
+      WALK_WHO: ${{ inputs.walk || 'client' }}
+      WALK_TEXT: ${{ inputs.text || 'normal' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22.13
+          cache: npm
+      - name: Xcode 26.3
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          xcodebuild -version
+          xcrun simctl list runtimes
+      - run: npm ci
+      - name: The switches of the walk, and the name of this build
+        id: switches
+        run: |
+          node scripts/ios-walk/setup.js env >> "$GITHUB_ENV"
+          echo "key=ios-walk-xcode26.3-$(node scripts/ios-walk/setup.js key)" >> "$GITHUB_OUTPUT"
+      - name: The built app, when this commit was built before
+        id: built
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: walk-app
+          key: ${{ steps.switches.outputs.key }}
+
+      # A Release build with a real bundle inside: no Metro, no developer menu. Signed for this machine only, with a dash: an
+      # app that is not signed at all has no keychain (error -34018), and the app keeps its sign-in there.
+      - name: Build the app for the simulator
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          npx expo prebuild --platform ios --clean --no-install
+          plist=$(find ios -name Expo.plist -not -path '*/Pods/*' | head -1)
+          /usr/libexec/PlistBuddy -c 'Set :EXUpdatesEnabled false' "$plist"
+          # The public pod list turns a busy shared address away for a while (429): wait, and ask again.
+          (cd ios; for pause in 60 120 240; do pod install && exit 0; sleep "$pause"; done; pod install)
+          workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' | head -1)
+          xcodebuild -workspace "$workspace" -scheme "$(basename "$workspace" .xcworkspace)" \
+            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/build" -jobs 3 ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- \
+            > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || { grep -E 'error:|\*\* ' "$RUNNER_TEMP/xcodebuild.log" | tail -40; tail -60 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+          mkdir -p walk-app
+          mv "$RUNNER_TEMP"/build/Build/Products/Release-iphonesimulator/*.app walk-app/
+      - name: The made-up data is in the app
+        run: |
+          app=$(find "$PWD/walk-app" -maxdepth 1 -name '*.app' | head -1)
+          grep -qa 'Riley Hartwell' "$app/main.jsbundle"
+          codesign -d --entitlements - "$app"
+          echo "WALK_APP=$app" >> "$GITHUB_ENV"
+      - name: Keep the built app
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: walk-app
+          key: ${{ steps.switches.outputs.key }}
+
+      - name: Maestro, by its checksum, on the Java this machine has
+        run: |
+          echo "JAVA_HOME=${JAVA_HOME_21_arm64:?no Java 21 on this machine}" >> "$GITHUB_ENV"
+          curl -fsSL "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip" -o "$RUNNER_TEMP/maestro.zip"
+          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: 'The fence: every live host ends on this machine'
+        run: |
+          node scripts/ios-walk/setup.js hosts | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache
+          sudo killall -HUP mDNSResponder
+      - name: Walk
+        timeout-minutes: 65 # so that what was walked by then still comes back below
+        run: |
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          WALK_OUT="$PWD/walk" node scripts/ios-walk/walk.js
+      - name: Pictures, videos and the list
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: iphone-simulator-walk
+          path: walk
+          retention-days: 14
