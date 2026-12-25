@@ -23,8 +23,6 @@ const FOR_GOOD = 'This draft can no longer be approved. Reject it to clear the l
 const NOT_WORKED = 'That did not work. Try again in a moment.';
 
 const ANSWERS = ['coach-draft-answer'] as const;
-const answersTo = (qc: QueryClient, id: string) =>
-  qc.getMutationCache().findAll({ mutationKey: ANSWERS, predicate: (m) => (m.state.variables as Tap | undefined)?.id === id });
 
 /** The sentence for a refused or lost answer; null when the draft was decided before or is gone (backend ai-approval.service.ts, decide). */
 function failureOf(err: unknown, decision: DraftDecision): string | null {
@@ -58,7 +56,6 @@ export function useDraftAnswers(rows: readonly AiActionDraftRow[] | undefined) {
       } catch (err) {
         failed = failureOf(err, decision);
       }
-      if (answersTo(qc, id).length === 0) return null; // signed out meanwhile: the list is the next coach's
       const list = failed ? null : nextList(qc);
       // A read that began before this answer may still hold the draft: it is thrown away, also while the page is not in front.
       void qc.cancelQueries({ queryKey: LIST });
@@ -71,8 +68,9 @@ export function useDraftAnswers(rows: readonly AiActionDraftRow[] | undefined) {
     filters: { mutationKey: ANSWERS },
     select: ({ state }) => ({ tap: state.variables as Tap | undefined, busy: state.status === 'pending', failed: state.data as string | null | undefined }),
   });
+  // By draft, in the order of the taps: the last one counts.
   const answers = useMemo(() => new Map(taps.flatMap(({ tap, busy, failed }): [string, DraftAnswer][] =>
-    (tap && (busy || failed) ? [[tap.id, busy ? { busy: tap.decision } : { failed: failed as string }]] : []))), [taps]);
+    (tap ? [[tap.id, busy ? { busy: tap.decision } : { failed: failed ?? undefined }]] : []))), [taps]);
 
   useEffect(() => {
     if (!rows) return;
@@ -81,11 +79,9 @@ export function useDraftAnswers(rows: readonly AiActionDraftRow[] | undefined) {
     }
   }, [qc, rows, taps]);
 
-  /** One answer at a time for one card; the next tap takes away what the last one ended with. */
+  /** One answer at a time for one card. */
   const answer = useCallback((id: string, decision: DraftDecision) => {
-    const last = answersTo(qc, id);
-    if (last.some((m) => m.state.status === 'pending')) return;
-    last.forEach((m) => qc.getMutationCache().remove(m));
+    if (qc.isMutating({ mutationKey: ANSWERS, predicate: (m) => (m.state.variables as Tap | undefined)?.id === id })) return;
     mutate({ id, decision });
   }, [qc, mutate]);
   return { answers, answer };
