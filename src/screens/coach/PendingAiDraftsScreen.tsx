@@ -272,7 +272,7 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
               <QuietError
                 message={loadFailureMessage(query.error ?? path.error, 'Pending AI drafts')}
                 onRetry={() => void Promise.all([query.refetch(), path.isError && path.refetch()])}
-                retrying={query.isFetching || path.isFetching}
+                retrying={query.isError ? query.isFetching : path.isFetching}
                 testID="pending-ai-drafts-error"
               />
             ) : looking || query.isLoading || path.isLoading ? (
