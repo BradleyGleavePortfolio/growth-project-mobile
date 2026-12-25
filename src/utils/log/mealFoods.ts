@@ -4,7 +4,7 @@
  * again and count the same. Plain functions, no page in here.
  */
 import type { MealTemplate, MealTemplateItem } from '../../api/mealTemplatesApi';
-import { joinNames } from './foodDay';
+import { joinNames, same, type DaySlot, type MealFood } from './foodDay';
 import { calcMacros } from './macros';
 import { formatPortion } from './quickLog';
 import { unitOptionsFor, type SearchResult } from './types';
@@ -82,16 +82,38 @@ export const shortName = (name: string) => name.split(',')[0].trim() || name.tri
 /** The most letters the server takes for a meal's name. */
 const NAME_LETTERS = 120;
 
-/** "Chicken breast, white rice and broccoli": whole short names, each once; one that does not fit is left out whole. */
-export function joinShortNames(names: readonly string[]): string {
+/** "Chicken breast, white rice and broccoli": whole short names, each once; one that does not fit in `letters` is left out whole. */
+export function joinShortNames(names: readonly string[], letters = NAME_LETTERS): string {
   let kept: string[] = [];
   for (const name of names.map(shortName).filter(Boolean)) {
     // "White rice" goes on small in the middle of a line; "BBQ sauce" and "Protein Shake" are written their own way.
     const word = kept.length === 0 ? name[0].toUpperCase() + name.slice(1) : /^[A-Z][^A-Z]*$/.test(name) ? name[0].toLowerCase() + name.slice(1) : name;
     if (kept.some((k) => k.toLowerCase() === word.toLowerCase())) continue;
-    if (joinNames([...kept, word]).length <= NAME_LETTERS) kept = [...kept, word];
+    if (joinNames([...kept, word]).length <= letters) kept = [...kept, word];
   }
   return joinNames(kept);
+}
+
+/** MEAL-FOODS-EAT-M: what is logged of a meal, under its name; a slot of the day is its whole meal. */
+export type Eaten = Pick<DaySlot, 'name' | 'kcal' | 'protein' | 'carbs' | 'fat'>;
+
+/** A part can be logged of a meal with two foods or more, each with its four numbers. */
+export const hasParts = (foods: readonly MealFood[]) => foods.length > 1 && mealSum(foods) !== null;
+
+/**
+ * What the ticked foods of a meal are. All of them are the meal itself; a part is their sum under their short names. The Food
+ * day calls an entry with the meal's own name "Logged as planned", so a part that would bear it is "Part of" the meal, and so
+ * is one whose names are too long: never a list that leaves a food out.
+ */
+export function eatenOf(meal: Eaten, foods: readonly MealFood[], ticks: readonly boolean[]): Eaten {
+  const ate = foods.filter((_, i) => ticks[i]);
+  if (ate.length === foods.length) return meal;
+  const sum = mealSum(ate);
+  const names = joinShortNames(ate.map((f) => f.name), Infinity);
+  return {
+    name: names.length > NAME_LETTERS || same(names, meal.name) ? `Part of ${meal.name.trim()}` : names,
+    kcal: sum?.calories_kcal ?? 0, protein: sum?.protein_g ?? 0, carbs: sum?.carbs_g ?? 0, fat: sum?.fats_g ?? 0,
+  };
 }
 
 /**
