@@ -341,6 +341,8 @@ export async function settleQueuedWorkout(
     return row.assignment_json ? await sendAssignmentCompletion(row.id, row.assignment_json) : false;
   } finally {
     heldKeys.delete(clientKey);
+    // An update that did not get through waits from here on: count it.
+    workoutSyncEvents.emit('queued', { count: 1 });
   }
 }
 
@@ -370,17 +372,21 @@ export async function releaseQueuedWorkout(clientKey: string, error?: unknown): 
  * Number of finished workouts on this phone still waiting to be sent.
  * `includeParked` also counts the ones the server refused (kept, never resent):
  * sign-out removes both, so its warning counts both.
+ * `waitingOnly` leaves out the ones Finish is sending right now: they are on their way, and Finish either marks them sent
+ * or lets them go (settleQueuedWorkout, releaseQueuedWorkout), and both ask for a new count.
  */
 export async function countQueuedWorkouts(
   userId: string,
-  opts: { includeParked?: boolean } = {},
+  opts: { includeParked?: boolean; waitingOnly?: boolean } = {},
 ): Promise<number> {
   if (!userId) return 0;
   const db = await getDatabase();
   const status = opts.includeParked ? `IN ('pending', 'dead_letter')` : `= 'pending'`;
+  const onTheWay = opts.waitingOnly ? [...heldKeys].filter((key) => !inFlight.has(key)) : [];
+  const waiting = onTheWay.length > 0 ? ` AND (client_key IS NULL OR client_key NOT IN (${onTheWay.map(() => '?').join(', ')}))` : '';
   const row = await db.getFirstAsync<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM workout_logs WHERE payload IS NOT NULL AND sync_status ${status} AND user_id = ?`,
-    [userId],
+    `SELECT COUNT(*) AS n FROM workout_logs WHERE payload IS NOT NULL AND sync_status ${status} AND user_id = ?${waiting}`,
+    [userId, ...onTheWay],
   );
   return Number(row?.n ?? 0);
 }
