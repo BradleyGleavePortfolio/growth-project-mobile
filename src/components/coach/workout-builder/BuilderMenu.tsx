@@ -62,7 +62,7 @@ function Sheet({ window: w, ...inside }: SheetProps) {
   const leave = () => { inside.details.onDone(); w.close(); };
   return (
     <Modal key={w.opening} visible={w.visible} transparent animationType={reduceMotion ? 'fade' : 'slide'} onDismiss={w.onGone} onRequestClose={leave} testID="builder-menu">
-      <KeyboardAvoidingView style={[layoutOf.whole, { backgroundColor: sc.overlay }]}>
+      <KeyboardAvoidingView testID="builder-menu-page" style={[layoutOf.whole, { backgroundColor: sc.overlay }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={leave} style={layoutOf.whole} />
         <Inside close={w.close} leave={leave} sc={sc} {...inside} />
       </KeyboardAvoidingView>
@@ -97,7 +97,6 @@ function Inside({ close, leave, lines, details, note, sc }: Omit<SheetProps, 'wi
               <TextInput accessibilityLabel="Estimated duration in minutes" value={details.minutes} onChangeText={(text) => details.onMinutes(minutesTyped(text))} editable={!off} keyboardType="number-pad" maxLength={4}
                 selectTextOnFocus placeholder="45" placeholderTextColor={sc.textMuted} style={[s.box, { width: 88 * Math.max(1, fontScale / 1.5) }]} />
             </View>
-            <PrimaryButton label="Done" testID="menu-done" onPress={leave} style={s.done} />
           </>
         ) : lines.map(({ key, words, end, busy, stays, onPress, off: dim }, i) => (
           <HapticPressable key={key} testID={`menu-${key}`} accessibilityRole="button" accessibilityLabel={end ? `${words}, ${end}` : words} accessibilityState={{ disabled: !!dim, busy: !!busy }} disabled={dim}
@@ -108,6 +107,8 @@ function Inside({ close, leave, lines, details, note, sc }: Omit<SheetProps, 'wi
         ))}
         {note && !minutes ? <Text testID="client-copy-note" accessibilityLiveRegion="polite" style={s.note}>{note}</Text> : null}
       </ScrollView>
+      {/* Not in the part that scrolls: over the keyboard of a small phone it is in sight too. */}
+      {minutes ? <PrimaryButton label="Done" testID="menu-done" onPress={leave} style={s.done} /> : null}
     </View>
   );
 }
@@ -115,7 +116,7 @@ function Inside({ close, leave, lines, details, note, sc }: Omit<SheetProps, 'wi
 const layoutOf = StyleSheet.create({ whole: { flex: 1 } });
 const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   sheet: {
-    maxHeight: '85%', backgroundColor: sc.bgPrimary, borderColor: sc.border, borderWidth: StyleSheet.hairlineWidth, borderBottomWidth: 0,
+    flexShrink: 1, maxHeight: '85%', backgroundColor: sc.bgPrimary, borderColor: sc.border, borderWidth: StyleSheet.hairlineWidth, borderBottomWidth: 0,
     borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: layout.gutter, paddingTop: spacing.sm,
   },
   handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: radius.chip, marginBottom: spacing.sm, backgroundColor: sc.border },
