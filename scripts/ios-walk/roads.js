@@ -75,7 +75,7 @@ const CLIENT = [
     step('workout-weight', 'ActiveWorkout', to('set-weight-0-0', BAR), tap('set-weight-0-0'), { eraseText: 5 }, type('140'), wait({ id: 'set-weight-0-0', text: '140' })),
     step('workout-set-ticked', 'ActiveWorkout', tap('set-done-0-0'), see('Add 30 seconds')),
     step('workout-finished', 'ActiveWorkout', press('Finish workout'), seeId('workout-summary-c5')),
-    step('workout-sent', 'WorkoutMain', tap('send-to-coach'), see('2 of 4 done'), seeId('train-start')),
+    step('workout-sent', 'WorkoutMain', seeId('train-start'), tap('send-to-coach'), see('2 of 4 done')),
   ] },
   { name: 'messages', open: '05-messages', steps: [
     step('message-typed', 'Messages', see('Traveling Thursday'), press('Message text'),
@@ -101,7 +101,7 @@ const CLIENT = [
     step('tour-end', 'HomeMain', tap('tutorial-ack'), tap('tutorial-push-later'), see('Message Sam')),
   ] },
   { name: 'roman', open: '02-roman', steps: [
-    step('roman-question', 'RomanChat', see('top of your food log'), press('Message Roman'), type('What is for dinner tonight?'), see('What is for dinner tonight?')),
+    step('roman-question', 'RomanChat', see('top of your food log'), press('Message Roman'), see('What is for dinner tonight?'), type('What is for dinner tonight?')),
     step('roman-answer', 'RomanChat', press('Send message'), see('290 kcal for the evening')),
   ] },
   { name: 'calendar', open: '01-home', steps: [step('calendar', 'CalendarHome', see('Message Sam'), whole('Calendar'), see('Weekly call'), to({ text: 'Upper body.*' }))] },
