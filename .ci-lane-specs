@@ -1,0 +1,3 @@
+src/api/__tests__/schedulingApi.test.ts
+src/api/__tests__/schedulingCallLinkAndCursor.test.ts
+src/hooks/__tests__/schedulingSaves.test.tsx
