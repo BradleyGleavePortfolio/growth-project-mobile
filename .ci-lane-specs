@@ -1,0 +1,2 @@
+src/__tests__/copyWeekBreaks.test.ts
+--testTimeout=260000
