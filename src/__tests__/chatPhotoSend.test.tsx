@@ -211,7 +211,7 @@ describe('the plus', () => {
       const own = swipes.mock.results.findIndex((r) => r.value.panHandlers.onResponderRelease === u.getByTestId('photo-sheet').props.onResponderRelease);
       await act(async () => { swipes.mock.calls[own][0].onPanResponderRelease?.({} as never, { dy, dx: 0 } as never); });
     };
-    const ways = [() => fireEvent.press(u.getByTestId('photo-sheet-scrim', { includeHiddenElements: true })), () => press('Cancel'), () => swipe(80), () => fireEvent(u.getByTestId('photo-sheet'), 'accessibilityEscape')];
+    const ways = [() => fireEvent.press(u.getByTestId('photo-sheet-scrim', { includeHiddenElements: true })), () => press('Cancel'), () => swipe(80), () => act(async () => u.getByTestId('photo-sheet').props.onAccessibilityEscape())];
     for (const out of ways) {
       await press('Add photos');
       expect([dismiss.mock.calls.length > 0, !!u.getByText('Add to your message'), !!u.getByLabelText('Photo library'), u.queryByLabelText('Take a photo')]).toEqual([true, true, true, null]);
@@ -383,6 +383,36 @@ describe('sent', () => {
     expect([photos('own').length, photos('image').length, kept()]).toEqual([0, 2, 0]);
   });
 
+  it('the chat stands open in two tabs: each shows the file until its own picture is there, and it goes with the last one', async () => {
+    u = await render(<><Drain /><MessagesScreen key="home" /><MessagesScreen key="messages" /></>);
+    await later(100);
+    choose(['1.heic', 900, 900]);
+    await fireEvent.press(u.getAllByLabelText('Add photos')[0]);
+    await press('Photo library');
+    await later(400);
+    expect(tray()).toBe('11');
+    await fireEvent.press(u.getAllByLabelText('Send message')[0]);
+    await later(100);
+    expect([tray(), mockServer.sent.length, photos('own').length, photos('image').length]).toEqual(['', 1, 2, 2]);
+    await fireEvent(photos('image')[0], 'load', { nativeEvent: {} });
+    await later(10);
+    expect([photos('own').length, kept()]).toEqual([1, 1]);
+    await fireEvent(photos('image')[1], 'load', { nativeEvent: {} });
+    await later(10);
+    expect([photos('own').length, kept()]).toEqual([0, 0]);
+  });
+
+  it('two phones of one account: what the other one sent comes from the server, beside what waits here, each once', async () => {
+    await open();
+    await pick(1);
+    await signal(false);
+    await send();
+    mockServer.rows.push({ id: 'other', coach_id: 'coach-9', client_id: 'client-1', sender_id: 'client-1', body: 'Photo', client_message_id: 'of-the-other-phone', created_at: '2026-12-25T18:00:00.050Z', card: mockCard([{ key: 'k', width: 900, height: 900 }], false) });
+    await signal(true);
+    await later(100);
+    expect([mockServer.sent.length, photos('image').length, photos('own').length, u.queryByTestId('chat-photo-own-other-0')]).toEqual([1, 2, 1, null]);
+  });
+
   it('a page that is left before the picture came keeps no file, and neither does a log or an event', async () => {
     const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map((k) => jest.spyOn(console, k).mockImplementation(() => undefined));
     await open();
@@ -459,14 +489,39 @@ describe('it does not go', () => {
     expect(await options(/^Photo\. Message: words/)).toEqual(['Send again', 'Copy', 'Delete', 'Cancel']);
   });
 
-  it('a block while it goes closes the chat as for a text, and the message waits on the phone', async () => {
+  it('a tap on the picture of one that failed sends it again, as a tap on words does; one on its way opens at full size', async () => {
     await open();
-    await pick(1);
+    await pick(2);
+    mockServer.says.send = ['lost', 'hold'];
+    await send();
+    const picture = () => u.getByTestId(/^chat-photo-pending_.*-0$/);
+    expect(picture().props.accessibilityHint).toBe('Not sent. Tap to send again');
+    await fireEvent.press(picture());
+    await later(10);
+    expect([!!u.getByText(/Sending…/), u.queryByTestId('chat-photo-viewer'), picture().props.accessibilityHint]).toEqual([true, null, 'Opens the photo full size']);
+    await fireEvent.press(picture());
+    expect(u.getByTestId('chat-photo-viewer')).toBeTruthy();
+    await act(async () => mockServer.held[0]());
+    await later(100);
+    expect([texts(), mockServer.rows.length]).toEqual([['-'], 2]);
+  });
+
+  it('a chat that closes while three photos wait: closed as for a text, they stay on the phone, and go once at a tap when it is open again', async () => {
+    await open();
+    await pick(3);
+    await signal(false);
+    await send();
     mockServer.closed = true;
     mockServer.says.link = [{ status: 403, code: 'messaging.blocked' }];
-    await send();
+    await signal(true);
     await later(100);
-    expect([!!u.queryByLabelText('Message text'), u.queryByLabelText('Add photos'), kept(), said()]).toEqual([false, null, 1, []]);
+    expect([!!u.queryByLabelText('Message text'), u.queryByLabelText('Add photos'), kept(), said(), mockServer.sent]).toEqual([false, null, 3, [], []]);
+    mockServer.closed = false;
+    await act(async () => mockPing.arrives());
+    await later(100);
+    await press('Not sent. Tap to send again');
+    await later(100);
+    expect([texts(), mockServer.rows.length, u.queryByText('Not sent. Tap to send again')]).toEqual([['-'], 2, null]);
   });
 });
 
