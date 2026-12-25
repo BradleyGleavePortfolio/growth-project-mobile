@@ -9,6 +9,7 @@ import {
   RefreshControl,
   FlatList,
   ListRenderItem,
+  useWindowDimensions,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
@@ -149,6 +150,7 @@ export default function RecipesScreen() {
   }, [dismissAllergyPromptForever]);
 
   const showingSaved = chip === SAVED;
+  const low = useWindowDimensions().height < 700;
   const listQuery = useQuery({
     queryKey: ['recipes'],
     queryFn: () => recipesApi.list().then((r) => r.data as LibraryRecipe[]),
@@ -307,7 +309,9 @@ export default function RecipesScreen() {
               </View>
             ) : nothingFits && diet ? (
               <>
-                <StyleCEmpty icon="restaurant-outline" title="Nothing here fits your profile." subtitle={`${diet.is}, as on your profile.`} />
+                <View style={low && styles.emptyLow}>
+                  <StyleCEmpty icon="restaurant-outline" title="Nothing here fits your profile." subtitle={`${diet.is}, as on your profile.`} />
+                </View>
                 <PrimaryButton label="Show all" onPress={() => setEverything(true)} haptic={false} />
               </>
             ) : showingSaved && !searching ? (
@@ -381,11 +385,13 @@ const makeStyles = (colors: SemanticTokens) =>
   listContent: { paddingHorizontal: 24, paddingBottom: 40 },
   // The small capitals over a part, as "Recipes to prep" on the Prep guide.
   heading: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 11.5, lineHeight: 14, letterSpacing: 2, color: colors.textMuted, paddingTop: 14 },
-  hiddenNote: { ...typography.bodySmall, color: colors.textMuted, paddingVertical: 8 },
-  lineButton: { minHeight: 44, justifyContent: 'center' },
+  hiddenNote: { ...typography.bodySmall, color: colors.textMuted, paddingTop: 8 },
+  lineButton: { minHeight: 44, justifyContent: 'center', paddingVertical: 6 },
   lineText: { ...typography.bodySmall, color: colors.textMuted },
   lineLink: { color: colors.accent, textDecorationLine: 'underline' },
 
+  // On a low phone the reason stands closer to the chips and to its button, so "Show all" is in sight without a scroll.
+  emptyLow: { marginVertical: -36 },
   errorBlock: { paddingTop: 24, gap: 16 },
   loadingContainer: { paddingHorizontal: 24, paddingTop: 24, gap: 16 },
   loadingText: { ...typography.bodySmall, color: colors.textMuted },
