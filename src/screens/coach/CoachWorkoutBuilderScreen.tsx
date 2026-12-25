@@ -9,10 +9,10 @@
  *                                PUT /workout-plans/:id/exercises
  *                                contract on the backend)
  *
- * Exercise rows are populated by searching the ExerciseDB-backed
- * catalog via useExerciseSearch. BUILDER-ROWS-M: the list shows each as a
- * closed row (BuilderRows); its numbers, its note, its place and its removal
- * stand on a page of its own (BuilderExercisePage).
+ * BUILDER-ROWS-M: the list shows each exercise as a closed row (BuilderRows);
+ * its numbers, its note, its place and its removal stand on a page of its own
+ * (BuilderExercisePage). BUILDER-PICKER-M: "Add exercise" opens the page that
+ * adds several at once (ExercisePicker).
  *
  * Palette note: every color comes from useTheme() semantic tokens, including
  * the primary action's accent fill and its on-accent label.
@@ -34,7 +34,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { RouteProp, useNavigation, usePreventRemove, useRoute, type ParamListBase } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
-  ActivityIndicator,
+  AccessibilityInfo,
   Alert,
   Keyboard,
   Pressable,
@@ -45,7 +45,6 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import type { Exercise } from '../../api/exerciseLibraryApi';
 import type {
   UpsertExerciseRowInput,
   WorkoutPlan,
@@ -58,7 +57,7 @@ import {
   useUpdateWorkoutPlan,
   useWorkoutPlan,
 } from '../../hooks/useWorkoutBuilder';
-import { useExerciseSearch } from '../../hooks/useExerciseLibrary';
+import { isEffectivelyOnline, useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { layout, radius, schemeCard, schemeCardOutline, spacing, typography } from '../../theme/tokens';
 import HapticPressable from '../../components/HapticPressable';
 import { Overline, PrimaryButton, ScreenTopBar, useScreenInsets } from '../../ui';
@@ -94,8 +93,9 @@ import {
 import { describeAutosaveRefusal } from './workoutBuilderAccess';
 import BuilderExercisePage from '../../components/coach/workout-builder/BuilderExercisePage';
 import BuilderRows, { workoutLine } from '../../components/coach/workout-builder/BuilderRows';
+import ExercisePicker from '../../components/coach/workout-builder/ExercisePicker';
 import { createFoundNames } from '../../components/coach/workout-builder/foundNames';
-import LoadFailedNotice from '../../components/coach/LoadFailedNotice';
+import { openSupportFrom } from '../../components/ai/useOpenSupport';
 import AiBuilderSheet from '../../components/coach/ai-builder/AiBuilderSheet';
 import { ClientCopyBar } from '../../components/coach/ai-entry/ClientCopyBar';
 import { AiMomentumLine, AiWinToast } from '../../components/coach/ai-builder/AiFunLayer';
@@ -103,7 +103,7 @@ import { fireAiHaptic, useAiBuilder } from '../../components/coach/ai-builder/us
 import type { AiBuilderRef } from '../../api/aiBuilderApi';
 import { appliedToast, NEW_WORKOUT_NAME, NEW_WORKOUT_PROMPT, NEW_WORKOUT_SAVE_FAILED, NEW_WORKOUT_SAVING } from '../../components/coach/ai-builder/aiBuilderCopy';
 import { unitField, type ExerciseUnit } from '../../utils/workout/exerciseUnit';
-import { exerciseById } from '../../utils/workout/exerciseSearch';
+import { exerciseById, type PickerExercise } from '../../utils/workout/exerciseSearch';
 import { noteToSave, readRowNote } from '../../utils/coach/exerciseNote';
 import { MastheadBand, mast, sectionHead } from '../client/workouts/workoutStyleC';
 import { moveIn, type Way } from './client-plan/planDraft';
@@ -113,9 +113,6 @@ import { useFieldInView } from '../../ui/layout/keepInView';
 
 /** BUILDER-SAVE-M: how long a save waits for a box that never says that it has closed. */
 const BOX_CLOSES_MS = 400;
-
-/** Taps on Try again closer together than this are one tap. */
-const RETRY_TAPS_MS = 500;
 
 /** S-MWB-3: the undo / redo barrier phases (see the screen body). */
 type HistoryOutcome = 'applied' | 'elsewhere';
@@ -174,7 +171,7 @@ export interface DraftExerciseRow {
   /**
    * Stable per-row CLIENT identifier: for a row the server sent, the id it had
    * there when this page first saw it; for a brand-new row, one minted in
-   * `addExercise`. It persists with the row for its whole life, through every new
+   * `addExercises`. It persists with the row for its whole life, through every new
    * id a save gives the row (layChanges pairs them), and is NEVER sent to the
    * server (R69). A row the coach takes out is remembered by it (D-045), so a
    * plan read later does not bring the row back.
@@ -398,40 +395,9 @@ export default function CoachWorkoutBuilderScreen() {
   // other reason, as on a page whose plan has not loaded, is left alone.
   const removedRef = useRef<Set<string>>(new Set());
 
-  // Search box state — local-only.
-  const [search, setSearch] = useState<string>('');
-  const searchEnabled = search.trim().length >= 2;
-  // The hook sends the search once typing has paused.
-  const {
-    data: searchResult,
-    isFetching: searchFetching,
-    isSuccess: searchDone,
-    isError: searchFailed,
-    refetch: searchAgain,
-  } = useExerciseSearch({ q: search.trim(), limit: 8 }, { enabled: searchEnabled });
-  // Set by Try again: until its answer is drawn the notice keeps its room, so no other button moves under the thumb.
-  const [retrying, setRetrying] = useState(false);
-  const holdNotice = retrying && searchFetching && !searchResult;
-  // Quick taps that follow Try again are that one tap: its answer may put a row or the save button where they land.
-  const lastRetryTap = useRef(0);
-  const inRetryTaps = () => {
-    const now = Date.now();
-    if (now - lastRetryTap.current >= RETRY_TAPS_MS) return false;
-    lastRetryTap.current = now;
-    return true;
-  };
-  const searchNotice = (
-    <LoadFailedNotice
-      message="Exercises did not load."
-      testID="exercise-search-error"
-      onRetry={() => {
-        if (savingRef.current || inRetryTaps()) return;
-        lastRetryTap.current = Date.now();
-        setRetrying(true);
-        void searchAgain();
-      }}
-    />
-  );
+  /** The page that adds exercises is open. */
+  const [picking, setPicking] = useState(false);
+  const online = isEffectivelyOnline(useNetworkStatus());
 
   // S-MWB-3 (B-328-5 / B-328-6): the history barrier. Raised BEFORE the
   // pre-undo flush and held until the server copy has been adopted (or the
@@ -497,29 +463,35 @@ export default function CoachWorkoutBuilderScreen() {
     });
   }, []);
 
-  const addExercise = useCallback((ex: Exercise) => {
+  // BUILDER-PICKER-M: where the rows end, and the place that is brought into sight once the new ones are drawn.
+  const rowsEnd = useRef(0);
+  const toShow = useRef<number | null>(null);
+  /** At the end, in the order they come. False, and nothing changes, while a save or an undo runs. */
+  const addExercises = useCallback((exercises: PickerExercise[]): boolean => {
+    if (historyGateRef.current || savingRef.current) return false;
+    exercises.forEach(({ id, name: known }) => names.set(id, known));
+    // Each has a clientId of its own, minted once: it tracks the row across the id-less insert / adoption window (D-045) and is
+    // never serialized. No row_id: the autosave diff emits an upsert_exercise without one, and the server assigns it on insert.
+    const fresh = exercises.map(({ id, name: known }) => ({
+      clientId: generateClientId(), exercise_external_id: id, display_name: known,
+      sets: 3, reps_or_duration_seconds: 8, rest_seconds: 90, weight_lbs: null, superset_group_id: null, notes: null,
+    }));
+    toShow.current = rowsEnd.current;
+    setRows((cur) => [...cur, ...fresh]);
+    AccessibilityInfo.announceForAccessibilityWithOptions(`${fresh.length} ${fresh.length === 1 ? 'exercise' : 'exercises'} added`, { queue: true });
+    return true;
+  }, [names]);
+  const { ref: pageArea } = fieldInView;
+  useEffect(() => {
+    if (toShow.current === null) return;
+    // The first new row, with the end of the one before it over it. The page that added it still covers this one: no slide.
+    pageArea.current?.scrollTo({ y: Math.max(0, toShow.current - layout.buttonHeight), animated: false });
+    toShow.current = null;
+  }, [rows, pageArea]);
+  const openPicker = useCallback(() => {
     if (historyGateRef.current || savingRef.current) return;
-    setRows((cur) => [
-      ...cur,
-      {
-        // Stable client identity for this on-device row, minted once at
-        // creation. Tracks the row across the id-less insert / adoption window
-        // (D-045) and is never serialized to the server.
-        clientId: generateClientId(),
-        // No row_id: a brand-new on-device row. The autosave diff emits an
-        // upsert_exercise WITHOUT a row_id (the server assigns one on insert,
-        // which the next refetch folds back in).
-        exercise_external_id: ex.id,
-        display_name: ex.name,
-        sets: 3,
-        reps_or_duration_seconds: 10,
-        rest_seconds: 60,
-        weight_lbs: null,
-        superset_group_id: null,
-        notes: null,
-      },
-    ]);
-    setSearch('');
+    Keyboard.dismiss();
+    setPicking(true);
   }, []);
 
   /** Inside its superset, at its edge with the whole superset: nothing is torn apart. */
@@ -1435,88 +1407,37 @@ export default function CoachWorkoutBuilderScreen() {
 
         <Overline style={rows.length ? styles.overRows : styles.sectionHeading} accessibilityRole="header">{rows.length ? workoutLine(rows.length, duration) : 'Exercises'}</Overline>
 
-        {rows.length === 0 ? (
-          planLoading ? null : (
-            <View style={[styles.card, schemeCardOutline, schemeCard]}>
-              <Text style={[typography.body, { color: sc.textPrimary }]}>
-                {emptyUnread ? 'Loading workout plan' : 'No exercises yet. Search below to add some.'}
-              </Text>
-            </View>
-          )
-        ) : (
-          <BuilderRows rows={rows} names={names} off={buttonsOff} dim={editorLocked} onOpen={openExercise} />
-        )}
-
-        <Overline style={styles.label}>Add exercise (search)</Overline>
-        <View>
-        <TextInput
-          accessibilityLabel="Search exercise catalog"
-          value={search}
-          onChangeText={(text) => {
-            if (shutRef.current) return;
-            setSearch(text);
-            setRetrying(false);
-          }}
-          editable={!boxesOff}
-          placeholder="bench press, squat, ..."
-          placeholderTextColor={sc.textMuted}
-          style={[styles.input, styles.searchInput]}
-        />
-        <View style={styles.searchSign} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Ionicons name="search-outline" size={18} color={sc.textMuted} />
-        </View>
-        </View>
-        {searchEnabled && searchResult?.items?.length ? (
-          <View style={styles.searchResults}>
-            {searchResult.items.map((ex, i) => (
-              <HapticPressable
-                key={ex.id}
-                accessibilityRole="button"
-                disabled={buttonsOff}
-                onPress={() => { if (!inRetryTaps()) addExercise(ex); }}
-                style={[styles.searchHit, i > 0 && styles.hitLine]}
-              >
-                <View style={styles.hitWords}>
-                  <Text style={styles.hitName}>{ex.name}</Text>
-                  {ex.bodyPart ? <Text style={styles.hitPart}>{ex.bodyPart}</Text> : null}
-                </View>
-                <View style={styles.hitAdd} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Ionicons name="add" size={20} color={sc.textOnAccent} />
-                </View>
-              </HapticPressable>
-            ))}
-          </View>
-        ) : null}
-        {/* Item 10 (WE_A): a line while it searches, one after an empty answer, and the house notice after a failed one. */}
-        {searchEnabled && searchFetching ? (
-          <View>
-            {holdNotice ? (
-              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{searchNotice}</View>
-            ) : null}
-            <View style={holdNotice && styles.searchCover} pointerEvents="none">
-              <View style={styles.searchLine} accessibilityLiveRegion="polite">
-                <ActivityIndicator size="small" color={sc.textMuted} />
-                <Text style={[typography.body, { color: sc.textMuted }]}>Searching exercises…</Text>
+        <View testID="builder-list" onLayout={({ nativeEvent: { layout: at } }) => { rowsEnd.current = rows.length ? at.y + at.height : at.y; }}>
+          {rows.length === 0 ? (
+            planLoading ? null : (
+              <View style={[styles.card, schemeCardOutline, schemeCard]}>
+                <Text style={[typography.body, { color: sc.textPrimary }]}>
+                  {emptyUnread ? 'Loading workout plan' : 'No exercises yet. Add the first one below.'}
+                </Text>
               </View>
-            </View>
-          </View>
-        ) : searchEnabled && searchDone && !searchResult?.items?.length ? (
-          <Text style={[typography.body, styles.searchNote, { color: sc.textMuted }]} accessibilityLiveRegion="polite">
-            {`No exercise matches “${search.trim()}”. Try a shorter word.`}
+            )
+          ) : (
+            <BuilderRows rows={rows} names={names} off={buttonsOff} dim={editorLocked} onOpen={openExercise} />
+          )}
+        </View>
+
+        {/* Outlined: "Save changes" is the one filled button of this page. Without a connection as C_offline draws it. */}
+        {online ? null : (
+          <Text testID="builder-add-line" accessibilityLiveRegion="polite" style={styles.addLine}>
+            {`Adding exercises needs a connection.${autosaveEnabled ? ' Changes to sets, reps and load still save.' : ''}`}
           </Text>
-        ) : searchEnabled && searchFailed && !searchResult?.items?.length ? (
-          <View accessibilityLiveRegion="polite">{searchNotice}</View>
-        ) : null}
+        )}
+        <HapticPressable testID="builder-add" accessibilityRole="button" accessibilityState={{ disabled: buttonsOff || !online }} disabled={buttonsOff || !online}
+          onPress={openPicker} containerStyle={styles.addRoom} style={[styles.add, !online && styles.addOff, editorLocked && styles.historyButtonDisabled]}>
+          <Text style={[typography.bodyMd, { color: online ? sc.accentText : sc.textOnDisabled }]}>Add exercise</Text>
+        </HapticPressable>
 
         {/* The one filled forest action (DS-PRIMITIVES-133 PrimaryButton). */}
         <PrimaryButton
           label={isEditing ? 'Save changes' : 'Create plan'}
           disabled={!canSave}
           loading={saving !== 'no' || createMut.isPending || updateMut.isPending || setExercisesMut.isPending}
-          onPress={() => {
-            if (inRetryTaps()) return;
-            void onSave();
-          }}
+          onPress={() => void onSave()}
           style={styles.saveBtn}
           testID="builder-save"
         />
@@ -1544,6 +1465,11 @@ export default function CoachWorkoutBuilderScreen() {
         ofProgram={!!existingPlan?.program_id} keepsLoad={featureFlags.mwbAutosave} busy={saving !== 'no' ? 'Saving' : editorLocked ? 'Working' : null} buttonsOff={buttonsOff} boxesOff={boxesOff}
         paused={editorLocked && !historyBusy} pill={autosaveEnabled ? { status: pillStatus, mirrorDegraded: autosave.mirrorDegraded, refused: !!autosave.refusal } : null} onPill={onPillPress}
         onChange={(ids, patch) => ids.forEach((id) => updateRow(id, patch))} onMove={moveRow} onSwap={swapRow} onRemove={removeRow} onClose={closeExercise} />
+      {picking ? (
+        <ExercisePicker title={name.trim()} rows={rows} ofProgram={!!existingPlan?.program_id} busy={buttonsOff} onAdd={addExercises} onClose={() => setPicking(false)}
+          onSupport={() => { setPicking(false); openSupportFrom(navigation); }} // the support inbox opens on the page under it, so it goes first
+        />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
@@ -1579,7 +1505,6 @@ function makeStyles(sc: SemanticTokens) {
     answer: { marginBottom: spacing.sm },
     pressed: { opacity: 0.6 },
     historyRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md },
-    label: { marginTop: spacing.xl, marginBottom: spacing.sm },
     // Item 11 (WE_A): an outlined button, not a text box.
     aiBar: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 52, marginHorizontal: layout.gutter, marginBottom: spacing.md,
@@ -1632,23 +1557,10 @@ function makeStyles(sc: SemanticTokens) {
     duration: { marginStart: 'auto', minHeight: 44, paddingHorizontal: spacing.sm, textAlign: 'center', backgroundColor: sc.bgPrimary },
     sectionHeading: sectionHead(sc),
     overRows: { color: sc.textMuted, marginTop: spacing.xl, marginBottom: spacing.md }, // the first row brings its own hairline
-    searchLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-    // Try again is running: the searching line covers the notice, which keeps its own height. Its button still takes a tap
-    // (one on empty space would close the keyboard and move the page). Not opacity 0: an iPhone gives such a view no taps.
-    searchCover: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: sc.bgPrimary },
-    searchNote: { marginTop: spacing.sm },
-    searchInput: { backgroundColor: sc.bgSurface, paddingLeft: spacing.md + 18 + spacing.sm },
-    searchSign: { position: 'absolute', left: spacing.md, top: 0, bottom: 0, justifyContent: 'center' },
-    // What the search found, as C_picker draws its rows: the name over a muted line, a round sign at the right, hairlines between.
-    searchResults: {
-      marginTop: spacing.sm, backgroundColor: sc.bgSurface, borderWidth: StyleSheet.hairlineWidth, borderColor: sc.border, borderRadius: radius.card, paddingHorizontal: spacing.lg,
-    },
-    searchHit: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingVertical: spacing.sm },
-    hitLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.border },
-    hitWords: { flex: 1 },
-    hitName: { ...typography.h4, color: sc.textPrimary },
-    hitPart: { ...typography.bodySmall, fontSize: 14, color: sc.textMuted },
-    hitAdd: { width: 32, height: 32, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: sc.accent },
+    addLine: { ...typography.bodySmall, color: sc.textPrimary, textAlign: 'center', marginTop: spacing.lg },
+    addRoom: { marginTop: spacing.lg },
+    add: { minHeight: layout.buttonHeight, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button },
+    addOff: { backgroundColor: sc.disabledBg, borderColor: sc.disabledBg },
     saveBtn: { marginTop: spacing['2xl'] },
   });
 }

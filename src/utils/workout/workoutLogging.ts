@@ -7,6 +7,7 @@ import { libraryExerciseId, routineExerciseId } from './exerciseId';
 import { toServerMuscleGroup } from './muscleGroup';
 import { instantDay, workoutDay } from './workoutDay';
 import { unitField } from './exerciseUnit';
+import { supersetsIn } from '../../screens/client/active-workout/supersetRounds';
 import type { RoutineExercise, SessionExercise } from '../../screens/client/active-workout/types';
 
 // PATCH /assignments/:id/complete validates `idempotency_key` with
@@ -354,7 +355,8 @@ export function isSameWorkout(a: OpenedWorkout, b: OpenedWorkout): boolean {
 export function routineSessionExercises(exercisesJson: string): SessionExercise[] {
   try {
     const routineExs: RoutineExercise[] = JSON.parse(exercisesJson);
-    return routineExs.map((re) => ({
+    const supersets = supersetsIn(routineExs);
+    return routineExs.map((re, i) => ({
       exerciseId: re.exerciseId,
       exerciseName: re.exerciseName,
       sets: Array.from({ length: re.sets }, () => ({
@@ -374,6 +376,8 @@ export function routineSessionExercises(exercisesJson: string): SessionExercise[
       // TIMED-SETS-M: a timed row stays timed; plan_order goes back on save.
       ...unitField(re.unit),
       ...(typeof re.planOrder === 'number' ? { planOrder: re.planOrder } : {}),
+      // LOGGER-SUPERSET-M: which superset it is in, and the one rest after a round, on each of its exercises.
+      ...supersets[i],
     }));
   } catch (err) {
     // Best-effort parse of the routine JSON. An empty list lets the user add
