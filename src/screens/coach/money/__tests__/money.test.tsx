@@ -1163,7 +1163,7 @@ describe("C-332-3 an unknown payout status is never the next payout", () => {
     });
     expect(odd.status).toBe("unknown");
     expect(odd.rawStatus).toBe("held_by_bank");
-    expect(PAYOUT_LABEL.unknown).toBe("Status from Stripe not recognised");
+    expect(PAYOUT_LABEL.unknown).toBe("Status from Stripe not recognized");
     expect(nextPayout([odd])).toBeNull();
   });
 });
