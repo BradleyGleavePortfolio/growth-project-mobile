@@ -1,0 +1,7 @@
+src/screens/community/__tests__/ls1228r2Events.test.tsx
+src/screens/coach/__tests__/ls1228r2Business.test.tsx
+src/screens/community/__tests__/red1228_communityEventsScreens.test.tsx
+src/screens/community/__tests__/red1228_lo1228Events.test.tsx
+src/screens/coach/__tests__/red1228_TeamProfileAfterGetPaid.test.tsx
+src/screens/coach/__tests__/red1228_ls1228BusinessProfile.test.tsx
+src/screens/coach/__tests__/red1228_TeamProfile132.test.tsx
