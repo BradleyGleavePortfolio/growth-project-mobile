@@ -112,6 +112,8 @@ async function finished(view: View): Promise<Array<{ weight_per_set: number[]; r
   await act(async () => { await ask[2].find((b: { text: string }) => b.text === 'Finish').onPress(); });
   return mockCreate.mock.calls[0][0].exercises;
 }
+/** The boxes that were told to come into use, one after the other. */
+const focused = () => (TextInput as unknown as { prototype: { focus: jest.Mock } }).prototype.focus.mock.instances.map((field) => (field as { props: { testID: string } }).props.testID);
 const lastTime = (name: string, weights: number[], reps: number[]) => [{ id: 'last', exercises: [{
   exercise_name: name, muscle_group: 'chest', sets_completed: weights.length, weight_per_set: weights, reps_per_set: reps,
 }] }];
@@ -165,6 +167,47 @@ describe('1. correcting a done set', () => {
   });
 });
 
+/**
+ * LOGGER-SUPERSET-M: an iPhone selects the old number only in a box that is told to come into use (React Native 0.85.3,
+ * RCTTextInputComponentView.mm reads selectTextOnFocus in the command focus alone): with autoFocus the cursor stands
+ * behind the 135, and 140 becomes 135140.
+ */
+describe('the numbers of a set on an iPhone', () => {
+  it('135 is tapped and 140 is typed: it reads 140', async () => {
+    const view = await open({ ...PRESS, weight: 135 });
+    await tap(view, 'set-value-0-1');
+    const box = () => view.getByTestId('set-weight-0-1').props;
+    let selected = focused().includes('set-weight-0-1') && box().selectTextOnFocus === true;
+    for (const key of '140') {
+      await type(view, 'set-weight-0-1', selected ? key : `${box().value}${key}`);
+      selected = false;
+    }
+    expect(box().value).toBe('140');
+  });
+
+  it('the box is asked for once an opening: what is typed, a tick beside it and last time\'s numbers do not select it again', async () => {
+    const view = await open({ ...PRESS, weight: 135 });
+    expect(focused()).toEqual([]);
+    await tap(view, 'set-value-0-1');
+    await type(view, 'set-weight-0-1', '1');
+    await type(view, 'set-reps-0-1', '9');
+    await tap(view, 'set-done-0-0');
+    expect(focused()).toEqual(['set-weight-0-1']);
+    expect(view.getByTestId('set-weight-0-1').props.autoFocus).toBeFalsy();
+    await tap(view, 'set-done-0-1'); // done and closed
+    await tap(view, 'set-value-0-1');
+    expect(focused()).toEqual(['set-weight-0-1', 'set-weight-0-1']);
+  });
+
+  it('"Add weight" on a set whose empty box is open already puts the cursor back in it', async () => {
+    const view = await open(PRESS);
+    await tap(view, 'set-value-0-1');
+    await tap(view, 'set-done-0-1');
+    expect(view.getByText('0 / 3 sets')).toBeTruthy();
+    expect(focused()).toEqual(['set-weight-0-1', 'set-weight-0-1']);
+  });
+});
+
 describe('2. no weight from the coach and no last time', () => {
   it('Z1: the first tap on the pill opens the weight field and saves nothing; 40 and a second tap save 40', async () => {
     const view = await open(PRESS);
@@ -173,10 +216,8 @@ describe('2. no weight from the coach and no last time', () => {
     expect(view.getAllByText('0 lb × 10')).toHaveLength(2); // the rows keep their words
     await tap(view, 'set-done-0-0');
     expect(view.getByText('0 / 3 sets')).toBeTruthy();
-    expect(view.getByTestId('set-weight-0-0').props.autoFocus).toBe(true);
-    // The next set's field was there before the tap, where autoFocus does nothing: the cursor is put in it.
-    const { focus } = (TextInput as unknown as { prototype: { focus: jest.Mock } }).prototype;
-    expect(focus.mock.instances.map((field) => (field as { props: { testID: string } }).props.testID)).toEqual(['set-weight-0-0']);
+    // The next set's field was there before the tap: the cursor is put in it.
+    expect(focused()).toEqual(['set-weight-0-0']);
     expect(pill(view, 0, 0).props.accessibilityRole).toBe('checkbox');
     await type(view, 'set-weight-0-0', '40');
     await tap(view, 'set-done-0-0');
@@ -187,7 +228,7 @@ describe('2. no weight from the coach and no last time', () => {
   it('Z2: a set that is only text opens with the cursor in its weight field', async () => {
     const view = await open(PRESS);
     await tap(view, 'set-done-0-1');
-    expect(view.getByTestId('set-weight-0-1').props.autoFocus).toBe(true);
+    expect(focused()).toEqual(['set-weight-0-1']);
     expect(view.getByText('0 / 3 sets')).toBeTruthy();
   });
 
@@ -209,7 +250,7 @@ describe('2. no weight from the coach and no last time', () => {
     await tap(view, 'set-done-0-0');
     await tap(view, 'set-done-0-0');
     expect(view.getByText('0 / 3 sets')).toBeTruthy();
-    expect(view.getByTestId('set-weight-0-0').props.autoFocus).toBe(true); // open, and waiting for the number
+    expect(focused()).toEqual(['set-weight-0-0']); // open, and waiting for the number
   });
 
   it('Z5: a machine asks too', async () => {
@@ -306,14 +347,14 @@ describe('3. the same weight again', () => {
     const view = await open(
       { ...PRESS, superset: 'a' }, { ...LEG_PRESS, superset: 'a' }, { ...PULL_UP }, { ...PRESS, unit: 'seconds', reps: 40 },
     );
-    for (const at of [1, 2, 3]) await tap(view, `exercise-waiting-${at}`);
+    for (const at of [2, 3]) await tap(view, `exercise-waiting-${at}`); // the superset is one open card (LOGGER-SUPERSET-M)
     await tap(view, 'set-value-0-1');
     await type(view, 'set-weight-0-1', '40');
     await tap(view, 'set-done-0-1');
     const read = (at: number, set: number) => view.getByTestId(`set-value-${at}-${set}`).props.accessibilityLabel;
     expect(view.getByTestId('set-weight-0-0').props.value).toBe('');
-    expect(read(0, 2)).toBe('Set 3, 40 pounds, 10 reps. Change the numbers');
-    expect(read(1, 2)).toBe('Set 3, 0 pounds, 10 reps. Change the numbers');
+    expect(read(0, 2)).toBe(`${PRESS.name}, set 3, 40 pounds, 10 reps. Change the numbers`);
+    expect(read(1, 2)).toBe(`${LEG_PRESS.name}, set 3, 0 pounds, 10 reps. Change the numbers`);
     for (const at of [2, 3]) {
       await tap(view, `set-value-${at}-0`);
       await type(view, `set-weight-${at}-0`, '20');
