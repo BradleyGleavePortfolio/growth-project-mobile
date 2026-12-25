@@ -1,0 +1,4 @@
+src/screens/coachF1/session/__tests__/TimeChoice.test.tsx
+src/screens/coachF1/session/__tests__/timeChoice.test.ts
+src/screens/coachF1/session/__tests__/openDayKept.test.tsx
+src/screens/coachF1/session/__tests__/loAttack.test.tsx
