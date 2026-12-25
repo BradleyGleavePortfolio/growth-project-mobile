@@ -1,0 +1,10 @@
+src/screens/client/__tests__/loggerSuperset.test.tsx
+src/screens/client/__tests__/clientSeesChange.test.tsx
+src/utils/workout/__tests__/startedWorkout.test.ts
+src/__tests__/loggerWeekOneM.screen.test.tsx
+src/utils/workout/__tests__/changeLine.test.ts
+src/__tests__/prAlertsM.screen.test.tsx
+src/__tests__/workoutSetRows127.test.tsx
+src/__tests__/workoutLogging126.test.tsx
+src/__tests__/keyboardPages.test.tsx
+src/__tests__/LS928R2B1PreviousUnit.test.tsx

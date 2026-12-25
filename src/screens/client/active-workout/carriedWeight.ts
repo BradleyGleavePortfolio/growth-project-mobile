@@ -44,7 +44,8 @@ export function lastTimeFirst(exercise: SessionExercise, last: SessionSet[]): Se
 export function withoutSet(exercise: SessionExercise, at: number): SessionExercise {
   return {
     ...exercise,
-    sets: exercise.sets.filter((_, i) => i !== at).map((s) => {
+    // LOGGER-SUPERSET-M: a set with a round of its own moves up a round, as the sets of any other exercise do.
+    sets: exercise.sets.map((s, i) => (i > at && s.round ? { ...s, round: s.round - 1 } : s)).filter((_, i) => i !== at).map((s) => {
       if (s.carriedFrom === undefined || s.carriedFrom < at) return s;
       return s.carriedFrom === at ? ownNumber(s) : { ...s, carriedFrom: s.carriedFrom - 1 };
     }),

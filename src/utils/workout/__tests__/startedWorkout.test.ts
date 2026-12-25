@@ -103,6 +103,13 @@ describe('the plan to draw while a workout is under way', () => {
     expect(startedPlan(kept(seeds(SQUAT), true), marked({ ...SQUAT, notes: 'Another note.' }))?.changedSince).toBe(false);
   });
 
+  it('new numbers on the same rows are no other exercises, and the newest note is drawn', () => {
+    const newest = [{ ...SQUAT, order: 5, notes: 'Another note.' }, { ...PUSH, order: 6 }];
+    const drawn = startedPlan(kept(seeds(SQUAT, PUSH), true), plan(...newest));
+    expect([drawn?.changedSince, drawn?.exercises.map((e) => [e.order, e.notes])]).toEqual([false, [[5, 'Another note.'], [6, null]]]);
+    expect(isInProgress(kept(seeds(SQUAT, PUSH)), [coachHas(...newest)])).toBe(false); // nothing entered: the newest is started
+  });
+
   it('nothing entered: there is none, the newest is drawn', () => {
     expect(startedPlan(kept(seeds(SQUAT)), plan(SQUAT))).toBeNull();
   });

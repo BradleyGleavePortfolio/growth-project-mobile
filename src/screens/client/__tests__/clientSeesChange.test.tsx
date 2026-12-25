@@ -52,6 +52,8 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '../../../services/queryClient';
 import { saveActiveWorkoutSession } from '../../../storage/activeWorkoutSession';
 import { onPhone, type Part } from '../../../testSupport/phoneScreen';
+import { TUTORIAL_STEPS } from '../../../tutorial/tutorialSteps';
+import { useTutorialStore } from '../../../tutorial/tutorialStore';
 import { routineSessionExercises } from '../../../utils/workout/workoutLogging';
 import ClientWorkoutViewerScreen from '../ClientWorkoutViewerScreen';
 import WorkoutAssignmentDetailScreen from '../WorkoutAssignmentDetailScreen';
@@ -317,6 +319,14 @@ describe('a superset', () => {
     expect(marks(await open(PAGE, day(rows, told(changes))), PAGE)).toEqual(each);
   });
 
+  // The two can have different counts, and the block shows none: the old rounds are all that is true of both.
+  it.each<[string, Extra, Extra]>([
+    ['8 and 12', { reps_or_duration_seconds: 8 }, { reps_or_duration_seconds: 12 }], ['30 seconds and 12', { reps_or_duration_seconds: 30, unit: 'seconds' }, { reps_or_duration_seconds: 12 }],
+  ])('other rounds read aloud say the old rounds and no count: %s', async (_what, a, b) => {
+    const view = await open(TRAIN, day(pair(a, b), told([{ order: 1, was: { sets: 4 } }, { order: 2, was: { sets: 4 } }])));
+    expect([marks(view, TRAIN), read(view, TRAIN)]).toEqual([['Changed by Sam · 3 sets, was 4'], ['Changed by Sam, was 4 sets']]);
+  });
+
   it.each(DOORS)('uneven sets read as many rounds on both: %s', async (_name, door) => {
     const view = await open(door, day(pair({ sets: 2 }, { sets: 4 })));
     expect(words(view)).toContain(door === TRAIN ? 'Superset · 4 rounds' : 'Superset| · |4 rounds');
@@ -331,6 +341,91 @@ describe('a superset', () => {
     const line = within(view.getByTestId('assignment-block-A')).getByText(/^Superset/);
     expect([line.props.children].flat().join('')).toBe(`Superset · 3 rounds${rest}`);
     expect([1, 2, 3].map((n) => numbers(view, PAGE, n))).toEqual([...each.map((x) => `3 sets × 8 reps${x}`), '3 sets × 8 reps · rest 2:00']);
+  });
+});
+
+describe('one line of a superset on Train for more than one change, or for one that is no swap alone', () => {
+  const pair = (a: Extra = {}, b: Extra = {}) => [row(1, PULL, { superset_group_id: 'g', ...a }), row(2, SQUAT, { superset_group_id: 'g', ...b })];
+  it.each<[string, unknown[], Extra, string, string | null]>([
+    ['the reason stands on its second exercise', pair(), told([{ order: 1, was: { sets: 4 } }, { order: 2, was: { sets: 4 }, reason: 'For your knee.' }]), 'Changed by Sam · 3 sets, was 4', 'For your knee.'],
+    ['one swapped, and its rest', pair(), told([{ order: 2, was: { exercise_external_id: PUSH, rest_seconds: 30 } }]), 'Changed by Sam', null],
+    ['one swapped, and its count', pair(), told([{ order: 1, was: { exercise_external_id: PUSH, reps_or_duration_seconds: 5 } }]), 'Changed by Sam', null],
+    ['the sets of the shorter one, and the rounds stay', pair({ sets: 3 }, { sets: 4 }), told([{ order: 1, was: { sets: 2 } }]), 'Changed by Sam', null],
+    ['Roman, without the old number', pair(), { roman_adjusted_sets: [{ order: 2, sets: 5 }] }, 'Updated by your coach', null],
+    ['Roman, one without the old number, and an empty note', pair(), { client_note: '   ', roman_adjusted_sets: [{ order: 1, sets: 2, sets_before: 3, client_reason: null }, { order: 2, sets: 2 }] }, 'Updated by your coach', null],
+    ['Roman, one exercise, and the rounds go up', pair(), { roman_adjusted_sets: [{ order: 2, sets: 5, sets_before: 3, client_reason: 'Stronger.' }] }, 'Changed by Sam · 5 sets, was 3', 'Stronger.'],
+  ])('%s', async (_what, rows, extra, line, reason) => {
+    const view = await open(TRAIN, day(rows, extra));
+    expect([marks(view, TRAIN), view.queryByTestId('train-block-A-reason')?.props.children ?? null]).toEqual([[line], reason]);
+    expect(view.queryByTestId('train-coach-note')).toBeNull();
+    expect(words(view)).not.toMatch(/undefined|null|NaN/);
+  });
+});
+
+describe('who signs the note of an exercise on Train', () => {
+  const noted = (changes: unknown[], by = 'alex') => day([row(1, SQUAT, { notes: 'Pause at the bottom.' }), row(2, BENCH)], told(changes, { by }));
+  it.each<[string, unknown, string | null]>([
+    ['written in the change', noted([{ order: 1, was: { notes: null } }]), 'Alex'], ['on an added exercise', noted([{ order: 1, added: true }]), 'Alex'],
+    ['on a swapped one', noted([{ order: 1, was: { exercise_external_id: PUSH, notes: null } }]), 'Alex'], ['as first given, its sets changed by another coach', noted([{ order: 1, was: { sets: 4 } }]), 'Sam'],
+    ['as first given, another exercise changed', noted([{ order: 2, was: { notes: null } }]), 'Sam'], ['written by a former coach', noted([{ order: 1, was: { notes: null } }], 'robin'), null],
+  ])('%s', async (_what, answer, who) => {
+    mockCoaches = [{ coach_id: 'alex', name: 'Alex Kim' }, SAM];
+    const view = await open(TRAIN, answer);
+    expect(view.getByTestId('train-coach-note')).toBeTruthy();
+    expect(view.queryByTestId('train-coach-note-author')?.props.children ?? null).toBe(who);
+  });
+});
+
+it.each(DOORS)('two ids of one exercise are no swap, and nobody took it out: %s', async (_name, door) => {
+  mockName.mockImplementation(async (id: string) => ({ data: { id, name: id === '9901' ? 'back squat' : NAMES[id] } }));
+  for (const [more, line, removed, out] of [[{}, 'Changed by Sam', [], null], [{ reps_or_duration_seconds: 10 }, 'Changed by Sam · was 3 × 10', [DEADLIFT], 'Sam took out Romanian Deadlift.']] as const) {
+    queryClient.clear();
+    const view = await open(door, day([row(1, SQUAT), row(2, BENCH)], told([{ order: 1, was: { exercise_external_id: '9901', ...more } }], { removed: ['9901', ...removed] })));
+    expect([marks(view, door), view.queryByTestId(/taken-out$/)?.props.children ?? null]).toEqual([[line], out]);
+    await view.unmount();
+  }
+});
+
+it("the day's note stands aside on the page while the tour points at the first exercise", async () => {
+  const flags = jest.requireMock('../../../config/featureFlags').featureFlags;
+  flags.clientTutorial = true;
+  const view = await open(PAGE, day([row(1, SQUAT)], { client_note: 'Go slow.', ...told([], { by: null, note_by: 'sam' }) }));
+  expect(view.queryByText('Go slow.')).not.toBeNull();
+  const tour = { ...useTutorialStore.getState().tutorial, status: 'active', stepIndex: TUTORIAL_STEPS.findIndex((x) => x.id === 'first_exercise'), gateIndex: 0 };
+  await act(async () => { useTutorialStore.setState({ tutorial: tour as never }); });
+  expect(view.queryByText('Go slow.')).toBeNull();
+  await view.unmount();
+  useTutorialStore.setState(useTutorialStore.getInitialState(), true);
+  flags.clientTutorial = false;
+});
+
+/** What the server's own functions answer (its main a641a933: placedRows, withNewNumbers, withNewNote, coachChanges), printed by a run and copied here. */
+const ANSWERS = {
+  untouched: {"exercises": [{"order": 1, "exercise_external_id": "9001", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": null, "notes": null}, {"order": 2, "exercise_external_id": "9002", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": 95, "rest_seconds": 90, "superset_group_id": null, "notes": null}, {"order": 3, "exercise_external_id": "9003", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": "g", "notes": null}, {"order": 4, "exercise_external_id": "9004", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": "g", "notes": null}, {"order": 5, "exercise_external_id": "9006", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": null, "notes": null}], "client_note": null, "roman_adjusted_sets": [], "coach_changes": null},
+  all: {"exercises": [{"exercise_external_id": "9001", "sets": 3, "reps_or_duration_seconds": 8, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": null, "notes": null, "order": 6}, {"exercise_external_id": "9002", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": 95, "rest_seconds": 0, "superset_group_id": null, "notes": null, "order": 7}, {"exercise_external_id": "9003", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": "g", "notes": null, "order": 8}, {"exercise_external_id": "9007", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": "g", "notes": null, "order": 9}, {"exercise_external_id": "9005", "sets": 3, "reps_or_duration_seconds": 12, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": null, "notes": null, "order": 10}], "client_note": "Go slow.", "roman_adjusted_sets": [], "coach_changes": {"by": "sam", "note_by": "sam", "rows": [{"order": 6, "was": {"reps_or_duration_seconds": 10}}, {"order": 7, "was": {"rest_seconds": 90}}, {"order": 9, "was": {"exercise_external_id": "9004"}}, {"order": 10, "added": true}], "removed": ["9006"]}},
+  back: {"exercises": [{"exercise_external_id": "9001", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": null, "notes": null, "order": 11}, {"exercise_external_id": "9002", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": 95, "rest_seconds": 90, "superset_group_id": null, "notes": null, "order": 12}, {"exercise_external_id": "9003", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": "g", "notes": null, "order": 13}, {"exercise_external_id": "9004", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": "g", "notes": null, "order": 14}], "client_note": "Go slow.", "roman_adjusted_sets": [], "coach_changes": {"by": "sam", "note_by": "sam", "rows": [], "removed": ["9006"]}},
+  two: {"exercises": [{"exercise_external_id": "9001", "sets": 4, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": null, "notes": "Pause at the bottom.", "order": 11}, {"exercise_external_id": "9002", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": 95, "rest_seconds": 90, "superset_group_id": null, "notes": null, "order": 12}, {"exercise_external_id": "9003", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": "g", "notes": null, "order": 13}, {"exercise_external_id": "9004", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": "g", "notes": null, "order": 14}, {"exercise_external_id": "9006", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": null, "notes": null, "order": 15}], "client_note": null, "roman_adjusted_sets": [], "coach_changes": {"by": "alex", "note_by": null, "rows": [{"order": 11, "was": {"sets": 3, "notes": null}}], "removed": []}},
+  roman: {"exercises": [{"order": 1, "exercise_external_id": "9001", "sets": 2, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": null, "notes": null}, {"order": 2, "exercise_external_id": "9002", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": 95, "rest_seconds": 90, "superset_group_id": null, "notes": null}, {"order": 3, "exercise_external_id": "9003", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": "g", "notes": null}, {"order": 4, "exercise_external_id": "9004", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": "g", "notes": null}, {"order": 5, "exercise_external_id": "9006", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": null, "notes": null}], "client_note": null, "roman_adjusted_sets": [{"order": 1, "sets": 2, "sets_before": 3, "client_reason": "Easy week."}], "coach_changes": null},
+  romanNote: {"exercises": [{"order": 1, "exercise_external_id": "9001", "sets": 2, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": null, "notes": null}, {"order": 2, "exercise_external_id": "9002", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": 95, "rest_seconds": 90, "superset_group_id": null, "notes": null}, {"order": 3, "exercise_external_id": "9003", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": "g", "notes": null}, {"order": 4, "exercise_external_id": "9004", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": "g", "notes": null}, {"order": 5, "exercise_external_id": "9006", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": null, "notes": null}], "client_note": "Go slow.", "roman_adjusted_sets": [{"order": 1, "sets": 2, "sets_before": 3, "client_reason": "Easy week."}], "coach_changes": {"by": null, "note_by": "alex", "rows": [{"order": 1, "was": {"sets": 3}, "reason": "Easy week."}], "removed": []}},
+  romanBack: {"exercises": [{"exercise_external_id": "9001", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": null, "notes": null, "order": 6}, {"exercise_external_id": "9002", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": 95, "rest_seconds": 90, "superset_group_id": null, "notes": null, "order": 7}, {"exercise_external_id": "9003", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": "g", "notes": null, "order": 8}, {"exercise_external_id": "9004", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": "g", "notes": null, "order": 9}, {"exercise_external_id": "9006", "sets": 3, "reps_or_duration_seconds": 10, "unit": "reps", "weight_lbs": null, "rest_seconds": null, "superset_group_id": null, "notes": null, "order": 10}], "client_note": null, "roman_adjusted_sets": [{"order": 6, "sets": 3, "sets_before": 4, "client_reason": "Easy week."}], "coach_changes": null},
+};
+const real = (name: keyof typeof ANSWERS) => { const { exercises, ...rest } = ANSWERS[name]; return day(exercises, rest); };
+describe.each(DOORS)("the answers of the server's own functions: %s", (_name, door) => {
+  it.each<[keyof typeof ANSWERS, string[], string | null, boolean, string | null]>([
+    ['untouched', [], null, true, null],
+    ['all', ['Changed by Sam · was 3 × 10', 'Changed by Sam · was rest 1:30', 'Changed by Sam · was Push-up', 'Added by Sam'], 'Sam took out Romanian Deadlift.', false, 'Sam'],
+    ['back', [], 'Sam took out Romanian Deadlift.', false, 'Sam'],
+    ['two', ['Changed by Alex · 4 sets, was 3'], null, false, null],
+    ['roman', ['Changed by Sam · 2 sets, was 3'], null, true, null],
+    ['romanNote', ['Changed by Sam · 2 sets, was 3'], null, false, 'Alex'],
+    ['romanBack', ['Changed by Sam · 3 sets, was 4'], null, true, null], // the server says nothing itself, so Roman's own count is told
+  ])('%s', async (name, lines, out, minutes, author) => {
+    mockCoaches = [{ coach_id: 'alex', name: 'Alex Kim' }, SAM];
+    const view = await open(door, real(name));
+    expect(marks(view, door)).toEqual(lines);
+    expect(view.queryByTestId(/taken-out$/)?.props.children ?? null).toBe(out);
+    expect(/55 min/.test(words(view))).toBe(minutes);
+    if (author) expect(view.queryByTestId('train-coach-note-author')?.props.children ?? null).toBe(author);
   });
 });
 
@@ -450,6 +545,24 @@ describe.each(DOORS)('in the middle of a workout on %s', (_name, door) => {
     const [button, line, list] = [all.indexOf(door === TRAIN ? 'Resume workout' : 'Full body A'), all.indexOf(LINE), all.indexOf('Back Squat')];
     expect(button < line && line < list).toBe(true);
     expect(faults(view, hold(320, 2), 1)).toEqual([]);
+  });
+
+  // Every save of the coach gives the rows new numbers: a number alone is no other exercise.
+  it('the same exercises, one with a new note: the page as without a started workout, and the note on it', async () => {
+    await underWay(day([row(1, SQUAT), row(2, BENCH)]));
+    const view = await open(door, day([row(3, SQUAT, { notes: 'Slow on the way down.' }), row(4, BENCH)], told([{ order: 3, was: { notes: null } }])));
+    expect(view.queryByText(new RegExp(LINE))).toBeNull();
+    expect(marks(view, door)).toEqual(['Changed by Sam']);
+    expect(words(view)).toMatch(/Slow on the way down\./);
+    expect(view.getByTestId(door.start)).toBeTruthy();
+    expect(words(view)).toMatch(/Resume workout/);
+  });
+
+  it('a day the coach changed and put back as it was: no word of a change', async () => {
+    await underWay(day([row(1, SQUAT), row(2, BENCH)]));
+    const view = await open(door, day([row(5, SQUAT), row(6, BENCH)], { coach_changes: null }));
+    expect(view.queryByText(new RegExp(LINE))).toBeNull();
+    expect(words(view)).toMatch(/bout 55 min/);
   });
 
   it('without a name, and without a word from the server: "Your coach"', async () => {

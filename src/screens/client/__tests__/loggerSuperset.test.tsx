@@ -138,7 +138,7 @@ describe('a client who only taps the filled pill', () => {
   });
 
   it.each<[string, number | null, number | null, string]>([
-    ['the longest that is written', 45, 90, '01:30'], ['one is left empty', null, 30, '00:30'], ['none is written', null, null, '01:00'],
+    ['the longest that is written', 90, 45, '01:30'], ['one is left empty', 30, null, '00:30'], ['none is written', null, null, '01:00'],
   ])('the rest after a round: %s', async (_what, a, b, time) => {
     const view = await open({ ...PULL, rest: a }, { ...PUSH, rest: b });
     await tick(view, 'A1', 'B1');
@@ -337,7 +337,7 @@ it('what is sent is what main sends: exercise by exercise, every set', async () 
     exercises: [
       { exercise_name: 'Pull-up', muscle_group: 'full_body', sets_completed: 2, weight_per_set: [50, 50], reps_per_set: [8, 8], ...done, plan_order: 1 },
       { exercise_name: 'Push-up', muscle_group: 'full_body', sets_completed: 1, weight_per_set: [50], reps_per_set: [8], ...done, plan_order: 2 },
-      { exercise_name: 'Squat', muscle_group: 'quads', sets_completed: 1, weight_per_set: [50], reps_per_set: [8], ...done, plan_order: 3 },
+      { exercise_name: 'Squat', muscle_group: 'legs', sets_completed: 1, weight_per_set: [50], reps_per_set: [8], ...done, plan_order: 3 },
     ],
   };
   const set = (set_index: number, status = 'completed') => ({ set_index, status, actual_reps: 8, actual_weight_lbs: 50 });
