@@ -37,8 +37,8 @@ const push = (name: string) => act(async () => { ref.dispatch(StackActions.push(
 const PAPER = { backTitle: 'Back', hidden: false, backgroundColor: colors.bone, color: colors.ink, titleColor: colors.ink, hideShadow: true, titleFontFamily: 'Inter_600SemiBold', titleFontSize: 17 };
 const FOREST = { ...PAPER, backgroundColor: mast.ground, color: mast.ink, titleColor: mast.ink };
 it.each([
-  ['ProgramEditor', 'Program', PAPER],
-  ['ProgramForm', 'New program', PAPER],
+  ['ProgramEditor', 'Program', FOREST], // COACH-PROGRAMS-2-C-M: these two stand on the green too
+  ['ProgramForm', 'New program', FOREST],
   ['ProgramDayPicker', 'Fill day', PAPER],
   ['ProgramAssign', 'Assign program', FOREST],
   ['ProgramPackages', 'Add to package', PAPER],
@@ -53,13 +53,13 @@ it('the Program page reads Back wherever the coach came from: from a client, ove
   const view = await mount();
   await push('CoachWorkoutBuilder');
   await push('ProgramEditor');
-  expect(bar(view)).toMatchObject({ title: 'Program', ...PAPER });
+  expect(bar(view)).toMatchObject({ title: 'Program', ...FOREST });
   await push('ProgramEditor');
   await push('ProgramAssign');
   expect(bar(view)).toMatchObject(FOREST);
   await act(async () => { ref.goBack(); });
   expect(ref.getCurrentRoute()?.name).toBe('ProgramEditor');
-  expect(bar(view)).toMatchObject({ title: 'Program', ...PAPER });
+  expect(bar(view)).toMatchObject({ title: 'Program', ...FOREST });
 });
 
 /** Every native stack of the app: [where, its own options, its pages], as the source has them. */
