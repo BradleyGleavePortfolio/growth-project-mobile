@@ -6,7 +6,7 @@
  */
 import React from 'react';
 import { AccessibilityInfo, Alert, BackHandler, type AlertButton } from 'react-native';
-import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
+import { NavigationContainer, StackActions, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -136,6 +136,8 @@ async function swipe() {
 }
 const done = async () => { await press(screen.getByTestId('foods-done')); await wait(); };
 const back = async () => { await press(front().getAllByLabelText('Back')[0]); await wait(); };
+/** What a tap on the tab Programs asks of the stack in it. */
+const programsTab = async () => { await act(async () => { nav.dispatch(StackActions.popToTop()); }); await wait(); };
 const androidsBack = async () => { await act(async () => { [...androidBack].reverse().some((take) => take()); }); await wait(); };
 
 beforeEach(() => {
@@ -402,7 +404,7 @@ describe('5: one food after another', () => {
     expect(text(screen.getByTestId('foods-done') as never)).toBe('Done');
   });
 
-  it.each([['Done', done], ['the Back arrow', back], ["an iPhone's swipe", swipe], ["Android's Back", androidsBack]])('5: %s hands the added foods to the meal page, once, and nothing typed there is lost', async (_, leave) => {
+  it.each([['Done', done], ['the Back arrow', back], ["an iPhone's swipe", swipe], ["Android's Back", androidsBack], ['the tab Programs', programsTab]])('5: %s hands the added foods to the meal page, once, and nothing typed there is lost', async (_, leave) => {
     await open({ mealId: 'typed', planOfTheNextJob: 'p1' });
     await type('Name', 'Chicken bowl');
     await type('Your note, clients see it', 'Eat it warm.');
