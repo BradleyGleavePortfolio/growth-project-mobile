@@ -496,9 +496,12 @@ function ClientsStackNavigator() {
       />
       {/* COACH-BOOK-M: draws its own green top with Back. */}
       <ClientsStack.Screen name="CoachBook" component={CoachBookScreen} />
+      {/* COACH-BOOK-M: "Add one" on that page leads here; it stands under the phone's bar, as in the tab Calendar. */}
       <ClientsStack.Screen
         name="CoachAppointmentTypes"
         component={CoachAppointmentTypesScreen}
+        options={{ ...forestBar, headerShown: true, title: '', headerBackTitle: 'Back' }}
+        layout={forestBarLayout}
       />
       <ClientsStack.Screen
         name="CoachTimeOff"

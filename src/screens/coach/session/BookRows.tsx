@@ -2,7 +2,7 @@
  * COACH-BOOK-M: the rows of the page "Book a session" and what a row opens in its place: the coach's clients, and the
  * appointment types. The open times are TimeChoice.tsx.
  */
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { SessionType } from '../../../api/schedulingApi';
@@ -64,11 +64,18 @@ export function BookRow({ word, value, quiet = false, small, open, first = false
   );
 }
 
-interface OptionProps { word: string; small?: string; on: boolean; onPress: () => void; testID: string }
-function Option({ word, small, on, onPress, testID }: OptionProps) {
+/** The sentence under a row that says why the button waits, or what a coach should know before the press: each time it is said (`about` tells one from the next, null: not now) it comes into sight. */
+export function InSight({ about, children }: { about: string | null; children: React.ReactNode }) {
+  const box = useRef<View>(null);
+  useEffect(() => { if (about) bringInSight(box.current); }, [about]);
+  return <View ref={box} collapsable={false}>{children}</View>;
+}
+
+interface OptionProps { word: string; small?: string; on: boolean; disabled: boolean; onPress: () => void; testID: string }
+function Option({ word, small, on, disabled, onPress, testID }: OptionProps) {
   const { semanticColors: sc } = useTheme();
   return (
-    <Pressable accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={[word, small].filter(Boolean).join(', ')} testID={testID}
+    <Pressable accessibilityRole="radio" accessibilityState={{ checked: on, disabled }} accessibilityLabel={[word, small].filter(Boolean).join(', ')} disabled={disabled} testID={testID}
       onPress={() => { if (!on) void HapticService.selection(); onPress(); }} style={({ pressed }) => [styles.option, pressed && styles.pressed]}>
       <View style={[styles.radio, { borderColor: on ? sc.accent : sc.textMuted }]}>{on ? <View style={[styles.dot, { backgroundColor: sc.accent }]} /> : null}</View>
       <View style={styles.fill}>
@@ -79,7 +86,8 @@ function Option({ word, small, on, onPress, testID }: OptionProps) {
   );
 }
 
-export function ClientList({ clients, chosen, onChoose, search }: { clients: AssignableClient[]; chosen?: string; onChoose: (id: string) => void; search: ReturnType<typeof useSearchOnTop<TextInput>> }) {
+/** `disabled`, here and below: a booking is on its way, and the choice it is made of stands. */
+export function ClientList({ clients, chosen, disabled, onChoose, search }: { clients: AssignableClient[]; chosen?: string; disabled: boolean; onChoose: (id: string) => void; search: ReturnType<typeof useSearchOnTop<TextInput>> }) {
   const { semanticColors: sc } = useTheme();
   const [q, setQ] = useState('');
   const shown = clients.filter((c) => c.name.toLowerCase().includes(q.trim().toLowerCase()));
@@ -90,7 +98,7 @@ export function ClientList({ clients, chosen, onChoose, search }: { clients: Ass
           style={[styles.search, { color: sc.textPrimary, borderColor: sc.border, backgroundColor: sc.bgPrimary }]} testID="book-search" />
       ) : null}
       <View ph-no-capture accessibilityRole="radiogroup" accessibilityLabel="Your clients">
-        {shown.map((c) => <Option key={c.id} word={c.name} on={c.id === chosen} onPress={() => { search.box.onBlur(); onChoose(c.id); }} testID={`book-client-${c.id}`} />)}
+        {shown.map((c) => <Option key={c.id} word={c.name} on={c.id === chosen} disabled={disabled} onPress={() => { search.box.onBlur(); onChoose(c.id); }} testID={`book-client-${c.id}`} />)}
       </View>
       {shown.length ? null : <Text style={[typography.bodySmall, { color: sc.textPrimary }]}>{`No clients match "${q.trim()}".`}</Text>}
     </>
@@ -98,10 +106,10 @@ export function ClientList({ clients, chosen, onChoose, search }: { clients: Ass
 }
 
 export const minutes = (type: SessionType) => `${type.duration_minutes} min`;
-export function KindList({ kinds, chosen, onChoose }: { kinds: SessionType[]; chosen?: string; onChoose: (id: string) => void }) {
+export function KindList({ kinds, chosen, disabled, onChoose }: { kinds: SessionType[]; chosen?: string; disabled: boolean; onChoose: (id: string) => void }) {
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel="Your appointment types">
-      {kinds.map((k) => <Option key={k.id} word={k.name} small={minutes(k)} on={k.id === chosen} onPress={() => onChoose(k.id)} testID={`book-kind-${k.id}`} />)}
+      {kinds.map((k) => <Option key={k.id} word={k.name} small={minutes(k)} on={k.id === chosen} disabled={disabled} onPress={() => onChoose(k.id)} testID={`book-kind-${k.id}`} />)}
     </View>
   );
 }

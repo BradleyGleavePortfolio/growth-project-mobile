@@ -25,7 +25,7 @@ import { loadFailureMessage, QuietError, QuietLoading } from '../../../ui/states
 import { SecondTapCover } from '../../client/calendar/calendarStyleC';
 import { Facts, WhiteCard } from '../calendar/RequestCard';
 import { Masthead } from '../meals/mealUi';
-import { BookRow, ClientList, KindList, minutes, withDot } from './BookRows';
+import { BookRow, ClientList, InSight, KindList, minutes, withDot } from './BookRows';
 import { buttonWords, DROPPED, firstKind, firstOpen, justTaken, listFrom, offered, wayIn, whatStands, whoIs, whole } from './bookSession';
 import { TimeChoice } from './TimeChoice';
 import { clientWords, clockWords, longWords, sameMoment } from './timeChoice';
@@ -84,17 +84,20 @@ function BookForm({ clientId, startAt, kindId, navigation, onBooked }: FormProps
   // One row at a time: the one that was tapped, else the first without a value. `n` counts the taps.
   const [at, setAt] = useState<{ row: Row | null | 'next'; n: number }>({ row: 'next', n: 0 });
   const noKinds = !kinds.length && !types.isFetching && !types.isPending;
+  const kindsLoad = !kind && !noKinds && !kinds.length;
   const waits: Record<Row, boolean> = {
     client: !client && !!picked.client && roster.isFetching && !roster.data,
-    kind: !kind && !noKinds && !kinds.length,
-    time: !stands && (asks || (!kind && !noKinds)),
+    kind: kindsLoad,
+    time: !stands && (asks || kindsLoad),
   };
   const lacks = ([['client', client], ['kind', kind], ['time', stands]] as const).find(([row, value]) => !value && !waits[row])?.[0] ?? null;
   const open = at.row === 'next' ? lacks : at.row;
   const toggle = (row: Row) => { Keyboard.dismiss(); setAt({ row: open === row ? null : row, n: at.n + 1 }); };
 
+  const sending = useRef(false);
   const sent = useRef({ of: '', id: '' }); // the id of the press: one for as long as client, kind and time are the same
   const choose = (to: Partial<typeof picked>) => {
+    if (sending.current) return; // what is on its way is what the page shows
     Keyboard.dismiss();
     const now: typeof picked = { client: client?.id, kind: kind?.id, time: stands };
     if ((Object.keys(to) as (keyof typeof picked)[]).some((part) => to[part] !== now[part])) say(null);
@@ -115,6 +118,7 @@ function BookForm({ clientId, startAt, kindId, navigation, onBooked }: FormProps
   const answer = whatStands(look.dates ?? []);
   const code = schedulingErrorCode(look.error);
   const refusal = !look.failed ? null : bookingUnavailable(look.error) ? 'Booking is not available yet.' : code && COACH_INTENT_CODE_MESSAGES.book?.[code];
+  const unchecked = look.failed && !refusal;
   const line = look.failed ? refusal : stands && client ? answer.line : null;
   useSaid(look.fresh || refusal ? line ?? null : null, stands);
   useSaid(said?.words ?? null, said?.n);
@@ -122,7 +126,8 @@ function BookForm({ clientId, startAt, kindId, navigation, onBooked }: FormProps
   // While the row Time stands open the coach is choosing one: a moment on the wheels that waits for Done must not be passed over.
   const ready = !!client && !!kind && !!stands && open !== 'time' && look.fresh && answer.starts.length > 0;
   const words = buttonWords(!!client, open === 'time' ? null : stands);
-  const sending = useRef(false);
+  const looking = !!client && !!kind && !!stands && open !== 'time' && !look.dates && !look.failed; // the first look: nothing is said yet, so the button turns
+  const tells = ready || busy; // nobody is told by a button that takes no press
   const press = async () => {
     if (!ready || !client || !kind || !stands || sending.current) return;
     sending.current = true;
@@ -149,9 +154,9 @@ function BookForm({ clientId, startAt, kindId, navigation, onBooked }: FormProps
   return (
     <Screen edges={['bottom']} contentStyle={styles.content} keyboardAware={false} scrollClearsKeyboard scrollRef={page} scrollArea={search.list} testID="coach-book" footer={<>
       {said ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[typography.body, { color: sc.textPrimary }]} testID="book-said">{said.words}</Text> : null}
-      {client ? small(`${who} will be told.`, styles.centred) : null}
+      {client ? <View style={!tells && styles.kept} accessibilityElementsHidden={!tells} importantForAccessibility={tells ? 'auto' : 'no-hide-descendants'}>{small(`${who} will be told.`, styles.centred)}</View> : null}
       <View onLayout={(e) => { if (!busy) setHigh(e.nativeEvent.layout.height); }}>
-        <PrimaryButton label={whole(words)} accessibilityLabel={words} wrap haptic={false} disabled={!ready && !busy} loading={busy} style={busy && { minHeight: high }}
+        <PrimaryButton label={whole(words)} accessibilityLabel={words} wrap haptic={false} disabled={!ready && !busy && !looking} loading={busy || looking} style={busy && { minHeight: high }}
           onPress={() => { void HapticService.mediumImpact(); void press(); }} testID="book-press" />
       </View>
     </>}>
@@ -159,7 +164,7 @@ function BookForm({ clientId, startAt, kindId, navigation, onBooked }: FormProps
       <View>
         <WhiteCard style={styles.card} testID="book-card">
           <BookRow word="Client" first {...row('client')} value={client?.name ?? (waits.client ? 'Loading' : open === 'client' ? '' : 'Pick a client')} quiet={!client}>
-            {clients.length ? <ClientList clients={clients} chosen={client?.id} onChoose={(c) => choose({ client: c })} search={search} />
+            {clients.length ? <ClientList clients={clients} chosen={client?.id} disabled={busy} onChoose={(c) => choose({ client: c })} search={search} />
               : roster.isError && !roster.isFetching ? <QuietError layout="inline" message={loadFailureMessage(roster.error, 'Your clients')} onRetry={() => void roster.refetch()} testID="book-clients-error" />
                 : roster.isFetching || roster.isPending ? <QuietLoading label="Loading your clients" testID="book-clients-loading" /> : small('No clients yet.')}
           </BookRow>
@@ -167,13 +172,15 @@ function BookForm({ clientId, startAt, kindId, navigation, onBooked }: FormProps
             under={!kind && noKinds ? (types.isError
               ? <QuietError layout="inline" message={loadFailureMessage(types.error, 'Your appointment types')} onRetry={() => void types.refetch()} testID="book-kinds-error" />
               : <View>{small('No appointment types yet.')}<TextLink label="Add one" tone="accent" underline={false} align="start" labelStyle={styles.semibold} style={styles.flush} onPress={() => navigation.navigate('CoachAppointmentTypes', { coachId })} testID="book-add-kind" /></View>) : null}>
-            {kinds.length ? <KindList kinds={kinds} chosen={kind?.id} onChoose={(k) => choose({ kind: k })} /> : null}
+            {kinds.length ? <KindList kinds={kinds} chosen={kind?.id} disabled={busy} onChoose={(k) => choose({ kind: k })} /> : null}
           </BookRow>
           <BookRow word="Time" {...row('time')} onPress={kind && (() => toggle('time'))}
             value={start ? withDot(longWords(start).slice(0, -clockWords(start).length - 2), clockWords(start)) : waits.time ? 'Loading' : open === 'time' ? '' : 'Pick a time'} quiet={!start}
             small={start && open !== 'time' ? clientWords(start, look.zoneOf(client?.id), who === 'Your client' ? undefined : who) : null}
-            under={look.failed && !refusal ? <QuietError layout="inline" message="The time could not be checked." onRetry={look.again} retrying={look.trying} testID="book-look-error" />
-              : line ? <View style={!look.fresh && !look.failed && styles.pale} accessibilityLiveRegion="polite" testID="book-line">{small(line)}</View> : null}>
+            under={unchecked || line ? <InSight about={!open && (look.fresh || look.failed) ? [client?.id, kind?.id, stands, line].join() : null}>
+              {unchecked ? <QuietError layout="inline" message="The time could not be checked." onRetry={look.again} retrying={look.trying} testID="book-look-error" />
+                : <View style={!look.fresh && !look.failed && styles.pale} accessibilityLiveRegion="polite" testID="book-line">{small(line ?? '')}</View>}
+            </InSight> : null}>
             {kind && coachId ? <TimeChoice coachId={coachId} kind={kind.archived_at ? { ...kind, id: '' } : kind} value={start} onChange={(time) => choose({ time })} from={opened.from} taken={taken}
               clientZone={look.zoneOf(client?.id)} clientName={who === 'Your client' ? undefined : who} /> : null}
           </BookRow>
@@ -225,6 +232,7 @@ const styles = StyleSheet.create({
   semibold: { fontFamily: voiceFaces.semibold, fontWeight: '600' },
   flush: { paddingHorizontal: 0 },
   pale: { opacity: 0.5 },
+  kept: { opacity: 0 }, // its room stays
   foot: { gap: layout.footerItemGap },
   booked: { flexDirection: 'row', gap: spacing.md },
   fill: { flex: 1, gap: 2 },

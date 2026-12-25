@@ -155,7 +155,7 @@ describe.each([['the legacy file', false], ['the Style C file', true]] as const)
     expect(await screen.findByText('books {"clientId":"client-ngm"}')).toBeTruthy();
   });
 
-  // An archived client cannot be booked. As with the pair, the pill comes when it is known, and not before.
+  // COACH-BOOK-M round 1, C-2: an archived client cannot be booked, so that file has no door to it. As with the pair, the pill comes when it is known, and not before.
   it.each<[string, () => Promise<unknown>, boolean]>([
     ['an archived client', async () => ({ data: [{ ...CLIENT, archived_at: '2026-10-01T00:00:00.000Z' }] }), false],
     ['nobody knows yet whether the client is archived', () => new Promise(() => undefined), false], ['a client who is not archived', async () => ({ data: [CLIENT] }), true],

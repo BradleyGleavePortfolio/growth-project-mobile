@@ -649,7 +649,7 @@ it('11: nothing of the weekly booking is drawn', async () => {
   expect(looks().map((q) => q.count)).toEqual([1]);
 });
 
-// Round 1, the cases of the LS seat (ci/dup-LS-COACH-BOOK-M-1-222236-2851), as they are.
+// Round 1, C-1: the cases of the LS seat, as they are.
 const DROPPED = /The connection dropped/;
 describe('LS A: the list of clients stands open while the press is on its way', () => {
   const start = async (run: (b: Body) => Promise<unknown>) => {
@@ -683,13 +683,6 @@ describe('LS A: the list of clients stands open while the press is on its way', 
     const seen = p.rows()[0];
     await end();
     expect(p.rows()[0]).toBe(seen);
-  });
-});
-describe('LS B: the client of the file is not in the list the phone has', () => {
-  it('B3: an archived client (not in the list at all): the page says something about it', async () => {
-    clients = [person('ana', 'Ana Reyes'), person('leo', 'Leo Park')];
-    const p = await mount({ clientId: 'jordan' });
-    expect([p.opened(), p.button(), p.texts('book-card')]).toEqual([['client'], '(Pick a client)', expect.arrayContaining([expect.stringMatching(/archived|no longer|not in/i)])]);
   });
 });
 

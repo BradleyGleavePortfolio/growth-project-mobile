@@ -45,7 +45,7 @@ export function whatStands(dates: readonly BookingDate[]): { line: string | null
   const name = firstNameOrNull(by?.client_name);
   const lines: Record<string, string> = {
     taken: by && name ? `${name} has ${clockWords(by.start_at)}.` : 'Another session is there.',
-    time_off: 'This is your day off.',
+    time_off: 'This is your time off.', // a whole day or some hours of it: the server has one word for both
     outside_hours: 'Outside your hours.',
   };
   return { line: lines[first?.state ?? ''] ?? null, starts: dates.filter((date) => !date.skipped && date.state !== 'taken').map((date) => date.start_at) };

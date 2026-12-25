@@ -91,7 +91,7 @@ export function SummaryTab({
   onOpenAskAi?: () => void;
   /** COACH-PAY-M-130: opens the client's payments; omitted (no pill) while coach_payment_actions is off. */
   onOpenPayments?: () => void;
-  /** COACH-BOOK-M: books a session with this client; absent (no pill) while the pair is not known to be open. */
+  /** COACH-BOOK-M: books a session with this client; absent (no pill) while the pair is not known to be open, and for an archived client. */
   onBook?: () => void;
   /** AIB-6: open the AI program generator once (from the Workouts tab entry). */
   openWorkoutRequest?: boolean;
