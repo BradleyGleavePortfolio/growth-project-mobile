@@ -1,0 +1,4 @@
+src/components/messaging/__tests__/checkInButton.test.tsx
+src/__tests__/checkInButtonPage.test.tsx
+src/navigation/__tests__/backToOrigin.test.tsx
+src/navigation/__tests__/incomingLinks.test.ts
