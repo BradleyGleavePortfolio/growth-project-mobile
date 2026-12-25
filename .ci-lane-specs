@@ -1,0 +1,4 @@
+src/screens/coach/client-detail/__tests__/loRomanR2Health.test.tsx
+src/components/coach/ai-entry/__tests__/loRomanR2Week.test.tsx
+src/__tests__/loRomanR2Page.test.tsx
+src/__tests__/loRomanR2Sizes.phone.test.tsx
