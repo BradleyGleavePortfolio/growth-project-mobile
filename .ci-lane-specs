@@ -1,0 +1,6 @@
+src/config/__tests__/iosPrivacyManifest.test.js
+src/config/__tests__/LS1238.precompiledPrivacy.test.js
+src/config/__tests__/zzWHOLE.break.test.js
+src/config/__tests__/zzRULEOUT.break.test.js
+src/config/__tests__/zzNOE174.break.test.js
+src/config/__tests__/zzNO85F4.break.test.js
