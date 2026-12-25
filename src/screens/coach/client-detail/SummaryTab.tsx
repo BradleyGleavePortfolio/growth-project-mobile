@@ -92,7 +92,7 @@ export function SummaryTab({
   onOpenPayments?: () => void;
   /** AIB-6: open the AI program generator once (from the Workouts tab entry). */
   openWorkoutRequest?: boolean;
-  onWorkoutRequestHandled?: () => void;
+  onWorkoutRequestHandled?: (opened: boolean) => void;
   colors: ThemeColors;
   styles: ClientDetailStyles;
 }) {

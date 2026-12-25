@@ -667,6 +667,18 @@ describe('a ready program that was not opened, and then the weekly insight', () 
     expect([opened().pop(), shown(v)]).toEqual([['ClientInsight', 'insight'], 'no line']);
   });
 
+  it('the insight is found while the pending ones are open, and the coach opens the program there: the insight is still called ready', async () => {
+    const v = await readyThenInsight({ second: 120, error: GAVE_UP });
+    lands(140, draft('insight', INSIGHT, 355));
+    await at(130);
+    await fireEvent.press(v.getByRole('button', { name: 'View pending drafts' }));
+    await at(155);
+    await fireEvent.press(v.getByText('Workout program'));
+    expect([opened().pop(), shown(v)]).toEqual([['AIWorkoutDraft', 'asked'], 'ready']);
+    await review(v);
+    expect([opened().pop(), shown(v)]).toEqual([['ClientInsight', 'insight'], 'no line']);
+  });
+
   it('the insight never comes: the end is said, and the program stands after it, also behind a second insight', async () => {
     const v = await readyThenInsight({ second: 120, error: GAVE_UP });
     await at(345);

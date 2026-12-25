@@ -43,6 +43,8 @@ interface Ask {
   lost?: boolean;
   /** The page has said how it ended, so the file opened again does not say it a second time. */
   told?: boolean;
+  /** A ready draft of the other kind that was not opened yet: its row stays beside this ask, and after it. */
+  kept?: PendingDraftSummary;
   timer?: ReturnType<typeof setInterval>;
   shown: Shown;
 }
@@ -63,11 +65,12 @@ function forgetAll(): void {
 }
 authEvents.on('logout', forgetAll);
 
-/** The look is over: with this on the page, or with nothing left of the ask. */
+/** The look is over: with this on the page, or with nothing left of the ask. A ready draft that was kept beside it stays. */
 function settle(clientId: string, ask: Ask, shown: Shown | null): void {
   if (asks.get(clientId) !== ask) return;
   clearInterval(ask.timer);
-  if (shown) ask.shown = shown;
+  if (shown) ask.shown = { ...shown, found: shown.found ?? ask.kept ?? null };
+  else if (ask.kept) asks.set(clientId, { kind: ask.kept.type, tap: 0, newestBefore: Infinity, shown: { ...IDLE, found: ask.kept } });
   else asks.delete(clientId);
   draw(clientId);
 }
@@ -118,7 +121,7 @@ function openPage(clientId: string, page: () => void): () => void {
     if (open.size) return;
     const left = asks.get(clientId);
     clearInterval(left?.timer);
-    if (left?.told && left.shown.step !== 'idle') asks.delete(clientId);
+    if (left?.told && left.shown.step !== 'idle') settle(clientId, left, null);
   };
 }
 
@@ -133,6 +136,8 @@ export function useDraftLook(clientId: string, draws = false) {
 
   return {
     ...shown,
+    /** The page has said the end already. */
+    told: asks.get(clientId)?.told === true,
 
     /**
      * Sends the ask, never a second one while the first is on its way. The answer, or null when none came and the look goes
@@ -141,11 +146,13 @@ export function useDraftLook(clientId: string, draws = false) {
     ask: async <T extends { data: { draftId: string } }>(
       kind: CoachAiDraftType, send: () => Promise<T>, say: (err: unknown) => Refusal | null,
     ): Promise<T | null> => {
-      if (asks.get(clientId)?.shown.step === 'waiting') return null;
-      const mine: Ask = { kind, tap: performance.now(), newestBefore: null, shown: { ...IDLE, step: 'waiting' } };
+      const before = asks.get(clientId);
+      if (before?.shown.step === 'waiting') return null;
+      const kept = [before?.shown.found, before?.kept].find((d) => d && d.type !== kind) ?? undefined;
+      const mine: Ask = { kind, tap: performance.now(), newestBefore: null, kept, shown: { ...IDLE, step: 'waiting', found: kept ?? null } };
       const was = signIn;
       asks.set(clientId, mine);
-      look(clientId, mine);
+      if (pages.get(clientId)?.size) look(clientId, mine); // else the first page that opens starts it
       draw(clientId);
       try {
         const answer = await send();
@@ -157,7 +164,8 @@ export function useDraftLook(clientId: string, draws = false) {
           return null;
         }
         const refusal = say(err);
-        settle(clientId, mine, refusal && { ...IDLE, step: 'refused', refusal });
+        // The draft was found meanwhile: an error takes nothing away from it.
+        if (mine.shown.step !== 'idle') settle(clientId, mine, refusal && { ...IDLE, step: 'refused', refusal });
         throw err;
       }
     },
@@ -166,7 +174,11 @@ export function useDraftLook(clientId: string, draws = false) {
     opened: (id: string) => {
       const ask = asks.get(clientId);
       if (!ask) return;
-      if (ask.shown.found?.id === id || (ask.perhaps === id && ask.shown.step === 'over')) settle(clientId, ask, null);
+      if (ask.kept?.id === id) {
+        ask.kept = undefined;
+        if (ask.shown.found?.id === id) ask.shown = { ...ask.shown, found: null };
+        draw(clientId);
+      } else if (ask.shown.found?.id === id || (ask.perhaps === id && ask.shown.step === 'over')) settle(clientId, ask, null);
       else if (ask.perhaps === id) ask.perhapsOpened = true;
     },
 
