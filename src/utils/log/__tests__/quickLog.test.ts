@@ -85,6 +85,13 @@ describe('matchLoggedFoods', () => {
     }
   });
 
+  it('five at most, the first of them; once they stand there no further food is read', () => {
+    const lunch = (n: number) => Array.from({ length: n }, (_, i) => food(`l${i}`, `Lunch ${i}`));
+    const never = Object.defineProperty(food('never', ''), 'name', { get: () => { throw new Error('read'); } });
+    expect(matchLoggedFoods('lunch', lunch(3), lunch(5), [never]).map((f) => f.id)).toEqual(['l0', 'l1', 'l2', 'l3', 'l4']);
+    expect(matchLoggedFoods('lunch', lunch(4), lunch(4))).toHaveLength(4);
+  });
+
   it('returns nothing for an amount-only query', () => {
     expect(matchLoggedFoods('2 cups', recent, frequent)).toEqual([]);
   });
