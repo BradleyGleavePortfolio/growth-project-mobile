@@ -157,7 +157,7 @@ export default function NeedsYouList(p: NeedsYouListProps) {
             <View style={s.mid}>
               <Text style={s.name} numberOfLines={2}>{name}</Text>
               {joined || when ? <Text style={s.when}>{joined || when}</Text> : null}
-              {dotLine(text, tone, since ? 0 : 3)}
+              {dotLine(text, tone, since ? 5 : 3)}
               {r.also ? <View style={s.tag}><Text style={s.tagText}>{r.also}</Text></View> : null}
             </View>
           </HapticPressable>

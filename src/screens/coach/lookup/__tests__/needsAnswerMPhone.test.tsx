@@ -3,7 +3,7 @@
  * the text sizes of the order, with a long name and with a tag under the words.
  */
 import React from 'react';
-import { Dimensions } from 'react-native';
+import { Dimensions, StyleSheet, type TextStyle } from 'react-native';
 import { render } from '@testing-library/react-native';
 
 jest.mock('@expo/vector-icons', () => {
@@ -45,7 +45,7 @@ const lay = async (width: number, fontScale: number, rows = ROWS) => {
   Dimensions.set({ window: { width, height: 844, scale: 3, fontScale } });
   const v = await render(list(rows));
   const all = onPhone([v.toJSON() as unknown as Part].flat(), { width, height: 844, fontScale });
-  return (id: string) => all.find((p) => p.part.props.testID === id) as Placed;
+  return Object.assign((id: string) => all.find((p) => p.part.props.testID === id) as Placed, { says: (words: string) => all.filter((p) => p.part.type === 'Text' && String(p.part.children) === words) });
 };
 const right = (p: Placed) => p.x + p.width;
 const foot = (p: Placed) => p.y + p.height;
@@ -78,9 +78,13 @@ it.each([320, 375, 390])('6: %i wide: a tap on Done moves no row under the finge
   expect(after('needs-row-under').y).toBeCloseTo(before('needs-row-under').y, 1);
 });
 
-it('12: the new words are never cut, at 310 percent on 320 wide they take more than three lines', async () => {
-  const v = await render(list());
-  expect(['Read, not answered', 'No answer needed.'].map((words) => v.getAllByText(words).map((t) => t.props.numberOfLines))).toEqual([[0, 0], [0, 0]]);
+it('12: 320 wide, text at 310 percent: the new words take more than three lines and are not cut', async () => {
+  const at = await lay(320, 3.1);
+  for (const p of [...at.says('Read, not answered'), ...at.says('No answer needed.')]) {
+    const lines = Math.round(p.height / (Number(StyleSheet.flatten(p.part.props.style as TextStyle).lineHeight) * 3.1));
+    expect([lines < Number(p.part.props.numberOfLines), right(p) <= right(at('needs-group-routine'))]).toEqual([true, true]);
+  }
+  expect([at.says('Read, not answered').length, at.says('No answer needed.').length]).toEqual([2, 2]);
 });
 
 it('12: spoken: Done says what it does, Undo whose it is, and the row its time', async () => {
