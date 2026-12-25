@@ -751,18 +751,31 @@ it('after the approve of an older draft the coach is back on the open file and i
 });
 
 describe('one ask for each client', () => {
-  it('the form stands open in two copies of the file: the ask of one is the only one, and the other then says that it is on its way', async () => {
-    const under = await open(file('c1'));
-    const over = await open(file('c1'));
-    await fireEvent.press(over.getByTestId('coach-ai-cta-workout'));
-    await generate(under);
-    await act(async () => { void fireEvent.press(over.getByText('Generate')); });
+  it('Generate is tapped twice before the form is drawn again: one ask is sent, and the page says that it is on its way', async () => {
+    const v = await open(file('c1'));
+    await fireEvent.press(v.getByTestId('coach-ai-cta-workout'));
+    const button = v.getByText('Generate');
+    await act(async () => {
+      void fireEvent.press(button);
+      void fireEvent.press(button);
+    });
     await tick(0);
-    expect([asks(), formOpen(over), shown(over), locked(over)]).toEqual([1, false, 'looking', SHUT]);
+    expect([asks(), formOpen(v), shown(v), locked(v)]).toEqual([1, false, 'looking', SHUT]);
   });
 
-  it('the first one was found while the phone still waited, and is refused after the next one was sent: the next one keeps its line and its shut buttons', async () => {
-    ending = { second: 100, error: refused(504, {}) };
+  it('the coach asks in one of two open copies of the file: the other says so at once, and its buttons are shut', async () => {
+    const v = await open(<>{file('c1')}{file('c1')}</>);
+    await fireEvent.press(v.getAllByTestId('coach-ai-cta-workout')[1]);
+    await act(async () => { void fireEvent.press(v.getByText('Generate')); });
+    await tick(0);
+    expect([asks(), shown(v), v.getAllByTestId('coach-ai-cta-workout').map((b) => b.props.accessibilityState.disabled)]).toEqual([1, 'looking', [true, false]]);
+  });
+
+  it.each<[string, Partial<typeof ending>]>([
+    ['is refused', { error: refused(504, {}) }],
+    ['is answered', { draftId: 'asked' }],
+  ])('the first one was found while the phone still waited, and %s after the next one was sent: the next one keeps its line and its shut buttons', async (_, how) => {
+    ending = { second: 100, ...how };
     const v = await open(file('c1'));
     await generate(v);
     lands(50);
@@ -949,14 +962,17 @@ describe('the server refuses after the coach closed the form', () => {
     expect(said(await open(file('c1')), CREDITS)).toEqual([0, true, false, FREE]);
   });
 
-  it('the form is still open: it says so itself, as before, and nothing stands under it once it is closed', async () => {
-    ending = { second: 60, error: refused(402, { message: CREDITS }) };
+  it.each([
+    [CREDITS, refused(402, { message: CREDITS })],
+    ['AI help is off for this client', refused(403, { code: 'ai_consent_required' })],
+  ])('the form is still open: it says "%s" itself, as before, and nothing stands under it once it is closed', async (words, error) => {
+    ending = { second: 60, error };
     const v = await open(file('c1'));
     await generate(v);
     await at(61);
-    expect(said(v, CREDITS)).toEqual([1, true, true, FREE]);
+    expect(said(v, words)).toEqual([1, true, true, FREE]);
     await close(v);
-    expect(said(v, CREDITS)).toEqual([0, true, false, FREE]);
+    expect(said(v, words)).toEqual([0, true, false, FREE]);
   });
 
   it('the AI is off: the page says so once, not twice', async () => {
