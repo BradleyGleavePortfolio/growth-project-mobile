@@ -1,0 +1,24 @@
+/** COACH-SETTINGS-C-M: Edit bio. Its words, its limit and what became of a save come from useCoachBio. */
+import React from 'react';
+import { StyleSheet, Text } from 'react-native';
+import { colors, typography } from '../../src/theme/tokens';
+import { StyleCInput } from '../../src/ui/layout/StyleCYouPage';
+import { SettingsSheet } from '../../src/screens/coach/settings/SettingsSheet';
+import { BIO_LIMIT, type useCoachBio } from '../../src/screens/coach/settings/useCoachBio';
+
+export function BioSheet({ bio }: { bio: ReturnType<typeof useCoachBio> }) {
+  return (
+    <SettingsSheet visible={bio.open} title="Edit bio" error={bio.error} action="Save" spoken="Save bio" busy={bio.saving}
+      onAction={() => void bio.save()} onCancel={bio.close}>
+      {/* The box grows with its words and the sheet scrolls: one thing to scroll, not one in another. */}
+      <StyleCInput value={bio.words} onChangeText={bio.type} placeholder="Tell your clients about yourself..." accessibilityLabel="Bio"
+        multiline scrollEnabled={false} maxLength={BIO_LIMIT} textAlignVertical="top" editable={!bio.saving} style={s.box} />
+      <Text style={s.count}>{bio.words.length}/{BIO_LIMIT}</Text>
+    </SettingsSheet>
+  );
+}
+
+const s = StyleSheet.create({
+  box: { minHeight: 420 },
+  count: { ...typography.bodySmall, color: colors.graphite, textAlign: 'right', marginTop: -4, fontVariant: ['tabular-nums'] },
+});
