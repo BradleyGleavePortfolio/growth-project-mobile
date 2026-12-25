@@ -1,0 +1,6 @@
+src/__tests__/planPaymentOpen.ls1234.test.tsx
+src/screens/auth/__tests__/lateAnswerBack.ls1234.test.tsx
+src/screens/auth/__tests__/oldAnswer.ls1234.test.tsx
+src/screens/client/calendar/__tests__/calendarNight.ls1234.test.tsx
+src/screens/client/habits/__tests__/ringNight.ls1234.test.tsx
+src/screens/client/wearables/__tests__/weighInHour.ls1234.test.tsx
