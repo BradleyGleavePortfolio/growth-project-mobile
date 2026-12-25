@@ -1,0 +1,3 @@
+src/tour/__tests__/lsFuzz.test.ts
+src/tour/__tests__/lsHost.test.tsx
+src/services/__tests__/lsDeleted.test.ts
