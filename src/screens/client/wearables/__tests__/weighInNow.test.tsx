@@ -333,8 +333,8 @@ describe('inside one hour', () => {
 });
 
 describe('Weight, left open since ten to midnight', () => {
-  /** The days the chart writes ("Dec 12"); the page's own days read day first. */
-  const days = () => JSON.stringify(screen.toJSON()).match(/\b(Nov|Dec) \d+/g) ?? [];
+  /** The days the chart writes: "Dec 12" as a text of its own. The page's own days stand in a line ("Sat, Dec 12"). */
+  const days = () => (JSON.stringify(screen.toJSON()).match(/"(Nov|Dec) \d+"/g) ?? []).map((d) => d.slice(1, -1));
   const line = () => screen.getByText(/^(Down|Up|Level).* from /);
 
   it('at ten past the chart, the line and the number are those of the new day; no day is called missed before it was read', async () => {
@@ -362,9 +362,9 @@ describe('Weight, left open since ten to midnight', () => {
     await awayAndBack(() => { clock(at(22, 0, 10)); fiveMinutesAgo(); });
     await settled();
     const last = new Date(Date.now() - 5 * 60_000).getUTCDate(); // the server's day of the weigh-in at five past midnight
-    const shown = () => String(days()[0]).split(' ').reverse().join(' ');
-    expect(line()).toHaveTextContent(new RegExp(`from ${shown()} to ${last} Dec$`));
+    const shown = () => days()[0];
+    expect(line()).toHaveTextContent(new RegExp(`from ${shown()} to Dec ${last}$`));
     await fireEvent.press(screen.getByRole('tab', { name: 'Week' }));
-    expect(line()).toHaveTextContent(new RegExp(`from ${shown()} to ${last} Dec$`));
+    expect(line()).toHaveTextContent(new RegExp(`from ${shown()} to Dec ${last}$`));
   });
 });

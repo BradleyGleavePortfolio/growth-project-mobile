@@ -42,8 +42,8 @@ const weighIns = (days: number[], value: (i: number) => number = () => 82) => ({
 });
 /** Ten mornings, the last one `ago` days before Tuesday 22 December. */
 const tenDays = (ago: number) => Array.from({ length: 10 }, (_, i) => Date.UTC(2026, 11, 22) - (9 - i + ago) * DAY);
-/** The dates the chart writes ("Dec 22"); the page's own dates read day first. */
-const dates = (month = 'Dec') => [...new Set(JSON.stringify(screen.toJSON()).match(new RegExp(`\\b${month} \\d+`, 'g')) ?? [])];
+/** The dates the chart writes: "Dec 22" as a text of its own. The page's own dates stand in a line ("Wed, Dec 22"). */
+const dates = (month = 'Dec') => [...new Set((JSON.stringify(screen.toJSON()).match(new RegExp(`"${month} \\d+"`, 'g')) ?? []).map((d) => d.slice(1, -1)))];
 const clock = (at: number) => jest.useFakeTimers({
   now: at,
   doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'queueMicrotask', 'nextTick', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'],

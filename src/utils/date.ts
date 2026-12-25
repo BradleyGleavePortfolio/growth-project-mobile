@@ -68,7 +68,7 @@ const DATE_FORMS = {
 } as const;
 
 export function dateText(at: Date | number, form: keyof typeof DATE_FORMS, timeZone?: string): string {
-  return new Date(at).toLocaleDateString('en-US', { ...DATE_FORMS[form], timeZone });
+  return new Date(at).toLocaleDateString('en-US', { ...DATE_FORMS[form], ...(timeZone ? { timeZone } : null) });
 }
 
 /** "October 14 at 9:05 AM". Newer phones put a narrow space before AM; this one is always a plain space. */
