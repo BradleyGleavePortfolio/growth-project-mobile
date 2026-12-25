@@ -282,6 +282,13 @@ describe('the days', () => {
     await wait(1_000);
     expect([place(), rowsOf(v)[1].sets]).toEqual(['p2', '6']);
   });
+  it('the save of this day starts before the next one opens', async () => {
+    const v = await open();
+    await type(v, 'Plan name', 'Legs');
+    await press(dayOf(v, 4));
+    await wait(100);
+    expect([place(), metaSent()]).toEqual(['p2', [['p2', { name: 'Legs' }]]]);
+  });
   it('without a connection it is kept on the phone, and there again when the day is opened again', async () => {
     const v = await open();
     await press(dayOf(v, 4)); await wait(1_000); // both days have been read
@@ -338,6 +345,25 @@ describe('the days', () => {
     await act(async () => { answer(); });
     await wait(1_000);
     expect([place(), chosen(v), state(v).props.accessibilityLabel]).toEqual(['p2', 2, 'Not saved \u2014 no edit access']);
+  });
+  it.each([['Ask AI', 'ai', 'ai-builder-sheet'], ['the history', 'history', 'revision-history-sheet']])('a tap that lands on a day while %s is open does nothing', async (_what, key, page) => {
+    const v = await open();
+    await openMenu(v);
+    await line(v, key);
+    expect(v.getByTestId(page)).toBeTruthy();
+    await press(dayOf(v, 4));
+    await wait(1_000);
+    expect([place(), chosen(v)]).toEqual(['p2', 2]);
+  });
+  it('a day that was taken out of the program on another phone: its page says so, and Back is the program', async () => {
+    const v = await open();
+    delete mockWorld.plans.p3;
+    await press(dayOf(v, 4));
+    await wait(1_000);
+    expect([place(), !!v.getByText(/could not be loaded/), v.queryAllByTestId(/^row-/)]).toEqual(['p3', true, []]);
+    await press(v.getByLabelText('Back'));
+    await wait(600);
+    expect(nav.getCurrentRoute()?.name).toBe('Program');
   });
   it('left with Back in the moment of the tap: no day opens afterwards', async () => {
     const v = await open();
@@ -447,6 +473,28 @@ describe('type and minutes', () => {
     expect([metaSent().map(([, meta]) => meta).reduce((all, one) => ({ ...(all as object), ...(one as object) }), {}), mockWorld.patched]).toEqual([{ type: 'mobility', duration_estimate_minutes: 50 }, []]);
     expect(mockWorld.plans.p2).toMatchObject({ type: 'mobility', duration_estimate_minutes: 50 });
   });
+  it('the app is killed one second after the minutes were typed, without a connection: they are there when it is opened again', async () => {
+    const v = await open();
+    await online(false);
+    mockWorld.refuse = -1;
+    await openMenu(v);
+    await line(v, 'minutes');
+    await type(v, 'Estimated duration in minutes', '50');
+    await wait(1_000);
+    const phone = await AsyncStorage.multiGet(await AsyncStorage.getAllKeys());
+    await v.unmount(); // a page that goes in good order writes once more: what it writes is taken back
+    await wait(1_000);
+    await AsyncStorage.clear();
+    await AsyncStorage.multiSet(phone as [string, string][]);
+    client.clear();
+    const again = await open();
+    expect(again.getByText(/about 50 min/i)).toBeTruthy();
+    await online(true);
+    mockWorld.refuse = 0;
+    await press(state(again));
+    await wait(4_000);
+    expect(mockWorld.plans.p2.duration_estimate_minutes).toBe(50);
+  });
   it.each([['', null], ['0', null], ['007', 7], ['6x0', 60], ['999', 600]])('typed "%s" is saved as %s', async (typed, kept) => {
     const v = await open();
     await toMinutes(v);
@@ -485,6 +533,7 @@ describe('type and minutes', () => {
     mockWorld.refuse = 0;
     expect([mockWorld.patched, mockWorld.plans.p2.duration_estimate_minutes]).toEqual([[['p2', { duration_estimate_minutes: 45 }]], kept]);
     expect(asked.mock.calls).toEqual(refuse ? [['Could not save workout', 'The workout could not be saved. Try again in a moment.']] : []);
+    expect(v.getByText(new RegExp(`about ${shown} min`, 'i'))).toBeTruthy(); // a refused number is not on the page either
     await type(v, 'Plan name', 'Legs');
     await wait(3_000);
     expect([mockWorld.plans.p2.name, wordsOf(state(v)), metaSent()]).toEqual(['Legs', 'Week 3 \u00b7 Day 2 \u00b7 Saved', [['p2', { name: 'Legs' }]]]);

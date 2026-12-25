@@ -34,3 +34,13 @@ it('the open day has the name that stands on the page, also when the program has
   expect(weekOf(WEEK, PLACE, { planId: '2-1', name: '  ' })[1]).toMatchObject({ letter: 'A', spoken: 'Day 2, Full body A' }); // an empty box: it is still called so
   expect(weekOf([], PLACE, { planId: 'new', name: 'Pull' }).map((d) => d.planId)).toEqual([null, 'new', null, null, null, null, null]);
 });
+
+it('a week of seven workouts has no rest day', () => {
+  const seven = weekOf(Array.from({ length: 7 }, (_, at) => day(2, at, `Day ${'ABCDEFG'[at]}`)), PLACE, { planId: '2-1', name: 'Day B' });
+  expect(seven.map((d) => d.planId)).toEqual(['2-0', '2-1', '2-2', '2-3', '2-4', '2-5', '2-6']);
+  expect(seven.map((d) => d.letter).join('')).toBe('ABCDEFG');
+});
+
+it('a workout that was moved to another day on another phone stands once, where it is now', () => {
+  expect(weekOf(WEEK, PLACE, { planId: '2-3', name: 'Full body B' }).map((d) => d.planId)).toEqual(['2-0', '2-3', null, null, null, '2-5', null]);
+});
