@@ -1,0 +1,11 @@
+src/screens/client/__tests__/ls1268.attack.test.tsx
+src/navigation/__tests__/ls1268.nav.test.tsx
+src/screens/client/__tests__/ls1268.m1zero.test.tsx
+src/screens/client/__tests__/ls1268.m2today.test.tsx
+src/screens/client/__tests__/ls1268.m3homeid.test.tsx
+src/screens/client/__tests__/ls1268.m4gone.test.tsx
+src/screens/client/__tests__/ls1268.m5key.test.tsx
+src/screens/client/__tests__/ls1268.m6wipe.test.tsx
+src/screens/client/__tests__/ls1268.m8twice.test.tsx
+src/screens/client/__tests__/ls1268.m9shown.test.tsx
+src/screens/coach/client-detail/__tests__/ls1268.m7empty.test.tsx
