@@ -191,6 +191,22 @@ it('AGE-RECORD-M: the box before the app has the same guard: one confirm at a ti
   await expect(beforeTheApp).resolves.toBe('Nothing waits.');
 });
 
+it('the workouts on this phone cannot be counted: the foods and the open workout are still named, and still sent first', async () => {
+  await logFoodOffline();
+  await leaveWorkoutOpen();
+  engine.countQueuedWorkouts.mockRejectedValue(new Error('unable to open database file'));
+  foodApi.create.mockRejectedValue(NO_ANSWER);
+
+  const named = '1 workout and 1 food have not synced yet and will be removed from this phone.';
+  await expect(prepareSignOutConfirmOnPhone('Nothing waits.')).resolves.toBe(named);
+  await expect(prepareSignOutConfirm('user-A')).resolves.toBe(named);
+
+  foodApi.create.mockResolvedValue({ data: { id: 'food-1' } });
+  await signOut();
+  expect(logApi.logFood).toHaveBeenCalledTimes(1);
+  expect(logApi.logFood.mock.invocationCallOrder[0]).toBeLessThan(engine.deleteWorkoutLogsForUser.mock.invocationCallOrder[0]);
+});
+
 it('the sign-out after a refused renewal does not try to send: that session can no longer send', async () => {
   await logFoodOffline();
   engine.countQueuedWorkouts.mockResolvedValue(1);
