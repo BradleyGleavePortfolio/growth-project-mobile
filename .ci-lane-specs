@@ -1,0 +1,10 @@
+src/config/__tests__/iosPrivacyManifest.test.js
+src/config/__tests__/LS1238.precompiledPrivacy.test.js
+src/config/__tests__/allOnSwitches.test.ts
+src/config/__tests__/androidHealthConnectConfig.test.js
+scripts/__tests__/validateAppConfigUpdates.test.js
+scripts/__tests__/clinicApkProfile.test.js
+scripts/__tests__/easSubmitProfile.test.js
+src/__tests__/boneSwapGuard.test.ts
+src/__tests__/signOutSilentDatabase.app.test.tsx
+src/services/__tests__/authActions.signOutUnsynced.test.ts
