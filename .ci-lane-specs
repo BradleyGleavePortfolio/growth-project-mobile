@@ -1,0 +1,5 @@
+src/components/messaging/__tests__/lsBubbles.test.tsx
+src/navigation/__tests__/lsBack.test.tsx
+src/__tests__/lsPage.test.tsx
+src/components/messaging/__tests__/checkInButton.test.tsx
+src/__tests__/checkInButtonPage.test.tsx
