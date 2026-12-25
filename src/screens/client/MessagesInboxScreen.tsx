@@ -24,6 +24,7 @@ import api from '../../services/api';
 import { messagingV2Api, type InboxThread } from '../../api/messagingV2Api';
 import { inboxLine } from '../../components/messaging/threadV2';
 import { COMMUNITY_REPORT_CRISIS_LINE } from '../../api/communitySafetyApi';
+import { crisisWords } from '../../lib/crisisDial';
 import { featureFlags } from '../../config/featureFlags';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -199,7 +200,7 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
     void HapticService.selection();
     go();
   };
-  const openChats = tap(() => navigation.navigate('MoreTab', { screen: 'RomanConversations', initial: false }));
+  const openChats = tap(() => navigation.navigate('RomanConversations'));
 
   let body: React.ReactNode;
   if (needsCoach) {
@@ -223,7 +224,9 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
                 </View>
               </View>
               <Text maxFontSizeMultiplier={3} style={[s.lockBody, { color: palette.charcoal }]}>{ROMAN_LOCK_BODY} {ROMAN_WEARABLE_BODY}</Text>
-              <Text maxFontSizeMultiplier={3} style={[s.small, s.crisis, { color: sc.textMuted, borderLeftColor: sc.textPrimary }]} testID="inbox-crisis">{COMMUNITY_REPORT_CRISIS_LINE}</Text>
+              <View style={[s.crisis, { borderLeftColor: sc.textPrimary }]}>
+                <Text maxFontSizeMultiplier={3} style={[s.small, { color: sc.textMuted }]} testID="inbox-crisis" {...crisisWords(COMMUNITY_REPORT_CRISIS_LINE)} />
+              </View>
             </View>
           </Rise>
         ) : null}
@@ -279,7 +282,7 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
         {roman ? (
           <>
             <Rise index={1}>
-              <Pressable onPress={tap(() => navigation.navigate('MoreTab', { screen: 'RomanChat', initial: false }))} accessibilityRole="button" accessibilityLabel={`Roman, your assistant${left !== null ? `, ${left} left today` : ''}`} testID="inbox-roman" style={({ pressed }) => [s.card, { backgroundColor: palette.cream }, pressed && s.pressed]}>
+              <Pressable onPress={tap(() => navigation.navigate('RomanChat'))} accessibilityRole="button" accessibilityLabel={`Roman, your assistant${left !== null ? `, ${left} left today` : ''}`} testID="inbox-roman" style={({ pressed }) => [s.card, { backgroundColor: palette.cream }, pressed && s.pressed]}>
                 <View style={[s.top, s.wrapTop]}>
                   <View style={[s.ringed, { borderColor: palette.romanAccent }]}><RomanAvatar crop="neutral" size={52} /></View>
                   <View style={[s.who, s.whoMin]}>

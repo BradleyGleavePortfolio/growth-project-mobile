@@ -27,6 +27,9 @@ import { communityWinsApi, type CommunityWin } from '../../api/communityWinsApi'
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { communitySafetyApi, communitySafetyKeys } from '../../api/communitySafetyApi';
 import { crisisFlagInError, holdCrisisLine } from '../../lib/communityCrisisLine';
+import { crisisWords } from '../../lib/crisisDial';
+import { layout } from '../../theme/tokens';
+import { ScreenTopBar, useScreenInsets } from '../../ui';
 
 /**
  * CommunityScreen (More > Community) — member wins.
@@ -135,9 +138,11 @@ export default function CommunityScreen() {
 
   const loadFailure = wins.isError ? describeCommunityFailure(wins.error, 'load_wins') : null;
   const holds = useSafetyHolds(); // REPORT-ANY-M: a hold on a win opens its ••• menu
+  const insets = useScreenInsets();
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top + layout.statusBarGap }]}>
+      <ScreenTopBar onBack={() => navigation.goBack()} />
       {/* Header */}
       <View style={styles.header}>
         <View>
@@ -317,9 +322,8 @@ export default function CommunityScreen() {
                 style={styles.modalError}
                 accessibilityLiveRegion="polite"
                 testID="wins-post-error"
-              >
-                {postError}
-              </Text>
+                {...crisisWords(postError)}
+              />
             ) : null}
             <TouchableOpacity
               style={[styles.modalSubmit, postWin.isPending && styles.modalSubmitDisabled]}
@@ -358,10 +362,12 @@ const makeStyles = (colors: ThemeColors) =>
     container: { flex: 1, backgroundColor: colors.background },
     header: {
       flexDirection: 'row',
+      flexWrap: 'wrap', // on a narrow phone with larger text Share a win stands under the title, whole
+      rowGap: 8,
       justifyContent: 'space-between',
       alignItems: 'flex-start',
       paddingHorizontal: 24,
-      paddingTop: 60,
+      paddingTop: 8,
       marginBottom: 12,
     },
     title: {

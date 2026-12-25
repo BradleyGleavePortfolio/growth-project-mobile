@@ -112,6 +112,7 @@ const GREEN_BARS: [tab: string, screen: string, bar: Record<string, unknown>][] 
   ['CalendarStack', 'CoachBookingOptions', { title: '', ...BACK }],
   ['CalendarStack', 'CoachAppointmentTypes', { title: '', ...BACK }],
   ['CalendarStack', 'CoachTimeOff', { title: '', ...BACK }],
+  ['ClientsStack', 'CoachMacrosReview', { title: 'Macros', ...BACK }],
   ['ClientsStack', 'ClientConsultation', { title: 'Consultation', ...BACK }],
   ['ClientsStack', 'FeaturedCoachEditor', { title: 'Featured coach', ...BACK }],
   ['ClientsStack', 'CoachBroadcasts', { title: 'Broadcasts', ...BACK }],

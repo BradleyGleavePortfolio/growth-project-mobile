@@ -21,6 +21,7 @@ import CoachCodeSheet from '../../components/coachless/CoachCodeSheet';
 import { useStatusBarBand } from '../../components/StatusBarBand';
 import { messageCoachLabel } from '../../components/home/HomeHeaderActions';
 import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
+import { useNextWindow } from '../../hooks/useNextWindow';
 import RomanAvatar from '../../components/roman/RomanAvatar';
 import TutorialTarget from '../../components/tutorial/TutorialTarget';
 import { YOUR_PLANS_COPY, planPrice } from '../../components/purchase/YourPlansPanel';
@@ -133,11 +134,13 @@ export default function YouScreen() {
   const needsCoach = useClientNeedsCoach();
   // A join from the sheet patches the cached user; re-read it then.
   const [, reread] = useReducer((n: number) => n + 1, 0);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  // A new sheet for each tap: one that an iPhone refused comes with the next one.
+  const { open: openSheet, close: closeSheet, ...sheet } = useNextWindow<null>();
   // Android draws the sheet over the whole page and keeps the clock it opened with: dark first, or it is white on cream.
   const showCodeSheet = (open: boolean) => {
     if (Platform.OS === 'android') StatusBar.setBarStyle(open ? 'dark-content' : 'light-content');
-    setSheetOpen(open);
+    if (open) openSheet(null);
+    else closeSheet();
   };
   const user = readUserCacheSync() ?? currentUser;
   const coachId = user?.coach_id ?? null;
@@ -175,18 +178,11 @@ export default function YouScreen() {
   // Only from a read that worked and nothing has outdated since (a purchase, End, Keep or a code join).
   const charge = plans.isSuccess && !plans.isStale ? nextCharge(plans.data) : null;
 
-  const open = (item: MoreItem) => {
-    if (item.target.type === 'stack') {
-      navigation.navigate(item.target.screen, item.target.params);
-      return;
-    }
-    // Another tab's screen: keep that stack's first screen underneath, so Back works.
-    (navigation.getParent() ?? navigation).navigate(item.target.tab, { screen: item.target.screen, initial: false });
-  };
+  const open = (item: MoreItem) => navigation.navigate(item.target.screen, item.target.params);
   // FR-880R3 (operator ruling, agent 173; owner 10-23): no "Message {coach}" while the coaching chat is closed.
   const coachChat = useCoachChatClosed(coachId);
-  // The coach thread lives on the Home stack (as from Home's Message {coach}).
-  const openCoachThread = () => (navigation.getParent() ?? navigation).navigate('Home', { screen: 'Messages', initial: false });
+  // The coach's chat opens over You, so Back leads here (BACK-TO-ORIGIN-M).
+  const openCoachThread = () => navigation.navigate('Messages');
 
   const handleSignOut = async () => {
     // SESSION-KEEP-130: the same confirm as Settings (names anything still unsent).
@@ -368,8 +364,9 @@ export default function YouScreen() {
         <TextLink label={YOU_COPY.signOut} tone="ink" underline={false} align="start" onPress={() => { void handleSignOut(); }} testID="you-sign-out" style={styles.signOut} />
         <Text style={styles.version}>{YOU_COPY.version}</Text>
       </View>
-      {sheetOpen ? (
+      {sheet.visible ? (
         <CoachCodeSheet
+          key={sheet.opening}
           visible
           onClose={() => showCodeSheet(false)}
           onAttached={refresh}

@@ -10,6 +10,8 @@
  * forest card at the top (DmCoachCard), with or without a thread, then "Conversations" over every other thread in the
  * server's order (DmRow's Studio row: a blank tile, a chevron, no name the phone was not given). With no thread at all
  * the card is followed by the action, the title and Roman's line, in the drawing's order.
+ * CLIENT-DAY-M: there is one chat with the coach, Messages. The card opens it, as the coach's row on Community home does,
+ * and its time is that chat's. What the two wrote in a community thread before stays: a row with the coach's name.
  * COMMUNITY-DM-FORMER-REACH-M (owner ALM-P1, #ALM-E12, Style 3 "Coaches first"): her one former coach (GET /community/me
  * former_coach_dms[0]) is the cream card right under her coach's card, in row 1b's form (FormerCoach.tsx). That thread
  * is in her old coach's community, so "No conversations yet" is not drawn while the card is.
@@ -38,7 +40,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/useTheme';
 import { brand, colors, forestPop as fp, spacing, radius } from '../../theme/tokens';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
-import { useCommunityMe, useDmThreads, useMyCoachName } from '../../hooks/useCommunity';
+import { useCoachChatLast, useCommunityMe, useDmThreads, useMyCoachName } from '../../hooks/useCommunity';
 import { useRefreshOnOpen } from '../../hooks/useRefreshOnOpen';
 import {
   CommunityEmptyState,
@@ -51,13 +53,10 @@ import { FormerCoachEntry, useFormerCoach } from '../../components/community/For
 import { romanCopy } from '../../components/community/romanVoice';
 import HapticPressable from '../../components/HapticPressable';
 import { isClosedRefusal } from '../../components/messaging/closedRefusal';
+import { isRefused } from '../../lib/refusedRead';
 import type { CommunityDmThread } from '../../api/communityApi';
 import type { CommunityNav } from './communityNavTypes';
 import { NO_NAME, initialsOf } from './coach-dm/coachDm';
-
-/** The threads read is one page (backend community-dms.service.ts DEFAULT_PAGE; this list passes no limit). A full page
- * that does not hold her coach's thread cannot say whether there is one, so the card then draws no time line (KT-10). */
-const THREADS_PAGE = 30;
 
 interface Props {
   embedded?: boolean;
@@ -99,9 +98,13 @@ export default function CommunityDmListScreen({
   const usingOwnMe = workspaceIdProp === undefined;
   const workspaceId = usingOwnMe ? (me.data?.workspace_id ?? null) : workspaceIdProp;
   const threads = useDmThreads(workspaceId);
-  // COMMUNITY-C-M: the list stays open under a chat, so it is read again when it is back in front.
-  useRefreshOnOpen(() => { if (workspaceId) void threads.refetch({ cancelRefetch: false }); });
   const coachId = client?.coach_id ?? null;
+  const last = useCoachChatLast(coachId);
+  // COMMUNITY-C-M: the list stays open under a chat, so it is read again when it is back in front.
+  useRefreshOnOpen(() => {
+    if (workspaceId) void threads.refetch({ cancelRefetch: false });
+    if (coachId) void last.refetch({ cancelRefetch: false });
+  });
   const coachName = useMyCoachName(coachId).name;
   const listedFormer = useFormerCoach(me.data, coachId);
 
@@ -115,7 +118,9 @@ export default function CommunityDmListScreen({
   // state, never the error state. Uses `isLoading` (not `isFetching`) so a
   // background refetch does not flash the loading branch.
   const prerequisiteLoading = usingOwnMe ? me.isLoading : (prerequisiteLoadingProp ?? workspaceIdProp === null);
-  const prerequisiteError = usingOwnMe ? me.isError : (prerequisiteErrorProp ?? false);
+  // A read again that finds no signal or a server in trouble keeps the list, in the tab too; a refusal closes it, until
+  // the server answers again (useCommunityMe keeps the refusal as its error).
+  const prerequisiteError = (usingOwnMe ? me.isError : (prerequisiteErrorProp ?? false)) && (!me.data || isRefused(me.error));
   const retryPrerequisite = usingOwnMe ? () => void me.refetch() : (onRetryPrerequisite ?? (() => {}));
 
   const openThread = (thread: CommunityDmThread) =>
@@ -123,27 +128,25 @@ export default function CommunityDmListScreen({
       recipientId: thread.other_user_id,
     });
 
-  const startWithCoach = () =>
-    navigation.navigate('CommunityComposer', {
-      mode: 'dm',
-      recipientId: '',
-    });
+  const openCoach = () => navigation.navigate('Messages', undefined);
+  const startWithCoach = () => (coachId ? openCoach() : navigation.navigate('CommunityComposer', { mode: 'dm', recipientId: '' }));
 
   const data = threads.data ?? [];
   // A DM thread-list LOAD FAILURE must render a calm retryable error, never the
   // "no conversations yet" empty inbox — collapsing a failed `useDmThreads`
   // into an empty inbox silently hides the failure (R65 #36/#44). True-empty is
   // only a successful query that returned zero threads, and is not said while
-  // the list is read again. A read again that fails keeps the rows it had,
-  // unless the server says this person is no longer let in.
+  // the list is read again. The list's own read again that fails keeps the
+  // rows it had, unless the server says this person is no longer let in.
   const isThreadsError = !threads.isLoading && threads.isError && (data.length === 0 || isClosedRefusal(threads.error));
-  const isEmpty = !threads.isLoading && !threads.isFetching && !threads.isError && data.length === 0;
-  // REFINE-985R3 Style 1: her own coach's thread is the card; every other thread is a row, in the server's order.
+  // REFINE-985R3 Style 1: her own coach is the card; every thread with something in it is a row, in the server's order.
   const coachFirst = !!client && !!coachId && !threads.isLoading;
-  const coachThread = coachFirst ? data.find((t) => t.other_user_id === coachId) : undefined;
-  const others = coachFirst ? data.filter((t) => t.other_user_id !== coachId) : data;
-  const openCoach = () =>
-    (coachThread ? openThread(coachThread) : navigation.navigate('CommunityDmThread', { recipientId: coachId as string }));
+  const others = coachFirst ? data.filter((t) => t.other_user_id !== coachId || t.last_message_at) : data;
+  const listStands = !threads.isLoading && !threads.isFetching && !threads.isError;
+  // "No messages yet" is said only when two answers that stand, the chat's and the list's, have nothing with the coach.
+  const noneWithCoach = listStands && last.isSuccess && !last.isFetching && last.data.at === null && !others.some((t) => t.other_user_id === coachId);
+  const lastAt = last.data?.at ?? (noneWithCoach ? null : undefined);
+  const isEmpty = listStands && others.length === 0 && (!coachFirst || noneWithCoach);
   const former = coachFirst ? listedFormer : null;
 
   // DM-LIST-BACK-M: opened from Community home, every state sits under the shared deep bar the voice note page has, with a title
@@ -252,9 +255,8 @@ export default function CommunityDmListScreen({
       <DmCoachCard
         name={coachName ?? 'Coach'}
         letter={coachName ? Array.from(initialsOf(coachName) ?? '')[0] ?? null : null}
-        lastMessageAt={coachThread ? coachThread.last_message_at : threads.isSuccess && !threads.isFetching && data.length < THREADS_PAGE ? null : undefined}
+        lastMessageAt={lastAt}
         onPress={openCoach}
-        testID={coachThread ? `dm-row-${coachThread.thread_id}` : 'dm-coach-card'}
       />
       {former ? (
         <FormerCoachEntry former={former} onPress={() => navigation.navigate('CommunityDmThread', { recipientId: former.coachId })} />
@@ -303,11 +305,12 @@ export default function CommunityDmListScreen({
           renderItem={({ item }) => {
             if (!client) return null;
             // Anyone but her own coach, a former coach included: no name was read, so "Direct message" and a blank tile.
+            const coach = item.other_user_id === coachId;
             return (
               <DmRow
                 thread={item}
-                participantLabel={NO_NAME}
-                initials={null}
+                participantLabel={coach ? coachName ?? 'Coach' : NO_NAME}
+                initials={coach && coachName ? initialsOf(coachName) : null}
                 chevron
                 coachFirst
                 onPress={openThread}

@@ -4,13 +4,16 @@
  */
 import React from 'react';
 import * as RN from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 import { authEvents } from '../../../utils/authEvents';
+import { builderRows } from '../../../testSupport/builderRows';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
 import { typography } from '../../../theme/tokens';
+
+const { openRow } = builderRows({ act, fireEvent, within });
 
 const mockRow = (id: string, unit: string) => ({ id, workout_plan_id: 'w1', exercise_external_id: id, order: 1, sets: 3, reps_or_duration_seconds: 45, unit, rest_seconds: 120, weight_lbs: null, superset_group_id: null, notes: null });
 /** The plan is read once; every other request is on its way for good, so a save never has its answer. */
@@ -25,8 +28,9 @@ jest.mock('../../../services/api', () => {
 jest.mock('../../../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: { getById: async (id: string) => ({ data: { id, name: `Name ${id}` } }) } }));
 jest.mock('../../../api/aiBuilderApi', () => ({ ...jest.requireActual('../../../api/aiBuilderApi'), aiBuilderApi: { getStatus: async () => ({ state: 'on', create: true, edit: true, credits: { remaining_pct: 50, resets_at: null }, label: '' }) } }));
 jest.mock('../../../config/featureFlags', () => ({ featureFlags: { mwbAutosave: true }, isFeatureEnabled: () => false }));
-jest.mock('@react-native-community/netinfo', () => ({ __esModule: true, default: { addEventListener: () => () => undefined } }));
+jest.mock('@react-native-community/netinfo', () => ({ __esModule: true, default: { addEventListener: () => () => undefined, fetch: async () => ({ isConnected: true }) } }));
 jest.mock('@react-navigation/native', () => ({
+  usePreventRemove: jest.fn(),
   useRoute: () => ({ name: 'B', params: { planId: 'w1' } }),
   useNavigation: () => ({ goBack: () => undefined, addListener: () => () => undefined }),
 }));
@@ -62,8 +66,10 @@ afterEach(async () => { await act(async () => { authEvents.emit('logout'); }); c
 
 it.each([320, 360, 390].flatMap((width) => [1, 1.3, 2].map((fontScale) => [width, fontScale] as const)))('%d wide, text %d: the word beside each number stands on one line, and its buttons are whole on the card', async (width, fontScale) => {
   const phone = { width, height: 844, fontScale };
-  const placed = lay(await open(phone), phone);
-  const onCard = (i: number) => {
+  const page = await open(phone);
+  const onCard = async (i: number) => {
+    await openRow(page, i);
+    const placed = lay(page, phone);
     const card = placed.find((p) => p.part.props.testID === `row-${i}-steppers`) as Placed;
     // COACH-BUILDER-C-M: only the card's own parts. The Ask AI bar is pinned over the page that scrolls, so it can stand at the same place.
     const own = new Set(partsOf(card.part));
@@ -73,10 +79,10 @@ it.each([320, 360, 390].flatMap((width) => [1, 1.3, 2].map((fontScale) => [width
       buttons: inside.filter((p) => /^(Increase|Decrease) /.test(String(p.part.props.accessibilityLabel))).map((p) => [Math.round(p.width), Math.round(p.height)]),
     };
   };
-  const buttons = Array(6).fill([44, 44]);
-  expect([0, 1].map(onCard)).toEqual([
-    { words: [['Sets', 1], ['Reps', 1], ['Rest (s)', 1]], buttons },
-    { words: [['Sets', 1], ['Seconds', 1], ['Rest (s)', 1]], buttons },
+  const buttons = Array(8).fill([44, 44]);
+  expect([await onCard(0), await onCard(1)]).toEqual([
+    { words: [['Sets', 1], ['Reps', 1], ['Load in lb', 1], ['Rest', 1]], buttons },
+    { words: [['Sets', 1], ['Seconds', 1], ['Load in lb', 1], ['Rest', 1]], buttons },
   ]);
 });
 

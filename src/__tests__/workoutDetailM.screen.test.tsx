@@ -396,7 +396,8 @@ it('case 13: opened as the modal over the live workout, the page shows the same 
   expect(within(await view.findByTestId('exercise-history-best')).getByText('155 × 6')).toBeTruthy();
   expect(view.getByText(BAR_SPEED)).toBeTruthy();
   const nav = fs.readFileSync(path.join(__dirname, '../navigation/ClientNavigator.tsx'), 'utf8');
-  expect(nav).toMatch(/name="ExerciseDetail"[\s\S]{0,700}presentation: 'modal'/);
+  expect(nav).toMatch(/WorkoutStackNav\.Screen name="ExerciseDetail" [^>]*options=\{EXERCISE_BAR\}/);
+  expect(nav).toMatch(/const EXERCISE_BAR = \{[^}]*presentation: 'modal'/);
 });
 
 it('H4: a timed exercise (a 60-second plank) draws what the server sends, BW x 60, with no unit guessed', async () => {

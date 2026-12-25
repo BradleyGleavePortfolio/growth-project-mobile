@@ -55,7 +55,11 @@ const row = (id: string, author_user_id: string, body: string) => ({ id, post_id
 /** The page on a phone of 375 by 667 with the keyboard up, at the top of its post, under `count` replies `tall` high. */
 async function onPhone(count: number, tall: number) {
   const rows = Array.from({ length: count }, (_, i) => row(`r-${i}`, `member-${i}`, `Reply ${i}`));
-  mockList.mockReset().mockImplementation(async () => [...rows]);
+  let read = 0; // how long the read of the list takes from now on
+  mockList.mockReset().mockImplementation(async () => {
+    if (read) await new Promise((r) => { if (read < Infinity) setTimeout(r, read); });
+    return [...rows];
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
   const view = await render(<QueryClientProvider client={client}><CommunityThreadScreen /></QueryClientProvider>);
   await view.findByText('Reply 0');
@@ -114,6 +118,11 @@ async function onPhone(count: number, tall: number) {
     view, phone, follow, list,
     /** A finger drags the page there; the phone drops the scroll it was in. */
     drag: async (to: number) => { await fireEvent(list() as never, 'scrollBeginDrag'); moved = phone.asked; await scrollTo(to); await settle(); },
+    /** A tap on the iPhone's status bar: the phone goes to the top by itself, tells no drag, and says when it is there. */
+    top: async () => { moved = phone.asked; await scrollTo(0); await fireEvent(list() as never, 'scrollToTop'); await settle(); },
+    /** The list has grown by a line: how often the page then asks for its end. */
+    grows: async () => { phone.size += 40; const { asked } = phone; await fireEvent(list() as never, 'contentSizeChange', 375, phone.size); return phone.asked - asked; },
+    reads: (ms: number) => { read = ms; },
     send: async () => {
       await fireEvent.changeText(view.getByTestId('community-thread-composer-field'), 'Mine');
       await fireEvent.press(view.getByTestId('community-thread-composer-send'));
@@ -180,7 +189,7 @@ it('a row above it that a slow phone measures late moves the page once more: the
   await page.follow();
   await waitFor(() => expect(mockList).toHaveBeenCalledTimes(2), { timeout: 3000 });
   await page.follow();
-  const grows = async () => { page.phone.size += 40; const { asked } = page.phone; await fireEvent(page.list() as never, 'contentSizeChange', 375, page.phone.size); return page.phone.asked - asked; };
+  const { grows } = page;
   const times = [await grows()];
   await wait(600);
   times.push(await grows());
@@ -189,6 +198,77 @@ it('a row above it that a slow phone measures late moves the page once more: the
   await wait(1100);
   times.push(await grows());
   expect(times).toEqual([1, 1, 1, 0]);
+  await page.close();
+});
+
+// The cases of round 2 on growth-project-mobile#1173 (btest/LS-1173-r2 A12, G1, G2; btest/LO-1173-r2 C1, C2).
+it.each([[100, 600, 3], [1200, 1200, 1], [100, 2500, 3], [100, 9000, 3]])('an answer after %i ms, and a read of the list after it that takes %i ms and brings %i of others over it: the one just sent still stands in sight', async (ms, read, others) => {
+  const page = await onPhone(24, SHORT);
+  page.answers(ms, ...Array.from({ length: others }, (_, i) => row(`r-other-${i}`, `member-9${i}`, 'Me too')));
+  page.reads(read);
+  await page.send();
+  await page.follow();
+  expect(page.seen(MINE)).toBe(true);
+  await waitFor(() => expect(page.view.queryByTestId('comment-r-mine')).toBeTruthy(), { timeout: 14_000 });
+  await page.follow();
+  expect(page.seen(/r-mine/)).toBe(true);
+  await wait(1100);
+  expect(await page.grows()).toBe(0); // and then it is over
+  await page.close();
+});
+
+it('a read after the answer that fails: it is over all the same', async () => {
+  const page = await onPhone(24, SHORT);
+  page.answers(100);
+  mockList.mockImplementation(async () => { await new Promise((r) => setTimeout(r, 1500)); throw Object.assign(new Error('HTTP 503'), { isAxiosError: true, response: { status: 503, data: {} } }); });
+  await page.send();
+  await page.follow();
+  expect(page.seen(MINE)).toBe(true);
+  await wait(3000); // the read has failed, and a second has gone since
+  expect(mockList).toHaveBeenCalledTimes(2);
+  expect(await page.grows()).toBe(0);
+  await page.close();
+});
+
+it('a read after the answer that never answers: the page follows no longer than ten seconds', async () => {
+  const page = await onPhone(24, SHORT);
+  page.answers(100);
+  page.reads(Infinity);
+  await page.send();
+  await page.follow();
+  await wait(1500);
+  expect([page.seen(MINE), await page.grows()]).toEqual([true, 1]);
+  await wait(10_500);
+  expect(await page.grows()).toBe(0);
+  await page.close();
+});
+
+it('a second send in the second after the first: the end of the first does not end the way to the second', async () => {
+  const page = await onPhone(24, SHORT);
+  page.answers(100);
+  await page.send();
+  await page.follow();
+  await waitFor(() => expect(page.view.queryByTestId('comment-r-mine')).toBeTruthy(), { timeout: 3000 });
+  const at = Date.now();
+  await page.grows(); // the last second of the first begins here
+  page.answers(4000);
+  await page.send();
+  await wait(Math.max(0, 1300 - (Date.now() - at)));
+  expect(await page.grows()).toBe(1);
+  await page.close();
+});
+
+it('a tap on the iPhone\'s status bar while the reply is on its way: the page stays at the top, also when the answer comes', async () => {
+  const page = await onPhone(50, SHORT);
+  page.answers(4000);
+  await page.send();
+  await page.follow();
+  expect(page.seen(MINE)).toBe(true);
+  await page.top();
+  const { asked } = page.phone;
+  await waitFor(() => expect(mockList).toHaveBeenCalledTimes(2), { timeout: 8000 });
+  await page.follow();
+  expect(page.phone).toMatchObject({ asked, y: 0 });
   await page.close();
 });
 

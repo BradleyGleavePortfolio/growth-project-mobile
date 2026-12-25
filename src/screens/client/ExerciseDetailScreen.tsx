@@ -20,7 +20,7 @@
  * REFINE-986: the screen sets its own bar as C2_detail draws it (rows 130-161), for every way in: no title and no
  * back label, and the drawn play control at the right only while a press has something to do (a tap scrolls to the
  * demonstration and starts a video; with an animation, only while the history sits above it). ClientNavigator.tsx
- * keeps the registration as it was.
+ * gives the bar its green (WORKOUT-C-2-M) and this page the same green behind the phone's clock.
  */
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -43,7 +43,7 @@ import type { SemanticTokens } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import HapticPressable from '../../components/HapticPressable';
 import type { WorkoutStackParamList } from '../../navigation/ClientNavigator';
-import { sectionHead } from './workouts/workoutStyleC';
+import { mast, MastheadBand, sectionHead } from './workouts/workoutStyleC';
 import { exerciseHistoryApi, type ExerciseHistory } from '../../api/exerciseHistoryApi';
 import { ExerciseHistoryStyleC, historyIsDrawn } from './workouts/exerciseHistoryStyleC';
 import { isBodyWeightExercise } from '../../utils/workout/bodyWeight';
@@ -81,7 +81,16 @@ const playBox = StyleSheet.create({
   box: { minWidth: layout.touchMin, minHeight: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
 });
 
-export default function ExerciseDetailScreen({ route, navigation }: Props) {
+export default function ExerciseDetailScreen(props: Props) {
+  return (
+    <>
+      <MastheadBand color={mast.ground} />
+      <ExercisePage {...props} />
+    </>
+  );
+}
+
+function ExercisePage({ route, navigation }: Props) {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
 
@@ -167,10 +176,10 @@ export default function ExerciseDetailScreen({ route, navigation }: Props) {
   useLayoutEffect(() => {
     navigation.setOptions?.({
       headerRight: demo
-        ? () => <PlayControl kind={demo} onPress={() => play.current()} color={sc.textPrimary} />
+        ? () => <PlayControl kind={demo} onPress={() => play.current()} color={mast.ink} />
         : undefined,
     });
-  }, [navigation, demo, sc]);
+  }, [navigation, demo]);
   const onDemoLayout = (e: LayoutChangeEvent) => {
     demoY.current = e.nativeEvent.layout.y;
   };

@@ -20,7 +20,10 @@
  */
 
 import React from 'react';
-import { render, waitFor, fireEvent, act } from '@testing-library/react-native';
+import { render, waitFor, fireEvent, act, within } from '@testing-library/react-native';
+import { builderRows } from '../testSupport/builderRows';
+
+const { addExercises, ofRow, rowsOf } = builderRows({ act, fireEvent, within });
 // AIB-5: Ask AI status reads 404 (current production backend), so the entry stays hidden.
 jest.mock('../api/aiBuilderApi', () => ({ ...jest.requireActual('../api/aiBuilderApi'), aiBuilderApi: { getStatus: () => Promise.resolve(null) } }));
 jest.mock('../api/exerciseLibraryApi', () => ({
@@ -74,6 +77,7 @@ const mockGoBack = jest.fn();
 const mockAddListener = jest.fn(() => jest.fn());
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
+  usePreventRemove: jest.fn(),
   useRoute: () => ({ params: { planId: 'plan-1' } }),
   useNavigation: () => ({ goBack: mockGoBack, addListener: mockAddListener }),
 }));
@@ -183,7 +187,7 @@ jest.mock('../hooks/useWorkoutBuilder', () => {
 jest.mock('../hooks/useExerciseLibrary', () => ({
   __esModule: true,
   useExerciseSearch: () => ({
-    data: { items: [{ id: 'squat', name: 'Squat', bodyPart: 'legs' }] },
+    data: { items: [] },
   }),
 }));
 
@@ -285,15 +289,9 @@ async function addAndAdopt() {
   jest.useFakeTimers();
   const Screen = loadScreen();
   const utils = await render(<Screen />);
-  const { getByLabelText } = utils;
 
   // Add the catalog item -> a new id-less row.
-  await act(async () => {
-    fireEvent.changeText(getByLabelText('Search exercise catalog'), 'squat');
-  });
-  await act(async () => {
-    fireEvent.press(utils.getByText('Squat'));
-  });
+  await addExercises(utils, 'squat');
 
   // Before the insert lands the server gains the new row WITH an id (what the
   // post-save refetch will read). Promote it on the refetch.
@@ -304,12 +302,12 @@ async function addAndAdopt() {
       {
         id: NEW_SERVER_ROW_ID,
         workout_plan_id: 'plan-1',
-        exercise_external_id: 'squat',
+        exercise_external_id: 'seed:legs-001',
         order: 2,
         sets: 3,
-        reps_or_duration_seconds: 10,
+        reps_or_duration_seconds: 8,
         weight_lbs: null,
-        rest_seconds: 60,
+        rest_seconds: 90,
         superset_group_id: null,
         notes: null,
       },
@@ -341,12 +339,12 @@ async function addAndAdopt() {
 
 describe('CoachWorkoutBuilderScreen — P1 row-ID adoption on autosave insert', () => {
   it('add -> autosave 200 -> edit same row: a SINGLE upsert WITH the adopted row_id (no duplicate insert)', async () => {
-    const { getAllByLabelText } = await addAndAdopt();
+    const utils = await addAndAdopt();
     mockAutosaveCall.mockClear();
 
     // Edit the just-inserted (now adopted) row's Sets field. The row is the
     // 2nd in the list; Sets is the first numeric field per row.
-    const setsInputs = getAllByLabelText('Sets');
+    const setsInputs = [await ofRow(utils, 'Sets', 1)];
     await act(async () => {
       await fireEvent.changeText(setsInputs[setsInputs.length - 1], '7');
     });
@@ -363,11 +361,11 @@ describe('CoachWorkoutBuilderScreen — P1 row-ID adoption on autosave insert', 
   });
 
   it('add -> autosave 200 -> delete same row: emits remove_exercise for the adopted id (not a silent skip)', async () => {
-    const { getAllByLabelText } = await addAndAdopt();
+    const utils = await addAndAdopt();
     mockAutosaveCall.mockClear();
 
     // Remove the just-inserted (now adopted) row — the 2nd Remove button.
-    const removeButtons = getAllByLabelText('Remove exercise');
+    const removeButtons = [await ofRow(utils, 'Remove exercise', 1)];
     await act(async () => {
       await fireEvent.press(removeButtons[removeButtons.length - 1]);
     });
@@ -381,11 +379,11 @@ describe('CoachWorkoutBuilderScreen — P1 row-ID adoption on autosave insert', 
   });
 
   it('add -> autosave 200 -> reorder: the reorder names the now-adopted id', async () => {
-    const { getAllByLabelText } = await addAndAdopt();
+    const utils = await addAndAdopt();
     mockAutosaveCall.mockClear();
 
     // Move the just-inserted (now adopted) row up — the 2nd "Move up" button.
-    const upButtons = getAllByLabelText('Move exercise up');
+    const upButtons = [await ofRow(utils, 'Move exercise up', 1)];
     await act(async () => {
       await fireEvent.press(upButtons[upButtons.length - 1]);
     });
@@ -450,14 +448,8 @@ describe('CoachWorkoutBuilderScreen — P1 row-ID adoption RACE (edit before ref
     deferRefetch = true;
     const Screen = loadScreen();
     const utils = await render(<Screen />);
-    const { getByLabelText } = utils;
 
-    await act(async () => {
-      fireEvent.changeText(getByLabelText('Search exercise catalog'), 'squat');
-    });
-    await act(async () => {
-      fireEvent.press(utils.getByText('Squat'));
-    });
+    await addExercises(utils, 'squat');
 
     // The server gains the new row WITH an id (what the refetch WILL read once
     // it settles). We stage it now but do NOT bump forceUpdate, so the screen
@@ -469,12 +461,12 @@ describe('CoachWorkoutBuilderScreen — P1 row-ID adoption RACE (edit before ref
         {
           id: NEW_SERVER_ROW_ID,
           workout_plan_id: 'plan-1',
-          exercise_external_id: 'squat',
+          exercise_external_id: 'seed:legs-001',
           order: 2,
           sets: 3,
-          reps_or_duration_seconds: 10,
+          reps_or_duration_seconds: 8,
           weight_lbs: null,
-          rest_seconds: 60,
+          rest_seconds: 90,
           superset_group_id: null,
           notes: null,
         },
@@ -502,10 +494,9 @@ describe('CoachWorkoutBuilderScreen — P1 row-ID adoption RACE (edit before ref
 
   it('edit before refetch resolves: the edit is preserved AND the next autosave names the adopted id (no clobber)', async () => {
     const utils = await addThenDeferRefetch();
-    const { getAllByLabelText } = utils;
 
     // Coach edits the just-inserted row's Sets to 7 WHILE the refetch is parked.
-    const setsInputs = getAllByLabelText('Sets');
+    const setsInputs = [await ofRow(utils, 'Sets', 1)];
     await act(async () => {
       await fireEvent.changeText(setsInputs[setsInputs.length - 1], '7');
     });
@@ -521,8 +512,7 @@ describe('CoachWorkoutBuilderScreen — P1 row-ID adoption RACE (edit before ref
     await waitFor(() => expect(mockAutosaveCall).toHaveBeenCalled());
 
     // The local edit survived: the value 7 is still on the row.
-    const setsAfter = getAllByLabelText('Sets');
-    expect(setsAfter[setsAfter.length - 1].props.value).toBe('7');
+    expect(rowsOf(utils)[1].sets).toBe('7');
     // The subsequent autosave is a SINGLE upsert that NAMES the adopted server
     // id and carries the edited value — not a duplicate id-less insert.
     const ops = lastOpsBody();
@@ -539,10 +529,9 @@ describe('CoachWorkoutBuilderScreen — P1 row-ID adoption RACE (edit before ref
 
   it('delete before refetch resolves: the delete is preserved AND emits remove_exercise for the adopted id', async () => {
     const utils = await addThenDeferRefetch();
-    const { getAllByLabelText, queryAllByLabelText } = utils;
 
     // Coach removes the just-inserted row WHILE the refetch is parked.
-    const removeButtons = getAllByLabelText('Remove exercise');
+    const removeButtons = [await ofRow(utils, 'Remove exercise', 1)];
     await act(async () => {
       await fireEvent.press(removeButtons[removeButtons.length - 1]);
     });
@@ -558,7 +547,7 @@ describe('CoachWorkoutBuilderScreen — P1 row-ID adoption RACE (edit before ref
     await waitFor(() => expect(mockAutosaveCall).toHaveBeenCalled());
 
     // The delete survived: only the original (bench) row remains.
-    expect(queryAllByLabelText('Remove exercise')).toHaveLength(1);
+    expect(rowsOf(utils)).toHaveLength(1);
     // The subsequent autosave names the adopted id in a remove_exercise.
     const ops = lastOpsBody();
     expect(ops).toContainEqual({ op: 'remove_exercise', row_id: NEW_SERVER_ROW_ID });
@@ -566,10 +555,9 @@ describe('CoachWorkoutBuilderScreen — P1 row-ID adoption RACE (edit before ref
 
   it('reorder before refetch resolves: the reorder is preserved AND names the adopted id', async () => {
     const utils = await addThenDeferRefetch();
-    const { getAllByLabelText } = utils;
 
     // Coach moves the just-inserted row up WHILE the refetch is parked.
-    const upButtons = getAllByLabelText('Move exercise up');
+    const upButtons = [await ofRow(utils, 'Move exercise up', 1)];
     await act(async () => {
       await fireEvent.press(upButtons[upButtons.length - 1]);
     });
@@ -625,14 +613,8 @@ describe('CoachWorkoutBuilderScreen — D-045 delete-before-adoption (op-empty w
     deferRefetch = true;
     const Screen = loadScreen();
     const utils = await render(<Screen />);
-    const { getByLabelText } = utils;
 
-    await act(async () => {
-      fireEvent.changeText(getByLabelText('Search exercise catalog'), 'squat');
-    });
-    await act(async () => {
-      fireEvent.press(utils.getByText('Squat'));
-    });
+    await addExercises(utils, 'squat');
 
     // Stage the server-side row WITH its id (what the refetch reads on settle).
     mockServerPlan = {
@@ -642,12 +624,12 @@ describe('CoachWorkoutBuilderScreen — D-045 delete-before-adoption (op-empty w
         {
           id: NEW_SERVER_ROW_ID,
           workout_plan_id: 'plan-1',
-          exercise_external_id: 'squat',
+          exercise_external_id: 'seed:legs-001',
           order: 2,
           sets: 3,
-          reps_or_duration_seconds: 10,
+          reps_or_duration_seconds: 8,
           weight_lbs: null,
-          rest_seconds: 60,
+          rest_seconds: 90,
           superset_group_id: null,
           notes: null,
         },
@@ -673,20 +655,19 @@ describe('CoachWorkoutBuilderScreen — D-045 delete-before-adoption (op-empty w
 
   it('add -> insert 200 -> delete id-less row -> settle refetch: row stays deleted AND next autosave emits remove_exercise for the server id', async () => {
     const utils = await addThenInsert200DeferRefetch();
-    const { getAllByLabelText, queryAllByLabelText } = utils;
 
     // Two rows present (bench + the just-inserted squat), insert already 200'd.
-    expect(getAllByLabelText('Remove exercise')).toHaveLength(2);
+    expect(rowsOf(utils)).toHaveLength(2);
 
     // Delete the id-less squat row WHILE the refetch is parked. This produces
     // NO remove_exercise op (no row_id), so the autosave dirty signal stays
     // false — the exact op-empty window the audit flagged.
-    const removeButtons = getAllByLabelText('Remove exercise');
+    const removeButtons = [await ofRow(utils, 'Remove exercise', 1)];
     await act(async () => {
       await fireEvent.press(removeButtons[removeButtons.length - 1]);
     });
     // Only the original bench row remains locally.
-    expect(queryAllByLabelText('Remove exercise')).toHaveLength(1);
+    expect(rowsOf(utils)).toHaveLength(1);
 
     // NOW settle the refetch: the full-replace adoption MUST NOT resurrect the
     // deleted row.
@@ -699,7 +680,7 @@ describe('CoachWorkoutBuilderScreen — D-045 delete-before-adoption (op-empty w
     });
 
     // The delete survived adoption: still only the bench row in the UI.
-    expect(queryAllByLabelText('Remove exercise')).toHaveLength(1);
+    expect(rowsOf(utils)).toHaveLength(1);
 
     // The post-adoption diff (baseline = full server incl the resurrected row,
     // working copy = bench only) emits a remove_exercise naming the server id.
@@ -713,14 +694,13 @@ describe('CoachWorkoutBuilderScreen — D-045 delete-before-adoption (op-empty w
 
   it('double-delete: deleting the id-less row TWICE across two refetch settles stays deleted (no resurrection, idempotent remove)', async () => {
     const utils = await addThenInsert200DeferRefetch();
-    const { getAllByLabelText, queryAllByLabelText } = utils;
 
     // First delete in the op-empty window.
+    const buttons = [await ofRow(utils, 'Remove exercise', 1)];
     await act(async () => {
-      const buttons = getAllByLabelText('Remove exercise');
       await fireEvent.press(buttons[buttons.length - 1]);
     });
-    expect(queryAllByLabelText('Remove exercise')).toHaveLength(1);
+    expect(rowsOf(utils)).toHaveLength(1);
 
     // Settle the FIRST refetch — must not resurrect.
     await act(async () => {
@@ -729,7 +709,7 @@ describe('CoachWorkoutBuilderScreen — D-045 delete-before-adoption (op-empty w
     await act(async () => {
       jest.advanceTimersByTime(50);
     });
-    expect(queryAllByLabelText('Remove exercise')).toHaveLength(1);
+    expect(rowsOf(utils)).toHaveLength(1);
 
     // A SECOND refetch resolves while the remove has not yet been confirmed on
     // the server (mockServerPlan still holds the row). The row must STILL be
@@ -742,7 +722,7 @@ describe('CoachWorkoutBuilderScreen — D-045 delete-before-adoption (op-empty w
     await act(async () => {
       jest.advanceTimersByTime(50);
     });
-    expect(queryAllByLabelText('Remove exercise')).toHaveLength(1);
+    expect(rowsOf(utils)).toHaveLength(1);
 
     // The diff continues to express the remove for the server id (re-issued, not
     // resurrected).
@@ -756,24 +736,18 @@ describe('CoachWorkoutBuilderScreen — D-045 delete-before-adoption (op-empty w
 
   it('add-delete-add interleaving: re-adding the SAME exercise after a delete-before-adoption keeps the new row (only the deleted one is dropped)', async () => {
     const utils = await addThenInsert200DeferRefetch();
-    const { getAllByLabelText, queryAllByLabelText, getByLabelText } = utils;
 
     // Delete the id-less squat row in the op-empty window.
+    const buttons = [await ofRow(utils, 'Remove exercise', 1)];
     await act(async () => {
-      const buttons = getAllByLabelText('Remove exercise');
       await fireEvent.press(buttons[buttons.length - 1]);
     });
-    expect(queryAllByLabelText('Remove exercise')).toHaveLength(1);
+    expect(rowsOf(utils)).toHaveLength(1);
 
     // Re-add a NEW squat row (a distinct clientId) BEFORE the refetch settles.
-    await act(async () => {
-      await fireEvent.changeText(getByLabelText('Search exercise catalog'), 'squat');
-    });
-    await act(async () => {
-      await fireEvent.press(utils.getByText('Squat'));
-    });
+    await addExercises(utils, 'squat');
     // Bench + the freshly re-added squat = two rows locally.
-    expect(queryAllByLabelText('Remove exercise')).toHaveLength(2);
+    expect(rowsOf(utils)).toHaveLength(2);
 
     // Settle the refetch: the server still has only the ORIGINAL resurrected
     // squat (NEW_SERVER_ROW_ID). The deleted clientId must drop THAT row by
@@ -788,6 +762,6 @@ describe('CoachWorkoutBuilderScreen — D-045 delete-before-adoption (op-empty w
 
     // Two rows still present: bench + the new squat (the resurrected one stayed
     // dropped). The new row is NOT erroneously dropped by the signature match.
-    expect(queryAllByLabelText('Remove exercise')).toHaveLength(2);
+    expect(rowsOf(utils)).toHaveLength(2);
   });
 });

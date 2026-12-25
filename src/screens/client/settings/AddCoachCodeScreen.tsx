@@ -17,7 +17,7 @@ import { coachlessFailureOf, redeemCoachCode } from '../../../api/coachlessApi';
 import { keepsIdempotencyKey, refusalLine } from '../../../components/coachless/coachlessCopy';
 import { extractInviteCode } from '../../../lib/inviteCodeInput';
 import { generateIdempotencyKey } from '../../../utils/idempotency';
-import { patchUserCache } from '../../../lib/userCache';
+import { patchUserCache, readUserCacheSync } from '../../../lib/userCache';
 import { presentJoinFrom } from '../../../lib/joinPackage';
 import { useCoachSharingNotice } from '../../../lib/coachSharingNotice';
 import CoachSharingNotice from '../../../components/coachSharing/CoachSharingNotice';
@@ -68,13 +68,14 @@ export default function AddCoachCodeScreen({ navigation }: Props) {
     if (!keyRef.current || keyRef.current.code !== normalised) {
       keyRef.current = { code: normalised, key: generateIdempotencyKey() };
     }
+    const asker = readUserCacheSync()?.id;
     try {
       const result = await redeemCoachCode(toSend, keyRef.current.key, sharingVersion);
       keyRef.current = null;
       // B-PACKAGE-135: the code's package screen (FinishJoining on Home) takes over.
       if (presentJoinFrom(result) || result.status === 'checkout_required') {
         if (result.status === 'attached') {
-          await patchUserCache({ coach_id: result.coach.id })
+          await patchUserCache({ coach_id: result.coach.id }, asker)
             .catch((err: unknown) => logger.warn('AddCoachCode', 'user cache patch after redeem failed', err));
           authEvents.emit('login');
         }
@@ -82,7 +83,7 @@ export default function AddCoachCodeScreen({ navigation }: Props) {
         return;
       }
       setJoined(true);
-      await patchUserCache({ coach_id: result.coach.id })
+      await patchUserCache({ coach_id: result.coach.id }, asker)
         .catch((err: unknown) => logger.warn('AddCoachCode', 'user cache patch after redeem failed', err));
       void refreshEntitlement().catch((err: unknown) =>
         logger.warn('AddCoachCode', 'entitlement refresh after redeem failed', err));

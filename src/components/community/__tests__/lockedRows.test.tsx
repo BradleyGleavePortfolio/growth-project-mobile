@@ -224,7 +224,7 @@ describe('LOCKED-SECTIONS-M s3_tap: a tap opens the row in place, one line and t
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(reads()).toEqual(before);
     await fireEvent.press(screen.getByTestId('locked-way-l-calls'));
-    expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages', initial: false });
+    expect(mockNavigate).toHaveBeenCalledWith('Messages');
     expect(mockNavigate).not.toHaveBeenCalledWith('CommunitySpaceChat', expect.anything());
     expect(mockNavigate).not.toHaveBeenCalledWith('CommunitySpace', expect.anything());
     await fireEvent.press(screen.getByTestId('space-row-l-calls'));
@@ -249,7 +249,7 @@ describe('LOCKED-SECTIONS-M s3_tap: a tap opens the row in place, one line and t
     await fireEvent.press(vip);
     expect(within(screen.getByTestId('locked-open-l-vip')).getByText("Ask Sam in your messages if you'd like to join.")).toBeTruthy();
     await fireEvent.press(screen.getByTestId('locked-way-l-vip'));
-    expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages', initial: false });
+    expect(mockNavigate).toHaveBeenCalledWith('Messages');
   });
 
   it('a section opened by more than one package names the first the server lists (the packages page shows them all)', async () => {

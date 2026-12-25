@@ -10,7 +10,7 @@
 // BrandedCheckoutWebView.
 
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 
 // ── Theme mock ──────────────────────────────────────────────────────────────
@@ -77,6 +77,7 @@ jest.mock('@stripe/stripe-react-native', () => ({
 }));
 
 import PackageCheckoutScreen from '../screens/client/PackageCheckoutScreen';
+import { PACKAGE_PAYMENT_COPY } from '../lib/packagePayment';
 
 const PKG = {
   id: 'pkg_uuid_1',
@@ -216,5 +217,37 @@ describe('PackageCheckoutScreen — buyer flow', () => {
     await fireEvent.press(r.getByText('Try again'));
     await waitFor(() => expect(r.getByLabelText('Continue to payment')).toBeTruthy());
     expect(mockGetByShareToken).toHaveBeenCalledTimes(2);
+  });
+
+  // SMALL-TRUTHS-3-M, 6: the server's two 404s (growth-project-backend src/storefront/storefront.service.ts).
+  const refusal = (error: string) => ({ response: { status: 404, data: { error, message: 'x' } } });
+  it('the link of a coach who cannot sell yet is not called gone, and the way out is a mail', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    mockGetByShareToken.mockRejectedValue(refusal('PACKAGE_UNAVAILABLE'));
+    const props = makeProps();
+    const r = await render(<PackageCheckoutScreen navigation={props.navigation} route={props.route} />);
+    expect(await r.findByText(PACKAGE_PAYMENT_COPY.coachNotConnected)).toBeTruthy();
+    expect(r.queryByText(/Link not found|expired|updated link/)).toBeNull();
+    await fireEvent.press(r.getByRole('button', { name: 'Email support' }));
+    expect(openURL).toHaveBeenCalledWith(expect.stringMatching(/^mailto:/));
+  });
+
+  it('a link that is really gone keeps its words, without a mail', async () => {
+    mockGetByShareToken.mockRejectedValue(refusal('TOKEN_NOT_FOUND'));
+    const props = makeProps();
+    const r = await render(<PackageCheckoutScreen navigation={props.navigation} route={props.route} />);
+    expect(await r.findByText('Link not found')).toBeTruthy();
+    expect(r.getByText('This package link has expired or been removed. Ask your coach for an updated link.')).toBeTruthy();
+    expect(r.queryByText('Email support')).toBeNull();
+  });
+
+  it('Try again is a button, and until its answer the page says that it loads', async () => {
+    mockGetByShareToken.mockRejectedValueOnce({ response: { status: 503 } });
+    const props = makeProps();
+    const r = await render(<PackageCheckoutScreen navigation={props.navigation} route={props.route} />);
+    const again = await r.findByRole('button', { name: 'Try again' });
+    mockGetByShareToken.mockImplementation(() => new Promise(() => undefined));
+    await fireEvent.press(again);
+    expect(r.root?.queryAll((n) => n.type === 'ActivityIndicator')).toHaveLength(1);
   });
 });

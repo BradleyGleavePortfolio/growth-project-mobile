@@ -37,7 +37,7 @@ Calendar's optional Style C week is controlled independently by `EXPO_PUBLIC_FF_
 - **Intermittent Fasting** — Timer with protocol selection and streak tracking
 - **AI Guide** — Context-aware nutrition chatbot
 - **Coach Dashboard** — Multi-client management, reports, and invite system
-- **Support Inbox** — In-app live support chat via Crisp (accessible from Settings -> Support). Separate from Coach AI and the Client Bot. See `docs/support-inbox.md`.
+- **Support Inbox** — Support by email, or in-app live chat via Crisp when the build carries its website id (accessible from Settings -> Support). Separate from Coach AI and the Client Bot. See `docs/support-inbox.md`.
 - **Coach Risk Board (OWNER-gated in this release)** — PTM Phase 1E surface that lists clients sorted by churn risk, with a per-client "why" drawer and a one-tap check-in nudge. See `src/screens/coach/RISK_BOARD.md`.
 - **Weekly Reports** — Shareable progress summaries
 
@@ -447,7 +447,7 @@ The orphan coach `CoachMealTemplates` route is not registered. No entry action o
 - Messages is not behind the client paywall: basic text DM with the coach is free server-side (only voice upload is paid).
 - The Membership screen's website link is not rendered on hidden iOS builds.
 - API requests send `X-Client-Platform`, `X-Client-Native-Build` and `X-Client-Purchase-Policy`. The backend does not read the policy header yet (planned follow-up), so today it is advisory. The OTA publish guard is planned in #305; expo-updates is not configured at this head.
-- `IOS_P2P_ONLY_MIN_NATIVE_BUILD` is 6, the native anchor; `app.json` `ios.buildNumber` is 10 (build 9 is already uploaded). `scripts/validate-app-config.js` fails anything below 6.
+- `IOS_P2P_ONLY_MIN_NATIVE_BUILD` is 6, the native anchor; `app.json` `ios.buildNumber` is 11 (10 and lower count as used). `scripts/validate-app-config.js` fails anything below 6.
 Auth stack: `Welcome`, `Login`, `CreateAccount`, `ForgotPassword`, `RoleSelection` (params `{ inviteAttachError?, inviteCode? }`), `AcceptInvite`, `ResetPassword`. The signup policy (`GET /auth/signup-policy`) is read through `src/lib/signupPolicy.ts` by CreateAccount, RoleSelection and Login. See `src/navigation/README.md` for invite redemption and retry.
 
 New clients see `ConsultationOnboardingNavigator` (the full consultation, `src/screens/consultation/README.md`); every new client gets it (RootNavigator B14).
@@ -773,6 +773,7 @@ Operator-action checklist for the TestFlight launch of the fitness mobile app. E
 |---|---|---|---|
 | `EXPO_PUBLIC_FEATURE_BLOODWORK` | `src/config/featureFlags.ts:169` | `"false"` in the store build's block of `eas.json`; store nothing in EAS | OPTIONAL, v1.1. Default `false`. The first version of the app ships with bloodwork hidden: `src/__tests__/bloodworkFeatureFlag.test.ts` pins the default, `src/config/__tests__/allOnSwitches.test.ts` the store build's value. |
 | `EXPO_PUBLIC_WAVE11_MOCK` | `src/services/wave11Adapters.ts:25` | EAS secret (eas.json env block, profile `development` only) | OPTIONAL — dev only. Forces wave-11 adapters to return mocked data so screens render without a live backend. Never set in `production`. |
+| `EXPO_PUBLIC_SCREENSHOT_CLOCK` | `src/screenshots/clock.ts:8` | nowhere by hand: `scripts/ios-walk/setup.js` sets it | The hour at which the made-up day of the simulator walk begins (`src/screenshots/README.md`). Read only together with `EXPO_PUBLIC_SCREENSHOT_MODE`. Leave unset in every release. |
 | `EXPO_PUBLIC_SCREENSHOT_MODE` | `src/screenshots/mode.ts:8` | EAS secret (eas.json env block, profile `preview` only) | OPTIONAL — screenshot capture only. Drives the App Store / Play Store screenshot fixtures. Leave unset in `production`. |
 
 ### Currently set (verify, do not introspect)
@@ -793,7 +794,7 @@ The fitness mobile app ships from this repo to TestFlight (iOS) and Play Interna
 
 - [ ] All EAS production-profile secrets in the [Operator Fill-Ins Required](#operator-fill-ins-required) table are set. Verify with `npx eas-cli env:list --environment production`.
 - [ ] Backend Fly app `backend-spring-lake-3890` is deployed at the version this build expects (no breaking schema migration pending).
-- [ ] `app.json` build numbers are correct: `expo.ios.buildNumber = "7"` (one above the last upload), `expo.android.versionCode = 5`. iOS must stay at or above 6 because `IOS_P2P_ONLY_MIN_NATIVE_BUILD = 6` (`src/config/purchaseSurfaces.ts`): every iOS binary from build 6 up keeps non-P2P purchases hidden whatever an OTA bundle's flag says, and `scripts/validate-app-config.js` fails below 6. Android versionCode is unchanged (iOS ships first; no Play upload is pending). Bump both together on every subsequent release where both platforms are being submitted — Play rejects a versionCode <= the last upload and App Store Connect rejects a duplicate buildNumber for the same version.
+- [ ] `app.json` build numbers are correct: `expo.ios.buildNumber = "11"` and `expo.android.versionCode = 10` (each one above the last number used). iOS must stay at or above 6 because `IOS_P2P_ONLY_MIN_NATIVE_BUILD = 6` (`src/config/purchaseSurfaces.ts`): every iOS binary from build 6 up keeps non-P2P purchases hidden whatever an OTA bundle's flag says, and `scripts/validate-app-config.js` fails below 6. Bump both together on every subsequent release where both platforms are being submitted — Play rejects a versionCode <= the last upload and App Store Connect rejects a duplicate buildNumber for the same version.
 - [ ] `expo.extra.eas.projectId` in `app.json` matches the EAS project (`a12c3345-cc8c-4c2c-9c57-711c10a57c1c`). The docs were reconciled in this handoff PR.
 - [ ] `assetlinks.json` and `apple-app-site-association` are reachable on the public marketing host (`app.trygrowthproject.com`).
 - [ ] No `playStoreUrl` is set yet — Android listing setup is a separate workstream and gates Play submission, not TestFlight.
@@ -802,13 +803,13 @@ The fitness mobile app ships from this repo to TestFlight (iOS) and Play Interna
 
 ```bash
 # iOS only — TestFlight target
-npx eas-cli build --platform ios --profile production
+npx eas-cli build --platform ios --profile clinic
 
 # Both platforms (use when Play listing is ready)
-npx eas-cli build --platform all --profile production
+npx eas-cli build --platform all --profile clinic
 ```
 
-The `production` profile is defined in [`eas.json`](eas.json) and sets `distribution: "store"` + `environment: "production"`.
+The store build uses the `clinic` profile of [`eas.json`](eas.json). It extends `production` (`distribution: "store"` + `environment: "production"`) and adds its own update channel and the link where a coach buys AI credits. Do not build the store app with `production`: without that link a coach on an iPhone cannot buy AI credits.
 
 ### 3. Submit
 

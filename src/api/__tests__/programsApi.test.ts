@@ -156,6 +156,24 @@ describe("programsApi routes", () => {
       { id: "c2", name: "Zed", email: "z@x.test" },
     ]);
   });
+
+  it("FOOD-LIMITS-M 1: each row keeps what the client cannot eat; a row without a profile field keeps nothing, which reads as unread", async () => {
+    mockGetClients.mockResolvedValueOnce({
+      data: [
+        { id: "a", name: "A", profile: { dietary_restrictions: ["nuts"] } },
+        { id: "b", name: "B", profile: null },
+        { id: "c", name: "C", profile: {} },
+        { id: "d", name: "D" },
+      ],
+    });
+    const rows = await programsApi.assignableClients();
+    expect(rows.map((r) => r.limits)).toEqual([
+      { kind: "named", names: ["nut allergy"] },
+      { kind: "not_said" },
+      { kind: "unread" },
+      undefined,
+    ]);
+  });
 });
 
 describe("assignableClients reads the whole roster (B-355-3 / B-358-1)", () => {

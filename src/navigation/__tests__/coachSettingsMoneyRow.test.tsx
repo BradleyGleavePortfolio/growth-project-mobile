@@ -250,7 +250,7 @@ describe("coach Settings Help centre row (HUNT-09-124)", () => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const CoachSettings = require("../../screens/coach/SettingsScreen").default;
     const r = await render(<CoachSettings />);
-    await fireEvent.press(r.getByLabelText("Open help centre"));
+    await fireEvent.press(r.getByLabelText("Open help center"));
     await waitFor(() => expect(open).toHaveBeenCalledWith("https://example.com/help"));
     expect(open).not.toHaveBeenCalledWith("https://example.com/help/coach");
     canOpen.mockRestore();

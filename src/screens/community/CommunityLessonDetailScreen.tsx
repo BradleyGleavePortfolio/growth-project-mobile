@@ -2,10 +2,10 @@
  * CommunityLessonDetailScreen — a single classroom lesson (v3-2), read-only.
  *
  * Shows the lesson title, body, a release-lock badge when the lesson is
- * published-but-not-yet-released, and its media as a calm list of tiles. The
- * mobile surface does NOT play media inline (that is a later lane); each tile
+ * published-but-not-yet-released, and its media as the rows of one card. The
+ * mobile surface does NOT play media inline (that is a later lane); each row
  * surfaces the media kind, an optional duration, and whether a signed URL is
- * currently available — a tile whose `url` is null renders DISABLED (a missing
+ * currently available — a row whose `url` is null renders DISABLED (a missing
  * signed URL is a transient/unconfigured-storage condition, not a tap target),
  * rather than a broken link (DESIGN_INTELLIGENCE §3.4 — no dead/broken
  * affordances).
@@ -21,7 +21,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import {
   AccessibilityInfo,
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -31,11 +30,12 @@ import { useRoute } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/useTheme';
-import { spacing, radius } from '../../theme/tokens';
+import { colors, layout, radius, spacing, typography } from '../../theme/tokens';
 import { featureFlags } from '../../config/featureFlags';
 import CommunityPage from '../../components/community/CommunityPage';
+import { CommunityDidNotLoad, CommunityWait } from '../../components/community/CommunityStates';
 import LessonReleaseLockBadge from '../../components/community/LessonReleaseLockBadge';
-import HapticPressable from '../../components/HapticPressable';
+import { StyleCMastheadView } from '../../ui/layout/StyleCPage';
 import {
   communityClassroomApi,
   type ClassroomMedia,
@@ -70,13 +70,7 @@ export function formatDuration(seconds: number | null): string | null {
   return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
 }
 
-function MediaTile({
-  media,
-  testID,
-}: {
-  media: ClassroomMedia;
-  testID: string;
-}): React.ReactElement {
+function MediaRow({ media, first, testID }: { media: ClassroomMedia; first: boolean; testID: string }): React.ReactElement {
   const { semanticColors } = useTheme();
   const available = media.url !== null;
   const duration = formatDuration(media.duration_sec);
@@ -89,40 +83,18 @@ function MediaTile({
 
   return (
     <View
-      style={[
-        styles.tile,
-        {
-          backgroundColor: available
-            ? semanticColors.bgSurface
-            : semanticColors.disabledBg,
-          borderColor: semanticColors.border,
-        },
-      ]}
-      // A tile is informational here (no inline playback yet). When the signed
+      style={[styles.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: semanticColors.surface.sageLine }]}
+      // A row is informational here (no inline playback yet). When the signed
       // URL is missing it reads as "preparing" and is explicitly disabled.
       accessibilityRole="text"
       accessibilityState={{ disabled: !available }}
       accessibilityLabel={detail}
       testID={testID}
     >
-      <Ionicons
-        name={MEDIA_ICON[media.kind]}
-        size={20}
-        color={available ? semanticColors.accent : semanticColors.textOnDisabled}
-      />
-      <Text
-        style={[
-          styles.tileLabel,
-          {
-            color: available
-              ? semanticColors.textPrimary
-              : semanticColors.textOnDisabled,
-          },
-        ]}
-        numberOfLines={1}
-      >
-        {detail}
-      </Text>
+      <View style={[styles.tile, { backgroundColor: available ? semanticColors.surface.sage : semanticColors.disabledBg }]}>
+        <Ionicons name={MEDIA_ICON[media.kind]} size={22} color={available ? semanticColors.accent : semanticColors.textOnDisabled} />
+      </View>
+      <Text style={[styles.rowLabel, { color: available ? semanticColors.textPrimary : semanticColors.textOnDisabled }]}>{detail}</Text>
     </View>
   );
 }
@@ -156,15 +128,13 @@ export default function CommunityLessonDetailScreen(): React.ReactElement {
     AccessibilityInfo.announceForAccessibility(`Lesson, ${title}`);
   }, [lesson.isSuccess, title]);
 
+  const card = [styles.card, { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.surface.sageLine }];
+
   // Defense-in-depth: never reachable with the flag off (route not registered).
   if (!featureFlags.communityClassroom) {
     return (
       <CommunityPage title="Lesson" headerTestID="community-lesson-header">
-        <View style={styles.center}>
-          <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
-            This lesson is not available right now.
-          </Text>
-        </View>
+        <View style={card}><Text style={styles.note}>This lesson is not available right now.</Text></View>
       </CommunityPage>
     );
   }
@@ -172,20 +142,7 @@ export default function CommunityLessonDetailScreen(): React.ReactElement {
   if (lesson.isLoading) {
     return (
       <CommunityPage title="Lesson" headerTestID="community-lesson-header">
-        <View
-          style={styles.center}
-          accessibilityState={{ busy: true }}
-          testID="community-lesson-loading"
-        >
-          <ActivityIndicator
-            color={semanticColors.accent}
-            accessibilityRole="progressbar"
-            accessibilityLabel="Loading lesson"
-          />
-          <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
-            Loading lesson…
-          </Text>
-        </View>
+        <View style={styles.wait}><CommunityWait label="Loading lesson" words="Loading lesson…" testID="community-lesson-loading" /></View>
       </CommunityPage>
     );
   }
@@ -193,82 +150,41 @@ export default function CommunityLessonDetailScreen(): React.ReactElement {
   if (lesson.isError || !lesson.data) {
     return (
       <CommunityPage title="Lesson" headerTestID="community-lesson-header">
-        <View style={styles.center} testID="community-lesson-error">
-          <Ionicons
-            name="alert-circle-outline"
-            size={28}
-            color={semanticColors.textMuted}
-          />
-          <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
-            This lesson did not load. Check your connection, then try again.
-          </Text>
-          <HapticPressable
-            intent="light"
-            onPress={() => void lesson.refetch()}
-            accessibilityRole="button"
-            accessibilityLabel="Try again"
-            testID="community-lesson-retry"
-            style={[styles.retry, { borderColor: semanticColors.accent }]}
-          >
-            <Text style={[styles.retryLabel, { color: semanticColors.accentText }]}>
-              Try again
-            </Text>
-          </HapticPressable>
-        </View>
+        <CommunityDidNotLoad words="This lesson did not load. Check your connection, then try again." onRetry={() => void lesson.refetch()}
+          testID="community-lesson-error" retryTestID="community-lesson-retry" />
       </CommunityPage>
     );
   }
 
   const post = lesson.data;
+  const green = { backgroundColor: semanticColors.surface.masthead };
 
   return (
     <CommunityPage title="Lesson" headerTestID="community-lesson-header">
-      <ScrollView
-        contentContainerStyle={styles.content}
-        testID="community-lesson-scroll"
-      >
-        <Text
-          style={[styles.title, { color: semanticColors.textPrimary }]}
-          accessibilityRole="header"
-        >
-          {post.title}
-        </Text>
+      <ScrollView contentContainerStyle={styles.content} testID="community-lesson-scroll">
+        {/* iOS overscroll above the title stays the bar's green, never a strip of sand. */}
+        <View style={[styles.over, green]} importantForAccessibility="no" accessibilityElementsHidden pointerEvents="none" />
+        <StyleCMastheadView title={post.title} compact foot="round" style={[styles.mast, green]}>
+          {locked ? <View style={styles.lock}><LessonReleaseLockBadge releaseAt={post.release_at} testID="community-lesson-lock" /></View> : null}
+        </StyleCMastheadView>
 
-        {locked ? (
-          <LessonReleaseLockBadge
-            releaseAt={post.release_at}
-            testID="community-lesson-lock"
-          />
+        {post.body_markdown || locked ? (
+          <View style={card}>
+            {post.body_markdown ? (
+              // Plain-text rendering for now: the body is shown verbatim (no
+              // markdown engine in this lane), so untrusted markup is never
+              // interpreted as rich text. A dedicated renderer is a later lane.
+              <Text style={[typography.body, { color: semanticColors.textPrimary }]} testID="community-lesson-body">
+                {post.body_markdown}
+              </Text>
+            ) : null}
+            {locked ? <Text style={styles.note} testID="community-lesson-locked-note">This lesson unlocks later. Check back soon to see the rest.</Text> : null}
+          </View>
         ) : null}
 
-        {post.body_markdown ? (
-          // Plain-text rendering for now: the body is shown verbatim (no
-          // markdown engine in this lane), so untrusted markup is never
-          // interpreted as rich text. A dedicated renderer is a later lane.
-          <Text
-            style={[styles.body, { color: semanticColors.textPrimary }]}
-            testID="community-lesson-body"
-          >
-            {post.body_markdown}
-          </Text>
-        ) : null}
-
-        {locked ? (
-          <Text
-            style={[styles.muted, styles.lockedNote, { color: semanticColors.textMuted }]}
-            testID="community-lesson-locked-note"
-          >
-            This lesson unlocks later. Check back soon to see the rest.
-          </Text>
-        ) : media.length > 0 ? (
-          <View style={styles.mediaList} testID="community-lesson-media">
-            {media.map((m, idx) => (
-              <MediaTile
-                key={m.id}
-                media={m}
-                testID={`community-lesson-media-${idx}`}
-              />
-            ))}
+        {media.length > 0 ? (
+          <View style={[card, styles.media]} testID="community-lesson-media">
+            {media.map((m, idx) => <MediaRow key={m.id} media={m} first={idx === 0} testID={`community-lesson-media-${idx}`} />)}
           </View>
         ) : null}
       </ScrollView>
@@ -277,37 +193,15 @@ export default function CommunityLessonDetailScreen(): React.ReactElement {
 }
 
 const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.xl,
-  },
-  muted: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
-  lockedNote: { textAlign: 'left', marginTop: spacing.sm },
-  retry: {
-    marginTop: spacing.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    minHeight: 48,
-    justifyContent: 'center',
-  },
-  retryLabel: { fontSize: 14, fontWeight: '600' },
-  content: { padding: spacing.lg, gap: spacing.md },
-  title: { fontSize: 22, fontWeight: '600', lineHeight: 28 },
-  body: { fontSize: 15, lineHeight: 22 },
-  mediaList: { gap: spacing.sm, marginTop: spacing.sm },
-  tile: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    minHeight: 48,
-  },
-  tileLabel: { flex: 1, fontSize: 15, fontWeight: '600' },
+  content: { paddingBottom: spacing.xl },
+  over: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000 },
+  mast: { paddingTop: spacing.xs },
+  lock: { marginTop: spacing.md },
+  wait: { marginHorizontal: layout.gutter, marginTop: spacing.lg },
+  card: { marginHorizontal: layout.gutter, marginTop: spacing.lg, borderWidth: 1, borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
+  note: { ...typography.bodySmall, color: colors.graphite },
+  media: { paddingVertical: 0, gap: 0 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
+  tile: { width: 44, height: 44, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' },
+  rowLabel: { ...typography.bodyMd, fontFamily: typography.micro.fontFamily, fontWeight: typography.micro.fontWeight, flex: 1 },
 });

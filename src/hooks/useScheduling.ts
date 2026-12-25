@@ -89,6 +89,9 @@ export function useCreateSessionType() {
   return useMutation<SessionType, Error, CreateSessionTypeInput>({
     mutationFn: (input) => schedulingApi.createSessionType(input),
     onSuccess: (created) => {
+      // The saved type stands in the coach's list at once: "none yet" is not said while the list is read again, nor when that fails.
+      qc.setQueryData<SessionType[]>(['scheduling', 'sessionTypes', created.coach_id, 'all'], (rows) =>
+        Array.isArray(rows) ? [...rows.filter((row) => row.id !== created.id).map((row) => (created.is_welcome ? { ...row, is_welcome: false } : row)), created] : rows);
       qc.invalidateQueries({
         queryKey: ['scheduling', 'sessionTypes', created.coach_id],
       });
@@ -127,7 +130,8 @@ export function useSetAvailability(coachId: string) {
   const qc = useQueryClient();
   return useMutation<AvailabilityWindow[], Error, SetAvailabilityInput>({
     mutationFn: (input) => schedulingApi.setAvailability(coachId, input),
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      qc.setQueryData(['scheduling', 'availability', coachId], saved);
       qc.invalidateQueries({
         queryKey: ['scheduling', 'availability', coachId],
       });

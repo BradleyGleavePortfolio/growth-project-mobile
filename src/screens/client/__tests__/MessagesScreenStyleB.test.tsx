@@ -39,18 +39,21 @@ jest.mock('../../../storage/mmkv', () => {
 });
 jest.mock('../../../lib/userCache', () => ({ ...jest.requireActual('../../../lib/userCache'), readUserCacheSync: () => ({ id: 'client-1' }) }));
 const mockList = jest.fn();
-const mockProfileGet = jest.fn();
+/** GET /v1/clients/me/coach, as the server sends it (backend src/packages/packages.controller.ts, coachProfile). */
+const mockCoachGet = jest.fn();
+const mockGet = jest.fn(); // every other GET
 const mockLegacySend = jest.fn();
 jest.mock('../../../services/api', () => ({
   __esModule: true,
-  default: { get: jest.fn(), post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn() },
+  default: { get: (url: string, ...a: unknown[]) => (url === '/v1/clients/me/coach' ? mockCoachGet() : mockGet(url, ...a)), post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn() },
   messagesApi: {
     list: (...a: unknown[]) => mockList(...a),
     coachReview: jest.fn(async () => ({ data: { coachReviewedAt: null } })),
     send: (...a: unknown[]) => mockLegacySend(...a),
     markRead: jest.fn(async () => ({ data: {} })),
   },
-  profileApi: { get: () => mockProfileGet() },
+  // The health profile's row alone, with no coach in it (backend src/profile/profile.service.ts, getProfile).
+  profileApi: { get: async () => ({ data: { user_id: 'client-1' } }) },
 }));
 const mockRealtime: { ping: () => void } = { ping: () => undefined };
 jest.mock('../../../services/realtime', () => ({
@@ -87,14 +90,15 @@ const OFF = { isConnected: false, isInternetReachable: false };
 const ON = { isConnected: true, isInternetReachable: true };
 
 const NetInfo = jest.requireMock('@react-native-community/netinfo');
-const getMock = api.get as unknown as jest.Mock;
+const getMock = mockGet;
 const postMock = api.post as unknown as jest.Mock;
 const recent = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 const readAt = new Date(Date.now() - 30 * 60 * 1000).toISOString();
 const row = (o: Record<string, unknown>) => ({ coach_id: 'coach-9', client_id: 'client-1', created_at: recent, ...o });
 const axiosErr = () => Object.assign(new Error('request failed'), { isAxiosError: true });
 const flat = (el: { props: object }) => StyleSheet.flatten((el.props as { style?: StyleProp<ViewStyle> }).style) as unknown as Record<string, unknown>;
-const named = { data: { coach_id: 'coach-9', coach_name: 'Coach Nine' } };
+/** The coach as the server sends one. */
+const coach = (name: string) => ({ data: { id: 'coach-9', name, avatar_url: null } });
 // The server: each POST /messages takes the next planned step, else the fallback. 'hold' answers when released.
 type Step = 'ok' | 'net' | 'hold' | number;
 const posts: Array<{ body: string; key?: string; header?: string }> = [];
@@ -128,7 +132,7 @@ beforeEach(async () => {
   NetInfo.__reset();
   mockFlags.messaging_core_v2 = true;
   alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-  mockProfileGet.mockResolvedValue(named);
+  mockCoachGet.mockResolvedValue(coach('Coach Nine'));
   mockList.mockResolvedValue({ data: [
     row({ id: 'm1', sender_id: 'coach-9', body: 'from the coach' }),
     row({ id: 'm2', sender_id: 'client-1', body: 'answer', read_at: readAt }),
@@ -170,7 +174,7 @@ describe('client MessagesScreen with c3StyleB ON', () => {
 
   // CLIENT-NAME-2-M: an address saved as the coach's name is no name: the words this screen has for none.
   it('a coach saved as an address: the header and its label read as with no name', async () => {
-    mockProfileGet.mockResolvedValue({ data: { coach_id: 'coach-9', coach_name: 'coach.sam@example.org' } });
+    mockCoachGet.mockResolvedValue(coach('coach.sam@example.org'));
     const u = await render(<App />);
     expect(await u.findByLabelText('View coach contact details')).toBeTruthy();
     expect(u.getByText('Your Coach')).toBeTruthy();
@@ -204,7 +208,7 @@ describe('client MessagesScreen with c3StyleB ON', () => {
     ['a real name', 'Sam Carter', 'Sam', 'Sam'],
   ])('ROMANMARK: a coach saved as %s, in the mark and in the sheet', async (_label, saved, inside, first) => {
     Object.defineProperty(featureFlags, 'romanDraftMark', { value: true });
-    mockProfileGet.mockResolvedValue({ data: { coach_id: 'coach-9', coach_name: saved } });
+    mockCoachGet.mockResolvedValue(coach(saved));
     mockList.mockResolvedValue({ data: [row({ id: 'd1', sender_id: 'coach-9', body: 'First draft', ai_draft_id: 'a1' })] });
     try {
       const u = await render(
@@ -537,7 +541,7 @@ describe('Style B motion and reach', () => {
   });
 
   // C3B-S2: Home's entry reads the flag to open the client Messages list (HomeHeaderActions.test).
-  it('coach side unchanged: only the client thread reads c3StyleB or the Style B parts', () => {
+  it("the coach's chat draws the shared bubbles too (COACH-CHAT-C-M); no other coach page reads c3StyleB or the Style B parts", () => {
     const src = path.resolve(__dirname, '../../..');
     const hits: string[] = [];
     const walk = (dir: string) => fs.readdirSync(dir, { withFileTypes: true }).forEach((e) => {
@@ -545,7 +549,7 @@ describe('Style B motion and reach', () => {
       if (e.isDirectory()) { if (e.name !== '__tests__') walk(f); } else if (/\.tsx?$/.test(e.name) && /c3StyleB|StyleBThread/.test(fs.readFileSync(f, 'utf8'))) hits.push(path.relative(src, f));
     });
     walk(src);
-    expect(hits.sort()).toEqual(['components/home/HomeHeaderActions.tsx', 'components/messaging/StyleBThread.tsx', 'config/featureFlags.ts', 'hooks/useMessageOutbox.ts', 'screens/client/MessagesScreen.tsx', 'services/messageOutbox.ts']);
+    expect(hits.sort()).toEqual(['components/home/HomeHeaderActions.tsx', 'components/messaging/StyleBThread.tsx', 'config/featureFlags.ts', 'hooks/useMessageOutbox.ts', 'screens/client/MessagesScreen.tsx', 'screens/coach/ClientMessagesScreen.tsx', 'services/messageOutbox.ts']);
   });
 });
 

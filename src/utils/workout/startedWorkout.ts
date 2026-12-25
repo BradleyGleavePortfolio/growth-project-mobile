@@ -22,12 +22,14 @@ function startedSeeds(saved: PersistedActiveWorkoutSession): SessionExerciseSeed
   }
 }
 
-/** Same rows, same order. Another name, note or superset is no other exercise. */
-function sameExercises(was: SessionExerciseSeed[], now: SessionExerciseSeed[]): boolean {
+/** Done back to back with the row before it; the ids themselves say nothing. */
+const joined = (rows: SessionExerciseSeed[], i: number) => !!rows[i].supersetGroupId && rows[i].supersetGroupId === rows[i - 1]?.supersetGroupId;
+/** Same rows, same order, the same supersets. Another name or note is no other exercise. `numbers`: the rows' own too. */
+function sameExercises(was: SessionExerciseSeed[], now: SessionExerciseSeed[], numbers: boolean): boolean {
   return was.length === now.length && was.every((a, i) => {
     const b = now[i];
     return a.exerciseId === b.exerciseId && a.sets === b.sets && a.reps === b.reps && a.restSec === b.restSec && a.weightLbs === b.weightLbs
-      && unitOf(a) === unitOf(b) && a.planOrder === b.planOrder;
+      && unitOf(a) === unitOf(b) && (!numbers || a.planOrder === b.planOrder) && joined(was, i) === joined(now, i);
   });
 }
 
@@ -35,18 +37,30 @@ function sameExercises(was: SessionExerciseSeed[], now: SessionExerciseSeed[]): 
 export function isInProgress(saved: PersistedActiveWorkoutSession, rows?: ReadonlyArray<ClientWorkoutAssignmentWithPlan> | null): boolean {
   const newest = saved.assignmentId ? rows?.find((r) => r.id === saved.assignmentId) : undefined;
   const was = startedSeeds(saved);
-  return !newest || !was || !isUntouchedSession(saved) || sameExercises(was, buildActiveWorkoutExercises(assignmentPrescription(newest)));
+  return !newest || !was || !isUntouchedSession(saved) || sameExercises(was, buildActiveWorkoutExercises(assignmentPrescription(newest)), true);
 }
 
-/** The plan to draw while the workout is under way: the exercises it began with and no mark of a change. Null: draw the newest. */
-export function startedPlan(saved: PersistedActiveWorkoutSession, plan: AssignmentPrescription): (AssignmentPrescription & { names: Record<string, string> }) | null {
+/** `changedSince`: the coach's newest exercises are others than those it began with. */
+type StartedPlan = AssignmentPrescription & { names: Record<string, string>; changedSince: boolean };
+
+/**
+ * The plan to draw while the workout is under way. Null: draw the newest. With the same exercises it is the coach's newest.
+ * Else it is what the workout began with, and nothing on it speaks of the newest: no mark, nothing taken out, no minutes.
+ */
+export function startedPlan(saved: PersistedActiveWorkoutSession, plan: AssignmentPrescription): StartedPlan | null {
   const was = isUntouchedSession(saved) ? null : startedSeeds(saved);
   if (!was) return null;
+  const names = Object.fromEntries(was.map((e) => [e.exerciseId, e.exerciseName]));
+  // Every save of the coach gives the rows new numbers: with the numbers alone changed, the exercises are the same.
+  if (sameExercises(was, buildActiveWorkoutExercises(plan), false)) return { ...plan, names, changedSince: false };
   const exercises = was.map((e, i): AssignmentExercise => ({
     exercise_external_id: e.exerciseId, order: e.planOrder ?? i + 1, sets: e.sets, reps_or_duration_seconds: e.reps, unit: e.unit,
     weight_lbs: e.weightLbs ?? null, rest_seconds: e.restEmpty ? null : e.restSec, superset_group_id: e.supersetGroupId ?? null, notes: e.coachNote ?? null,
   }));
-  return { ...plan, name: saved.routineName || plan.name, exercises, adjustedOrders: new Set(), names: Object.fromEntries(was.map((e) => [e.exerciseId, e.exerciseName])) };
+  return {
+    ...plan, name: saved.routineName || plan.name, exercises, names, changedSince: true, durationMinutes: null,
+    changes: { ...plan.changes, marks: new Map(), removed: [], changedExercises: false },
+  };
 }
 
 /** What opens the logger on the saved workout, with every set. */

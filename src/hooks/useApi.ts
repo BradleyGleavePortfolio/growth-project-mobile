@@ -20,6 +20,7 @@
 // Mutations invalidate the broadest reasonable prefix — e.g. logging a
 // habit invalidates ['habits'] so both the list and the streak refetch.
 
+import { Alert } from 'react-native';
 import {
   keepPreviousData,
   useQuery,
@@ -40,6 +41,8 @@ import {
 } from '../services/api';
 import { createWorkoutOnce } from '../offline/sync/workoutSaveKey';
 import { workoutDay } from '../utils/workout/workoutDay';
+import { readUserCacheSync } from '../lib/userCache';
+import { errorMessage } from '../types/common';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Habits
@@ -305,8 +308,9 @@ export function useWeeklyVolumeBreakdown(weekStart: string, weekEnd: string, lim
 /**
  * `saveKey` returns the finished session's queue key, read when the save is
  * sent, so this POST carries the same Idempotency-Key as the queued retry.
+ * `onAnswer` hears the server also when the page that saved is gone (the callbacks given to `mutate` go with their page).
  */
-export function useCreateWorkout(saveKey?: () => string | null | undefined) {
+export function useCreateWorkout(saveKey?: () => string | null | undefined, onAnswer?: (data: unknown, error: unknown) => void) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
@@ -314,6 +318,7 @@ export function useCreateWorkout(saveKey?: () => string | null | undefined) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['workouts'] });
     },
+    onSettled: (data: unknown, error: unknown) => onAnswer?.(data, error),
   });
 }
 
@@ -402,6 +407,11 @@ export function useSaveCheckIn() {
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ['check-ins', 'day', vars.date] });
       qc.invalidateQueries({ queryKey: ['check-ins'] });
+    },
+    // Said by the save and not by the page, so also after the client has left it; never to anybody but that client.
+    onMutate: () => readUserCacheSync()?.id,
+    onError: (err, _vars, client) => {
+      if (readUserCacheSync()?.id === client) Alert.alert("Couldn't save check-in", errorMessage(err, 'The check-in was not saved. Try again.'));
     },
   });
 }

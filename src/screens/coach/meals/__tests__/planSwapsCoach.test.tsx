@@ -50,6 +50,8 @@ jest.mock('../../../../services/api', () => ({ __esModule: true, coachApi: { get
   recipesApi: { list: () => mockRoute('GET', '/recipes') }, foodApi: { search: () => Promise.resolve({ data: { results: [] } }) },
   default: { get: (u: string) => mockRoute('GET', u), post: (u: string, b: Row) => mockRoute('POST', u, b),
     patch: (u: string, b: Row) => mockRoute('PATCH', u, b), delete: (u: string) => mockRoute('DELETE', u) } }));
+// COACH-FIRST-DAY-M: the Recipe block as it stands once recipes can be made (today: src/__tests__/coachFirstDay.test.tsx).
+jest.mock('../../../../config/recipesAvailability', () => ({ RECIPES_READY: true }));
 jest.mock('../../../../config/featureFlags', () => {
   const actual = jest.requireActual('../../../../config/featureFlags');
   return { ...actual, featureFlags: Object.defineProperties({ ...actual.featureFlags }, { mealPlansV2: { get: () => true } }) };
@@ -112,7 +114,7 @@ describe.each(SIZES)('F01 the meal page at $width pt, $fontScale text', (z) => {
     expect(await s.findByText('Options for clients')).toBeTruthy();
     expect(await s.findByText('Banana protein shake')).toBeTruthy();
     const order = s.getAllByRole('header').map((h) => h.props.children);
-    expect(order).toEqual(['Banana and whey shake', 'Options for clients', 'Recipe', 'Details']);
+    expect(order).toEqual(['Banana and whey shake', 'Foods', 'Options for clients', 'Recipe', 'Details']);
     expect(s.getByText('3 of 10')).toBeTruthy();
     expect(s.getByText('Clients can pick one instead. These go with this meal in every day plan that uses it.')).toBeTruthy();
     expect(s.getAllByLabelText(/^More for /).map((b) => b.props.accessibilityLabel))

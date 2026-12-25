@@ -7,7 +7,7 @@
  * card. A refusal with no code is not kept (sync-engine keepRefusal), so nothing shows: today's behaviour.
  * WORKOUT_NOT_FOUND (the workout is gone from the server) offers no Send again: its next step is Remove.
  * FIX-WRM-1 (OPERATOR RULING 7208809287): WORKOUT_INVALID reads a plain line, never the validation line; the sheet's
- * head and actions never scroll (s2_R4a, s2_R4b); Tell <coach> opens the chat on the Home stack; a timed exercise reads
+ * head and actions never scroll (s2_R4a, s2_R4b); Tell <coach> opens the chat over Train; a timed exercise reads
  * "3 × 60 sec" (its plan row's unit, from the Train tab's assignments).
  * LS-WRD-1 B1 (FR-880R2/R3): Tell <coach>, on the card and on the sheet, only while useCoachChatClosed knows the chat is open.
  */
@@ -43,36 +43,9 @@ import { assignmentPrescription } from '../../utils/workout/assignmentPrescripti
 import { isTimedRow } from '../../utils/workout/exerciseUnit';
 import { firstNameOrNull } from '../../utils/userName';
 import SheetGrip from '../log/SheetGrip';
+import { REFUSAL_COPY } from './refusalCopy';
 
-/** WORKOUT-OFFLINE-W ids (ctx#579 index.md "Wording needed"), approved (operator, #203-E15). */
-export const REFUSAL_COPY = {
-  title: 'Workout not saved', // W1
-  count: (n: number) => `${n} workouts not saved`, // W14
-  said: 'The server said:', // W15
-  hint: 'Opens the workout', // W3
-  label: (name: string, longDate: string) => `Workout not saved: ${name}, ${longDate}.`, // W31
-  overline: 'Not saved', // W4
-  why: (coach: string | null) => (coach
-    ? `The server did not accept this workout, so it is not in your history and ${coach} has not seen it.` // W5
-    : 'The server did not accept this workout, so it is not in your history.'), // W6
-  sendAgain: 'Send again', // W7
-  remove: 'Remove from this phone', // W8
-  stays: 'It stays on this phone until you send it again or remove it. Signing out removes it.', // W9
-  again: 'Not accepted again.', // W10
-  confirmTitle: 'Remove this workout?', // W11
-  confirmBody: (name: string, date: string) =>
-    `${name} from ${date} leaves this phone. It is not in your history, so it cannot be brought back.`, // W12
-  confirmRemove: 'Remove', // W13
-  cancel: 'Cancel', // today's
-  tell: (coach: string) => `Tell ${coach}`, // W17
-  see: 'See workout', // W18
-  seeBoth: 'See both', // W19
-  seeAll: 'See all', // WORKOUT-REFUSAL-W4 (three or more; main's word, MoneyScreen)
-  yourCoach: 'your coach', // C1-C-44
-  invalid: "Part of this workout couldn't be saved.", // WORKOUT-REFUSAL-W5: WORKOUT_INVALID, in place of the validation line
-  close: 'Close', // WORKOUT-REFUSAL-W6: the sheet's scrim, main's word (CheckInDraftSheet, ClientPeekSheet)
-  leave: 'Leave', // WORKOUT-REFUSAL-W7: the logger's leave question after a coded refusal (ALM-D8, ruling 7209272454)
-};
+export { REFUSAL_COPY };
 const c = REFUSAL_COPY;
 const CAP = 1.3;
 
@@ -225,11 +198,10 @@ function RefusedCards({ userId, coachId, items, reload, assignments }: {
       } },
     ]);
   };
-  // B1: the coach chat is registered on the Home stack only (ClientNavigator) and the card is on the Train stack, so it
-  // opens through the tabs with Home's first screen under it, so Back works (as YouScreen, LearnScreen, CourseMomentSheet).
+  // The coach's chat opens over Train, where the card stands, so Back leads to the card (BACK-TO-ORIGIN-M).
   const tell = () => {
     setOpenId(null);
-    (navigation.getParent() ?? navigation).navigate('Home', { screen: 'Messages', initial: false });
+    navigation.navigate('Messages');
   };
 
   const open = items.find((x) => x.id === openId) ?? null;

@@ -67,7 +67,7 @@ None.
 
 | Symptom | Cause | Recovery |
 | --- | --- | --- |
-| `initDatabase` throws on cold start | A migration was added without an `IF NOT EXISTS` guard, or a seed file is corrupted | The error reaches Sentry; users on the affected version need a re-install. Schema changes must be additive. The one exception is a table nothing reads any more (`coach_messages`, and `exercises` since EXERCISE-LIST-M): it is dropped best-effort, so no second exercise list stays on the phone, and an older build makes and fills it again. |
+| `initDatabase` throws on cold start, or does not answer within eight seconds | A migration was added without an `IF NOT EXISTS` guard, or a seed file is corrupted | The error reaches Sentry and the app opens without it: no page keeps a log in this file (a finished workout waits in `src/offline`, food, water and weigh-ins in `services/foodLogQueue.ts`). Schema changes must be additive. The one exception is a table nothing reads any more (`coach_messages`, and `exercises` since EXERCISE-LIST-M): it is dropped best-effort, so no second exercise list stays on the phone, and an older build makes and fills it again. |
 | Chat history empty after upgrade | The storage key changed (or `MAX_MESSAGES` was reduced and the file was rewritten) | Acceptable — the conversation continues; missing context is replayed from `aiApi.getStructuredContext` on the next message. |
 | Foods search returns nothing | Seed didn't run, or the seed call threw and was caught | `seedFoodsIfNeeded` is idempotent; clearing app data and reopening reseeds. |
 | Recipes / lessons stale | Seed only runs when the table is empty — updated bundle data won't replace existing rows | Bump the seed-version sentinel in the relevant module to force a refresh. |

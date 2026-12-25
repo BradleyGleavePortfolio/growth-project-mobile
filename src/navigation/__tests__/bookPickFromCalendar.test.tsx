@@ -230,7 +230,7 @@ describe('what the page shows', () => {
     expect(road.front().stack).toEqual(['CalendarHome']);
     await road.tapBook();
     await fireEvent.press(await choiceIn(road, 'Message your coach'));
-    expect(road.front()).toMatchObject({ tab: 'Home', stack: expect.arrayContaining(['Messages']) });
+    expect(road.front()).toMatchObject({ tab: 'CalendarTab', stack: expect.arrayContaining(['CalendarHome', 'Messages']) });
   });
 
   it('a slow list shows the loading page, never a sentence about what is offered', async () => {
@@ -411,19 +411,21 @@ const later = (minutes: number) => { const at = Date.now() + minutes * 60_000; D
 const listTypes = api.listSessionTypes as unknown as jest.Mock;
 const readsOfTypes = () => api.listSessionTypes.mock.calls.length;
 const toHome = (road: Road) => act(async () => road.ref.navigate('Home'));
+/** The chat stands over the calendar's page (BACK-TO-ORIGIN-M). */
+const backFromChat = async (road: Road) => { await act(async () => road.ref.goBack()); await drawn(); };
 const toCalendar = async (road: Road) => { await act(async () => road.ref.navigate('CalendarTab')); await drawn(); };
 
 describe('the list of types is read again at each opening and each return', () => {
-  it('nothing to book, Message your coach, and an hour later back on the Calendar tab: what the coach opened can be picked', async () => {
+  it('nothing to book, Message your coach, and an hour later back from the chat: what the coach opened can be picked', async () => {
     offers['coach-1'] = [];
     const road = await openCalendar();
     await road.tapBook();
     await waitFor(() => road.page().getByText(NOTHING));
     await fireEvent.press(road.page().getByRole('button', { name: 'Message your coach' }));
-    expect(road.front().tab).toBe('Home');
+    expect(road.front()).toMatchObject({ tab: 'CalendarTab', stack: expect.arrayContaining(['Messages']) });
     offers['coach-1'] = [CHECK_IN, FORM];
     later(60);
-    await toCalendar(road);
+    await backFromChat(road);
     expect(await choiceIn(road, 'Form review, 45 minutes')).toBeTruthy();
     expect(road.page().queryByText(NOTHING)).toBeNull();
   });
@@ -872,7 +874,7 @@ describe('the coach closes the type while its send is on its way', () => {
 });
 
 describe('a type the server refused, opened again by the coach', () => {
-  it('refused at the send; Message your coach, and an hour later back on the Calendar tab: it can be booked', async () => {
+  it('refused at the send; Message your coach, and an hour later back from the chat: it can be booked', async () => {
     offers['coach-1'] = [FORM];
     const road = await openCalendar();
     await road.tapBook();
@@ -883,7 +885,7 @@ describe('a type the server refused, opened again by the coach', () => {
     await fireEvent.press(road.page().getByRole('button', { name: 'Message your coach' }));
     offers['coach-1'] = [FORM];
     later(60);
-    await toCalendar(road);
+    await backFromChat(road);
     const slot = await slotIn(road);
     // Nothing of the refusal is left on the page: no sentence, and no time picked before it.
     expect(road.page().queryByText(/no longer offered/)).toBeNull();

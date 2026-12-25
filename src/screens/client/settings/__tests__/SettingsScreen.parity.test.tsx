@@ -50,7 +50,7 @@ jest.mock('../../../../hooks/useBiometricGate', () => ({
 }));
 jest.mock('expo-local-authentication', () => ({
   authenticateAsync: jest.fn(async () => ({ success: true })),
-}), { virtual: true });
+}));
 jest.mock('../../../../tutorial/tutorialStore', () => ({
   useTutorialStore: () => mockTutorialStatus, dispatchTutorial: jest.fn(), startClientTutorial: jest.fn(),
 }));
@@ -87,8 +87,7 @@ it('groups every existing row into seven ordered sections without disclosure tap
   await view.findByText('Coach sharing');
   // Part-1 row inventory, regrouped only. Existing action tests below prove effects.
   const groups = [
-    ['account', 'Account', ['Name', 'Email', 'Change password', 'Appearance',
-      'Light', 'System', 'Haptics enabled', 'Biometric unlock',
+    ['account', 'Account', ['Name', 'Email', 'Change password', 'Haptics enabled', 'Biometric unlock',
       'Delete account', 'Sign out']],
     ['training-food', 'Training and food', ['Meals per day', 'Water goal (fl oz)']],
     // CF-SETTINGS-128: each switch names what it controls; Meal Reminders is gone
@@ -110,11 +109,15 @@ it('groups every existing row into seven ordered sections without disclosure tap
     expect(section.getByRole('header', { name: title })).toBeTruthy();
     for (const row of rows) expect(section.getByText(row)).toBeTruthy();
   }
-  expect(within(view.getByTestId('settings-section-support')).getByLabelText('Support, Chat with the support team.')).toBeTruthy();
+  // SMALL-TRUTHS-M, 5: true with e-mail and with a chat.
+  expect(within(view.getByTestId('settings-section-support')).getByLabelText('Support, Write to the support team.').props.accessibilityHint)
+    .toBe('Opens the support page');
   const training = within(view.getByTestId('settings-section-training-food'));
   for (const label of ['Decrease meals per day', 'Increase meals per day',
     'Decrease water goal', 'Increase water goal']) expect(training.getByLabelText(label)).toBeTruthy();
-  for (const label of ['Nutrition Preferences', 'App Preferences', 'Security', 'Notification settings', 'Tutorial',
+  // SMALL-TRUTHS-M, 6: Light and System did the same.
+  for (const label of ['Appearance', 'Light', 'System', 'Dark', 'Light appearance is used for both options.',
+    'Nutrition Preferences', 'App Preferences', 'Security', 'Notification settings', 'Tutorial',
     'Meal Reminders', 'Daily Check-in', 'Weekly Summary']) {
     expect(view.queryByText(label)).toBeNull();
   }
@@ -146,7 +149,7 @@ it('keeps every navigation row, preference, biometric and tutorial action on thi
   await view.findByLabelText('Coach sharing');
   for (const [label, route] of [
     ['Delete account', 'DeleteAccount'], ['Notification preferences', 'NotificationSettings'],
-    ['Support, Chat with the support team.', 'SupportInbox'], ['Trust & Privacy, How your data is protected.', 'TrustCenter'],
+    ['Support, Write to the support team.', 'SupportInbox'], ['Trust & Privacy, How your data is protected.', 'TrustCenter'],
     ['Coach sharing', 'CoachSharing'], ['Roman and AI', 'RomanAiConsent'],
     ['Blocked users', 'BlockedUsers'], ['My data, Request a copy of your data.', 'DataExport'],
   ]) {
@@ -182,15 +185,10 @@ it('keeps every navigation row, preference, biometric and tutorial action on thi
     nudge_missed_checkin_inapp: true, daily_checkin_enabled: true });
   await fireEvent(view.getByLabelText('Haptics enabled'), 'valueChange', false);
   expect(mockUpdateSetting).toHaveBeenLastCalledWith('hapticsEnabled', false);
-  for (const [label, stored] of [['System', 'system'], ['Light', 'light']]) {
-    await fireEvent.press(view.getByLabelText(label));
-    await waitFor(async () => expect(await AsyncStorage.getItem('gp_appearance')).toBe(stored));
-  }
-  expect(view.queryByLabelText('Dark')).toBeNull();
   await fireEvent(await view.findByLabelText('Biometric unlock'), 'valueChange', true);
-  expect(setBiometricOptIn).toHaveBeenCalledWith(true);
+  await waitFor(() => expect(setBiometricOptIn).toHaveBeenCalledWith(true));
   await fireEvent(view.getByLabelText('Biometric unlock'), 'valueChange', false);
-  expect(setBiometricOptIn).toHaveBeenLastCalledWith(false);
+  await waitFor(() => expect(setBiometricOptIn).toHaveBeenLastCalledWith(false));
   await fireEvent.press(view.getByLabelText('Resume the tour'));
   expect(dispatchTutorial).toHaveBeenCalledWith({ type: 'RESUME' });
   expect(mockParentNavigate).toHaveBeenCalledWith('Home', { screen: 'HomeMain', pop: true });
@@ -300,6 +298,6 @@ it('keeps Support available when the tutorial flag is off', async () => {
   mockTutorialEnabled = false;
   const view = await render(<SettingsScreen navigation={navigation} />);
   expect(view.queryByTestId('tutorial-settings-button')).toBeNull();
-  await fireEvent.press(view.getByLabelText('Support, Chat with the support team.'));
+  await fireEvent.press(view.getByLabelText('Support, Write to the support team.'));
   expect(navigationStub.navigate).toHaveBeenLastCalledWith('SupportInbox');
 });

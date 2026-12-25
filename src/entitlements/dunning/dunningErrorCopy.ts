@@ -1,5 +1,6 @@
 import { SUPPORT_EMAIL } from '../../constants/support';
 import { extractRequestId, newRequestId } from '../../utils/correlation';
+import { storeName } from '../../utils/storeName';
 import {
   formatDunningAmount,
   formatDunningDate,
@@ -23,6 +24,10 @@ import {
  */
 
 export { SUPPORT_EMAIL };
+
+/** An open payment, in the words of the banner; a free plan that has to wait for it says the same (lib/packagePayment). */
+export const LAST_PAYMENT_FAILED = 'Your last payment did not go through';
+export const KEEP_ACCESS = 'Update your card to keep access to your plan.';
 
 /**
  * `update_card`: before the card is saved (setup / quote). `confirm_card`:
@@ -124,7 +129,7 @@ export function localDunningError(
     case 'CARD_SHEET_UNAVAILABLE':
       return copy(
         code,
-        `This version of the app cannot open the card form. Update the app from the App Store or Google Play, then tap Update card again. If you are on the latest version, email ${SUPPORT_EMAIL}.`,
+        `This version of the app cannot open the card form. Update the app from ${storeName()}, then tap Update card again. If you are on the latest version, email ${SUPPORT_EMAIL}.`,
         null,
         true,
       );

@@ -38,7 +38,8 @@ import {
   View,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { brand, colors, gold, lightTokens, spacing, typography, radius, shadows } from '../../theme/tokens';
+import { brand, colors, gold, layout, lightTokens, spacing, typography, radius, shadows } from '../../theme/tokens';
+import { FitText } from '../../ui/text/FitText';
 
 // #168-13 GREY-TEXT (owner: "use a nice dark grey like #2c2c2c"): small grey text on
 // light grounds is the theme token colors.graphite (11.47:1 on cream, 12.75:1 on bone).
@@ -183,9 +184,11 @@ function HeroNumber({ label, value, sub, badge, testID, tone = 'light' }: HeroNu
     <View style={[heroStyles.container, deep && heroStyles.deepContainer]} testID={testID}>
       <Text style={[heroStyles.label, deep && heroStyles.deepMuted]}>{label}</Text>
       <View style={heroStyles.valueRow}>
-        <Text style={[heroStyles.value, deep && heroStyles.deepValue]} numberOfLines={1} adjustsFontSizeToFit>
+        {/* Half of coach Home less the card's padding, and less the RECORD badge beside it (24 pt and its word). */}
+        <FitText style={[heroStyles.value, deep && heroStyles.deepValue]}
+          room={(w, scale) => (w - 2 * layout.gutter - spacing.md) / 2 - 24 - (badge ? 24 + 53 * Math.min(scale, 1.15) : 0)}>
           {value}
-        </Text>
+        </FitText>
         {badge ?? null}
       </View>
       {sub ? <Text style={[heroStyles.sub, deep && heroStyles.deepMuted]}>{sub}</Text> : null}
@@ -318,7 +321,7 @@ function RecordBadge() {
   return (
     <View style={recStyles.container} testID="ltv-record-badge">
       <JewelGoldFill id="ltvJewelGold" />
-      <Text style={recStyles.text}>RECORD</Text>
+      <Text style={recStyles.text} maxFontSizeMultiplier={1.15}>RECORD</Text>
     </View>
   );
 }

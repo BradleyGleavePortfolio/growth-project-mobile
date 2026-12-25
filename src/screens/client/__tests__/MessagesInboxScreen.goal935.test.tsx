@@ -239,7 +239,7 @@ describe('GOAL-935-M M4, M5, M6 and M7: the no-coach cards', () => {
   it('M6 (KEPT): the crisis line keeps its words and the app\'s body-small size', async () => {
     const u = await show();
     const crisis = await u.findByTestId('inbox-crisis');
-    expect(crisis.props.children).toBe(COMMUNITY_REPORT_CRISIS_LINE);
+    expect(crisis).toHaveTextContent(COMMUNITY_REPORT_CRISIS_LINE);
     expect(flat(crisis)).toMatchObject({ fontSize: 14, lineHeight: 22 });
   });
 

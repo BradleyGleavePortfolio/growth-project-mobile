@@ -18,7 +18,6 @@ const mockServer = { program: {} as Row, saved: [] as Row[], fail: null as unkno
 async function mockAsk(method: string, url: string, body?: Row) {
   const ask = { method, url, body };
   if (/saved-workouts/.test(url)) return { data: { items: mockServer.saved, next_cursor: null } };
-  if (/promote-from-program$/.test(url)) { mockServer.program = { ...mockServer.program, ...mockServer.change(ask) }; return { data: {} }; }
   if (!/^\/v1\/coach\/programs\/?[^/]*(\/(days|duplicate|archive|restore).*)?$/.test(url)) return { data: { items: [], next_cursor: null, goal_tags: [] } };
   mockServer.asks.push(ask);
   await mockServer.hold;
@@ -221,7 +220,7 @@ describe("the bar and the green top", () => {
       }
     }
     expect(Object.values(seen).filter((word) => names.includes(String(word)))).toEqual([]);
-    expect([seen["ProgramForm over ProgramsLibrary"], seen["ProgramForm over ProgramEditor"]]).toEqual(["Programs", "Program"]);
+    expect([seen["ProgramForm over ProgramsLibrary"], seen["ProgramForm over ProgramEditor"]]).toEqual(["Back", "Back"]);
   });
 });
 
@@ -287,7 +286,7 @@ describe("one program", () => {
       await go(() => nav.goBack());
     }
     const buttons = () => ["Add to package", "Edit details", "Duplicate", "History and clients", "Promote to regime", "Archive", "Restore", "Ask AI"].filter((label) => screen.queryAllByLabelText(label).length > 0);
-    expect(buttons()).toEqual(["Add to package", "Edit details", "Duplicate", "History and clients", "Promote to regime", "Archive", "Ask AI"]);
+    expect(buttons()).toEqual(["Add to package", "Edit details", "Duplicate", "History and clients", "Archive", "Ask AI"]);
     mockServer.program = program({ can_edit: false });
     await go(() => void client.invalidateQueries());
     expect(buttons()).toEqual(["Add to package", "Duplicate", "History and clients"]);
@@ -467,7 +466,7 @@ describe("one program", () => {
     expect(row(2, 1).props.accessibilityLabel).toBe("Week 2, Day 1: rest day, empty");
   });
 
-  it.each([["under the foot", 900, 554], ["over the bar", 60, 36], ["in sight already", 300, null]])("every other failure stands right over the six buttons, under the days, and comes into sight once: %s", async (_where, at, to) => {
+  it.each([["under the foot", 900, 554], ["over the bar", 60, 36], ["in sight already", 300, null]])("every other failure stands right over the five buttons, under the days, and comes into sight once: %s", async (_where, at, to) => {
     await openProgram();
     await fireEvent.press(row(1, 1));
     mockServer.fail = refused(500);
@@ -490,19 +489,18 @@ describe("one program", () => {
 describe("the buttons at the end of the page", () => {
   const top0 = [{ y: 0, animated: true }];
   it.each([
-    ["Archive", { archived_at: "2026-12-23T00:00:00Z" }, top0], ["Restore", { archived_at: null }, null], ["Promote to regime", { is_regime: true }, top0], ["Promote to regime", null, null],
+    ["Archive", { archived_at: "2026-12-23T00:00:00Z" }, top0], ["Restore", { archived_at: null }, null],
   ])("%s, answered with %j: the page goes to its top when the answer stands there", async (label, change, to) => {
     jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons) => buttons?.[1]?.onPress?.());
     if (label === "Restore") mockServer.program = program({ archived_at: "2026-12-01T00:00:00Z" });
     await openProgram();
     const scroll = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined).mockClear();
-    mockServer.change = () => { if (!change) throw refused(404); return change; };
+    mockServer.change = () => change;
     await press(label);
     expect(scroll.mock.calls).toEqual(to === null ? [] : [to]);
     if (label === "Archive") expect(said()[6]).toBe("Archived. Restore it to edit, assign or add it to a package.");
     // The button and its neighbours are the answer here, where the coach pressed.
-    if (label === "Restore") expect(said().slice(-6)).toEqual(["Add to package", "Edit details", "Duplicate", "History and clients", "Promote to regime", "Archive"]);
-    if (label === "Promote to regime") expect([/ · Named regime$/.test(said()[1]), !!screen.queryByTestId("program-failure")]).toEqual([!!change, !change]);
+    if (label === "Restore") expect(said().slice(-5)).toEqual(["Add to package", "Edit details", "Duplicate", "History and clients", "Archive"]);
   });
 });
 
