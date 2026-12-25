@@ -1,0 +1,4 @@
+src/screens/coach/session/__tests__/coachBook.test.tsx
+src/screens/coach/session/__tests__/bookSession.test.ts
+src/navigation/__tests__/bookDoor.test.tsx
+src/navigation/__tests__/coachForestBars.test.tsx
