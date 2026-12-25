@@ -33,17 +33,19 @@ const ok = { data: { status: 'ok', draft_id: '11111111-1111-4111-8111-1111111111
 type View = Awaited<ReturnType<typeof render>>;
 let qc: QueryClient;
 const press = (v: View, id: string) => act(async () => { fireEvent.press(v.getByTestId(id)); });
-const open = async (name: string | undefined = 'Jordan') => {
-  const v = await render(
-    <QueryClientProvider client={qc}>
-      <WearableInsightPanel side="coach" bucket="SLEEP_RECOVERY" clientId="c1" clientFirstName={name} />
-    </QueryClientProvider>,
-  );
+const page = (name: string, clientId = 'c1') => (
+  <QueryClientProvider client={qc}>
+    <WearableInsightPanel side="coach" bucket="SLEEP_RECOVERY" clientId={clientId} clientFirstName={name} />
+  </QueryClientProvider>
+);
+const open = async (name = 'Jordan') => {
+  const v = await render(page(name));
   await waitFor(() => expect(v.getByTestId('coach-insight-panel')).toBeTruthy());
   await press(v, 'coach-insight-panel');
   await press(v, 'coach-insight-review-cta');
   return v;
 };
+const shut = (v: View) => act(async () => { fireEvent.press(v.getByLabelText('Dismiss the review sheet')); });
 const box = (v: View) => v.getByTestId('coach-insight-draft-input').props.value;
 const off = (v: View, id: string) => v.getByTestId(id).props.accessibilityState.disabled;
 const type = (v: View, words: string) => act(async () => { fireEvent.changeText(v.getByTestId('coach-insight-draft-input'), words); });
@@ -92,6 +94,68 @@ describe('the answer of a send is lost', () => {
     expect(v.queryByTestId('coach-insight-sheet')).toBeNull();
     await press(v, 'coach-insight-review-cta');
     expect([line(v), off(v, 'coach-insight-approve')]).toEqual([MAYBE, false]);
+  });
+
+  describe("the coach's own words, after their answer was lost", () => {
+    const OWN = 'My own words, typed for two minutes.';
+    const lostEdit = async () => {
+      mockPost.mockRejectedValueOnce(server.noAnswer());
+      const v = await open();
+      await type(v, OWN);
+      await press(v, 'coach-insight-edit-send');
+      await waitFor(() => expect(line(v)).toBe(MAYBE));
+      return v;
+    };
+
+    it('the box keeps the text of that send and takes no other letter; opened again it holds it under the same line, and it can be sent and changed', async () => {
+      const v = await lostEdit();
+      expect([box(v), v.getByTestId('coach-insight-draft-input').props.editable]).toEqual([OWN, false]);
+      await shut(v);
+      await press(v, 'coach-insight-review-cta');
+      expect([line(v), box(v), v.getByTestId('coach-insight-draft-input').props.editable]).toEqual([MAYBE, OWN, true]);
+      expect([off(v, 'coach-insight-approve'), off(v, 'coach-insight-edit-send')]).toEqual([true, false]);
+    });
+
+    it('after a send that went the sheet starts from the text of Roman, without the line', async () => {
+      const v = await lostEdit();
+      await shut(v);
+      await press(v, 'coach-insight-review-cta');
+      await press(v, 'coach-insight-edit-send');
+      await waitFor(() => expect(v.getByText('Sent to Jordan')).toBeTruthy());
+      await waitFor(() => expect(v.getByTestId('coach-insight-review-cta')).toBeTruthy(), { timeout: 5000 }); // the card is back
+      await press(v, 'coach-insight-review-cta');
+      expect([line(v), box(v), actions()]).toEqual([null, OLD, ['edit', 'edit']]);
+    });
+
+    it('another client with the very same suggestion never gets them, and the first one still has them', async () => {
+      const v = await lostEdit();
+      await shut(v);
+      await v.rerender(page('Sam', 'c2'));
+      await waitFor(() => expect(v.getByTestId('coach-insight-review-cta')).toBeTruthy());
+      await press(v, 'coach-insight-review-cta');
+      expect([line(v), box(v)]).toEqual([null, OLD]);
+      await shut(v);
+      await v.rerender(page('Jordan'));
+      await press(v, 'coach-insight-review-cta');
+      expect([line(v), box(v)]).toEqual([MAYBE, OWN]);
+    });
+
+    it('another suggestion of Roman starts from its own text', async () => {
+      const v = await lostEdit();
+      await shut(v);
+      mockGet.mockResolvedValue(insight(NEW));
+      await act(async () => { await qc.refetchQueries(); });
+      await waitFor(() => expect(v.getByText(NEW)).toBeTruthy());
+      await press(v, 'coach-insight-review-cta');
+      expect([line(v), box(v)]).toEqual([null, NEW]);
+    });
+
+    it('they stay in the page: signed out, the page is gone, and the next coach on this phone finds the text of Roman', async () => {
+      const v = await lostEdit();
+      await v.unmount();
+      const next = await open();
+      expect([line(next), box(next)]).toEqual([null, OLD]);
+    });
   });
 
   it('a dismiss may be tried again, as before', async () => {
@@ -153,6 +217,22 @@ describe('Roman has written a new version', () => {
       await waitFor(() => expect(box(v)).toBe(NEW));
       expect([line(v), actions()]).toEqual([NEW_VERSION, ['approve', 'approve']]);
     });
+
+  it('can be closed while the new version is read, and the new version stands there when it is opened again', async () => {
+    mockPost.mockRejectedValueOnce(server.suggestionChanged());
+    const v = await open();
+    let read!: (r: unknown) => void;
+    mockGet.mockReturnValueOnce(new Promise((r) => { read = r; }));
+    await press(v, 'coach-insight-approve');
+    await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2));
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    await shut(v);
+    expect(v.queryByTestId('coach-insight-sheet')).toBeNull();
+    await act(async () => read(insight(NEW)));
+    await waitFor(() => expect(v.getByText(NEW)).toBeTruthy());
+    await press(v, 'coach-insight-review-cta');
+    expect([box(v), off(v, 'coach-insight-approve'), actions()]).toEqual([NEW, false, ['approve']]);
+  });
 
   it("the client's switch went off meanwhile: the card says so in place of the sheet, which does not come back by itself", async () => {
     mockPost.mockRejectedValueOnce(server.suggestionChanged());

@@ -109,6 +109,36 @@ it('lost, then every tick of that day taken off: the changes stand, so the page 
   await waitFor(() => expect(onApplied.mock.calls).toEqual([[4, 2], [2, 1]]));
 });
 
+describe('after a lost Apply the server says that the workout moved on: the discard settles whether the changes stand', () => {
+  const lostThenMovedOn = async (settles: (p: jest.Mock) => void) => {
+    const v = await week();
+    mockApi.patch.mockResolvedValueOnce(yes).mockRejectedValueOnce(server.noAnswer()).mockResolvedValueOnce(yes);
+    await press(v, 'week-ai-apply');
+    mockApi.patch.mockReset().mockRejectedValueOnce(server.workoutMovedOn()); // also what a second Apply gets that meets the first one at work
+    settles(mockApi.patch);
+    await press(v, 'week-ai-apply');
+    expect(calls()).toEqual(['approved draft-2', 'rejected draft-2']);
+    return v;
+  };
+
+  it('"already approved": it was the first Apply; the day counts as applied and is never called "Not changed"', async () => {
+    const v = await lostThenMovedOn((p) => p.mockRejectedValueOnce(server.alreadyApproved()));
+    expect([onApplied.mock.calls, onClose.mock.calls.length, !!v.queryByText(/Not changed/)]).toEqual([[[4, 2], [2, 1]], 1, false]);
+  });
+
+  it('the discard is taken: the workout did move on, "Not changed" with its reason', async () => {
+    const v = await lostThenMovedOn((p) => p.mockResolvedValueOnce({ data: { status: 'rejected' } }));
+    expect(v.getByTestId('week-ai-day-2')).toHaveTextContent(/Not changed\. This workout changed on another screen/);
+    expect([!!v.queryByTestId('week-ai-apply'), onApplied.mock.calls.length, onClose.mock.calls.length]).toEqual([false, 1, 0]);
+  });
+
+  it('no answer to the discard: the changes may stand, so the day keeps its proposal and the line', async () => {
+    const v = await lostThenMovedOn((p) => p.mockRejectedValueOnce(server.noAnswer()));
+    expect(v.getByTestId('week-ai-error')).toHaveTextContent(LOST);
+    expect([!!v.queryByText(/Not changed/), !!v.getByText('Apply 2 changes'), onClose.mock.calls.length]).toEqual([false, true, 0]);
+  });
+});
+
 it('a tick taken off after the lost Apply of a day that did arrive: the changes that stand are counted', async () => {
   const v = await week();
   mockApi.patch.mockResolvedValueOnce(yes).mockResolvedValueOnce(yes).mockRejectedValueOnce(server.noAnswer()).mockRejectedValueOnce(server.alreadyApproved());

@@ -266,6 +266,20 @@ describe('CHECKIN-DRAFT-M: writing and refusals', () => {
     expect(invokes()).toHaveLength(1);
   });
 
+  it('ROMAN-REFUSED-M: a Send that is refused later says its own reason, not the one an earlier ask was refused with', async () => {
+    mockPost.mockRejectedValueOnce(server.coachRomanOff());
+    const view = await renderFile();
+    await fireEvent.press(view.getByText('Draft a reply'));
+    await fireEvent.press(await view.findByTestId('draft-refusal-turn-on'));
+    mockGrant.mockResolvedValue({ kind: 'ok', status: { granted: true } });
+    await fireEvent.press(view.getByTestId('draft-refusal-coach-sheet-allow'));
+    await view.findByText("Roman's draft for Jordan");
+    mockPatch.mockRejectedValueOnce(server.blockedPair());
+    await fireEvent.press(view.getByLabelText('Send to Jordan'));
+    expect(await view.findByText("Roman can't write this right now. Nothing was sent.")).toBeTruthy();
+    expect([!!view.queryByText('Roman is off'), !!view.queryByLabelText('Send to Jordan')]).toEqual([false, false]);
+  });
+
   it('ROMAN-REFUSED-M: too many asks: says to wait, with Try again', async () => {
     mockPost.mockRejectedValueOnce(server.tooMany());
     const view = await renderFile();
