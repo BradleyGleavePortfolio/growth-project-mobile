@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { useWindowInsets } from '../../ui/layout/ScreenArea';
 import { useNextWindow } from '../../hooks/useNextWindow';
+import { coverChat } from '../../hooks/useReadOnScreen';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors as palette, layout, radius, spacing, typography, withAlpha } from '../../theme/tokens';
 import { THREAD_PAGE, withPhotosOf, withoutLink, type Row } from './threadPage';
@@ -54,16 +55,17 @@ export function ChatPhotos({ id, photos, said, onLongPress, onGone }: {
 }): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   const full = useNextWindow<number>();
-  // Of each photo the last link that did not load, also on a page that has no call for it: one place each, so no link comes
-  // round again. What fails on the page is lost to both; what fails at full size only there, and the page keeps its picture
-  // until the next link has come, though the row has let go of this one.
-  const [lost, setLost] = useState<Record<number, { small?: string; full?: string }>>({});
+  // Of each photo the last link that did not load, on the page and at full size, also on a page that has no call for it: one
+  // place each, so no link comes round again. A picture that stands on the page `stays` under its link when only its full
+  // size failed: the next link would empty it on a weak signal. That one is for the full size, which a new opening tries anew.
+  const [lost, setLost] = useState<Record<number, { small?: string; full?: string; stays?: string }>>({});
   const items = photos.items.map((p, i) => {
-    const url = p.url ?? lost[i]?.full ?? null;
-    return { ...p, url: url === lost[i]?.small ? null : url, full: p.url === lost[i]?.full ? null : p.url };
+    const { small, full: big, stays } = lost[i] ?? {};
+    const but = (gone: string | undefined, url: string | null | undefined) => (url && url !== gone ? url : null);
+    return { ...p, url: but(small, stays ?? p.url), full: but(big, p.url ?? stays) };
   });
   const failed = (i: number, url: string, small: boolean) => {
-    setLost((was) => ({ ...was, [i]: { small: small ? url : was[i]?.small, full: url } }));
+    setLost((was) => ({ ...was, [i]: small ? { small: url, full: url } : { ...was[i], full: url, stays: was[i]?.stays ?? url } }));
     onGone?.(id, url);
   };
   const gone = useRef(onGone);
@@ -74,6 +76,7 @@ export function ChatPhotos({ id, photos, said, onLongPress, onGone }: {
     const timer = setInterval(() => gone.current?.(id), MINUTE);
     return () => clearInterval(timer);
   }, [waits, id]);
+  useEffect(() => (full.visible ? coverChat() : undefined), [full.visible]);
   const n = items.length;
   const name = (i: number) => (n > 1 ? `Photo ${i + 1} of ${n}` : 'Photo');
 
@@ -87,6 +90,7 @@ export function ChatPhotos({ id, photos, said, onLongPress, onGone }: {
           onPress={url ? () => {
             Keyboard.dismiss();
             void HapticService.softImpact();
+            setLost((was) => Object.fromEntries(Object.entries(was).map(([k, { small, stays }]) => [k, { small, stays }])));
             full.open(i);
           } : undefined}
           onLongPress={onLongPress}
