@@ -71,7 +71,7 @@ export default function SelectClientsScreen({ navigation, route }: NativeStackSc
   const endedPage = ended && blocks.known ? withoutBlocked(ended, blocks.blockedIds) : null;
   const endedLine = new Map((endedPage?.items ?? []).map((r) => [r.client_id, rowLine(r)]));
   const { filters, narrowing, matches } = narrowRoster(query, chip === 'ended' ? null : chip, unread ?? {});
-  const rows: RosterClient[] = onlyPicked ? onlyPicked.flatMap((id) => byId.get(id) ?? [])
+  const rows: RosterClient[] = onlyPicked ? roster.filter((c) => onlyPicked.includes(c.id))
     : chip === 'ended' ? [...endedLine.keys()].flatMap((id) => byId.get(id) ?? []).filter(matches) : roster.filter(matches);
   // A filter whose numbers are not here shows nobody, never everybody: "Select all" would take them.
   const needs = onlyPicked ? [] : [...(chip === 'ended' ? [ended] : []), ...(filters.includes('messages') ? [unread] : [])];

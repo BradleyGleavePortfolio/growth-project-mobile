@@ -16,6 +16,7 @@ it('2, 3: one rule narrows the list and the picking: a chip, typed words and a f
   expect(both('ana', null)).toEqual([true, ['2']]);
   expect(both('', 'messages')).toEqual([true, ['1']]);
   expect(both('messages ana', null)).toEqual([true, []]);
+  expect(both('new', 'messages')).toEqual([true, []]); // Ben has a message and is not new: both hold
   expect(narrowRoster('messages', 'messages', {}).filters).toEqual(['messages']);
 });
 

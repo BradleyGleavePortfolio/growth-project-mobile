@@ -151,8 +151,9 @@ describe('1: the way in', () => {
     expect(screen.queryByTestId('lookup-select')).toBeNull();
     mockGet.mockResolvedValue({ data: { items: [], next_cursor: null } });
     await act(async () => { await screen.getByTestId('lookup-scroll').props.refreshControl.props.onRefresh(); });
-    await waitFor(() => expect(screen.getByTestId('lookup-select')).toBeTruthy());
-  });
+    // The app's query client asks a lost read again by itself after a second or two; the pull joins that one.
+    await waitFor(() => expect(screen.getByTestId('lookup-select')).toBeTruthy(), { timeout: 10000 });
+  }, 20000);
 
   it('a long press on a row opens it with that client picked; a press still opens the sheet', async () => {
     await open();
@@ -239,6 +240,15 @@ describe('2 to 6: the picking', () => {
     expect(words('select-all')).toBe('Clear');
     await press('select-all');
     expect(screen.getByText('None selected yet')).toBeTruthy();
+  });
+
+  it('3, 4: who is picked is shown in the order of the list, not in the order of the taps', async () => {
+    await open();
+    await goSelect();
+    await pickFour();
+    await press('select-chip-new');
+    await press('select-show');
+    expect(shownRows()).toEqual(['c1', 'c2', 'c13', 'c15']);
   });
 
   it('4: a search that finds nobody offers Clear for what is picked, and nothing when nobody is', async () => {
