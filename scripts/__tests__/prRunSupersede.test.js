@@ -8,6 +8,9 @@
  * babel-plugin-istanbul -> @istanbuljs/load-nyc-config -> js-yaml 3), so it is there wherever jest runs. If it
  * ever leaves the tree, this file fails when it loads ("Cannot find module 'js-yaml'"), never green by accident.
  * safeLoad keeps `on` a string key and throws on a duplicated key.
+ *
+ * CI-SPLIT-M: ci.yml and all-switches-on.yml carry the same rule on each of their parts, not on the whole workflow:
+ * their last job always runs, so a block for the workflow would hold the new run until the old last job had a machine.
  */
 const fs = require('fs');
 const path = require('path');
@@ -34,23 +37,30 @@ const PR_FILES = FILES.filter((f) => events(load(f)).includes('pull_request'));
 const PR_KEY = "${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}";
 const CANCEL = "${{ github.event_name == 'pull_request' }}";
 const PREFIX = {
-  'ci.yml': 'ci-pr-',
   'codeql.yml': 'codeql-pr-',
   'route-contract.yml': 'route-pr-',
   'store-capture.yml': 'store-pr-',
 };
 const RULED = Object.keys(PREFIX).sort();
 
-// The two workflows that already had a block keep it exactly. all-switches-on's ref-keyed group also serialises
-// main pushes; changing it is a separate PR's job (it becomes a required check under 203-D43).
+// The workflows in parts: the group of each part. all-switches-on's ref-keyed groups also serialise main pushes, as its
+// one group did before; changing that is a separate PR's job.
+const PARTS = {
+  'ci.yml': { checks: `ci-pr-${PR_KEY}-checks`, tests: `ci-pr-${PR_KEY}-tests-\${{ matrix.part }}` },
+  'all-switches-on.yml': {
+    typecheck: 'all-switches-on-${{ github.ref }}-typecheck',
+    tests: 'all-switches-on-${{ github.ref }}-tests-${{ matrix.part }}',
+  },
+};
+
+// The workflow that already had a block keeps it exactly.
 const KEPT = {
-  'all-switches-on.yml': { group: 'all-switches-on-${{ github.ref }}', 'cancel-in-progress': CANCEL },
   'device-loop.yml': { group: 'device-loop', 'cancel-in-progress': false },
 };
 
 describe('a new commit on a pull request cancels that pull request older runs', () => {
-  it('every workflow a pull request starts has the rule, or is all-switches-on (kept as it is)', () => {
-    expect(PR_FILES).toEqual([...RULED, 'all-switches-on.yml'].sort());
+  it('every workflow a pull request starts has the rule, for the whole of it or for each of its parts', () => {
+    expect(PR_FILES).toEqual([...RULED, ...Object.keys(PARTS)].sort());
   });
 
   it.each(RULED)('%s has one top-level concurrency block, before jobs:', (f) => {
@@ -76,11 +86,20 @@ describe('a new commit on a pull request cancels that pull request older runs', 
   });
 
   it.each(RULED)('%s: no job has its own if: or concurrency, so the newest head runs every job', (f) => {
-    for (const [id, job] of Object.entries(load(f).jobs)) {
-      // The one if: is always(): the job that collects ci.yml's parts is never skipped (ciParts.test.js).
-      expect(job.if).toBe(f === 'ci.yml' && id === 'verify' ? '${{ always() }}' : undefined);
+    for (const job of Object.values(load(f).jobs)) {
+      expect(job.if).toBeUndefined();
       expect(job.concurrency).toBeUndefined();
     }
+  });
+
+  it.each(Object.entries(PARTS))('%s: each part has the rule for itself, the workflow and its last job have none', (f, groups) => {
+    const { concurrency, jobs } = load(f);
+    expect(concurrency).toBeUndefined();
+    const last = Object.keys(jobs).pop();
+    expect(Object.fromEntries(Object.entries(jobs).map(([id, job]) => [id, job.concurrency]))).toEqual({
+      ...Object.fromEntries(Object.entries(groups).map(([id, group]) => [id, { group, 'cancel-in-progress': CANCEL }])),
+      [last]: undefined,
+    });
   });
 
   it.each(Object.keys(KEPT))('%s keeps its block exactly', (f) => {
@@ -103,7 +122,7 @@ describe('pushes to main, the schedule and dispatch are unchanged', () => {
     }
   });
 
-  it('the triggers of the four ruled workflows are exactly what they were', () => {
+  it('the triggers of ci.yml and the three ruled workflows are exactly what they were', () => {
     expect(load('ci.yml').on).toEqual({ push: { branches: ['main'] }, pull_request: null, workflow_dispatch: null });
     expect(load('codeql.yml').on).toEqual({
       push: { branches: ['main'] },
@@ -122,7 +141,7 @@ describe('pushes to main, the schedule and dispatch are unchanged', () => {
 describe('the required check names stay byte for byte', () => {
   const jobNames = (f) => Object.fromEntries(Object.entries(load(f).jobs).map(([id, job]) => [id, job.name]));
 
-  it('workflow names, job ids and job names of the four ruled workflows', () => {
+  it('workflow names, job ids and job names of ci.yml and the three ruled workflows', () => {
     expect([load('ci.yml').name, jobNames('ci.yml')]).toEqual([
       'CI',
       { checks: 'Part - guards, lint, typecheck', tests: 'Part - tests ${{ matrix.part }}', verify: 'Typecheck, lint, test' },

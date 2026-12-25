@@ -9,15 +9,17 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ci-pr-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 # CI-SPLIT-M: the work runs in parts side by side; the required check is the last
 # job, verify, which collects them. all-switches-on.yml is built the same way.
+# A new commit on a pull request cancels the older parts one by one. A block for
+# the whole workflow would keep the new run waiting until the old verify, which
+# always runs, has had a machine.
 jobs:
   checks:
     name: Part - guards, lint, typecheck
+    concurrency:
+      group: ci-pr-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}-checks
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -105,6 +107,9 @@ jobs:
 
   tests:
     name: Part - tests ${{ matrix.part }}
+    concurrency:
+      group: ci-pr-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}-tests-${{ matrix.part }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     strategy:
       # Every part runs to its end, so one push shows every failing test.
       fail-fast: false
