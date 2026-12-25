@@ -148,14 +148,13 @@ jest.mock('../offline', () => ({ triggerSync: jest.fn(async () => undefined) }))
 jest.mock('../entitlements/EntitlementProvider', () => ({
   EntitlementProvider: ({ children }: { children: unknown }) => children,
 }));
-// #836 Sol B2: Roman's tour on (with the consultation) only where a test says so.
-let mockTourOn = false;
+// The setup questions are off: this client opens on Home.
 jest.mock('../config/featureFlags', () => {
   const actual = jest.requireActual('../config/featureFlags');
   return {
     ...actual,
     featureFlags: new Proxy(actual.featureFlags, {
-      get: (t, k) => (k === 'clientTutorial' || k === 'consultationOnboarding' ? mockTourOn : Reflect.get(t, k)),
+      get: (t, k) => (k === 'consultationOnboarding' ? false : Reflect.get(t, k)),
     }),
   };
 });
@@ -166,9 +165,6 @@ import { Platform } from 'react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import RootNavigator from '../navigation/RootNavigator';
 import { queryClient } from '../services/queryClient';
-import { __resetTutorialStoreForTests } from '../tutorial/tutorialStore';
-import { tutorialStorageKey } from '../tutorial/tutorialStorage';
-import { initialTutorialState } from '../tutorial/tutorialMachine';
 
 const STUDENT = {
   id: 'client-S',
@@ -300,45 +296,6 @@ describe('RootNavigator package prompt on first Home (#161-5 op 1)', () => {
     expect(r.queryByTestId('package-prompt')).toBeNull();
     expect(mockGetEntitlement).not.toHaveBeenCalled();
     expect(await AsyncStorage.getItem(PROMPT_KEY)).toBeNull();
-  });
-});
-
-// #836 Sol B2 / Opus C1: start-up reads the saved tour; the live store is empty until TutorialHost mounts.
-describe('RootNavigator package prompt waits for Roman\'s tour after a restart', () => {
-  const api = jest.requireMock('../services/api').default;
-  const answer = (completed: boolean) => async (url: string) =>
-    ({ data: url === '/me/onboarding' ? { completed } : { is_complete: true } });
-  beforeEach(async () => {
-    await AsyncStorage.removeItem(PROMPT_KEY); // iPhone first Home: no time saved yet
-    mockTourOn = true;
-    __resetTutorialStoreForTests();
-    setOS('ios');
-    mockGetEntitlement.mockResolvedValue(NO_PLAN);
-  });
-  afterEach(() => {
-    mockTourOn = false;
-    api.get.mockImplementation(async () => ({ data: { is_complete: true } }));
-  });
-
-  it.each([
-    ['restart mid-tour', 'active', false, false],
-    ['fresh install after the consultation (nothing saved)', null, true, false],
-    ['tour finished', 'completed', true, true],
-    ['tour skipped ("Skip the tour")', 'paused', true, true],
-    ['nothing saved, no consultation on the server', null, false, true],
-  ])('iPhone, %s', async (_label, tour, consulted, sheet) => {
-    api.get.mockImplementation(answer(consulted as boolean));
-    if (tour) {
-      const saved = { state: { ...initialTutorialState(), status: tour }, payload: null };
-      await AsyncStorage.setItem(tutorialStorageKey('client-S'), JSON.stringify(saved));
-    }
-    const r = await mount();
-    if (sheet) expect((await r.findByTestId('package-prompt')).props.recordShown).toBe(true);
-    else {
-      await r.findByTestId('nav-client');
-      expect(r.queryByTestId('package-prompt')).toBeNull();
-      expect(await AsyncStorage.getItem(PROMPT_KEY)).toBeNull();
-    }
   });
 });
 

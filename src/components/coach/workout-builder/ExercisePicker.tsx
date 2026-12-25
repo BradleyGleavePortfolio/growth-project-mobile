@@ -21,6 +21,8 @@ import { keepRecentExercises, readRecentExercises } from '../../../utils/coach/r
 import { exerciseById, exerciseByName, PICKER_ROWS, pickExercises, type PickerExercise } from '../../../utils/workout/exerciseSearch';
 
 export interface ExercisePickerProps {
+  visible: boolean; // false: it leaves
+  onGone: () => void; // the phone's word that it has gone
   title: string; // the workout's name; '' while it has none
   under?: string; // the week and the day, once the top of the builder knows them (BUILDER-TOP-M)
   rows: Pick<DraftExerciseRow, 'exercise_external_id'>[]; // what the workout holds
@@ -32,6 +34,11 @@ export interface ExercisePickerProps {
 }
 
 const ALL = MUSCLES[0];
+/** The catalog's heading for an exercise of the workout. */
+const muscleOf = (row: Pick<DraftExerciseRow, 'exercise_external_id'>) => {
+  const muscle = exerciseById(row.exercise_external_id)?.muscle ?? ALL;
+  return MUSCLES.includes(muscle) ? muscle : ALL;
+};
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 const used = new Map<string, number>();
 PICKER_ROWS.forEach(({ equipment }) => used.set(equipment, (used.get(equipment) ?? 0) + 1));
@@ -67,18 +74,18 @@ function useKeyboardUp() {
   return up;
 }
 
-export default function ExercisePicker({ title, under, rows, ofProgram, busy, onAdd, onSupport, onClose }: ExercisePickerProps) {
+export default function ExercisePicker({ visible, onGone, title, under, rows, ofProgram, busy, onAdd, onSupport, onClose }: ExercisePickerProps) {
   const { semanticColors: sc } = useTheme();
   const s = useMemo(() => makeStyles(sc), [sc]);
   const entrance = useEntrance();
   const [windowTop, bottom] = [useWindowInsets().top, useScreenInsets().bottom];
   const up = useKeyboardUp();
   const [typed, setTyped] = useState('');
-  // It opens on the muscle of the last exercise.
-  const [chosen, setChosen] = useState<Record<Kind, string>>(() => {
-    const last = exerciseById(rows[rows.length - 1]?.exercise_external_id ?? '')?.muscle ?? ALL;
-    return { muscle: MUSCLES.includes(last) ? last : ALL, equipment: ALL };
-  });
+  // It opens on the muscle of the last exercise, or goes there when it is open before the workout has been read.
+  const [first, setFirst] = useState<string | null>(null);
+  if (visible && first === null && rows.length) setFirst(muscleOf(rows[rows.length - 1]));
+  const [wanted, setWanted] = useState<Partial<Record<Kind, string>>>({});
+  const chosen: Record<Kind, string> = { muscle: wanted.muscle ?? first ?? ALL, equipment: wanted.equipment ?? ALL };
   const [choosing, setChoosing] = useState<Kind | null>(null);
   const [ticks, setTicks] = useState<string[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
@@ -114,7 +121,7 @@ export default function ExercisePicker({ title, under, rows, ofProgram, busy, on
   }, [q, muscle, equipment, choosing]);
 
   const tick = useCallback((id: string) => setTicks((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id])), []);
-  const choose = (kind: Kind, choice: string) => { setChosen((now) => ({ ...now, [kind]: choice })); setChoosing(null); };
+  const choose = (kind: Kind, choice: string) => { setWanted((now) => ({ ...now, [kind]: choice })); setChoosing(null); };
   const added = useRef(false); // of two taps at once the first counts
   const add = () => {
     if (added.current || !onAdd(ticks.flatMap((id) => exerciseById(id) ?? []))) return;
@@ -149,7 +156,7 @@ export default function ExercisePicker({ title, under, rows, ofProgram, busy, on
   };
 
   return (
-    <Modal visible={entrance !== null} animationType={entrance ?? 'slide'} presentationStyle="fullScreen" statusBarTranslucent
+    <Modal visible={visible && entrance !== null} onDismiss={onGone} animationType={entrance ?? 'slide'} presentationStyle="fullScreen" statusBarTranslucent
       backdropColor={sc.bgPrimary} onRequestClose={back} testID="exercise-picker">
       <StatusBar style="light" />
       <KeyboardAvoidingView style={s.page} testID="exercise-picker-page">

@@ -19,7 +19,7 @@ import { autosaveMirrorKey, clearAutosaveMirrorIfKey, readAutosaveMirror, writeA
 import { builderRows } from '../../../testSupport/builderRows';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 
-const { addExercises, closeRow, noteBox, noteOn, openRow, pressOn, rowsOf } = builderRows({ act, fireEvent, within });
+const { addExercises, closeRow, noteBox, noteOn, openRow, pickType, pressOn, rowsOf } = builderRows({ act, fireEvent, within });
 
 type Row = {
   id: string; exercise_external_id: string; order: number; sets: number; reps_or_duration_seconds: number;
@@ -736,7 +736,7 @@ describe('one visit', () => {
     expect([mockServer.name, mockServer.type]).toEqual(['Leg day', 'strength']);
     await view.leave();
     const again = await openBuilder();
-    await act(async () => { await fireEvent.press(again.getByText('Cardio')); });
+    await pickType(again, 'Cardio');
     await settle();
     expect([mockServer.name, mockServer.type]).toEqual(['Leg day', 'cardio']);
   });
