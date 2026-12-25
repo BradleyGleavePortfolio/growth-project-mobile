@@ -2,8 +2,7 @@
  * @jest-environment ./src/__tests__/helpers/phoneZone.cjs
  * @jest-environment-options {"tz": "America/New_York"}
  *
- * TIME-PICKERS-M, points 2, 4 and 5: the days, the times and the words of an open time, on a phone in New York. Its clocks
- * go forward on Mar 14 and back on Nov 7, 2027.
+ * TIME-PICKERS-M, points 2, 4 and 5, on a phone in New York: its clocks go forward on Mar 14 and back on Nov 7, 2027.
  */
 import { groupSlotsByDay } from '../../../../calendar/calendarTime';
 import { clientWords, clockWords, columnsFor, dayAloud, dayWords, holdOn, joined, lastDay, momentWords, noneWords, tooNear, wheelsAt, type Held } from '../timeChoice';

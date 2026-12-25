@@ -87,7 +87,7 @@ export interface Held { asked: string; day: string; value: string | null; listed
 export function holdOn(held: Held, days: SlotDay[], asked: string, value: string | null, taken?: string): Held {
   const again = held.asked === asked;
   const inList = (start: string) => days.some((d) => d.slots.some((s) => sameMoment(s.start_at, start)));
-  const listed = [value, taken].filter((s): s is string => !!s && (inList(s) || (again && held.listed.includes(s))));
+  const listed = [...new Set([value, taken])].filter((s): s is string => !!s && (inList(s) || (again && held.listed.includes(s))));
   const chosen = value && listed.includes(value) ? dayKey(value) : '';
   const kept = (again || days.some((d) => d.key === held.day)) && held.day;
   const day = (value !== held.value && chosen) || kept || chosen || days[0]?.key || '';

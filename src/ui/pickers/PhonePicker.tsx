@@ -58,6 +58,10 @@ export function PhonePicker({ mode, value, minDay, maxDay, onPicked, onClose, te
   const box = useRef<View>(null);
   const height = useRef(0);
   const doneAt = useRef(0);
+  // Android opens its window anew, and forgets the day a person stands on, when it is handed other functions: these stay the same.
+  const page = useRef({ onPicked, onClose });
+  useLayoutEffect(() => { page.current = { onPicked, onClose }; });
+  const [answers] = useState(() => ({ onValueChange: (_e: unknown, date: Date) => { page.current.onPicked(date); page.current.onClose(); }, onDismiss: () => page.current.onClose() }));
 
   useLayoutEffect(() => {
     height.current = 0;
@@ -79,14 +83,13 @@ export function PhonePicker({ mode, value, minDay, maxDay, onPicked, onClose, te
     if (!Keyboard.isVisible()) bringInSight(box.current);
   };
   const done = () => {
-    const last = doneAt.current;
+    if (Date.now() - doneAt.current >= SECOND_TAP_MS) onClose();
     doneAt.current = Date.now();
-    if (doneAt.current - last >= SECOND_TAP_MS) onClose();
   };
 
   const day = mode === 'day' ? { mode: 'date' as const, minimumDate: minDay, maximumDate: maxDay } : { mode: 'time' as const };
   if (Platform.OS !== 'ios') {
-    return <DateTimePicker {...day} value={value} display="default" onValueChange={(_e, date) => { onPicked(date); onClose(); }} onDismiss={onClose} testID={testID} />;
+    return <DateTimePicker {...day} value={value} display="default" {...answers} testID={testID} />;
   }
   const calendar = mode === 'day' && width >= CALENDAR_FROM;
   return (
