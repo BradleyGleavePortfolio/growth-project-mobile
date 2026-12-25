@@ -520,6 +520,7 @@ describe('on the phone', () => {
     const p = await mount(width, 700, scale);
     await p.move();
     await p.wheels('26 10:00');
+    expect(p.view.getByText('Move to Tue, Jan 26, 10:00 AM').props.children).toMatch(/ 10:00\u00A0AM$/); // the clock never breaks in two
     api.rescheduleSession.mockRejectedValueOnce(offline());
     api.getSession.mockRejectedValueOnce(offline());
     for (const label of ['Move to Tue, Jan 26, 10:00 AM', 'Try again']) {
