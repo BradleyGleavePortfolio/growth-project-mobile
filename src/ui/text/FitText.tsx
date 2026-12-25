@@ -25,11 +25,15 @@ const SANS = [
 /** A text and the style it is drawn in. */
 export type Part = readonly [text: string, style: StyleProp<TextStyle>];
 
+/** True once the app's own letters are given up (App.tsx): the phone draws its own then, wider than the serif and no wider than the sans. */
+let phoneLetters = false;
+export const setPhoneLetters = (on: boolean): void => { phoneLetters = on; };
+
 /** How wide these stand beside each other on one line, in pt, at 100% text. */
 export function lineWidth(parts: readonly Part[]): number {
   return parts.reduce((sum, [text, style]) => {
     const { fontFamily, fontSize = 14, letterSpacing = 0, textTransform } = StyleSheet.flatten(style) ?? {};
-    const ems = fontFamily?.startsWith('Cormorant') ? SERIF : SANS;
+    const ems = !phoneLetters && fontFamily?.startsWith('Cormorant') ? SERIF : SANS;
     return [...(textTransform === 'uppercase' ? text.toUpperCase() : text)].reduce((w, ch) => w + ((ems[CHARS.indexOf(ch)] ?? 100) / 100) * fontSize + letterSpacing, sum);
   }, 0);
 }
