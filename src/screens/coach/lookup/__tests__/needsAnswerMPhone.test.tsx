@@ -78,6 +78,11 @@ it.each([320, 375, 390])('6: %i wide: a tap on Done moves no row under the finge
   expect(after('needs-row-under').y).toBeCloseTo(before('needs-row-under').y, 1);
 });
 
+it('12: the new words are never cut, at 310 percent on 320 wide they take more than three lines', async () => {
+  const v = await render(list());
+  expect(['Read, not answered', 'No answer needed.'].map((words) => v.getAllByText(words).map((t) => t.props.numberOfLines))).toEqual([[0, 0], [0, 0]]);
+});
+
 it('12: spoken: Done says what it does, Undo whose it is, and the row its time', async () => {
   const v = await render(list());
   const says = (id: string) => v.getByTestId(id).props.accessibilityLabel;
