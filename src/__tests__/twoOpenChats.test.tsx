@@ -186,3 +186,38 @@ it("a tap on a new message with Train's chat in front: Home's chat, left further
   expect(ended).toBeGreaterThan(0);
   expect(read()).toEqual(['m41']);
 });
+
+// BACK-TO-ORIGIN-M-2: "Replying to" stands over the words it goes with.
+describe('a reply begun in the chat of one tab', () => {
+  const strips = (page: Awaited<ReturnType<typeof render>>) => page.queryAllByLabelText(/^Replying to /, { includeHiddenElements: true }).length;
+  const reply = async (words: string) => {
+    const c = await two();
+    await c.go('Home');
+    await act(async () => { fireEvent(c.page.getAllByLabelText(/Message: note/, { includeHiddenElements: true }).at(-1)!, 'longPress'); });
+    await act(async () => { fireEvent.press(c.page.getByLabelText('Reply')); });
+    expect(strips(c.page)).toBe(1);
+    await fireEvent.changeText(c.boxes()[1], words);
+    return c;
+  };
+
+  it('is over once its words were sent from the other tab: no strip is left over an empty box', async () => {
+    const c = await reply('Yes, both');
+    await c.go('WorkoutTab');
+    expect(c.boxes().map((b) => b.props.value)).toEqual(['Yes, both', 'Yes, both']);
+    await act(async () => { fireEvent.press(c.page.getByLabelText('Send message')); });
+    await settle();
+    expect(post.mock.calls.filter(([url]) => /messages$/.test(String(url)))).toHaveLength(1);
+    expect([c.boxes().map((b) => b.props.value), strips(c.page)]).toEqual([['', ''], 0]);
+    await c.go('Home');
+    expect(strips(c.page)).toBe(0);
+  });
+
+  it('is still there after a look at the other tab, and after its own words were taken out by hand', async () => {
+    const c = await reply('Yes, both');
+    await c.go('WorkoutTab');
+    await c.go('Home');
+    expect(strips(c.page)).toBe(1);
+    await fireEvent.changeText(c.boxes()[1], '');
+    expect(strips(c.page)).toBe(1);
+  });
+});

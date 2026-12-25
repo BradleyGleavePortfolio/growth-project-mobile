@@ -6,11 +6,17 @@
  * cannot be closed while Roman writes or the draft sends. HomeSheet is the Home's one sheet (LO B1).
  */
 import React, { useMemo, useRef, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
 import api from '../../../services/api';
 import { coachAiExecutionApi } from '../../../api/coachAiExecutionApi';
+import AiRefusalNotice from '../../../components/ai/AiRefusalNotice';
+import { useOpenSupport } from '../../../components/ai/useOpenSupport';
+import { describeAiBuilderError, noCreditsCopy } from '../../../components/coach/ai-builder/aiBuilderCopy';
+import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
+import type { AiRefusal } from '../../../lib/ai/aiRefusal';
+import { askFault, sendAnswer, type SendAnswer } from '../../../lib/ai/draftAnswer';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { forestPop, layout, neutral, radius, typography } from '../../../theme/tokens';
 import { useScreenInsets } from '../../../ui';
@@ -37,13 +43,41 @@ export interface DraftAsk {
   look?: 'roman';
 }
 
+/** ROMAN-REFUSED-M: what stands in place of a draft. `again`: the same ask may do better, so Try again stands under it. */
+export interface NoDraft { words: string; again: boolean; refusal?: AiRefusal }
+interface Draft { draftId: string; reply: string; /** what became of the Send before, when it was not sent for sure */ last?: SendAnswer }
 type Step =
   | { kind: 'ask' }
   | { kind: 'writing' }
-  | { kind: 'ready'; draftId: string; reply: string }
-  | { kind: 'sending'; draftId: string; reply: string }
+  | ({ kind: 'ready' | 'sending' } & Draft)
   | { kind: 'sent' }
-  | { kind: 'failed'; words: string; draft?: { draftId: string; reply: string }; gone?: boolean };
+  | ({ kind: 'failed'; /** a refused Send leaves its draft waiting */ draftId?: string } & NoDraft);
+
+export const CANNOT = "Roman can't write this right now. Nothing was sent.";
+export const MAYBE_SENT = 'Roman may have sent this already. Tap Send to check. It never goes out twice.';
+
+/** Why Roman gave no draft, in the words both sheets say (Home's and the check-in's). */
+export function noDraft(err: unknown): NoDraft {
+  const fault = askFault(err);
+  if (fault.kind === 'refusal') return { words: '', again: false, refusal: fault.refusal };
+  if (fault.kind === 'credits') return { words: noCreditsCopy(fault.resetsAt), again: false };
+  if (fault.kind === 'cannot') return { words: CANNOT, again: false };
+  if (fault.kind === 'busy') return { words: describeAiBuilderError('rate_limited'), again: true };
+  return { words: "Roman couldn't write this. Nothing was sent. Try again in a moment.", again: true };
+}
+
+/** A refusal inside a sheet of Roman's: only the coach's own switch is asked again from here, and Support opens on the page
+ * under the sheet, so the sheet goes first. */
+export function RefusedInSheet({ refusal, onAgain, onLeave }: { refusal: AiRefusal; onAgain: () => void; onLeave: () => void }) {
+  const support = useOpenSupport();
+  return (
+    <AiRefusalNotice
+      refusal={refusal} audience="coach" surface="draft" compact testID="draft-refusal"
+      onRetry={refusal.kind === 'coach_consent_required' ? onAgain : undefined}
+      onContactSupport={support ? () => { onLeave(); support(); } : undefined}
+    />
+  );
+}
 
 interface InvokeAnswer { enabled?: boolean; provider?: string; reply?: string; approval?: { required?: boolean; draft_id?: string | null } }
 
@@ -125,50 +159,79 @@ export function HomeSheet({ list, ask, onCloseList, onCloseAsk, onSent }: { list
   );
 }
 
-/** Mounted fresh for each ask, so a new ask never shows the last one's step. */
+/** The head over the page. On a short phone with large text it scrolls with the page (as CheckInDraftSheet), so what is
+ * pinned under it stays on the glass. */
+function HeadAndPage({ head, children }: { head: React.ReactElement | null; children: React.ReactNode }) {
+  const { height, fontScale } = useWindowDimensions();
+  const scrolls = head !== null && height / fontScale < 450;
+  return (
+    <>
+      {scrolls ? null : head}
+      <ScrollView bounces={false} style={scrolls && { marginHorizontal: -ROMAN_GUTTER }} contentContainerStyle={scrolls && { paddingHorizontal: ROMAN_GUTTER }}>{scrolls ? head : null}{children}</ScrollView>
+    </>
+  );
+}
+
+/** Mounted fresh for each ask, so a new ask never shows the last one's step. `onSent`: the lists behind read again, after
+ * a Send that went and after one that may have gone. */
 function DraftSteps({ ask, s, close: closeRef, onClose, onSent }: { ask: DraftAsk; s: S; close: React.RefObject<() => void>; onClose: () => void; onSent: () => void }) {
   const [step, setStep] = useState<Step>({ kind: 'ask' });
   const first = firstWord(ask.clientName);
   const roman = ask.look === 'roman';
+  const online = isEffectivelyOnline(useNetworkStatus());
+  const busy = useRef(false); // one ask or one Send at a time, also for two taps in one moment
 
   const write = async () => {
+    if (busy.current) return;
+    busy.current = true;
     setStep({ kind: 'writing' });
     try {
       const d = await askRomanToDraft(ask.request, ask.churnedClientId);
-      setStep(d ? { kind: 'ready', ...d } : { kind: 'failed', words: "Roman can't write this right now. Nothing was sent." });
+      setStep(d ? { kind: 'ready', ...d } : { kind: 'failed', words: CANNOT, again: true });
     } catch (err) {
-      if (ask.churnedClientId && (err as { response?: { status?: number } })?.response?.status === 404) {
-        setStep({ kind: 'failed', words: "Roman can't write this right now. Nothing was sent.", gone: true }); // no Try again: it won't work (LO C2)
-        ask.onGone?.();
-        return;
-      }
-      setStep({ kind: 'failed', words: "Roman couldn't write this. Nothing was sent. Try again in a moment." });
+      setStep({ kind: 'failed', ...noDraft(err) });
+      if (ask.churnedClientId && (err as { response?: { status?: number } })?.response?.status === 404) ask.onGone?.();
+    } finally {
+      busy.current = false;
     }
   };
-  const send = async (draftId: string, reply: string) => {
-    setStep({ kind: 'sending', draftId, reply });
+  const send = async ({ draftId, reply, last }: Draft) => {
+    if (busy.current || !online) return;
+    busy.current = true;
+    setStep({ kind: 'sending', draftId, reply, last });
+    let answer: SendAnswer = 'sent';
     try {
       await coachAiExecutionApi.approveDraft(draftId);
+    } catch (err) {
+      answer = sendAnswer(err, last === 'unknown');
+    }
+    busy.current = false;
+    if (answer === 'sent') {
       setStep({ kind: 'sent' });
       onSent();
-    } catch {
-      setStep({ kind: 'failed', words: `Not sent to ${first}. Try again.`, draft: { draftId, reply } });
-    }
+    } else setStep(answer === 'refused' ? { kind: 'failed', words: CANNOT, again: false, draftId } : { kind: 'ready', draftId, reply, last: answer });
   };
-  // A written draft the coach turns down is rejected, so nothing waits to be sent.
+  const maybe = step.kind === 'ready' && step.last === 'unknown';
+  // A written draft the coach turns down is rejected, so nothing waits to be sent. One that may be with the client already:
+  // the lists behind read again once the server has answered.
   const close = () => {
     if (step.kind === 'writing' || step.kind === 'sending') return;
-    const pending = step.kind === 'ready' ? step.draftId : step.kind === 'failed' ? step.draft?.draftId : undefined;
-    if (pending) void coachAiExecutionApi.rejectDraft(pending).catch(() => undefined);
+    const pending = step.kind === 'ready' || step.kind === 'failed' ? step.draftId : undefined;
+    if (pending) void coachAiExecutionApi.rejectDraft(pending).catch(() => undefined).then(() => { if (maybe) onSent(); });
     onClose();
   };
   closeRef.current = close;
 
-  const draft = step.kind === 'ready' || step.kind === 'sending' ? step : step.kind === 'failed' ? step.draft : undefined;
+  const draft = step.kind === 'ready' || step.kind === 'sending' ? step : undefined;
+  // Under a draft it stands right over Send, where the tap was, however long the draft is.
+  const line = step.kind !== 'ready' ? null
+    : maybe ? (online ? MAYBE_SENT : `You’re offline. ${MAYBE_SENT}`)
+    : !online ? 'You’re offline. Connect before sending.'
+    : step.last ? `Not sent to ${first}. Try again.` : null;
   const title = step.kind === 'sent' ? `Sent to ${first}` : draft ? `Roman's draft for ${first}` : `Ask Roman to write to ${first}?`;
   return (
     <>
-      {ask.look === 'roman' ? (
+      <HeadAndPage head={ask.look === 'roman' ? (
         <View style={s.head} testID="home-draft-head">
           <View style={[s.grab, s.grabOnDeep]} testID="home-draft-grab" />
           <View style={s.headMark}>
@@ -188,24 +251,25 @@ function DraftSteps({ ask, s, close: closeRef, onClose, onSent }: { ask: DraftAs
             </View>
           ) : null}
         </View>
-      ) : null}
-      <ScrollView bounces={false}>
+      ) : null}>
         {ask.look === 'roman' ? null : <Text style={s.title} accessibilityRole="header">{title}</Text>}
         {step.kind === 'ask' && ask.look !== 'roman' ? <Text style={s.body}>{ask.about}</Text> : null}
         {step.kind === 'ask' && ask.look !== 'roman' ? <Text style={s.muted}>You read it before it goes. Nothing is sent until you tap Send.</Text> : null}
         {step.kind === 'writing' ? <QuietLoading label="Roman is writing" /> : null}
         {draft ? <View style={[s.draft, roman && s.draftBoxRoman]} testID="home-draft-box"><Text style={[s.body, roman && s.draftRoman]} testID="home-draft-text">{draft.reply}</Text></View> : null}
-        {step.kind === 'failed' ? <Text style={s.error} accessibilityLiveRegion="polite">{step.words}</Text> : null}
-      </ScrollView>
+        {step.kind === 'failed' && step.refusal ? <RefusedInSheet refusal={step.refusal} onAgain={() => void write()} onLeave={close} /> : null}
+        {step.kind === 'failed' && step.words ? <Text style={s.error} accessibilityLiveRegion="polite">{step.words}</Text> : null}
+      </HeadAndPage>
       <View style={[s.actions, roman && s.actionsRoman, roman && (step.kind === 'ask' || step.kind === 'sent') && s.actionsBare]} testID="home-draft-actions">
-        {step.kind === 'ask' || (step.kind === 'failed' && !step.draft && !step.gone) ? (
+        {step.kind === 'ask' || (step.kind === 'failed' && step.again) ? (
           <HapticPressable intent="light" style={[s.primary, roman && s.primaryRoman]} onPress={write} accessibilityRole="button" accessibilityLabel={step.kind === 'failed' ? 'Try again' : 'Ask Roman'} testID="home-draft-ask">
             <Text style={[s.primaryText, roman && s.primaryTextRoman]}>{step.kind === 'failed' ? 'Try again' : 'Ask Roman'}</Text>
           </HapticPressable>
         ) : null}
+        {line ? <Text style={[s.error, s.overSend]} maxFontSizeMultiplier={2} accessibilityLiveRegion="polite">{line}</Text> : null}
         {draft ? (
-          <HapticPressable intent="medium" style={[s.primary, roman && s.primaryRoman]} disabled={step.kind === 'sending'} onPress={() => send(draft.draftId, draft.reply)} accessibilityRole="button" accessibilityLabel={`Send to ${first}`} testID="home-draft-send">
-            <Text style={[s.primaryText, roman && s.primaryTextRoman]}>{step.kind === 'sending' ? 'Sending' : 'Send'}</Text>
+          <HapticPressable intent="medium" style={[s.primary, roman && s.primaryRoman, !online && s.primaryOff]} disabled={step.kind === 'sending' || !online} onPress={() => send(draft)} accessibilityRole="button" accessibilityLabel={`Send to ${first}`} accessibilityState={{ disabled: step.kind === 'sending' || !online }} testID="home-draft-send">
+            <Text style={[s.primaryText, roman && s.primaryTextRoman, !online && s.primaryTextOff]}>{step.kind === 'sending' ? 'Sending' : 'Send'}</Text>
           </HapticPressable>
         ) : null}
         {step.kind !== 'writing' && step.kind !== 'sending' ? (
@@ -261,10 +325,13 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     body: { ...typography.body, color: colors.textPrimary },
     muted: { ...typography.bodySmall, color: colors.textMuted, marginTop: 6 },
     error: { ...typography.bodySmall, color: colors.error, marginTop: 10 },
+    overSend: { marginTop: 0, marginBottom: 8 },
     draft: { marginTop: 4, padding: 14, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: sem.border, backgroundColor: sem.bgSurface },
     actions: { gap: 4, marginTop: 16 },
     primary: { minHeight: 52, borderRadius: radius.button, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
     primaryText: { ...typography.bodyMd, fontSize: 17, color: sem.textOnAccent },
+    primaryOff: { backgroundColor: sem.disabledBg },
+    primaryTextOff: { color: sem.textOnDisabled },
     secondary: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
     secondaryText: { ...typography.bodyMd, color: colors.textPrimary },
     row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sem.border },

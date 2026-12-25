@@ -27,6 +27,7 @@ import { communityWinsApi, type CommunityWin } from '../../api/communityWinsApi'
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { communitySafetyApi, communitySafetyKeys } from '../../api/communitySafetyApi';
 import { crisisFlagInError, holdCrisisLine } from '../../lib/communityCrisisLine';
+import { crisisWords } from '../../lib/crisisDial';
 import { layout } from '../../theme/tokens';
 import { ScreenTopBar, useScreenInsets } from '../../ui';
 
@@ -321,9 +322,8 @@ export default function CommunityScreen() {
                 style={styles.modalError}
                 accessibilityLiveRegion="polite"
                 testID="wins-post-error"
-              >
-                {postError}
-              </Text>
+                {...crisisWords(postError)}
+              />
             ) : null}
             <TouchableOpacity
               style={[styles.modalSubmit, postWin.isPending && styles.modalSubmitDisabled]}

@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import axios from 'axios';
 import api from '../services/api';
+import { sendAnswer, type SendAnswer } from '../lib/ai/draftAnswer';
 import { generateIdempotencyKey } from '../utils/idempotency';
 
 export const AI_BUILDER_INSTRUCTION_MAX = 1000;
@@ -41,9 +42,11 @@ const RefSchema = z.object({ plan_id: z.string(), revision_index: z.number().int
 const DecideSchema = z.object({ status: z.string(), materialised_ref: z.union([RefSchema, z.string()]).nullable().optional().transform((r) => (typeof r === 'string' ? null : r ?? null)) });
 export type AiBuilderRef = z.infer<typeof DecideSchema>['materialised_ref'];
 
-export type AiBuilderErrorCode = 'not_available' | 'paused' | 'no_credits' | 'consent_required' | 'coach_consent_required' | 'stale' | 'no_safe_proposal' | 'over_limits' | 'rate_limited' | 'forbidden' | 'network' | 'server' | 'contract';
+export type AiBuilderErrorCode = 'not_available' | 'paused' | 'no_credits' | 'consent_required' | 'coach_consent_required' | 'stale' | 'no_safe_proposal' | 'over_limits' | 'rate_limited' | 'forbidden' | 'network' | 'timeout' | 'server' | 'contract';
 
 export class AiBuilderError extends Error {
+  /** The answer as it came, for `applyAnswer`. */
+  source?: unknown;
   constructor(public readonly code: AiBuilderErrorCode, public readonly status: number, public readonly resetsAt: string | null = null) {
     super(`ai-builder: ${code} (${status})`);
     this.name = 'AiBuilderError';
@@ -55,9 +58,27 @@ const field = (data: unknown, key: string): unknown => (data && typeof data === 
 
 /** Map any failure to one bounded code. */
 export function toAiBuilderError(err: unknown): AiBuilderError {
-  if (err instanceof AiBuilderError) return err;
+  return err instanceof AiBuilderError ? err : Object.assign(codeOf(err), { source: err });
+}
+
+/**
+ * What a failed Apply, or a failed Discard, says of the workout: 'sent' = the changes stand already, 'unknown' = they may
+ * stand. `maybe`: the answer to an earlier Apply of this proposal was lost (see `sendAnswer`).
+ */
+export function applyAnswer(err: unknown, maybe = false): SendAnswer {
+  const e = toAiBuilderError(err);
+  return e.code === 'stale' ? 'notSent' : sendAnswer(e.source, maybe); // stale: the server read the draft and the workout, and changed nothing
+}
+
+/** 409s of an Apply that meets the one before it, still at work: not a workout that changed on another screen. */
+const AT_WORK = ['AI_DRAFT_RACE_IN_FLIGHT', 'AI_DRAFT_ALREADY_DECIDED', 'mwb_materialise_conflict'];
+
+function codeOf(err: unknown): AiBuilderError {
   if (err instanceof z.ZodError) return new AiBuilderError('contract', 0);
-  if (!axios.isAxiosError(err) || !err.response) return new AiBuilderError('network', 0);
+  if (!axios.isAxiosError(err) || !err.response) {
+    const late = ['ECONNABORTED', 'ETIMEDOUT'].includes(String(field(err, 'code')));
+    return new AiBuilderError(late ? 'timeout' : 'network', 0);
+  }
   const { status, data } = err.response;
   const code = field(data, 'code') ?? field(data, 'error') ?? field(data, 'message');
   if (code === 'COACH_AI_BUDGET_EXHAUSTED' || status === 402) {
@@ -67,6 +88,7 @@ export function toAiBuilderError(err: unknown): AiBuilderError {
   if (code === 'ai_consent_required') return new AiBuilderError('consent_required', status);
   if (code === 'coach_ai_consent_required') return new AiBuilderError('coach_consent_required', status); // the coach's own Roman is off (CAC-5)
   if (code === 'SELECTION_OVER_LIMITS') return new AiBuilderError('over_limits', status); // b#815: a partial Apply past a training ceiling
+  if (AT_WORK.includes(String(code))) return new AiBuilderError('server', status);
   if (code === 'AI_NOT_CONFIGURED') return new AiBuilderError('server', status); // b#809 503: the model did not answer (not the kill switch)
   const byStatus: Record<number, AiBuilderErrorCode> = { 401: 'forbidden', 403: 'forbidden', 404: 'not_available', 409: 'stale', 422: 'no_safe_proposal', 429: 'rate_limited', 503: 'paused' };
   return new AiBuilderError(byStatus[status] ?? 'server', status);
@@ -78,6 +100,9 @@ const run = <T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, fn: () => Promise<{
 // lock_token is omitted until the builder holds a real head token (none yet, or the bootstrap one); client_id arrives with AIB-6 (client context).
 export type ProposeBody = { mode: 'create' | 'edit'; plan_id: string; lock_token?: string; client_id?: string; instruction: string; quick_action?: AiBuilderQuickAction; injury_area?: AiBuilderInjuryArea };
 
+/** As the older AI calls (coachAi.ts): a proposal takes up to a minute to write, the app's usual 30 seconds cut it off. */
+const PROPOSE_TIMEOUT_MS = 120_000;
+
 const draftUrl = (id: string) => `/ai/gateway/drafts/${encodeURIComponent(id)}`;
 
 export const aiBuilderApi = {
@@ -85,7 +110,7 @@ export const aiBuilderApi = {
   getStatus: (): Promise<AiBuilderStatus | null> => run(StatusSchema, () => api.get('/ai/gateway/workout-builder/status'))
     .catch((err: unknown) => (err instanceof AiBuilderError && err.code === 'not_available' ? null : Promise.reject(err))),
   propose: (body: ProposeBody) => run(ProposalSchema, () => api.post('/ai/gateway/workout-builder/propose',
-    { ...body, instruction: body.instruction.slice(0, AI_BUILDER_INSTRUCTION_MAX) }, { headers: { 'Idempotency-Key': generateIdempotencyKey() } })),
+    { ...body, instruction: body.instruction.slice(0, AI_BUILDER_INSTRUCTION_MAX) }, { headers: { 'Idempotency-Key': generateIdempotencyKey() }, timeout: PROPOSE_TIMEOUT_MS })),
   apply: (draftId: string, acceptedChangeIds: string[]) =>
     run(DecideSchema, () => api.patch(draftUrl(draftId), { decision: 'approved', accepted_change_ids: acceptedChangeIds })),
   discard: (draftId: string) => run(DecideSchema, () => api.patch(draftUrl(draftId), { decision: 'rejected' })),
