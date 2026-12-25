@@ -264,7 +264,7 @@ it('CF2: timeout link opens the inbox and the rounded ready-draft action opens t
     await fireEvent.press(link);
     expect(await v.findByText('No pending drafts for this client.')).toBeTruthy();
     await fireEvent.press(v.getByRole('button', { name: 'Close' }));
-    jest.mocked(coachAiApi.listDrafts).mockResolvedValueOnce({ data: [{ id: 'draft1', type: 'WORKOUT_PROGRAM' }] } as never);
+    jest.mocked(coachAiApi.listDrafts).mockResolvedValueOnce({ data: [{ id: 'draft1', type: 'WORKOUT_PROGRAM', createdAt: '2026-12-25T12:00:00.000Z' }] } as never);
     await act(async () => { jest.advanceTimersByTime(10_000); });
     const ready = await v.findByTestId('coach-ai-draft-ready-banner');
     expect(flat(ready.props.style)).toMatchObject({ borderRadius: radius.button, minHeight: layout.touchMin });
