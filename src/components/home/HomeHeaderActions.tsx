@@ -45,13 +45,9 @@ import { radius, typography } from '../../theme/tokens';
 import { logger } from '../../utils/logger';
 import { featureFlags } from '../../config/featureFlags';
 import RomanAvatar from '../roman/RomanAvatar';
-import { firstNameOrNull } from '../../utils/userName';
+import { messageCoachLabel } from '../../utils/userName';
 
-/** "Message" and the coach's first name; a coach saved as an address is no name (NAME-FALLBACK-M, FIX-1092-1 c). */
-export function messageCoachLabel(coachName?: string | null): string {
-  const first = typeof coachName === 'string' ? firstNameOrNull(coachName) : null;
-  return first ? `Message ${first}` : 'Message your coach';
-}
+export { messageCoachLabel };
 
 /** Roman's face, dimmed, with an ink lock badge: Roman opens with a coach (139-15). */
 export function LockedRomanAvatar({ size = 28, onGreen }: { size?: number; /** The green it stands on. */ onGreen?: string }) {

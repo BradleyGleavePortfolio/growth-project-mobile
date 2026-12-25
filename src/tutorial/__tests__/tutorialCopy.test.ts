@@ -143,7 +143,8 @@ describe('fix round (audit B1, C1)', () => {
   it('the first-meal step points at a food entry and never invites water (B1)', () => {
     const lines = meal.gates.map((g) => g.line(CTX)).join(' ');
     expect(lines).not.toMatch(/water|drunk|drink/i);
-    expect(lines).toContain('Add food');
+    // WALK-MENDS-M, 6: the word on the Food page's button is "Add".
+    expect(lines).toContain('Tap Add under any meal, choose one thing you have eaten today, and save it.');
     expect(meal.title).toBe('Log your first meal');
     const gate = meal.gates[1];
     expect(gate.kind === 'signal' && gate.signal).toBe('meal_logged');
