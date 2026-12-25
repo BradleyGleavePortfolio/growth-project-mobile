@@ -20,13 +20,14 @@ jest.mock('../../../../config/featureFlags', () => {
 });
 const mockList = jest.fn();
 const mockSave = jest.fn();
+const mockAsk = jest.fn();
 jest.mock('../../../../services/api', () => {
   const answer = () => jest.fn(async () => ({ data: [] }));
   const group = () => new Proxy({} as Record<string, unknown>, { get: (t, k: string) => (t[k] ??= answer()) });
   return {
     __esModule: true, default: { get: jest.fn(async () => ({ data: {} })), post: answer(), delete: answer() },
     habitsApi: group(), profileApi: group(), notificationsApi: group(), workoutApi: group(), consentApi: group(),
-    checkInsApi: { list: (...a: unknown[]) => mockList(...a), save: (...a: unknown[]) => mockSave(...a) },
+    checkInsApi: { list: (...a: unknown[]) => mockList(...a), save: (...a: unknown[]) => mockSave(...a), ask: (...a: unknown[]) => mockAsk(...a) },
   };
 });
 let mockUser: Record<string, unknown>;
@@ -72,6 +73,7 @@ beforeEach(() => {
   flags.romanCompetencePill = false;
   mockList.mockReset().mockResolvedValue({ data: [] });
   mockSave.mockReset().mockResolvedValue({ data: {} });
+  mockAsk.mockReset().mockResolvedValue({ data: { ask: null } });
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   bar = [];
@@ -307,6 +309,49 @@ describe('Save', () => {
     await fireEvent(view.getByLabelText('Check-in notes'), 'pressIn', { nativeEvent: { locationY: 63 } });
     await keyboardUp();
     expect(to.mock.calls).toEqual([[{ y: 540 + 63 - 44, animated: false }]]);
+  });
+
+  // CHECKIN-KEPT-M: a question of the coach's own stands anywhere on the page, and its box grows as it is typed in.
+  describe('12: on iPhone, a box of a question of the coach', () => {
+    const [TOP, BOX, ROOM] = [700, 760, 320];
+    const down = (tall: number) => jest.spyOn(TextInput.prototype as unknown as { measureLayout: (page: unknown, done: (...at: number[]) => void) => void }, 'measureLayout').mockImplementation((_page, done) => done(24, BOX, 342, tall));
+    const start = async () => {
+      Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'ios' });
+      jest.spyOn(TextInput.prototype, 'isFocused').mockReturnValue(true);
+      jest.spyOn(View.prototype as unknown as { measureLayout: (page: unknown, done: (...at: number[]) => void) => void }, 'measureLayout').mockImplementation((_page, done) => done(24, TOP, 342, 200));
+      down(104);
+      mockAsk.mockResolvedValue({ data: { ask: { id: 'm1', piece: 'p1', sent_at: 'x', ask: ['mood'], own: [{ id: 'q1', kind: 'words', text: 'What was hard?', value: null }], date: null } } });
+      const [, to] = scrolls();
+      const view = await open();
+      await ready(view);
+      const area = view.getByTestId('habits-screen-scroll');
+      await fireEvent(area, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: ROOM } } });
+      return { to, view, area, box: await view.findByLabelText('What was hard?') };
+    };
+
+    it.each([['the question stands over its box', 20, TOP - 12], ['in a long answer, the line that was tapped', 400, BOX + 400 - 44]])('%s, over the keyboard', async (_name, tapped, y) => {
+      const { to, box } = await start();
+      await fireEvent(box, 'pressIn', { nativeEvent: { locationY: tapped } });
+      await fireEvent(box, 'focus');
+      expect(to).not.toHaveBeenCalled(); // the page is not shorter yet
+      await keyboardUp();
+      expect(to.mock.calls).toEqual([[{ y, animated: false }]]);
+    });
+
+    it('keeps its end in sight as it grows, unless the client has gone up to read', async () => {
+      const { to, box, area } = await start();
+      await fireEvent(box, 'focus');
+      await keyboardUp();
+      await fireEvent(area, 'scroll', { nativeEvent: { contentOffset: { x: 0, y: TOP - 12 } } });
+      down(260 + 26);
+      await fireEvent(area, 'contentSizeChange', 390, 2000);
+      expect(to).toHaveBeenCalledTimes(2);
+      expect(to).toHaveBeenLastCalledWith({ y: BOX + 286 - ROOM, animated: false });
+      await fireEvent(area, 'scroll', { nativeEvent: { contentOffset: { x: 0, y: 0 } } });
+      down(260 + 52);
+      await fireEvent(area, 'contentSizeChange', 390, 2026);
+      expect(to).toHaveBeenCalledTimes(2);
+    });
   });
 
   it.each([[false, 'moves'], [true, 'goes at once']])('after a save (reduce motion %s) the note lets go of the keyboard and the page %s to its top, where it says so', async (still) => {

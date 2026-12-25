@@ -57,6 +57,9 @@ jest.mock('../../hooks/useWearableSamples', () => ({ useWearableSamples: () => (
 jest.mock('../../hooks/useHolisticInsights', () => ({ useHolisticInsights: () => ({ data: undefined }) }));
 jest.mock('../../hooks/useApi', () => ({
   useWeightHistory: () => ({ isSuccess: false, refetch: jest.fn() }), useHabits: () => ({ data: [], refetch: jest.fn() }), useHabitLogs: () => ({ data: [], refetch: jest.fn() }),
+  // CHECKIN-KEPT-M: what the real check-in page needs; a message asks one question that names it.
+  useLogHabit: () => ({}), useCreateHabit: () => ({}), useDeleteHabit: () => ({}), useSaveCheckIn: () => ({}), useTodayCheckIn: () => ({ data: null, refetch: jest.fn() }),
+  useCheckInAsk: (message?: string) => ({ data: message ? { id: message, ask: [], own: [{ id: 'q', kind: 'words', text: `Asked by ${message}`, value: null }], date: null } : null, refetch: jest.fn() }),
 }));
 jest.mock('../../components/home/rings/useLatestFast', () => ({ useLatestFast: () => ({ rows: [], refetch: jest.fn() }) }));
 jest.mock('../../offline/sync/sync-engine', () => ({
@@ -517,6 +520,34 @@ describe('Check in, under a message of the coach, opens the form over the chat, 
     await go(at, { screen: 'Messages', initial: false });
     await fireEvent.press(await view.findByRole('button', { name: 'Check in' }));
     expect([front().name, view.queryByTestId('dunning-lockout-overlay')]).toEqual(['Habits', null]);
+  });
+});
+
+// CHECKIN-KEPT-M: the real page, which reads the message's id, in the real navigators.
+describe('10: the check-in page gets the message it was opened for', () => {
+  const Habits = real<{ default: React.ComponentType<object> }>('../../screens/client/HabitsScreen').default;
+  beforeEach(() => { mockWhole.HabitsScreen = Habits; });
+  const form = (ask?: string) => ({ screen: 'Habits', params: { initialTab: 'checkin', ...(ask && { ask }) }, initial: false });
+
+  it.each(Object.keys(ROOTS))('10: in %s it asks what that message asks, and a second message is a page of its own', async (at) => {
+    const view = await start();
+    await go(at, form('m1'));
+    await fireEvent.changeText(await view.findByLabelText('Asked by m1'), 'For the first');
+    await go(at, form('m2'));
+    expect(view.getByLabelText('Asked by m2').props.value).toBe('');
+    expect(view.queryByLabelText('Asked by m1')).toBeNull();
+  });
+
+  it('10: the link to the check-in of today, over the form in Home, keeps the form and what was typed', async () => {
+    /* eslint-disable-next-line @typescript-eslint/no-var-requires */
+    const { resolveAppLink } = require('../incomingLinks') as typeof import('../incomingLinks');
+    const link = resolveAppLink('checkin/today', 'student') as { root: string; screen: string; params: object };
+    const view = await start();
+    await go('Home', form('m1'));
+    await fireEvent.changeText(await view.findByLabelText('Asked by m1'), 'Still here');
+    await go(link.root, { screen: link.screen, params: link.params, initial: false });
+    expect([stack('Home'), front().params]).toEqual([['HomeMain', 'Habits'], { initialTab: 'checkin' }]); // the link names no message
+    expect(view.getByLabelText('Asked by m1').props.value).toBe('Still here');
   });
 });
 
