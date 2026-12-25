@@ -64,7 +64,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 interface Ex {
-  id: string; ex: string; sets: number; reps: number; unit: string; rest: number | null; w: number | null; ss: string | null; note: string | null;
+  id: string; ex: string; sets: number; reps: number; unit: string; rest: number | null; w: number | null; ss: string | null; note: string | null; alts?: string[];
 }
 interface PlanState { program?: string; name: string; type: string; minutes?: number | null; live: Ex[]; revs: { live: Ex[]; name: string; type: string }[]; gone?: boolean }
 type Fail = 'drop' | 'dropAnswer' | number;
@@ -76,6 +76,8 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 class World {
   plans = new Map<string, PlanState>();
   up = true;
+  /** SWAP-ONE-UNDO-BE, throwaway: true, the rule of the server change; false, the rule of today. */
+  placed = true;
   /** An autosave, a read, the plan's name (or a new workout), and its whole list; the last two are as slow as an autosave when not named. */
   delay: { patch: number; get: number; name?: number; list?: number } = { patch: 180, get: 150 };
   failPatch: (Fail | undefined)[] = [];
@@ -187,23 +189,24 @@ class World {
     const head = p.revs.length - 1;
     if (body.lock_token !== this.tok(p)) this.http(409, { code: 'autosave_lock_stale', head_revision_index: head, lock_token: this.tok(p) });
     if (body.base_revision_index !== head) this.http(409, { code: 'autosave_conflict_retry', head_revision_index: head, lock_token: this.tok(p) });
-    let m: Ex[] = p.live.map((r) => ({ ...r }));
+    let m: (Ex & { at: number })[] = p.live.map((r, i) => ({ ...r, at: i + 1 }));
     let name = p.name; let type = p.type; let fresh = 0;
     for (const op of body.ops) {
       if (op.op === 'plan_meta') { name = op.meta.name ?? name; type = op.meta.type ?? type; continue; }
       if (op.op === 'reorder') {
         if (op.row_ids.length !== m.length || new Set(op.row_ids).size !== m.length || !op.row_ids.every((k: string) => m.some((r) => r.id === k))) this.http(400, { message: 'reorder' });
-        m = op.row_ids.map((k: string) => m.find((r) => r.id === k)!);
+        m = op.row_ids.map((k: string, i: number) => ({ ...m.find((r) => r.id === k)!, at: i + 1 }));
         continue;
       }
-      if (op.op === 'upsert_exercise' && !op.row_id) { fresh += 1; m.push({ ...this.rowOf(op.payload), id: `fresh-${fresh}` }); continue; }
+      if (op.op === 'upsert_exercise' && !op.row_id) { fresh += 1; m.push({ ...this.rowOf(op.payload), id: `fresh-${fresh}`, at: op.payload.order }); continue; }
       const at = m.findIndex((r) => r.id === op.row_id);
       if (at < 0) this.http(400, { message: `${op.row_id} is not a live row` });
       if (op.op === 'remove_exercise') m.splice(at, 1);
-      else m[at] = { ...this.rowOf(op.payload), unit: op.payload.unit ?? m[at].unit, id: op.row_id };
+      else m[at] = { ...this.rowOf(op.payload), unit: op.payload.unit ?? m[at].unit, id: op.row_id, at: op.payload.order, ...(m[at].alts ? { alts: m[at].alts } : {}) };
     }
     p.name = name; p.type = type;
-    this.commit(p, m);
+    if (this.placed) m = [...m].sort((a, b) => a.at - b.at);
+    this.commit(p, m.map(({ at: _at, ...r }) => r));
     this.log.push({ plan: id, ops: body.ops });
     const data = { head_revision_index: p.revs.length - 1, lock_token: this.tok(p), saved_at: '2026-12-22T00:00:00.000Z' };
     await sleep(this.delay.patch / 2);
@@ -1766,6 +1769,20 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     await p.press('Move down', 2); expect(places()).toEqual(['Exercise 3 of 5', 'Exercise 4 of 5']);
     await p.press('Move down', 3); expect(places()).toHaveLength(2);
   });
+  it.each([['with the server change: one save, one tap on Undo, FULL again', true, 1], ['as the server is today: two saves, and one tap gives an order nobody made', false, 2]])('SWAP-ONE-UNDO, %s', async (_, placed, saves) => {
+    const p = await full();
+    mockEnv.world.placed = placed;
+    const before = rows().map(({ id: _id, ...r }) => r);
+    await swapTo(p, FRONT); await pass(10_000);
+    expect(rows().map((r) => r.ex)).toEqual([FRONT, BENCH, PULL, PUSH, PLANK]);
+    expect(mockEnv.world.log.map((l) => l.ops.map((o) => o.op)).length).toBe(saves);
+    console.warn('SWAP-ONE-UNDO', placed, JSON.stringify(mockEnv.world.log.map((l) => l.ops.map((o) => `${o.op}${o.row_id ? '' : ' new'}`))));
+    await p.press('Undo last change'); await pass(5_000);
+    console.warn('SWAP-ONE-UNDO on the screen', placed, JSON.stringify(labels(p)));
+    const now = rows().map(({ id: _id, ...r }) => r);
+    if (placed) expect(now).toEqual(before); else expect(now.map((r) => r.ex)).toEqual([BENCH, PULL, PUSH, PLANK, FRONT]);
+    expect(mockEnv.world.log.length).toBe(saves);
+  });
   it('Swap on an iPhone: while the search slides away the page stands on the exercise that was put in, and closes after it', async () => {
     const p = await full();
     const seen: unknown[] = [];
@@ -1877,5 +1894,131 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     const p = await full();
     await openRow(p.v, 2);
     expect(sees(p)).toBe(`Jordan sees, C, Name ${PULL}, Superset \u00b7 3 rounds, 3 sets of 8`);
+  });
+});
+
+describe('LO-SEAT: swap, look, Undo', () => {
+  const [SQUAT, FRONT, BENCH, PULL, PUSH, PLANK, RUN] = ['legs-001', 'legs-002', 'push-001', 'pull-001', 'push-003', 'core-001', 'cardio-008'].map((id) => `seed:${id}`);
+  const FULL: Partial<Ex>[] = [
+    { ex: SQUAT, sets: 4, reps: 5, w: 185, rest: 150, note: 'Pause one second at the bottom.', alts: ['leg-press'] }, { ex: BENCH, sets: 3, reps: 6, w: 155, rest: 120, alts: ['push-up'] },
+    { ex: PULL, reps: 8, rest: 0, ss: 'g1' }, { ex: PUSH, reps: 12, rest: 90, ss: 'g1' }, { ex: PLANK, reps: 45, unit: 'seconds', rest: null },
+  ];
+  const THREE: Partial<Ex>[] = [FULL[0], { ex: PULL, reps: 8, rest: 0, ss: 'g1' }, { ex: BENCH, reps: 9, w: 95, rest: 0, ss: 'g1', note: 'Slow.' }, { ex: PUSH, reps: 12, rest: 90, ss: 'g1' }, FULL[4]];
+  const full = (rows = FULL) => { mockEnv.world.plan('w1', rows); return open(); };
+  const strip = (l: Ex[]) => l.map(({ id: _id, ...r }) => r);
+  const rows = () => strip(mockEnv.world.plans.get('w1')!.live);
+  const kindsNow = () => rows().map((r) => r.ex);
+  const versions = () => mockEnv.world.plans.get('w1')!.revs.map((v) => v.live.map((r) => r.ex).join(' '));
+  const pageRows = (p: Page) => rowsOf(p.v).length;
+  const saves = () => mockEnv.world.log.length;
+  const swapTo = async (p: Page, id: string, i = 0) => {
+    mockEnv.found = id;
+    await openRow(p.v, i);
+    await act(async () => { await fireEvent.press(onPage(p.v, 'Swap exercise')); });
+    const sheet = within(p.v.getByTestId('exercise-find-sheet'));
+    const { onDismiss } = p.v.getByTestId('exercise-find-sheet').props;
+    await act(async () => { await fireEvent.changeText(sheet.getByLabelText('Search exercise catalog'), `find ${id}`); });
+    await pass(450);
+    await act(async () => { await fireEvent.press(sheet.getByText('Found Exercise')); });
+    await act(async () => { onDismiss?.(); });
+  };
+  const undo = async (p: Page) => { await p.press('Undo last change'); await pass(5_000); };
+  const put = (list: Partial<Ex>[], at: number, ex: string) => list.map((r, i) => (i === at ? ex : r.ex)).join(' ');
+  const was = (list: Partial<Ex>[]) => list.map((r) => r.ex).join(' ');
+
+  it.each([['first', FULL, 0], ['second', FULL, 1], ['first of a superset of two', FULL, 2], ['second of it', FULL, 3], ['last', FULL, 4], ['first of three', THREE, 1], ['middle of three', THREE, 2], ['last of three', THREE, 3]] as [string, Partial<Ex>[], number][])('LO-SEAT 1 swap the %s: one save, one Undo, all of it back, and the history holds these three alone', async (_, list, at) => {
+    const p = await full(list);
+    const before = rows();
+    await swapTo(p, FRONT, at); await pass(10_000);
+    expect([kindsNow().join(' '), saves(), rows()[at].ss]).toEqual([put(list, at, FRONT), 1, before[at].ss]);
+    expect(rows().filter((_r, i) => i !== at)).toEqual(before.filter((_r, i) => i !== at));
+    await undo(p);
+    expect([rows(), saves()]).toEqual([before, 1]);
+    expect(versions()).toEqual([was(list), put(list, at, FRONT), was(list)]);
+  });
+  it('LO-SEAT 2 two in a row, each saved: two steps, two taps, each a state the coach made', async () => {
+    const p = await full(); const before = rows();
+    await swapTo(p, FRONT, 0); await pass(10_000); const one = rows();
+    await swapTo(p, RUN, 2); await pass(10_000);
+    expect([saves(), kindsNow()]).toEqual([2, [FRONT, BENCH, RUN, PUSH, PLANK]]);
+    await undo(p); expect(rows()).toEqual(one);
+    await undo(p); expect(rows()).toEqual(before);
+    expect(saves()).toBe(2);
+  });
+  it('LO-SEAT 3 two in a row without a wait: every version is a list the coach saw, and Undo ends at the first one', async () => {
+    const p = await full(); const before = rows();
+    await swapTo(p, FRONT, 0); await swapTo(p, RUN, 1); await pass(10_000);
+    const [a, b, c] = [was(FULL), put(FULL, 0, FRONT), [FRONT, RUN, PULL, PUSH, PLANK].join(' ')];
+    expect(kindsNow().join(' ')).toBe(c);
+    const n = saves();
+    expect(versions().filter((v) => ![a, b, c].includes(v))).toEqual([]);
+    for (let i = 0; i < n; i += 1) await undo(p);
+    expect([rows(), saves()]).toEqual([before, n]);
+  });
+  it('LO-SEAT 4 the same place swapped twice before the save: one step', async () => {
+    const p = await full(); const before = rows();
+    await swapTo(p, FRONT, 0); await swapTo(p, RUN, 0); await pass(10_000);
+    const n = saves();
+    expect(kindsNow()).toEqual([RUN, BENCH, PULL, PUSH, PLANK]);
+    expect(versions().filter((v) => ![was(FULL), put(FULL, 0, FRONT), put(FULL, 0, RUN)].includes(v))).toEqual([]);
+    for (let i = 0; i < n; i += 1) await undo(p);
+    expect(rows()).toEqual(before);
+  });
+  it('LO-SEAT 5 an exercise added and moved up at once: one save, one Undo', async () => {
+    const p = await full(); const before = rows();
+    await p.add(RUN); await p.press('Move up', 5); await p.press('Move up', 4); await pass(10_000);
+    expect([kindsNow(), saves()]).toEqual([[SQUAT, BENCH, RUN, PULL, PUSH, PLANK], 1]);
+    await undo(p);
+    expect([rows(), saves()]).toEqual([before, 1]);
+  });
+  it('LO-SEAT 6 an exercise added, saved, and moved up later: two steps, two taps', async () => {
+    const p = await full(); const before = rows();
+    await p.add(RUN); await pass(10_000); const one = rows();
+    await p.press('Move up', 5); await pass(10_000);
+    expect([kindsNow(), saves()]).toEqual([[SQUAT, BENCH, PULL, PUSH, RUN, PLANK], 2]);
+    await undo(p); expect(rows()).toEqual(one);
+    await undo(p); expect(rows()).toEqual(before);
+  });
+  it('LO-SEAT 7 the answer to the swap is lost: it is stored once, in its place, in one version', async () => {
+    const p = await full(); const before = rows();
+    mockEnv.world.failPatch = [undefined, 'dropAnswer'];
+    await swapTo(p, FRONT, 1); await pass(60_000);
+    expect([kindsNow(), versions()]).toEqual([[SQUAT, FRONT, PULL, PUSH, PLANK], [was(FULL), put(FULL, 1, FRONT)]]);
+    expect(rows().filter((_r, i) => i !== 1)).toEqual(before.filter((_r, i) => i !== 1));
+  });
+  it('LO-SEAT 8 the read after the swap fails and the line is gone; later: one version, in its place', async () => {
+    const p = await full();
+    mockEnv.world.failGet = [undefined, 'drop', 'drop', 'drop'] as never;
+    await swapTo(p, FRONT, 0);
+    for (let i = 0; i < 100 && saves() === 0; i += 1) await pass(40);
+    await net(false); await pass(20_000); await net(true); await pass(60_000);
+    expect([kindsNow(), versions()]).toEqual([[FRONT, BENCH, PULL, PUSH, PLANK], [was(FULL), put(FULL, 0, FRONT)]]);
+    expect(pageRows(p)).toBe(5);
+  });
+  it('LO-SEAT 9 the app ends right after the swap was stored, and is opened again: nothing is sent again', async () => {
+    const p = await full();
+    await swapTo(p, FRONT, 0);
+    for (let i = 0; i < 100 && saves() === 0; i += 1) await pass(20);
+    await endApp(p); newClient();
+    const q = await open(); await pass(20_000);
+    expect([kindsNow(), versions(), pageRows(q)]).toEqual([[FRONT, BENCH, PULL, PUSH, PLANK], [was(FULL), put(FULL, 0, FRONT)], 5]);
+  });
+  it('LO-SEAT 10 sets typed on the new one while its save is on its way: each version is one the coach saw', async () => {
+    const p = await full(); const before = rows();
+    await swapTo(p, FRONT, 0); await pass(850);
+    await p.put('Sets', '6', 0); await pass(20_000);
+    const n = saves();
+    expect([rows()[0].ex, rows()[0].sets]).toEqual([FRONT, 6]);
+    expect(versions().filter((v) => ![was(FULL), put(FULL, 0, FRONT)].includes(v))).toEqual([]);
+    for (let i = 0; i < n; i += 1) await undo(p);
+    expect(rows()).toEqual(before);
+  });
+  it('LO-SEAT 11 swapped for an exercise that stands further down with the same numbers and no load: one save, one Undo', async () => {
+    const list: Partial<Ex>[] = [{ ex: SQUAT, w: 185, note: 'Deep.', alts: ['leg-press'] }, { ex: PLANK }, { ex: PUSH, alts: ['bench-dip'] }];
+    const p = await full(list); const before = rows();
+    await swapTo(p, PUSH, 0); await pass(10_000);
+    const said = [versions(), saves(), rows().map((r) => r.alts ?? null)];
+    await undo(p);
+    expect({ said, one_undo: rows() }).toEqual({ said: [[was(list), [PUSH, PLANK, PUSH].join(' ')], 1, [null, null, ['bench-dip']]], one_undo: before });
   });
 });
