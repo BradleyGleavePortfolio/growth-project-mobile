@@ -29,7 +29,7 @@ const rowOf = (ex: string, i = 0) => ({
   id: `10000000-0000-4000-8000-00000000000${i}`, workout_plan_id: 'p1', exercise_external_id: ex, order: i + 1, sets: 4, reps_or_duration_seconds: 5,
   unit: 'reps', rest_seconds: 150, weight_lbs: 185, superset_group_id: null, notes: 'Pause one second.',
 });
-const mockEnv = { rows: [] as object[], name: 'Full body A', program: 'program-1' as string | null, autosave: true, head: 0, puts: [] as unknown[] };
+const mockEnv = { rows: [] as object[], name: 'Full body A', program: 'program-1' as string | null, autosave: true, head: 0, puts: [] as unknown[], hold: undefined as Promise<void> | undefined };
 const mockTok = () => (0xabc000 + mockEnv.head).toString(16).padStart(16, '0');
 jest.mock('../../../services/api', () => {
   const plan = () => ({ id: 'p1', coach_id: 'c', name: mockEnv.name, type: 'strength', duration_estimate_minutes: 55, created_at: '', updated_at: '', archived_at: null, program_id: mockEnv.program, exercises: JSON.parse(JSON.stringify(mockEnv.rows)) });
@@ -41,7 +41,7 @@ jest.mock('../../../services/api', () => {
       return { data: { head_revision_index: mockEnv.head, lock_token: mockTok(), saved_at: '2026-12-25T00:00:00.000Z' } };
     },
     post: async () => ({ data: plan() }),
-    put: async (_url: string, body: { rows: unknown[] }) => { mockEnv.puts.push(body.rows); return { data: [] }; },
+    put: async (_url: string, body: { rows: unknown[] }) => { mockEnv.puts.push(body.rows); await mockEnv.hold; return { data: [] }; },
   } };
 });
 jest.mock('../../../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: { getById: () => new Promise(() => undefined), search: () => { throw new Error('the page asks no server'); } } }));
@@ -108,7 +108,7 @@ beforeEach(async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
   said = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockClear().mockImplementation(() => undefined);
-  Object.assign(mockEnv, { rows: [rowOf(SQUAT)], name: 'Full body A', program: 'program-1', autosave: true, head: 0, puts: [] });
+  Object.assign(mockEnv, { rows: [rowOf(SQUAT)], name: 'Full body A', program: 'program-1', autosave: true, head: 0, puts: [], hold: undefined });
 });
 afterEach(async () => {
   await line(true); await clearUserCache();
@@ -242,6 +242,20 @@ describe('tick and add', () => {
     const button = v.getByTestId('picker-add');
     await act(async () => { void fireEvent.press(button); void fireEvent.press(button); });
     expect([rowsOf(v).length, said.mock.calls.length]).toEqual([2, 1]);
+  });
+  it('a tap in the same moment as "Save changes", before the button turns grey: not taken, the page stays with its ticks, and once the save has its answer it adds', async () => {
+    let refuse: () => void = () => undefined;
+    mockEnv.hold = new Promise<void>((_done, no) => { refuse = () => no(Object.assign(new Error('400'), { isAxiosError: true, response: { status: 400, data: {}, headers: {} } })); });
+    const v = await openIt();
+    await tick(v, PULL);
+    const [save, add] = ['builder-save', 'picker-add'].map((id) => v.getByTestId(id));
+    await act(async () => { void fireEvent.press(save); void fireEvent.press(add); });
+    expect([isOpen(v), rowsOf(v).length, foot(v), said.mock.calls, mockEnv.puts.length]).toEqual([true, 1, ['Add 1 exercise', false], [], 1]);
+    await act(async () => { refuse(); });
+    await wait(500);
+    expect(foot(v)).toEqual(['Add 1 exercise', true]);
+    await press(v.getByTestId('picker-add'));
+    expect([isOpen(v), rowsOf(v).length]).toEqual([false, 2]);
   });
   it.each([['Back', (v: View) => press(within(v.getByTestId('exercise-picker')).getByLabelText('Back'))], ['the Back of an Android phone', (v: View) => act(async () => { await fireEvent(v.getByTestId('exercise-picker'), 'requestClose'); })]])(
     '%s: nothing is added, and opened again nothing is ticked', async (_way, back) => {
