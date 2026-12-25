@@ -334,6 +334,7 @@ describe('Save', () => {
 
     it.each([['the question stands over its box', 20, TOP - 12], ['in a long answer, the line that was tapped', 400, BOX + 400 - 44]])('%s, over the keyboard', async (_name, tapped, y) => {
       const { to, box } = await start();
+      down(tapped + 84);
       await fireEvent(box, 'pressIn', { nativeEvent: { locationY: tapped } });
       await fireEvent(box, 'focus');
       expect(to).not.toHaveBeenCalled(); // the page is not shorter yet
@@ -359,7 +360,7 @@ describe('Save', () => {
     it('a number that is none, with no keyboard on the glass (one that is plugged in): its line is brought in sight all the same', async () => {
       const { to, view, box } = await start('number');
       const focused = jest.spyOn(TextInput.prototype, 'isFocused').mockReturnValue(false);
-      const focus = jest.spyOn(TextInput.prototype, 'focus').mockImplementation(() => { focused.mockReturnValue(true); });
+      const focus = jest.spyOn(TextInput.prototype, 'focus').mockClear().mockImplementation(() => { focused.mockReturnValue(true); });
       await fireEvent.changeText(box, '7,,');
       await fireEvent.press(view.getByTestId('checkin-save'));
       expect([focus.mock.calls.length, to.mock.calls]).toEqual([1, [[{ y: TOP - 12, animated: false }]]]);
