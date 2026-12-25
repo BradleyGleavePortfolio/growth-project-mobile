@@ -12,7 +12,7 @@
  *   4. "Approve" → (edits today's app saved that approve never read go
  *      first) POST /coach/ai/drafts/:draftId/approve → truthful
  *      saved/assigned alert (aiWorkoutApproveCopy) →
- *      back to the open ClientDetail, as it was left.
+ *      navigate back to ClientDetail (workouts tab).
  *   5. "Reject" → reason modal → POST /coach/ai/drafts/:draftId/reject.
  *
  * Doctrine-clean: theme tokens, no emoji, no hex literals.
@@ -255,7 +255,7 @@ export default function AIWorkoutDraftScreen() {
           {
             text: 'OK',
             onPress: () =>
-              navigation.popTo('ClientDetail', { clientId, clientName }, { merge: true }),
+              navigation.navigate('ClientDetail', { clientId, clientName }),
           },
         ],
       );

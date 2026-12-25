@@ -114,14 +114,13 @@ function ClientFile({ navigation, route }: Props) {
   const week = thisWeek.read.kind === 'ok' ? thisWeek.read.week : null;
   // AIB-6: Workouts tab "Build a program with AI" opens the Coach AI program generator (Summary tab) once.
   const [aiProgramRequest, setAiProgramRequest] = useState(false);
-  // DRAFT-FOUND-M: while a draft is on its way, or ready and not opened yet, no form opens; the line that says so ends the
-  // Summary tab, so the page goes there. The look goes on while this file is open, whatever tab is.
+  // DRAFT-FOUND-M: while a draft is on its way no form opens; the line that says so ends the Summary tab, so the page goes there.
   const aiLook = useDraftLook(clientId);
-  const draftToSee = aiLook.step === 'waiting' || aiLook.found !== null;
+  const draftOnItsWay = aiLook.step === 'waiting';
   const clearAiProgramRequest = useCallback(() => {
     setAiProgramRequest(false);
-    if (draftToSee) page.current?.scrollToEnd({ animated: false });
-  }, [draftToSee]);
+    if (draftOnItsWay) page.current?.scrollToEnd({ animated: false });
+  }, [draftOnItsWay]);
   const [selectedDays, setSelectedDays] = useState<7 | 30 | 90>(90);
   const [expandedWeeks, setExpandedWeeks] = useState<Set<string>>(new Set());
   const [showNudgeModal, setShowNudgeModal] = useState(false);
@@ -504,6 +503,7 @@ function ClientFile({ navigation, route }: Props) {
             }
             openWorkoutRequest={aiProgramRequest}
             onWorkoutRequestHandled={clearAiProgramRequest}
+            aiLook={aiLook}
             colors={colors}
             styles={styles}
           />

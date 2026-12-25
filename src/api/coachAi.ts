@@ -122,11 +122,10 @@ export const coachAiApi = {
   /**
    * List pending (status=DRAFT) AI drafts for this coach.
    *
-   * Newest first. Used by the "Pending AI drafts" list and by the look for a
-   * draft whose answer did not reach the phone (components/coach/useDraftLook):
-   * it reads the list at the tap and, once the phone waits no longer, every
-   * 10 seconds until second 330, and compares the server's own times. Pass
-   * `clientId` for the drafts of one client.
+   * Used by the "Pending AI drafts" inbox and the post-timeout background
+   * poll. Pass `clientId` to narrow results to a single client so the poll
+   * only surfaces a draft for the client the coach was actively generating
+   * content for when the 120-second timeout fired.
    */
   listDrafts: (opts: { clientId?: string; limit?: number } = {}) => {
     const params = new URLSearchParams();
@@ -156,10 +155,10 @@ export function isAiDisabledError(err: unknown): err is AxiosError<CoachAiDisabl
  *
  * Axios sets `code = 'ECONNABORTED'` and `message` containing 'timeout'
  * when the request duration exceeds the configured `timeout` option.
- * A connection that breaks is another error (`ERR_NETWORK`). Neither has a
- * `response`, and after either the server may still be writing the draft:
- * components/coach/useDraftLook then looks for it, after a break only when it
- * came later than 10 seconds after the tap.
+ * This is distinct from a network connectivity failure (no `response`).
+ *
+ * Use this to show the "Still generating — check your drafts inbox"
+ * message instead of a generic error banner.
  */
 export function isTimeoutError(err: unknown): err is AxiosError {
   if (!err || typeof err !== 'object') return false;
