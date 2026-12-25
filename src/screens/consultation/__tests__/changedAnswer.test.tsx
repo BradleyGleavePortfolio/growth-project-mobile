@@ -61,7 +61,7 @@ it.each<['yes' | 'no', 'yes' | 'no', boolean]>([
   const { view } = await changed(from, to);
   await fireEvent.press(await view.findByTestId('consult-prepare'));
   await waitFor(() => view.getByTestId('consult-screen-MACRO'));
-  expect([view.queryByLabelText(HELD) !== null, view.queryByLabelText(LOSE)]).toEqual([says, null]);
+  expect([view.queryByLabelText(HELD) !== null, view.queryByLabelText(LOSE) !== null]).toEqual([says, false]);
 });
 
 it('made without a yes, then a yes, with the app closed before the second Prepare and opened again', async () => {
@@ -69,5 +69,5 @@ it('made without a yes, then a yes, with the app closed before the second Prepar
   await view.unmount();
   const again = await flow(net.api);
   await waitFor(() => again.getByTestId('consult-screen-MACRO'));
-  expect([again.queryByLabelText(HELD), again.queryByLabelText(LOSE)]).toEqual([null, null]);
+  expect([again.queryByLabelText(HELD) !== null, again.queryByLabelText(LOSE) !== null]).toEqual([false, false]);
 });
