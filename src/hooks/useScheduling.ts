@@ -89,6 +89,7 @@ export function useCreateSessionType() {
   return useMutation<SessionType, Error, CreateSessionTypeInput>({
     mutationFn: (input) => schedulingApi.createSessionType(input),
     onSuccess: (created) => {
+      qc.setQueryData<SessionType[]>(['scheduling', 'sessionTypes', created.coach_id, 'all'], (rows) => rows && [...rows.filter((row) => row.id !== created.id), created]);
       qc.invalidateQueries({
         queryKey: ['scheduling', 'sessionTypes', created.coach_id],
       });

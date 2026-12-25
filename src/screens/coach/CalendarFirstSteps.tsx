@@ -48,7 +48,9 @@ export interface FirstSteps {
 }
 
 /** The server's own rule: a client can book only an active type, in the weekly hours without a type or of that very type. */
-function whatIsThere(windows: AvailabilityWindow[] | undefined, types: SessionType[] | undefined): Pick<CalendarFirstStepsProps, 'hours' | 'type'> {
+const listOf = <T,>(rows: T[] | undefined) => (Array.isArray(rows) ? rows : undefined);
+function whatIsThere(w: AvailabilityWindow[] | undefined, t: SessionType[] | undefined): Pick<CalendarFirstStepsProps, 'hours' | 'type'> {
+  const [windows, types] = [listOf(w), listOf(t)];
   const active = types?.filter((t) => !t.archived_at).map((t) => t.id);
   const hours = !windows ? undefined
     : windows.some((w) => !w.session_type_id || active?.includes(w.session_type_id)) ? true

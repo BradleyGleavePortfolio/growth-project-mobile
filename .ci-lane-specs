@@ -1,0 +1,4 @@
+src/__tests__/LS1187.attack.test.tsx
+src/screens/coach/__tests__/calendarFirstStepsWhen.lsc.test.tsx
+src/__tests__/coachFirstDay.test.tsx
+src/screens/coach/__tests__/calendarFirstStepsWhen.test.tsx
