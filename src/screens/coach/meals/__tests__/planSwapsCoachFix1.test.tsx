@@ -20,6 +20,8 @@ type Row = Record<string, any>;
 const mockDb = { meals: [] as Row[], recipes: [] as Row[], hang: false };
 const mockNav = { navigate: jest.fn(), goBack: jest.fn(), setParams: jest.fn(), popTo: jest.fn(), dispatch: jest.fn(), push: jest.fn() };
 
+// COACH-FIRST-DAY-M: the Recipe block as it stands once recipes can be made (today: src/__tests__/coachFirstDay.test.tsx).
+jest.mock('../../../../config/recipesAvailability', () => ({ RECIPES_READY: true }));
 jest.mock('../../../../services/api', () => ({ __esModule: true, coachApi: { getClients: () => Promise.resolve({ data: [] }) },
   recipesApi: { list: () => Promise.resolve({ data: mockDb.recipes }) }, foodApi: { search: () => Promise.resolve({ data: { results: [] } }) },
   default: { get: (u: string) => (mockDb.hang ? new Promise(() => {}) : Promise.resolve({ data: u === '/coach/meal-templates' ? mockDb.meals.filter((m) => !m.archived_at) : [] })),
