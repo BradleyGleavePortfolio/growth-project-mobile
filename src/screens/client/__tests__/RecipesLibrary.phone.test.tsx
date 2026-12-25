@@ -90,6 +90,12 @@ describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
     expect(faults(all, width)).toEqual([]);
     if (width >= 375 && fontScale < 2) expect(end(button(all, /^Showing all recipes\./))).toBeLessThanOrEqual(floor);
   });
+  it('5: a line of the diet that is one line of words is still as high as a finger, before and after the tap', async () => {
+    await open(size, { diet_type: 'vegan', diet_restrictions: [] });
+    expect(faults(laid(size), width)).toEqual([]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Vegan only, as on your profile. Show all' }));
+    expect(faults(laid(size), width)).toEqual([]);
+  });
   it('6: the question about allergies is one button, whole and in sight', async () => {
     await open(size, {});
     const all = laid(size);
