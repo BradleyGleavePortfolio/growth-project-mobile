@@ -44,7 +44,7 @@ export function ThreadV2Menus(p: ThreadV2MenusProps): React.ReactElement {
         isMine: p.isMine,
         pending: !!t.pending,
         deleted: !!t.v2?.deleted,
-        hasText: !!t.body,
+        hasText: !!t.body && t.v2?.photos?.words !== false, // "Photo" is nobody's word: nothing to copy or edit
         pinned: !!t.v2?.pinned_at,
         createdAt: t.created_at,
       })

@@ -31,6 +31,8 @@ export interface MessageActionSheetProps {
    *  reference (messaging v2 carries replies), so the legacy thread hides
    *  Reply instead of sending a message that fails. Defaults to true. */
   canReply?: boolean;
+  /** When false, Copy is hidden: photos nobody wrote words to. Defaults to true. */
+  canCopy?: boolean;
   /** REFINE-950: 'roman' draws the in-app (Android) sheet as dm-menu P3 b05 draws it, for the Roman room only.
    *  The direct-message screens pass nothing and keep this sheet's own look. The iOS native sheet takes no style. */
   look?: 'roman';
@@ -45,6 +47,7 @@ export function MessageActionSheet({
   onClose,
   canReport = true,
   canReply = true,
+  canCopy = true,
   look,
 }: MessageActionSheetProps): React.ReactElement | null {
   const { colors, semanticColors } = useTheme();
@@ -75,7 +78,7 @@ export function MessageActionSheet({
     });
     const keys: Array<'reply' | 'copy' | 'report'> = [
       ...(canReply ? (['reply'] as const) : []),
-      'copy',
+      ...(canCopy ? (['copy'] as const) : []),
       ...(canReport ? (['report'] as const) : []),
     ];
     const labels = { reply: 'Reply', copy: 'Copy', report: 'Report Message' };
@@ -143,7 +146,9 @@ export function MessageActionSheet({
           {canReply ? (
             <ActionRow icon="return-up-back-outline" label="Reply" onPress={handleReply} styles={styles} goal={goal} color={iconColor} iconSize={goal ? 22 : 20} />
           ) : null}
-          <ActionRow icon="copy-outline" label="Copy" onPress={handleCopy} styles={styles} goal={goal} color={iconColor} iconSize={goal ? 22 : 20} />
+          {canCopy ? (
+            <ActionRow icon="copy-outline" label="Copy" onPress={handleCopy} styles={styles} goal={goal} color={iconColor} iconSize={goal ? 22 : 20} />
+          ) : null}
           {canReport ? (
             // b05 draws its report row in ink with a forest flag; the direct-message sheet keeps its red.
             <ActionRow icon="flag-outline" label="Report Message" onPress={handleReport} styles={styles} goal={goal} color={goal ? iconColor : colors.error}
