@@ -321,6 +321,17 @@ describe('a superset', () => {
     const view = await open(door, day(pair({ sets: 2 }, { sets: 4 })));
     expect(words(view)).toContain(door === TRAIN ? 'Superset · 4 rounds' : 'Superset| · |4 rounds');
   });
+
+  // LOGGER-SUPERSET-M: one rest after a round, so it stands on the superset's line; a row says its own only when the coach has changed it.
+  it.each<[string, number | null, number | null, Extra, string, string[]]>([
+    ['the longest one', 45, 60, {}, ' · rest 1:00', ['', '']], ['one left empty', null, 90, {}, ' · rest 1:30', ['', '']], ['none written', null, null, {}, '', ['', '']], ['0 on both', 0, 0, {}, '', ['', '']],
+    ['one changed by the coach', 90, 60, told([{ order: 1, was: { rest_seconds: 60 } }]), ' · rest 1:30', [' · rest 1:30', '']],
+  ])('the page says its rest once: %s', async (_what, a, b, extra, rest, each) => {
+    const view = await open(PAGE, day([...pair({ rest_seconds: a }, { rest_seconds: b }), row(3, BENCH, { rest_seconds: 120 })], extra));
+    const line = within(view.getByTestId('assignment-block-A')).getByText(/^Superset/);
+    expect([line.props.children].flat().join('')).toBe(`Superset · 3 rounds${rest}`);
+    expect([1, 2, 3].map((n) => numbers(view, PAGE, n))).toEqual([...each.map((x) => `3 sets × 8 reps${x}`), '3 sets × 8 reps · rest 2:00']);
+  });
 });
 
 describe('the rest is on the screen when the mark speaks of it', () => {

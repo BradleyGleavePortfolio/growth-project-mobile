@@ -54,10 +54,20 @@ describe('nothing entered: the workout counts as in progress only while its exer
     expect(isInProgress(kept(seeds(...was)), [coachHas(...now)])).toBe(false);
   });
 
-  it('the same exercises, or only a note or a superset changed: it does', () => {
+  it('the same exercises, or only a note changed: it does', () => {
     expect(isInProgress(kept(seeds(SQUAT, PUSH)), [coachHas(SQUAT, PUSH)])).toBe(true);
-    const others = [{ ...SQUAT, notes: 'Pause at the bottom.', superset_group_id: 'g1' }, { ...PUSH, superset_group_id: 'g1' }];
-    expect(isInProgress(kept(seeds(SQUAT, PUSH)), [coachHas(...others)])).toBe(true);
+    expect(isInProgress(kept(seeds(SQUAT, PUSH)), [coachHas({ ...SQUAT, notes: 'Pause at the bottom.' }, PUSH)])).toBe(true);
+  });
+
+  // A letter for each exercise: the same letter next to each other is a superset. The ids themselves say nothing.
+  it.each<[string, string, string, boolean]>([
+    ['two joined', '...', 'gg.', false], ['taken apart', 'gg.', '...', false], ['another two of the three', 'gg.', '.gg', false], ['a third one joined', 'gg.', 'ggg', false],
+    ['the same two, with another id', 'gg.', 'hh.', true], ['an id that stands alone joins nothing', '...', 'g.g', true],
+  ])('a superset, %s: %s, then %s', (_what, was, now, counts) => {
+    const rows = (ids: string) => [SQUAT, PUSH, { ...SQUAT, exercise_external_id: 'plank', order: 3 }].map((r, i) => ({ ...r, superset_group_id: ids[i] === '.' ? null : ids[i] }));
+    expect(isInProgress(kept(seeds(...rows(was))), [coachHas(...rows(now))])).toBe(counts);
+    expect(isInProgress(kept(seeds(...rows(was)), true), [coachHas(...rows(now))])).toBe(true); // a set is done: it is under way
+    expect(startedPlan(kept(seeds(...rows(was)), true), plan(...rows(now)))?.changedSince).toBe(!counts);
   });
 
   it('its name on the phone is another one than the plan row\'s: that is no change', () => {
