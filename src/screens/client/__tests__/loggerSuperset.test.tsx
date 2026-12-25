@@ -200,6 +200,14 @@ describe('the card', () => {
     expect(within(view.getByTestId('rest-timer')).getByText('01:30')).toBeTruthy();
   });
 
+  it.each<[string, number, string, RegExp | null]>([
+    ['a rest of its own', 75, 'Pull-up, then Push-up, then rest 1:15', /^Rest: 75s/], ['no rest: the last part is left out', 0, 'Pull-up, then Push-up', null],
+  ])('the order at the top: %s', async (_what, rest, order, own) => {
+    const view = await open({ ...PULL, rest }, { ...PUSH, rest: 0 });
+    expect(view.getByText(order)).toBeTruthy();
+    if (own) expect(view.getAllByText(own)).toHaveLength(1);
+  });
+
   it('read aloud: each control of a row names its exercise', async () => {
     const view = await open(PULL, { ...PUSH, unit: 'seconds' });
     const label = (id: string) => view.getByTestId(id).props.accessibilityLabel;
@@ -295,10 +303,11 @@ describe('changed on the way', () => {
   });
 
   it('the one swapped away goes with the last of its sets, and has no more to add or to move', async () => {
-    const view = await open(...PAIR);
+    const view = await open({ ...PULL, note: 'Slow.' }, PUSH);
     await tick(view, 'A1');
     await swap(view, 'Pull-up');
     expect(view.getByLabelText('How to do Pull-up')).toBeTruthy();
+    expect(view.queryByText('Pull-up: Slow.')).toBeNull();
     expect([view.queryByLabelText('Swap Pull-up'), view.queryByLabelText('Move Pull-up down'), view.getAllByText('Add set').length]).toEqual([null, null, 2]);
     await press(view, 'set-value-0-0');
     await press(view, 'remove-set-0-0');
