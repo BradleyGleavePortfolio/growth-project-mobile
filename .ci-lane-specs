@@ -1,0 +1,4 @@
+src/screens/client/__tests__/loTwin.test.tsx
+src/navigation/__tests__/loTops.nav.test.tsx
+src/navigation/__tests__/workoutTops.nav.test.tsx
+src/screens/client/__tests__/restBand.test.tsx
