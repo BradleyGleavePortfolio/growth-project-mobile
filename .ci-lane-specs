@@ -1,0 +1,3 @@
+src/config/__tests__/LS1238.precompiledPrivacy.test.js
+src/config/__tests__/LS1238.precompiledPrivacyCured.test.js
+src/config/__tests__/iosPrivacyManifest.test.js
