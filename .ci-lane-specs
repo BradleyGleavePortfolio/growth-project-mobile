@@ -1,0 +1,7 @@
+src/screens/coach/several/__tests__/giving.test.ts
+src/screens/coach/several/__tests__/severalGive.test.tsx
+src/screens/coach/several/__tests__/severalGivePhone.test.tsx
+src/screens/coach/several/__tests__/severalWalk.test.tsx
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/navigation/__tests__/coachForestBars.test.tsx
+src/__tests__/schemePanels994.test.tsx
