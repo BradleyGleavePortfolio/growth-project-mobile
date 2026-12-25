@@ -4,18 +4,25 @@
  * file around it, against a small server with a list and a clock of its own. Every second below is counted from the tap.
  */
 import React from 'react';
-import { ScrollView } from 'react-native';
+import { Alert, ScrollView } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
+import { createNavigationContainerRef, NavigationContainer, type ParamListBase } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import api from '../services/api';
 import CoachAiSection from '../components/coach/CoachAiSection';
+import AIWorkoutDraftScreen from '../screens/coach/AIWorkoutDraftScreen';
 import ClientDetailScreen from '../screens/coach/ClientDetailScreen';
 import type { Props } from '../screens/coach/client-detail/types';
+import { authEvents } from '../utils/authEvents';
 
 const mockNavigate = jest.fn();
+/** Set by the one case that opens the pages in a real stack. */
+let mockRealStack = false;
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ navigate: mockNavigate }),
+  useNavigation: () => (mockRealStack ? jest.requireActual('@react-navigation/native').useNavigation() : { navigate: mockNavigate }),
 }));
+jest.mock('../components/coach/ai-builder/useAiBuilder', () => ({ fireAiHaptic: jest.fn() }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 jest.mock('../config/featureFlags', () => ({ featureFlags: { coachTabsV2: true } }));
@@ -63,6 +70,10 @@ let pending: ReturnType<typeof draft>[];
 /** The seconds at which the list was asked for, and the ones at which no answer comes. */
 let reads: number[];
 let unread: (second: number, nth: number) => boolean;
+/** How many ms the list asked for at that second takes to come; it holds what was pending when it was asked for. */
+let slow: (second: number) => number;
+/** The coach's AI is on. */
+let aiOn: boolean;
 /** How the ask ends on the phone: at which second, and with what. By itself the phone gives up at 120. */
 let ending: { second: number; error?: object; draftId?: string };
 
@@ -115,24 +126,65 @@ beforeEach(() => {
   reads = [];
   counting = false;
   unread = () => false;
+  slow = () => 0;
+  aiOn = true;
   ending = { second: 120, error: GAVE_UP };
   jest.mocked(api.get).mockReset().mockImplementation(async (url: string) => {
-    if (url === '/coach/ai/status') return { data: { ready: true } };
+    if (url === '/coach/ai/status') return { data: { ready: aiOn } };
+    if (url.startsWith('/coach/ai/drafts/')) return { data: { draftId: url.split('/').pop(), generatedPayload: { weeks: [] } } };
     const asked = new URLSearchParams(url.split('?')[1]);
     const now = counting ? Math.round((performance.now() - started) / 1000) : 0;
     reads.push(now);
-    if (unread(now, reads.length)) throw BROKE;
-    return { data: pending.filter((d) => d.clientId === asked.get('clientId')).slice(0, Number(asked.get('limit'))) };
+    const lost = unread(now, reads.length);
+    const data = pending.filter((d) => d.clientId === asked.get('clientId')).slice(0, Number(asked.get('limit')));
+    if (slow(now)) await new Promise((r) => { setTimeout(r, slow(now)); });
+    if (lost) throw BROKE;
+    return { data };
   });
-  jest.mocked(api.post).mockReset().mockImplementation(() => new Promise((resolve, reject) => {
+  jest.mocked(api.post).mockReset().mockImplementation(async (url: string) => (url.endsWith('/approve') ? { data: {} } : new Promise((resolve, reject) => {
     const { second: when, error, draftId } = ending;
     setTimeout(() => (error ? reject(error) : resolve({ data: { draftId } })), when * 1000);
-  }));
+  })));
 });
-afterEach(() => {
+afterEach(async () => {
+  await act(async () => { authEvents.emit('logout'); }); // what is remembered of an ask outlives its page, so it would go on in the next case
+  mockRealStack = false;
   jest.clearAllTimers();
   jest.useRealTimers();
 });
+
+/** The whole client file, and one of its tabs. */
+const file = (clientId: string) => {
+  const props = {
+    navigation: { navigate: mockNavigate, goBack: jest.fn(), addListener: () => () => undefined },
+    route: { key: 'file', name: 'ClientDetail', params: { clientId, clientName: 'Sam Lee', initialTab: 'summary' } },
+  };
+  return <ClientDetailScreen {...props as unknown as Props} />;
+};
+const tab = async (v: View, name: string) => {
+  await fireEvent.press(v.getByRole('tab', { name }));
+  await tick(0);
+};
+/** "Build a program with AI" on Workouts. */
+async function build(v: View) {
+  await tab(v, 'Workouts');
+  await fireEvent.press(v.getByText('Build a program'));
+  await tick(0);
+}
+/** The pending drafts are opened, and there the draft in this place, the newest first. */
+async function openPending(v: View, place = 0) {
+  await fireEvent.press(v.getByRole('button', { name: 'View pending drafts' }));
+  await tick(0);
+  await fireEvent.press(v.getAllByText('Workout program')[place]);
+}
+const asks = () => jest.mocked(api.post).mock.calls.length;
+/** The phone is put away for that long: its clock goes on, and nothing on the page runs. */
+const putAway = (ms: number) => {
+  const real = performance.now.bind(performance);
+  return jest.spyOn(performance, 'now').mockImplementation(() => real() + ms);
+};
+const FREE: [boolean, boolean] = [false, false];
+const SHUT: [boolean, boolean] = [true, true];
 
 // ─── Only the draft that was asked for ───────────────────────────────────────
 describe('"Your draft is ready" stands only for the draft that was asked for', () => {
@@ -345,44 +397,23 @@ describe('the list cannot be read at the tap', () => {
   });
 
   it.each([
-    ['never', () => true],
-    ['not before the program has landed', (s: number) => s < 145],
-  ])('%s: no draft is called ready, old or new, and the end sends the coach to the pending ones', async (_, noAnswer) => {
+    ['never', () => true, 340],
+    ['not before the program has landed', (s: number) => s < 145, 330],
+  ])('%s: no draft is called ready, old or new, and the end sends the coach to the pending ones', async (_, noAnswer, end) => {
     pending = [OLD_PROGRAM];
     unread = noAnswer;
     const v = await open();
     await generate(v);
     lands(140);
-    await at(328);
+    await at(end - 2);
     expect(shown(v)).toBe('looking');
-    await at(331);
+    await at(end + 1);
     expect([shown(v), locked(v)]).toEqual(['nothing came', [false, false]]);
   });
 });
 
 // ─── The page ────────────────────────────────────────────────────────────────
 describe('the page', () => {
-  const file = (clientId: string) => {
-    const props = {
-      navigation: { navigate: mockNavigate, goBack: jest.fn(), addListener: () => () => undefined },
-      route: { key: 'file', name: 'ClientDetail', params: { clientId, clientName: 'Sam Lee', initialTab: 'summary' } },
-    };
-    return <ClientDetailScreen {...props as unknown as Props} />;
-  };
-  const tab = (v: View, name: string) => fireEvent.press(v.getByRole('tab', { name }));
-
-  it.each([60, 150])('left at second %d: nothing is looked for any more, and opened again it shows nothing of it', async (when) => {
-    const v = await open(file('c1'));
-    await generate(v);
-    await at(when);
-    await v.unmount();
-    const before = reads.length;
-    const again = await open(file('c1'));
-    lands(200 - when, draft('asked', PROGRAM, 200));
-    await at(400);
-    expect([reads.length, shown(again), locked(again)]).toEqual([before, 'no line', [false, false]]);
-  });
-
   const section = (id: string) => <CoachAiSection clientId={id} clientName="Sam Lee" />;
   it.each([
     ['the section', section, 60, 'no line'],
@@ -513,5 +544,407 @@ describe('the page', () => {
     expect(opened()).toEqual([['AIWorkoutDraft', 'old-program']]);
     await at(216);
     expect(shown(v)).toBe('ready');
+  });
+});
+
+// ─── A ready draft is not paid for again ─────────────────────────────────────
+describe('a draft that is ready and not opened yet', () => {
+  it.each([PROGRAM, INSIGHT] as const)('%s, found while the coach is on Workouts: "Build a program with AI" goes to its row and opens no form; once it was opened the next tap opens the form', async (kind) => {
+    const toEnd = jest.spyOn(ScrollView.prototype as unknown as { scrollToEnd: () => void }, 'scrollToEnd');
+    const v = await open(file('c1'));
+    await generate(v, kind);
+    lands(200, draft('asked', kind, 200));
+    await at(130);
+    await tab(v, 'Workouts');
+    await at(215);
+    toEnd.mockClear();
+    await build(v);
+    expect([formOpen(v), shown(v), toEnd.mock.calls.length]).toEqual([false, 'ready', 1]);
+    await review(v);
+    await build(v);
+    expect([formOpen(v), shown(v), toEnd.mock.calls.length, asks()]).toEqual([true, 'no line', 1, 1]);
+    toEnd.mockRestore();
+  });
+});
+
+// ─── The file is left and opened again ───────────────────────────────────────
+describe('the coach leaves the client file and opens it again', () => {
+  it.each([[60, 80], [130, 200]])('left at second %d and back at %d: the line stands, the buttons are shut, nothing was read meanwhile, and the program of second 290 is found', async (left, back) => {
+    const v = await open(file('c1'));
+    await generate(v);
+    lands(290);
+    await at(left);
+    await v.unmount();
+    const before = reads.length;
+    await at(back);
+    expect(reads).toHaveLength(before);
+    const again = await open(file('c1'));
+    expect([shown(again), locked(again)]).toEqual(['looking', SHUT]);
+    await at(289);
+    expect([shown(again), locked(again), asks()]).toEqual(['looking', SHUT, 1]);
+    await at(300);
+    expect([shown(again), locked(again)]).toEqual(['ready', FREE]);
+    await review(again);
+    expect([opened(), shown(again)]).toEqual([[['AIWorkoutDraft', 'asked']], 'no line']);
+    const after = reads.length;
+    await at(500);
+    expect(reads).toHaveLength(after);
+  });
+
+  it.each([['the program of second 200', true, 'ready', 'ready'], ['nothing', false, 'nothing came', 'no line']])('left at second 130 and back at 400, with %s: it says so, the end once, and a ready one until it is opened', async (_, came, line, later) => {
+    pending = [OLD_PROGRAM];
+    const v = await open(file('c1'));
+    await generate(v);
+    if (came) lands(200);
+    await at(130);
+    await v.unmount();
+    await at(400);
+    const again = await open(file('c1'));
+    expect([shown(again), locked(again)]).toEqual([line, FREE]);
+    await again.unmount();
+    const before = reads.length;
+    const third = await open(file('c1'));
+    await at(500);
+    expect([shown(third), locked(third), reads.length]).toEqual([later, FREE, before]);
+  });
+
+  it('the end comes while another tab is open, and the file is closed there: opened again, it still says so, once', async () => {
+    const v = await open(file('c1'));
+    await generate(v);
+    await at(130);
+    await tab(v, 'Logs');
+    await at(340);
+    await v.unmount();
+    const again = await open(file('c1'));
+    expect(shown(again)).toBe('nothing came');
+    await tab(again, 'Logs');
+    await tab(again, 'Summary');
+    expect(shown(again)).toBe('nothing came');
+    await again.unmount();
+    expect(shown(await open(file('c1')))).toBe('no line');
+  });
+
+  it('left at second 60, and the answer comes at 90, after the file was opened again: it goes to the draft as before, and the line and the shut buttons go', async () => {
+    ending = { second: 90, draftId: 'answer' };
+    const v = await open(file('c1'));
+    await generate(v);
+    await at(60);
+    await v.unmount();
+    const again = await open(file('c1'));
+    expect([shown(again), locked(again)]).toEqual(['looking', SHUT]);
+    await at(91);
+    expect([opened(), shown(again), locked(again)]).toEqual([[['AIWorkoutDraft', 'answer']], 'no line', FREE]);
+  });
+
+  it('client A is left, client B is opened and asked for, A is opened again: each file has its own ask, and only that', async () => {
+    const a = await open(file('c1'));
+    await generate(a);
+    lands(200, draft('of-a', PROGRAM, 200));
+    lands(300, draft('of-b', PROGRAM, 300, 'c2'));
+    await at(130);
+    await a.unmount();
+    const b = await open(file('c2'));
+    expect([shown(b), locked(b)]).toEqual(['no line', FREE]);
+    await generate(b); // from here on the seconds of B: 130 less than those of A
+    await at(150);
+    expect([shown(b), locked(b)]).toEqual(['looking', SHUT]);
+    await b.unmount();
+    const aAgain = await open(file('c1'));
+    expect(shown(aAgain)).toBe('ready');
+    await at(180);
+    expect(shown(aAgain)).toBe('ready');
+    await review(aAgain);
+    await aAgain.unmount();
+    const bAgain = await open(file('c2'));
+    expect(shown(bAgain)).toBe('ready');
+    await review(bAgain);
+    expect(mockNavigate.mock.calls.map(([, p]) => [p.clientId, p.draftId])).toEqual([['c1', 'of-a'], ['c2', 'of-b']]);
+    expect(asks()).toBe(2);
+  });
+
+  it.each<[number, string, typeof ending]>([
+    [60, 'is lost', { second: 120, error: GAVE_UP }],
+    [60, 'comes', { second: 90, draftId: 'asked' }],
+    [60, 'is a refusal', { second: 90, error: refused(402, { message: 'Your AI credits are used up.' }) }],
+    [130, 'is lost', { second: 120, error: GAVE_UP }],
+    [210, 'is lost', { second: 120, error: GAVE_UP }],
+  ])('a sign-out at second %d, the answer %s, and a second coach opens the same client on this phone: nothing is left of the ask', async (when, _, how) => {
+    ending = how;
+    const v = await open(file('c1'));
+    await generate(v);
+    lands(200);
+    await at(when);
+    await act(async () => { authEvents.emit('logout'); });
+    expect(shown(v)).toBe('no line');
+    await v.unmount();
+    const before = reads.length;
+    const next = await open(file('c1'));
+    expect([shown(next), locked(next)]).toEqual(['no line', FREE]);
+    await at(400);
+    expect([shown(next), locked(next), next.queryByText('Your AI credits are used up.') === null, opened(), reads.length]).toEqual(['no line', FREE, true, [], before]);
+  });
+
+  it.each([['stays open', false], ['was left before', true]])('the app is put away from second 130 to 570, the file %s: the program of second 200 is there when the coach is back', async (_, left) => {
+    pending = [OLD_PROGRAM];
+    const v = await open(file('c1'));
+    await generate(v);
+    await at(130);
+    if (left) await v.unmount();
+    pending = [draft('asked', PROGRAM, 200), OLD_PROGRAM];
+    const awake = putAway(440_000);
+    const back = left ? await open(file('c1')) : v;
+    await at(140);
+    expect([shown(back), locked(back)]).toEqual(['ready', FREE]);
+    awake.mockRestore();
+  });
+
+  it('a second copy of the file over the first tells the same, and the list is read once for both', async () => {
+    const under = await open(file('c1'));
+    await generate(under);
+    await at(135);
+    const over = await open(file('c1'));
+    expect([shown(over), locked(over)]).toEqual(['looking', SHUT]);
+    await at(165);
+    await over.unmount();
+    lands(7, draft('asked', PROGRAM, 172));
+    await at(180);
+    expect([shown(under), reads.filter((s) => s > 120)]).toEqual(['ready', [130, 140, 150, 160, 170, 180]]);
+  });
+});
+
+it('after the approve of an older draft the coach is back on the open file and its tab, not on a second copy, and the look goes on there', async () => {
+  mockRealStack = true;
+  pending = [OLD_PROGRAM];
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  const nav = createNavigationContainerRef<ParamListBase>();
+  const Stack = createNativeStackNavigator();
+  const v = await open(
+    <NavigationContainer ref={nav}>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="Clients">{() => null}</Stack.Screen>
+        <Stack.Screen name="ClientDetail" component={ClientDetailScreen as React.ComponentType<object>} />
+        <Stack.Screen name="AIWorkoutDraft" component={AIWorkoutDraftScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>,
+  );
+  await act(async () => { nav.navigate('ClientDetail', { clientId: 'c1', clientName: 'Sam Lee', initialTab: 'summary' }); });
+  await tick(0);
+  const pages = () => (nav.getRootState().routes).map((r) => [r.name, r.key]);
+  const before = pages();
+  await generate(v);
+  lands(200);
+  await at(150);
+  await openPending(v);
+  await tick(0);
+  await fireEvent.press(v.getByLabelText('Approve draft'));
+  await tick(0);
+  expect(jest.mocked(api.post).mock.calls.map(([url]) => url)).toEqual(['/coach/ai/workout-program', '/coach/ai/drafts/old-program/approve']);
+  await act(async () => { alert.mock.calls[alert.mock.calls.length - 1][2]?.[0].onPress?.(); });
+  await tick(0);
+  expect(pages()).toEqual(before);
+  expect([shown(v), locked(v)]).toEqual(['looking', SHUT]);
+  await at(200);
+  await at(210);
+  expect(shown(v)).toBe('ready');
+  alert.mockRestore();
+});
+
+// ─── The last reading ────────────────────────────────────────────────────────
+describe('one more try when the last reading fails', () => {
+  it('the phone wakes at second 500 and its first reading fails: the program of second 200 is found ten seconds later', async () => {
+    pending = [OLD_PROGRAM];
+    const v = await open(file('c1'));
+    await generate(v);
+    await at(125);
+    pending = [draft('asked', PROGRAM, 200), OLD_PROGRAM];
+    const next = reads.length + 1;
+    unread = (_, nth) => nth === next;
+    const awake = putAway(370_000);
+    await at(135);
+    expect([shown(v), locked(v)]).toEqual(['looking', SHUT]);
+    await at(145);
+    expect([shown(v), locked(v)]).toEqual(['ready', FREE]);
+    awake.mockRestore();
+  });
+
+  it('the reading of second 320 brings the program at 332, after the one of 330 failed: it is still found', async () => {
+    slow = (s) => (s === 320 ? 12_000 : 0);
+    unread = (s) => s === 330;
+    const v = await open(file('c1'));
+    await generate(v);
+    lands(315);
+    await at(331);
+    expect(shown(v)).toBe('looking');
+    await at(333);
+    expect(shown(v)).toBe('ready');
+  });
+
+  it('the last readings hang for 30 seconds and fail: one more, then the end, and nothing is read after it', async () => {
+    slow = (s) => (s >= 330 ? 30_000 : 0);
+    unread = (s) => s >= 330;
+    const v = await open(file('c1'));
+    await generate(v);
+    await at(369);
+    expect([shown(v), locked(v)]).toEqual(['looking', SHUT]);
+    await at(371);
+    expect([shown(v), locked(v)]).toEqual(['nothing came', FREE]);
+    const before = reads.length;
+    await at(600);
+    expect([shown(v), reads.length]).toEqual(['nothing came', before]);
+  });
+});
+
+// ─── "No draft arrived" goes with the draft ──────────────────────────────────
+describe('the coach opens a draft from the pending ones', () => {
+  it.each([['that very draft, which came at second 345', true, 'no line'], ['an older one', false, 'nothing came']])('after the end, %s', async (_, came, line) => {
+    pending = [OLD_PROGRAM];
+    const v = await open(file('c1'));
+    await generate(v);
+    if (came) lands(345);
+    await at(350);
+    expect(shown(v)).toBe('nothing came');
+    await openPending(v);
+    expect([opened(), shown(v)]).toEqual([[['AIWorkoutDraft', came ? 'asked' : 'old-program']], line]);
+  });
+
+  it.each([155, 345])('no list could be read until the coach opened the pending ones at second %d, and that very draft there: no "No draft arrived" stands or comes', async (when) => {
+    pending = [OLD_PROGRAM];
+    unread = (s) => s < when;
+    const v = await open(file('c1'));
+    await generate(v);
+    lands(140);
+    await at(when);
+    await openPending(v);
+    expect(opened()).toEqual([['AIWorkoutDraft', 'asked']]);
+    await at(360);
+    expect([shown(v), locked(v)]).toEqual(['no line', FREE]);
+  });
+
+  it('no list could be read until then, and the coach opens an older one while the program is on its way: the look goes on and finds it', async () => {
+    pending = [OLD_PROGRAM];
+    unread = (s) => s < 155;
+    const v = await open(file('c1'));
+    await generate(v);
+    lands(200);
+    await at(155);
+    await openPending(v);
+    expect([opened(), shown(v), locked(v)]).toEqual([[['AIWorkoutDraft', 'old-program']], 'looking', SHUT]);
+    await at(215);
+    expect(shown(v)).toBe('ready');
+  });
+});
+
+// ─── A refusal is not lost ───────────────────────────────────────────────────
+describe('the server refuses after the coach closed the form', () => {
+  const OFF = 'AI is temporarily unavailable. Try again later.';
+  const close = (v: View) => fireEvent.press(v.getByRole('button', { name: 'Close' }));
+  /** What stands of these words, how often, and whether the line of the look is gone. */
+  const said = (v: View, words: string) => [v.queryAllByText(words).length, v.queryByText(LOOKING) === null, formOpen(v), locked(v)];
+  const CREDITS = 'Your AI credits are used up.';
+
+  it.each<[string, Kind, object, string]>([
+    ['a 402', PROGRAM, refused(402, { message: CREDITS }), CREDITS],
+    ['a 422, for an insight', INSIGHT, refused(422, { message: 'This is too long.' }), 'This is too long.'],
+    ['a 500 without words', PROGRAM, refused(500, {}), 'The service is temporarily unavailable. Try again in a moment.'],
+    ['a client without AI help', PROGRAM, refused(403, { code: 'ai_consent_required' }), 'AI help is off for this client'],
+  ])('%s: its words stand where the line stood, on the same tab and after another one, until the next Generate', async (_, kind, error, words) => {
+    ending = { second: 60, error };
+    const v = await open(file('c1'));
+    await generate(v, kind);
+    await at(20);
+    await close(v);
+    await at(61);
+    expect(said(v, words)).toEqual([1, true, false, FREE]);
+    await tab(v, 'Logs');
+    await tab(v, 'Summary');
+    expect(said(v, words)).toEqual([1, true, false, FREE]);
+    await fireEvent.press(v.getByTestId('coach-ai-cta-workout'));
+    await close(v);
+    expect(said(v, words)).toEqual([1, true, false, FREE]);
+    await generate(v);
+    expect(v.queryAllByText(words)).toHaveLength(0);
+  });
+
+  it('while another tab is open, or the file is closed: the words stand there when the coach is back, after a closed file once', async () => {
+    ending = { second: 60, error: refused(402, { message: CREDITS }) };
+    const v = await open(file('c1'));
+    await generate(v);
+    await at(20);
+    await close(v);
+    await tab(v, 'Logs');
+    await tab(v, 'Summary');
+    expect([shown(v), locked(v)]).toEqual(['looking', SHUT]);
+    await tab(v, 'Logs');
+    await at(61);
+    await tab(v, 'Summary');
+    expect(said(v, CREDITS)).toEqual([1, true, false, FREE]);
+    await generate(v);
+    await at(20);
+    await v.unmount();
+    await at(61);
+    const again = await open(file('c1'));
+    expect(said(again, CREDITS)).toEqual([1, true, false, FREE]);
+    await again.unmount();
+    expect(said(await open(file('c1')), CREDITS)).toEqual([0, true, false, FREE]);
+  });
+
+  it('the form is still open: it says so itself, as before, and nothing stands under it once it is closed', async () => {
+    ending = { second: 60, error: refused(402, { message: CREDITS }) };
+    const v = await open(file('c1'));
+    await generate(v);
+    await at(61);
+    expect(said(v, CREDITS)).toEqual([1, true, true, FREE]);
+    await close(v);
+    expect(said(v, CREDITS)).toEqual([0, true, false, FREE]);
+  });
+
+  it('the AI is off: the page says so once, not twice', async () => {
+    ending = { second: 60, error: refused(503, { error: 'ai_disabled' }) };
+    const v = await open(file('c1'));
+    await generate(v);
+    await close(v);
+    aiOn = false;
+    await at(61);
+    expect(said(v, OFF)).toEqual([1, true, false, SHUT]);
+  });
+
+  it('a client without AI help, "Try again" under the words: it opens the form, and nothing is sent before Generate', async () => {
+    ending = { second: 60, error: refused(403, { code: 'ai_consent_required' }) };
+    const v = await open(file('c1'));
+    await generate(v, INSIGHT);
+    await close(v);
+    await at(61);
+    await fireEvent.press(v.getByText('Try again'));
+    expect([v.queryByText('Window') !== null, asks(), v.queryAllByText('AI help is off for this client').length]).toEqual([true, 1, 0]);
+  });
+});
+
+// ─── What the tests of DRAFT-FOUND-M did not catch ───────────────────────────
+describe('the values of the look', () => {
+  it.each([[9, false], [11, true]])('a connection that breaks at second %d starts the look: %s', async (when, starts) => {
+    ending = { second: when, error: BROKE };
+    const v = await open(file('c1'));
+    await generate(v);
+    await at(when);
+    expect([shown(v), v.queryByText(UNREACHED) !== null, locked(v)]).toEqual(starts ? ['looking', false, SHUT] : ['no line', true, FREE]);
+  });
+
+  it('the program and then the weekly insight land between two readings: the program is found', async () => {
+    const v = await open(file('c1'));
+    await generate(v);
+    lands(131);
+    lands(135, draft('job', INSIGHT, 135));
+    await at(140);
+    await review(v);
+    expect(opened()).toEqual([['AIWorkoutDraft', 'asked']]);
+  });
+
+  it('21 drafts are pending, a newer one is turned down, and the oldest program moves up into the 20: it never counts', async () => {
+    pending = [...[...Array(20)].map((_, i) => draft(`p${i}`, PROGRAM, -3600 * (i + 1))), OLD_PROGRAM];
+    const v = await open(file('c1'));
+    await generate(v);
+    setTimeout(() => { pending = pending.slice(1); }, 140_000);
+    await at(200);
+    expect(shown(v)).toBe('looking');
   });
 });
