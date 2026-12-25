@@ -4,7 +4,7 @@
  * own Modal, as an iPhone has it (phoneWindows.tsx); a small server that keeps what it is sent. Names are made up.
  */
 import React from 'react';
-import { Alert, Dimensions, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, DeviceEventEmitter, Dimensions, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
@@ -733,7 +733,20 @@ describe('on the phone', () => {
     expect([rows.length, rows.filter((r) => r.height < 44)]).toEqual([6, []]);
     expect(all.filter((p) => p.part.type === 'Text' && (p.x < 23.5 || wide(p) > width - 23.5)).map((p) => wordsOf(p.part))).toEqual([]);
     await line(v, 'minutes');
-    const { at } = laid(v, 'builder-menu-sheet', phone, fontScale);
-    expect(at('menu-done').height).toBeGreaterThanOrEqual(44);
+    const { at } = laid(v, 'builder-menu-page', phone, fontScale);
+    expect([at('menu-done').height >= 44, end(at('menu-done')) <= phone.height - phone.bottom, at('builder-menu-sheet').y > 0]).toEqual([true, true, true]);
+  });
+  const SMALL: Phone = { width: 375, height: 667, top: 20, bottom: 0 };
+  it.each([[IPHONE, 336, 1], [IPHONE, 336, 1.3], [SMALL, 260, 1], [SMALL, 260, 1.3]])('%j with a keyboard of %d, text times %d: the box for the minutes and "Done" stand over it', async (phone, keyboard, fontScale) => {
+    await size(phone, fontScale);
+    const v = await open(undefined, phone);
+    await openMenu(v);
+    await line(v, 'minutes');
+    await fireEvent(v.getByTestId('builder-menu-page'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: phone.width, height: phone.height } }, persist: () => undefined });
+    await act(async () => { DeviceEventEmitter.emit('keyboardWillShow', { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: phone.height - keyboard, width: phone.width, height: keyboard } }); });
+    const { all, at } = laid(v, 'builder-menu-page', phone, fontScale);
+    const box = all.find((p) => p.part.props.accessibilityLabel === 'Estimated duration in minutes')!;
+    expect(end(at('menu-done'))).toBeLessThanOrEqual(phone.height - keyboard);
+    expect([box.height >= 44, box.y > at('builder-menu-sheet').y, end(box) <= at('menu-done').y]).toEqual([true, true, true]);
   });
 });
