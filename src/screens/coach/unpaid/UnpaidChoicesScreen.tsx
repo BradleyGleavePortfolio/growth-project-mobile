@@ -109,8 +109,7 @@ export default function UnpaidChoicesScreen({ route, navigation }: Props): React
     navigation.getParent<BottomTabNavigationProp<CoachTabParamList>>()?.navigate('CommandCenter');
   }), [navigation, held, fromHome]);
   const onDone = () => {
-    if (others > 0) { toList(); return; }
-    homeNext.current = true;
+    homeNext.current = others === 0; // somebody still waits: this step back is held, and leads to the list
     navigation.goBack();
   };
 

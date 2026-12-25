@@ -225,6 +225,19 @@ describe('the page', () => {
     expect(here()).toEqual(['ClientsStack', 'NotificationCenter']);
     off();
   });
+  it('point 5: from the bell, one of two answered: Done leads to the list and Back still to the bell', async () => {
+    rows = [RILEY, JORDAN];
+    await app();
+    await act(async () => ref.navigate('ClientsStack', { screen: 'NotificationCenter', initial: false }));
+    await act(async () => ref.navigate('ClientsStack', { screen: 'UnpaidChoices', initial: false }));
+    await later(0);
+    await press('unpaid-row-riley'); await later(1100);
+    await press('unpaid-keep');
+    await press('unpaid-done');
+    expect([has('unpaid-list'), ...here()]).toEqual([true, ...PAGE]);
+    await back();
+    expect(here()).toEqual(['ClientsStack', 'NotificationCenter']);
+  });
   it('point 6: a plan that has ended can be bought again and never comes back by a payment', async () => {
     rows = [{ ...RILEY, plan_ended: true }];
     await openFromHome();
@@ -315,6 +328,14 @@ describe('the choice', () => {
     expect(words('unpaid-answer')).toEqual(['Riley is off your active roster', 'Both plans have ended', 'No card is charged later. What Riley logged stays.', 'Done']);
     expect(view.getAllByRole('button').filter((b) => within(view.getByTestId('unpaid-answer')).queryAllByRole('button').includes(b))).toHaveLength(1);
     mockGet.mockReturnValue(new Promise(() => undefined)); // before anybody could read anew
+    await press('unpaid-done'); await later(400);
+    expect([here(), has('home-unpaid')]).toEqual([HOME, false]);
+  });
+  it('point 11: opened by the push, not from the card: Done leads to the Home all the same', async () => {
+    await app();
+    await act(async () => ref.navigate('ClientsStack', { screen: 'UnpaidChoices', initial: false }));
+    await later(1100);
+    await press('unpaid-keep');
     await press('unpaid-done'); await later(400);
     expect([here(), has('home-unpaid')]).toEqual([HOME, false]);
   });
@@ -467,6 +488,22 @@ describe('attacks', () => {
     await press('unpaid-done');
     await press('unpaid-row-riley');
     expect(words('unpaid-client-riley')).toContain('Nothing was changed. Try again in a minute.');
+  });
+  it("b: Riley is removed while Jordan's page is open: that page stands as it stood, and nothing of Riley is said on it", async () => {
+    const wire = held();
+    rows = [RILEY, JORDAN];
+    mockPost.mockReturnValueOnce(wire.answer);
+    await openFromHome();
+    await press('unpaid-row-riley'); await later(1100);
+    await remove();
+    await back();
+    await press('unpaid-row-jordan'); await later(1100);
+    const [stood, saidBefore] = [words('unpaid-client-jordan'), said().length];
+    await wire.yes(await chosen(`${LIST}/riley`, { choice: 'remove' }));
+    expect([has('unpaid-answer'), words('unpaid-client-jordan'), said().length]).toEqual([false, stood, saidBefore]);
+    await back();
+    expect(words('unpaid-list')).toEqual(expect.arrayContaining(['1 client', 'Jordan Lee']));
+    expect(words('unpaid-list')).not.toContain('Riley Hart');
   });
   it('c: Riley pays while the sheet is open: Riley has paid, and nothing was changed', async () => {
     await openFromHome();
