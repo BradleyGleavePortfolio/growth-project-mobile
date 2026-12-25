@@ -317,6 +317,14 @@ describe('a superset', () => {
     expect(marks(await open(PAGE, day(rows, told(changes))), PAGE)).toEqual(each);
   });
 
+  // The two can have different counts, and the block shows none: the old rounds are all that is true of both.
+  it.each<[string, Extra, Extra]>([
+    ['8 and 12', { reps_or_duration_seconds: 8 }, { reps_or_duration_seconds: 12 }], ['30 seconds and 12', { reps_or_duration_seconds: 30, unit: 'seconds' }, { reps_or_duration_seconds: 12 }],
+  ])('other rounds read aloud say the old rounds and no count: %s', async (_what, a, b) => {
+    const view = await open(TRAIN, day(pair(a, b), told([{ order: 1, was: { sets: 4 } }, { order: 2, was: { sets: 4 } }])));
+    expect([marks(view, TRAIN), read(view, TRAIN)]).toEqual([['Changed by Sam · 3 sets, was 4'], ['Changed by Sam, was 4 sets']]);
+  });
+
   it.each(DOORS)('uneven sets read as many rounds on both: %s', async (_name, door) => {
     const view = await open(door, day(pair({ sets: 2 }, { sets: 4 })));
     expect(words(view)).toContain(door === TRAIN ? 'Superset · 4 rounds' : 'Superset| · |4 rounds');
