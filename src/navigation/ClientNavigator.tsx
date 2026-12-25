@@ -418,6 +418,10 @@ export type MoreStackParamList = {
   BrandedCheckoutWebView: BrandedCheckoutWebViewParams;
   /** BACK-TO-ORIGIN-M: the chat with the coach, over You. */
   Messages: HomeStackParamList['Messages'];
+  /** BACK-TO-ORIGIN-M-2: Habits and check-in and the exercise library, opened by their rows in You. */
+  Habits: HomeStackParamList['Habits'];
+  ExerciseLibrary: WorkoutStackParamList['ExerciseLibrary'];
+  ExerciseDetail: WorkoutStackParamList['ExerciseDetail'];
   /** iMessage-grade DM — Apple 1.2 compliance contact details surface. */
   ContactView: {
     contactId: string;
@@ -481,13 +485,35 @@ const TimelineRoute = featureFlags.clientTimelineV2 ? TimelinePage : TimelineScr
 
 // BACK-TO-ORIGIN-M: a page opens in the tab the client is in: the bar does not move, and Back (the button and the swipe)
 // leads to the page the client left. So some pages stand in more than one stack, with the same component, bar and props;
-// backToOrigin.test.tsx compares them. The two that need more than a component are written once, here.
+// backToOrigin.test.tsx compares them. Those that need more than a component are written once, here.
 const progressPage = (onDay1Saved: Day1SaveProps['onDay1Saved']) =>
   ({ navigation, route }: { navigation: { isFocused: () => boolean }; route: { params?: MoreStackParamList['Progress'] } }) => (
     <ProgressScreen logWeightAt={route.params?.logWeightAt} onSaved={() => {
       if (navigation.isFocused()) onDay1Saved?.('logged_first_weight');
     }} />
   );
+/** Log weight on an empty Timeline asks Progress once: the request goes when Progress is left. Not when the sheet opens:
+    PageInTwoTabs may begin the page anew in that same moment, and the new one must still find it. */
+const logWeightOnce = ({ navigation, route }: { navigation: { setParams: (params: { logWeightAt: undefined }) => void }; route: { params?: MoreStackParamList['Progress'] } }) =>
+  ({ blur: () => { if (route.params?.logWeightAt) navigation.setParams({ logWeightAt: undefined }); } });
+const habitsPage = (onDay1Saved: Day1SaveProps['onDay1Saved']) =>
+  ({ navigation, route }: { navigation: { isFocused: () => boolean }; route: { params?: HomeStackParamList['Habits'] } }) => (
+    <ProtectedHabitsScreen key={route.params?.initialTab ?? 'habits'} initialTab={route.params?.initialTab} onSaved={() => {
+      if (navigation.isFocused()) onDay1Saved?.('first_checkin');
+    }} />
+  );
+/** STYLE-WORKOUTS-M: the library starts on the C1 v2 deep forest masthead (nearest drawing K3 C_picker), so its bar takes
+    the masthead's ground and light tint with no rule (LO-927 B1). */
+const LIBRARY_BAR = {
+  headerShown: true,
+  title: 'Exercise Library',
+  headerShadowVisible: false,
+  headerStyle: { backgroundColor: lightTokens.surface.masthead },
+  headerTintColor: lightTokens.textOnAccent,
+} as const;
+/** C2_detail: the back sits on the page ground with no rule under the bar. A modal works both as a push from the library
+    and over the live workout. */
+const EXERCISE_BAR = { headerShown: true, title: 'Exercise', headerShadowVisible: false, presentation: 'modal' } as const;
 /** surface='client' is fixed at the navigator (the backend @IsIn(ROMAN_SURFACES) value), never guessed client-side. */
 const romanChatPage = () => <RomanChatScreen surface="client" />;
 const inTwoTabs = (page: React.ComponentProps<typeof PageInTwoTabs>) => <PageInTwoTabs {...page} />;
@@ -534,11 +560,7 @@ function HomeStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <HomeStackNav.Screen name="HouseCoach"            component={HouseCoachScreen} />
       <HomeStackNav.Screen name="HouseCoachConfirm"     component={HouseCoachConfirmScreen} />
       <HomeStackNav.Screen name="HousePackage"          component={HousePackageScreen} />
-      <HomeStackNav.Screen name="Habits" options={backOnlyHeader()}>
-        {({ navigation, route }) => <ProtectedHabitsScreen key={route.params?.initialTab ?? 'habits'} initialTab={route.params?.initialTab} onSaved={() => {
-          if (navigation.isFocused()) onDay1Saved?.('first_checkin');
-        }} />}
-      </HomeStackNav.Screen>
+      <HomeStackNav.Screen name="Habits" options={backOnlyHeader()}>{habitsPage(onDay1Saved)}</HomeStackNav.Screen>
       <HomeStackNav.Screen name="Notifications"         component={NotificationsScreen} />
       <HomeStackNav.Screen name="Messages"              component={MessagesScreen} />
       <HomeStackNav.Screen name="MessagesInbox"         component={MessagesInboxScreen} />
@@ -563,7 +585,7 @@ function HomeStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       {/* BACK-TO-ORIGIN-M: so are today's workout, Weight, Fasting and Roman, with the pages they open. */}
       <HomeStackNav.Screen name="WorkoutAssignmentDetail" component={ProtectedWorkoutAssignmentDetailScreen} />
       <HomeStackNav.Group screenLayout={inTwoTabs}>
-        <HomeStackNav.Screen name="Progress" options={backOnlyHeader('', featureFlags.clientProgressV2)}>{progressPage(onDay1Saved)}</HomeStackNav.Screen>
+        <HomeStackNav.Screen name="Progress" options={backOnlyHeader('', featureFlags.clientProgressV2)} listeners={logWeightOnce}>{progressPage(onDay1Saved)}</HomeStackNav.Screen>
         <HomeStackNav.Screen name="Timeline" component={TimelineRoute} options={backOnlyHeader()} />
         <HomeStackNav.Screen name="Report" component={ReportScreen} />
         {featureFlags.shareSheetV2 ? null : <HomeStackNav.Screen name="ShareCard" component={ShareCardScreen} />}
@@ -594,33 +616,8 @@ function WorkoutStackNavigator() {
       <WorkoutStackNav.Screen name="RoutineBuilder"  component={ProtectedRoutineBuilderScreen} />
       <WorkoutStackNav.Screen name="CoachGuidelines" component={featureFlags.learnHub ? LearnGuidelinesScreen : CoachGuidelinesScreen} />
       {/* Mux video + exercise library v1. */}
-      {/* STYLE-WORKOUTS-M: the library starts on the C1 v2 deep forest masthead (nearest drawing K3 C_picker), so
-          its bar takes the masthead's ground and light tint with no rule (LO-927 B1). Title and back label as before. */}
-      <WorkoutStackNav.Screen
-        name="ExerciseLibrary"
-        component={ExerciseLibraryScreen}
-        options={{
-          headerShown: true,
-          title: 'Exercise Library',
-          headerShadowVisible: false,
-          headerStyle: { backgroundColor: lightTokens.surface.masthead },
-          headerTintColor: lightTokens.textOnAccent,
-        }}
-      />
-      <WorkoutStackNav.Screen
-        name="ExerciseDetail"
-        component={ExerciseDetailScreen}
-        options={{
-          headerShown: true,
-          title: 'Exercise',
-          // C2_detail: the back sits on the page ground with no rule under the bar.
-          headerShadowVisible: false,
-          // Modal presentation makes this screen usable both as a push
-          // from the library AND as an in-workout overlay from
-          // ActiveWorkoutScreen without re-registering it elsewhere.
-          presentation: 'modal',
-        }}
-      />
+      <WorkoutStackNav.Screen name="ExerciseLibrary" component={ExerciseLibraryScreen} options={LIBRARY_BAR} />
+      <WorkoutStackNav.Screen name="ExerciseDetail" component={ExerciseDetailScreen} options={EXERCISE_BAR} />
       {featureFlags.learnCourses && <WorkoutStackNav.Screen name="Course" component={CourseHomeScreen} />}
       {featureFlags.learnCourses && <WorkoutStackNav.Screen name="CourseWeek" component={CourseWeekScreen} />}
       {featureFlags.learnCourses && <WorkoutStackNav.Screen name="CourseLesson" component={CourseLessonScreen} />}
@@ -661,7 +658,7 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <MoreStackNav.Screen name="CommunitySafety" component={CommunitySafetyScreen} />
       {/* The pages Home holds too. */}
       <MoreStackNav.Group screenLayout={inTwoTabs}>
-        <MoreStackNav.Screen name="Progress" options={backOnlyHeader('', featureFlags.clientProgressV2)}>{progressPage(onDay1Saved)}</MoreStackNav.Screen>
+        <MoreStackNav.Screen name="Progress" options={backOnlyHeader('', featureFlags.clientProgressV2)} listeners={logWeightOnce}>{progressPage(onDay1Saved)}</MoreStackNav.Screen>
         {/* Phase 7B — Transformation Timeline */}
         <MoreStackNav.Screen name="Timeline"     component={TimelineRoute} options={backOnlyHeader()} />
         <MoreStackNav.Screen name="Report"       component={ReportScreen} />
@@ -676,6 +673,10 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
         <MoreStackNav.Screen name="RomanConversations" component={RomanConversationsScreen} />
         <MoreStackNav.Screen name="RomanConversation" component={RomanConversationScreen} />
       </MoreStackNav.Group>
+      {/* BACK-TO-ORIGIN-M-2: two rows of You open these; Home (Habits) and Train hold them too. */}
+      <MoreStackNav.Screen name="Habits" options={backOnlyHeader()}>{habitsPage(onDay1Saved)}</MoreStackNav.Screen>
+      <MoreStackNav.Screen name="ExerciseLibrary" component={ExerciseLibraryScreen} options={LIBRARY_BAR} />
+      <MoreStackNav.Screen name="ExerciseDetail" component={ExerciseDetailScreen} options={EXERCISE_BAR} />
       <MoreStackNav.Screen name="Settings"     component={SettingsScreen} />
       <MoreStackNav.Screen name="AddCoachCode" component={AddCoachCodeScreen} />
       <MoreStackNav.Screen name="Widgets"      component={WidgetsScreen} />

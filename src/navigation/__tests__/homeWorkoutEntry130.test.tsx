@@ -63,7 +63,8 @@ jest.mock('../../hooks/useExerciseNames', () => ({
 }));
 jest.mock('../../store/clientStore', () => ({ useClientStore: () => mockDay }));
 jest.mock('../../macros/macroDisplayStore', () => ({ useMacroDisplayMode: () => 'full' }));
-jest.mock('../../services/api', () => ({ workoutApi: { getAll: async () => ({ data: [] }) } }));
+let mockDone: unknown[] = [];
+jest.mock('../../services/api', () => ({ workoutApi: { getAll: async () => ({ data: mockDone }) } }));
 jest.mock('../../api/workoutBuilderApi', () => ({
   workoutBuilderApi: { listMyAssignments: () => mockAssignments(), completeMyAssignment: jest.fn() },
 }));
@@ -117,6 +118,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   mockAssignments.mockResolvedValue([]);
   mockDetail = mockAssignment;
+  mockDone = [];
   Object.assign(mockEntitlement, { entitlementActive: true, confirmedActive: true, status: 'active' });
 });
 
@@ -332,4 +334,80 @@ describe('CLIENT-FRESH-READ-M: the logger stands open under Train, and the coach
       routineName: 'Foundations', assignmentId: 'pending-assignment', exercisesJson: before?.exercisesJson, workoutNotes: 'Knee felt fine',
     });
   });
+});
+
+// BACK-TO-ORIGIN-M-2.
+type Nav = ReturnType<typeof createNavigationContainerRef<ParamListBase>>;
+const pages = (navigation: Nav, tab: string) =>
+  navigation.getRootState().routes.find((route) => route.name === tab)?.state?.routes.map((route) => route.name);
+const app = async () => {
+  const navigation = createNavigationContainerRef<ParamListBase>();
+  const view = await render(<NavigationContainer ref={navigation}><ClientNavigator /></NavigationContainer>);
+  const go = (to: string, params?: object) => act(async () => { navigation.navigate(to, params); });
+  return { navigation, view, go };
+};
+const PAGE = { screen: 'WorkoutAssignmentDetail', params: { assignmentId: 'pending-assignment' }, initial: false };
+
+describe('"Open Train" on Home, when the workout of today is done', () => {
+  const openTrain = async (left?: object) => {
+    mockDone = [{ id: 'w1', date: getTodayString(), workout_name: 'Foundations' }];
+    const { navigation, view, go } = await app();
+    if (left) {
+      await go('WorkoutTab', { initial: false, ...left });
+      await go('Home');
+    }
+    await fireEvent.press(await view.findByLabelText('Open Train'));
+    return { navigation, view };
+  };
+
+  it.each<[string, object | undefined]>([
+    ['Train was never opened', undefined],
+    ['the chat was left open over it', { screen: 'Messages' }],
+    ['the page of a workout was left open over it', PAGE],
+    ['the exercise library was left open over it', { screen: 'ExerciseLibrary' }],
+  ])("leads to Train's first page (%s)", async (_name, left) => {
+    const { navigation } = await openTrain(left);
+    expect(navigation.getCurrentRoute()?.name).toBe('WorkoutMain');
+    expect(pages(navigation, 'WorkoutTab')).toEqual(['WorkoutMain']);
+  });
+
+  it('leads to the live workout that is open there, which is not closed by it', async () => {
+    const params = { routineName: 'Foundations', assignmentId: 'pending-assignment', exercises: '[{"exerciseId":"push","exerciseName":"Push-up","sets":3,"reps":8}]' };
+    // Home has not read the saved workout yet: with it Home says "Resume workout".
+    const unread = jest.spyOn(jest.requireActual<typeof import('../../storage/activeWorkoutSession')>('../../storage/activeWorkoutSession'), 'loadActiveWorkoutSession').mockResolvedValue(null);
+    const { navigation, view } = await openTrain({ screen: 'ActiveWorkout', params });
+    unread.mockRestore();
+    expect(pages(navigation, 'WorkoutTab')).toEqual(['WorkoutMain', 'ActiveWorkout']);
+    expect(navigation.getCurrentRoute()?.name).toBe('ActiveWorkout');
+    expect(view.getByLabelText('Leave workout')).toBeTruthy();
+  });
+
+  it.each(['RoutineBuilder', 'WorkoutHistoryEdit'])('keeps what is half typed on %s, which has no copy of it anywhere else', async (page) => {
+    const { navigation } = await openTrain({ screen: page, params: {} });
+    expect(pages(navigation, 'WorkoutTab')).toEqual(['WorkoutMain', page]);
+    expect(navigation.getCurrentRoute()?.name).toBe(page);
+  });
+});
+
+it.each([['Home', ['HomeMain', 'Progress']], ['CalendarTab', ['CalendarHome', 'CalendarBook']], ['MoreTab', ['MoreIndex', 'ClientWorkoutViewer', 'YourWeeks']]])(
+  'two taps on Start in one instant close the page of the workout in %s, and nothing under it', async (tab, below) => {
+    const { navigation, view, go } = await app();
+    await go(tab);
+    for (const page of below.slice(1)) await go(tab, { screen: page });
+    await go(tab, PAGE);
+    const start = await view.findByTestId('assignment-start');
+    await act(async () => { fireEvent.press(start); fireEvent.press(start); });
+    expect(await view.findByLabelText('Leave workout')).toBeTruthy();
+    expect(pages(navigation, tab)).toEqual(below);
+    expect(pages(navigation, 'WorkoutTab')).toEqual(['WorkoutMain', 'ActiveWorkout']);
+  });
+
+it('Start on the page of a workout that was opened in Train keeps that page under the logger, and Leave leads back to it', async () => {
+  const { navigation, view, go } = await app();
+  await go('WorkoutTab', PAGE);
+  await fireEvent.press(await view.findByTestId('assignment-start'));
+  expect(await view.findByLabelText('Leave workout')).toBeTruthy();
+  expect(pages(navigation, 'WorkoutTab')).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail', 'ActiveWorkout']);
+  await fireEvent.press(view.getByLabelText('Leave workout'));
+  await waitFor(() => expect(pages(navigation, 'WorkoutTab')).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail']));
 });
