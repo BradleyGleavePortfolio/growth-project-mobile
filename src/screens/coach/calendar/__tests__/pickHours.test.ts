@@ -104,8 +104,8 @@ describe('4: sessions that stand on a new day off', () => {
   });
   it('4: the four sentences, and none for none', () => {
     expect([standingWords(0, true), standingWords(1, true), standingWords(3, true), standingWords(1, false), standingWords(12, false)]).toEqual(['',
-      ' 1 session still stands that day. Move or cancel it in Calendar.', ' 3 sessions still stand that day. Move or cancel them in Calendar.',
-      ' 1 session still stands in that time. Move or cancel it in Calendar.', ' 12 sessions still stand in that time. Move or cancel them in Calendar.']);
+      ' 1\u00A0session still stands that day. Move or cancel it in Calendar.', ' 3\u00A0sessions still stand that day. Move or cancel them in Calendar.',
+      ' 1\u00A0session still stands in that time. Move or cancel it in Calendar.', ' 12\u00A0sessions still stand in that time. Move or cancel them in Calendar.']);
   });
 });
 

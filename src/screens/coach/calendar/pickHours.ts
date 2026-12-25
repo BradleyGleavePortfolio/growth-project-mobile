@@ -70,5 +70,6 @@ export function stillStanding(sessions: readonly CoachingSession[], { date, star
 export function standingWords(count: number, fullDay: boolean): string {
   if (count === 0) return '';
   const one = count === 1;
-  return ` ${one ? '1 session still stands' : `${count} sessions still stand`} ${fullDay ? 'that day' : 'in that time'}. Move or cancel ${one ? 'it' : 'them'} in Calendar.`;
+  // No line turns between the number and its word.
+  return ` ${count}\u00A0${one ? 'session still stands' : 'sessions still stand'} ${fullDay ? 'that day' : 'in that time'}. Move or cancel ${one ? 'it' : 'them'} in Calendar.`;
 }

@@ -122,7 +122,7 @@ describe.each([1, 1.3])('375 by 667, text at %d', (scale) => {
     const { labelled, said } = laid();
     const add = labelled('Add time off')[0];
     const answer = said.filter((p) => under(p) <= add.y).pop()!;
-    expect(words(answer.part)).toMatch(/^Time off added: .* 12 sessions still stand that day\. Move or cancel them in Calendar\.$/);
+    expect(words(answer.part)).toMatch(/^Time off added: .* 12\u00A0sessions still stand that day\. Move or cancel them in Calendar\.$/);
     expect([add.y - under(answer) <= 28, under(add) - answer.y <= ROOM]).toEqual([true, true]);
   });
 });
