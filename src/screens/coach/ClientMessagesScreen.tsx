@@ -21,15 +21,17 @@ import { subscribeToMessages } from '../../services/realtime';
 
 import type { ClientsStackParamList } from '../../navigation/CoachNavigator';
 import { useUnsentReply } from '../../navigation/coachInbox';
-import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
-import { layout, radius } from '../../theme/tokens';
+import { useTheme } from '../../theme/ThemeProvider';
+import { colors as palette, gold, layout, radius, type SemanticTokens } from '../../theme/tokens';
 import { useScreenInsets } from '../../ui';
 import { errorMessage } from '../../types/common';
 import { useBlockedUsersStore, filterOutBlocked } from '../../store/blockedUsersStore';
 import { useChatClosureHeard } from '../../store/closedClientsStore';
 import { useBlockedUsersHydration } from '../../hooks/useBlockedUsersHydration';
 import { messagesModerationApi, ReportReason } from '../../api/messagesApi';
-import MessageBubble, { BubbleMessage } from '../../components/messaging/MessageBubble';
+import type { BubbleMessage } from '../../components/messaging/MessageBubble';
+import ChatBar from '../../components/messaging/ChatBar';
+import { StyleBBubble, StyleBDayMark, StyleBLoading, dayB } from '../../components/messaging/StyleBThread';
 import MessageActionSheet from '../../components/messaging/MessageActionSheet';
 import ReplyComposer, { ReplyTarget } from '../../components/messaging/ReplyComposer';
 import { useConversationClosed, useCoachingRow, useClosedBy, closedSideOfHeader, ConversationClosedLine, type ClosedBy } from '../../components/messaging/ConversationClosed';
@@ -46,11 +48,13 @@ import {
 } from '../../components/messaging/threadV2';
 import { useThreadV2 } from '../../hooks/useThreadV2';
 import { messagingV2Api, toMessagingError, type ThreadMessage, type ThreadScope } from '../../api/messagingV2Api';
+import { StyleCThumb } from '../../ui/layout/StyleCPage';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useNewestInView } from '../../ui/layout/keepInView';
 import { useReadOnScreen } from '../../hooks/useReadOnScreen';
 import { THREAD_PAGE, mergeById, newestFrom, olderAfter, withAnswer, withNewestPage } from '../../components/messaging/threadPage';
+import { initialsOf } from './inboxStyleB';
 
 interface Message {
   id: string;
@@ -66,6 +70,8 @@ interface Message {
 
 // Realtime drives most refreshes; this is just a backstop. Was 15s.
 const FALLBACK_POLL_MS = 60000;
+// A message is in this list once the server has it: none waits here and none can be sent again from here.
+const NO_RETRY = () => undefined;
 
 /** One page per client: another client starts from nothing, and a late answer for the last one has nowhere to go. */
 export default function ClientMessagesScreen() {
@@ -76,10 +82,10 @@ export default function ClientMessagesScreen() {
 
 function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const keyboardOffset = useScreenAreaKeyboardOffset();
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
-  // The Screen wrapper's inset top (insets.top + 12) on the thread header, so its
-  // surface band runs up under the status bar on both platforms (B13 B28).
+  const { semanticColors: sc } = useTheme();
+  const styles = useMemo(() => makeStyles(sc), [sc]);
+  // The Screen wrapper's inset top (insets.top + 12) on the bar, so its green
+  // runs up behind the clock on both platforms (B13 B28).
   const insets = useScreenInsets();
   const headerTop = { paddingTop: insets.top + layout.statusBarGap };
   const route = useRoute<RouteProp<ClientsStackParamList, 'ClientMessages'>>();
@@ -356,62 +362,43 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
   // server block-list hydration has resolved. Without the second gate, a
   // sender blocked on another device could appear briefly between the
   // messages payload landing and GET /users/blocks resolving.
-  if (loading || !serverHydrationComplete) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
-      </View>
-    );
-  }
+  // The bar is there from the first moment, and stays the same one when they come.
+  const waiting = loading || !serverHydrationComplete;
 
   return (
     <KeyboardAvoidingView
       style={styles.container}
       keyboardVerticalOffset={keyboardOffset}
     >
-      <View style={[styles.chatHeader, headerTop]} testID="coach-thread-header">
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => {
-            navigation.navigate('ContactView', {
-              contactId: clientId,
-              displayName: clientName,
-              role: 'client',
-            });
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={`View ${clientName} contact details`}
-          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          style={styles.chatHeaderInfo}
-        >
-          <View style={styles.chatAvatar}>
-            <Text style={styles.chatAvatarText}>
-              {clientName.split(' ').map((n) => n[0]).join('')}
-            </Text>
-          </View>
-          <View>
-            <Text style={styles.chatHeaderName}>{clientName}</Text>
-            <Text style={styles.chatHeaderStatus}>Client · Tap for details</Text>
-          </View>
-        </TouchableOpacity>
-        {thread.enabled ? <MuteBell muted={thread.muted} onPress={() => setMuteMenu(true)} /> : <View style={{ width: 24 }} />}
-      </View>
+      <ChatBar
+        style={[styles.chatHeader, headerTop]}
+        testID="coach-thread-header"
+        name={clientName}
+        letters={initialsOf(clientName)}
+        line="Client · Tap for details"
+        onBack={() => navigation.goBack()}
+        onOpen={() => {
+          navigation.navigate('ContactView', {
+            contactId: clientId,
+            displayName: clientName,
+            role: 'client',
+          });
+        }}
+        openLabel={`View ${clientName} contact details`}
+        sign={thread.enabled && !waiting ? <MuteBell muted={thread.muted} onPress={() => setMuteMenu(true)} color={sc.textOnAccent} /> : null}
+      />
 
+      {waiting ? <View style={styles.loading}><StyleBLoading /></View> : <>
       {thread.enabled && !closed ? (
         <PinnedBar pins={thread.pins} onOpen={(id) => jumpToMessage(flatListRef.current, visibleMessages, id)} />
       ) : null}
 
       {error ? (
-        <TouchableOpacity style={styles.errorBanner} onPress={loadInitial}>
-          <Text style={styles.errorBannerText}>{error}</Text>
-        </TouchableOpacity>
+        <View style={styles.errorBanner}>
+          <TouchableOpacity style={styles.errorCard} onPress={loadInitial} accessibilityRole="button" testID="coach-thread-error">
+            <Text style={styles.errorText}>{error}</Text>
+          </TouchableOpacity>
+        </View>
       ) : null}
 
       <FlatList
@@ -419,7 +406,8 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
         {...keepPlace}
         data={closed ? [] : visibleMessages /* FX-872: a closed chat shows no message text */}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.chatList}
+        contentContainerStyle={[styles.chatList, visibleMessages.length === 0 && styles.chatListEmpty]}
+        testID="coach-thread-list"
         showsVerticalScrollIndicator={false}
         onScrollToIndexFailed={({ averageItemLength, index }) =>
           flatListRef.current?.scrollToOffset({ offset: averageItemLength * index, animated: true })
@@ -431,21 +419,19 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
               disabled={loadingOlder}
               accessibilityRole="button"
               accessibilityLabel="Load older messages"
-              style={{ paddingVertical: 12, alignItems: 'center' }}
+              style={styles.loadOlder}
             >
               {loadingOlder ? (
-                <ActivityIndicator size="small" color={colors.primary} />
+                <ActivityIndicator size="small" color={sc.accent} />
               ) : (
-                <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>
-                  Load older
-                </Text>
+                <Text style={styles.loadOlderText}>Load older</Text>
               )}
             </TouchableOpacity>
           ) : null
         }
         ListEmptyComponent={
           !open ? null : <View style={styles.chatEmpty}>
-            <Ionicons name="chatbubbles-outline" size={40} color={colors.textMuted} />
+            <StyleCThumb icon="chatbubble-ellipses-outline" size={96} />
             <Text style={styles.chatEmptyText}>
               Start a conversation with {clientName.split(' ')[0]}
             </Text>
@@ -471,18 +457,8 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
 
           return (
             <View>
-              {showDateSep && (
-                <View style={styles.dateSep}>
-                  <Text style={styles.dateSepText}>
-                    {new Date(item.created_at).toLocaleDateString('en-US', {
-                      weekday: 'short',
-                      month: 'short',
-                      day: 'numeric',
-                    })}
-                  </Text>
-                </View>
-              )}
-              <MessageBubble
+              {showDateSep && <StyleBDayMark label={dayB(item.created_at)} />}
+              <StyleBBubble
                 message={bubbleMsg}
                 draftContext={isCoach ? {
                   coach: currentUser?.firstName || currentUser?.name?.split(' ')[0] || 'Your coach',
@@ -490,7 +466,12 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
                   isSender: !!currentUser?.id && item.sender_id === currentUser.id,
                 } : undefined}
                 isMe={isCoach}
+                state="sent"
+                groupEnd // every message keeps its time
+                animateIn={false}
+                reduceMotion
                 onLongPress={handleLongPress}
+                onRetry={NO_RETRY}
               />
             </View>
           );
@@ -504,7 +485,7 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
         <TextInput
           style={styles.chatInput}
           placeholder={replyTarget ? 'Reply…' : 'Type a message...'}
-          placeholderTextColor={colors.textMuted}
+          placeholderTextColor={sc.textMuted}
           value={inputText}
           onChangeText={setInputText}
           multiline
@@ -515,14 +496,13 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
           style={[styles.sendBtn, (!inputText.trim() || sending) && styles.sendBtnDisabled]}
           onPress={handleSend}
           disabled={!inputText.trim() || sending}
-          hitSlop={4} // 40 pt button, 48 pt touch target (Sol, m#841: owner's 44 pt floor)
           accessibilityRole="button"
           accessibilityLabel="Send message"
         >
           <Ionicons
-            name="send"
+            name="send-outline"
             size={20}
-            color={inputText.trim() && !sending ? colors.textOnPrimary : colors.textMuted}
+            color={inputText.trim() && !sending ? sc.textOnAccent : sc.textOnDisabled}
           />
         </TouchableOpacity>
       </View>
@@ -560,6 +540,7 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
         onSubmit={handleSubmitReport}
         onClose={() => setReportTarget(null)}
       />
+      </>}
     </KeyboardAvoidingView>
   );
 }
@@ -595,70 +576,61 @@ function byCreatedAtAsc(a: Message, b: Message): number {
   return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
 }
 
-const makeStyles = (colors: ThemeColors) =>
+const makeStyles = (sc: SemanticTokens) =>
   StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background },
-  errorBanner: { backgroundColor: colors.error + '22', paddingVertical: 8, paddingHorizontal: layout.gutter },
-  errorBannerText: { color: colors.error, fontSize: 13, textAlign: 'center' },
-  chatHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: layout.gutter,
-    paddingBottom: 12,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  chatHeaderInfo: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  chatAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.chip,
-    backgroundColor: colors.primaryDark,
+  container: { flex: 1, backgroundColor: sc.bgPrimary },
+  chatHeader: { paddingHorizontal: layout.gutter, paddingBottom: 12 },
+  loading: { flex: 1, paddingHorizontal: layout.gutter - 16, paddingTop: 8 }, // StyleBLoading has 16 of its own
+  errorBanner: { paddingHorizontal: layout.gutter, paddingTop: 16 },
+  errorCard: {
+    minHeight: layout.touchMin,
     justifyContent: 'center',
-    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: sc.bgSurface,
+    borderRadius: radius.card,
+    borderLeftWidth: 3,
+    borderLeftColor: gold[500],
   },
-  chatAvatarText: { color: colors.textOnPrimary, fontSize: 13, fontWeight: '500' },
-  chatHeaderName: { fontSize: 16, fontWeight: '500', color: colors.textPrimary },
-  chatHeaderStatus: { fontSize: 12, color: colors.textSecondary },
+  errorText: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, color: sc.textPrimary },
   chatList: { paddingHorizontal: layout.gutter, paddingVertical: 16, paddingBottom: 8 },
-  chatEmpty: { alignItems: 'center', paddingTop: 60, gap: 12 },
-  chatEmptyText: { fontSize: 14, color: colors.textMuted },
-  dateSep: { alignItems: 'center', marginVertical: 16 },
-  dateSepText: { fontSize: 12, color: colors.textMuted, backgroundColor: colors.background, paddingHorizontal: 12 },
+  chatListEmpty: { flexGrow: 1 },
+  loadOlder: { minHeight: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
+  loadOlderText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, lineHeight: 18, color: sc.accent },
+  chatEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20 },
+  chatEmptyText: { fontFamily: 'CormorantGaramond_400Regular', fontSize: 26, lineHeight: 32, color: sc.textPrimary, textAlign: 'center' },
   closedBar: { paddingBottom: 36 },
   inputBar: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     paddingHorizontal: layout.gutter,
-    paddingVertical: 12,
+    paddingTop: 8,
     paddingBottom: 36,
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+    backgroundColor: sc.bgPrimary,
     gap: 10,
   },
+  // The one part of the row that shrinks: a round button may stand at its left.
   chatInput: {
     flex: 1,
-    backgroundColor: colors.background,
+    minWidth: 0,
+    minHeight: layout.touchMin,
+    maxHeight: 100,
+    backgroundColor: palette.cream,
     borderRadius: radius.input,
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    fontSize: 15,
-    color: colors.textPrimary,
-    maxHeight: 100,
-    borderWidth: 1,
-    borderColor: colors.border,
+    paddingVertical: 11,
+    fontFamily: 'Inter_400Regular',
+    fontSize: 16,
+    lineHeight: 22,
+    color: sc.textPrimary,
   },
   sendBtn: {
-    width: 40,
-    height: 40,
+    width: layout.touchMin,
+    height: layout.touchMin,
     borderRadius: radius.chip,
-    backgroundColor: colors.primary,
+    backgroundColor: sc.accent,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  sendBtnDisabled: { backgroundColor: colors.surface },
+  sendBtnDisabled: { backgroundColor: sc.disabledBg },
   });
