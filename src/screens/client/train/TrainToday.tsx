@@ -31,7 +31,7 @@ import { DayLetter, DayMark, SegmentedRing, type DayState } from '../../../ui/ch
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { noteForClient } from '../../../utils/coach/exerciseNote';
 import { prettifyExerciseName } from '../../../utils/workout/buildActiveWorkout';
-import { clientLine, clientStartedLine, clientTakenOutLine, restWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
+import { clientLine, clientRoundsLine, clientStartedLine, clientTakenOutLine, restWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
 import type { CoachChanges } from '../../../utils/workout/coachChanges';
 import { assignmentDay, dayStart } from '../../../utils/workout/workoutDay';
 import { isTimedRow } from '../../../utils/workout/exerciseUnit';
@@ -142,8 +142,8 @@ function blockChange({ rows }: Block, changes: CoachChanges, coach: string | nul
   if (bare >= 0) return rowChange(changed[bare], changes, coach, nameOf);
   const other = marks.some((m) => m?.added || (m?.was?.exercise_external_id ?? m?.was?.reps_or_duration_seconds ?? m?.was?.unit) !== undefined);
   const before = roundsOf(rows.map((r) => ({ sets: changes.marks.get(r.order)?.was?.sets ?? r.sets })));
-  const now = { ...changed[0], sets: roundsOf(rows) };
-  if (!other && before !== now.sets) return clientLine(now, { was: { sets: before } }, coach, nameOf);
+  const now = roundsOf(rows);
+  if (!other && before !== now) return clientRoundsLine(now, before, coach);
   // The weight and the note of an exercise go with it when it is swapped.
   const { exercise_external_id, weight_lbs, notes, ...more } = marks[0]?.was ?? {};
   const swapAlone = changed.length === 1 && exercise_external_id !== undefined && !Object.keys(more).length;
