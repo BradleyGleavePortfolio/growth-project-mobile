@@ -1,0 +1,5 @@
+src/screens/client/__tests__/checkInKept.test.tsx
+src/screens/coach/client-detail/__tests__/checkInKept.test.tsx
+src/navigation/__tests__/backToOrigin.test.tsx
+src/services/__tests__/apiClients.test.ts
+src/screens/client/habits/__tests__/CheckInPage.test.tsx
