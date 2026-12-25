@@ -1,0 +1,3 @@
+src/screens/coach/__tests__/loPicker.test.tsx
+src/screens/coach/__tests__/loMany.test.tsx
+src/screens/coach/__tests__/loUndoM4.test.tsx
