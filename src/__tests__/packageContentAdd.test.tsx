@@ -147,12 +147,11 @@ describe('what a coach can add', () => {
     expect(page.queryByText('Caption (optional)')).toBeNull();
     await fireEvent.changeText(box, '  Welcome, glad you are here. ');
     await save(page);
-    expect(sent()).toEqual([piece('auto_message', 'message', null, { display_caption: 'Welcome, glad you are here.' })]);
+    expect(sent()).toEqual([piece('auto_message', 'message', null, { display_caption: 'Welcome, glad you are here.', cadence_kind: 'relative_to_purchase', cadence_payload: { offset_days: 2, at: '09:00' } })]);
   });
 
-  it('a message without a text is refused, a title alone does not do', async () => {
+  it('a message without a text is refused', async () => {
     const page = await openAdd('Message');
-    await fireEvent.changeText(page.getByTestId('content-attach-title'), 'Welcome');
     await fireEvent.changeText(page.getByTestId('content-attach-message'), '   ');
     await save(page);
     expect(page.getByText('Write the message first.')).toBeTruthy();
@@ -163,27 +162,26 @@ describe('what a coach can add', () => {
     ['Workout program', 'Program 0, 4 workouts', piece('workout_program', 'prog-0', 'Program 0')],
     ['Workout plan', 'Workout 0, 3 exercises', piece('workout_plan', 'w-0', 'Workout 0')],
     ['PDF', 'The pdf, PDF', piece('pdf', 'pdf-1', 'The pdf')],
-    ['Video', 'The video, video', piece('video', 'video-1', 'The video')],
-  ])('%s: the same words go out as before, right away and after purchase', async (kind, pick, body) => {
+  ])('%s: the same words go out as before, right away and on a day', async (kind, pick, body) => {
     const page = await openAdd(kind);
     await tap(page, pick);
     await save(page);
     await fireEvent.press(page.getByTestId('content-add-button'));
     await tap(page, kind);
     await tap(page, pick);
-    await timing(page, 'After purchase');
+    await timing(page, 'On a day');
     await fireEvent.changeText(page.getByTestId('content-attach-relative-days'), '7');
     await save(page);
-    expect(sent()).toEqual([body, { ...body, cadence_kind: 'relative_to_purchase', cadence_payload: { offset_days: 7 } }]);
+    expect(sent()).toEqual([body, { ...body, cadence_kind: 'relative_to_purchase', cadence_payload: { offset_days: 6 } }]);
   });
 
   it('no kind asks for an ID, and saving with nothing chosen says what to do', async () => {
     const page = await openAdd();
-    for (const kind of ['Workout program', 'Workout plan', 'Meal plan', 'PDF', 'Video', 'Message']) {
+    for (const kind of ['Workout program', 'Workout plan', 'Meal plan', 'PDF', 'Message', 'Check-in']) {
       await tap(page, kind);
       expect(page.queryByText(/asset|\bID\b/i)).toBeNull();
       expect(page.queryByPlaceholderText(/asset|\bID\b/i)).toBeNull();
-      if (kind === 'Message') continue;
+      if (kind === 'Message' || kind === 'Check-in') continue;
       await save(page);
       expect(page.getByText('Pick what to add first.')).toBeTruthy();
     }
@@ -224,7 +222,7 @@ describe('what a coach can add', () => {
     answers[WORKOUTS] = workouts(0);
     await fireEvent.press(page.getByTestId('content-add-button'));
     await tap(page, 'Workout plan');
-    expect(await page.findByText('No saved workouts yet. Build one in Programs, Saved workouts.')).toBeTruthy();
+    expect(await page.findByText('No saved workouts with exercises yet. Build one in Programs, Saved workouts.')).toBeTruthy();
     expect(page.queryByLabelText(/^With /)).toBeNull();
   });
 
@@ -272,10 +270,10 @@ describe('changing the kind', () => {
     expect(mockPost).not.toHaveBeenCalled();
   });
 
-  it('PDF, then Video, then PDF again in one opening: the file picked now is sent, not the upload that ends late', async () => {
+  it('PDF, then Meal plan, then PDF again in one opening: the file picked now is sent, not the upload that ends late', async () => {
     const page = await openAdd('PDF');
     await touch(await page.findByTestId('media-upload-pdf')); // the upload stays under way
-    await tap(page, 'Video');
+    await tap(page, 'Meal plan');
     await tap(page, 'PDF');
     await tap(page, 'The pdf, PDF');
     await act(async () => { mockUploaded('late-pdf'); });
@@ -440,7 +438,7 @@ describe('when it goes out', () => {
     await act(async () => { mockPicker?.onChange({ type: 'set' }, new Date(2020, 0, 1)); });
     await save(page);
     const now = new Date();
-    expect(sent()[0].cadence_payload).toEqual({ release_at: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9).toISOString() });
+    expect(sent()[0].cadence_payload).toEqual({ release_at: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9).toISOString(), at: '09:00' });
   });
 
   it('Android: the row opens the phone\'s own dialog, which closes when it answers', async () => {
@@ -456,7 +454,7 @@ describe('when it goes out', () => {
     await act(async () => { mockPicker?.onChange({ type: 'set' }, new Date(2099, 4, 1)); });
     expect(page.queryByTestId('phone-date-picker')).toBeNull();
     await save(page);
-    expect(sent()[0].cadence_payload).toEqual({ release_at: new Date(2099, 4, 1, 9).toISOString() });
+    expect(sent()[0].cadence_payload).toEqual({ release_at: new Date(2099, 4, 1, 9).toISOString(), at: '09:00' });
   });
 
   it.each(['2026-01-05T17:15:00Z', '2099-05-01T09:00:00Z'])('a row that goes out at %s shows its day and keeps it when the title is saved', async (at) => {
@@ -534,7 +532,7 @@ describe('when it goes out', () => {
     rows = list;
     const page = await openAdd();
     await timing(page);
-    for (const label of ['Right away', 'After purchase', 'On a date']) expect(page.getByLabelText(label)).toBeTruthy();
+    for (const label of ['Right away', 'On a day', 'On a date']) expect(page.getByLabelText(label)).toBeTruthy();
     for (const label of ['On completion', 'On milestone']) expect(page.queryByLabelText(label)).toBeNull();
   });
 
@@ -667,7 +665,7 @@ describe('the message box and the iPhone keyboard', () => {
     // The scroll area ends where the keyboard starts, so its last part, the button, can be reached above it.
     expect(style('content-attach-keyboard').paddingBottom).toBe(height - keyboardTop);
     // The box comes to the top of that area, and scrolls inside itself when the text is long.
-    expect(scrollTo).toHaveBeenCalledWith({ y: 230, animated: true });
+    expect(scrollTo).toHaveBeenCalledWith({ y: 219, animated: true }); // 11 of "Add first name", 44 high, stand over its line
     expect(sheetTop + 72 + 37 + style('content-attach-message').maxHeight).toBeLessThanOrEqual(keyboardTop);
     size.mockRestore();
   });
@@ -690,7 +688,7 @@ describe('a list that is read again', () => {
   const PROGRAMS = '/v1/coach/programs';
   const workouts = (...items: Row[]) => ({ data: { items, next_cursor: null } });
   const PULL_DAY = { id: 'new', name: 'Pull day', exercise_count: 1 };
-  const NONE = 'No saved workouts yet. Build one in Programs, Saved workouts.';
+  const NONE = 'No saved workouts with exercises yet. Build one in Programs, Saved workouts.';
 
   it.each([['the form open', false], ['the form closed and opened again', true]])('%s: a workout saved while the list is on its way for the first time is there, and the older answer that comes last changes nothing', async (_how, closed) => {
     const older = until();
@@ -709,7 +707,7 @@ describe('a list that is read again', () => {
 
   it.each([
     ['Workout program', PROGRAMS, 'Program 0, 4 workouts', /^Could not load your programs/],
-    ['Workout plan', WORKOUTS, 'Workout 0, 3 exercises', /^Could not load your programs/],
+    ['Workout plan', WORKOUTS, 'Workout 0, 3 exercises', /^Could not load your workouts/],
     ['Meal plan', PLANS, 'Day 1, 2 meals', /^Could not load your day plans/],
   ])('%s: a list that could not be read again keeps its rows and says so under them; Try again reads it once more', async (kind, url, known, sentence) => {
     const page = await openAdd(kind);

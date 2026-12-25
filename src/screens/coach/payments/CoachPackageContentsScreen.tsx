@@ -72,11 +72,9 @@ import HapticPressable from '../../../components/HapticPressable';
 import { useStatusBarBand } from '../../../components/StatusBarBand';
 import GreenBack from '../../../components/coach/GreenBack';
 import { Masthead } from '../meals/mealUi';
-import ContentAttachForm, {
-  assetTypeLabel,
-  cadenceLabel,
-  dayName,
-} from './contents/ContentAttachForm';
+import ContentAttachForm, { assetTypeLabel } from './contents/ContentAttachForm';
+import { firstWords, spoken } from './contents/messageWords';
+import { handLine, inOrderOfDays, isText, nineOn, timeOf } from './contents/planWords';
 import PushPromptSheet from './contents/PushPromptSheet';
 import PushConfirmModal from './contents/PushConfirmModal';
 
@@ -111,11 +109,9 @@ function DimmedClock() {
   return null;
 }
 
-/** When a piece goes out; a picked day is named, written as the form writes it. */
-function timeOf({ cadence_kind, cadence_payload }: PackageContent): string {
-  const day = cadence_kind === 'fixed_calendar' ? cadence_payload?.release_at : null;
-  return typeof day === 'string' && !Number.isNaN(Date.parse(day)) ? dayName(day) : cadenceLabel(cadence_kind);
-}
+/** A text is named by its first words, any other piece by its title. */
+const contentTitleOf = (content: PackageContent) =>
+  (isText(content) ? firstWords(content.display_caption ?? '') : content.display_title?.trim()) || assetTypeLabel(content);
 
 export default function CoachPackageContentsScreen({ navigation, route }: Props) {
   const { semanticColors } = useTheme();
@@ -321,9 +317,12 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   const handleRemove = useCallback(
     (content: PackageContent) => {
       warningTap();
+      const text = isText(content);
       Alert.alert(
-        'Remove this content?',
-        'Clients who already received it keep it. New clients will no longer get it.',
+        `Remove this ${text ? assetTypeLabel(content).toLowerCase() : 'content'}?`,
+        text
+          ? 'Nobody gets it from now on. Messages already sent stay in the chat.'
+          : 'Clients who already received it keep it. New clients will no longer get it.',
         [
           { text: 'Cancel', style: 'cancel' },
           {
@@ -350,14 +349,6 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
       );
     },
     [packageId, load],
-  );
-
-  // The resolved title for a row — mirrors renderRow's `rowTitle` so the prompt
-  // and confirm copy name the exact content the coach tapped.
-  const contentTitleOf = useCallback(
-    (content: PackageContent) =>
-      content.display_title?.trim() || assetTypeLabel(content.asset_type),
-    [],
   );
 
   // ── Per-card push flow (PR-17 M5, decision #12) ──────────────────────────
@@ -527,7 +518,8 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
         {
           audience: PUSH_AUDIENCE,
           // Today goes out now. Its start has passed, and the server, whose day is UTC's, can take it for yesterday.
-          fire_at: new Date(Math.max(fireAt.getTime(), Date.now())).toISOString(),
+          // Of a text the server takes only the day, where each client is: nine in the morning is the same day in every state.
+          fire_at: new Date(Math.max((isText(target) ? nineOn(fireAt) : fireAt).getTime(), Date.now())).toISOString(),
           mode: 'push_existing',
           notify: buyerNotify,
         },
@@ -562,20 +554,21 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   const renderRow = useCallback(
     ({ item, index }: { item: PackageContent; index: number }) => {
       const rowTitle = contentTitleOf(item);
+      const name = isText(item) ? spoken(rowTitle) : rowTitle;
       const dot = 11.97 * fontScale; // a space, the dot and 4 pt
       return (
         <View style={[styles.row, index === 0 && styles.firstRow]} testID={`content-row-${item.id}`}>
           {/* With large text the name has the whole line, and the signs stand under it at the right. */}
           <View style={[styles.rowMain, fontScale >= 1.3 && styles.rowMainWhole]}>
             {/* 1.7: a word like "transformation" stands whole on a 320 pt phone at the largest text. */}
-            <Text style={styles.rowTitle} numberOfLines={2} maxFontSizeMultiplier={1.7}>
+            <Text style={styles.rowTitle} numberOfLines={2} maxFontSizeMultiplier={1.7} accessibilityLabel={isText(item) ? name : undefined}>
               {rowTitle}
             </Text>
             {/* A picked day stays whole: it takes the next line when it does not fit beside the kind. The dot goes with
                 it, and at the start of a line it stands outside the edge, where it is cut off. */}
             <View style={styles.rowMetaEdge}>
               <View style={[styles.rowMetaLine, { marginLeft: -dot }]}>
-                <Text style={[styles.rowMeta, { marginLeft: dot }]}>{assetTypeLabel(item.asset_type)}</Text>
+                <Text style={[styles.rowMeta, { marginLeft: dot }]}>{assetTypeLabel(item)}</Text>
                 <View style={styles.rowTime}>
                   <Text style={[styles.rowMeta, { width: dot }]} accessibilityElementsHidden importantForAccessibility="no">{' ·'}</Text>
                   <Text style={styles.rowMeta}>{timeOf(item)}</Text>
@@ -589,7 +582,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
               onPress={() => onPushPress(item)}
               style={styles.rowActionBtn}
               accessibilityRole="button"
-              accessibilityLabel={`Send ${rowTitle} to existing clients`}
+              accessibilityLabel={`Send ${name} to existing clients`}
               testID={`content-row-push-${item.id}`}
             >
               <Ionicons name="paper-plane-outline" size={20} color={semanticColors.accent} />
@@ -599,7 +592,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
               onPress={() => openEdit(item)}
               style={styles.rowActionBtn}
               accessibilityRole="button"
-              accessibilityLabel={`Edit ${rowTitle}`}
+              accessibilityLabel={`Edit ${name}`}
               testID={`content-row-edit-${item.id}`}
             >
               <Ionicons name="create-outline" size={20} color={colors.graphite} />
@@ -609,7 +602,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
               onPress={() => handleRemove(item)}
               style={styles.rowActionBtn}
               accessibilityRole="button"
-              accessibilityLabel={`Remove ${rowTitle}`}
+              accessibilityLabel={`Remove ${name}`}
               testID={`content-row-remove-${item.id}`}
             >
               <Ionicons name="trash-outline" size={20} color={colors.graphite} />
@@ -618,14 +611,17 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
         </View>
       );
     },
-    [styles, semanticColors, fontScale, contentTitleOf, onPushPress, openEdit, handleRemove],
+    [styles, semanticColors, fontScale, onPushPress, openEdit, handleRemove],
   );
+
+  // What the coach sees; everything else (who waits for whom, what stands before a piece) reads the server's `contents`.
+  const shown = useMemo(() => inOrderOfDays(contents), [contents]);
 
   const renderBody = () => {
     if (!loading && !error && contents.length > 0) {
       return (
         <FlatList
-          data={contents}
+          data={shown}
           keyExtractor={(c) => c.id}
           renderItem={renderRow}
           contentContainerStyle={styles.listContent}
@@ -661,7 +657,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
           <View style={styles.card} testID="content-empty">
             <Text style={styles.cardTitle}>No content yet. Add the first piece.</Text>
             <Text style={styles.cardText}>
-              Attach a workout, plan, PDF, video, or message and choose when clients
+              Attach a workout, plan, PDF, message or check-in and choose when clients
               receive it.
             </Text>
           </View>
@@ -740,6 +736,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
         onChangeBuyerNotify={onChangeBuyerNotify}
         fireAt={fireAt}
         onChangeFireAt={onChangeFireAt}
+        textLine={pushTarget && isText(pushTarget) ? (day) => handLine(pushTarget, day) : undefined}
         onConfirm={onPushConfirm}
         onCancel={onPushCancel}
         submitting={pushSubmitting}

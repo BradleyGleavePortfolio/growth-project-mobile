@@ -58,6 +58,8 @@ export interface PushConfirmModalProps {
   onChangeBuyerNotify: (next: boolean) => void;
   fireAt: Date | null; // selected fire date (decision #2)
   onChangeFireAt: (next: Date) => void;
+  /** For a message or a check-in: when it goes out if this day is picked. The chat rings by itself, so there is no switch. */
+  textLine?: (day: Date) => string;
   onConfirm: () => void; // coach confirms → M5 calls the push API
   onCancel: () => void;
   submitting?: boolean; // disable confirm + show spinner while M5's API call is in flight
@@ -86,6 +88,7 @@ export default function PushConfirmModal({
   onChangeBuyerNotify,
   fireAt,
   onChangeFireAt,
+  textLine,
   onConfirm,
   onCancel,
   submitting = false,
@@ -268,21 +271,25 @@ export default function PushConfirmModal({
             <View style={sheet.line} />
 
             {/* Client-notify toggle (decision #9) — default ON, warm label. */}
-            <View style={styles.notifyRow}>
-              <View style={styles.notifyWords}>
-                <Text style={sheet.strong}>Notify these clients</Text>
-                <Text style={sheet.small}>Clients get a notification when this goes out.</Text>
+            {textLine ? (
+              <Text style={sheet.strong} testID="push-confirm-hour">{textLine(hasFireAt ? (fireAt as Date) : minimumDate)}</Text>
+            ) : (
+              <View style={styles.notifyRow}>
+                <View style={styles.notifyWords}>
+                  <Text style={sheet.strong}>Notify these clients</Text>
+                  <Text style={sheet.small}>Clients get a notification when this goes out.</Text>
+                </View>
+                <Switch
+                  value={buyerNotify}
+                  onValueChange={onChangeBuyerNotify}
+                  trackColor={{ true: colors.accent, false: colors.border }}
+                  accessibilityRole="switch"
+                  accessibilityLabel="Notify these clients"
+                  accessibilityState={{ checked: buyerNotify }}
+                  testID="push-confirm-notify"
+                />
               </View>
-              <Switch
-                value={buyerNotify}
-                onValueChange={onChangeBuyerNotify}
-                trackColor={{ true: colors.accent, false: colors.border }}
-                accessibilityRole="switch"
-                accessibilityLabel="Notify these clients"
-                accessibilityState={{ checked: buyerNotify }}
-                testID="push-confirm-notify"
-              />
-            </View>
+            )}
           </View>
         </ScrollView>
 
