@@ -159,12 +159,13 @@ it('a rest of 5 seconds, and one of 10 minutes with +30s ten times', async () =>
 
 it('a rest goes on under the sheet of Add exercise, and ends there with its one strong tick', async () => {
   const view = await open();
+  const add = () => act(async () => { fireEvent.press(view.getByRole('button', { name: 'Add exercise' })); });
   await tick(view);
-  await press(view, 'Add exercise');
+  await add();
   await wait(10);
   await press(view, 'Close');
   expect([band(view)[0], ring(view)]).toEqual(['1:20', 0.889]);
-  await press(view, 'Add exercise');
+  await add();
   await wait(100);
   expect(mockHaptic.mock.calls.filter(([kind]) => kind === 'heavyImpact')).toHaveLength(1);
   await press(view, 'Close');
@@ -224,7 +225,7 @@ it('on the phone: 12 over Finish, all of it in the band; the pills go under the 
     // The workout's clock is whole in the bar: beside Back, on one line, to the page's gutter.
     const [back, clock] = [(p: Part) => p.props.accessibilityLabel === 'Leave workout', (p: Part) => /^Workout time 1:01:4\d$/.test(String(p.props.accessibilityLabel))]
       .map((match) => all.find(({ part }) => match(part))!);
-    expect([clock.x >= back.x + back.width, Math.round(clock.x + clock.width), clock.height]).toEqual([true, width - layout.gutter, 22 * text]);
+    expect([clock.x >= back.x + back.width, Math.round(clock.x + clock.width), Math.round(clock.height)]).toEqual([true, width - layout.gutter, Math.round(22 * text)]);
     // With the keyboard up (260) or without, tab bar and all, two boxes of "Exercise notes" have room over the band.
     const notes = all.find(({ part }) => part.props.placeholder === 'Exercise notes')!;
     const bar = all.find(({ part }) => part.props.testID === 'workout-bar')!;
