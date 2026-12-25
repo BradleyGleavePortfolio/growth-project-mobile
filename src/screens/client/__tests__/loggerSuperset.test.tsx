@@ -275,15 +275,12 @@ it('no new line is cut off, off the card or broken inside a word: a name of 60 l
     });
     const inside = all.filter((p) => /^set-(row|done)-/.test(String(p.part.props.testID)) && p.x >= card.x && p.x + p.width <= card.x + card.width + 0.5);
     if (inside.length !== 18) wrong.push(`${width} at ${text}: ${inside.length} of 18 rows and pills on the card`);
-    // Last time's numbers stand under the numbers and the pill of their row, and begin where the numbers do. The open row has
-    // them beside its bin, as on a normal exercise: that line is WALK-MENDS-M's.
-    const open1 = all.some((p) => p.part.props.testID === 'remove-set-0-0');
+    // Last time's numbers stand under the numbers and the pill of their row, and begin where the numbers do.
     const rows = all.filter((p) => /^set-row-/.test(String(p.part.props.testID)));
     const pills = all.filter((p) => /^set-done-/.test(String(p.part.props.testID)));
     const last = all.filter((p) => texts(p.part) === 'Previous' && p.part.type === 'Text');
     expect(last).toHaveLength(9);
     last.forEach((l, i) => {
-      if (i === 0 && open1) return;
       if (l.y < pills[i].y + pills[i].height - 0.5 || l.y + l.height > rows[i].y + rows[i].height + 0.5 || Math.abs(l.x - rows[i].x - 16) > 0.5) wrong.push(`${width} at ${text}: Previous of row ${i + 1} at ${l.x - rows[i].x}, ${l.y - rows[i].y} of ${rows[i].height}`);
     });
     await view.unmount();

@@ -570,6 +570,19 @@ describe('the day changes while the page is open', () => {
     expect(posted).toEqual([{ date: THU, mood: 4, notes: 'Long day' }]);
   });
 
+  it('a save of the old day that is answered on the new one does not name the new day the last check-in', async () => {
+    rows[WED] = stored(WED, { mood: 5 });
+    let answer!: () => void;
+    const view = await open();
+    mockSave.mockImplementationOnce((body: Sent) => new Promise((done) => { answer = () => done(keep(body)); }));
+    await tap(view, 'Good');
+    await save(view);
+    await waitFor(() => expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ date: WED, mood: 4 })));
+    await on(view, THU);
+    await act(async () => { answer(); await new Promise((r) => setTimeout(r, 20)); });
+    expect(view.getByText('Last check-in Wed, Oct 14')).toBeTruthy();
+  });
+
   describe('B1: the app is opened the next morning on the page that was left open', () => {
     beforeEach(() => { rows[WED] = stored(WED, FULL); });
 
@@ -665,6 +678,18 @@ describe('the day changes while the page is open', () => {
       await pass(40_000);
       expect(shown(view)).toEqual(NOTHING);
       expect(view.queryByText(SAVED)).toBeNull();
+      expect(button(view)).toBe('Save check-in');
+    });
+
+    it('the second midnight turns the page too, with the app in front all the time', async () => {
+      const view = await open();
+      await pass(40_000);
+      await tap(view, 'Okay');
+      await save(view);
+      await pass(100);
+      expect(shown(view)).toMatchObject({ mood: 'Okay' });
+      await pass(24 * 3_600_000);
+      expect(shown(view)).toEqual(NOTHING);
       expect(button(view)).toBe('Save check-in');
     });
 

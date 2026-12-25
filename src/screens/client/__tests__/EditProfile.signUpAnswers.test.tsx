@@ -238,7 +238,7 @@ describe('safe', () => {
 });
 
 describe('while Save works the page takes no taps', () => {
-  const FIELDS = ['Date of birth', 'Current weight in pounds', 'Height in centimetres', 'Target weight in pounds'];
+  const FIELDS = ['Date of birth', 'Current weight in pounds', 'Height in centimeters', 'Target weight in pounds'];
   /** Every choice of the page: all its buttons but Back and Save. */
   const choices = () => screen.getAllByRole('button').filter((b) => !['Back', 'Save profile'].includes(b.props.accessibilityLabel));
   const off = () => choices().filter((b) => b.props.accessibilityState?.disabled === true).length;

@@ -7,6 +7,7 @@ import { lightTokens as sc } from '../../../theme/tokens';
 import type { SessionSet } from './types';
 import type { ActiveWorkoutStyles } from './styles';
 import { readsBW } from '../../../utils/workout/bodyWeight';
+import { lineWidth } from '../../../ui/text/FitText';
 
 /**
  * Clean what the client typed into a weight cell. Keeps digits and ONE
@@ -79,7 +80,9 @@ function NumericCell({
   accessibilityLabel: string;
   testID?: string;
   inputRef?: React.Ref<TextInput>;
-  /** C1 v2 inline numbers: as wide as their digits at the user's text size, never less than `min`. */
+  /** C1 v2 inline numbers: as wide as their digits at the user's text size, never less than `min`. An iPhone drops the last
+   *  letter of a field that is a point too narrow ("13" for 135), so the width is the letters' own (FitText's measured
+   *  table), the field's padding (2 and 2) and 2 for the cursor. */
   fit?: { min: number; size: number };
 }) {
   const { fontScale } = useWindowDimensions();
@@ -94,7 +97,7 @@ function NumericCell({
   return (
     <TextInput
       ref={inputRef}
-      style={fit ? [style, { width: Math.max(fit.min, Math.ceil((text || placeholder).length * fit.size * 0.62 * (fontScale || 1)) + 4) }] : style}
+      style={fit ? [style, { width: Math.max(fit.min, Math.ceil(lineWidth([[text || placeholder, { fontSize: fit.size }]]) * (fontScale || 1)) + 6) }] : style}
       value={text}
       onChangeText={(raw) => {
         const next = sanitize(raw);
@@ -253,10 +256,10 @@ export function SetLogger({
     <HapticPressable
       intent="light"
       disabled={set.completed || !editable}
-      style={hideCompletion ? styles.previousSet : [styles.previousLine, tools && styles.previousLineShared]}
-      // LO-960R1 B1: the tools line lays out HapticPressable's wrapper, not the
-      // inner button, so the wrapper takes the free space and Previous stays left.
-      containerStyle={tools ? { flexGrow: 1, flexShrink: 1 } : undefined}
+      style={hideCompletion ? styles.previousSet : styles.previousLine}
+      // LO-960R1 B1: the row lays out HapticPressable's wrapper, not the inner button, so what gives Previous its width
+      // stands on the wrapper alone. On the button, inside a column, it is a height (WALK-MENDS-M, styles.previousLine).
+      containerStyle={hideCompletion ? undefined : tools ? styles.previousBesideBin : styles.previousOwnLine}
       accessibilityRole="button"
       accessibilityLabel={say(`Use previous set ${number}: ${readsBW(bodyWeight, previous.weight) ? 'body weight' : `${previous.weight} pounds`}, ${previous.reps} ${spoken}`)}
       onPress={() => {
@@ -356,9 +359,6 @@ export function SetLogger({
           {showPrevious ? usePrevious : null}
           {removeSet}
         </View>
-      ) : showPrevious && round !== undefined ? (
-        // Without "Set 2" the three would fit on one line, with the pill in the middle.
-        <View style={[styles.setLineTools, { justifyContent: 'flex-start' }]}>{usePrevious}</View>
       ) : showPrevious ? usePrevious : null}
     </View>
   );

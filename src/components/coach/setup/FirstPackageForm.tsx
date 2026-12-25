@@ -70,7 +70,7 @@ export function validatePackage(input: {
   priceText: string;
 }): string | null {
   if (!input.title.trim())
-    return "Give the package a name clients will recognise.";
+    return "Give the package a name clients will recognize.";
   if (input.free) return null;
   const cents = parsePriceCents(input.priceText);
   if (cents === null) return "Enter a price in dollars, for example 49.00.";
