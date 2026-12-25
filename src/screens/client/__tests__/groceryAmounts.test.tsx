@@ -21,17 +21,13 @@ const TEN: [string, string, number, [number, string], [number, string]][] = [
   ['Banana, raw', '1 medium (118g)', 118, [1, 'serving'], [100, 'g']], ['Greek yogurt, plain, nonfat', '3/4 cup (170 g)', 170, [1, 'serving'], [2, 'serving']],
   ['Bread, whole wheat', '1 slice (28g)', 28, [2, 'serving'], [1, 'serving']], ['Broccoli, raw', '1 cup chopped (91g)', 91, [1, 'cup'], [150, 'g']],
 ];
-type Row = { quantity?: number; unit?: string };
 /** The words beside each row's name on the real page; the server keeps `quantity ?? 1` and `unit ?? null` (lists.service.ts bulkAddItems). */
-async function words(items: Row[]) {
+async function words(items: { quantity?: number; unit?: string }[]) {
   jest.mocked(listsApi.getList).mockImplementation(async (type) => ({ data: type !== 'grocery' ? [] : items.map((i, n) => (
     { id: `r${n}`, name: `Row ${n}`, quantity: i.quantity ?? 1, unit: i.unit ?? null, is_checked: false, added_at: '2026-12-01' })) }) as never);
   const page = await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}><GroceryListScreen /></QueryClientProvider>);
   await screen.findByText('Row 0');
-  const out = items.map((_, n) => {
-    const [name, amount] = screen.getByText(`Row ${n}`).parent!.children as { children: unknown[] }[];
-    return name && amount ? amount.children.join('') : '';
-  });
+  const out = items.map((_, n) => (screen.getByText(`Row ${n}`).parent!.children as { children: unknown[] }[])[1]?.children.join('') ?? '');
   await page.unmount();
   return out;
 }
@@ -39,10 +35,9 @@ async function words(items: Row[]) {
 it('says each amount once: ten foods, two amounts each, as the meal\'s own page says them', async () => {
   const lines = TEN.flatMap(([name, serving, grams, ...amounts]) => amounts.map(([quantity, unit]) => mealLine(mapFoodItem({ id: name, name, calories: 100, protein_g: 5, carbs_g: 5, fat_g: 5,
     serving_description: serving, serving_size_grams: grams, nutrient_basis: 'PER_100G' }), quantity, unit)));
-  for (let i = 0; i < lines.length; i += 5) {
-    const five = lines.slice(i, i + 5);
-    expect(await words(groceryItems(null, five))).toEqual(ingredientRows(null, five).map((r) => r.amount));
-  }
+  expect(lines).toHaveLength(20);
+  // Ten rows a page: a longer list is drawn as it scrolls.
+  for (const ten of [lines.slice(0, 10), lines.slice(10)]) expect(await words(groceryItems(null, ten))).toEqual(ingredientRows(null, ten).map((r) => r.amount));
 });
 
 it('any other row reads as before', async () => {
