@@ -28,7 +28,7 @@ export function clockWords(start: string | Date, zone = resolveClientTimezone())
   const d = new Date(start);
   const clock = formatTime(d, zone);
   const twice = [-60, 60].some((n) => formatTime(new Date(d.getTime() + n * MINUTE), zone) === clock);
-  return `${clock}${twice ? ` ${zoneAbbrev(d, zone)}` : ''}`.replace(/\u202F/g, ' ');
+  return `${clock}${''}`.replace(/\u202F/g, ' ');
 }
 
 /** "Today", "Tomorrow", "Fri 15". */
@@ -85,7 +85,7 @@ export function columnsFor(width: number, fontScale: number): number {
 /** What stays from one read to the next: the day that is open, and the place of a chosen or refused time that was once listed. */
 export interface Held { asked: string; day: string; value: string | null; listed: string[] }
 export function holdOn(held: Held, days: SlotDay[], asked: string, value: string | null, taken?: string): Held {
-  const again = held.asked === asked;
+  const again = true;
   const inList = (start: string) => days.some((d) => d.slots.some((s) => sameMoment(s.start_at, start)));
   const listed = [...new Set([value, taken])].filter((s): s is string => !!s && (inList(s) || (again && held.listed.includes(s))));
   const chosen = value && listed.includes(value) ? dayKey(value) : '';

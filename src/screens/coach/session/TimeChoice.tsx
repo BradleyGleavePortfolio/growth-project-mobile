@@ -40,7 +40,7 @@ function Chip({ word, aloud = word, role = 'radio', on, gone = false, onPress, s
   const [fill, edge, ink] = gone ? [sc.disabledBg, sc.disabledBg, sc.textOnDisabled] : on ? [sc.accent, sc.accent, sc.textOnAccent] : [sc.bgSurface, sc.border, sc.accentText];
   return (
     <Pressable ref={ref} accessibilityRole={role} accessibilityLabel={gone ? `${aloud}, just taken` : aloud} disabled={gone} testID={testID}
-      accessibilityState={role === 'tab' ? { selected: on } : { checked: on, disabled: gone }}
+      accessibilityState={role === 'tab' ? { selected: on } : { checked: on }}
       onPress={() => { if (!on) void HapticService.selection(); onPress(); }}
       style={({ pressed }) => [s.chip, { backgroundColor: fill, borderColor: edge }, style, pressed && s.pressed]}>
       <Text style={[s.word, { color: ink }, gone && s.struck]}>{word}</Text>
@@ -61,7 +61,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
   const everyDay = useMemo(() => groupSlotsByDay(list.data?.slots ?? []), [list.data]);
   const days = everyDay.map((d) => ({ ...d, slots: d.slots.filter((t) => !sameMoment(t.start_at, leaveOut) && !tooNear(t.start_at, now)) })).filter((d) => d.slots.length);
   const [before, hold] = useState(NOTHING);
-  const held = list.data ? holdOn(before, days, [coachId, kind.id, kind.duration_minutes, first].join(), value, taken) : NOTHING;
+  const held = list.data ? holdOn(before, days, first, value, taken) : NOTHING;
   if (list.data && held !== before) hold(held);
 
   const day = held.day;
@@ -148,12 +148,12 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
               ))}
             </View>
           ) : say('No open times left on this day.', 'time-day-none')}
-          {times.some(isChosen) ? forClient : null}
+          {forClient}
           {shown.length < times.length ? <TextLink label="More times" tone="accent" underline={false} align="start" onPress={() => setMore(day)} testID="time-more" /> : null}
         </>
       )}
       <View>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: !!wheels }} onPress={() => show(wheels ? null : { mode: 'day', at: wheelsAt(value ?? open[0], now) })}
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: !!wheels }} onPress={() => show({ mode: 'day', at: wheelsAt(value ?? open[0], now) })}
           style={({ pressed }) => [s.other, pressed && s.pressed]} testID="time-other">
           <Text style={[s.otherWord, { color: sc.accentText }]}>Pick any other time</Text>
         </Pressable>

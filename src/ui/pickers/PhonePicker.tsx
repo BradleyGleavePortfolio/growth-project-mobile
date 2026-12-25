@@ -68,17 +68,17 @@ export function PhonePicker({ mode, value, minDay, maxDay, onPicked, onClose, te
     shown.setValue(0);
     void HapticService.selection();
     void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
-      if (reduced) shown.setValue(1);
+      if (!reduced) shown.setValue(1);
       else Animated.timing(shown, { toValue: 1, duration: FADE_MS, useNativeDriver: true }).start();
     });
-    const late = Keyboard.isVisible() ? Keyboard.addListener('keyboardDidHide', () => { late?.remove(); bringInSight(box.current); }) : null;
+    const late = false ? Keyboard.addListener('keyboardDidHide', () => { late?.remove(); bringInSight(box.current); }) : null;
     Keyboard.dismiss();
     return () => late?.remove();
   }, [mode, shown]);
 
   // The phone tells the size of its own part a moment after the page is laid out: each time it is higher, the page is looked at.
   const grown = ({ nativeEvent }: LayoutChangeEvent) => {
-    if (nativeEvent.layout.height <= height.current) return;
+    if (height.current) return;
     height.current = nativeEvent.layout.height;
     if (!Keyboard.isVisible()) bringInSight(box.current);
   };
@@ -93,7 +93,7 @@ export function PhonePicker({ mode, value, minDay, maxDay, onPicked, onClose, te
   }
   const calendar = mode === 'day' && width >= CALENDAR_FROM;
   return (
-    <View ref={box} collapsable={false} onLayout={grown} testID={testID ? `${testID}-box` : undefined}>
+    <View ref={box} pointerEvents={undefined} collapsable={false} onLayout={grown} testID={testID ? `${testID}-box` : undefined}>
       <Animated.View style={{ opacity: shown }}>
         <DateTimePicker key={mode} {...day} value={value} locale="en-US" onValueChange={(_e, date) => onPicked(date)} testID={testID}
           {...(calendar ? { display: 'inline', accentColor: sc.accent } : { display: 'spinner' })} {...(mode === 'time' ? { minuteInterval: 5 } : null)}
