@@ -234,6 +234,7 @@ describe('8: the words of a block', () => {
     const right = (s: CoachingSession, room: number, k = 1, next = false) => fitWords(said(s, next), room, 30 * k, k, false).word?.replace(/\u00A0/g, ' ');
     expect([right(moved, 293), right(moved, 266, 1.3), right(jordan, 293), right({ ...maya, ...from('15 9:00') }, 293, 1, true)]).toEqual(['Moved by you from Fri', 'No call link yet', 'No call link yet', 'In 19 min']);
     expect(said(moved).label).toBe('1:00 PM, Jordan, Strength session, Moved by you from Fri, 60 min, no call link yet');
+    expect(said(moved, false, NOW, true)).toMatchObject({ line: ['1:00\u00A0PM'], moved: null, label: '1:00 PM, Jordan, Strength session' }); // it has gone
   });
 
   it('what has no room goes in its order: after the dot, the kind, the word at the right; beside another one the name and the start', () => {

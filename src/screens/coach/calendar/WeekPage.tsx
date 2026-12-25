@@ -186,7 +186,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   // cancelled. Of a time in another week it knows nothing. Only as the week changes: the answer comes before the week in hand has it.
   useLayoutEffect(() => {
     setOpen((row) => {
-      if (!row?.moved || !data) return row;
+      if (!row?.moved) return row;
       const there = list.find((p) => p.s.id === row.p.s.id);
       return (there ? +there.start === row.moved : row.moved < +monday || row.moved >= +dayAt(monday, 7)) ? row : null;
     });

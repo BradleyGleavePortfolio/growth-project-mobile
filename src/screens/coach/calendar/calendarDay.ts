@@ -248,7 +248,7 @@ export function fitWords(w: BlockWords, room: number, tall: number, k: number, s
   const parts = side ? w.line.filter((part) => part !== w.start) : w.line;
   const both = parts.join(DOT);
   const most = Math.floor((tall - 4 - 20 * k) / (18 * k));
-  const told = !two || !w.moved ? undefined : [parts, parts.slice(0, -1), ...(stood ? [parts.slice(-2, -1)] : [])].map((facts) => linesWith(DOT, facts, small, inner))
+  const told = !w.moved ? undefined : [parts, parts.slice(0, -1), ...(stood ? [parts.slice(-2, -1)] : [])].map((facts) => linesWith(DOT, facts, small, inner))
     .map((on) => [on.join('\n'), on.reduce((n, one) => n + linesOf(one, small, inner), 0)] as const).find(([, n]) => n <= most);
   const [line, lines] = told ?? (!two || !both ? [null, 1] : wide(both, 13 * k) * 1.01 <= inner ? [both, 1] : [parts[0], linesOf(parts[0], small, inner)]);
   const stands = line !== null && (20 + 18 * lines) * k + 4 <= tall;

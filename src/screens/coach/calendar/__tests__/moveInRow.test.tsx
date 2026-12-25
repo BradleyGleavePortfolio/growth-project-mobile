@@ -640,6 +640,25 @@ describe('FIX ROUND 1: the answer to a move that was taken', () => {
     await act(async () => { ask.mock.calls[0][2]?.[1].onPress?.(); });
     await wait(500);
     expect([told(p), p.row()]).toEqual([[], expect.stringContaining('Session cancelled in TGP.')]);
+    expect(p.lay().some((q) => q.part.type === 'Text' && /^Moved /.test(drawn(q.part)))).toBe(false);
+  });
+
+  it('3: in the week after, moved to a time of this week: its old row keeps saying so, whatever else is read', async () => {
+    held = [session({ start_at: iso('19 13:00'), end_at: iso('19 14:00') })];
+    const p = await mount();
+    await p.turn(1); await wait(500);
+    await p.move();
+    await p.choose(14, '10:00');
+    await p.send();
+    await wait(61_000);
+    expect(new Set(told(p))).toEqual(new Set(['Moved to Thu, Jan 14, 10:00 AM.']));
+  });
+
+  it('2: a short one on Day has one line: it says so at the right of its name', async () => {
+    held = [session({ end_at: iso('13 13:30'), moved_from_start_at: iso('14 9:00'), moved_by_role: 'coach' })];
+    const p = await mount();
+    await p.press('calendar-tab-day');
+    expect(p.lay().filter((q) => q.part.type === 'Text').map((q) => drawn(q.part))).toEqual(expect.arrayContaining(['Jordan', 'Moved by you from Thu']));
   });
 
   it('2: moved within today: Week and Day show it in the row, and say it', async () => {
