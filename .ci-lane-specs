@@ -1,0 +1,5 @@
+src/navigation/__tests__/lo1221r2Walk.test.tsx
+src/navigation/__tests__/coachSetupLanding.test.tsx
+src/__tests__/coachFirstDay.test.tsx
+src/screens/coach/__tests__/coachWeek.test.tsx
+src/screens/coach/__tests__/coachHoursPage.test.tsx
