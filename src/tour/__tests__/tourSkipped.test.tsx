@@ -111,9 +111,10 @@ describe('skipped on another phone', () => {
     expect({ card: card(), status: status() }).toEqual({ card: false, status: expect.stringMatching(/^(not_started|paused)$/) });
     expect(useTutorialStore.getState().pendingStart).toBeNull(); // the start sheet waits for nothing (lib/packagePromptGate)
     await close();
-    mockAccount.up = false;
+    Object.assign(mockAccount, { up: false, reads: [] });
     await app();
     expect({ card: card(), status: status() }).toEqual({ card: false, status: expect.stringMatching(/^(not_started|paused)$/) });
+    expect(mockAccount.reads).toEqual(['/users/me/preferences']); // the setup questions are not asked for a tour that is over
   });
 
   it.each(WAYS.slice(0, 2))('%s, and the read fails: nothing starts; coming back to the front asks again and still nothing starts', async (_name, setUp) => {

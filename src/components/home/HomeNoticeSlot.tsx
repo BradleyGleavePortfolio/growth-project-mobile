@@ -8,7 +8,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 /** Most urgent first; Finish joining ahead of push (#RINGS-JOIN-FIRST); Finish your profile last (#RINGS-NOTICE-ORDER). Failed payment: under the dials (#RINGS-PAY-SLOT). */
-export const NOTICE_RANK = ['invite', 'finishJoining', 'push', 'coachIntro', 'fullMacros', 'tourReoffer', 'profile'] as const;
+export const NOTICE_RANK = ['invite', 'finishJoining', 'push', 'coachIntro', 'fullMacros', 'profile'] as const;
 export type NoticeId = (typeof NOTICE_RANK)[number];
 
 const Slot = createContext<{ shown: NoticeId | undefined; report: (id: NoticeId, due: boolean) => void } | null>(null);

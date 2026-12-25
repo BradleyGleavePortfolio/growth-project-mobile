@@ -261,7 +261,7 @@ describe('PlanExplanationCard', () => {
 });
 
 describe('TutorialHomeSlot', () => {
-  it('omits only the dead coach-thread row for a coachless client, keeping macros and resume', async () => {
+  it('omits only the dead coach-thread row for a coachless client, keeping macros', async () => {
     mockUser.coach_id = '';
     await hydrateTutorial('u1', 'Maya');
     startClientTutorial(PAYLOAD);
@@ -269,8 +269,6 @@ describe('TutorialHomeSlot', () => {
     await render(<TutorialHomeSlot />);
     expect(screen.queryByTestId('home-message-coach')).toBeNull();
     expect(screen.getByTestId('macro-explanation-toggle')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('tutorial-reoffer'));
-    expect(useTutorialStore.getState().tutorial.status).toBe('active');
   });
 
   it('renders nothing with the flag off', async () => {

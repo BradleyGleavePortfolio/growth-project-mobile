@@ -22,6 +22,7 @@ import {
 import { saveTutorial, loadTutorial } from './tutorialStorage';
 import { TUTORIAL_STEPS, type CopyContext, type TutorialTargetId } from './tutorialSteps';
 import { subscribeTutorialSignals } from './tutorialEvents';
+import { markSeen, useTourStore } from '../tour/tourStore';
 import { parseOnboardingPayload } from './onboardingPayload';
 import { nameOrNull } from '../utils/userName';
 import type { MacroDisplayMode } from '../macros/macroDisplay';
@@ -135,9 +136,23 @@ function persist(s: TutorialStoreState): void {
   void saveTutorial(s.userId, { state: s.tutorial, payload: s.payload });
 }
 
+/** The account is asked about this person's tour and has not answered yet (tour/tourStore): a start waits for it. */
+function waitsForTour(userId: string | null): boolean {
+  const tour = useTourStore.getState();
+  return !!userId && tour.userId === userId && !tour.known;
+}
+
+/** Skip is final (#203-E165): only a restart brings the tour back. A tour seen on another phone does not start here by itself. */
+function isOver(s: TutorialStoreState): boolean {
+  const tour = useTourStore.getState();
+  return tour.userId === s.userId && (tour.skipped || (s.tutorial.status === 'not_started' && tour.seen.includes('story')));
+}
+
 export function dispatchTutorial(action: TutorialAction): void {
   const s = useTutorialStore.getState();
   if (!s.hydrated || !s.userId) return;
+  const restart = action.type === 'START' && !!action.restart;
+  if ((action.type === 'RESUME' || (action.type === 'START' && !restart)) && isOver(s)) return;
   const prev = s.tutorial;
   const next = tutorialReducer(prev, action, envOf(s));
   if (next === prev) return;
@@ -152,10 +167,11 @@ export function dispatchTutorial(action: TutorialAction): void {
     .find((st) => st && st.pendingLine && next.outcomes[st.id] === 'pending');
   useTutorialStore.setState({
     tutorial: next,
-    celebration: celebrate ? { stepId: celebrate.id, at: Date.now() } : s.celebration,
-    notice: waiting ? { stepId: waiting.id } : action.type === 'PAUSE' ? null : s.notice,
+    celebration: celebrate ? { stepId: celebrate.id, at: Date.now() } : restart ? null : s.celebration,
+    notice: waiting ? { stepId: waiting.id } : action.type === 'PAUSE' || restart ? null : s.notice,
   });
   persist(useTutorialStore.getState());
+  if (next.status === 'completed') markSeen('story');
   if (finished.some((id) => next.outcomes[id] === 'done') || next.status === 'completed') {
     void HapticService.success();
   } else if (next.gateIndex !== prev.gateIndex || next.stepIndex !== prev.stepIndex) {
@@ -170,10 +186,11 @@ export function dispatchTutorial(action: TutorialAction): void {
  *
  *   startClientTutorial(completeResponse);
  *
- * Idempotent: a finished tour does not restart (pass `{ restart: true }` to
- * run it again, as Settings > Tutorial does). Safe to call before the client
- * navigator mounts or before the user id resolves; the start is queued until
- * the per-user state is loaded. Returns false when the tutorial flag is off.
+ * Idempotent: a finished or skipped tour does not restart (pass `{ restart:
+ * true }` to run it again, as "Show the tips again" in Settings does). Safe to
+ * call before the client navigator mounts or before the user id resolves; the
+ * start is queued until the per-user state is loaded and the account is known
+ * (tour/tourStore). Returns false when the tutorial flag is off.
  */
 export function startClientTutorial(
   payload?: OnboardingCompletePayload | unknown,
@@ -186,7 +203,7 @@ export function startClientTutorial(
   const parsed = parseOnboardingPayload(payload);
   if (parsed) useTutorialStore.setState({ payload: parsed });
   const s = useTutorialStore.getState();
-  if (!s.hydrated || !s.userId) {
+  if (!s.hydrated || !s.userId || waitsForTour(s.userId)) {
     useTutorialStore.setState({ pendingStart: { restart } });
     return true;
   }
@@ -230,15 +247,27 @@ export async function hydrateTutorial(
     notice: null,
     priming: false,
   });
-  const pending: { restart: boolean } | null = useTutorialStore.getState().pendingStart;
-  if (pending) {
-    useTutorialStore.setState({ pendingStart: null });
-    dispatchTutorial({ type: 'START', restart: pending.restart });
-  } else {
-    // The route came in before the saved tour did, and a tap on the tab one is on sends none: "Tap Home." would stay.
-    dispatchTutorial({ type: 'OPENED' });
-  }
+  // The route came in before the saved tour did, and a tap on the tab one is on sends none: "Tap Home." would stay.
+  if (!useTutorialStore.getState().pendingStart) dispatchTutorial({ type: 'OPENED' });
+  settleTour();
   persist(useTutorialStore.getState());
+}
+
+/**
+ * Once it is known what the account remembers (hydrateTutorial, then TutorialHost on every change of it): a start that
+ * waited goes on, and a tour still open here ends without a word when the person skipped it on another phone.
+ */
+export function settleTour(): void {
+  const { userId, hydrated, pendingStart, tutorial } = useTutorialStore.getState();
+  if (!hydrated || waitsForTour(userId)) return;
+  const tour = useTourStore.getState();
+  if (tour.userId === userId && tour.skipped && tutorial.status === 'active') {
+    useTutorialStore.setState({ tutorial: { ...tutorial, status: 'paused' }, celebration: null, notice: null });
+    persist(useTutorialStore.getState());
+  }
+  if (!pendingStart) return;
+  useTutorialStore.setState({ pendingStart: null });
+  dispatchTutorial({ type: 'START', restart: pendingStart.restart });
 }
 
 export function setTutorialRoute(path: string[]): void {
@@ -295,8 +324,9 @@ export function attachTutorialSignals(): () => void {
   };
 }
 
-/** Test-only: reset the singleton store between cases. */
+/** Test-only: reset the singleton store between cases, and with it what the account remembers of the tour. */
 export function __resetTutorialStoreForTests(): void {
+  useTourStore.setState(useTourStore.getInitialState(), true);
   unsubscribeSignals?.();
   unsubscribeSignals = null;
   useTutorialStore.setState(initial(), true);

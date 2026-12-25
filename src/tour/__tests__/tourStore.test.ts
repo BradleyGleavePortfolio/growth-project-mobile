@@ -171,6 +171,16 @@ describe('a skip is for good', () => {
   });
 });
 
+it('a skip while nobody has answered yet is kept on the phone: the person has said it', async () => {
+  mockServer.status = 0;
+  await open();
+  skipTour();
+  await flush();
+  close();
+  await open();
+  expect(now()).toEqual({ known: true, skipped: true, seen: [] });
+});
+
 describe('what a person has seen', () => {
   it('on two phones adds up', async () => {
     await open();
@@ -336,6 +346,16 @@ describe('two people on one phone', () => {
     expect(await readTourCopy('a')).toBeNull();
   });
 
+  it('A signs out while the read is out and nobody signs in: the answer finds nobody', async () => {
+    mockServer.tour = { skipped: true, seen: ['home'] };
+    const go = hold();
+    await open('a');
+    close();
+    go();
+    await flush();
+    expect(useTourStore.getState()).toEqual(useTourStore.getInitialState());
+  });
+
   it('A signs out and in again: an answer of the first time does not undo a skip of the second', async () => {
     const go = hold();
     await open('a');
@@ -408,6 +428,28 @@ describe('the copy on the phone', () => {
     mockServer.tour = { skipped: false, seen: ['train'] };
     await open();
     expect(now()).toEqual({ known: true, skipped: false, seen: ['train'] });
+  });
+
+  it('still being read when something is tapped: what it has to send is not lost', async () => {
+    mockServer.status = 0;
+    await open();
+    skipTour();
+    await flush();
+    close();
+    mockServer.status = 200;
+    mockServer.sent = [];
+    const read = AsyncStorage.getItem;
+    let go = () => {};
+    const slow = new Promise<void>((r) => { go = r; });
+    const spy = jest.spyOn(AsyncStorage, 'getItem').mockImplementation(async (key: string) => { await slow; return read.call(AsyncStorage, key); });
+    await open();
+    markSeen('home');
+    await flush();
+    expect(mockServer.sent).toEqual([]);
+    go();
+    await flush();
+    spy.mockRestore();
+    expect({ sent: mockServer.sent, ...now() }).toEqual({ sent: [{ skipped: true, seen: ['home'] }], known: true, skipped: true, seen: ['home'] });
   });
 
   it('closed between the tap on Skip and the write: the account has it all the same', async () => {
