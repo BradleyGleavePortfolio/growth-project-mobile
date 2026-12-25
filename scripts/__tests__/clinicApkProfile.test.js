@@ -42,9 +42,9 @@ describe('eas.json clinic-apk: the Android test APK with the iPhone feature set'
     expect(EAS.submit['clinic-apk']).toBeUndefined();
   });
 
-  it('installs over the versionCode 8 build 9 app; iOS build 10 and the store profiles keep the Android link off', () => {
-    expect(APP.android.versionCode).toBe(9);
-    expect(APP.ios.buildNumber).toBe('10');
+  it('installs over the versionCode 9 build 10 app; iOS build 11 and the store profiles keep the Android link off', () => {
+    expect(APP.android.versionCode).toBe(10);
+    expect(APP.ios.buildNumber).toBe('11');
     for (const name of ['production', 'clinic']) {
       const store = resolveProfile(EAS, name);
       expect(store.distribution).toBe('store');
