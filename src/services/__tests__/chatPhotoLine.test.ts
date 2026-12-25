@@ -14,7 +14,7 @@ const MIN = 60_000;
 const mockPhone = {
   saved: new Map<string, string>(), written: [] as string[], unreadable: false,
   files: new Map<string, number>(), dirs: new Set<string>(), full: false, install: 1,
-  uid: 'client-A', state: 'active', heard: new Set<(s: string) => void>(), ids: 0, cancelled: 0,
+  uid: 'client-A', state: 'active', heard: new Set<(s: string) => void>(), ids: 0, cancelled: 0, crashed: false,
   home: (): string => `file:///app-${mockPhone.install}/Documents/`,
   at: (path: string): string => (path.startsWith(mockPhone.home()) ? path.slice(mockPhone.home().length) : `gone:${path}`),
 };
@@ -89,7 +89,7 @@ jest.mock('expo-file-system/legacy', () => ({
     return {
       cancelAsync: async () => { mockPhone.cancelled += 1; stop(null); },
       uploadAsync: async () => {
-        if (!mockPhone.files.has(mockPhone.at(f))) throw new Error('the app would crash here: no such file');
+        if (!mockPhone.files.has(mockPhone.at(f))) mockPhone.crashed = true; // iPhone: an upload that starts from no file
         mockServer.out.push('put');
         mockServer.puts.push({ url, name: f.replace(/.*\//, ''), options });
         const answer = mockServer.next('put');
@@ -121,6 +121,7 @@ let line: typeof LineModule;
 let photos: typeof PhotosModule;
 let events: Array<LineModule.OutboxEvent>;
 let told: Array<string | null>;
+let lists: LineModule.OutboxItem[][];
 const A = 'client-A';
 const LINE = `messages_thread_outbox_${A}`;
 const wait = (ms = 0) => jest.advanceTimersByTimeAsync(ms);
@@ -136,7 +137,8 @@ function openApp() {
   photos = require('../chatPhotos');
   events = [];
   told = [];
-  line.subscribeOutbox((_items, e) => { told.push(line.sendingKey(A)); if (e) events.push(e); });
+  lists = [];
+  line.subscribeOutbox((list, e) => { lists.push(list); told.push(line.sendingKey(A)); if (e) events.push(e); });
 }
 const goTo = (state: string) => { mockPhone.state = state; [...mockPhone.heard].forEach((fn) => fn(state)); if (state === 'active') void line.drainOutbox(A); };
 /** Photos as the picker leaves them, kept for the line; each has a size of its own. */
@@ -146,7 +148,8 @@ const pick = (n: number, size = 1000) => Promise.all(Array.from({ length: n }, (
 }));
 const write = async (n: number, body = 'form check', replyToId: string | null = null) => {
   const picked = await pick(n);
-  void line.sendPhotosViaOutbox(A, { body, photos: picked, replyToId });
+  // As a page would hand them over: with what it shows them by.
+  void line.sendPhotosViaOutbox(A, { body, photos: picked.map((p) => ({ ...p, uri: photos.uri(A, p.name) })), replyToId });
   return picked;
 };
 const text = (body: string) => { void line.sendViaOutbox(A, body, null); };
@@ -157,13 +160,14 @@ const count = (kind: string) => mockServer.out.filter((o) => o.startsWith(kind))
 
 beforeEach(() => {
   jest.useFakeTimers();
-  Object.assign(mockPhone, { saved: new Map(), written: [], unreadable: false, files: new Map(), dirs: new Set(), full: false, uid: A, state: 'active', cancelled: 0 });
+  Object.assign(mockPhone, { saved: new Map(), written: [], unreadable: false, files: new Map(), dirs: new Set(), full: false, uid: A, state: 'active', cancelled: 0, crashed: false });
   Object.assign(mockServer, { out: [], posts: [], puts: [], says: { link: [], put: [], send: [] }, always: {}, keys: new Map(), rows: [], hold: [], clockOff: 0 });
   openApp();
 });
 afterEach(() => {
   // Whatever happened: no link, no key and no path was ever saved or told to the listeners.
   expect([...mockPhone.written, JSON.stringify(events)].filter((v) => /https?:|chat1|file:|Documents/.test(v))).toEqual([]);
+  expect(mockPhone.crashed).toBe(false);
   jest.useRealTimers();
 });
 
@@ -182,7 +186,7 @@ describe('it goes, once and in turn', () => {
     expect(mockServer.out).toEqual(['send before', ...Array(n).fill(['link', 'put']).flat(), 'send form check', 'send after']); // one after another
     expect(mockServer.posts[1]).toEqual({ url: '/messages/photos/upload-url', body: { mime: 'image/jpeg', size_bytes: 1000 }, config: { timeout: 15_000 } });
     expect(mockServer.puts[0]).toEqual({ url: 'https://store.example.org/chat1/key-1?token=t', name: expect.stringMatching(/\.jpg$/), options: { httpMethod: 'PUT', uploadType: 0, headers: { 'Content-Type': 'image/jpeg' } } });
-    expect([items(), kept()]).toEqual([[], 0]);
+    expect([items(), kept(), mockPhone.heard.size]).toEqual([[], 0, 0]);
   });
 
   it('without words the body is left out, and the line keeps the item (its body is empty)', async () => {
@@ -206,8 +210,10 @@ describe('it goes, once and in turn', () => {
     expect([line.removeFromOutbox(A, key), items().length, kept()]).toEqual([false, 1, 1]);
     void line.drainOutbox(A);
     void line.drainOutbox(A, true);
+    await wait(59_000);
     mockServer.hold[0]();
     await wait();
+    expect(new Set(lists).size).toBe(lists.length); // a page draws a new list only
     expect([onServer(), told[told.length - 1], line.sendingKey(A), mockServer.out]).toEqual([[['form check', 1]], null, null, ['link', 'put', 'send form check']]);
   });
 
@@ -314,17 +320,29 @@ describe('it does not go', () => {
   it('a second try uploads again only after eight minutes, or when the server says that its store did not answer', async () => {
     mockServer.says.send = ['silent', { status: 500 }, { status: 503, code: 'messaging.photo.storage_unavailable' }];
     await write(3);
-    await wait(MIN);
+    await wait(7 * MIN);
     void line.drainOutbox(A, true);
-    await wait(6 * MIN);
+    await wait(1.5 * MIN);
     expect(count('put')).toBe(3);
-    await wait(2 * MIN);
     void line.drainOutbox(A, true);
     await wait();
     expect(count('put')).toBe(6);
     void line.drainOutbox(A, true);
     await wait();
     expect([count('put'), onServer()]).toEqual([9, [['form check', 3]]]);
+  });
+
+  it('the file goes while its link is asked for: no upload starts from it, and the next try refuses the message', async () => {
+    mockServer.says.link = ['hold'];
+    await write(1);
+    await wait();
+    mockPhone.files.clear();
+    mockServer.hold[0]();
+    await wait();
+    expect([count('put'), items()[0].failed, items()[0].refused]).toEqual([0, true, undefined]);
+    void line.drainOutbox(A, true);
+    await wait();
+    expect(items()[0].refused).toBe(true);
   });
 
   it('the quoted message was deleted: it goes at once without the quote, and no photo is uploaded twice', async () => {
@@ -382,6 +400,20 @@ describe('another account, or none', () => {
     expect(mockPhone.saved.get('messages_thread_outbox_client-B')).toBe('[]');
   });
 
+  it.each((['link', 'put', 'send'] as Kind[]).flatMap((kind) => [[kind, 'the line is let go (a sign-out begins)'], [kind, 'only the account changed']] as Array<[Kind, string]>))('during the last %s %s: nothing more goes out and nothing is written, also for the text that asked', async (kind, how) => {
+    mockServer.says[kind] = kind === 'send' ? ['hold'] : ['ok', 'ok', 'hold'];
+    await write(3);
+    text('after');
+    await wait();
+    const saved = mockPhone.saved.get(LINE);
+    mockServer.out = [];
+    if (how.startsWith('the line')) line.releaseOutbox();
+    else mockPhone.uid = 'client-B';
+    mockServer.hold[0]();
+    await wait(2 * MIN);
+    expect([mockServer.out, mockPhone.saved.get(LINE), kept()]).toEqual([[], saved, 3]);
+  });
+
   it.each(['put', 'send'] as Kind[])('sign-out in the middle of the %s: counted as a text, one try of 4 s, then the line and the whole folder are gone', async (kind) => {
     mockServer.always = { [kind]: 'hold' };
     await write(3);
@@ -408,7 +440,9 @@ describe('nothing stays behind', () => {
     await expect(pick(1)).rejects.toThrow(/^chat photo not kept$/);
     expect(kept()).toBe(0);
     mockPhone.full = false;
+    await expect(pick(1, 0)).rejects.toThrow(/^chat photo not kept$/); // nothing came over
     const late = pick(1);
+    while (!kept()) await Promise.resolve();
     void photos.wipe(A);
     await expect(late).rejects.toThrow(/^chat photo not kept$/);
     expect(kept()).toBe(0);
@@ -479,15 +513,16 @@ describe('nothing stays behind', () => {
     expect([onServer().length, items(), kept()]).toEqual([2, [], 0]);
   });
 
-  it('found on the server while its photos go up again: the upload ends there and the next text goes', async () => {
+  it('found on the server while its photos go up again: the upload ends there, nobody hears of a failure, and the next text goes', async () => {
     mockServer.says.link = ['hold'];
-    await write(2);
+    const picked = await write(2);
+    photos.hold(A, picked.map((p) => p.name)); // the page still shows them
     text('after');
     await wait();
     line.settleOutbox(A, [items()[0].key]);
     mockServer.hold[0]();
     await wait();
-    expect([mockServer.out, items(), kept()]).toEqual([['link', 'send after'], [], 0]);
+    expect([mockServer.out, events.map((e) => e.type), items(), kept()]).toEqual([['link', 'send after'], ['sent'], [], 2]);
   });
 });
 
@@ -506,4 +541,12 @@ it("the coach's page uploads with the same call, by the client's own route", asy
   const photo = await photos.keep('coach-1', 'picked-0', 30, 40);
   await expect(photos.upload({ role: 'coach', clientId: 'c 1' }, 'coach-1', photo)).resolves.toEqual({ key: 'chat1/key-1', width: 30, height: 40 });
   expect(mockServer.posts[0].url).toBe('/coach/clients/c%201/messages/photos/upload-url');
+  await expect(photos.upload({ role: 'coach', clientId: 'c2' }, 'coach-1', photo)).resolves.toMatchObject({ key: 'chat1/key-2' }); // another chat, another key
+  mockServer.says.put = ['hold'];
+  const going = photos.upload({ role: 'coach', clientId: 'c3' }, 'coach-1', photo);
+  const ended = expect(going).rejects.toMatchObject({ kind: 'network' });
+  await wait();
+  await photos.wipe('coach-1'); // the coach signs out
+  await ended;
+  expect(mockPhone.cancelled).toBe(1);
 });
