@@ -70,6 +70,7 @@ import { PrimaryButton, QuietOverline, Screen } from '../../ui';
 import { PayCard, PayLoadingCard, PayPage, payText, usePayInk } from './packageDetail/PayPage';
 import { ForestStatusBar } from '../../components/StatusBarBand';
 import { DunningBanner as SmartDunningBanner } from '../../entitlements/dunning/DunningBanner';
+import { useDunning } from '../../entitlements/dunning/DunningLockoutProvider';
 import { layout, type SemanticTokens, type Tokens } from '../../theme/tokens';
 import { featureFlags } from '../../config/featureFlags';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
@@ -353,8 +354,10 @@ export default function ClientPackagesScreen() {
     void refreshEntitlement().catch(() => false);
   }, [read, refreshEntitlement]);
   const { appearance, colorScheme } = usePaymentSheetAppearance();
+  const owed = useDunning()?.status;
   const purchase = usePackagePurchase({
     surface: 'plans',
+    paymentFailed: !!owed?.enabled && owed.state !== 'none' && owed.kind === 'payment',
     appearance,
     colorScheme,
     onEntitled: () => {

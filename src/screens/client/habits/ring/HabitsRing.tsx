@@ -181,7 +181,7 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
     if (on > today) { fade.setValue(reduceMotion ? 1 : 0); setFuture((n) => n + 1); return; }
     void HapticService.selection();
     setDraw(null);
-    setPicked(on);
+    setPicked(on === today ? null : on);
   };
 
   // First run (coachless): an idea becomes the client's habit in one tap.

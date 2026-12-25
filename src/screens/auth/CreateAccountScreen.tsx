@@ -570,6 +570,8 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   const handleRegister = async () => {
     if (step === 'coach-unavailable' || attemptRef.current || coachTermsMissing) return;
     answer.asked();
+    setSignupIssue(null);
+    setErrorSupport(false);
     // Surrounding spaces (keyboard autocomplete) are never part of the
     // address. Case is left to the server, which stores the canonical form
     // and returns it (#597); see `accountEmail` below.
@@ -589,9 +591,6 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
 
     if (!isEmailShape(submittedEmail)) {
       setError(SIGNUP_INVALID_EMAIL_MESSAGE);
-      // An older answer, and its way to support, belong to another address.
-      setSignupIssue(null);
-      setErrorSupport(false);
       return;
     }
 
