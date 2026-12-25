@@ -1,0 +1,3 @@
+src/screens/coach/programs/__tests__/copyWeek.test.ts
+src/screens/coach/programs/__tests__/copyWeekPage.test.tsx
+src/screens/coach/programs/__tests__/programPageStyleC.test.tsx
