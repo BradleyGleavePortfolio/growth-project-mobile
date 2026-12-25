@@ -82,7 +82,7 @@ const asked = () => mockAsk.mock.calls.map(([p]) => p).filter((p) => p.bucket ==
 // ── The phone ──
 const at = (day: number, hour: number, minute: number) => new Date(2026, 11, day, hour, minute).getTime();
 const clock = (now: number) => jest.setSystemTime(now);
-/** A weigh-in of 79.3 kg and 4,321 steps, on the server five minutes ago. */
+/** A weigh-in of 79.3 kg (174.8 lb) and 4,321 steps, on the server five minutes ago. */
 const fiveMinutesAgo = () => readings.push(
   { metric: 'BODY_WEIGHT_KG', at: Date.now() - 5 * 60_000, value: 79.3 }, { metric: 'STEPS', at: Date.now() - 5 * 60_000, value: 4321 });
 let app: Array<(s: AppStateStatus) => void> = [];
@@ -93,11 +93,11 @@ const Stack = createNativeStackNavigator();
 const nav = createNavigationContainerRef<Record<string, object | undefined>>();
 const WEIGHT = { metric: 'BODY_WEIGHT_KG', bucket: 'HEALTH_FITNESS' };
 const PAGES: Array<[name: string, route: string, params: object | undefined, shown: RegExp]> = [
-  ['Weight', 'WearableMetricDetail', WEIGHT, /79\.3 kg/],
+  ['Weight', 'WearableMetricDetail', WEIGHT, /174\.8 lb/],
   ['Steps', 'WearableMetricDetail', { metric: 'STEPS', bucket: 'HEALTH_FITNESS' }, /4,321 steps/],
-  ['the Fitness tab', 'Fitness', undefined, /79\.3 kg/],
-  ['the earlier Fitness page', 'Overview', undefined, /79\.3 kg/],
-  ["the coach's view of a client", 'Coach', undefined, /79\.3 kg/],
+  ['the Fitness tab', 'Fitness', undefined, /174\.8 lb/],
+  ['the earlier Fitness page', 'Overview', undefined, /174\.8 lb/],
+  ["the coach's view of a client", 'Coach', undefined, /174\.8 lb/],
 ];
 const Nothing = () => null;
 const Coach = () => <CoachView clientId="c1" styles={{ sectionTitle: {} } as never} />;
@@ -170,11 +170,11 @@ describe.each([
 
   it('the Fitness tab and the page it opens name the same latest reading', async () => {
     await open('Fitness');
-    expect(screen.getByText('79.3 kg')).toBeTruthy();
+    expect(screen.getByText('174.8 lb')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Body'));
     await settled();
     expect(nav.getCurrentRoute()?.params).toEqual(WEIGHT);
-    expect(screen.getByLabelText(`Latest reading, ${new Date(now - 5 * 60_000).getUTCDate()} Dec: 79.3 kg`)).toBeTruthy();
+    expect(screen.getByLabelText(`Latest reading, Dec ${new Date(now - 5 * 60_000).getUTCDate()}: 174.8 lb`)).toBeTruthy();
   });
 });
 
@@ -224,7 +224,7 @@ describe('left open since 7:05, with a weigh-in at 8:05', () => {
     await settled();
     await act(async () => nav.goBack());
     await settled();
-    expect(screen.getByText('79.3 kg')).toBeTruthy();
+    expect(screen.getByText('174.8 lb')).toBeTruthy();
     expect(asked()).toHaveLength(2);
   });
 
@@ -233,7 +233,7 @@ describe('left open since 7:05, with a weigh-in at 8:05', () => {
     await open('WearableMetricDetail', WEIGHT);
     await awayAndBack(() => { clock(at(22, 8, 0) + 20_000); readings.push({ metric: 'BODY_WEIGHT_KG', at: at(22, 8, 0) + 5_000, value: 79.3 }); });
     await settled();
-    expect(screen.queryAllByText(/79\.3 kg/).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/174\.8 lb/).length).toBeGreaterThan(0);
   });
 
   it('in the same minute a return asks nothing, and a pull asks again', async () => {
@@ -245,12 +245,12 @@ describe('left open since 7:05, with a weigh-in at 8:05', () => {
     fiveMinutesAgo();
     await pull();
     await settled();
-    expect(screen.getByText('79.3 kg')).toBeTruthy();
+    expect(screen.getByText('174.8 lb')).toBeTruthy();
     expect(new Set(asked()).size).toBe(1);
   });
 
   it.each(PAGES)('%s keeps what it showed until the new answer is there, and when none comes', async (_name, route, params, shown) => {
-    const before = /81\.1 kg|1,009 steps/;
+    const before = /178\.8 lb|1,009 steps/;
     let go = () => {};
     await open(route, params);
     expect(screen.queryAllByText(before).length).toBeGreaterThan(0);
@@ -293,10 +293,10 @@ describe('inside one hour', () => {
     fiveMinutesAgo();
     await goTo('WearableMetricDetail', WEIGHT);
     await settled();
-    expect(screen.queryAllByText(/79\.3 kg/).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/174\.8 lb/).length).toBeGreaterThan(0);
     await act(async () => nav.goBack());
     await settled();
-    expect(screen.queryAllByText(/79\.3 kg/).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/174\.8 lb/).length).toBeGreaterThan(0);
   });
 
   it('returns ask once a minute and no more, and not while the answer is on its way', async () => {

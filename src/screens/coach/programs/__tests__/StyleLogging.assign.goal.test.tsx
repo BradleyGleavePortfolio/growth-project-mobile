@@ -54,6 +54,7 @@ import ProgramAssignScreen from "../ProgramAssignScreen";
 import { layout, lightTokens as sc, radius, typography } from "../../../../theme/tokens";
 import { mast } from "../../../client/workouts/workoutStyleC";
 import { toIsoDate } from "../../../../api/programsApi";
+import { isoToTypedDate } from "../../../../utils/date";
 
 // The clock table: a pinned week at local noon (never "Z" strings: the screen reads the local calendar).
 const MON = new Date(2026, 10, 30, 12); // Mon 2026-11-30: Tomorrow is 2026-12-01, Next Monday 2026-12-07
@@ -97,10 +98,10 @@ const STATES: { id: string; state: string; now: Date; steps: Step[] }[] = [
       { tap: "Tomorrow", chosen: ["Tomorrow"] },
     ],
   },
-  { id: "W3", state: "Sunday, tap Tomorrow, type Monday's date", now: SUN, steps: [{ tap: "Tomorrow" }, { type: "2026-12-07", chosen: ["Next Monday"] }] },
+  { id: "W3", state: "Sunday, tap Tomorrow, type Monday's date", now: SUN, steps: [{ tap: "Tomorrow" }, { type: "12/07/2026", chosen: ["Next Monday"] }] },
   ...WEEK.slice(0, 6).map((now) => ({ id: "U1", state: `${dayName(now)}, the screen opens`, now, steps: [{ chosen: ["Next Monday"] }] })),
-  { id: "U2", state: "Wednesday, tap Today, type Thursday", now: WED, steps: [{ tap: "Today" }, { type: "2026-12-03", chosen: ["Tomorrow"] }] },
-  { id: "U3", state: "Sunday, tap Tomorrow, type a date no pill has", now: SUN, steps: [{ tap: "Tomorrow" }, { type: "2026-12-20", chosen: [] }] },
+  { id: "U2", state: "Wednesday, tap Today, type Thursday", now: WED, steps: [{ tap: "Today" }, { type: "12/03/2026", chosen: ["Tomorrow"] }] },
+  { id: "U3", state: "Sunday, tap Tomorrow, type a date no pill has", now: SUN, steps: [{ tap: "Tomorrow" }, { type: "12/20/2026", chosen: [] }] },
 ];
 
 type Flat = ViewStyle & TextStyle;
@@ -187,7 +188,7 @@ describe.each(DEVICES)("at $name", (device) => {
     const view = await mount(device);
     for (const step of steps) {
       if (step.tap) await fireEvent.press(view.getByRole("button", { name: step.tap }));
-      if (step.type) await fireEvent.changeText(view.getByLabelText("Start date, year month day"), step.type);
+      if (step.type) await fireEvent.changeText(view.getByLabelText("Start date, month, day, year"), step.type);
       if (step.chosen) expect(chosenPills(view)).toEqual({ filled: step.chosen, selected: step.chosen });
     }
   });
@@ -220,7 +221,7 @@ describe.each(DEVICES)("at $name", (device) => {
 
   it("the typed date sits on the masthead in the forest field (C_picker's field on forest, rows 204-295)", async () => {
     const view = await mount(device);
-    const field = view.getByLabelText("Start date, year month day");
+    const field = view.getByLabelText("Start date, month, day, year");
     const st = flat(field);
     expect(st.backgroundColor).toBe(mast.field);
     expect(st.borderColor).toBe(mast.line);
@@ -299,9 +300,9 @@ it("two chunks with one failure: Retry failed reuses the run's key and a new sta
   expect(mockAssign.mock.calls[2][1].client_ids).toEqual(["c51"]);
   expect(mockAssign.mock.calls[2][2]).toBe(mockAssign.mock.calls[0][2]);
   // The retry failed again, so the key is still the run's; a new start date is a new intent with a new key.
-  const field = view.getByLabelText("Start date, year month day");
-  const [y, m, d] = String(field.props.value).split("-").map(Number);
-  await fireEvent.changeText(field, toIsoDate(new Date(y, m - 1, d + 7)));
+  const field = view.getByLabelText("Start date, month, day, year");
+  const [m, d, y] = String(field.props.value).split("/").map(Number);
+  await fireEvent.changeText(field, isoToTypedDate(toIsoDate(new Date(y, m - 1, d + 7))));
   await fireEvent.press(view.getByLabelText("Assign to 51 clients"));
   expect(mockAssign).toHaveBeenCalledTimes(5);
   expect(mockAssign.mock.calls[3][2]).not.toBe(mockAssign.mock.calls[0][2]);

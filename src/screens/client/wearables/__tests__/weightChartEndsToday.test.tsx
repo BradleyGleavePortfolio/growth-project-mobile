@@ -57,7 +57,7 @@ it.each([
   clock(Date.parse(iso));
   mockSamples.mockReturnValue(weighIns([2, 6, 9, 12, 14].map((d) => Date.UTC(2026, 9, d)), (i) => 81.2 - i * 0.4));
   await render(<MetricDetailScreen />);
-  expect(screen.getByText('Latest reading, 14 Oct')).toBeTruthy();
+  expect(screen.getByText('Latest reading, Oct 14')).toBeTruthy();
   expect(dates('Oct')).toEqual(['Oct 2', 'Oct 14']);
 });
 
@@ -66,7 +66,7 @@ it('in the evening the weight chart ends today, never tomorrow', async () => {
   expect(new Date().getDate()).toBe(22);
   mockSamples.mockReturnValue(weighIns(tenDays(0)));
   await render(<MetricDetailScreen />);
-  expect(screen.getByLabelText('Latest reading, 22 Dec: 82 kg')).toBeTruthy();
+  expect(screen.getByLabelText('Latest reading, Dec 22: 180.8 lb')).toBeTruthy();
   expect(dates()).toContain('Dec 22');
   expect(dates()).not.toContain('Dec 23');
 });
@@ -75,7 +75,7 @@ it('in the evening a weigh-in of two days ago is not yet a gap, as on the Progre
   clock(Date.UTC(2026, 11, 23, 3));
   mockSamples.mockReturnValue(weighIns(tenDays(2)));
   await render(<MetricDetailScreen />);
-  expect(screen.getByLabelText('Latest reading, 20 Dec: 82 kg')).toBeTruthy();
+  expect(screen.getByLabelText('Latest reading, Dec 20: 180.8 lb')).toBeTruthy();
   expect(screen.queryByText(/^No weigh-ins since/)).toBeNull();
 });
 
@@ -96,7 +96,7 @@ describe('around the turn of a day, Tuesday 22 December in Los Angeles', () => {
     // Seven days with today: none is lost at the start and none is added at the end.
     expect(dates()).toEqual([`Dec ${today - 6}`, `Dec ${today}`]);
     // The change under the number names the same week.
-    expect(screen.getByText(new RegExp(`from ${today - 6} Dec to 22 Dec$`))).toBeTruthy();
+    expect(screen.getByText(new RegExp(`from Dec ${today - 6} to Dec 22$`))).toBeTruthy();
   });
 
   it('after an evening weigh-in, which the server files under the next day, the change under the number and the chart start on the same day', async () => {
@@ -105,7 +105,7 @@ describe('around the turn of a day, Tuesday 22 December in Los Angeles', () => {
     await render(<MetricDetailScreen />);
     await fireEvent.press(screen.getByRole('tab', { name: 'Week' }));
     expect(dates()).toEqual(['Dec 17', 'Dec 23']);
-    expect(screen.getByText(/^Down .+ from/)).toHaveTextContent(/from 17 Dec to 23 Dec$/);
+    expect(screen.getByText(/^Down .+ from/)).toHaveTextContent(/from Dec 17 to Dec 23$/);
   });
 
   it('three days without a weigh-in are a gap at any hour of that day', async () => {
@@ -146,7 +146,7 @@ describe('Month: the change under the number starts on the day the chart starts'
     await render(<MetricDetailScreen />);
     expect((mockSamples.mock.calls[mockSamples.mock.calls.length - 1][0] as { from: string }).from).toBe('2026-11-22T14:00:00.000Z');
     expect(dates('Nov')[0]).toBe('Nov 23');
-    expect(line()).toHaveTextContent(/from 23 Nov to 21 Dec$/);
+    expect(line()).toHaveTextContent(/from Nov 23 to Dec 21$/);
   });
 
   it('after an evening weigh-in, which the server files under the next day', async () => {
@@ -154,7 +154,7 @@ describe('Month: the change under the number starts on the day the chart starts'
     mockSamples.mockReturnValue(weighIns([...mornings.slice(1), Date.UTC(2026, 11, 23)], (i) => 85 - i * 0.1));
     await render(<MetricDetailScreen />);
     expect(dates('Nov')[0]).toBe('Nov 24');
-    expect(line()).toHaveTextContent(/from 24 Nov to 23 Dec$/);
+    expect(line()).toHaveTextContent(/from Nov 24 to Dec 23$/);
   });
 
   it('with one weigh-in the line says what it said', async () => {

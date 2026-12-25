@@ -28,10 +28,10 @@ const body = (date: unknown) => ({
 
 describe('D1: the refused card shows the stored day as before (Pacific time)', () => {
   it.each([
-    ['a calendar date', '2026-10-10', 'Sat 10 Oct', 'Saturday 10 October'],
-    ['the same day sent as UTC midnight (never Fri 9 Oct)', '2026-10-10T00:00:00.000Z', 'Sat 10 Oct', 'Saturday 10 October'],
-    ['the day the clocks go back', '2026-11-01', 'Sun 1 Nov', 'Sunday 1 November'],
-    ['the day the clocks go forward', '2026-03-08', 'Sun 8 Mar', 'Sunday 8 March'],
+    ['a calendar date', '2026-10-10', 'Sat, Oct 10', 'Saturday, October 10'],
+    ['the same day sent as UTC midnight (never Fri, Oct 9)', '2026-10-10T00:00:00.000Z', 'Sat, Oct 10', 'Saturday, October 10'],
+    ['the day the clocks go back', '2026-11-01', 'Sun, Nov 1', 'Sunday, November 1'],
+    ['the day the clocks go forward', '2026-03-08', 'Sun, Mar 8', 'Sunday, March 8'],
     ['an empty date', '', '', ''],
     ['a missing date', MISSING, '', ''],
     ['a null date', null, '', ''],
@@ -45,9 +45,9 @@ describe('D1: the refused card shows the stored day as before (Pacific time)', (
 });
 
 describe('D1b: a date text without the "YYYY-MM-DD" prefix is the day rule\'s reading', () => {
-  it('"Oct 10 2026" reads as Sat 10 Oct', () => {
+  it('"Oct 10 2026" reads as Sat, Oct 10', () => {
     const v = refusedView(body('Oct 10 2026'));
-    expect([v.date, v.longDate]).toEqual(['Sat 10 Oct', 'Saturday 10 October']);
+    expect([v.date, v.longDate]).toEqual(['Sat, Oct 10', 'Saturday, October 10']);
   });
 });
 

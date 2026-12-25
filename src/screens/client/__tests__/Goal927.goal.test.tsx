@@ -173,9 +173,9 @@ describe.each(SIZES)('meal plan toward C2 C_day, %s', (_size, dims) => {
     expect(screen.getByText('640 kcal and 63 g protein left.')).toBeTruthy();
   });
 
-  it('a: the eyebrow is the day as the Food day writes it (C_day y 128-156 px, "TODAY, TUESDAY 13 OCTOBER")', async () => {
+  it('a: the eyebrow is the day as the Food day writes it (C_day y 128-156 px, "TODAY, TUESDAY, OCTOBER 13")', async () => {
     await render(<ClientDailyMealPlanScreen />);
-    expect(within(screen.getByTestId('daily-meal-plan-masthead')).getByText('TODAY, TUESDAY 13 OCTOBER')).toHaveStyle({
+    expect(within(screen.getByTestId('daily-meal-plan-masthead')).getByText('TODAY, TUESDAY, OCTOBER 13')).toHaveStyle({
       fontFamily: 'Inter_600SemiBold', fontSize: 11, letterSpacing: 1.98 });
     expect(screen.queryByText('MEAL PLAN')).toBeNull();
   });
@@ -183,7 +183,7 @@ describe.each(SIZES)('meal plan toward C2 C_day, %s', (_size, dims) => {
   it('a: a dated drop shows that day\'s long date (C_day eyebrow, another day)', async () => {
     mockParams = { date: '2026-10-07' };
     await render(<ClientDailyMealPlanScreen />);
-    expect(screen.getByText('WEDNESDAY 7 OCTOBER')).toBeTruthy();
+    expect(screen.getByText('WEDNESDAY, OCTOBER 7')).toBeTruthy();
     expect(screen.getByText('Meal plan')).toBeTruthy();
   });
 
@@ -314,7 +314,7 @@ describe.each(SIZES)('meal plan toward C2 C_day, %s', (_size, dims) => {
     mockParams = { assignmentId: 'gone' };
     await render(<ClientDailyMealPlanScreen />);
     expect(screen.getByText('This plan is not available for this day')).toBeTruthy();
-    expect(screen.getByText('TODAY, TUESDAY 13 OCTOBER')).toBeTruthy();
+    expect(screen.getByText('TODAY, TUESDAY, OCTOBER 13')).toBeTruthy();
   });
 });
 

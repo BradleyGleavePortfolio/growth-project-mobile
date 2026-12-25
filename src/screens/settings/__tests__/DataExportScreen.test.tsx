@@ -382,7 +382,7 @@ describe("DataExportScreen", () => {
 
     await findByText("Your file is ready");
     // The status body is a single Text node interpolating
-    // "File size: 44.6 KB." and "Available until 8 January 2026." together —
+    // "File size: 44.6 KB." and "Available until January 8, 2026." together —
     // findByText needs a matcher that scans the combined string.
     await findByText(/44\.6 KB/);
     await findByText(/available until/i);
