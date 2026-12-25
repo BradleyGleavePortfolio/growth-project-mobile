@@ -1,0 +1,7 @@
+src/screens/coach/__tests__/coachHoursAnswerStays.test.tsx
+src/screens/coach/__tests__/loFixed.test.tsx
+src/screens/coach/__tests__/loFixedPick.test.tsx
+src/screens/coach/__tests__/loMut.test.tsx
+src/screens/coach/__tests__/loKolkata.test.tsx
+src/screens/coach/calendar/__tests__/loKolkataSums.test.ts
+src/screens/coach/__tests__/loEvening.test.tsx
