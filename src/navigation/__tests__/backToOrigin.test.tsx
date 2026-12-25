@@ -601,6 +601,22 @@ describe('10: the check-in page gets the message it was opened for', () => {
     expect([stack('Home'), side(view), line(view)]).toEqual([['HomeMain', 'Habits'], 'form', 'Knee sore']);
   });
 
+  const calendar = async (view: Awaited<ReturnType<typeof start>>) => { await go('CalendarTab'); await fireEvent.press(await view.findByTestId('week-checkin-open')); };
+  it.each([['the link tgp://checkin/today', openLink], ['the calendar', calendar]])('fix 2: %s over the form of a message keeps it only while something typed is not saved, and else opens the page of today', async (_name, way) => {
+    mockBody.CalendarWeekScreen = parts.week;
+    const view = await start();
+    const now = () => [tab(), stack('Home'), side(view), view.queryByLabelText('Asked by m1')?.props.value];
+    await go('Home', form('m1'));
+    await fireEvent.changeText(await view.findByLabelText('Asked by m1'), 'Still here');
+    await way(view);
+    expect(now()).toEqual(['Home', ['HomeMain', 'Habits'], 'form', 'Still here']);
+    await fireEvent.changeText(view.getByLabelText('Asked by m1'), '');
+    for (const to of ['habits', 'checkin'] as const) await turn(view, to); // the two tabs of the page are no way in
+    expect(now()).toEqual(['Home', ['HomeMain', 'Habits'], 'form', '']);
+    await way(view); // the route names no message any more, and the way in is seen all the same
+    expect(now()).toEqual(['Home', ['HomeMain', 'Habits'], 'form', undefined]);
+  });
+
   it.each(Object.keys(ROOTS))('in %s the two tabs turn the page, and the route says which side is open', async (at) => {
     const view = await start();
     await go(at, form('m1'));

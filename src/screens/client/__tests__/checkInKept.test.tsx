@@ -55,6 +55,8 @@ const Q: Record<string, Question> = {
   number: { id: 'q-number', kind: 'number', text: 'What did you weigh today?' },
 };
 const card = (id: string, own: Question[], ask = FOUR): Card => ({ id, piece: `piece-${id}`, sent_at: `${WED}T07:00:00.000Z`, ask, own });
+const yesterdays = (c: Card): Card => ({ ...c, sent_at: `${TUE}T07:00:00.000Z` });
+const noons = (c: Card): Card => ({ ...c, sent_at: `${WED}T12:00:00.000Z` });
 
 let cards: Card[]; // what the coach's messages ask, newest first
 let rows: Record<string, Row>;
@@ -113,8 +115,8 @@ beforeEach(() => {
 });
 afterEach(() => { client.clear(); jest.restoreAllMocks(); });
 
-/** The page as the chat opens it (with the message's id) or as Home and the list of habits do. */
-const page = (ask?: string) => <QueryClientProvider client={client}><HabitsScreen initialTab="checkin" {...(ask ? { ask } : {})} /></QueryClientProvider>;
+/** The page as the chat opens it (with the message's id) or as Home and the list of habits do; each call is a way in of its own, as in the app. */
+const page = (ask?: string) => <QueryClientProvider client={client}><HabitsScreen initialTab="checkin" opening={{}} {...(ask ? { ask } : {})} /></QueryClientProvider>;
 async function open(ask?: string) {
   const view = await render(page(ask));
   await waitFor(() => expect(view.getByTestId('checkin-save')).toBeTruthy());
@@ -125,6 +127,12 @@ type View_ = Awaited<ReturnType<typeof open>>;
 /** Every request is answered and drawn. */
 const still = async () => { await waitFor(() => expect(client.isFetching()).toBe(0)); await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); };
 async function reopen(view: View_, ask?: string) { await view.unmount(); client.clear(); return open(ask); }
+/** "Open today's check-in", from the calendar or tgp://checkin/today, over the page that is open: it names no message. */
+async function link(view: View_) {
+  await view.rerender(page());
+  await waitFor(() => expect(view.getByTestId('checkin-save')).toBeTruthy());
+  await still();
+}
 const wait = async () => { await act(async () => { await client.invalidateQueries({ queryKey: ['check-ins'] }); }); await still(); };
 async function on(day: string) {
   mockDay = day;
@@ -518,17 +526,18 @@ describe('16: what is typed and not saved stays', () => {
     expect(posted[1].ask?.own).toEqual([{ id: 'q-words', value: 'One and two' }, { id: 'q-yes', value: false }]);
   });
 
-  it('16: from Home, when the coach sends a newer check-in: the one being answered stays until it is saved', async () => {
+  it('16: from Home, when the coach sends a newer check-in: the one being answered stays until the page is opened anew', async () => {
     cards = [card('m1', [Q.words])];
     const view = await open();
     await write(view, Q.words.text, 'For the first');
-    cards = [card('m2', [Q.yes]), ...cards];
+    cards = [noons(card('m2', [Q.yes])), ...cards];
     await wait();
     expect([field(view, Q.words.text), view.queryByText(Q.yes.text)]).toEqual(['For the first', null]);
     await saved(view);
     expect(posted).toEqual([{ date: WED, ask: { id: 'm1', own: [{ id: 'q-words', value: 'For the first' }] } }]);
-    await waitFor(() => expect(view.getByText(Q.yes.text)).toBeTruthy());
-    expect(view.queryByText(Q.words.text)).toBeNull();
+    expect([field(view, Q.words.text), button(view), view.queryByText(Q.yes.text)]).toEqual(['For the first', 'Update check-in', null]);
+    const again = await reopen(view);
+    expect([paper(again).slice(0, 4), button(again)]).toEqual([['Kim asks', Q.yes.text, 'Yes', 'No'], 'Save check-in']);
   });
 
   it.each([['from the chat', 'm1'], ['from Home', undefined]])('16: over midnight, %s: an answer that was not saved goes to the new day', async (_name, ask) => {
@@ -569,6 +578,186 @@ describe('16: what is typed and not saved stays', () => {
     await tap(view, 'Good');
     await saved(view, 2);
     expect(posted[1]).toEqual({ date: THU, mood: 4 });
+  });
+});
+
+// AUDIT LO and LS round 1: a save lands on the day the page shows, and answers just sent stay on the page as they were sent.
+describe('fix 1: from Home, more than one check-in of the coach', () => {
+  const two = () => { cards = [card('wed', [Q.scale]), yesterdays(card('tue', [Q.scale, Q.words]))]; };
+
+  it('fix 1: an older open one never takes the place of the one answered today, also on a new visit; it is answered from its message', async () => {
+    two();
+    let view = await open();
+    await tap(view, '4 of 5');
+    await saved(view);
+    view = await reopen(view);
+    expect([chosen(view, '4 of 5'), view.queryByText(Q.words.text), button(view), !!view.getByText(SAVED)]).toEqual([true, null, 'Update check-in', true]);
+    await tap(view, 'Good');
+    await saved(view, 2);
+    expect(posted[1]).toEqual({ date: WED, mood: 4 }); // nothing is said about the older one
+    view = await reopen(view, 'tue');
+    expect([field(view, Q.words.text), chosen(view, '4 of 5'), button(view)]).toEqual(['', false, 'Save check-in']);
+  });
+
+  it('fix 1: the one answered today had nothing of the coach\'s own: the older one stays away all the same', async () => {
+    cards = [card('wed', [], ['mood']), yesterdays(card('tue', [Q.yes]))];
+    const view = await open();
+    await tap(view, 'Good');
+    await saved(view);
+    expect([paper(view).slice(1), button(view)]).toEqual([TODAYS, 'Update check-in']);
+    const again = await reopen(view);
+    expect([paper(again), button(again)]).toEqual([[SAVED, ...TODAYS], 'Update check-in']);
+  });
+
+  it('fix 1: a newer one is asked on a new visit, and after its save it stands with its answer', async () => {
+    cards = [noons(card('noon', [Q.yes])), card('wed', [Q.scale])];
+    rows[WED] = row(WED, { mood: 4, answers: answered(cards[1], { 'q-scale': 4 }) });
+    const view = await open();
+    expect([paper(view).slice(0, 2), chosen(view, 'Good'), button(view)]).toEqual([['Kim asks', Q.yes.text], true, 'Save check-in']);
+    await tap(view, 'No');
+    await saved(view);
+    expect(posted).toEqual([{ date: WED, mood: 4, ask: { id: 'noon', own: [{ id: 'q-yes', value: false }] } }]);
+    expect([chosen(view, 'No'), view.queryByText(Q.scale.text), button(view)]).toEqual([true, null, 'Update check-in']);
+  });
+
+  it('fix 1: which of the two is newer did not load: the answers of today stand', async () => {
+    cards = [noons(card('noon', [Q.yes])), card('wed', [Q.scale])];
+    rows[WED] = row(WED, { answers: answered(cards[1], { 'q-scale': 4 }) });
+    mockAsk.mockImplementation(async (message?: string) => { if (message) throw new Error('No connection'); return asks(); });
+    const view = await open();
+    expect([chosen(view, '4 of 5'), view.queryByText(Q.yes.text), button(view)]).toEqual([true, null, 'Update check-in']);
+  });
+
+  it('fix 1: nothing stands on the page that goes away again while the two are compared', async () => {
+    two();
+    rows[WED] = row(WED, { answers: answered(cards[0], { 'q-scale': 4 }) });
+    let compared!: () => void;
+    mockAsk.mockImplementation((message?: string) => (message ? new Promise((done) => { compared = () => done(asks(message)); }) : Promise.resolve(asks())));
+    const view = await render(page());
+    await waitFor(() => expect(mockAsk).toHaveBeenCalledWith('wed'));
+    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    expect([!!view.queryByTestId('checkin-loading'), view.queryByText(Q.words.text)]).toEqual([true, null]);
+    await act(async () => compared());
+    await still();
+    expect([chosen(view, '4 of 5'), button(view)]).toEqual([true, 'Update check-in']);
+  });
+
+  it('fix 1: a newer one that comes while the answers of today stand on the open page waits for the next visit', async () => {
+    cards = [card('wed', [Q.scale])];
+    rows[WED] = row(WED, { answers: answered(cards[0], { 'q-scale': 4 }) });
+    const view = await open();
+    cards = [noons(card('noon', [Q.yes])), ...cards];
+    await wait();
+    expect([chosen(view, '4 of 5'), view.queryByText(Q.yes.text), button(view)]).toEqual([true, null, 'Update check-in']);
+    const again = await reopen(view);
+    expect([paper(again).slice(0, 2), button(again)]).toEqual([['Kim asks', Q.yes.text], 'Save check-in']);
+  });
+
+  it('fix 1: the day was saved with nothing asked: a check-in that comes after it waits for the next visit too', async () => {
+    const view = await open();
+    await tap(view, 'Good');
+    cards = [card('noon', [Q.yes])];
+    await saved(view);
+    expect([posted, chosen(view, 'Good'), view.queryByText(Q.yes.text), button(view)]).toEqual([[{ date: WED, mood: 4 }], true, null, 'Update check-in']);
+    const again = await reopen(view);
+    expect([paper(again).slice(0, 2), button(again)]).toEqual([['Kim asks', Q.yes.text], 'Save check-in']);
+  });
+
+  it.each([['read', false], ['not read', true]])('fix 1: past midnight an answer of yesterday that was changed and not saved lands on yesterday, and stands there as sent (its questions %s)', async (_name, offline) => {
+    cards = [card('wed', [Q.words]), yesterdays(card('tue', [Q.yes]))];
+    rows[WED] = row(WED, { mood: 4, answers: answered(cards[0], { 'q-words': 'Wednesday' }) });
+    const view = await open();
+    if (offline) mockAsk.mockRejectedValue(new Error('No connection'));
+    await write(view, Q.words.text, 'Wednesday, late');
+    await still();
+    await on(THU);
+    expect([field(view, Q.words.text), !!view.getByText('Saved Wed, Oct 14. Change anything and update.')]).toEqual(['Wednesday, late', true]);
+    await saved(view);
+    expect(posted).toEqual([{ date: WED, mood: 4, ask: { id: 'wed', own: [{ id: 'q-words', value: 'Wednesday, late' }] } }]);
+    expect([field(view, Q.words.text), chosen(view, 'Good'), button(view)]).toEqual(['Wednesday, late', true, 'Update check-in']);
+    await link(view);
+    expect([view.queryByText(Q.words.text), chosen(view, 'Good'), button(view)]).toEqual([null, false, 'Save check-in']); // Thursday's page
+  });
+});
+
+describe('fix 2: "Open today\'s check-in" over a page that is open', () => {
+  it('fix 2: over a check-in from the chat, answered the same day, it opens the page of today with all four of the day', async () => {
+    cards = [card('m1', [Q.words], ['energy'])];
+    const view = await open('m1');
+    await write(view, Q.words.text, 'Late dinners');
+    await tap(view, 'Low');
+    await saved(view);
+    await link(view);
+    expect([paper(view), top(view)]).toEqual([[SAVED, 'Kim asks', Q.words.text, `[${Q.words.text}]`, ...TODAYS], 'Check-in for Kim']);
+    expect([field(view, Q.words.text), chosen(view, 'Low'), button(view)]).toEqual(['Late dinners', true, 'Update check-in']);
+  });
+
+  it('fix 2: over one that is not answered, with nothing typed or typed and taken away again, it opens the page of today', async () => {
+    cards = [card('m1', [Q.words], ['note'])];
+    const view = await open('m1');
+    for (const box of [Q.words.text, 'Check-in notes']) for (const words of ['Half a sent', '']) await write(view, box, words);
+    await link(view);
+    expect(paper(view)).toEqual(['Kim asks', Q.words.text, `[${Q.words.text}]`, ...TODAYS]);
+  });
+
+  it.each<[string, (v: View_) => unknown, (v: View_) => unknown, object]>([
+    ['an own answer', (v) => write(v, Q.words.text, 'Wednesday, late'), (v) => field(v, Q.words.text) === 'Wednesday, late', { date: WED, energy: 2, ask: { id: 'm1', own: [{ id: 'q-words', value: 'Wednesday, late' }] } }],
+    ['one of the four', (v) => tap(v, 'High'), (v) => chosen(v, 'High'), { date: WED, energy: 4, ask: { id: 'm1', own: [] } }],
+  ])('fix 2: %s that is not saved keeps yesterday\'s check-in, which says its day and takes the save; the next link opens today', async (_name, answer, stands, sent) => {
+    cards = [card('m1', [Q.words], ['energy'])];
+    rows[WED] = row(WED, { energy: 2, answers: answered(cards[0], { 'q-words': 'Wednesday' }) });
+    mockDay = THU;
+    const view = await open('m1');
+    await answer(view);
+    await link(view);
+    expect([stands(view), !!view.getByText('Saved Wed, Oct 14. Change anything and update.')]).toEqual([true, true]);
+    await saved(view);
+    expect([posted, stands(view), button(view)]).toEqual([[sent], true, 'Update check-in']);
+    await link(view);
+    expect([paper(view), button(view)]).toEqual([TODAYS, 'Save check-in']);
+    await tap(view, 'Great');
+    await saved(view, 2);
+    expect([posted[1], rows[WED].mood]).toEqual([{ date: THU, mood: 5 }, null]);
+  });
+
+  it('fix 2: over the page from Home it is a new visit: a newer check-in is asked', async () => {
+    cards = [card('m1', [Q.scale])];
+    const view = await open();
+    await tap(view, '4 of 5');
+    await saved(view);
+    cards = [noons(card('m2', [Q.yes])), ...cards];
+    await link(view);
+    expect([paper(view).slice(0, 2), button(view)]).toEqual([['Kim asks', Q.yes.text], 'Save check-in']);
+  });
+});
+
+describe('fix 3 and 4: a read that failed', () => {
+  it('fix 3: "did not load" never stands over questions with their answers', async () => {
+    cards = [card('m1', [Q.scale])];
+    rows[WED] = row(WED, { answers: answered(cards[0], { 'q-scale': 4 }) });
+    mockAsk.mockRejectedValue(new Error('No connection'));
+    const view = await open();
+    expect([view.queryByText(FAILED), chosen(view, '4 of 5'), button(view)]).toEqual([null, true, 'Update check-in']);
+  });
+
+  it('fix 3: with nothing of the coach\'s own on the page it stands, and Try again brings a newer check-in', async () => {
+    cards = [noons(card('m2', [Q.yes])), card('m1', [])];
+    rows[WED] = row(WED, { mood: 4, answers: answered(cards[1], {}) });
+    mockAsk.mockRejectedValueOnce(new Error('No connection'));
+    const view = await open();
+    expect(paper(view)).toEqual([SAVED, FAILED, 'Try again', ...TODAYS]);
+    await tap(view, 'Try again');
+    await still();
+    expect(paper(view).slice(0, 2)).toEqual(['Kim asks', Q.yes.text]);
+  });
+
+  it.each([['from the chat', 'm1'], ['from Home', undefined]])('fix 4: %s, the row of the new day did not load: an own answer that is not saved stays in sight', async (_name, ask) => {
+    cards = [card('m1', [Q.words], [])];
+    const view = await open(ask);
+    await write(view, Q.words.text, 'Late thought');
+    mockList.mockRejectedValue(new Error('No connection'));
+    await on(THU);
+    expect([view.queryByTestId('checkin-error'), field(view, Q.words.text)]).toEqual([null, 'Late thought']);
   });
 });
 
