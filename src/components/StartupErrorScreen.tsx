@@ -44,12 +44,15 @@ export function StartupErrorScreen({
 }
 
 export interface StartupPendingProps {
+  /** What is waited for: the sentence it becomes after the ceiling. */
+  kind?: StartupErrorKind;
   onRetry: () => void;
   ceilingMs?: number;
   testID?: string;
 }
 
 export function StartupPending({
+  kind,
   onRetry,
   ceilingMs = STARTUP_CEILING_MS,
   testID = 'startup-pending',
@@ -67,6 +70,7 @@ export function StartupPending({
   if (overdue) {
     return (
       <StartupErrorScreen
+        kind={kind}
         onRetry={() => {
           onRetry();
           setRound((r) => r + 1);

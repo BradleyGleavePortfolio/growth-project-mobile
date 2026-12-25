@@ -77,14 +77,22 @@ function clearPlainly(): boolean {
   }
 }
 
+/**
+ * Whose data the shared client may hold. The mark belongs to the client and not to one gate: a gate that is put away
+ * before its clear is done leaves it to the next one.
+ */
+let memoryOf: string | null = null;
+
 export interface PersistedQueryCacheGateProps {
   userId: string | null | undefined;
+  /** Counted up by Try again: the same person's way in starts anew. */
+  round?: number;
   children: React.ReactNode;
   /** Optional placeholder while restoring; defaults to a centered spinner. */
   renderRestoring?: () => React.ReactElement | null;
 }
 
-export function PersistedQueryCacheGate({ userId, children, renderRestoring }: PersistedQueryCacheGateProps) {
+export function PersistedQueryCacheGate({ userId, round, children, renderRestoring }: PersistedQueryCacheGateProps) {
   // undefined = nothing committed yet (never equal to a real identity because
   // the render guard below also requires userId !== undefined).
   const [committed, setCommitted] = useState<string | null | undefined>(undefined);
@@ -137,13 +145,14 @@ export function PersistedQueryCacheGate({ userId, children, renderRestoring }: P
       // Step 3. The previous identity's children were unmounted in the commit
       // that scheduled this effect (their passive cleanups ran first), so the
       // clear runs after their observers detached.
-      if (memoryDirtyRef.current) {
+      if (memoryDirtyRef.current || (memoryOf !== null && memoryOf !== userId)) {
         const cleared = await settleAndClearQueryCache(undefined, { shouldContinue: isCurrent }).catch(() => {
           stepThrew('clear');
           return isCurrent() && clearPlainly();
         });
         if (!cleared || !isCurrent()) return;
         memoryDirtyRef.current = false;
+        memoryOf = null;
       }
       // Step 4.
       if (userId === null) {
@@ -158,6 +167,7 @@ export function PersistedQueryCacheGate({ userId, children, renderRestoring }: P
       }
       // From here a restore may hydrate this identity's private data.
       memoryDirtyRef.current = true;
+      memoryOf = userId;
       try {
         const next = createIdentityPersistence(userId);
         created = next;
@@ -190,7 +200,7 @@ export function PersistedQueryCacheGate({ userId, children, renderRestoring }: P
         if (activeRef.current === owned) activeRef.current = null;
       }
     };
-  }, [userId]);
+  }, [userId, round]);
 
   const isCommitted = userId !== undefined && committed === userId;
   if (!isCommitted) {
