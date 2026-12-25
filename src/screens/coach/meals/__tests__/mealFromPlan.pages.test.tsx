@@ -16,7 +16,7 @@ import { SIGNED_UP } from '../../../../lib/__fixtures__/savedProfileRows';
 
 type Row = Record<string, any>;
 const mockDb = { meals: [] as Row[], plans: [] as Row[], clients: [] as Row[], recipes: [] as Row[], on: {} as Record<string, string[]>, sent: [] as { key: string; body: Row }[],
-  asked: [] as string[], fail: {} as Record<string, unknown>, hold: {} as Record<string, Promise<void>>, foods: [] as Row[], news: 0 };
+  asked: [] as string[], fail: {} as Record<string, unknown>, hold: {} as Record<string, Promise<void>>, foods: [] as Row[], news: 0, lost: false };
 const mockNo = (status: number, message: string) => ({ response: { status, data: { message } } });
 /** The plan as the server answers it: its rows by kind, then order, each with its meal. */
 const mockPlan = (p: Row) => ({ ...p, slots: [...p.slots].sort((a, b) => a.slot_label.localeCompare(b.slot_label) || a.order - b.order)
@@ -58,7 +58,7 @@ async function mockRoute(method: string, url: string, body: Row = {}): Promise<{
 jest.mock('../../../../services/api', () => ({ __esModule: true, recipesApi: { list: () => mockRoute('GET', '/recipes') }, logApi: {},
   coachApi: { getClients: async (_: string, after?: string) => ({ data: after ? [] : mockDb.clients }) },
   foodApi: { search: async (q: string) => { mockDb.asked.push(`search ${q}`); if ('search' in mockDb.fail) throw mockDb.fail.search; return { data: { results: mockDb.foods.filter((f) => f.name.toLowerCase().includes(q.toLowerCase())) } }; } },
-  default: { get: (u: string) => mockRoute('GET', u), post: (u: string, b: Row) => mockRoute('POST', u, b), patch: (u: string, b: Row) => mockRoute('PATCH', u, b), delete: (u: string) => mockRoute('DELETE', u) } }));
+  default: { get: (u: string) => mockRoute('GET', u), post: (u: string, b: Row) => mockRoute('POST', u, b), patch: (u: string, b: Row) => mockRoute('PATCH', u, b).then((answer) => { if (mockDb.lost) throw Object.assign(new Error('Network Error'), { isAxiosError: true }); return answer; }), delete: (u: string) => mockRoute('DELETE', u) } }));
 jest.mock('../../../../config/featureFlags', () => {
   const actual = jest.requireActual('../../../../config/featureFlags');
   return { ...actual, featureFlags: { ...actual.featureFlags, mealPlansV2: true, coachLessons: false } };
@@ -103,7 +103,7 @@ const here = () => nav.getCurrentRoute()?.name;
 const top = () => { const key = nav.getCurrentRoute()?.key; return within((screen.root as any).queryAll((n: any) => n.props?.screenId === key)[0]); };
 const stack = () => nav.getRootState().routes.map((r) => r.name).slice(1);
 const from = () => (nav.getRootState().routes.filter((r) => r.name === 'MealEditor').at(-1)?.params as Row)?.from;
-const text = (node: { children: unknown[] }): string => node.children.map((c) => (typeof c === 'string' ? c : text(c as never))).join('');
+const text = (node: { children: unknown[] }): string => node.children.map((c) => (typeof c === 'string' ? c : text(c as never))).join('').replace(/\u00a0/g, ' ');
 const words = (node: { queryAll: (m: (n: any) => boolean) => any[] }) => node.queryAll((n) => n.type === 'Text' && typeof n.parent?.type === 'string' && n.parent.type !== 'Text').map((n) => text(n)).filter(Boolean);
 const said = (id: string) => (top().queryAllByTestId(id).length ? words(top().getByTestId(id) as never).filter((w) => w.length > 1) : []);
 const saveButton = () => top().getByTestId('meal-save');
@@ -155,7 +155,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.useFakeTimers({ now: new Date('2026-12-25T09:00:00Z') });
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  Object.assign(mockDb, { fail: {}, hold: {}, sent: [], asked: [], news: 0, on: {}, clients: [], foods: [CHICKEN, RICE, AVOCADO, BROCCOLI, BAR, SKIN],
+  Object.assign(mockDb, { fail: {}, hold: {}, lost: false, sent: [], asked: [], news: 0, on: {}, clients: [], foods: [CHICKEN, RICE, AVOCADO, BROCCOLI, BAR, SKIN],
     recipes: [{ id: 'r1', title: 'Rice bowl', servings: 1, calories: 900, protein: 1, carbs: 1, fat: 1, is_public: true, created_by_id: 'coach', allergens: [], allergens_declared: true }] });
   mockDb.meals = [meal('oats', 'Oats and berries', [420, 24, 62, 9]), meal('bowl', 'Chicken rice bowl', [620, 56, 62, 17], FOUR()), meal('yogurt', 'Greek yogurt', [220, 20, 18, 6])];
   mockDb.plans = [
@@ -302,6 +302,16 @@ describe('2: a tap on a meal of the day plan', () => {
     await press(mealRows()[0]);
     expect([here(), mockDb.sent]).toEqual(['MealEditor', [{ key: PLAN, body: { name: 'Leg day' } }]]);
   });
+
+  it('2: the meal is swapped out of the plan on another phone while its page is open: its own change is saved, the plan stays as that phone left it', async () => {
+    await open();
+    await press(mealRows()[1]);
+    plan().slots[1].meal_template_id = 'oats';
+    await type('Name', 'Chicken bowl');
+    await save();
+    expect([here(), sentKeys(), mockDb.meals[1].name, places()]).toEqual(['DayPlanBuilder', ['PATCH /coach/meal-templates/bowl'], 'Chicken bowl', ['s1 breakfast#0 oats 07:30', 's2 lunch#1 oats 12:30', 's3 snack#3 yogurt']]);
+    expect(mealRows()[1].props.accessibilityLabel).toBe('Lunch, Oats and berries, 420 kcal, opens the meal');
+  });
 });
 
 describe('3: one food as a meal', () => {
@@ -314,7 +324,7 @@ describe('3: one food as a meal', () => {
     const here1 = labels();
     // The coach's own chicken comes with the amount used last, the skin with the portion the food bank has for it.
     expect(here1).toEqual(['Chicken breast, grilled, 150 g, 47 g protein, 248 kcal', expect.stringMatching(/^Chicken skin, /)]);
-    expect(words(top().getByTestId('food-0') as never)).toEqual(['Chicken breast, grilled', '150 g, 47 g protein', '248 kcal']);
+    expect(said('food-0')).toEqual(['Chicken breast, grilled', '150 g, 47 g protein', '248 kcal']);
     expect(top().queryByText(/Per (100|portion)/)).toBeNull();
     await press(top().getByTestId('food-0'));
     const amount1 = first();
@@ -462,6 +472,53 @@ describe('5: between the two saves', () => {
     await press(top().getByTestId('quantity-log-food'));
     await wait();
     expect([mockDb.meals.map((m) => m.name).slice(3), places().at(-1)]).toEqual([['Avocado', 'Broccoli, steamed'], expect.stringMatching(/ dinner#4 new2$/)]);
+  });
+
+  it('5: back to the first food after another one failed too: still no second copy of either', async () => {
+    await open();
+    await addPage('Dinner');
+    mockDb.fail[PLAN] = NO_SIGNAL();
+    for (const q of ['avocado', 'broccoli', 'avocado']) {
+      if (q === 'avocado' && mockDb.meals.length > 3) mockDb.fail = {};
+      await find('meal', q);
+      await press(top().getByTestId('food-0'));
+      await press(top().getByTestId('quantity-log-food'));
+      if (here() === 'MealPicker') await press(top().getByText('Cancel'));
+    }
+    await wait();
+    expect([here(), mockDb.meals.map((m) => m.name).slice(3), places().at(-1)]).toEqual(['DayPlanBuilder', ['Avocado', 'Broccoli, steamed'], expect.stringMatching(/ dinner#4 new1$/)]);
+  });
+
+  describe('the plan took it and only the answer was lost: tried again it stands there once', () => {
+    const again = async (press1: () => Promise<unknown>) => { mockDb.lost = true; await press1(); mockDb.lost = false; await press1(); await wait(); };
+    it('5: a new meal', async () => {
+      await open();
+      await makeOne();
+      await again(save);
+      expect([here(), mockDb.meals.length, places().slice(3)]).toEqual(['DayPlanBuilder', 4, [expect.stringMatching(/ dinner#4 new1$/)]]);
+    });
+    it('5: a meal of the list', async () => {
+      await open();
+      await addPage('Dinner');
+      await again(() => press(top().getByTestId('pick-oats')));
+      expect([here(), places().slice(3)]).toEqual(['DayPlanBuilder', [expect.stringMatching(/ dinner#4 oats$/)]]);
+    });
+    it('5: a swap to another kind', async () => {
+      await open();
+      await press(top().getByLabelText('Swap lunch'));
+      await press(top().getByLabelText('Dinner'));
+      await again(() => press(top().getByTestId('pick-oats')));
+      expect([here(), places()]).toEqual(['DayPlanBuilder', ['s1 breakfast#0 oats 07:30', expect.stringMatching(/ dinner#1 oats$/), 's3 snack#3 yogurt']]);
+    });
+    it('5: then another meal is picked: it takes that place', async () => {
+      await open();
+      await addPage('Dinner');
+      mockDb.lost = true;
+      await press(top().getByTestId('pick-oats'));
+      mockDb.lost = false;
+      await press(top().getByTestId('pick-bowl'));
+      expect([here(), places().slice(3)]).toEqual(['DayPlanBuilder', [expect.stringMatching(/ dinner#4 bowl$/)]]);
+    });
   });
 
   it.each([['the Back arrow', back], ["an iPhone's swipe", swipe], ['the tab Programs', programsTab]])('5: %s between the two saves waits for them, also with no food in the meal', async (_, leave) => {
@@ -627,8 +684,7 @@ describe("9: the clients' food limits come along", () => {
   it('9: five clients: the same count on the three pages', async () => {
     Object.assign(mockDb, { clients: FIVE, on: { p1: FIVE.map((c) => c.id) } });
     const [add, ...rest] = await onPages();
-    expect(add.join(' ')).toMatch(/nut allergy/i);
-    expect(add.join(' ')).not.toContain('Maya');
+    expect(add).toEqual(['5 of 5 have food limits.']);
     expect(rest).toEqual([add, add]);
   });
 

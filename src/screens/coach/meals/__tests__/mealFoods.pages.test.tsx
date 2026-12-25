@@ -743,7 +743,7 @@ describe('10: an own food', () => {
       expect(typedIn()).toEqual(['', '', '', '', '', '1', 'serving']); // that food is in the meal: the next one starts empty
     });
 
-  it.each([['1,200', '1200 kcal'], ['1,200.5', '1201 kcal'], ['10,5', '11 kcal'], ['0,375', '0 kcal']])('10: %s typed as calories is %s', async (typed, kcal) => {
+  it.each([['1,200', '1,200 kcal'], ['1,200.5', '1,201 kcal'], ['10,5', '11 kcal'], ['0,375', '0 kcal']])('10: %s typed as calories is %s', async (typed, kcal) => {
     await open({ mealId: 'typed' });
     await openFoods();
     await press(screen.getByLabelText(QUICK));
@@ -991,7 +991,7 @@ describe('13: leaving', () => {
       await leave();
       expect([here(), alerts()]).toEqual(['MealEditor', []]);
       await land();
-      expect([here(), cardWords(), !!screen.queryByText('That did not save. Try again in a moment.')]).toEqual(['MealEditor', before, true]);
+      expect([here(), cardWords(), !!screen.queryByText('That did not save. Check your connection, then try again.')]).toEqual(['MealEditor', before, true]);
       await leave();
       expect(alerts().map(([title]) => title)).toEqual(['Leave without saving?']);
     });
