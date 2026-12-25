@@ -160,8 +160,8 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const { colors: c } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const user = useCurrentUser();
-  const stands = useContext(WeekStands);
-  useLayoutEffect(() => { stands(true); return () => stands(false); }, [stands]);
+  const isThere = useContext(WeekStands);
+  useLayoutEffect(() => { isThere(true); return () => isThere(false); }, [isThere]);
   const [tab, setTab] = useState<Tab>('week');
   const [chosen, setChosen] = useState<Date | null>(null); // the day of the tab Day; null: today, also after midnight
   const [asked, setAsked] = useState(false); // once seen, the requests stay mounted: an answer under way still says how it ended
