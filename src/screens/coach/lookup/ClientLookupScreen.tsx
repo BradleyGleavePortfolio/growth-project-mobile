@@ -52,6 +52,7 @@ import { Masthead } from '../meals/mealUi';
 import { isSafetyAlert, type ActionQueueItem } from '../../../services/commandCenterApi';
 import { readOpenAlerts } from '../command-center/coachHomeSources';
 import { needsYouAreas } from '../../../utils/coach/needsYou';
+import { GivenLine } from '../several/GivenLine';
 import { broadcastsOn } from '../several/several';
 import LookupSideIndex, { LETTERS } from './LookupSideIndex';
 
@@ -392,6 +393,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
           <Text style={s.saidText}>{said}</Text>
         </View>
       ) : null}
+      <GivenLine onOpen={(run) => navigation.navigate('SeveralGiven', { run })} />
       {teamEntry ? <HapticPressable intent="light" style={s.azRow} onPress={() => navigation.getParent()?.navigate('TeamStack')} accessibilityRole="button" accessibilityLabel="Team" testID="lookup-team-entry">
         <Ionicons name="briefcase-outline" size={20} color={colors.textSecondary} /><Text style={s.azName}>Team</Text><Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
       </HapticPressable> : null}
