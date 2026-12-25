@@ -272,6 +272,7 @@ describe('points 7 to 9: a part is logged', () => {
     expect(sheet().getByText('Saving\u2026')).toBeTruthy();
     await tap(/^Broccoli/);
     await press('Cancel');
+    await fireEvent.press(screen.getByLabelText('Close', { includeHiddenElements: true }));
     expect(ticks()).toEqual([true, true, false, true]);
     await act(async () => answer({ data: { id: 'food-new' } }));
     expect(await screen.findByText(`${PART} added to Lunch.`)).toBeTruthy();
@@ -353,9 +354,13 @@ describe('point 3: the meal\'s page', () => {
 });
 
 describe.each([['the day page', ClientDailyMealPlanScreen], ['the meal\'s page', PlanMealScreen]] as const)('points 5 to 8 on %s', (_, Page) => {
-  it('a part, its Undo, then the whole meal: one entry each', async () => {
+  it('a part, its Undo, then the whole meal: one entry each; foods the coach changes meanwhile change nothing of it', async () => {
     await page(Page, planSlot(BOWL));
-    await logThree();
+    await open();
+    mockPlan = planDay(mockToday, [planSlot(many(2))]);
+    await act(() => client.invalidateQueries());
+    await tap(/^Avocado/);
+    await press('Log 3 of 4 foods');
     expect(await screen.findByText("Added to today's lunch.")).toBeTruthy();
     expect(screen.queryByTestId('part-of-meal-sheet')).toBeNull();
     expect(screen.queryByText('Only part of it')).toBeNull();
@@ -377,8 +382,8 @@ describe.each([['the day page', ClientDailyMealPlanScreen], ['the meal\'s page',
     jest.mocked(foodApi.create).mockRejectedValueOnce(Object.assign(new Error('Network Error'), { isAxiosError: true }));
     await page(Page, planSlot(BOWL));
     await logThree();
-    expect(await sheet().findByRole('alert')).toBeTruthy();
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    // Why, once, in the sheet.
+    expect(screen.getAllByText((await sheet().findByRole('alert')).props.children)).toHaveLength(1);
     expect(ticks()).toEqual([true, true, false, true]);
   });
 });
