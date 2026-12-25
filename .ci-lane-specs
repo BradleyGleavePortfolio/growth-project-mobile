@@ -1,0 +1,6 @@
+scripts/__tests__/clinicApkProfile.test.js
+scripts/__tests__/validateAppConfigUpdates.test.js
+src/config/__tests__/androidHealthConnectConfig.test.js
+src/config/__tests__/purchaseSurfaces.test.ts
+scripts/__tests__/easUpdateGuard.test.js
+src/config/__tests__/allOnSwitches.test.ts
