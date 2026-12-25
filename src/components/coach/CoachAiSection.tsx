@@ -53,7 +53,8 @@ interface Props {
   clientName: string;
   /** AIB-6: the Workouts tab "Build a program with AI" entry asks for the program generator; handled once AI is ready. */
   openWorkoutRequest?: boolean;
-  onWorkoutRequestHandled?: () => void;
+  /** `opened`: the form is open. Else the page has something to say first, at its end. */
+  onWorkoutRequestHandled?: (opened: boolean) => void;
 }
 
 export default function CoachAiSection({
@@ -87,6 +88,8 @@ export default function CoachAiSection({
   const ready = !!status?.ready;
   const look = useDraftLook(clientId, true);
   const { found: readyDraft, refusal: refused } = look;
+  // Asked before the line is drawn: the look ended while no page could say so, and the coach is to read that before a form opens.
+  const [endUnread] = useState(look.step === 'over' && !look.told);
   // Until the phone's own wait is over the form says so; the section waits without it after that, or after another tab.
   const looking = look.step === 'waiting' && !submitting;
   // With the AI off its caption above says these very words already.
@@ -226,9 +229,10 @@ export default function CoachAiSection({
   useEffect(() => {
     if (!openWorkoutRequest || !ready) return;
     setSubmitError(null);
-    if (!looking && !readyDraft) setMode('workout');
-    onWorkoutRequestHandled?.();
-  }, [openWorkoutRequest, ready, looking, readyDraft, onWorkoutRequestHandled]);
+    const opens = !looking && !readyDraft && !endUnread;
+    if (opens) setMode('workout');
+    onWorkoutRequestHandled?.(opens);
+  }, [openWorkoutRequest, ready, looking, readyDraft, endUnread, onWorkoutRequestHandled]);
 
   return (
     <View style={styles.section}>
