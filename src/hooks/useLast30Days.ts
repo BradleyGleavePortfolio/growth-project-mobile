@@ -2,13 +2,15 @@
  * The 30 days a health page asks the server for: from 30 days before this hour to the END of this hour, for the server
  * gives the readings that began before the end. The same for the whole hour, so its pages share one saved answer.
  * A page that stays open moves on when it comes back into view, when the app comes to the front, and on a pull to refresh
- * (`renew`, false while the hour is the same). Only a new hour is a new question. Until its answer is there, and when none
- * comes, the page keeps the answers it has, each with the time it was read.
+ * (`renew`, false while the hour is the same). Until the new answer is there, and when none comes, the page keeps the
+ * answers it has, each with the time it was read.
+ * Inside the hour a page that comes back asks the same question again when its answer failed or is older than a minute
+ * (SMALL-TRUTHS-3-M: a weigh-in of 7:25 is on the page of 7:05), and not while an answer is on its way.
  */
 import { useContext, useState } from 'react';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { useComeBack } from './useComeBack';
-import { WEARABLE_SAMPLES_ROOT_KEY } from './useWearableSamples';
+import { WEARABLE_SAMPLES_ROOT_KEY, WEARABLE_SAMPLES_STALE_MS } from './useWearableSamples';
 
 export type DaysSpan = { readonly from: string; readonly to: string };
 const HOUR_MS = 60 * 60 * 1000;
@@ -38,6 +40,12 @@ export function useLast30Days(navigation: object | undefined): { span: DaysSpan;
     setSpan(now);
     return true;
   };
-  useComeBack(navigation, renew, { foreground: true });
+  useComeBack(navigation, () => {
+    if (renew()) return;
+    void client?.refetchQueries({
+      queryKey: [...WEARABLE_SAMPLES_ROOT_KEY, span], type: 'active',
+      predicate: (read) => read.state.status === 'error' || read.isStaleByTime(WEARABLE_SAMPLES_STALE_MS),
+    }, { cancelRefetch: false });
+  }, { foreground: true });
   return { span, renew };
 }
