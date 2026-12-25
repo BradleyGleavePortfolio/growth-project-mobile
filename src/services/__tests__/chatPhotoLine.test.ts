@@ -298,12 +298,13 @@ describe('it does not go', () => {
     ['link', { status: 503, code: 'messaging.photo.storage_unavailable' }], ['link', { status: 429 }], ['link', 'silent'], ['link', { status: 403, code: 'messaging.blocked' }], ['link', { status: 409, code: 'NO_COACH_ASSIGNED' }], ['link', 'unreadable'],
     ['put', 'silent'], ['put', 'lost'], ['put', { status: 500 }], ['put', { status: 400 }],
   ] as Array<[Kind, Answer]>)('%s answers %j: as a text, it keeps its place and holds the next until a tap', async (kind, answer) => {
-    mockServer.says[kind] = [answer];
+    // Without a coach nothing failed: the text's own call tries the line again.
+    const noCoach = typeof answer === 'object' && answer.code === 'NO_COACH_ASSIGNED';
+    mockServer.says[kind] = noCoach ? [answer, answer] : [answer];
     await write(2);
     text('after');
     await wait(MIN);
-    const noCoach = typeof answer === 'object' && answer.code === 'NO_COACH_ASSIGNED';
-    expect([onServer(), items().map((i) => !!i.failed), events.map((e) => e.type), line.sendingKey(A)]).toEqual([[], [!noCoach, false], ['stopped'], null]);
+    expect([onServer(), items().map((i) => !!i.failed), events.map((e) => e.type), line.sendingKey(A)]).toEqual([[], [!noCoach, false], noCoach ? ['stopped', 'stopped'] : ['stopped'], null]);
     expect(mockPhone.cancelled).toBe(kind === 'put' && answer === 'silent' ? 1 : 0); // nothing goes on behind the line's back
     void line.drainOutbox(A, true);
     await wait();
@@ -336,7 +337,7 @@ describe('it does not go', () => {
 
 describe('the app in the back, or the phone locked', () => {
   it.each(['lost', 'silent'] as Answer[])('the second upload breaks (%s): no failure, it goes by itself on return and the next text after it', async (how) => {
-    mockServer.says.put = ['ok', 'hold', 'ok'];
+    mockServer.says.put = how === 'lost' ? ['ok', 'hold', 'lost'] : ['ok', 'hold']; // the text's own call tries once more in the back
     await write(3);
     text('after');
     await wait();
@@ -369,9 +370,10 @@ describe('another account, or none', () => {
     await wait();
     const saved = mockPhone.saved.get(LINE);
     mockServer.out = [];
-    line.releaseOutbox();
+    if (kind !== 'link') line.releaseOutbox(); // without it: another account's page opens the line and nobody signed out
     mockPhone.uid = 'client-B';
     void line.sendViaOutbox('client-B', 'from B', null);
+    expect(line.sendingKey('client-B')).toBeNull();
     await wait();
     if (kind !== 'put') mockServer.hold[0](); // an upload is stopped, a request may still be answered
     await wait();
