@@ -122,7 +122,7 @@ export function MonthPage({ month, now, note, failed, onSession, onRequest, show
     <>
       <View style={{ marginHorizontal: -edge }} testID="calendar-month">
         <View {...drawn} style={styles.week}>
-          {[...'MTWTFSS'].map((letter, i) => <Text key={i} style={[typography.eyebrow, styles.letter, cardStyles.grey]}>{letter}</Text>)}
+          {[...'MTWTFSS'].map((letter, i) => <Text key={i} style={[typography.eyebrow, styles.letter, { color: sc.textMuted }]}>{letter}</Text>)}
         </View>
         {days.map((_d, i) => (i % 7 ? null : (
           <View key={i} style={styles.week}>
@@ -170,7 +170,7 @@ function DayCell({ d, label, today, chosen, beyond, onPress }: { d: MonthDay; la
           <Text style={[typography.h3, styles.figure, { color: chosen ? sc.textOnAccent : d.own ? sc.textPrimary : sc.textMuted }, today && !chosen && styles.today]}>{d.date.getDate()}</Text>
           {d.own && d.requests ? <View style={[styles.dot, styles.waits]} testID="calendar-dot" /> : null}
         </View>
-        {!d.own ? null : d.sessions ? <Pill many={d.sessions} /> : d.off ? <Text style={[typography.caption, styles.many, cardStyles.grey]}>Off</Text> : null}
+        {!d.own ? null : d.sessions ? <Pill many={d.sessions} /> : d.off ? <Text style={[typography.caption, styles.many, { color: sc.textMuted }]}>Off</Text> : null}
       </View>
     </Pressable>
   );
