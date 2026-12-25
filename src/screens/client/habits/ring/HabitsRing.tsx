@@ -45,9 +45,10 @@ export interface HabitsRingProps {
 
 // CLIENT-NAME-M: a coach saved under an email address has no name (userName.ts): the coach lines are left out, as with no name.
 const firstName = (name?: string | null) => firstNameOrNull(name) ?? undefined;
-// GET /habits/summary for the week from `from` (Monday to Sunday).
-const summaryOf = (from: string) => ({
-  queryKey: ['habits', 'summary', from],
+// GET /habits/summary for the week from `from` (Monday to Sunday). The phone's day is part of the key: yesterday's answer
+// also says which day is today, and a page left open over night would tick that one.
+const summaryOf = (from: string, on: string) => ({
+  queryKey: ['habits', 'summary', from, on],
   queryFn: async (): Promise<HabitSummary> => (await api.get('/habits/summary', { params: { from, to: plusDays(from, 6) } })).data,
 });
 
@@ -62,8 +63,9 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
   const coaches = useMyCoaches(!coachless).data;
   const coachName = coachless ? undefined : firstName(coaches?.find((c) => c.coach_id === user?.coach_id)?.name);
 
-  const summary = useQuery(summaryOf(mondayOf(getTodayString())));
-  const today = summary.data?.today ?? getTodayString();
+  const phoneDay = getTodayString();
+  const summary = useQuery(summaryOf(mondayOf(phoneDay), phoneDay));
+  const today = summary.data?.today ?? phoneDay;
   const list = habits ?? [];
   // The day the ring shows: today, or a day picked in the strip from the first habit's start (#WORDING-HB3).
   const start = firstDay(list, today);
@@ -71,7 +73,7 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
   const day = picked && picked >= start && picked <= today ? picked : today;
   const monday = mondayOf(day);
   const thisMonday = mondayOf(today);
-  const shownWeek = useQuery(summaryOf(monday));
+  const shownWeek = useQuery(summaryOf(monday, phoneDay));
   // An earlier day reads its own ticks (GET /habits holds each habit's latest 30), so an older week shows true.
   const past = day !== today;
   const dayLogs = useQuery<ApiHabitLog[]>({ queryKey: ['habits', 'logs', day], queryFn: async () => (await habitsApi.getLogs(day)).data, enabled: past });

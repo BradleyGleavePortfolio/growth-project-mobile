@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { AppState, StyleSheet, Text } from 'react-native';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -294,22 +294,29 @@ it('a coach saved as an address, in the same zone: no "With" line, as with no na
   expect(r.queryByText(/@|With/)).toBeNull();
 });
 
-// SMALL-TRUTHS-3-M, 2: Sunday 18 October 2026, 23:59:30, with the page open and in front.
-it('as the day turns the open page has the new day: its week, its agenda, and Today on it', async () => {
-  jest.useFakeTimers({ now: new Date(2026, 9, 18, 23, 59, 30), doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+// SMALL-TRUTHS-3-M, 2: open since Sunday 18 October 2026, 22:00, and in front again on Monday morning.
+it('left open over night: the new day, its week and Today are there before any read answers', async () => {
+  let front: (() => void)[] = [];
+  const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_what: string, say: () => void) => {
+    front.push(say);
+    return { remove: () => { front = front.filter((one) => one !== say); } };
+  }) as never);
+  jest.useFakeTimers({ now: new Date(2026, 9, 18, 22), doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
   try {
-    jest.mocked(schedulingApi.listMyCoaches).mockResolvedValue([]);
-    jest.mocked(schedulingApi.listMySessions).mockResolvedValue([]);
-    jest.mocked(workoutBuilderApi.listMyAssignments).mockResolvedValue([]);
+    const reads = [schedulingApi.listMyCoaches, schedulingApi.listMySessions, workoutBuilderApi.listMyAssignments] as unknown as jest.Mock[];
+    reads.forEach((read) => read.mockResolvedValue([]));
     jest.mocked(checkInsApi.list).mockResolvedValue({ data: [] } as never);
     const r = await screen();
     await act(async () => { await jest.advanceTimersByTimeAsync(100); });
     expect(within(r.getByTestId('week-agenda-2026-10-18')).getByText(new RegExp(c['C4-S-82']))).toBeTruthy();
-    await act(async () => { await jest.advanceTimersByTimeAsync(40_000); });
+    for (const read of [...reads, checkInsApi.list as unknown as jest.Mock]) read.mockReturnValue(new Promise(() => undefined));
+    jest.setSystemTime(new Date(2026, 9, 19, 7));
+    await act(async () => { front.forEach((say) => say()); });
     expect(within(r.getByTestId('week-agenda-2026-10-19')).getByText(new RegExp(c['C4-S-82']))).toBeTruthy();
     expect(r.queryByTestId('week-agenda-2026-10-18')).toBeNull();
     expect(r.getByTestId('week-day-2026-10-25')).toBeTruthy();
   } finally {
     jest.useRealTimers();
+    spy.mockRestore();
   }
 });
