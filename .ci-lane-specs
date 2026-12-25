@@ -1,0 +1,2 @@
+src/screens/client/__tests__/loTwin.test.tsx
+src/navigation/__tests__/loTops.nav.test.tsx
