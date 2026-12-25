@@ -82,7 +82,7 @@ it('the same to its end: Done on the day, 10:00 on the wheels, Done: the page ge
 
 it('any other time starts at the time chosen last; a tap on its own day changes nothing in that; every tap on a day is a look, not a choice', async () => {
   const { tap, wheels } = await mount({ value: OPEN[1] });
-  const starts = async () => { await tap('Pick any other time'); const at = wheels().value; await tap('Pick any other time'); return at.toISOString(); };
+  const starts = async () => { await tap('Pick any other time'); const at = wheels().value; await wait(500); await tap('Pick any other time'); await wait(500); return at.toISOString(); };
   expect(await starts()).toBe(jan(18, 9, 45));
   for (const [word, start] of [['Tue 19', jan(19, 9)], ['Mon 18', jan(18, 9, 45)], ['Wed 20', jan(20, 9)]]) {
     await tap(word);

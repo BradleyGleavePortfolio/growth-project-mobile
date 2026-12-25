@@ -42,7 +42,7 @@ function Chip({ word, aloud = word, role = 'radio', on, gone = false, onPress, s
   return (
     <Pressable ref={ref} accessibilityRole={role} accessibilityLabel={gone ? `${aloud}, just taken` : aloud} disabled={gone} testID={testID}
       accessibilityState={role === 'tab' ? { selected: on } : { checked: on }}
-      onPress={() => { if (!on) void HapticService.selection(); onPress(); }}
+      onPress={onPress}
       style={({ pressed }) => [s.chip, { backgroundColor: fill, borderColor: edge }, style, pressed && s.pressed]}>
       <Text style={[s.word, { color: ink }, gone && s.struck]}>{word}</Text>
     </Pressable>
@@ -74,6 +74,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
   const kept = [...days.map((d) => d.key), ...held.listed.map(dayKey)];
   const row = kept.length ? [...new Set([...kept, day])].sort() : [];
   const empty = !row.length;
+  const wish = value ?? (taken && !row.includes(dayKey(taken)) ? taken : null); // a refused start whose day does not stand open
   const loading = empty && !list.isFetchedAfterMount;
   const [stood] = useState(value); // it may have its place in the list, so it waits for the first read; one picked meanwhile is shown at once
   const alone = [...new Set([value, taken])].filter((start): start is string => !!start && !held.listed.includes(start) && !(loading && start === stood && isChosen(start)));
@@ -102,20 +103,29 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
   useEffect(() => { if (fresh.current) bringInSight(chosen.current); fresh.current = false; }, [value, wheels]);
   const show = (next: typeof wheels) => { turned.current = null; setNear(0); setWheels(next); };
   const tapped = useRef(false); // a day was tapped since the last choice
-  const choose = (start: string) => { tapped.current = false; show(null); onChange(start); };
+  const choose = (start: string) => {
+    tapped.current = false;
+    show(null);
+    if (days.some((d) => d.key === dayKey(start))) hold({ ...held, day: dayKey(start) }); // also when it was chosen already and another day stands open
+    onChange(start);
+  };
   const refuse = (next: typeof wheels) => {
     show(next);
     setNear(near + 1);
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(TOO_NEAR); // Android reads the live region by itself
   };
   const tapAt = useRef(0);
-  const tap = (start: string) => {
-    const again = Date.now() - tapAt.current < SECOND_TAP_MS; // the same tap: the times may have moved under the finger
+  /** The second tap of a double tap does nothing: what the first one did may have moved a time, or these words, under the finger. */
+  const once = (act: () => void) => () => {
+    const again = Date.now() - tapAt.current < SECOND_TAP_MS;
     tapAt.current = Date.now();
-    if (again) return;
-    if (tooNear(start, Date.now())) refuse(null);
-    else choose(start);
+    if (!again) act();
   };
+  const tap = (start: string) => once(() => {
+    if (tooNear(start, Date.now())) { refuse(null); return; }
+    if (!isChosen(start)) void HapticService.selection();
+    choose(start);
+  });
   const closed = () => {
     if (!wheels) return;
     const at = turned.current ?? (Platform.OS === 'ios' ? wheels.at : null); // an iPhone's Done takes what the wheels show
@@ -138,11 +148,11 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
   return (
     <View style={s.all} testID="time-choice">
       {alone.map((start) => (
-        <Chip key={start} ref={isChosen(start) ? chosen : undefined} word={longWords(start)} on={isChosen(start)} gone={isTaken(start)} onPress={() => tap(start)} testID="time-alone" />
+        <Chip key={start} ref={isChosen(start) ? chosen : undefined} word={longWords(start)} on={isChosen(start)} gone={isTaken(start)} onPress={tap(start)} testID="time-alone" />
       ))}
       {alone.some(isChosen) ? forClient : null}
       {empty && list.isFetchedAfterMount && (list.error || !list.data) ? (
-        <QuietError layout="inline" message={loadFailureMessage(why.current, 'Open times')} onRetry={() => void list.refetch()} retrying={list.isFetching} testID="time-error" />
+        <QuietError layout="inline" message={loadFailureMessage(why.current, 'Open times')} onRetry={once(() => void list.refetch())} retrying={list.isFetching} testID="time-error" />
       ) : loading ? (
         <View style={s.loading}><QuietLoading label="Loading open times" rows={2} testID="time-loading" /></View>
       ) : empty ? say(noneWords(later), 'time-none') : (
@@ -151,7 +161,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
             {row.map((key) => (
               <View key={key} onLayout={(e) => { places.current[key] = e.nativeEvent.layout; if (key === day) follow(key); }}>
                 <Chip role="tab" word={dayWords(key, today)} aloud={dayAloud(key, today)} on={key === day} style={s.day} testID={`time-day-${key}`}
-                  onPress={() => { tapped.current = true; show(null); hold({ ...held, day: key }); }} />
+                  onPress={() => { if (key !== day) void HapticService.selection(); tapped.current = true; show(null); hold({ ...held, day: key }); }} />
               </View>
             ))}
           </ScrollView>
@@ -161,7 +171,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
                 <View key={line[0]} style={s.line}>
                   {Array.from({ length: columns }, (_, i) => line[i]).map((start, i) => (
                     <View key={start ?? i} style={s.time}>
-                      {start ? <Chip ref={isChosen(start) ? chosen : undefined} word={clockWords(start)} on={isChosen(start)} gone={isTaken(start)} onPress={() => tap(start)} testID={`time-${start}`} /> : null}
+                      {start ? <Chip ref={isChosen(start) ? chosen : undefined} word={clockWords(start)} on={isChosen(start)} gone={isTaken(start)} onPress={tap(start)} testID={`time-${start}`} /> : null}
                     </View>
                   ))}
                 </View>
@@ -169,11 +179,11 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
             </View>
           ) : say('No open times left on this day.', 'time-day-none')}
           {times.some(isChosen) ? forClient : null}
-          {shown.length < times.length ? <TextLink label="More times" tone="accent" underline={false} align="start" labelStyle={SEMIBOLD} style={s.more} onPress={() => setMore(day)} testID="time-more" /> : null}
+          {shown.length < times.length ? <TextLink label="More times" tone="accent" underline={false} align="start" labelStyle={SEMIBOLD} style={s.more} onPress={once(() => setMore(day))} testID="time-more" /> : null}
         </>
       )}
       <View>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: !!wheels }} onPress={() => show(wheels ? null : { mode: 'day', at: wheelsAt(startFrom(value, tapped.current, day, open), Date.now()) })}
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: !!wheels }} onPress={once(() => show(wheels ? null : { mode: 'day', at: wheelsAt(startFrom(wish, tapped.current && !!day, day || (later ? dayKey(later) : ''), open), Date.now()) }))}
           style={({ pressed }) => [s.other, pressed && s.pressed]} testID="time-other">
           <Text style={[s.otherWord, { color: sc.accentText }]}>Pick any other time</Text>
         </Pressable>
