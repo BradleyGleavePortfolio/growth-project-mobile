@@ -90,10 +90,19 @@ it('200 ahead are counted; with 201 the server names the first 200 only: no choi
   const cut = week(many, { ahead_complete: false });
   expect([read(reps(), cut), tooManyAhead(cut, draft), tooManyAhead(cut, setNote(openDraft(TUE), 'Easy'))]).toEqual([[], true, false]);
 });
-it('that a workout keeps its own numbers is said of every change but a swap, which leaves the old weight behind', () => {
-  const said = (change: (d: PlanDraft) => PlanDraft) => keepsItsOwn(change(openDraft(TUE)));
-  expect([reps(), (d: PlanDraft) => removeRow(d, at(d, 'bench')), (d: PlanDraft) => addRow(d, 'curl')].map(said)).toEqual([true, true, true]);
-  expect([swap, (d: PlanDraft) => reps('bench')(swap(d))].map(said)).toEqual([false, false]);
+describe('a workout keeps its own numbers: said only where the server lets no weight go', () => {
+  const to = (n: number, unit?: 'seconds') => (d: PlanDraft) => changeRow(d, at(d, 'old-squat'), { reps_or_duration_seconds: n, unit });
+  it.each<[string, boolean, (d: PlanDraft) => PlanDraft]>([
+    ['fewer reps', true, to(3)], ['a quarter more', true, to(12)], ['more than a quarter more', false, to(13)], ['seconds in place of reps', false, to(10, 'seconds')],
+    ['other sets, rest and weight', true, (d) => changeRow(d, at(d, 'old-squat'), { sets: 5, rest_seconds: 60, weight_lbs: 90 })],
+    ['one taken out', true, (d) => removeRow(d, at(d, 'bench'))], ['one added', true, (d) => addRow(d, 'curl')], ['another order', true, (d) => moveRow(d, at(d, 'bench'), 'up')],
+    ['a swap', false, swap], ['a swap beside another change', false, (d) => reps('bench')(swap(d))],
+    ['taken out and added again', false, (d) => addRow(removeRow(d, at(d, 'old-squat')), 'squat')],
+  ])('%s: %s', (_, said, change) => { expect(keepsItsOwn(change(openDraft(TUE)))).toBe(said); });
+  it('4 to 5, 8 to 10 and 12 to 15 fit, 3 to 5 does not', () => {
+    const from = (n: number) => ({ ...TUE, exercises: [{ ...row(1, 'squat', 'old-squat'), reps_or_duration_seconds: n }] });
+    expect([[4, 5], [8, 10], [12, 15], [3, 5]].map(([n, next]) => keepsItsOwn(to(next)(openDraft(from(n)))))).toEqual([true, true, true, false]);
+  });
 });
 it('a read without the days ahead gives no choice', () => {
   expect(read(reps(), week([], { ahead: undefined, ahead_complete: undefined }))).toEqual([]);
