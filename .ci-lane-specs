@@ -1,0 +1,13 @@
+src/tour/__tests__/tourStore.test.ts
+src/tour/__tests__/tourSkipped.test.tsx
+src/tutorial/__tests__/tutorialTruth.test.tsx
+src/components/tutorial/__tests__/tutorialCards.test.tsx
+src/components/tutorial/__tests__/TutorialOverlay.test.tsx
+src/components/home/__tests__/HomeNoticeSlot.test.tsx
+src/components/home/__tests__/PushPermissionCard.test.tsx
+src/screens/client/__tests__/RingsHomeNotices.test.tsx
+src/screens/client/__tests__/RingsHomeTour.test.tsx
+src/screens/client/settings/__tests__/SettingsScreen.parity.test.tsx
+src/screens/client/settings/__tests__/youPagesStyleC182.test.tsx
+src/lib/__tests__/packagePromptGate.test.ts
+src/services/__tests__/authActions.onboardingDoneMark.profileCache.test.ts
