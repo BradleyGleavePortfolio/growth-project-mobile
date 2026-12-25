@@ -85,7 +85,7 @@ export function retentionPct(ltv: LtvMetrics | null): string | null {
 
 /** "lands Friday" within the week, "lands Oct 20" later (Stripe's own date). */
 export function payoutWords(p: MoneyPayout, now: Date): string {
-  const day = payoutDay(p.arrivalDate);
+  const day = p.arrivalDate && payoutDay(p.arrivalDate) ? new Date(p.arrivalDate) : null;
   if (!day) return 'on its way';
   const days = daysBetween(now.getTime(), day.getTime());
   if (days <= 1) return days <= 0 ? 'lands today' : 'lands tomorrow';

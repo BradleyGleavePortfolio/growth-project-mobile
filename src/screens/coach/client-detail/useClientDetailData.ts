@@ -377,7 +377,7 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
       // Latest weight per week: of its newest day the one entered last. The server orders them newest first by day alone.
       if (Array.isArray(weights)) {
         const dayOf = new Map<WeekSummary, string>();
-        for (const w of [...weights].reverse().sort((a, b) => (a.logged_at ?? '').localeCompare(b.logged_at ?? ''))) {
+        for (const w of [...weights].reverse()) {
           const dateStr = (w.date || '').slice(0, 10);
           if (!dateStr) continue;
           const week = ensureWeek(dateStr);

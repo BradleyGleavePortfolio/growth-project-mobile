@@ -94,7 +94,7 @@ export default function CoachTeamProfileScreen() {
     const res = await coachTeamApi.getProfile();
     if (n !== asked.current || n <= saved.current) return;
     if (res.ok) setTeam(res);
-    else setStripe(notRead);
+
   };
   useComeBack(navigation, () => void reread(), { foreground: true });
 

@@ -188,7 +188,7 @@ export default function ContentAttachForm({
   });
   const [error, setError] = useState('');
 
-  const writeTitle = (words: string) => setTitle({ text: words, own: words.trim() !== '' });
+  const writeTitle = (words: string) => setTitle({ text: words, own: true });
   const fillTitle = (name: string) => setTitle((now) => (now.own ? now : { text: name, own: false }));
   // A long upload can answer after the coach has moved on: only a list that is still on the page may choose. The same
   // kind opened again is another list, in the same form too, so each opening of a list has its number.

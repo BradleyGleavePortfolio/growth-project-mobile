@@ -1,0 +1,8 @@
+src/__tests__/clientPlanNow.test.tsx
+src/__tests__/clientPlanNowFile.test.tsx
+src/__tests__/coachFirstDay.test.tsx
+src/__tests__/coachWeekly131.test.tsx
+src/__tests__/packageContentAdd.test.tsx
+src/__tests__/payoutDay.test.tsx
+src/navigation/__tests__/coachForestBars.test.tsx
+src/screens/coach/__tests__/TeamProfileAfterGetPaid.test.tsx

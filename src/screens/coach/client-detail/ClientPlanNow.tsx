@@ -197,7 +197,7 @@ function PlanRows({ clientId, reload, first, today: clientDay, look, page, onCha
       </>
     );
   };
-  const done = answer?.is === 'done' && readFor <= came.reload ? answer : null;
+  const done = answer?.is === 'done' ? answer : null;
   const doneAt = done ? Math.min(done.what.at, rows.length) : -1;
   const line = done ? <InSight page={page} style={row}><Text style={name}>{done.line}</Text></InSight> : null;
 

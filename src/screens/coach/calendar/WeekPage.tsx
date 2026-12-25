@@ -182,7 +182,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const hoursQ = useCoachAvailability(first ? coachId : undefined);
   const hours = asking(hoursQ) || old(hoursQ) ? undefined : hoursQ.data && hoursQ.data.length > 0;
   const typesQ = useCoachAppointmentTypes(first && hours ? coachId : undefined);
-  const types = asking(typesQ) || old(typesQ) ? undefined : typesQ.data?.some((type) => !type.archived_at);
+  const types = asking(typesQ) ? undefined : typesQ.data?.some((type) => !type.archived_at);
   // Until that is known an empty week claims nothing: the pale ring holds the place, so that the page does not jump twice.
   const unsure = isThis && !!data && !list.length && (requestsQ.isPending || (maybeFirst && (confirmedQ.isPending || pastQ.isPending)) || asking(hoursQ) || asking(typesQ));
   const queryClient = useQueryClient();
