@@ -38,6 +38,7 @@ const mockUser: { id: string; name: string; firstName: string; coach_id: string 
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 const mockTargets = { calories: 1789, protein: 150, carbs: 185, fat: 50 };
 let mockHasTargets = true;
+let mockChatClosed = false;
 jest.mock('../../../hooks/useMacroTargets', () => ({ useMacroTargets: () => (mockHasTargets ? mockTargets : null) }));
 jest.mock('../../../hooks/useMacros', () => ({ useCurrentMacrosForSelf: () => ({ data: undefined }) }));
 jest.mock('../../../hooks/useClientUnreadCount', () => ({ useClientUnreadCount: () => 0 }));
@@ -62,7 +63,10 @@ jest.mock('../../../entitlements/EntitlementProvider', () => ({
 }));
 jest.mock('../../../services/api', () => ({
   __esModule: true,
-  default: { get: async (url: string) => ({ data: url === '/v1/clients/me/coach' ? { name: 'Sam Carter' } : [], headers: {} }) },
+  default: { get: async (url: string) => ({
+    data: url === '/v1/clients/me/coach' ? { name: 'Sam Carter' } : [],
+    headers: mockChatClosed && url === '/messages?limit=1' ? { 'x-conversation-closed': 'blocked_by_them' } : {},
+  }) },
   workoutApi: { getAll: async () => ({ data: [] }) },
   usersApi: { updatePushToken: jest.fn(async () => undefined) },
 }));
@@ -74,7 +78,7 @@ jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../ui/haptics/haptics.service', () => ({
   HapticService: { selection: jest.fn(), softImpact: jest.fn(), mediumImpact: jest.fn(), success: jest.fn(), warning: jest.fn(), error: jest.fn() },
 }));
-// Home sections with their own reads and tests; the tour's two (TutorialHomeSlot, PushPermissionCard) stay real.
+// Home sections with their own reads and tests; the tour's two (TutorialHomeSlot on the older Home, PushPermissionCard) stay real.
 jest.mock('../../../components/coachless/CoachlessHomeSlot', () => () => null);
 jest.mock('../../../components/home/ProfileNudge', () => () => null);
 jest.mock('../../../entitlements/dunning/DunningBanner', () => ({ DunningBanner: () => null }));
@@ -181,7 +185,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   await prefsStorage.delete(pushPrimerDismissedKey('u1'));
   __resetTutorialStoreForTests();
-  mockRings = true; mockHasTargets = true;
+  mockRings = true; mockHasTargets = true; mockChatClosed = false;
   mockUser.coach_id = 'c1';
   mockNavigate.mockImplementation((name: string) => { if (PATHS[name]) setTutorialRoute(PATHS[name]); });
 });
@@ -310,15 +314,27 @@ describe('a client who is not on the usual path', () => {
     expect(line()).not.toMatch(/numbers/);
   });
 
-  it('skipped on step 5: it stays skipped, and picking it up again leads to the end', async () => {
+  it('skipped on step 5: it stays skipped, Home offers nothing, and "Show the tips again" leads to the end', async () => {
     await savedOnStep5({ status: 'paused' });
     await open();
     expect(screen.queryByTestId('tutorial-overlay')).toBeNull();
     // Home's own notification card is free again after a Skip; one notice at a time, so it goes first.
     await fireEvent.press(await screen.findByLabelText('Not now'));
-    await fireEvent.press(await screen.findByTestId('tutorial-reoffer'));
-    expect(await walk()).toEqual(['Step 5 of 7', 'Step 6 of 7']);
+    expect(screen.queryByText(/tour/i)).toBeNull(); // #203-E165: no line that brings it back
+    await act(async () => { startClientTutorial(null, { restart: true }); }); // the row in Settings
+    expect(await walk()).toEqual([1, 2, 3, 4, 5, 6].map((n) => `Step ${n} of 7`));
     expect(tour().status).toBe('completed');
+  });
+
+  it('the coaching chat is closed (either person blocked the other): the coach step leaves by itself, as Later', async () => {
+    mockChatClosed = true;
+    await open();
+    await start();
+    await walk('macros');
+    await leaveGate();
+    await waitFor(() => expect(tour().outcomes.first_message).toBe('deferred'));
+    expect(stepId()).toBe('complete');
+    expect(screen.queryByTestId('home-message-coach')).toBeNull();
   });
 });
 

@@ -32,6 +32,7 @@ import { markShownOnce, readRenewal, takeRenewalPopup, type Renewal } from '../p
 import { __resetTutorialStoreForTests, hydrateTutorial, startClientTutorial } from '../../tutorial/tutorialStore';
 import { tutorialStorageKey } from '../../tutorial/tutorialStorage';
 import { initialTutorialState } from '../../tutorial/tutorialMachine';
+import { tourCopyKey } from '../../tour/tourStore';
 
 const NO_PLAN = { ok: true, data: { active: false, entitlement_active: false } };
 const KEY = 'prefs:onboarding.package_prompt_dismissed_at:client-1';
@@ -252,6 +253,41 @@ describe('packagePromptDueAtStart (once per 24 h, #161-5 op 1)', () => {
     mockGetEntitlement.mockResolvedValue(NO_PLAN);
     await setup();
     expect(await packagePromptDueAtStart('client-1', NOW)).toBe(true);
+  });
+
+  // TOUR-KEEP-M: a person who skipped, or saw it all, on another phone has no saved tour here and none will start. Without
+  // this the answer is "ask" for ever, and the packages never come. The first opening has no copy yet; the second has it.
+  it.each([
+    ['skipped on another phone', { skipped: true, seen: [] }, async () => undefined],
+    ['seen to the end on another phone', { skipped: false, seen: ['story'] }, async () => undefined],
+    ['skipped on another phone while it stood open here', { skipped: true, seen: [] }, () => saveTour('active')],
+  ])('iPhone, the tour %s: not at the first opening, offered at the second', async (_label, tour, setup) => {
+    setOS('ios');
+    mockGetEntitlement.mockResolvedValue(NO_PLAN);
+    mockOnboardingState.mockResolvedValue({ completed: true });
+    await setup();
+    expect(await packagePromptDueAtStart('client-1', NOW)).toBe(false);
+    await AsyncStorage.setItem(tourCopyKey('client-1'), JSON.stringify({ ...tour, unsent: { restart: false, skipped: false, seen: [] } }));
+    expect(await packagePromptDueAtStart('client-1', NOW + HOUR)).toBe(true);
+  });
+
+  it.each([
+    ['another person\'s skip on this phone', 'client-OTHER', { skipped: true, seen: [] }],
+    ['tips seen, the tour not', 'client-1', { skipped: false, seen: ['home'] }],
+  ])('iPhone, %s: the tour still comes first', async (_label, id, tour) => {
+    setOS('ios');
+    mockGetEntitlement.mockResolvedValue(NO_PLAN);
+    mockOnboardingState.mockResolvedValue({ completed: true });
+    await AsyncStorage.setItem(tourCopyKey(id), JSON.stringify(tour));
+    expect(await packagePromptDueAtStart('client-1', NOW)).toBe(false);
+  });
+
+  it('a tour that runs here holds the sheet back, though another phone saw it to the end', async () => {
+    setOS('ios');
+    mockGetEntitlement.mockResolvedValue(NO_PLAN);
+    await saveTour('active');
+    await AsyncStorage.setItem(tourCopyKey('client-1'), JSON.stringify({ skipped: false, seen: ['story'] }));
+    expect(await packagePromptDueAtStart('client-1', NOW)).toBe(false);
   });
 
   it('a skip by another account on this phone does not apply (R15)', async () => {
