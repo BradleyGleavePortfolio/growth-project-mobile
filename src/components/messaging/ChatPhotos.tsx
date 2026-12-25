@@ -2,9 +2,10 @@
  * CHAT-PHOTO-SEE-M: the photos of a message in the chat between a coach and a client (MOCK-C3 Style B: a photo has no
  * bubble). StyleBBubble draws them, so both chats do. One in its own shape, two or three as squares in a row; the place is
  * known before the picture came, so the list never jumps. A tap opens the photo at full size, a hold the message's menu.
+ * A photo this phone just sent (`photos.own`) stands from its own file, under the server's picture until that is there.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { ActivityIndicator, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { HapticService } from '../../ui/haptics/haptics.service';
@@ -45,15 +46,18 @@ export function usePhotoGone<M extends Row>(there: RefObject<M[]>, setRows: Disp
   }, [there, setRows, asked]);
 }
 
-export function ChatPhotos({ id, photos, said, onLongPress, onGone }: {
+export function ChatPhotos({ id, photos, said, edge, onLongPress, onGone }: {
   id: string;
   photos: ThreadPhotos;
   /** What a screen reader hears of the message, when no bubble stands under the photos to say it. */
   said?: string;
+  /** The line around each photo of a message that waits or failed. */
+  edge?: StyleProp<ViewStyle>;
   onLongPress: () => void;
   onGone?: PhotoGone;
 }): React.ReactElement {
   const { semanticColors: sc } = useTheme();
+  const loaded = useRef(new Set<number>()).current;
   const full = useNextWindow<number>();
   // Of each photo the last link that did not load, on the page and at full size, also on a page that has no call for it: one
   // place each, so no link comes round again. A picture that stands on the page `stays` under its link when only its full
@@ -62,7 +66,8 @@ export function ChatPhotos({ id, photos, said, onLongPress, onGone }: {
   const items = photos.items.map((p, i) => {
     const { small, full: big, stays } = lost[i] ?? {};
     const but = (gone: string | undefined, url: string | null | undefined) => (url && url !== gone ? url : null);
-    return { ...p, url: but(small, stays ?? p.url), full: but(big, p.url ?? stays) };
+    const own = photos.own?.uris[i];
+    return { ...p, own, url: but(small, stays ?? p.url), full: own ?? but(big, p.url ?? stays) };
   });
   const failed = (i: number, url: string, small: boolean) => {
     setLost((was) => ({ ...was, [i]: small ? { small: url, full: url } : { ...was[i], full: url, stays: was[i]?.stays ?? url } }));
@@ -78,16 +83,19 @@ export function ChatPhotos({ id, photos, said, onLongPress, onGone }: {
   }, [waits, id]);
   useEffect(() => (full.visible ? coverChat() : undefined), [full.visible]);
   const n = items.length;
+  const there = (i: number) => {
+    if (loaded.add(i).size === n) photos.own?.there();
+  };
   const name = (i: number) => (n > 1 ? `Photo ${i + 1} of ${n}` : 'Photo');
 
   return (
     <View style={[s.row, n === 3 && s.three]}>
       {said ? <Pressable onLongPress={onLongPress} delayLongPress={350} accessibilityLabel={said} style={StyleSheet.absoluteFill} /> : null}
-      {items.map(({ url, width, height }, i) => (
+      {items.map(({ url, own, width, height }, i) => (
         <Pressable
           key={i}
           testID={`chat-photo-${id}-${i}`}
-          onPress={url ? () => {
+          onPress={url || own ? () => {
             Keyboard.dismiss();
             void HapticService.softImpact();
             setLost((was) => Object.fromEntries(Object.entries(was).map(([k, { small, stays }]) => [k, { small, stays }])));
@@ -97,12 +105,13 @@ export function ChatPhotos({ id, photos, said, onLongPress, onGone }: {
           delayLongPress={350}
           accessibilityRole="button"
           accessibilityLabel={name(i)}
-          accessibilityHint={url ? 'Opens the photo full size' : undefined}
-          style={({ pressed }) => [s.photo, { aspectRatio: n > 1 ? 1 : Math.min(2, Math.max(0.75, width / height)) }, pressed && s.pressed]}
+          accessibilityHint={url || own ? 'Opens the photo full size' : undefined}
+          style={({ pressed }) => [s.photo, { aspectRatio: n > 1 ? 1 : Math.min(2, Math.max(0.75, width / height)) }, edge, pressed && s.pressed]}
         >
+          {own ? <Image source={{ uri: own }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors testID={`chat-photo-own-${id}-${i}`} /> : null}
           {url ? (
-            <Image source={{ uri: url }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => failed(i, url, true)} accessibilityIgnoresInvertColors testID={`chat-photo-image-${id}-${i}`} />
-          ) : photos.kept ? null : <Ionicons name="image-outline" size={28} color={sc.textMuted} />}
+            <Image source={{ uri: url }} style={StyleSheet.absoluteFill} resizeMode="cover" onLoad={() => there(i)} onError={() => failed(i, url, true)} accessibilityIgnoresInvertColors testID={`chat-photo-image-${id}-${i}`} />
+          ) : own || photos.kept ? null : <Ionicons name="image-outline" size={28} color={sc.textMuted} />}
         </Pressable>
       ))}
       {full.there ? (

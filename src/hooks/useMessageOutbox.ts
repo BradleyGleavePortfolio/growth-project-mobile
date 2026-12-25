@@ -8,8 +8,9 @@
  * (triggerWorkoutSync in RootNavigator) already use. Its cleanup (sign-out, another account) drops the copy in memory.
  *
  * useMessageOutbox: the thread's live view of the outbox, and each send result for the screen to show.
+ * useOwnPhotos: the phone's own files of the photos that page sent, until the server's pictures stand in their place.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import {
   drainOutbox,
@@ -21,6 +22,8 @@ import {
   type OutboxEvent,
   type OutboxItem,
 } from '../services/messageOutbox';
+import { hold, letGo, uri } from '../services/chatPhotos';
+import type { Row } from '../components/messaging/threadPage';
 import { useCurrentUser } from './useCurrentUser';
 import { isEffectivelyOnline, useNetworkStatus } from './useNetworkStatus';
 
@@ -56,4 +59,38 @@ export function useMessageOutbox(uid: string | null | undefined, onEvent: (event
     return off;
   }, [uid]);
   return list;
+}
+
+type SentRow = Row & { v2?: { client_message_id: string | null } };
+/**
+ * CHAT-PHOTO-M: what puts the phone's own files into a row whose photos this page sends or sent. The page holds them from
+ * the moment their message is in the line, so no picture goes empty when the server's row takes the place of the waiting
+ * one. It lets them go when the server's pictures are there, when the message left the page and when the page closes.
+ */
+export function useOwnPhotos<M extends SentRow>(uid: string | null | undefined, line: OutboxItem[], rows: M[]): (row: M) => M {
+  const own = useRef(new Map<string, string[]>()).current;
+  const [drawn, draw] = useState(0);
+  const release = useCallback((key: string) => {
+    letGo(uid ?? '', own.get(key) ?? []);
+    own.delete(key);
+  }, [uid, own]);
+  useEffect(() => {
+    line.forEach(({ key, photos }) => {
+      if (!uid || !photos || own.has(key)) return;
+      const names = photos.map((p) => p.name);
+      own.set(key, names);
+      hold(uid, names);
+    });
+    const here = new Set([...line.map((i) => i.key), ...rows.map((m) => m.v2?.photos && m.v2.client_message_id)]);
+    [...own.keys()].filter((key) => !here.has(key)).forEach(release);
+  }, [uid, line, rows, own, release]);
+  useEffect(() => () => [...own.keys()].forEach(release), [own, release]);
+  return useCallback((row: M): M => {
+    const [photos, key] = [row.v2?.photos, row.v2?.client_message_id];
+    const names = key && photos ? own.get(key) ?? line.find((i) => i.key === key)?.photos?.map((p) => p.name) : undefined;
+    if (!uid || !key || !photos || !names) return row;
+    const there = () => { release(key); draw((n) => n + 1); };
+    return { ...row, v2: { ...row.v2, photos: { ...photos, own: { uris: names.map((name) => uri(uid, name)), there } } } };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- drawn: a file that was let go is drawn no more
+  }, [uid, line, own, release, drawn]);
 }

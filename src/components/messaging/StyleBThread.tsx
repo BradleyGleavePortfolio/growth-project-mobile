@@ -19,7 +19,8 @@ import { RomanDraftFrame, romanMarked, romanMarkedBubble, type RomanDraftContext
 import { SharedCard, sharedCardLabel } from '../share/shareCards';
 import { ChatPhotos, type PhotoGone } from './ChatPhotos';
 
-export type SendState = 'sent' | 'failed' | 'waiting';
+/** `sending`: a message with photos, which takes its time. */
+export type SendState = 'sent' | 'failed' | 'waiting' | 'sending';
 
 /** Style B time marks read "6:03 pm". */
 export function timeB(iso: string): string {
@@ -138,9 +139,10 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
   const marks = `${message.edited ? ' Edited.' : ''}${message.pinned ? ' Pinned.' : ''} Long press for actions.`;
   const quoted = message.deleted ? undefined : message.parent?.body;
   const meta = `${message.pinned ? 'Pinned  ' : ''}${message.edited ? 'Edited  ' : ''}${groupEnd ? timeB(message.created_at) : ''}`.trim();
+  const edge = failed ? [s.edge, { borderColor: c.warmEdge }] : waiting ? [s.edge, s.dashed, { borderColor: c.muted }] : undefined;
 
   const pictures = photos ? (
-    <ChatPhotos id={message.id} photos={photos} said={photos.words ? undefined : `${photosSaid}${marks}`} onLongPress={longPress} onGone={onPhotoGone} />
+    <ChatPhotos id={message.id} photos={photos} said={photos.words ? undefined : `${photosSaid}${marks}`} edge={edge} onLongPress={longPress} onGone={onPhotoGone} />
   ) : null;
   const bubble = (
     <Pressable
@@ -156,8 +158,7 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
         s.bubble,
         { backgroundColor: filled ? c.mine : isMe && !card ? c.surface : c.theirs },
         card && s.card,
-        failed && [s.edge, { borderColor: c.warmEdge }],
-        waiting && [s.edge, s.dashed, { borderColor: c.muted }],
+        edge,
         filled && groupEnd && s.tail,
         marked && romanMarkedBubble,
         pressed && s.pressed,
@@ -189,7 +190,9 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
         </View>
       )}
       </RomanDraftFrame>
-      {!failed && !waiting && meta ? <Text style={[s.meta, { color: c.muted }]}>{meta}</Text> : null}
+      {!failed && !waiting && (meta || state === 'sending') ? (
+        <Text style={[s.meta, { color: c.muted }]}>{state === 'sending' ? [meta, 'Sending…'].filter(Boolean).join(' · ') : meta}</Text>
+      ) : null}
       {waiting ? (
         <View style={s.status}>
           <Ionicons name="time-outline" size={14} color={c.muted} />
