@@ -10,7 +10,7 @@ import * as path from 'path';
 import { AccessibilityInfo, Alert, Linking, Platform, StyleSheet, type AlertButton } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { crisisButtons, drawnText } from '../testSupport/crisisCall';
+import { crisisButtons, drawnText, reachOut } from '../testSupport/crisisCall';
 
 const mockPost = jest.fn();
 const mockGet = jest.fn();
@@ -32,7 +32,7 @@ jest.mock('../lib/analytics', () => ({ ...jest.requireActual('../lib/analytics')
 jest.mock('../utils/logger', () => ({ logger: { warn: jest.fn(), info: jest.fn(), error: jest.fn(), debug: jest.fn() } }));
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => jest.requireActual('../lib/userCache').readUserCacheSync() }));
 jest.mock('../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: [] }) }));
-jest.mock('../components/ai/useOpenSupport', () => ({ useOpenSupport: () => null }));
+jest.mock('../components/ai/useOpenSupport', () => ({ useOpenSupport: () => () => undefined })); // Contact support is on the page
 jest.mock('../config/featureFlags', () => {
   const actual = jest.requireActual('../config/featureFlags');
   return { ...actual, featureFlags: { ...actual.featureFlags, communityChallenges: true, clientPathCopilot: true, romanChat: true, consultTilesV2: true } };
@@ -139,6 +139,12 @@ const PLACES: [place: string, text: string, open: () => Promise<View>, line: (v:
   }, (v) => v.findByTestId('wins-post-error')],
 ];
 
+/** What stands after the line and reaches over its own edge. Only these two have it, and crisisLineReach.test.tsx measures both. */
+const REACHES: Record<string, string[]> = {
+  'Roman without a coach': ['join-coach-state-help', 'join-coach-state-support'],
+  'Your path without a coach': ['copilot-coach-lock-support'],
+};
+
 const realOS = Platform.OS;
 const setOS = (os: string) => Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
 const clock = Date.now;
@@ -188,7 +194,12 @@ afterEach(async () => {
   await clearUserCache();
 });
 
-describe.each(PLACES)('%s', (_place, text, open, find) => {
+describe.each(PLACES)('%s', (place, text, open, find) => {
+  it('nothing beside the line reaches over the words: what stands after it keeps to its own box, or is measured', async () => {
+    const line = await find(await open());
+    await waitFor(() => expect(reachOut(line)).toEqual(REACHES[place] ?? [])); // the health question holds off every press for its first third of a second
+  });
+
   it('says the same bytes, with the two phrases underlined in the line\'s own ink, and each opens its number', async () => {
     const v = await open();
     const line = await find(v);

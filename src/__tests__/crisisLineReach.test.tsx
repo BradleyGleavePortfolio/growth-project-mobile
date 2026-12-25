@@ -3,6 +3,8 @@
  * A phone asks the parts of a page from the last one drawn back to the first, and each answers for its own box and for
  * its hitSlop round it (RCTViewComponentView.mm betterHitTest and pointInside; Android TouchTargetHelper.kt). So a link
  * that stands right under the crisis line, with a hitSlop of 8, takes the lowest 8 points of the line's last row.
+ * Two of the eleven places have such a link, and both are measured here; crisisLineCall.test.tsx asks all eleven, so a link
+ * like that beside the line in another place turns red there.
  * The page is laid out by the phone's own engine with the app's own letters. No call is made: Linking.openURL is replaced.
  */
 import React from 'react';
