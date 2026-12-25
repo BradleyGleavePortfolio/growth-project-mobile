@@ -1,0 +1,3 @@
+src/__tests__/lo1231.layout.test.tsx
+src/__tests__/lo1231.attack.test.tsx
+src/components/coach/ai-entry/__tests__/lo1231.week.test.tsx
