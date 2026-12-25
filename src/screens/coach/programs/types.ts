@@ -20,12 +20,12 @@ export type ProgramsStackParamList = {
   ProgramHistory: { programId: string };
   CoachWorkoutBuilder: { planId?: string; openAi?: boolean } | undefined;
   SupportInbox: undefined;
-  MealEditor: { mealId?: string; picked?: { options?: string[]; recipeId?: string | null; foods?: MealTemplateItem[]; at: number } } | undefined;
+  MealEditor: { mealId?: string; picked?: { options?: string[]; recipeId?: string | null; foods?: MealTemplateItem[]; swap?: number; at: number } } | undefined;
   DayPlanBuilder: { planId?: string; assigned?: string } | undefined;
   MealPicker: { planId: string; index?: number };
   MealOptionsPicker: { mealId?: string; mealName: string; chosen: string[] };
-  /** MEAL-FOODS-M: `foods` are those the meal has now; the added ones come back in `picked`. */
-  MealFoods: { mealName: string; foods: MealTemplateItem[] };
+  /** MEAL-FOODS-M: `foods` are those the meal has now, `swap` the place of the one to be swapped; what was added comes back in `picked`. No name: none was typed. */
+  MealFoods: { mealName?: string; foods: MealTemplateItem[]; swap?: number };
   MealRecipePicker: { mealId?: string; mealName: string; recipeId: string | null };
   MealPlanAssign: { planId: string };
 };
