@@ -356,6 +356,9 @@ export function SetLogger({
           {showPrevious ? usePrevious : null}
           {removeSet}
         </View>
+      ) : showPrevious && round !== undefined ? (
+        // Without "Set 2" the three would fit on one line, with the pill in the middle.
+        <View style={[styles.setLineTools, { justifyContent: 'flex-start' }]}>{usePrevious}</View>
       ) : showPrevious ? usePrevious : null}
     </View>
   );
