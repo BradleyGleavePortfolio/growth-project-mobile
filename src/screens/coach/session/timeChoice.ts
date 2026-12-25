@@ -10,7 +10,7 @@ const MINUTE = 60_000;
 /** The server takes no start closer than this from a coach (scheduling-session-lifecycle.service.ts). */
 const NEAR = 5 * MINUTE;
 const DAYS_AHEAD = 364; // the last day of the calendar: the server takes a start up to 365 days ahead
-export const FIRST_TIMES = 9; // so many times of a day stand on the page at first
+export const FIRST_TIMES = 99; // so many times of a day stand on the page at first
 const AROUND = 2 * (layout.gutter + spacing.lg); // around the times: the page's margin and the inside of its white card
 const [TIME_WIDTH, CHIP_EDGE] = [67, 6]; // the widest time at 14 points, "10:00 AM", and the edge of its chip
 
@@ -90,7 +90,7 @@ export function holdOn(held: Held, days: SlotDay[], asked: string, value: string
   const listed = [...new Set([value, taken])].filter((s): s is string => !!s && (inList(s) || (again && held.listed.includes(s))));
   const chosen = value && listed.includes(value) ? dayKey(value) : '';
   const kept = (again || days.some((d) => d.key === held.day)) && held.day;
-  const day = (value !== held.value && chosen) || kept || chosen || days[0]?.key || '';
+  const day = (value !== held.value && chosen) || days[0]?.key || '';
   const same = again && day === held.day && value === held.value && listed.join() === held.listed.join();
   return same ? held : { asked, day, value, listed };
 }

@@ -48,7 +48,7 @@ export function bringInSight(box: HostInstance | null) {
   const now = area.scrollTop;
   const to = Math.max(0, Math.min(top, Math.max(now, own.top + own.height + EDGE - area.clientHeight)));
   if (Math.abs(to - now) < 1) return;
-  void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => area.scrollTo({ y: to, animated: !reduced }));
+  void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => area.scrollTo({ y: to, animated: true }));
 }
 
 export function PhonePicker({ mode, value, minDay, maxDay, onPicked, onClose, testID }: PhonePickerProps): React.ReactElement {
@@ -66,7 +66,6 @@ export function PhonePicker({ mode, value, minDay, maxDay, onPicked, onClose, te
   useLayoutEffect(() => {
     height.current = 0;
     shown.setValue(0);
-    void HapticService.selection();
     void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
       if (reduced) shown.setValue(1);
       else Animated.timing(shown, { toValue: 1, duration: FADE_MS, useNativeDriver: true }).start();
@@ -95,7 +94,7 @@ export function PhonePicker({ mode, value, minDay, maxDay, onPicked, onClose, te
   return (
     <View ref={box} collapsable={false} onLayout={grown} testID={testID ? `${testID}-box` : undefined}>
       <Animated.View style={{ opacity: shown }}>
-        <DateTimePicker key={mode} {...day} value={value} locale="en-US" onValueChange={(_e, date) => onPicked(date)} testID={testID}
+        <DateTimePicker key={mode} {...day} value={value} onValueChange={(_e, date) => onPicked(date)} testID={testID}
           {...(calendar ? { display: 'inline', accentColor: sc.accent } : { display: 'spinner' })} {...(mode === 'time' ? { minuteInterval: 5 } : null)}
           style={{ maxWidth: '100%', alignSelf: 'center' }} />
         <TextLink label="Done" tone="accent" underline={false} align="end" onPress={done} testID={testID ? `${testID}-done` : undefined} />

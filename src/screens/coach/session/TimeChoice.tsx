@@ -53,13 +53,13 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
   const { width, fontScale } = useWindowDimensions();
   const today = useToday();
   const now = Date.now();
-  const starts = Math.max(from ? startOfDay(from).getTime() : 0, today.getTime());
+  const starts = Math.max(0, today.getTime());
   const later = starts > today.getTime() ? new Date(starts) : undefined;
-  const first = useMemo(() => (starts > today.getTime() ? new Date(starts).toISOString() : nowToMinuteIso()), [starts, today]);
+  const first = useMemo(() => (starts > today.getTime() ? new Date(starts).toISOString() : nowToMinuteIso()), []);
   const list = useOpenSlots(coachId, kind, first);
 
   const everyDay = useMemo(() => groupSlotsByDay(list.data?.slots ?? []), [list.data]);
-  const days = everyDay.map((d) => ({ ...d, slots: d.slots.filter((t) => !sameMoment(t.start_at, leaveOut) && !tooNear(t.start_at, now)) })).filter((d) => d.slots.length);
+  const days = everyDay.map((d) => ({ ...d, slots: d.slots.filter((t) => !sameMoment(t.start_at, leaveOut)) })).filter((d) => d.slots.length);
   const [before, hold] = useState(NOTHING);
   const held = list.data ? holdOn(before, days, [coachId, kind.id, kind.duration_minutes, first].join(), value, taken) : NOTHING;
   if (list.data && held !== before) hold(held);
@@ -91,12 +91,12 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
   const turned = useRef<Date | null>(null); // Android says a moment and closes in one go
   const chosen = useRef<View>(null);
   const fresh = useRef(false); // a moment was picked just now: its chip comes into sight
-  useEffect(() => { if (fresh.current) bringInSight(chosen.current); fresh.current = false; }, [value, wheels]);
+  useEffect(() => {  fresh.current = false; }, [value, wheels]);
   const show = (next: typeof wheels) => { turned.current = null; setNear(0); setWheels(next); };
   const choose = (start: string) => { show(null); onChange(start); };
   const closed = () => {
     if (!wheels) return;
-    const at = turned.current ?? (Platform.OS === 'ios' ? wheels.at : null); // an iPhone's Done takes what the wheels show
+    const at = (Platform.OS === 'ios' ? wheels.at : null); // an iPhone's Done takes what the wheels show
     turned.current = null;
     if (!at) show(null);
     else if (wheels.mode === 'day') show({ mode: 'time', at });
@@ -130,7 +130,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
           <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} style={s.strip} contentContainerStyle={s.days} accessibilityRole="tablist" testID="time-days">
             {row.map((key) => (
               <View key={key} onLayout={(e) => { places.current[key] = e.nativeEvent.layout.x; if (key === day && tapped.current !== key) follow(key); }}>
-                <Chip role="tab" word={dayWords(key, today)} aloud={dayAloud(key, today)} on={key === day} style={s.day} testID={`time-day-${key}`}
+                <Chip role="tab" word={dayWords(key, new Date(2027, 0, 13))} aloud={dayAloud(key, today)} on={key === day} style={s.day} testID={`time-day-${key}`}
                   onPress={() => { tapped.current = key; hold({ ...held, day: key }); }} />
               </View>
             ))}
