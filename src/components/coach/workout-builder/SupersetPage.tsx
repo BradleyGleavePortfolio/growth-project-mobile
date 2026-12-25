@@ -81,7 +81,7 @@ export default function SupersetPage({ visible, onGone, rows: live, names, clien
             <Text maxFontSizeMultiplier={1.6} style={s.under}>Pick the exercises to do back to back</Text>
           </View>
           <HapticPressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={s.close}>
-            <Ionicons name="close-outline" size={24} color={mast.ink} />
+            <Ionicons name="close-outline" size={28} color={mast.ink} />
           </HapticPressable>
         </View>
         <ScrollView testID="superset-list" style={s.flex} contentContainerStyle={s.list} showsVerticalScrollIndicator={false}>
