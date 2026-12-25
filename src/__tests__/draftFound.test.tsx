@@ -73,8 +73,9 @@ let reads: number[];
 let unread: (second: number, nth: number) => boolean;
 /** How many ms the list asked for at that second takes to come; it holds what was pending when it was asked for. */
 let slow: (second: number) => number;
-/** The coach's AI is on. */
+/** The coach's AI is on, and how many ms the server takes to say so. */
 let aiOn: boolean;
+let aiTakes: number;
 /** How the ask ends on the phone: at which second, and with what. By itself the phone gives up at 120. */
 let ending: { second: number; error?: object; draftId?: string };
 
@@ -129,9 +130,13 @@ beforeEach(() => {
   unread = () => false;
   slow = () => 0;
   aiOn = true;
+  aiTakes = 0;
   ending = { second: 120, error: GAVE_UP };
   jest.mocked(api.get).mockReset().mockImplementation(async (url: string) => {
-    if (url === '/coach/ai/status') return { data: { ready: aiOn } };
+    if (url === '/coach/ai/status') {
+      if (aiTakes) await new Promise((r) => { setTimeout(r, aiTakes); });
+      return { data: { ready: aiOn } };
+    }
     if (url.startsWith('/coach/ai/drafts/')) return { data: { draftId: url.split('/').pop(), generatedPayload: { weeks: [] } } };
     const asked = new URLSearchParams(url.split('?')[1]);
     const now = counting ? Math.round((performance.now() - started) / 1000) : 0;
@@ -206,9 +211,11 @@ async function realStack() {
     await act(async () => { nav.navigate('ClientDetail', { clientId, clientName, initialTab: 'summary' }); });
     await tick(0);
   };
-  const approve = async () => {
+  /** `meanwhile`: what happens while the box that says "approved" is up. */
+  const approve = async (meanwhile?: () => Promise<void>) => {
     await fireEvent.press(v.getByLabelText('Approve draft'));
     await tick(0);
+    await meanwhile?.();
     await act(async () => { alert.mock.calls[alert.mock.calls.length - 1][2]?.[0].onPress?.(); });
     await tick(0);
   };
@@ -603,6 +610,123 @@ describe('a draft that is ready and not opened yet', () => {
   });
 });
 
+it.each([
+  ['over the file of A', ['Clients', 'c1'], ['Clients', 'c1', 'c2']],
+  ['over the list', ['Clients'], ['Clients', 'c1', 'c2']],
+])('a push message opens the file of client B while the box "approved" is up, the draft of A %s: OK takes the draft away and leaves B in front', async (_, below, after) => {
+  ending = { second: 90, draftId: 'asked' };
+  const { v, go, approve, back, pages } = await realStack();
+  const names = () => pages().map((r) => (r.name === 'ClientDetail' ? (r.params as { clientId: string }).clientId : r.name));
+  await go('c1', 'Sam Lee');
+  await generate(v);
+  await at(20);
+  await close(v);
+  if (below.length === 1) await back();
+  const before = pages();
+  await at(91);
+  expect(names()).toEqual([...below, 'AIWorkoutDraft']);
+  await approve(() => go('c2', 'Kim Doe'));
+  expect(names()).toEqual(after);
+  await back();
+  expect(pages().slice(0, before.length)).toEqual(before);
+  expect(names()).toEqual(['Clients', 'c1']);
+});
+
+describe('a ready program that was not opened, and then a second program', () => {
+  const CREDITS = 'Your AI credits are used up.';
+  /** The program is found at second 210; from the next Generate on the seconds are those of the second ask. */
+  async function readyProgram() {
+    const v = await open(file('c1'));
+    await generate(v);
+    lands(200);
+    await at(215);
+    expect(shown(v)).toBe('ready');
+    return v;
+  }
+
+  it.each<[string, object, boolean]>([
+    ['is refused, the form open', refused(402, { message: CREDITS }), false],
+    ['is refused, the form closed', refused(402, { message: CREDITS }), true],
+    ['ends with an HTTP error, the form closed', refused(503, {}), true],
+    ['finds no signal, the form open', BROKE, false],
+  ])('which %s: the ready one keeps its row, and no form opens over it from Workouts', async (_, error, closed) => {
+    const v = await readyProgram();
+    ending = { second: 2, error };
+    await generate(v);
+    if (closed) await close(v);
+    await at(4);
+    if (!closed) await close(v);
+    expect(shown(v)).toBe(closed ? 'ready and other words' : 'ready');
+    await build(v);
+    expect([formOpen(v), asks()]).toEqual([false, 2]);
+    await review(v);
+    expect(opened()).toEqual([['AIWorkoutDraft', 'asked']]);
+    await build(v);
+    expect(formOpen(v)).toBe(true);
+  });
+
+  it('an insight is ready too, and the second program is refused: both keep their row, one after the other', async () => {
+    const v = await readyProgram();
+    ending = { second: 120, error: GAVE_UP };
+    await generate(v, INSIGHT);
+    lands(140, draft('insight', INSIGHT, 355));
+    await at(155);
+    ending = { second: 2, error: refused(402, { message: CREDITS }) };
+    await generate(v);
+    await close(v);
+    await at(4);
+    await review(v);
+    await review(v);
+    expect([opened(), shown(v)]).toEqual([[['ClientInsight', 'insight'], ['AIWorkoutDraft', 'asked']], 'other words']);
+  });
+
+  it('the ready one is opened from the pending ones while the second is on its way, which is then refused: it does not come back', async () => {
+    const v = await readyProgram();
+    ending = { second: 60, error: refused(402, { message: CREDITS }) };
+    await generate(v);
+    await at(10);
+    await close(v);
+    await fireEvent.press(v.getByRole('button', { name: 'Check pending drafts' }));
+    await tick(0);
+    await fireEvent.press(v.getByText('Workout program'));
+    await at(61);
+    expect([opened(), shown(v)]).toEqual([[['AIWorkoutDraft', 'asked']], 'other words']);
+  });
+
+  it.each([
+    ['is found', true, 'ready'],
+    ['never comes: the older one is not called ready, or it would pass for the one that was asked for', false, 'nothing came'],
+  ])('which %s', async (_, came, line) => {
+    const v = await readyProgram();
+    ending = { second: 120, error: GAVE_UP };
+    await generate(v);
+    if (came) lands(140, draft('second', PROGRAM, 355));
+    await at(341);
+    expect(shown(v)).toBe(line);
+    if (!came) return;
+    await review(v);
+    expect([opened(), shown(v)]).toEqual([[['AIWorkoutDraft', 'second']], 'no line']);
+  });
+});
+
+it('a program is found in the pending ones while the phone waits, an insight is asked for, and then the first answer opens the program: its row goes', async () => {
+  ending = { second: 110, draftId: 'asked' };
+  const v = await open(file('c1'));
+  await generate(v);
+  lands(50);
+  await at(55);
+  await lookAtPending(v);
+  await tab(v, 'Logs');
+  await tab(v, 'Summary');
+  ending = { second: 120, error: GAVE_UP };
+  await generate(v, INSIGHT); // from here on the seconds of the insight: 55 less
+  await close(v);
+  await at(50);
+  expect(shown(v)).toBe('ready');
+  await at(57);
+  expect([opened(), shown(v)]).toEqual([[['AIWorkoutDraft', 'asked']], 'no line']);
+});
+
 describe('a ready program that was not opened, and then the weekly insight', () => {
   const CREDITS = 'Your AI credits are used up.';
   /** The program is found at second 210; from the next Generate on the seconds are those of the insight. */
@@ -752,6 +876,23 @@ it('no reading comes from second 130 on, and the end comes while the coach is on
   await build(v);
   expect([formOpen(v), shown(v), toEnd.mock.calls.length]).toEqual([true, 'nothing came', 1]);
   toEnd.mockRestore();
+});
+
+it('the look ends just after that tap, before the server has said that the AI is on: the line, not the form', async () => {
+  unread = (s) => s >= 130;
+  const v = await open(file('c1'));
+  await generate(v);
+  lands(200);
+  await at(125);
+  await tab(v, 'Workouts');
+  await at(338);
+  aiTakes = 4000;
+  await build(v);
+  await at(344);
+  expect([formOpen(v), shown(v)]).toEqual([false, 'nothing came']);
+  await build(v);
+  await at(349);
+  expect(formOpen(v)).toBe(true);
 });
 
 // ─── The file is left and opened again ───────────────────────────────────────
