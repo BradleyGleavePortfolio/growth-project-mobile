@@ -54,6 +54,10 @@ describe(`on a phone in ${ZONE}`, () => {
     expect(formatDate('2026-11-01')).toBe('Sunday, November 1'); // the clocks go back
   });
 
+  it('7, 8: a plain day with its year, for the weigh-ins and the history of a program', () => {
+    expect(['2026-10-14', '2026-11-01', '2027-01-01'].map((day) => formatDate(day, 'full'))).toEqual(['October 14, 2026', 'November 1, 2026', 'January 1, 2027']);
+  });
+
   it('7 h, 8: the Copilot names the day in the zone of the client', () => {
     expect([LATE, EARLY].map((d) => shortDay(d))).toEqual(['Wed, Oct 14', 'Thu, Oct 15']);
     expect([LATE, EARLY].map((d) => when(d.toISOString(), NOW))).toEqual(['Wed, Oct 14', 'Thu, Oct 15']);
@@ -136,6 +140,13 @@ it('10: the food day and the day plan read one function', () => {
   for (const file of ['components/log/FoodDayView.tsx', 'screens/client/ClientDailyMealPlanScreen.tsx']) {
     expect(read(file)).toMatch(/import \{[^}]*\bformatDate\b[^}]*\} from '(\.\.\/)+utils\/date'/);
     expect(read(file)).not.toMatch(/toLocaleDateString/);
+  }
+});
+
+it('7: My report, the weigh-ins in a client\'s file and the history of a program write no bare day', () => {
+  for (const file of ['screens/client/ReportScreen.tsx', 'screens/coach/client-detail/ProgressTab.tsx', 'screens/coach/programs/ProgramHistoryScreen.tsx']) {
+    expect(read(file)).toMatch(/import \{[^}]*\bformatDate\b[^}]*\} from ['"](\.\.\/)+utils\/date['"]/);
+    expect(read(file)).not.toMatch(/>\s*\{\w+\.(date|start_date)\b/);
   }
 });
 

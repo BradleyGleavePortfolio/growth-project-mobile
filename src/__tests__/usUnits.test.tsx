@@ -115,6 +115,7 @@ it('2: 40.0 to 700.0 lb, stored as full kilograms, come back the same, and read 
 it('4: a distance is in miles, one digit, and only no distance is 0.0', () => {
   const distance = (m: number) => metricMeta('WORKOUT_DISTANCE_M').format(m, 'm');
   expect([5000, 1609.344, 999, 30, 0].map(distance)).toEqual(['3.1 mi', '1.0 mi', '0.6 mi', '0.1 mi', '0.0 mi']);
+  expect([10_000, 42_195, 160_934.4].map(distance)).toEqual(['6.2 mi', '26.2 mi', '100.0 mi']); // the mile is 1,609.344 m
   expect(distance(NaN)).toBe('— mi');
 });
 

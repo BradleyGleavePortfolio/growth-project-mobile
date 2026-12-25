@@ -39,6 +39,14 @@ describe('Coach ProgressTab', () => {
     ]);
   });
 
+  it('US-UNITS-M: names the day of each weigh-in month first', async () => {
+    const { getAllByText, queryByText } = await render(
+      <ProgressTab weightLogs={[log('w2', '2026-10-06', 190), log('w1', '2026-09-16', 200)]} colors={testColors} styles={styles} />,
+    );
+    expect(getAllByText(/, 2026$/).map((n) => n.props.children)).toEqual(['October 6, 2026', 'September 16, 2026']);
+    expect(queryByText(/2026-/)).toBeNull();
+  });
+
   it('labels every entry with its unit', async () => {
     const { getAllByText } = await render(
       <ProgressTab weightLogs={[log('w1', '2026-10-06', 182.4)]} colors={testColors} styles={styles} />,
