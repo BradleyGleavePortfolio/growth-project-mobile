@@ -24,6 +24,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { usePreventRemove } from '@react-navigation/native';
 import type { CreateMealTemplateInput, MealTemplate, MealTemplateItem } from '../../api/mealTemplatesApi';
 import { RECIPES_READY } from '../../config/recipesAvailability';
 import {
@@ -39,13 +40,13 @@ import { Screen, useScreenInsets } from '../../ui/layout/Screen';
 import { PrimaryButton, TextLink } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { firstPortion } from '../../utils/log/firstPortion';
-import { foodOfLine, itemsToSend, mealSum } from '../../utils/log/mealFoods';
+import { foodOfLine, itemsToSend, joinShortNames, mealSum } from '../../utils/log/mealFoods';
 import type { ProgramsScreenProps, ProgramsStackParamList } from './programs/types';
 import { LoadFailed, Masthead, macroLine, mealStyles as ms, num } from './meals/mealUi';
 import { optionRows, saveRefused } from './meals/mealLinks';
 import { useAnsweredOnce, useCoachRecipes } from './meals/coachRecipes';
 import { OptionsBlock, RecipeCard, blockTitle, card as panel } from './meals/MealEditorBlocks';
-import { FoodAmountPage, MealFoodsBlock, amountOf, type FoodAmount } from './meals/MealFoodsBlock';
+import { FoodAmountPage, MealFoodsBlock, SWAP, amountOf, type FoodAmount } from './meals/MealFoodsBlock';
 
 /** Backend main's CreateMealTemplateDto maxima. */
 const LIMITS = { calories_kcal: 2000, protein_g: 300, carbs_g: 400, fats_g: 200 } as const;
@@ -118,7 +119,7 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
   const updateMut = useUpdateMealTemplate();
   const archiveMut = useArchiveMealTemplate();
   const recipes = useCoachRecipes();
-  const [name, setName] = useState(meal?.name ?? '');
+  const [typedName, setName] = useState(meal?.name);
   const [description, setDescription] = useState(meal?.description ?? '');
   const [calories, setCalories] = useState(meal ? String(meal.calories_kcal) : '');
   const [protein, setProtein] = useState(meal ? String(meal.protein_g) : '');
@@ -129,6 +130,7 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
   const [editing, setEditing] = useState(false);
   const [foods, setFoods] = useState<MealTemplateItem[]>(meal?.items ?? []);
   const [amount, setAmount] = useState<FoodAmount | null>(null);
+  const name = typedName ?? joinShortNames(foods.map((food) => food.name)); // a new meal is called by its foods until a name is typed
   // What stood in the boxes without a hand of the coach: nothing, or the sum of the foods the meal was opened with.
   const [untyped] = useState(() => (mealSum(meal?.items) ? [calories, protein, carbs, fats] : ['', '', '', '']).join());
   // R3: a picker hands its pick back through the params once (keyed by `at`); every typed field stays.
@@ -138,8 +140,8 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
     applied.current = picked.at;
     if (picked.options) setOptions(picked.options);
     if (picked.recipeId !== undefined) setRecipeId(picked.recipeId);
-    const { foods: added } = picked;
-    if (added) setFoods((before) => [...before, ...added]);
+    const { foods: added, swap } = picked;
+    if (added) setFoods((before) => (swap === undefined ? [...before, ...added] : before.flatMap((food, i) => (i === swap ? added : [food]))));
   }, [picked]);
   const scroll = useRef<ScrollView>(null);
   const nameField = useRef<TextInput>(null);
@@ -181,11 +183,26 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
     !over &&
     !pending;
 
+  // Foods that are new, changed or gone are lost with the page: every way off it asks, once at a time (the swipe too). A save or
+  // an archive that went through closes the page without a question.
+  const [closed, setClosed] = useState(0);
+  const asking = useRef(false);
+  usePreventRemove(!!items && !pending && !closed, ({ data }) => {
+    if (asking.current) return;
+    asking.current = true;
+    const stay = () => { asking.current = false; };
+    Alert.alert('Leave without saving?', undefined, [
+      { text: 'Stay', style: 'cancel', onPress: stay },
+      // This page and no other: `dispatch` adds the page, `target` is its stack.
+      { text: 'Leave', style: 'destructive', onPress: () => { stay(); navigation.dispatch({ ...data.action, target: navigation.getState().key }); } },
+    ], { onDismiss: stay });
+  });
+  useEffect(() => { if (closed) navigation.goBack(); }, [closed, navigation]);
   const run = async (work: () => Promise<unknown>) => {
     try {
       await work();
       void HapticService.success();
-      onDone();
+      setClosed((times) => times + 1);
     } catch {
       void HapticService.error();
     }
@@ -197,10 +214,12 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
     ]);
   const note = description.trim();
   const removeFood = (line?: MealTemplateItem) => setFoods((before) => before.filter((food) => food !== line));
+  const addFoods = (swap?: number) => navigation.navigate('MealFoods', { mealName: typedName?.trim(), foods, swap });
+  const swapFood = (line?: MealTemplateItem) => { if (line) addFoods(foods.indexOf(line)); };
   const openFood = (line: MealTemplateItem) => {
     const food = mealSum([line]) && foodOfLine(line);
     if (food) setAmount(amountOf(food, firstPortion(food, null, null), line));
-    else Alert.alert(`Remove ${line.name}?`, undefined, [{ text: 'Keep it', style: 'cancel' }, { text: 'Remove', onPress: () => removeFood(line) }]);
+    else Alert.alert(`Remove ${line.name}?`, undefined, [{ text: 'Keep it', style: 'cancel' }, { text: SWAP, onPress: () => swapFood(line) }, { text: 'Remove', onPress: () => removeFood(line) }]);
   };
 
   return (
@@ -229,8 +248,7 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
         {note ? <Text style={[styles.note, { color: sc.textOnMastheadMuted }]}>{`“${note}”`}</Text> : null}
       </Masthead>
       </View>
-      <MealFoodsBlock foods={foods} typed={typed} over={sum && over ? OVER : undefined} onOpen={openFood}
-        onAdd={() => navigation.navigate('MealFoods', { mealName: name.trim(), foods })} />
+      <MealFoodsBlock foods={foods} typed={typed} over={sum && over ? OVER : undefined} onOpen={openFood} onAdd={() => addFoods()} />
       <OptionsBlock rows={optionRows(options, live, answered)} editing={editing} onEditing={setEditing} onChange={setOptions}
         onAdd={() => navigation.navigate('MealOptionsPicker', { mealId: meal?.id, mealName: name.trim(), chosen: options })} />
       {/* COACH-FIRST-DAY-M (owner #203-E221): no block about recipes until they can be made; a meal saved with one keeps it. */}
@@ -247,6 +265,7 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
             accessibilityLabel="Name"
             value={name}
             onChangeText={setName}
+            onBlur={() => { if (!meal && !name.trim()) setName(undefined); }}
             placeholder="Chicken and rice bowl"
             placeholderTextColor={sc.textMuted}
             style={styles.input}
@@ -288,7 +307,7 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
         )}
       </View>
       </ScrollView>
-      <FoodAmountPage at={amount} onChange={setAmount} mealName={name.trim()} onRemove={removeFood}
+      <FoodAmountPage at={amount} onChange={setAmount} mealName={name.trim()} label="Save amount" onSwap={swapFood} onRemove={removeFood}
         onSave={(next, line) => setFoods((before) => before.map((food) => (food === line ? next : food)))} />
       {/* Decoration for sighted readers (VoiceOver reads the masthead once); drawn only while pinned. With no name, the macros alone. */}
       <View testID="meal-strip" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents={pinned ? 'auto' : 'none'}
