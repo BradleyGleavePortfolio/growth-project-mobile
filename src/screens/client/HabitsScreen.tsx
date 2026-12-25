@@ -24,6 +24,7 @@ import {
   useCreateHabit,
   useDeleteHabit,
   useTodayCheckIn,
+  useCheckInAsk,
   useSaveCheckIn,
   type ApiHabit,
   type ApiHabitLog,
@@ -37,7 +38,8 @@ import { type HabitView, type TabMode } from './habits/constants';
 import { HabitCard } from './habits/HabitCard';
 import { CheckInError, CheckInLoading, CheckInPage, CheckInSaved } from './habits/CheckInPage';
 import { MoodEnergyPicker } from './habits/MoodEnergyPicker';
-import { buildCheckInPayload, savedAnswers, type CheckInAnswers } from './habits/checkInPayload';
+import { CoachQuestions, QuestionsNotLoaded } from './habits/CoachQuestions';
+import { askOnPage, buildCheckInPayload, DAILY_ASKS, ownValue, savedAnswers, type CheckInAnswers, type DailyAsk, type OwnValue } from './habits/checkInPayload';
 import { AddHabitSheet } from './habits/AddHabitSheet';
 import CompetencePill from '../../components/roman/CompetencePill';
 import RomanAvatar from '../../components/roman/RomanAvatar';
@@ -53,6 +55,8 @@ import { ProtectedScreen } from '../../entitlements/ProtectedScreen';
 import HabitsRing from './habits/ring/HabitsRing';
 
 const CHOOSE_FIRST = 'Choose an answer or write a line first.';
+/** Where an answer to one of the daily four stands. */
+const ANSWER: Record<DailyAsk, keyof CheckInAnswers> = { mood: 'mood', energy: 'energy', sleep: 'sleepHours', note: 'notes' };
 
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const word = (n: number) => WORDS[n] ?? String(n);
@@ -66,7 +70,19 @@ export function habitsSummary(done: number, total: number): string {
   return `${cap(word(done))} of ${word(total)} done today.`;
 }
 
-export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSaved?: () => void; initialTab?: TabMode }) {
+interface HabitsScreenProps { onSaved?: () => void; initialTab?: TabMode; /** The chat message whose check-in it was opened for. */ ask?: string }
+
+/**
+ * CHECKIN-KEPT-M: another check-in of the coach is a page of its own. The link to today's check-in over a page that is open
+ * names no message: the page stays the one it is, with what was typed.
+ */
+export default function HabitsScreen({ ask, ...props }: HabitsScreenProps) {
+  const [opened, setOpened] = useState(ask);
+  if (ask && ask !== opened) setOpened(ask);
+  return <HabitsPage key={opened ?? 'today'} ask={opened} {...props} />;
+}
+
+function HabitsPage({ onSaved, initialTab = 'habits', ask }: HabitsScreenProps) {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
   useToday(); // drawn again when the day turns and when the app comes to the front: a page left open over night is the new day's
@@ -80,7 +96,6 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
   // package, so the read never waits on the entitlement check.
   const habitsQ = useHabits();
   const logsQ = useHabitLogs(today);
-  const todayCheckInQ = useTodayCheckIn(today);
 
   // Server writes
   const logHabit = useLogHabit();
@@ -98,6 +113,16 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
   const [changes, setChanges] = useState<CheckInAnswers>({});
   /** The day on which Save was tapped with nothing to save: the page says so until the first answer. */
   const [askedOn, setAskedOn] = useState<string | null>(null);
+  // CHECKIN-KEPT-M: the same for the coach's own questions, in the check-in they are for. While there are any, a page opened
+  // from Home stays with that check-in, also when the coach sends a newer one.
+  const [own, setOwn] = useState<{ ask: string; typed: Record<string, OwnValue> } | null>(null);
+  const [insisted, setInsisted] = useState<{ id: string; times: number } | null>(null);
+  const askQ = useCheckInAsk(ask ?? own?.ask, today, !romanLocked);
+  // From Home a check-in that another day holds is over, unless an answer to it waits here.
+  const read = (!ask && !own && askQ.data?.date && askQ.data.date !== today ? null : askQ.data) ?? null;
+  /** The day this page reads and saves: the one that holds the answers already, else today. */
+  const day = read?.date ?? today;
+  const todayCheckInQ = useTodayCheckIn(day);
   const qc = useQueryClient();
   const [checkInToast, setCheckInToast] = useState(false);
   const [lastCheckInDate, setLastCheckInDate] = useState<string | null>(null);
@@ -157,13 +182,16 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
     habitsQ.refetch();
     logsQ.refetch();
     todayCheckInQ.refetch();
+    if (!romanLocked) void askQ.refetch();
   };
 
   // A confirmed save for today stands on the POST reply alone, so a day re-read that fails or is still on its way
   // cannot hide the saved state or the milestone (S-842-1).
-  const savedReply = saveCheckIn.isSuccess && saveCheckIn.variables?.date === today ? saveCheckIn.data : undefined;
+  const savedReply = saveCheckIn.isSuccess && saveCheckIn.variables?.date === day ? saveCheckIn.data : undefined;
   const todayRow = (todayCheckInQ.data ?? savedReply ?? null) as { coach_reviewed_at?: string | null } | null;
-  const checkInSaved = todayRow != null;
+  const asked = askOnPage(read, todayRow, day, !!ask);
+  /** One check-in of the coach that nobody answered yet is not saved, whatever the day holds already. */
+  const checkInSaved = todayRow != null && !(asked && !asked.date && (ask || asked.own.length));
   // ED.6 — coach's most-recent review of today's check-in (ISO or null). Read
   // straight off the check-in row the backend already returns; null while no
   // coach review exists OR the backend FEATURE_ROMAN_COACH_REVIEWED_AT flag is
@@ -171,22 +199,35 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
   const coachReviewedAt = todayRow?.coach_reviewed_at ?? null;
 
   const saved = savedAnswers(todayRow);
-  const answers = { ...saved, ...changes };
+  // Opened from the chat, only those of the daily four that the coach picked; one the client changed before that was known stays.
+  const picked: readonly string[] = ask && asked && (asked.own.length || asked.ask.length) ? asked.ask : DAILY_ASKS;
+  const asks = (what: DailyAsk) => picked.includes(what) || ANSWER[what] in changes;
+  const answers: CheckInAnswers = Object.fromEntries(DAILY_ASKS.filter(asks).map((what) => [ANSWER[what], { ...saved, ...changes }[ANSWER[what]]]));
   // A line of nothing is no line; only over a saved one is it something to save: it takes that line away.
-  const checkIn = buildCheckInPayload({ ...answers, date: today, notes: answers.notes?.trim() || saved.notes ? answers.notes : undefined });
-  const nothingToSave = Object.keys(checkIn).length === 1;
+  const checkIn = buildCheckInPayload({ ...answers, date: day, notes: answers.notes?.trim() || saved.notes ? answers.notes : undefined });
+  const typed = own && own.ask === asked?.id ? own.typed : {};
+  /** The coach's own questions whose answer the client changed; a value that is undefined is no number yet. */
+  const changedOwn = (asked?.own ?? []).filter((q) => q.id in typed).map((q) => ({ id: q.id, before: q.value, value: ownValue(q.kind, typed[q.id]) })).filter((q) => q.value !== q.before);
+  const nothingToSave = Object.keys(checkIn).length === 1 && !changedOwn.length && !asked?.own.some((q) => q.value !== null);
   const change = (next: (now: CheckInAnswers) => CheckInAnswers) => {
     setAskedOn(null);
     // A tap that lands as the day turns is the new day's answer: yesterday's row is not what it is held against.
     const row = getTodayString() === today ? saved : {};
     setChanges((mine) => ({ ...mine, ...next({ ...row, ...mine }) }));
   };
+  const changeOwn = (id: string, value: OwnValue) => {
+    if (!asked) return;
+    setAskedOn(null);
+    setInsisted(null);
+    setOwn((mine) => ({ ask: asked.id, typed: { ...(mine?.ask === asked.id ? mine.typed : null), [id]: value } }));
+  };
   // Nothing goes from under the finger as the day turns: only the first read keeps the form back, and a failed one hides no unsaved answer.
-  const waiting = todayCheckInQ.isLoading && today === openedOn;
-  const unread = todayCheckInQ.isError && todayCheckInQ.data === undefined && !Object.keys(changes).length;
+  const waiting = (askQ.first || todayCheckInQ.isLoading) && today === openedOn;
+  const unread = todayCheckInQ.isError && todayCheckInQ.data === undefined && !Object.keys(changes).length && !own;
+  const dailyAlone = waiting ? !ask : !asked?.own.length && DAILY_ASKS.every((what) => picked.includes(what));
   // ROMAN-EXTRAS-M (#161-2 op 1): the server's check-in streak, from the save reply or today's row. On the day it
   // reaches 3, 7 or 30, Roman's line takes the place of "Check-in saved" (coached clients only).
-  const milestone = romanStreakOn && checkInSaved
+  const milestone = romanStreakOn && checkInSaved && day === today
     ? streakMilestone(savedReply) ?? streakMilestone(todayCheckInQ.data)
     : null;
 
@@ -264,16 +305,28 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
       if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(CHOOSE_FIRST); // Android reads the live line
       return;
     }
+    const wrong = changedOwn.find((q) => q.value === undefined);
+    if (wrong) {
+      setInsisted((before) => ({ id: wrong.id, times: (before?.times ?? 0) + 1 }));
+      return;
+    }
+    // Which check-in of the coach this answers, and only the own answers that changed. None while it was not read: the day
+    // that holds its answers is not known then. One that was answered from the chat today goes along only with a new answer.
+    const answered = asked && (read || changedOwn.length) ? { id: asked.id, own: changedOwn.map(({ id, value }) => ({ id, value: value ?? null })) } : undefined;
     // Only fields POST /check-ins accepts: sending sleep_quality / stress
     // made every save fail with a 400 and the coach never got a check-in.
     saveCheckIn.mutate(
-      checkIn,
+      { ...checkIn, ...(answered && { ask: answered }) },
       {
         onSuccess: (reply) => {
           // The answer is the row as it stands now; what changed while it was on its way is not in it and stays.
-          qc.setQueryData(['check-ins', 'day', today], reply);
+          qc.setQueryData(['check-ins', 'day', day], reply);
           setChanges((mine) => Object.fromEntries(Object.entries(mine).filter(([key, value]) => value !== changes[key as keyof CheckInAnswers])));
-          setLastCheckInDate(today);
+          setOwn((mine) => {
+            const rest = Object.entries(mine?.typed ?? {}).filter(([id, value]) => value !== typed[id]);
+            return mine && rest.length ? { ask: mine.ask, typed: Object.fromEntries(rest) } : null;
+          });
+          setLastCheckInDate(day);
           if (romanStreakOn && streakMilestone(reply)) void HapticService.success();
           setCheckInToast(true);
           setTimeout(() => setCheckInToast(false), 2200);
@@ -348,9 +401,10 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
       <ProtectedScreen openToCoachless>
         <CheckInPage
           tabsOnBar={featureFlags.habitsRing}
-          onHabits={() => { setAskedOn(null); setTab('habits'); }}
+          onHabits={() => { setAskedOn(null); setInsisted(null); setTab('habits'); }}
           sc={sc}
           justSaved={checkInToast}
+          daily={dailyAlone}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
           footer={!waiting && !unread ? (
             <>
@@ -371,7 +425,7 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
           ) : unread ? (
             <CheckInError
               message="Today's check-in did not load. Check your connection, then try again."
-              onRetry={() => void todayCheckInQ.refetch()}
+              onRetry={() => { void todayCheckInQ.refetch(); if (!romanLocked && !askQ.data) void askQ.refetch(); }}
               retrying={todayCheckInQ.isRefetching}
               sc={sc}
             />
@@ -389,16 +443,10 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
               ) : checkInToast ? (
                 <CheckInSaved live styles={styles} sc={sc}>Check-in saved</CheckInSaved>
               ) : checkInSaved ? (
-                <CheckInSaved styles={styles} sc={sc}>Saved for today. Change anything and update.</CheckInSaved>
+                <CheckInSaved styles={styles} sc={sc}>{`Saved ${day === today ? 'for today' : shortDay(day)}. Change anything and update.`}</CheckInSaved>
               ) : null}
-              {lastCheckInDate && lastCheckInDate !== today ? (
-                <Text style={[styles.note, { marginBottom: 8 }]}>
-                  {`Last check-in ${new Date(lastCheckInDate + 'T00:00:00').toLocaleDateString('en-US', {
-                    weekday: 'short',
-                    month: 'short',
-                    day: 'numeric',
-                  })}`}
-                </Text>
+              {lastCheckInDate && lastCheckInDate !== day ? (
+                <Text style={[styles.note, { marginBottom: 8 }]}>{`Last check-in ${shortDay(lastCheckInDate)}`}</Text>
               ) : null}
 
               {/* ED.6 — coach-is-watching micro-signal, gated by the mobile flag; it
@@ -414,7 +462,12 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
                 </View>
               ) : null}
 
+              {!romanLocked && askQ.data === undefined ? (
+                <QuestionsNotLoaded onRetry={() => void askQ.refetch()} retrying={askQ.isFetching} sc={sc} />
+              ) : null}
+              {asked?.own.length ? <CoachQuestions own={asked.own} typed={typed} onChange={changeOwn} insisted={insisted} sc={sc} styles={styles} /> : null}
               <MoodEnergyPicker
+                asks={asks}
                 mood={answers.mood}
                 setMood={(mood) => change((now) => (now.mood === mood ? {} : { mood }))}
                 energy={answers.energy}
@@ -508,6 +561,8 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
     </Screen>
   );
 }
+
+const shortDay = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
 /** The milestone on a check-in row or save reply (`streak: { days, milestone }`), or null. */
 function streakMilestone(row: unknown): RomanStreakTier | null {

@@ -26,7 +26,7 @@ jest.mock('../../../services/api', () => ({
     logHabit: (...args: unknown[]) => mockLogHabit(...args),
     delete: (...args: unknown[]) => mockDeleteHabit(...args),
   },
-  checkInsApi: { list: (...args: unknown[]) => mockGetCheckIns(...args), save: (...args: unknown[]) => mockSaveCheckIn(...args) },
+  checkInsApi: { list: (...args: unknown[]) => mockGetCheckIns(...args), save: (...args: unknown[]) => mockSaveCheckIn(...args), ask: async () => ({ data: { ask: null } }) },
   fastingApi: {
     getHistory: (...args: unknown[]) => mockGetHistory(...args),
     start: (...args: unknown[]) => mockStartFast(...args),

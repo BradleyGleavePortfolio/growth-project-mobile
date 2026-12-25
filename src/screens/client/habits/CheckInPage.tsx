@@ -4,8 +4,8 @@
  * for Sam" and the greeting; the paper overlaps it; Save is pinned at the foot and rises with the keyboard. The look only: the answers,
  * the reads and the save stay in HabitsScreen.
  */
-import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Keyboard, Platform, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent, type LayoutChangeEvent, type RefreshControlProps, type ScrollView, type TextInput } from 'react-native';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Keyboard, Platform, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type RefreshControlProps, type ScrollView, type TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NavigationContext, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import HapticPressable from '../../../components/HapticPressable';
@@ -96,21 +96,34 @@ function useCoachFirst(): { coach: string | null; waiting: boolean } {
   return { coach: firstNameOrNull(coaches?.find((c) => c.coach_id === user?.coach_id)?.name), waiting: isLoading };
 }
 
-/** For what stands on the page: the coach's first name (null with no coach, or no name to say), and the note's own box and touch. */
-const OnPage = createContext<{ coach: string | null; note?: React.RefObject<TextInput | null>; onNoteTouch?: (e: GestureResponderEvent) => void }>({ coach: null });
+/** A box a client writes in, the question it belongs to (what stands over it), and how far down in it the finger was. */
+interface BoxInUse { box: RefObject<TextInput | null>; question?: RefObject<View | null>; tapped: number }
+/** For what stands on the page: the coach's first name (null with no coach, or no name to say), the note's own box, and who has the keyboard. */
+const OnPage = createContext<{ coach: string | null; note?: RefObject<TextInput | null>; touch?: (now: BoxInUse) => void; use?: (now: Omit<BoxInUse, 'tapped'>) => void }>({ coach: null });
 export const useCheckInPage = () => useContext(OnPage);
 
+/** What a box on this page needs to be brought over the keyboard. `question`: the part that is shown with it, if there is room. */
+export function usePageBox(box: RefObject<TextInput | null> | undefined, question?: RefObject<View | null>) {
+  const { touch, use } = useCheckInPage();
+  return {
+    ref: box,
+    onPressIn: (e: GestureResponderEvent) => { if (box) touch?.({ box, question, tapped: e.nativeEvent.locationY }); },
+    onFocus: () => { if (box) use?.({ box, question }); },
+  };
+}
+
 /** The small line over the greeting: with the coach's name while that stands on one line, else without it. */
-function useSmallLine(coach: string | null) {
+function useSmallLine(coach: string | null, daily: boolean) {
   const { width, fontScale } = useWindowDimensions();
-  const full = coach ? `Daily check-in for ${coach}` : null;
+  const what = daily ? 'Daily check-in' : 'Check-in';
+  const full = coach ? `${what} for ${coach}` : null;
   const drawn = `${full}|${width}|${fontScale}`;
   const [tooLong, setTooLong] = useState<string | null>(null);
   const line = (typography.eyebrow.lineHeight ?? typography.eyebrow.fontSize * 1.4) * Math.min(fontScale, mastScale(width));
   const onLayout = (e: LayoutChangeEvent) => {
     if (e.nativeEvent.layout.height > line * 1.5) setTooLong(drawn);
   };
-  return { words: full && tooLong !== drawn ? full : 'Daily check-in', onLayout };
+  return { words: full && tooLong !== drawn ? full : what, onLayout };
 }
 
 export interface CheckInPageProps {
@@ -120,6 +133,8 @@ export interface CheckInPageProps {
   refreshControl: React.ReactElement<RefreshControlProps>;
   /** Just after a save: the page shows its top, where it says so. */
   justSaved: boolean;
+  /** CHECKIN-KEPT-M: it asks the daily four and nothing else; if not, its small line leaves out "Daily". */
+  daily?: boolean;
   footer?: React.ReactNode;
   sc: SemanticTokens;
   children: React.ReactNode;
@@ -137,12 +152,12 @@ function CoachSees({ coach, sc }: { coach: string | null; sc: SemanticTokens }) 
   );
 }
 
-export function CheckInPage({ tabsOnBar, onHabits, refreshControl, justSaved, footer, sc, children }: CheckInPageProps) {
+export function CheckInPage({ tabsOnBar, onHabits, refreshControl, justSaved, daily = true, footer, sc, children }: CheckInPageProps) {
   const navigation = useContext(NavigationContext) as NavigationProp<ParamListBase> | undefined;
   const onBar = tabsOnBar && !!navigation;
   const name = firstNameFor(useCurrentUser());
   const { coach, waiting } = useCoachFirst();
-  const small = useSmallLine(coach);
+  const small = useSmallLine(coach, daily);
   const { width, height, fontScale } = useWindowDimensions();
   // Large text, or larger text on a short phone: the line ends the page, so what is pinned leaves room for the answers.
   const seesPinned = fontScale <= (height < 600 ? 1 : MAST_SCALE);
@@ -156,24 +171,52 @@ export function CheckInPage({ tabsOnBar, onHabits, refreshControl, justSaved, fo
     if (Platform.OS === 'ios') page.current?.measure((_x, _y, _w, _h, _pageX, pageY) => setAbove(pageY || 0));
   }, []);
   // The note is the last box on the page: once its keyboard is up and the page has shortened, it stands over Save. In a note
-  // longer than the room there, the line that was tapped does (iPhone itself stops at the end of the page).
+  // longer than the room there, the line that was tapped does (iPhone itself stops at the end of the page). A question of the
+  // coach's own (CHECKIN-KEPT-M) stands at the top with its words, or in a long answer the line that was tapped.
   const scroll = useRef<ScrollView>(null);
   const note = useRef<TextInput>(null);
-  const tapped = useRef(0);
-  useEffect(() => {
-    if (Platform.OS !== 'ios') return undefined; // Android brings the box in use into view by itself
-    const shown = Keyboard.addListener('keyboardDidShow', () => {
-      if (!note.current?.isFocused()) return; // a field on another page
-      const box = placeOnPage(scroll.current, note.current);
-      if (box) scroll.current?.scrollTo({ y: box.top + tapped.current - layout.touchMin, animated: false });
-      else scroll.current?.scrollToEnd({ animated: false });
-    });
-    return () => shown.remove();
+  const inUse = useRef<BoxInUse>({ box: note, tapped: 0 });
+  const area = useRef({ y: 0, room: 0, end: 0 }); // end: of the box in use, on the page
+  const bring = useCallback(() => {
+    const { box, question, tapped } = inUse.current;
+    if (Platform.OS !== 'ios' || !box.current?.isFocused()) return; // Android brings it by itself; or it is a field on another page
+    const at = placeOnPage(scroll.current, box.current);
+    if (!at) { if (box === note) scroll.current?.scrollToEnd({ animated: false }); return; }
+    area.current.end = at.top + at.height;
+    const line = at.top + tapped - layout.touchMin;
+    const from = question ? placeOnPage(scroll.current, question.current) : null;
+    const whole = from && line + 2 * layout.touchMin - from.top <= area.current.room;
+    scroll.current?.scrollTo({ y: whole ? from.top - 12 : line, animated: false });
   }, []);
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', bring);
+    return () => shown.remove();
+  }, [bring]);
+  const scrollArea = useMemo(() => ({
+    onLayout: (e: LayoutChangeEvent) => { area.current.room = e.nativeEvent.layout.height; },
+    onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => { area.current.y = e.nativeEvent.contentOffset.y; },
+    // A box that grows as it is typed in keeps its end in sight, if that is where the client was.
+    onContentSizeChange: () => {
+      const { box } = inUse.current;
+      const at = Platform.OS === 'ios' && box.current?.isFocused() ? placeOnPage(scroll.current, box.current) : null;
+      if (!at) return;
+      const { y, room, end } = area.current;
+      area.current.end = at.top + at.height;
+      if (area.current.end > y + room && end > 0 && end <= y + room + 1) scroll.current?.scrollTo({ y: area.current.end - room, animated: false });
+    },
+  }), []);
+  const boxes = useMemo(() => ({
+    note,
+    touch: (now: BoxInUse) => { inUse.current = now; },
+    use: ({ box, question }: Omit<BoxInUse, 'tapped'>) => {
+      if (inUse.current.box !== box) inUse.current = { box, question, tapped: 0 };
+      if (Keyboard.isVisible()) bring(); // from one box to the next: the keyboard is up already and says nothing
+    },
+  }), [bring]);
   const still = useReducedMotion();
   useEffect(() => {
     if (!justSaved) return;
-    note.current?.blur(); // on a short phone the keyboard would leave no room to see it
+    inUse.current.box.current?.blur(); // on a short phone the keyboard would leave no room to see it
     scroll.current?.scrollTo({ y: 0, animated: !still });
   }, [justSaved, still]);
 
@@ -181,7 +224,7 @@ export function CheckInPage({ tabsOnBar, onHabits, refreshControl, justSaved, fo
     <View ref={page} style={s.fill} onLayout={place}>
       {navigation ? <ForestBar navigation={navigation} tabs={onBar} onHabits={onHabits} /> : null}
       <KeyboardAvoidingView style={s.fill} keyboardVerticalOffset={above}>
-        <Screen edges={[]} keyboardAware={false} testID="habits-screen" contentStyle={s.page} scrollRef={scroll} refreshControl={refreshControl} footer={footer ? <>{seesPinned ? sees : null}{footer}</> : undefined}>
+        <Screen edges={[]} keyboardAware={false} testID="habits-screen" contentStyle={s.page} scrollRef={scroll} scrollArea={scrollArea} refreshControl={refreshControl} footer={footer ? <>{seesPinned ? sees : null}{footer}</> : undefined}>
           <PlanMasthead
             ground={mast.ground} foot="short" eyebrow={small.words} onEyebrowLayout={small.onLayout} title={name ? `${getGreeting()}, ${name}` : getGreeting()}
             titleStyle={s.title} maxScale={mastScale(width)} testID="checkin-masthead"
@@ -193,7 +236,7 @@ export function CheckInPage({ tabsOnBar, onHabits, refreshControl, justSaved, fo
           >
             {onBar ? null : <CheckInTabs daily onHabits={onHabits} />}
           </PlanMasthead>
-          <PaperPage bg={sc.bgPrimary} testID="checkin-paper"><OnPage.Provider value={{ coach, note, onNoteTouch: (e) => { tapped.current = e.nativeEvent.locationY; } }}>{children}</OnPage.Provider>{seesPinned ? null : sees}</PaperPage>
+          <PaperPage bg={sc.bgPrimary} testID="checkin-paper"><OnPage.Provider value={{ coach, ...boxes }}>{children}</OnPage.Provider>{seesPinned ? null : sees}</PaperPage>
         </Screen>
       </KeyboardAvoidingView>
     </View>
