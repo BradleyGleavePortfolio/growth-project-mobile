@@ -12,7 +12,8 @@
  *   4. "Approve" → (edits today's app saved that approve never read go
  *      first) POST /coach/ai/drafts/:draftId/approve → truthful
  *      saved/assigned alert (aiWorkoutApproveCopy) →
- *      navigate back to ClientDetail (workouts tab).
+ *      back to this client's open ClientDetail, as it was left; over
+ *      another page, a ClientDetail of its own in this one's place.
  *   5. "Reject" → reason modal → POST /coach/ai/drafts/:draftId/reject.
  *
  * Doctrine-clean: theme tokens, no emoji, no hex literals.
@@ -30,7 +31,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useNavigation, usePreventRemove, useRoute, RouteProp } from '@react-navigation/native';
+import { StackActions, useNavigation, usePreventRemove, useRoute, RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
@@ -254,8 +255,13 @@ export default function AIWorkoutDraftScreen() {
         [
           {
             text: 'OK',
-            onPress: () =>
-              navigation.navigate('ClientDetail', { clientId, clientName }),
+            onPress: () => {
+              const { key, routes } = navigation.getState();
+              const under = routes[routes.findIndex((r) => r.key === route.key) - 1];
+              const ownFile = under?.name === 'ClientDetail' && (under.params as { clientId?: string } | undefined)?.clientId === clientId;
+              // With `target` this very page goes, also when a push message has opened another one over it.
+              navigation.dispatch({ ...(ownFile ? StackActions.pop() : StackActions.replace('ClientDetail', { clientId, clientName })), target: key });
+            },
           },
         ],
       );

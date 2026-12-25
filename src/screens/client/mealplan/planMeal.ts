@@ -39,7 +39,7 @@ export const footnoteFor = (label: SlotLabel) =>
 export const firstName = (name: string | null | undefined) => firstNameOrNull(name) ?? '';
 
 /** "{kcal} kcal, {p} g protein, {c} g carbs, {f} g fat." (C2-C-09). */
-const fourNumbers = (kcal: number, p: number, c: number, f: number) => `${n(kcal)} kcal, ${n(p)} g protein, ${n(c)} g carbs, ${n(f)} g fat.`;
+export const fourNumbers = (kcal: number, p: number, c: number, f: number) => `${n(kcal)} kcal, ${n(p)} g protein, ${n(c)} g carbs, ${n(f)} g fat.`;
 
 /** R8: the page's masthead line, the plan meal's own numbers (what "Ate it as planned" logs). */
 export const perServingLine = (t: Pick<MealTemplate, 'calories_kcal' | 'protein_g' | 'carbs_g' | 'fats_g'>) =>
@@ -83,6 +83,10 @@ export function somethingElseSheet(slot: DailyMealPlanSlot, coach: string): Plan
 
 /** R6: the plan meal page's route params, id-only (src/screens/client/README.md); every door builds them here. */
 export const planMealParams = (date: string, slotId: string) => ({ date, slotId });
+
+/** The words of the door to a meal's own page: a recipe's, or a meal of foods' (MEAL-FOODS-EAT-M); none with nothing to show there. */
+export const mealDoor = (recipeId: string | null | undefined, foods: readonly unknown[]): 'Recipe and grocery list' | 'Foods and grocery list' | null =>
+  (recipeId ? 'Recipe and grocery list' : foods.length > 0 ? 'Foods and grocery list' : null);
 
 /** Every plan of the day, a plan assigned twice once (FoodDayView's rule). */
 export const plansOf = (data: ClientTodayResponse | null | undefined): DailyMealPlan[] =>

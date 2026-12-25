@@ -234,7 +234,8 @@ export type HomeStackParamList = {
   HouseCoach: { coach: RenewalCoach };
   HouseCoachConfirm: { coach: RenewalCoach; from: RenewalCoach | null };
   HousePackage: { coach: RenewalCoach; pkg: HousePackage };
-  Habits: { initialTab?: 'checkin' } | undefined;
+  /** ask: the message of a package that asked for this check-in (CHECKIN-BUTTON-M). */
+  Habits: { initialTab?: 'checkin'; ask?: string } | undefined;
   /** Legacy stub — kept for backward-compat; routes resolve to NotificationCenter. */
   Notifications: undefined;
   Messages: { openCoachCode?: boolean } | undefined;
@@ -298,8 +299,8 @@ export type WorkoutStackParamList = {
   CourseWeek: { id: string; week: string };
   CourseLesson: { id: string; lesson: string };
   CourseComplete: { id: string };
-  /** BACK-TO-ORIGIN-M: the workout's page, the plans and the coach's chat, over Train, so Back leads to Train. */
-} & Pick<MoreStackParamList, 'WorkoutAssignmentDetail' | 'ClientWorkoutViewer' | 'YourWeeks' | 'Messages' | 'ContactView'>;
+  /** BACK-TO-ORIGIN-M: the workout's page, the plans and the coach's chat with the check-in it opens, over Train, so Back leads to Train. */
+} & Pick<MoreStackParamList, 'WorkoutAssignmentDetail' | 'ClientWorkoutViewer' | 'YourWeeks' | 'Messages' | 'ContactView' | 'Habits'>;
 
 // MoreStack: all non-tab screens live here. Screen names preserved.
 // Phase 7B: Timeline added.
@@ -491,7 +492,7 @@ const progressPage = (onDay1Saved: Day1SaveProps['onDay1Saved']) =>
     PageInTwoTabs may begin the page anew in that same moment, and the new one must still find it. */
 const logWeightOnce = ({ navigation, route }: { navigation: { setParams: (params: { logWeightAt: undefined }) => void }; route: { params?: MoreStackParamList['Progress'] } }) =>
   ({ blur: () => { if (route.params?.logWeightAt) navigation.setParams({ logWeightAt: undefined }); } });
-const habitsPage = (onDay1Saved: Day1SaveProps['onDay1Saved']) =>
+const habitsPage = (onDay1Saved?: Day1SaveProps['onDay1Saved']) =>
   ({ navigation, route }: { navigation: { isFocused: () => boolean }; route: { params?: HomeStackParamList['Habits'] } }) => (
     <ProtectedHabitsScreen key={route.params?.initialTab ?? 'habits'} initialTab={route.params?.initialTab} onSaved={() => {
       if (navigation.isFocused()) onDay1Saved?.('first_checkin');
@@ -506,9 +507,9 @@ const LIBRARY_BAR = {
   headerStyle: { backgroundColor: lightTokens.surface.masthead },
   headerTintColor: lightTokens.textOnAccent,
 } as const;
-/** C2_detail: the back sits on the page ground with no rule under the bar. A modal works both as a push from the library
+/** The page of one exercise takes the library's green bar (WORKOUT-C-2-M). A modal works both as a push from the library
     and over the live workout. */
-const EXERCISE_BAR = { headerShown: true, title: 'Exercise', headerShadowVisible: false, presentation: 'modal' } as const;
+const EXERCISE_BAR = { ...LIBRARY_BAR, title: 'Exercise', presentation: 'modal' } as const;
 /** surface='client' is fixed at the navigator (the backend @IsIn(ROMAN_SURFACES) value), never guessed client-side. */
 const romanChatPage = () => <RomanChatScreen surface="client" />;
 const inTwoTabs = (page: React.ComponentProps<typeof PageInTwoTabs>) => <PageInTwoTabs {...page} />;
@@ -533,6 +534,7 @@ function CalendarStackNavigator() {
       <CalendarStackNav.Screen name="WorkoutAssignmentDetail" component={ProtectedWorkoutAssignmentDetailScreen} options={{ headerShown: false }} />
       <CalendarStackNav.Screen name="Messages" component={MessagesScreen} options={{ headerShown: false }} />
       <CalendarStackNav.Screen name="ContactView" component={ContactView} options={{ headerShown: false }} />
+      <CalendarStackNav.Screen name="Habits" options={backOnlyHeader()}>{habitsPage()}</CalendarStackNav.Screen>
     </CalendarStackNav.Navigator>
   );
 }
@@ -622,6 +624,7 @@ function WorkoutStackNavigator() {
       <WorkoutStackNav.Screen name="YourWeeks" component={ProtectedYourWeeksScreen} />
       <WorkoutStackNav.Screen name="Messages" component={MessagesScreen} />
       <WorkoutStackNav.Screen name="ContactView" component={ContactView} />
+      <WorkoutStackNav.Screen name="Habits" options={backOnlyHeader()}>{habitsPage()}</WorkoutStackNav.Screen>
     </WorkoutStackNav.Navigator>
   );
 }
@@ -668,7 +671,7 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
         <MoreStackNav.Screen name="RomanConversations" component={RomanConversationsScreen} />
         <MoreStackNav.Screen name="RomanConversation" component={RomanConversationScreen} />
       </MoreStackNav.Group>
-      {/* BACK-TO-ORIGIN-M-2: two rows of You open these; Home (Habits) and Train hold them too. */}
+      {/* BACK-TO-ORIGIN-M-2: two rows of You open these; every tab with the chat (Habits, CHECKIN-BUTTON-M) and Train hold them too. */}
       <MoreStackNav.Screen name="Habits" options={backOnlyHeader()}>{habitsPage(onDay1Saved)}</MoreStackNav.Screen>
       <MoreStackNav.Screen name="ExerciseLibrary" component={ExerciseLibraryScreen} options={LIBRARY_BAR} />
       <MoreStackNav.Screen name="ExerciseDetail" component={ExerciseDetailScreen} options={EXERCISE_BAR} />

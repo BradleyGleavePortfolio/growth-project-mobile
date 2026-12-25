@@ -1,0 +1,4 @@
+src/navigation/__tests__/lsTour2.nav.test.tsx
+src/navigation/__tests__/tourTips.nav.test.tsx
+src/components/tour/__tests__/tourTip.test.tsx
+src/components/tour/__tests__/tourHost.test.tsx

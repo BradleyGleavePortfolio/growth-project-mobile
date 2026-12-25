@@ -22,6 +22,8 @@ import { MealType, FoodLog } from '../../types';
 import { foodApi, logApi } from '../../services/api';
 import type { ClientTodayResponse } from '../../api/mealTemplatesApi';
 import { findPlanSlot, firstName, planMealParams, somethingElseSheet } from './mealplan/planMeal';
+import PartOfMealSheet from '../../components/mealplan/PartOfMealSheet';
+import type { Eaten } from '../../utils/log/mealFoods';
 import { notifyPendingFoodLogs, syncFoodLogQueue } from '../../services/foodLogSync';
 import { usePendingFoodLogCount } from '../../hooks/useFoodLogQueueSync';
 import { useNetworkStatus, isEffectivelyOnline } from '../../hooks/useNetworkStatus';
@@ -46,7 +48,8 @@ import { ManualFields } from '../../components/log/ManualFoodEntryForm';
 import { useMacroTargets } from '../../hooks/useMacroTargets';
 import { useMacroDisplayMode } from '../../macros/macroDisplayStore';
 import { useFoodBrowse, type PastMeal } from '../../hooks/useFoodBrowse';
-import { SearchResult, MEAL_SECTIONS, typedServings, unitOptionsFor } from '../../utils/log/types';
+import { SearchResult, MEAL_SECTIONS } from '../../utils/log/types';
+import { firstPortion } from '../../utils/log/firstPortion';
 import { quantityMultiplier, parseQuantityInput } from '../../utils/log/macros';
 import { initialEditPortion, editUnitsFor, editPortionMultiplier } from '../../utils/log/editPortion';
 import { mapFoodItem, type RawFoodItem } from '../../utils/log/mapFoodItem';
@@ -380,21 +383,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   const handleSelectFood = (food: SearchResult) => {
     setAddedFoodName(null);
     setSelectedFood(food);
-    // Pre-fill from NL parse when present, falling back to sensible defaults.
-    const allowedUnits = unitOptionsFor(food);
-    // A portion typed into the search wins; otherwise a food from the
-    // client's log starts at the portion logged last time.
-    // FOOD-PAGES-WEEK-ONE-M (parts 4 and 8): a typed unit this food does not offer ("2 slices") is counted in its own
-    // servings; with no unit typed, the server's count of its portions ("2 eggs") comes before the last portion.
-    const typedQty = parsedQuantity && parsedQuantity > 0 ? parsedQuantity : null;
-    const typedUnit = parsedUnit && allowedUnits.includes(parsedUnit) ? parsedUnit : null;
-    const servings = typedQty != null && parsedUnit
-      ? (typedUnit ? undefined : typedServings(typedQty, parsedUnit, food.serving_size)) : food.typed_servings;
-    const useLast = servings == null && typedQty == null && typedUnit == null && !!food.last_quantity && !!food.last_unit
-      && allowedUnits.includes(food.last_unit);
-    const unit = servings != null ? 'serving' : useLast ? (food.last_unit as string) : typedUnit ?? 'serving';
-    const qty = servings != null ? String(servings) : useLast ? String(food.last_quantity) : typedQty != null ? String(typedQty) : '1';
-    setQuantityInput(qty);
+    const { quantity, unit } = firstPortion(food, parsedQuantity, parsedUnit);
+    setQuantityInput(String(quantity));
     setSelectedUnit(unit);
     setQuantityModalVisible(true);
   };
@@ -659,12 +649,16 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   };
 
   // UI-3 "Ate it as planned": one tap logs the plan meal with LogPlannedMealButton's write (offline queue included).
-  const logPlanned = async (slot: DaySlot) => {
+  // MEAL-FOODS-EAT-M: `eaten` is a part of it, from the sheet of the meal's foods; the same write, under its own name and numbers.
+  const [partOf, setPartOf] = useState<DaySlot | null>(null);
+  const [partFailure, setPartFailure] = useState<string | null>(null);
+  const logPlanned = async (slot: DaySlot, eaten: Eaten = slot) => {
     if (!currentUser || foodSaving) return;
+    setPartFailure(null);
     const v = (x: number) => String(Math.round(x * 10) / 10);
     const day = takeLogDay();
     const args = {
-      foodName: slot.name, calories: v(slot.kcal), protein: v(slot.protein), carbs: v(slot.carbs), fat: v(slot.fat),
+      foodName: eaten.name, calories: v(eaten.kcal), protein: v(eaten.protein), carbs: v(eaten.carbs), fat: v(eaten.fat),
       quantity: '1', unit: 'serving', date: day, mealType: slot.mealType, link: { planSlotId: slot.key },
     };
     setFoodSaving(true);
@@ -673,6 +667,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         const name = await submitManualLogOffline(args);
         void notifyPendingFoodLogs();
         HapticService.success();
+        setPartOf(null);
         Alert.alert('Saved offline', `${name} will sync when you reconnect.`);
         return;
       }
@@ -680,12 +675,15 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       await refreshShownDay(currentUser.id, day, true);
       HapticService.success();
       track(AnalyticsEvents.MEAL_LOGGED, { meal_type: slot.mealType, source: 'meal_plan' });
-      setSavedMessage(`${slot.name} added to ${mealLabel(slot.mealType)}.`);
+      setSavedMessage(`${eaten.name} added to ${mealLabel(slot.mealType)}.`);
+      setPartOf(null);
       onSaved?.();
     } catch (err) {
       console.error('LogScreen: plan meal log failed', err);
       HapticService.error();
-      Alert.alert("Couldn't log food", errorMessage(err, 'This food was not added. Check the connection and try again.'));
+      const why = errorMessage(err, 'This food was not added. Check the connection and try again.');
+      if (partOf) setPartFailure(why);
+      else Alert.alert("Couldn't log food", why);
     } finally {
       setFoodSaving(false);
     }
@@ -940,6 +938,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           water={waterNode}
           onDateChange={handleDateChange}
           onLogPlanned={(slot) => void logPlanned(slot)}
+          onPartOf={(slot) => { setPartFailure(null); setPartOf(slot); }}
           onRepeat={(slot) => void repeatMealTo(slot.usual?.meal ?? null, slot.mealType, { fillsUsualMeal: true })}
           // `manual` false, not left out, is the first day's "Search foods..." (FoodDayView.tsx:374).
           onSomethingElse={(meal, link, manual) => void openAddFood(meal, link, !link, manual, manual === false)}
@@ -1107,6 +1106,11 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           />
         ) : undefined}
       />
+
+      {partOf ? (
+        <PartOfMealSheet meal={partOf} foods={partOf.foods} saving={foodSaving} failure={partFailure} onClose={() => setPartOf(null)}
+          onLog={(eaten) => void logPlanned(partOf, eaten)} />
+      ) : null}
 
       {/* F-2: edit-log sheet. Inline so it works on iOS + Android without
           relying on Alert.prompt (iOS-only). Saves through the existing
