@@ -5,6 +5,7 @@
  */
 import React from 'react';
 import { Alert } from 'react-native';
+import { StackActions } from '@react-navigation/native';
 import { render, act, waitFor, fireEvent } from '@testing-library/react-native';
 import type { LoggedWorkout } from '../screens/client/active-workout/sessionQuality';
 import type { Exercise } from '../screens/client/active-workout/types';
@@ -237,13 +238,16 @@ describe('ALM-D8: leaving the logger after a refused Finish', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { workoutLeaveGuard } = require('../navigation/workoutLeaveGuard') as typeof import('../navigation/workoutLeaveGuard');
   type View = Awaited<ReturnType<typeof render>>;
+  // Train's first page, where the card of the refused workout is; never the page under the logger (BACK-TO-ORIGIN-M-2).
+  const onTrain = () => {
+    expect(mockDispatch.mock.calls).toEqual([[StackActions.popTo('WorkoutMain')]]);
+    expect(mockGoBack).not.toHaveBeenCalled();
+  };
   const WAYS: Array<[string, (view: View) => void, () => void]> = [
-    ['the close control (Leave workout)', (view) => fireEvent.press(view.getByLabelText('Leave workout')),
-      () => expect(mockGoBack).toHaveBeenCalledTimes(1)],
-    ['the back gesture (Android back)', () => mockListeners.beforeRemove({ preventDefault: jest.fn(), data: { action: { type: 'GO_BACK' } } }),
-      () => expect(mockDispatch).toHaveBeenCalledWith({ type: 'GO_BACK' })],
+    ['the close control (Leave workout)', (view) => fireEvent.press(view.getByLabelText('Leave workout')), onTrain],
+    ['the back gesture (Android back)', () => mockListeners.beforeRemove({ preventDefault: jest.fn(), data: { action: { type: 'GO_BACK' } } }), onTrain],
     ['a press on another tab', () => workoutLeaveGuard()!(mockTabLeave),
-      () => { expect(mockGoBack).toHaveBeenCalledTimes(1); expect(mockTabLeave).toHaveBeenCalledTimes(1); }],
+      () => { onTrain(); expect(mockTabLeave).toHaveBeenCalledTimes(1); }],
   ];
   const STATES: Array<[string, unknown, boolean]> = [
     ['after a coded refusal', CODED, true],

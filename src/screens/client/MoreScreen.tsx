@@ -31,9 +31,8 @@ export type MoreItem = {
   label: string;
   description: string;
   section: string;
-  // Either a screen inside a sibling tab's stack (opened through the tab
-  // navigator) or a nested screen inside the More stack.
-  target: { type: 'tab'; tab: string; screen: string } | { type: 'stack'; screen: string; params?: object };
+  // A screen inside the More stack, so Back leads here (BACK-TO-ORIGIN-M-2).
+  target: { type: 'stack'; screen: string; params?: object };
   a11yHint: string;
   // When true, the row renders Roman's face (RomanAvatar) in place of the
   // Ionicons glyph — the face+voice rule for the Roman-branded row.
@@ -88,7 +87,7 @@ export const PLAN_MORE_ITEMS: MoreItem[] = [
     label: 'Habits and check-in',
     description: 'Daily habits and how you feel today',
     section: 'Your plan',
-    target: { type: 'tab', tab: 'Home', screen: 'Habits' },
+    target: { type: 'stack', screen: 'Habits' },
     a11yHint: 'Opens your habits and daily check-in',
   },
   {
@@ -104,7 +103,7 @@ export const PLAN_MORE_ITEMS: MoreItem[] = [
     label: 'Exercise library',
     description: 'Browse exercise instructions',
     section: 'Your plan',
-    target: { type: 'tab', tab: 'WorkoutTab', screen: 'ExerciseLibrary' },
+    target: { type: 'stack', screen: 'ExerciseLibrary' },
     a11yHint: 'Opens the exercise library',
   },
 ];
@@ -316,15 +315,8 @@ export default function MoreScreen() {
   const sections = Array.from(new Set(items.map((item) => item.section)));
 
   const handlePress = (item: MoreItem) => {
-    if (item.target.type === 'stack') {
-      if (item.target.params) navigation.navigate(item.target.screen, item.target.params);
-      else navigation.navigate(item.target.screen);
-      return;
-    }
-    // A screen in another tab's stack: go through the tab navigator and keep
-    // that stack's first screen underneath (initial: false), so Back works.
-    const tabs = navigation.getParent() ?? navigation;
-    tabs.navigate(item.target.tab, { screen: item.target.screen, initial: false });
+    if (item.target.params) navigation.navigate(item.target.screen, item.target.params);
+    else navigation.navigate(item.target.screen);
   };
 
   return (
