@@ -5,6 +5,7 @@
  * shape its error filter gives them: message, error, code), who is signed in, and which tab is in front.
  */
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -75,7 +76,7 @@ const open = async (ids: string[]) => {
   return view;
 };
 const button = (view: View, d: Decision, id: string) => view.getByTestId(`ai-draft-${d}-${id}`);
-const tap = (view: View, d: Decision, id: string) => fireEvent.press(button(view, d, id));
+const tap = async (view: View, d: Decision, id: string) => { await fireEvent.press(button(view, d, id)); await tick(5); };
 const isOff = (view: View, d: Decision, id: string) => button(view, d, id).props.accessibilityState?.disabled === true;
 const line = (view: View, id: string) => (view.queryByTestId(`ai-draft-failed-${id}`)?.props.children ?? null) as string | null;
 const front = async (view: View, on: boolean) => { mockFocus.on = on; await view.rerender(page()); };
@@ -137,6 +138,16 @@ describe('what the server answers is said on the card, for each kind of draft', 
     await tap(view, 'reject', 'no');
     await waitFor(() => expect(view.queryByTestId('ai-draft-approve-gone') ?? view.queryByTestId('ai-draft-approve-no')).toBeNull());
     expect(view.queryByRole('alert')).toBeNull();
+    held = [draft('late'), ...held.filter((d) => d.id === 'stands')];
+    await readAgain();
+    await waitFor(() => expect(button(view, 'approve', 'late')).toBeTruthy());
+    const list = later<unknown>();
+    mockQueue.mockReturnValueOnce(list.p);
+    await tap(view, 'approve', 'late');
+    expect(within(button(view, 'approve', 'late')).getByText('Approving')).toBeTruthy(); // the list is still on its way
+    expect(view.queryByRole('alert')).toBeNull();
+    await act(async () => { list.yes(queue()); });
+    await waitFor(() => expect(view.queryByTestId('ai-draft-approve-late')).toBeNull());
     await tap(view, 'approve', 'stands');
     await waitFor(() => expect(line(view, 'stands')).toBe(NOT_WORKED));
     expect(isOff(view, 'approve', 'stands')).toBe(false);
@@ -157,6 +168,9 @@ describe('one card at a time', () => {
       await tap(view, decision, 'a');
       const answered = () => {
         expect(within(button(view, decision, 'a')).getByText(busy)).toBeTruthy();
+        const first = within(button(view, decision, 'a')).getByText(decision === 'approve' ? 'Approve' : 'Reject'); // keeps its room, unseen
+        expect(StyleSheet.flatten(first.props.style).opacity).toBe(0);
+        expect(StyleSheet.flatten(button(view, other, 'a').props.style).opacity).toBe(0.5);
         expect(within(button(view, other, 'a')).getByText(still)).toBeTruthy();
         expect([isOff(view, 'approve', 'a'), isOff(view, 'reject', 'a')]).toEqual([true, true]);
       };
@@ -166,6 +180,7 @@ describe('one card at a time', () => {
       const list = later<unknown>();
       mockQueue.mockReturnValueOnce(list.p);
       await act(async () => { drop('a'); answer.yes({ data: {} }); });
+      await tick();
       answered(); // answered well, and the list is still on its way: the card never looks untouched
       await act(async () => { list.yes(queue()); });
       await waitFor(() => expect(view.queryByTestId(`ai-draft-approve-a`)).toBeNull());
@@ -259,7 +274,11 @@ describe('one card at a time', () => {
     mockQueue.mockRejectedValueOnce(LOST).mockRejectedValueOnce(LOST); // the queue read tries twice
     await tap(view, 'approve', 'a');
     await tick(60);
-    await act(async () => { qc.setQueryData(KEY, (old: { drafts: unknown[] }) => ({ ...old, drafts: [...old.drafts] })); }); // the app's own note in the list is no answer
+    await act(async () => { // neither the app's own note in the list nor another read is the list's answer
+      qc.setQueryData(KEY, (old: { drafts: unknown[] }) => ({ ...old, drafts: [...old.drafts] }));
+      await qc.fetchQuery({ queryKey: ['another'], queryFn: async () => 1 });
+    });
+    await tick();
     expect(within(button(view, 'approve', 'a')).getByText('Approving')).toBeTruthy();
     expect(view.queryByRole('alert')).toBeNull();
     await readAgain();
@@ -340,6 +359,14 @@ describe('"No pending drafts" only after a look', () => {
     await waitFor(() => expect(view.getByText(EMPTY)).toBeTruthy());
   });
 
+  it('the look at the drafts fails while the plan changes are still on their way: it says so at once', async () => {
+    jest.replaceProperty(featureFlags, 'clientPathCopilot', true);
+    jest.spyOn(copilotApi, 'pathChangeDrafts').mockReturnValue(later<never[]>().p);
+    mockQueue.mockRejectedValue(LOST);
+    const view = await render(page());
+    await waitFor(() => expect(view.getByTestId('pending-ai-drafts-error-retry')).toBeTruthy());
+  });
+
   it('the look at the plan changes fails: that is said, not that nothing waits', async () => {
     jest.replaceProperty(featureFlags, 'clientPathCopilot', true);
     const read = jest.spyOn(copilotApi, 'pathChangeDrafts').mockResolvedValue([]);
@@ -360,7 +387,15 @@ describe('"No pending drafts" only after a look', () => {
     await front(view, true);
     await waitFor(() => expect(view.getByText('Pending AI drafts could not load. Check your connection, then try again.')).toBeTruthy());
     expect(view.queryByText(EMPTY)).toBeNull();
-    await fireEvent.press(view.getByTestId('pending-ai-drafts-error-retry'));
+    await front(view, false);
+    const read = later<unknown>();
+    mockQueue.mockReturnValueOnce(read.p);
+    await front(view, true); // and the next time the page comes to the front it looks again, with no old failure in sight
+    await tick();
+    looking(view);
+    mockQueue.mockRejectedValueOnce(LOST);
+    await act(async () => { read.no(LOST); });
+    await fireEvent.press(await view.findByTestId('pending-ai-drafts-error-retry'));
     await waitFor(() => expect(view.getByText(EMPTY)).toBeTruthy());
   });
 
@@ -369,12 +404,14 @@ describe('"No pending drafts" only after a look', () => {
     const read = later<unknown>();
     mockQueue.mockReturnValueOnce(read.p);
     await act(async () => { void qc.refetchQueries({ queryKey: KEY }); });
+    await tick();
     expect(view.getByText(EMPTY)).toBeTruthy();
     expect(refresher(view).refreshing).toBe(false);
     await act(async () => { read.yes(queue()); });
     const pull = later<unknown>();
     mockQueue.mockReturnValueOnce(pull.p);
     await act(async () => { refresher(view).onRefresh(); });
+    await tick();
     expect(refresher(view).refreshing).toBe(true);
     await act(async () => { pull.yes(queue()); });
     await waitFor(() => expect(refresher(view).refreshing).toBe(false));
@@ -399,11 +436,13 @@ describe('names and the roster', () => {
     held = [draft('a', 1), draft('x', 70)];
     const view = await open(['a', 'x']);
     await waitFor(() => expect(button(view, 'approve', 'a').props.accessibilityLabel).toContain('First1 Last1'));
-    for (let i = 0; i < 3; i += 1) await readAgain();
+    for (let i = 0; i < 3; i += 1) { await readAgain(); await tick(); }
     expect(mockGetClients).toHaveBeenCalledTimes(1);
     held = [...held, draft('y', 71)];
     await readAgain();
+    await waitFor(() => expect(mockGetClients).toHaveBeenCalledTimes(2));
     await readAgain();
+    await tick();
     expect(mockGetClients).toHaveBeenCalledTimes(2);
   });
 

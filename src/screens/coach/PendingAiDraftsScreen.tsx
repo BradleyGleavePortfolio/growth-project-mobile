@@ -113,11 +113,12 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
   const { answers, answer } = useDraftAnswers(query.data?.drafts);
 
   // DRAFTS-ANSWERS-M: with nothing to show, the page reads at once when it comes to the front, and looks (the quiet
-  // loading state) until each list has answered since then. The reads after that change nothing until they differ.
+  // loading state) until each list has answered since then, or the drafts' own read failed. The reads after that change
+  // nothing until they differ.
   const front = allowed && isFocused;
   const [came, setCame] = useState<{ drafts: number; path: number } | null>(null);
   if (front !== (came !== null)) setCame(front ? { drafts: endOf(query), path: endOf(path) } : null);
-  const looked = came !== null && endOf(query) !== came.drafts && !(path.isEnabled && endOf(path) === came.path);
+  const looked = came !== null && endOf(query) !== came.drafts && (query.isError || !path.isEnabled || endOf(path) !== came.path);
   const looking = renderable.length === 0 && !hasPath && !pathFailed && !looked;
   useEffect(() => {
     if (!front || !looking) return;
@@ -377,7 +378,7 @@ const DraftCard = React.memo(function DraftCard({
               disabled={!!busy}
               accessibilityRole="button"
               accessibilityLabel={`${word} ${a11yBase}`}
-              accessibilityState={{ disabled: !!busy, busy: tapped }}
+              accessibilityState={{ busy: tapped }}
               testID={`ai-draft-${decision}-${draft.id}`}
             >
               {/* The first word keeps its room while the longer one stands over it: no button grows, no row breaks. */}
