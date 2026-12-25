@@ -22,7 +22,7 @@ import {
 import { saveTutorial, loadTutorial } from './tutorialStorage';
 import { TUTORIAL_STEPS, type CopyContext, type TutorialTargetId } from './tutorialSteps';
 import { subscribeTutorialSignals } from './tutorialEvents';
-import { markSeen, useTourStore } from '../tour/tourStore';
+import { markSeen, skipTour, useTourStore } from '../tour/tourStore';
 import { parseOnboardingPayload } from './onboardingPayload';
 import { nameOrNull } from '../utils/userName';
 import type { MacroDisplayMode } from '../macros/macroDisplay';
@@ -136,10 +136,10 @@ function persist(s: TutorialStoreState): void {
   void saveTutorial(s.userId, { state: s.tutorial, payload: s.payload });
 }
 
-/** The account is asked about this person's tour and has not answered yet (tour/tourStore): a start waits for it. */
+/** The account is asked about this person's tour and has not answered since the app was opened (tour/tourStore): a start waits for it. */
 function waitsForTour(userId: string | null): boolean {
   const tour = useTourStore.getState();
-  return !!userId && tour.userId === userId && !tour.known;
+  return !!userId && tour.userId === userId && !tour.answered;
 }
 
 /** Skip is final (#203-E165): only a restart brings the tour back. A tour seen on another phone does not start here by itself. */
@@ -203,7 +203,7 @@ export function startClientTutorial(
   const parsed = parseOnboardingPayload(payload);
   if (parsed) useTutorialStore.setState({ payload: parsed });
   const s = useTutorialStore.getState();
-  if (!s.hydrated || !s.userId || waitsForTour(s.userId)) {
+  if (!s.hydrated || !s.userId || (!restart && waitsForTour(s.userId))) {
     useTutorialStore.setState({ pendingStart: { restart } });
     return true;
   }
@@ -254,18 +254,24 @@ export async function hydrateTutorial(
 }
 
 /**
- * Once it is known what the account remembers (hydrateTutorial, then TutorialHost on every change of it): a start that
- * waited goes on, and a tour still open here ends without a word when the person skipped it on another phone.
+ * Once it is known what the account remembers (hydrateTutorial, then TutorialHost on every change of it): a tour still
+ * open here ends without a word when the person skipped it on another phone, and a start that waited for the account goes
+ * on. A tour that was skipped or finished in version 0.5 is told to the account once.
  */
 export function settleTour(): void {
   const { userId, hydrated, pendingStart, tutorial } = useTutorialStore.getState();
-  if (!hydrated || waitsForTour(userId)) return;
+  if (!hydrated) return;
   const tour = useTourStore.getState();
+  if (tour.userId === userId && tour.answered && tour.fresh) {
+    useTourStore.setState({ fresh: false });
+    if (tutorial.status === 'paused') skipTour();
+    if (tutorial.status === 'completed') markSeen('story');
+  }
   if (tour.userId === userId && tour.skipped && tutorial.status === 'active') {
     useTutorialStore.setState({ tutorial: { ...tutorial, status: 'paused' }, celebration: null, notice: null });
     persist(useTutorialStore.getState());
   }
-  if (!pendingStart) return;
+  if (!pendingStart || (!pendingStart.restart && waitsForTour(userId))) return;
   useTutorialStore.setState({ pendingStart: null });
   dispatchTutorial({ type: 'START', restart: pendingStart.restart });
 }

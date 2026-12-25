@@ -23,13 +23,17 @@ interface Unsent extends Tour {
 }
 interface TourState extends Tour {
   userId: string | null;
-  /** The phone has a copy, or the account has answered. Until then nobody knows, and nothing of the tour may start. */
+  /** The phone has a copy, or the account has answered. Until then nobody knows, and nothing of the tour may show. */
   known: boolean;
+  /** The account itself has answered since the app was opened. A tour starts by itself only then: a copy may be older than a Skip on another phone. */
+  answered: boolean;
+  /** The phone had no copy: a tour saved here is of version 0.5, and settleTour tells the account once how it ended. */
+  fresh: boolean;
   unsent: Unsent;
 }
 
 export const useTourStore = create<TourState>(() => ({
-  userId: null, known: false, skipped: false, seen: [], unsent: { restart: false, skipped: false, seen: [] },
+  userId: null, known: false, answered: false, fresh: false, skipped: false, seen: [], unsent: { restart: false, skipped: false, seen: [] },
 }));
 const state = useTourStore.getState;
 
@@ -109,7 +113,7 @@ async function sync(): Promise<void> {
     // Only what the answer holds counts as sent.
     const left = !held ? unsent
       : { restart: false, skipped: unsent.skipped && !held.skipped, seen: unsent.seen.filter((id) => !held.seen.includes(id)) };
-    useTourStore.setState({ known: true, unsent: left, ...withUnsent(tour === 'older' ? { skipped, seen } : tour, left) });
+    useTourStore.setState({ known: true, answered: true, unsent: left, ...withUnsent(tour === 'older' ? { skipped, seen } : tour, left) });
     void save();
   }
   if (again) void sync();
@@ -117,11 +121,12 @@ async function sync(): Promise<void> {
 
 /**
  * The person is known, or the app is back in front (TutorialHost). First the phone's copy, then the account, which
- * wins, with what is not sent yet on top. Called again for the same person it asks or sends only what is still open.
+ * wins, with what is not sent yet on top. Called again for the same person it asks or sends only what is still open;
+ * `ask` asks in any case (a tour stands open on this phone and may have been skipped on another).
  */
-export async function hydrateTour(userId: string): Promise<void> {
+export async function hydrateTour(userId: string, ask = false): Promise<void> {
   if (state().userId === userId) {
-    if (!state().known || isOpen(state().unsent)) await sync();
+    if (ask || !state().answered || isOpen(state().unsent)) await sync();
     return;
   }
   copyRead = false;
@@ -135,7 +140,7 @@ export async function hydrateTour(userId: string): Promise<void> {
     const unsent = tapped.restart ? tapped
       : { restart: copy.unsent.restart, skipped: copy.unsent.skipped || tapped.skipped, seen: union(copy.unsent.seen, tapped.seen) };
     useTourStore.setState({ known: true, unsent, ...withUnsent(copy, unsent) });
-  }
+  } else useTourStore.setState({ fresh: true });
   void save();
   await sync();
 }
