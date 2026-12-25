@@ -72,6 +72,7 @@ import {
 } from '../../../tutorial/tutorialStore';
 import type { OnboardingCompletePayload } from '../../../tutorial/types';
 import { ROMAN_BEAT_COACHLESS_LINE } from '../../../tutorial/tutorialSteps';
+import { useTourStore } from '../../../tour/tourStore';
 
 const PAYLOAD: OnboardingCompletePayload = {
   macros: { calories: 1789, protein_g: 150, carbs_g: 185, fat_g: 50 },
@@ -248,19 +249,22 @@ describe('TutorialOverlay', () => {
     expect(screen.getByTestId('tutorial-step-count').props.children).toBe('Step 3 of 7');
   });
 
-  it('Skip asks first in a sheet (64), keeps progress, and hides the overlay', async () => {
+  it('Skip asks first in a sheet (64), hides the overlay, and nothing but a restart brings it back', async () => {
     await begin();
+    useTourStore.setState({ userId: 'u1', known: true }); // the same person is signed in to what the account remembers
     await render(<TutorialOverlay tabs={TABS} onNavigate={jest.fn()} />);
     await fireEvent.press(screen.getByLabelText('Skip'));
-    expect(screen.getByText('Skip the tour?')).toBeTruthy();
-    expect(screen.getByText('You can pick it up again from Settings, under Tutorial.')).toBeTruthy();
+    expect(screen.getByText('Skip the tips?')).toBeTruthy();
+    expect(screen.getByText('They will not come back on their own. You can see them again in Settings.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('tutorial-keep-going'));
-    expect(screen.queryByText('Skip the tour?')).toBeNull();
+    expect(screen.queryByText('Skip the tips?')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Skip'));
-    await fireEvent.press(screen.getByLabelText('Skip tour'));
+    await fireEvent.press(screen.getByLabelText('Skip tips'));
     expect(useTutorialStore.getState().tutorial.status).toBe('paused');
     expect(screen.queryByTestId('tutorial-overlay')).toBeNull();
     await act(async () => dispatchTutorial({ type: 'RESUME' }));
+    expect(screen.queryByTestId('tutorial-overlay')).toBeNull();
+    await act(async () => dispatchTutorial({ type: 'START', restart: true }));
     expect(screen.getByTestId('tutorial-overlay')).toBeTruthy();
   });
 

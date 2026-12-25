@@ -35,7 +35,7 @@ jest.mock('../../hooks/useAiWithdrawalDrain', () => ({ useAiWithdrawalDrain: () 
 jest.mock('../../hooks/useServerCoachRefresh', () => ({ useServerCoachRefresh: () => {} }));
 let mockUnread = 0;
 jest.mock('../../hooks/useCommunity', () => ({ useCommunityBadge: () => ({ total: mockUnread }), useCommunityMe: () => ({}), useCommunityCohorts: () => ({}), useCommunityWorkspace: () => ({}), communityKeys: {} }));
-jest.mock('../../components/tutorial/TutorialHost', () => ({ children }: { children: React.ReactNode }) => children);
+jest.mock('../../components/tour/TourHost', () => ({ children }: { children: React.ReactNode }) => children);
 jest.mock('../../components/tutorial/TutorialTarget', () => ({ children }: { children: React.ReactNode }) => children);
 /** The lock around the pages of a plan is left out, but for the case that is about it. */
 let mockRealLock = false;
