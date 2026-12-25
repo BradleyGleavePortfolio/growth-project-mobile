@@ -12,7 +12,7 @@ export interface Row {
   sender_role: 'coach' | 'client';
   created_at: string;
   pending?: boolean;
-  v2?: { photos?: ThreadPhotos };
+  v2?: { deleted?: boolean; photos?: ThreadPhotos };
 }
 const at = (m: Row) => new Date(m.created_at).getTime();
 
@@ -37,6 +37,12 @@ export function withoutLink<M extends Row>(m: M, url?: string): M {
   return withPhotos(m, { ...photos, items: photos.items.map((p) => (url && p.url !== url ? p : { ...p, url: null })) });
 }
 
+/** A row whose photos were asked for again: their links, or that it was deleted. An edit or a delete made meanwhile stays. */
+export function withPhotosOf<M extends Row>(m: M, answer: M): M {
+  if (answer.v2?.deleted) return answer;
+  return m.v2?.photos && answer.v2?.photos ? withLinks(m, withPhotos(m, answer.v2.photos)) : m;
+}
+
 /** One row per message, the incoming one where both have it, oldest first. */
 export function mergeById<M extends Row>(existing: M[], incoming: M[]): M[] {
   const map = new Map<string, M>();
@@ -59,9 +65,9 @@ const joins = (there: Row[], page: Row[]) => page.length >= THREAD_PAGE && there
 export function withNewestPage<M extends Row>(there: M[], page: M[], asked: M[]): M[] {
   const [answered, known] = [new Set(page.map((m) => m.id)), new Set(asked.map((m) => m.id))];
   const [joined, oldest, newest] = [joins(there, page), page.length ? at(page[0]) : 0, page.length ? at(page[page.length - 1]) : 0];
-  // A message the page has too stays for the links of its photos; its row is the page's.
-  const stay = there.filter((m) => !m.pending && (answered.has(m.id) || (joined && at(m) <= oldest) || (!known.has(m.id) && at(m) >= newest)));
-  return mergeById(stay, page);
+  const stay = there.filter((m) => !m.pending && !answered.has(m.id) && ((joined && at(m) <= oldest) || (!known.has(m.id) && at(m) >= newest)));
+  const had = new Map(there.map((m) => [m.id, m]));
+  return mergeById(stay, page.map((m) => withLinks(had.get(m.id), m)));
 }
 
 /**

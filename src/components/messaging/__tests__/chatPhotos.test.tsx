@@ -158,7 +158,7 @@ it('a photo has round corners of 16, no edge and no bubble, and is cut to fill; 
 
 it('Pinned, Edited, the time, Read and Sent stay where they are; a deleted message shows no photo', async () => {
   const u = await draw(row(some(1), { pinned_at: AT, edited_at: AT }), { showSent: true });
-  expect([u.getByText(/^Pinned {2}Edited {2}\d/), u.getByText('Sent')]).toEqual([expect.anything(), expect.anything()]);
+  expect([u.getByText(/^Pinned Edited \d/), u.getByText('Sent')]).toEqual([expect.anything(), expect.anything()]);
   await u.rerender(chat(row(some(1), { deleted: true })));
   expect([u.queryAllByTestId(/^chat-photo/), u.getByText('Message deleted')]).toEqual([[], expect.anything()]);
 });
@@ -178,9 +178,9 @@ it('a screen reader hears how many photos, then the message as today; each photo
 it('a hold on a photo opens the menu of its message, with the same haptic, also where there is no picture', async () => {
   const onLongPress = jest.fn();
   const u = await draw(silent([shot(0), { ...shot(1), url: null }], ANSWERED), { onLongPress });
-  for (const name of ['Photo 1 of 2', 'Photo 2 of 2', 'Replying to: Send me your squat']) await fireEvent(u.getByLabelText(name), 'longPress');
-  expect(onLongPress.mock.calls.map(([m]) => m.id)).toEqual(['m1', 'm1', 'm1']);
-  expect(HapticService.selection).toHaveBeenCalledTimes(3);
+  for (const name of ['Photo 1 of 2', 'Photo 2 of 2', 'Replying to: Send me your squat', '2 photos. Long press for actions.']) await fireEvent(u.getByLabelText(name), 'longPress');
+  expect(onLongPress.mock.calls.map(([m]) => m.id)).toEqual(['m1', 'm1', 'm1', 'm1']);
+  expect(HapticService.selection).toHaveBeenCalledTimes(4);
   expect(u.queryByTestId('chat-photo-viewer')).toBeNull();
 });
 
@@ -202,7 +202,7 @@ it.each([
 
 describe('at full size', () => {
   const open = async (n: number, tap: number) => {
-    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockClear();
     const u = await draw(row(some(n)));
     await fireEvent.press(u.getByTestId(`chat-photo-m1-${tap}`));
     expect(dismiss).toHaveBeenCalledTimes(1);

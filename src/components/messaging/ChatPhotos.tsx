@@ -12,7 +12,7 @@ import { useWindowInsets } from '../../ui/layout/ScreenArea';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors as palette, layout, radius, spacing, typography, withAlpha } from '../../theme/tokens';
-import { THREAD_PAGE, withLinks, withoutLink, type Row } from './threadPage';
+import { THREAD_PAGE, withPhotosOf, withoutLink, type Row } from './threadPage';
 import type { ThreadPhotos } from './threadV2';
 
 const MINUTE = 60_000;
@@ -37,7 +37,7 @@ export function usePhotoGone<M extends Row>(there: RefObject<M[]>, setRows: Disp
     asked.set(id, Date.now());
     try {
       const now = (await reads.current(new Date(Date.parse(row.created_at) + 1).toISOString())).find((m) => m.id === id);
-      if (now) setRows((rows) => rows.map((m) => (m.id === id ? withLinks(m, now) : m)));
+      if (now) setRows((rows) => rows.map((m) => (m.id === id ? withPhotosOf(m, now) : m)));
     } catch {
       /* the image sign stays, and the next minute asks again */
     }
@@ -73,7 +73,7 @@ export function ChatPhotos({ id, photos, said, onLongPress, onGone }: {
 
   return (
     <View style={[s.row, n === 3 && s.three]}>
-      {said ? <View accessible accessibilityLabel={said} style={StyleSheet.absoluteFill} /> : null}
+      {said ? <Pressable onLongPress={onLongPress} delayLongPress={350} accessibilityLabel={said} style={StyleSheet.absoluteFill} /> : null}
       {items.map(({ url, width, height }, i) => (
         <Pressable
           key={i}
