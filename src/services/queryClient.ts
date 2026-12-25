@@ -24,7 +24,7 @@
 // can opt in per-query with `refetchOnWindowFocus: true` and shorter
 // staleTime — see HabitsScreen for an example.
 
-import { QueryClient, hydrate } from '@tanstack/react-query';
+import { MutationCache, QueryClient, hydrate } from '@tanstack/react-query';
 import type { DehydratedState, Query } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { persistQueryClientSubscribe } from '@tanstack/react-query-persist-client';
@@ -40,7 +40,16 @@ function getHttpStatus(err: unknown): number | undefined {
   return (err as { response?: { status?: number } })?.response?.status;
 }
 
+// Sign-out empties this cache too, so a save no longer in it is of a person who left: it never answers, no list, no box (LATE-ANSWERS-M; as utils/log/logSubmit.ts).
+const left = (mutation: unknown) =>
+  ((mutationCache.getAll() as unknown[]).includes(mutation) ? undefined : new Promise<never>(() => undefined));
+const mutationCache: MutationCache = new MutationCache({
+  onSuccess: (_data, _variables, _context, mutation) => left(mutation),
+  onError: (_error, _variables, _context, mutation) => left(mutation),
+});
+
 export const queryClient = new QueryClient({
+  mutationCache,
   defaultOptions: {
     queries: {
       // 30s is the sweet spot for "fresh enough that opening the same screen
