@@ -65,6 +65,33 @@ describe('matchLoggedFoods', () => {
     expect(matchLoggedFoods('oats', recent, frequent)[0]).toMatchObject({ from_log: true });
   });
 
+  // LS N2 on growth-project-mobile#1184: a found food logged under the catalog's own id while Frequent still holds the stored one.
+  it.each(['usda_171287', 'off_0123', ''])('one food under the id "%s" and under a stored one stands once, the newer row', (id) => {
+    const now = [food(id, 'Eggs, whole', { last_quantity: 3, last_unit: 'serving' })];
+    expect(matchLoggedFoods('eggs', now, [food('stored', 'Eggs, whole')])).toEqual([{ ...now[0], from_log: true }]);
+    expect(matchLoggedFoods('eggs', [food('stored', 'Eggs, whole')], now).map((f) => f.id)).toEqual(['stored']);
+  });
+
+  it('two stored foods of one name are two foods', () => {
+    expect(matchLoggedFoods('lunch', [food('monday', 'Lunch')], [food('monday', 'Lunch'), food('tuesday', 'Lunch')]).map((f) => f.id)).toEqual(['monday', 'tuesday']);
+  });
+
+  // LS B1 on growth-project-mobile#1241: another food of one name and brand is known by its four numbers.
+  it.each([['calories', { calories: 9 }], ['protein', { protein: 2 }], ['carbs', { carbs: 2 }], ['fat', { fat: 2 }]])('two foods of one name with other %s are two, typed ones without an id too', (_, other) => {
+    for (const [a, b] of [['off_1', 'off_2'], ['off_1', 'stored'], ['', '']]) {
+      const [mine, theirs] = [food(a, 'Lunch'), food(b, 'Lunch', other)];
+      expect(matchLoggedFoods('lunch', [mine], [theirs, mine])).toEqual([{ ...mine, from_log: true }, { ...theirs, from_log: true }]);
+      expect(mergeWithLoggedMatches([mine], [theirs, { ...mine, id: 'off_3' }])).toEqual([mine, theirs]);
+    }
+  });
+
+  it('five at most, the first of them; once they stand there no further food is read', () => {
+    const lunch = (n: number) => Array.from({ length: n }, (_, i) => food(`l${i}`, `Lunch ${i}`));
+    const never = Object.defineProperty(food('never', ''), 'name', { get: () => { throw new Error('read'); } });
+    expect(matchLoggedFoods('lunch', lunch(3), lunch(5), [never]).map((f) => f.id)).toEqual(['l0', 'l1', 'l2', 'l3', 'l4']);
+    expect(matchLoggedFoods('lunch', lunch(4), lunch(4))).toHaveLength(4);
+  });
+
   it('returns nothing for an amount-only query', () => {
     expect(matchLoggedFoods('2 cups', recent, frequent)).toEqual([]);
   });
@@ -89,12 +116,13 @@ describe('typed_servings', () => {
     ['the same food by its id', mine('egg', '1 egg'), [{ id: 'egg', serving_size: '1 large (50g)', typed_servings: 2 }], 2],
     ['the same name and the same serving words', mine('old', '1 Large (50g)'), [{ id: 'egg', serving_size: '1 large (50g)', typed_servings: 2 }], 2],
     ['the same name, another portion', mine('old', '1 cup'), [{ id: 'egg', serving_size: '1 large (50g)', typed_servings: 2 }], undefined],
+    ['the same name and serving words with other numbers, which stands under it', mine('old', '1 large (50g)'), [{ id: 'egg', calories: 143, serving_size: '1 large (50g)', typed_servings: 2 }], 2],
     ['no serving words on either', mine('old'), [{ id: 'egg', typed_servings: 2 }], undefined],
     ['its own row has no count, another of its name has', mine('egg', '1 egg'), [{ id: 'x', serving_size: '1 egg', typed_servings: 2 }, { id: 'egg', serving_size: '1 egg' }], undefined],
   ])('a food eaten before keeps its row and its place, %s', (_, logged, rows, count) => {
     const found = rows.map((r) => food(r.id ?? '', 'Eggs, whole', r));
     const merged = mergeWithLoggedMatches([food('a', 'Egg white'), logged], [food('b', 'Egg noodles', { typed_servings: 3 }), ...found]);
-    expect(merged.map((f) => f.id)).toEqual(['a', logged.id, 'b']);
+    expect(merged.map((f) => f.id)).toEqual(['a', logged.id, 'b', ...found.filter((f) => f.calories !== 100).map((f) => f.id)]);
     expect(merged[1]).toEqual(count ? { ...logged, typed_servings: count } : logged);
   });
 });
@@ -117,6 +145,15 @@ describe('typedServings', () => {
     [2, 'slice', '0.25 PIZZA (SLICE)', 1], [2, 'piece', '1 bag pieces', 1], [16, 'oz', '8 fl oz', 1], [2, 'g', '0.5 cup g', 1],
     // Never less than the least amount the box takes.
     [0.01, 'slice', '10 slices', 0.01],
+    // MEAL-FOODS-BASE-M (both seats on growth-project-mobile#1184): a length, a weight or a share says how big one slice is, not
+    // how many there are. Words of real labels, in the public file the server's brand list is built from.
+    [2, 'slice', '1/4 inch slice', 2], [2, 'slice', '3/8 inch slice', 2], [2, 'slice', '0.5 INCH SLICE, 1 COOKIE', 2], [2, 'slice', '0.5 in Slice', 2],
+    [2, 'slice', '2.75 INCH SLICE', 2], [2, 'slice', '4 INCH SLICE', 2], [2, 'piece', '1/2 inch piece (55g)', 2], [2, 'piece', '2 INCH PIECE', 2],
+    [2, 'slice', '4.3 oz slice', 2], [2, 'piece', '2 oz piece', 2], [2, 'slice', '0.2 OF PIE SLICE', 2], [2, 'slice', '0.25 PIZZA SLICE', 2],
+    [2, 'slice', '1/8 pizza slice', 2], [2, 'slice', '1/6 cake slice', 2], [2, 'slice', '14 inch pizza slice', 2], [2, 'slice', '3 cm slice', 2],
+    // And these stay: a number that does count, half a slice, a cup or ounces of them.
+    [2, 'slice', '1 inch slice', 2], [2, 'slice', '2 HALF INCH SLICES', 1], [2, 'slice', '1/2 slice (85g) per serving', 4], [2, 'piece', '1/3 piece', 6],
+    [2, 'slice', '3 large slices', 0.67], [2, 'piece', '0.5 ASSEMBLED PIECE', 4], [2, 'slice', '1 slice (1/8 of 12" pizza)', 2],
   ])('%p %s of a food whose serving is "%s": %p', (quantity, unit, words, servings) => {
     expect(typedServings(quantity, unit, words)).toBe(servings);
   });
