@@ -200,8 +200,18 @@ describe('7: the search as a part', () => {
     expect(shown()[1]).toEqual(['Rolled oats, 60 g, 6 g protein, 227 kcal']);
     await wait(700);
     expect(shown()[1]).toEqual(['Rolled oats, 60 g, 6 g protein, 234 kcal', 'Rolled oats, 100 g, 10 g protein, 250 kcal']);
+    expect(bank.view.searchResults.map((f) => [f.id, f.from_log])).toEqual([['oats', true], ['off_9', undefined]]);
     await fireEvent.press(page().getAllByLabelText(/ kcal$/)[0]);
     expect(tapped).toEqual({ quantity: 60, unit: 'g' });
+  });
+
+  it('an own food without an id, typed in by the coach, keeps its own numbers beside a row without one', async () => {
+    mine = [{ ...mapFoodItem({ ...oats, id: '', name: 'Oat shake', calories: 200 }), last_quantity: 100, last_unit: 'g' }];
+    jest.mocked(foodApi.search).mockImplementation(answer([{ ...oatBran, id: undefined }]) as never);
+    await coach();
+    await fireEvent.changeText(box(), 'oat');
+    await wait(700);
+    expect(shown()[1]).toEqual(['Oat shake, 100 g, 10 g protein, 200 kcal', 'Oat bran, 100 g, 10 g protein, 246 kcal']);
   });
 
   it('a last amount in a unit its row does not offer any more is let go', async () => {
