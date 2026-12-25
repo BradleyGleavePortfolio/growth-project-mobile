@@ -1,8 +1,9 @@
 /**
  * CHAT-PHOTO-LINE-M: a photo of the coach and client chat while it is only on this phone, for both sides' pages.
  *
- * - keep() copies the picker's JPEG to documentDirectory/chat-photos/<account id>/ under a random name. Only that NAME
- *   is ever saved: the path of the app's folder changes with an update.
+ * - pickFromLibrary() and makeSmall() bring one in (CHAT-PHOTO-M): a small JPEG written anew, the picker's file deleted.
+ * - keep() copies that JPEG to documentDirectory/chat-photos/<account id>/ under a random name. Only that NAME is ever
+ *   saved: the path of the app's folder changes with an update.
  * - A file goes when nobody needs it. The line (services/messageOutbox) drops it when its message is on the server or
  *   leaves the line; a tray or a page that shows it holds it, and a held file goes when it is let go. What an app that
  *   was closed left behind goes at the next start (sweep), and a sign-out deletes the account's whole folder (wipe).
@@ -22,6 +23,9 @@ export interface ChatPhoto {
   size: number;
 }
 
+/** The server takes at most three photos in a message. */
+export const MAX_PHOTOS = 3;
+const LONGEST_SIDE = 1600;
 /** The server's limit (backend IMAGE_MAX_BYTES). */
 const MAX_BYTES = 10_485_760;
 const UPLOAD_MS = 60_000;
@@ -63,6 +67,49 @@ export async function keep(account: string, from: string, width: number, height:
   held.delete(to);
   await erase(to);
   throw new Error('chat photo not kept');
+}
+
+/** The phone's own library, which asks no permission: `most` photos at most, in the order they were tapped. None: closed. */
+export async function pickFromLibrary(most: number): Promise<string[]> {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const picker = require('expo-image-picker') as typeof import('expo-image-picker'); // native code, first needed at a tap
+  const chosen = await picker.launchImageLibraryAsync({
+    mediaTypes: ['images'], allowsEditing: false, quality: 1, exif: false,
+    preferredAssetRepresentationMode: picker.UIImagePickerPreferredAssetRepresentationMode.Current,
+    allowsMultipleSelection: most > 1, selectionLimit: most, orderedSelection: true,
+  });
+  return chosen.canceled ? [] : chosen.assets.map((asset) => asset.uri);
+}
+
+/**
+ * The picker's file as a JPEG of its own, written anew from the pixels: place, time and camera data are gone, a screenshot
+ * and an HEIC become a JPEG too. Never larger than it was. Null for a picture that cannot be read; rejects when the phone
+ * is full. The picker's file goes in every case. One at a time: a photo of 48 megapixels takes 200 MB while it is open.
+ */
+export async function makeSmall(account: string, from: string): Promise<ChatPhoto | null> {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { ImageManipulator, SaveFormat } = require('expo-image-manipulator') as typeof import('expo-image-manipulator');
+  const open: Array<{ release: () => void }> = [];
+  const use = <T extends { release: () => void }>(it: T): T => { open.push(it); return it; };
+  let made: string | undefined;
+  try {
+    let image: import('expo-image-manipulator').ImageRef;
+    try {
+      const work = use(ImageManipulator.manipulate(from));
+      image = use(await work.renderAsync());
+      const { width, height } = image;
+      if (Math.max(width, height) > LONGEST_SIDE) image = use(await work.resize(width > height ? { width: LONGEST_SIDE } : { height: LONGEST_SIDE }).renderAsync());
+    } catch {
+      return null;
+    }
+    const { width, height } = image;
+    made = (await image.saveAsync({ compress: 0.75, format: SaveFormat.JPEG })).uri;
+    return await keep(account, made, width, height);
+  } finally {
+    open.forEach((it) => it.release());
+    await erase(from);
+    if (made) await erase(made);
+  }
 }
 
 /** A tray or a page needs these files: they stay until it lets them go. */

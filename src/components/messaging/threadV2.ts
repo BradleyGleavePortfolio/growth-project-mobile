@@ -26,6 +26,8 @@ export interface ThreadPhotos {
   expiresAt: string;
   words: boolean;
   kept?: boolean;
+  /** The phone's own files of a message this page sent: they stand until the server's pictures are `there` (useOwnPhotos). */
+  own?: { uris: string[]; there: () => void };
 }
 
 export interface ThreadV2Fields {
@@ -133,6 +135,8 @@ export interface MessageActionInput {
   hasText: boolean;
   pinned: boolean;
   createdAt: string;
+  /** Unsent, and it can be taken out of the line (a message with photos). */
+  removable?: boolean;
   now?: number;
 }
 
@@ -143,13 +147,14 @@ const OPT: Record<string, ActionMenuOption> = {
   edit: { key: 'edit', label: 'Edit', icon: 'create-outline' },
   pin: { key: 'pin', label: 'Pin', icon: 'pin' },
   unpin: { key: 'unpin', label: 'Unpin', icon: 'pin-outline' },
+  remove: { key: 'remove', label: 'Delete', icon: 'trash-outline', destructive: true },
   delete: { key: 'delete', label: 'Delete for everyone', icon: 'trash-outline', destructive: true },
   report: { key: 'report', label: 'Report Message', icon: 'flag-outline', destructive: true },
 };
 
 export function messageActionOptions(m: MessageActionInput): ActionMenuOption[] {
-  // An unsent message can only be sent again (same key: never a duplicate) or copied (a card has no text to copy).
-  if (m.pending) return m.hasText ? [OPT.retry, OPT.copy] : [OPT.retry];
+  // An unsent message can only be sent again (same key: never a duplicate), copied (a card has no text) or taken out.
+  if (m.pending) return [OPT.retry, ...(m.hasText ? [OPT.copy] : []), ...(m.removable ? [OPT.remove] : [])];
   if (m.deleted) return m.isMine ? [] : [OPT.report];
   const own = m.isMine && withinEditWindow(m.createdAt, m.now);
   const keys = ['reply', m.hasText && 'copy', own && m.hasText && 'edit', m.pinned ? 'unpin' : 'pin', own && 'delete', !m.isMine && 'report'];

@@ -1,0 +1,5 @@
+src/__tests__/chatPhotoSend.test.tsx
+src/__tests__/chatPhotosPage.test.tsx
+src/services/__tests__/chatPhotoLine.test.ts
+src/screens/client/__tests__/MessagesScreenStyleB.test.tsx
+src/components/messaging/__tests__/chatPhotos.test.tsx
