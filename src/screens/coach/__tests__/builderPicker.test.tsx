@@ -467,7 +467,7 @@ describe('on the phone', () => {
       const buttons = all.filter((p) => /^(button|checkbox)$/.test(String(p.part.props.accessibilityRole)));
       expect(buttons.filter((p) => p.width < 43.5 || p.height < 43.5 || p.x < 0 || wide(p) > width).map((p) => p.part.props.testID ?? p.part.props.accessibilityLabel)).toEqual([]);
       const marks = all.filter((p) => p.part.type === 'View' && p.width === 26 && p.height === 26);
-      expect([marks.length > 0, marks.filter((p) => Math.abs(wide(p) - (width - 24)) > 0.5)]).toEqual([true, []]);
+      expect([marks.length > 0, marks.filter((p) => Math.abs(wide(p) - (width - 24)) > 0.5)]).toEqual([equipment === 'Barbell', []]); // the two others leave no row
       expect(end(at('picker-add'))).toBeLessThanOrEqual(phone.height - phone.bottom);
     });
   it('drawn as C_picker: the green top ends at 217, a row is 56 high, the button 54, and with nothing lately no gap', async () => {
