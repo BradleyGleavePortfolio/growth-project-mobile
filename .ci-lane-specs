@@ -1,0 +1,5 @@
+src/screens/coach/__tests__/builderTop.test.tsx
+src/screens/coach/__tests__/builderPicker.test.tsx
+src/components/coach/workout-builder/__tests__/programWeek.test.ts
+src/screens/coach/__tests__/workoutBuilderAnyLine.test.tsx
+src/__tests__/coachWorkoutBuilderUndo.test.tsx

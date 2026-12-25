@@ -21,12 +21,13 @@ import { authEvents } from '../../../utils/authEvents';
 import { exerciseById } from '../../../utils/workout/exerciseSearch';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 
-const { closeRow, noteOn, onPage, openPicker, openRow, pressOn, restBox, rowsOf, tick, typeOn } = builderRows({ act, fireEvent, within });
+const { closeRow, minutesBox, noteOn, onPage, openDots, openPicker, openRow, pickType, pressOn, restBox, rowsOf, shutDots, tapDots, tick, typeMinutes, typeOn } = builderRows({ act, fireEvent, within });
 
 jest.mock('../../../services/api', () => {
   const w = () => mockEnv.world;
   return { __esModule: true, default: { get: (u: string) => w().get(u), patch: (u: string, b: unknown, c: unknown) => w().patch(u, b, c), put: (u: string, b: unknown, c: unknown) => w().put(u, b, c), post: (u: string, b: unknown, c: unknown) => w().post(u, b, c) } };
 });
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../../testSupport/phoneWindows').MODAL_THAT_SAYS); // BUILDER-TOP-M: a line behind the three dots runs once that sheet has gone
 jest.mock('../../../api/exerciseLibraryApi', () => ({
   exerciseLibraryApi: {
     getById: async (id: string) => ({ data: { id, name: `Name ${id}` } }),
@@ -297,6 +298,12 @@ async function open(id = 'w1', wait = 1_500) {
     put: async (l: string, t: string, i = 0) => {
       if (/^(Sets|Reps|Seconds)$/.test(l)) return typeOn(v, l, t, i);
       await act(async () => { await fireEvent.changeText(v.getByLabelText(l), t); });
+    },
+    minutes: async (t?: string) => {
+      if (t !== undefined) return typeMinutes(v, t);
+      const { value } = (await minutesBox(v)).props;
+      await shutDots(v);
+      return value as string;
     },
     leaveBox: (l: string) => act(async () => { await fireEvent(onPage(v, l), 'blur'); }),
     save: () => act(async () => { await fireEvent.press(v.getByTestId('builder-save')); }),
@@ -675,10 +682,10 @@ describe('Save changes', () => {
     let p = await open();
     mockEnv.world.plans.get('w1')!.minutes = 60;
     await p.save(); await pass(1_500);
-    expect([p.field('Estimated duration in minutes').props.value, mockEnv.world.plans.get('w1')?.minutes]).toEqual(['60', 60]);
+    expect([await p.minutes(), mockEnv.world.plans.get('w1')?.minutes]).toEqual(['60', 60]);
     await p.back(); mockEnv.told = [];
     p = await open();
-    await p.put('Estimated duration in minutes', '');
+    await p.minutes('');
     await p.save(); await pass(1_500); await p.back(); await pass(5_000);
     expect([mockEnv.told, mockEnv.world.plans.get('w1')?.minutes]).toEqual([['Plan saved'], null]);
   });
@@ -979,27 +986,31 @@ describe('an older autosave is answered while Save changes is on its way', () =>
   });
 });
 
+/** The line over the rows: how many, and about how many minutes. */
+const countOf = (p: Page) => p.v.queryByText(/^\d+ exercises?( \u00b7 about \d+ min)?$/)?.props.children as string | undefined;
 /** What stands on the page, and a control of it: a box that takes no letters, or a button that is off for a screen reader too. */
 const shown = (p: Page) => ({
-  name: p.planName(), minutes: p.field('Estimated duration in minutes').props.value, page: !!p.v.queryByTestId('builder-exercise'), typed: !!p.v.queryByLabelText('Rest in seconds'),
-  rows: rowsOf(p.v), type: p.v.getAllByRole('button', { selected: true })[0].props.accessibilityState,
+  name: p.planName(), count: countOf(p), page: !!p.v.queryByTestId('builder-exercise'), typed: !!p.v.queryByLabelText('Rest in seconds'),
+  rows: rowsOf(p.v), type: p.v.queryAllByRole('radio', { checked: true }).length && p.v.getByRole('radio', { name: 'Strength' }).props.accessibilityState.checked,
   picking: !!p.v.queryByTestId('exercise-picker'), sheet: !!p.v.queryByTestId('ai-builder-sheet'), undone: !!p.v.queryByText(/undone|again/i),
 });
 const isOff = (el: any) => el.props.editable === false || el.props.accessibilityState?.disabled === true;
 const button = (name: string | RegExp, i = 0) => (p: Page) => p.v.getAllByRole('button', { name })[i];
 const box = (name: string) => (p: Page) => p.field(name);
 const part = (name: string) => (p: Page) => onPage(p.v, name);
-/** What it is, where it is found, the words typed in it, the row whose page it stands on, and whether the rest is a box there. */
-const CONTROLS: [string, (p: Page) => any, string?, number?, boolean?][] = [
-  ['the name', box('Plan name'), 'Late'], ['the duration', box('Estimated duration in minutes'), '20'], ['another type', button('Cardio')],
+/** What it is, where it is found, the words typed in it, the row whose page it stands on or the part of the sheet behind the three dots, and whether the rest is a box there. */
+type Where = number | 'dots' | 'minutes';
+const inDots = (key: string) => (p: Page) => p.v.getByTestId(`menu-${key}`);
+const CONTROLS: [string, (p: Page) => any, string?, Where?, boolean?][] = [
+  ['the name', box('Plan name'), 'Late'], ['the duration', box('Estimated duration in minutes'), '20', 'minutes'], ['another type', (p) => p.v.getByRole('radio', { name: 'Cardio' }), undefined, 'minutes'],
   ['a row', (p) => p.v.getByTestId('row-1-header')],
   ['the sets box', part('Sets'), '9', 0], ['the reps box', part('Reps'), '9', 0], ['the load box', part('Load in pounds'), '9', 0], ['the note', (p) => p.v.getByTestId('row-0-note'), 'late', 0],
   ['the words of the rest', (p) => within(p.v.getByTestId('row-0-steppers')).getByRole('button', { name: /^Rest, / }), undefined, 0], ['the rest box', part('Rest in seconds'), '9', 0, true],
   ['plus', part('Increase sets'), undefined, 0], ['minus', part('Decrease rest'), undefined, 0], ['Seconds', (p) => p.v.getByTestId('row-0-count-seconds'), undefined, 0],
   ['up', part('Move up'), undefined, 1], ['down', part('Move down'), undefined, 0], ['the bin', part('Remove exercise'), undefined, 0], ['swap', part('Swap exercise'), undefined, 0],
   ['Add exercise', (p) => p.v.getByTestId('builder-add')],
-  ['Ask AI in the top', (p) => p.v.getByTestId('ai-header-button')], ['Ask AI at the bottom', (p) => p.v.getByTestId('ai-prompt-bar')],
-  ['Undo', button('Undo last change')], ['Redo', button('Redo change')],
+  ['Ask AI', inDots('ai'), undefined, 'dots'], ['Rename', inDots('rename'), undefined, 'dots'], ['Type and minutes', inDots('minutes'), undefined, 'dots'],
+  ['Undo', button('Undo last change')], ['Redo', inDots('redo'), undefined, 'dots'],
 ];
 /** A saved workout with something to undo and to redo, or a new one; every control is on. */
 const readyToSave = async (kind: string) => {
@@ -1020,7 +1031,12 @@ const readyToSave = async (kind: string) => {
   return p;
 };
 /** The page a control stands on, when it stands on one. */
-const at = async (p: Page, row?: number, typed?: boolean) => { if (row !== undefined) await (typed ? restBox : openRow)(p.v, row); };
+const at = async (p: Page, row?: Where, typed?: boolean) => {
+  if (row !== 'minutes') await shutDots(p.v);
+  if (row === 'dots') await openDots(p.v);
+  else if (row === 'minutes') await minutesBox(p.v);
+  else if (row !== undefined) await (typed ? restBox : openRow)(p.v, row);
+};
 const controlsOf = (kind: string) => CONTROLS.filter(([name]) => kind === 'saved' || !/^(Undo|Redo)$/.test(name));
 const atRest = (kind: string) => mockEnv.world.brief(kind === 'saved' ? 'w1' : made()[0]);
 
@@ -1046,12 +1062,13 @@ describe('from the tap on Save changes or Create plan to the answer, nothing on 
     await untilTold();
     expect([shown(p), atRest(kind)]).toEqual([before, ['bench|3x10|60|one', 'plank|3x10|60|']]);
   });
-  it.each(['saved', 'new'])('a %s workout: nothing turns grey and nothing moves, only the button turns', async (kind) => {
+  it.each(['saved', 'new'])('a %s workout: nothing turns grey and nothing moves, only the button turns, and the line at the top says "Saving"', async (kind) => {
     const p = await readyToSave(kind);
     const look = () => JSON.stringify(p.v.toJSON(), (key, value) => (value?.props?.testID === 'builder-save' || /^(accessibilityState|disabled|editable|focusable|onClick)$/.test(key) ? undefined : value))
-      .replace(/Saving the workout for Ask AI/g, 'Ask AI to change this workout');
+      .replace(/"(Not saved yet|Saved)"/g, '"Saving"');
     const before = look();
     await p.save(); await pass(100);
+    expect(p.pill()).toBe('Saving');
     expect(p.saveState()).toEqual({ busy: true, disabled: true });
     expect(look()).toBe(before);
     await untilTold(); // no case ends in the middle of a save: it would go on in the next one
@@ -1066,6 +1083,7 @@ describe('from the tap on Save changes or Create plan to the answer, nothing on 
     await untilTold();
     expect([mockEnv.told, shown(p)]).toEqual([['Could not save workout'], before]);
     for (const [name, find, , row, typed] of controlsOf(kind)) { await at(p, row, typed); expect([name, isOff(find(p))]).toEqual([name, false]); }
+    await at(p);
     mockEnv.told = [];
     await p.write('three', 0); await saveAndClose(p); await pass(20_000);
     expect([mockEnv.told, atRest(kind)]).toEqual([['Plan saved'], ['bench|3x10|60|three', 'plank|3x10|60|']]);
@@ -1075,7 +1093,7 @@ describe('from the tap on Save changes or Create plan to the answer, nothing on 
     mockEnv.world.plan('w1', [{}]);
     const p = await open();
     await p.save();
-    await act(async () => { await fireEvent.press(p.v.getByTestId('client-copy-assign')); });
+    await tapDots(p.v, 'assign');
     await untilTold();
     expect([!!p.v.queryByText(/still saving/), made()]).toEqual([true, []]); // the stand-in would have made something of a request
   });
@@ -1165,12 +1183,12 @@ describe('the tap on the button while the keyboard is open', () => {
     await p.press('Increase sets'); await close(p.v.getByTestId('row-0-note')); await untilTold();
     expect([p.sets(), atRest('saved')]).toEqual([['3', '3'], ['bench|3x10|60|one', 'plank|3x10|60|']]);
   });
-  it.each(['saved', 'new'])('a %s workout: a letter the phone still sends once the boxes are shut is on neither side', async (kind) => {
+  it.each([['saved', 0], ['new', 0], ['saved', 'minutes'], ['new', 'minutes']] as const)('a %s workout: a letter the phone still sends once the boxes are shut is on neither side (%s)', async (kind, where) => {
     const p = await readyToSave(kind);
-    await at(p, 0);
+    await at(p, where);
     const before = shown(p);
     await p.save(); await pass(50);
-    for (const el of [box('Plan name')(p), box('Estimated duration in minutes')(p), p.v.getByTestId('row-0-note')]) await act(async () => { el.props.onChangeText('9'); });
+    for (const el of [box('Plan name')(p), where === 0 ? p.v.getByTestId('row-0-note') : box('Estimated duration in minutes')(p)]) await act(async () => { el.props.onChangeText('9'); });
     await untilTold();
     expect([shown(p), atRest(kind)]).toEqual([before, ['bench|3x10|60|one', 'plank|3x10|60|']]);
   });
@@ -1246,21 +1264,21 @@ describe('a workout opened again while its save runs', () => {
     return Object.defineProperty(out, name, { enumerable: true, get: () => 2 * ways[asked++ % 2] });
   }, {} as World['delay']);
 
-  it('says "Saving" at the top from its first drawing to the answer, and the page that saves looks as it did', async () => {
+  it('says "Saving" at the top from its first drawing to the answer, as does the page that saves', async () => {
     mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
     let p = await open();
     mockEnv.world.delay = { get: 200, patch: 200, name: 200, list: 3_000 };
     await p.write('one', 0); await pass(300);
     await p.save(); await pass(1_500);
-    expect(p.pill()).toBe('');
+    expect(p.pill()).toBe('Saving');
     await p.back();
     p = await open('w1', 0);
     const said = new Set<string>();
     while (!mockEnv.told.length) { said.add(p.pill()); await pass(50); }
     await pass(5_000);
-    expect([mockEnv.told, [...said], p.pill()]).toEqual([['Plan saved'], ['Saving…'], '']);
+    expect([mockEnv.told, [...said], p.pill()]).toEqual([['Plan saved'], ['Saving'], 'Saved']);
     await p.save(); await pass(1_500);
-    expect([p.saveState().busy, p.pill()]).toEqual([true, '']); // its own save: only the button turns
+    expect([p.saveState().busy, p.pill()]).toEqual([true, 'Saving']);
     mockEnv.told = []; await untilTold();
   });
   it.each([
@@ -1429,7 +1447,7 @@ describe('Assign to (first name) for today, tapped again after no answer came', 
       return { data: { id: key } } as never;
     };
     const p = await open();
-    const tap = async () => { await act(async () => { await fireEvent.press(p.v.getByTestId('client-copy-assign')); }); await pass(3_000); return p.v.getByTestId('client-copy-note').props.children as string; };
+    const tap = async () => { await tapDots(p.v, 'assign'); await pass(3_000); return p.v.getByTestId('client-copy-note').props.children as string; };
     expect(await tap()).toMatch(/^The workout was not assigned to Sam/);
     return { p, tap, given };
   };
@@ -1499,7 +1517,7 @@ describe('the workout opened again at once after Save changes shows the saved pl
     mockEnv.world.plan('w1', [{}, {}]);
     let p = await open();
     mockEnv.world.delay = { get: 200, name: 3_000, list: 200, patch: 200 };
-    await p.put('Reps', '8', 0); await p.put('Estimated duration in minutes', '30'); await p.save(); await pass(500); await p.back(); await pass(300);
+    await p.put('Reps', '8', 0); await p.minutes('30'); await p.save(); await pass(500); await p.back(); await pass(300);
     mockEnv.world.delay.get = 1_000;
     p = await open('w1', 300); // the server reads the older plan for it in a moment, and its way back is long
     mockEnv.world.delay.get = 8_000;
@@ -1507,8 +1525,8 @@ describe('the workout opened again at once after Save changes shows the saved pl
     mockEnv.world.delay = { get: 200, patch: 200 };
     p = await open('w1', 0);
     const seen = new Set<string>();
-    for (let t = 0; t < 8_000; t += 200) { seen.add(`${p.reps()} ${p.field('Estimated duration in minutes').props.value}`); await pass(200); }
-    expect([...seen]).toEqual(['8,10 30']);
+    for (let t = 0; t < 8_000; t += 200) { seen.add(`${p.reps()} ${countOf(p)}`); await pass(200); }
+    expect([...seen]).toEqual(['8,10 2 exercises \u00b7 about 30 min']);
   });
   it.each([['no list', {}], ['an empty list', []], ['a list that is one short', [{ id: 'a', exercise_external_id: 'bench' }]]])('the save is answered with %s: the page opens on its loading line, never on the older plan', async (_, odd) => {
     await saved({ get: 1_200, patch: 400 }, odd);
@@ -1526,7 +1544,7 @@ describe('the workout opened again at once after Save changes shows the saved pl
     await p.save(); await pass(2_000);
     const { gets } = mockEnv.world;
     await untilTold(); await pass(10_000);
-    expect([p.reps(), p.v.getByTestId('row-0-note') === box0, mockEnv.world.gets - gets, p.pill()]).toEqual([['8', '10'], true, 1, '']);
+    expect([p.reps(), p.v.getByTestId('row-0-note') === box0, mockEnv.world.gets - gets, p.pill()]).toEqual([['8', '10'], true, 1, 'Saved']);
     const { asked } = mockEnv.world;
     await p.write('slow', 0); await pass(10_000);
     expect([repsAndNotes(), mockEnv.world.asked - asked]).toEqual([[[8, 'slow'], [10, null]], 2]);
@@ -1575,7 +1593,7 @@ describe('Create plan makes one workout, however often it is tapped', () => {
     const p = await start();
     mockEnv.world[which] = [f, f, f].slice(0, which === 'failName' ? 1 : 3);
     for (let i = 0; i < (which === 'failName' ? 1 : 3); i += 1) { mockEnv.told = []; await p.save(); await untilTold(); }
-    await p.name('Leg day B'); await p.put('Estimated duration in minutes', '30'); await act(async () => { await fireEvent.press(p.v.getByText('Cardio')); });
+    await p.name('Leg day B'); await p.minutes('30'); await pickType(p.v, 'Cardio');
     await again(p);
     expect([made(), mockEnv.world.plans.get('made-1')]).toEqual([['made-1'], expect.objectContaining({ name: 'Leg day B', type: 'cardio', minutes: 30 })]);
     expect(mockEnv.world.brief('made-1')).toEqual(['bench|3x8|90|', `plank|3x8|90|${NOTE}`]);
@@ -1584,7 +1602,7 @@ describe('Create plan makes one workout, however often it is tapped', () => {
     mockEnv.ai = { state: 'on', create: true, edit: true, credits: { remaining_pct: 50, resets_at: null }, label: '' };
     const p = await start();
     mockEnv.world.failList = [500];
-    const ask = () => act(async () => { await fireEvent.press(p.v.getByTestId('ai-prompt-bar')); });
+    const ask = () => tapDots(p.v, 'ai');
     await ask(); await pass(2_000);
     expect(!!p.v.queryByTestId('ai-save-error')).toBe(true);
     await ask(); await pass(2_000);
@@ -1688,7 +1706,7 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     ]);
     expect(p.v.getByLabelText(`C, Name ${PULL} + Name ${PUSH}, Superset, 3 rounds`)).toBeTruthy();
     expect(p.v.getByText('5 exercises \u00b7 about 45 min')).toBeTruthy();
-    await p.put('Estimated duration in minutes', '');
+    await p.minutes('');
     expect(p.v.getByText('5 exercises')).toBeTruthy();
     expect(['Edit exercise', 'Remove exercise', 'Move exercise up', 'Sets'].flatMap((l) => p.v.queryAllByLabelText(l))).toEqual([]);
   });
@@ -1830,15 +1848,20 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     await p.name('Leg day'); await p.save(); await untilTold();
     expect(mockEnv.world.plans.get('made-1')!.live.map((r) => [r.ex, r.w, r.note])).toEqual([[SQUAT, null, null], [BENCH, 155, 'Elbows tucked']]);
   });
-  it('while Undo runs and while a save closes the boxes the page is off and says so', async () => {
+  it('Undo does not start under an open page, nor does a page open while Undo runs; while a save closes the boxes the page is off and says so', async () => {
     const p = await full();
     await p.press('Increase sets'); await pass(5_000);
     const off = () => ['Sets', 'Increase sets', 'Swap exercise', 'Move down', 'Remove exercise'].map((n) => isOff(onPage(p.v, n)));
     mockEnv.world.delay = { get: 300, patch: 400 };
-    await p.press('Undo last change'); await pass(100);
-    expect([line(p), off()]).toEqual(['Working', Array(5).fill(true)]);
+    // BUILDER-TOP-M (LS C2 of #1240): of two taps in one moment the first counts.
+    const undo = () => act(async () => { await fireEvent.press(p.v.getByLabelText('Undo last change')); });
+    await undo(); await pass(5_000);
+    expect([line(p), off(), rows()[0].sets]).toEqual([SAVED, Array(5).fill(false), 5]);
+    await leavePage(p); await undo(); await pass(100);
+    await act(async () => { await fireEvent.press(p.v.getByTestId('row-0-header')); });
+    expect([p.pill(), isOpen(p)]).toEqual(['Working', false]);
     await pass(5_000);
-    expect([isOpen(p), rows()[0].sets]).toEqual([false, 4]); // the plan of before is other rows: the page closes
+    expect([isOpen(p), rows()[0].sets]).toEqual([false, 4]);
     await openRow(p.v);
     expect([line(p), off()]).toEqual([SAVED, Array(5).fill(false)]);
     await p.save(); await pass(100);
