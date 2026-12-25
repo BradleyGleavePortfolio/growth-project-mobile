@@ -188,7 +188,8 @@ export default function FoodSearchModal(props: Props) {
           accessible={false} importantForAccessibility="no" />
         <Animated.View testID="food-search-frame" accessibilityViewIsModal onTouchStart={props.onTouched}
           style={[styles.sheet, { height: sheetHeight, transform: [{ translateY: pull }] }]}>
-          <View style={[styles.clip, { paddingBottom: insets.bottom }]}>
+          {/* The portion is cream, the sheet white: the strip under the home indicator takes the colour that stands over it. */}
+          <View style={[styles.clip, { paddingBottom: insets.bottom }, portionOpen && { backgroundColor: sc.bgPrimary }]}>
             {portionOpen ? (
               <>
                 {props.portionPicker}

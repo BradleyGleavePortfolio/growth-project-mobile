@@ -175,9 +175,10 @@ export const makeStyles = (colors: ThemeColors) =>
   },
   // The next set is lifted: a white row with a forest bar on the left.
   setLineNext: { backgroundColor: sc.bgSurface, borderLeftColor: colors.primary },
-  setLineMain: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, columnGap: 4 },
+  // At the largest text of a phone the numbers go under "Set 2" and part between them, rather than out of the card.
+  setLineMain: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', flexShrink: 1, columnGap: 4 },
   setLineLabel: { fontFamily: 'Inter_500Medium', fontSize: 14, lineHeight: 20, fontWeight: '500', color: sc.textMuted, minWidth: 36, marginRight: 6 },
-  setLineValue: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  setLineValue: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', flexShrink: 1 },
   setLineInput: {
     minHeight: 44,
     paddingVertical: 8,
@@ -199,16 +200,21 @@ export const makeStyles = (colors: ThemeColors) =>
   setLineText: { fontFamily: 'Inter_600SemiBold', fontVariant: ['tabular-nums'], fontSize: 18, lineHeight: 24, fontWeight: '600', color: colors.textPrimary, paddingVertical: 10 },
   // A set still to do (not next) reads quieter than a done one.
   setLineTextQuiet: { color: sc.textMuted },
-  previousLine: { flexBasis: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 40 },
+  // Never a flexGrow or a flexBasis here: this button stands in HapticPressable's column, where both are heights. An iPhone
+  // measures the row twice, the second time with its height known, and there the button grew to the height of the whole
+  // card, so "Previous" and the bin hung half out of it (a browser gives such a column no free height, so no web picture
+  // showed it).
+  previousLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 40 },
+  previousOwnLine: { flexBasis: '100%' },
+  previousBesideBin: { flexGrow: 1, flexShrink: 1 },
   // SET-EDIT-M: under an open set, "Previous" (when shown) on the left and the
-  // remove control on the right, on one line.
-  setLineTools: { flexBasis: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  // remove control on the right, on one line; the bin goes under it where the text is too large for both.
+  setLineTools: { flexBasis: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' },
   // SET-PILL-GAP-M: while that line shows, 6 pt between the row's lines (the C1 v2
   // drawings' in-row value): under the done control, so a tap just below it
   // cannot land on the bin drawn under it, and between the numbers and a pill
   // that wraps under them.
   setLineOpen: { rowGap: 6 },
-  previousLineShared: { flexBasis: 'auto', flexGrow: 1, flexShrink: 1 },
   // C1 v2 "As planned": an outlined pill, filled forest on the next set to do.
   asPlannedBtn: {
     minWidth: 44,

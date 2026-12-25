@@ -105,7 +105,8 @@ const HANDLED: Record<'row' | 'line' | 'wrapper' | 'inner', string[]> = {
   row: [...ALONG, ...BOX_V, ...MARGIN_V, 'flexDirection', 'flexWrap', 'alignItems', 'alignContent', 'rowGap', 'gap'],
   line: [...ALONG, ...BOX_V, ...MARGIN_V, 'flexDirection', 'flexWrap', 'alignItems', 'alignSelf'],
   wrapper: [...ALONG, ...BOX_V, ...MARGIN_V, 'alignSelf', 'flexDirection', 'alignItems', 'transform'],
-  inner: [...ALONG, ...BOX_V, ...MARGIN_V, 'alignSelf', 'flexDirection', 'alignItems', 'gap', 'rowGap'],
+  // flexWrap parts "Previous" from its numbers only at the phone's largest text (walkMendsM.phone.test.tsx); here they fit.
+  inner: [...ALONG, ...BOX_V, ...MARGIN_V, 'alignSelf', 'flexDirection', 'flexWrap', 'alignItems', 'gap', 'rowGap'],
 };
 
 function checkKeys(name: string, kind: keyof typeof HANDLED, s: Style, bad: string[]) {

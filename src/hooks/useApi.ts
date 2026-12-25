@@ -308,8 +308,9 @@ export function useWeeklyVolumeBreakdown(weekStart: string, weekEnd: string, lim
 /**
  * `saveKey` returns the finished session's queue key, read when the save is
  * sent, so this POST carries the same Idempotency-Key as the queued retry.
+ * `onAnswer` hears the server also when the page that saved is gone (the callbacks given to `mutate` go with their page).
  */
-export function useCreateWorkout(saveKey?: () => string | null | undefined) {
+export function useCreateWorkout(saveKey?: () => string | null | undefined, onAnswer?: (data: unknown, error: unknown) => void) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
@@ -317,6 +318,7 @@ export function useCreateWorkout(saveKey?: () => string | null | undefined) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['workouts'] });
     },
+    onSettled: (data: unknown, error: unknown) => onAnswer?.(data, error),
   });
 }
 
