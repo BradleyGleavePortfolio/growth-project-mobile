@@ -2,7 +2,7 @@
  * The coach Home's day (spec #688 6295886580, Style A): GET /coach/command-center/overview?include=home
  * (b#1123, "Contract for the phone"). The overview fields are unchanged; `home` adds this week's wins and
  * today's three rings. An older server sends no `home`: the Home then draws only what the overview already
- * says (checked in today, check-ins) and no new number (guide rule 5). A malformed piece reads as absent.
+ * says (active today, check-ins) and no new number (guide rule 5). A malformed piece reads as absent.
  * Pure, so the screen and the tests share one rule.
  */
 import api from '../../../services/api';

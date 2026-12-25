@@ -188,22 +188,16 @@ export default function CoachSetupChecklist({ onOpen, look = "card" }: Props) {
   const items = buildChecklist(toChecklistStatus(snap));
   const doneCount = items.filter((i) => i.done === true).length;
   if (doneCount === items.length) return null;
-  // COACH-FIRST-DAY-M: a read that failed says nothing about its step. The title stands once a step is known to be open,
-  // the count and its bar once every step is known.
-  const open = items.some((i) => i.done === false);
-  const known = items.every((i) => i.done !== null);
-  const count = known ? <Text style={styles.sub}>{`${doneCount} of ${items.length} done`}</Text> : null;
+  const count = <Text style={styles.sub}>{`${doneCount} of ${items.length} done`}</Text>;
   return (
     <View style={styles.card} testID="coach-setup-checklist">
-      {open ? (
-        <View style={home ? hl.head : undefined}>
-          <Text style={styles.title} accessibilityRole="header">
-            Finish setting up
-          </Text>
-          {home ? count : null}
-        </View>
-      ) : null}
-      {home && known ? (
+      <View style={home ? hl.head : undefined}>
+        <Text style={styles.title} accessibilityRole="header">
+          Finish setting up
+        </Text>
+        {home ? count : null}
+      </View>
+      {home ? (
         <View style={hl.bar} testID="coach-setup-checklist-bar">
           <View style={[hl.barFill, { width: `${(doneCount / items.length) * 100}%` }]} testID="coach-setup-checklist-bar-fill" />
         </View>
@@ -215,7 +209,6 @@ export default function CoachSetupChecklist({ onOpen, look = "card" }: Props) {
           error={snap.errors[0]}
           onRetry={loading ? undefined : () => void load()}
           testID="coach-setup-checklist-error"
-          first={!open}
         />
       ) : null}
       {items.map((it) => (

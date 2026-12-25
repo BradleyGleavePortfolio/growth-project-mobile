@@ -134,7 +134,7 @@ export default function OverviewScreen({
   // check-in rate fills a free cell, otherwise it is a row below.
   const cells: StatCell[] = [];
   if (d && roster > 0) {
-    cells.push({ key: 'clients', label: 'Clients', value: String(roster), sub: `${d.active_today} checked in today`, testID: 'command-center-kpi-roster-size', subTestID: 'command-center-kpi-active-today' });
+    cells.push({ key: 'clients', label: 'Clients', value: String(roster), sub: `${d.active_today} active today`, testID: 'command-center-kpi-roster-size', subTestID: 'command-center-kpi-active-today' });
     const retention = retentionPct(extras.ltv);
     if (retention) cells.push({ key: 'retention', label: 'Retention', value: retention, sub: 'this month', testID: 'coach-home-retention' });
     const p = extras.payout;

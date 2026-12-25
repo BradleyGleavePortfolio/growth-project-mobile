@@ -9,8 +9,7 @@
  * on this Home). Under it the segment on a forest track: Home, then
  * Challenges with communityChallenges (owner: "Home, Activity, then
  * Challenges"; Activity takes its place between them when its feed ships, so
- * no tab is drawn without a page). Challenges stands once there is one to show
- * this client (owner #203-E222), asked again each time the page is back in front. The leaf pill slides 180 ms with a
+ * no tab is drawn without a page). The leaf pill slides 180 ms with a
  * selection tick; Reduce Motion moves it at once. One segment means no
  * control. Home opens first on every launch.
  *
@@ -34,7 +33,6 @@ import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { featureFlags } from '../../config/featureFlags';
 import { useCommunityMe } from '../../hooks/useCommunity';
-import { useCommunityChallenges } from '../../hooks/useCommunityChallenges';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { forestPop as fp, layout, motion, typography } from '../../theme/tokens';
@@ -81,17 +79,14 @@ function Segment({ tabs, value, onChange }: { tabs: Tab[]; value: Tab; onChange:
 export default function CommunityHomeScreen(): React.ReactElement {
   const navigation = useNavigation<CommunityNav>();
   const insets = useSafeAreaInsets();
-  const focused = useIsFocused();
-  useStatusBarBandWhile(fp.deep, focused); // YOU-TOP-BAND-M: the masthead's green behind the clock
+  useStatusBarBandWhile(fp.deep, useIsFocused()); // YOU-TOP-BAND-M: the masthead's green behind the clock
   const tree = useSpaceTree();
   const openTarget = useOpenSpaceTarget();
   const me = useCommunityMe();
   const coachId = useCurrentUser()?.coach_id ?? null;
   const former = useFormerCoach(featureFlags.communityDm ? me.data : undefined, coachId);
-  const challenges = useCommunityChallenges(me.data?.workspace_id ?? null, focused);
-  const tabs: Tab[] = challenges.data?.pages.some((p) => p.challenges.length > 0) ? ['home', 'challenges'] : ['home'];
-  const [chosen, setTab] = useState<Tab>('home');
-  const tab = tabs.includes(chosen) ? chosen : 'home';
+  const tabs: Tab[] = featureFlags.communityChallenges ? ['home', 'challenges'] : ['home'];
+  const [tab, setTab] = useState<Tab>('home');
   const ready = !tree.loading && !tree.failed;
 
   let body: React.ReactNode;

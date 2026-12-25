@@ -891,9 +891,7 @@ export default function MoneyScreen({
             accessibilityHint={
               stripeActive
                 ? "Opens your Stripe payout dashboard"
-                : c
-                  ? "Opens Stripe setup. Payout settings open once Stripe has approved your account"
-                  : "Opens Stripe setup"
+                : "Opens Stripe setup. Payout settings open once Stripe has approved your account"
             }
             accessibilityState={{ busy: opening, disabled: opening }}
             testID="money-payout-settings"
@@ -901,7 +899,7 @@ export default function MoneyScreen({
             <Text style={styles.footerText}>
               {opening ? "Opening payout settings" : "Payout settings"}
             </Text>
-            {c && !stripeActive ? (
+            {!stripeActive ? (
               <Text style={styles.rowSub}>Finish Stripe setup first</Text>
             ) : null}
           </TouchableOpacity>

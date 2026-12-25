@@ -27,7 +27,6 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { colors as palette, layout, radius, schemeCard, spacing, typography, voiceFaces } from '../../theme/tokens';
 import { TextLink } from '../../ui/buttons/PrimaryButton';
 import { mediumTap } from '../../utils/haptics';
-import { NOT_BOOKABLE } from './calendar/calendarWeek';
 import { HoursChart } from './calendar/HoursChart';
 import { cutThisWeek, dateAfter, minuteInZone, timeOffValue, weekOf } from './calendar/hoursWeek';
 import { Masthead, mealStyles } from './meals/mealUi';
@@ -153,17 +152,17 @@ export default function CoachHoursScreen() {
           <HoursChart week={week} cut={cut} loading={hours.isLoading} read={hoursRead} settled={hoursRead && (readSinceOpened(off) || off.isError || zone.isError)} />
         )}
         <View style={s.buttons}>
-          {button(noHours ? NOT_BOOKABLE.setHours : 'Edit hours', editHours, { backgroundColor: sc.bgSurface }, sc.textPrimary)}
+          {button(noHours ? 'Set your hours' : 'Edit hours', editHours, { backgroundColor: sc.bgSurface }, sc.textPrimary)}
           {button('Add time off', openTimeOff, { borderWidth: 1, borderColor: sc.surface.forestBandLine }, sc.textOnAccent)}
         </View>
       </Masthead>
 
       {noHours || noTypes ? (
         <View style={[schemeCard, s.pale]}>
-          <Text accessibilityRole="header" style={[typography.h2, { color: sc.textPrimary }]}>{NOT_BOOKABLE.title}</Text>
+          <Text accessibilityRole="header" style={[typography.h2, { color: sc.textPrimary }]}>Clients can’t book you yet.</Text>
           {noHours
-            ? <Text style={[typography.body, { color: sc.textPrimary }]}>{NOT_BOOKABLE.hours}</Text>
-            : <TextLink label={NOT_BOOKABLE.addTypes} tone="accent" underline={false} align="start" style={s.flush} onPress={openTypes} />}
+            ? <Text style={[typography.body, { color: sc.textPrimary }]}>Set the hours you take sessions. Your clients see open times inside them, in their own time.</Text>
+            : <TextLink label="Add what clients can book" tone="accent" underline={false} align="start" style={s.flush} onPress={openTypes} />}
         </View>
       ) : null}
 

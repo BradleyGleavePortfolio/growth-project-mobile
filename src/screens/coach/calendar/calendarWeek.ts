@@ -28,11 +28,6 @@ export function weekRange(monday: Date): string {
 }
 /** "9:12 AM", and "Tue, 9:12 AM" on another day than today. */
 export const clockOn = (d: Date, now: Date) => (sameDay(d, now) ? clock(d) : `${shortDay(d)}, ${clock(d)}`);
-/** Why no client can book yet, and the way to the missing part: said by the page Hours and by the first Calendar. */
-export const NOT_BOOKABLE = {
-  title: 'Clients can\u2019t book you yet.', hours: 'Set the hours you take sessions. Your clients see open times inside them, in their own time.',
-  setHours: 'Set your hours', addTypes: 'Add what clients can book',
-} as const;
 /** "10 sessions", never apart. */
 export const count = (n: number, one: string) => `${n}\u00A0${one}${n === 1 ? '' : 's'}`;
 

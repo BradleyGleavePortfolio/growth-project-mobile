@@ -25,15 +25,19 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/useTheme';
 import { spacing, radius, typography } from '../../theme/tokens';
 import { featureFlags } from '../../config/featureFlags';
 import { useCommunityMe } from '../../hooks/useCommunity';
-import { useCommunityChallenges } from '../../hooks/useCommunityChallenges';
 import { dedupeById } from '../../utils/dedupeById';
 import HapticPressable from '../../components/HapticPressable';
-import type { CommunityChallenge } from '../../api/communityChallengesApi';
+import {
+  communityChallengesApi,
+  CHALLENGES_PAGE_LIMIT,
+  type CommunityChallenge,
+} from '../../api/communityChallengesApi';
 import type { CommunityNav } from './communityNavTypes';
 
 interface Props {
@@ -109,7 +113,23 @@ export default function CommunityChallengesScreen({
     ? () => void me.refetch()
     : (onRetryPrerequisite ?? (() => {}));
 
-  const challenges = useCommunityChallenges(workspaceId);
+  const challenges = useInfiniteQuery({
+    // The page limit is part of the key so a different page size is a distinct
+    // cache entry; the cursor is threaded through pageParam under one key.
+    queryKey: ['community', 'challenges', workspaceId ?? '∅', CHALLENGES_PAGE_LIMIT],
+    queryFn: ({ pageParam }) => {
+      // Enabled only when workspaceId is non-null, so this guard is unreachable
+      // at runtime; it narrows `string | null` -> `string` without a cast.
+      if (!workspaceId) throw new Error('workspaceId is required');
+      return communityChallengesApi.listChallenges(workspaceId, {
+        limit: CHALLENGES_PAGE_LIMIT,
+        ...(pageParam ? { cursor: pageParam } : {}),
+      });
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    enabled: !!workspaceId && featureFlags.communityChallenges,
+  });
 
   const data = useMemo(
     // Dedupe across pages: an overlapping/replayed cursor page must not put a

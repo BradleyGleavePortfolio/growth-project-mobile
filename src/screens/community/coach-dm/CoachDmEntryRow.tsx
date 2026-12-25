@@ -2,8 +2,7 @@
  * COACH-DM-M: the one Direct messages row on today's coach Community home (operator ruling 01:2x: Studio's whole new
  * home is not built). Drawn only with featureFlags.communityDm, as the client's DMs are; the stack itself mounts only
  * with featureFlags.coachCommunity. "{n} conversations" shows only when the list read is whole (fewer rows than the
- * 100 asked); not when DMs are off, the read failed, the page is full or there is none (COACH-FIRST-DAY-M: a client's
- * chat stands elsewhere, so "No conversations yet" read as if nobody had written).
+ * 100 asked); not when DMs are off, the read failed or the page is full.
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -25,7 +24,8 @@ function EntryRow({ band }: { band: boolean }): React.ReactElement {
   const navigation = useNavigation<CoachCommunityNav>();
   const { threads, off } = useCoachDms();
   const n = threads.data?.length;
-  const count = off || !threads.isSuccess || !n || n >= COACH_DM_LIMIT ? null : n === 1 ? '1 conversation' : `${n} conversations`;
+  const count = off || !threads.isSuccess || n === undefined || n >= COACH_DM_LIMIT ? null
+    : n === 0 ? 'No conversations yet' : n === 1 ? '1 conversation' : `${n} conversations`;
   return (
     <HapticPressable intent="light" onPress={() => navigation.navigate('CoachCommunityDmList')} accessibilityRole="button"
       accessibilityLabel={count ? `Direct messages, ${count}` : 'Direct messages'} testID="coach-dm-entry" style={band ? [styles.card, styles.band] : styles.card}>

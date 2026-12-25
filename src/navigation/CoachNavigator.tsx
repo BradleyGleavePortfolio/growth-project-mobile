@@ -898,7 +898,7 @@ export default function CoachNavigator() {
     <UnreadNoticesProvider>
     <CoachTeamEntryContext.Provider value={tabsV2 && showTeamTab}>
     <Tab.Navigator
-      initialRouteName={initialTab}
+      initialRouteName="ClientsStack"
       // COACHTABS: Back from Settings, Community or Team returns to the tab the coach came from.
       backBehavior={tabsV2 ? 'history' : undefined}
       tabBar={tabsV2 ? EntryTabBar : undefined}
