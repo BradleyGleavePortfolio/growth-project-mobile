@@ -4,7 +4,7 @@
 
 | Group | Existing rows and controls |
 |---|---|
-| Account | Initial, name, email, password modal (sign-up and reset rules, plain failure copy), Light/System appearance, haptics, supported-device biometric unlock, account deletion, sign out |
+| Account | Initial, name, email, password modal (sign-up and reset rules, plain failure copy), haptics, supported-device biometric unlock, account deletion, sign out |
 | Training and food | Meals-per-day and water-goal steppers with the existing bounds and profile writes |
 | Notifications | Check-in reminders, retained account-specific check-in time, Fasting alerts, Summary emails (each with one line saying what it does), detailed Notification preferences destination |
 | Privacy and data | Trust & Privacy, Coach sharing, Blocked users, My data export destination |
