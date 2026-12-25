@@ -404,12 +404,12 @@ describe('attacks', () => {
   it('a session moved on the tab Week stands on its new day at once, in the words the month has after its next read', async () => {
     const [start_at, end_at] = [jan('15 16:00').toISOString(), jan('15 17:00').toISOString()];
     const jordan = weekOf(jan('11')).sessions.find((s) => s.id === 'jordan')!;
-    let held: CoachingSession = { ...jordan, reschedulable: true, session_type: { id: 'kind-60', name: 'Strength session', duration_minutes: 60, auto_approve: true, is_welcome: false, archived: false } };
+    let held: CoachingSession = { ...jordan, reschedulable: true, session_type: null }; // without a kind: its title says what it is
     api.getCoachCalendar.mockImplementation(async (from, to) => ({ from, to, timezone: 'UTC', generated_at: from, min_notice_minutes: 5, booking_window_days: 120, stretches: [], full_days: [], sessions: [held] }));
     api.getOpenSlots.mockResolvedValue({ coach_id: 'coach-1', timezone: 'UTC', generated_at: '', slots: [{ start_at, end_at }] });
     api.getAvailability.mockResolvedValue([]);
     api.listSessionTypes.mockResolvedValue([]);
-    api.rescheduleSession.mockImplementation(async () => { held = { ...held, start_at, end_at, moved_from_start_at: jordan.start_at, moved_by_role: 'coach', session_type: null }; return held; }); // its kind has gone meanwhile: the title says it
+    api.rescheduleSession.mockImplementation(async () => { held = { ...held, start_at, end_at, moved_from_start_at: jordan.start_at, moved_by_role: 'coach' }; return held; });
     const r = await mount();
     await r.open('week');
     server = () => new Promise(() => undefined); // no month comes any more
