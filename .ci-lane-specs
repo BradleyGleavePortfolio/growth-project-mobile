@@ -1,0 +1,9 @@
+src/tour/__tests__/ls2Walk.test.tsx
+src/tour/__tests__/ls2teethb4.test.tsx
+src/tour/__tests__/ls2teethb5.test.tsx
+src/tour/__tests__/ls2teethb7.test.tsx
+src/tour/__tests__/ls2Leaving.test.tsx
+src/tour/__tests__/ls2cureLeaving1.test.tsx
+src/tour/__tests__/ls2cureLeaving2.test.tsx
+src/tour/__tests__/ls2cureSkipped.test.tsx
+src/services/__tests__/ls2cureAuth.test.ts
