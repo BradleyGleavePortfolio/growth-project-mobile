@@ -280,7 +280,7 @@ describe('points 7 to 9: a part is logged', () => {
     await tap(/^Avocado/);
     mockPlan = planDay(mockToday, [planSlot(many(2), { name: 'Soup' })]);
     await act(() => client.invalidateQueries());
-    expect(card().getByText('Soup')).toBeTruthy();
+    expect(await screen.findByText('Soup')).toBeTruthy();
     expect(ticks()).toEqual([true, true, false, true]);
     await fireEvent.press(sheet().getByText('Log 3 of 4 foods'));
     await waitFor(() => expect(writes()).toEqual(PART_WRITES));
