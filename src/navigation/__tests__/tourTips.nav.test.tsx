@@ -6,7 +6,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
-import { AppState, Dimensions, Text, type AppStateStatus } from 'react-native';
+import { AppState, Dimensions, ScrollView, Text, type AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createNavigationContainerRef, NavigationContainer, type ParamListBase } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -355,6 +355,56 @@ describe('nothing moves under a finger', () => {
     mockLocked = false;
     await open();
     expect(await walk(['calendar'])).toEqual([SAM.calendar]);
+  });
+});
+
+/**
+ * Audit LS round 1, B1. A tab keeps its place in the page. The tip opens at the top of a page that was left further down: it
+ * stands above the screen, is counted as seen in that moment, and never comes again. Either way out is fine here: the page
+ * is brought to its top when the tip opens, or the tip waits, uncounted, for a visit that finds the page at its top.
+ */
+describe('a page that was left scrolled down', () => {
+  const scrollTo = ScrollView.prototype.scrollTo as unknown as jest.Mock;
+  const leftAt = async (testID: string, y: number) => {
+    await fireEvent.scroll(screen.getByTestId(testID), {
+      nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 390, height: 2400 }, layoutMeasurement: { width: 390, height: 780 } },
+    });
+    await settle();
+    scrollTo.mockClear();
+  };
+  const toTop = () => scrollTo.mock.calls.some(([to]) => to === 0 || to?.y === 0);
+  const lost = (id: Id) => tour().seen.includes(id) && !toTop();
+
+  it('at its top, for comparison: Home has its tip after another one', async () => {
+    await open();
+    await leftAt('home-scroll', 0);
+    await go('train');
+    await go('home');
+    expect(tips()).toEqual([SAM.home]);
+  });
+
+  it('Home, looked through before the first other tab: its tip is not counted as seen above the screen', async () => {
+    await open();
+    await leftAt('home-scroll', 420);
+    await go('train');
+    await go('home');
+    expect(lost('home')).toBe(false);
+  });
+
+  it('You, whose Settings row is at the foot: "Show the tips again" brings its tip back where a person sees it', async () => {
+    server.tours.u1 = { skipped: true, seen: ['story', ...ALL] };
+    await open();
+    await go('you');
+    await leftAt('you-screen-scroll', 1500);
+    await act(async () => { navigation.navigate('MoreTab', { screen: 'Settings' }); });
+    await settle();
+    await fireEvent.press(screen.getByLabelText('Show the tips again'));
+    await settle();
+    await go('you');
+    await act(async () => { navigation.goBack(); });
+    await settle();
+    expect(navigation.getCurrentRoute()?.name).toBe('MoreIndex');
+    expect(lost('you')).toBe(false);
   });
 });
 
