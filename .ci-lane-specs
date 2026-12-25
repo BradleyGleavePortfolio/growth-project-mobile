@@ -1,0 +1,4 @@
+src/tour/__tests__/tourStore.test.ts
+src/tour/__tests__/tourSkipped.test.tsx
+src/services/__tests__/authActions.onboardingDoneMark.profileCache.test.ts
+src/components/tutorial/__tests__/TutorialOverlay.test.tsx
