@@ -1,0 +1,6 @@
+src/__tests__/lsMine_cure.test.tsx
+src/__tests__/lsMine_early14.test.tsx
+src/__tests__/lsMine_early6.test.tsx
+src/__tests__/lsMine_idsAlone.test.tsx
+src/__tests__/lsMine_limit1.test.tsx
+src/__tests__/lsBuilder_cure.test.tsx
