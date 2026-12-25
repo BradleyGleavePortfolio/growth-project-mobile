@@ -109,6 +109,15 @@ it('lost, then every tick of that day taken off: the changes stand, so the page 
   await waitFor(() => expect(onApplied.mock.calls).toEqual([[4, 2], [2, 1]]));
 });
 
+it('a tick taken off after the lost Apply of a day that did arrive: the changes that stand are counted', async () => {
+  const v = await week();
+  mockApi.patch.mockResolvedValueOnce(yes).mockResolvedValueOnce(yes).mockRejectedValueOnce(server.noAnswer()).mockRejectedValueOnce(server.alreadyApproved());
+  await press(v, 'week-ai-apply');
+  await act(async () => { fireEvent(v.getByTestId('week-ai-keep-plan-4:c0'), 'valueChange', false); });
+  await press(v, 'week-ai-apply');
+  expect(onApplied.mock.calls).toEqual([[4, 2], [2, 1]]);
+});
+
 it('the credits run out in the middle of the week: the days before stay to apply, no day after is asked', async () => {
   mockApi.post.mockReset().mockResolvedValueOnce(proposal(0)).mockRejectedValueOnce(server.creditsUsedUp());
   const v = await week();

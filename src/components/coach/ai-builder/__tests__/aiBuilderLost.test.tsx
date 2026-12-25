@@ -116,6 +116,15 @@ describe('applying', () => {
     expect([onApplied.mock.calls, applies().length]).toEqual([[[null, 2]], 2]);
   });
 
+  it('ticks changed after a lost Apply that did arrive: the page is told of the changes that stand', async () => {
+    const v = await reviewed();
+    mockApi.patch.mockRejectedValueOnce(server.noAnswer()).mockRejectedValueOnce(server.alreadyApproved());
+    await press(v, 'ai-builder-apply');
+    await act(async () => { fireEvent(v.getByTestId('ai-keep-c1'), 'valueChange', false); });
+    await press(v, 'ai-builder-apply');
+    expect([onApplied.mock.calls, applies()]).toEqual([[[null, 2]], [['c0', 'c1'], ['c0']]]);
+  });
+
   it('an answer that cannot be read is no proof either way: the changes may stand', async () => {
     const v = await reviewed();
     mockApi.patch.mockResolvedValueOnce({ data: { nothing: 'known' } });
@@ -157,6 +166,7 @@ describe('applying', () => {
     const button = v.getByTestId('ai-builder-apply');
     await act(async () => { fireEvent.press(button); fireEvent.press(button); });
     await close(v);
+    await act(async () => { fireEvent(v.getByTestId('ai-builder-sheet'), 'requestClose'); }); // the Back key of an Android phone
     expect([applies().length, discards(), onClose.mock.calls.length]).toEqual([1, 0, 0]);
     await act(async () => done({ data: { status: 'approved', materialised_ref: 'plan-1' } }));
     expect([onApplied.mock.calls, onClose.mock.calls.length]).toEqual([[[null, 2]], 1]);

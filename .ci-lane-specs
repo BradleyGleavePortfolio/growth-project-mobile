@@ -1,0 +1,4 @@
+zz.mut.test.js
+src/screens/coach/client-detail/__tests__/wearableInsightLost.test.tsx
+src/components/coach/ai-builder/__tests__/aiBuilderLost.test.tsx
+src/components/coach/ai-entry/__tests__/weekAiLost.test.tsx
