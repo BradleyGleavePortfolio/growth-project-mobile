@@ -28,6 +28,11 @@ import {
 } from '../../../lib/consultation/aiConsent';
 
 jest.mock('../../../services/api', () => ({ __esModule: true, default: {} }));
+// The last answer of the flags holds roman_crisis_alert, off (ROMAN-QUIET-M: romanQuiet.test has the other answers).
+jest.mock('../../../hooks/useFeatureFlags', () => ({
+  ...jest.requireActual('../../../hooks/useFeatureFlags'),
+  useFeatureFlags: () => ({ flags: { roman_crisis_alert: false }, data: { flags: { roman_crisis_alert: false } } }),
+}));
 jest.mock('../../../utils/logger', () => ({ logger: { warn: jest.fn(), info: jest.fn(), error: jest.fn(), debug: jest.fn() } }));
 jest.mock('../../../theme/ThemeProvider', () => ({
   useTheme: () => ({
@@ -41,6 +46,7 @@ jest.mock('../../../services/sentry', () => ({ captureError: jest.fn(), setSentr
 jest.mock('../../../lib/userCache', () => ({
   readUserCacheSync: jest.fn(() => ({ id: 'user-a', coach_id: 'coach-1' })),
   readUserCache: jest.fn(async () => null),
+  onUserCacheChange: () => () => undefined,
 }));
 
 const part = (text: string) => ({ text, sha256: 'a'.repeat(64) });

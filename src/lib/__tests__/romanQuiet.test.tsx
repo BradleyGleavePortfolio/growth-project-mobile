@@ -7,12 +7,14 @@
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
+import { AppState } from 'react-native';
 import { act, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { authEpoch } from '../../services/accountBinding';
 import { featureFlagsKeys, useFeatureFlags } from '../../hooks/useFeatureFlags';
 import type { CurrentUser } from '../../hooks/useCurrentUser';
 import { clearUserCache, setUserCache } from '../userCache';
+import { romanPrivacyText } from '../romanCrisisSentence';
 import * as copy from '../consultation/copy';
 
 jest.mock('../../services/sentry', () => ({ captureErrorWithoutPii: jest.fn(), captureError: jest.fn(), setSentryUser: jest.fn() }));
@@ -218,6 +220,74 @@ describe('point 1: what a client with a coach reads, by the last answer of the f
     const read = await mount(wrapper, CLIENT);
     await answered('error');
     expect(read()).toBe(unread);
+  });
+});
+
+describe('point 2: after an answer', () => {
+  beforeEach(() => setUserCache(CLIENT));
+  const refresh = () => act(async () => qc.refetchQueries({ queryKey: featureFlagsKeys.all }));
+
+  it.each(PLACES)('2: %s, a later failed read keeps what the answer said about the exception', async (_place, mount, _crisis, on, gone) => {
+    mockGetFlags.mockResolvedValueOnce(THERE(true)).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(NOT_THERE).mockRejectedValue(new Error('offline'));
+    const read = await mount(wrapper, CLIENT);
+    await answered('success');
+    const seen: (string | null)[] = [];
+    for (const status of ['error', 'success', 'error'] as const) {
+      await refresh();
+      await answered(status);
+      seen.push(read());
+    }
+    // Failed after "there" (the crisis sentence waits for a good read), then "not there", then failed again.
+    expect(seen).toEqual([on, gone, gone]);
+  });
+
+  it.each(PLACES)('2: %s, the change shows when the app comes back to the front', async (_place, mount, _crisis, on, gone) => {
+    const listen = jest.spyOn(AppState, 'addEventListener');
+    mockGetFlags.mockResolvedValueOnce(THERE(false)).mockResolvedValue(NOT_THERE);
+    const read = await mount(wrapper, CLIENT);
+    await waitFor(() => expect(read()).toBe(on));
+    await act(async () => {
+      for (const [type, heard] of listen.mock.calls) if (type === 'change') (heard as (s: string) => void)('active');
+    });
+    await waitFor(() => expect(read()).toBe(gone));
+    listen.mockRestore();
+  });
+
+  it('2: on Messages a name with a full stop in it stays whole', () => {
+    const line = 'J. never sees this chat.';
+    const said = (['crisis', 'on', 'off', 'unknown'] as const).map((alert) => romanPrivacyText(line, alert));
+    expect(said).toEqual(['J. never sees this chat, with one safety exception.', 'J. never sees this chat, with one safety exception.', line, '']);
+  });
+});
+
+describe('point 4: nothing changes for an account without a coach', () => {
+  const SOLO: CurrentUser = { id: 'client-2', email: 'solo@example.test', role: 'student' };
+  const COACH: CurrentUser = { id: 'coach-1', email: 'coach@example.test', role: 'coach' };
+  const STATES: [state: string, first: () => Promise<unknown>][] = [
+    ['no answer yet', () => new Promise(() => undefined)],
+    ['key there', async () => THERE(true)],
+    ['key not there', async () => NOT_THERE],
+  ];
+  const rows = STATES.flatMap(([state, first]) => [[state, 'a client with no coach', first, SOLO], [state, "a coach's own account", first, COACH]] as const);
+
+  it.each(rows)('4: %s, %s reads what it read before', async (state, _who, first, user) => {
+    await setUserCache(user);
+    mockGetFlags.mockImplementation(first);
+    const [trustLine, intro] = [await trust(wrapper, user), await chats(wrapper, user)];
+    if (state !== 'no answer yet') await answered('success');
+    expect(trustLine()).toBe('Your Roman conversations are kept until you delete them or your account');
+    expect(intro()).toBe(say(KEPT, GONE));
+  });
+
+  it.each(STATES)('4: %s, Messages and Settings > Roman and AI tell a client with no coach nothing about one', async (_state, first) => {
+    await setUserCache(SOLO);
+    mockGetFlags.mockImplementation(first);
+    const inbox = await render(<MessagesInboxScreen navigation={nav} />, { wrapper });
+    await waitFor(() => expect(inbox.getByText('Your conversations with Roman')).toBeTruthy());
+    expect(inbox.queryByText(/never sees/)).toBeNull();
+    const ai = await render(<RomanAiConsentScreen navigation={nav} sessionUserId={() => SOLO.id} />, { wrapper });
+    expect(ai.getByTestId('roman-ai-no-access')).toBeTruthy();
+    expect(ai.queryByTestId('roman-ai-paragraph')).toBeNull();
   });
 });
 
