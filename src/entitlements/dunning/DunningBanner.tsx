@@ -3,7 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View, type StyleProp, type ViewStyl
 import { useTheme } from '../../theme/ThemeProvider';
 import { layout, typography, type SemanticTokens } from '../../theme/tokens';
 import { QuietOverline, QuietSection, quietActions } from '../../ui/sections/QuietSection';
-import { formatDunningAmount, formatDunningDate, type ClientDunningStatus } from './dunningApi';
+import { formatDunningAmount, formatDunningDate, formatPlainAmount, formatPlainDay, type ClientDunningStatus } from './dunningApi';
 import { disputePauseFacts, KEEP_ACCESS, LAST_PAYMENT_FAILED } from './dunningErrorCopy';
 import { useDunning } from './DunningLockoutProvider';
 import { isDisputeCycle, isRefundCycle, lockoutTitle } from './DunningLockoutScreen';
@@ -19,7 +19,7 @@ function upcomingLockDate(status: ClientDunningStatus, now: number): string | nu
   return formatDunningDate(status.lockout_at);
 }
 
-/** Banner copy for Days 0-9. Never invents an amount or a date. */
+/** Banner copy for Days 0-9, and for a plan that closed on day 10 beside a free package. Never invents an amount or a date. */
 export function bannerCopy(status: ClientDunningStatus, now: number = Date.now()): { title: string; body: string } {
   const amount = formatDunningAmount(status.amount_cents, status.currency);
   const lockOn = upcomingLockDate(status, now);
@@ -42,6 +42,15 @@ export function bannerCopy(status: ClientDunningStatus, now: number = Date.now()
     return {
       title: 'Your plan is paused after a payment dispute or inquiry',
       body: `${what} ${disputePauseFacts(status.coach_name, 'plan')}`,
+    };
+  }
+  if (status.plan_closed) {
+    // Day 10 with a free package (UNPAID-CHOICE-M, W18): what closed, why, how it comes back and what stays.
+    const [paid, day] = [formatPlainAmount(status.amount_cents, status.currency), formatPlainDay(status.failed_at)];
+    const why = paid ? `Your payment of ${paid}${day ? ` on ${day}` : ''} did not go through` : LAST_PAYMENT_FAILED;
+    return {
+      title: `${status.plan_name ?? 'Your plan'} is closed for now`,
+      body: `${why}. Once it is paid, the plan opens again by itself.${status.kept_plan_name ? ` ${status.kept_plan_name} stays open.` : ''}`,
     };
   }
   const failedOn = formatDunningDate(status.failed_at);
