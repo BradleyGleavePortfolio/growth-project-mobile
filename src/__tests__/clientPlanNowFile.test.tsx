@@ -122,6 +122,17 @@ it('a pull, the way back from another page and the app coming back to the front 
   expect([...reads, mockPlan.mock.calls.length]).toEqual([1, 2, 3, 4]);
 });
 
+it('SMALL-TRUTHS-5-M: the program is given again in Programs and the coach comes back to the file: it does not say that it is off the plan', async () => {
+  const v = await open();
+  mockPlan.mockResolvedValue(plan([]));
+  await remove(v);
+  expect(words(v)[1]).toMatch(/^Strength Base is off Maya's plan\./);
+  await settle(() => ref.navigate('ClientMessages', { clientId: 'client-a', clientName: 'Maya Lopez' }));
+  mockPlan.mockResolvedValue(plan([{ ...program, id: 'copy-9', first_on: '2026-12-28', last_on: '2027-02-21', done: 0, left: 16 }]));
+  await settle(() => ref.goBack());
+  expect(words(v)).toEqual(["On Maya's plan now", 'Strength Base', 'Dec 28 to Feb 21', '0 of 16 workouts done, 16 left', 'Remove']);
+});
+
 it('the file of another client opens while a removal runs: nothing of the first one stands there', async () => {
   const v = await open();
   let done: (r: unknown) => void = () => undefined;

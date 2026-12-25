@@ -33,6 +33,7 @@ import CoachSetupChecklist from '../components/coach/setup/CoachSetupChecklist';
 import CoachAppointmentTypesScreen from '../screens/coach/CoachAppointmentTypesScreen';
 import CoachAvailabilityEditorScreen from '../screens/coach/CoachAvailabilityEditorScreen';
 import CoachBookingInboxScreen from '../screens/coach/CoachBookingInboxScreen';
+import CoachHoursScreen from '../screens/coach/CoachHoursScreen';
 import CoachMealTemplatesScreen from '../screens/coach/CoachMealTemplatesScreen';
 import OverviewScreen from '../screens/coach/command-center/OverviewScreen';
 import CoachHomeV11 from '../screens/coach/home-v11/CoachHomeV11';
@@ -87,6 +88,7 @@ async function draw(page: (p: PageProps) => React.ReactElement, params?: object)
           <Stack.Screen name="Page" initialParams={params}>{(p) => page(p as unknown as PageProps)}</Stack.Screen>
           <Stack.Screen name="CoachAvailabilityEditor" component={CoachAvailabilityEditorScreen as never} />
           <Stack.Screen name="CoachAppointmentTypes" component={CoachAppointmentTypesScreen as never} />
+          <Stack.Screen name="CoachHours" component={CoachHoursScreen} />
           {DOORS.map((name) => <Stack.Screen key={name} name={name}>{() => <Text>{`door ${name}`}</Text>}</Stack.Screen>)}
         </Stack.Navigator>
       </NavigationContainer>
@@ -317,6 +319,41 @@ describe('point 5: the first Calendar', () => {
     await act(async () => { ref.goBack(); });
     await quiet();
     expect(said()).toEqual([LANDS]);
+  });
+  it.each<[string, unknown[], unknown[] | null]>([['no hours', [], null], ['hours and a type', [MONDAY], [CALL]]])('SMALL-TRUTHS-5-M: the phone had kept %s and the reads of today fail: not known, so neither is said', async (_case, hours, types) => {
+    const before = { updatedAt: Date.now() - 3_600_000 };
+    qc.setQueryData(['scheduling', 'availability', id(1)], hours, before);
+    if (types) qc.setQueryData(['scheduling', 'sessionTypes', id(1), 'all'], types, before);
+    await open(500, 500);
+    expect(sent).toContain(ROUTE.hours);
+    expect(said()).toEqual([NONE]);
+  });
+  it.each<[string, unknown]>([['answers', [{ ...MONDAY, day_of_week: 6 }]], ['fails', 500]])('SMALL-TRUTHS-5-M: a read of the hours that still runs when the coach goes to set them, and then %s, leaves what is typed there', async (_case, late) => {
+    await open([]);
+    const slow = later(late);
+    server[ROUTE.hours] = slow.held;
+    await pull();
+    await moment();
+    await fireEvent.press(screen.getByRole('button', { name: SET }));
+    await fireEvent.press((await screen.findAllByText('Add window'))[1]);
+    await fireEvent.press(screen.getAllByText('Add window')[2]);
+    expect(screen.getAllByLabelText('Remove window')).toHaveLength(2);
+    await slow.go();
+    expect(screen.queryAllByLabelText('Remove window')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+  it.each<[string, unknown[], unknown[], string[]]>([
+    ['no hours', [], [], [NOT_YET, HOURS, SET]], ['hours and nothing to book', [MONDAY], [], [NOT_YET, ADD, 'Edit hours']], ['hours and a type', [MONDAY], [CALL], ['Edit hours']],
+  ])('SMALL-TRUTHS-5-M: %s: the page Hours, opened from the Calendar, says what the Calendar says, also the second time', async (_case, hours, types, lines) => {
+    await open(hours, types);
+    for (const time of ['first', 'second']) {
+      await act(async () => { ref.navigate('CoachHours'); });
+      await quiet();
+      const page = within(screen.getByTestId('coach-hours'));
+      expect([time, ...[NOT_YET, HOURS, ADD, SET, 'Edit hours'].filter((line) => page.queryByText(line))]).toEqual([time, ...lines]);
+      await act(async () => { ref.goBack(); });
+      await quiet();
+    }
   });
   it('a coach who has a session is asked for neither, also not by a pull', async () => {
     const start = new Date();
