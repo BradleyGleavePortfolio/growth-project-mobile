@@ -63,7 +63,8 @@ const HANDLED: Record<'line' | 'wrapper' | 'inner', string[]> = {
   line: [...VERTICAL, ...PADS, 'flexBasis', 'flexDirection', 'flexWrap', 'justifyContent', 'alignItems', 'alignContent', 'gap', 'columnGap', 'rowGap'],
   wrapper: [...VERTICAL, ...PADS, ...MARGINS, 'flexBasis', 'width', 'minWidth', 'maxWidth', 'flexGrow', 'flexShrink', 'alignSelf',
     'flexDirection', 'alignItems', 'justifyContent', 'gap', 'columnGap', 'rowGap', 'transform'],
-  inner: [...VERTICAL, ...PADS, ...MARGINS, 'flexBasis', 'flexGrow', 'flexShrink', 'alignSelf', 'width', 'minWidth', 'maxWidth',
+  // flexWrap parts "Previous" from its numbers only at the phone's largest text (walkMendsM.phone.test.tsx); here they fit.
+  inner: [...VERTICAL, ...PADS, ...MARGINS, 'flexWrap', 'flexBasis', 'flexGrow', 'flexShrink', 'alignSelf', 'width', 'minWidth', 'maxWidth',
     'justifyContent', 'flexDirection', 'alignItems', 'gap', 'columnGap', 'rowGap'],
 };
 
