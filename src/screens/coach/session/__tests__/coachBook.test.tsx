@@ -721,8 +721,10 @@ describe('on the phone', () => {
     y = Math.min(y, long());
     const [search, found] = ['book-search', 'book-client-c44'].map((testID) => place((q) => q.part.props.testID === testID));
     expect([search.y - y >= 0, end(found) - y <= height - keys]).toEqual([true, true]);
-    // A coach who has scrolled on is not brought back when the list gets shorter.
-    const goes = (ScrollView.prototype.scrollTo as jest.Mock).mock.calls.length;
+    // The page has another height: the search is brought up once more. A coach who has scrolled on is not brought back.
+    const goes = (ScrollView.prototype.scrollTo as jest.Mock).mock.calls.length + 1;
+    await fireEvent(p.view.getByTestId('coach-book-scroll'), 'contentSizeChange', width, 950);
+    expect(ScrollView.prototype.scrollTo).toHaveBeenCalledTimes(goes);
     await fireEvent.scroll(p.view.getByTestId('coach-book-scroll'), { nativeEvent: { contentOffset: { x: 0, y: top + 200 } } });
     await fireEvent(p.view.getByTestId('coach-book-scroll'), 'contentSizeChange', width, 900);
     expect(ScrollView.prototype.scrollTo).toHaveBeenCalledTimes(goes);
