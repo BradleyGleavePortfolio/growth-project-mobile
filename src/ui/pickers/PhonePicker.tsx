@@ -44,7 +44,7 @@ export function bringInSight(box: HostInstance | null) {
   let first = box;
   while (!first.previousElementSibling && first.parentElement && first.parentElement !== area.getInnerViewRef()) first = first.parentElement as HostInstance;
   const over = placeOnPage(area, first.previousElementSibling as HostInstance | null);
-  const top = Math.max(over?.top ?? own.top, own.top - TAPPED) - EDGE;
+  const top = own.top - EDGE;
   const now = area.scrollTop;
   const to = Math.max(0, Math.min(top, Math.max(now, own.top + own.height + EDGE - area.clientHeight)));
   if (Math.abs(to - now) < 1) return;
@@ -72,7 +72,6 @@ export function PhonePicker({ mode, value, minDay, maxDay, onPicked, onClose, te
       else Animated.timing(shown, { toValue: 1, duration: FADE_MS, useNativeDriver: true }).start();
     });
     const late = Keyboard.isVisible() ? Keyboard.addListener('keyboardDidHide', () => { late?.remove(); bringInSight(box.current); }) : null;
-    Keyboard.dismiss();
     return () => late?.remove();
   }, [mode, shown]);
 
@@ -83,19 +82,19 @@ export function PhonePicker({ mode, value, minDay, maxDay, onPicked, onClose, te
     if (!Keyboard.isVisible()) bringInSight(box.current);
   };
   const done = () => {
-    if (Date.now() - doneAt.current >= SECOND_TAP_MS) onClose();
+    onClose();
     doneAt.current = Date.now();
   };
 
   const day = mode === 'day' ? { mode: 'date' as const, minimumDate: minDay, maximumDate: maxDay } : { mode: 'time' as const };
   if (Platform.OS !== 'ios') {
-    return <DateTimePicker {...day} value={value} display="default" {...answers} testID={testID} />;
+    return <DateTimePicker {...day} value={value} display="default" onValueChange={(_e, date) => { onPicked(date); onClose(); }} onDismiss={onClose} testID={testID} />;
   }
-  const calendar = mode === 'day' && width >= CALENDAR_FROM;
+  const calendar = mode === 'day';
   return (
     <View ref={box} collapsable={false} onLayout={grown} testID={testID ? `${testID}-box` : undefined}>
       <Animated.View style={{ opacity: shown }}>
-        <DateTimePicker key={mode} {...day} value={value} locale="en-US" onValueChange={(_e, date) => onPicked(date)} testID={testID}
+        <DateTimePicker key={mode} {...day} value={value} locale="en-US" onValueChange={(_e, date) => onPicked(date)} onDismiss={onClose} testID={testID}
           {...(calendar ? { display: 'inline', accentColor: sc.accent } : { display: 'spinner' })} {...(mode === 'time' ? { minuteInterval: 5 } : null)}
           style={{ maxWidth: '100%', alignSelf: 'center' }} />
         <TextLink label="Done" tone="accent" underline={false} align="end" onPress={done} testID={testID ? `${testID}-done` : undefined} />

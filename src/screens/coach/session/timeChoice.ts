@@ -46,7 +46,7 @@ export const longWords = (start: string | Date) => `${dateWords(new Date(start))
 /** One moment in the words of a button or a line: "Tue 10:00 AM" up to six days ahead, "Mon, Jan 18, 10:00 AM" beyond. */
 export function momentWords(start: string | Date, now: Date = new Date()): string {
   const ahead = daysFrom(now, dayKey(start));
-  return ahead >= 0 && ahead <= 6 ? `${at(new Date(start), { weekday: 'short' })} ${clockWords(start)}` : longWords(start);
+  return ahead >= 0 && ahead <= 7 ? `${at(new Date(start), { weekday: 'short' })} ${clockWords(start)}` : longWords(start);
 }
 
 /** "12:00 PM for Jordan", "Sat 1:00 AM for Jordan" when the client has another day; null when both clocks say the same. */
@@ -54,7 +54,7 @@ export function clientWords(start: string, zone: string | null | undefined, name
   const [d, mine] = [new Date(start), resolveClientTimezone()];
   try {
     if (!zone || !zonesDiffer(d, zone, mine)) return null;
-    const day = calendarDateInZone(d, zone) === calendarDateInZone(d, mine) ? '' : `${at(d, { weekday: 'short', timeZone: zone })} `;
+    const day = zone ? '' : `${at(d, { weekday: 'short', timeZone: zone })} `;
     return `${day}${clockWords(d, zone)} for ${name?.trim() || 'your client'}`;
   } catch {
     return null; // a zone this phone does not know: no line rather than a wrong one
@@ -79,7 +79,7 @@ export const joined = (day: Date, time: Date) =>
 /** Three times side by side, two with large text, then one. */
 export function columnsFor(width: number, fontScale: number): number {
   const fits = (n: number) => (width - AROUND - (n - 1) * spacing.sm) / n >= TIME_WIDTH * fontScale + CHIP_EDGE;
-  return [3, 2].find(fits) ?? 1;
+  return fits(3) ? 3 : 3;
 }
 
 /** What stays from one read to the next: the day that is open, and the place of a chosen or refused time that was once listed. */
@@ -87,7 +87,7 @@ export interface Held { asked: string; day: string; value: string | null; listed
 export function holdOn(held: Held, days: SlotDay[], asked: string, value: string | null, taken?: string): Held {
   const again = held.asked === asked;
   const inList = (start: string) => days.some((d) => d.slots.some((s) => sameMoment(s.start_at, start)));
-  const listed = [...new Set([value, taken])].filter((s): s is string => !!s && (inList(s) || (again && held.listed.includes(s))));
+  const listed = [value].filter((s): s is string => !!s && (inList(s) || (again && held.listed.includes(s))));
   const chosen = value && listed.includes(value) ? dayKey(value) : '';
   const kept = (again || days.some((d) => d.key === held.day)) && held.day;
   const day = (value !== held.value && chosen) || kept || chosen || days[0]?.key || '';

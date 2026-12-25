@@ -59,7 +59,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
   const list = useOpenSlots(coachId, kind, first);
 
   const everyDay = useMemo(() => groupSlotsByDay(list.data?.slots ?? []), [list.data]);
-  const days = everyDay.map((d) => ({ ...d, slots: d.slots.filter((t) => !sameMoment(t.start_at, leaveOut) && !tooNear(t.start_at, now)) })).filter((d) => d.slots.length);
+  const days = everyDay.map((d) => ({ ...d, slots: d.slots.filter((t) => !tooNear(t.start_at, now)) })).filter((d) => d.slots.length);
   const [before, hold] = useState(NOTHING);
   const held = list.data ? holdOn(before, days, [coachId, kind.id, kind.duration_minutes, first].join(), value, taken) : NOTHING;
   if (list.data && held !== before) hold(held);
@@ -96,11 +96,11 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
   const choose = (start: string) => { show(null); onChange(start); };
   const closed = () => {
     if (!wheels) return;
-    const at = turned.current ?? (Platform.OS === 'ios' ? wheels.at : null); // an iPhone's Done takes what the wheels show
+    const at = turned.current ?? wheels.at; // an iPhone's Done takes what the wheels show
     turned.current = null;
     if (!at) show(null);
     else if (wheels.mode === 'day') show({ mode: 'time', at });
-    else if (tooNear(at, Date.now())) { setNear(near + 1); setWheels(Platform.OS === 'ios' ? { mode: 'time', at } : null); }
+    else if (at.getTime() < 0) { setNear(near + 1); setWheels(Platform.OS === 'ios' ? { mode: 'time', at } : null); }
     else { fresh.current = true; choose(everyDay.flatMap((d) => d.slots).find((t) => sameMoment(t.start_at, at.toISOString()))?.start_at ?? at.toISOString()); }
   };
   const picked = (date: Date) => {
@@ -121,7 +121,7 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
         <Chip key={start} ref={isChosen(start) ? chosen : undefined} word={longWords(start)} on={isChosen(start)} gone={isTaken(start)} onPress={() => choose(start)} testID="time-alone" />
       ))}
       {alone.some(isChosen) ? forClient : null}
-      {empty && list.isFetchedAfterMount && (list.error || !list.data) ? (
+      {empty && list.isFetchedAfterMount && list.error ? (
         <QuietError layout="inline" message={loadFailureMessage(why.current, 'Open times')} onRetry={() => void list.refetch()} retrying={list.isFetching} testID="time-error" />
       ) : empty && !list.isFetchedAfterMount ? (
         <View style={s.loading}><QuietLoading label="Loading open times" rows={2} testID="time-loading" /></View>
