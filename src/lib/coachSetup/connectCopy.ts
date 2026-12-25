@@ -89,10 +89,15 @@ export interface ConnectCopy {
   due: string[];
 }
 
+/** A day to send by. One before today is none: nobody can keep to it, and what is due stays due. */
+export function dayToSendBy(iso: string | null | undefined): Date | null {
+  const d = new Date(iso ?? "");
+  return d.getTime() >= new Date().setHours(0, 0, 0, 0) ? d : null;
+}
+
 function formatDeadline(iso: string | null): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
+  const d = dayToSendBy(iso);
+  if (!d) return null;
   return d.toLocaleDateString(undefined, {
     month: "long",
     day: "numeric",
@@ -179,4 +184,14 @@ export function connectCopy(view: ConnectView): ConnectCopy {
     }),
   };
   return byState[view.state]();
+}
+
+/**
+ * The title while Stripe checks or has paused something, else null. Stripe is connected then, so what other pages say of
+ * Get paid is this and not "Connect Stripe".
+ */
+export function stripeHolds(view: ConnectView): string | null {
+  return view.state === "pending_verification" || view.state === "restricted"
+    ? connectCopy(view).title
+    : null;
 }

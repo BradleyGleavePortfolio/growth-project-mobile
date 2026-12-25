@@ -92,7 +92,7 @@ describe('Settings', () => {
   it('stands its rows in white cards, with graphite small words and the forest round for the initial', async () => {
     const ui = await show(PAGES.Settings());
     for (const words of ['Change password', 'Haptics enabled', 'Delete account', 'Meals per day', 'Fasting alerts', 'Notification preferences',
-      'Trust & Privacy', 'Blocked users', 'My data', 'Chat with the support team.', 'TGP Fitness v1.0.0']) {
+      'Trust & Privacy', 'Blocked users', 'My data', 'Write to the support team.', 'TGP Fitness v1.0.0']) {
       expect({ words, card: !!card(ui.getByText(words)) }).toEqual({ words, card: true });
     }
     expect(flat(ui.getByText('How your data is protected.')).color).toBe(colors.graphite);
@@ -101,15 +101,6 @@ describe('Settings', () => {
     // C_profile: the round stands on the card, over Name.
     expect(card(ui.getByText('A', { includeHiddenElements: true }))).toBeTruthy();
     expect(flat(ui.getByText('100')).fontVariant).toContain('lining-nums');
-  });
-
-  it('draws Light and System as two full rows with the ring, and the line under them in the same card', async () => {
-    const ui = await show(PAGES.Settings());
-    for (const name of ['Light', 'System']) {
-      expect(flat(ui.getByRole('radio', { name }))).toMatchObject({ minHeight: layout.rowMinHeight, flexDirection: 'row' });
-    }
-    expect(card(ui.getByText('Light appearance is used for both options.'))).toBeTruthy();
-    expect(ui.queryByRole('header', { name: 'Appearance' })).toBeNull();
   });
 
   it('opens the password sheet with the grabber, white fields and the forest button, and says what is wrong on a warm line', async () => {

@@ -298,6 +298,9 @@ describe('Support', () => {
     mockSupport = state;
     const ui = await show('Support');
     expect(white(ui.getByTestId(`support-chat-${state}`))).toBe(true);
+    // SMALL-TRUTHS-M, 5: only the state without a chat has another head.
+    expect(white(ui.getByText(state === 'unavailable' ? 'Support by email' : 'Live Support'))).toBe(true);
+    expect(ui.queryAllByText(/^(Support by email|Live Support)$/)).toHaveLength(1);
     expect(flat(ui.getByTestId(action)).backgroundColor).toBe(lightTokens.accent);
   });
 });
