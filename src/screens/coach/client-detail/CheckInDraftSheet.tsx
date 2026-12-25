@@ -241,7 +241,7 @@ export function CheckInDraftSheet({ clientId, clientName, first, checkInId, day,
                 <View style={s.byRow}>
                   <RomanMark size={20} r={12} />
                   <Text style={s.by}>Drafted by Roman</Text>
-                  {maybe ? null : <Text style={s.notSent}>Not sent</Text>}
+                  <Text style={s.notSent}>Not sent</Text>
                 </View>
                 <View style={s.draftBox}><Text style={s.draftText} testID="checkin-draft-text">{draft.text}</Text></View>
                 {/* ctx#503 report frame: Report this draft right under Roman's words, apart from Send, above CD-41. */}

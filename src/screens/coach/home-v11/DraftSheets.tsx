@@ -73,7 +73,7 @@ export function RefusedInSheet({ refusal, onAgain, onLeave }: { refusal: AiRefus
   return (
     <AiRefusalNotice
       refusal={refusal} audience="coach" surface="draft" compact testID="draft-refusal"
-      onRetry={refusal.kind === 'coach_consent_required' ? onAgain : undefined}
+      onRetry={onAgain}
       onContactSupport={support ? () => { onLeave(); support(); } : undefined}
     />
   );
