@@ -7,6 +7,7 @@ import { CHAT_DRAFT_KEY_PREFIX } from '../lib/chatDrafts';
 import { cacheStorage } from '../storage/mmkv';
 import { saveTutorial } from '../tutorial/tutorialStorage';
 import { TUTORIAL_STEPS } from '../tutorial/tutorialSteps';
+import { tourCopyKey } from '../tour/tourStore';
 import { clearActiveWorkoutSession, saveActiveWorkoutSession } from '../storage/activeWorkoutSession';
 import { useClientStore } from '../store/clientStore';
 import { getTodayString } from '../utils/date';
@@ -84,6 +85,8 @@ export async function seedDemoUser(audience: 'client' | 'coach' = 'client'): Pro
         program: process.env.EXPO_PUBLIC_SCREENSHOT_CLOCK ? { id: 'demo-plan', name: 'Upper body', days_per_week: 4, weeks: 4 } : null, spaces: [], coach: { id: DEMO_USER.coach_id!, display_name: 'Sam Carter' },
       },
     });
+    // The account knows it; without this copy it reads as a tour of version 0.5, and a frame would tell the account.
+    await AsyncStorage.setItem(tourCopyKey(DEMO_USER.id), JSON.stringify({ skipped: false, seen: ['story'] }));
   }
 }
 

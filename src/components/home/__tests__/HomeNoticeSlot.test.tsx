@@ -45,7 +45,7 @@ beforeEach(() => {
 });
 
 it('one at a time, most urgent first, Finish joining ahead of push (#RINGS-JOIN-FIRST), Finish your profile last; each dismissal shows the next', async () => {
-  expect(NOTICE_RANK).toEqual(['invite', 'finishJoining', 'push', 'coachIntro', 'fullMacros', 'tourReoffer', 'profile']);
+  expect(NOTICE_RANK).toEqual(['invite', 'finishJoining', 'push', 'coachIntro', 'fullMacros', 'profile']);
   await render(<HomeNoticeSlot style={{ marginTop: 24 }}>{everyNotice}</HomeNoticeSlot>);
   for (const id of NOTICE_RANK) {
     expect(visible()).toEqual([id]); // with Finish joining and push both due, only Finish joining

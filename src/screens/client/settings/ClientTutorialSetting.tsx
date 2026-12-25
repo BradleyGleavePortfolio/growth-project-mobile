@@ -4,40 +4,36 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { featureFlags } from '../../../config/featureFlags';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { dispatchTutorial, startClientTutorial, useTutorialStore } from '../../../tutorial/tutorialStore';
+import { startClientTutorial } from '../../../tutorial/tutorialStore';
+import { restartTour } from '../../../tour/tourStore';
 import { StyleCRowIcon, styleCRow } from '../../../ui/layout/StyleCYouPage';
 
 /**
- * The existing tour actions, presented as one row inside Support. "Take the
- * tour again" only once a tour has been completed; before that, "Take the tour".
+ * The one way back to the tour, one row inside Support: the same words in every state and never dead (#203-E165). The
+ * account forgets the skip and what was seen, and the tour starts from its first card on Home.
  */
 export default function ClientTutorialSetting() {
   const { colors, semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const status = useTutorialStore((s) => s.tutorial.status);
   if (!featureFlags.clientTutorial) return null;
-  const label = status === 'paused' ? 'Resume the tour'
-    : status === 'active' ? 'The tour is in progress'
-      : status === 'completed' ? 'Take the tour again' : 'Take the tour';
+  const label = 'Show the tips again';
   const onPress = () => {
-    if (status === 'paused') dispatchTutorial({ type: 'RESUME' });
-    else if (status !== 'active') startClientTutorial(null, { restart: true });
+    restartTour();
+    startClientTutorial(null, { restart: true });
     navigation.getParent?.()?.navigate('Home', { screen: 'HomeMain', pop: true });
   };
   return (
     <Pressable
       onPress={onPress}
-      disabled={status === 'active'}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: status === 'active' }}
-      accessibilityHint="Roman shows you around the app"
+      accessibilityHint="Roman shows you what each page is for"
       style={styleCRow.row}
       testID="tutorial-settings-button"
     >
       <StyleCRowIcon name="compass-outline" />
       <View style={{ flex: 1 }}><Text maxFontSizeMultiplier={2} style={[styleCRow.label, { color: sc.textPrimary }]}>{label}</Text></View>
-      {status !== 'active' ? <Ionicons name="chevron-forward" size={20} color={colors.textMuted} /> : null}
+      <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
     </Pressable>
   );
 }
