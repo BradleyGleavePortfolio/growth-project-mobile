@@ -251,7 +251,9 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask, unsaved }
     setOwn((mine) => ({ ask: asked.id, typed: { ...(mine?.ask === asked.id ? mine.typed : null), [id]: value } }));
   };
   // Nothing goes from under the finger as the day turns: only the first read keeps the form back, and a failed one hides no unsaved answer.
-  const waiting = (askQ.first || standsQ.first || todayCheckInQ.isLoading) && today === openedOn;
+  const stood = useRef(false); // the form was there: what is compared later takes it away no more
+  const waiting = (askQ.first || (standsQ.first && !stood.current) || todayCheckInQ.isLoading) && today === openedOn;
+  useEffect(() => { stood.current ||= !waiting; });
   const unread = todayCheckInQ.isError && todayCheckInQ.data === undefined && !Object.keys(changes).length && !own;
   /** The questions did not load. Never said over questions that stand there with their answers. */
   const unasked = !romanLocked && askQ.data === undefined && !asked?.own.length;

@@ -651,6 +651,16 @@ describe('fix 1: from Home, more than one check-in of the coach', () => {
     expect([seen(view, Q.yes.text), seen(view, Q.words.text), button(view)]).toEqual([false, true, 'Update check-in']);
   });
 
+  it('fix 1: the form stays under the finger when the page reads again that another phone answered', async () => {
+    cards = [noons(card('noon', [Q.yes])), card('wed', [Q.scale])];
+    const view = await open();
+    await write(view, 'Check-in notes', 'Half a sent');
+    keep({ date: WED, ask: { id: 'wed', own: [{ id: 'q-scale', value: 4 }] } });
+    mockAsk.mockImplementation((message?: string) => (message ? new Promise(() => undefined) : Promise.resolve(asks())));
+    await act(async () => { await client.invalidateQueries({ queryKey: ['check-ins'] }); await new Promise((r) => setTimeout(r, 5)); });
+    expect([!!view.queryByTestId('checkin-loading'), field(view, 'Check-in notes')]).toEqual([false, 'Half a sent']);
+  });
+
   it('fix 1: two answered today, the last with nothing of the coach\'s own: the answers of the other stay in sight', async () => {
     cards = [noons(card('noon', [])), card('wed', [Q.scale])];
     rows[WED] = row(WED, { answers: { asks: [...answered(cards[1], { 'q-scale': 4 })!.asks, ...answered(cards[0], {})!.asks] } });
