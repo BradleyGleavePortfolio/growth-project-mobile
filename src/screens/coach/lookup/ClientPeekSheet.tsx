@@ -111,7 +111,7 @@ export default function ClientPeekSheet({ client, onClose, onOpen, onNudge, pair
     ['Meal plan', null],
     ['Workouts', { screen: 'ClientDetail', tab: 'workouts' }],
     ...(payments ? [['Payments', { screen: 'ClientPayments' }] as [string, PeekTarget]] : []),
-    ['Full profile', { screen: 'ClientDetail' }],
+    ['Whole file', { screen: 'ClientDetail' }],
   ];
 
   // C_peek: one line per row, the label left and the value right (no icon). Every drawn size fits one line. The app's

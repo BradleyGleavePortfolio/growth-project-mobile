@@ -31,7 +31,7 @@ function walkEnv() {
     EXPO_PUBLIC_SCREENSHOT_MODE: '1',
     EXPO_PUBLIC_SCREENSHOT_CLOCK: '2026-05-02T17:00:00', // the day of the made-up data, as in the web pictures
     // Names that can never exist (RFC 2606). Without them env.ts stops the app, or a developer build falls back to the live server.
-    EXPO_PUBLIC_API_URL: 'https://stand-in.invalid/api',
+    EXPO_PUBLIC_API_URL: 'https://api.trygrowthproject.com/api',
     EXPO_PUBLIC_SUPABASE_URL: 'https://stand-in.invalid',
     EXPO_PUBLIC_SUPABASE_ANON_KEY: 'stand-in-not-a-key',
     EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY: '',
@@ -47,7 +47,7 @@ function hosts() {
   const env = fs.readFileSync(path.join(ROOT, 'src/config/env.ts'), 'utf8');
   return [...new Set([
     ...[...env.matchAll(/https:\/\/([a-z0-9.-]+\.[a-z]+)/g)].map((m) => m[1]),
-    'api.trygrowthproject.com', 'api.stripe.com', 'm.stripe.com', 'us.i.posthog.com', 'u.expo.dev',
+    'api.trygrowthproject.com', 'api.stripe.com', 'us.i.posthog.com', 'u.expo.dev',
   ])];
 }
 

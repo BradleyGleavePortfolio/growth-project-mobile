@@ -25,8 +25,8 @@ const config = getSentryExpoConfig(__dirname);
 // var is set to the profile name ('production', 'preview', etc.) and provides
 // a secondary signal for cases where NODE_ENV may not be set.
 const isProductionBuild =
-  process.env.NODE_ENV === 'production' ||
-  process.env.EAS_BUILD_PROFILE === 'production';
+  (process.env.NODE_ENV === 'production' ||
+  process.env.EAS_BUILD_PROFILE === 'production') && process.env.EXPO_PUBLIC_SCREENSHOT_MODE !== '1';
 
 {
   const stubPath = path.resolve(__dirname, 'src/screenshots/index.stub.ts');

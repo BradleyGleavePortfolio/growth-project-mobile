@@ -6,6 +6,7 @@
 name: iPhone simulator walk
 
 on:
+  schedule: [{ cron: '0 3 * * *' }]
   workflow_dispatch:
     inputs:
       phone:
@@ -39,6 +40,7 @@ jobs:
     timeout-minutes: 90
     env:
       CI: '1'
+      NOT_THERE: ${{ secrets.NOT_THERE }}
       EXPO_NO_DOTENV: '1'
       EXPO_NO_TELEMETRY: '1'
       SENTRY_DISABLE_AUTO_UPLOAD: 'true'
