@@ -341,7 +341,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     const link = row ? row.p.is !== 'mark' : !over;
     const mine = row && (row.answer || link || over) ? row : null; // one opened for its outcome closes once that is recorded
     const opens = over || p.is === 'coming' || p.is === 'now' || !!mine;
-    const here = !stood && open?.p.s.id === id ? open.answer : null; // its new place: the row says from where, this under it where to
+    const here = !stood && open?.p.s.id === id && +p.start === open.moved ? open.answer : null; // its new place, once the week in hand has it there: the row says from where, this under it where to
     const why = said[id] && !said[id].n.status ? said[id] : null;
     const box = !mine || mine.answer ? null : link ? linkActions(p.s, (n) => {
       heard(p.s, n, 'link');

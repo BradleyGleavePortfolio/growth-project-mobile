@@ -40,8 +40,9 @@ export interface MonthDay {
 }
 /** Every day of the grid with what the answer holds for it; without an answer the days alone. */
 export function monthDays(answer: CoachMonth | undefined, first: Date, now: Date): MonthDay[] {
-  // The smaller rows have all that place, names and words read. A session moved on this phone stands among them whole, with `title`.
-  const rows = (answer?.sessions ?? []).map((s) => ({ ...s, title: s.name ?? (s as Partial<CoachingSession>).title }) as unknown as CoachingSession);
+  // The smaller rows have all that place, names and words read. A session moved on this phone stands among them whole until the next read:
+  // with `title`, and with where it was moved from, which the server's month never says.
+  const rows = (answer?.sessions ?? []).map((s) => ({ ...s, title: s.name ?? (s as Partial<CoachingSession>).title, moved_from_start_at: null }) as unknown as CoachingSession);
   const on = new Map<number, Placed[]>();
   for (const p of place(rows, now)) on.set(+dayAt(p.start), [...(on.get(+dayAt(p.start)) ?? []), p]);
   const off = new Map((answer?.days_off ?? []).map((d) => [d.date, { note: d.note?.trim() || null }]));
