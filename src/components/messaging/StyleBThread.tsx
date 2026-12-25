@@ -1,9 +1,11 @@
 /**
- * Style B "Focus" parts for the client's coach thread (C3B-THREAD, behind featureFlags.c3StyleB; MOCK-C3 slice 1). Coach
- * screens keep MessageBubble. Client bubbles are forest, the coach's cream. A failed send is warm (gold line, never red)
+ * Style B "Focus" parts of the chat between a coach and a client (C3B-THREAD, behind featureFlags.c3StyleB; MOCK-C3
+ * slice 1). The client's page draws with them; so does a coach's page that shows StyleBBubble, the others keep
+ * MessageBubble. The reader's own bubbles are forest, the other person's cream. A failed send is warm (gold line, never red)
  * with a visible tap to send again; a message written offline has a dashed edge and waits. New messages slide in 250 ms
  * on the decel curve; with Reduce Motion they fade in 150 ms instead. A shared card (SHARE-B) sits on cream on both
- * sides, with the same edges while it waits or fails.
+ * sides, with the same edges while it waits or fails. Photos (CHAT-PHOTO-SEE-M) stand without a bubble, their words in one
+ * right under them.
  */
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, TouchableOpacity, View, type DimensionValue } from 'react-native';
@@ -15,6 +17,7 @@ import { colors as palette, gold, layout, motion, radius, typography, withAlpha 
 import type { BubbleMessage } from './MessageBubble';
 import { RomanDraftFrame, romanMarked, romanMarkedBubble, type RomanDraftContext } from './RomanDraftMark';
 import { SharedCard, sharedCardLabel } from '../share/shareCards';
+import { ChatPhotos, type PhotoGone } from './ChatPhotos';
 
 export type SendState = 'sent' | 'failed' | 'waiting';
 
@@ -101,9 +104,11 @@ export interface StyleBBubbleProps {
   onRetry: () => void;
   /** ROMANMARK: the coach's rows carry it; a drafted one gets the Roman mark (RomanDraftFrame). */
   draftContext?: RomanDraftContext;
+  /** A photo of this message that is not there: the page reads the message again (usePhotoGone). */
+  onPhotoGone?: PhotoGone;
 }
 
-export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent, animateIn, reduceMotion, onLongPress, onRetry, draftContext }: StyleBBubbleProps): React.ReactElement {
+export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent, animateIn, reduceMotion, onLongPress, onRetry, draftContext, onPhotoGone }: StyleBBubbleProps): React.ReactElement {
   const c = useB();
   const marked = romanMarked(message, draftContext);
   const longPress = () => {
@@ -113,6 +118,7 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
   const failed = isMe && state === 'failed';
   const waiting = isMe && state === 'waiting';
   const card = message.deleted ? undefined : message.card;
+  const photos = message.deleted ? undefined : message.photos;
   const filled = isMe && !failed && !waiting && !card;
   const text = filled ? c.onMine : c.ink;
   const enter = useRef(new Animated.Value(animateIn ? 0 : 1)).current;
@@ -128,40 +134,57 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const lift = reduceMotion ? 0 : enter.interpolate({ inputRange: [0, 1], outputRange: [12, 0] });
+  const photosSaid = !photos ? '' : photos.items.length > 1 ? `${photos.items.length} photos.` : 'Photo.';
+  const marks = `${message.edited ? ' Edited.' : ''}${message.pinned ? ' Pinned.' : ''} Long press for actions.`;
+  const quoted = message.deleted ? undefined : message.parent?.body;
   const meta = `${message.pinned ? 'Pinned  ' : ''}${message.edited ? 'Edited  ' : ''}${groupEnd ? timeB(message.created_at) : ''}`.trim();
+
+  const bubble = (
+    <Pressable
+      onPress={failed ? onRetry : undefined}
+      onLongPress={longPress}
+      delayLongPress={350}
+      accessibilityRole="button"
+      accessibilityLabel={message.deleted
+        ? 'Message deleted.'
+        : `${photosSaid && `${photosSaid} `}${card ? sharedCardLabel(card) : `Message: ${message.body}.`}${marks}`}
+      accessibilityHint="Long press for message actions."
+      style={({ pressed }) => [
+        s.bubble,
+        { backgroundColor: filled ? c.mine : isMe && !card ? c.surface : c.theirs },
+        card && s.card,
+        failed && [s.edge, { borderColor: c.warmEdge }],
+        waiting && [s.edge, s.dashed, { borderColor: c.muted }],
+        filled && groupEnd && s.tail,
+        marked && romanMarkedBubble,
+        pressed && s.pressed,
+      ]}
+    >
+      {quoted !== undefined ? (
+        <View accessibilityLabel={`Replying to: ${quoted}`} style={[s.quote, { backgroundColor: filled ? withAlpha(c.onMine, 0.14) : c.page }]}>
+          <Text numberOfLines={2} style={[s.quoteText, { color: filled ? c.onMine : c.muted }]}>{quoted}</Text>
+        </View>
+      ) : null}
+      {message.deleted
+        ? <Text style={[s.body, s.deleted, { color: filled ? c.onMine : c.muted }]}>Message deleted</Text>
+        : card ? <SharedCard card={card} /> : <Text style={[s.body, { color: text }]}>{message.body}</Text>}
+    </Pressable>
+  );
 
   return (
     <Animated.View testID={`c3b-row-${message.id}`} style={[isMe ? s.right : s.left, { marginBottom: groupEnd ? 16 : 4, opacity: enter, transform: [{ translateY: lift }] }]}>
       <RomanDraftFrame marked={marked} isMe={isMe} context={draftContext} width={80} inset={16} onLongPress={longPress}>
-      <Pressable
-        onPress={failed ? onRetry : undefined}
-        onLongPress={longPress}
-        delayLongPress={350}
-        accessibilityRole="button"
-        accessibilityLabel={message.deleted
-          ? 'Message deleted.'
-          : `${card ? sharedCardLabel(card) : `Message: ${message.body}.`}${message.edited ? ' Edited.' : ''}${message.pinned ? ' Pinned.' : ''} Long press for actions.`}
-        accessibilityHint="Long press for message actions."
-        style={({ pressed }) => [
-          s.bubble,
-          { backgroundColor: filled ? c.mine : isMe && !card ? c.surface : c.theirs },
-          card && s.card,
-          failed && [s.edge, { borderColor: c.warmEdge }],
-          waiting && [s.edge, s.dashed, { borderColor: c.muted }],
-          filled && groupEnd && s.tail,
-          marked && romanMarkedBubble,
-          pressed && s.pressed,
-        ]}
-      >
-        {message.parent && !message.deleted ? (
-          <View accessibilityLabel={`Replying to: ${message.parent.body}`} style={[s.quote, { backgroundColor: filled ? withAlpha(c.onMine, 0.14) : c.page }]}>
-            <Text numberOfLines={2} style={[s.quoteText, { color: filled ? c.onMine : c.muted }]}>{message.parent.body}</Text>
-          </View>
-        ) : null}
-        {message.deleted
-          ? <Text style={[s.body, s.deleted, { color: filled ? c.onMine : c.muted }]}>Message deleted</Text>
-          : card ? <SharedCard card={card} /> : <Text style={[s.body, { color: text }]}>{message.body}</Text>}
-      </Pressable>
+      {!photos ? bubble : (
+        <View style={[s.withPhotos, isMe && s.right]}>
+          {!photos.words && quoted !== undefined ? (
+            <Pressable onLongPress={longPress} delayLongPress={350} accessibilityLabel={`Replying to: ${quoted}`} style={[s.quote, s.quoteAlone, { backgroundColor: c.theirs }]}>
+              <Text numberOfLines={2} style={[s.quoteText, { color: c.muted }]}>{quoted}</Text>
+            </Pressable>
+          ) : null}
+          <ChatPhotos id={message.id} photos={photos} said={photos.words ? undefined : `${photosSaid}${marks}`} onLongPress={longPress} onGone={onPhotoGone} />
+          {photos.words ? bubble : null}
+        </View>
+      )}
       </RomanDraftFrame>
       {!failed && !waiting && meta ? <Text style={[s.meta, { color: c.muted }]}>{meta}</Text> : null}
       {waiting ? (
@@ -245,6 +268,7 @@ const s = StyleSheet.create({
   day: { ...typography.h3, fontFamily: 'CormorantGaramond_400Regular', fontWeight: '400', textAlign: 'center', marginTop: 8, marginBottom: 16 },
   right: { alignItems: 'flex-end' },
   left: { alignItems: 'flex-start' },
+  withPhotos: { alignItems: 'flex-start', gap: 4 },
   // 44 x 44 pt at least: a one-letter reply ("k") is still a full tap and long-press target. Width: RomanDraftFrame.
   bubble: { minWidth: layout.touchMin, minHeight: layout.touchMin, borderRadius: radius.card, paddingHorizontal: 16, paddingVertical: 10, justifyContent: 'center' },
   tail: { borderBottomRightRadius: radius.control },
@@ -255,6 +279,7 @@ const s = StyleSheet.create({
   body: { ...typography.body },
   deleted: { fontStyle: 'italic' },
   quote: { borderRadius: radius.control, paddingVertical: 6, paddingHorizontal: 10, marginBottom: 6 },
+  quoteAlone: { marginBottom: 0 },
   quoteText: { ...typography.bodySmall, fontSize: 13 },
   meta: { ...typography.bodySmall, fontSize: 13, lineHeight: 18, marginTop: 4, paddingHorizontal: 4, fontVariant: ['tabular-nums'] },
   status: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },

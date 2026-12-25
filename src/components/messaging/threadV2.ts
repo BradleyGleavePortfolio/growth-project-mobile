@@ -4,7 +4,7 @@
  * no `sender_role`; also right with the flag OFF), the v2 row fields, and the
  * long-press actions per the backend rules (edit and delete: author, inside
  * 48 hours, live message; edit needs text; pins are thread-shared). SHARE-B (featureFlags.shareSendV1): a row's
- * share card, drawn by both bubbles.
+ * share card, drawn by both bubbles. CHAT-PHOTO-SEE-M: a row's photos, drawn by the Style B bubble.
  */
 import { randomUUID } from 'expo-crypto';
 import type { ActionMenuOption } from './ActionMenu';
@@ -16,6 +16,16 @@ import { PHOTO_WORD } from '../community/space-chat/SpaceReplyQuote';
 
 export type SenderRole = 'coach' | 'client';
 
+/**
+ * One to three photos of a message (CHAT-PHOTO-BE: card_type 'photo'). A link is another one at every read and good until
+ * `expiresAt`; null where there is none. `words`: the body is what the person wrote, else it only names the photos.
+ */
+export interface ThreadPhotos {
+  items: { url: string | null; width: number; height: number }[];
+  expiresAt: string;
+  words: boolean;
+}
+
 export interface ThreadV2Fields {
   reply_to: ReplyPreview | null;
   deleted: boolean;
@@ -24,6 +34,7 @@ export interface ThreadV2Fields {
   client_message_id: string | null;
   drafted?: boolean;
   card?: ShareSnapshot;
+  photos?: ThreadPhotos;
 }
 
 export function resolveSenderRole(r: Record<string, unknown>, selfId: string | undefined, selfRole: SenderRole): SenderRole {
@@ -34,6 +45,20 @@ export function resolveSenderRole(r: Record<string, unknown>, selfId: string | u
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
+
+type Loose = Record<string, unknown> | null | undefined;
+const isSize = (v: unknown): v is number => typeof v === 'number' && v > 0 && Number.isFinite(v);
+
+/** The photos of a row's `card`; undefined for any other card and for a shape this build does not know: the body stands alone. */
+function readPhotos(card: unknown): ThreadPhotos | undefined {
+  const c = card as Loose;
+  const said = (c?.card_type === 'photo' ? c.snapshot : null) as Loose;
+  const list: unknown[] = Array.isArray(said?.photos) ? said.photos : [];
+  const items = (list as Loose[]).flatMap((p) => (isSize(p?.width) && isSize(p.height) && (p.url === null || str(p.url))
+    ? [{ url: str(p.url), width: p.width, height: p.height }] : []));
+  if (!said || !list.length || list.length > 3 || items.length < list.length) return undefined;
+  return { items, expiresAt: str(said.expires_at) ?? '', words: said.words !== false };
+}
 
 export function readThreadV2Fields(r: Record<string, unknown>): ThreadV2Fields {
   const rt = r.reply_to && typeof r.reply_to === 'object' ? (r.reply_to as Record<string, unknown>) : null;
@@ -56,6 +81,7 @@ export function readThreadV2Fields(r: Record<string, unknown>): ThreadV2Fields {
     client_message_id: str(r.client_message_id),
     drafted: r.ai_draft_id != null && !str(r.voice_url),
     card: featureFlags.shareSendV1 ? readShareCard(r.card) : undefined,
+    photos: readPhotos(r.card),
   };
 }
 
@@ -79,14 +105,14 @@ export function replyQuoteText(reply: ReplyPreview): string {
 type LocalParent = { id: string; body: string; sender_role: SenderRole } | null | undefined;
 
 /** Bubble fields for a row: the server quote wins over the local lookup. */
-export function bubbleV2Fields(v2: ThreadV2Fields | undefined, clientUserId: string | undefined, local: LocalParent): Pick<BubbleMessage, 'parent' | 'deleted' | 'edited' | 'pinned' | 'drafted' | 'card'> {
+export function bubbleV2Fields(v2: ThreadV2Fields | undefined, clientUserId: string | undefined, local: LocalParent): Pick<BubbleMessage, 'parent' | 'deleted' | 'edited' | 'pinned' | 'drafted' | 'card' | 'photos'> {
   const q = v2?.reply_to;
   const parent = q
     ? { id: q.id, body: replyQuoteText(q), sender_role: (q.sender_id && q.sender_id === clientUserId ? 'client' : 'coach') as SenderRole }
     : local
       ? { id: local.id, body: local.body, sender_role: local.sender_role }
       : null;
-  return { parent, deleted: v2?.deleted, edited: !!v2?.edited_at, pinned: !!v2?.pinned_at, drafted: v2?.drafted, card: v2?.card };
+  return { parent, deleted: v2?.deleted, edited: !!v2?.edited_at, pinned: !!v2?.pinned_at, drafted: v2?.drafted, card: v2?.card, photos: v2?.photos };
 }
 
 export function withinEditWindow(createdAt: string, now: number = Date.now()): boolean {

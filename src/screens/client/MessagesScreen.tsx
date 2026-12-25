@@ -54,6 +54,7 @@ import { useNetworkStatus, isEffectivelyOnline } from '../../hooks/useNetworkSta
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import { HapticService } from '../../ui/haptics/haptics.service';
+import { usePhotoGone } from '../../components/messaging/ChatPhotos';
 import { StyleBBubble, StyleBDayMark, StyleBFirstCard, StyleBHeader, StyleBLoading, StyleBQueued, dayB } from '../../components/messaging/StyleBThread';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useNewestInView } from '../../ui/layout/keepInView';
@@ -383,6 +384,9 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
       setLoadingOlder(false);
     }
   }, [loadingOlder, hasMoreOlder, messages, currentUser?.id]);
+
+  const photoGone = usePhotoGone(onPage, setMessages, async (before) =>
+    normalizeList((await messagesApi.list({ before, limit: 1 })).data, currentUser?.id));
 
   const { toNewest, showNewest, keepPlace } = useNewestInView(flatListRef, messages.length >= THREAD_PAGE, onNewest);
 
@@ -1008,6 +1012,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
                   onLongPress={handleLongPress}
                   onRetry={() => retryOutbox(item.v2?.client_message_id)}
                   draftContext={draftContext}
+                  onPhotoGone={photoGone}
                 />
               </View>
             );
