@@ -99,7 +99,7 @@ function useCoachFirst(): { coach: string | null; waiting: boolean } {
 /** A box a client writes in, the question it belongs to (what stands over it), and how far down in it the finger was. */
 interface BoxInUse { box: RefObject<TextInput | null>; question?: RefObject<View | null>; tapped: number }
 /** For what stands on the page: the coach's first name (null with no coach, or no name to say), the note's own box, and who has the keyboard. */
-const OnPage = createContext<{ coach: string | null; note?: RefObject<TextInput | null>; touch?: (now: BoxInUse) => void; use?: (now: Omit<BoxInUse, 'tapped'>) => void }>({ coach: null });
+const OnPage = createContext<{ coach: string | null; note?: RefObject<TextInput | null>; touch?: (now: BoxInUse) => void; use?: (now: Omit<BoxInUse, 'tapped'>) => void; show?: (now: Omit<BoxInUse, 'tapped'>) => void }>({ coach: null });
 export const useCheckInPage = () => useContext(OnPage);
 
 /** What a box on this page needs to be brought over the keyboard. `question`: the part that is shown with it, if there is room. */
@@ -183,7 +183,7 @@ export function CheckInPage({ tabsOnBar, onHabits, refreshControl, justSaved, da
     const at = placeOnPage(scroll.current, box.current);
     if (!at) { if (box === note) scroll.current?.scrollToEnd({ animated: false }); return; }
     area.current.end = at.top + at.height;
-    const line = at.top + tapped - layout.touchMin;
+    const line = at.top + Math.min(tapped, at.height) - layout.touchMin;
     const from = question ? placeOnPage(scroll.current, question.current) : null;
     const whole = from && line + 2 * layout.touchMin - from.top <= area.current.room;
     scroll.current?.scrollTo({ y: whole ? from.top - 12 : line, animated: false });
@@ -211,6 +211,12 @@ export function CheckInPage({ tabsOnBar, onHabits, refreshControl, justSaved, da
     use: ({ box, question }: Omit<BoxInUse, 'tapped'>) => {
       if (inUse.current.box !== box) inUse.current = { box, question, tapped: 0 };
       if (Keyboard.isVisible()) bring(); // from one box to the next: the keyboard is up already and says nothing
+    },
+    // A box with a wrong answer takes the keyboard, and stands so that the line under it is in sight.
+    show: (now: Omit<BoxInUse, 'tapped'>) => {
+      inUse.current = { ...now, tapped: Infinity };
+      if (now.box.current?.isFocused()) bring();
+      else now.box.current?.focus();
     },
   }), [bring]);
   const still = useReducedMotion();

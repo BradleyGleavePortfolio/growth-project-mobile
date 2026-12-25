@@ -316,13 +316,13 @@ describe('Save', () => {
   describe('12: on iPhone, a box of a question of the coach', () => {
     const [TOP, BOX, ROOM] = [700, 760, 320];
     const down = (tall: number) => jest.spyOn(TextInput.prototype as unknown as { measureLayout: (page: unknown, done: (...at: number[]) => void) => void }, 'measureLayout').mockImplementation((_page, done) => done(24, BOX, 342, tall));
-    const start = async () => {
+    const start = async (kind = 'words') => {
       DeviceEventEmitter.emit('keyboardDidHide'); // the one of the case before
       Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'ios' });
       jest.spyOn(TextInput.prototype, 'isFocused').mockReturnValue(true);
       jest.spyOn(View.prototype as unknown as { measureLayout: (page: unknown, done: (...at: number[]) => void) => void }, 'measureLayout').mockImplementation((_page, done) => done(24, TOP, 342, 200));
       down(104);
-      mockAsk.mockResolvedValue({ data: { ask: { id: 'm1', piece: 'p1', sent_at: 'x', ask: ['mood'], own: [{ id: 'q1', kind: 'words', text: 'What was hard?', value: null }], date: null } } });
+      mockAsk.mockResolvedValue({ data: { ask: { id: 'm1', piece: 'p1', sent_at: 'x', ask: ['mood'], own: [{ id: 'q1', kind, text: 'What was hard?', value: null }], date: null } } });
       const [, to] = scrolls();
       const view = await open();
       await ready(view);
@@ -338,6 +338,21 @@ describe('Save', () => {
       expect(to).not.toHaveBeenCalled(); // the page is not shorter yet
       await keyboardUp();
       expect(to.mock.calls).toEqual([[{ y, animated: false }]]);
+    });
+
+    it.each([['with its question', ROOM, TOP - 12], ['where there is less room, by itself', 140, BOX + 56 - 44]])('a number that is none, when Save is tapped: the box %s, and under it "Enter a number."', async (_name, room, y) => {
+      const { to, view, area, box } = await start('number');
+      down(56);
+      await fireEvent(area, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: room } } });
+      await fireEvent(box, 'focus');
+      await keyboardUp();
+      await fireEvent.changeText(box, '7,');
+      await fireEvent.changeText(box, '7,,');
+      to.mockClear();
+      await fireEvent.press(view.getByTestId('checkin-save'));
+      expect(view.getByText('Enter a number.')).toBeTruthy();
+      expect(to.mock.calls).toEqual([[{ y, animated: false }]]);
+      expect(BOX + 56 + 10 + 29 - y).toBeLessThanOrEqual(room); // the line under the box, with text at 130 percent
     });
 
     it('keeps its end in sight as it grows, unless the client has gone up to read', async () => {
