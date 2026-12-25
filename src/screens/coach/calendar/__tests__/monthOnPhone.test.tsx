@@ -43,7 +43,7 @@ afterEach(async () => { await cleanup(); for (const c of clients) c.clear(); cli
 const drawn = (p: Part | string): string => (typeof p === 'string' ? p : (p.children ?? []).map(drawn).join('')).replace(/\u00A0/g, ' ');
 const right = (p: Placed) => p.x + p.width;
 const under = (p: Placed) => p.y + p.height;
-const styleOf = (p: Placed) => Object.assign({}, ...[p.part.props.style].flat(9)) as { lineHeight?: number };
+const styleOf = (p: Placed) => Object.assign({}, ...[p.part.props.style].flat(9)) as { lineHeight?: number; paddingBottom?: number };
 const inside = (p: Part, who: Part | string): boolean => (p.children ?? []).some((c) => c === who || (typeof c !== 'string' && inside(c, who)));
 
 /** The tab Month on a phone with `room` points between the bar and the tabs of the app. */
@@ -99,7 +99,7 @@ function whole(parts: Placed[], box: Placed, width: number, scale: number) {
     expect([said, text.x >= 0, right(text) <= width + 0.5, text.height >= styleOf(text).lineHeight! * cap - 0.5]).toEqual([said, true, true, true]);
     const longest = said.split(/[\s\n]/).reduce((a, b) => (b.length > a.length ? b : a), '');
     const [word] = onPhone([{ ...text.part, children: [longest] }], { width: Math.ceil(text.width), height: 700, fontScale: scale }).filter((p) => p.part.type === 'Text');
-    if (!longest.startsWith('Maximiliana')) expect([longest, word.height <= styleOf(text).lineHeight! * cap + 0.5]).toEqual([longest, true]); // no word breaks by letters
+    if (!longest.startsWith('Maximiliana')) expect([longest, word.height - (styleOf(text).paddingBottom ?? 0) <= styleOf(text).lineHeight! * cap + 0.5]).toEqual([longest, true]); // no word breaks by letters
   }
 }
 

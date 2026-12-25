@@ -5,7 +5,7 @@ import { dayAt, sameDay } from '../screens/coach/calendar/calendarWeek';
 import { NOW, jan, weekOf } from './coachDay';
 
 export const row = (id: string, start: Date, minutes = 30, over: Partial<CoachMonthSession> = {}): CoachMonthSession => ({
-  id, client_id: `client-${id}`, client_name: 'Ben Ford', start_at: start.toISOString(), end_at: new Date(+start + minutes * 60_000).toISOString(),
+  id, client_id: 'client-Ben Ford', client_name: 'Ben Ford', start_at: start.toISOString(), end_at: new Date(+start + minutes * 60_000).toISOString(),
   status: 'scheduled', name: 'Check-in call', meeting_link_status: 'ready', repeats: false, ...over,
 });
 /** How many sessions each day of the drawing holds; the 13th and the 14th are those of the drawings of the tab Day. */

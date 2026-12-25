@@ -3,7 +3,7 @@
  * shows and says, the chosen day under it, and what stands there while there is no month. The numbers are the points of its order.
  */
 import React from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, Dimensions, StyleSheet, View } from 'react-native';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CoachMonth, CoachingSession } from '../../../../api/schedulingApi';
@@ -32,6 +32,8 @@ const refused = (status: number) => Object.assign(new Error(`HTTP ${status}`), {
 const only = (...sessions: CoachMonth['sessions']) => () => ({ sessions, days_off: [] });
 
 beforeEach(() => {
+  const size = { width: 390, height: 844, scale: 3, fontScale: 1 }; // jest's own phone has text at 200 percent, where the list stands: monthOnPhone.test.tsx
+  Dimensions.set({ window: size, screen: size });
   jest.useFakeTimers({ now: NOW });
   jest.clearAllMocks();
   server = monthOf;

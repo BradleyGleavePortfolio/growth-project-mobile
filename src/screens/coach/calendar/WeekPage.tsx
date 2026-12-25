@@ -229,7 +229,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   }, [at, travel, toTop]);
   const { turn: turnMonth } = month;
   const turn = useCallback((months: number) => { toTop(); turnMonth(months); }, [turnMonth, toTop]);
-  useArrows(navigation, ARROWS[tab === 'month' ? `month${month.end}` : tab], { day: step, week: travel, month: turn, requests: travel }[tab], tab === 'day' ? sameDay(day, now) : tab === 'month' ? month.isThis : isThis);
+  useArrows(navigation, ARROWS[tab === 'month' ? `month${month.end}` as const : tab], { day: step, week: travel, month: turn, requests: travel }[tab], tab === 'day' ? sameDay(day, now) : tab === 'month' ? month.isThis : isThis);
   const readAll = () => Promise.all([week.refetch(), requestsQ.refetch(), endedQ.refetch(), firstSteps.read(first), tab === 'month' ? month.refetch() : null]);
   // The tab stays mounted: back in view it reads again. `fresh` is false from the moment it is left until that read is over.
   const away = useRef(false);
