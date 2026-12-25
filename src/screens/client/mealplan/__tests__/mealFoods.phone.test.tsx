@@ -24,7 +24,7 @@ jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate:
 jest.setTimeout(300000);
 const PHONES = [[320, 568], [375, 667], [390, 844]] as const;
 const SIZES = PHONES.flatMap(([width, height]) => [1, 1.3, 2].map((fontScale) => ({ width, height, fontScale })));
-const LONG = [food('Strawberries and blueberries, frozen, unsweetened', '1 1/2 cup sliced (249 g)', 1248, 105, 112, 110), food('Egg, whole, raw', '2 x 1 large (50g)', 143, 13, 1, 10)];
+const LONG = [food('Strawberries and blueberries, frozen, unsweetened', '1 1/2 cup sliced (249 g)', 1248, 105, 112, 110), food('Peanut butter, smooth, without salt', '2 tbsp', 188, 7, 7, 16)];
 const TWENTY = Array.from({ length: 10 }, () => LONG).flat();
 const ends = (p: Placed) => p.y + p.height;
 const say = (p: Placed) => JSON.stringify(p.part.children).slice(0, 40);
@@ -61,6 +61,8 @@ it.each(SIZES)('point 1: the card at $width by $height, text $fontScale: names l
       expect([Math.round(name.x), Math.round(amount.x + amount.width)]).toEqual([Math.round(left), Math.round(right)]);
       // Beside the name or under it, never over it; and the next food starts under both.
       expect(amount.x >= name.x + name.width || amount.y >= ends(name) - 1).toBe(true); // a line may round by a pixel
+      // With ordinary text an amount never breaks, and a short one stands beside a name that does.
+      if (size.fontScale === 1) expect([amount.height < 25, items !== LONG || i === 0 || amount.y === name.y]).toEqual([true, true]);
       if (rows[i + 1]) expect(rows[i + 1].y).toBeGreaterThanOrEqual(Math.max(ends(name), ends(amount)) - 1);
     });
     const [part, other] = ['Only part of it', 'Something else'].map((label) => all.find((p) => p.part.props.accessibilityLabel === label)!);

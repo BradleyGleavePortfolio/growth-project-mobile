@@ -272,6 +272,7 @@ describe('points 7 to 9: a part is logged', () => {
     expect(sheet().getByText('Saving\u2026')).toBeTruthy();
     await tap(/^Broccoli/);
     await press('Cancel');
+    await fireEvent.press(screen.getByLabelText('Close', { includeHiddenElements: true }));
     expect(ticks()).toEqual([true, true, false, true]);
     await act(async () => answer({ data: { id: 'food-new' } }));
     expect(await screen.findByText(`${PART} added to Lunch.`)).toBeTruthy();
@@ -377,8 +378,8 @@ describe.each([['the day page', ClientDailyMealPlanScreen], ['the meal\'s page',
     jest.mocked(foodApi.create).mockRejectedValueOnce(Object.assign(new Error('Network Error'), { isAxiosError: true }));
     await page(Page, planSlot(BOWL));
     await logThree();
-    expect(await sheet().findByRole('alert')).toBeTruthy();
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    // Why, once, in the sheet.
+    expect(screen.getAllByText((await sheet().findByRole('alert')).props.children)).toHaveLength(1);
     expect(ticks()).toEqual([true, true, false, true]);
   });
 });
