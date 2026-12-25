@@ -65,6 +65,7 @@ describe('(a) the job is named exactly "All switches on"', () => {
       'All on, part - tests 1',
       'All on, part - tests 2',
       'All on, part - tests 3',
+      'All on, part - tests 4',
       NAME,
     ]);
   });
@@ -116,7 +117,7 @@ describe('(c) nothing can skip the job on a pull request', () => {
 
 describe('(d) the four required check names on main stay byte for byte', () => {
   it.each([
-    ['ci.yml', ['Part - guards, lint, typecheck', 'Part - tests 1', 'Part - tests 2', 'Part - tests 3', 'Typecheck, lint, test']],
+    ['ci.yml', ['Part - guards, lint, typecheck', 'Part - tests 1', 'Part - tests 2', 'Part - tests 3', 'Part - tests 4', 'Typecheck, lint, test']],
     ['codeql.yml', ['Analyze (actions)', 'Analyze (javascript-typescript)']],
     ['route-contract.yml', ['Phone routes exist on backend main']],
   ])('%s reports %j', (f, names) => {

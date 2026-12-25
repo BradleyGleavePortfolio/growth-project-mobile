@@ -64,7 +64,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -97,7 +97,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/jest
-          key: jest-all-switches-on-${{ matrix.part }}-${{ steps.week.outputs.is }}-${{ hashFiles('package-lock.json', 'package.json', 'babel.config.js') }}
+          key: jest-all-switches-on-${{ matrix.part }}-of-${{ strategy.job-total }}-${{ steps.week.outputs.is }}-${{ hashFiles('package-lock.json', 'package.json', 'babel.config.js') }}
 
       - name: Test (full suite, every switch on)
         if: ${{ !cancelled() && steps.find.outcome == 'success' }}
