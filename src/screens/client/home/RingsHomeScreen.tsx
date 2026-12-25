@@ -47,7 +47,6 @@ import ProfileNudge from '../../../components/home/ProfileNudge';
 import PushPermissionCard from '../../../components/home/PushPermissionCard';
 import CoachIntroductionBanner from '../../../components/home/CoachIntroductionBanner';
 import FullMacrosIntroCard from '../../../components/home/FullMacrosIntroCard';
-import TutorialHomeSlot from '../../../components/tutorial/TutorialHomeSlot';
 import TutorialTarget from '../../../components/tutorial/TutorialTarget';
 import { featureFlags } from '../../../config/featureFlags';
 import { currentGate } from '../../../tutorial/tutorialMachine';
@@ -218,7 +217,6 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
             <FinishJoining />
             <CoachIntroductionBanner />
             <FullMacrosIntroCard carbsG={day.carbsTarget} fatG={day.fatTarget} />
-            <TutorialHomeSlot part="reoffer" />
             <ProfileNudge hasCoachPlan={workout.hasCoachPlan} hasTargets={(day.calorieTarget ?? 0) > 0} />
           </HomeNoticeSlot>
         </StyleCPaper></View>

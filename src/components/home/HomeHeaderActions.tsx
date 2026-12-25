@@ -38,6 +38,7 @@ import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useClientUnreadCount } from '../../hooks/useClientUnreadCount';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
 import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
+import { useTourLeavesClosedChat } from '../tutorial/useTourLeavesClosedChat';
 import NotificationBadge from '../NotificationBadge';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius, typography } from '../../theme/tokens';
@@ -150,6 +151,7 @@ export default function HomeHeaderActions({ layout = 'classic', ground }: { layo
   const userKnown = currentUser !== null;
 
   const rings = layout === 'rings';
+  useTourLeavesClosedChat(rings && hasCoach && coachChat.closed); // the older Home's own slot does it there (TutorialHomeSlot)
   const ink = rings ? sc.textOnAccent : sc.textPrimary;
 
   return (

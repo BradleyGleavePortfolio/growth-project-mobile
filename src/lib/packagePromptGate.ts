@@ -44,6 +44,7 @@ import { featureFlags } from '../config/featureFlags';
 import { dunningApi } from '../entitlements/dunning/dunningApi';
 import { useTutorialStore } from '../tutorial/tutorialStore';
 import { loadTutorial } from '../tutorial/tutorialStorage';
+import { readTourCopy } from '../tour/tourStore';
 import type { TutorialStatus } from '../tutorial/types';
 import { prefsStorage } from '../storage/mmkv';
 import { readUserCache } from './userCache';
@@ -54,14 +55,18 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * Roman's tour on the Home this start opens. RootNavigator decides before TutorialHost mounts, so the live
  * store is empty after a restart: read this user's saved tour. 'ask' = nothing saved, so TutorialHost starts
- * the tour if the server has the finished consultation (Sol B-310-4).
+ * the tour if the server has the finished consultation (Sol B-310-4). TOUR-KEEP-M: skipped on any phone, or seen to the
+ * end on another one, is a finished tour; without that a person who did it elsewhere would be 'ask' for ever.
  */
 async function tourAtStart(userId: string): Promise<TutorialStatus | 'starting' | 'ask' | 'off'> {
   if (!featureFlags.clientTutorial) return 'off';
+  const tour = await readTourCopy(userId);
+  if (tour?.skipped) return 'completed';
   const live = useTutorialStore.getState();
   if (live.pendingStart) return 'starting';
   if (live.hydrated && live.userId === userId) return live.tutorial.status;
   const saved = (await loadTutorial(userId))?.state.status ?? 'not_started';
+  if (saved === 'not_started' && tour?.seen.includes('story')) return 'completed';
   return saved === 'not_started' && featureFlags.consultationOnboarding ? 'ask' : saved;
 }
 
