@@ -320,11 +320,13 @@ describe('point 5: the first Calendar', () => {
     await quiet();
     expect(said()).toEqual([LANDS]);
   });
-  it.each<[string, unknown[], unknown[] | null]>([['no hours', [], null], ['hours and a type', [MONDAY], [CALL]]])('SMALL-TRUTHS-5-M: the phone had kept %s and the reads of today fail: not known, so neither is said', async (_case, hours, types) => {
+  it.each<[string, unknown[], unknown[] | null, unknown]>([
+    ['no hours', [], null, 500], ['hours and a type', [MONDAY], [CALL], 500], ['a type, and the hours alone can be read', [MONDAY], [CALL], [MONDAY]],
+  ])('SMALL-TRUTHS-5-M: the phone had kept %s; what of today cannot be read is not known, so neither is said', async (_case, hours, types, today) => {
     const before = { updatedAt: Date.now() - 3_600_000 };
     qc.setQueryData(['scheduling', 'availability', id(1)], hours, before);
     if (types) qc.setQueryData(['scheduling', 'sessionTypes', id(1), 'all'], types, before);
-    await open(500, 500);
+    await open(today, 500);
     expect(sent).toContain(ROUTE.hours);
     expect(said()).toEqual([NONE]);
   });

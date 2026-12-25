@@ -85,7 +85,6 @@ export function ClientPlanNow(props: Props) {
   const [plan, setPlan] = useState<PlannedWorkouts | null>(null);
   const [read, setRead] = useState<'loading' | 'ok' | 'failed' | 'absent'>('loading');
   const [readFor, setReadFor] = useState(reload); // the number the list on the page was read for
-  const asked = useRef(reload);
   const newest = useRef(0); // an older answer that comes in late is not drawn
   const load = useCallback(async () => {
     const mine = ++newest.current;
@@ -95,7 +94,7 @@ export function ClientPlanNow(props: Props) {
       if (!Array.isArray(answer?.programs) || !Array.isArray(answer.single_workouts)) throw new Error('not a plan');
       if (mine !== newest.current) return;
       setPlan(answer);
-      setReadFor(asked.current);
+      setReadFor(reload);
       setRead('ok');
     } catch (err) {
       if (mine !== newest.current) return;
@@ -103,12 +102,11 @@ export function ClientPlanNow(props: Props) {
       if (refused) setPlan(null);
       setRead(refused ? 'absent' : 'failed');
     }
-  }, [clientId]);
+  }, [clientId, reload]);
   useEffect(() => {
-    asked.current = reload;
     void load();
     return () => { newest.current += 1; };
-  }, [load, reload]);
+  }, [load]);
 
   if (read === 'absent') return null;
   const failed = read === 'failed' ? <QuietError layout="inline" message="The plan did not load." onRetry={() => void load()} /> : null;
