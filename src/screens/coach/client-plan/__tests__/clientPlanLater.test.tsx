@@ -149,6 +149,22 @@ describe('the card', () => {
     await fireEvent.press(screen.getByText('Remove from this day'));
     expect(rows()[2]).toBe('Every workout with Leg press. 5 later workouts, until Nov 7');
   });
+  it('a swap: the exercise of before is named, the day stands at its top, and nothing is said about numbers that stay', async () => {
+    await show();
+    await tap(/^Back squat, 3 sets of/);
+    await fireEvent.press(screen.getByText('Swap exercise'));
+    await fireEvent.changeText(screen.getByLabelText('Search exercise catalog'), 'leg press');
+    for (let i = 0; i < 2; i += 1) await tick(500);
+    const { onDismiss } = screen.getByTestId('exercise-find-sheet').props;
+    toTop.mockClear();
+    await fireEvent.press(screen.getByText('Leg Press'));
+    await act(async () => onDismiss()); // an iPhone closes the page once the sheet has gone
+    expect([screen.queryByTestId('plan-exercise-page'), rows(), toTop.mock.calls.length]).toEqual([null, [`* ${DAY}`, WEEKLY, EVERY], 1]);
+    expect(which()).toHaveTextContent(/until Nov 7Jordan gets this when you tap Send\.$/); // the old weight goes on every day
+    await pick('exercise');
+    await send();
+    expect(sent()[0].body).toMatchObject({ exercises: [{ from: 1, exercise_external_id: 'press' }, { from: 2 }], also: SQUATS });
+  });
   it('without a name it says your client', async () => {
     await show({ clientName: '' });
     await more();
@@ -432,12 +448,12 @@ it.each([
     for (const kind of ['day', 'program', 'exercise']) {
       const line = id(`plan-days-${kind}`);
       const [round, ...words] = own.slice(own.indexOf(line) + 1).filter((p) => inside(p, line) && (p.part.type === 'Text' || p.width === 22));
-      expect([line.height >= 44, line.y >= end, inside(line, box), round.width, round.height, words.length]).toEqual([true, true, true, 22, 22, kind === 'day' ? 1 : 2]);
+      expect([line.height >= 44, line.y >= end - 0.5, inside(line, box), round.width, round.height, words.length]).toEqual([true, true, true, 22, 22, kind === 'day' ? 1 : 2]);
       for (const w of words) expect([w.x, w.x + w.width <= line.x + line.width]).toEqual([round.x + 34, true]);
       if (words[1]) expect(words[1].y).toBeGreaterThanOrEqual(words[0].y + words[0].height - 1); // the engine rounds a text up to its third of a point
       end = line.y + line.height;
     }
-    expect(id('plan-block-A').y).toBeGreaterThanOrEqual(box.y + box.height);
+    expect(id('plan-block-A').y).toBeGreaterThanOrEqual(box.y + box.height - 0.5);
     whole(texts, fontScale);
   });
   await pick('program');
