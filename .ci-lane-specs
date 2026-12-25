@@ -1,0 +1,3 @@
+src/screens/coach/client-detail/__tests__/healthOwnWordsKept.ls1231.test.tsx
+src/screens/coach/client-detail/__tests__/wearableInsightLost.test.tsx
+src/screens/coach/client-detail/__tests__/WearableInsightPanel.test.tsx
