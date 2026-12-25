@@ -90,6 +90,14 @@ const KNOWN: Record<string, { message: string; reload?: boolean }> = {
   copy_day_empty: {
     message: "The day you picked has no workout to copy. Pick a filled day.",
   },
+  // COPY-WEEK-M: the server's own sentences.
+  copy_week_target: { message: "Pick at least one other week to copy into." },
+  copy_week_empty: { message: "This week has no workouts to copy.", reload: true },
+  copy_week_nothing: { message: "Every day is filled already, so nothing was copied.", reload: true },
+  copy_undo_gone: {
+    message: "The program was changed after the copy, so it cannot be undone in one step.",
+    reload: true,
+  },
   program_in_package_needs_a_day: {
     message:
       "A package delivers this program, so it must keep at least one workout. Add another day before clearing this one, or remove the program from the package.",
