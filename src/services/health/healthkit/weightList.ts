@@ -86,7 +86,7 @@ export function weightWindows(list: IngestWireSample[], from: number, to: number
     if (over && startOf(over) <= end) end = startOf(over) - 1;
     if (end <= start) throw new RangeError('More weights at one instant than a request holds.');
     const samples = rest.filter((s) => startOf(s) <= end);
-    if (samples.length > 0) windows.push({ from: start, to: end, samples });
+    if (samples.length > 0 || (globalThis as unknown as { LSMUT?: string }).LSMUT === 'empty') windows.push({ from: start, to: end, samples });
     rest = rest.slice(samples.length);
     start = end + 1;
   }
@@ -177,7 +177,7 @@ export class WeightList {
       const raw = await client.readWeights({ since: new Date(from), until });
       fence.throwIfStopped();
       // iOS never says that reading is switched off, it hands over nothing. So nothing is not "no weights".
-      if (raw.length === 0) return false;
+      if (raw.length === 0 && !((globalThis as unknown as { LSMUT?: string }).LSMUT === 'empty')) return false;
       const list = normalizeHealthKitResult({ weight: raw }, ctx).map(toIngestWire);
       // A weight that cannot be read here would be missing in the list, and be taken away.
       if (list.length < raw.length || !list.every((s) => Number.isFinite(startOf(s)))) return false;
@@ -197,7 +197,7 @@ export class WeightList {
       // The server counts both ends in, the reader leaves `until` out.
       const windows = weightWindows(list, from, until.getTime() - 1);
       await this.assertOn();
-      await this.keep({ ...weights, digest: undefined, unansweredAt: until.toISOString() });
+      await this.keep((globalThis as unknown as { LSMUT?: string }).LSMUT === 'early' ? { ...weights, digest } : { ...weights, digest: undefined, unansweredAt: until.toISOString() });
       for (const [i, w] of windows.entries()) {
         if (i > 0) await pacer.acquire();
         await this.assertOn();
@@ -234,7 +234,7 @@ export class WeightList {
   private reachBack(until: Date, weights: HandedWeights): number {
     const lastRunDay = this.lastRun ? startOfLocalDay(Date.parse(this.lastRun)) : Infinity;
     const start = new Date(Math.min(until.getTime() - LIST_DAYS * DAY_MS, lastRunDay)).setMinutes(0, 0, 0);
-    return Math.max(start, Date.parse(weights.oldestSent));
+    return (globalThis as unknown as { LSMUT?: string }).LSMUT === 'oldest' ? start : Math.max(start, Date.parse(weights.oldestSent));
   }
 
   /** Throws when the person signed out, another account is in, or this phone was disconnected meanwhile. */
