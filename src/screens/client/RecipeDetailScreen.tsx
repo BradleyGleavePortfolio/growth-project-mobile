@@ -262,7 +262,7 @@ export default function RecipeDetailScreen() {
           ) : null}
           {numbers.length > 0 ? (
             <>
-              <Text style={styles.sectionTitle} accessibilityRole="header">PER SERVING</Text>
+              <Text style={[styles.sectionTitle, styles.perServing]} accessibilityRole="header">PER SERVING</Text>
               <View style={styles.numbers} testID="recipe-numbers">
                 {numbers.map(([value, label]) => (
                   <View key={label} accessible accessibilityLabel={`${value} ${label}`}>
@@ -302,7 +302,7 @@ export default function RecipeDetailScreen() {
           {recipe.instructions.map((step, i) => (
             <View key={i} style={styles.stepItem}>
               <View style={styles.stepNumber}>
-                <Text style={styles.stepNumberText}>{i + 1}</Text>
+                <Text style={[styles.stepNumberText, styles.stepLining]}>{i + 1}</Text>
               </View>
               <Text style={styles.stepText}>{step}</Text>
             </View>
@@ -356,6 +356,7 @@ const makeStyles = (colors: SemanticTokens) =>
 
   // Sheet 44, frame 4: the numbers in one row over a hairline; with large text or on a narrow phone they take the next line.
   numbers: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 16, rowGap: 8 },
+  perServing: { marginTop: 8 },
   number: { ...typography.h2, fontSize: 26, letterSpacing: 0, color: colors.textPrimary, fontVariant: ['lining-nums'] },
   small: { ...typography.bodySmall, fontSize: 13, lineHeight: 18, color: colors.textMuted },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginTop: 6 },
@@ -378,17 +379,13 @@ const makeStyles = (colors: SemanticTokens) =>
 
   stepItem: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   stepNumber: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.chip,
-    alignItems: 'center',
-    justifyContent: 'center',
+    minWidth: 18,
     flexShrink: 0,
-    marginTop: 1,
   },
   // Serif numerals in gold, as C_recipe draws them: gold 800 is 6.59:1 on the Sunlit sand paper (gold 700 would be
   // 4.36:1, under 4.5:1; it was 4.78:1 on the near-white page).
   stepNumberText: { ...typography.h3, color: gold[800] },
+  stepLining: { fontSize: 24, lineHeight: 26, fontVariant: ['lining-nums'] },
   stepText: { ...typography.body, flex: 1, color: colors.textPrimary },
 
   // Try again 16 pt under the notice, as drawn (ctx#457 shopping-error) and as the other four kitchen screens.
