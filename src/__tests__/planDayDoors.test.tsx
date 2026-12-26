@@ -53,7 +53,7 @@ jest.mock('../components/coach/DisputePausedPlansCard', () => ({ DisputePausedPl
 /** The client's week, Monday Dec 28 to Sunday Jan 3; today is Tuesday the 29th. Two programs side by side, one workout by itself. */
 const MONDAY = '2026-12-28', TODAY = '2026-12-29';
 const row = (id: string, day: string, name: string, program: string | null, state = day < TODAY ? 'missed' : 'open') => ({
-  id, day, name, type: 'strength', program: program && { id: program, name: program === 'p1' ? 'Strength foundations' : 'Hypertrophy', week: 3, weeks: 8 }, program_day: 1, state,
+  id, day, name, type: 'strength', program: program ? { id: program, name: program === 'p1' ? 'Strength foundations' : 'Hypertrophy', week: 3, weeks: 8 } : null, program_day: 1, state,
   can_change: state === 'open' || state === 'missed', version: 'v1', note: null, kept_earlier: false, removed: [],
   exercises: [{ order: 1, exercise_external_id: 'squat', key: 'squat', sets: 3, reps_or_duration_seconds: 10, unit: 'reps', weight_lbs: null, rest_seconds: 120, superset_group_id: null, notes: null, alternatives: 0, was: null, added: false }],
 });
@@ -66,7 +66,7 @@ const daysOf = (_client: string, asked: string) => {
   const week = asked === 'now' ? MONDAY : monday(asked);
   return {
     week_start: week, today: TODAY, can: ['save', 'later'], days: rows.filter((r) => monday(r.day) === week), ahead_complete: aheadComplete,
-    ahead: rows.filter((r) => r.state === 'open' && r.name !== 'beyond the 200').map((r) => ({ id: r.id, day: r.day, program_id: r.program && r.program.id, program_day: 1, keys: ['squat'] })),
+    ahead: rows.filter((r) => r.state === 'open' && r.name !== 'beyond the 200').map((r) => ({ id: r.id, day: r.day, program_id: r.program?.id ?? null, program_day: 1, keys: ['squat'] })),
   };
 };
 const program = (extra: object = {}) => ({ id: 'p1', name: 'Strength foundations', from: 'you', first_on: '2026-12-07', last_on: '2027-02-04', workouts: 24, done: 9, left: 15, missed: 1, ...extra });
@@ -145,7 +145,7 @@ describe('who gets the doors', () => {
     const part = within(screen.getByTestId('client-plan-now'));
     expect(part.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Edit Strength foundations', 'Remove', 'Edit Hypertrophy', 'Remove', 'Edit Push day', 'Remove']);
     expect(part.getAllByText('Edit').length).toBe(3); // the word on the button is short
-    const look = (b: { props: { style: unknown } }) => { const { minHeight, borderWidth, paddingHorizontal, borderColor, backgroundColor } = StyleSheet.flatten(b.props.style as object) as Record<string, unknown>; return { minHeight, borderWidth, paddingHorizontal, borderColor, backgroundColor }; };
+    const look = (b: { props: Record<string, unknown> }) => { const { minHeight, borderWidth, paddingHorizontal, borderColor, backgroundColor } = StyleSheet.flatten(b.props.style as object) as Record<string, unknown>; return { minHeight, borderWidth, paddingHorizontal, borderColor, backgroundColor }; };
     expect(look(part.getAllByLabelText(/^Edit /)[0])).toEqual(look(part.getAllByLabelText('Remove')[0])); // the same button, in the quiet colour
   });
   it.each<[string, () => unknown, number]>([
