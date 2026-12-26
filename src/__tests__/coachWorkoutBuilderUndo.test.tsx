@@ -560,9 +560,6 @@ describe("CoachWorkoutBuilderScreen — history barrier and unknown outcomes (S-
     ).toEqual(expect.objectContaining({ disabled: true }));
     expect(
       screen.getByTestId("builder-add").props.accessibilityState,
-    ).toEqual({ disabled: true });
-    expect(
-      screen.getByLabelText("Save changes").props.accessibilityState,
     ).toEqual(expect.objectContaining({ disabled: true }));
 
     // The coach tries to type and to open the row: nothing changes.
@@ -853,15 +850,18 @@ describe("CoachWorkoutBuilderScreen — Ask AI (AIB-5)", () => {
     return screen;
   };
 
-  it("b#809 plan id reply: the fresh plan from the awaited GET is adopted (never the cached copy) and Save stays usable", async () => {
+  it("b#809 plan id reply: the fresh plan from the awaited GET is adopted (never the cached copy), and the next change goes on top of it", async () => {
     let deliver!: (v: unknown) => void;
     const screen = await applyOnce(null, new Promise((resolve) => { deliver = resolve; }));
     const fresh = { ...EXISTING_PLAN, exercises: EXISTING_PLAN.exercises.map((row) => ({ ...row, sets: 4 })) };
     await act(async () => { [(mockCurrentPlan = fresh), deliver({ data: fresh, isError: false })]; }); // the cached plan stays until here
     await waitFor(() => expect(rowsOf(screen)[0].sets).toBe("4"));
     [expect(screen.getByText("Applied 1 change.")).toBeTruthy(), expect(screen.queryByTestId("ai-toast-undo")).toBeNull()];
-    await act(async () => { fireEvent.press(screen.getByLabelText("Save changes")); });
-    expect(mockSetExercisesMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ rows: [expect.objectContaining({ exercise_external_id: "bench", sets: 4 })] }));
+    // BUILDER-TOP-2-M: it saves by itself: the one change, and none of what Ask AI has saved.
+    mockAutosaveCall.mockClear();
+    await act(async () => { fireEvent.changeText(screen.getByLabelText("Plan name"), "Legs"); });
+    await waitFor(() => expect(mockAutosaveCall.mock.calls.map(([call]) => call.body.ops)).toEqual([[{ op: "plan_meta", meta: { name: "Legs" } }]]), { timeout: 3_000 });
+    expect(mockSetExercisesMutateAsync).not.toHaveBeenCalled();
   });
 
   it("apply with a head token adopts the server rows, and the toast Undo calls the undo route for the AI change", async () => {
@@ -874,23 +874,6 @@ describe("CoachWorkoutBuilderScreen — Ask AI (AIB-5)", () => {
     mockRefetch.mockResolvedValueOnce({ data: EXISTING_PLAN, isError: false });
     await press(screen, "ai-toast-undo");
     expect(mockUndoCall).toHaveBeenCalledWith("plan-1", { to_revision_index: 0, expected_head_index: 1 });
-  });
-
-  it("BUILDER-SAVE-M: the toast Undo is off while Save changes runs, and on again when that fails", async () => {
-    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
-    const screen = await applyOnce({ plan_id: "plan-1", revision_index: 1, lock_token: "abcdefabcdefabcd" }, Promise.resolve({ data: EXISTING_PLAN, isError: false }));
-    await waitFor(() => expect(screen.getByTestId("ai-toast-undo")).toBeTruthy());
-    const off = () => screen.getByTestId("ai-toast-undo").props.accessibilityState;
-    let fail!: () => void;
-    mockUpdateMutateAsync.mockReturnValueOnce(new Promise((_, reject) => { fail = () => reject(new Error("no")); }));
-    expect(off()).toEqual({ disabled: false });
-    await press(screen, "builder-save");
-    expect(off()).toEqual({ disabled: true });
-    await press(screen, "ai-toast-undo");
-    expect(mockUndoCall).not.toHaveBeenCalled();
-    await act(async () => { fail(); });
-    expect(off()).toEqual({ disabled: false });
-    alert.mockRestore();
   });
 });
 
@@ -930,7 +913,7 @@ describe("CoachWorkoutBuilderScreen — Ask AI on a new workout (AIB-FINISH-127 
     [expect(screen.getByText("Ask AI to build this workout")).toBeTruthy(), expect(screen.queryByText(/Save this workout first/)).toBeNull()];
     await press(screen, "ai-prompt-bar");
     expect(mockCreateMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ name: "New workout", type: "strength" }));
-    expect(mockSetExercisesMutateAsync).toHaveBeenCalledWith({ planId: "new-1", rows: [] });
+    expect(mockSetExercisesMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ planId: "new-1", rows: [] }));
     [reopened(), expect(alert).not.toHaveBeenCalled(), expect(mockGoBack).not.toHaveBeenCalled()];
     alert.mockRestore();
   });

@@ -82,6 +82,8 @@ When the toggle changes:
 | `MessagesScreen` (client, `c3StyleB` on) | `softImpact()` | Send tapped |
 | `MessagesScreen` (client, `c3StyleB` on) | `error()` | A send fails while online (once per failure; it holds the messages after it; none while offline, the message waits) |
 | `MessagesScreen` (client, `c3StyleB` on) | `success()` | The coach's read lands while the thread is open |
+| `workout-builder/useBlockDrag` (BUILDER-ORDER-M) | `softImpact()` | A held exercise or superset lifts, and once more as the finger lets it go. None when the drag ends in any other way (a save, an undo, a list that changes) |
+| `workout-builder/SupersetPage` (BUILDER-ORDER-M) | `mediumImpact()` | Link as superset, Take apart; the button's own soft haptic is off |
 | `share/ShareSheet` (SHARE-A, `shareSheetV2` off by default) | `softImpact()`; `success()`; `error()` | A tap on Send to {coach}, Share outside the app or the Session summary Share link; once, only when the server confirms a send (none for Share outside the app: the app cannot know whether the person finished; none when the card waits offline in the thread outbox, SHARE-B); a picture or a send fails |
 | `ShareCardScreen` (flag off) | `error()` | The picture could not be made or the share failed (the success haptic before the picture is gone) |
 | Send to Sam handler (C1V2-C5) | `success()` | Once, in the tap that passes the parts their `event`; the parts draw and fire nothing. Not on a screen yet |

@@ -464,7 +464,7 @@ describe('ROW-NOTE-M: saving with autosave on', () => {
     await again.type('1 mile, easy');
     await settle();
     expect(mockServer.notes).toEqual(['1 mile, easy']);
-    expect(again.getByTestId('builder-save')).toBeEnabled();
+    expect(again.getByTestId('builder-add')).toBeEnabled();
   });
 
   it('s13 letters still waiting for the new row ids are saved when the coach leaves', async () => {
@@ -624,9 +624,14 @@ describe('ROW-NOTE-M: saving with the save button', () => {
     mockParams = {};
     const view = await openBuilder();
     await act(async () => { await fireEvent.changeText(view.getByLabelText('Plan name'), 'Run day'); });
+    // BUILDER-TOP-2-M: the exercise makes that save. It does not arrive, so a note is typed before one does.
+    jest.spyOn(mockServer, 'post').mockRejectedValueOnce({ isAxiosError: true, code: 'ERR_NETWORK' });
     await view.addSquat();
+    await settle();
     await view.type('1 mile, easy pace');
-    await act(async () => { await fireEvent.press(view.getByText('Create plan')); });
+    await closeRow(view);
+    await act(async () => { await fireEvent.press(view.getByText('Try again')); });
+    await settle();
     expect(mockServer.puts[0]).toMatchObject([{ exercise_external_id: 'seed:legs-001', notes: '1 mile, easy pace' }]);
   });
 });
