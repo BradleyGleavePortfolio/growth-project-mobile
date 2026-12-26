@@ -72,6 +72,7 @@ import { ThemeContext, useTheme } from '../../theme/ThemeProvider';
 import { colors as palette, gold, layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
 import { Screen, Overline, PrimaryButton, TextLink, QuietTextButton, useScreenInsets, footerBottomPadding } from '../../ui';
 import HapticPressable from '../../components/HapticPressable';
+import TourTip from '../../components/tour/TourTip';
 import { errorMessage } from '../../types/common';
 import { Skeleton } from '../../ui/skeletons/Skeleton';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
@@ -269,6 +270,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   // sheet stands, its foods have answered and there is nothing to choose, or at once for a client who came in through the
   // first day's "Search foods..."; once, and never when the client has touched the sheet.
   const searchBox = useRef<TextInput>(null);
+  const pageArea = useRef<ScrollView>(null);
   const sheet = useRef({ stands: false, wants: false, touched: false });
   const hasSwaps = useRef(false);
   hasSwaps.current = !!planSheet?.swaps.length;
@@ -860,6 +862,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
 
   const notesNode = (
     <>
+      <TourTip id="food" page={pageArea} style={{ marginBottom: 20 }} />
       {pendingElsewhere > 0 ? (
         <Note accessibilityLiveRegion="polite" testID="log-offline-pending">
           {pendingElsewhere === 1
@@ -904,6 +907,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       <Screen
         // FOOD-DAY-STYLEC-M: the Style C day's forest masthead runs to the top edge and owns the top inset.
         edges={styleCDay ? [] : ['top']}
+        scrollRef={pageArea}
         testID="log-screen"
         contentStyle={styles.content}
         // FOODEDIT-C-M: with the switch off the page owns its top inset; that strip is the masthead's forest too.

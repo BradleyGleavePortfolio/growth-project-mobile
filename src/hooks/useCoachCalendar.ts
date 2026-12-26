@@ -4,7 +4,7 @@
  * useScheduling.ts reads the week again by itself. In a file of its own: tests replace useCalendar.ts whole.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { schedulingApi, schedulingErrorStatus, type CoachCalendar, type SchedulingSessionStatus } from '../api/schedulingApi';
+import { schedulingApi, schedulingErrorStatus, type CoachCalendar, type CoachingSession, type SchedulingSessionStatus } from '../api/schedulingApi';
 
 const KEY = ['scheduling', 'sessions', 'me', 'calendar'] as const;
 
@@ -35,4 +35,16 @@ export function useMarkInWeeks() {
   const qc = useQueryClient();
   return (id: string, status: SchedulingSessionStatus) => qc.setQueriesData<CoachCalendar>({ queryKey: KEY },
     (week) => (week?.sessions.some((s) => s.id === id) ? { ...week, sessions: week.sessions.map((s) => (s.id === id ? { ...s, status } : s)) } : undefined));
+}
+
+/** The same for a session the coach has moved: it leaves the week in hand it stood in and stands in the one that holds its new start. */
+export function useMoveInWeeks() {
+  const qc = useQueryClient();
+  return (moved: CoachingSession) => qc.setQueriesData<CoachCalendar>({ queryKey: KEY }, (week) => {
+    if (!week) return undefined;
+    const rest = week.sessions.filter((s) => s.id !== moved.id);
+    const start = Date.parse(moved.start_at);
+    if (start >= Date.parse(week.from) && start < Date.parse(week.to)) return { ...week, sessions: [...rest, moved] };
+    return rest.length < week.sessions.length ? { ...week, sessions: rest } : undefined;
+  });
 }

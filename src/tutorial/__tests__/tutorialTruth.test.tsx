@@ -4,7 +4,7 @@
  *  - No coach linked: Roman names no coach, and beat six is the Roman beat
  *    instead of "message your coach" (TOUR-133, decision 28).
  *  - The closing line repeats only what this tour really did.
- *  - Settings says "Take the tour" until a tour has been completed.
+ *  - Settings says one thing in every state: "Show the tips again" (#203-E165), and starts Roman's tips, not this tour.
  *  - TutorialHost hands the store `user.coach_id`, the same signal Home uses
  *    for its Message your coach row.
  */
@@ -71,6 +71,7 @@ import {
   useTutorialStore,
 } from '../tutorialStore';
 import type { TutorialState, TutorialStepId } from '../types';
+import { useTourStore } from '../../tour/tourStore';
 
 type Move = TutorialAction | { route: string[] };
 
@@ -292,23 +293,17 @@ describe('Settings > Tutorial', () => {
     mockNavigate.mockClear();
   });
 
-  it('says "Take the tour" until a tour is completed, then "Take the tour again"', async () => {
+  it('says "Show the tips again" whatever this phone remembers, starts no old tour, and goes Home; the account forgets', async () => {
     await hydrateTutorial('u1', 'Maya');
+    useTourStore.setState({ userId: 'u1', known: true, answered: true, skipped: true, seen: ['train'] });
     await render(<ClientTutorialSetting />);
-    expect(screen.getByLabelText('Take the tour')).toBeTruthy();
-    expect(screen.queryByLabelText('Take the tour again')).toBeNull();
-    await fireEvent.press(screen.getByLabelText('Take the tour'));
+    const row = () => screen.getByLabelText('Show the tips again');
+    expect(row().props.accessibilityHint).toBe('Roman shows you what each page is for');
+    await fireEvent.press(row());
     expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'HomeMain', pop: true });
-    expect(useTutorialStore.getState().tutorial.status).toBe('active');
-    expect(screen.getByLabelText('The tour is in progress')).toBeTruthy();
-    await act(async () => {
-      dispatchTutorial({ type: 'ACK' });
-      setTutorialRoute(['Log']);
-      dispatchTutorial({ type: 'SIGNAL', signal: 'meal_logged' }); // no numbers yet: targets pending
-      dispatchTutorial({ type: 'ACK' }); // Roman beat (no coach)
-      dispatchTutorial({ type: 'ACK' }); // completion
-    });
-    expect(useTutorialStore.getState().tutorial.status).toBe('completed');
-    expect(screen.getByLabelText('Take the tour again')).toBeTruthy();
+    expect(useTutorialStore.getState().tutorial.status).toBe('not_started');
+    expect(useTourStore.getState()).toMatchObject({ skipped: false, seen: [], unsent: { restart: true, skipped: false, seen: [] } });
+    await fireEvent.press(row()); // never dead
+    expect(mockNavigate).toHaveBeenCalledTimes(2);
   });
 });

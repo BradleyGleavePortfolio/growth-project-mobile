@@ -76,8 +76,8 @@ export type CommunityStackParamList = {
         recipientId?: string;
         recipientName?: string;
       };
-  /** BACK-TO-ORIGIN-M: the chat with the coach, over the page the client is on, and its contact card. */
-} & Pick<MoreStackParamList, 'Messages' | 'ContactView'>;
+  /** BACK-TO-ORIGIN-M: the chat with the coach, over the page the client is on, its contact card and the check-in it opens. */
+} & Pick<MoreStackParamList, 'Messages' | 'ContactView' | 'Habits'>;
 
 /** Typed nav prop for the Community sub-stack (route names + params checked). */
 export type CommunityNav = NativeStackNavigationProp<CommunityStackParamList>;

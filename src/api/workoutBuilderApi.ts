@@ -101,6 +101,10 @@ export interface WorkoutPlan {
   updated_at: string;
   archived_at: string | null;
   program_id?: string | null; // null for a saved workout; else it is a day of that program
+  week_index?: number | null; // from 0, as is the day
+  day_index?: number | null;
+  /** The coach's note of the day. A server that names it, null too, also saves the minutes by themselves (plan_meta). */
+  day_note?: string | null;
   exercises: WorkoutPlanExercise[];
 }
 
