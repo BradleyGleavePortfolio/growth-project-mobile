@@ -1,0 +1,3 @@
+src/components/tour/__tests__/tourStory.secondTap.test.tsx
+src/components/tour/__tests__/tourStory.test.tsx
+src/lib/__tests__/packagePromptGate.test.ts
