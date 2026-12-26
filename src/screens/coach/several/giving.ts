@@ -12,6 +12,8 @@ type Result = GiveResult | BulkAssignResult;
 export interface Give {
   /** What is given, by its name, and its first day (YYYY-MM-DD). */
   name: string; from: string;
+  /** It is for that day alone. */
+  once?: boolean;
   /** The last day asked for; without it there is no end. */
   to?: string;
   /** Everyone picked, in the order of the picking. */
@@ -113,8 +115,8 @@ function counts(run: Run) {
 }
 
 /** At noon, so a clock change never moves a day. */
-const noonOf = (iso: string) => new Date(`${iso}T12:00:00`);
-const day = (iso: string) => noonOf(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+export const noonOf = (iso: string) => new Date(`${iso}T12:00:00`);
+export const dayName = (iso: string) => noonOf(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 export const shortDay = (iso: string) => noonOf(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 export const longDay = (iso: string) => noonOf(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 /** "Has it until Jan 17" where that is before the last day asked for (`to`; without it there is no end). */
@@ -128,7 +130,7 @@ export function resultLine(run: Run, id: string): string | undefined {
   if (r.status === 'failed') return r.code === 'assign_failed' ? NOT_GIVEN : r.message || NOT_GIVEN;
   if (r.status === 'already_assigned') return hasIt('held' in r ? r.held?.ends_on?.slice(0, 10) : undefined, run.to);
   const other = 'also_on' in r ? r.also_on : undefined;
-  return `From ${day(run.from)}${other ? `. Also on ${other.name}${other.ends_on ? ` until ${shortDay(other.ends_on.slice(0, 10))}` : ''}.` : ''}`;
+  return `${run.once ? 'On' : 'From'} ${dayName(run.from)}${other ? `. Also on ${other.name}${other.ends_on ? ` until ${shortDay(other.ends_on.slice(0, 10))}` : ''}.` : ''}`;
 }
 /** Who failed stands first, then who got it, then who had it. */
 export function inOrder(run: Run): Run['people'] {
