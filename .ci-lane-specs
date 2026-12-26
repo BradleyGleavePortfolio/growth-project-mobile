@@ -1,0 +1,9 @@
+src/components/__tests__/lo2p3.test.tsx
+src/lib/__tests__/lo2p2a.test.ts
+src/lib/__tests__/lo2p2b.test.ts
+src/lib/__tests__/lo2p6.test.ts
+src/screens/client/__tests__/lo2attack.test.tsx
+src/screens/client/__tests__/lo2p1a.test.tsx
+src/screens/client/__tests__/lo2p1b.test.tsx
+src/screens/client/__tests__/lo2p4.test.tsx
+src/screens/client/__tests__/lo2p5.test.tsx
