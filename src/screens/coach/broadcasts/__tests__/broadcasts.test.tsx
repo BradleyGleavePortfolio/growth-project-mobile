@@ -10,7 +10,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react-nati
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 jest.mock('../../../../theme/ThemeProvider', () => ({
-  useTheme: () => ({ colors: new Proxy({}, { get: () => '#000000' }) }),
+  useTheme: () => ({ colors: new Proxy({}, { get: () => '#000000' }), semanticColors: jest.requireActual('../../../../theme/tokens').lightTokens }),
 }));
 const mockGet = jest.fn();
 const mockPost = jest.fn();
@@ -144,6 +144,7 @@ describe('BroadcastComposerScreen', () => {
     await fireEvent.changeText(r.getByTestId('composer-body'), 'Gym closed Monday, do the home plan');
     await fireEvent.press(r.getByTestId('composer-send'));
     expect((Alert.alert as jest.Mock).mock.calls[0][0]).toBe('Send to 3 clients now?');
+    expect(http.post.mock.calls.filter((c) => c[0] === '/coach/broadcasts/preview')).toHaveLength(1); // from Broadcasts the press takes no second look
     confirmAlert('Send');
     await waitFor(() => expect(mockGoBack).toHaveBeenCalled());
     const create = http.post.mock.calls.find((c) => c[0] === '/coach/broadcasts');

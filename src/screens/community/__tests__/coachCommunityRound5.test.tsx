@@ -378,7 +378,7 @@ describe('The spoken row says when the message came', () => {
     );
     const o = new Date(older.created_at);
     expect(label(older.id)).toBe(
-      `Dana Cruz in Spring block, ${o.getDate()} ${MONTHS[o.getMonth()]}: Quick question about my plan...`,
+      `Dana Cruz in Spring block, ${MONTHS[o.getMonth()]} ${o.getDate()}: Quick question about my plan...`,
     );
   });
 });

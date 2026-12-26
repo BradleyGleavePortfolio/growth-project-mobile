@@ -33,7 +33,7 @@ jest.mock('../../services/dataExportApi', () => ({
 }));
 let mockUser: CurrentUser | null = null;
 jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
-jest.mock('../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: { roman_crisis_alert: false } }) }));
+jest.mock('../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: { roman_crisis_alert: false }, data: { flags: { roman_crisis_alert: false } } }) }));
 
 const netinfo = jest.requireMock('@react-native-community/netinfo');
 const TrustCenterScreen = require('../TrustCenterScreen').default;
@@ -86,7 +86,8 @@ describe('coach line copy (U2, FW-COACH, SHARE-UNWIND)', () => {
   ])('%s: one line naming every log, no switches, no owner-account line', (_name, view) => {
     expect(copyLib().trustCoachLine(view)).toBe(COACH_LINE);
     expect(copyLib().trustCoachLine(view)).not.toMatch(/Coach sharing|switch|owner account/);
-    expect(copyLib().trustRomanLine(view)).toBe(ROMAN_WITH_COACH);
+    // ROMAN-QUIET-M: the line alone holds no exception; the page adds it (the rendered cases below).
+    expect(copyLib().trustRomanLine(view)).toBe(ROMAN_WITH_COACH.replace(/\. One exception: .*$/, ''));
   });
 
   it('says nothing about a coach while loading, for a client with no coach, or for a coach account', () => {
