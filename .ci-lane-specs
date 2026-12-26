@@ -1,0 +1,2 @@
+src/services/health/healthkit/__tests__/lsAsWritten.test.ts
+src/services/health/healthkit/__tests__/lsRound2.test.ts
