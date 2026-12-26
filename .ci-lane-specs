@@ -1,0 +1,10 @@
+src/screens/coach/__tests__/builderOrder.lsEdge.test.tsx
+src/screens/coach/__tests__/builderOrder.lsMain.test.tsx
+src/screens/coach/__tests__/builderOrderStillFinger.ls1.test.tsx
+src/screens/coach/__tests__/builderOrderStillFinger.ls1b.test.tsx
+src/screens/coach/__tests__/builderOrder.ls1b.test.tsx
+src/screens/coach/__tests__/builderOrder.ls2.test.tsx
+src/screens/coach/__tests__/builderOrderOnPhone.ls3.test.tsx
+src/screens/coach/__tests__/builderOrder.ls4.test.tsx
+src/screens/coach/__tests__/builderOrder.ls4b.test.tsx
+src/screens/coach/__tests__/builderOrder.ls5.test.tsx
