@@ -68,9 +68,9 @@ const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsy
 const answered = () => { const ask = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined); return () => act(async () => ask.mock.calls[0][2]?.[1].onPress?.()); };
 
 describe('the way to a day', () => {
-  it('1, 3: Day, Week, Requests; it opens on Week; the seven days are buttons there and on Day, and only Day says which one is chosen', async () => {
+  it('1, 3: Day, Week, Month, Requests; it opens on Week; the seven days are buttons there and on Day, and only Day says which one is chosen', async () => {
     const r = await mount();
-    await waitFor(() => expect(r.getAllByRole('tab').map((t) => [t.props.accessibilityLabel, t.props.accessibilityState.selected])).toEqual([['Day', false], ['Week', true], ['Requests 1', false]]));
+    await waitFor(() => expect(r.getAllByRole('tab').map((t) => [t.props.accessibilityLabel, t.props.accessibilityState.selected])).toEqual([['Day', false], ['Week', true], ['Month', false], ['Requests 1', false]]));
     const days = () => r.getAllByRole('button').filter((b) => String(b.props.testID).startsWith('calendar-day-'));
     await waitFor(() => expect(days().map((d) => d.props.accessibilityLabel)).toEqual([
       'Mon 11: 1 session', 'Tue 12: 1 session', 'Wed 13: 3 sessions, 1 request', 'Thu 14: 6 sessions', 'Fri 15: 1 session', 'Sat 16: no sessions', 'Sun 17: no sessions']));
@@ -380,7 +380,7 @@ describe('12, 13: a day without a grid', () => {
     const r = await mount();
     await fireEvent.press(r.getByTestId('calendar-tab-day'));
     expect([r.title(), r.facts().trim()]).toEqual(['Wednesday, Jan 13', '']);
-    expect([r.getAllByLabelText('Loading your week').length, r.getAllByRole('tab').length, r.getAllByRole('button', { name: /^\w{3} \d+$/ }).length]).toEqual([1, 3, 7]);
+    expect([r.getAllByLabelText('Loading your week').length, r.getAllByRole('tab').length, r.getAllByRole('button', { name: /^\w{3} \d+$/ }).length]).toEqual([1, 4, 7]);
     expect(page(r)).not.toMatch(/No |open|Open/);
     server = () => offline;
     await r.client.cancelQueries();

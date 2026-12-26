@@ -3,11 +3,10 @@
  * and hands every change back to it: it keeps no copy and sends nothing. Its row gone, it closes.
  */
 import React, { useEffect } from 'react';
-import { AccessibilityInfo } from 'react-native';
 import { pillCall, type AutosaveStatusPillProps } from '../../workout/AutosaveStatusPill';
 import { useNetworkStatus, isEffectivelyOnline } from '../../../hooks/useNetworkStatus';
 import { ExercisePageLook } from '../../../screens/coach/client-plan/PlanExercisePage';
-import { blocksIn, type RowChange, type Way } from '../../../screens/coach/client-plan/planDraft';
+import { blocksIn, type RowChange } from '../../../screens/coach/client-plan/planDraft';
 import { letterAt } from '../../../screens/coach/client-plan/planWeek';
 import type { DraftExerciseRow } from '../../../screens/coach/CoachWorkoutBuilderScreen';
 import { spacing } from '../../../theme/tokens';
@@ -33,7 +32,6 @@ export interface BuilderExercisePageProps {
   pill: Pick<AutosaveStatusPillProps, 'status' | 'mirrorDegraded' | 'refused'> | null; // null: nothing saves by itself
   onPill: () => void;
   onChange: (clientIds: string[], change: Partial<DraftExerciseRow>) => void;
-  onMove: (clientId: string, way: Way) => void;
   onSwap: (clientId: string, exerciseId: string) => void;
   onRemove: (clientId: string) => void;
   onClose: () => void;
@@ -45,7 +43,7 @@ export default function BuilderExercisePage(props: BuilderExercisePageProps) {
   return props.open === null ? null : <OpenPage {...props} />;
 }
 
-function OpenPage({ open, rows, names, title, clientName, ofProgram, keepsLoad, busy, buttonsOff, boxesOff, paused, pill, onPill, onChange, onMove, onSwap, onRemove, onClose }: BuilderExercisePageProps) {
+function OpenPage({ open, rows, names, title, clientName, ofProgram, keepsLoad, busy, buttonsOff, boxesOff, paused, pill, onPill, onChange, onSwap, onRemove, onClose }: BuilderExercisePageProps) {
   const at = rows.findIndex((r) => r.clientId === open);
   const row = at < 0 ? undefined : rows[at];
   const name = useKnownName(names, row);
@@ -68,11 +66,6 @@ function OpenPage({ open, rows, names, title, clientName, ofProgram, keepsLoad, 
     if (weight_lbs !== undefined) return onChange([id], { weight_lbs: weight_lbs || null });
     return onChange([id], { ...(unit && { unit }), ...(reps_or_duration_seconds && { reps_or_duration_seconds }), ...(rest_seconds != null && { rest_seconds }) });
   };
-  const move = (way: Way) => {
-    onMove(id, way);
-    const next = at + (way === 'up' ? -1 : 1);
-    if (block.includes(rows[next])) AccessibilityInfo.announceForAccessibility(`Exercise ${next + 1} of ${rows.length}`);
-  };
   const twice = rows.some((r) => r !== row && r.exercise_external_id === row.exercise_external_id);
   return (
     <ExercisePageLook id="builder-exercise" title={title} under={busy ?? call?.label ?? (pill ? 'Saved as you change it.' : null)} call={call ? { hint: call.hint, onPress: onPill } : undefined}
@@ -81,13 +74,13 @@ function OpenPage({ open, rows, names, title, clientName, ofProgram, keepsLoad, 
         value: row.notes ?? '', max: noteRoom(row), label: 'Note for the client', example: noteExample(row.exercise_external_id),
         spoken: name ? `Note for ${name}${twice ? `, exercise ${at + 1}` : ''}` : 'Note for the client',
       }}
-      can={{ up: at > 0, down: at < rows.length - 1 }} place={rounds === null ? null : `Exercise ${at + 1} of ${rows.length}`} remove={`Remove from this ${ofProgram ? 'day' : 'workout'}`}
+      remove={`Remove from this ${ofProgram ? 'day' : 'workout'}`}
       drawn={{
         i: at, facts: known ? [known.muscle, known.equipment].map(capital).join(' \u00b7 ') : null, card: { ...drawnPanel, paddingVertical: spacing.sm },
         load: keepsLoad, buttonsOff, boxesOff, held: busy === 'Saving', dim: buttonsOff && busy !== 'Saving',
       }}
       // The unit is named with the note, so no word in it can change how the server counts the row.
-      onChange={change} onNote={(notes) => onChange([id], { notes, unit: unitOf(row) })} onMove={move}
+      onChange={change} onNote={(notes) => onChange([id], { notes, unit: unitOf(row) })}
       onSwap={(to) => { if ((exerciseById(to)?.id ?? to) !== (known?.id ?? row.exercise_external_id)) onSwap(id, to); }}
       onRemove={() => onRemove(id)} onClose={onClose} />
   );

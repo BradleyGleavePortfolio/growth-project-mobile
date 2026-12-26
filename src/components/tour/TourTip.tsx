@@ -16,7 +16,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { layout, radius, typography } from '../../theme/tokens';
 import { PrimaryButton, TextLink } from '../../ui/buttons/PrimaryButton';
 import { StyleCSheet } from '../../ui/layout/StyleCPage';
-import { closeTip, leaveTip, showTip, skipTour, useTourStore } from '../../tour/tourStore';
+import { closeTip, leaveTip, showTip, skipTour, storyDue, useTourStore } from '../../tour/tourStore';
 import { TIP_IDS, tourTips, type TipId, type TipReader } from '../../tour/tourTips';
 
 export const TIP_FADE_MS = 180;
@@ -44,6 +44,7 @@ function Tip({ id, page, style, who }: Props & { who: TipReader | null }): React
   const line = useTourStore((s) => {
     if (s.open === id) return s.line;
     if (!inFront || s.visit === id || !who || s.skipped || s.fresh || s.seen.includes(id)) return null;
+    if (storyDue(s)) return null; // Roman's three pages come first (TourHost)
     // A copy on the phone may be older than a Skip on another one; "Show the tips again" was tapped on this one.
     if (!s.answered && !s.unsent.restart) return null;
     if (id === 'home' && !TIP_IDS.some((other) => other !== 'home' && s.seen.includes(other))) return null;
@@ -87,17 +88,24 @@ function Card({ id, line, style }: { id: TipId; line: string; style?: StyleProp<
         <PrimaryButton label="Got it" tone="cream" haptic={false} onPress={() => closeTip(id)} style={styles.gotIt} testID="tour-tip-ok" />
         <TextLink label="Skip tips" tone="onForest" size="small" onPress={() => setAsking(true)} style={styles.skip} testID="tour-tip-skip" />
       </View>
-      <StyleCSheet
-        visible={asking}
-        icon="compass-outline"
-        title="Skip the tips?"
-        body="They will not come back on their own. You can see them again in Settings."
-        action="Skip tips"
-        onAction={() => { skipTour(); closeTip(id); }}
-        link="Keep going"
-        onClose={() => setAsking(false)}
-      />
+      <SkipSheet visible={asking} onSkip={() => { skipTour(); closeTip(id); }} onClose={() => setAsking(false)} />
     </Animated.View>
+  );
+}
+
+/** What Skip asks once, on a tip and on Roman's pages (TourStory). */
+export function SkipSheet({ visible, onSkip, onClose }: { visible: boolean; onSkip: () => void; onClose: () => void }): React.ReactElement {
+  return (
+    <StyleCSheet
+      visible={visible}
+      icon="compass-outline"
+      title="Skip the tips?"
+      body="They will not come back on their own. You can see them again in Settings."
+      action="Skip tips"
+      onAction={onSkip}
+      link="Keep going"
+      onClose={onClose}
+    />
   );
 }
 

@@ -302,7 +302,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/client/HouseCoachScreen.tsx', 4, 'hairline on a white card, step dot'],
   ['screens/client/HousePackageScreen.tsx', 1, 'hairline'],
   ['screens/client/PrepGuideScreen.tsx', 2, 'remapped to the page colour: not a pale green on screen'],
-  ['screens/client/WorkoutHistoryEditScreen.tsx', 5, 'state tint (a completed set row), hairline on a white field'],
+  ['screens/client/WorkoutHistoryEditScreen.tsx', 4, 'hairline on a white field'],
   ['screens/client/YouScreen.tsx', 2, 'hairline on a white card'],
   ['screens/client/active-workout/WorkoutSummaryC5.tsx', 1, 'icon tile'],
   ['screens/client/active-workout/styles.ts', 1, 'state tint (a completed set row)'],
@@ -317,6 +317,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/InviteCodesScreen.tsx', 1, 'button'],
   ['screens/coach/brief/CoachBriefListScreen.tsx', 1, 'hairline'],
   ['screens/coach/calendar/DayPage.tsx', 1, 'hairline (the outline of an open field, no fill)'],
+  ['screens/coach/calendar/MonthPage.tsx', 1, 'chip (the pill of a day with one or two sessions, sheet 42)'],
   ['screens/coach/calendar/RequestCard.tsx', 1, "icon circle (the round with the client's first letter)"],
   ['screens/coach/client-detail/WeeklySummaryTab.tsx', 1, 'chip'],
   ['screens/coach/client-detail/styles.ts', 4, 'button, progress track'],
@@ -328,6 +329,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/payments/CoachPackagesListScreen.tsx', 1, 'chip'],
   ['screens/coach/programs/ProgramAssignScreen.tsx', 3, 'avatar tile, comment'],
   ['screens/coach/programs/ProgramsLibraryScreen.tsx', 1, 'icon tile (the disc of a saved workout)'],
+  ['screens/coach/several/SelectClientsScreen.tsx', 1, 'hairline (the edge of a white initials round)'],
   ['screens/community/CoachNewSpaceScreen.tsx', 4, 'hairline on a white card (an unpicked kind, visibility or package card), icon tile, skeleton'],
   ['screens/community/CoachSpaceAccessScreen.tsx', 4, 'icon tile (a member\'s letter, the failed state\'s cloud), skeleton'],
   ['screens/community/CoachSpacesHomeScreen.tsx', 5, 'chip (the Clients and Package tags), icon tile, skeleton'],
@@ -413,7 +415,6 @@ describe('census of the pale green family under src/', () => {
 
   // Left exactly as on main: one of each role the table names.
   it.each([
-    ['a completed set row', 'screens/client/WorkoutHistoryEditScreen.tsx', 'setRowCompleted: { ...base.setRowCompleted, backgroundColor: sc.surface.sage, borderBottomWidth: 0 }'],
     ['a done habit tile', 'screens/client/habits/ring/HabitsRing.tsx', 'tileDone: { backgroundColor: sc.surface.sage, borderColor: sc.surface.sage }'],
     ['a chip', 'components/trust/SignoffStatusChip.tsx', 'bg: semantic.success.bg'],
     ['an icon circle', 'components/NotificationRow.tsx', 'backgroundColor: colors.primaryPale'],
