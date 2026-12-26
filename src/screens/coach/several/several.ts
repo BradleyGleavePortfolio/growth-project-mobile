@@ -29,13 +29,13 @@ export function nextButton(picked: number): { label: string; ready: boolean } {
 /** "2 more are picked but not shown." */
 export const outOfSight = (n: number) => `${n} more ${n === 1 ? 'is' : 'are'} picked but not shown.`;
 
-/** One short name for each: the first name, the whole name where another on `list` shares it, the email too where even that is the same. */
-export function shortNames(clients: RosterClient[], list = clients): Map<string, string> {
+/** One short name for each: the first name, the whole name where another on `list` shares it, the email too where even that is the same. `whole`: never the first name alone. */
+export function shortNames(clients: RosterClient[], list = clients, whole = false): Map<string, string> {
   const first = (c: RosterClient) => c.firstName?.trim() || rosterDisplayName(c);
   const alone = (say: (c: RosterClient) => string, c: RosterClient) => !list.some((x) => x.id !== c.id && say(x).toLowerCase() === say(c).toLowerCase());
   return new Map(clients.map((c) => {
-    const whole = rosterDisplayName(c);
-    return [c.id, alone(first, c) ? first(c) : alone(rosterDisplayName, c) || !c.email || whole === c.email ? whole : `${whole} (${c.email})`];
+    const name = rosterDisplayName(c);
+    return [c.id, !whole && alone(first, c) ? first(c) : alone(rosterDisplayName, c) || !c.email || name === c.email ? name : `${name} (${c.email})`];
   }));
 }
 
@@ -64,14 +64,17 @@ export function doneLine(sent: Pick<Broadcast, 'next_run_at' | 'send_at'>, plann
 }
 
 /** The names of the picked, told apart from everybody on the coach's list. A client who leaves the list while a page stands open keeps the name it was picked by. */
-export function usePickedNames(ids: string[]): (some?: string[]) => string[] {
+export function usePickedNames(ids: string[], whole = false): (some?: string[]) => string[] {
   const clients = useCoachStore((st) => st.clients);
   const known = useRef(new Map<string, RosterClient>());
   const wanted = new Set(ids);
   for (const c of clients) if (wanted.has(c.id)) known.current.set(c.id, c);
-  const names = shortNames(ids.flatMap((id) => known.current.get(id) ?? []), [...clients, ...known.current.values()]);
+  const names = shortNames(ids.flatMap((id) => known.current.get(id) ?? []), [...clients, ...known.current.values()], whole);
   return (some = ids) => some.flatMap((id) => names.get(id) ?? []);
 }
+
+/** Who was picked and is no client of this coach any more: named, not counted and not asked for. */
+export const LEFT = 'Not on your list any more';
 
 /** Small grey words on a light ground are graphite, as on the client list (owner #168-13). */
 export function useQuietInk(): string {

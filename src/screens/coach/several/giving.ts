@@ -14,10 +14,12 @@ export interface Give {
   name: string; from: string;
   /** It is for that day alone. */
   once?: boolean;
+  /** The last day asked for; without it there is no end. */
+  to?: string;
   /** Everyone picked, in the order of the picking. */
   people: { id: string; name: string }[];
-  /** Who had it before the press: never sent, and shown as such. */
-  had?: string[];
+  /** Who is not asked for (had it before the press, or left the list), and the words that say so. */
+  had?: Record<string, string>;
   send: (ids: string[]) => Promise<{ results: Result[] }>;
   /** Why the whole request was refused, in words; undefined when that is not known. The run ends with it. */
   refusal: (err: unknown) => string | undefined;
@@ -87,7 +89,7 @@ async function giveTo(key: number, ids: string[]) {
 
 // ── Words ──
 
-const sentTo = ({ people, had = [] }: Give) => people.filter((p) => !had.includes(p.id));
+const sentTo = ({ people, had = {} }: Give) => people.filter((p) => !had[p.id]);
 /** Asking once more would get the same answer. */
 const GONE = ['client_not_found', 'not_your_client'];
 export const canTryAgain = (r?: Result) => r?.status === 'failed' && !GONE.includes(r.code ?? '');
@@ -117,20 +119,21 @@ export const noonOf = (iso: string) => new Date(`${iso}T12:00:00`);
 export const dayName = (iso: string) => noonOf(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 export const shortDay = (iso: string) => noonOf(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 export const longDay = (iso: string) => noonOf(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-export const HAS_IT = 'Has it already';
+/** "Has it until Jan 17" where that is before the last day asked for (`to`; without it there is no end). */
+export const hasIt = (last?: string | null, to?: string) => (last && (!to || last < to) ? `Has it until ${shortDay(last)}` : 'Has it already');
 /** The line under a client's name. Nothing while the answer is on its way. */
 export function resultLine(run: Run, id: string): string | undefined {
-  if (run.had?.includes(id)) return HAS_IT;
+  if (run.had?.[id]) return run.had[id];
   const r = run.results[id];
   if (!r || (run.going?.ids.includes(id) && r.status === 'failed')) return undefined;
   // 'assign_failed' is the server's own fault, with a long reference (it is in its log and in Sentry); every other reason helps the coach.
   if (r.status === 'failed') return r.code === 'assign_failed' ? NOT_GIVEN : r.message || NOT_GIVEN;
-  if (r.status === 'already_assigned') return HAS_IT;
+  if (r.status === 'already_assigned') return hasIt('held' in r ? r.held?.ends_on?.slice(0, 10) : undefined, run.to);
   const other = 'also_on' in r ? r.also_on : undefined;
   return `${run.once ? 'On' : 'From'} ${dayName(run.from)}${other ? `. Also on ${other.name}${other.ends_on ? ` until ${shortDay(other.ends_on.slice(0, 10))}` : ''}.` : ''}`;
 }
 /** Who failed stands first, then who got it, then who had it. */
 export function inOrder(run: Run): Run['people'] {
-  const place = (id: string) => (run.had?.includes(id) ? 2 : { failed: 0, assigned: 1, already_assigned: 2 }[run.results[id]?.status ?? 'assigned']);
+  const place = (id: string) => (run.had?.[id] ? 2 : { failed: 0, assigned: 1, already_assigned: 2 }[run.results[id]?.status ?? 'assigned']);
   return [...run.people].sort((a, b) => place(a.id) - place(b.id));
 }

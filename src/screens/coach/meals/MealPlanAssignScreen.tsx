@@ -5,7 +5,7 @@
  * SEVERAL-GIVE-M: with `clientIds` (picked on the client list) it gives the plan to all of them in one press.
  */
 import React, { useRef, useState } from 'react';
-import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, type ScrollView } from 'react-native';
+import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, ScrollView } from 'react-native';
 import { StackActions } from '@react-navigation/native';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
@@ -22,9 +22,9 @@ import { toIsoDate } from '../../../api/programsApi';
 import { featureFlags } from '../../../config/featureFlags';
 import { joinNames } from '../../../utils/log/foodDay';
 import { limitsSpoken } from '../../../utils/coach/foodLimits';
-import { HAS_IT, shortDay, startGiving, whyRefused } from '../several/giving';
+import { hasIt, shortDay, startGiving, whyRefused } from '../several/giving';
 import { PeopleCard, PersonRow } from '../several/PeopleRows';
-import { clientsWord, usePickedNames } from '../several/several';
+import { LEFT, clientsWord, usePickedNames } from '../several/several';
 import type { ProgramsScreenProps } from '../programs/types';
 import { Chips, FirstCard, LoadFailed, Loading, Masthead, Notice, count, covering, dayTotals, httpStatus, mealStyles as ms, num, saveFailed, sortedSlots } from './mealUi';
 import { FoodLimitsNote, LimitsAtRow, limitsNow, useLimitsRoster } from './FoodLimitsNote';
@@ -87,26 +87,31 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
   const blocked = !client || !p || !read || !!same;
 
   // The picked: whose food limits are named or not known first, who has the plan on these days last and not asked for again.
-  const pickedName = usePickedNames(clientIds ?? []);
+  const pickedName = usePickedNames(clientIds ?? [], true);
+  const fresh = !!roster.data && !roster.isError && roster.isFetchedAfterMount;
   const picked = (clientIds ?? []).map((id) => {
     const known = roster.data?.find((c) => c.id === id);
-    const had = onTheseDays(id).some((r) => r.plan.id === planId);
+    const held = onTheseDays(id).filter((r) => r.plan.id === planId);
+    const last = held.some((r) => !r.to) ? undefined : held.map((r) => r.to ?? '').sort().pop();
+    const had = fresh && !known ? LEFT : held.length ? hasIt(last, ends) : undefined;
     const limits = known && limitsNow(roster, known);
     const now = covering(runs, id, today);
     const on = now.length ? `On ${joinNames([...new Set(now.map((r) => r.plan.name))])}${now.length === 1 && now[0].to ? ` until ${shortDay(now[0].to)}` : ''}` : 'No meal plan now';
-    return { id, name: known?.name ?? pickedName([id])[0] ?? 'Unnamed client', had, limits,
-      line: had ? HAS_IT : !read ? undefined : known ? on : 'Not on your list any more',
+    return { id, name: pickedName([id])[0] ?? known?.name ?? clientsWord(1), had, limits, line: had ?? (read ? on : undefined),
       place: had ? 3 : limits?.kind === 'named' ? 0 : !limits || limits.kind === 'none' ? 2 : 1 };
   }).sort((a, b) => a.place - b.place);
   const to = picked.filter((c) => !c.had);
   // It waits until the food limits and the plans of everyone are read; what they say never blocks.
-  const waits = !p || !read || !roster.data || roster.isError || !roster.isFetchedAfterMount;
+  const waits = !p || !read || !fresh;
+  // Where text is so large for the phone that the note goes under the foot, its short form stands over the button.
+  const { fontScale, height } = useWindowDimensions();
+  const tight = !!clientIds && fontScale / height > 0.0021;
   const given = useRef(false);
   const give = () => {
     if (waits || given.current) return;
     given.current = true;
     const run = startGiving({
-      name: p.name, from: starts, people: picked.map(({ id, name }) => ({ id, name })), had: picked.filter((c) => c.had).map((c) => c.id),
+      name: p.name, from: starts, to: ends, people: picked.map(({ id, name }) => ({ id, name })), had: Object.fromEntries(picked.flatMap((c) => (c.had ? [[c.id, c.had]] : []))),
       send: (client_ids) => mealTemplatesApi.assignPlanToSeveral(planId, { client_ids, starts_on: starts, ...(ends ? { ends_on: ends } : {}) }).then((r) => r.data),
       refusal: (err) => (httpStatus(err) === 404 ? ARCHIVED : whyRefused(err, 'give the meal plan')),
       after: () => {
@@ -139,10 +144,11 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
   return (
     // As on the page that assigns a program: the button stays at the foot, under the keyboard, so that what the search finds
     // is seen. One client is picked here: a pick puts the keyboard away, and the button is there.
-    <Screen edges={['bottom']} contentStyle={styles.content} inPlace={held.page} keyboardAware={false} scrollClearsKeyboard scrollRef={page} scrollArea={search.list} footer={clientIds ? (
-      to.length ? <PrimaryButton label={`Give to ${clientsWord(to.length)}`} wrap disabled={waits} onPress={give} testID="give-submit" />
-        : <Text style={[typography.body, { color: sc.textPrimary }]} testID="give-none">Everyone has it already.</Text>
-    ) : <>
+    <Screen edges={['bottom']} contentStyle={styles.content} inPlace={held.page} keyboardAware={false} scrollClearsKeyboard scrollRef={page} scrollArea={search.list} footer={clientIds ? <>
+      {tight && to.length ? <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.3 }}><FoodLimitsNote roster={roster} ids={clientIds} short /></ScrollView> : null}
+      {to.length ? <PrimaryButton label={`Give to ${clientsWord(to.length)}`} wrap disabled={waits} onPress={give} testID="give-submit" />
+        : picked.some((c) => c.had === LEFT) ? null : <Text style={[typography.body, { color: sc.textPrimary }]} testID="give-none">Everyone has it already.</Text>}
+    </> : <>
       {failed ? <Text accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{failed}</Text> : null}
       <PrimaryButton label={client ? `Assign to ${first}` : 'Assign to a client'} haptic={false} disabled={blocked}
         accessibilityHint={client ? undefined : 'Pick a client first'}
