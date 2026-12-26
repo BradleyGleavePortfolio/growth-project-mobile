@@ -130,10 +130,10 @@ export function useUpdateDailyMealPlan() {
   >({
     mutationFn: (args) =>
       mealTemplatesApi.updatePlan(args.id, args.input).then((r) => r.data),
-    onSuccess: (_d, vars) => {
-      qc.invalidateQueries({ queryKey: ['daily-meal-plans'] });
-      qc.invalidateQueries({ queryKey: ['daily-meal-plans', vars.id] });
-    },
+    // The answer is the whole plan: the pages have it at once, before it is read again.
+    onSuccess: (plan, vars) => { qc.setQueryData(['daily-meal-plans', vars.id], plan); },
+    // After a save that failed too: the plan may have taken it, and only the answer was lost.
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['daily-meal-plans'] }); },
   });
 }
 
