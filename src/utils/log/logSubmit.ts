@@ -6,7 +6,7 @@ import { shownFor } from './queuedDay';
 import { MealType } from '../../types';
 import { planLink, type PlanLink } from './planLink';
 import { SearchResult } from './types';
-import { parseQuantityInput, densityGramsFor } from './macros';
+import { parseQuantityInput, densityGramsFor, pointNumber } from './macros';
 import { foodSaveIntent, withSaveKey } from './saveKey';
 import { mealPhotoAfterSave } from './mealPhoto';
 
@@ -173,7 +173,7 @@ function buildManualPayload(args: ManualLogArgs) {
   // The numeric server contract cannot preserve unknown nutrition. Require
   // entered values instead of silently turning blanks into measured zeros.
   const parseMacro = (raw: string): number | null => {
-    const trimmed = (raw ?? '').trim().replace(',', '.');
+    const trimmed = pointNumber(raw ?? '');
     if (!trimmed) return null;
     const n = Number.parseFloat(trimmed);
     return Number.isFinite(n) && n >= 0 ? n : null;

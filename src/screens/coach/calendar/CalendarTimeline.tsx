@@ -19,9 +19,9 @@ export interface PressRowProps {
   onPress?: () => void;
   /** Whether the row stands open; absent for a row that leads to another page. */
   expanded?: boolean;
-  /** Under the row: what it opened, or the answer to its button. `onGrow` gets it each time it takes more room. */
+  /** Under the row: what it opened, or the answer to its button. `onGrow` gets it each time it takes more room, and the row with it. */
   below?: React.ReactNode;
-  onGrow?: (below: View) => void;
+  onGrow?: (below: View, whole?: View | null) => void;
   testID?: string;
 }
 
@@ -29,8 +29,9 @@ export interface PressRowProps {
 export function PressRow({ label, onPress, expanded, below, onGrow, testID, style, children }: PressRowProps & { style: object; children: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
   const box = useRef<View>(null);
+  const whole = useRef<View>(null);
   return (
-    <View>
+    <View ref={whole} collapsable={false} testID={testID && `${testID}-whole`}>
       <View style={style}>
         {onPress ? (
           <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={expanded === undefined ? undefined : { expanded }} onPress={onPress} testID={testID}
@@ -38,7 +39,7 @@ export function PressRow({ label, onPress, expanded, below, onGrow, testID, styl
         ) : <View accessible accessibilityLabel={label} style={StyleSheet.absoluteFill} testID={testID} />}
         {children}
       </View>
-      {below ? <View ref={box} onLayout={() => { if (box.current) onGrow?.(box.current); }}>{below}</View> : null}
+      {below ? <View ref={box} onLayout={() => { if (box.current) onGrow?.(box.current, whole.current); }}>{below}</View> : null}
     </View>
   );
 }
@@ -49,6 +50,8 @@ export interface TimelineRow extends PressRowProps {
   time: string;
   mark: TimelineMark;
   title: string;
+  /** That it was moved, over `line`. */
+  moved?: string | null;
   line: string | null;
   /** A second button beside the line ("Mark done"). */
   action?: React.ReactNode;
@@ -91,7 +94,7 @@ export function CalendarTimeline({ rows, testID }: { rows: TimelineRow[]; testID
   const rail = { width: 1.5, backgroundColor: withAlpha(sc.data.moss, 0.35) };
   return (
     <View testID={testID}>
-      {rows.map(({ id, time: at, mark, title, line, action, ...row }, i) => {
+      {rows.map(({ id, time: at, mark, title, moved, line, action, ...row }, i) => {
         const bold = mark === 'next' && { fontFamily: voiceFaces.semibold, fontWeight: '600' as const };
         const clock = <Text style={[typography.bodySmall, styles.clock, cardStyles.grey, bold, bold && { color: sc.accentText }]}>{at}</Text>;
         const color = mark === 'request' ? sc.data.peakInk : bold ? sc.accentText : undefined;
@@ -107,6 +110,7 @@ export function CalendarTimeline({ rows, testID }: { rows: TimelineRow[]; testID
               <View {...drawn}>
                 {stacked ? clock : null}
                 <Facts line={title} letter={LETTER} beside={room} style={[typography.body, styles.title, { color: sc.textPrimary }, bold]} />
+                {moved ? <Facts line={moved} letter={6.1} beside={room} style={[typography.bodySmall, cardStyles.grey]} /> : null}
               </View>
               <View pointerEvents="box-none" style={styles.second}>
                 {line ? <View {...drawn} style={styles.whole}><Facts line={line} letter={6.1} beside={room} style={[typography.bodySmall, cardStyles.grey, color ? [cardStyles.semibold, styles.line, { color }] : null]} /></View> : null}
