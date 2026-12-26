@@ -1034,7 +1034,7 @@ describe('MEAL-PLAN-SAFE-M', () => {
   const tap = async (label: string) => { await act(async () => { buttons().find((b) => b.text === label)?.onPress?.(); }); await wait(); };
   const ONLY = 'Only in Training day';
   const NO_LONGER = 'This meal is no longer in Training day. Nothing was changed.';
-  const says = (line: string) => !!top().queryByText(line);
+  const says = (line: string) => top().queryAllByText(line).length > 0;
   const count = (what: RegExp) => places().filter((p: string) => what.test(p)).length;
   const kindIs = () => KINDS.filter((_, i) => top().getByLabelText(['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Pre-workout', 'Post-workout'][i]).props.accessibilityState?.checked);
   /** The plan takes it, and its answer never comes. */
@@ -1116,6 +1116,18 @@ describe('MEAL-PLAN-SAFE-M', () => {
       if (kind) await press(top().getByLabelText(kind));
       await pick(id);
       expect(places().map((p: string) => p.split(' ').slice(1, 3).join(' '))).toEqual(['breakfast#0 oats', at, 'snack#3 yogurt']);
+    });
+
+    it('lunch swapped for a new meal at dinner, Back to the Swap page, and another meal tapped there: it has that one place', async () => {
+      await open();
+      await press(top().getByLabelText('Swap lunch'));
+      await press(top().getByLabelText('Dinner'));
+      await newMeal();
+      await numbers('Tuna salad');
+      await lost(save);
+      await back();
+      await pick('yogurt');
+      expect(places()).toEqual(['s1 breakfast#0 oats 07:30', expect.stringMatching(/ dinner#1 yogurt$/), 's3 snack#3 yogurt']);
     });
 
     it('the plan could not be read again either: once there is a signal, Back to the day plan reads it', async () => {
@@ -1295,7 +1307,7 @@ describe('MEAL-PLAN-SAFE-M', () => {
       await wait();
       expect(top().getByLabelText('Name').props.value).toBe('Chicken bowl');
       await save();
-      expect([here(), says('This meal is not in your list. It may have been archived on another device.'), top().getByLabelText('Name').props.value]).toEqual(['MealEditor', true, 'Chicken bowl']);
+      expect([here(), says('That did not save. This meal is not in your list. It may have been archived on another device.'), top().getByLabelText('Name').props.value]).toEqual(['MealEditor', true, 'Chicken bowl']);
     });
   });
 

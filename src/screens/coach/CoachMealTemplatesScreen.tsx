@@ -198,6 +198,7 @@ function MealForm({ meal, live, answered, params: { from, picked } = {}, navigat
   const styles = useMemo(() => makeFormStyles(sc), [sc]);
   const pending = newMeal.isPending || slots.isPending || readPlans.isPending || updateMut.isPending || archiveMut.isPending;
   const failed = newMeal.error ?? updateMut.error ?? archiveMut.error;
+  const gone = !!meal && !!live && !live.some((m) => m.id === meal.id); // archived elsewhere while it is open here
   // Null without foods, or when one of them has no numbers: then the typed ones count.
   const sum = mealSum(foods);
   const items = itemsToSend(opened?.items, foods);
@@ -315,7 +316,7 @@ function MealForm({ meal, live, answered, params: { from, picked } = {}, navigat
       edges={['bottom']}
       scroll={false}
       contentStyle={st.bare}
-      footer={<Footer archive={!!meal} saving={pending} disabled={!canSave} line={pending ? undefined : failed ? (httpStatus(failed) === 404 ? NOT_IN_LIST : saveRefused(failed)) : slots.said}
+      footer={<Footer archive={!!meal} saving={pending} disabled={!canSave} line={pending ? undefined : failed ? (gone && httpStatus(failed) === 404 ? `That did not save. ${NOT_IN_LIST}` : saveRefused(failed)) : slots.said}
         onArchive={archive} onSave={save} />}
     >
       <ScrollView ref={scroll} testID="meal-scroll" style={st.fill} contentContainerStyle={[st.content, styles.page]}
