@@ -1,0 +1,17 @@
+src/screens/coach/calendar/__tests__/ls2Phone.test.tsx
+src/screens/coach/calendar/__tests__/ls2Press.test.tsx
+src/screens/coach/calendar/__tests__/ls2undoA1.lo1271Sight.test.tsx
+src/screens/coach/calendar/__tests__/ls2undoA1.monthOnPhone.test.tsx
+src/screens/coach/calendar/__tests__/ls2undoB1.ls1271Month.test.tsx
+src/screens/coach/calendar/__tests__/ls2undoB1.monthPage.test.tsx
+src/screens/coach/calendar/__tests__/ls2undoB2.monthPage.test.tsx
+src/screens/coach/calendar/__tests__/ls2undoB3.monthPage.test.tsx
+src/screens/coach/calendar/__tests__/ls2undoC1.ls1271Month.test.tsx
+src/screens/coach/calendar/__tests__/ls2undoC2.ls1271Month.test.tsx
+src/screens/coach/calendar/__tests__/ls2undoC2.monthPage.test.tsx
+src/screens/coach/calendar/__tests__/ls2undoD1.ls1271Month.test.tsx
+src/screens/coach/calendar/__tests__/ls2undoD1.monthPage.test.tsx
+src/screens/coach/calendar/__tests__/ls2undoE1.monthPage.test.tsx
+src/screens/coach/calendar/__tests__/ls2undoF1.monthOnPhone.test.tsx
+src/screens/coach/calendar/__tests__/ls2undoF2.monthOnPhone.test.tsx
+src/screens/coach/calendar/__tests__/ls2undoF3.monthOnPhone.test.tsx
