@@ -64,7 +64,7 @@ beforeEach(() => {
 it('reads saved server answers and current daily targets on focus instead of stale cache', async () => {
   const view = await render(<ProfileScreen />);
   await act(async () => { focusSaved(); });
-  for (const value of ['175 lbs', '165 lbs', '180 cm', 'May 12, 1990', 'Prefer not to say',
+  for (const value of ['175 lbs', '165 lbs', '5 ft 11 in', 'May 12, 1990', 'Prefer not to say',
     'Moderately active', 'Lose weight', 'Omnivore', 'Nut Allergy', '3 per week', 'A gym',
     '2200 kcal', '145 g', '260 g', '65 g']) expect(view.getByText(value)).toBeTruthy();
   expect(mockProfileGet).toHaveBeenCalledTimes(1); expect(mockMacroGet).toHaveBeenCalledTimes(1);

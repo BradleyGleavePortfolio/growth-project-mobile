@@ -55,13 +55,81 @@ export function getTodayString(): string {
   return bucketDateLocal();
 }
 
-export function formatDate(dateStr: string): string {
-  const date = new Date(dateStr + 'T00:00:00');
-  return date.toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  });
+/**
+ * How a date is read in the United States, month first (US-UNITS-M). Each form stands here once; a page takes the one
+ * whose length it needs. With no zone the day is the phone's.
+ */
+const DATE_FORMS = {
+  short: { month: 'short', day: 'numeric' }, // Oct 14
+  shortDay: { weekday: 'short', month: 'short', day: 'numeric' }, // Wed, Oct 14
+  long: { month: 'long', day: 'numeric' }, // October 14
+  longDay: { weekday: 'long', month: 'long', day: 'numeric' }, // Wednesday, October 14
+  full: { month: 'long', day: 'numeric', year: 'numeric' }, // October 14, 2026
+} as const;
+
+export function dateText(at: Date | number, form: keyof typeof DATE_FORMS, timeZone?: string): string {
+  return new Date(at).toLocaleDateString('en-US', { ...DATE_FORMS[form], ...(timeZone ? { timeZone } : null) });
+}
+
+/** "October 14 at 9:05 AM". Newer phones put a narrow space before AM; this one is always a plain space. */
+export function dateTimeText(at: Date | number): string {
+  const clock = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return `${dateText(at, 'long')} at ${clock.replace(/\u202f/g, ' ')}`;
+}
+
+/** A plain day, "2026-10-14", as "Wednesday, October 14", or in another of the forms: no zone moves it. */
+export function formatDate(dateStr: string, form: keyof typeof DATE_FORMS = 'longDay'): string {
+  return dateText(new Date(dateStr + 'T00:00:00'), form);
+}
+
+/** A date as a person types it, "10/05/2026" or "10/5/2026", to the day that is sent, "2026-10-05"; null while it is no real date. */
+export function typedDateToIso(text: string): string | null {
+  const [, m, d, y] = /^(\d\d?)\/(\d\d?)\/(\d{4})$/.exec(text) ?? [];
+  if (!y) return null;
+  const iso = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+  const at = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+  return at.toISOString().slice(0, 10) === iso ? iso : null;
+}
+
+/** The other way, for a box that opens with a saved day: "2026-10-05" (a time after it is left out) to "10/05/2026". */
+export function isoToTypedDate(iso: string): string {
+  const [, y, m, d] = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) ?? [];
+  return y ? `${m}/${d}/${y}` : '';
+}
+
+/** The slash after the second digit of a month or a day, when nothing stands behind it. */
+const withSlash = (box: string) => (/^(\d\d|\d\d?\/\d\d)$/.test(box) ? `${box}/` : box);
+
+/** One key at the end of the box. A slash after one digit puts a 0 before it; a year has four digits; no other sign goes in. */
+function keyAtEnd(box: string, key: string): string {
+  if (/\d/.test(key)) return /^\d\d?\/\d\d?\/\d{4}$/.test(box) ? box : withSlash(withSlash(box) + key);
+  if (!/[/.-]/.test(key)) return box;
+  return withSlash(box).replace(/^(\d\d?\/)?(\d)$/, (_all, month = '', digit) => `${month}0${digit}/`);
+}
+
+/**
+ * What the box of a typed date shows after a key or a paste: the slashes come by themselves while it is typed from the end,
+ * and a whole date that is pasted stands in the form of the box. Whatever else changes, in the middle or by a paste of a
+ * part, stays as the keyboard put it: an answer of our own would move the cursor and fill the box, and the next digit would
+ * make another date. `next` is the text the keyboard made of `prev`.
+ */
+export function typeDate(next: string, prev = ''): string {
+  // A slash that came by itself takes its digit with it, else the keyboard could not get past it.
+  if (next.length < prev.length && withSlash(next) === prev) return next.slice(0, -1);
+  // A key at the end; a phone that is a key ahead of the box has not seen its slashes yet.
+  const before = next.slice(0, -1);
+  const typed = [...before].reduce(keyAtEnd, '');
+  if (before === prev || (/\d$/.test(next) && typed === prev)) return keyAtEnd(/\D/.test(before) ? prev : typed, next.slice(-1));
+  // What was put in, between the letters that stood there before.
+  let start = 0;
+  while (start < next.length && next[start] === prev[start]) start += 1;
+  let end = next.length;
+  for (let old = prev.length; end > start && old > start && next[end - 1] === prev[old - 1]; old -= 1) end -= 1;
+  const put = next.slice(start, end);
+  // A whole date, with signs or without any; what follows it, a time, is left out.
+  const [, m, d, y] = /^\s*(\d\d?)[/.-](\d\d?)[/.-](\d{4})(?!\d)/.exec(next.replace(/^(\d\d)(\d\d)(?=\d{4})/, '$1/$2/')) ?? [];
+  const pasted = /\D/.test(put) || (put.length > 1 && !next.includes('/'));
+  return y && pasted ? `${m.padStart(2, '0')}/${d.padStart(2, '0')}/${y}` : next;
 }
 
 export function getGreeting(): string {

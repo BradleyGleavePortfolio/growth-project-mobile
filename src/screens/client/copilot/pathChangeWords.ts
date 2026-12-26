@@ -6,6 +6,8 @@
 import { calendarDateInZone, formatTime } from '../../../calendar/calendarTime';
 import { resolveClientTimezone } from '../../../api/schedulingApi';
 import type { CopilotSuggestion, PathChange } from '../../../api/copilotApi';
+import { dateText } from '../../../utils/date';
+import { assignmentDay } from '../../../utils/workout/workoutDay';
 
 export const COPILOT_COPY = {
   title: 'Your path', // CP-A-01
@@ -49,16 +51,15 @@ function cap(s: string): string {
 
 const tz = () => resolveClientTimezone();
 
-/** "Thu 22 Oct" in the client's zone (as the board draws it). */
-export function shortDay(at: string | Date): string {
-  return new Intl.DateTimeFormat('en-GB', { timeZone: tz(), weekday: 'short', day: 'numeric', month: 'short' })
-    .format(new Date(at))
-    .replace(',', '');
-}
+/** "Thu, Oct 22" in the client's zone. */
+export const shortDay = (at: string | Date): string => dateText(new Date(at), 'shortDay', tz());
+
+/** The day a workout is planned for, before and after a move: the day it was assigned for, in no zone (assignmentDay). */
+export const plannedDay = (at: string): string => dateText(new Date(`${assignmentDay(at)}T00:00:00Z`), 'shortDay', 'UTC');
 
 const isToday = (at: string, now: Date) => calendarDateInZone(new Date(at), tz()) === calendarDateInZone(now, tz());
 
-/** "Today, 2:34 PM" or "Thu 22 Oct". */
+/** "Today, 2:34 PM" or "Thu, Oct 22". */
 export function when(at: string, now = new Date()): string {
   return isToday(at, now) ? `Today, ${formatTime(new Date(at), tz())}` : shortDay(at);
 }
@@ -68,8 +69,8 @@ export const kcalText = (n: number) => `${Math.round(n).toLocaleString('en-US')}
 /** Title, before and after of one change (CP-A-20; the calorie line as the board's queue row draws it). */
 export function describeChange(c: PathChange): { title: string; from: string; to: string; summary: string } {
   if (c.kind === 'move_session') {
-    const to = shortDay(c.to_at);
-    return { title: `Move ${c.workout}`, from: shortDay(c.from_at), to, summary: `Move ${c.workout} to ${to}` };
+    const to = plannedDay(c.to_at);
+    return { title: `Move ${c.workout}`, from: plannedDay(c.from_at), to, summary: `Move ${c.workout} to ${to}` };
   }
   const from = kcalText(c.from_kcal);
   return {

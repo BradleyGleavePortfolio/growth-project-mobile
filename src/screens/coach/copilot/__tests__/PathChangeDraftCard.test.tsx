@@ -42,7 +42,7 @@ test('the row shows who asked, the one change, Roman\'s reason and the three dec
   expect(s.getByText('Maya Okafor')).toBeTruthy();
   expect(s.getByText('Asked by Maya · Today, 2:34 PM')).toBeTruthy();
   expect(s.getByText('Move Lower body B')).toBeTruthy();
-  expect(s.getByLabelText('Now, Thu 22 Oct. Suggested, Fri 23 Oct.')).toBeTruthy();
+  expect(s.getByLabelText('Now, Thu, Oct 22. Suggested, Fri, Oct 23.')).toBeTruthy();
   expect(s.getByText("Roman's reason: Maya says Thursday is busy.")).toBeTruthy();
   expect(s.getByText('Drafted by Roman')).toBeTruthy();
   ['Approve', 'Edit', 'Decline'].forEach((l) => expect(s.getByText(l)).toBeTruthy());
@@ -61,10 +61,10 @@ test('Edit moves the day inside the move window and approves that day', async ()
   const s = await render(ui);
   await act(async () => fireEvent.press(s.getByText('Edit')));
   await act(async () => fireEvent.press(s.getByTestId('path-draft-later')));
-  expect(s.getByLabelText('Now, Thu 22 Oct. Suggested, Sat 24 Oct.')).toBeTruthy();
+  expect(s.getByLabelText('Now, Thu, Oct 22. Suggested, Sat, Oct 24.')).toBeTruthy();
   for (let i = 0; i < 9; i += 1) await act(async () => fireEvent.press(s.getByTestId('path-draft-later')));
-  // 7 days ahead of now is the edge: the step stops on Wed 28 Oct.
-  expect(s.getByLabelText('Now, Thu 22 Oct. Suggested, Wed 28 Oct.')).toBeTruthy();
+  // 7 days ahead of now is the edge: the step stops on Wed, Oct 28.
+  expect(s.getByLabelText('Now, Thu, Oct 22. Suggested, Wed, Oct 28.')).toBeTruthy();
   await act(async () => fireEvent.press(s.getByTestId('path-draft-confirm')));
   expect(decide).toHaveBeenCalledWith('d1', { decision: 'approved', payload: { to_at: '2026-10-28T17:00:00.000Z' } });
 });
@@ -117,7 +117,7 @@ test('an older draft whose day slipped behind the window: no Approve as is, Edit
   const s = await render(ui);
   expect(s.queryByTestId('path-draft-approve')).toBeNull();
   await act(async () => fireEvent.press(s.getByText('Edit')));
-  expect(s.getByLabelText('Now, Fri 16 Oct. Suggested, Tue 20 Oct.')).toBeTruthy();
+  expect(s.getByLabelText('Now, Fri, Oct 16. Suggested, Tue, Oct 20.')).toBeTruthy();
   expect(s.getByTestId('path-draft-earlier').props.accessibilityState.disabled).toBe(true);
   await act(async () => fireEvent.press(s.getByTestId('path-draft-later')));
   await act(async () => fireEvent.press(s.getByTestId('path-draft-confirm')));

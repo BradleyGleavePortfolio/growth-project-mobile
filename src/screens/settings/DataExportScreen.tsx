@@ -29,6 +29,7 @@ import {
   REQUEST_ID_HEADER,
 } from "../../utils/correlation";
 import { captureError } from "../../services/sentry";
+import { dateText, dateTimeText } from "../../utils/date";
 import { authEvents } from "../../utils/authEvents";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { SUPPORT_EMAIL } from "../../constants/support";
@@ -71,23 +72,6 @@ function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
-
-function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "long",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 function getResponseStatus(err: unknown): number | undefined {
@@ -722,7 +706,7 @@ export default function DataExportScreen() {
             and come back.
           </Text>
           <Text style={words.small}>
-            Requested {formatDate(state.record.created_at)}
+            Requested {dateText(new Date(state.record.created_at), "full")}
           </Text>
         </StyleCEdgeCard>
       )}
@@ -740,7 +724,7 @@ export default function DataExportScreen() {
                 ? ` File size: ${formatFileSize(state.record.file_size_bytes)}.`
                 : ""}
               {state.record.expires_at
-                ? ` Available until ${formatDate(state.record.expires_at)}.`
+                ? ` Available until ${dateText(new Date(state.record.expires_at), "full")}.`
                 : ""}
             </Text>
             {renderNotice(state.notice, true)}
@@ -759,7 +743,7 @@ export default function DataExportScreen() {
           {isInFuture(state.record.next_request_at) ? (
             <Text style={words.small}>
               You can request a new export after{" "}
-              {formatDateTime(state.record.next_request_at)}.
+              {dateTimeText(new Date(state.record.next_request_at))}.
             </Text>
           ) : (
             <StyleCButton

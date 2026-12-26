@@ -53,15 +53,15 @@ beforeEach(() => {
 });
 
 test('the phone writes every line from the structured change (no server titles)', () => {
-  expect(describeChange(move)).toEqual({ title: 'Move Lower body B', from: 'Thu 22 Oct', to: 'Fri 23 Oct', summary: 'Move Lower body B to Fri 23 Oct' });
+  expect(describeChange(move)).toEqual({ title: 'Move Lower body B', from: 'Thu, Oct 22', to: 'Fri, Oct 23', summary: 'Move Lower body B to Fri, Oct 23' });
   expect(describeChange(kcal)).toMatchObject({ title: 'Calorie target', from: '2,600 kcal', to: '2,450 kcal', summary: 'Calorie target 2,600 to 2,450 kcal' });
   expect(statusLine(row({}), 'Alex', NOW)).toEqual({ line: 'Awaiting coach approval', meta: 'Sent today, 2:34 PM', tone: 'waiting' });
-  expect(statusLine(row({ sent_at: '2026-10-19T09:00:00Z' }), 'Alex', NOW).meta).toBe('Sent Mon 19 Oct');
+  expect(statusLine(row({ sent_at: '2026-10-19T09:00:00Z' }), 'Alex', NOW).meta).toBe('Sent Mon, Oct 19');
   // An edited change comes back approved with the coach's day: the same approved line, the applied fact.
   const edited = row({ status: 'approved', change: { ...move, to_at: '2026-10-24T17:00:00Z' }, decided_at: '2026-10-21T18:00:00Z' });
-  expect(statusLine(edited, 'Alex', NOW)).toEqual({ line: 'Approved by your coach', meta: 'Wed 21 Oct', tone: 'approved' });
-  expect(describeChange(edited.change).summary).toBe('Move Lower body B to Sat 24 Oct');
-  expect(statusLine(row({ status: 'rejected', decided_at: '2026-10-09T10:00:00Z' }), 'Alex', NOW)).toEqual({ line: 'Your coach kept your plan as it is', meta: 'Fri 9 Oct', tone: 'still' });
+  expect(statusLine(edited, 'Alex', NOW)).toEqual({ line: 'Approved by your coach', meta: 'Wed, Oct 21', tone: 'approved' });
+  expect(describeChange(edited.change).summary).toBe('Move Lower body B to Sat, Oct 24');
+  expect(statusLine(row({ status: 'rejected', decided_at: '2026-10-09T10:00:00Z' }), 'Alex', NOW)).toEqual({ line: 'Your coach kept your plan as it is', meta: 'Fri, Oct 9', tone: 'still' });
   expect(statusLine(row({ status: 'rejected' }), 'your coach', NOW).line).toBe('Your coach kept your plan as it is');
   expect(statusLine(row({ status: 'expired' }), 'Alex', NOW)).toMatchObject({ line: 'This suggestion has expired.', tone: 'still' });
 });

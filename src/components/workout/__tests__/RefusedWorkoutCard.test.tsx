@@ -80,7 +80,7 @@ async function show(items: RefusedWorkout[]) {
 describe('refusedView: the stored body as the drawing writes it', () => {
   it('names the day, minutes, sets and one line per exercise', () => {
     const v = refusedView(body('Upper body B', '2026-10-10'));
-    expect(v).toMatchObject({ name: 'Upper body B', date: 'Sat 10 Oct', longDate: 'Saturday 10 October', meta: 'Sat 10 Oct · 48 min · 8 sets' });
+    expect(v).toMatchObject({ name: 'Upper body B', date: 'Sat, Oct 10', longDate: 'Saturday, October 10', meta: 'Sat, Oct 10 · 48 min · 8 sets' });
     expect(v.rows.map((r) => `${r.name} ${r.line}`)).toEqual(['Bench press 3 × 8 · 145 lb', 'Pull-up 3 × 6', 'Row 2 sets']);
     expect(refusedView({})).toMatchObject({ name: 'Workout', date: '', meta: '0 sets', rows: [] });
   });
@@ -116,8 +116,8 @@ describe('the card, every refused state', () => {
   it('s2_R3: two read as one count card; See both shows each card', async () => {
     const view = await show([invalid('a'), gone()]);
     expect(view.getByText('2 workouts not saved')).toBeTruthy();
-    expect(view.getByText('Upper body B, Sat 10 Oct')).toBeTruthy();
-    expect(view.getByText('Legs C, Sun 11 Oct')).toBeTruthy();
+    expect(view.getByText('Upper body B, Sat, Oct 10')).toBeTruthy();
+    expect(view.getByText('Legs C, Sun, Oct 11')).toBeTruthy();
     await act(async () => { fireEvent.press(view.getByText('See both')); });
     expect(view.getAllByText('Workout not saved')).toHaveLength(2);
   });
@@ -138,7 +138,7 @@ describe('the card, every refused state', () => {
     await act(async () => { fireEvent.press(view.getByTestId('refused-card-open')); });
     expect(view.getByTestId('refused-sheet')).toBeTruthy();
     expect(view.getByText('Not saved')).toBeTruthy();
-    expect(view.getByText('Sat 10 Oct · 48 min · 8 sets')).toBeTruthy();
+    expect(view.getByText('Sat, Oct 10 · 48 min · 8 sets')).toBeTruthy();
     expect(view.getByText('The server did not accept this workout, so it is not in your history and Sam has not seen it.')).toBeTruthy();
     expect(view.getByText('3 × 8 · 145 lb')).toBeTruthy();
     expect(view.getByTestId('refused-sheet-send')).toBeTruthy();
@@ -263,7 +263,7 @@ describe('the card, every refused state', () => {
     await act(async () => { fireEvent.press(view.getByTestId('refused-sheet-remove')); });
     expect(alerts[0]).toMatchObject({
       title: 'Remove this workout?',
-      body: 'Upper body B from Sat 10 Oct leaves this phone. It is not in your history, so it cannot be brought back.',
+      body: 'Upper body B from Sat, Oct 10 leaves this phone. It is not in your history, so it cannot be brought back.',
     });
     expect(alerts[0].buttons!.map((b) => b.text)).toEqual(['Cancel', 'Remove']);
     expect(mockRemove).not.toHaveBeenCalled();

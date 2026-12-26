@@ -66,8 +66,8 @@ import WeightTrendChartDark from '../../../components/progress/WeightTrendChartD
 import { WEIGHT_DAY, type WeightPeriod } from '../../../components/progress/weightTrend';
 import ProviderOverlapChips from './components/ProviderOverlapChips';
 import MetricDetailV2 from './MetricDetailV2';
-import { dayX } from '../progress/progressV2';
-import { bucketDateLocal } from '../../../utils/date';
+import { dayX, toLbs } from '../progress/progressV2';
+import { bucketDateLocal, dateText } from '../../../utils/date';
 import {
   HealthBar, HealthCard, HealthMasthead, MastheadButton, MastheadPlace, healthBody, healthContent, healthText, mastText,
 } from './healthStyleC';
@@ -79,8 +79,6 @@ type MetricDetailParams = {
 };
 
 const WINDOW_DAYS = 30;
-/** The weight chart (WeightTrendChartDark) takes pounds and draws the unit it is told; samples are kilograms. */
-const LB_PER_KG = 1 / 0.45359237;
 
 /**
  * The set of providers that contributed samples in the window, ordered by most
@@ -107,18 +105,11 @@ function providerOverlap(
 
 /**
  * Day buckets start at UTC midnight, so their dates read in UTC (the same
- * rule and format as the Health overview's ActivityBars): "7 Oct", or
- * "Tue 7 Oct" with the weekday.
+ * rule and format as the Health overview's ActivityBars): "Oct 7", or
+ * "Wed, Oct 7" with the weekday.
  */
 export function dayLabel(ms: number, withWeekday = false): string {
-  return new Date(ms)
-    .toLocaleDateString('en-GB', {
-      ...(withWeekday ? { weekday: 'short' as const } : {}),
-      day: 'numeric',
-      month: 'short',
-      timeZone: 'UTC',
-    })
-    .replace(',', '');
+  return dateText(ms, withWeekday ? 'shortDay' : 'short', 'UTC');
 }
 
 /** Sentence case for a title ("Resting Heart Rate" -> "Resting heart rate"); acronyms such as VO₂ stay. */
@@ -190,7 +181,7 @@ export default function MetricDetailScreen() {
     : <MetricDetailLegacy />;
 }
 
-/** "80.2 kg" as a large number and a small unit; anything else ("7h 20m") stays one piece. */
+/** "176.8 lb" as a large number and a small unit; anything else ("7h 20m") stays one piece. */
 function Figure({ text }: { text: string }) {
   const parts = /^([\d.,]+)( \S+)$/.exec(text);
   return parts ? <>{parts[1]}<Text style={mastText.line}>{parts[2]}</Text></> : <>{text}</>;
@@ -272,7 +263,8 @@ function MetricDetailLegacy() {
   // the afternoon in the United States). Today is the day of the last hour the answer covers: left open over midnight, the
   // page calls no day missed that was never read.
   const through = dayX(bucketDateLocal(new Date(Date.parse(data?.window?.to ?? window.to) - 1)));
-  const weights = useMemo(() => (isWeight ? points.map((p) => ({ x: p.x, y: p.y * LB_PER_KG })) : []), [isWeight, points]);
+  // The weight chart takes and draws pounds; samples are kilograms.
+  const weights = useMemo(() => (isWeight ? points.map((p) => ({ x: p.x, y: toLbs(p.y, 'kg') })) : []), [isWeight, points]);
   const change = useMemo(() => {
     if (!isWeight) return changeLine(points);
     // The chart's own 7 or 30 days: they end on the later of today and the last reading (an evening weigh-in in the United
@@ -377,7 +369,7 @@ function MetricDetailLegacy() {
         hasData && isWeight,
       )}
       {hasData && isWeight && (
-        <WeightTrendChartDark data={weights} period={period} through={through} unit="kg" testID="metric-weight-chart" />
+        <WeightTrendChartDark data={weights} period={period} through={through} testID="metric-weight-chart" />
       )}
 
       <View style={[healthBody, hasData && isWeight && styles.afterChart]}>

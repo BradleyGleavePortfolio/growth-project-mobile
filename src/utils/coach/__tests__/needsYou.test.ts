@@ -41,7 +41,7 @@ describe('needsYou (NEEDS-YOU-M)', () => {
     const now = new Date(2026, 10, 5, 9, 0);
     expect(alertWhen(new Date(2026, 10, 5, 7, 10).toISOString(), now)).toBe('Today, 7:10 am');
     expect(alertWhen(new Date(2026, 10, 4, 18, 0).toISOString(), now)).toBe('Yesterday');
-    expect(alertWhen(new Date(2026, 9, 21, 8, 0).toISOString(), now)).toBe('Wed 21 Oct');
+    expect(alertWhen(new Date(2026, 9, 21, 8, 0).toISOString(), now)).toBe('Wed, Oct 21');
     expect(alertWhen('nope', now)).toBe('');
     expect(sentAgo(new Date(2026, 10, 5, 7, 0).toISOString(), now)).toBe('Sent 2 h ago');
     expect(sentAgo(new Date(2026, 10, 5, 8, 55).toISOString(), now)).toBe('Sent 5 min ago');

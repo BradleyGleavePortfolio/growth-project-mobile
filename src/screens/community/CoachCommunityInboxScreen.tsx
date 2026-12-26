@@ -81,6 +81,7 @@ import AiTriageCard from '../../components/community/AiTriageCard';
 import { useInboxTriage } from '../../hooks/useInboxTriage';
 import { aiRefusalOf } from '../../lib/ai/aiRefusal';
 import type { CoachInboxItem, RomanCopyPayload } from '../../api/coachCommunityApi';
+import { dateText } from '../../utils/date';
 
 /** What the inbox uses from navigation; tests pass only `navigate`. */
 type InboxNav = Pick<CoachCommunityNav, 'navigate'> & {
@@ -400,27 +401,22 @@ export default function CoachCommunityInboxScreen({
 }
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
 
-/** "Sunday 25 October" — the K2 date line under the page title. */
+/** "Sunday, October 25" — the K2 date line under the page title. */
 export function inboxDateLine(now: Date = new Date()): string {
-  return `${DAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`;
+  return dateText(now, 'longDay');
 }
 
 /**
  * Row time in the K2 style: a clock time for today ("6:41 am"), the weekday
- * within the last week ("Wed"), else the date ("14 Oct"). `spoken` gives the
- * day and month in full ("Wednesday", "14 October") for screen readers.
+ * within the last week ("Wed"), else the date ("Oct 14"). `spoken` gives the
+ * day and month in full ("Wednesday", "October 14") for screen readers.
  */
 export function inboxRowTime(
   iso: string,
   now: Date = new Date(),
   spoken = false,
 ): string {
-  const cut = (word: string): string => (spoken ? word : word.slice(0, 3));
   const then = new Date(iso);
   if (Number.isNaN(then.getTime())) return '';
   if (then.toDateString() === now.toDateString()) {
@@ -429,8 +425,8 @@ export function inboxRowTime(
     return `${h % 12 === 0 ? 12 : h % 12}:${mm} ${h < 12 ? 'am' : 'pm'}`;
   }
   const days = (now.getTime() - then.getTime()) / 86_400_000;
-  if (days >= 0 && days < 7) return cut(DAYS[then.getDay()]);
-  return `${then.getDate()} ${cut(MONTHS[then.getMonth()])}`;
+  if (days >= 0 && days < 7) return DAYS[then.getDay()].slice(0, spoken ? undefined : 3);
+  return dateText(then, spoken ? 'long' : 'short');
 }
 
 function InboxTitle({
