@@ -146,8 +146,9 @@ beforeEach(async () => {
   healthAnswers();
   mockPost.mockImplementation(async (_path: string, body: IngestWireSample[]) => {
     // The ingest only adds: a weight for a minute that is there already is skipped.
+    const before = server.size;
     for (const s of body) if (!server.has(Date.parse(s.startAt))) server.set(Date.parse(s.startAt), s.value);
-    return { data: { inserted: body.length, skipped: 0 } };
+    return { data: { inserted: server.size - before, skipped: body.length - server.size + before } };
   });
   mockPut.mockImplementation(async (path: string, body: List) => take(path, body));
 });
@@ -186,7 +187,7 @@ describe('1. a list goes out only for a weight that is gone from Health', () => 
   it('1. nothing deleted: no list, however different Health looks', async () => {
     await mayaSinceYesterday();
     health = [...health, { at: morning(8).at + HOUR, kg: 80.7 }, { at: morning(4).at, kg: 81 }]; // the second from another app
-    await open();
+    expect(await open()).toMatchObject({ weightsChanged: true }); // so the pages are read again
     expect(mockPut).not.toHaveBeenCalled();
     expect(server.size).toBe(47); // the ingest keeps one weight a minute
     now += HOUR;
@@ -217,9 +218,11 @@ describe('1. a list goes out only for a weight that is gone from Health', () => 
   });
 
   it('1. two gone on both sides of one weight: one list', async () => {
-    await mayaSinceYesterday([morning(12), morning(8), morning(5), morning(1)]);
-    remove(5);
-    health = health.filter((w) => w.at !== morning(12).at);
+    await mayaSinceYesterday([morning(8), morning(5), morning(1)]);
+    health = [...health, morning(12)]; // written down later
+    await open();
+    remove(5, 12);
+    now += HOUR;
     await open();
     expect(lists().map(stretch)).toEqual([[morning(12).at, morning(5).at]]);
     expect(inTgp()).toEqual([morning(8).kg, morning(1).kg]);
@@ -305,6 +308,32 @@ describe('2. what Health has and this phone never handed over goes through the i
     await open();
     expect(server.size).toBe(44);
     expect(server.has(morning(20).at)).toBe(false);
+  });
+
+  it('2. they are refused, and then Health says nothing for a while: they go out with the next good read', async () => {
+    await mayaSinceYesterday(mornings(45, 1));
+    health = [...health, { at: morning(9).at + HOUR, kg: 82 }];
+    mockPost.mockImplementationOnce(mockPost.getMockImplementation() as () => unknown).mockRejectedValueOnce(httpError(500));
+    await open();
+    expect(inTgp()).not.toContain(82);
+    const all = health;
+    health = [];
+    now += HOUR;
+    await open();
+    health = all;
+    now += HOUR;
+    await open();
+    expect(inTgp()).toContain(82);
+  });
+
+  it('2. known limit: a weight older than 90 days, deleted in Health, stays', async () => {
+    await mayaSinceYesterday();
+    now += 70 * DAY;
+    await open();
+    remove(25);
+    now += HOUR;
+    await open();
+    expect(mockPut).not.toHaveBeenCalled();
   });
 
   it('2. a weight older than 30 days that turns up in Health is not sent, not even again and again', async () => {
@@ -403,10 +432,9 @@ it.each([3, 32, 80])('fix 3. a phone put back from a backup, its Health whole af
   const all = health;
   health = [morning(28), morning(2)];
   await open();
-  now += DAY;
-  await open();
+  for (now += DAY; now < NOON + days * DAY; now += 26 * DAY) await open();
   expect(server.size).toBe(2); // TGP shows what Health shows
-  now += (days - 1) * DAY;
+  now = NOON + days * DAY;
   health = [...all, { at: now - HOUR, kg: 79 }];
   const ingest = mockPost.getMockImplementation() as (path: string, body: IngestWireSample[]) => unknown;
   let failed = false;
@@ -535,6 +563,23 @@ describe('4. it never harms the rest', () => {
     }
   });
 
+  it('4. a list the server took, and its answer was lost: the next run says that weights changed', async () => {
+    await mayaSinceYesterday(mornings(45, 1));
+    remove(5);
+    mockPut.mockImplementationOnce(async (path: string, body: List) => { take(path, body); throw new AxiosError('timeout', 'ECONNABORTED'); });
+    expect(await open()).not.toHaveProperty('weightsChanged');
+    now += HOUR;
+    expect(await open()).toMatchObject({ weightsChanged: true });
+  });
+
+  it('4. the clock of the phone goes three days back: the weights of those days stay', async () => {
+    await mayaSinceYesterday();
+    await open();
+    now -= 3 * DAY;
+    await open();
+    expect(mockPut).not.toHaveBeenCalled();
+  });
+
   it('4. a list without an answer that reaches the server late: the next runs put right what it did', async () => {
     await mayaSinceYesterday([...mornings(45, 12), ...mornings(4, 0)]);
     health = health.filter((w) => w.at !== morning(12).at);
@@ -582,6 +627,7 @@ describe('5. the person, the pacer', () => {
     await open();
     expect(reads).toBe(2);
     expect(mockPut).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled(); // it is no failure
   });
 
   it('5. a sign-out between two lists: the second is not sent, and nothing is forgotten', async () => {
@@ -599,6 +645,18 @@ describe('5. the person, the pacer', () => {
     await whileItWaits(() => retireOnDeviceSource(MAYA.userId, MAYA.source, new Date(NOON - 20 * DAY).toISOString()));
     await open();
     expect(mockPut).not.toHaveBeenCalled();
+    expect(await kept()).toBeUndefined();
+  });
+
+  it('5. a Disconnect while the list is on its way: nothing is kept again', async () => {
+    await mayaSinceYesterday();
+    remove(5);
+    mockPut.mockImplementationOnce(async (path: string, body: List) => {
+      await retireOnDeviceSource(MAYA.userId, MAYA.source, new Date(NOON - 20 * DAY).toISOString());
+      return take(path, body);
+    });
+    await open();
+    expect(mockPut).toHaveBeenCalledTimes(1);
     expect(await kept()).toBeUndefined();
   });
 

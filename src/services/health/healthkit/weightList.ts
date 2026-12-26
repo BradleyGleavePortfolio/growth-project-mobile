@@ -225,17 +225,16 @@ export class WeightList {
     const before = weights.missingSince;
     weights.missingSince = {};
     for (const [id] of gone) {
-      if (gone.length > MANY || id in before) weights.missingSince[id] = Math.min(before[id] ?? now, now);
+      if (gone.length > MANY || id in before) weights.missingSince[id] = before[id] ?? now;
     }
     const waits = ([id]: [string, number]): boolean => now - (weights.missingSince[id] ?? -Infinity) < DAY_MS;
     const waiting = gone.filter(waits).map(([, at]) => at);
     const oldest = Math.min(...Object.values(weights.records));
     const there = health.map(startOf).filter((t) => t >= oldest);
-    if (there.length === 0) return [];
 
     const stretches: Stretch[] = [];
     for (const [id, at] of gone.filter((g) => !waits(g))) {
-      const near = there.reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a));
+      const near = there.reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a), Infinity);
       const own: Stretch = { from: Math.min(at, near) - 1, to: Math.max(at, near) + 1, gone: [id] };
       const last = stretches[stretches.length - 1];
       const shared = last !== undefined && own.from <= last.to;
