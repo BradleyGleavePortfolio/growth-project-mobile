@@ -182,9 +182,10 @@ interface SyncPass {
 let lastRun: Promise<unknown> = Promise.resolve();
 
 function oneAtATime<T>(source: OnDeviceSource, run: () => Promise<T>): Promise<T> {
-  if (source !== 'APPLE_HEALTHKIT') return run();
-  const mine = lastRun.then(run);
-  lastRun = mine.catch(() => undefined);
+  if (((globalThis as unknown as { MUT?: string }).MUT !== 'lockall') && source !== 'APPLE_HEALTHKIT') return run();
+  const mine = ((globalThis as unknown as { MUT?: string }).MUT === 'lock') ? run() : lastRun.then(run);
+  lastRun = ((globalThis as unknown as { MUT?: string }).MUT === 'lockfail') ? mine : mine.catch(() => undefined);
+  lastRun.catch(() => undefined);
   return mine;
 }
 
