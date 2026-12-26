@@ -219,6 +219,33 @@ function promisify<T>(
 }
 
 /**
+ * A read that Apple Health has not answered by then has ended: until it does, no other run can start
+ * (`../onDeviceSync.ts`). The permission sheet has no such limit, it waits for the person.
+ */
+const READ_LIMIT_MS = 60_000;
+
+/** Apple Health did not answer a read. Ends the run, unlike a read that failed: the next piece would wait as long. */
+class HealthKitSilentError extends Error {
+  constructor() {
+    super('Apple Health did not answer a read.');
+    this.name = 'HealthKitSilentError';
+    Object.setPrototypeOf(this, HealthKitSilentError.prototype);
+  }
+}
+
+async function readWithin<T>(fn: (cb: HKCallback<T>) => void): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new HealthKitSilentError()), READ_LIMIT_MS);
+  });
+  try {
+    return await Promise.race([promisify<T>(fn), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * How far before the window start sleep is read. A night that began before
  * the window is then read whole, so its session boundaries (and the backend
  * dedup key) are the same on every sync.
@@ -334,14 +361,15 @@ export class HealthKitClient {
    */
   async readWeights(window: HealthKitQueryWindow): Promise<HealthKitSample[]> {
     assertIos('readWeights');
-    return promisify<HealthKitSample[]>((cb) => AppleHealthKit.getWeightSamples(weightOptions(window), cb));
+    return readWithin<HealthKitSample[]>((cb) => AppleHealthKit.getWeightSamples(weightOptions(window), cb));
   }
 
   /**
    * Read all supported metric samples in `[since, until)`. Per-metric reads
    * run concurrently; an individual metric that rejects is surfaced as an
    * omitted field (the caller's normalizer drops anything absent). The whole
-   * call still rejects only if invoked off-iOS.
+   * call still rejects only if invoked off-iOS, or when Apple Health does
+   * not answer at all ({@link READ_LIMIT_MS}).
    */
   async readSamples(window: HealthKitQueryWindow): Promise<HealthKitReadResult> {
     assertIos('readSamples');
@@ -358,8 +386,9 @@ export class HealthKitClient {
       fn: (cb: HKCallback<T>) => void,
     ): Promise<T | undefined> => {
       try {
-        return await promisify<T>(fn);
-      } catch {
+        return await readWithin<T>(fn);
+      } catch (err) {
+        if (err instanceof HealthKitSilentError) throw err;
         failed.push(key);
         return undefined;
       }
