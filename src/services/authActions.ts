@@ -360,7 +360,8 @@ const SIGN_OUT_SEND_TIMEOUT_MS = 4000;
 
 /**
  * SIGNOUT-LIMIT-M: how long Sign out waits for the workout database. Counted before and after the send, the box is there
- * within eight seconds of the tap. A removal that gets no answer is not taken back: it ends when the database answers.
+ * within eight seconds of the tap. A removal that gets no answer is not taken back: it ends when the database answers,
+ * if the app is still open then.
  */
 const WORKOUT_COUNT_MS = 2000;
 const WORKOUT_REMOVE_MS = 3000;
@@ -585,7 +586,7 @@ async function signOutWhileHealthRetires(
 
   // Drop the signing-out user's offline workout rows (keeps other users'
   // rows intact for the shared-device account-switching scenario). A database that does not answer holds nothing up: a row
-  // that stays a while carries its owner's id, and nobody else's page, count or send reads it.
+  // that stays carries its owner's id: nobody else's page or count reads it, and it goes out for its owner alone (sync-engine.ts).
   if (signingOutUserId) {
     try {
       await withStartupTimeout(deleteWorkoutLogsForUser(signingOutUserId), 'removal of the workouts', WORKOUT_REMOVE_MS);
