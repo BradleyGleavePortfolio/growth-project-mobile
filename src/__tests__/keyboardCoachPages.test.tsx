@@ -375,14 +375,14 @@ describe('KEYBOARD-COACH-2-M: a client search low on its page goes to the top of
     const lines = [line('Search', view)];
     await view.unmount();
     const workouts = (await start('Assign a program', 'Search clients by name or email')).view;
-    lines.push(line('Search clients by name or email', workouts), line('Start date, year month day', workouts));
+    lines.push(line('Search clients by name or email', workouts), line('Start date, month, day, year', workouts));
     expect(lines).toEqual([undefined, undefined, undefined]);
   });
 
   it('only the search does it: the start date on Assign, and a page with the keyboard closed again, stay where they are', async () => {
     answerAs('android');
     const { view, to, grows, input } = await start('Assign a program', 'Search clients by name or email');
-    await fireEvent(find(view, 'Start date, year month day') as unknown as Press, 'focus');
+    await fireEvent(find(view, 'Start date, month, day, year') as unknown as Press, 'focus');
     await emit('keyboardDidShow', SHOWN);
     expect(to).not.toHaveBeenCalled();
     await fireEvent(input, 'focus'); // from the date to the search: Android sends no second event for a keyboard that is up

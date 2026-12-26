@@ -105,7 +105,7 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
   const waits = !p || !read || !fresh;
   // Where text is so large for the phone that the note goes under the foot, its short form stands over the button.
   const { fontScale, height } = useWindowDimensions();
-  const tight = !!clientIds && fontScale / height > 0.0021;
+  const tight = !!clientIds && fontScale / height > 0.0019;
   const given = useRef(false);
   const give = () => {
     if (waits || given.current) return;
