@@ -43,8 +43,9 @@ export function laterChoices(w: PlanWeek, draft: PlanDraft): LaterChoice[] {
 }
 
 /**
- * Whether a later workout surely keeps its own numbers, so that the card may say it. The server lets a weight go that was
- * not given for the work: after a swap, in another unit, and where the count is more than a quarter higher than before.
+ * Whether a later workout surely keeps its own numbers, so that the card may say it. On the server a weight stands only
+ * beside work it was given for: after a swap, in another unit, and where the count is more than a quarter higher than before,
+ * the later workout can get a lighter weight than its own, or none.
  * One taken out and added again counts as changed in all of it.
  */
 export function keepsItsOwn(draft: PlanDraft): boolean {
