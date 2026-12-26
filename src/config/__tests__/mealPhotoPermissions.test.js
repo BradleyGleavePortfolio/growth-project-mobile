@@ -108,6 +108,7 @@ describe('the lines match the code (#ALM-E168, row 6)', () => {
     expect(filesWith(/\blaunchCameraAsync\b|\bexpo-camera\b|\bvision-camera\b/)).toEqual(['utils/log/mealPhoto.ts']);
     expect(filesWith(/\blaunchImageLibraryAsync\(/)).toEqual([
       'components/community/space-chat/spaceChatPhotos.ts',
+      'services/chatPhotos.ts',
       'utils/log/mealPhoto.ts',
     ]);
   });
