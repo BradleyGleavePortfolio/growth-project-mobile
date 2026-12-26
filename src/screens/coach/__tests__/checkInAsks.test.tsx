@@ -496,6 +496,7 @@ describe('on the phone', () => {
     await tell('check-in-question-scroll', 0, page.height);
     const { y } = move.mock.calls.at(-1)![0] as unknown as { y: number };
     expect([box.y - y >= page.y, end(box) - y <= end(page), box.height >= 24 + 22 * fontScale]).toEqual([true, true, true]);
+    dismiss.mockClear(); // the form puts the keys away as its row opens
     await type(view, 'How was {plan name}?');
     await tap(view, 'check-in-question-done');
     const room = dismiss.mock.calls.length ? sheet : sheet - keys; // no room for the reason beside the keys: they go
