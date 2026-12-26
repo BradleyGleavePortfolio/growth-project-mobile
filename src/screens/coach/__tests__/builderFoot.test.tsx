@@ -312,6 +312,14 @@ describe('a new workout', () => {
     await add(v, BENCH); await wait(1_000);
     expect([params()?.planId, Object.keys(mockWorld.keys).length, mockWorld.plans.made1.name, mockWorld.plans.made1.exercises.map((r) => [r.exercise_external_id, r.sets])]).toEqual(['made1', 1, 'Legs', [[SQUAT, 5], [BENCH, 3]]]);
   });
+  it('scrolled away from the top, the sentence and "Try again" stand in the bar', async () => {
+    const v = await open();
+    mockWorld.answers = ['drop'];
+    await add(v, SQUAT); await wait(1_000);
+    await act(async () => { await fireEvent.scroll(v.getByTestId('builder-page'), { nativeEvent: { contentOffset: { x: 0, y: 300 }, contentSize: { height: 2_000, width: 390 }, layoutMeasurement: { height: 600, width: 390 } } }); });
+    const bar = within(v.getByTestId('builder-bar'));
+    expect([!!bar.queryByText(UNSAVED), !!bar.queryByLabelText('Try again')]).toEqual([true, true]);
+  });
   it('taken out again after a save that failed: nothing is left to try, and the page can be left', async () => {
     const v = await open();
     mockWorld.answers = ['drop'];
