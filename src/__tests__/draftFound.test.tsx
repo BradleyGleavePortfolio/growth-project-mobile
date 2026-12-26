@@ -4,8 +4,8 @@
  * file around it, against a small server with a list and a clock of its own. Every second below is counted from the tap.
  */
 import React from 'react';
-import { Alert, ScrollView } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { Alert, ScrollView, View as Box } from 'react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { createNavigationContainerRef, NavigationContainer, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import api from '../services/api';
@@ -731,6 +731,45 @@ describe('a ready program that was not opened, and then a second program', () =>
     if (!came) return;
     await review(v);
     expect([opened(), shown(v)]).toEqual([[['AIWorkoutDraft', 'second']], 'no line']);
+  });
+
+  // AI-DRAFT-EDITS-KEPT-M, point 7: a program that was ready before the tap is never the answer to it.
+  it.each([
+    ['not opened yet', false, false, 'nothing came'],
+    ['opened before', true, false, 'nothing came'],
+    ['not opened yet, and the second one landed and is the one the coach opens', false, true, 'no line'],
+  ])('7: no list can be read at the second tap, and the coach opens a program from the pending ones meanwhile; the first one was %s', async (_, before, came, line) => {
+    const v = await readyProgram();
+    if (before) await review(v);
+    mockNavigate.mockClear();
+    unread = (s) => s < 121;
+    ending = { second: 120, error: GAVE_UP };
+    await generate(v);
+    if (came) lands(50, draft('second', PROGRAM, 265));
+    await at(125);
+    await openPending(v);
+    expect([opened(), shown(v)]).toEqual([[['AIWorkoutDraft', came ? 'second' : 'asked']], 'looking']);
+    await at(341);
+    expect([shown(v), locked(v)]).toEqual([line, FREE]);
+  });
+
+  it('7: the files of two clients at once: the second program of one never comes, the first of the other landed, and the coach opens the newest of each: only the one says so', async () => {
+    const both = await open(<><Box testID="c1">{file('c1')}</Box><Box testID="c2">{file('c2')}</Box></>);
+    const [one, other] = ['c1', 'c2'].map((id) => within(both.getByTestId(id)) as unknown as View);
+    await generate(one);
+    lands(200);
+    await at(215);
+    expect([shown(one), shown(other)]).toEqual(['ready', 'no line']);
+    unread = (s) => s < 121;
+    await generate(one);
+    await generate(other); // no second passes between the two taps
+    lands(50, draft('of-other', PROGRAM, 265, 'c2'));
+    await at(125);
+    await openPending(one);
+    await openPending(other);
+    expect(opened()).toEqual([['AIWorkoutDraft', 'asked'], ['AIWorkoutDraft', 'of-other']]);
+    await at(341);
+    expect([shown(one), shown(other)]).toEqual(['nothing came', 'no line']);
   });
 });
 

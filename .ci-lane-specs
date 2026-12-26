@@ -1,0 +1,3 @@
+src/navigation/__tests__/aiDraftEditsKept.test.tsx
+src/__tests__/draftFound.test.tsx
+src/screens/coach/__tests__/draftsAnswersM.test.tsx
