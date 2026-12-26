@@ -1,0 +1,9 @@
+src/ui/layout/__tests__/styleCSheetOnPhone.test.tsx
+src/screens/client/__tests__/KitchenRefine201.test.tsx
+src/screens/client/__tests__/KitchenRefine959.test.tsx
+src/screens/client/__tests__/KitchenBeauty929.test.tsx
+src/screens/client/__tests__/GroceryPrep.parity.test.tsx
+src/screens/client/mealplan/__tests__/PlanMealScreen.test.tsx
+src/components/tour/__tests__/tourTip.test.tsx
+src/navigation/__tests__/tourTips.nav.test.tsx
+src/__tests__/screenAreaCensus.test.ts
