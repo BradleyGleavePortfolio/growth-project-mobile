@@ -156,8 +156,7 @@ describe.each(Object.keys(LISTS) as (keyof typeof LISTS)[])('%s, which holds som
     mockServer.planId = undefined;
     await p.over(<CoachWorkoutBuilderScreen />);
     await p.type('Plan name', 'Pull day');
-    await p.addExercise();
-    await p.save();
+    await p.addExercise(); // BUILDER-TOP-2-M: this makes the workout
     await pass(1_000);
     await p.back(300);
     expect(p.v.getByText('Pull day')).toBeTruthy();
@@ -225,9 +224,8 @@ it('Add content in a package has the workout that was made with one exercise, al
   mockServer.listTakes = 2_000;
   await p.over(<CoachWorkoutBuilderScreen />);
   await p.type('Plan name', 'Pull day');
-  await p.addExercise();
   const reads = mockServer.listReads;
-  await p.save();
+  await p.addExercise();
   await pass(1_000);
   // Made and read, its exercise still on the way: a client would open an empty page, so it is not offered yet.
   expect(mockServer.plans.find((q) => q.name === 'Pull day')?.rows).toHaveLength(0);
@@ -264,7 +262,6 @@ it.each([[false, 1], [true, 0]])('Saved workouts has the workout that was made w
   await p.over(<CoachWorkoutBuilderScreen />);
   await p.type('Plan name', 'Pull day');
   await p.addExercise();
-  await act(async () => { await fireEvent.press(p.v.getByTestId('builder-save')); });
   await pass(1_500);
   await p.back(0);
   expect(p.v.getByLabelText(new RegExp(`^Pull day, strength, ${exercises} exercise`))).toBeTruthy();

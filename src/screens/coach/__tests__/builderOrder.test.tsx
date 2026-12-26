@@ -20,6 +20,7 @@ import { clearUserCache, setUserCache } from '../../../lib/userCache';
 import { queryClient as appClient } from '../../../services/queryClient';
 import { builderRows } from '../../../testSupport/builderRows';
 import { freshPhone } from '../../../testSupport/phoneWindows';
+import { savesOnTheirWay } from '../../../hooks/useAutosave';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { authEvents } from '../../../utils/authEvents';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
@@ -422,14 +423,13 @@ describe('the six dots', () => {
     await act(async () => { answer(); });
     await wait(1_500);
     expect(page(v)).toBe('A Back Squat | B Barbell Bench Press | C Romanian Deadlift | D Pull Up | E Push Up');
+    // BUILDER-TOP-2-M: the one save that locks the list of a workout that exists is its first, still on its way as it is opened.
     let answerSave: () => void = () => undefined;
-    mockWorld.after = new Promise((done) => { answerSave = done; });
-    await openRow(v, 0); await press(v.getByLabelText('Increase sets')); await closeRow(v);
-    await wait(1_000);
-    await press(v.getByTestId('builder-save'));
-    await draw(v, PUSH, -400);
-    expect(page(v)).toMatch(/E Push Up$/);
-    await act(async () => { answerSave(); });
+    savesOnTheirWay.set('p1', new Promise((done) => { answerSave = done; }));
+    const again = await open();
+    await draw(again, PUSH, -400);
+    expect(page(again)).toMatch(/E Push Up$/);
+    await act(async () => { savesOnTheirWay.delete('p1'); answerSave(); });
     await wait(1_000);
   });
   it('a list that changes under the finger, as from another phone or the AI: the drag ends without a change', async () => {
@@ -746,18 +746,24 @@ describe('"Link as superset"', () => {
     expect([kept(), mockWorld.sent.length]).toEqual(['Back Squat + Push Up | Barbell Bench Press | Romanian Deadlift | Pull Up', 1]);
   });
   it('off while a save runs: nothing is ticked and nothing linked', async () => {
-    const v = await open();
+    // BUILDER-TOP-2-M: a new workout whose first save does not arrive; "Try again" saves the whole page.
+    let answer: () => void = () => undefined;
+    const lost = () => new Promise<void>((_done, no) => { answer = () => no(Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' })); });
+    mockWorld.undoAfter = lost();
+    const v = await open({ planId: undefined });
+    await addExercises(v, SEEDS[SQUAT], SEEDS[PULL], SEEDS[PUSH]);
+    await act(async () => { answer(); });
+    await wait(500);
+    mockWorld.undoAfter = lost();
     await openLink(v);
     await tick(v, PULL, PUSH);
-    let answer: () => void = () => undefined;
-    mockWorld.after = new Promise((done) => { answer = done; });
     // Of the very moment of the save, before the button is dim.
-    await act(async () => { void fireEvent.press(v.getByTestId('builder-save')); void fireEvent.press(button(v)); });
+    await act(async () => { void fireEvent.press(v.getByLabelText('Try again')); void fireEvent.press(button(v)); });
     await wait(50);
-    expect([!!v.queryByTestId('superset-page'), page(v)]).toEqual([true, 'A Back Squat | B Barbell Bench Press | C Romanian Deadlift | D Pull Up | E Push Up']);
+    expect([!!v.queryByTestId('superset-page'), page(v)]).toEqual([true, 'A Back Squat | B Pull Up | C Push Up']);
     expect([isOff(button(v)), isOff(ticks(v)[0])]).toEqual([true, true]);
     await press(button(v));
-    expect(mockWorld.rows.every((r) => r.superset_group_id === null)).toBe(true);
+    expect(page(v)).toBe('A Back Squat | B Pull Up | C Push Up');
     await act(async () => { answer(); });
     await wait(1_000);
   });

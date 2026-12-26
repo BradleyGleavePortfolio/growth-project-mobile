@@ -913,7 +913,7 @@ describe("CoachWorkoutBuilderScreen — Ask AI on a new workout (AIB-FINISH-127 
     [expect(screen.getByText("Ask AI to build this workout")).toBeTruthy(), expect(screen.queryByText(/Save this workout first/)).toBeNull()];
     await press(screen, "ai-prompt-bar");
     expect(mockCreateMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ name: "New workout", type: "strength" }));
-    expect(mockSetExercisesMutateAsync).toHaveBeenCalledWith({ planId: "new-1", rows: [] });
+    expect(mockSetExercisesMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ planId: "new-1", rows: [] }));
     [reopened(), expect(alert).not.toHaveBeenCalled(), expect(mockGoBack).not.toHaveBeenCalled()];
     alert.mockRestore();
   });

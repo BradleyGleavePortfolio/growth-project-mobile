@@ -22,7 +22,7 @@ import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 
 jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('react-native/Libraries/Modal/Modal'));
 jest.mock('react-native/Libraries/Modal/RCTModalHostViewNativeComponent', () => jest.requireActual('../../../testSupport/phoneWindows').HOST);
-const { openRow, rowsOf, tick, typeOn } = builderRows({ act, fireEvent, within });
+const { openRow, pressOn, rowsOf, tick, typeOn } = builderRows({ act, fireEvent, within });
 const [SQUAT, BENCH, PULL] = ['seed:legs-001', 'seed:push-001', 'seed:pull-001'];
 
 type Row = Record<string, unknown> & { id: string; exercise_external_id: string; sets: number };
@@ -139,9 +139,10 @@ const minutes = async (v: Drawn, text: string) => {
   await press(v.getByRole('radio', { name: 'Mobility' })); await press(v.getByTestId('menu-done')); await wait(800);
 };
 /** What is filled in the dark green of a main button, in the part with this name. */
+/** The filled buttons in it. */
 const filled = (v: Drawn, id: string) => {
   const found: string[] = [];
-  const look = (n: Node | string) => { if (typeof n === 'string') return; if (flat(n).backgroundColor === lightTokens.accent) found.push(String(n.props.testID)); (n.children ?? []).forEach(look); };
+  const look = (n: Node | string) => { if (typeof n === 'string') return; if (n.props.accessibilityRole === 'button' && flat(n).backgroundColor === lightTokens.accent) found.push(String(n.props.testID)); (n.children ?? []).forEach(look); };
   look(v.getByTestId(id) as unknown as Node);
   return found;
 };
@@ -309,7 +310,7 @@ describe('a new workout', () => {
     mockWorld.answers = ['drop'];
     await add(v, SQUAT); await wait(1_000);
     await openRow(v);
-    await press(v.getByLabelText('Remove from this workout')); await wait(400);
+    await pressOn(v, 'Remove exercise'); await wait(400);
     expect([v.queryByText(UNSAVED), v.queryByLabelText('Try again')]).toEqual([null, null]);
     await press(v.getByLabelText('Back')); await wait(600);
     expect([pages(), told.mock.calls]).toEqual([['List'], []]);
@@ -341,7 +342,7 @@ describe('a new workout', () => {
   });
   it.each([['works', []], ['fails', ['drop']]])('left with Back while its first save runs, and that %s: it is made, or the coach reads that it is not', async (_how, answers) => {
     const v = await open();
-    Object.assign(mockWorld, { takes: 2_000, answers });
+    Object.assign(mockWorld, { takes: 2_000, answers: [...answers] });
     await add(v, SQUAT); await wait(500);
     await press(v.getByLabelText('Back')); await wait(600);
     expect([pages(), told.mock.calls]).toEqual([['List'], []]);

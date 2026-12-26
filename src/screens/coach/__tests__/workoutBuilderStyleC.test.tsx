@@ -318,8 +318,8 @@ describe('on the phone', () => {
       expect(seen.filter((p) => p.x > 16.5 && wide(p) > width - 24 + 0.5).map((p) => said(p.part) || p.part.props.testID)).toEqual([]); // the margin stays free
       expect(buttons.filter((b) => b.width < 43.5 || b.height < 43.5).map((b) => b.part.props.accessibilityLabel ?? said(b.part))).toEqual([]);
       const over = (a: Placed, b: Placed) => Math.min(wide(a), wide(b)) - Math.max(a.x, b.x) > 0.5 && Math.min(end(a), end(b)) - Math.max(a.y, b.y) > 0.5;
-      const inBar = new Set(inside(at('builder-bar')));
-      const scrolled = buttons.filter((b) => !inBar.has(b));
+      const still = new Set([...inside(at('builder-bar')), ...inside(at('builder-foot'))]); // the list goes under the bar and the foot
+      const scrolled = buttons.filter((b) => !still.has(b));
       expect(scrolled.flatMap((a, i) => scrolled.slice(i + 1).filter((b) => over(a, b)).map((b) => `${said(a.part)}, ${said(b.part)}`))).toEqual([]);
       // The names stand whole beside the letter and before the dots, over their numbers; nothing of a row is cut but a long note.
       FIVE.forEach((_, i) => {
@@ -353,13 +353,13 @@ describe('on the phone', () => {
   });
 
   it.each([[ANDROID, 1], [ANDROID, 1.3], [ANDROID, 2], [SMALL, 1], [SMALL, 1.3], [SMALL, 2], [IPHONE, 1], [IPHONE, 1.3], [IPHONE, 2]] as const)(
-    '%j, text times %d: the row of Back stays whole, and the page has all the room under it', async (phone, fontScale) => {
+    '%j, text times %d: the row of Back stays whole, and the page has all the room between it and the foot, which ends over the tab bar', async (phone, fontScale) => {
       await size(phone, fontScale);
       const v = await open('p1', phone);
       const tabs = 60 + phone.bottom;
       const { all, at } = await laid(v, phone, fontScale, tabs);
       const area = all.find((p) => /ScrollView/.test(p.part.type))!;
-      expect(Math.round(end(area))).toBe(phone.height - tabs);
+      expect([Math.round(end(area)), Math.round(end(at('builder-foot')))]).toEqual([Math.round(at('builder-foot').y), phone.height - tabs]);
       expect(area.y).toBeGreaterThanOrEqual(end(at('builder-top-bar')) - 0.5);
       expect(area.height).toBeGreaterThan(phone.height * 0.6);
     });

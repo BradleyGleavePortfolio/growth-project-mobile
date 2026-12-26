@@ -4,7 +4,7 @@
  */
 import { act, renderHook } from '@testing-library/react-native';
 import { authEvents } from '../../utils/authEvents';
-import { AUTOSAVE_DEBOUNCE_MS, autosaveAnswered, useAutosave, type AutosaveNewest } from '../useAutosave';
+import { AUTOSAVE_DEBOUNCE_MS, autosaveAnswered, savesOnTheirWay, useAutosave, type AutosaveNewest } from '../useAutosave';
 
 const mockLand: (() => void)[] = [];
 jest.mock('../../api/workoutAutosaveApi', () => ({
@@ -87,4 +87,16 @@ it('a save beside the autosave (the minutes of an older server) waits for every 
   expect(done).not.toHaveBeenCalled();
   await answer(0);
   expect(done).toHaveBeenCalled();
+});
+
+it('while the save of the whole workout is on its way nothing leaves; what was changed goes out by itself after it', async () => {
+  let answered: () => void = () => undefined;
+  const save = new Promise<void>((done) => { answered = done; });
+  savesOnTheirWay.set('p1', save);
+  const page = await openPage();
+  await page.rerender({ value: { text: 'one' } });
+  await act(async () => { await jest.advanceTimersByTimeAsync(10 * AUTOSAVE_DEBOUNCE_MS); });
+  expect(mockLand).toHaveLength(0);
+  await act(async () => { savesOnTheirWay.delete('p1'); answered(); await jest.advanceTimersByTimeAsync(1); });
+  expect(mockLand).toHaveLength(1);
 });
