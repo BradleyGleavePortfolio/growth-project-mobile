@@ -1,0 +1,13 @@
+src/screens/coach/several/__tests__/lsGiving.test.ts
+src/screens/coach/several/__tests__/lsPages.test.tsx
+src/screens/coach/several/__tests__/lsM1.test.ts
+src/screens/coach/several/__tests__/lsM2.test.ts
+src/screens/coach/several/__tests__/lsM3.test.ts
+src/screens/coach/several/__tests__/lsM4.test.ts
+src/screens/coach/several/__tests__/lsP1.test.tsx
+src/screens/coach/several/__tests__/lsP2.test.tsx
+src/screens/coach/several/__tests__/lsP3.test.tsx
+src/screens/coach/several/__tests__/lsP4.test.tsx
+src/screens/coach/several/__tests__/lsP5.test.tsx
+src/screens/coach/several/__tests__/giving.test.ts
+src/screens/coach/several/__tests__/severalGive.test.tsx
