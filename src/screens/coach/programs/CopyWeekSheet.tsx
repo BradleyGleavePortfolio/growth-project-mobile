@@ -43,7 +43,7 @@ const send = async ({ program, week, body, key }: UnsureCopy, ask = body): Promi
 
 /**
  * Reads the program after a lost answer. When the copy stands, its key gives its answer again; null when it did not arrive.
- * It never writes: every place is filled then, so a key the server has not seen is refused with "keep".
+ * It never writes: every place it could write to is filled then, so a key the server has not seen is refused with "keep".
  */
 export async function findCopy(one: UnsureCopy): Promise<WeekCopied | null> {
   const { days } = await programsApi.get(one.program.id);
@@ -267,7 +267,7 @@ export default function CopyWeekSheet({
           </ScrollView>
           <View style={styles.foot} testID="copy-week-foot">
             {weeks === 1 ? (
-              <PrimaryButton label="Change the length" disabled={copyingAll} onPress={() => close(onChangeLength)} />
+              <PrimaryButton wrap label="Change the length" disabled={copyingAll} onPress={() => close(onChangeLength)} />
             ) : (
               <PrimaryButton
                 wrap
