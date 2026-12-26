@@ -11,7 +11,9 @@ import { NavigationContainer, createNavigationContainerRef, type ParamListBase }
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import * as fs from 'fs';
 import * as path from 'path';
+import { engine, findParts, pageLayout, type Part } from '../../testSupport/pageLayout';
 import { safetyGold } from '../../theme/safetyGold';
+import { spacing } from '../../theme/tokens';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 const BUILD = { coachTabsV2: true, coachHomeV11: true, coachCommunity: true, communityHomeV2: true, communitySpaceChat: true };
@@ -131,6 +133,8 @@ beforeEach(() => {
 });
 
 describe('where a tap on Actions leads', () => {
+  beforeAll(() => { engine(); }, 120_000);
+
   it.each(KINDS)('point 2 (%s): a person who is not on the list opens the space, and Back the Community page', async (kind) => {
     const view = await actions(row(kind, { space_id: SPACE }));
     await loadList('active');
@@ -213,6 +217,20 @@ describe('where a tap on Actions leads', () => {
     expect(view.getByTestId('safety-tag', { includeHiddenElements: true })).toBeTruthy();
     expect(view.queryByText('My words.')).toBeNull();
   });
+
+  it.each(KINDS)('the look (%s): at 320 wide and text at 130 percent a long name is drawn whole', async (kind) => {
+    const name = 'Maria Fernanda de la Cruz Villanueva-Santos';
+    const view = await actions(row(kind, { client_name: name }));
+    await view.findByText(name);
+    const [{ part: card }] = findParts(view.toJSON() as unknown as Part, (p) => p.props.testID === 'command-center-safety-alert-row');
+    const [{ part: title }] = findParts(card, (p) => p.type === 'Text' && p.children?.[0] === name);
+    const height = () => pageLayout(card, { width: 320 - 2 * spacing.lg, height: 568, strip: 0, text: 1.3 }).get(title)?.height;
+    const drawn = height();
+    title.props = { ...title.props, numberOfLines: 0 }; // no limit: every line the name needs
+    expect(drawn).toBe(height());
+    title.props = { ...title.props, numberOfLines: 1 };
+    expect(drawn).toBeGreaterThan(height() ?? 0); // it does need more than one there
+  });
 });
 
 describe('the Needs you list', () => {
@@ -233,14 +251,15 @@ describe('the Needs you list', () => {
   });
 
   it.each([
-    ['point 1', { client_id: 'sam', space_id: SPACE }, TO_FILE],
-    ['point 2', { space_id: SPACE }, TO_SPACE],
-    ['point 3', {}, TO_COMMUNITY],
-  ])('%s holds for a tap there too', async (_point, more, to) => {
+    ["a client on the coach's list", { client_id: 'sam', space_id: SPACE }],
+    ['a person of a space', { space_id: SPACE }],
+    ['a person of the Hall', {}],
+  ])('a tap there on %s opens Actions, where the alert is dismissed', async (_who, more) => {
     const view = await list(row(KINDS[0], more));
     await waitFor(() => expect(useCoachStore.getState().clients).toHaveLength(1));
     await fireEvent.press(view.getByTestId(`needs-safety-a-${KINDS[0]}`));
-    expect(where()).toEqual(to);
+    expect(where()).toEqual(['CommandCenter']);
+    expect(params()).toEqual({ tab: 'action-queue' });
   });
 
   it('point 5: with communitySpaceChat off a tap there opens Actions, as before', async () => {
