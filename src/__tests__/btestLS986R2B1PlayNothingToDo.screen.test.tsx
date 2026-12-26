@@ -96,7 +96,7 @@ it('B1: with an animation only and no history above it the bar draws no play con
   await settle();
   expect(animation.queryByTestId('exercise-history')).toBeNull();
   expect(within(animation.getByTestId('bar')).queryByRole('button', { name: PLAY })).toBeNull();
-  animation.unmount();
+  await animation.unmount();
 
   serve({ ...DETAIL, playbackUrl: 'https://stream.test.local/bench.m3u8' });
   const video = await screen();

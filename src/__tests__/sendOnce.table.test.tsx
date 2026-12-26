@@ -324,7 +324,7 @@ const OTHER_RESEND_PATHS: OtherPath[] = [
       expect(v.getByTestId(ROMAN_INPUT).props.value).toBe('Other words');
       await press(v, 'roman-composer-send');
       await waitFor(() => expect(romanTurns()).toHaveLength(3));
-      v.unmount();
+      await v.unmount();
       return romanTurns();
     },
   },
@@ -443,7 +443,7 @@ describe('SEND-ONCE-PHONE table: the five writes the member can send again', () 
       expect(other.body).toEqual(row.body('Other words'));
       expect(again.key).toBe(first.key); // a resend that makes a new key fails here
       expect(other.key).not.toBe(first.key);
-      v.unmount();
+      await v.unmount();
     },
   );
 

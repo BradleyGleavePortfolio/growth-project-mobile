@@ -110,7 +110,7 @@ describe.each(SCREENS)('$screen, after a launch whose plan read failed', ({ elem
     await screen.findByLabelText(loaded);
     expect(screen.queryByLabelText(OFFERS)).toBeNull();
     expect(screen.getByText(failed)).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect((await screen.findByLabelText(OFFERS)).props.value).toBe(true);
     await waitFor(() => expect(screen.queryByText(failed)).toBeNull());
     expect(mockRefresh).toHaveBeenCalledTimes(2);

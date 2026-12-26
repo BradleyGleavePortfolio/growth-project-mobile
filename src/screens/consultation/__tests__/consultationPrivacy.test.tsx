@@ -160,7 +160,7 @@ describe('A-01 analytics exclusion', () => {
     const p0 = await renderFlow(makeApi());
     await waitFor(() => p0.getByTestId('consult-screen-P0'));
     await expectNothingCaptured(p0);
-    p0.unmount();
+    await p0.unmount();
 
     await seedLocal(fullAnswers({ P2: 'yes', P2_note: 'Chest tightness on stairs' }), 'SUM');
     const r = await renderFlow(makeApi());
@@ -406,7 +406,7 @@ describe('A-03 consent matches the displayed copy, fails closed', () => {
       await waitFor(() => r.getByTestId('consult-screen-P0'));
       expect(r.getByTestId('consent-checkbox').props.accessibilityState).toMatchObject({ checked: false });
       expect(api.save).not.toHaveBeenCalled();
-      r.unmount();
+      await r.unmount();
     }
   });
 

@@ -186,7 +186,7 @@ it('m#860 FIX R3 (Opus C5): on Android dark status icons go up before the light 
   expect(s.getByTestId('package-sheet')).toBeTruthy();
   expect(s.queryByTestId('status-bar-dark')).toBeNull();
   await act(async () => (mockSheet as SheetProps).onDismiss());
-  s.unmount();
+  await s.unmount();
   Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'android' });
   try {
     const a = await mount(ONE);

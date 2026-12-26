@@ -95,7 +95,7 @@ const send = async (r: Screen) => {
 const open = async (onSend: jest.Mock = jest.fn()) => {
   const props = { cohortId: 'space-1', onSend, mentionSpace: SPACE };
   const r = await render(wrap(<Composer {...props} />));
-  return { r, again: async () => { await act(async () => { r.rerender(wrap(<Composer {...props} />)); }); await settle(); } };
+  return { r, again: async () => { await act(async () => { await r.rerender(wrap(<Composer {...props} />)); }); await settle(); } };
 };
 let announce: jest.SpyInstance;
 let alert: jest.SpyInstance;

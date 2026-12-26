@@ -89,7 +89,7 @@ it('a pre-workout meal: one tap, no chooser; on the next open it is eaten and no
   expect(sent.plan_slot_id).toBe('s-pre');
 
   // The page opened again: the day's log holds the entry as the server stored it.
-  first.unmount();
+  await first.unmount();
   mockDaily.mockResolvedValue({ data: { entries: [{
     id: 'entry-1', food_item_id: 'food-1', user_id: 'client-1', meal_type: sent.meal_type, plan_slot_id: sent.plan_slot_id ?? null,
     quantity_multiplier: sent.quantity_multiplier, original_quantity: 1, original_unit: 'serving',

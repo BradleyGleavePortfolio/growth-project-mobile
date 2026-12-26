@@ -712,8 +712,8 @@ const lockedWayRow = (id: string, title: string, stubId: string, lock_reason: ob
     },
   },
   screen: () => <CommunityHomeScreen />,
-  beforeTap: (view) => {
-    if (!view.queryByTestId(`locked-way-${stubId}`)) fireEvent.press(view.getByTestId(`space-row-${stubId}`));
+  beforeTap: async (view) => {
+    if (!view.queryByTestId(`locked-way-${stubId}`)) await fireEvent.press(view.getByTestId(`space-row-${stubId}`));
     expect(view.getByTestId(`locked-way-${stubId}`)).toBeTruthy();
   },
   tap: { testID: `locked-way-${stubId}` },

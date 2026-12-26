@@ -111,7 +111,7 @@ describe('CoachBriefScreen — live brief', () => {
     mockToday.mockResolvedValue(brief());
     const { getByTestId } = await render(<CoachBriefScreen />);
     await waitFor(() => expect(getByTestId('brief-action-message_unread')).toBeTruthy());
-    fireEvent.press(getByTestId('brief-action-message_unread'));
+    await fireEvent.press(getByTestId('brief-action-message_unread'));
     expect(mockNavigate).toHaveBeenCalledWith('ClientsStack', {
       screen: 'ClientMessages',
       params: { clientId: 'cl-1', clientName: 'Dana' },
@@ -129,7 +129,7 @@ describe('CoachBriefScreen — live brief', () => {
       await waitFor(() => expect(getByTestId(`brief-action-${type}`)).toBeTruthy());
       const row = getByTestId(`brief-action-${type}`);
       expect(row.props.onPress).toBeUndefined();
-      fireEvent.press(row);
+      await fireEvent.press(row);
       expect(mockNavigate).not.toHaveBeenCalled();
     },
   );
@@ -144,7 +144,7 @@ describe('CoachBriefScreen — live brief', () => {
     expect(getByTestId('brief-action-workout_approval').props.accessibilityLabel).toBe(
       'Lee: Completed a workout',
     );
-    fireEvent.press(getByTestId('brief-action-workout_approval'));
+    await fireEvent.press(getByTestId('brief-action-workout_approval'));
     expect(mockNavigate).toHaveBeenCalledWith('ClientsStack', {
       screen: 'ClientDetail',
       params: { clientId: 'cl-2', clientName: 'Lee', initialTab: 'workouts' },
@@ -179,7 +179,7 @@ describe('CoachBriefScreen — live brief', () => {
     await waitFor(() => expect(getByTestId('coach-brief-error')).toBeTruthy());
     expect(getByText("Today's brief could not load.")).toBeTruthy();
     expect(warn).toHaveBeenCalledWith('CoachBriefScreen', 'failed to load brief', expect.any(Error));
-    fireEvent.press(getByText('Try again'));
+    await fireEvent.press(getByText('Try again'));
     await waitFor(() => expect(getByText(NARRATIVE)).toBeTruthy());
     warn.mockRestore();
   });
@@ -189,7 +189,7 @@ describe('CoachBriefScreen — live brief', () => {
     mockRegenerate.mockResolvedValue(brief());
     const { getByTestId, getByText } = await render(<CoachBriefScreen />);
     await waitFor(() => expect(getByTestId('coach-brief-failed')).toBeTruthy());
-    fireEvent.press(getByText('Prepare again'));
+    await fireEvent.press(getByText('Prepare again'));
     await waitFor(() => expect(getByText(NARRATIVE)).toBeTruthy());
     expect(mockRegenerate).toHaveBeenCalledTimes(1);
   });

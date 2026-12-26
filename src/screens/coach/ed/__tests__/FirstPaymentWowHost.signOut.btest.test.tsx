@@ -71,7 +71,7 @@ describe('B-TEST LO-NOTIFY5 m#898', () => {
     expect(await hasSeenFirstPayment('coach-signout')).toBe(true);
 
     // Sign out: the coach shell unmounts and sign-out wipes local storage.
-    first.unmount();
+    await first.unmount();
     await clearAllStorage();
 
     // Sign back in as the same coach: the shell mounts fresh and the server row comes again.

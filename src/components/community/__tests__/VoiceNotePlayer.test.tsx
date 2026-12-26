@@ -89,7 +89,7 @@ describe('VoiceNotePlayer — playback', () => {
     const toggle = getByTestId('voice-player-toggle');
     expect(toggle.props.accessibilityLabel).toBe('Play voice note, 0:04');
 
-    fireEvent.press(toggle);
+    await fireEvent.press(toggle);
     await waitFor(() => expect(playback.load).toHaveBeenCalledWith(URL, expect.any(Object)));
     await waitFor(() => expect(playback.handle.play).toHaveBeenCalledTimes(1));
     await waitFor(() =>
@@ -98,7 +98,7 @@ describe('VoiceNotePlayer — playback', () => {
       ),
     );
 
-    fireEvent.press(getByTestId('voice-player-toggle'));
+    await fireEvent.press(getByTestId('voice-player-toggle'));
     await waitFor(() => expect(playback.handle.pause).toHaveBeenCalledTimes(1));
   });
 });
@@ -135,7 +135,7 @@ describe('VoiceNotePlayer — signed URL lifecycle (B-314-5)', () => {
     const { getByTestId, rerender } = await render(
       <VoiceNotePlayer url={URL} durationMs={5000} playback={port} />,
     );
-    fireEvent.press(getByTestId('voice-player-toggle'));
+    await fireEvent.press(getByTestId('voice-player-toggle'));
     await waitFor(() => expect(handles[0]?.play).toHaveBeenCalledTimes(1));
     expect(port.load).toHaveBeenLastCalledWith(URL, expect.any(Object));
 
@@ -147,7 +147,7 @@ describe('VoiceNotePlayer — signed URL lifecycle (B-314-5)', () => {
       'Play voice note, 0:05',
     );
 
-    fireEvent.press(getByTestId('voice-player-toggle'));
+    await fireEvent.press(getByTestId('voice-player-toggle'));
     await waitFor(() => expect(port.load).toHaveBeenCalledTimes(2));
     expect(port.load).toHaveBeenLastCalledWith(FRESH, expect.any(Object));
     await waitFor(() => expect(handles[1].play).toHaveBeenCalledTimes(1));
@@ -164,7 +164,7 @@ describe('VoiceNotePlayer — signed URL lifecycle (B-314-5)', () => {
         onPlaybackError={onPlaybackError}
       />,
     );
-    fireEvent.press(getByTestId('voice-player-toggle'));
+    await fireEvent.press(getByTestId('voice-player-toggle'));
     await waitFor(() => expect(handles[0]?.play).toHaveBeenCalled());
     // The native player reports the expired link.
     events[0].onError?.(new Error('403'));
@@ -173,7 +173,7 @@ describe('VoiceNotePlayer — signed URL lifecycle (B-314-5)', () => {
     expect(handles[0].unload).toHaveBeenCalledTimes(1);
     expect(onPlaybackError).toHaveBeenCalledTimes(1);
 
-    fireEvent.press(getByTestId('voice-player-toggle'));
+    await fireEvent.press(getByTestId('voice-player-toggle'));
     await waitFor(() => expect(port.load).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(handles[1].play).toHaveBeenCalledTimes(1));
   });
@@ -193,7 +193,7 @@ describe('VoiceNotePlayer — signed URL lifecycle (B-314-5)', () => {
     const { getByTestId, rerender } = await render(
       <VoiceNotePlayer url={URL} durationMs={5000} playback={port} />,
     );
-    fireEvent.press(getByTestId('voice-player-toggle'));
+    await fireEvent.press(getByTestId('voice-player-toggle'));
     await waitFor(() => expect(port.load).toHaveBeenCalledTimes(1));
     await rerender(<VoiceNotePlayer url={`${URL}?v=2`} durationMs={5000} playback={port} />);
     resolveLoad(late);
@@ -206,7 +206,7 @@ describe('VoiceNotePlayer — signed URL lifecycle (B-314-5)', () => {
     const { getByTestId, unmount } = await render(
       <VoiceNotePlayer url={URL} durationMs={5000} playback={port} />,
     );
-    fireEvent.press(getByTestId('voice-player-toggle'));
+    await fireEvent.press(getByTestId('voice-player-toggle'));
     await waitFor(() => expect(handles[0]?.play).toHaveBeenCalled());
     await unmount();
     expect(handles[0].unload).toHaveBeenCalledTimes(1);
@@ -328,7 +328,7 @@ describe('VoiceNotePlayer — seek (B-LS848-3)', () => {
       fireEvent(seek, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
     });
     expect(getByTestId('voice-player-seek').props.accessibilityValue).toEqual({ text: '0:05 of 0:10' });
-    fireEvent.press(getByTestId('voice-player-toggle'));
+    await fireEvent.press(getByTestId('voice-player-toggle'));
     await waitFor(() => expect(playback.handle.play).toHaveBeenCalledTimes(1));
     expect(playback.handle.seek).toHaveBeenCalledWith(5000);
     expect(playback.handle.seek.mock.invocationCallOrder[0]).toBeLessThan(playback.handle.play.mock.invocationCallOrder[0]);
@@ -441,7 +441,7 @@ describe('VoiceNotePlayer — GOAL rows, review strip and held disc (FR-848R5)',
     await fireEvent.press(seek, { nativeEvent: { locationX: 117.5 } });
     expect(getByTestId('voice-player-seek').props.accessibilityValue).toEqual({ text: '0:21 of 0:42' });
     await fireEvent.press(seek, { nativeEvent: { locationX: 290 } });
-    fireEvent.press(getByTestId('voice-player-toggle'));
+    await fireEvent.press(getByTestId('voice-player-toggle'));
     await waitFor(() => expect(playback.handle.play).toHaveBeenCalled());
     // 117.5 of the 235 pt strip is the middle; 290 is past the end, so the end.
     expect(playback.handle.seek).toHaveBeenCalledWith(42_000);
@@ -456,7 +456,7 @@ describe('VoiceNotePlayer — GOAL rows, review strip and held disc (FR-848R5)',
     expect(flat(toggle)).toMatchObject({ backgroundColor: '#E2E6E1' });
     expect(toggle.props.accessibilityLabel).toBe('Play voice note, 0:42');
     expect(toggle.props.accessibilityState).toMatchObject({ disabled: true });
-    fireEvent.press(toggle);
+    await fireEvent.press(toggle);
     await act(async () => undefined);
     expect(playback.load).not.toHaveBeenCalled();
   });

@@ -123,7 +123,7 @@ describe('StripeConnectCard', () => {
     const { getByTestId } = await render(
       <StripeConnectCard connected={false} onConnect={onConnect} enabled testID="stripe-card" />,
     );
-    fireEvent.press(getByTestId('stripe-card-connect'));
+    await fireEvent.press(getByTestId('stripe-card-connect'));
     expect(onConnect).toHaveBeenCalledTimes(1);
   });
 

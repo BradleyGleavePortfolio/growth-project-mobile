@@ -46,12 +46,12 @@ it('counts the plan changes the list shows in the headline, not in the kind tile
   expect(view.getByText('4 drafts to review')).toBeTruthy();
   expect(view.getByLabelText('1 Workout')).toBeTruthy();
   expect(view.getByLabelText('1 Nudge')).toBeTruthy();
-  view.unmount();
+  await view.unmount();
 });
 
 it('keeps the Stream 2 count when no plan change waits', async () => {
   mockPath = [];
   const view = await draw();
   expect(view.getByText('2 drafts to review')).toBeTruthy();
-  view.unmount();
+  await view.unmount();
 });

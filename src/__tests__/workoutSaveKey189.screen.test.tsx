@@ -150,7 +150,7 @@ afterEach(() => jest.restoreAllMocks());
 async function finish(view: Awaited<ReturnType<typeof render>>) {
   await waitFor(() => expect(view.getByTestId('set-done-0-0')).toBeTruthy());
   await act(async () => { fireEvent.press(view.getByTestId('set-done-0-0')); });
-  fireEvent.press(view.getByLabelText('Finish workout'));
+  await fireEvent.press(view.getByLabelText('Finish workout'));
   const finishAlert = (Alert.alert as jest.Mock).mock.calls.find((args) => args[0] === 'Finish workout?');
   await act(async () => {
     await finishAlert[2].find((button: { text: string }) => button.text === 'Finish').onPress();

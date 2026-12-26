@@ -75,9 +75,9 @@ beforeEach(() => {
   mockRefresh.mockClear();
   announceSpy = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
 });
-afterEach(() => {
+afterEach(async () => {
   announceSpy.mockRestore();
-  cleanup();
+  await cleanup();
 });
 
 /** Walks RTL's `toJSON()` host-node tree collecting every prop bag. */

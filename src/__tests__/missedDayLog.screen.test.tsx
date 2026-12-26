@@ -261,7 +261,7 @@ describe('without a chosen day nothing changes', () => {
     mockRouteParams = { ...logForMonday, logDay: '2026-10-29' };
     const later = await openAndFinish();
     expect(later.posted.date).toBe(WEDNESDAY);
-    later.view.unmount();
+    await later.view.unmount();
     jest.clearAllMocks();
     mockLoadActiveWorkoutSession.mockResolvedValue(storedSession());
     mockRouteParams = { ...logForMonday, logDay: 'Monday' };

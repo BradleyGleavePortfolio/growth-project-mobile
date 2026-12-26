@@ -155,8 +155,8 @@ beforeEach(() => {
     return { remove: jest.fn() };
   });
 });
-afterEach(() => {
-  cleanup();
+afterEach(async () => {
+  await cleanup();
   jest.restoreAllMocks();
   g.__DEV__ = realDev;
   Object.defineProperty(Platform, 'OS', { configurable: true, get: () => realOS });

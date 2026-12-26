@@ -169,7 +169,7 @@ describe('EmailVerifiedScreen', () => {
       const text = JSON.stringify(view.toJSON());
       expect(text).not.toMatch(/\b(I'm|we|We|our|Our|us)\b|!/);
       expect(text).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
-      view.unmount();
+      await view.unmount();
     }
   });
 });

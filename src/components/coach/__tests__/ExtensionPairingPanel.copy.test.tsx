@@ -84,7 +84,7 @@ describe('ExtensionPairingPanel — copy never asserts what the extension did', 
     const { getByText } = await render(<ExtensionPairingPanel platformId="truecoach" />);
     expect(getByText(/pairing status could not be checked/i)).toBeTruthy();
     expect(getByText(/already entered a code in the browser extension, check there/i)).toBeTruthy();
-    fireEvent.press(getByText('Try again'));
+    await fireEvent.press(getByText('Try again'));
     expect(mockRetry).toHaveBeenCalledTimes(1);
   });
 
@@ -93,7 +93,7 @@ describe('ExtensionPairingPanel — copy never asserts what the extension did', 
     const { getByText } = await render(<ExtensionPairingPanel platformId="truecoach" />);
     expect(getByText(/This device stopped checking for the pairing/i)).toBeTruthy();
     expect(getByText(/may still run there/i)).toBeTruthy();
-    fireEvent.press(getByText('Start again'));
+    await fireEvent.press(getByText('Start again'));
     expect(mockRetry).toHaveBeenCalledTimes(1);
   });
 
@@ -105,7 +105,7 @@ describe('ExtensionPairingPanel — copy never asserts what the extension did', 
     expect(getByText("Your account could not be confirmed")).toBeTruthy();
     expect(getByText(/no pairing code was created/i)).toBeTruthy();
     expect(queryByTestId('pairing-minting')).toBeNull(); // not the indefinite spinner
-    fireEvent.press(getByTestId('pairing-retry'));
+    await fireEvent.press(getByTestId('pairing-retry'));
     expect(mockRetry).toHaveBeenCalledTimes(1);
   });
 
@@ -114,7 +114,7 @@ describe('ExtensionPairingPanel — copy never asserts what the extension did', 
     const { getByText } = await render(<ExtensionPairingPanel platformId="truecoach" />);
     expect(getByText('This code expired')).toBeTruthy();
     expect(getByText(/setup is kept/i)).toBeTruthy();
-    fireEvent.press(getByText('Get a new code'));
+    await fireEvent.press(getByText('Get a new code'));
     expect(mockRetry).toHaveBeenCalledTimes(1);
   });
 

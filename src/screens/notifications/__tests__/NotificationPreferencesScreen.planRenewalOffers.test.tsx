@@ -111,7 +111,7 @@ it('a failed first read never shows the switch on; Try again shows the server ye
   const retry = await screen.findByRole('button', { name: 'Try again' });
   expect(screen.queryByLabelText(OFFERS)).toBeNull();
   expect(screen.getByText('Notification preferences could not be loaded. Check your connection, then try again.')).toBeTruthy();
-  fireEvent.press(retry);
+  await fireEvent.press(retry);
   expect((await screen.findByLabelText(OFFERS)).props.value).toBe(true);
   expect(kinds.fetchNotificationPreferences).toHaveBeenCalledTimes(2);
 });
@@ -119,7 +119,7 @@ it('a failed first read never shows the switch on; Try again shows the server ye
 it('a failed read of the other settings also keeps the switch away until Try again', async () => {
   kinds.fetchNotificationPreferences.mockRejectedValueOnce(offline());
   const screen = await render(<Screen />);
-  fireEvent.press(await screen.findByRole('button', { name: 'Try again' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Try again' }));
   expect((await screen.findByLabelText(OFFERS)).props.value).toBe(false);
 });
 

@@ -193,7 +193,7 @@ describe("LS-PLAN-SWAPS-M-2 B1: the page keeps its own offline log when it comes
     // The connection drops in the kitchen; she taps "Ate it as planned" and the log is queued.
     netinfo.__setState({ isConnected: false, isInternetReachable: false });
     mockDaily.mockRejectedValue(networkError());
-    fireEvent.press(button);
+    await fireEvent.press(button);
     expect(await screen.findByText(/Saved offline/)).toBeTruthy();
     expect(mockQueue).toHaveBeenCalledTimes(1);
 

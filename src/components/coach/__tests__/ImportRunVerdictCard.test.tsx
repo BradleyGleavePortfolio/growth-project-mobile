@@ -285,7 +285,7 @@ describe('ImportRunVerdictCard — stale + refresh', () => {
 
   it('Check again calls refresh', async () => {
     const { getByTestId } = await renderCard();
-    fireEvent.press(getByTestId('verdict-refresh'));
+    await fireEvent.press(getByTestId('verdict-refresh'));
     expect(mockRefresh).toHaveBeenCalledTimes(1);
   });
 });
@@ -330,7 +330,7 @@ describe('ImportRunVerdictCard — imported people (behind importReview)', () =>
     );
     expect(getByTestId('roster-accounting')).toHaveTextContent('client records only', { exact: false });
     expect(getByTestId('roster-unclassified')).toHaveTextContent('not known yet', { exact: false });
-    fireEvent.press(getByTestId('roster-more'));
+    await fireEvent.press(getByTestId('roster-more'));
     expect(mockFetchMore).toHaveBeenCalled();
     expectNoBannedWords(text);
   });

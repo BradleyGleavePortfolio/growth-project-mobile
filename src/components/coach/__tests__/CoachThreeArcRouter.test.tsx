@@ -112,7 +112,7 @@ describe('CoachThreeArcRouter', () => {
         onPressReview={noop}
       />,
     );
-    fireEvent.press(getByTestId('coach-arc-checkIns'));
+    await fireEvent.press(getByTestId('coach-arc-checkIns'));
     expect(onPressCheckIns).toHaveBeenCalledTimes(1);
   });
 
@@ -126,7 +126,7 @@ describe('CoachThreeArcRouter', () => {
         onPressReview={noop}
       />,
     );
-    fireEvent.press(getByTestId('coach-arc-brief'));
+    await fireEvent.press(getByTestId('coach-arc-brief'));
     expect(onPressBrief).toHaveBeenCalledTimes(1);
   });
 
@@ -140,7 +140,7 @@ describe('CoachThreeArcRouter', () => {
         onPressReview={onPressReview}
       />,
     );
-    fireEvent.press(getByTestId('coach-arc-review'));
+    await fireEvent.press(getByTestId('coach-arc-review'));
     expect(onPressReview).toHaveBeenCalledTimes(1);
   });
 

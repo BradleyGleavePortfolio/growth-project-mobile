@@ -80,7 +80,7 @@ it('LO-908R2 B1: after an offline launch, Try again on Settings > Notifications 
   );
   const retry = await screen.findByRole('button', { name: 'Try again' });
   // Signal is back; the person taps Try again.
-  fireEvent.press(retry);
+  await fireEvent.press(retry);
   await screen.findByLabelText('Mute all notifications');
   await waitFor(() => expect(screen.queryByLabelText('Plan renewal offers')).not.toBeNull(), { timeout: 3000 });
   expect(screen.getByLabelText('Plan renewal offers').props.value).toBe(true);

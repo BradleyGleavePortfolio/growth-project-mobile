@@ -109,7 +109,7 @@ it('LO-981 B2: Start fast and End fast are C8\'s outlined buttons (paper ground,
   const running = await render(<FastingScreen />);
   await waitFor(() => expect(screen.getByLabelText('End fast')).toBeTruthy());
   const end = outlined('End fast');
-  running.unmount();
+  await running.unmount();
 
   (fastingApi.getHistory as jest.Mock).mockResolvedValue({ data: [] });
   await render(<FastingScreen />);

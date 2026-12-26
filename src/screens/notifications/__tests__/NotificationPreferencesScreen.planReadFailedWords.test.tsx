@@ -121,7 +121,7 @@ describe('Settings > Notifications, only the plan read failed (908-W1B-M)', () =
     await screen.findByTestId(LINE);
     expectNewLine(screen);
     const readsBefore = kinds.fetchNotificationPreferences.mock.calls.length;
-    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect((await screen.findByLabelText(OFFERS)).props.value).toBe(true);
     await waitFor(() => expect(screen.queryByTestId(LINE)).toBeNull());
     expect(screen.queryByText(NEW)).toBeNull();
@@ -141,7 +141,7 @@ describe('Settings > Notifications, only the plan read failed (908-W1B-M)', () =
     const screen = await open();
     await screen.findByTestId(LINE);
     expectNewLine(screen);
-    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(kinds.fetchNotificationPreferences).toHaveBeenCalledTimes(2));
     await screen.findByTestId(LINE);

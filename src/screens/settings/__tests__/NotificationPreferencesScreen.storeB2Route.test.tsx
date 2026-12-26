@@ -74,6 +74,6 @@ it('STORE-B2 B2: an offline first preference read offers recovery and reloads th
   // An unknown read must not silently masquerade as an unavailable preference.
   // Keep consent fail-closed, but give the person a way to re-read after signal returns.
   const retry = await screen.findByRole('button', { name: /try again/i });
-  fireEvent.press(retry);
+  await fireEvent.press(retry);
   expect((await screen.findByLabelText('Plan renewal offers')).props.value).toBe(true);
 });

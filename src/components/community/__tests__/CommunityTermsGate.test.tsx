@@ -172,7 +172,7 @@ describe('CommunityTermsGate', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(mockSet).not.toHaveBeenCalled();
     expect(coach.queryByTestId('community-content')).toBeNull();
-    coach.unmount();
+    await coach.unmount();
     const client = await renderGate();
     await client.findByTestId('community-terms-gate');
     expect(client.queryByTestId('community-terms-back')).toBeNull();
