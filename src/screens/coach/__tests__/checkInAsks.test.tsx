@@ -96,6 +96,8 @@ const close = (view: RenderResult) => press(view, 'Cancel');
 const add = async (kind = 'Check-in') => { const view = await open(); await tap(view, 'content-add-button'); await press(view, kind); await fireEvent.changeText(view.getByTestId('content-attach-message'), 'How did it go?'); return view; };
 const edit = async (row: Row) => { rows = [row]; const view = await open(); await tap(view, 'content-row-edit-a'); return view; };
 const ROW = 'content-attach-asks';
+/** An element inside a failing toEqual takes the whole run down with it; this says only whether it is there. */
+const there = (one: unknown) => Boolean(one);
 /** The page "What it asks" of a saved check-in, or of a new one. */
 const asking = async (check_in?: Asks) => { const view = check_in ? await edit(checkIn(check_in)) : await add(); await tap(view, ROW); return view; };
 const says = (view: RenderResult) => view.getByTestId(ROW).props.accessibilityLabel as string;
@@ -159,7 +161,7 @@ describe('the row in the form', () => {
 describe('what it asks', () => {
   it('2: a page of its own with the four of the daily check-in, all on; a tap turns one off and on', async () => {
     const view = await asking();
-    expect([view.getByRole('header', { name: 'What it asks' }), view.getByText('From the daily check-in'), on(view)]).toEqual([expect.anything(), expect.anything(), FOUR]);
+    expect([there(view.queryByRole('header', { name: 'What it asks' })), there(view.queryByText('From the daily check-in')), on(view)]).toEqual([true, true, FOUR]);
     await press(view, 'Mood');
     await press(view, 'Sleep');
     await press(view, 'Mood');
@@ -196,7 +198,7 @@ describe('what it asks', () => {
     const view = await asking({ ask: [], own: many(9) });
     expect(view.queryByText('Ten questions is the most.')).toBeNull();
     await write(view, 'The tenth?');
-    expect([view.queryByTestId('check-in-asks-write'), view.getByText('Ten questions is the most.')]).toEqual([null, expect.anything()]);
+    expect([there(view.queryByTestId('check-in-asks-write')), there(view.queryByText('Ten questions is the most.'))]).toEqual([false, true]);
     await done(view);
     expect((await askedFor(view))!.own).toHaveLength(10);
   });
@@ -206,11 +208,11 @@ describe('what it asks', () => {
     const sends = () => view.getByRole('switch', { name: 'Send it even if the client has already checked in that day' });
     expect(sends().props.value).toBe(false);
     await write(view, 'What was the hardest part?');
-    expect([sends().props.value, view.getByText(LEFT_OUT)]).toEqual([false, expect.anything()]);
+    expect([sends().props.value, there(view.queryByText(LEFT_OUT))]).toEqual([false, true]);
     await fireEvent(sends(), 'valueChange', true);
-    expect([sends().props.value, view.queryByText(LEFT_OUT)]).toEqual([true, null]);
+    expect([sends().props.value, there(view.queryByText(LEFT_OUT))]).toEqual([true, false]);
     await done(view);
-    expect([view.getByText(ONLY), view.queryByText(`${ONLY} ${LEFT_OUT}`)]).toEqual([expect.anything(), null]);
+    expect([there(view.queryByText(ONLY)), there(view.queryByText(`${ONLY} ${LEFT_OUT}`))]).toEqual([true, false]);
     expect(await askedFor(view)).toMatchObject({ when_done: 'send' });
   });
 
@@ -265,7 +267,7 @@ describe('one question', () => {
     await tap(view, 'check-in-asks-write');
     expect(view.getByRole('header', { name: 'Your question' })).toBeTruthy();
     expect(view.getByTestId(BOX).props).toMatchObject({ autoFocus: true, maxLength: 200, multiline: true, value: '', accessibilityLabel: 'What do you want to know?' });
-    expect([view.getByText('Start from one of these'), kindOf(view)]).toEqual([expect.anything(), ['In words']]);
+    expect([there(view.queryByText('Start from one of these')), kindOf(view)]).toEqual([true, ['In words']]);
     await type(view, 'W');
     expect(view.queryByText('Start from one of these')).toBeNull();
   });
@@ -274,7 +276,7 @@ describe('one question', () => {
     const view = await asking();
     await tap(view, 'check-in-asks-write');
     await press(view, words);
-    expect([view.getByTestId(BOX).props.value, kindOf(view), view.queryByText('Start from one of these')]).toEqual([words, [kind], null]);
+    expect([view.getByTestId(BOX).props.value, kindOf(view), there(view.queryByText('Start from one of these'))]).toEqual([words, [kind], false]);
   });
 
   it('7: under the four ways stands what the client sees, in the parts of the client\'s page, and it cannot be touched', async () => {
@@ -295,12 +297,12 @@ describe('one question', () => {
   it('8, 9, c: added at the end, in the order they were written; changed words keep the id, another kind goes out without it', async () => {
     const view = await asking({ ask: ['energy'], own: [HARD, PLAN] });
     await tap(view, 'check-in-asks-write');
-    expect([view.getByLabelText('Add question'), view.queryByText('Remove this question')]).toEqual([expect.anything(), null]);
+    expect([there(view.queryByLabelText('Add question')), there(view.queryByText('Remove this question'))]).toEqual([true, false]);
     await type(view, 'Did it hurt?');
     await press(view, 'Yes or no');
     await tap(view, 'check-in-question-done');
     await tap(view, 'check-in-asks-own-0');
-    expect([view.getByLabelText('Save question'), view.queryByText('Start from one of these')]).toEqual([expect.anything(), null]);
+    expect([there(view.queryByLabelText('Save question')), there(view.queryByText('Start from one of these'))]).toEqual([true, false]);
     await type(view, 'What was hard?');
     await tap(view, 'check-in-question-done');
     await tap(view, 'check-in-asks-own-1');
@@ -314,7 +316,7 @@ describe('one question', () => {
     const view = await asking({ ask: ['energy'], own: [HARD, PLAN] });
     await tap(view, 'check-in-asks-own-0');
     await tap(view, 'check-in-question-remove');
-    expect([view.queryByTestId(BOX), view.getByTestId('check-in-asks-own-0').props.accessibilityLabel]).toEqual([null, `${PLAN.text}, 1 to 5`]);
+    expect([there(view.queryByTestId(BOX)), view.getByTestId('check-in-asks-own-0').props.accessibilityLabel]).toEqual([false, `${PLAN.text}, 1 to 5`]);
     expect(alert).not.toHaveBeenCalled();
     await close(view);
     expect(says(view)).toBe('What it asks, Energy and 2 own questions');
@@ -370,7 +372,7 @@ describe('attacks', () => {
     expect(await askedFor(view)).toEqual({ ask: ['energy'], own: [HARD], when_done: 'send' });
     await tap(view, 'content-row-edit-a');
     await tap(view, ROW);
-    expect([on(view), view.queryByTestId('check-in-asks-own-1')]).toEqual([['Energy'], null]);
+    expect([on(view), there(view.queryByTestId('check-in-asks-own-1'))]).toEqual([['Energy'], false]);
   });
 
   it('a saved one, opened, "What it asks" looked at and Done, saved: the same to the letter, with what a newer app added', async () => {
