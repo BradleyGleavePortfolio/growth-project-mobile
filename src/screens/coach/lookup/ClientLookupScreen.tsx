@@ -19,7 +19,6 @@ import type { ClientsStackParamList } from '../../../navigation/CoachNavigator';
 import { CoachTeamEntryContext } from '../../../navigation/coachTeamEntry';
 import { chatOpensSpaces, openInboxChat } from '../../../navigation/coachInbox';
 import { coachLandingTab } from '../../../navigation/coachLanding';
-import { openCommunityAlert } from '../../../navigation/communityAlert';
 import PushPermissionCard from '../../../components/home/PushPermissionCard';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useShareStop } from '../../../lib/coachSetup/shareStop';
@@ -555,8 +554,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
           onRetry={() => { if (coachId) loadClients(coachId, 'active'); void loadSide(); }}
           onBack={() => navigation.getParent()?.navigate('CommandCenter')}
           onOpenSafety={(i) => {
-            const file = { clientId: i.client_id, clientName: i.client_name };
-            if (!isSafetyAlert(i)) openCommunityAlert(navigation.getParent(), i, () => navigation.navigate('ClientDetail', file), openActions);
+            if (!isSafetyAlert(i)) openActions(); // a community alert is dismissed only there
             else navigation.navigate('CoachSafetyAlert', { alertType: i.alert_type, clientId: i.client_id, clientName: i.client_name, quote: i.quote ?? null, sentAt: i.sent_at ?? i.created_at });
           }}
           // Every other alert opens Actions, where it is read and dismissed (the Home has no Open alerts row now).
