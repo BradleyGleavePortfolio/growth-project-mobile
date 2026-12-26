@@ -36,6 +36,6 @@ function Line({ run, onOpen }: { run: Run; onOpen: (run: number) => void }) {
 
 const s = StyleSheet.create({
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, marginTop: 14 },
-  words: { ...typography.bodySmall, fontFamily: 'Inter_500Medium', flexGrow: 1, flexShrink: 1, flexBasis: 150 },
+  words: { ...typography.bodySmall, fontFamily: 'Inter_500Medium', flexGrow: 1, flexShrink: 0, flexBasis: 150 },
   open: { fontFamily: 'Inter_600SemiBold' },
 });
