@@ -1,0 +1,9 @@
+src/screens/coach/__tests__/loWalk.test.tsx
+src/screens/coach/__tests__/loLeave.test.tsx
+src/screens/coach/__tests__/loNet.test.tsx
+src/screens/coach/__tests__/loUndone1a.test.tsx
+src/screens/coach/__tests__/loUndone1b.test.tsx
+src/screens/coach/__tests__/loUndone1c.test.tsx
+src/screens/coach/__tests__/loUndone2.test.tsx
+src/screens/coach/__tests__/loUndone3.test.tsx
+src/hooks/__tests__/loUndone4.test.tsx
