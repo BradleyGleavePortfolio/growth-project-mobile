@@ -1,0 +1,7 @@
+src/components/tour/__tests__/tourStory.test.tsx
+src/navigation/__tests__/tourTips.nav.test.tsx
+src/screens/client/__tests__/RingsHomeTour.test.tsx
+src/components/home/__tests__/PushPermissionCard.test.tsx
+src/__tests__/copyVoice.guard.test.ts
+src/screenshots/__tests__/screenshotClientHome.test.tsx
+src/screens/client/__tests__/WorkoutScreen.trainV2159.test.tsx
