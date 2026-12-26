@@ -9,6 +9,7 @@ import { workoutWeek, type WorkoutWeek } from '../../coach/client-detail/thisWee
 import { assignmentDay, workoutDay } from '../../../utils/workout/workoutDay';
 import { exerciseNameKey } from '../../../utils/workout/exerciseSearch';
 import { isTimedRow } from '../../../utils/workout/exerciseUnit';
+import { formatDate } from '../../../utils/date';
 import type { WeightLog } from '../../../types';
 
 export type WeightUnit = 'lb' | 'kg';
@@ -64,8 +65,7 @@ export function dayWords(day: string, today: string): string {
   return `${ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : WEEKDAYS[utc(dayX(day)).getUTCDay()]}, ${dayYear(day, today)}`;
 }
 /** A row's day: "Fri, Dec 18". */
-export const rowDay = (day: string, today: string) =>
-  `${WEEKDAYS[utc(dayX(day)).getUTCDay()].slice(0, 3)}, ${MONTHS[utc(dayX(day)).getUTCMonth()].slice(0, 3)} ${utc(dayX(day)).getUTCDate()}${yearOf(day, today)}`;
+export const rowDay = (day: string, today: string) => `${formatDate(day, 'shortDay')}${yearOf(day, today)}`;
 
 /** C8-S-227: "Monday was 169.1 lb" within the week, else "October 6 was ...". Null for today. */
 export function lastWas(log: WeightLog | null, unit: WeightUnit, today: string): string | null {
