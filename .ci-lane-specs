@@ -1,0 +1,15 @@
+src/navigation/__tests__/LO1294brk01_list_not_asked.test.tsx
+src/navigation/__tests__/LO1294brk02_space_not_read.test.tsx
+src/navigation/__tests__/LO1294brk03_no_page_under.test.tsx
+src/navigation/__tests__/LO1294brk04_no_pop.test.tsx
+src/navigation/__tests__/LO1294brk05_chat_switch_not_asked.test.tsx
+src/navigation/__tests__/LO1294brk06_pinned_roman_only.test.tsx
+src/navigation/__tests__/LO1294brk07_plain_row.test.tsx
+src/navigation/__tests__/LO1294brk08_name_left_out.test.tsx
+src/navigation/__tests__/LO1294brk09_tap_wired_to_roman.test.tsx
+src/navigation/__tests__/LO1294brk10_not_handed_down.test.tsx
+src/navigation/__tests__/LO1294brk11_needs_you_switch_off.test.tsx
+src/navigation/__tests__/LO1294brk12_photo_kind_unknown.test.tsx
+src/navigation/__tests__/LO1294roads.test.tsx
+src/navigation/__tests__/LO1294roadsViaActions.test.tsx
+src/__tests__/LO1294home.test.tsx
