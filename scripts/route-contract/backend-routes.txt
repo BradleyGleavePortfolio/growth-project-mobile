@@ -1,4 +1,4 @@
-# backend-main 96f35cdbc7a2998ca80808944b428635ed3cb513
+# backend-main 7266e5865c3528e6dbc1a21b8d3fe52d37941051
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -838,6 +838,8 @@ POST /api/v1/coach/programs/:id/archive
 POST /api/v1/coach/programs/:id/assign
 POST /api/v1/coach/programs/:id/duplicate
 POST /api/v1/coach/programs/:id/restore
+POST /api/v1/coach/programs/:id/weeks/:id/copy
+POST /api/v1/coach/programs/:id/weeks/copy/undo
 POST /api/v1/coach/purchases/:id/dispute-restart
 POST /api/v1/coach/purchases/:id/refund
 POST /api/v1/connect/accounts/create
