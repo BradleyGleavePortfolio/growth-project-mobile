@@ -4,42 +4,48 @@ import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import type { SemanticTokens } from '../../../theme/tokens';
-import { useCheckInPage } from './CheckInPage';
+import { useCheckInPage, usePageBox } from './CheckInPage';
 import { ENERGY_LABELS, MOOD_LABELS } from './constants';
+import type { DailyAsk } from './checkInPayload';
 import type { HabitsStyles } from './styles';
 
 const SCALE = [1, 2, 3, 4, 5];
 
-/** Five answers as white chips; the chosen one is forest (C8 C_checkin). No emoji, no colour code. */
-function RatingRow({
+/**
+ * Answers as white chips; the chosen one is forest (C8 C_checkin). No emoji, no colour code. `even`: all of one width, in one
+ * row (CHECKIN-KEPT-M: the coach's 1 to 5, and yes or no).
+ */
+export function AnswerRow<V extends number | boolean>({
   value,
+  answers,
   onChange,
-  labels,
+  even,
   styles,
 }: {
-  value: number | undefined;
-  onChange: (n: number) => void;
-  labels: string[];
+  value: V | undefined;
+  answers: Array<{ value: V; words: string; spoken?: string }>;
+  onChange: (value: V) => void;
+  even?: boolean;
   styles: HabitsStyles;
 }) {
   return (
     <View style={styles.ratingRow} accessibilityRole="radiogroup">
-      {SCALE.map((val) => {
-        const on = value === val;
+      {answers.map((answer) => {
+        const on = value === answer.value;
         return (
           <Pressable
-            key={val}
-            style={({ pressed }) => [styles.ratingBtn, on && styles.ratingBtnActive, pressed && styles.pressed]}
+            key={answer.words}
+            style={({ pressed }) => [styles.ratingBtn, even && styles.ratingBtnEven, on && styles.ratingBtnActive, pressed && styles.pressed]}
             onPress={() => {
               void HapticService.selection();
-              onChange(val);
+              onChange(answer.value);
             }}
             accessibilityRole="radio"
-            accessibilityLabel={labels[val]}
+            accessibilityLabel={answer.spoken ?? answer.words}
             accessibilityState={{ checked: on }}
           >
             <Text style={[styles.ratingLabel, on && styles.ratingLabelActive]} numberOfLines={1}>
-              {labels[val]}
+              {answer.words}
             </Text>
           </Pressable>
         );
@@ -47,12 +53,18 @@ function RatingRow({
     </View>
   );
 }
+const rated = (labels: string[]) => SCALE.map((value) => ({ value, words: labels[value] }));
+const [MOODS, ENERGIES] = [rated(MOOD_LABELS), rated(ENERGY_LABELS)];
 
 /** Half an hour up or down, from 0 to 14; the first tap on either button starts at 7. */
 const step = (by: number) => (h?: number) => (h == null ? 7 : Math.min(14, Math.max(0, h + by)));
 
-/** The four questions. What is undefined is not answered: no chip is filled, and the hours are a dash (CHECKIN-FINISH-M). */
+/**
+ * The four questions. What is undefined is not answered: no chip is filled, and the hours are a dash (CHECKIN-FINISH-M).
+ * `asks`: only these of them (CHECKIN-KEPT-M: a check-in of the coach can ask fewer).
+ */
 export function MoodEnergyPicker({
+  asks,
   mood,
   setMood,
   energy,
@@ -64,6 +76,7 @@ export function MoodEnergyPicker({
   sc,
   styles,
 }: {
+  asks?: (what: DailyAsk) => boolean;
   mood: number | undefined;
   setMood: (n: number) => void;
   energy: number | undefined;
@@ -75,20 +88,22 @@ export function MoodEnergyPicker({
   sc: SemanticTokens;
   styles: HabitsStyles;
 }) {
-  const { coach, note, onNoteTouch } = useCheckInPage();
+  const { coach, note } = useCheckInPage();
+  const noteBox = usePageBox(note);
+  const asked = (what: DailyAsk) => !asks || asks(what);
   return (
     <>
-      <View style={styles.section}>
+      {asked('mood') ? <View style={styles.section}>
         <Text style={styles.prompt} accessibilityLabel="Mood. How are you feeling?">How are you feeling?</Text>
-        <RatingRow value={mood} onChange={setMood} labels={MOOD_LABELS} styles={styles} />
-      </View>
+        <AnswerRow value={mood} onChange={setMood} answers={MOODS} styles={styles} />
+      </View> : null}
 
-      <View style={styles.section}>
+      {asked('energy') ? <View style={styles.section}>
         <Text style={styles.prompt} accessibilityLabel="Energy. How is your energy?">How is your energy?</Text>
-        <RatingRow value={energy} onChange={setEnergy} labels={ENERGY_LABELS} styles={styles} />
-      </View>
+        <AnswerRow value={energy} onChange={setEnergy} answers={ENERGIES} styles={styles} />
+      </View> : null}
 
-      <View style={styles.section}>
+      {asked('sleep') ? <View style={styles.section}>
         <Text style={styles.prompt} accessibilityLabel="Sleep. Hours slept last night">Hours slept last night</Text>
         <View style={styles.stepperRow}>
           <HapticPressable
@@ -119,13 +134,12 @@ export function MoodEnergyPicker({
             <Ionicons name="add" size={22} color={sc.textPrimary} />
           </HapticPressable>
         </View>
-      </View>
+      </View> : null}
 
-      <View style={styles.section}>
+      {asked('note') ? <View style={styles.section}>
         <Text style={styles.prompt}>{coach ? `A line for ${coach} (optional)` : 'Notes'}</Text>
         <TextInput
-          ref={note}
-          onPressIn={onNoteTouch}
+          {...noteBox}
           style={styles.notesInput}
           accessibilityLabel="Check-in notes"
           placeholder="Anything worth noting about today"
@@ -135,7 +149,7 @@ export function MoodEnergyPicker({
           multiline
           maxLength={500}
         />
-      </View>
+      </View> : null}
     </>
   );
 }
