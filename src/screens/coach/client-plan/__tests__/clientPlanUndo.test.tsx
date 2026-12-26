@@ -135,12 +135,13 @@ describe('one tap', () => {
     expect([spoken().pop(), (HapticService.success as jest.Mock).mock.calls.length, (Alert.alert as jest.Mock).mock.calls.length]).toEqual([words, 1, 0]);
     expect(toTop).toHaveBeenLastCalledWith({ y: 0, animated: false }); // the card stands at the top of the day
   });
-  it.each<[string, () => PlanWeek, string]>([
+  it.each<[string, () => PlanWeek, string, RegExp?]>([
     ['finished', () => week([{ ...at(TUE), state: 'done', can_change: false }, THU]), 'Jordan has finished this workout, so it stays as it was.'],
     ['no longer on the plan', () => week([THU], { ahead: AHEAD.slice(1) }), "This workout is no longer on Jordan's plan."],
     ['changed since', () => week([at(TUE, 6), THU]), ELSEWHERE],
-    ['moved within the plan', () => week([THU], { ahead: [ahead('tue', '2026-10-21'), ...AHEAD.slice(1)] }), ELSEWHERE],
-  ])('nothing went back: the day is read and its line stands: %s', async (_, now, line) => {
+    ['moved into another week', () => week([THU], { ahead: [ahead('tue', '2026-10-21'), ...AHEAD.slice(1)] }), ELSEWHERE, /^Wed, Oct 21$/],
+    ['changed and moved to Friday', () => week([THU, { ...at(TUE, 6), day: '2026-10-16' }]), ELSEWHERE, /^Fri, Oct 16$/],
+  ])('nothing went back: the day is read and its line stands: %s', async (_, now, line, date = /Tue, Oct 13$/) => {
     await show();
     await change([at(TUE), THU]);
     (HapticService.success as jest.Mock).mockClear();
@@ -149,6 +150,7 @@ describe('one tap', () => {
     await undo();
     await tick();
     expect(card()).toHaveTextContent(line);
+    expect(screen.queryAllByText(date).length).toBe(1);
     expect([asked()[0].body.ids, spoken().pop(), arrow(), (HapticService.success as jest.Mock).mock.calls.length]).toEqual([['tue'], line, null, 0]); // "Just this day" goes with the arrow too
   });
   it('nothing went back, as the client left the day out: the day itself says it, once', async () => {

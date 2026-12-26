@@ -302,11 +302,10 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
       if (read === 'failed' && !back.length) throw new Error('plan-days: the day is not known');
       setSentHere((kept) => Object.fromEntries(Object.entries(kept).filter(([, other]) => other.change_id !== sent.change_id)));
       const { days = [], ahead = [] }: Partial<PlanWeek> = cache.getQueryData<PlanWeek>(queryKey) ?? {};
-      const stands = days.find((d) => d.id === open.id);
-      const moved = stands ? undefined : ahead.find((d) => d.id === open.id); // by the client, into another week
-      if (moved) setAt({ week: mondayOf(moved.day), day: moved.day, id: moved.id });
+      const stands = [...days, ...ahead].find((d) => d.id === open.id);
+      if (stands) setAt({ week: mondayOf(stands.day), day: stands.day, id: stands.id }); // the client may have moved it
       if (read === 'failed') void cache.resetQueries({ queryKey }); // the changed day must not stand under the words
-      const line = back.length ? takenBackWords(stayed.length) : stateLine(stands?.state ?? (moved ? 'open' : 'gone'), first);
+      const line = back.length ? takenBackWords(stayed.length) : stateLine(!stands ? 'gone' : 'state' in stands ? stands.state : 'open', first);
       say({ line }, line);
       if (back.length) void HapticService.success();
     } catch (error) {
