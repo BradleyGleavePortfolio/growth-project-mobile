@@ -365,8 +365,10 @@ describe('one card at a time', () => {
 });
 
 describe('an iPhone speaks the line of a failed answer', () => {
+  const said = jest.mocked(AccessibilityInfo.announceForAccessibility); // the setup of react-native has it made up
+  beforeEach(() => { said.mockClear(); });
+
   it('once for each failure, and only with the page in front', async () => {
-    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
     held = [draft('a'), draft('b', 2)];
     mockPatch.mockRejectedValue(LOST);
     const view = await open(['a', 'b']);
@@ -392,7 +394,6 @@ describe('an iPhone speaks the line of a failed answer', () => {
 
   it('Android reads the live line itself', async () => {
     jest.replaceProperty(Platform, 'OS', 'android');
-    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
     held = [draft('a')];
     mockPatch.mockRejectedValue(LOST);
     const view = await open(['a']);
