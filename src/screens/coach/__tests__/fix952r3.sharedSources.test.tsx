@@ -241,6 +241,7 @@ it('every reader of the unread counts hands its answer to the one closure source
     'screens/coach/cross-pillar/CrossPillarMessagesScreen.tsx',
     'screens/coach/home-v11/useCoachHomeV11.ts',
     'screens/coach/lookup/ClientLookupScreen.tsx',
+    'screens/coach/several/SelectClientsScreen.tsx',
   ]);
   for (const f of readers) expect(fs.readFileSync(f, 'utf8')).toMatch(/rememberUnreadCounts\(/);
 });
