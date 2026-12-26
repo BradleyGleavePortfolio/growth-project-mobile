@@ -12,20 +12,22 @@ export function useBroadcastSend(input: CreateBroadcastInput, onError: (err: unk
   const qc = useQueryClient();
   const key = useRef(newIdempotencyKey());
   const busy = useRef(false);
+  const [isPending, setPending] = useState(false); // from the press itself: the mutation tells it a moment later
   const [sent, setSent] = useState<Broadcast | null>(null);
   const message = JSON.stringify(input);
   useEffect(() => { key.current = newIdempotencyKey(); }, [message]);
-  const { mutate, isPending } = useMutation({
+  const { mutate } = useMutation({
     mutationFn: () => broadcastsApi.create(input, key.current),
     onSuccess: (b) => {
       void qc.invalidateQueries({ queryKey: broadcastsListKey });
       setSent(b);
     },
-    onError: (err) => { busy.current = false; onError(err); },
+    onError: (err) => { busy.current = false; setPending(false); onError(err); },
   });
   const send = () => {
     if (busy.current) return;
     busy.current = true;
+    setPending(true);
     mutate();
   };
   return { send, isPending, sent };
