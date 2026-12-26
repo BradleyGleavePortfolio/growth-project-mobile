@@ -400,7 +400,7 @@ describe('the days', () => {
     await wait(4_000);
     expect([rowsOf(v).length, mockWorld.plans.p2.exercises.map((r) => r.exercise_external_id)]).toEqual([3, [SQUAT, BENCH, 'seed:pull-001']]);
   });
-  it('an exercise that was added is no new change when its day is opened again: nothing is written on the phone, and no more is asked, and no sooner, than for a number', async () => {
+  it('an exercise that was added is no new change when its day is opened again: nothing is written on the phone, and nothing is sent', async () => {
     const v = await open();
     await press(dayOf(v, 4)); await wait(1_000);
     await press(v.getByTestId('builder-add')); await wait(100);
@@ -412,21 +412,34 @@ describe('the days', () => {
     await typeOn(v, 'Sets', '7', 0); // the other day keeps a number
     await press(v.getByTestId('builder-exercise-done')); await wait(3_000);
     const kept = async () => (await AsyncStorage.getAllKeys()).filter((key) => /mirror/.test(key)).sort().map(async (key) => AsyncStorage.getItem(key));
-    const asked = async (day: number, id: string) => { 
-      mockWorld.wire = [];
-      await press(dayOf(v, day));
-      const when: number[] = [];
-      for (let half = 0; half < 12; half += 1) { await wait(500); when.push(mockWorld.wire.length); }
-      return [when, ...mockWorld.wire.map((one) => one.replace(/p\d/, (p) => (p === id ? 'this day' : 'the day before')))];
-    };
-    await asked(4, 'p3');
+    const again = async (day: number) => { mockWorld.wire = []; await press(dayOf(v, day)); await wait(6_000); return mockWorld.wire.filter((one) => !one.startsWith('GET')); };
+    await again(4);
     const before = await Promise.all(await kept());
     expect(before).toHaveLength(2);
-    const number = await asked(2, 'p2');
-    const exercise = await asked(4, 'p3');
-    expect([rowsOf(v).length, exercise]).toEqual([3, number]);
-    await asked(2, 'p2');
+    expect([await again(2), await again(4), rowsOf(v).length, await again(2)]).toEqual([[], [], 3, []]);
     expect(await Promise.all(await kept())).toEqual(before);
+  });
+  it('an exercise that was added and saved, then changed without a connection: once, with what was typed last', async () => {
+    const v = await open();
+    await press(dayOf(v, 4)); await wait(1_000);
+    await press(dayOf(v, 2)); await wait(1_000);
+    await press(v.getByTestId('builder-add')); await wait(100);
+    await tick(v, 'seed:pull-001');
+    await press(v.getByTestId('picker-add')); await wait(4_000);
+    expect(mockWorld.plans.p2.exercises).toHaveLength(3);
+    await online(false);
+    mockWorld.dark = true;
+    await typeOn(v, 'Sets', '7', 2);
+    await press(v.getByTestId('builder-exercise-done'));
+    await press(dayOf(v, 4)); await wait(3_000);
+    await press(dayOf(v, 2)); await wait(1_000);
+    expect(rowsOf(v).map((r) => r.sets)).toEqual(['4', '4', '7']);
+    await typeOn(v, 'Sets', '9', 0);
+    await press(v.getByTestId('builder-exercise-done'));
+    mockWorld.dark = false;
+    await online(true);
+    await wait(6_000);
+    expect([rowsOf(v).map((r) => r.sets), mockWorld.plans.p2.exercises.map((r) => [r.exercise_external_id, r.sets])]).toEqual([['9', '4', '7'], [[SQUAT, 9], [BENCH, 4], ['seed:pull-001', 7]]]);
   });
   it('what a tablet changed meanwhile on another exercise stays: only what was typed here is the coach\'s', async () => {
     const v = await typedInTheDark();

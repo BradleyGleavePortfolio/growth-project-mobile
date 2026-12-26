@@ -1707,7 +1707,7 @@ export function useAutosave<TWorkingCopy>(
   // ─── Debounced arm on value change ──────────────────────────────────────────
   useEffect(() => {
     if (!enabled) return;
-    const ops = isAsKept(value) ? [] : diffRef.current(lastSavedValueRef.current, value);
+    const ops = diffRef.current(lastSavedValueRef.current, value);
     if (ops.length === 0 && !isTakenBack(value)) {
       // The working copy matches the saved baseline again (e.g. an edit was
       // reverted before the debounce fired). Clear the dirty signal so a stale
@@ -1737,7 +1737,7 @@ export function useAutosave<TWorkingCopy>(
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, enabled, debounceMs, flush, setDirty, safeSet, computeHasPending, isAsKept, isTakenBack]);
+  }, [value, enabled, debounceMs, flush, setDirty, safeSet, computeHasPending, isTakenBack]);
 
   // ─── AppState background force-flush (the kill-the-app case) ────────────────
   useEffect(() => {
