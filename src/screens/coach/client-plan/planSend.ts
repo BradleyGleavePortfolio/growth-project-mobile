@@ -5,7 +5,7 @@
 import { asRecord, errorStatus, type ApiErrorLike } from '../../../types/common';
 import { generateIdempotencyKey } from '../../../utils/idempotency';
 import type { LaterChoice } from './planLater';
-import type { PlanDay, PlanWeek, SaveBody } from './planTypes';
+import type { MoveBody, PlanDay, PlanWeek, SaveBody } from './planTypes';
 import { dateWords, mondayOf } from './planWeek';
 
 export const DID_NOT_SAVE = 'That did not save. Check your connection, then try again.';
@@ -45,7 +45,7 @@ export type OpenKeys = Record<string, string>;
  * One key for one request: sent again after a lost answer, the server knows it and changes the day once. With an answer the
  * page forgets them all: a day set back by hand has the text of an older version again, and must not get its old answer.
  */
-export function keyFor(open: OpenKeys, dayId: string, body: SaveBody): string {
+export function keyFor(open: OpenKeys, dayId: string, body: SaveBody | MoveBody): string {
   const request = JSON.stringify([dayId, body]);
   return (open[request] ??= generateIdempotencyKey());
 }

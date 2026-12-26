@@ -4,7 +4,7 @@
  * PLAN-DAY-MOVE-M: which days a workout can go to, and the words of the move. The coach's phone is in Los Angeles here;
  * every day is the client's, as the server gives it.
  */
-import { canGoTo, canMove, firstWeek, lastDay, moveLabel, moveTop, takenLine } from '../planMove';
+import { canGoTo, canMove, firstWeek, lastDay, moveButton, moveTop, takenLine } from '../planMove';
 import type { PlanDay, PlanWeek } from '../planTypes';
 
 const day = (date: string, name = 'Full body A', more: Partial<PlanDay> = {}): PlanDay => ({
@@ -53,9 +53,9 @@ it('the top says what moves and, in another week than its own, which week it sho
 });
 
 it('the button names the weekday, in another week the date too, and is always spoken with the date', () => {
-  expect(moveLabel(TUE, '2026-10-15')).toEqual({ label: 'Move to Thursday', spoken: 'Move to Thursday, Oct 15' });
-  expect(moveLabel(TUE, '2026-10-22')).toEqual({ label: 'Move to Thu, Oct 22', spoken: 'Move to Thursday, Oct 22' });
-  expect(moveLabel(day('2026-10-06'), '2026-10-13').label).toBe('Move to Tue, Oct 13'); // today, but no "Today" in a button
+  expect(moveButton(TUE, '2026-10-15')).toEqual({ label: 'Move to Thursday', accessibilityLabel: 'Move to Thursday, Oct 15' });
+  expect(moveButton(TUE, '2026-10-22')).toEqual({ label: 'Move to Thu, Oct 22', accessibilityLabel: 'Move to Thursday, Oct 22' });
+  expect(moveButton(day('2026-10-06'), '2026-10-13').label).toBe('Move to Tue, Oct 13'); // today, but no "Today" in a button
 });
 
 it.each<[string, PlanDay[], string | null, string | null]>([
