@@ -1,0 +1,3 @@
+src/screens/coach/__tests__/checkInAsks.test.tsx
+src/__tests__/keyboardSafeSheets.test.tsx
+src/__tests__/screenAreaCensus.test.ts
