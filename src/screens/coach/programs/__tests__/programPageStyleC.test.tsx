@@ -225,14 +225,14 @@ describe("the bar and the green top", () => {
 });
 
 describe("one program", () => {
-  it("says its words in this order: the green, the notices, Ask AI, the seven days, and under them the sentence, the description, the packages and the buttons", async () => {
+  it("says its words in this order: the green, the notices, Copy week and Ask AI, the seven days, and under them the sentence, the description, the packages and the buttons", async () => {
     mockServer.program = program({ weeks: 1, name: `${NAME60} at home`, description: "Four days, simple lifts.", is_regime: true });
     mockAutosave = false;
     await openProgram();
     expect(said()).toEqual([
       `${NAME60} at home`, "Strength · 1 week x 3 days · Named regime", "3 of 3 days filled · 14 clients assigned · in 1 package",
       "Week 1 of 1", "Previous week", "Next week", "Workouts save when you tap Save in the builder.",
-      "Ask AI", "Week 1, Day 1: Full body A, 6 exercises", "Week 1, Day 2: rest day, empty", "Week 1, Day 3: Upper body, 6 exercises", "Week 1, Day 4: rest day, empty",
+      "Copy week 1", "Ask AI", "Week 1, Day 1: Full body A, 6 exercises", "Week 1, Day 2: rest day, empty", "Week 1, Day 3: Upper body, 6 exercises", "Week 1, Day 4: rest day, empty",
       "Week 1, Day 5: Conditioning, 1 exercise", "Week 1, Day 6: rest day, empty", "Week 1, Day 7: rest day, empty",
       SENTENCE, "Four days, simple lifts.", "In packages", "Partner intro",
       "Add to package", "Edit details", "Duplicate", "History and clients", "Archive",
@@ -527,8 +527,9 @@ describe("one week at a time (DECISION 7989170425)", () => {
     }
     await toWeek(6);
     expect([weekOn(), arrows(), dim("Previous week"), dim("Next week")]).toEqual(["Week 6 of 6", [false, true], undefined, 0.4]);
+    heard.mockClear();
     await fireEvent.press(screen.getByLabelText("Next week"));
-    expect(weekOn()).toBe("Week 6 of 6");
+    expect([weekOn(), heard.mock.calls]).toEqual(["Week 6 of 6", []]); // off: it does not even say another week
   });
 
   const marks = () => screen.queryByTestId("program-days", { includeHiddenElements: true });
@@ -950,7 +951,8 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
       for (const week of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) { await fireEvent.press(screen.getByLabelText("Next week")); seen(week); }
       await fireEvent.press(screen.getByLabelText(`Week ${weeks}`));
       seen(weeks);
-      expect(x).toBeLessThanOrEqual(spots[weeks - 1] + 44 + 24 - width + 0.5); // no further than the end of the line
+      const content = one.at((p) => !!p.children?.some((c) => typeof c !== "string" && c.props.accessibilityLabel === "Week 1"));
+      expect(x).toBeLessThanOrEqual(content.x + content.width - width + 0.5); // no further than the end of the line
       if (weeks === 12) continue;
       mockServer.fail = offline;
       await go(() => void client.invalidateQueries());
@@ -1087,7 +1089,7 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
       expect(read(host(top())).slice(3)).toEqual([...(first ? Array.from({ length: weeks }, (_, i) => `Week ${i + 1}`) : []), `Week 1 of ${weeks}`, "Previous week", "Next week"]);
     });
 
-    it.each([[320, 693, 1.3], [320, 844, 1.3], [360, 640, 1], [360, 800, 1], [375, 667, 1], [375, 812, 1.3], [390, 844, 1], [390, 844, 1.3], [390, 844, 2], [430, 932, 1]])("%i by %i, text at %f: the week on show is whole between the word and the edge of the phone, for 9, 12 and 52 weeks", async (width, height, text) => {
+    it.each([[320, 693, 1.3], [320, 844, 1.3], [360, 640, 1], [360, 800, 1], [375, 667, 1], [375, 812, 1.3], [390, 844, 1], [390, 844, 1.3], [390, 844, 2], [430, 932, 1], [402, 874, 1], [414, 896, 1], [420, 912, 1], [375, 667, 1.3], [430, 932, 1.23]])("%i by %i, text at %f: the week on show is whole between the word and the edge of the phone, for 9, 12 and 52 weeks", async (width, height, text) => {
       phone(width, height, text);
       const scroll = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
       let x = 0;
@@ -1098,14 +1100,15 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
         await fireEvent.press(screen.getByLabelText("Week 1"));
         const { all, line, weeks: word } = rowsOf(width, height, text);
         const half = Math.ceil(weeks / 2);
-        const end = (all.find(({ part }) => part.props.accessibilityLabel === `Week ${weeks}`) as Placed).x + 44 + 24 - width;
+        const content = all.find(({ part }) => part.children?.some((c) => typeof c !== "string" && c.props.accessibilityLabel === "Week 1")) as Placed;
+        const end = content.x + content.width - width;
         for (const week of [1, 2, half, half + 1, weeks - 1, weeks, 1]) {
           await fireEvent.press(screen.getByLabelText(`Week ${week}`));
           for (const [to] of scroll.mock.calls as unknown as [{ x?: number }][]) if (to.x !== undefined) x = to.x;
           const at = (all.find(({ part }) => part.props.accessibilityLabel === `Week ${week}`) as Placed).x - x;
           expect([weeks, week, at >= line.x, at + 44 <= width, x <= end + 0.01, !!word]).toEqual([weeks, week, true, true, true, true]);
           // Beside the word no number is cut, at the end of the line either.
-          if (text === 1 && width > 360) expect([weeks, week, x % 50]).toEqual([weeks, week, 0]);
+          if (line.x > 0) expect([weeks, week, x % 50]).toEqual([weeks, week, 0]);
         }
       }
     });
@@ -1173,6 +1176,10 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     const y = (scroll.mock.calls as unknown as [{ y?: number }][]).map(([to]) => to.y).filter((to) => to !== undefined).at(-1) ?? 900;
     expect([card.y - y >= view.y, card.bottom - y <= view.bottom]).toEqual([true, true]);
     if (name === "ios390") expect(y).toBe(0); // no further than it has to
+    // Laid out anew later: the coach stays where the coach is.
+    scroll.mockClear();
+    await fireEvent(box as never, "layout", { nativeEvent: { layout: { x: 24, y: 0, width: card.width, height: card.height + 20 } } });
+    expect(scroll.mock.calls).toEqual([]);
   });
 
   /** Edit program with a choice waiting: the name was changed here and on another device, and Save details was pressed. */

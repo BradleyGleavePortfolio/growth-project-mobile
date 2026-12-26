@@ -79,10 +79,13 @@ export function FailureBox({
   failure,
   onRetry,
   retryLabel = "Try again",
+  beforeStep,
 }: {
   failure: ProgramFailure;
   onRetry?: () => void;
   retryLabel?: string;
+  /** In a sheet: closes it first, for the page that Contact support opens stands under it. */
+  beforeStep?: () => void;
 }) {
   // QA-COACH-STATES-131: the shared calm error.
   const { signIn, support, retryHint } = useFailureSteps(failure);
@@ -93,7 +96,9 @@ export function FailureBox({
       onRetry={signIn ? undefined : onRetry}
       retryLabel={retryLabel}
       retryHint={retryHint}
-      actions={[signIn, support].filter((step) => step !== null)}
+      actions={[signIn, support]
+        .filter((step) => step !== null)
+        .map((step) => (beforeStep ? { ...step, onPress: () => { beforeStep(); step.onPress(); } } : step))}
     />
   );
 }

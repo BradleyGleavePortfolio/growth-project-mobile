@@ -13,6 +13,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   AccessibilityInfo,
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -40,6 +41,7 @@ import {
 } from "../../../hooks/usePrograms";
 import {
   describeProgramFailure,
+  isOutcomeUnknown,
   ProgramFailure,
 } from "../../../utils/programErrors";
 import { generateIdempotencyKey } from "../../../utils/idempotency";
@@ -54,6 +56,8 @@ import {
   plural,
   weeksByDays,
 } from "./ProgramUi";
+import CopyWeekSheet, { findCopy, type UnsureCopy, type WeekCopied } from "./CopyWeekSheet";
+import { copiedLine, sameDays } from "./copyWeek";
 import { ProgramPlain, ProgramTop, TopLine, TopName } from "./ProgramFormScreen";
 import type { ProgramsScreenProps } from "./types";
 import { PrimaryButton } from "../../../ui/buttons/PrimaryButton";
@@ -121,6 +125,16 @@ export default function ProgramEditorScreen({
   const justArchived = useRef(false);
   const seen = useRef({ y: 0, height: 0 }); // what the page shows of itself now
   const reduced = useReducedMotion();
+  /** COPY-WEEK-M: the week whose sheet is open, and the line of the last copy under the green top. */
+  const [copyFrom, setCopyFrom] = useState<number | null>(null);
+  const [copied, setCopied] = useState<CopyLine | null>(null);
+  const copiedRef = useRef<View>(null);
+  const unsureCopy = useRef<UnsureCopy | null>(null); // its answer was lost, and the sheet is closed
+  useEffect(() => {
+    if (copied?.text !== UNDONE) return undefined;
+    const gone = setTimeout(() => setCopied(null), UNDONE_FOR);
+    return () => clearTimeout(gone);
+  }, [copied]);
   /** Brings a part of the page into sight, its start and what is `over` it first. */
   const bring = (part: View | null, over: number, y = seen.current.y) => {
     const place = placeOnPage(page.current, part);
@@ -150,6 +164,8 @@ export default function ProgramEditorScreen({
 
   /** What Archive answers stands at the top of the page, far over its button. */
   const toTop = () => page.current?.scrollTo({ y: 0, animated: !reduced });
+  /** The page may be scrolled, and with large text the green alone fills a small phone. */
+  const showCopied = () => bring(copiedRef.current, spacing.xl);
   /** With large text on a small phone the green leaves no room for the notice: from the top as far down as it needs. */
   const showNotice = () => {
     if (!justArchived.current) return;
@@ -161,6 +177,7 @@ export default function ProgramEditorScreen({
   useFocusEffect(
     useCallback(() => {
       void program.refetch();
+      return () => setCopied(null); // the builder changes a workout without a new version of the program
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [programId]),
   );
@@ -194,6 +211,7 @@ export default function ProgramEditorScreen({
       if (busy) return;
       setBusy({ label, slot });
       setFailure((is) => (is?.late ? is : null));
+      setCopied((is) => (is?.undo ? is : null));
       keyRef.current = keyRef.current ?? generateIdempotencyKey();
       try {
         const next = await fn(keyRef.current);
@@ -239,7 +257,8 @@ export default function ProgramEditorScreen({
         <CardsLoading label="Loading program" />
       </ProgramPlain>
     );
-  if (program.error || !data) {
+  // Under the open sheet the page stays: with it would go what is known of a copy whose answer was lost.
+  if ((program.error && copyFrom === null) || !data) {
     seen.current.y = 0; // the page is drawn anew after this, at its top
     return (
       <ProgramPlain>
@@ -286,7 +305,7 @@ export default function ProgramEditorScreen({
           slot.day,
           {
             source: "blank",
-            name: `Week ${slot.week + 1} ${DAY_LABELS[slot.day]}`,
+            name: `Week ${slot.week + 1}, ${DAY_LABELS[slot.day]}`, // as the server names a day: a copy is then called after its own week
           },
           key,
         ),
@@ -330,7 +349,62 @@ export default function ProgramEditorScreen({
     const copy = await run("duplicate", "duplicate the program", (key) =>
       programsApi.duplicate(programId, undefined, key),
     );
+    setCopyFrom(null); // "Copy the whole program" in the sheet: it says "Copying" until now
     if (copy) navigation.push("ProgramEditor", { programId: copy.id });
+  };
+
+  const weekCopied = ({ program: next, copy, week, into, before }: WeekCopied) => {
+    qc.setQueryData(programKeys.detail(programId), next);
+    setCopyFrom(null);
+    setFailure((is) => (is?.late ? is : null));
+    setAt({ week: into[0], day: null });
+    setCopied({ text: copiedLine(week, into.length, copy.kept), undo: { version: copy.version, before } });
+    void invalidate();
+  };
+
+  /** After a lost answer: a copy that did arrive gets its line with Undo, before the page offers another one (`then`). */
+  const lookForCopy = async (then?: () => void) => {
+    if (busy) return;
+    const one = unsureCopy.current;
+    if (!one) return then?.();
+    setBusy({ label: "look" });
+    setFailure(null);
+    try {
+      const found = await findCopy(one);
+      unsureCopy.current = null;
+      if (found && found.program.version === found.copy.version) weekCopied(found);
+      else {
+        void invalidate();
+        then?.();
+      }
+    } catch (err) {
+      setFailure({ f: describeProgramFailure(err, "look whether the week was copied"), retry: () => void lookForCopy(then) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const undoCopy = async (line: CopyLine, { version, before }: NonNullable<CopyLine["undo"]>) => {
+    if (busy) return;
+    setBusy({ label: "undo" });
+    setCopied({ ...line, failure: undefined });
+    let then: CopyLine = { text: UNDONE };
+    try {
+      qc.setQueryData(programKeys.detail(programId), await programsApi.undoWeekCopy(programId, version));
+    } catch (err) {
+      const f = describeProgramFailure(err, "undo the copy");
+      const gone = f.code === "copy_undo_gone";
+      // Refused or lost: an Undo before this one may have arrived. The program itself tells it.
+      const read = gone || isOutcomeUnknown(err) ? await programsApi.get(programId).catch(() => null) : null;
+      if (read) qc.setQueryData(programKeys.detail(programId), read);
+      const moved = !!read && read.version > version;
+      if (gone || moved) {
+        if (!(moved && sameDays(read.days, before))) then = { text: describeProgramFailure(UNDO_GONE, "undo the copy").message };
+      } else then = { ...line, failure: f.status === null ? { ...f, message: UNDO_LOST, support: false } : f };
+    }
+    setCopied((is) => is && then); // gone when the coach left the page meanwhile
+    setBusy(null);
+    void invalidate();
   };
 
   const archiveOrRestore = () => {
@@ -512,17 +586,32 @@ export default function ProgramEditorScreen({
           <Notice text="Workouts save when you tap Save in the builder." />
         ) : null}
 
+        {editable && copied && !(copied.undo && data.version > copied.undo.version) ? (
+          <CopiedLine line={copied} undoing={busy?.label === "undo"} box={copiedRef} onLayout={showCopied} onUndo={busy ? undefined : undoCopy} />
+        ) : null}
+
         <View style={[styles.week, tight && styles.weekTight]}>
-          {editable && aiEntry.visible && data.days.some((d) => d.week_index === at.week) ? (
+          {editable && data.days.some((d) => d.week_index === at.week) ? (
             <View style={styles.actions}>
               <SmallButton
                 wrap
                 tone="outline"
-                icon="sparkles-outline"
-                label="Ask AI"
-                onPress={() => openWeekAi(at.week)}
-                accessibilityHint={`Progress week ${at.week + 1} or make it a deload week`}
+                icon="copy-outline"
+                label={`Copy week ${at.week + 1}`}
+                disabled={!!busy}
+                onPress={() => void lookForCopy(() => setCopyFrom(at.week))}
+                accessibilityHint="Copies its workouts into other weeks of this program"
               />
+              {aiEntry.visible ? (
+                <SmallButton
+                  wrap
+                  tone="outline"
+                  icon="sparkles-outline"
+                  label="Ask AI"
+                  onPress={() => openWeekAi(at.week)}
+                  accessibilityHint={`Progress week ${at.week + 1} or make it a deload week`}
+                />
+              ) : null}
             </View>
           ) : null}
           {aiNotice?.week === at.week ? (
@@ -640,6 +729,7 @@ export default function ProgramEditorScreen({
               week: weekAi.week,
               text: `Applied ${plural(changes, "change", "changes")} across ${plural(days, "day", "days")} in week ${weekAi.week + 1}. AI-suggested, coach-approved.`,
             });
+            setCopied(null); // a workout of the copy may be another one now
             void program.refetch();
             void invalidate();
             // ROW-NOTE-M: a kept plan of that week is read again now, so the builder does not open on the old one.
@@ -649,6 +739,80 @@ export default function ProgramEditorScreen({
           }}
         />
       ) : null}
+      {copyFrom !== null ? (
+        <CopyWeekSheet
+          program={data}
+          week={copyFrom}
+          onClose={(unsure) => {
+            setCopyFrom(null);
+            if (!unsure) return;
+            unsureCopy.current = unsure;
+            void lookForCopy();
+          }}
+          onCopied={weekCopied}
+          onReload={() => void invalidate()}
+          onCopyProgram={duplicate}
+          onChangeLength={() => {
+            setCopyFrom(null);
+            navigation.navigate("ProgramForm", { programId });
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** COPY-WEEK-M: what the last copy did. `undo`: while it can be taken back, the version it made and the days before it. */
+interface CopyLine {
+  text: string;
+  undo?: { version: number; before: ProgramDay[] };
+  failure?: ProgramFailure;
+}
+
+/** Sheet 43, panel 7: one quiet line under the green top. It stays; a screen reader hears it when it comes. */
+function CopiedLine({ line, undoing, box, onLayout, onUndo }: {
+  line: CopyLine;
+  undoing: boolean;
+  box: React.RefObject<View | null>;
+  onLayout: () => void;
+  onUndo?: (line: CopyLine, undo: NonNullable<CopyLine["undo"]>) => void;
+}) {
+  const { semanticColors: sc } = useTheme();
+  const { text, undo, failure } = line;
+  // With large text on a narrow phone Undo goes under the words: they never lose their room to it.
+  const { width, fontScale } = useWindowDimensions();
+  const under = width / fontScale < UNDO_BESIDE;
+  useEffect(() => {
+    if (Platform.OS !== "ios") return undefined; // Android reads the live region
+    // An iPhone drops what is said while the sheet still goes down.
+    const say = setTimeout(() => AccessibilityInfo.announceForAccessibility(text), 600);
+    return () => clearTimeout(say);
+  }, [text]);
+  return (
+    <View ref={box} onLayout={onLayout} style={[styles.copied, { backgroundColor: sc.surface.sage, borderColor: sc.surface.sageLine }]} testID="program-copied">
+      <View style={under ? null : styles.copiedRow}>
+        <View style={[styles.copiedRow, !under && styles.words]}>
+          {undo || text === UNDONE ? <Ionicons name="checkmark-circle" size={20} color={sc.accent} accessibilityElementsHidden importantForAccessibility="no" /> : null}
+          <Text accessibilityLiveRegion="polite" style={[styles.copiedWords, { color: sc.textPrimary }]}>{text}</Text>
+        </View>
+        {undo ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={undoing ? "Undoing" : "Undo"}
+            accessibilityHint="Takes this copy back"
+            accessibilityState={{ disabled: !onUndo }}
+            disabled={!onUndo}
+            onPress={() => {
+              void HapticService.softImpact();
+              onUndo?.(line, undo);
+            }}
+            style={({ pressed }) => [styles.undo, under && styles.undoUnder, (pressed || !onUndo) && styles.pressed]}
+          >
+            <Text style={[styles.undoWord, { color: sc.accentText }]}>{undoing ? "Undoing" : "Undo"}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {failure ? <FailureBox failure={failure} /> : null}
     </View>
   );
 }
@@ -705,12 +869,13 @@ function WeekNumbers({ weeks, week, over, onWeek }: { weeks: number; week: numbe
   // Over the line: it goes from edge to edge. Beside it: it starts after the word, and that much less of it is in sight.
   const before = over ? layout.gutter : 0;
   const room = over ? width : width - layout.gutter - WEEKS_WIDE * Math.min(fontScale, STRIP_GROWS) - spacing.sm;
+  const end = before + weeks * NUMBER_STEP - NUMBER_GAP + layout.gutter - room;
+  const whole = Math.floor(end / NUMBER_STEP) * NUMBER_STEP;
+  // Beside the word the line ends on whole numbers: a little before its end, or with that much more room at its end.
+  const more = !over && end - whole > layout.gutter ? whole + NUMBER_STEP - end : 0;
+  const last = over ? end : more > 0 ? whole + NUMBER_STEP : whole;
   /** As near to the middle as the line goes, in whole numbers, so that none is cut at the page's edge. */
   const show = (animated: boolean) => {
-    const end = before + weeks * NUMBER_STEP - NUMBER_GAP + layout.gutter - room;
-    const whole = Math.floor(end / NUMBER_STEP) * NUMBER_STEP;
-    // The end of the line, or a little before it: there the last number is whole too, and none is cut beside the word.
-    const last = !over && end - whole <= layout.gutter ? whole : end;
     const middle = before + week * NUMBER_STEP + layout.touchMin / 2 - room / 2;
     line.current?.scrollTo({ x: Math.max(0, Math.min(last, Math.round(middle / NUMBER_STEP) * NUMBER_STEP)), animated });
   };
@@ -727,7 +892,7 @@ function WeekNumbers({ weeks, week, over, onWeek }: { weeks: number; week: numbe
         showsHorizontalScrollIndicator={false}
         onContentSizeChange={() => show(false)}
         style={over ? mealStyles.bleed : styles.lineBeside}
-        contentContainerStyle={[mealStyles.bleedPad, { paddingLeft: before }, styles.numbers]}
+        contentContainerStyle={[mealStyles.bleedPad, { paddingLeft: before, paddingRight: layout.gutter + more }, styles.numbers]}
         testID="program-weeks"
       >
         {Array.from({ length: weeks }, (_, i) => (
@@ -892,6 +1057,12 @@ function Notice({ text }: { text: string }) {
   );
 }
 
+const UNDONE = "Undone. The program is as it was.";
+const UNDONE_FOR = 6000;
+/** Less width than this at normal text, and Undo stands under the words. */
+const UNDO_BESIDE = 230;
+const UNDO_LOST = "The connection dropped. Tap Undo again.";
+const UNDO_GONE = { response: { status: 409, data: { code: "copy_undo_gone" } } };
 /** Between two facts of a line; it ends the line it is on and never starts the next one. */
 const DOT = "\u00a0· ";
 /** A short fact is never torn over two lines. */
@@ -938,6 +1109,12 @@ const styles = StyleSheet.create({
     borderLeftWidth: 3,
     borderLeftColor: gold[500],
   },
+  copied: { marginTop: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, borderRadius: radius.button, borderWidth: 1 },
+  copiedRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: layout.touchMin },
+  copiedWords: { ...typography.bodySmall, fontFamily: voiceFaces.medium, lineHeight: 20, flex: 1, paddingVertical: spacing.xs },
+  undoUnder: { alignSelf: "flex-end" },
+  undo: { minWidth: layout.touchMin, minHeight: layout.touchMin, alignItems: "flex-end", justifyContent: "center" },
+  undoWord: { fontFamily: voiceFaces.semibold, fontSize: 14, lineHeight: 20 },
   notice: { ...typography.body, fontSize: 15, lineHeight: 22 },
   small: { ...typography.bodySmall, lineHeight: 20, color: palette.graphite },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },

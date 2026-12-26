@@ -144,6 +144,17 @@ export type SetDayInput =
       name?: string;
     };
 
+/** COPY-WEEK-M: into which weeks, counted from 0, and what becomes of a workout that stands there already. */
+export interface CopyWeekInput {
+  into: number[];
+  if_filled: "replace" | "keep";
+}
+/** `version`: the program's version after the copy, which undo asks for. `kept`: filled days that were left as they are. */
+export interface CopyWeekAnswer {
+  program: ProgramDetail;
+  copy: { version: number; weeks: number; copied: number; replaced: number; kept: number };
+}
+
 export interface AssignableClient {
   id: string;
   name: string;
@@ -236,6 +247,14 @@ export const programsApi = {
         idem(key),
       )
     ).data,
+
+  /** The same key answers a second press with the first copy; nothing is copied twice. */
+  copyWeek: async (id: string, week: number, input: CopyWeekInput, key: string): Promise<CopyWeekAnswer> =>
+    (await api.post<CopyWeekAnswer>(`${BASE}/${enc(id)}/weeks/${week}/copy`, input, idem(key))).data,
+
+  /** Only while the program is as the copy left it; else 409 copy_undo_gone. */
+  undoWeekCopy: async (id: string, version: number): Promise<ProgramDetail> =>
+    (await api.post<{ program: ProgramDetail }>(`${BASE}/${enc(id)}/weeks/copy/undo`, { version })).data.program,
 
   duplicate: async (
     id: string,

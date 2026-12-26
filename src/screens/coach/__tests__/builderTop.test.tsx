@@ -38,7 +38,7 @@ const planOf = (n: number, name: string, day: number | null, more: Partial<Plan>
   id: `p${n}`, name, type: 'strength', duration_estimate_minutes: 55, day_note: null, program_id: day === null ? null : 'prog', week_index: day === null ? null : 2, day_index: day, exercises: [rowOf(n, SQUAT, 0), rowOf(n, BENCH, 1)], ...more,
 });
 /** `refuse`: what a save is answered with (-1: nothing comes back). `after` and `read`: what a save and a read of a workout wait for. */
-const mockWorld = { plans: {} as Record<string, Plan>, heads: {} as Record<string, number>, program: 'ok' as 'ok' | 'never' | 404, refuse: 0, after: undefined as Promise<void> | undefined, read: undefined as Promise<void> | undefined, undo: 200, sent: [] as [string, { op: string }[]][], patched: [] as [string, object][], asked: [] as string[], made: [] as object[], autosave: true, ai: 'on' as 'on' | null };
+const mockWorld = { why: '', plans: {} as Record<string, Plan>, heads: {} as Record<string, number>, program: 'ok' as 'ok' | 'never' | 404, refuse: 0, after: undefined as Promise<void> | undefined, read: undefined as Promise<void> | undefined, undo: 200, sent: [] as [string, { op: string }[]][], patched: [] as [string, object][], asked: [] as string[], made: [] as object[], autosave: true, ai: 'on' as 'on' | null };
 const mockTok = (id: string) => (0xabc000 + (mockWorld.heads[id] ?? 0)).toString(16).padStart(16, '0');
 jest.mock('../../../services/api', () => {
   const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -68,7 +68,7 @@ jest.mock('../../../services/api', () => {
       }
       await mockWorld.after;
       if (mockWorld.refuse === -1) return fail(0);
-      if (mockWorld.refuse) return fail(mockWorld.refuse, { code: 'x' });
+      if (mockWorld.refuse) return fail(mockWorld.refuse, { code: 'x', message: mockWorld.why });
       if (body.lock_token !== mockTok(plan.id)) return fail(409, { code: 'autosave_lock_stale', head_revision_index: mockWorld.heads[plan.id] ?? 0, lock_token: mockTok(plan.id) });
       mockWorld.sent.push([plan.id, copy(body.ops)]);
       for (const { op, meta, row_id, payload } of body.ops) {
@@ -348,6 +348,23 @@ describe('the days', () => {
     await act(async () => { answer(); });
     await wait(1_000);
     expect([place(), chosen(v), state(v).props.accessibilityLabel]).toEqual(['p2', 2, 'Not saved \u2014 no edit access']);
+  });
+  it("COPY-WEEK-M (C1 of LO, C5 of LS): a 404 that is not the server's own word on this workout keeps today's words", async () => {
+    const v = await open();
+    Object.assign(mockWorld, { refuse: 404, why: 'Cannot PATCH /workout-plans/p2/autosave' });
+    await type(v, 'Plan name', 'Legs and back');
+    await wait(3_000);
+    expect([wordsOf(state(v)), mast(v).queryByTestId('mwb-autosave-refusal')]).toEqual(['Week 3 \u00b7 Day 2 \u00b7 Offline \u2014 saved on device, will sync', null]);
+  });
+  it('COPY-WEEK-M: a workout that was removed on another phone says so, and the other days still open', async () => {
+    const v = await open();
+    Object.assign(mockWorld, { refuse: 404, why: 'Workout plan not found' });
+    await type(v, 'Plan name', 'Legs and back');
+    await wait(3_000);
+    expect([state(v).props.accessibilityLabel, !!mast(v).getByTestId('mwb-autosave-refusal')]).toEqual(['Not saved \u2014 workout removed', true]);
+    await press(dayOf(v, 4));
+    await wait(1_000);
+    expect(place()).not.toBe('p2');
   });
   it.each([['Ask AI', 'ai', 'ai-builder-sheet'], ['the history', 'history', 'revision-history-sheet']])('a tap that lands on a day while %s is open does nothing', async (_what, key, page) => {
     const v = await open();
