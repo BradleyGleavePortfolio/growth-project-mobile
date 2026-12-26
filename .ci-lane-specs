@@ -1,0 +1,12 @@
+src/screens/coach/__tests__/builderTop.mut11.test.tsx
+src/screens/coach/__tests__/builderTop.mut13.test.tsx
+src/screens/coach/__tests__/builderTop.mut14.test.tsx
+src/screens/coach/__tests__/builderTop.mut28.test.tsx
+src/screens/coach/__tests__/builderTop.mut51.test.tsx
+src/screens/coach/__tests__/builderTop.test.tsx
+src/screens/coach/__tests__/builderFoot.test.tsx
+src/screens/coach/__tests__/workoutBuilderAnyLine.test.tsx
+src/hooks/__tests__/useAutosave.test.tsx
+src/hooks/__tests__/useAutosaveSentCopies.test.tsx
+src/__tests__/coachWorkoutBuilderAutosave.test.tsx
+src/__tests__/coachWorkoutBuilderUndo.test.tsx
