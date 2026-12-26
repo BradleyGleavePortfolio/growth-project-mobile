@@ -152,6 +152,8 @@ import { installForegroundHandler } from '../services/pushNotifications';
 import { foregroundBannerStore } from '../store/foregroundBannerStore';
 import { resetUserScopedStores } from '../services/authActions';
 import { tourCopyKey } from '../tour/tourStore';
+import { featureFlags } from '../config/featureFlags';
+jest.replaceProperty(featureFlags, 'clientTutorial', true);
 
 const TITLE = 'Stand-in title';
 const BODY = 'Stand-in body';
