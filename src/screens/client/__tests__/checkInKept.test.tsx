@@ -761,7 +761,7 @@ describe('fix 2: "Open today\'s check-in" over a page that is open', () => {
   });
 
   it.each([['right after it read', false], ['after a read of it that failed', true]])('fix 2: over the page from Home, %s, it is a new visit: a newer check-in is asked', async (_name, failed) => {
-    client.setDefaultOptions({ queries: { retry: false, staleTime: 30_000 } }); // as in the app
+    client.setDefaultOptions({ ...client.getDefaultOptions(), queries: { retry: false, staleTime: 30_000 } }); // as in the app
     cards = [card('m1', [Q.scale])];
     const view = await open();
     await tap(view, '4 of 5');
