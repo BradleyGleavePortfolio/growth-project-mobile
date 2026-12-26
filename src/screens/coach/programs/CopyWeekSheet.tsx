@@ -34,8 +34,8 @@ export interface UnsureCopy {
   key: string;
 }
 
-const send = async ({ program, week, body, key }: UnsureCopy): Promise<WeekCopied> => {
-  const answer = await programsApi.copyWeek(program.id, week, body, key);
+const send = async ({ program, week, body, key }: UnsureCopy, sent = body): Promise<WeekCopied> => {
+  const answer = await programsApi.copyWeek(program.id, week, sent, key);
   // With "keep" a full week gets nothing: the server counts it among `weeks`, the coach is told of the others alone.
   const into = weeksWritten(program.days, week, body).slice(0, Math.max(1, answer.copy.copied));
   return { ...answer, week, into, before: program.days };
@@ -44,7 +44,12 @@ const send = async ({ program, week, body, key }: UnsureCopy): Promise<WeekCopie
 /** Reads the program after a lost answer. When the copy stands, the same key gives its answer; null when it does not. */
 export async function findCopy(one: UnsureCopy): Promise<WeekCopied | null> {
   const { days } = await programsApi.get(one.program.id);
-  return copyStands(one.program.days, days, one.week, one.body) ? send(one) : null;
+  if (!copyStands(one.program.days, days, one.week, one.body)) return null;
+  // The look writes nothing: a key that was used gives its answer, one that was not finds every day filled.
+  return send(one, { ...one.body, if_filled: "keep" }).catch((err: { response?: { data?: { code?: unknown } } }) => {
+    if (err.response?.data?.code) return null;
+    throw err;
+  });
 }
 
 const LOST = "The connection dropped. Tap again: it is never copied twice.";
