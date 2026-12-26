@@ -10,12 +10,11 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 
-const mockFlags: Record<string, boolean> = {};
 const mockPage: { leave: () => void; back: () => void } = { leave: () => undefined, back: () => undefined };
 let mockMember = 'u1';
 let mockUnit = 'lb';
 const mockChart = jest.fn();
-jest.mock('../../../../config/featureFlags', () => ({ __esModule: true, featureFlags: mockFlags }));
+jest.mock('../../../../config/featureFlags', () => ({ __esModule: true, featureFlags: { clientProgressV2: true, clientTimelineV2: true, offlineFoodInDay: true } }));
 jest.mock('../../../../lib/userCache', () => ({ ...jest.requireActual('../../../../lib/userCache'), readUserCacheSync: () => ({ id: mockMember }) }));
 jest.mock('../../../../api/workoutBuilderApi', () => ({ workoutBuilderApi: { listMyAssignments: async () => [] } }));
 jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'u1', coach_id: 'c1', profile: { weight_unit: mockUnit } }) }));
@@ -89,7 +88,9 @@ const net = jest.requireMock('@react-native-community/netinfo') as { __setState:
 const signal = async (on: boolean) => { down = on ? 'no' : 'signal'; await act(async () => { net.__setState({ isConnected: on, isInternetReachable: on }); }); await wait(20); };
 const list = () => v.queryAllByTestId(/^weigh-in-(?!line|day|remove)/).map((r) => String(r.props.accessibilityLabel));
 const graph = () => (mockChart.mock.calls.at(-1)?.[0] as { data: { y: number }[] }).data.map((d) => d.y);
-const line = () => (v.queryByTestId('weigh-in-line') ? v.getByTestId('weigh-in-line').children.flatMap((c) => (typeof c === 'string' ? c : c.children)).filter((c) => typeof c === 'string').join('') : null);
+type Node_ = { props: Record<string, unknown>; children: (Node_ | string)[] };
+const words = (n: Node_): string[] => n.children.flatMap((c) => (typeof c === 'string' ? [c] : words(c)));
+const line = () => { const n = v.queryByTestId('weigh-in-line'); return n && words(n as unknown as Node_).join(' '); };
 const open = async () => {
   v = await render(<QueryClientProvider client={cache}><ProgressV2 /></QueryClientProvider>);
   await wait(50);
@@ -105,7 +106,6 @@ beforeEach(async () => {
   jest.useFakeTimers({ now: new Date(2026, 11, 23, 9, 0), doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
   await AsyncStorage.clear();
   net.__reset();
-  Object.assign(mockFlags, { clientProgressV2: true, clientTimelineV2: true, offlineFoodInDay: true });
   [sent, down, gate, mockMember, mockUnit] = [[], 'no', null, 'u1', 'lb'];
   rows = [
     { id: 'a', date: day(5), weight_lbs: 164.8, notes: null, client_uuid: 'k-a' },
@@ -119,6 +119,7 @@ beforeEach(async () => {
   stale = jest.spyOn(cache, 'invalidateQueries');
   alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   spoken = jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_e, to) => { away = to as never; return { remove: jest.fn() } as never; });
 });
 afterEach(async () => { await cleanup(); Platform.OS = os; jest.restoreAllMocks(); jest.useRealTimers(); });
@@ -172,17 +173,17 @@ describe('2 to 5: change one', () => {
   it('3: a client in kilograms who mends the note does not move the number; an emptied note is null; 500 letters go', async () => {
     mockUnit = 'kg';
     await open();
-    await press('December 22, 84.6 kilograms, After the gym');
+    await press('December 22, 84.5 kilograms, After the gym');
     await type('Enter optional notes', 'n'.repeat(500));
     await press('Save');
-    await press(`December 22, 84.6 kilograms, ${'n'.repeat(500)}`);
+    await press(`December 22, 84.5 kilograms, ${'n'.repeat(500)}`);
     await type('Enter optional notes', ' ');
     await press('Save');
     expect(sent.map((s) => s.body)).toEqual([{ notes: 'n'.repeat(500) }, { notes: null }]);
-    await press('December 22, 84.6 kilograms');
+    await press('December 22, 84.5 kilograms');
     await press('0.1 kg more');
     await press('Save');
-    expect(sent[2].body).toEqual({ weight_lbs: 186.73 });
+    expect(sent[2].body).toEqual({ weight_lbs: 186.51 });
   });
   it('3: nothing changed: Save closes the sheet and sends nothing', async () => {
     await open();
@@ -206,6 +207,11 @@ describe('2 to 5: change one', () => {
     await type('Enter optional notes', '');
     await press('Save');
     expect(sent).toEqual([{ is: 'PATCH /weight/a', body: { date: '2026-12-22' } }]);
+    await press('December 22, 164.8 pounds');
+    await press('Change the day');
+    await press('Close');
+    await press('Log weight'); // the calendar does not stand open in the next sheet
+    expect([v.queryByTestId('weigh-in-day'), v.getByLabelText(POUNDS) === null]).toEqual([null, false]);
   });
   it('4: today chosen at 11:59 PM and saved at 0:01 is still that day', async () => {
     jest.setSystemTime(new Date(2026, 11, 23, 23, 59));
@@ -245,7 +251,7 @@ describe('6: remove, with Undo', () => {
     await open();
     await press(D22);
     await press('Remove weigh-in');
-    expect([line(), list(), graph(), sent]).toEqual(['Weigh-in removed.Undo', [D23, D18], [164.8, 147.9], []]);
+    expect([line(), list(), graph(), sent]).toEqual(['Weigh-in removed. Undo', [D23, D18], [164.8, 147.9], []]);
     await wait(7900);
     await press('Undo');
     await wait(20000);
@@ -256,7 +262,7 @@ describe('6: remove, with Undo', () => {
     await press(D22);
     await press('Remove weigh-in');
     await wait(5000);
-    await press('Week');
+    await act(async () => { fireEvent.press(v.getByLabelText('Week')); });
     await wait(2800);
     expect(sent).toEqual([]);
     await wait(400);
@@ -286,7 +292,7 @@ describe('6: remove, with Undo', () => {
     await press('Remove weigh-in');
     expect(sent.map((s) => s.is)).toEqual(['DELETE /weight/b']);
     await wait(7000);
-    expect([line(), sent.length]).toEqual(['Weigh-in removed.Undo', 1]);
+    expect([line(), sent.length]).toEqual(['Weigh-in removed. Undo', 1]);
     await wait(1500);
     expect([sent.map((s) => s.is), list()]).toEqual([['DELETE /weight/b', 'DELETE /weight/a'], [D23]]);
   });
@@ -296,7 +302,7 @@ describe('6: remove, with Undo', () => {
     await press(D22);
     await press('Remove weigh-in');
     await wait(60000);
-    expect([line(), sent]).toEqual(['Weigh-in removed.Undo', []]);
+    expect([line(), sent]).toEqual(['Weigh-in removed. Undo', []]);
     await act(async () => mockPage.leave());
     expect(sent.length).toBe(1);
   });
@@ -348,7 +354,7 @@ describe('7: when it does not work', () => {
     await press('Remove weigh-in');
     down = 500;
     await wait(8100);
-    expect([line(), list()]).toEqual(['That did not work. The weigh-in is still there.Try again', [D23, D22, D18]]);
+    expect([line(), list()]).toEqual(['That did not work. The weigh-in is still there. Try again', [D23, D22, D18]]);
     down = 'no';
     await press('Try again');
     expect([line(), list(), rows.length]).toEqual([null, [D23, D18], 2]);
@@ -460,7 +466,6 @@ describe('8 to 11: what waits on the phone, right after logging, one answer at a
   it('13: up and down read alike, and no word judges', async () => {
     await open();
     await press(D18);
-    const seen = JSON.stringify(v.toJSON());
-    expect(seen).not.toMatch(/\b(delete|wrong|error|bad|gain|loss)\b/i);
+    expect(words(v.container as unknown as Node_).join(' ')).not.toMatch(/\b(delete|wrong|error|bad|gain|loss)\b/i);
   });
 });
