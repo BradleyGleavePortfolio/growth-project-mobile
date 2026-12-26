@@ -19,7 +19,7 @@ it('prints saved server fields with honest labels and units instead of raw enums
     has_gym_membership: true,
   })).toEqual({
     Name: 'Client', Email: 'client@example.test', Sex: 'Prefer not to say', 'Date of birth': 'May 12, 1990',
-    Height: '180 cm', 'Current weight': '175 lbs', 'Target weight': '165 lbs',
+    Height: '5 ft 11 in', 'Current weight': '175 lbs', 'Target weight': '165 lbs',
     'Activity level': 'Moderately active', Goal: 'Lose weight', Diet: 'Omnivore',
     'Allergies and restrictions': 'Nut Allergy, Gluten-Free', 'Workout days': '3 per week', Equipment: 'A gym',
   });

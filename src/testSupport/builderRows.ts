@@ -18,17 +18,30 @@ interface Tools {
 const said = (part: Part): string => (typeof part === 'string' ? part : (part.children ?? []).map(said).join(''));
 /** What the open card called them, as the page calls them now. */
 const NOW: Record<string, string | RegExp> = {
-  'Move exercise up': 'Move up', 'Move exercise down': 'Move down', 'Remove exercise': /^Remove from this (day|workout)$/, 'Rest (s)': /^Rest, /,
+  'Remove exercise': /^Remove from this (day|workout)$/, 'Rest (s)': /^Rest, /,
 };
 
 export function builderRows({ act, fireEvent, within }: Tools) {
   const press = (part: Part) => act(async () => { await fireEvent.press(part); });
   /** BUILDER-TOP-M: closes the sheet behind the three dots, if it is open. */
   const shutDots = async (v: View) => { if (v.queryByTestId('builder-menu-sheet')) await press(v.getAllByLabelText('Close')[0]); };
-  /** Leaves the page of an exercise, if one is open. */
+  /** Leaves the page of an exercise, if one is open, and "Reorder". */
   async function closeRow(v: View) {
     const done = v.queryByTestId('builder-exercise-done');
     if (done) await press(done);
+    if (v.queryAllByTestId(/^move-up-/).length) await press(v.getByTestId('builder-reorder'));
+  }
+  /**
+   * BUILDER-ORDER-M: the arrow of the exercise at this place of the list, behind "Reorder" now: its own, and where it stands at
+   * the edge of its superset that of the whole superset.
+   */
+  async function arrow(v: View, way: string, i: number) {
+    await closeRow(v);
+    await shutDots(v);
+    await press(v.getByTestId('builder-reorder'));
+    const own = v.getByTestId(`move-${way}-${i}`);
+    const block = v.queryAllByTestId(/^block-/).find((one: Part) => within(one).queryByTestId(`row-${i}-header`));
+    return (own.props.accessibilityState?.disabled && within(block).queryByTestId(`move-${way}-whole`)) || own;
   }
   /** Opens the page of the row at this place of the list, the first being 0. */
   async function openRow(v: View, i = 0) {
@@ -53,6 +66,8 @@ export function builderRows({ act, fireEvent, within }: Tools) {
   }
   /** The same of any row: it is opened first. */
   async function ofRow(v: View, name: string, i = 0) {
+    const [, way] = /^Move (?:exercise )?(up|down)$/.exec(name) ?? [];
+    if (way) return arrow(v, way, i);
     await openRow(v, i);
     return onPage(v, name);
   }
