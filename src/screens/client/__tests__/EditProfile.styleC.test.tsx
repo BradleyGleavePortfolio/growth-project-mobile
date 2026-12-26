@@ -8,6 +8,7 @@
 import React from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, TextInput } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 
 const mockBack = jest.fn(), mockUpdate = jest.fn();
@@ -85,7 +86,8 @@ afterEach(() => { answerAs(realOS); setZone('UTC'); });
 
 describe('the page', () => {
   it('1: the green of You from the first frame, also before the saved answers are read, with Back over the page', async () => {
-    const ui = await render(<><EditProfileScreen /><StatusBarBand /></>);
+    const phone = (page: React.ReactNode) => <SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 34, left: 0, right: 0 }}>{page}<StatusBarBand /></SafeAreaInsetsContext.Provider>;
+    const ui = await render(phone(<EditProfileScreen />));
     const deep = lightTokens.surface.masthead;
     expect(flat(screen.getByTestId('you-bar-inset', { includeHiddenElements: true })).backgroundColor).toBe(deep);
     expect(flat(screen.getByTestId('status-bar-band')).backgroundColor).toBe(deep);
@@ -97,7 +99,7 @@ describe('the page', () => {
     expect(above(title, (_s, type) => /ScrollView/.test(type))).toBeTruthy();
     await fireEvent.press(back);
     expect(mockBack).toHaveBeenCalledTimes(1);
-    await ui.rerender(<StatusBarBand />);
+    await ui.rerender(phone(null));
     expect(flat(screen.getByTestId('status-bar-band')).backgroundColor).toBe(STATUS_BAR_BONE);
   });
 
