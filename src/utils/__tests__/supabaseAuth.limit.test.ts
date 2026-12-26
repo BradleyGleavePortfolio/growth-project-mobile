@@ -19,14 +19,13 @@ const USER = { id: 'u1', aud: 'authenticated', email: 'one@example.org', app_met
 type Wire = (init: RequestInit) => Promise<unknown>;
 const says = (status: number, body: unknown): Wire => async () => ({ ok: status < 300, status, json: async () => body, headers: { get: () => null } });
 const lost: Wire = async () => { throw new TypeError('Network request failed'); };
-/** No answer until the test gives one; ends as a real request does when it is given up. */
+/** No answer until the test gives one, or the phone ends the request. */
+let ends: (() => void)[] = [];
 const held = () => {
   let give: (answer: unknown) => void = () => undefined;
-  const wire: Wire = (init) => new Promise((done, fail) => {
+  const wire: Wire = () => new Promise((done, fail) => {
     give = done;
-    const end = () => fail(new Error('The operation was aborted.'));
-    if (init.signal?.aborted) end();
-    init.signal?.addEventListener('abort', end);
+    ends.push(() => fail(new TypeError('Network request failed')));
   });
   return { wire, give: async (status: number, body: unknown) => give(await says(status, body)({})) };
 };
@@ -42,13 +41,15 @@ beforeEach(() => {
   [look, change, sent] = [says(200, USER), says(200, USER), []];
   global.fetch = ((_: string, init: RequestInit) => {
     if (init.method !== 'PUT') return look(init);
-    // A request that was given up before it left is not sent.
-    if (!init.signal?.aborted) sent.push((JSON.parse(String(init.body)) as { password: string }).password);
+    sent.push((JSON.parse(String(init.body)) as { password: string }).password);
     return change(init);
   }) as never;
   __setSupabaseForTests(async () => jest.requireActual('@supabase/supabase-js'));
 });
-afterEach(() => {
+afterEach(async () => {
+  // Nothing of this case is still on its way in the next one.
+  ends.splice(0).forEach((end) => end());
+  await after(0);
   global.fetch = realFetch;
   jest.useRealTimers();
   jest.restoreAllMocks();
@@ -134,7 +135,7 @@ it('a sign-in the server does not know any more is told as that', async () => {
   expect([one.said, sent]).toEqual([{ ok: false, message: 'Your sign-in has expired. Sign out, sign in again, then change your password.' }, []]);
 });
 
-it('one change at a time: a new one gives up the one before, so an older password never comes after a newer one', async () => {
+it('one change at a time: a new one gives up the one before it was sent, so an older password never comes after a newer one', async () => {
   const slow = held();
   look = slow.wire;
   start('Older-passw0rd');
@@ -145,4 +146,53 @@ it('one change at a time: a new one gives up the one before, so an older passwor
   await slow.give(200, USER);
   await after(60000);
   expect([two.said, sent]).toEqual([{ ok: true }, ['Newer-passw0rd']]);
+});
+
+it('a newer password waits until the older one that was sent has ended, so the older one never counts last', async () => {
+  const slow = held();
+  change = slow.wire;
+  start('Older-passw0rd');
+  await after(15100);
+  change = says(200, USER);
+  const two = start('Newer-passw0rd');
+  await after(5000);
+  expect([two.said, sent]).toEqual([undefined, ['Older-passw0rd']]);
+  await slow.give(200, USER);
+  await after(0);
+  expect([two.said, sent]).toEqual([{ ok: true }, ['Older-passw0rd', 'Newer-passw0rd']]);
+});
+
+it('while the older one never ends, the newer one ends at 15 seconds too, is not sent later, and nothing is said that nobody knows', async () => {
+  const slow = held();
+  change = slow.wire;
+  start('Older-passw0rd');
+  await after(15100);
+  const two = start('Newer-passw0rd');
+  await after(14900);
+  expect(two.said).toBeUndefined();
+  await after(200);
+  expect(two.said).toEqual({ ok: false, message: NO_ANSWER });
+  await slow.give(200, USER);
+  await after(60000);
+  expect(sent).toEqual(['Older-passw0rd']);
+});
+
+it.each([['first', 0], ['second', 1]])('the same password again does not wait; another one waits for both, also when the %s ends before', async (_, i) => {
+  const both = [held(), held()];
+  change = both[0].wire;
+  start('New-passw0rd');
+  await after(15100);
+  change = both[1].wire;
+  start('New-passw0rd');
+  await after(1000);
+  expect(sent).toEqual(['New-passw0rd', 'New-passw0rd']);
+  await both[i].give(200, USER);
+  await after(0);
+  change = says(200, USER);
+  const three = start('Other-passw0rd');
+  await after(1000);
+  expect(sent).toHaveLength(2);
+  await both[1 - i].give(200, USER);
+  await after(0);
+  expect([three.said, sent[2]]).toEqual([{ ok: true }, 'Other-passw0rd']);
 });

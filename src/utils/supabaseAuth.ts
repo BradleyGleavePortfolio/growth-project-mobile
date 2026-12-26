@@ -38,8 +38,10 @@ export function __setSupabaseForTests(load: typeof loadLibrary): void {
   loadLibrary = load;
 }
 
-/** The change on its way. A new one gives it up, so an older password is never sent after a newer one. */
-let onItsWay: AbortController | null = null;
+/** The newest change. One that was given up, by the limit or by a newer one, sends nothing more. */
+let newest: object | null = null;
+/** Sent, and not ended yet. A different password waits for that end, so an older one never counts last. */
+let unanswered: { password: string; end: Promise<unknown> } | null = null;
 
 /**
  * Plain words for a refused password change, read from the Supabase error
@@ -71,9 +73,8 @@ export function passwordChangeFailureCopy(error: { code?: string; status?: numbe
 }
 
 export async function updateSupabasePassword(newPassword: string): Promise<PasswordChange> {
-  onItsWay?.abort();
-  const mine = new AbortController();
-  onItsWay = mine;
+  const mine = {};
+  newest = mine;
   let sent = false;
   const change = async (): Promise<PasswordChange> => {
     const [accessToken, refreshToken] = await Promise.all([
@@ -87,8 +88,6 @@ export async function updateSupabasePassword(newPassword: string): Promise<Passw
     const { createClient } = await loadLibrary();
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      // Once given up, nothing more of this change leaves the phone.
-      global: { fetch: (url, init) => fetch(url, { ...init, signal: mine.signal }) },
     });
     if (refreshToken) {
       // Hydrate session so updateUser can authorize; supabase-js uses
@@ -97,8 +96,15 @@ export async function updateSupabasePassword(newPassword: string): Promise<Passw
       if (error) return { ok: false, message: passwordChangeFailureCopy(error) };
     }
 
+    const older = unanswered;
+    if (older && older.password !== newPassword) await older.end;
+    if (newest !== mine) throw new Error('given up');
     sent = true;
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    const answer = supabase.auth.updateUser({ password: newPassword });
+    const out = { password: newPassword, end: Promise.allSettled([older?.end, answer]) };
+    unanswered = out;
+    void out.end.then(() => { if (unanswered === out) unanswered = null; });
+    const { error } = await answer;
     if (!error) return { ok: true };
     // No status, or a gateway in the server's place: no answer.
     if (!error.status || error.status > 501) throw error;
@@ -108,9 +114,9 @@ export async function updateSupabasePassword(newPassword: string): Promise<Passw
   try {
     return await withStartupTimeout(change(), 'password change', PASSWORD_CHANGE_WAIT_MS);
   } catch (err) {
-    mine.abort();
+    if (newest === mine) newest = null;
     if (sent) return { ok: false, message: NO_ANSWER, unsure: true };
-    if (isStartupTimeout(err)) return { ok: false, message: NOT_REACHED };
+    if (isStartupTimeout(err)) return { ok: false, message: unanswered ? NO_ANSWER : NOT_REACHED };
     return { ok: false, message: passwordChangeFailureCopy({ message: errorMessage(err, '') }) };
   }
 }
