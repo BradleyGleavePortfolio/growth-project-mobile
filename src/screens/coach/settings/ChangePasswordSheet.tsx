@@ -1,5 +1,8 @@
-/** COACH-SETTINGS-C-M: Change password, with the fields and the rules it had. Closing it clears both fields. */
-import React, { useState } from 'react';
+/**
+ * COACH-SETTINGS-C-M: Change password, with the fields and the rules it had. Closing it clears both fields. It can be left
+ * while Update waits (COACH-SETTINGS-2-M): a refusal that comes then is not said, a password that was changed is.
+ */
+import React, { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { StyleCInput } from '../../../ui/layout/StyleCYouPage';
 import { successTap } from '../../../utils/haptics';
@@ -11,9 +14,16 @@ export function ChangePasswordSheet({ open, onClose }: { open: boolean; onClose:
   const [again, setAgain] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Goes on each time the sheet is left.
+  const turn = useRef(0);
+  // The password that was sent and got no answer: "the same as your current one" then means that it was set.
+  const unsure = useRef('');
 
   const close = () => {
+    turn.current += 1;
+    unsure.current = '';
     onClose();
+    setBusy(false);
     setPassword('');
     setAgain('');
     setError('');
@@ -29,14 +39,18 @@ export function ChangePasswordSheet({ open, onClose }: { open: boolean; onClose:
       return;
     }
     setBusy(true);
+    const mine = turn.current;
     const result = await updateSupabasePassword(password);
-    setBusy(false);
-    if (!result.ok) {
+    const here = turn.current === mine;
+    if (!result.ok && !(here && result.same && unsure.current === password)) {
+      if (!here) return;
+      setBusy(false);
+      if (result.unsure) unsure.current = password;
       setError(result.message);
       return;
     }
     successTap();
-    close();
+    if (here) close();
     Alert.alert('Password updated', 'Your password has been changed.');
   };
 

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -92,6 +92,8 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [passwordBusy, setPasswordBusy] = useState(false);
+  // The password that was sent and got no answer: "the same as your current one" then means that it was set.
+  const unsurePassword = useRef('');
   const [checkInChoice, setCheckInChoice] = useState<{
     userId: string; time: DayOneCheckInTime;
   } | null>(null);
@@ -167,10 +169,12 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
     setPasswordBusy(true);
     const result = await updateSupabasePassword(newPassword);
     setPasswordBusy(false);
-    if (!result.ok) {
+    if (!result.ok && !(result.same && unsurePassword.current === newPassword)) {
+      if (result.unsure) unsurePassword.current = newPassword;
       setPasswordError(result.message);
       return;
     }
+    unsurePassword.current = '';
     successTap();
     setShowPasswordModal(false);
     setNewPassword('');
@@ -422,6 +426,7 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
                 intent="light"
                 style={styles.modalClose}
                 onPress={() => {
+                  unsurePassword.current = '';
                   setShowPasswordModal(false);
                   setPasswordError('');
                   setNewPassword('');

@@ -21,7 +21,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Animated, StyleSheet, Text, View } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { useNavigation, NavigationProp, ParamListBase, RouteProp, useRoute } from '@react-navigation/native';
 
 import {
@@ -30,6 +29,7 @@ import {
 } from '../../api/clientPaymentsApi';
 import { useTheme } from '../../theme/ThemeProvider';
 import { PrimaryButton } from '../../ui';
+import { HapticService } from '../../ui/haptics/haptics.service';
 import { PayCard, PayLink, PayLinks, PayLoadingCard, PayPage, PaySeal, payInk, payText } from './packageDetail/PayPage';
 import { featureFlags } from '../../config/featureFlags';
 
@@ -172,11 +172,7 @@ export default function CheckoutReturnScreen() {
     if (didCelebrate.current) return;
     didCelebrate.current = true;
 
-    // Success haptic — fire-and-forget; never block the UI on it and never
-    // let a missing haptic engine (simulator) throw.
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
-      () => {},
-    );
+    void HapticService.success(); // never blocks the page
 
     let cancelled = false;
     AccessibilityInfo.isReduceMotionEnabled()

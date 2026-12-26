@@ -30,11 +30,11 @@ import {
   View,
 } from 'react-native';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../HapticPressable';
 import { useTheme } from '../../theme/useTheme';
 import { spacing, radius, motion } from '../../theme/tokens';
+import { HapticService } from '../../ui/haptics/haptics.service';
 import { logger } from '../../utils/logger';
 import type {
   CommunityChallenge,
@@ -174,9 +174,7 @@ export default function ChallengeProgressSheet({
     if (Platform.OS === 'web') {
       return;
     }
-    void Haptics.notificationAsync(
-      Haptics.NotificationFeedbackType.Success,
-    ).catch((err: unknown) => {
+    void HapticService.success((err) => {
       logger.warn('ChallengeProgressSheet.completionHaptic', {
         platform: Platform.OS,
         // Non-PII: only the error's class/message, never user or challenge data.

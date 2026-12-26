@@ -2,7 +2,7 @@
  * COACH-SETTINGS-2-M: Change password ends by itself, and says only what is known. Real: utils/supabaseAuth and the
  * library itself (set by __setSupabaseForTests, since Jest here cannot run an import()); the wire and the clock stand in.
  */
-import * as auth from '../supabaseAuth';
+import { __setSupabaseForTests, updateSupabasePassword } from '../supabaseAuth';
 
 let mockStore: () => Promise<string | null>;
 jest.mock('../../services/secureStorage', () => ({
@@ -46,7 +46,7 @@ beforeEach(() => {
     if (!init.signal?.aborted) sent.push((JSON.parse(String(init.body)) as { password: string }).password);
     return change(init);
   }) as never;
-  (auth as unknown as { __setSupabaseForTests?: (load: () => Promise<unknown>) => void }).__setSupabaseForTests?.(async () => jest.requireActual('@supabase/supabase-js'));
+  __setSupabaseForTests(async () => jest.requireActual('@supabase/supabase-js'));
 });
 afterEach(() => {
   global.fetch = realFetch;
@@ -58,7 +58,7 @@ const after = (ms: number) => jest.advanceTimersByTimeAsync(ms);
 /** What a change has said until now. */
 const start = (password: string) => {
   const it: { said?: unknown } = {};
-  void auth.updateSupabasePassword(password).then((r) => { it.said = r; });
+  void updateSupabasePassword(password).then((r) => { it.said = r; });
   return it;
 };
 
