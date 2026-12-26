@@ -44,7 +44,7 @@ jest.mock('@react-navigation/native', () => ({
 const ALEX = { id: 'u', email: 'alex@example.com', role: 'student', coach_id: 'c' };
 let mockUser: typeof ALEX | null = ALEX;
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
-jest.mock('../../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: {} }) }));
+jest.mock('../../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: {}, data: { flags: { roman_crisis_alert: false } } }) }));
 jest.mock('../../../services/sentry', () => ({ captureError: jest.fn(), captureErrorWithoutPii: jest.fn() }));
 jest.mock('../../../services/authActions', () => ({ signOut: jest.fn() }));
 jest.mock('../../../utils/appleAuth', () => ({ isAppleAuthAvailable: jest.fn(async () => true), reauthenticateWithApple: jest.fn() }));

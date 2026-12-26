@@ -36,6 +36,11 @@ import {
 import { useAiWithdrawalDrain, type AiWithdrawalDrainDeps } from '../../../hooks/useAiWithdrawalDrain';
 
 jest.mock('../../../services/api', () => ({ __esModule: true, default: {} }));
+// The last answer of the flags holds roman_crisis_alert, off (ROMAN-QUIET-M: romanQuiet.test has the other answers).
+jest.mock('../../../hooks/useFeatureFlags', () => ({
+  ...jest.requireActual('../../../hooks/useFeatureFlags'),
+  useFeatureFlags: () => ({ flags: { roman_crisis_alert: false }, data: { flags: { roman_crisis_alert: false } } }),
+}));
 jest.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 jest.mock('../../../services/sentry', () => ({ setSentryUser: jest.fn(), captureError: jest.fn() }));
 jest.mock('../../../lib/userCache', () => ({
