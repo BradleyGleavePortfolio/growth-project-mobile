@@ -151,10 +151,11 @@ jest.mock('../../client/wearables/components/useReduceMotion', () => ({ __esModu
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 let mockParams: { planId?: string } = {};
 jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/routers'), // StackActions and CommonActions
   __esModule: true,
   usePreventRemove: jest.fn(),
   useRoute: () => ({ name: 'CoachWorkoutBuilder', params: mockParams }),
-  useNavigation: () => ({ goBack: jest.fn(), replace: jest.fn(), navigate: jest.fn(), addListener: () => jest.fn() }),
+  useNavigation: () => ({ goBack: jest.fn(), replace: jest.fn(), navigate: jest.fn(), getState: () => ({ key: 'stack' }), dispatch: jest.fn(), addListener: () => jest.fn() }),
 }));
 
 const WAIT_MS = 800;
