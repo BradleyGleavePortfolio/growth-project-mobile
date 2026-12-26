@@ -70,6 +70,18 @@ describe('nothing entered: the workout counts as in progress only while its exer
     expect(startedPlan(kept(seeds(...rows(was)), true), plan(...rows(now)))?.changedSince).toBe(!counts);
   });
 
+  // The timer reads an empty rest as 60. In a superset the longest rest that is written counts: 30 and empty rest 0:30, 30 and 60 rest 1:00.
+  it.each<[string, string, Array<number | null>, Array<number | null>, boolean]>([
+    ['60 where nothing stood, in a superset', 'gg', [30, null], [30, 60], false], ['the same in its first row', 'gg', [null, 30], [60, 30], false],
+    ['a 60 taken out of a superset', 'gg', [30, 60], [30, null], false], ['60 where nothing stood, on a normal exercise: it rests as before', '..', [30, null], [30, 60], true],
+    ['nothing', 'gg', [30, null], [30, null], true],
+  ])('the coach writes a rest, %s', (_what, ids, was, now, counts) => {
+    const rows = (rests: Array<number | null>) => [SQUAT, PUSH].map((r, i) => ({ ...r, rest_seconds: rests[i], superset_group_id: ids[i] === '.' ? null : ids[i] }));
+    expect(isInProgress(kept(seeds(...rows(was))), [coachHas(...rows(now))])).toBe(counts);
+    expect(isInProgress(kept(seeds(...rows(was)), true), [coachHas(...rows(now))])).toBe(true);
+    expect(startedPlan(kept(seeds(...rows(was)), true), plan(...rows(now)))?.changedSince).toBe(!counts);
+  });
+
   it('its name on the phone is another one than the plan row\'s: that is no change', () => {
     const named = seeds(SQUAT).map((e) => ({ ...e, exerciseName: 'High-bar squat' }));
     expect(isInProgress(kept(named), [coachHas(SQUAT)])).toBe(true);

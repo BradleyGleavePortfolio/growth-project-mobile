@@ -33,7 +33,7 @@ export function RestBand({ time, left, onAdd, onSkip }: { time: string; /** The 
       <View style={s.row}>
         <View testID="rest-ring" style={s.ring} {...UNSPOKEN}>
           <Svg width={RING} height={RING}>
-            <Circle {...circle} testID="rest-ring-whole" stroke={sc.data.frameOnDark} />
+            <Circle {...circle} testID="rest-ring-whole" stroke={sc.data.range} />
             <Circle {...circle} testID="rest-ring-left" stroke={sc.data.leaf} strokeLinecap="round" strokeDasharray={`${left * ROUND} ${ROUND}`}
               transform={`rotate(-90 ${RING / 2} ${RING / 2})`} />
           </Svg>
