@@ -1,0 +1,2 @@
+src/screens/coach/programs/__tests__/loCopyWeek.test.tsx
+src/hooks/__tests__/loAutosave404.test.tsx
