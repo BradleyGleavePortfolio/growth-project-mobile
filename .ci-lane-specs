@@ -1,0 +1,11 @@
+src/navigation/__tests__/LS1294.attack.test.tsx
+src/screens/community/__tests__/LS1294.teamCoach.test.tsx
+src/navigation/__tests__/LS1294.b1.test.tsx
+src/navigation/__tests__/LS1294.b2.test.tsx
+src/navigation/__tests__/LS1294.b3.test.tsx
+src/navigation/__tests__/LS1294.b4.test.tsx
+src/navigation/__tests__/LS1294.b5.test.tsx
+src/navigation/__tests__/LS1294.b6.test.tsx
+src/navigation/__tests__/LS1294.b7.test.tsx
+src/navigation/__tests__/LS1294.b8.test.tsx
+src/navigation/__tests__/LS1294.b9.test.tsx
