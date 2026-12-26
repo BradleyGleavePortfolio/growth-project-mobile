@@ -1,0 +1,5 @@
+src/__tests__/lsOrders.app.test.tsx
+src/__tests__/lsNames.screen.test.tsx
+src/__tests__/lsNamesFixed.screen.test.tsx
+src/__tests__/finishOwner.screen.test.tsx
+src/__tests__/signOutFinishWaits.app.test.tsx
