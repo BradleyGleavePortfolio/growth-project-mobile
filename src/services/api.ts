@@ -912,6 +912,8 @@ export const fastingApi = {
 const weightKeys = saveKeys();
 
 type WeighInSave = { weight_lbs: number; date?: string; notes?: string };
+/** WEIGH-IN-FIX-M: only what changed; a note of null is no note. The day has no hour: YYYY-MM-DD. */
+export type WeighInChange = { weight_lbs?: number; date?: string; notes?: string | null };
 const weighInSave = (data: WeighInSave) => JSON.stringify([data.weight_lbs, data.date ?? null, data.notes ?? null]);
 
 export const weightApi = {
@@ -924,6 +926,8 @@ export const weightApi = {
   },
   /** OFFLINE-WATER-WEIGHT-M (G7): the key an online try of this same weigh-in kept after a lost answer, if any. */
   takeKeptKey: (data: WeighInSave) => weightKeys.take(weighInSave(data)),
+  change: (id: string, data: WeighInChange) => api.patch(`/weight/${encodeURIComponent(id)}`, data, queuedSendConfig()),
+  remove: (id: string) => api.delete(`/weight/${encodeURIComponent(id)}`, queuedSendConfig()),
   getHistory: (days = 30) =>
     api.get(`/weight/history?days=${days}`),
 };
