@@ -22,6 +22,7 @@ import {
   ViewStyle,
   GestureResponderEvent,
   type View,
+  type ViewProps,
 } from 'react-native';
 import { HapticService } from '../ui/haptics/haptics.service';
 import { useReduceMotion } from '../screens/client/wearables/components/useReduceMotion';
@@ -46,6 +47,8 @@ export interface HapticPressableProps extends Omit<PressableProps, 'style'> {
   disableAnimation?: boolean;
   /** Layout for the animated wrapper (e.g. `{ flex: 1 }` so the button fills a row of equal halves). */
   containerStyle?: StyleProp<ViewStyle>;
+  /** Where the animated wrapper stands in its parent. */
+  onContainerLayout?: ViewProps['onLayout'];
 }
 
 // ─── Haptic dispatcher ────────────────────────────────────────────────────────
@@ -81,6 +84,7 @@ export default function HapticPressable({
   disableAnimation = false,
   accessibilityRole,
   containerStyle,
+  onContainerLayout,
   ...rest
 }: HapticPressableProps) {
   // GLOBAL reduce-motion gate (R4 P2): every HapticPressable — the client Roman
@@ -164,6 +168,7 @@ export default function HapticPressable({
 
   return (
     <Animated.View
+      onLayout={onContainerLayout}
       style={[containerStyle, { transform: [{ scale: scaleAnim }], opacity: opacityAnim }]}
     >
       <Pressable

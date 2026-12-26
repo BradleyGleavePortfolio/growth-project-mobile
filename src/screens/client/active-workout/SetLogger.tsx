@@ -38,11 +38,6 @@ export function parseRepsText(text: string): number {
   return Number.isFinite(v) && v > 0 ? v : 0;
 }
 
-/** C1 v2 inline numbers: how wide a field is for its digits at the user's text size (NumericCell, `fit`). */
-const fieldWidth = (digits: string, { min, size }: { min: number; size: number }, fontScale: number) =>
-  Math.max(min, Math.ceil(lineWidth([[digits, { fontSize: size }]]) * fontScale) + 6);
-const [WEIGHT, REPS] = [{ min: 40, size: 18 }, { min: 28, size: 18 }];
-
 /** Two taps closer than this are one. */
 const DOUBLE_TAP_MS = 500;
 
@@ -102,7 +97,7 @@ function NumericCell({
   return (
     <TextInput
       ref={inputRef}
-      style={fit ? [style, { width: fieldWidth(text || placeholder, fit, fontScale || 1) }] : style}
+      style={fit ? [style, { width: Math.max(fit.min, Math.ceil(lineWidth([[text || placeholder, { fontSize: fit.size }]]) * (fontScale || 1)) + 6) }] : style}
       value={text}
       onChangeText={(raw) => {
         const next = sanitize(raw);
@@ -178,6 +173,8 @@ export function SetLogger({
   const [editing, setEditing] = useState(false);
   // LOGGER-WEEK-ONE-M: when the pill asked for this set's weight (0: not yet).
   const [askedAt, setAskedAt] = useState(0);
+  // LOGGER-PREVIOUS-M: "As planned" stands under the numbers, not beside them. The phone says it: no sum of letters is exact enough.
+  const [pillUnder, setPillUnder] = useState(false);
   const weightInput = useRef<TextInput>(null);
   // One call an opening, never autoFocus: an iPhone selects the old number only in a box that is told to come into use
   // (React Native 0.85.3, as in StepperField), and with the cursor behind 135 a typed 140 becomes 135140.
@@ -261,8 +258,8 @@ export function SetLogger({
       <Ionicons name="trash-outline" size={22} color={sc.textMuted} />
     </HapticPressable>
   ) : null;
-  // LOGGER-PREVIOUS-M: whether words fit beside each other is worked out here from their letters, as FitText does; a sum that
-  // is a hair too large only turns early. The row is 12 wider than its card on each side and keeps 16 and 6 for itself.
+  // LOGGER-PREVIOUS-M: whether "Previous" and its numbers fit on one line is worked out from their letters, as FitText does; a
+  // sum that is a hair too large only turns early. The row is 12 wider than its card on each side and keeps 16 and 6 for itself.
   const letters = (text: string, style: React.ComponentProps<typeof Text>['style']) => lineWidth([[text.replace('×', '+'), style]]) * (fontScale || 1);
   const room = width - 2 * layout.gutter - cardSides + 24 - 22;
   const lastTime = previous ? `${readsBW(bodyWeight, previous.weight) ? 'BW' : previous.weight} × ${previous.reps}${shownUnit}` : '';
@@ -310,35 +307,30 @@ export function SetLogger({
   const shownReps = set.reps > 0 ? set.reps : ghost?.reps ?? 0;
   const quiet = !(set.weight > 0 || zero) || !(set.reps > 0);
   const bw = readsBW(bodyWeight, shownWeight);
-  const shownText = `${bw ? 'BW' : `${shownWeight} lb`} × ${shownReps}${shownUnit}`;
-  const unit = (text: string) => letters(text, styles.setLineUnit) + 4;
-  const numbersWide = (round === undefined ? Math.max(36, letters(`Set ${number}`, styles.setLineLabel)) + 10 : 0) + (fields
-    ? fieldWidth(String(shownWeight), WEIGHT, fontScale || 1) + unit(bw ? '×' : 'lb ×') + fieldWidth(String(shownReps), REPS, fontScale || 1) + (timed ? unit('sec') : 0)
-    : letters(shownText, styles.setLineText));
-  // Where "As planned" goes under the numbers, 6 pt stand between it and "Previous", as while a set is open.
-  const pillUnder = showPrevious && numbersWide + 8 + 18 + (nextUp && !narrow ? 20 : 0) + letters('As planned', styles.asPlannedText) > room;
   return (
-    <View style={[styles.setLine, nextUp && styles.setLineNext, (tools || pillUnder) && styles.setLineOpen]} pointerEvents={editable ? 'auto' : 'none'} testID={`set-row-${exIdx}-${setIdx}`}>
+    <View style={[styles.setLine, nextUp && styles.setLineNext, (tools || (showPrevious && pillUnder)) && styles.setLineOpen]} pointerEvents={editable ? 'auto' : 'none'} testID={`set-row-${exIdx}-${setIdx}`}>
       <View style={styles.setLineMain}>
         {round === undefined ? <Text style={styles.setLineLabel}>Set {setIdx + 1}</Text> : null}
         {fields ? (
           <View style={styles.setLineValue}>
-            {weightCell([styles.setLineInput, styles.setLineWeight, nextUp && styles.setLineInputNext], WEIGHT)}
+            {weightCell([styles.setLineInput, styles.setLineWeight, nextUp && styles.setLineInputNext], { min: 40, size: 18 })}
             <Text style={styles.setLineUnit} accessible={false}>{bwCell && weightBlank ? '×' : 'lb ×'}</Text>
-            {repsCell([styles.setLineInput, styles.setLineReps, nextUp && styles.setLineInputNext], REPS)}
+            {repsCell([styles.setLineInput, styles.setLineReps, nextUp && styles.setLineInputNext], { min: 28, size: 18 })}
             {timed ? <Text style={styles.setLineUnit} accessible={false}>sec</Text> : null}
           </View>
         ) : (
           <HapticPressable intent="light" style={[styles.setLineValue, nextUp && styles.setLineInputNext]} onPress={() => setEditing(true)}
             accessibilityRole="button" accessibilityLabel={say(`Set ${number}, ${bw ? 'body weight' : `${shownWeight} pounds`}, ${shownReps} ${spoken}. Change the numbers`)}
             testID={`set-value-${exIdx}-${setIdx}`}>
-            <Text style={[styles.setLineText, (quiet || (!set.completed && !nextUp)) && styles.setLineTextQuiet]}>{shownText}</Text>
+            <Text style={[styles.setLineText, (quiet || (!set.completed && !nextUp)) && styles.setLineTextQuiet]}>{`${bw ? 'BW' : `${shownWeight} lb`} × ${shownReps}${shownUnit}`}</Text>
           </HapticPressable>
         )}
       </View>
       <HapticPressable
         intent="medium"
         containerStyle={styles.setLineDone}
+        // Alone on its line it begins where the row does (its edge of 4 and 12 inside), beside the numbers after them.
+        onContainerLayout={(e) => setPillUnder(e.nativeEvent.layout.x < 17)}
         style={asPlanned || asks ? [styles.asPlannedBtn, nextUp && styles.asPlannedBtnNext]
           : [styles.checkBtn, set.completed && styles.checkBtnDone]}
         disabled={!editable}

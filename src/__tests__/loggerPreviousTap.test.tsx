@@ -59,7 +59,18 @@ async function draw({ width, scale }: { width: number; scale: number }, { sets, 
     ? <SupersetCard cards={[card(0, 'Pull-up'), card(1, 'Push-up')]} letter="A" next={{ block: 0, exercise: 0, set: 0 }} active foldable={false} notStarted={false} onChangeRest={jest.fn()} />
     : <ExerciseCard {...card(0, 'Bench press', { active: true, ...props })} />}</ScrollView>);
   if (open) await act(async () => { fireEvent.press(view.getByTestId(`set-value-0-${at}`)); });
-  const all = onPhone([view.toJSON() as unknown as Part].flat(), phone);
+  const lay = () => onPhone([view.toJSON() as unknown as Part].flat(), phone);
+  // The phone tells each part that asks (onLayout) where it stands in its parent, and draws again what changed by it.
+  const told = lay();
+  const asks: [(e: object) => void, number][] = [];
+  const tell = (part: Part, from: number) => {
+    const x = told.find((q) => q.part === part)?.x ?? from;
+    if (part.type === 'View' && part.props.onLayout) asks.push([part.props.onLayout as (e: object) => void, x - from]);
+    (part.children ?? []).forEach((c) => { if (typeof c !== 'string') tell(c, x); });
+  };
+  tell(told.find((q) => /ScrollView/.test(q.part.type))!.part, 0);
+  await act(async () => { asks.forEach(([ask, x]) => ask({ nativeEvent: { layout: { x, y: 0, width: 0, height: 0 } } })); });
+  const all = lay();
   const place = new Map(all.map((q) => [q.part, q]));
   const style = (part: Part) => (StyleSheet.flatten(part.props.style as object) ?? {}) as { zIndex?: number; pointerEvents?: string };
   /** The parts that can take a finger, the one drawn last at the end. */
@@ -77,7 +88,7 @@ async function draw({ width, scale }: { width: number; scale: number }, { sets, 
   const id = (name: string) => all.find((q) => q.part.props.testID === `${name}-0-${at}`);
   const [row, done, bin] = [id('set-row')!, id('set-done')!, id('remove-set')];
   const line = all.find((q) => /use previous set/i.test(String(q.part.props.accessibilityLabel)) && under(q.part, row.part))!;
-  const words = all.filter((q) => q.part.type === 'Text' && (line.part.children ?? []).includes(q.part));
+  const words = all.filter((q) => q.part.type === 'Text' && (line?.part.children ?? []).includes(q.part));
   const numbers = [id('set-value'), id('set-weight'), id('set-reps')].filter((q): q is Placed => !!q);
   const NAMES: [string, Placed | undefined][] = [['done', done], ['bin', bin], ['previous', line], ...numbers.map((q): [string, Placed] => ['numbers', q])];
   const reach = new Map(all.map((q) => {
@@ -131,6 +142,12 @@ describe('point 2: only the words and numbers of "Previous" give last time\'s nu
       expect({ below: words[1].y >= foot(words[0]), left: words[1].x - words[0].x, wide: Math.abs(line.width - most + words[0].x) < EPS }).toEqual({ below: true, left: 0, wide: true });
       expect((await tap(((bin && open ? bin.x : right(row)) + most) / 2, line.y + line.height / 2)).changed).toBe(0);
     });
+  it.each(Object.keys({ ...SHUT, ...OPEN }))('%s: the words turn onto two lines only where one does not hold them', async (name) => {
+    expect(await everywhere(one(name), ({ row, bin, words, hull }) => {
+      const [needs, room] = [words[0].width + 6 + words[1].width, (bin ? bin.x : right(row) - 6) - hull.left];
+      return words[1].y > words[0].y && needs < room * 0.96 ? [`${needs.toFixed(0)} in ${room.toFixed(0)}`] : [];
+    })).toEqual([]);
+  });
   it.each([320, 375])('%s wide: a finger on the words still gives them, one left of the words does not', async (width) => {
     const { hull, line, tap } = await draw({ width, scale: 1 }, LATER);
     expect((await tap(hull.left - 4, line.y + 22)).changed).toBe(0);
@@ -155,6 +172,10 @@ describe('point 4: 6 points between "As planned" and "Previous" where the pill s
       return Math.abs(gap - want) > (bin ? 2 * EPS : EPS) && !(bin && gap > want) ? [`${gap.toFixed(1)} with the pill ${under ? 'under' : 'beside'}`] : [];
     })).toEqual([]);
   });
+  it('a row without "Previous" is as it was: no gap under its numbers', async () => {
+    const { line, done, numbers, under } = await draw({ width: 375, scale: 1.35 }, { ...LATER, previous: LATER.sets });
+    expect({ line, under, gap: Math.abs(done.y - foot(numbers[0])) < EPS }).toEqual({ line: undefined, under: true, gap: true });
+  });
   it.each([[375, 1.35, true], [320, 1.12, true], [375, 1, false], [390, 1, false], [320, 1, false]])('%s wide at %s: under the numbers is %s', async (width, scale, under) => {
     expect((await draw({ width, scale }, LATER)).under).toBe(under);
   });
@@ -165,6 +186,11 @@ it('point 5: the spoken label names the set whose numbers are offered, after a s
   expect(await label({ ...LATER, superset: true, at: 0, sets: [todo(140, 8, { round: 1 })] })).toBe('Pull-up, use previous set 1: 135 pounds, 8 reps');
   expect(await label({ ...LATER, superset: true })).toBe('Pull-up, use previous set 2: 135 pounds, 8 reps');
   expect(await label(LATER)).toBe('Use previous set 2: 135 pounds, 8 reps');
+});
+
+it('point 6: in a superset "Previous" begins where the numbers do', async () => {
+  const { numbers, words } = await draw({ width: 390, scale: 1 }, { ...LATER, superset: true });
+  expect(words[0].x).toBe(numbers[0].x);
 });
 
 describe('point 6: the part under the finger, over the whole row', () => {

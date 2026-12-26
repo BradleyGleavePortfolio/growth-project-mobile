@@ -223,7 +223,7 @@ describe('the card', () => {
     const view = await open(...PAIR);
     await tick(view, 'A1');
     const last = view.getByLabelText('Push-up, use previous set 1: 45 pounds, 6 reps');
-    expect(StyleSheet.flatten(last.props.style).paddingLeft).toBe(0);
+    expect(StyleSheet.flatten(last.props.style).marginLeft).toBe(0);
     await act(async () => { fireEvent.press(last); });
     expect(await play(view, 1)).toBe('B1*');
     expect(view.getByTestId('set-value-1-0').props.accessibilityLabel).toBe('Push-up, set 1, 45 pounds, 6 reps. Change the numbers');

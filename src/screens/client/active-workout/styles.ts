@@ -216,6 +216,7 @@ export const makeStyles = (colors: ThemeColors) =>
   // SET-EDIT-M: under an open set, "Previous" (when shown) on the left and the
   // remove control on the right, on one line.
   setLineTools: { flexBasis: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  // LOGGER-PREVIOUS-M: the same on a shut set where the pill stands under the numbers, over "Previous".
   // SET-PILL-GAP-M: while that line shows, 6 pt between the row's lines (the C1 v2
   // drawings' in-row value): under the done control, so a tap just below it
   // cannot land on the bin drawn under it, and between the numbers and a pill
