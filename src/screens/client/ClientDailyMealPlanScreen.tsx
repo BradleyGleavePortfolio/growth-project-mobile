@@ -67,7 +67,7 @@ import {
 import { useMealPlanToday } from '../../hooks/useMealTemplates';
 import { useCurrentMacrosForSelf } from '../../hooks/useMacros';
 import { useTodayLog } from '../../hooks/useApi';
-import { getTodayString } from '../../utils/date';
+import { formatDate, getTodayString } from '../../utils/date';
 import { featureFlags } from '../../config/featureFlags';
 import { buildPlanDay, foodsOf, type DaySlot } from '../../utils/log/foodDay';
 import { clockOf, dayLeft, minutesOf } from '../../utils/log/foodTimeline';
@@ -87,8 +87,6 @@ import {
 import { mealDoor, planMealParams } from './mealplan/planMeal';
 
 // The Food day's words and formats, copied screen-locally (FoodDayView.tsx:41, :52, :232-236).
-const longDay = (date: string) =>
-  new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 // C_day's quote marks round the coach's note, unless the note already opens or closes with one (RULING 8).
 const QUOTED = /^["'\u201C\u2018]|["'\u201D\u2019]$/;
@@ -245,7 +243,7 @@ export default function ClientDailyMealPlanScreen() {
         />
       }
     >
-      <PlanMasthead eyebrow={(isToday ? `Today, ${longDay(shownDay)}` : longDay(shownDay)).toUpperCase()}
+      <PlanMasthead eyebrow={(isToday ? `Today, ${formatDate(shownDay)}` : formatDate(shownDay)).toUpperCase()}
         title={dateParam || assignmentId ? 'Meal plan' : "Today's meals"}
         testID="daily-meal-plan-masthead" bones={isLoading}>
         {single ? (

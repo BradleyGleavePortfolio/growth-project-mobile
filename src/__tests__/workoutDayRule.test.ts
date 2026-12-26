@@ -309,7 +309,7 @@ const LISTED_LINES: Record<string, Array<[snippet: string, why: string]>> = {
   'src/screens/client/progress/weekReview.ts': [['inWeek(d.date, week)', 'a food day'], ['inWeek(c.date, week)', 'a check-in day'], ['r.date <= week.end', 'a weigh-in day'], ['c.date.slice(0, 10) === day', 'a check-in day'], ['foodDays.map((d) => d.date.slice(0, 10))', 'food days'], ['inWeek(w.date, week)', 'a weigh-in day']],
   'src/screens/client/ClientWorkoutViewerScreen.tsx': [['formatScheduled(a.scheduled_for)', 'formatScheduled reads assignmentDay (checked below)']],
   'src/components/workout/RefusedWorkoutCard.tsx': [
-    ['c.confirmBody(v.name, v.date)', "the card's day label (\"Sat 10 Oct\") from refusedView, made by the rule above"],
+    ['c.confirmBody(v.name, v.date)', "the card's day label (\"Sat, Oct 10\") from refusedView, made by the rule above"],
     ["[v.name, v.date].filter(Boolean).join(' · ')", 'the same label on the card'],
     ["[v.name, v.date].filter(Boolean).join(', ')", 'the same label in the count card list'],
     ['    date,\n    longDate:', "refusedView's label field, not a day read"],

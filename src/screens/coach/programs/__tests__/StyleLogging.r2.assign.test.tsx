@@ -98,7 +98,7 @@ function mount(device: Device = DEVICES[0]) {
   );
 }
 async function setStart(view: Awaited<ReturnType<typeof mount>>, day: string) {
-  await fireEvent.changeText(view.getByLabelText("Start date, year month day"), day);
+  await fireEvent.changeText(view.getByLabelText("Start date, month, day, year"), day.replace(/^(\d+)-(\d+)-(\d+)$/, "$2/$3/$1"));
 }
 
 // The drawn program: Mon, Tue, Thu and Sat in each of six weeks.
@@ -151,7 +151,7 @@ describe("the first week and the end day (behaviour)", () => {
     expect(view.queryByText(/^Starts /)).toBeNull();
     expect(view.queryByText("First week")).toBeNull();
     expect(view.queryByTestId("assign-strip")).toBeNull();
-    expect(view.getByText(/^Enter a real date as YYYY-MM-DD/)).toBeTruthy();
+    expect(view.getByText(/^Enter a real date as month, day, year/)).toBeTruthy();
     expect(view.queryByText(/^Each client gets their own copy/)).toBeNull();
   });
 

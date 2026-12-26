@@ -4,6 +4,7 @@
  */
 import { calendarDateInZone, formatTime } from '../../../calendar/calendarTime';
 import { resolveClientTimezone } from '../../../api/schedulingApi';
+import { dateText } from '../../../utils/date';
 import type { CopilotWeek, SourceKind } from '../../../api/copilotApi';
 
 export const ASK_COPY = {
@@ -37,7 +38,7 @@ export const SOURCE_TAG: Record<SourceKind, string> = {
 
 const tz = () => resolveClientTimezone();
 const day = (ymd: string) => Date.parse(`${ymd}T00:00:00Z`) / 86_400_000;
-const fmt = (o: Intl.DateTimeFormatOptions, at: Date, zone = tz()) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, ...o }).format(at);
+const fmt = (o: Intl.DateTimeFormatOptions, at: Date) => new Intl.DateTimeFormat('en-US', { timeZone: tz(), ...o }).format(at);
 
 /** "Mon" when `from` falls in this local week (Monday to Sunday), else null (CP-A-05 shows only for this week's change). */
 export function changedThisWeek(from: string, now = new Date()): string | null {
@@ -52,8 +53,8 @@ export function targetChangedOn(target: CopilotWeek['target'], now?: Date): stri
   return target && target.previous != null && target.previous !== target.kcal ? changedThisWeek(target.from, now) : null;
 }
 
-/** "18 Oct" for a YYYY-MM-DD day (a calendar day, so no zone shift). */
-export const dayMonth = (ymd: string) => fmt({ day: 'numeric', month: 'short' }, new Date(`${ymd}T12:00:00Z`), 'UTC');
+/** "Oct 18" for a YYYY-MM-DD day (a calendar day, so no zone shift). */
+export const dayMonth = (ymd: string) => dateText(new Date(`${ymd}T12:00:00Z`), 'short', 'UTC');
 /** "Oct 2025" (CP-A-45) and "October 2026" (the month headings). */
 export const monthYear = (at: string, long = false) => fmt({ month: long ? 'long' : 'short', year: 'numeric' }, new Date(at));
 /** "2:31 PM" in the client's zone (CP-A-14). */

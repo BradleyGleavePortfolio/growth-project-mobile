@@ -49,6 +49,7 @@ import { routeInAppNotification, routePushTap } from '../../services/pushTapRout
 import { incomingLinkPath, isPublicLinkPath } from '../../navigation/incomingLinks';
 import { featureFlags } from '../../config/featureFlags';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
+import { dateText } from '../../utils/date';
 
 /** Whole calendar days on this phone's clock from the row's day to today (a 23 or 25 hour day still counts as one). */
 function daysBack(iso: string, now: Date): number {
@@ -66,8 +67,7 @@ function relativeTime(iso: string): string {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
   const days = daysBack(iso, now);
-  return days === 1 ? 'Yesterday' : days < 7 ? `${days}d ago`
-    : new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return days === 1 ? 'Yesterday' : days < 7 ? `${days}d ago` : dateText(new Date(iso), 'short');
 }
 
 /**

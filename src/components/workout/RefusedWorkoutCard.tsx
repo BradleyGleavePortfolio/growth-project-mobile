@@ -34,6 +34,7 @@ import {
   workoutSyncEvents,
   type RefusedWorkout,
 } from '../../offline';
+import { dateText } from '../../utils/date';
 import { calendarDay, dayStart } from '../../utils/workout/workoutDay';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors, layout, radius, typography } from '../../theme/tokens';
@@ -49,9 +50,6 @@ export { REFUSAL_COPY };
 const c = REFUSAL_COPY;
 const CAP = 1.3;
 
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
-  'November', 'December'];
 type Exercise = {
   exercise_name?: unknown; sets_completed?: unknown; reps_per_set?: unknown; weight_per_set?: unknown;
   plan_assignment_id?: unknown; plan_order?: unknown;
@@ -69,7 +67,7 @@ function timed(plans: RefusedPlans | undefined, e: Exercise): boolean {
     && isTimedRow(assignmentPrescription(a as ClientWorkoutAssignmentWithPlan).exercises.find((r) => r.order === e.plan_order));
 }
 
-/** Name, "Sat 10 Oct", "Saturday 10 October", minutes and set rows from the stored POST /workouts body. */
+/** Name, "Sat, Oct 10", "Saturday, October 10", minutes and set rows from the stored POST /workouts body. */
 export function refusedView(body: Record<string, unknown>, plans?: RefusedPlans) {
   const d = dayStart(calendarDay(typeof body.date === 'string' ? body.date : null));
   const exercises = (Array.isArray(body.exercises) ? body.exercises : []) as Exercise[];
@@ -84,11 +82,11 @@ export function refusedView(body: Record<string, unknown>, plans?: RefusedPlans)
   });
   const sets = rows.reduce((sum, r) => sum + r.sets, 0);
   const minutes = typeof body.duration_minutes === 'number' && body.duration_minutes > 0 ? body.duration_minutes : 0;
-  const date = d ? `${DAYS[d.getDay()].slice(0, 3)} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}` : '';
+  const date = d ? dateText(d, 'shortDay') : '';
   return {
     name: String(body.workout_name || 'Workout'),
     date,
-    longDate: d ? `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}` : '',
+    longDate: d ? dateText(d, 'longDay') : '',
     meta: [date, minutes ? `${minutes} min` : '', `${sets} ${sets === 1 ? 'set' : 'sets'}`].filter(Boolean).join(' · '),
     rows,
   };

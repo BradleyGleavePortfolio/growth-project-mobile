@@ -382,10 +382,24 @@ describe("DataExportScreen", () => {
 
     await findByText("Your file is ready");
     // The status body is a single Text node interpolating
-    // "File size: 44.6 KB." and "Available until 8 January 2026." together —
+    // "File size: 44.6 KB." and "Available until January 8, 2026." together —
     // findByText needs a matcher that scans the combined string.
     await findByText(/44\.6 KB/);
     await findByText(/available until/i);
+  });
+
+  it("US-UNITS-M 7 l: names its days month first, on the day of the phone, with a 12 hour clock", async () => {
+    const year = new Date().getFullYear() + 1;
+    const at = (month: number, day: number, hour: number, minute: number) => new Date(year, month, day, hour, minute).toISOString();
+    mockGetStatus.mockResolvedValue({ ...readyRecord(), expires_at: at(9, 20, 23, 30), next_request_at: at(9, 14, 21, 5) });
+    const ready = await render(<DataExportScreen />);
+    expect(await ready.findByText(new RegExp(`Available until October 20, ${year}\\.`))).toBeTruthy();
+    expect(ready.getByText("You can request a new export after October 14 at 9:05 PM.")).toBeTruthy();
+    await ready.unmount();
+    mockGetStatus.mockResolvedValue({ ...readyRecord(), status: "RUNNING" as const, created_at: at(0, 5, 0, 30) });
+    const waiting = await render(<DataExportScreen />);
+    expect(await waiting.findByText(`Requested January 5, ${year}`)).toBeTruthy();
+    await waiting.unmount();
   });
 
   it("shows Download button when READY", async () => {

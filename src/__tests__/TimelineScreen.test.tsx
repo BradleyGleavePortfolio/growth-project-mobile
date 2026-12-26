@@ -184,7 +184,7 @@ describe('TimelineScreen', () => {
   it('preserves every lane filter, real event dates and cursor paging', async () => {
     mockFetch.mockResolvedValue({ ...FULL_RESPONSE, nextCursor: 'next-page' });
     const screen = await renderScreen();
-    expect(await screen.findByLabelText('Wins lane: 7-day check-in streak reached. 8 Oct 2025')).toBeTruthy();
+    expect(await screen.findByLabelText('Wins lane: 7-day check-in streak reached. October 8, 2025')).toBeTruthy();
     for (const [label, lane] of [['Wins', 'win'], ['Friction', 'friction']]) {
       await fireEvent.press(screen.getByText('All'));
       await fireEvent.press(screen.getByText(label));

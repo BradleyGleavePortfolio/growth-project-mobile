@@ -5,7 +5,6 @@
  */
 import React, { useMemo, useState } from 'react';
 import { Alert, Linking, Text, View } from 'react-native';
-import * as Localization from 'expo-localization';
 import { PRIVACY_POLICY_URL } from '../../config/env';
 import { featureFlags } from '../../config/featureFlags';
 import type { AiConsentUpgradeCopy } from '../../api/aiConsentApi';
@@ -25,7 +24,6 @@ import {
   ageOn,
   answerKeyOf,
   CopyContext,
-  defaultMeasureUnit,
   detailShown,
   fillCopy,
   isConsentAnswerCurrent,
@@ -135,14 +133,6 @@ const ftIn = (v: number) => `${Math.floor(v / 12)} ft ${v % 12} in`;
 export const TILE_SCREENS: ReadonlySet<string> = new Set(SCREENS.map((x) => x.id).filter((id) => id !== 'P0'));
 export const tilesOn = (id: string): boolean => featureFlags.consultTilesV2 && TILE_SCREENS.has(id);
 const frameLook = (): 'tiles' | 'plain' => (featureFlags.consultTilesV2 ? 'tiles' : 'plain');
-
-function phoneRegion(): string | null {
-  try {
-    return Localization.getLocales()[0]?.regionCode ?? null;
-  } catch {
-    return null;
-  }
-}
 
 export default function QuestionScreen(props: QuestionScreenProps) {
   const { screen, answers, progress, ctx, now, onAnswer, onNext, onBack, onFinishLater } = props;
@@ -491,9 +481,8 @@ function MeasureBody(props: BodyProps) {
   const { answers, onAnswer, onNext, header } = props;
   const tiles = tilesOn(props.screen.id);
   const existing = answers.B3 as MeasureAnswer | undefined;
-  // Prototype B3: the unit tabs default from the phone's region (US, Liberia
-  // and Myanmar imperial, everywhere else metric); a saved answer keeps its unit.
-  const [unit, setUnit] = useState<'imperial' | 'metric'>(() => existing?.unit ?? defaultMeasureUnit(phoneRegion()));
+  // Feet, inches and pounds on every phone, whatever its region; a saved answer keeps its unit.
+  const [unit, setUnit] = useState<'imperial' | 'metric'>(() => existing?.unit ?? 'imperial');
   const [heightCm, setHeightCm] = useState(existing?.height_cm ?? 167.6);
   const [weightLbs, setWeightLbs] = useState(existing?.weight_lbs ?? 172);
   const value: MeasureAnswer = { height_cm: heightCm, weight_lbs: weightLbs, unit };

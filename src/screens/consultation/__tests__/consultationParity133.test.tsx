@@ -13,7 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import QuestionScreen, { goalWeightNote } from '../QuestionScreen';
 import { ROMAN_VOICE_FONT, wheelOpacity } from '../components';
 import { COACHLESS_COPY, SCREENS, screenById } from '../../../lib/consultation/definitions';
-import { defaultMeasureUnit, fillCopy, type CopyContext } from '../../../lib/consultation/engine';
+import { fillCopy, type CopyContext } from '../../../lib/consultation/engine';
 import { P8_COPY, REVEAL_COPY } from '../../../lib/consultation/copy';
 import type { Answers, ScreenDef } from '../../../lib/consultation/types';
 import { featureFlags } from '../../../config/featureFlags';
@@ -77,10 +77,10 @@ describe.each(SIZES)('consultation questions at %o', (size) => {
     for (const u of ['imperial', 'metric']) {
       expect(flat(r.getByTestId(`unit-${u}`).props.style).backgroundColor).toBeUndefined();
     }
-    // GB phone: metric by default; the selected tab carries the rule.
-    expect(r.getByTestId('unit-metric').props.accessibilityState).toEqual({ selected: true });
-    expect(flat(r.getByTestId('unit-metric-rule').props.style).backgroundColor).not.toBe('transparent');
-    expect(flat(r.getByTestId('unit-imperial-rule').props.style).backgroundColor).toBe('transparent');
+    // Feet, inches and pounds first, on a phone from GB too; the selected tab carries the rule.
+    expect(r.getByTestId('unit-imperial').props.accessibilityState).toEqual({ selected: true });
+    expect(flat(r.getByTestId('unit-imperial-rule').props.style).backgroundColor).not.toBe('transparent');
+    expect(flat(r.getByTestId('unit-metric-rule').props.style).backgroundColor).toBe('transparent');
   });
 
   it('wheels are serif, the selected value is larger and the band sits behind it (07-09)', async () => {
@@ -117,15 +117,6 @@ describe('copy and defaults', () => {
     const p8 = screenById('P8') as ScreenDef;
     expect(fillCopy(p8.question, { firstName: 'Maya' })).toBe('Thanks for answering honestly, Maya.');
     expect(p8.roman).toBe('That helps me keep you safe.');
-  });
-
-  it('B3 defaults from the region: US, Liberia, Myanmar imperial; elsewhere metric; unknown imperial', async () => {
-    expect(defaultMeasureUnit('US')).toBe('imperial');
-    expect(defaultMeasureUnit('lr')).toBe('imperial');
-    expect(defaultMeasureUnit('MM')).toBe('imperial');
-    expect(defaultMeasureUnit('GB')).toBe('metric');
-    expect(defaultMeasureUnit('DE')).toBe('metric');
-    expect(defaultMeasureUnit(null)).toBe('imperial');
   });
 
   it('wheel neighbours fade with distance', async () => {

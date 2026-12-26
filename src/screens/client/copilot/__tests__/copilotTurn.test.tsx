@@ -67,7 +67,7 @@ test('the week block draws the server week, and a change this week offers its ow
   expect(s.getByText('2,150')).toBeTruthy();
   expect(s.getByText(/^Changed \w{3}$/)).toBeTruthy();
   expect(s.getByText('1 of 4')).toBeTruthy();
-  expect(s.getByText('18 Oct')).toBeTruthy();
+  expect(s.getByText('Oct 18')).toBeTruthy();
   expect(s.getByText('Why did my calories change this week?')).toBeTruthy();
   expect(s.getByText('Roman answers from your plan, check-ins and logs. Changes go to Alex first.')).toBeTruthy();
 });

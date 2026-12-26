@@ -21,6 +21,7 @@ import {
 } from "../../../utils/programErrors";
 import { generateIdempotencyKey } from "../../../utils/idempotency";
 import { firstNameOrNull } from "../../../utils/userName";
+import { formatDate } from "../../../utils/date";
 import {
   FailureBox,
   LoadingRow,
@@ -182,7 +183,8 @@ export default function ProgramHistoryScreen({
                     key={r.copy_program_id}
                     style={[styles.muted, { color: colors.textSecondary }]}
                   >
-                    {r.start_date.slice(0, 10)} to {r.end_date.slice(0, 10)} ·{" "}
+                    {formatDate(r.start_date.slice(0, 10), "full")} to{" "}
+                    {formatDate(r.end_date.slice(0, 10), "full")} ·{" "}
                     {r.completed} of {plural(r.workouts, "workout", "workouts")}{" "}
                     done
                   </Text>
