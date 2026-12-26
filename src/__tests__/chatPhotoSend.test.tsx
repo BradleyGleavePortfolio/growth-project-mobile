@@ -228,6 +228,26 @@ describe('the plus', () => {
 });
 
 describe('picking', () => {
+  // LO round 1, B1: an iPhone closes the library at once and then fetches the photos, one that is only in the cloud too.
+  it('words are sent while the phone still fetches the photos: they are not thrown away without a word', async () => {
+    await open();
+    choose(['1.heic', 900, 900], ['2.heic', 900, 900]);
+    const assets = await mockPhone.library();
+    let hand: () => void = () => undefined;
+    mockPhone.library = async () => { await new Promise<void>((go) => { hand = go; }); return assets; };
+    try {
+      await add();
+      await later(20_000);
+      await type('This is my plate');
+      if (canSend()) await send();
+      await later(50);
+    } finally {
+      await act(async () => hand());
+    }
+    await later(200);
+    expect(tray()).toBe('12');
+  });
+
   it('as many as are free, in the order they were tapped, and only when the sheet has gone; with three the plus is off', async () => {
     await open();
     choose(['a.heic', 3000, 4000]);
