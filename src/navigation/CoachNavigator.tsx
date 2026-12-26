@@ -69,6 +69,7 @@ import CoachMacrosReviewScreen from '../screens/coach/CoachMacrosReviewScreen';
 // S-REACH: coach read of a client's consultation answers (backend #607).
 import ClientConsultationScreen from '../screens/coach/ClientConsultationScreen';
 import CoachSafetyAlertScreen from '../screens/coach/CoachSafetyAlertScreen';
+import UnpaidChoicesScreen from '../screens/coach/unpaid/UnpaidChoicesScreen';
 import ClientPaymentsScreen from '../screens/coach/ClientPaymentsScreen';
 import CoachWorkoutBuilderScreen from '../screens/coach/CoachWorkoutBuilderScreen';
 // Email Pipeline v1: bulk invite (the one invite-by-email flow, INVITE-ONE-M)
@@ -230,6 +231,8 @@ export type ClientsStackParamList = {
    * 57d: or by id ({ alertId }) from its push or inbox row.
    */
   CoachSafetyAlert: SafetyAlertParams | { alertId: string };
+  /** UNPAID-CHOICE-M: remove or keep a client whose plan stayed unpaid; from 'home', Back is the Home. */
+  UnpaidChoices: { from?: 'home' } | undefined;
   /** COACH-PAY-M-130: payments, refund, pause and cancel, from client detail > Summary (server flag coach_payment_actions). */
   ClientPayments:       { clientId: string; clientName?: string };
   /** AIB-FINISH-127 job 6: clientId/clientName open a client's copy with Ask AI using that client's context. */
@@ -465,6 +468,7 @@ function ClientsStackNavigator() {
         layout={forestBarLayout}
       />
       <ClientsStack.Screen name="CoachSafetyAlert" component={CoachSafetyAlertScreen} />
+      <ClientsStack.Screen name="UnpaidChoices" component={UnpaidChoicesScreen} />
       {/* COACH-PAY-M-130: draws its own Back; entry shown only while the server flag is on. */}
       <ClientsStack.Screen name="ClientPayments" component={ClientPaymentsScreen} />
       <ClientsStack.Screen

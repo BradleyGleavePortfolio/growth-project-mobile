@@ -346,6 +346,16 @@ describe('pushTapRouter', () => {
       expect(nav.navigate).toHaveBeenCalledWith('Messages', { clientId: 'c1' });
     });
 
+    it('UNPAID-CHOICE-M, point 14: UnpaidChoices -> ClientsStack, what lay there kept beneath, from a push and from the bell', () => {
+      const nav = makeNav(COACH_TABS);
+      attachPushNavigator(nav);
+      setPushSession(COACH_A);
+      routePushTap('UnpaidChoices');
+      expect(routeInAppNotification('UnpaidChoices')).toBe(true);
+      const opened = ['ClientsStack', { screen: 'UnpaidChoices', params: undefined, initial: false }];
+      expect(nav.navigate.mock.calls).toEqual([opened, opened]);
+    });
+
     it('NotificationCenter -> ClientsStack', () => {
       const nav = makeNav(COACH_TABS);
       attachPushNavigator(nav);
