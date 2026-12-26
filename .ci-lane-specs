@@ -1,0 +1,12 @@
+src/__tests__/loPlanRoad.test.tsx
+src/__tests__/loPlanRoadHonolulu.test.tsx
+src/__tests__/planDayDoors.lo1.test.tsx
+src/__tests__/planDayDoors.lo2.test.tsx
+src/__tests__/planDayDoors.lo3.test.tsx
+src/screens/coach/client-plan/__tests__/planWeek.lo4.test.ts
+src/screens/coach/client-plan/__tests__/clientPlanSend.lo5.test.tsx
+src/screens/coach/client-plan/__tests__/ClientPlanScreen.lo6.test.tsx
+src/screens/coach/client-plan/__tests__/clientPlanSend.lo7.test.tsx
+src/__tests__/planDayDoors.lo8.test.tsx
+src/__tests__/planDayDoors.lo9.test.tsx
+src/__tests__/planDayDoors.lo10.test.tsx
