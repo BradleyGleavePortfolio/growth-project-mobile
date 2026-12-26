@@ -737,4 +737,30 @@ describe('FIX ROUND 1: what is sent is what is said', () => {
     await press('select-all');
     expect(screen.queryByTestId('select-show')).toBeNull();
   });
+
+  it.each(WAYS)('2, 3: $yes, everybody left out, and the page could not look: back online nothing is asked for 0 clients', async (w) => {
+    blocked = ['c13', 'c2', 'c1', 'c15'];
+    await start(w);
+    await act(async () => ref.goBack());
+    if (w.yes === 'Send') await answer('Discard');
+    await waitFor(() => screen.getByTestId(w.page));
+    offline.on = true;
+    await enter(w);
+    await waitFor(() => expect(screen.getByText(/^The client count did not load\. /)).toBeTruthy());
+    jest.mocked(Alert.alert).mockClear();
+    offline.on = false;
+    await press(w.button);
+    expect([questions(), screen.getByTestId(w.button).props.accessibilityState.disabled]).toEqual([[], true]);
+  });
+
+  // Two presses in one breath are not good for a case after this one: it stays the last.
+  it('2: two presses in one breath take one look and ask once', async () => {
+    await start(WAYS[0]);
+    const before = looks();
+    const button = screen.getByTestId('composer-send');
+    const [a, b] = [fireEvent.press(button), fireEvent.press(button)];
+    await a; await b;
+    await waitFor(() => expect(questions().length).toBeGreaterThan(0));
+    expect([questions(), looks() - before]).toEqual([['Send to 4 clients now?'], 1]);
+  });
 });
