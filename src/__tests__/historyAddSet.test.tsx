@@ -193,7 +193,8 @@ describe('Add set', () => {
     await act(async () => { fail(new Error('offline')); });
     expect((Alert.alert as jest.Mock).mock.calls.map((c) => c[0])).toEqual(['Workout changes not saved']);
     expect([field(view, 'set-weight-0-2'), look()]).toEqual(['140', 1]);
-    expect(await sent(view)).toEqual(body(w, { 0: [[135, 8], [140, 6], [140, 6]] }));
+    await add(view); // and the row works again
+    expect(await sent(view)).toEqual(body(w, { 0: [[135, 8], [140, 6], [140, 6], [140, 6]] }));
   });
 
   it('99 sets: one more; 100, the most the server takes: the row is gone, and back after a removal', async () => {
