@@ -56,33 +56,49 @@ export function quickTaps(at = 0) {
 }
 
 /** A page over the form: the green top, what scrolls, and the main button, which stands still with the reason over it while it cannot be taken. */
-export function SheetPage({ id, title, onClose, button, onButton, error, scroll, children }: {
+export function SheetPage({ id, title, onClose, button, onButton, error, scroll, onRoom, children }: {
   id: string; title: string; onClose: () => void; button: string; onButton: () => void; error: string | null;
-  scroll?: RefObject<ScrollView | null>; children: React.ReactNode;
+  scroll?: RefObject<ScrollView | null>; onRoom?: (height: number) => void; children: React.ReactNode;
 }) {
   const sheet = useSheetStyles();
   const { bottom } = useWindowInsets();
+  const { height, fontScale } = useWindowDimensions();
   const [keys, setKeys] = useState(false); // the keyboard covers the foot of the phone: no second gap over it
   useEffect(() => {
     const when = Platform.OS === 'ios' ? 'Will' : 'Did';
     const told = [Keyboard.addListener(`keyboard${when}Show`, () => setKeys(true)), Keyboard.addListener(`keyboard${when}Hide`, () => setKeys(false))];
     return () => told.forEach((one) => one.remove());
   }, []);
+  // Between the keyboard and the top, a small phone with large text has no room for a foot: there it scrolls with the page.
+  const tight = height / fontScale < 500;
+  const scrolls = keys && tight;
   useEffect(() => {
+    if (error && tight) Keyboard.dismiss(); // the reason stands in sight again
     if (error && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(error); // Android reads the live line
-  }, [error]);
+  }, [error, tight]);
+  const foot = (
+    <View style={[s.foot, scrolls && s.footInPage, { paddingBottom: keys ? 12 : Math.max(12, bottom) }]}>
+      {error ? <Text style={[sheet.small, { color: colors.error }]} accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text> : null}
+      <TouchableOpacity style={sheet.button} onPress={onButton} accessibilityRole="button" accessibilityLabel={button} testID={`${id}-done`}>
+        <Text style={sheet.buttonText}>{button}</Text>
+      </TouchableOpacity>
+    </View>
+  );
   return (
     <View style={sheet.page}>
       <SheetTop title={title} onClose={onClose} closeLabel="Cancel" />
-      <ScrollView ref={scroll} contentContainerStyle={[sheet.content, s.content]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      <ScrollView
+        ref={scroll}
+        contentContainerStyle={[sheet.content, s.content]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        onLayout={(e) => onRoom?.(e.nativeEvent.layout.height)}
+        testID={`${id}-scroll`}
+      >
         {children}
+        {scrolls ? foot : null}
       </ScrollView>
-      <View style={[s.foot, { paddingBottom: keys ? 12 : Math.max(12, bottom) }]}>
-        {error ? <Text style={[sheet.small, { color: colors.error }]} accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text> : null}
-        <TouchableOpacity style={sheet.button} onPress={onButton} accessibilityRole="button" accessibilityLabel={button} testID={`${id}-done`}>
-          <Text style={sheet.buttonText}>{button}</Text>
-        </TouchableOpacity>
-      </View>
+      {scrolls ? null : foot}
     </View>
   );
 }
@@ -122,6 +138,9 @@ function QuestionPage({ question, others, onSave, onRemove, onClose }: Props) {
   const [typing, setTyping] = useState(false);
   const [{ changed, settled }] = useState(() => quickTaps(Date.now()));
   const scroll = useRef<ScrollView>(null);
+  const [room, box] = [useRef(0), useRef({ y: 0, height: 0 })];
+  // The phone does not bring a box of several lines above the keyboard by itself; its last line is the one that is written.
+  const boxInSight = () => scroll.current?.scrollTo({ y: Math.max(0, Math.min(box.current.y, box.current.y + box.current.height + 28 - room.current)), animated: true });
   const write = (words: string) => {
     setText(words.replace(BREAKS, ' '));
     setError(null);
@@ -135,17 +154,17 @@ function QuestionPage({ question, others, onSave, onRemove, onClose }: Props) {
     else onSave({ ...(was?.id && was.kind === kind && { id: was.id }), kind, text: words });
   };
   return (
-    <SheetPage id="check-in-question" title="Your question" onClose={onClose} button={was ? 'Save question' : 'Add question'} onButton={settled(save)} error={error} scroll={scroll}>
+    <SheetPage id="check-in-question" title="Your question" onClose={onClose} button={was ? 'Save question' : 'Add question'} onButton={settled(save)} error={error} scroll={scroll} onRoom={(tall) => { room.current = tall; if (typing) boxInSight(); }}>
       <View style={sheet.group}>
         <Text style={sheet.label}>What do you want to know?</Text>
         <TextInput
           value={text}
           onChangeText={write}
           autoFocus
-          // The phone does not bring a box of several lines above the keyboard by itself; this one is the first on the page.
-          onFocus={() => { setTyping(true); scroll.current?.scrollTo({ y: 0, animated: true }); }}
+          onLayout={(e) => { box.current = e.nativeEvent.layout; if (typing) boxInSight(); }}
+          onFocus={() => { setTyping(true); boxInSight(); }}
           onBlur={() => setTyping(false)}
-          style={[sheet.field, sheet.fieldText, s.box, { maxHeight: Math.max(120, height / (3 + fontScale)) }, typing && { borderColor: sc.accent }]}
+          style={[sheet.field, sheet.fieldText, s.box, { maxHeight: height / (4 + fontScale) }, typing && { borderColor: sc.accent }]}
           multiline
           submitBehavior="blurAndSubmit"
           returnKeyType="done"
@@ -177,7 +196,7 @@ function QuestionPage({ question, others, onSave, onRemove, onClose }: Props) {
 }
 
 /** Five fields of 44 with 8 between them, and the card's two edges: on the narrowest phone they stand in one row too, as on the client's page. */
-const FIVE = 5 * layout.touchMin + 4 * 8 + 1;
+const FIVE = 5 * layout.touchMin + 4 * 8 + 2;
 
 /** A still picture of the question on the client's page: it is not filled in here, and a screen reader hears it in one. */
 function ClientSees({ kind, text }: { kind: QuestionKind; text: string }) {
@@ -204,6 +223,7 @@ function ClientSees({ kind, text }: { kind: QuestionKind; text: string }) {
 const s = StyleSheet.create({
   content: { paddingBottom: 20 }, // the button is not in it
   foot: { paddingHorizontal: layout.gutter, paddingTop: 12, gap: 8 },
+  footInPage: { marginHorizontal: -layout.gutter },
   box: { minHeight: 78, textAlignVertical: 'top' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

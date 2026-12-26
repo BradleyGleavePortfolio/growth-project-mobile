@@ -5,7 +5,7 @@
  * review (growth-project-backend#1435).
  */
 import React from 'react';
-import { Alert, Dimensions, Platform, StyleSheet } from 'react-native';
+import { Alert, DeviceEventEmitter, Dimensions, Keyboard, Platform, ScrollView, StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor, type RenderResult } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -508,14 +508,31 @@ describe('on the phone', () => {
     expect(at(all, BOX).y + 12 + 22 * fontScale).toBeLessThanOrEqual(end(scrolls)); // the line that is written, too
   });
 
-  it('200 letters at 200 percent on the smallest phone: the box scrolls inside itself, and with the keys up a line of it and the main button are in sight', async () => {
-    phone(320, 568, 2);
+  it.each([[320, 568, 1, 253], [320, 568, 1.3, 253], [320, 568, 2, 253], [360, 640, 1.3, 250], [375, 667, 1, 260], [375, 667, 2, 260], [390, 844, 2, 336]])('%i by %i, text at %f, with the keys up: 200 letters are written in sight, and a refusal is read', async (width, height, fontScale, keys) => {
+    phone(width, height, fontScale);
+    const move = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
     const view = await asking({ ask: [], own: LONG });
     await tap(view, 'check-in-asks-own-3');
-    const all = onPhone(sheetOf(view, 'check-in-question-done'), { ...size, height: 538 - 253 });
-    expect(at(all, BOX).height).toBeLessThanOrEqual(120.5);
-    expect(end(at(all, 'check-in-question-done'))).toBeLessThanOrEqual(538 - 253);
-    expect(end(all.filter((p) => /ScrollView/.test(p.part.type)).at(-1)!) - at(all, BOX).y).toBeGreaterThanOrEqual(12 + 22);
+    const keyboard = (what: 'Show' | 'Hide') => act(async () => { DeviceEventEmitter.emit(`keyboardWill${what}`, { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: height - keys, width, height: keys } }); });
+    await fireEvent(view.getByTestId(BOX), 'focus');
+    await keyboard('Show');
+    const laid = (room: number) => { const all = onPhone(sheetOf(view, 'check-in-question-done'), { ...size, height: room }); return { all, box: at(all, BOX), page: at(all, 'check-in-question-scroll'), button: at(all, 'check-in-question-done') }; };
+    const sheet = height - (height > 800 ? 57 : 30);
+    const { all, box, page } = laid(sheet - keys);
+    const group = all.find((p) => p.part.type === 'Text' && said(p.part) === 'What do you want to know?')!.y;
+    const place = (id: string, y: number, h: number) => fireEvent(view.getByTestId(id), 'layout', { nativeEvent: { layout: { x: 0, y, width, height: h } } });
+    await place(BOX, box.y - group, box.height);
+    await place('check-in-question-scroll', page.y, page.height);
+    const up = move.mock.calls.at(-1)![0] as unknown as { y: number };
+    expect([box.y - up.y >= page.y, box.y + box.height - up.y <= end(page), box.height >= 24 + 22 * fontScale]).toEqual([true, true, true]);
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    await type(view, 'How was {plan name}?');
+    await tap(view, 'check-in-question-done');
+    const gone = dismiss.mock.calls.length > 0; // no room for the reason beside the keys: they go
+    if (gone) await keyboard('Hide');
+    const after = laid(gone ? sheet : sheet - keys);
+    const reason = after.all.find((p) => p.part.type === 'Text' && said(p.part) === cannot('{plan name}'))!;
+    expect([reason.y >= end(after.page) - 0.5, end(reason) <= after.button.y, end(after.button) <= (gone ? sheet : sheet - keys)]).toEqual([true, true, true]);
   });
 
   it('one forest button on each page, and only what is chosen is forest beside it', async () => {
