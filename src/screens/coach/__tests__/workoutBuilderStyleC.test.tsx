@@ -182,11 +182,11 @@ it('what is read, and in which order: the bar, the name, the line, each exercise
   const page = up(v.getByTestId('builder-top-bar')).find((n) => flat(n).paddingTop === IPHONE.top + UNDER_CLOCK) as Node;
   expect(spoken(page)).toEqual([
     'Back', 'Edit workout plan', 'Undo last change', 'Workout actions', 'Plan name', 'Saved', '2 exercises \u00b7 about 55 min',
-    'A, Back Squat, 3 by 10, rest 1 minute. Pause one second at the bottom.', 'B, Bench Press, 3 by 10, rest 1 minute',
+    'Reorder', 'A, Back Squat, 3 by 10, rest 1 minute. Pause one second at the bottom.', 'Reorder Back Squat', 'B, Bench Press, 3 by 10, rest 1 minute', 'Reorder Bench Press',
     'Add exercise', 'Save changes',
   ]);
   await press(v.getByLabelText('Workout actions'));
-  expect(spoken(v.getByTestId('builder-menu-sheet') as unknown as Node)).toEqual(['Ask AI to change this workout', 'Rename', 'Type and minutes, Strength, 55 min', 'Redo', 'History']);
+  expect(spoken(v.getByTestId('builder-menu-sheet') as unknown as Node)).toEqual(['Ask AI to change this workout', 'Rename', 'Type and minutes, Strength, 55 min', 'Link as superset', 'Redo', 'History']);
   await press(v.getByTestId('menu-minutes'));
   expect(spoken(v.getByTestId('builder-menu-sheet') as unknown as Node)).toEqual(['Type and minutes', 'Strength', 'Cardio', 'Mobility', 'Estimated duration (minutes, optional)', 'Estimated duration in minutes', 'Done']);
   await shutDots(v);
@@ -196,7 +196,7 @@ it('what is read, and in which order: the bar, the name, the line, each exercise
     'Back', 'Full body A', 'Saved as you change it.', 'Swap exercise', 'A', 'Back Squat', 'Legs \u00b7 Barbell', 'Count by', 'Reps', 'Seconds',
     ...['Sets', 'Reps'].flatMap((l) => [l, `Decrease ${l.toLowerCase()}`, l, `Increase ${l.toLowerCase()}`]),
     'Load in lb', 'Decrease load', 'Load in pounds', 'Increase load', 'Rest', 'Decrease rest', 'Rest, 1 minute', 'Increase rest',
-    'Note for the client', 'Note for Back Squat', 'Your client sees, A, Back Squat, 3 sets of 10', 'Remove from this workout', 'Reorder', 'Move up', 'Move down', 'Done',
+    'Note for the client', 'Note for Back Squat', 'Your client sees, A, Back Squat, 3 sets of 10', 'Remove from this workout', 'Done',
   ]);
 });
 
@@ -213,7 +213,7 @@ it('an exercise is a closed row between hairlines: its letter in a square, its w
     const head = v.getByTestId(`row-${i}-header`);
     expect(flat(head).backgroundColor).toBeUndefined();
     expect([head.props.accessibilityRole, flat(head).minHeight >= 44]).toEqual(['button', true]);
-    expect(within(head).queryAllByTestId(/^sign-/).map((n) => n.props.testID)).toEqual(['sign-chevron-forward']);
+    expect(within(head).queryAllByTestId(/^sign-/)).toEqual([]);
   });
   const list = within(v.getByTestId('builder-rows'));
   expect(['A', 'B', 'C', 'D'].map((l) => flat(list.getByText(l).parent))).toEqual(Array(4).fill(expect.objectContaining({ borderColor: lightTokens.data.moss, borderWidth: 1.5, minWidth: 28, minHeight: 28 })));
@@ -321,12 +321,13 @@ describe('on the phone', () => {
       const inBar = new Set(inside(at('builder-bar')));
       const scrolled = buttons.filter((b) => !inBar.has(b));
       expect(scrolled.flatMap((a, i) => scrolled.slice(i + 1).filter((b) => over(a, b)).map((b) => `${said(a.part)}, ${said(b.part)}`))).toEqual([]);
-      // The names stand whole beside the letter and before the chevron, over their numbers; nothing of a row is cut but a long note.
+      // The names stand whole beside the letter and before the dots, over their numbers; nothing of a row is cut but a long note.
       FIVE.forEach((_, i) => {
         const inRow = inside(at(`row-${i}-header`));
         const [name, numbers] = ['name', 'numbers'].map((part) => at(`row-${i}-${part}`));
-        const chevron = inRow.find((p) => p.part.props.testID === 'sign-chevron-forward')!;
-        expect(wide(name)).toBeLessThanOrEqual(chevron.x + 0.5);
+        const end_ = inside(at('builder-rows')).find((p) => /^dots-/.test((p.part.props.testID as string) ?? '') && p.y > at(`row-${i}-header`).y - 1 && p.y < end(at(`row-${i}-header`)));
+        expect(wide(name)).toBeLessThanOrEqual((end_?.x ?? width - 24) + 0.5);
+        expect(inRow.length).toBeGreaterThan(2);
         const least = Math.max(...said(name.part).split(' ').map((w) => w.length)) * 17 * fontScale * 0.42;
         expect(name.width).toBeGreaterThan(least);
         expect(end(name)).toBeLessThanOrEqual(numbers.y + 1); // the tool rounds each place to a third of a point
