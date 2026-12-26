@@ -22,16 +22,18 @@ export interface PressRowProps {
   /** Under the row: what it opened, or the answer to its button. `onGrow` gets it each time it takes more room, and the row with it. */
   below?: React.ReactNode;
   onGrow?: (below: View, whole?: View | null) => void;
+  /** Gets the row with all under it when it first stands, and each time it takes another height. */
+  onStand?: (whole: View) => void;
   testID?: string;
 }
 
 /** The row is one button, and a second one in `children` is its neighbour: never a button inside a button. */
-export function PressRow({ label, onPress, expanded, below, onGrow, testID, style, children }: PressRowProps & { style: object; children: React.ReactNode }) {
+export function PressRow({ label, onPress, expanded, below, onGrow, onStand, testID, style, children }: PressRowProps & { style: object; children: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
   const box = useRef<View>(null);
   const whole = useRef<View>(null);
   return (
-    <View ref={whole} collapsable={false} testID={testID && `${testID}-whole`}>
+    <View ref={whole} collapsable={false} onLayout={onStand && (() => { if (whole.current) onStand(whole.current); })} testID={testID && `${testID}-whole`}>
       <View style={style}>
         {onPress ? (
           <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={expanded === undefined ? undefined : { expanded }} onPress={onPress} testID={testID}
@@ -50,6 +52,8 @@ export interface TimelineRow extends PressRowProps {
   time: string;
   mark: TimelineMark;
   title: string;
+  /** The title in the colour of a request, where no second line carries it (COACH-MONTH-M). */
+  inked?: boolean;
   /** That it was moved, over `line`. */
   moved?: string | null;
   line: string | null;
@@ -94,7 +98,7 @@ export function CalendarTimeline({ rows, testID }: { rows: TimelineRow[]; testID
   const rail = { width: 1.5, backgroundColor: withAlpha(sc.data.moss, 0.35) };
   return (
     <View testID={testID}>
-      {rows.map(({ id, time: at, mark, title, moved, line, action, ...row }, i) => {
+      {rows.map(({ id, time: at, mark, title, inked, moved, line, action, ...row }, i) => {
         const bold = mark === 'next' && { fontFamily: voiceFaces.semibold, fontWeight: '600' as const };
         const clock = <Text style={[typography.bodySmall, styles.clock, cardStyles.grey, bold, bold && { color: sc.accentText }]}>{at}</Text>;
         const color = mark === 'request' ? sc.data.peakInk : bold ? sc.accentText : undefined;
@@ -109,7 +113,7 @@ export function CalendarTimeline({ rows, testID }: { rows: TimelineRow[]; testID
             <View pointerEvents="box-none" style={styles.words}>
               <View {...drawn}>
                 {stacked ? clock : null}
-                <Facts line={title} letter={LETTER} beside={room} style={[typography.body, styles.title, { color: sc.textPrimary }, bold]} />
+                <Facts line={title} letter={LETTER} beside={room} style={[typography.body, styles.title, { color: inked ? sc.data.peakInk : sc.textPrimary }, bold]} />
                 {moved ? <Facts line={moved} letter={6.1} beside={room} style={[typography.bodySmall, cardStyles.grey]} /> : null}
               </View>
               <View pointerEvents="box-none" style={styles.second}>
