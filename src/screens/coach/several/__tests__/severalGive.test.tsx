@@ -433,6 +433,19 @@ describe('5: a workout', () => {
     expect(gives()[1][1]).toEqual({ client_ids: ['ben'], scheduled_for: today });
   });
 
+  it('8, 9: ten presses in one moment send one request; who left the list keeps the name of the picking, two of one name show their email', async () => {
+    db.clients = [ANA, client('ana2', 'Ana Lopez'), BEN];
+    await open('GiveWorkout', { planId: 'w1', name: 'Upper body', clientIds: ['ana', 'ana2', 'ben'] });
+    await act(async () => useCoachStore.setState({ clients: useCoachStore.getState().clients.filter((c) => c.id !== 'ben') }));
+    expect(people().map(([, words]) => words)).toEqual(['Ana Lopez (ana@example.com)', 'Ana Lopez (ana2@example.com)', 'Ben Carter, Not on your list any more']);
+    expect(label('give-submit')).toBe('Give to 2 clients');
+    const button = screen.getByTestId('give-submit');
+    await act(async () => { for (let i = 0; i < 10; i += 1) button.props.onClick?.({ stopPropagation: () => undefined }); });
+    await settle();
+    expect(gives().map((c) => c[1].client_ids)).toEqual([['ana', 'ana2']]);
+    expect(people().at(-1)).toEqual(['ben', 'Ben Carter, Not on your list any more']);
+  });
+
   it('5: archived meanwhile, each reads it', async () => {
     mockPost.mockRejectedValue({ response: { status: 404, data: { message: 'Workout plan not found' } } });
     await open('GiveWorkout', { planId: 'w1', name: 'Upper body', clientIds: ['ben'] });
