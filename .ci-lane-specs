@@ -1,0 +1,3 @@
+src/__tests__/zzLSPhotoPage.test.tsx
+src/services/__tests__/zzLSPhotoLine.test.ts
+src/__tests__/zzLSBreaks.test.ts
