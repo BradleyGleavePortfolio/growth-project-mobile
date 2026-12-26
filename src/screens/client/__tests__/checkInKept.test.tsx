@@ -661,6 +661,30 @@ describe('fix 1: from Home, more than one check-in of the coach', () => {
     expect([!!view.queryByTestId('checkin-loading'), paper(view).slice(0, 2), field(view, 'Check-in notes')]).toEqual([false, ['Kim asks', Q.yes.text], 'Half a sent']);
   });
 
+  it('fix 1: an own answer that is not saved keeps its check-in, also when another phone answers a newer one', async () => {
+    cards = [card('wed', [Q.words])];
+    const view = await open();
+    await write(view, Q.words.text, 'Late dinners');
+    cards = [noons(card('noon', [Q.yes])), ...cards];
+    keep({ date: WED, ask: { id: 'noon', own: [{ id: 'q-yes', value: true }] } });
+    await wait();
+    expect([field(view, Q.words.text), button(view)]).toEqual(['Late dinners', 'Save check-in']);
+    await saved(view);
+    expect(posted).toEqual([{ date: WED, ask: { id: 'wed', own: [{ id: 'q-words', value: 'Late dinners' }] } }]);
+  });
+
+  it('fix 1: past midnight an own answer that is not saved goes to the day on which another phone answered the same check-in', async () => {
+    cards = [card('wed', [Q.words])];
+    const view = await open();
+    await write(view, Q.words.text, 'Late dinners');
+    keep({ date: WED, mood: 2, ask: { id: 'wed', own: [{ id: 'q-words', value: 'From the other phone' }] } });
+    await on(THU);
+    await wait();
+    expect([field(view, Q.words.text), seen(view, 'Saved Wed, Oct 14. Change anything and update.')]).toEqual(['Late dinners', true]);
+    await saved(view);
+    expect(posted).toEqual([{ date: WED, mood: 2, ask: { id: 'wed', own: [{ id: 'q-words', value: 'Late dinners' }] } }]);
+  });
+
   it('fix 1: two answered today, the last with nothing of the coach\'s own: the answers of the other stay in sight', async () => {
     cards = [noons(card('noon', [])), card('wed', [Q.scale])];
     rows[WED] = row(WED, { answers: { asks: [...answered(cards[1], { 'q-scale': 4 })!.asks, ...answered(cards[0], {})!.asks] } });
