@@ -261,7 +261,8 @@ export function SetLogger({
       // stands on the wrapper alone. On the button, inside a column, it is a height (WALK-MENDS-M, styles.previousLine).
       containerStyle={hideCompletion ? undefined : tools ? styles.previousBesideBin : styles.previousOwnLine}
       accessibilityRole="button"
-      accessibilityLabel={say(`Use previous set ${number}: ${readsBW(bodyWeight, previous.weight) ? 'body weight' : `${previous.weight} pounds`}, ${previous.reps} ${spoken}`)}
+      // The set of last time the numbers come from; after a swap the row can stand in a later round.
+      accessibilityLabel={say(`Use previous set ${setIdx + 1}: ${readsBW(bodyWeight, previous.weight) ? 'body weight' : `${previous.weight} pounds`}, ${previous.reps} ${spoken}`)}
       onPress={() => {
         onUpdate(exIdx, setIdx, 'weight', previous.weight);
         onUpdate(exIdx, setIdx, 'reps', previous.reps);
