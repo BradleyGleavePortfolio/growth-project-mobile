@@ -1,0 +1,5 @@
+src/__tests__/workoutDayRule.test.ts
+src/__tests__/ls917r3DaySyntax.test.ts
+src/screens/coach/several/__tests__/giving.test.ts
+src/screens/coach/several/__tests__/severalGive.test.tsx
+src/screens/coach/several/__tests__/severalGivePhone.test.tsx
