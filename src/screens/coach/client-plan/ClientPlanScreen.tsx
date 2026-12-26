@@ -76,7 +76,7 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
   const openKeys = useRef<OpenKeys>({});
   /** The client's current week, when it was read a moment ago. */
   const seen = () => cache.getQueryCache().findAll({ queryKey: [ROOT, clientId] }).map((q) => q.state as { data?: PlanWeek; dataUpdatedAt: number; error: unknown })
-    .find(({ data, error }) => data && !isRefused(error) && mondayOf(data.today) === data.week_start);
+    .find(({ data, error }) => data && !data.old && !isRefused(error) && mondayOf(data.today) === data.week_start);
 
   const read = useQuery({
     queryKey: [ROOT, clientId, at.week],
@@ -140,14 +140,12 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
   const body = useMemo(() => draft && saveBody(draft), [draft]); // null: the client has the day just so
   const canChange = !!draft?.day.can_change && !!data?.can.includes('save');
   const canLater = canChange && !!data?.can.includes('later');
-  // After a sent change the kept week is older than the change until it has been read again: it names no later days then.
-  const old = !!data && !!cache.getQueryState([ROOT, clientId, data.week_start])?.isInvalidated;
   const request = body && draft ? JSON.stringify([draft.day.id, body]) : null;
   const choices = useMemo(() => {
     if (!canLater || !data || !draft || !request) return [];
     if (held?.request === request) return held.choices;
-    return old ? [] : laterChoices(data, draft);
-  }, [canLater, data, draft, request, held, old]);
+    return data.old ? [] : laterChoices(data, draft);
+  }, [canLater, data, draft, request, held]);
   const picked = (pick && choices.find((c) => c.kind === pick.kind && c.ids.join() === pick.ids.join())) || null;
   if (pick && !picked) setPick(null); // other days than the ones picked: just this day again, for good
   const ids = useMemo(() => (draft ? [...takenOut(draft), ...draft.day.exercises.map((r) => r.exercise_external_id), ...draft.rows.flatMap((r) => [r.exercise_external_id, wasOf(draft, r)?.exercise_external_id ?? r.exercise_external_id])] : []), [draft]);
@@ -232,6 +230,7 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
       cache.setQueryData<PlanWeek>(queryKey, (kept) => kept && withDay(kept, answer.day));
       if (answer.changed.length && canLater) {
         dropOthers();
+        cache.setQueriesData<PlanWeek>({ queryKey: [ROOT, clientId] }, (kept) => kept && { ...kept, old: true });
         void cache.invalidateQueries({ queryKey: [ROOT, clientId] }); // the open week is read again behind the page
       }
       if (visit.current !== now) return;

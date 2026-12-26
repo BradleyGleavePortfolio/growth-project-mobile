@@ -28,6 +28,7 @@ export interface PlanWeek {
   can: string[]; // what this server can do, such as "save", and "later" for `also`
   ahead?: Array<{ id: string; day: string; program_id: string | null; program_day: number | null; keys: string[] }>;
   ahead_complete?: boolean;
+  old?: true; // the page's own mark: a change was sent since this was read, so it names no later days; the next read has none
 }
 
 /** With `from` (the number that was read) a field left out keeps its value. Without it the exercise is an added one. */
