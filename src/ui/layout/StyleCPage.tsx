@@ -284,7 +284,7 @@ const s = StyleSheet.create({
   sheet: { flexShrink: 1, alignItems: 'center', borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: layout.gutter, paddingTop: 10 },
   grab: { width: 40, height: 5, borderRadius: radius.chip, marginBottom: 22 },
   // As wide as the sheet, so the scroll bar stands at its edge and not on the words.
-  sheetWords: { flexGrow: 0, alignSelf: 'stretch', marginHorizontal: -layout.gutter },
+  sheetWords: { alignSelf: 'stretch', marginHorizontal: -layout.gutter },
   sheetWordsIn: { alignItems: 'center', paddingHorizontal: layout.gutter },
   sheetFoot: { alignSelf: 'stretch' }, // never flexShrink: a phone would cut the buttons
   bigTitle: { fontSize: 27, lineHeight: 32.4, letterSpacing: 0 },

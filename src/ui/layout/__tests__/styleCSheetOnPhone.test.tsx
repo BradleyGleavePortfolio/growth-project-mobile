@@ -107,6 +107,7 @@ describe.each(PHONES)('on %i by %i', (...size) => {
       }
       if (!middle) return [...wrong, `nothing scrolls; the link ends at ${end(of.link)}`];
       if (rolls(of.picture) !== middle || rolls(of.body) !== middle) wrong.push('picture, title and sentence do not scroll together');
+      if (at(middle).x !== 0 || at(middle).width !== phone.width) wrong.push(`the scroll bar stands at ${at(middle).x + at(middle).width}`);
       const inside = middle.children[0] as Host;
       const last = foot > half ? of.link : of.body;
       if (Math.abs(at(inside).y - at(middle).y) > NEAR || end(inside) < end(last) - NEAR) wrong.push(`it scrolls from ${at(inside).y} to ${end(inside)}, the last part ends at ${end(last)}`);
