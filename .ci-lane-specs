@@ -1,0 +1,9 @@
+src/screens/coach/programs/__tests__/ls2_attack.test.tsx
+src/screens/coach/programs/__tests__/ls2_m1.test.tsx
+src/screens/coach/programs/__tests__/ls2_m2.test.tsx
+src/screens/coach/programs/__tests__/ls2_m4a.test.tsx
+src/screens/coach/programs/__tests__/ls2_m4b.test.tsx
+src/screens/coach/programs/__tests__/ls2_m6a.test.tsx
+src/screens/coach/programs/__tests__/ls2_m6b.test.tsx
+src/screens/coach/programs/__tests__/ls2_m7.test.tsx
+src/hooks/__tests__/ls2_m5.test.tsx
