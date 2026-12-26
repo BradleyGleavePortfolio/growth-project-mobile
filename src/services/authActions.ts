@@ -36,6 +36,7 @@ import { retireOnDeviceStateAtSignOut } from './health/onDeviceState';
 import { stopOnDeviceHealthWork } from './health/sessionFence';
 import { LEGACY_DRAFT_PREFIX, purgeConsultationDraft } from '../lib/consultation/storage';
 import { useCoachStore } from '../store/coachStore';
+import { useGiving } from '../store/givingStore';
 import { useClientStore } from '../store/clientStore';
 import { useFastingStore } from '../store/fastingStore';
 import { foregroundBannerStore } from '../store/foregroundBannerStore';
@@ -720,6 +721,8 @@ async function signOutWhileHealthRetires(
 export function resetUserScopedStores(): void {
   const stores: Array<readonly [string, () => void]> = [
     ['coachStore', () => useCoachStore.getState().reset()],
+    // SEVERAL-GIVE-M: what a coach was giving holds clients' names; emptied, a run under way stops too.
+    ['giving', () => useGiving.setState({ runs: [] })],
     ['clientStore', () => useClientStore.getState().reset()],
     ['fastingStore', () => useFastingStore.getState().reset()],
     ['foregroundBannerStore', () => foregroundBannerStore.getState().reset()],
