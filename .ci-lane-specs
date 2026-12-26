@@ -1,0 +1,7 @@
+src/screens/coach/client-plan/__tests__/loTakenOff.test.ts
+src/screens/coach/client-plan/__tests__/loSame.test.tsx
+src/screens/coach/client-plan-fix/__tests__/planLater.test.ts
+src/screens/coach/client-plan-fix/__tests__/loPairs.test.ts
+src/screens/coach/client-plan-fix/__tests__/loTakenOff.test.ts
+src/screens/coach/client-plan-fix/__tests__/loPage.test.tsx
+src/screens/coach/client-plan-fix/__tests__/clientPlanLater.test.tsx
