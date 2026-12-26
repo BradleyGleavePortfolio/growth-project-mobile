@@ -343,7 +343,7 @@ function ClientPlan({ clientId, clientName, day, workoutId, programId }: Params)
     } catch (error) {
       const read = visit.current === now && isRefused(error) ? await readNow(place.week) : 'failed';
       if (visit.current !== now || read === 'refused') return;
-      if (read === 'failed') readBehind();
+      if (read === 'failed') readBehind(); // without an answer it may have gone back
       say({ line: DID_NOT_SAVE }, DID_NOT_SAVE);
     } finally {
       busy.current = false;
