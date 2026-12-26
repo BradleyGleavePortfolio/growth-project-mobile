@@ -173,9 +173,10 @@ native-stack can hold against the swipe); Close on v1 and a Create leave once.
 While the Messages tab opens this page (`chatOpensSpaces()` in `navigation/coachInbox.ts`), its first row, over Reports
 and over the welcome card, is "Client messages" (CLIENT-MESSAGES-ROW-M, owner #203-E227): "{n} new" and the round number,
 or "All read", or the name alone until the number was read once. The number is the tab badge's own, handed on by
-`CoachNavigator` (`CoachUnread`), never a second read. The row opens the list of client chats (`openClientMessages`:
+`CoachNavigator` (`CoachUnread`), never a second read; that one reader reads again when this page comes to the front and on
+its pull (`readUnreadAgain`). The gray first load draws no row. The row opens the list of client chats (`openClientMessages`:
 Messages > `MessagesInbox`, whatever was left open over it), and Back leads here. A coaching chat is never merged with
-a Community direct message: the row "Direct messages" stays its own. Test: `navigation/__tests__/chatCommunityM.test.tsx`, t11.
+a Community direct message: the row "Direct messages" stays its own. Test: `navigation/__tests__/chatCommunityM.test.tsx`, t11 and t12.
 
 With both switches off the K2 page (`CoachCommunityHomeScreen.tsx`)
 is unchanged. Search, Activity, layers, public spaces and the welcome card are

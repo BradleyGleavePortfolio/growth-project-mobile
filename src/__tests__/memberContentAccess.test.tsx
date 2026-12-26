@@ -318,7 +318,8 @@ const REGISTRY: Surface[] = [
     proof: cacheGap('[\'community\', \'challenge\', id, \'comments\']', 'challenge-notes', 'cached challenge notes keep a blocked author\'s rows until the next read') },
   { file: 'screens/community/CoachCommunityInboxScreen.tsx', kind: 'list', what: 'the coach community inbox rows',
     how: 'filters my blocks from the block store at render (blockedIds)', proof: { by: 'state', id: 'coach-community-inbox-source' } },
-  // FIX-D10C-1 (D10C-OP1, the operator's grant): the coach's S v2 Community Home reads two counts and his own community's name.
+  // FIX-D10C-1 (D10C-OP1, the operator's grant): the coach's S v2 Community Home reads two counts and his own community's name; the
+  // count on "Client messages" is the tab badge's (CoachNavigator), handed on.
   { file: 'screens/community/CoachSpacesHomeScreen.tsx', kind: 'list',
     what: 'the coach Home: the Reports count, the Inbox count of the first page, and the community\'s name',
     how: 'the Inbox count leaves out my blocks at once by the Inbox page\'s rule (a useBlockedUsersStore filter) and drops a blocked or banned author\'s cached rows (dropAuthorFromCoachInbox); the Reports count is the moderation queue the coach must see, as CommunityReportsEntry\'s EXEMPT row; the name is his own community\'s',
@@ -1570,7 +1571,7 @@ const REPORT_PATHS: Record<string, ReportPath> = {
   'navigation/CoachNavigator.tsx': NO_WORDS('the coach bell count'),
   'screens/community/CommunityComposerScreen.tsx': NO_WORDS('reads only to decide open or closed'),
   'screens/community/coach-dm/CoachDmEntryRow.tsx': NO_WORDS('"{n} conversations", a count'),
-  'screens/community/CoachSpacesHomeScreen.tsx': NO_WORDS('the Reports and Inbox counts, his community\'s name and his own spaces\' names; no member\'s words'),
+  'screens/community/CoachSpacesHomeScreen.tsx': NO_WORDS('the Client messages, Reports and Inbox counts, his community\'s name and his own spaces\' names; no member\'s words'),
   'screens/community/coach-dm/coachDm.tsx': NO_WORDS('the DM list read hook'),
   'screens/coach/cross-pillar/CrossPillarMessagesScreen.tsx': NO_WORDS('a total unread count'),
   'screens/coach/home-v11/useCoachHomeV11.ts': NO_WORDS('unread counts'),

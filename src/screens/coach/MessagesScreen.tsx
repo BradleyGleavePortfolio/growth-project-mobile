@@ -27,6 +27,7 @@ import { UUID } from '../../navigation/incomingLinks';
 import { BroadcastsEntry } from './broadcasts/BroadcastsEntry';
 import { CommunityReportsEntry } from './CommunityReportsEntry';
 import { CommunityEntry } from './CommunityEntry';
+import { InboxTitle } from './InboxTitle';
 import { InboxTile, RomanDraftsHero, canSeeDrafts, inboxB } from './inboxStyleB';
 
 // Backstop poll — Realtime broadcasts drive most refreshes now. Was 30s.
@@ -150,7 +151,7 @@ function LegacyCoachMessages({ tap }: { tap?: InboxTap }) {
     <Screen edges={['top']} scroll={false} contentStyle={styles.bare} style={inboxB.page} testID="coach-messages">
       <View style={styles.header}>
         <View style={inboxB.headerRow}>
-          <Text style={inboxB.title}>Messages</Text>
+          <InboxTitle />
           <View style={inboxB.headerEntries}>
             <CommunityEntry />
             <CommunityReportsEntry />

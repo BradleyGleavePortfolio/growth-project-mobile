@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { featureFlags } from '../../config/featureFlags';
+import { chatOpensSpaces, openSpaces } from '../../navigation/coachInbox';
 import { radius, spacing, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import { HapticService } from '../../ui/haptics/haptics.service';
@@ -12,7 +13,8 @@ import { HapticService } from '../../ui/haptics/haptics.service';
  * tabs (featureFlags.coachTabsV2) Community is not a tab: while
  * featureFlags.coachCommunity is on it opens from here, and the bar keeps
  * Messages selected until the coach goes back. While chatOpensSpaces()
- * (coachInbox.ts) the Messages tab itself opens it too.
+ * (coachInbox.ts) the Messages tab itself opens it too, and both do the same
+ * (openSpaces): Community's first page, whose Back never leads to this list.
  */
 export function CommunityEntry() {
   const { colors } = useTheme();
@@ -22,7 +24,8 @@ export function CommunityEntry() {
     <Pressable
       onPress={() => {
         HapticService.softImpact();
-        navigation.navigate('CommunityStack');
+        if (chatOpensSpaces()) openSpaces(navigation);
+        else navigation.navigate('CommunityStack');
       }}
       accessibilityRole="button"
       accessibilityLabel="Community"

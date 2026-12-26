@@ -16,13 +16,17 @@ export const chatOpensSpaces = (): boolean =>
   featureFlags.coachTabsV2 && featureFlags.coachCommunity && (featureFlags.communityHomeV2 || featureFlags.communitySpaceChat);
 
 /**
- * Called by that tap, and by nothing else: the mounted spaces home shows its Home half (the spaces), not an Activity half
+ * Called by openSpaces, and by nothing else: the mounted spaces home shows its Home half (the spaces), not an Activity half
  * left open. The half is the page's own state, so popping the pages over it does not reach it.
  */
 export const onMessagesTap = new Set<() => void>();
 
 /** The number of the tab's own badge (useCoachUnreadPolling) for the row "Client messages": undefined until one was read. */
 export const CoachUnread = createContext<number | undefined>(undefined);
+
+/** Reads that number again now: useCoachUnreadPolling, the one reader, listens; the spaces home calls (it came to the front, a pull). */
+export const onUnreadWanted = new Set<() => void>();
+export const readUnreadAgain = (): void => { if (chatOpensSpaces()) onUnreadWanted.forEach((read) => read()); };
 
 /**
  * COACH-CHAT-BACK (owner op 1): where a client's chat opens from the inbox,
@@ -40,7 +44,7 @@ export const chatTarget = (clientId: string, clientName: string, initialDraft?: 
   params: { screen: 'ClientMessages', params: { clientId, clientName, initialDraft }, initial: false },
 } as const);
 
-type Routes = { routes: readonly { name: string; state?: { key?: string; routes: readonly unknown[] } }[] };
+type Routes = { key?: string; history?: readonly unknown[]; routes: readonly { key?: string; name: string; state?: { key?: string; routes: readonly unknown[] } }[] };
 /** Any screen's navigation (a structural subset, as in useOpenSupport); a nested navigator passes the jump up to the tabs. */
 interface TabJump {
   navigate(name: string, params?: object, options?: object): void;
@@ -49,14 +53,18 @@ interface TabJump {
   getParent?(): TabJump | undefined;
 }
 
-/** The Messages stack, found from any screen by walking up to the tabs; undefined until Messages has opened. */
-function messagesStack(navigation: TabJump) {
+/** The coach's tabs, found from any screen by walking up. */
+function tabsState(navigation: TabJump): Routes | undefined {
   for (let n: TabJump | undefined = navigation; n; n = n.getParent?.()) {
-    const messages = n.getState?.()?.routes.find((route) => route.name === 'Messages');
-    if (messages) return messages.state;
+    const state = n.getState?.();
+    if (state?.routes.some((route) => route.name === 'Messages')) return state;
   }
   return undefined;
 }
+const stackIn = (tabs: Routes | undefined, name: string) => tabs?.routes.find((route) => route.name === name)?.state;
+
+/** The Messages stack; undefined until Messages has opened. */
+const messagesStack = (navigation: TabJump) => stackIn(tabsState(navigation), 'Messages');
 
 /**
  * Opens a { tab, params } target (chatTarget, the brief's actionTarget). A chat into Messages from anywhere replaces
@@ -78,12 +86,31 @@ export function openTarget(navigation: TabJump, { tab, params }: { tab: string; 
 
 /**
  * CLIENT-MESSAGES-ROW-M: the row "Client messages" opens the list of client chats itself, whatever was left open over it.
- * The pop is dispatched, so an unsent broadcast is still asked about; Back is the tab the coach came from, Community.
+ * The pop is dispatched, so an unsent broadcast is still asked about; Back leads to Community (InboxTitle, openSpaces).
  */
 export function openClientMessages(navigation: TabJump): void {
   const stack = messagesStack(navigation);
   navigation.navigate('Messages');
   if (stack?.key && stack.routes.length > 1) navigation.dispatch?.({ type: 'POP_TO_TOP', target: stack.key }); // StackActions.popToTop
+}
+
+/**
+ * CLIENT-MESSAGES-ROW-M-2: the Messages tab, and on the list of client chats its arrow, Android's Back and the button
+ * "Community": the spaces home on its spaces, whatever page was left open there. The pop is dispatched to that stack, so
+ * a page that holds its Back (New space's usePreventRemove) is still asked; a nested navigate would skip it. The list
+ * leaves the tabs' history, so the home's own Back is the tab the coach came from, never the list again.
+ */
+export function openSpaces(navigation: TabJump): void {
+  navigation.navigate('CommunityStack');
+  const tabs = tabsState(navigation);
+  const list = tabs?.routes.find((route) => route.name === 'Messages')?.key;
+  const history = tabs?.history?.filter((entry) => (entry as { key?: string }).key !== list);
+  if (tabs?.key && history && history.length < (tabs.history?.length ?? 0)) {
+    navigation.dispatch?.({ type: 'RESET', payload: { ...tabs, history }, target: tabs.key } as NavigationAction); // CommonActions.reset
+  }
+  const community = stackIn(tabs, 'CommunityStack');
+  if (community?.key && community.routes.length > 1) navigation.dispatch?.({ type: 'POP_TO_TOP', target: community.key }); // StackActions.popToTop
+  onMessagesTap.forEach((showSpaces) => showSpaces());
 }
 
 export const openInboxChat = (navigation: TabJump, clientId: string, clientName: string, initialDraft?: string): void =>

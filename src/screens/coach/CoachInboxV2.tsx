@@ -57,6 +57,7 @@ import {
 import { BroadcastsEntry } from './broadcasts/BroadcastsEntry';
 import { CommunityReportsEntry } from './CommunityReportsEntry';
 import { CommunityEntry } from './CommunityEntry';
+import { InboxTitle } from './InboxTitle';
 import { InboxSkeleton, InboxTile, RomanDraftsHero, canSeeDrafts, inboxB, useRomanDrafts } from './inboxStyleB';
 
 const FALLBACK_POLL_MS = 60000;
@@ -306,7 +307,7 @@ export default function CoachInboxV2({ onFeatureDisabled, tap }: CoachInboxV2Pro
     <Screen edges={['top']} scroll={false} contentStyle={styles.bare} style={inboxB.page} testID="coach-inbox">
       <View style={styles.header}>
         <View style={inboxB.headerRow}>
-          <Text style={inboxB.title}>Messages</Text>
+          <InboxTitle />
           <View style={inboxB.headerEntries}>
             <CommunityEntry />
             <CommunityReportsEntry />

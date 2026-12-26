@@ -4,7 +4,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { AppState, Platform, Pressable, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { BottomTabBar, createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { CommonActions, StackActions, getFocusedRouteNameFromRoute, type NavigationProp, type NavigatorScreenParams } from '@react-navigation/native';
+import { CommonActions, getFocusedRouteNameFromRoute, type NavigationProp, type NavigatorScreenParams } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { coachApi } from '../services/api';
 import { logger } from '../utils/logger';
@@ -143,7 +143,7 @@ import { fetchUnreadCount } from '../services/notificationsApi';
 // The legacy CoachHomeScreen is preserved in the Clients stack as a sub-screen
 // so existing deep links and navigation.navigate() calls keep working.
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
-import { chatOpensSpaces, CoachUnread, onMessagesTap } from './coachInbox';
+import { chatOpensSpaces, CoachUnread, onUnreadWanted, openSpaces } from './coachInbox';
 import { coachLandingTab } from './coachLanding';
 // Phase 10 — GDPR Article 20 data portability
 import DataExportScreen from '../screens/settings/DataExportScreen';
@@ -854,11 +854,14 @@ export function useCoachUnreadPolling(): number | undefined {
   coachId.current = useCurrentUser()?.id;
   useEffect(() => {
     let mounted = true;
+    let [turn, shown, wanted] = [0, 0, 0]; // reads sent, the newest one answered, the last call from outside (ms)
     const refresh = async () => {
+      const mine = ++turn;
       try {
         const asked = coachId.current;
         const res = await coachApi.getUnreadCounts();
-        if (!mounted) return;
+        if (!mounted || mine < shown) return; // a slow older answer never takes a newer one's place
+        shown = mine;
         rememberUnreadCounts(asked ?? coachId.current, res);
         setTotal(Number(res.data?.total ?? 0));
       } catch (err) {
@@ -868,12 +871,20 @@ export function useCoachUnreadPolling(): number | undefined {
       }
     };
     refresh();
+    // CLIENT-MESSAGES-ROW-M-2: the spaces home came to the front or was pulled (readUnreadAgain); two within a second are one read.
+    const again = () => {
+      if (Math.abs(Date.now() - wanted) < 1000) return;
+      wanted = Date.now();
+      refresh();
+    };
+    onUnreadWanted.add(again);
     const id = setInterval(refresh, 30000);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
     });
     return () => {
       mounted = false;
+      onUnreadWanted.delete(again);
       clearInterval(id);
       sub.remove();
     };
@@ -1059,18 +1070,12 @@ export default function CoachNavigator() {
         component={tabsV2 ? MessagesStackNavigator : MessagesScreen}
         // CHAT-COMMUNITY-M (#ALM-E146: "the main page of the slack system - NOT any other chat pages"): a tap, a second one
         // too, lands on the spaces home, whatever page was left open in Community, and on its spaces, whichever half was
-        // (onMessagesTap). The pop is dispatched to that stack, so a page that holds its Back (New space's
-        // usePreventRemove) is still asked; a nested navigate would skip it.
+        // (openSpaces, as from the list of client chats).
         listeners={({ navigation }) => ({
           tabPress: (e) => {
             if (!chatOpensSpaces()) return;
             e.preventDefault();
-            navigation.navigate('CommunityStack');
-            const community = navigation.getState().routes.find((r) => r.name === 'CommunityStack')?.state;
-            if (community?.key && community.routes.length > 1) {
-              navigation.dispatch({ ...StackActions.popToTop(), target: community.key });
-            }
-            onMessagesTap.forEach((showSpaces) => showSpaces());
+            openSpaces(navigation);
           },
         })}
         options={{
