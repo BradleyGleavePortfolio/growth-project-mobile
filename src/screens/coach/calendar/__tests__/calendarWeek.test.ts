@@ -76,6 +76,7 @@ describe('the seven days', () => {
   });
 });
 
+const FROM = (from: Date, by: 'coach' | 'client') => ({ moved_from_start_at: from.toISOString(), moved_by_role: by });
 describe('a row of today', () => {
   it.each<[string, CoachingSession, boolean, string, string, string]>([
     ['ended, not marked', one('a', at(14, 9), 30), false, 'Ana \u00B7 Check-in call', 'Ended 9:30', '9:00 AM, Ana, Check-in call, Ended 9:30'],
@@ -92,6 +93,19 @@ describe('a row of today', () => {
     ['a request that closes on another day', one('a', at(14, 15, 30), 30, { status: 'requested', client_name: 'Nina Ortiz', request_expires_at: at(15, 9).toISOString() }), false,
       'Nina asks for a check-in call', 'Answer by Thu, 9:00 AM', '3:30 PM, Nina asks for a check-in call, Answer by Thu, 9:00 AM'],
   ])('%s', (_name, s, next, title, line, label) => expect(words(s, next)).toEqual([title, line, label]));
+
+  it.each<[string, CoachingSession, boolean, string | null, string]>([
+    ['by the coach', one('a', at(14, 16), 60, { ...FROM(at(14, 13), 'coach'), meeting_link_status: 'pending' }), false, 'Moved by you from Wed', '4:00 PM, Ana, Check-in call, Moved by you from Wed, 60 min, no call link yet'],
+    ['by the client, from more than six days away, next', one('a', at(14, 16), 60, FROM(at(7, 9), 'client')), true, 'Moved by Ana from Wed, Oct 7', 'Up next, Check-in call with Ana, 4:00 PM, Moved by Ana from Wed, Oct 7, 60 min, call link ready'],
+    ['next, in 19 minutes', one('a', at(14, 10), 30, FROM(at(16, 9), 'coach')), true, 'Moved by you from Fri', 'Up next, Check-in call with Ana, 10:00 AM, Moved by you from Fri, in 19 minutes, call link ready'],
+    ['under way', one('a', at(14, 9, 30), 60, FROM(at(13, 9), 'coach')), false, 'Moved by you from Tue', '9:30 AM, Ana, Check-in call, Moved by you from Tue, Until 10:30, call link ready'],
+    ['over: that is no news any more', one('a', at(14, 9), 30, FROM(at(13, 9), 'coach')), false, null, '9:00 AM, Ana, Check-in call, Ended 9:30'],
+    ['a request to move, which says so itself', one('a', at(14, 15), 30, { status: 'requested', ...FROM(at(13, 9), 'client') }), false, null, '3:00 PM, Ana asks to move a check-in call here'],
+  ])('moved %s', (_name, s, next, line, label) => {
+    const [p] = place([s], NOW);
+    const w = todayWords(p, 'Ana', next, NOW);
+    expect([plain(w.moved), w.label]).toEqual([line, label]);
+  });
 
   it('minutes are whole and rounded up: never "In 0 min"', () => {
     const s = one('a', at(14, 10), 30);

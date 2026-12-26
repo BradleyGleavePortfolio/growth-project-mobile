@@ -19,6 +19,7 @@ jest.mock('../../../services/api', () => ({
     allergens: async () => ({ data: { allergens: [{ code: 'fish', label: 'fish' }, { code: 'soy', label: 'soy' }], your_allergens: [] } }),
   },
   profileApi: { update: (body: unknown) => mockUpdate(body) },
+  authApi: { me: async () => ({ data: { id: 'client', profile: { dietary_restrictions: [] } } }) }, // both pages read the saved list first
 }));
 jest.mock('../../../services/queryClient', () => ({ queryClient: { invalidateQueries: jest.fn() } }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
