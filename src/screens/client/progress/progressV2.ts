@@ -55,6 +55,18 @@ export function trendMove(lbs: number, unit: WeightUnit): string {
   return n === '0.0' ? 'Trend steady' : `Trend ${lbs < 0 ? 'down' : 'up'} ${n} ${unit}`;
 }
 
+const yearOf = (day: string, today: string) => (day.slice(0, 4) === today.slice(0, 4) ? '' : `, ${day.slice(0, 4)}`);
+/** WEIGH-IN-FIX-M: "December 18", with the year when it is not this one. */
+export const dayYear = (day: string, today: string) => `${monthDay(day)}${yearOf(day, today)}`;
+/** "Today, December 23", "Yesterday, December 22", else "Friday, December 18". */
+export function dayWords(day: string, today: string): string {
+  const ago = (dayX(today) - dayX(day)) / DAY;
+  return `${ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : WEEKDAYS[utc(dayX(day)).getUTCDay()]}, ${dayYear(day, today)}`;
+}
+/** A row's day: "Fri, Dec 18". */
+export const rowDay = (day: string, today: string) =>
+  `${WEEKDAYS[utc(dayX(day)).getUTCDay()].slice(0, 3)}, ${MONTHS[utc(dayX(day)).getUTCMonth()].slice(0, 3)} ${utc(dayX(day)).getUTCDate()}${yearOf(day, today)}`;
+
 /** C8-S-227: "Monday was 169.1 lb" within the week, else "October 6 was ...". Null for today. */
 export function lastWas(log: WeightLog | null, unit: WeightUnit, today: string): string | null {
   if (!log || log.date === today) return null;

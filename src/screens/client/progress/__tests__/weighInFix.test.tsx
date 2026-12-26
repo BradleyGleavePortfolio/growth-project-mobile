@@ -10,12 +10,11 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 
-const mockFlags: Record<string, boolean> = {};
 const mockPage: { leave: () => void; back: () => void } = { leave: () => undefined, back: () => undefined };
 let mockMember = 'u1';
 let mockUnit = 'lb';
 const mockChart = jest.fn();
-jest.mock('../../../../config/featureFlags', () => ({ __esModule: true, featureFlags: mockFlags }));
+jest.mock('../../../../config/featureFlags', () => ({ __esModule: true, featureFlags: { clientProgressV2: true, clientTimelineV2: true, offlineFoodInDay: true } }));
 jest.mock('../../../../lib/userCache', () => ({ ...jest.requireActual('../../../../lib/userCache'), readUserCacheSync: () => ({ id: mockMember }) }));
 jest.mock('../../../../api/workoutBuilderApi', () => ({ workoutBuilderApi: { listMyAssignments: async () => [] } }));
 jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'u1', coach_id: 'c1', profile: { weight_unit: mockUnit } }) }));
@@ -105,7 +104,6 @@ beforeEach(async () => {
   jest.useFakeTimers({ now: new Date(2026, 11, 23, 9, 0), doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
   await AsyncStorage.clear();
   net.__reset();
-  Object.assign(mockFlags, { clientProgressV2: true, clientTimelineV2: true, offlineFoodInDay: true });
   [sent, down, gate, mockMember, mockUnit] = [[], 'no', null, 'u1', 'lb'];
   rows = [
     { id: 'a', date: day(5), weight_lbs: 164.8, notes: null, client_uuid: 'k-a' },
@@ -206,6 +204,11 @@ describe('2 to 5: change one', () => {
     await type('Enter optional notes', '');
     await press('Save');
     expect(sent).toEqual([{ is: 'PATCH /weight/a', body: { date: '2026-12-22' } }]);
+    await press('December 22, 164.8 pounds');
+    await press('Change the day');
+    await press('Close');
+    await press('Log weight'); // the calendar does not stand open in the next sheet
+    expect([v.queryByTestId('weigh-in-day'), v.getByLabelText(POUNDS) === null]).toEqual([null, false]);
   });
   it('4: today chosen at 11:59 PM and saved at 0:01 is still that day', async () => {
     jest.setSystemTime(new Date(2026, 11, 23, 23, 59));
