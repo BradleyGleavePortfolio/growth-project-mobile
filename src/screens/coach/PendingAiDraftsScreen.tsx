@@ -24,7 +24,7 @@
  *
  * DRAFTS-ANSWERS-M: what became of Approve and Reject stands on the card
  * (`useDraftAnswers`); "No pending drafts" is said only after a read that
- * ended since the page came to the front.
+ * ended since the page, or the app with it, came to the front.
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
