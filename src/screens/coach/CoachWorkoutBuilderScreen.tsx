@@ -901,6 +901,7 @@ export default function CoachWorkoutBuilderScreen() {
     if (savingRef.current || historyGateRef.current || !(name.trim() || why !== 'save')) return;
     setAskedFor(why);
     setAiSaveError(null);
+    setFirstFailed(false);
     // The coach has signed out: nothing more is sent, and nothing is said over the sign-in page.
     const signedIn = signInNow();
     const isOver = () => signInNow() !== signedIn;
@@ -1361,7 +1362,7 @@ export default function CoachWorkoutBuilderScreen() {
   }, [away, fine]);
   const grows = away ? BAR_GROWS : undefined;
   // For as long as there is something to save: an exercise, or a name whose "Create plan" was tapped.
-  const unsaved = firstFailed && saving === 'no' && askedFor !== 'ai' && (rows.length > 0 || (askedFor === 'save' && !!name.trim()));
+  const unsaved = firstFailed && askedFor !== 'ai' && (rows.length > 0 || (askedFor === 'save' && !!name.trim()));
   const answers = [
     autosave.refusal && !away ? <Text key="refused" testID="mwb-autosave-refusal" accessibilityLiveRegion="polite" style={styles.answer}>{describeAutosaveRefusal(autosave.refusal)}</Text> : null,
     aiSaveError ? <Text key="ai" testID="ai-save-error" accessibilityRole="alert" maxFontSizeMultiplier={grows} style={styles.answer}>{aiSaveError}</Text> : null,

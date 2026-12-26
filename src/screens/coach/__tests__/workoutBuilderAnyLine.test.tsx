@@ -1042,7 +1042,7 @@ const at = async (p: Page, row?: Where, typed?: boolean) => {
   else if (row === 'arrows') { await closeRow(p.v); await act(async () => { await fireEvent.press(p.v.getByTestId('builder-reorder')); }); }
   else if (row !== undefined) await (typed ? restBox : openRow)(p.v, row);
 };
-const controlsOf = (kind: string) => CONTROLS.filter(([name]) => kind === 'new' || name !== 'Ask AI'); // with autosave off there is none
+const controlsOf = (kind: string) => CONTROLS.filter(([name]) => kind === 'new' || !/^(Ask AI|the load box)$/.test(name)); // with autosave off there is none of these
 const atRest = (kind: string) => mockEnv.world.brief(kind === 'saved' ? 'w1' : made()[0]);
 
 describe('from the tap that saves a whole page to the answer, nothing on it changes (saved: with autosave switched off)', () => {
@@ -1069,7 +1069,8 @@ describe('from the tap that saves a whole page to the answer, nothing on it chan
   });
   it.each(['saved', 'new'])('a %s workout: nothing turns grey and nothing moves but the sentence that is answered, only the button turns, and the line at the top says "Saving"', async (kind) => {
     const p = await readyToSave(kind);
-    const answers = (value: any) => value?.props?.accessibilityLabel === 'Try again' || value?.props?.accessibilityRole === 'alert';
+    const again = (value: any) => value?.props?.accessibilityLabel === 'Try again';
+    const answers = (value: any) => value?.props?.accessibilityRole === 'alert' || again(value) || (value?.children?.length === 1 && again(value.children[0]));
     const look = () => JSON.stringify(p.v.toJSON(), (key, value) => (Array.isArray(value) && value.some(answers) ? value.filter((one) => !answers(one)) : value?.props?.testID === (kind === 'saved' ? 'builder-save' : 'builder-add') || /^(accessibilityState|disabled|editable|focusable|onClick)$/.test(key) ? undefined : value))
       .replace(/"(Not saved yet|Saved)"/g, '"Saving"');
     const before = look();
@@ -1094,14 +1095,16 @@ describe('from the tap that saves a whole page to the answer, nothing on it chan
     await p.write('three', 0); await saveAndClose(p); await pass(20_000);
     expect([ended(), atRest(kind)]).toEqual([WELL[kind], ['bench|3x10|60|three', 'plank|3x10|60|']]);
   });
-  it('a client\'s copy is not given to the client while it is being saved: it says that the last edit is still saving', async () => {
+  it('a client\'s copy is not given to the client before the last edit is saved', async () => {
     mockEnv.params = { clientId: 'c1', clientName: 'Sam Lee' };
     mockEnv.world.plan('w1', [{}]);
     const p = await open();
+    mockEnv.world.delay = { get: 300, patch: 2_000, name: 200 };
     await p.press('Increase sets'); await closeRow(p.v);
-    await act(async () => { await fireEvent.press(p.v.getByTestId('client-copy-assign')); });
-    expect([!!p.v.queryByText(/still saving/), made()]).toEqual([true, []]); // the stand-in would have made something of a request
-    await pass(5_000);
+    await act(async () => { void fireEvent.press(p.v.getByTestId('client-copy-assign')); });
+    let given: string[] | undefined; // as it is on the server once the request to assign lands: the stand-in makes something of it
+    for (let t = 0; t < 10_000; t += 100) { await pass(100); if (made().length) given ??= brief(); }
+    expect(given).toEqual(['bench|4x10|60|']);
   });
   it.each(['saved', 'new'])('a %s workout, the page to add from open as the save begins: nothing is added while it runs, the ticks stay, and after it they are added', async (kind) => {
     const p = await readyToSave(kind);
@@ -1128,6 +1131,7 @@ describe('from the tap that saves a whole page to the answer, nothing on it chan
     mockEnv.autosave = false;
     mockEnv.world.plan('w1', [{ note: 'one' }, { ex: 'plank' }]);
     const p = await open();
+    await openRow(p.v, 0);
     mockEnv.world.delay = { get, patch };
     await p.save(); await pass(ms);
     expect(mockEnv.told).toEqual([]); // still saving
