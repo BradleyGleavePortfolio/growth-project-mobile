@@ -1,6 +1,6 @@
 /**
  * PLAN-DAY-PAGE-M: the coach looks at one client's own days, week by week. PLAN-DAY-SEND-M: a day that can be changed is
- * changed here and sent with one tap; until then only this page knows. The way in comes with PLAN-DAY-DOORS-M.
+ * changed here and sent with one tap; until then only this page knows. PLAN-DAY-DOORS-M: opened from the client's file.
  * PLAN-DAY-LATER-M: the same tap sends the change to later days too, once the coach has picked them.
  * What was read is kept by client and by week, never on the phone's store; an unsent change is kept nowhere else.
  */
@@ -36,7 +36,7 @@ import type { PlanWeek } from './planTypes';
 import { isDay, lastWeekOf, letterAt, mondayOf, placeAfterArrow, placeFor, plusDays, workoutName, workoutsOn, type Place } from './planWeek';
 import { sendLabel } from './planWords';
 
-export type ClientPlanParamList = { ClientPlan: { clientId: string; clientName: string; day?: string; workoutId?: string } };
+export type ClientPlanParamList = { ClientPlan: { clientId: string; clientName: string; day?: string; workoutId?: string; /** Opens at its next open day; `day` is its last one. */ programId?: string } };
 type Params = ClientPlanParamList['ClientPlan'];
 
 const ROOT = 'coach-client-plan';
@@ -50,17 +50,17 @@ const isRefused = (error: unknown) => [403, 404].includes(errorStatus(error) ?? 
 
 export default function ClientPlanScreen() {
   const { params } = useRoute<RouteProp<ClientPlanParamList, 'ClientPlan'>>();
-  // Another client, day or workout is another page: nothing of the one before is drawn, not for a moment.
-  return <ClientPlan key={[params.clientId, params.day, params.workoutId].join('|')} {...params} />;
+  // Another client, day, workout or program is another page: nothing of the one before is drawn, not for a moment.
+  return <ClientPlan key={[params.clientId, params.day, params.workoutId, params.programId].join('|')} {...params} />;
 }
 
-function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
+function ClientPlan({ clientId, clientName, day, workoutId, programId }: Params) {
   const navigation = useNavigation();
   const sc = useTheme().semanticColors;
   const cache = useQueryClient();
   const area = useRef<ScrollView>(null);
   /** The open week and, once a read has settled or the coach has tapped, its open day. */
-  const [at, setAt] = useState<{ week: string } & Partial<Place>>({ week: isDay(day) ? mondayOf(day) : NOW });
+  const [at, setAt] = useState<{ week: string } & Partial<Place>>({ week: isDay(day) && !programId ? mondayOf(day) : NOW });
   const [arrived, setArrived] = useState(false); // by an arrow: what the page was opened for no longer counts
   /** The coach's own change, on the day as it was read when the coach began: no later read moves or replaces it. */
   const [edit, setEdit] = useState<PlanDraft | null>(null);
@@ -97,8 +97,8 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
   const place = useMemo<Place | null>(() => {
     if (at.day) return { week: at.week, day: at.day, id: at.id ?? null };
     if (!got) return null;
-    return arrived ? placeAfterArrow(got) : placeFor(got, { day, workoutId });
-  }, [at, arrived, got, day, workoutId]);
+    return arrived ? placeAfterArrow(got) : placeFor(got, { day, workoutId, programId });
+  }, [at, arrived, got, day, workoutId, programId]);
   /** The answer for the week of the open place. A workout may lie in a later week than the one read: nothing is drawn of this one then. */
   const data = got && got.week_start === place?.week ? got : undefined;
   /** The client may have moved a workout into this week since it was read last: a copy that does not know it yet goes. */
