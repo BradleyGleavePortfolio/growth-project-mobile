@@ -1,0 +1,14 @@
+src/navigation/__tests__/communityAlertM.test.tsx
+src/__tests__/fix934r3RiskConsumers.test.tsx
+src/__tests__/coachSafetyAlert.test.tsx
+src/__tests__/commandCenterScreens.test.tsx
+src/__tests__/commandCenterNavigation.test.tsx
+src/__tests__/LS934R2AlertDestination.btest.test.tsx
+src/__tests__/coachHomeV11.test.tsx
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/utils/coach/__tests__/needsYou.test.ts
+src/utils/coach/__tests__/LS934R3RiskPriority.btest.test.ts
+src/screens/coach/__tests__/coachTabsV2Entries.test.tsx
+src/screens/coach/lookup/__tests__/needsAnswerM.test.tsx
+src/screens/coach/__tests__/ClientLookupUI4.test.tsx
+src/__tests__/rowRoutes.test.tsx
