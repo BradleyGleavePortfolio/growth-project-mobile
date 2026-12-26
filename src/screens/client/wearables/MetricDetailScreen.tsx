@@ -31,7 +31,7 @@
  */
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useNavigation,
@@ -414,7 +414,7 @@ function MetricDetailLegacy() {
         )}
 
         {/* HEALTH-WEIGHT-GONE-M: TGP only reads Apple Health; the change made there follows here (weightList.ts). */}
-        {recent.length > 0 && isWeight && !clientId && activeProvider === 'APPLE_HEALTHKIT' && (
+        {Platform.OS === 'ios' && recent.length > 0 && isWeight && !clientId && activeProvider === 'APPLE_HEALTHKIT' && (
           <Text style={healthText.small}>
             These weights come from Apple Health. To change or remove one, open the Health app.
           </Text>
