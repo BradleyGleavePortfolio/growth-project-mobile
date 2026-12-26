@@ -1,0 +1,5 @@
+src/utils/__tests__/supabaseAuth.limit.test.ts
+src/screens/coach/__tests__/coachSettingsStyleC.test.tsx
+src/screens/client/settings/__tests__/SettingsScreen.parity.test.tsx
+src/ui/haptics/__tests__/haptics.service.test.ts
+src/__tests__/hapticsByRole.test.tsx

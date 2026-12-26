@@ -2,7 +2,8 @@
  * COACH-SETTINGS-C-M: coach Settings in the green Style C of the client's Settings, and a bio that is saved where
  * clients read it (GET and PATCH /coach/card). The number before a name is the point of the order it holds.
  * Real: the page with all its parts, services/api down to the wire (its get, post, put, patch and delete stand in), the
- * kept copies on the phone. The places on a phone are held by coachSettingsStyleC.phone.test.tsx.
+ * kept copies on the phone. The places on a phone are held by coachSettingsStyleC.phone.test.tsx. A name that begins with
+ * "2M" is of COACH-SETTINGS-2-M: a password sheet that can be left, a bio read on every return, two haptics switches.
  */
 import React from 'react';
 import { AccessibilityInfo, Alert, Linking, StyleSheet } from 'react-native';
@@ -14,7 +15,7 @@ import { noteHeadCoachHandlesMoney } from '../../../lib/money/headCoachRole';
 import api from '../../../services/api';
 import { signOut } from '../../../services/authActions';
 import { colors, layout, lightTokens, radius, withAlpha } from '../../../theme/tokens';
-import { HapticService } from '../../../ui/haptics/haptics.service';
+import { HapticService, setCoachHapticsEnabled } from '../../../ui/haptics/haptics.service';
 import { updateSupabasePassword } from '../../../utils/supabaseAuth';
 import SettingsScreen from '../SettingsScreen';
 
@@ -23,6 +24,7 @@ jest.mock('@expo/vector-icons', () => ({
 }));
 jest.mock('../../../ui/haptics/haptics.service', () => ({
   HapticService: Object.fromEntries(['selection', 'softImpact', 'mediumImpact', 'heavyImpact', 'success', 'warning', 'error'].map((k) => [k, jest.fn()])),
+  setCoachHapticsEnabled: jest.fn(),
 }));
 let mockBack = true;
 const mockFocus = new Set<() => void>();
@@ -50,6 +52,7 @@ const BIO = 'Strength coach since 2012. I answer every evening.';
 const PLACE = 'Tell your clients about yourself...';
 const NO_ANSWER = 'The bio was not saved. Check the connection and try again.';
 const REFUSED = 'The bio was not saved. Try again in a few minutes.';
+const NOT_LOADED = 'Your bio could not load. Check your connection, then try again.';
 const COACH = { id: 'c1', role: 'coach', name: 'Marcus Bell', email: 'marcus@example.org' };
 type Answer = () => Promise<{ data: unknown }>;
 const says = (data: unknown): Answer => async () => ({ data });
@@ -96,8 +99,12 @@ const box = (ui: Ui) => ui.getByPlaceholderText(PLACE);
 const phoneBack = (ui: Ui, title: string) => act(async () => { await fireEvent(ui.getByRole('header', { name: title }), 'requestClose'); });
 async function openBio(ui: Ui, words?: string) {
   await press(row(ui, 'Bio'));
-  if (words !== undefined) await act(async () => { await fireEvent.changeText(box(ui), words); });
+  if (words !== undefined) await type(ui, words);
 }
+const type = (ui: Ui, words: string) => act(async () => { await fireEvent.changeText(box(ui), words); });
+const save = (ui: Ui) => press(ui.getByLabelText('Save bio'));
+/** The coach comes back to the page: Settings stays drawn behind its tab, so only the focus says it. */
+const comeBack = async () => { await act(async () => { [...mockFocus].forEach((on) => on()); }); await settle(); };
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -325,6 +332,16 @@ it('7: Haptics and Roman are switches in forest; the whole Roman row is pressed,
   expect(ui.getByLabelText('Haptics').props.value).toBe(false);
 });
 
+it('2M: the switch is the coach\'s own and counts at once: off without a tick, on with one', async () => {
+  const order: string[] = [];
+  jest.mocked(setCoachHapticsEnabled).mockImplementation((on) => { order.push(`switch ${on}`); });
+  jest.mocked(HapticService.mediumImpact).mockImplementation(async () => { order.push('tick'); });
+  const ui = await show();
+  for (const on of [false, true]) await act(async () => { await fireEvent(ui.getByLabelText('Haptics'), 'valueChange', on); });
+  expect(order).toEqual(['switch false', 'switch true', 'tick']);
+  expect(await AsyncStorage.getItem('gp_client_settings')).toBeNull();
+});
+
 it('8: the three states of the deletion row, with today\'s words', async () => {
   const status = held();
   wire['GET /me/delete-account/status'] = status.answer;
@@ -401,27 +418,194 @@ it('9: an emptied box is saved as no bio, and the kept copy goes with it', async
   expect(await AsyncStorage.getItem('gp_coach_bio_c1')).toBeNull();
 });
 
-it('9: Save with nothing typed never empties a bio the phone could not read', async () => {
-  wire['GET /coach/card'] = silent;
-  const ui = await show();
-  await openBio(ui);
-  await press(ui.getByLabelText('Save bio'));
-  await openBio(ui, '');
-  await press(ui.getByLabelText('Save bio'));
+it('9: Save with nothing typed sends nothing, over a bio and over none', async () => {
+  for (const bio of [BIO, null]) {
+    wire['GET /coach/card'] = says({ bio });
+    const ui = await show();
+    await openBio(ui);
+    await save(ui);
+    expect(gone(ui.queryByPlaceholderText(PLACE))).toBe(true);
+    await ui.unmount();
+  }
   expect(sent).toEqual([]);
   expect(HapticService.success).not.toHaveBeenCalled();
 });
 
-it('9: a first read that answers after the save does not bring the old words back', async () => {
+it('9: a read that answers after the save does not bring the old words back', async () => {
   const slow = held();
-  wire['GET /coach/card'] = slow.answer;
   wire['PATCH /coach/card'] = says({ bio: 'New words' });
   const ui = await show();
+  wire['GET /coach/card'] = slow.answer;
+  await comeBack();
   await openBio(ui, 'New words');
-  await press(ui.getByLabelText('Save bio'));
+  await save(ui);
   await slow.give({ bio: BIO });
   expect(ui.getByText('New words')).toBeTruthy();
   expect(await AsyncStorage.getItem('gp_coach_bio_c1')).toBe('New words');
+});
+
+it('2M: two taps on Save before an answer: one success, the sheet goes and the row is right', async () => {
+  const [one, two] = [held(), held()];
+  const queue = [one.answer, two.answer];
+  wire['PATCH /coach/card'] = () => queue.shift()!();
+  const ui = await show();
+  await openBio(ui, 'New words');
+  const go = ui.getByLabelText('Save bio');
+  await act(async () => { void fireEvent.press(go); void fireEvent.press(go); });
+  await one.give({ bio: 'New words' });
+  await two.give({ bio: 'New words' });
+  await settle();
+  expect(gone(ui.queryByPlaceholderText(PLACE))).toBe(true);
+  expect(ui.getByText('New words')).toBeTruthy();
+  expect(HapticService.success).toHaveBeenCalledTimes(1);
+});
+
+it('2M: the bio is read again on every return, and what stood there stays until the answer', async () => {
+  const ui = await show();
+  const slow = held();
+  wire['GET /coach/card'] = slow.answer;
+  await comeBack();
+  expect(ui.getByText(BIO)).toBeTruthy();
+  await slow.give({ bio: 'From the other phone' });
+  expect(ui.getByText('From the other phone')).toBeTruthy();
+  expect(await AsyncStorage.getItem('gp_coach_bio_c1')).toBe('From the other phone');
+  wire['GET /coach/card'] = silent;
+  await comeBack();
+  expect(ui.getByText('From the other phone')).toBeTruthy();
+});
+
+it('2M: of two reads the newer one counts, whichever answers last', async () => {
+  const [first, second] = [held(), held()];
+  const ui = await show();
+  wire['GET /coach/card'] = first.answer;
+  await comeBack();
+  wire['GET /coach/card'] = second.answer;
+  await comeBack();
+  await second.give({ bio: 'Newer words' });
+  await first.give({ bio: 'Older words' });
+  expect(ui.getByText('Newer words')).toBeTruthy();
+  expect(await AsyncStorage.getItem('gp_coach_bio_c1')).toBe('Newer words');
+});
+
+it('2M: the kept copy stands in the row before the server answers', async () => {
+  await AsyncStorage.setItem('gp_coach_bio_c1', 'Kept words');
+  const slow = held();
+  wire['GET /coach/card'] = slow.answer;
+  const ui = await show();
+  expect(ui.getByText('Kept words')).toBeTruthy();
+  await slow.give({ bio: BIO });
+  expect(ui.getByText(BIO)).toBeTruthy();
+});
+
+it('2M: while nothing is known the row does not say "Add a bio": not before the first answer, not after a failed read; it does for a coach without a bio or a card', async () => {
+  const slow = held();
+  wire['GET /coach/card'] = slow.answer;
+  let ui = await show();
+  const says404 = async () => { await ui.unmount(); wire['GET /coach/card'] = refuses(404); ui = await show(); };
+  const unknown = () => {
+    expect(gone(ui.queryByText('Add a bio'))).toBe(true);
+    expect(gone(ui.queryByLabelText('Bio, not loaded'))).toBe(false);
+    expect(within(ui.getByLabelText('Bio, not loaded')).getByText('\u2014')).toBeTruthy();
+  };
+  unknown();
+  await slow.give({ bio: null });
+  expect(gone(ui.queryByText('Add a bio'))).toBe(false);
+  await ui.unmount();
+  wire['GET /coach/card'] = silent;
+  ui = await show();
+  unknown();
+  await says404();
+  expect(gone(ui.queryByText('Add a bio'))).toBe(false);
+});
+
+it.each([['nothing is known of', null], ['only the copy on the phone is known of', 'Kept words']])(
+  '2M: a sheet opened over a bio that %s reads once more first, and no words can be typed or sent before it was seen', async (_, kept) => {
+    if (kept) await AsyncStorage.setItem('gp_coach_bio_c1', kept);
+    wire['GET /coach/card'] = silent;
+    const ui = await show();
+    const slow = held();
+    wire['GET /coach/card'] = slow.answer;
+    await openBio(ui);
+    const field = ui.getByLabelText('Bio', { exact: true });
+    expect(field.props.editable).toBe(false);
+    expect(field.props.value).toBe(kept ?? '');
+    expect(gone(ui.queryByPlaceholderText(PLACE))).toBe(true); // it does not ask for a bio that may be there
+    await press(ui.getByLabelText('Save bio'));
+    expect(sent).toEqual([]);
+    await slow.give({ bio: BIO });
+    expect(plain(box(ui))).toMatchObject({ value: BIO, editable: true });
+    await type(ui, 'New words');
+    wire['PATCH /coach/card'] = says({ bio: 'New words' });
+    await save(ui);
+    expect(sent).toEqual([['PATCH /coach/card', { bio: 'New words' }]]);
+  });
+
+it('2M: with no answer again the sheet says what a page says that did not load, and offers another try or Cancel, no box', async () => {
+  await AsyncStorage.setItem('gp_coach_bio_c1', 'Kept words');
+  wire['GET /coach/card'] = silent;
+  const ui = await show();
+  await openBio(ui);
+  expect(ui.getByText(NOT_LOADED)).toBeTruthy();
+  expect(gone(ui.queryByLabelText('Bio', { exact: true }))).toBe(true);
+  expect(gone(ui.queryByLabelText('Save bio'))).toBe(true);
+  await press(ui.getByLabelText('Cancel'));
+  expect(gone(ui.queryByText(NOT_LOADED))).toBe(true);
+  await openBio(ui);
+  wire['GET /coach/card'] = says({ bio: BIO });
+  await press(ui.getByLabelText('Try again'));
+  expect(gone(ui.queryByText(NOT_LOADED))).toBe(true);
+  expect(plain(box(ui))).toMatchObject({ value: BIO, editable: true });
+  expect(sent).toEqual([]);
+});
+
+it('2M: a sheet opened during the first read waits for it, and Cancel is free', async () => {
+  const slow = held();
+  wire['GET /coach/card'] = slow.answer;
+  const ui = await show();
+  await openBio(ui);
+  const reads = () => jest.mocked(api.get).mock.calls.filter(([url]) => url === '/coach/card').length;
+  expect(reads()).toBe(1);
+  await press(ui.getByLabelText('Cancel'));
+  expect(gone(ui.queryByLabelText('Save bio'))).toBe(true);
+  await openBio(ui);
+  await slow.give({ bio: BIO });
+  expect(plain(box(ui))).toMatchObject({ value: BIO, editable: true });
+  expect(reads()).toBe(1);
+});
+
+it.each([['answers', BIO], ['fails', null]])('2M: words the coach is typing stay when a read that comes late %s, and can be saved', async (_, late) => {
+  let end: () => void = () => undefined;
+  const ui = await show();
+  wire['GET /coach/card'] = () => new Promise((done, fail) => { end = () => (late ? done({ data: { bio: 'From the other phone' } }) : fail(new Error('Network Error'))); });
+  await comeBack();
+  await openBio(ui, 'Half a thought');
+  await act(async () => { end(); });
+  await settle();
+  expect(plain(box(ui))).toMatchObject({ value: 'Half a thought', editable: true });
+  expect(gone(ui.queryByText(NOT_LOADED))).toBe(true);
+  wire['PATCH /coach/card'] = says({ bio: 'Half a thought' });
+  await save(ui);
+  expect(sent).toEqual([['PATCH /coach/card', { bio: 'Half a thought' }]]);
+  expect(ui.getByText('Half a thought')).toBeTruthy();
+});
+
+it('2M: a page that comes into view behind an open sheet reads nothing', async () => {
+  const ui = await show();
+  await openBio(ui);
+  wire['GET /coach/card'] = says({ bio: 'From the other phone' });
+  await comeBack();
+  expect(box(ui).props.value).toBe(BIO);
+});
+
+it('2M: a save whose answer was lost: after Cancel and a return the row says what was kept', async () => {
+  wire['PATCH /coach/card'] = silent;
+  const ui = await show();
+  await openBio(ui, 'New words');
+  await save(ui);
+  wire['GET /coach/card'] = says({ bio: 'New words' });
+  await press(ui.getByLabelText('Cancel'));
+  await comeBack();
+  expect(ui.getByText('New words')).toBeTruthy();
 });
 
 it.each([['no answer', silent, NO_ANSWER], ['a refusal (404)', refuses(404), REFUSED], ['a refusal (403)', refuses(403), REFUSED], ['a server that is down (503)', refuses(503), REFUSED]] as const)(
@@ -441,13 +625,14 @@ it.each([['no answer', silent, NO_ANSWER], ['a refusal (404)', refuses(404), REF
 it('11: two coaches on one phone: the kept copy is of the one signed in, and an answer after the change of account is dropped', async () => {
   await AsyncStorage.setItem('gp_coach_bio_c1', 'Kept words of c1');
   await AsyncStorage.setItem('gp_coach_bio_c2', 'Kept words of c2');
-  wire['GET /coach/card'] = silent;
+  wire['GET /coach/card'] = says({ bio: 'Kept words of c1' });
   const [late, slow] = [held(), held()];
   wire['PATCH /coach/card'] = late.answer;
   const ui = await show();
   expect(ui.getByText('Kept words of c1')).toBeTruthy();
   await openBio(ui, 'New words of c1');
   await press(ui.getByLabelText('Save bio'));
+  wire['GET /coach/card'] = silent;
   const other = { ...COACH, id: 'c2', name: 'Dana Fox', email: 'dana@example.org' };
   mockUser = other;
   await ui.rerender(page());
@@ -468,6 +653,37 @@ it('11: two coaches on one phone: the kept copy is of the one signed in, and an 
   await slow.give({ bio: 'Card of c1' });
   expect(ui.getByText('Card of c2')).toBeTruthy();
   expect(await AsyncStorage.getItem('gp_coach_bio_c1')).toBe('Kept words of c1');
+});
+
+const DANA = { ...COACH, id: 'c2', name: 'Dana Fox', email: 'dana@example.org' };
+const next = async (ui: Ui, user: Record<string, unknown> | null) => { mockUser = user; await ui.rerender(page()); await settle(); };
+
+it('2M: the next coach on the phone never sees the words of the one before, also when nothing is known of the next one', async () => {
+  const ui = await show();
+  expect(ui.getByText(BIO)).toBeTruthy();
+  wire['GET /coach/card'] = silent;
+  await next(ui, DANA);
+  expect(gone(ui.queryByText(BIO))).toBe(true);
+  expect(gone(ui.queryByLabelText('Bio, not loaded'))).toBe(false);
+  await openBio(ui);
+  expect(ui.getByText(NOT_LOADED)).toBeTruthy();
+});
+
+it.each([['a refusal', 503, REFUSED], ['no answer', undefined, NO_ANSWER]])('2M: %s that comes after the change of account says nothing to the next coach', async (_, status, why) => {
+  let fail: () => void = () => undefined;
+  wire['PATCH /coach/card'] = () => new Promise((__, no) => { fail = () => no(Object.assign(new Error('refused'), status ? { response: { status, data: {} } } : {})); });
+  const ui = await show();
+  await openBio(ui, 'New words of c1');
+  await save(ui);
+  wire['GET /coach/card'] = says({ bio: 'Card of c2' });
+  await next(ui, null);
+  expect(gone(ui.queryByPlaceholderText(PLACE))).toBe(true);
+  await next(ui, DANA);
+  await openBio(ui, 'Words of c2');
+  await act(async () => { fail(); });
+  await settle();
+  expect(gone(ui.queryByText(why))).toBe(true);
+  expect(plain(box(ui))).toMatchObject({ value: 'Words of c2', editable: true });
 });
 
 it('12: a sub-coach has no Bio row and the server is not asked for one', async () => {
@@ -555,22 +771,98 @@ it.each([['Cancel', async (ui: Ui) => press(ui.getByLabelText('Cancel'))], ['the
     expect(gone(ui.queryByPlaceholderText(PLACE))).toBe(true);
   });
 
-it('15: the Back of an Android phone closes the password sheet as Cancel does, and not while the password is sent', async () => {
-  let done: (v: unknown) => void = () => undefined;
-  jest.mocked(updateSupabasePassword).mockReturnValue(new Promise((r) => { done = r; }) as never);
+it('15: the Back of an Android phone closes the password sheet as Cancel does', async () => {
   const ui = await show();
   await press(row(ui, 'Change password'));
-  const back = () => phoneBack(ui, 'Change password');
   await act(async () => { await fireEvent.changeText(ui.getByLabelText('New password'), 'longenough1'); });
-  await back();
+  await phoneBack(ui, 'Change password');
   expect(gone(ui.queryByLabelText('New password'))).toBe(true);
   await press(row(ui, 'Change password'));
   expect(ui.getByLabelText('New password').props.value).toBe('');
-  for (const f of ['New password', 'Confirm new password']) await act(async () => { await fireEvent.changeText(ui.getByLabelText(f), 'longenough1'); });
-  await press(ui.getByLabelText('Update password'));
-  await back();
-  expect(ui.getByLabelText('New password')).toBeTruthy();
-  await act(async () => { done({ ok: true }); });
+});
+
+/** Opens Change password, types it twice and presses Update; the answers of the server come from `answer`. */
+const answers = () => {
+  const give: ((v: unknown) => Promise<void>)[] = [];
+  jest.mocked(updateSupabasePassword).mockImplementation(() => new Promise((done) => { give.push((v) => act(async () => { done(v as never); })); }));
+  return give;
+};
+const fill = async (ui: Ui, password: string) => { for (const f of ['New password', 'Confirm new password']) await act(async () => { await fireEvent.changeText(ui.getByLabelText(f), password); }); };
+const update = (ui: Ui) => press(ui.getByLabelText('Update password'));
+const WAYS = [['Cancel', async (ui: Ui) => press(ui.getByLabelText('Cancel'))], ['the Back of an Android phone, by button or swipe,', async (ui: Ui) => phoneBack(ui, 'Change password')]] as const;
+
+it.each(WAYS)('2M: %s leaves the password sheet while Update waits; it opens again empty and ready, and a refusal that comes late is not said there', async (_, leave) => {
+  const give = answers();
+  const ui = await show();
+  await press(row(ui, 'Change password'));
+  await fill(ui, 'longenough1');
+  await update(ui);
+  expect(ui.getByLabelText('Update password').props.accessibilityState).toMatchObject({ busy: true });
+  await leave(ui);
+  expect(gone(ui.queryByLabelText('New password'))).toBe(true);
+  await press(row(ui, 'Change password'));
+  expect(ui.getByLabelText('New password').props.value).toBe('');
+  expect(ui.getByLabelText('Update password').props.accessibilityState).toMatchObject({ busy: false });
+  await fill(ui, 'another one 2');
+  await update(ui);
+  await give[0]({ ok: false, message: 'Choose another one.' });
+  expect(gone(ui.queryByText('Choose another one.'))).toBe(true);
+  expect(ui.getByLabelText('Update password').props.accessibilityState).toMatchObject({ busy: true }); // the second one still waits
+  await give[1]({ ok: false, message: 'Of the second one.' });
+  expect(ui.getByText('Of the second one.')).toBeTruthy();
+  expect(ui.getByLabelText('New password').props.value).toBe('another one 2');
+});
+
+it('2M: a change that was left and then went through is told, and a sheet opened since stays as it is', async () => {
+  const give = answers();
+  const ui = await show();
+  await press(row(ui, 'Change password'));
+  await fill(ui, 'longenough1');
+  await update(ui);
+  await press(ui.getByLabelText('Cancel'));
+  await press(row(ui, 'Change password'));
+  await fill(ui, 'half typ');
+  await give[0]({ ok: true });
+  expect(jest.mocked(Alert.alert).mock.calls.at(-1)).toEqual(['Password updated', 'Your password has been changed.']);
+  expect(ui.getByLabelText('New password').props.value).toBe('half typ');
+});
+
+const SAME = { ok: false, message: 'Choose a password different from your current one.', same: true };
+const UNSURE = { ok: false, message: 'No answer yet. Check your connection, then tap again.', unsure: true };
+it('2M: Update again after no answer: the server has this password already, so the first one went through', async () => {
+  const give = answers();
+  const ui = await show();
+  await press(row(ui, 'Change password'));
+  await fill(ui, 'longenough1');
+  await update(ui);
+  await give[0](UNSURE);
+  expect(ui.getByText(UNSURE.message)).toBeTruthy();
+  await update(ui);
+  // A try that never left the phone does not take away what the first one may have done.
+  await give[1]({ ok: false, message: 'Not reached.' });
+  await update(ui);
+  await give[2](SAME);
+  expect(gone(ui.queryByLabelText('New password'))).toBe(true);
+  expect(jest.mocked(Alert.alert).mock.calls.at(-1)).toEqual(['Password updated', 'Your password has been changed.']);
+  // Without a try of its own that got no answer the words are the server's.
+  await press(row(ui, 'Change password'));
+  await fill(ui, 'longenough1');
+  await update(ui);
+  await give[3](SAME);
+  expect(ui.getByText(SAME.message)).toBeTruthy();
+});
+
+it('2M: another password than the one that got no answer is not taken for it', async () => {
+  const give = answers();
+  const ui = await show();
+  await press(row(ui, 'Change password'));
+  await fill(ui, 'longenough1');
+  await update(ui);
+  await give[0](UNSURE);
+  await fill(ui, 'the old one 0');
+  await update(ui);
+  await give[1](SAME);
+  expect(ui.getByText(SAME.message)).toBeTruthy();
 });
 
 it('16: back from a page behind a row nothing on the page goes and comes again, so it keeps its place in the scroll', async () => {

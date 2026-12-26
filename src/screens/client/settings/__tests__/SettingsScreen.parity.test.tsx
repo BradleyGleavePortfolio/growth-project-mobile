@@ -229,6 +229,27 @@ it('keeps password inputs, close, validation, save and confirmed reset/sign-out 
   alert.mockRestore();
 });
 
+it('Update again after no answer: the server has this password already, so the first one went through (COACH-SETTINGS-2-M)', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const same = { ok: false, message: 'Choose a password different from your current one.', same: true } as never;
+  const unsure = { ok: false, message: 'No answer yet. Check your connection, then tap again.', unsure: true } as never;
+  jest.mocked(updateSupabasePassword).mockResolvedValueOnce(unsure).mockResolvedValueOnce(same).mockResolvedValueOnce(same);
+  const view = await render(<SettingsScreen navigation={navigation} />);
+  const fill = async () => {
+    await fireEvent.press(view.getByText('Change password'));
+    for (const field of ['New password', 'Confirm new password']) await fireEvent.changeText(view.getByLabelText(field), 'Test-passw0rd');
+    await fireEvent.press(view.getByLabelText('Update password'));
+  };
+  await fill();
+  expect(await view.findByText('No answer yet. Check your connection, then tap again.')).toBeTruthy();
+  await fireEvent.press(view.getByLabelText('Update password'));
+  await waitFor(() => expect(alert).toHaveBeenLastCalledWith('Password updated', 'Your password has been changed.'));
+  expect(view.queryByLabelText('New password')).toBeNull();
+  await fill();
+  expect(await view.findByText('Choose a password different from your current one.')).toBeTruthy();
+  alert.mockRestore();
+});
+
 it('shows the saved server values and puts a switch back with a plain line when a save fails', async () => {
   (notificationsApi.getPreferences as jest.Mock).mockResolvedValueOnce({ data: {
     digest_email: false, nudge_missed_checkin_push: false, nudge_missed_checkin_inapp: false } });
