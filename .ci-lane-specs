@@ -1,0 +1,16 @@
+--testNamePattern=MEAL-PLAN-SAFE-M
+src/screens/coach/meals/__tests__/zzLoM01.pages.test.tsx
+src/screens/coach/meals/__tests__/zzLoM02.pages.test.tsx
+src/screens/coach/meals/__tests__/zzLoM03.pages.test.tsx
+src/screens/coach/meals/__tests__/zzLoM04.pages.test.tsx
+src/screens/coach/meals/__tests__/zzLoM05.pages.test.tsx
+src/screens/coach/meals/__tests__/zzLoM06.pages.test.tsx
+src/screens/coach/meals/__tests__/zzLoM07.pages.test.tsx
+src/screens/coach/meals/__tests__/zzLoM08.pages.test.tsx
+src/screens/coach/meals/__tests__/zzLoM09.pages.test.tsx
+src/screens/coach/meals/__tests__/zzLoM10.pages.test.tsx
+src/screens/coach/meals/__tests__/zzLoM11.pages.test.tsx
+src/screens/coach/meals/__tests__/zzLoM12.pages.test.tsx
+src/screens/coach/meals/__tests__/zzLoM13.pages.test.tsx
+src/screens/coach/meals/__tests__/zzLoM14.pages.test.tsx
+src/screens/coach/meals/__tests__/zzLoMine.pages.test.tsx
