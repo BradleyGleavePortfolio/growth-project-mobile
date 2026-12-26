@@ -825,9 +825,12 @@ it.each([['Push day'], ['Upper body strength and conditioning with accessories']
   whole(`Also on this day: ${name}, done`, 2);
 }, 120_000);
 
-it('nothing in the app opens the page yet: no route, no button and no link names it', () => {
+// PLAN-DAY-DOORS-M turned this round: until then nothing opened the page.
+it('two places in the app name the page: the clients\' stack with its route, and the client\'s file, which pushes it', () => {
   const src = path.join(__dirname, '../../../..');
   const names = (readdirSync(src, { recursive: true, encoding: 'utf8' })).filter((f) => /\.tsx?$/.test(f) && !/__tests__|client-plan/.test(f));
   expect(names.length).toBeGreaterThan(1000);
-  expect(names.filter((f) => /client-plan\/ClientPlanScreen|['"]ClientPlan['"]/.test(readFileSync(path.join(src, f), 'utf8')))).toEqual([]);
+  expect(names.filter((f) => /client-plan\/ClientPlanScreen|['"]ClientPlan['"]/.test(readFileSync(path.join(src, f), 'utf8')))).toEqual(['navigation/CoachNavigator.tsx', 'screens/coach/ClientDetailScreen.tsx']);
+  // Pushed, never navigated to: an open page with an unsent change is not turned into another one.
+  expect(readFileSync(path.join(src, 'screens/coach/ClientDetailScreen.tsx'), 'utf8').match(/navigation\.\w+\('ClientPlan'/g)).toEqual(["navigation.push('ClientPlan'"]);
 });
