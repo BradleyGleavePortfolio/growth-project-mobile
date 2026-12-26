@@ -5,7 +5,7 @@
  * shape its error filter gives them: message, error, code), who is signed in, and which tab is in front.
  */
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, AppState, Platform, StyleSheet, type AppStateStatus } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -181,11 +181,16 @@ describe('one card at a time', () => {
       mockQueue.mockReturnValueOnce(list.p);
       await act(async () => { drop('a'); answer.yes({ data: {} }); });
       await tick();
-      answered(); // answered well, and the list is still on its way: the card never looks untouched
+      const gone = () => {
+        expect(view.queryByTestId('ai-draft-approve-a')).toBeNull(); // the server took it: the card leaves at once, the list is still on its way
+        expect(view.getByText('1 draft to review')).toBeTruthy();
+        expect(view.queryByRole('alert')).toBeNull();
+        expect([isOff(view, 'approve', 'b'), isOff(view, 'reject', 'b')]).toEqual([false, false]);
+      };
+      gone();
       await act(async () => { list.yes(queue()); });
-      await waitFor(() => expect(view.queryByTestId(`ai-draft-approve-a`)).toBeNull());
-      expect(view.queryByRole('alert')).toBeNull();
-      expect(isOff(view, 'approve', 'b')).toBe(false);
+      await tick();
+      gone();
     });
 
   it('the first card fails while the second goes through', async () => {
@@ -268,8 +273,54 @@ describe('one card at a time', () => {
     expect(view.queryByRole('alert')).toBeNull();
   });
 
-  it('answered well, and the read after it fails: the card stays on "Approving" until the list says it is gone', async () => {
+  it('answered well while a list read that began before runs, and every read after it fails: the card is gone and stays gone, also when the page is opened again', async () => {
     held = [draft('a'), draft('b', 2)];
+    const [first, slow, old, before] = [await open(['a', 'b']), later<unknown>(), later<unknown>(), queue()];
+    mockPatch.mockReturnValueOnce(slow.p);
+    await tap(first, 'approve', 'a');
+    mockQueue.mockReturnValueOnce(old.p).mockRejectedValue(LOST);
+    await act(async () => { void qc.refetchQueries({ queryKey: KEY }); });
+    await act(async () => { drop('a'); slow.yes({ data: {} }); });
+    await act(async () => { old.yes(before); });
+    await tick(60);
+    const left = (view: View) => ['a', 'b'].filter((id) => view.queryByTestId(`ai-draft-approve-${id}`));
+    expect(left(first)).toEqual(['b']);
+    await first.unmount();
+    const view = await open(['b']);
+    expect([left(view), view.queryByRole('alert')]).toEqual([['b'], null]);
+  });
+
+  it('answered well, and the next list still holds the draft: the card comes back and says so', async () => {
+    held = [draft('a'), draft('b', 2)];
+    mockPatch.mockResolvedValue({ data: {} }); // the server keeps it
+    const view = await open(['a', 'b']);
+    const list = later<unknown>();
+    mockQueue.mockReturnValueOnce(list.p);
+    await tap(view, 'approve', 'a');
+    expect(view.queryByTestId('ai-draft-approve-a')).toBeNull();
+    await act(async () => { list.yes(queue()); });
+    await waitFor(() => expect(line(view, 'a')).toBe(NOT_WORKED));
+  });
+
+  it('the only card is answered well before any list was read since the page came to the front: "No pending drafts" waits for the list', async () => {
+    held = [draft('a')];
+    const view = await open(['a']);
+    await front(view, false);
+    await act(async () => { await qc.invalidateQueries({ queryKey: KEY }); });
+    const [read, list] = [later<unknown>(), later<unknown>()];
+    mockQueue.mockReturnValueOnce(read.p).mockReturnValueOnce(list.p);
+    await front(view, true);
+    await tap(view, 'approve', 'a');
+    expect(view.queryByTestId('ai-draft-approve-a')).toBeNull();
+    expect(view.queryByText(EMPTY)).toBeNull();
+    expect(view.getByTestId('pending-ai-drafts-loading')).toBeTruthy();
+    await act(async () => { list.yes(queue()); });
+    await waitFor(() => expect(view.getByText(EMPTY)).toBeTruthy());
+  });
+
+  it('decided before, and the read after it fails: the card stays on "Approving" until the list says it is gone', async () => {
+    held = [draft('a'), draft('b', 2)];
+    mockPatch.mockRejectedValue(refused(403, 'Draft already approved'));
     const view = await open(['a', 'b']);
     mockQueue.mockRejectedValueOnce(LOST).mockRejectedValueOnce(LOST); // the queue read tries twice
     await tap(view, 'approve', 'a');
@@ -281,6 +332,7 @@ describe('one card at a time', () => {
     await tick();
     expect(within(button(view, 'approve', 'a')).getByText('Approving')).toBeTruthy();
     expect(view.queryByRole('alert')).toBeNull();
+    drop('a');
     await readAgain();
     await waitFor(() => expect(view.queryByTestId('ai-draft-approve-a')).toBeNull());
   });
@@ -309,6 +361,89 @@ describe('one card at a time', () => {
     expect(mockPatch.mock.calls.map((c) => [idOf(c[0]), c[1].decision])).toEqual(Array.from({ length: 10 }, (_, i) => [`d${i}`, 'approved']));
     expect(view.getByText('30 drafts to review')).toBeTruthy();
     expect(view.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('an iPhone speaks the line of a failed answer', () => {
+  it('once for each failure, and only with the page in front', async () => {
+    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    held = [draft('a'), draft('b', 2)];
+    mockPatch.mockRejectedValue(LOST);
+    const view = await open(['a', 'b']);
+    expect(said).not.toHaveBeenCalled();
+    await tap(view, 'approve', 'a');
+    await waitFor(() => expect(said.mock.calls).toEqual([[NO_ANSWER]]));
+    await readAgain();
+    await front(view, false);
+    await front(view, true);
+    expect(said).toHaveBeenCalledTimes(1);
+    await tap(view, 'approve', 'a'); // the same words again: a new failure
+    await waitFor(() => expect(said).toHaveBeenCalledTimes(2));
+    const slow = later<unknown>();
+    mockPatch.mockReturnValueOnce(slow.p);
+    await tap(view, 'reject', 'b');
+    await front(view, false);
+    await act(async () => { slow.no(refused(500, 'Internal Server Error Exception')); });
+    await waitFor(() => expect(line(view, 'b')).toBe(NOT_WORKED));
+    expect(said).toHaveBeenCalledTimes(2);
+    await front(view, true);
+    expect(said.mock.calls[2]).toEqual([NOT_WORKED]);
+  });
+
+  it('Android reads the live line itself', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    held = [draft('a')];
+    mockPatch.mockRejectedValue(LOST);
+    const view = await open(['a']);
+    await tap(view, 'approve', 'a');
+    await waitFor(() => expect(line(view, 'a')).toBe(NO_ANSWER));
+    expect(said).not.toHaveBeenCalled();
+  });
+});
+
+describe('the app comes back to the front with this page open', () => {
+  const listeners = new Set<(state: AppStateStatus) => void>();
+  const comesBack = () => act(async () => { [...listeners].forEach((heard) => heard('active')); });
+  beforeEach(() => {
+    listeners.clear();
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_, heard) => {
+      listeners.add(heard);
+      return { remove: () => { listeners.delete(heard); } } as ReturnType<typeof AppState.addEventListener>;
+    });
+  });
+
+  it('an empty page looks anew: one read at once, and "No pending drafts" only when it has ended', async () => {
+    const view = await render(page());
+    await waitFor(() => expect(view.getByText(EMPTY)).toBeTruthy());
+    const n = mockQueue.mock.calls.length;
+    const read = later<unknown>();
+    mockQueue.mockReturnValueOnce(read.p);
+    await comesBack();
+    await tick();
+    expect(mockQueue).toHaveBeenCalledTimes(n + 1);
+    expect(view.queryByText(EMPTY)).toBeNull();
+    expect(view.getByTestId('pending-ai-drafts-loading')).toBeTruthy();
+    held = [draft('a')];
+    await act(async () => { read.yes(queue()); });
+    await waitFor(() => expect(view.getByTestId('ai-draft-approve-a')).toBeTruthy());
+  });
+
+  it('a page with cards reads both lists at once, and its cards stay in sight meanwhile', async () => {
+    jest.replaceProperty(featureFlags, 'clientPathCopilot', true);
+    const path = jest.spyOn(copilotApi, 'pathChangeDrafts').mockResolvedValue([]);
+    held = [draft('a')];
+    const view = await open(['a']);
+    await tick();
+    const [n, m, read] = [mockQueue.mock.calls.length, path.mock.calls.length, later<unknown>()];
+    mockQueue.mockReturnValueOnce(read.p);
+    await comesBack();
+    await tick();
+    expect([mockQueue.mock.calls.length, path.mock.calls.length]).toEqual([n + 1, m + 1]);
+    expect(view.getByTestId('ai-draft-approve-a')).toBeTruthy();
+    held = [draft('late', 2), draft('a')];
+    await act(async () => { read.yes(queue()); });
+    await waitFor(() => expect(view.getByTestId('ai-draft-approve-late')).toBeTruthy());
   });
 });
 
