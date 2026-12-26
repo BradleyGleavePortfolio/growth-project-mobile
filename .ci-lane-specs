@@ -1,0 +1,5 @@
+src/services/health/healthkit/__tests__/weightList.test.ts
+src/services/health/healthkit/__tests__/lo1293.outcome.test.ts
+src/services/health/healthkit/__tests__/lsWeights1293.test.ts
+src/services/health/__tests__/onDeviceSync.weights.test.ts
+src/screens/client/wearables/__tests__/appleWeightsLine.test.tsx

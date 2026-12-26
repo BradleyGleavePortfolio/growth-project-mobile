@@ -350,7 +350,6 @@ export class HealthKitSyncService {
         });
 
         // Saved only after every batch of this piece resolved.
-        weightList.afterPost(samples);
         await save(end.getTime());
         postedCount += samples.length;
       }
@@ -358,7 +357,7 @@ export class HealthKitSyncService {
     }
     if (cursorAdvanced && savedThrough < until.getTime()) await save(until.getTime());
 
-    // 6) The ingest only adds: what was changed or deleted in Health follows from the list of weights.
+    // 6) The ingest only adds: what was changed or deleted in Health follows here.
     const weightsChanged = await weightList.send();
 
     const failedMetrics = HEALTHKIT_METRIC_KEYS.filter((key) => failed.has(key));

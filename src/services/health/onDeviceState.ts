@@ -87,18 +87,16 @@ export interface ResumePoint {
 
 /**
  * HEALTH-WEIGHT-GONE-M (Apple Health only, `healthkit/weightList.ts`): which weights this phone handed over itself.
- * Holds times and a digest, never a weight.
+ * Holds the ids and times of the records, never a weight.
  */
 export interface HandedWeights {
   /** The Connect it belongs to ({@link LocalAuthorization.grantedAt}); after another Connect it counts for nothing. */
   connectedAt: string;
-  /** When this phone first sent a weight since then (ISO). Lists begin on the next day. */
-  firstSentAt: string;
-  /** Start of the oldest weight this phone has sent since that Connect (ISO). No list reaches further back. */
-  oldestSent: string;
-  /** SHA-256 of the list the server holds; absent while that is not certain. */
-  digest?: string;
-  /** When a list went out that no answer came back for (ISO). */
+  /** The records handed over since then: id in Apple Health, start (ms). */
+  records: Record<string, number>;
+  /** Those of them that were gone together with many others, and since when (ms). */
+  missingSince: Record<string, number>;
+  /** When a request went out that no answer came back for (ISO). */
   unansweredAt?: string;
 }
 
@@ -421,13 +419,16 @@ function isTime(x: unknown): x is string {
   return typeof x === 'string' && !Number.isNaN(Date.parse(x));
 }
 
+function isTimesById(x: unknown): x is Record<string, number> {
+  return isRecord(x) && Object.values(x).every((v) => Number.isFinite(v));
+}
+
 function readHandedWeights(x: unknown): HandedWeights | undefined {
-  if (!isRecord(x) || !isTime(x.connectedAt) || !isTime(x.firstSentAt) || !isTime(x.oldestSent)) return undefined;
+  if (!isRecord(x) || !isTime(x.connectedAt) || !isTimesById(x.records) || !isTimesById(x.missingSince)) return undefined;
   return {
     connectedAt: x.connectedAt,
-    firstSentAt: x.firstSentAt,
-    oldestSent: x.oldestSent,
-    ...(typeof x.digest === 'string' ? { digest: x.digest } : {}),
+    records: x.records,
+    missingSince: x.missingSince,
     ...(isTime(x.unansweredAt) ? { unansweredAt: x.unansweredAt } : {}),
   };
 }

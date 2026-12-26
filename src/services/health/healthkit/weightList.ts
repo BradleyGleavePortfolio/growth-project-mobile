@@ -1,39 +1,33 @@
 /**
  * HEALTH-WEIGHT-GONE-M: a weight that is changed or deleted in the Health app is changed or gone in TGP too.
  *
- * The ingest only adds. So a run ends with one more read, of the weights alone, and hands them over as a list:
- * "these are the weights Apple Health has in this window" (`PUT /v1/wearables/samples/weights`,
- * growth-project-backend#1439). What the server holds in that window and the list does not name goes, for the
- * client and for the coach.
+ * The ingest only adds. So the phone keeps which weights it handed over (the record's id and time, never the
+ * weight), and a run ends with one more read of the weights alone:
+ *  - What Health has of the last 30 days and this phone never handed over goes through the ingest. A corrected
+ *    weight is a new record in Health, so it arrives this way, whatever day it is from.
+ *  - For a weight this phone handed over that is no longer in Health, the server gets a list: "these are the weights
+ *    Apple Health has from here to there" (`PUT /v1/wearables/samples/weights`, growth-project-backend#1439), from
+ *    the weight that is gone to the nearest one Health still has. What the server holds in between and the list does
+ *    not name goes, for the client and for the coach.
  *
- * Because a list takes data away, it goes out only where it is the whole truth:
- *  - It covers only days this phone handed over itself: never earlier than the oldest weight it has sent since
- *    Connect, and none before the day after it first sent one. On a new phone Health may still be filling.
- *  - Nothing read, nothing sent; a list that may miss a weight is not sent either.
- *  - Each list is read right before it goes, one at a time. None is kept to send later or sent a second time: after
- *    a refusal or a lost answer the next run reads Health anew.
- *  - It is sent only when it may differ from what the server holds. A digest of the last list the server took says
- *    so. The digest leaves storage before anything is sent that may change those weights and comes back after, so a
- *    run that ends in between is followed by a list.
+ * A list takes data away, so:
+ *  - Only a weight that is gone brings one about, never that Health looks different.
+ *  - Nothing read, or a weight that cannot be read: nothing is sent and nothing forgotten.
+ *  - More than five gone at once look like a Health that is being filled anew, not like a person at work. They wait
+ *    until they are still gone a day later.
+ *  - Each list is read right before it goes. None is kept to send later: after a refusal or a lost answer the next
+ *    run reads Health anew. A weight is forgotten only when the server has said yes to its list.
  *
  * Nothing here fails a run, moves a metric's progress or is shown to the client.
  *
- * Known limits: the only weight of a window, deleted in Health, stays until another one joins that window; a weight
- * from before the window stays. When Health on a new phone is still half filled on the day after its first weight,
- * what it lacks since the oldest weight sent goes, and comes back with the first run that reads it.
+ * Known limits: a weight deleted in Health stays in TGP while Health has no other one within 31 days of it, and when
+ * it was older than 30 days already.
  */
 
 import axios from 'axios';
-import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
 import api from '../../api';
 import { logger } from '../../../utils/logger';
-import {
-  MAX_RETRY_WAIT_MS,
-  MAX_SAMPLES_PER_REQUEST,
-  toIngestWire,
-  type IngestPacer,
-  type IngestWireSample,
-} from '../ingestBatching';
+import { MAX_RETRY_WAIT_MS, postIngestBatches, toIngestWire, type IngestPacer } from '../ingestBatching';
 import {
   getLocalAuthorization,
   setSyncProgress,
@@ -47,50 +41,32 @@ import { normalizeHealthKitResult, type NormalizationContext, type NormalizedSam
 
 const DAY_MS = 24 * 60 * 60_000;
 
-/** How far back a list reaches: as far as the first import. */
-const LIST_DAYS = 30;
+/** How long a weight that Health still has is kept, as far back as the first import. */
+const KEPT_MS = 30 * DAY_MS;
 
-/** Longest window of one request (the server takes 31 days and an hour). */
-const MAX_WINDOW_MS = 31 * DAY_MS;
+/** Longest stretch of one list (the server takes 31 days and an hour). */
+const MAX_STRETCH_MS = 31 * DAY_MS;
 
-/** A list without an answer may still reach the server this long, and would then replace a newer one. */
+/** More weights than this gone at once wait a day. */
+const MANY = 5;
+
+/** A list without an answer may still reach the server this long, and would then undo a newer one. */
 const LATE_LIST_MS = 10 * 60_000;
 
-/** One request: every weight Apple Health has from `from` to `to`, both instants included (ms). */
-export interface WeightWindow {
+/** Health reads with fractions of a millisecond and reports none, so a read reaches this much further. */
+const READ_MARGIN_MS = 1000;
+
+/** From where to where a list says what Apple Health has, both instants included (ms). */
+interface Stretch {
   from: number;
   to: number;
-  samples: IngestWireSample[];
 }
 
-const startOf = (s: IngestWireSample): number => Date.parse(s.startAt);
+const startOf = (s: NormalizedSample): number => Date.parse(s.startAt);
+const idOf = (s: NormalizedSample): string => s.sourceRecordId ?? '';
 
-/** What makes two weights the same one, whatever time zone the phone is in. */
-const lineOf = (s: IngestWireSample): string => `${startOf(s)} ${Date.parse(s.endAt)} ${s.value}`;
-
-function startOfLocalDay(ms: number): number {
-  return new Date(ms).setHours(0, 0, 0, 0);
-}
-
-/**
- * Split `from..to` into windows that follow each other without sharing an instant, each with every weight between
- * its ends, at most 250 of them and at most 31 days. A window without a weight is left out: an empty list is
- * refused, and says nothing. `list` is sorted by start.
- */
-export function weightWindows(list: IngestWireSample[], from: number, to: number): WeightWindow[] {
-  const windows: WeightWindow[] = [];
-  let rest = list;
-  for (let start = from; start < to; ) {
-    let end = Math.min(to, start + MAX_WINDOW_MS - 1);
-    const over = rest[MAX_SAMPLES_PER_REQUEST];
-    if (over && startOf(over) <= end) end = startOf(over) - 1;
-    if (end <= start) throw new RangeError('More weights at one instant than a request holds.');
-    const samples = rest.filter((s) => startOf(s) <= end);
-    if (samples.length > 0) windows.push({ from: start, to: end, samples });
-    rest = rest.slice(samples.length);
-    start = end + 1;
-  }
-  return windows;
+function timesById(samples: NormalizedSample[]): Record<string, number> {
+  return Object.fromEntries(samples.map((s) => [idOf(s), startOf(s)]));
 }
 
 /** When the signed-in person tapped Connect on this phone for this connection; null without that. */
@@ -111,130 +87,152 @@ interface WeightRun {
   now?: Date;
 }
 
-/** The weights of one sync run: what the ingest hands over, then the list. */
+/** The weights of one sync run: what the ingest hands over, then what is gone. */
 export class WeightList {
-  /** The weights the ingest handed over in this run, as {@link lineOf}, with their start. */
-  private readonly handed: { at: number; line: string }[] = [];
-  private readonly digestBefore: string | undefined;
-  private readonly lastRun: string | undefined;
-
   private constructor(
     private readonly run: WeightRun,
     private readonly connectedAt: string | null,
   ) {
     const { progress } = run;
     // What an earlier Connect handed over counts for nothing: Health may be filling anew.
-    if (progress.weights?.connectedAt !== connectedAt) delete progress.weights;
-    this.digestBefore = progress.weights?.digest;
-    this.lastRun = progress.completedThrough.weight;
+    if (!connectedAt) delete progress.weights;
+    else if (progress.weights?.connectedAt !== connectedAt) progress.weights = { connectedAt, records: {}, missingSince: {} };
   }
 
   static async begin(run: WeightRun): Promise<WeightList> {
     return new WeightList(run, await connectedSince(run.scope));
   }
 
-  /** Before the ingest posts these samples. */
+  /** Before the ingest posts these samples: a post without an answer may have arrived. */
   async beforePost(samples: NormalizedSample[]): Promise<void> {
     const { weights } = this.run.progress;
-    if (!weights?.digest || !samples.some(isWeight)) return;
+    const handed = samples.filter((s) => s.metric === 'BODY_WEIGHT_KG' && idOf(s) && Number.isFinite(startOf(s)));
+    if (!weights || handed.length === 0) return;
+    Object.assign(weights.records, timesById(handed));
     try {
-      await this.assertOn();
-      await this.keep({ ...weights, digest: undefined });
+      await this.keep();
     } catch {
       // A sign-out stops the post itself, right after this; storage that fails is noticed when the run saves.
     }
-  }
-
-  /** After the server took them, before the run saves its progress. */
-  afterPost(samples: NormalizedSample[]): void {
-    const { progress } = this.run;
-    const sent = samples.filter(isWeight).map(toIngestWire).filter((s) => Number.isFinite(startOf(s)));
-    if (!this.connectedAt || sent.length === 0) return;
-    this.handed.push(...sent.map((s) => ({ at: startOf(s), line: lineOf(s) })));
-    const before = progress.weights ? [Date.parse(progress.weights.oldestSent)] : [];
-    progress.weights = {
-      ...progress.weights,
-      connectedAt: this.connectedAt,
-      firstSentAt: progress.weights?.firstSentAt ?? (this.run.now ?? new Date()).toISOString(),
-      oldestSent: new Date(Math.min(...before, ...sent.map(startOf))).toISOString(),
-    };
   }
 
   /** At the end of the run. True when the server's weights changed, so the pages are read again. Never rejects. */
   async send(): Promise<boolean> {
     let changed = false;
     try {
-      const { client, pacer, fence, scope, ctx, progress, now } = this.run;
+      const { pacer, progress, scope } = this.run;
       const { weights } = progress;
       if (!weights) return false;
-      if (startOfLocalDay((now ?? new Date()).getTime()) <= startOfLocalDay(Date.parse(weights.firstSentAt))) return false;
+      const { unansweredAt } = weights;
+      const now = this.now();
+      let health = await this.read(weights);
+      if (!health) return false;
 
-      // The place in the line first, then the read, so that what goes out was read this moment.
-      await pacer.acquire();
-      await this.assertOn();
-      const until = now ?? new Date();
-      const from = this.reachBack(until, weights);
-      const raw = await client.readWeights({ since: new Date(from), until });
-      fence.throwIfStopped();
-      // iOS never says that reading is switched off, it hands over nothing. So nothing is not "no weights".
-      if (raw.length === 0) return false;
-      const list = normalizeHealthKitResult({ weight: raw }, ctx).map(toIngestWire);
-      // A weight that cannot be read here would be missing in the list, and be taken away.
-      if (list.length < raw.length || !list.every((s) => Number.isFinite(startOf(s)))) return false;
-      list.sort((a, b) => startOf(a) - startOf(b));
-
-      const lines = list.map(lineOf).sort();
-      const digest = await digestStringAsync(CryptoDigestAlgorithm.SHA256, lines.join('\n'));
-      const stillThere = new Set(lines);
-      if (digest === this.digestBefore && this.handed.every((w) => w.at < from || stillThere.has(w.line))) {
-        if (!weights.digest) {
-          await this.assertOn();
-          await this.keep({ ...weights, digest });
-        }
-        return false;
+      // After a request without an answer nobody knows what the server has, so all of them go: it skips what it has.
+      const unsent = health.filter((s) => startOf(s) >= now - KEPT_MS && (unansweredAt || !(idOf(s) in weights.records)));
+      if (unsent.length > 0) {
+        Object.assign(weights.records, timesById(unsent));
+        weights.unansweredAt = new Date(now).toISOString();
+        await this.keep();
+        const { inserted } = await postIngestBatches(unsent, { pacer, beforeEachRequest: () => this.assertOn() });
+        changed = inserted > 0;
       }
 
-      // The server counts both ends in, the reader leaves `until` out.
-      const windows = weightWindows(list, from, until.getTime() - 1);
-      await this.assertOn();
-      await this.keep({ ...weights, digest: undefined, unansweredAt: until.toISOString() });
-      for (const [i, w] of windows.entries()) {
+      let gone = this.stretchesOfGone(health, weights);
+      if (gone.length > 0) {
+        // The place in the line first, then the read, so that what goes out was read this moment.
+        await pacer.acquire();
+        await this.assertOn();
+        health = await this.read(weights);
+        if (!health) return changed;
+        gone = this.stretchesOfGone(health, weights);
+        weights.unansweredAt = new Date(now).toISOString();
+        await this.keep();
+      }
+      for (const [i, { from, to }] of gone.entries()) {
         if (i > 0) await pacer.acquire();
         await this.assertOn();
         const { data } = await api.put<{ removed: number; added: number; kept: number }>('/v1/wearables/samples/weights', {
           connectionId: scope.connectionId,
-          from: new Date(w.from).toISOString(),
-          to: new Date(w.to).toISOString(),
-          samples: w.samples,
+          from: new Date(from).toISOString(),
+          to: new Date(to).toISOString(),
+          samples: health.filter((s) => from <= startOf(s) && startOf(s) <= to).map(toIngestWire),
         });
         changed = changed || data.removed + data.added > 0;
       }
 
-      // An earlier list that was never answered may have changed the weights since the pages were read, and may
-      // still arrive after this one: then the next run sends once more.
-      const { unansweredAt } = weights;
+      // An earlier request that was never answered may have changed the weights since the pages were read. A list
+      // may even arrive after this one: then nothing is forgotten yet, and the next run sends once more.
       changed = changed || unansweredAt !== undefined;
-      const settled = !unansweredAt || Math.abs(until.getTime() - Date.parse(unansweredAt)) >= LATE_LIST_MS;
-      await this.assertOn();
-      await this.keep(settled ? { ...weights, digest, unansweredAt: undefined } : { ...weights, digest: undefined });
+      const settled = !unansweredAt || Math.abs(now - Date.parse(unansweredAt)) >= LATE_LIST_MS;
+      weights.unansweredAt = settled ? undefined : unansweredAt;
+      const has = new Set(health.map(idOf));
+      for (const [id, at] of Object.entries(weights.records)) {
+        const done = has.has(id) ? at < now - KEPT_MS : settled && gone.some(({ from, to }) => from <= at && at <= to);
+        if (done) delete weights.records[id];
+      }
+      await this.keep();
     } catch (err) {
       if (isOnDeviceStop(err)) return changed;
       const status = axios.isAxiosError(err) ? err.response?.status : undefined;
       // The server counts by the minute, whatever its Retry-After says.
       if (status === 429) this.run.pacer.hold(MAX_RETRY_WAIT_MS);
-      logger.warn('[health] the list of weights was not taken', { status });
+      logger.warn('[health] the weights that changed in Health were not taken', { status });
     }
     return changed;
   }
 
+  /** Every weight Apple Health has since the oldest one kept; null when that is not certain. */
+  private async read({ records }: HandedWeights): Promise<NormalizedSample[] | null> {
+    const { client, ctx, fence } = this.run;
+    const now = this.now();
+    const raw = await client.readWeights({
+      since: new Date(Math.min(now - KEPT_MS, ...Object.values(records)) - READ_MARGIN_MS),
+      until: new Date(now + READ_MARGIN_MS),
+    });
+    fence.throwIfStopped();
+    const list = normalizeHealthKitResult({ weight: raw }, ctx);
+    // iOS never says that reading is switched off, it hands over nothing. So nothing is not "no weights". And a
+    // weight that cannot be read here would be missing in a list, and be taken away.
+    if (list.length === 0 || list.length < raw.length) return null;
+    return list.every((s) => idOf(s) && Number.isFinite(startOf(s))) ? list : null;
+  }
+
   /**
-   * The start of the hour 30 days back; after a longer break the day of the last run, so that a weight from before
-   * the break is put right too. Never earlier than the oldest weight this phone has sent.
+   * For each weight that is gone from Health the stretch to the nearest one that is there, a millisecond further on
+   * both sides. Those beside the same weight share one, so none holds more than a list takes. A weight whose stretch
+   * is too long, or would take one along that still waits its day, stays for a later run.
    */
-  private reachBack(until: Date, weights: HandedWeights): number {
-    const lastRunDay = this.lastRun ? startOfLocalDay(Date.parse(this.lastRun)) : Infinity;
-    const start = new Date(Math.min(until.getTime() - LIST_DAYS * DAY_MS, lastRunDay)).setMinutes(0, 0, 0);
-    return Math.max(start, Date.parse(weights.oldestSent));
+  private stretchesOfGone(health: NormalizedSample[], weights: HandedWeights): Stretch[] {
+    const now = this.now();
+    const has = new Set(health.map(idOf));
+    const gone = Object.entries(weights.records)
+      .filter(([id, at]) => !has.has(id) && at < now)
+      .sort((a, b) => a[1] - b[1]);
+    const before = weights.missingSince;
+    weights.missingSince = {};
+    for (const [id] of gone) {
+      if (gone.length > MANY || id in before) weights.missingSince[id] = Math.min(before[id] ?? now, now);
+    }
+    const waits = ([id]: [string, number]): boolean => now - (weights.missingSince[id] ?? -Infinity) < DAY_MS;
+    const waiting = gone.filter(waits).map(([, at]) => at);
+
+    const stretches: Stretch[] = [];
+    for (const [, at] of gone.filter((g) => !waits(g))) {
+      const near = health.map(startOf).reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a));
+      const last = stretches[stretches.length - 1];
+      const to = Math.max(at, near) + 1;
+      const shared = last !== undefined && Math.min(at, near) - 1 <= last.to;
+      const from = shared ? last.from : Math.min(at, near) - 1;
+      if (to - from > MAX_STRETCH_MS || waiting.some((t) => from <= t && t <= to)) continue;
+      if (shared) last.to = Math.max(last.to, to);
+      else stretches.push({ from, to });
+    }
+    return stretches;
+  }
+
+  private now(): number {
+    return (this.run.now ?? new Date()).getTime();
   }
 
   /** Throws when the person signed out, another account is in, or this phone was disconnected meanwhile. */
@@ -243,12 +241,8 @@ export class WeightList {
     await this.run.fence.assertCurrent();
   }
 
-  private async keep(weights: HandedWeights): Promise<void> {
-    this.run.progress.weights = weights;
+  private async keep(): Promise<void> {
+    await this.assertOn();
     await setSyncProgress(this.run.scope, this.run.progress);
   }
-}
-
-function isWeight(s: NormalizedSample): boolean {
-  return s.metric === 'BODY_WEIGHT_KG';
 }
