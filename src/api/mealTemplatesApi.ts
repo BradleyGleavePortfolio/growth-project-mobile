@@ -176,6 +176,8 @@ export interface GiveResult {
   assignment_id?: string;
   /** Another meal plan of this client on these days; `ends_on` null: it has no last day. */
   also_on?: { name: string; ends_on: string | null } | null;
+  /** ALREADY-UNTIL-BE: the days of an 'already_assigned' plan; `ends_on` null: it has no last day. */
+  held?: { starts_on: string; ends_on: string | null };
 }
 
 export interface DailyMealPlanAssignmentWithPlan
