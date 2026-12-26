@@ -27,9 +27,11 @@
  * ended since the page came to the front.
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -44,6 +46,7 @@ import { useTheme, type ThemeColors } from '../../theme/ThemeProvider';
 import { coachInboxB as B, forestPop, layout, typography, radius, spacing } from '../../theme/tokens';
 import { useStatusBarBandWhile } from '../../components/StatusBarBand';
 import ErrorBoundary from '../../components/ErrorBoundary';
+import { useComeBack } from '../../hooks/useComeBack';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useCoachStore } from '../../store/coachStore';
 import { firstWord } from './home-v11/homeDay';
@@ -118,15 +121,18 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
   // nothing until they differ.
   const front = allowed && isFocused;
   const [came, setCame] = useState<{ drafts: number; path: number } | null>(null);
-  if (front !== (came !== null)) setCame(front ? { drafts: endOf(query), path: endOf(path) } : null);
+  const ends = { drafts: endOf(query), path: endOf(path) };
+  if (front !== (came !== null)) setCame(front ? ends : null);
   const looked = came !== null && endOf(query) !== came.drafts && (query.isError || !path.isEnabled || endOf(path) !== came.path);
   const looking = renderable.length === 0 && !hasPath && !pathFailed && !looked;
-  useEffect(() => {
-    if (!front || !looking) return;
+  const readBoth = useCallback(() => {
     for (const queryKey of [COACH_AI_PENDING_DRAFTS_QUERY_KEY, PATH_DRAFTS_KEY]) {
       void queryClient.refetchQueries({ queryKey, type: 'active' }, { cancelRefetch: false });
     }
-  }, [front, looking, queryClient]);
+  }, [queryClient]);
+  useEffect(() => { if (front && looking) readBoth(); }, [front, looking, readBoth]);
+  // The app itself comes back with this page open: the look begins anew.
+  useComeBack(navigation, () => { setCame(ends); readBoth(); }, { foreground: true });
   const [pulled, setPulled] = useState(false);
   // CHECKIN-DRAFT-M: the check-in draft whose sheet is open (layout B), and the coach's roster names for the cards.
   const [reviewing, setReviewing] = useState<CheckInDraft | null>(null);
@@ -249,6 +255,7 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
                 capability={item.capability as CoachAiDraftCapability}
                 styles={styles}
                 onAnswer={answer}
+                front={isFocused}
                 {...answers.get(item.id)}
               />
             );
@@ -312,6 +319,8 @@ interface DraftCardProps extends DraftAnswer {
   capability: CoachAiDraftCapability;
   styles: ReturnType<typeof makeStyles>;
   onAnswer: (draftId: string, decision: DraftDecision) => void;
+  /** The page is in front. */
+  front: boolean;
 }
 
 const NO_CLIENTS: never[] = [];
@@ -325,9 +334,18 @@ const DraftCard = React.memo(function DraftCard({
   capability,
   styles,
   onAnswer,
+  front,
   busy,
   failed,
 }: DraftCardProps): React.ReactElement {
+  // An iPhone has no live region: each failure is spoken here once, with the page in front. Android reads the line itself.
+  const said = useRef(false);
+  useEffect(() => {
+    if (!failed) said.current = false;
+    if (!failed || !front || said.current) return;
+    said.current = true;
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(failed);
+  }, [failed, front]);
   const a11yBase = `${capabilityLabel(capability)} for ${name}`;
   // FIX-952R1: with larger text the badge goes under the title, so a narrow phone never splits "suggestion" mid-word.
   const badgeBelow = useWindowDimensions().fontScale > 1;

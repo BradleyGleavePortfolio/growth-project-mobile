@@ -735,12 +735,20 @@ describe('a ready program that was not opened, and then a second program', () =>
 
   // AI-DRAFT-EDITS-KEPT-M, point 7: a program that was ready before the tap is never the answer to it.
   it.each([
-    ['not opened yet', false, false, 'nothing came'],
-    ['opened before', true, false, 'nothing came'],
-    ['not opened yet, and the second one landed and is the one the coach opens', false, true, 'no line'],
-  ])('7: no list can be read at the second tap, and the coach opens a program from the pending ones meanwhile; the first one was %s', async (_, before, came, line) => {
-    const v = await readyProgram();
-    if (before) await review(v);
+    ['was not opened yet', 'ready', false, 'nothing came'],
+    ['was opened from its row', 'opened', false, 'nothing came'],
+    ['came as the answer and opened by itself', 'answered', false, 'nothing came'],
+    ['was not opened yet, and the second one landed and is the one the coach opens', 'ready', true, 'no line'],
+  ])('7: no list can be read at the second tap, and the coach opens a program from the pending ones meanwhile; the first one %s', async (_, first, came, line) => {
+    if (first === 'answered') ending = { second: 200, draftId: 'asked' };
+    const v = await (first === 'answered' ? open(file('c1')) : readyProgram());
+    if (first === 'opened') await review(v);
+    if (first === 'answered') {
+      await generate(v);
+      lands(199);
+      await at(215);
+      expect([opened(), shown(v)]).toEqual([[['AIWorkoutDraft', 'asked']], 'no line']);
+    }
     mockNavigate.mockClear();
     unread = (s) => s < 121;
     ending = { second: 120, error: GAVE_UP };
