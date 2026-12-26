@@ -1,0 +1,6 @@
+src/screens/coach/client-plan/__tests__/clientPlanUndo.test.tsx
+src/screens/coach/client-plan/__tests__/clientPlanSend.test.tsx
+src/screens/coach/client-plan/__tests__/planSend.test.ts
+src/__tests__/planDayDoors.test.tsx
+src/__tests__/copyVoice.guard.test.ts
+scripts/__tests__/routeContract.test.js
