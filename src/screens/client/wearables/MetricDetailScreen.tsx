@@ -413,6 +413,13 @@ function MetricDetailLegacy() {
           </HealthCard>
         )}
 
+        {/* HEALTH-WEIGHT-GONE-M: TGP only reads Apple Health; the change made there follows here (weightList.ts). */}
+        {recent.length > 0 && isWeight && !clientId && activeProvider === 'APPLE_HEALTHKIT' && (
+          <Text style={healthText.small}>
+            These weights come from Apple Health. To change or remove one, open the Health app.
+          </Text>
+        )}
+
         {/* The chips draw only when two sources overlap: no card without them. */}
         {providers.length > 1 && (
           <HealthCard style={styles.sources} testID="metric-sources">

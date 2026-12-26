@@ -237,6 +237,14 @@ function toOptions(window: HealthKitQueryWindow): HKInputOptions {
 }
 
 /**
+ * S14 (B-317-4): the native weight reader defaults to POUNDS. Ask for
+ * kilograms explicitly so BODY_WEIGHT_KG is never a pound value.
+ */
+function weightOptions(window: HealthKitQueryWindow): HKInputOptions {
+  return { ...toOptions(window), unit: WEIGHT_UNIT_KG };
+}
+
+/**
  * The result bag of a full read pass. Each field is independently optional so
  * a single metric's permission denial or read failure does not abort the rest
  * (the sync service decides batch-level error semantics).
@@ -321,6 +329,15 @@ export class HealthKitClient {
   }
 
   /**
+   * Read the weights in `[since, until)` alone, in kilograms (HEALTH-WEIGHT-GONE-M). Rejects when the read fails;
+   * an empty answer also means that reading is switched off, because iOS does not say so.
+   */
+  async readWeights(window: HealthKitQueryWindow): Promise<HealthKitSample[]> {
+    assertIos('readWeights');
+    return promisify<HealthKitSample[]>((cb) => AppleHealthKit.getWeightSamples(weightOptions(window), cb));
+  }
+
+  /**
    * Read all supported metric samples in `[since, until)`. Per-metric reads
    * run concurrently; an individual metric that rejects is surfaced as an
    * omitted field (the caller's normalizer drops anything absent). The whole
@@ -358,7 +375,6 @@ export class HealthKitClient {
     // updates it. (`getStepCount` returned one day's total only, for the
     // `date` option, ignoring the import window.)
     const hourly: HKInputOptions = { ...o, period: 60 };
-    const weightKg: HKInputOptions = { ...o, unit: WEIGHT_UNIT_KG };
     // Sleep is read with a look-back so a night that started before the
     // window is read whole; the normalizer emits only complete, stable
     // sessions (see SLEEP_LOOKBACK_MS and mapSleep).
@@ -394,9 +410,7 @@ export class HealthKitClient {
       settle<HealthKitSample[]>('heartRate', (cb) => AppleHealthKit.getHeartRateSamples(o, cb)),
       settle<HealthKitSample[]>('vo2Max', (cb) => AppleHealthKit.getVo2MaxSamples(o, cb)),
       settle<HKAnchoredWorkoutResults>('workouts', (cb) => AppleHealthKit.getAnchoredWorkouts(o, cb)),
-      // S14 (B-317-4): the native weight reader defaults to POUNDS. Ask for
-      // kilograms explicitly so BODY_WEIGHT_KG is never a pound value.
-      settle<HealthKitSample[]>('weight', (cb) => AppleHealthKit.getWeightSamples(weightKg, cb)),
+      settle<HealthKitSample[]>('weight', (cb) => AppleHealthKit.getWeightSamples(weightOptions(window), cb)),
       settle<HealthKitSample[]>('bodyFat', (cb) => AppleHealthKit.getBodyFatPercentageSamples(o, cb)),
       settle<HealthKitBloodPressureSample[]>('bloodPressure', (cb) =>
         AppleHealthKit.getBloodPressureSamples(o, cb),

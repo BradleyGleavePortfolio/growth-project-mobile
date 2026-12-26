@@ -3,8 +3,8 @@
  * first opens (once the client's connections are known) and each time the app returns to the foreground,
  * whichever tab is open. Phone health data reaches the server only when the app reads it, as Health does
  * on open (WearablesShell), so last night's sleep reaches Home's Sleep dial without opening Health.
- * Quiet (Health shows a failed read), one read at a time; new samples refetch the wearable reads, except
- * after a sign-out or account switch (C-317-a).
+ * Quiet (Health shows a failed read), one read at a time; new samples, and weights changed or deleted in
+ * Apple Health, refetch the wearable reads, except after a sign-out or account switch (C-317-a).
  */
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
@@ -24,7 +24,8 @@ export function useDeviceHealthOnOpen(connections: readonly RemoteConnectionView
     const generation = currentAuthGeneration();
     refreshOnDevice(source, connections)
       .then((outcome) => {
-        if (outcome.kind === 'imported' && outcome.postedCount > 0 && currentAuthGeneration() === generation) invalidateWearables();
+        if (outcome.kind !== 'imported' || currentAuthGeneration() !== generation) return;
+        if (outcome.postedCount > 0 || outcome.weightsChanged) invalidateWearables();
       })
       .catch(() => logger.warn('[home] on-device refresh failed')) // the fixed line alone, never what the error carries (C-317-b)
       .finally(() => { state.current = 'done'; });

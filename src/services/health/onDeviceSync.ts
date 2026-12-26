@@ -80,6 +80,8 @@ export type OnDeviceImportOutcome =
       connectionId: string;
       postedCount: number;
       complete: boolean;
+      /** Weights changed or deleted in Apple Health followed on the server: read the pages again, also with a count of 0. */
+      weightsChanged?: boolean;
     }
   /** The server lane is switched off (FEATURE_WEARABLES_INGEST_POST). */
   | { kind: 'disabled'; source: OnDeviceSource }
@@ -131,7 +133,7 @@ export interface OnDeviceImportDeps {
   syncHealthKit?: (
     scope: OnDeviceScope,
     fence: SessionFence,
-  ) => Promise<{ postedCount: number; complete: boolean }>;
+  ) => Promise<{ postedCount: number; complete: boolean; weightsChanged?: boolean }>;
   /**
    * `resumeOnly` (H8): a later pass reads only the types that stopped at the
    * page bound. `hasMore` / `failed` (optional): whether any type stopped at
@@ -169,6 +171,19 @@ interface SyncPass {
   outcome: OnDeviceImportOutcome;
   hasMore: boolean;
   failed: boolean;
+}
+
+/**
+ * HEALTH-WEIGHT-GONE-M: one run at a time in the whole app. Home, Health and the Connect sheet each start runs. Two
+ * at once could have two lists of weights on the way, and the older one could arrive last; and each would save its
+ * own copy of the progress over the other's. A run waits for the one before it, however that one ends.
+ */
+let lastRun: Promise<unknown> = Promise.resolve();
+
+function oneAtATime<T>(run: () => Promise<T>): Promise<T> {
+  const mine = lastRun.then(run);
+  lastRun = mine.catch(() => undefined);
+  return mine;
 }
 
 async function runSyncPasses(
@@ -224,11 +239,18 @@ async function runSync(
             // C-370-2: every run in this process shares one pacer.
             ingestDeps: { pacer: sharedIngestPacer },
           }));
-      const { postedCount, complete } = await run(scope, fence);
+      const { postedCount, complete, weightsChanged } = await run(scope, fence);
       // Apple Health reads the whole window in one pass (day pieces, H8);
       // nothing is left at a page bound, so a second pass would only re-read.
       return {
-        outcome: { kind: 'imported', source, connectionId: scope.connectionId, postedCount, complete },
+        outcome: {
+          kind: 'imported',
+          source,
+          connectionId: scope.connectionId,
+          postedCount,
+          complete,
+          ...(weightsChanged ? { weightsChanged } : {}),
+        },
         hasMore: false,
         failed: !complete,
       };
@@ -313,7 +335,7 @@ export async function connectOnDevice(
   await fence.assertCurrent();
   await recordLocalAuthorization(scope);
   try {
-    return await runSyncPasses(scope, fence, deps);
+    return await oneAtATime(() => runSyncPasses(scope, fence, deps));
   } catch (err) {
     if (err instanceof OnDeviceSessionChangedError) throw err;
     throw new OnDeviceStepError('import', err);
@@ -331,11 +353,13 @@ export async function resumeOnDeviceImport(
   fence: SessionFence,
   deps: OnDeviceImportDeps = {},
 ): Promise<OnDeviceImportOutcome> {
-  await fence.assertCurrent();
-  const auth = await getLocalAuthorization(fence.userId, source);
-  if (!auth || auth.connectionId !== connectionId) return { kind: 'not_authorized', source };
-  await fence.assertCurrent();
-  return runSyncPasses({ userId: fence.userId, connectionId, source }, fence, deps);
+  return oneAtATime(async () => {
+    await fence.assertCurrent();
+    const auth = await getLocalAuthorization(fence.userId, source);
+    if (!auth || auth.connectionId !== connectionId) return { kind: 'not_authorized', source };
+    await fence.assertCurrent();
+    return runSyncPasses({ userId: fence.userId, connectionId, source }, fence, deps);
+  });
 }
 
 /** Minimal view of a server connection row the refresh check needs. */
@@ -373,13 +397,15 @@ export async function refreshOnDevice(
   if (!fence) return { kind: 'not_authorized', source };
   const { userId } = fence;
 
-  const auth = await getLocalAuthorization(userId, source);
-  if (!auth) return { kind: 'not_authorized', source };
-  const remote = remoteConnections.find(
-    (c) => c.id === auth.connectionId && c.provider === source && c.status === 'connected',
-  );
-  if (!remote) return { kind: 'not_authorized', source };
+  return oneAtATime(async () => {
+    const auth = await getLocalAuthorization(userId, source);
+    if (!auth) return { kind: 'not_authorized', source };
+    const remote = remoteConnections.find(
+      (c) => c.id === auth.connectionId && c.provider === source && c.status === 'connected',
+    );
+    if (!remote) return { kind: 'not_authorized', source };
 
-  await fence.assertCurrent();
-  return runSyncPasses({ userId, connectionId: auth.connectionId, source }, fence, deps);
+    await fence.assertCurrent();
+    return runSyncPasses({ userId, connectionId: auth.connectionId, source }, fence, deps);
+  });
 }

@@ -17,7 +17,7 @@
  *     recreated connection) starts its own 30-day import. Holds a per-type
  *     "completed through" instant and, for Health Connect, a per-type resume
  *     page token, so a failed or truncated read is retried instead of being
- *     marked complete.
+ *     marked complete. For Apple Health also {@link HandedWeights}.
  *
  * Every stored authorization is also bound to this phone's consent session
  * ({@link ON_DEVICE_CONSENT_SESSION_KEY}); sign-out replaces that session
@@ -85,6 +85,23 @@ export interface ResumePoint {
   pageToken: string;
 }
 
+/**
+ * HEALTH-WEIGHT-GONE-M (Apple Health only, `healthkit/weightList.ts`): which weights this phone handed over itself.
+ * Holds times and a digest, never a weight.
+ */
+export interface HandedWeights {
+  /** The Connect it belongs to ({@link LocalAuthorization.grantedAt}); after another Connect it counts for nothing. */
+  connectedAt: string;
+  /** When this phone first sent a weight since then (ISO). Lists begin on the next day. */
+  firstSentAt: string;
+  /** Start of the oldest weight this phone has sent since that Connect (ISO). No list reaches further back. */
+  oldestSent: string;
+  /** SHA-256 of the list the server holds; absent while that is not certain. */
+  digest?: string;
+  /** When a list went out that no answer came back for (ISO). */
+  unansweredAt?: string;
+}
+
 /** Per-scope sync progress. */
 export interface SyncProgress {
   v: 1;
@@ -92,6 +109,7 @@ export interface SyncProgress {
   completedThrough: Record<string, string>;
   /** Per data type: a truncated read to resume (Health Connect only). */
   resume: Record<string, ResumePoint>;
+  weights?: HandedWeights;
 }
 
 export function emptyProgress(): SyncProgress {
@@ -399,6 +417,21 @@ export async function retireOnDeviceSource(
   if (doomed.length > 0) await serialStorage(() => AsyncStorage.removeMany(doomed));
 }
 
+function isTime(x: unknown): x is string {
+  return typeof x === 'string' && !Number.isNaN(Date.parse(x));
+}
+
+function readHandedWeights(x: unknown): HandedWeights | undefined {
+  if (!isRecord(x) || !isTime(x.connectedAt) || !isTime(x.firstSentAt) || !isTime(x.oldestSent)) return undefined;
+  return {
+    connectedAt: x.connectedAt,
+    firstSentAt: x.firstSentAt,
+    oldestSent: x.oldestSent,
+    ...(typeof x.digest === 'string' ? { digest: x.digest } : {}),
+    ...(isTime(x.unansweredAt) ? { unansweredAt: x.unansweredAt } : {}),
+  };
+}
+
 /** Read the progress for a scope (empty when none or unreadable). */
 export async function getSyncProgress(scope: OnDeviceScope): Promise<SyncProgress> {
   const parsed = await readJson(progressKey(scope));
@@ -406,7 +439,7 @@ export async function getSyncProgress(scope: OnDeviceScope): Promise<SyncProgres
   const completedThrough: Record<string, string> = {};
   if (isRecord(parsed.completedThrough)) {
     for (const [k, v] of Object.entries(parsed.completedThrough)) {
-      if (typeof v === 'string' && !Number.isNaN(Date.parse(v))) completedThrough[k] = v;
+      if (isTime(v)) completedThrough[k] = v;
     }
   }
   const resume: Record<string, ResumePoint> = {};
@@ -423,7 +456,8 @@ export async function getSyncProgress(scope: OnDeviceScope): Promise<SyncProgres
       }
     }
   }
-  return { v: 1, completedThrough, resume };
+  const weights = readHandedWeights(parsed.weights);
+  return { v: 1, completedThrough, resume, ...(weights ? { weights } : {}) };
 }
 
 /** Persist the progress for a scope. */
