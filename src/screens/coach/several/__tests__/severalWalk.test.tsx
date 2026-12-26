@@ -286,6 +286,14 @@ describe('2 to 6: the picking', () => {
     await waitFor(() => expect(shownRows()).toEqual(['c3']));
   });
 
+  it.each([['under 15 as on the short list', SHORT, 'Read, not answered'], ['from 15 on as on the long one', LONG, 'Logged yesterday']])('3: a client who was read and not answered: %s', async (_name, rows, line) => {
+    mockUnread.mockResolvedValue({ data: { total: 0, by_client: {}, closed_client_ids: [], unanswered_by_client: { c2: { count: 1, since: '2026-12-01T10:00:00.000Z', last_at: '2026-12-01T10:00:00.000Z', last_message_id: 'm1' } } } });
+    await open(rows);
+    if (rows === SHORT) expect(words('lookup-row-c2')).toContain(line);
+    await goSelect();
+    await waitFor(() => expect(screen.getByTestId('select-row-c2').props.accessibilityLabel).toBe(`Ben Carter, ${line}`));
+  });
+
   it('5: a client with a closed chat can be picked', async () => {
     mockBlocked.mockResolvedValue({ data: { blocked: [{ id: 'c2', name: 'Ben Carter' }] } });
     await open();
