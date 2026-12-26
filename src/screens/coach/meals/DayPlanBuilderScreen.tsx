@@ -9,6 +9,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { usePreventRemove, type NavigationAction } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { radius, schemeCard, typography } from '../../../theme/tokens';
 import { Screen } from '../../../ui/layout/Screen';
@@ -18,6 +19,7 @@ import { HapticService } from '../../../ui/haptics/haptics.service';
 import {
   useCreateDailyMealPlan, useDailyMealPlan, useMealPlanRuns, useUpdateDailyMealPlan,
 } from '../../../hooks/useMealTemplates';
+import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import type { UpdateDailyMealPlanInput } from '../../../api/mealTemplatesApi';
 import type { ProgramsScreenProps } from '../programs/types';
 import {
@@ -31,6 +33,9 @@ export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScre
   const { semanticColors: sc } = useTheme();
   const { planId, assigned } = route.params ?? {};
   const plan = useDailyMealPlan(planId);
+  const qc = useQueryClient();
+  // The read after a save that failed can fail too, on the same weak signal: coming back here reads the plan once more.
+  useRefreshOnOpen(() => void qc.refetchQueries({ queryKey: ['daily-meal-plans', planId], exact: true, stale: true }, { cancelRefetch: false }));
   const create = useCreateDailyMealPlan();
   const update = useUpdateDailyMealPlan();
   const { runs } = useMealPlanRuns();
@@ -44,6 +49,7 @@ export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScre
     ...(name?.trim() && name.trim() !== p.name ? { name: name.trim() } : {}),
     ...(note !== undefined && note.trim() !== (p.notes ?? '') ? { notes: note.trim() } : {}),
   };
+  const unsaved = JSON.stringify(edits) !== '{}';
   const flush = () => {
     const key = JSON.stringify(edits);
     if (!p || key === '{}') return undefined;
@@ -55,7 +61,7 @@ export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScre
   };
   // Back, swipe and Android back wait for the save (native-stack guard), then replay; a failed save keeps screen, draft and error.
   const [exit, setExit] = useState<NavigationAction>();
-  usePreventRemove(!exit && JSON.stringify(edits) !== '{}', ({ data }) => void flush()?.then((ok) => ok && setExit(data.action)));
+  usePreventRemove(!exit && unsaved, ({ data }) => void flush()?.then((ok) => ok && setExit(data.action)));
   useEffect(() => { if (exit) navigation.dispatch(exit); }, [exit, navigation]);
   const back = () => navigation.goBack();
   const onDark = { color: sc.textOnAccent };
@@ -159,7 +165,7 @@ export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScre
         <Ionicons name="add" size={22} color={sc.accentText} />
         <Text style={[typography.bodyMd, { color: sc.accentText }]}>Add a meal</Text>
       </HapticPressable>
-      {update.error ? <Text accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{planSaveFailed(update.error)}</Text> : null}
+      {update.error && unsaved ? <Text accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{planSaveFailed(update.error)}</Text> : null}
       {clients ? (
         <Text style={[typography.bodySmall, { color: sc.textMuted }]}>
           {`Changes reach the ${count(clients, 'client', 'clients')} on this plan right away. Food they already logged stays as it was.`}

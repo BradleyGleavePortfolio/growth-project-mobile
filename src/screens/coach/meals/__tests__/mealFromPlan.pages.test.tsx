@@ -612,8 +612,8 @@ describe('4: a change for this plan alone', () => {
     mockDb.asked = [];
     await save();
     await tap(ONLY);
-    // The coach's meals, the new one, the coach's meals with it, the plan as it stands now, the plan with it.
-    expect(mockDb.asked.slice(0, 5)).toEqual([MEALS, POST, MEALS, READ, PLAN]);
+    // Is the meal still in the plan; the coach's meals, the new one, the coach's meals with it, the plan as it stands now, the plan with it.
+    expect(mockDb.asked.slice(0, 6)).toEqual([READ, MEALS, POST, MEALS, READ, PLAN]);
     expect(mockDb.sent).toEqual([
       { key: POST, body: { ...TODAY, calories_kcal: 620, protein_g: 56, carbs_g: 62, fats_g: 17, items: JSON.parse(JSON.stringify(FOUR())) } },
       { key: PLAN, body: { slots: [{ meal_template_id: 'oats', slot_label: 'breakfast', order: 0, time_of_day: '07:30' }, { meal_template_id: 'new1', slot_label: 'lunch', order: 1, time_of_day: '12:30' }, { meal_template_id: 'yogurt', slot_label: 'snack', order: 3 }] } },
@@ -1017,4 +1017,473 @@ it('the ways back: plan, Add page, meal page, food page, and each Back leads to 
   for (let i = 0; i < 4; i += 1) { await back(); seen.push(stack()); }
   expect(seen).toEqual([['DayPlanBuilder', 'MealPicker', 'MealEditor', 'MealFoods'], ['DayPlanBuilder', 'MealPicker', 'MealEditor'], ['DayPlanBuilder', 'MealPicker'], ['DayPlanBuilder'], []]);
   expect([alerts().map((a) => (a[2] as AlertButton[]).length), mockDb.sent]).toEqual([[], []]);
+});
+
+/**
+ * MEAL-PLAN-SAFE-M: a coach never puts one meal into a plan twice by accident, and Back never closes a page the coach did not
+ * mean to leave. "LS" and "LO" are the red cases of the two seats of growth-project-mobile#1264 and #1269, taken over.
+ */
+describe('MEAL-PLAN-SAFE-M', () => {
+  const inThree = () => {
+    plan('p2').slots.push(row('t2', 'bowl', 'lunch', 1));
+    mockDb.plans.push({ id: 'p3', coach_id: 'coach', name: 'Long run', notes: null, archived_at: null, slots: [row('u1', 'bowl', 'dinner', 0)] });
+    Object.assign(mockDb.meals[1], { description: 'Weigh the rice cooked.', swap_template_ids: ['oats'], recipe_id: 'r1' });
+  };
+  const openChanged = async () => { await open(); await press(mealRows()[1]); await type('Name', 'Chicken bowl'); };
+  const buttons = () => alerts().at(-1)?.[2] as AlertButton[];
+  const tap = async (label: string) => { await act(async () => { buttons().find((b) => b.text === label)?.onPress?.(); }); await wait(); };
+  const ONLY = 'Only in Training day';
+  const NO_LONGER = 'This meal is no longer in Training day. Nothing was changed.';
+  const says = (line: string) => top().queryAllByText(line).length > 0;
+  const count = (what: RegExp) => places().filter((p: string) => what.test(p)).length;
+  const kindIs = () => KINDS.filter((_, i) => top().getByLabelText(['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Pre-workout', 'Post-workout'][i]).props.accessibilityState?.checked);
+  /** The plan takes it, and its answer never comes. */
+  const lost = async (go: () => Promise<unknown>) => { mockDb.lost = true; await go(); mockDb.lost = false; };
+  const pick = (id: string) => press(top().getByTestId(`pick-${id}`));
+
+  describe('1: the plan took the meal and only the answer was lost', () => {
+    it('LS C1: Add page: Back to the day plan shows what stands in the plan', async () => {
+      await open();
+      await addPage('Dinner');
+      await lost(() => pick('yogurt'));
+      await back();
+      await wait(1000);
+      expect([places().length, mealRows().length]).toEqual([4, 4]);
+    });
+
+    it('LS C1b: Back, and the same meal added once more stands there once; one more after that, on purpose, is a second one', async () => {
+      await open();
+      await addPage('Dinner');
+      await lost(() => pick('yogurt'));
+      await back();
+      await addPage('Dinner');
+      await pick('yogurt');
+      expect([here(), count(/ dinner#/)]).toEqual(['DayPlanBuilder', 1]);
+      await addPage('Dinner');
+      await pick('yogurt');
+      expect(count(/ dinner#\d yogurt$/)).toBe(2);
+    });
+
+    it.each<[string, string | undefined]>([['LS C2: the kind was picked', 'Dinner'], ['nobody picked a kind: the page keeps the one it had', undefined]])('%s: a new meal, Back to the Add page, and tapped there under "Your meals": once in the plan', async (_, kind) => {
+      await open();
+      await addPage(kind);
+      await newMeal();
+      await numbers('Tuna salad');
+      await lost(save);
+      expect(says(`${NOT_IN}Check your connection, then try again.`)).toBe(true);
+      await back();
+      expect([here(), kindIs()]).toEqual(['MealPicker', ['dinner']]);
+      await pick('new1');
+      expect(places().slice(3)).toEqual([expect.stringMatching(/ dinner#4 new1$/)]);
+    });
+
+    it('a meal of the list, no kind picked, tapped again on the same page: at the same place, once', async () => {
+      await open();
+      await addPage();
+      await lost(() => pick('yogurt'));
+      await wait(1000);
+      expect(kindIs()).toEqual(['dinner']);
+      await pick('yogurt');
+      expect(places().slice(3)).toEqual([expect.stringMatching(/ dinner#4 yogurt$/)]);
+    });
+
+    it('LS C3: only here: Back, the row opened, changed and "Only in" once more: one lunch', async () => {
+      inThree();
+      await openChanged();
+      await save();
+      await lost(() => tap(ONLY));
+      await back();
+      expect(here()).toBe('DayPlanBuilder');
+      await press(mealRows()[1]);
+      await type('Name', 'Bowl again');
+      await save();
+      if (alerts().length > 1) await tap(ONLY);
+      expect(places().filter((p: string) => / lunch#/.test(p))).toEqual([expect.stringMatching(/^s2 lunch#1 new1/)]);
+    });
+
+    it.each([['the same meal at the same kind', 'Dinner', 'oats', 'dinner#1 oats'], ['another meal and kind', undefined, 'yogurt', 'lunch#1 yogurt']])('the plan could not be read again either, and still shows the old lunch: swapped once more, %s, it has that one place', async (_, kind, id, at) => {
+      await open();
+      await press(top().getByLabelText('Swap lunch'));
+      await press(top().getByLabelText('Dinner'));
+      const land = hold(PLAN);
+      await pick('oats');
+      mockDb.fail[READ] = NO_SIGNAL();
+      await lost(land);
+      await back();
+      expect(mealRows()[1].props.accessibilityLabel).toMatch(/^Lunch, Chicken rice bowl/);
+      await press(top().getByLabelText('Swap lunch'));
+      mockDb.fail = {};
+      if (kind) await press(top().getByLabelText(kind));
+      await pick(id);
+      expect(places().map((p: string) => p.split(' ').slice(1, 3).join(' '))).toEqual(['breakfast#0 oats', at, 'snack#3 yogurt']);
+    });
+
+    it('lunch swapped for a new meal at dinner, Back to the Swap page, and another meal tapped there: it has that one place', async () => {
+      await open();
+      await press(top().getByLabelText('Swap lunch'));
+      await press(top().getByLabelText('Dinner'));
+      await newMeal();
+      await numbers('Tuna salad');
+      await lost(save);
+      await back();
+      await pick('yogurt');
+      expect(places()).toEqual(['s1 breakfast#0 oats 07:30', expect.stringMatching(/ dinner#1 yogurt$/), 's3 snack#3 yogurt']);
+    });
+
+    it('the plan could not be read again either: once there is a signal, Back to the day plan reads it', async () => {
+      await open();
+      await addPage('Dinner');
+      const land = hold(PLAN);
+      await pick('yogurt');
+      mockDb.fail[READ] = NO_SIGNAL();
+      await lost(land);
+      expect(places()).toHaveLength(4);
+      mockDb.fail = {};
+      await back();
+      expect([here(), mealRows().length]).toEqual(['DayPlanBuilder', 4]);
+    });
+
+    it('a name typed on the day plan: it is there, so leaving sends nothing a second time', async () => {
+      await open();
+      await type('Day plan name', 'Leg day');
+      await lost(back);
+      await back();
+      expect([here(), plan().name, sentKeys()]).toEqual(['ProgramsLibrary', 'Leg day', [PLAN]]);
+    });
+  });
+
+  it('2, LO D2: the plan is still read after the first meal was saved, and the coach is fast: the second new meal goes to lunch', async () => {
+    plan().slots = [];
+    await open();
+    await addPage();
+    await newMeal();
+    await numbers('Eggs');
+    const land = hold(PLAN);
+    await press(saveButton());
+    const read = hold(READ);
+    await land();
+    expect([here(), mealRows().length]).toEqual(['DayPlanBuilder', 1]);
+    await press(top().getByTestId('plan-add'));
+    await press(top().getByText('New meal'));
+    const kind = from().kind;
+    await read();
+    expect(kind).toBe('lunch');
+  });
+
+  describe('3: the Add and the Swap page while a save runs', () => {
+    it.each([['LS B1, LO C3: Add', async () => addPage('Dinner')], ['LO C3: Swap', async () => press(top().getByLabelText('Swap lunch'))]])('%s: Back while a meal of the list is on its way: the day plan is open when the save lands', async (_, go) => {
+      await open();
+      await go();
+      const land = hold(PLAN);
+      await pick('oats');
+      await back();
+      const at = here();
+      await land();
+      expect([at, here(), stack()]).toEqual(['MealPicker', 'DayPlanBuilder', ['DayPlanBuilder']]);
+    });
+
+    it('LS B2: the same, and a meal opened at once: its page stays open', async () => {
+      await open();
+      await addPage('Dinner');
+      const land = hold(PLAN);
+      await pick('yogurt');
+      await back();
+      const free = here() === 'DayPlanBuilder';
+      if (free) await press(mealRows()[1]);
+      await land();
+      if (!free) await press(mealRows()[1]); // the page was held: a meal can be opened only now
+      expect(stack()).toEqual(['DayPlanBuilder', 'MealEditor']);
+    });
+
+    it('LS B3: Back while a picked meal is being saved and the save fails: the coach is told, and the page is free again', async () => {
+      await open();
+      await press(top().getByLabelText('Swap lunch'));
+      const land = hold(PLAN);
+      await pick('yogurt');
+      await back();
+      mockDb.fail[PLAN] = NO_SIGNAL();
+      await land();
+      expect([here(), says('That did not save. Check your connection, then try again.')]).toEqual(['MealPicker', true]);
+      await back();
+      expect(here()).toBe('DayPlanBuilder');
+    });
+
+    it('LS B4: two swaps, the second begun while the first is on its way: both stand', async () => {
+      await open();
+      await press(top().getByLabelText('Swap lunch'));
+      const first = hold(PLAN);
+      await pick('yogurt');
+      await back();
+      const at = here();
+      if (at === 'DayPlanBuilder') { await press(top().getByLabelText('Swap breakfast')); await pick('bowl'); }
+      await first();
+      await wait();
+      expect(places().map((p: string) => p.split(' ')[2])).toEqual(at === 'DayPlanBuilder' ? ['bowl', 'yogurt', 'yogurt'] : ['oats', 'yogurt', 'yogurt']);
+    });
+
+    const food = async () => { await find('meal', 'avocado'); await press(top().getByTestId('food-0')); await press(top().getByTestId('quantity-log-food')); };
+    it.each<[string, () => Promise<unknown>, string, string[]]>([['a pick', () => pick('oats'), PLAN, [PLAN]], ['a food, between its two saves', food, READ, [POST, PLAN]], ['Remove', () => press(top().getByText('Remove lunch')), PLAN, [PLAN]]])('%s: the swipe, Back and the tab Programs do nothing, without a word; the save closes this page alone', async (_, start, key, sent) => {
+      await open();
+      await press(top().getByLabelText('Swap lunch'));
+      const land = hold(key);
+      await start();
+      for (const leave of [swipe, back, programsTab]) { await leave(); expect([here(), alerts()]).toEqual(['MealPicker', []]); }
+      await land();
+      expect([here(), stack(), alerts(), sentKeys()]).toEqual(['DayPlanBuilder', ['DayPlanBuilder'], [], sent]);
+    });
+
+    it('what the page says does not change under a save: the plan is read and has that row no more', async () => {
+      await open();
+      await press(top().getByLabelText('Swap lunch'));
+      const land = hold(PLAN);
+      await press(top().getByText('Remove lunch'));
+      plan().slots.splice(1, 1);
+      await act(async () => { void client.invalidateQueries({ queryKey: ['daily-meal-plans'] }); });
+      await wait();
+      expect([!!top().queryByRole('header', { name: 'Swap lunch' }), says('Remove lunch')]).toEqual([true, true]);
+      await land();
+      expect([here(), places().length]).toEqual(['DayPlanBuilder', 2]);
+    });
+
+    it('a second pick and "New meal" beside the first, in one moment and while it runs, start nothing', async () => {
+      await open();
+      await addPage('Dinner');
+      const land = hold(PLAN);
+      const all = [top().getByTestId('pick-oats'), top().getByTestId('pick-bowl'), top().getByText('New meal')];
+      await act(async () => { await Promise.all(all.map((node) => fireEvent.press(node as never))); });
+      await wait();
+      expect(here()).toBe('MealPicker');
+      await pick('bowl');
+      await land();
+      expect([here(), stack(), sentKeys(), places().slice(3)]).toEqual(['DayPlanBuilder', ['DayPlanBuilder'], [PLAN], [expect.stringMatching(/ dinner#4 oats$/)]]);
+    });
+  });
+
+  describe('4: "Only in" when that place has the meal no more', () => {
+    it.each<[string, () => void, number]>([['LS A2: swapped', () => { plan().slots[1].meal_template_id = 'oats'; }, 1], ['taken out', () => { plan().slots.splice(1, 1); }, 0]])('%s on another phone two minutes ago: refused and said, nothing is made or changed; the next question knows it', async (_, happens, lunches) => {
+      inThree();
+      await openChanged();
+      happens();
+      const before = places();
+      await save();
+      await tap(ONLY);
+      expect([here(), says(NO_LONGER), top().getByLabelText('Name').props.value]).toEqual(['MealEditor', true, 'Chicken bowl']);
+      expect([mockDb.sent, places(), count(/ lunch#/), mockDb.meals.length]).toEqual([[], before, lunches, 3]);
+      await save();
+      expect([says(NO_LONGER), alerts().at(-1)?.[0], buttons().map((b) => b.text)]).toEqual([false, 'This meal is in 2 day plans', ['In both plans', 'Cancel']]);
+    });
+
+    it('swapped there while the new meal was being made: no second lunch, and only what is true is said', async () => {
+      inThree();
+      await openChanged();
+      await save();
+      const land = hold(POST);
+      await tap(ONLY);
+      plan().slots[1].meal_template_id = 'oats';
+      await land();
+      expect([here(), says(NOT_IN.trim()), sentKeys(), count(/ lunch#/), count(/new1/)]).toEqual(['MealEditor', true, [POST], 1, 0]);
+    });
+  });
+
+  describe('5: the meal is archived on another device while its page is open', () => {
+    it('LS A1b: "Only in", and the save of the plan fails: the page keeps everything and says so; Save meal goes on', async () => {
+      inThree();
+      await openChanged();
+      mockDb.meals[1].archived_at = '2026-12-25T08:59:00.000Z';
+      mockDb.fail[PLAN] = NO_SIGNAL();
+      await save();
+      await tap(ONLY);
+      expect([here(), says(`${NOT_IN}Check your connection, then try again.`), !!top().queryByTestId('meal-save'), top().getByLabelText('Name').props.value]).toEqual(['MealEditor', true, true, 'Chicken bowl']);
+      mockDb.fail = {};
+      await save();
+      expect([here(), places()[1], mockDb.meals.length]).toEqual(['DayPlanBuilder', 's2 lunch#1 new1 12:30', 4]);
+    });
+
+    it('the list is read again under it: the page stays; its save says that the meal is not in the list', async () => {
+      await open([{ name: 'MealEditor', params: { mealId: 'bowl' } }]);
+      await type('Name', 'Chicken bowl');
+      mockDb.meals[1].archived_at = '2026-12-25T08:59:00.000Z';
+      await act(async () => { void client.invalidateQueries({ queryKey: ['meal-templates'] }); });
+      await wait();
+      expect(top().getByLabelText('Name').props.value).toBe('Chicken bowl');
+      await save();
+      expect([here(), says('That did not save. This meal is not in your list. It may have been archived on another device.'), top().getByLabelText('Name').props.value]).toEqual(['MealEditor', true, 'Chicken bowl']);
+    });
+  });
+
+  describe('6: an error belongs to the last try', () => {
+    const footer = () => words(top().getByTestId('meal-footer') as never)[0];
+    it('LS A3: "In all" fails, then "Only in" makes the meal and the plan fails: the meal is saved and not in the plan', async () => {
+      inThree();
+      await openChanged();
+      mockDb.fail[BOWL] = mockNo(500, 'x');
+      await save();
+      await tap('In all 3 plans');
+      expect(says('That did not save. Try again in a moment.')).toBe(true);
+      mockDb.fail = { [PLAN]: NO_SIGNAL() };
+      await save();
+      expect(says('That did not save. Try again in a moment.')).toBe(false);
+      await tap(ONLY);
+      expect([sentKeys(), footer()]).toEqual([[BOWL, POST, PLAN], `${NOT_IN}Check your connection, then try again.`]);
+    });
+
+    it('LO C1: "In all" fails without signal, then "Only here" makes the meal and the plan is archived: what went wrong last', async () => {
+      inThree();
+      await openChanged();
+      mockDb.fail[BOWL] = NO_SIGNAL();
+      await save();
+      await tap('In all 3 plans');
+      expect(says('That did not save. Check your connection, then try again.')).toBe(true);
+      mockDb.fail = { [PLAN]: mockNo(404, 'Daily meal plan not found') };
+      await save();
+      await tap(ONLY);
+      expect([here(), mockDb.meals.length, footer()]).toEqual(['MealEditor', 4, `${NOT_IN}The plan may have been archived on another device.`]);
+    });
+
+    it('the plan fails, then an archive, then the plan again: each time the words of that one', async () => {
+      inThree();
+      await openChanged();
+      mockDb.fail = { [PLAN]: NO_SIGNAL(), 'DELETE /coach/meal-templates/bowl': mockNo(500, 'x') };
+      await save();
+      await tap(ONLY);
+      const seen = [footer()];
+      await press(top().getByText('Archive this meal'));
+      await tap('Archive');
+      seen.push(footer());
+      await save();
+      seen.push(footer());
+      expect(seen).toEqual([`${NOT_IN}Check your connection, then try again.`, 'That did not save. Try again in a moment.', `${NOT_IN}Check your connection, then try again.`]);
+    });
+
+    it('one food as a meal: a new try takes the words of the old one away at once', async () => {
+      await open();
+      await addPage('Dinner');
+      await find('meal', 'avocado');
+      await press(top().getByTestId('food-0'));
+      mockDb.fail[PLAN] = NO_SIGNAL();
+      await press(top().getByTestId('quantity-log-food'));
+      expect(says(`${NOT_IN}Check your connection, then try again.`)).toBe(true);
+      await type('Food quantity', '100');
+      const land = hold('PATCH /coach/meal-templates/new1');
+      await press(top().getByTestId('quantity-log-food'));
+      expect(says(`${NOT_IN}Check your connection, then try again.`)).toBe(false);
+      await land();
+    });
+  });
+
+  it.each([['the day plan', [{ name: 'DayPlanBuilder', params: { planId: 'p1' } }], false], ['the day plan, the meals not read yet', [{ name: 'DayPlanBuilder', params: { planId: 'p1' } }], true], ['the list of meals', [], false]])('7: two rows of %s tapped before the first page is there: the page has the meal of its own row', async (_, routes, slow) => {
+    await open(routes);
+    if (!routes.length) await press(top().getByTestId('programs-tab-meals'));
+    const rows = routes.length ? mealRows() : ['Oats and berries', 'Chicken rice bowl'].map((name) => top().getByText(name));
+    const land = slow ? hold(MEALS) : async () => undefined;
+    await press(rows[1]);
+    await press(rows[0]);
+    await land();
+    expect([here(), top().getByLabelText('Name').props.value, top().getByLabelText('Calories (kcal)').props.value]).toEqual(['MealEditor', 'Oats and berries', '420']);
+    await type('Calories (kcal)', '430');
+    await save();
+    expect([mockDb.sent, mockDb.meals[1].name]).toMatchObject([[{ key: 'PATCH /coach/meal-templates/oats', body: { name: 'Oats and berries', calories_kcal: 430 } }], 'Chicken rice bowl']);
+  });
+
+  // Round 1 of the two seats. Their red files stand beside this one: LS1286.twice and lo1286r1.addTwice.
+  describe('round 1: the place is the one the coach saw or picked; the app never moves it', () => {
+    const OFF = 'That did not save. Check your connection, then try again.';
+    const kinds = () => places().map((p: string) => p.split(' ').slice(1, 3).join(' '));
+    const again = async () => { await act(async () => { void client.invalidateQueries({ queryKey: ['daily-meal-plans'] }); }); await wait(); };
+    const titled = (name: string) => !!top().queryByRole('header', { name });
+    const swapLunch = () => press(top().getByLabelText('Swap lunch'));
+
+    it('Add: another phone fills dinner while the page stands on it: the page stays on dinner', async () => {
+      await open();
+      await addPage();
+      const first = kindIs();
+      plan().slots.push(row('s9', 'bowl', 'dinner', 4));
+      await again();
+      const then = kindIs();
+      await pick('yogurt');
+      expect([first, then, kinds().slice(3)]).toEqual([['dinner'], ['dinner'], ['dinner#4 bowl', expect.stringMatching(/^dinner#\d yogurt$/)]]);
+    });
+
+    it('Swap: another phone takes breakfast and lunch out while the page stands on lunch: the pick is lunch', async () => {
+      await open();
+      await swapLunch();
+      plan().slots.splice(0, 2);
+      await again();
+      const then = kindIs();
+      await pick('yogurt');
+      expect([then, kinds()]).toEqual([['lunch'], expect.arrayContaining([expect.stringMatching(/^lunch#\d yogurt$/)])]);
+    });
+
+    it('a tap on the kind that is on already is a pick, also before the plan is there', async () => {
+      const land = hold(READ);
+      await open([{ name: 'MealPicker', params: { planId: 'p1' } }]);
+      const first = kindIs();
+      await press(top().getByLabelText('Breakfast'));
+      await land();
+      expect([first, kindIs()]).toEqual([['breakfast'], ['breakfast']]);
+    });
+
+    it('opened before the plan is there, nothing tapped: once it is read the page stands on the first kind that is free', async () => {
+      const land = hold(READ);
+      await open([{ name: 'MealPicker', params: { planId: 'p1' } }]);
+      await land();
+      await pick('yogurt');
+      expect(kinds().slice(3)).toEqual([expect.stringMatching(/^dinner#\d yogurt$/)]);
+    });
+
+    it('LO C1, LS N1: lunch swapped to dinner, the answer lost, the plan read again: still the Swap page of lunch', async () => {
+      await open();
+      await swapLunch();
+      await press(top().getByLabelText('Dinner'));
+      await lost(() => pick('yogurt'));
+      await wait(1000);
+      expect([says(OFF), titled('Swap lunch'), titled('Add a meal'), kindIs()]).toEqual([true, true, false, ['dinner']]);
+    });
+
+    it('LO C1: Remove lunch, the answer lost, the plan read again: the link is still there, and tapped again it closes the page', async () => {
+      await open();
+      await swapLunch();
+      await lost(() => press(top().getByText('Remove lunch')));
+      await wait(1000);
+      expect([says(OFF), titled('Swap lunch'), says('Remove lunch')]).toEqual([true, true, true]);
+      await press(top().getByText('Remove lunch'));
+      expect([here(), kinds()]).toEqual(['DayPlanBuilder', ['breakfast#0 oats', 'snack#3 yogurt']]);
+    });
+
+    it.each([['on the same page', false], ['from the day plan, which still shows the old lunch', true]])('LO C1: lunch swapped to dinner, answer and read lost, then Remove lunch %s: neither meal stays', async (_, leaves) => {
+      await open();
+      await swapLunch();
+      await press(top().getByLabelText('Dinner'));
+      const land = hold(PLAN);
+      await pick('oats');
+      mockDb.fail[READ] = NO_SIGNAL();
+      await lost(land);
+      if (leaves) { await back(); await swapLunch(); }
+      mockDb.fail = {};
+      await press(top().getByText('Remove lunch'));
+      expect([here(), kinds()]).toEqual(['DayPlanBuilder', ['breakfast#0 oats', 'snack#3 yogurt']]);
+    });
+
+    it('LO C2: a name typed on the day plan, the answer lost, the plan read again with it: nothing says that it did not save', async () => {
+      await open();
+      await type('Day plan name', 'Leg day');
+      const land = hold(READ);
+      await lost(back);
+      const told = says(OFF);
+      await land();
+      expect([told, here(), plan().name, says(OFF)]).toEqual([true, 'DayPlanBuilder', 'Leg day', false]);
+    });
+
+    it('LS C1: "New meal" and then a row in one moment: the save of the row closes the Add page and not the meal page', async () => {
+      await open();
+      await addPage('Dinner');
+      const land = hold(PLAN);
+      const both = [top().getByText('New meal'), top().getByTestId('pick-oats')];
+      await act(async () => { await Promise.all(both.map((node) => fireEvent.press(node as never))); });
+      await wait();
+      await type('Name', 'Tuna salad');
+      await land();
+      expect([stack(), top().getByLabelText('Name').props.value, count(/ dinner#/)]).toEqual([['DayPlanBuilder', 'MealEditor'], 'Tuna salad', 1]);
+    });
+  });
 });
