@@ -204,7 +204,7 @@ describe('what it asks', () => {
     expect((await askedFor(view))!.own).toHaveLength(10);
   });
 
-  it('4: "Send it even if ..." is off at first and stays off with an own question; the page says what that means', async () => {
+  it('4: "Send it even if ..." is off at first and stays off with an own question; the page and the form say what that means', async () => {
     const view = await asking();
     const sends = () => view.getByRole('switch', { name: 'Send it even if the client has already checked in that day' });
     expect(sends().props.value).toBe(false);
@@ -214,13 +214,12 @@ describe('what it asks', () => {
     await fireEvent(sends(), 'valueChange', true);
     expect([sends().props.value, view.queryByText(LEFT_OUT)]).toEqual([true, null]);
     await done(view);
+    expect([view.getByText(ONLY), view.queryByText(`${ONLY} ${LEFT_OUT}`)]).toEqual([expect.anything(), null]);
     expect(await askedFor(view)).toMatchObject({ when_done: 'send' });
   });
 
-  it('4: the form says "not sent on a day ..." only while it is off, and off again it is left out', async () => {
-    const view = await edit(checkIn({ ask: ['energy'], own: [HARD], when_done: 'send' }));
-    expect([view.getByText(ONLY), view.queryByText(`${ONLY} ${LEFT_OUT}`)]).toEqual([expect.anything(), null]);
-    await tap(view, ROW);
+  it('4: off again it is left out, and the form says so', async () => {
+    const view = await asking({ ask: ['energy'], own: [HARD], when_done: 'send' });
     await fireEvent(view.getByTestId('check-in-asks-anyway'), 'valueChange', false);
     await done(view);
     expect(view.getByText(`${ONLY} ${LEFT_OUT}`)).toBeTruthy();
@@ -298,20 +297,22 @@ describe('one question', () => {
     expect(seen().all.props).toMatchObject({ pointerEvents: 'none', accessible: true, accessibilityLabel: 'Your client sees, How was it?, A number' });
   });
 
-  it('8, 9: added at the end; changed with "Save question"; the order is the one they were written in', async () => {
-    const view = await asking({ ask: ['energy'], own: [HARD] });
+  it('8, 9, c: added at the end, in the order they were written; changed words keep the id, another kind goes out without it', async () => {
+    const view = await asking({ ask: ['energy'], own: [HARD, PLAN] });
     await tap(view, 'check-in-asks-write');
     expect([view.getByLabelText('Add question'), view.queryByText('Remove this question')]).toEqual([expect.anything(), null]);
     await type(view, 'Did it hurt?');
     await press(view, 'Yes or no');
     await tap(view, 'check-in-question-done');
     await tap(view, 'check-in-asks-own-0');
-    expect(view.getByLabelText('Save question')).toBeTruthy();
-    expect(view.queryByText('Start from one of these')).toBeNull();
+    expect([view.getByLabelText('Save question'), view.queryByText('Start from one of these')]).toEqual([expect.anything(), null]);
     await type(view, 'What was hard?');
     await tap(view, 'check-in-question-done');
+    await tap(view, 'check-in-asks-own-1');
+    await press(view, 'A number');
+    await tap(view, 'check-in-question-done');
     await done(view);
-    expect(await askedFor(view)).toEqual({ ask: ['energy'], own: [{ ...HARD, text: 'What was hard?' }, { kind: 'yes_no', text: 'Did it hurt?' }] });
+    expect(await askedFor(view)).toEqual({ ask: ['energy'], own: [{ ...HARD, text: 'What was hard?' }, { kind: 'number', text: PLAN.text }, { kind: 'yes_no', text: 'Did it hurt?' }] });
   });
 
   it('8: "Remove this question" asks nothing, and the close sign brings it back', async () => {
@@ -333,18 +334,6 @@ describe('one question', () => {
     expect(view.queryByText(cannot(word))).toBeNull();
     await tap(view, 'check-in-question-done');
     expect(view.getByTestId('check-in-asks-own-0').props.accessibilityLabel).toBe('How was it (really) [so far]?, In words');
-  });
-
-  it('c: words changed: the id stays; the kind changed: it goes out without its id', async () => {
-    const view = await asking({ ask: [], own: [HARD, PLAN] });
-    await tap(view, 'check-in-asks-own-0');
-    await type(view, 'What was hard?');
-    await tap(view, 'check-in-question-done');
-    await tap(view, 'check-in-asks-own-1');
-    await press(view, 'A number');
-    await tap(view, 'check-in-question-done');
-    await done(view);
-    expect(await askedFor(view)).toEqual({ ask: [], own: [{ ...HARD, text: 'What was hard?' }, { kind: 'number', text: PLAN.text }] });
   });
 
   it.each([['nothing', '', LINE], ['spaces', '   ', LINE], ['201 letters', 'x'.repeat(201), LINE], ['half an emoji', 'How \ud83d', LINE], ['a question that is there', ` ${HARD.text.toUpperCase()} `, TWICE]])('d: %s is refused on the page, and nothing is lost', async (_what, words, why) => {
@@ -437,10 +426,11 @@ describe('attacks', () => {
     expect(kindOf(view)).toEqual(['In words']);
   });
 
-  it('two quick taps on the way in and on the close sign: no tick turns, and the page under it stays', async () => {
+  it('two quick taps on the way in and on the close sign: no tick turns, and the page under it stays; a clock set back holds no tap up', async () => {
     const view = await asking();
     await fireEvent.press(view.getByRole('checkbox', { name: 'Sleep' }));
     expect(on(view)).toEqual(FOUR);
+    now -= 3_600_000;
     const again = () => fireEvent.press(view.getAllByLabelText('Cancel').at(-1)!);
     await tap(view, 'check-in-asks-write');
     await close(view);
@@ -451,16 +441,6 @@ describe('attacks', () => {
     expect(view.getByTestId('content-attach-message').props.value).toBe('How did it go?');
     await close(view);
     expect(view.queryByTestId('content-attach-message')).toBeNull();
-  });
-
-  it('the clock of the phone set back an hour while a page stands: every tap is still taken', async () => {
-    const view = await asking();
-    now -= 3_600_000;
-    await tap(view, 'check-in-asks-write');
-    expect(view.getByTestId(BOX)).toBeTruthy();
-    now -= 3_600_000;
-    await close(view);
-    expect(view.queryByTestId(BOX)).toBeNull();
   });
 });
 
@@ -488,51 +468,45 @@ describe('on the phone', () => {
     }
   });
 
-  // The sheet starts 30 under the top of an iPhone without a notch; its keys are 260 high.
-  it.each([[1, 0], [1.3, 0], [1, 260], [1.3, 260]])('375 by 667, text at %f, keys of %i: the reason and the main button are in sight without a scroll, on both pages', async (fontScale, keys) => {
+  /** The reason stands under what scrolls and over the main button, and both are in sight. */
+  const read = (all: Placed[], why: string, page: string, room: number) => {
+    const [reason, button] = [all.find((p) => p.part.type === 'Text' && said(p.part) === why)!, at(all, `${page}-done`)];
+    expect([style(reason.part).color, reason.y >= end(at(all, `${page}-scroll`)) - 0.5, end(reason) <= button.y, end(button) <= room]).toEqual([colors.error, true, true, true]);
+  };
+  it.each([1, 1.3, 2])('375 by 667, text at %f: with nothing on the reason and Done are in sight without a scroll', async (fontScale) => {
     phone(375, 667, fontScale);
     const view = await asking();
-    const seen = (why: string, button: string) => {
-      const all = onPhone(sheetOf(view, button), { ...size, height: 637 - keys });
-      const reason = all.find((p) => p.part.type === 'Text' && said(p.part) === why)!;
-      const scrolls = all.filter((p) => /ScrollView/.test(p.part.type)).at(-1)!;
-      expect(style(reason.part).color).toBe(colors.error);
-      expect([reason.y >= end(scrolls) - 0.5, end(reason) <= at(all, button).y, end(at(all, button)) <= 637 - keys]).toEqual([true, true, true]);
-      return { all, scrolls };
-    };
     for (const name of FOUR) await press(view, name);
     await done(view);
-    seen(NOTHING, 'check-in-asks-done');
-    await write(view, 'How was {plan name}?');
-    const { all, scrolls } = seen(cannot('{plan name}'), 'check-in-question-done');
-    expect(at(all, BOX).y + 12 + 22 * fontScale).toBeLessThanOrEqual(end(scrolls)); // the line that is written, too
+    read(onPhone(sheetOf(view, 'check-in-asks-done'), { ...size, height: 637 }), NOTHING, 'check-in-asks', 637);
   });
 
-  it.each([[320, 568, 1, 253], [320, 568, 1.3, 253], [320, 568, 2, 253], [360, 640, 1.3, 250], [375, 667, 1, 260], [375, 667, 2, 260], [390, 844, 2, 336]])('%i by %i, text at %f, with the keys up: 200 letters are written in sight, and a refusal is read', async (width, height, fontScale, keys) => {
+  // The sheet starts 30 under the top of an iPhone without a notch, 57 with one. The events come in the phone's own order.
+  it.each([[320, 568, 1, 253], [320, 568, 1.3, 253], [320, 568, 2, 253], [360, 640, 1.3, 250], [375, 667, 1, 260], [375, 667, 1.3, 260], [375, 667, 2, 260], [390, 844, 2, 336]])('%i by %i, text at %f, with the keys up: 200 letters are written in sight, and a refusal is read', async (width, height, fontScale, keys) => {
     phone(width, height, fontScale);
     const move = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
     const view = await asking({ ask: [], own: LONG });
     await tap(view, 'check-in-asks-own-3');
+    const sheet = height - (height > 800 ? 57 : 30);
     const keyboard = (what: 'Show' | 'Hide') => act(async () => { DeviceEventEmitter.emit(`keyboardWill${what}`, { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: height - keys, width, height: keys } }); });
+    const laid = (room: number) => onPhone(sheetOf(view, 'check-in-question-done'), { ...size, height: room });
+    const tell = (id: string, y: number, tall: number) => fireEvent(view.getByTestId(id), 'layout', { nativeEvent: { layout: { x: 0, y, width, height: tall } } });
+    const before = laid(sheet);
+    await tell(BOX, at(before, BOX).y - before.find((p) => said(p.part) === 'What do you want to know?' && p.part.type === 'Text')!.y, at(before, BOX).height);
+    await tell('check-in-question-scroll', 0, at(before, 'check-in-question-scroll').height);
     await fireEvent(view.getByTestId(BOX), 'focus');
     await keyboard('Show');
-    const laid = (room: number) => { const all = onPhone(sheetOf(view, 'check-in-question-done'), { ...size, height: room }); return { all, box: at(all, BOX), page: at(all, 'check-in-question-scroll'), button: at(all, 'check-in-question-done') }; };
-    const sheet = height - (height > 800 ? 57 : 30);
-    const { all, box, page } = laid(sheet - keys);
-    const group = all.find((p) => p.part.type === 'Text' && said(p.part) === 'What do you want to know?')!.y;
-    const place = (id: string, y: number, h: number) => fireEvent(view.getByTestId(id), 'layout', { nativeEvent: { layout: { x: 0, y, width, height: h } } });
-    await place(BOX, box.y - group, box.height);
-    await place('check-in-question-scroll', page.y, page.height);
-    const up = move.mock.calls.at(-1)![0] as unknown as { y: number };
-    expect([box.y - up.y >= page.y, box.y + box.height - up.y <= end(page), box.height >= 24 + 22 * fontScale]).toEqual([true, true, true]);
-    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    const all = laid(sheet - keys);
+    const [box, page] = [at(all, BOX), at(all, 'check-in-question-scroll')];
+    await tell('check-in-question-scroll', 0, page.height);
+    const { y } = move.mock.calls.at(-1)![0] as unknown as { y: number };
+    expect([box.y - y >= page.y, end(box) - y <= end(page), box.height >= 24 + 22 * fontScale]).toEqual([true, true, true]);
     await type(view, 'How was {plan name}?');
     await tap(view, 'check-in-question-done');
-    const gone = dismiss.mock.calls.length > 0; // no room for the reason beside the keys: they go
-    if (gone) await keyboard('Hide');
-    const after = laid(gone ? sheet : sheet - keys);
-    const reason = after.all.find((p) => p.part.type === 'Text' && said(p.part) === cannot('{plan name}'))!;
-    expect([reason.y >= end(after.page) - 0.5, end(reason) <= after.button.y, end(after.button) <= (gone ? sheet : sheet - keys)]).toEqual([true, true, true]);
+    const room = dismiss.mock.calls.length ? sheet : sheet - keys; // no room for the reason beside the keys: they go
+    if (room === sheet) await keyboard('Hide');
+    read(laid(room), cannot('{plan name}'), 'check-in-question', room);
   });
 
   it('one forest button on each page, and only what is chosen is forest beside it', async () => {
