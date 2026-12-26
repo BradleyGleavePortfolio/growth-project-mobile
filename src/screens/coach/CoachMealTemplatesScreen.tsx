@@ -12,6 +12,7 @@
  * MEAL-FOODS-PLAN-M: opened from a day plan (`from`) it shows the food limits of that plan's clients, and a new meal goes
  * into the plan: two saves, the meal and then its place, and a second try never makes a second meal (meals/planSlots). A
  * change of a meal that stands in other plans too asks: in all of them, or a new meal in this one place of this plan.
+ * MEAL-PLAN-SAFE-M: archived on another device meanwhile, the page stays until it is left; an error belongs to the last try.
  *
  * PLAN-SWAPS-COACH-M (Style 1 "Meal page", PICK #ALM-P3): the editor is the meal page: Options for clients, the
  * Recipe card and Details; one request on Save meal carries the whole option list and the recipe (R2).
@@ -47,7 +48,7 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import { firstPortion } from '../../utils/log/firstPortion';
 import { foodOfLine, itemsToSend, joinShortNames, mealSum } from '../../utils/log/mealFoods';
 import type { ProgramsScreenProps, ProgramsStackParamList } from './programs/types';
-import { LoadFailed, Masthead, count, macroLine, mealStyles as ms, num } from './meals/mealUi';
+import { LoadFailed, Masthead, count, httpStatus, macroLine, mealStyles as ms, num } from './meals/mealUi';
 import { optionRows, saveRefused } from './meals/mealLinks';
 import { useAnsweredOnce, useCoachRecipes } from './meals/coachRecipes';
 import { OptionsBlock, RecipeCard, blockTitle, card as panel } from './meals/MealEditorBlocks';
@@ -58,6 +59,7 @@ import { useNewMeal, usePlanSlots, useReadPlans } from './meals/planSlots';
 /** Backend main's CreateMealTemplateDto maxima. */
 const LIMITS = { calories_kcal: 2000, protein_g: 300, carbs_g: 400, fats_g: 200 } as const;
 const OVER = 'Up to 2,000 kcal, 300 g protein, 400 g carbs and 200 g fat.';
+const NOT_IN_LIST = 'This meal is not in your list. It may have been archived on another device.';
 type Nav = ProgramsScreenProps<'MealEditor'>['navigation'];
 type Params = NonNullable<ProgramsStackParamList['MealEditor']>;
 const holds = (meal: MealTemplate) => (plan: DailyMealPlan) => plan.slots.some((slot) => slot.meal_template_id === meal.id);
@@ -87,9 +89,13 @@ export default function CoachMealTemplatesScreen({ route, navigation }: Programs
   const list = useMealTemplates();
   const answered = useAnsweredOnce(list);
   const mealId = route.params?.mealId;
-  const meal = answered ? list.data?.find((m) => m.id === mealId) : undefined;
+  const found = answered ? list.data?.find((m) => m.id === mealId) : undefined;
+  const [kept, setKept] = useState(found); // archived elsewhere, it leaves the list and not the page
+  if (found && found !== kept) setKept(found);
+  const meal = found ?? (kept?.id === mealId ? kept : undefined);
   if (!mealId || meal) {
-    return <MealForm meal={meal} live={list.data} answered={answered} params={route.params} navigation={navigation} sc={sc} />;
+    // Another meal is another form: the router gives an open page the meal of a row that was tapped right after the first.
+    return <MealForm key={mealId} meal={meal} live={list.data} answered={answered} params={route.params} navigation={navigation} sc={sc} />;
   }
   const loading = !answered && !list.isError;
   return (
@@ -97,7 +103,7 @@ export default function CoachMealTemplatesScreen({ route, navigation }: Programs
       footer={loading ? <Footer archive held saving={false} disabled onSave={() => undefined} onArchive={() => undefined} /> : undefined}>
       <Masthead title="Meal" onBack={() => navigation.goBack()} />
       {answered && list.data ? (
-        <Text style={[typography.body, { color: sc.textMuted }]}>This meal is not in your list. It may have been archived on another device.</Text>
+        <Text style={[typography.body, { color: sc.textMuted }]}>{NOT_IN_LIST}</Text>
       ) : list.isError ? <LoadFailed title="This meal didn’t load." error={list.error} onRetry={() => void list.refetch()} retrying={list.isFetching} /> : (
         <View accessible accessibilityLabel="Loading the meal" style={st.stack}>
           {[panel, panel, [ms.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]].map((look, i) => (
@@ -192,6 +198,7 @@ function MealForm({ meal, live, answered, params: { from, picked } = {}, navigat
   const styles = useMemo(() => makeFormStyles(sc), [sc]);
   const pending = newMeal.isPending || slots.isPending || readPlans.isPending || updateMut.isPending || archiveMut.isPending;
   const failed = newMeal.error ?? updateMut.error ?? archiveMut.error;
+  const gone = !!meal && !!live && !live.some((m) => m.id === meal.id); // archived elsewhere while it is open here
   // Null without foods, or when one of them has no numbers: then the typed ones count.
   const sum = mealSum(foods);
   const items = itemsToSend(opened?.items, foods);
@@ -239,9 +246,12 @@ function MealForm({ meal, live, answered, params: { from, picked } = {}, navigat
   useEffect(() => {
     if (closed) { if (planId) navigation.popTo('DayPlanBuilder', { planId }, { merge: true }); else navigation.goBack(); }
   }, [closed, planId, navigation]);
+  /** An error belongs to the last try: a new one begins without it. */
+  const forget = () => [newMeal, slots, updateMut, archiveMut].forEach((save) => save.reset());
   const run = async (work: () => Promise<unknown>) => {
     if (running.current) return;
     running.current = true;
+    forget();
     try {
       await work();
       void HapticService.success();
@@ -254,6 +264,7 @@ function MealForm({ meal, live, answered, params: { from, picked } = {}, navigat
   const copied = useRef(false);
   /** A new meal, and what stands on the page as one (4); opened from a plan it goes into that place. */
   const make = async () => {
+    if (opened && !copied.current) await slots.look(opened.id);
     const id = await newMeal.mutateAsync({ input: foods.length ? { ...input, items: foods } : input, like: opened });
     copied.current = !!opened;
     setKept(foods);
@@ -264,7 +275,7 @@ function MealForm({ meal, live, answered, params: { from, picked } = {}, navigat
   const ask = async (was: MealTemplate) => {
     if (running.current || asking.current) return;
     asking.current = true;
-    newMeal.reset(); // what went wrong before this question is over
+    forget();
     const answer = (then?: () => Promise<void>) => () => { asking.current = false; void then?.(); };
     const held = (await readPlans.mutateAsync().catch(() => undefined))?.filter(holds(was));
     if (held && held.length < 2) { answer(change)(); return; }
@@ -305,7 +316,7 @@ function MealForm({ meal, live, answered, params: { from, picked } = {}, navigat
       edges={['bottom']}
       scroll={false}
       contentStyle={st.bare}
-      footer={<Footer archive={!!meal} saving={pending} disabled={!canSave} line={pending ? undefined : failed ? saveRefused(failed) : slots.said}
+      footer={<Footer archive={!!meal} saving={pending} disabled={!canSave} line={pending ? undefined : failed ? (gone && httpStatus(failed) === 404 ? `That did not save. ${NOT_IN_LIST}` : saveRefused(failed)) : slots.said}
         onArchive={archive} onSave={save} />}
     >
       <ScrollView ref={scroll} testID="meal-scroll" style={st.fill} contentContainerStyle={[st.content, styles.page]}
