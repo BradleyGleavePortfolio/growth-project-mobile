@@ -1,0 +1,16 @@
+src/screens/coach/meals/__tests__/LS1286.attack.test.tsx
+src/screens/coach/meals/__tests__/ls1286.m01.test.tsx
+src/screens/coach/meals/__tests__/ls1286.m02.test.tsx
+src/screens/coach/meals/__tests__/ls1286.m03.test.tsx
+src/screens/coach/meals/__tests__/ls1286.m04.test.tsx
+src/screens/coach/meals/__tests__/ls1286.m05.test.tsx
+src/screens/coach/meals/__tests__/ls1286.m06.test.tsx
+src/screens/coach/meals/__tests__/ls1286.m07.test.tsx
+src/screens/coach/meals/__tests__/ls1286.m08.test.tsx
+src/screens/coach/meals/__tests__/ls1286.m09.test.tsx
+src/screens/coach/meals/__tests__/ls1286.m10.test.tsx
+src/screens/coach/meals/__tests__/ls1286.m11.test.tsx
+src/screens/coach/meals/__tests__/ls1286.m12.test.tsx
+src/screens/coach/meals/__tests__/ls1286.m13.test.tsx
+src/screens/coach/meals/__tests__/ls1286.m14.test.tsx
+--testNamePattern=MEAL-PLAN-SAFE-M
