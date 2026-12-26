@@ -241,6 +241,21 @@ describe('1. only days this phone handed over itself', () => {
     expect(server.size).toBe(30);
   });
 
+  it('1. known limit: Health still half filled on the day after the first weight. What it lacks goes, and is back with the run that reads it', async () => {
+    for (const w of mornings(29, 1)) server.set(w.at, w.kg); // from the old phone
+    now = NOON - DAY;
+    health = [morning(12), morning(3)];
+    await connect();
+    await open();
+    now = NOON;
+    await open();
+    expect(server.size).toBe(19); // the days from the oldest weight sent, 12 days ago; the 17 before it stay
+    health = mornings(29, 1);
+    now += HOUR;
+    expect((await open()).weightsChanged).toBe(true);
+    expect(inTgp()).toEqual(mornings(29, 1).map((w) => w.kg));
+  });
+
   it('1. the day of Connect only adds; the next day the list follows, and begins with the oldest weight sent', async () => {
     for (const w of mornings(29, 11)) server.set(w.at, w.kg);
     now = NOON - DAY;

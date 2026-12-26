@@ -19,7 +19,8 @@
  * Nothing here fails a run, moves a metric's progress or is shown to the client.
  *
  * Known limits: the only weight of a window, deleted in Health, stays until another one joins that window; a weight
- * from before the window stays.
+ * from before the window stays. When Health on a new phone is still half filled on the day after its first weight,
+ * what it lacks since the oldest weight sent goes, and comes back with the first run that reads it.
  */
 
 import axios from 'axios';
