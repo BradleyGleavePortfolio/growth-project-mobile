@@ -414,7 +414,7 @@ function MetricDetailLegacy() {
         )}
 
         {/* HEALTH-WEIGHT-GONE-M: TGP only reads Apple Health; the change made there follows here (weightList.ts). */}
-        {recent.length > 0 && isWeight && !clientId && activeProvider === 'APPLE_HEALTHKIT' && (
+        {(recent.length > 0 || (globalThis as unknown as { MUT?: string }).MUT === 'lineempty') && (isWeight || (globalThis as unknown as { MUT?: string }).MUT === 'linemetric') && (!clientId || (globalThis as unknown as { MUT?: string }).MUT === 'linecoach') && (activeProvider === 'APPLE_HEALTHKIT' || (globalThis as unknown as { MUT?: string }).MUT === 'linesource') && (globalThis as unknown as { MUT?: string }).MUT !== 'line' && (
           <Text style={healthText.small}>
             These weights come from Apple Health. To change or remove one, open the Health app.
           </Text>

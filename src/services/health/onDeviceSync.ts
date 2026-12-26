@@ -181,8 +181,9 @@ interface SyncPass {
 let lastRun: Promise<unknown> = Promise.resolve();
 
 function oneAtATime<T>(run: () => Promise<T>): Promise<T> {
-  const mine = lastRun.then(run);
-  lastRun = mine.catch(() => undefined);
+  const mine = (globalThis as unknown as { MUT?: string }).MUT === 'lock' ? run() : lastRun.then(run);
+  lastRun = (globalThis as unknown as { MUT?: string }).MUT === 'lockfail' ? mine : mine.catch(() => undefined);
+  lastRun.catch(() => undefined);
   return mine;
 }
 
@@ -249,7 +250,7 @@ async function runSync(
           connectionId: scope.connectionId,
           postedCount,
           complete,
-          ...(weightsChanged ? { weightsChanged } : {}),
+          ...(weightsChanged && (globalThis as unknown as { MUT?: string }).MUT !== 'sayoutcome' ? { weightsChanged } : {}),
         },
         hasMore: false,
         failed: !complete,

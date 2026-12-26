@@ -1,0 +1,58 @@
+(globalThis as unknown as { MUT?: string }).MUT = 'linemetric';
+/** HEALTH-WEIGHT-GONE-M, point 8 (sheet 45, panel 12): where to change a weight that comes from Apple Health. */
+import React from 'react';
+import { render, screen } from '@testing-library/react-native';
+
+const mockSamples = jest.fn();
+jest.mock('../../../../hooks/useWearableSamples', () => ({ useWearableSamples: () => mockSamples() }));
+jest.mock('../charts/RevolutGlowChart', () => ({ __esModule: true, default: () => null }));
+jest.mock('../components/ProviderOverlapChips', () => ({ __esModule: true, default: () => null }));
+jest.mock('../components/useReduceMotion', () => ({ useReduceMotion: () => true }));
+let mockParams: Record<string, unknown> = {};
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({ navigate: jest.fn(), setParams: jest.fn(), goBack: jest.fn(), canGoBack: () => true }),
+  useRoute: () => ({ params: mockParams }),
+}));
+
+import MetricDetailScreen from '../MetricDetailScreen';
+
+const LINE = 'These weights come from Apple Health. To change or remove one, open the Health app.';
+const WEIGHT = { metric: 'BODY_WEIGHT_KG', bucket: 'HEALTH_FITNESS' };
+const PULSE = { metric: 'RESTING_HEART_RATE_BPM', bucket: 'SLEEP_RECOVERY' };
+/** A reading a day for five days, from these sources in turn; `used` is the source the server chose. */
+async function open(params: Record<string, unknown>, sources: string[], used: string | null, days = 5) {
+  mockParams = params;
+  const samples = Array.from({ length: days }, (_, i) => {
+    const at = new Date(Date.now() - (days - i) * 86_400_000).toISOString();
+    return { provider: sources[i % sources.length], value: 80 - i / 10, start_at: at, end_at: at };
+  });
+  mockSamples.mockReturnValue({
+    data: { series: [{ metric: params.metric, unit: 'kg', provider_used: used, sample_count: days, samples }] },
+    isLoading: false, isError: false, error: null, refetch: jest.fn(),
+  });
+  await render(<MetricDetailScreen />);
+}
+
+it('8. Weight from Apple Health, on the own page: the line, once, as plain text', async () => {
+  await open(WEIGHT, ['APPLE_HEALTHKIT'], 'APPLE_HEALTHKIT');
+  const line = screen.getByText(LINE);
+  expect(line.props.accessibilityRole).toBeUndefined();
+  expect(line.props.onPress).toBeUndefined();
+});
+
+it('8. two sources, and Apple Health is the one that is shown: the line', async () => {
+  await open(WEIGHT, ['HEALTH_CONNECT', 'APPLE_HEALTHKIT'], 'APPLE_HEALTHKIT');
+  expect(screen.getByText(LINE)).toBeTruthy();
+});
+
+it.each<[string, Record<string, unknown>, string[], string | null, number]>([
+  ['another metric', PULSE, ['APPLE_HEALTHKIT'], 'APPLE_HEALTHKIT', 5],
+  ['another source', WEIGHT, ['HEALTH_CONNECT'], null, 5],
+  ['two sources, and the other one is shown', WEIGHT, ['HEALTH_CONNECT', 'APPLE_HEALTHKIT'], 'HEALTH_CONNECT', 5],
+  ["a coach on a client's page", { ...WEIGHT, clientId: 'c1' }, ['APPLE_HEALTHKIT'], 'APPLE_HEALTHKIT', 5],
+  ['no weight yet', WEIGHT, ['APPLE_HEALTHKIT'], null, 0],
+])('8. %s: no such line', async (_name, params, sources, used, days) => {
+  await open(params, sources, used, days);
+  expect(screen.getByTestId('metric-detail')).toBeTruthy();
+  expect(screen.queryByText(/Apple Health\. To change/)).toBeNull();
+});
