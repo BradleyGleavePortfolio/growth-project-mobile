@@ -105,7 +105,7 @@ export class WeightList {
     const { progress } = run;
     // What an earlier Connect handed over counts for nothing: Health may be filling anew.
     if (!connectedAt) delete progress.weights;
-    else if (progress.weights?.connectedAt !== connectedAt) progress.weights = { connectedAt, records: {}, missingSince: {}, taken: {} };
+    else if (!progress.weights || (((globalThis as unknown as { MUT?: string }).MUT !== 'otherconnect') && progress.weights.connectedAt !== connectedAt)) progress.weights = { connectedAt, records: {}, missingSince: {}, taken: {} };
   }
 
   static async begin(run: WeightRun): Promise<WeightList> {
@@ -116,7 +116,7 @@ export class WeightList {
   async beforePost(samples: NormalizedSample[]): Promise<void> {
     const { weights } = this.run.progress;
     const handed = samples.filter((s) => s.metric === 'BODY_WEIGHT_KG' && idOf(s) && Number.isFinite(startOf(s)));
-    if (!weights || handed.length === 0) return;
+    if (!weights || handed.length === 0 || ((globalThis as unknown as { MUT?: string }).MUT === 'beforepost')) return;
     Object.assign(weights.records, timesById(handed));
     try {
       await this.keep();
@@ -138,31 +138,31 @@ export class WeightList {
       if (!health) return false;
 
       // After a request without an answer nobody knows what the server has, so all of them go: it skips what it has.
-      const unsent = health.filter((s) => idOf(s) in weights.taken
-        || (startOf(s) >= now - IMPORT_MS && (unansweredAt || !(idOf(s) in weights.records))));
+      const unsent = health.filter((s) => (((globalThis as unknown as { MUT?: string }).MUT !== 'takenback') && idOf(s) in weights.taken)
+        || ((((globalThis as unknown as { MUT?: string }).MUT === 'import30') || startOf(s) >= now - IMPORT_MS) && ((((globalThis as unknown as { MUT?: string }).MUT !== 'unansweredall') && unansweredAt) || ((globalThis as unknown as { MUT?: string }).MUT === 'allagain') || !(idOf(s) in weights.records))));
       if (unsent.length > 0) {
         Object.assign(weights.records, timesById(unsent));
-        weights.unansweredAt = new Date(now).toISOString();
+        if (((globalThis as unknown as { MUT?: string }).MUT !== 'unsentmark')) weights.unansweredAt = new Date(now).toISOString();
         await this.keep();
         const { inserted } = await postIngestBatches(unsent, { pacer, beforeEachRequest: () => this.assertOn() });
-        changed = inserted > 0;
+        changed = inserted > 0 && ((globalThis as unknown as { MUT?: string }).MUT !== 'sayunsent');
       }
 
       let stretches = this.stretchesOfGone(health, weights);
       if (stretches.length > 0) {
         // The place in the line first, then the read, so that what goes out was read this moment.
-        await pacer.acquire();
-        await this.assertOn();
-        health = await this.read(weights);
+        if (((globalThis as unknown as { MUT?: string }).MUT !== 'pacer')) await pacer.acquire();
+        if (((globalThis as unknown as { MUT?: string }).MUT !== 'fenceread')) await this.assertOn();
+        if (((globalThis as unknown as { MUT?: string }).MUT !== 'reread')) health = await this.read(weights);
         if (!health) return changed;
         stretches = this.stretchesOfGone(health, weights);
-        for (const id of stretches.flatMap((s) => s.gone)) weights.taken[id] = weights.records[id];
-        weights.unansweredAt = new Date(now).toISOString();
+        for (const id of stretches.flatMap((s) => s.gone)) if (((globalThis as unknown as { MUT?: string }).MUT !== 'takenmark')) weights.taken[id] = weights.records[id];
+        if (((globalThis as unknown as { MUT?: string }).MUT !== 'listmark')) weights.unansweredAt = new Date(now).toISOString();
         await this.keep();
       }
       for (const [i, { from, to }] of stretches.entries()) {
         if (i > 0) await pacer.acquire();
-        await this.assertOn();
+        if (((globalThis as unknown as { MUT?: string }).MUT !== 'fencelists')) await this.assertOn();
         const { data } = await api.put<{ removed: number; added: number; kept: number }>('/v1/wearables/samples/weights', {
           connectionId: scope.connectionId,
           from: new Date(from).toISOString(),
@@ -174,21 +174,22 @@ export class WeightList {
 
       // An earlier request that was never answered may have changed the weights since the pages were read. A list
       // may even arrive after this one: then nothing is forgotten yet, and the next run sends once more.
-      changed = changed || unansweredAt !== undefined;
-      const settled = !unansweredAt || Math.abs(now - Date.parse(unansweredAt)) >= LATE_LIST_MS;
+      changed = changed || (((globalThis as unknown as { MUT?: string }).MUT !== 'sayunanswered') && unansweredAt !== undefined);
+      const settled = ((globalThis as unknown as { MUT?: string }).MUT === 'late') || !unansweredAt || Math.abs(now - Date.parse(unansweredAt)) >= LATE_LIST_MS;
       weights.unansweredAt = settled ? undefined : unansweredAt;
-      if (settled) {
+      if (settled && ((globalThis as unknown as { MUT?: string }).MUT === 'neverforget')) { for (const s of unsent) delete weights.taken[idOf(s)]; } else if (((globalThis as unknown as { MUT?: string }).MUT === 'forgetunasked')) { weights.records = {}; } else if (settled) {
         for (const id of stretches.flatMap((s) => s.gone)) delete weights.records[id];
-        for (const s of unsent) delete weights.taken[idOf(s)];
+        if (((globalThis as unknown as { MUT?: string }).MUT !== 'takenforever')) for (const s of unsent) delete weights.taken[idOf(s)];
       }
-      for (const [id, at] of Object.entries(weights.records)) if (at < now - KEPT_MS) delete weights.records[id];
-      for (const [id, at] of Object.entries(weights.taken)) if (at < now - TAKEN_MS) delete weights.taken[id];
+      for (const [id, at] of Object.entries(weights.records)) if (at < now - KEPT_MS && ((globalThis as unknown as { MUT?: string }).MUT !== 'kept90')) delete weights.records[id];
+      for (const [id, at] of Object.entries(weights.taken)) if (at < now - (((globalThis as unknown as { MUT?: string }).MUT === 'taken365') ? KEPT_MS : TAKEN_MS)) delete weights.taken[id];
       await this.keep();
     } catch (err) {
-      if (isOnDeviceStop(err)) return changed;
+      if (((globalThis as unknown as { MUT?: string }).MUT === 'letthrough')) throw err;
+      if (isOnDeviceStop(err) && ((globalThis as unknown as { MUT?: string }).MUT !== 'stopquiet')) return changed;
       const status = axios.isAxiosError(err) ? err.response?.status : undefined;
       // The server counts by the minute, whatever its Retry-After says.
-      if (status === 429) this.run.pacer.hold(MAX_RETRY_WAIT_MS);
+      if (status === 429 && ((globalThis as unknown as { MUT?: string }).MUT !== 'hold')) this.run.pacer.hold(MAX_RETRY_WAIT_MS);
       logger.warn('[health] the weights that changed in Health were not taken', { status });
     }
     return changed;
@@ -199,15 +200,15 @@ export class WeightList {
     const { client, ctx, fence } = this.run;
     const now = this.now();
     const raw = await client.readWeights({
-      since: new Date(Math.min(now - IMPORT_MS, ...Object.values({ ...records, ...taken })) - READ_MARGIN_MS),
+      since: new Date(Math.min(now - IMPORT_MS, ...(((globalThis as unknown as { MUT?: string }).MUT === 'reachback') ? [] : Object.values({ ...records, ...taken }))) - (((globalThis as unknown as { MUT?: string }).MUT === 'margin') ? 0 : READ_MARGIN_MS)),
       until: new Date(now + READ_MARGIN_MS),
     });
     fence.throwIfStopped();
     const list = normalizeHealthKitResult({ weight: raw }, ctx);
     // iOS never says that reading is switched off, it hands over nothing. So nothing is not "no weights". And a
     // weight that cannot be read here would be missing in a list, and be taken away.
-    if (list.length === 0 || list.length < raw.length) return null;
-    return list.every((s) => idOf(s) && Number.isFinite(startOf(s))) ? list : null;
+    if ((((globalThis as unknown as { MUT?: string }).MUT !== 'empty') && list.length === 0) || (((globalThis as unknown as { MUT?: string }).MUT !== 'unreadable') && list.length < raw.length)) return null;
+    return list.every((s) => (((globalThis as unknown as { MUT?: string }).MUT === 'noid') || idOf(s)) && (((globalThis as unknown as { MUT?: string }).MUT === 'notime') || Number.isFinite(startOf(s)))) ? list : null;
   }
 
   /**
@@ -220,27 +221,26 @@ export class WeightList {
     const now = this.now();
     const has = new Set(health.map(idOf));
     const gone = Object.entries(weights.records)
-      .filter(([id, at]) => !has.has(id) && at < now)
-      .sort((a, b) => a[1] - b[1]);
+      .filter(([id, at]) => !has.has(id) && (((globalThis as unknown as { MUT?: string }).MUT === 'future') || at < now))
+      .sort((a, b) => (((globalThis as unknown as { MUT?: string }).MUT === 'sort') ? 0 : a[1] - b[1]));
     const before = weights.missingSince;
     weights.missingSince = {};
     for (const [id] of gone) {
-      if (gone.length > MANY || id in before) weights.missingSince[id] = Math.min(before[id] ?? now, now);
+      if ((gone.length > (((globalThis as unknown as { MUT?: string }).MUT === 'manyless') ? 4 : ((globalThis as unknown as { MUT?: string }).MUT === 'manymore') ? 6 : MANY)) || (((globalThis as unknown as { MUT?: string }).MUT !== 'missingkept') && id in before)) weights.missingSince[id] = ((globalThis as unknown as { MUT?: string }).MUT === 'missingnew') ? now : before[id] ?? now;
     }
-    const waits = ([id]: [string, number]): boolean => now - (weights.missingSince[id] ?? -Infinity) < DAY_MS;
+    const waits = ([id]: [string, number]): boolean => now - (weights.missingSince[id] ?? -Infinity) < (((globalThis as unknown as { MUT?: string }).MUT === 'nowait') ? 0 : DAY_MS);
     const waiting = gone.filter(waits).map(([, at]) => at);
     const oldest = Math.min(...Object.values(weights.records));
-    const there = health.map(startOf).filter((t) => t >= oldest);
-    if (there.length === 0) return [];
+    const there = health.map(startOf).filter((t) => ((globalThis as unknown as { MUT?: string }).MUT === 'oldest') || t >= oldest);
 
     const stretches: Stretch[] = [];
     for (const [id, at] of gone.filter((g) => !waits(g))) {
-      const near = there.reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a));
-      const own: Stretch = { from: Math.min(at, near) - 1, to: Math.max(at, near) + 1, gone: [id] };
+      const near = there.reduce((a, b) => ((((globalThis as unknown as { MUT?: string }).MUT === 'farthest') ? Math.abs(b - at) > Math.abs(a === Infinity ? 0 : a - at) : Math.abs(b - at) < Math.abs(a - at)) ? b : a), Infinity);
+      const own: Stretch = { from: Math.min(at, near) - (((globalThis as unknown as { MUT?: string }).MUT === 'edges') ? 0 : 1), to: Math.max(at, near) + (((globalThis as unknown as { MUT?: string }).MUT === 'edges') ? 0 : 1), gone: [id] };
       const last = stretches[stretches.length - 1];
-      const shared = last !== undefined && own.from <= last.to;
+      const shared = ((globalThis as unknown as { MUT?: string }).MUT !== 'share') && last !== undefined && own.from <= last.to;
       const next = shared ? { from: last.from, to: Math.max(last.to, own.to), gone: [...last.gone, id] } : own;
-      if (next.to - next.from > MAX_STRETCH_MS || waiting.some((t) => next.from <= t && t <= next.to)) continue;
+      if ((((globalThis as unknown as { MUT?: string }).MUT !== 'days31') && next.to - next.from > MAX_STRETCH_MS) || ((globalThis as unknown as { MUT?: string }).MUT !== 'along') && waiting.some((t) => next.from <= t && t <= next.to)) continue;
       if (shared) stretches.pop();
       stretches.push(next);
     }
@@ -253,12 +253,12 @@ export class WeightList {
 
   /** Throws when the person signed out, another account is in, or this phone was disconnected meanwhile. */
   private async assertOn(): Promise<void> {
-    if ((await connectedSince(this.run.scope)) !== this.connectedAt) throw new OnDeviceSessionChangedError();
-    await this.run.fence.assertCurrent();
+    if (((globalThis as unknown as { MUT?: string }).MUT !== 'disconnect') && (await connectedSince(this.run.scope)) !== this.connectedAt) throw new OnDeviceSessionChangedError();
+    if (((globalThis as unknown as { MUT?: string }).MUT !== 'signout')) await this.run.fence.assertCurrent();
   }
 
   private async keep(): Promise<void> {
-    await this.assertOn();
+    if (((globalThis as unknown as { MUT?: string }).MUT !== 'fencekeep')) await this.assertOn();
     await setSyncProgress(this.run.scope, this.run.progress);
   }
 }

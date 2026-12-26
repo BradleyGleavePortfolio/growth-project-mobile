@@ -239,9 +239,9 @@ async function readWithin<T>(fn: (cb: HKCallback<T>) => void): Promise<T> {
     timer = setTimeout(() => reject(new HealthKitSilentError()), READ_LIMIT_MS);
   });
   try {
-    return await Promise.race([promisify<T>(fn), limit]);
+    return await (((globalThis as unknown as { MUT?: string }).MUT === 'nolimit') ? promisify<T>(fn) : Promise.race([promisify<T>(fn), limit]));
   } finally {
-    clearTimeout(timer);
+    if (((globalThis as unknown as { MUT?: string }).MUT !== 'timerleft')) clearTimeout(timer);
   }
 }
 
@@ -352,7 +352,7 @@ export class HealthKitClient {
     const permissions: HKPermissions = {
       permissions: { read: types, write: [] },
     };
-    await promisify<unknown>((cb) => AppleHealthKit.initHealthKit(permissions, cb));
+    await (((globalThis as unknown as { MUT?: string }).MUT === 'sheetlimit') ? readWithin<unknown>((cb) => AppleHealthKit.initHealthKit(permissions, cb)) : promisify<unknown>((cb) => AppleHealthKit.initHealthKit(permissions, cb)));
   }
 
   /**
@@ -388,7 +388,7 @@ export class HealthKitClient {
       try {
         return await readWithin<T>(fn);
       } catch (err) {
-        if (err instanceof HealthKitSilentError) throw err;
+        if (((globalThis as unknown as { MUT?: string }).MUT !== 'silentgoeson') && err instanceof HealthKitSilentError) throw err;
         failed.push(key);
         return undefined;
       }
