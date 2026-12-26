@@ -90,7 +90,7 @@ async function open(): Promise<RenderResult> {
 /** A tap like a person's: a second after the last one. `quick` is the second of two quick ones. */
 const quick = (view: RenderResult, id: string) => fireEvent.press(view.getByTestId(id));
 const tap = (view: RenderResult, id: string) => { now += 1000; return quick(view, id); };
-const press = (view: RenderResult, name: string) => { now += 1000; return fireEvent.press(view.getAllByLabelText(name).at(-1)!); };
+const press = (view: RenderResult, name: string) => { now += 1000; return fireEvent.press(view.getAllByLabelText(name).filter((one) => one.props.accessibilityRole).at(-1)!); };
 const close = (view: RenderResult) => press(view, 'Cancel');
 const add = async (kind = 'Check-in') => { const view = await open(); await tap(view, 'content-add-button'); await press(view, kind); await fireEvent.changeText(view.getByTestId('content-attach-message'), 'How did it go?'); return view; };
 const edit = async (row: Row) => { rows = [row]; const view = await open(); await tap(view, 'content-row-edit-a'); return view; };
@@ -384,6 +384,7 @@ describe('attacks', () => {
     expect(view.getByTestId('check-in-asks-own-0').props.accessibilityLabel).toBe(`${HARD.text}, In words`);
     await close(view);
     expect(await askedFor(view)).toEqual(saved);
+    await tap(view, 'content-row-edit-a');
     await tap(view, ROW);
     expect([on(view), view.queryByTestId('check-in-asks-own-1')]).toEqual([['Energy'], null]);
   });
@@ -402,10 +403,11 @@ describe('attacks', () => {
     await press(view, 'Mood');
     await done(view);
     await press(view, 'Message');
-    await save(view);
-    expect(sent()[0].cadence_payload).toEqual({ offset_days: 6, at: '09:00' });
     await press(view, 'Check-in');
     expect(says(view)).toBe('What it asks, Energy, sleep, a line');
+    await press(view, 'Message');
+    await save(view);
+    expect(sent()[0].cadence_payload).toEqual({ offset_days: 2, at: '09:00' });
   });
 
   it('edit one, close, add a new one: nothing of the one before is left', async () => {
