@@ -262,6 +262,7 @@ export default function CopyWeekSheet({
               <PrimaryButton label="Change the length" disabled={copyingAll} onPress={() => close(onChangeLength)} />
             ) : (
               <PrimaryButton
+                wrap
                 label={copying ? "Copying" : body.into.length === 0 ? "Pick a week" : `Copy into ${plural(body.into.length, "week", "weeks")}`}
                 disabled={copying || copyingAll || body.into.length === 0}
                 onPress={() => void copy()}

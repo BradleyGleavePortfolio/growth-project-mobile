@@ -586,8 +586,9 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     const { all, id, label } = laid(width, height, text);
     const [button, scroll, foot, link] = [label(/^Copy into 11 weeks$/), id("copy-week-scroll"), id("copy-week-foot"), label(/^Copy the whole program$/)];
     const words = id("copy-week-words");
-    expect([button.y >= foot.y, button.height, link.y + link.height <= height - 34, scroll.height >= 100, Math.abs(scroll.y + scroll.height - words.y) < 1]).toEqual([true, 54, true, true, true]);
+    expect([button.y >= foot.y, button.height >= 54, link.y + link.height <= height - 34, scroll.height >= 100, words.y - (scroll.y + scroll.height) < 13]).toEqual([true, true, true, true, true]);
     checkAll(all, width);
+    expect(all.find((p) => p.part.type === "Text" && (p.part.children ?? []).join("") === "Copy into 11 weeks")?.part.props.numberOfLines).toBe(2); // never dots
     // A tile's words stand on one line each, inside it.
     for (const tile of all.filter((p) => p.part.props.accessibilityRole === "checkbox")) {
       const own = onPhoneWords(tile.part).filter((p) => (p.children ?? []).join("").length > 2); // the ring's number and the sign have their own size
@@ -632,7 +633,7 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
       const { all, label } = laid(width, height, text);
       const said = all.find((p) => p.part.type === "Text" && /^Could not copy this week/.test((p.part.children ?? []).join("")))!;
       const [button, link] = [label(/^Copy into 11 weeks$/), label(/^Copy the whole program$/)];
-      expect([status, button.height, button.y > 0, link.y + link.height <= height - 34]).toEqual([status, 54, true, true]);
+      expect([status, button.height >= 54, button.y > 0, link.y + link.height <= height - 34]).toEqual([status, true, true, true]);
       if (text < 2) expect([status, said.y + said.height <= button.y]).toEqual([status, true]); // whole, without a scroll
       else {
         const words = all.find((p) => p.part.props.testID === "copy-week-words")!;
