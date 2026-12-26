@@ -128,5 +128,5 @@ it('a screen reader finds Home at once, and nothing of what takes that tap', asy
   await tap('Next');
   await tap('Start');
   expect(screen.getByTestId('tour-rest', HIDDEN).props.accessible).toBeUndefined();
-  expect([screen.queryByTestId('tour-rest'), !!screen.getByLabelText('Add 8 oz')]).toEqual([null, true]);
+  expect([!!screen.queryByTestId('tour-rest'), !!screen.getByLabelText('Add 8 oz')]).toEqual([false, true]);
 });
