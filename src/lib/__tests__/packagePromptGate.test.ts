@@ -197,6 +197,16 @@ describe('packagePromptDueAtStart (once per 24 h, #161-5 op 1)', () => {
     expect(await packagePromptDueAtStart('client-1', NOW)).toBe(true);
   });
 
+  it('with the tour switched off there are no pages to wait for: offered, whatever the phone keeps of them (TOUR-STORIES-M)', async () => {
+    setOS('ios');
+    mockGetEntitlement.mockResolvedValue(NO_PLAN);
+    await AsyncStorage.removeItem(tourCopyKey('client-1'));
+    const flag = jest.replaceProperty(featureFlags, 'clientTutorial', false);
+    const offered = await packagePromptDueAtStart('client-1', NOW);
+    flag.replaceValue(true);
+    expect(offered).toBe(true);
+  });
+
   it.each(['ios', 'android'])('%s, the three pages of the tour are due, or no copy says: not at this start, without a read or a saved key; the next one offers (TOUR-STORIES-M)', async (os) => {
     setOS(os);
     if (os === 'android') await skippedAgo(25 * HOUR);

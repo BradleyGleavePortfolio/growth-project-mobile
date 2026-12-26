@@ -64,6 +64,8 @@ import { lightTokens } from '../../../theme/tokens';
 import { ScreenArea } from '../../../ui/layout/ScreenArea';
 import { restartTour, useTourStore } from '../../../tour/tourStore';
 import { storyPages } from '../../../tour/tourTips';
+import { initialTutorialState } from '../../../tutorial/tutorialMachine';
+import { saveTutorial, tutorialStorageKey } from '../../../tutorial/tutorialStorage';
 
 const wait = (ms = 0) => act(async () => { await new Promise((r) => setTimeout(r, ms)); await new Promise((r) => setTimeout(r, 0)); });
 /** A press on what is drawn, once the page has stood there for a moment: the second of two quick taps does not count. */
@@ -236,6 +238,36 @@ describe('when they come', () => {
     expect(page()).toEqual(ONE);
   });
 
+  it('the same with a connection: page 1 stays when the account has confirmed', async () => {
+    mockAccount.tours.u1 = { skipped: true, seen: ['story', 'food'] };
+    await open();
+    const later = Date.now() + 60_000;
+    jest.spyOn(Date, 'now').mockImplementation(() => later);
+    await act(async () => { restartTour(); });
+    await wait(20);
+    expect([useTourStore.getState().unsent.restart, mockAccount.tours.u1, page()]).toEqual([false, { skipped: false, seen: [] }, ONE]);
+  });
+
+  it('a tour of version 0.5 read to its end: no page shows while the phone still looks up how it ended, and none after', async () => {
+    await saveTutorial('u1', { state: { ...initialTutorialState(), status: 'completed', stepIndex: 1 }, payload: null });
+    let look = () => {};
+    const held = new Promise<void>((r) => { look = r; });
+    const read = AsyncStorage.getItem.bind(AsyncStorage);
+    jest.spyOn(AsyncStorage, 'getItem').mockImplementation(async (key: string) => { if (key === tutorialStorageKey('u1')) await held; return read(key); });
+    await open();
+    expect([useTourStore.getState().answered, page()]).toEqual([true, null]);
+    await act(async () => look());
+    await wait(20);
+    expect([seen(), page()]).toEqual([['story'], null]);
+  });
+
+  it('what the store holds of another person brings nothing up', async () => {
+    mockAccount.tours.u1 = { skipped: false, seen: ['story'] };
+    await open();
+    await act(async () => { useTourStore.setState({ userId: 'u2', seen: [] }); });
+    expect(page()).toBeNull();
+  });
+
   it('due again in the middle of a day, because another phone brought them back: not before the next opening', async () => {
     mockAccount.tours.u1 = { skipped: false, seen: ['story'] };
     await open();
@@ -297,22 +329,25 @@ describe('what stands around them', () => {
     expect([tabs().accessibilityElementsHidden, tabs().importantForAccessibility]).toEqual([false, 'auto']);
   });
 
-  it('each page fades in over 200 ms, and stands there at once with Reduce Motion', async () => {
+  it('each page fades in from nothing over 200 ms, and stands there at once with Reduce Motion', async () => {
     const timing = jest.spyOn(Animated, 'timing');
     const pages = storyPages({ coached: true, coachFirst: 'Sam', firstName: 'Jordan' });
     const story = <TourStory pages={pages} onDone={jest.fn()} onSkip={jest.fn()} />;
+    const drawn = () => { const { opacity } = StyleSheet.flatten(screen.getByTestId('tour-story-page').props.style); return typeof opacity === 'number' ? opacity : opacity.__getValue(); };
     await render(story);
     await tap('Next');
     expect(timing.mock.calls.map(([, how]) => how.duration)).toEqual([STORY_FADE_MS, STORY_FADE_MS]);
     expect(STORY_FADE_MS).toBe(200);
     await cleanup();
     timing.mockReturnValue({ start: () => undefined, stop: () => undefined, reset: () => undefined }); // a fade that takes its time
+    await render(story);
+    expect(drawn()).toBe(0);
+    await cleanup();
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
     await render(story);
     await tap('Next');
     await screen.rerender(story); // the value is drawn with the next frame here
-    const { opacity } = StyleSheet.flatten(screen.getByTestId('tour-story-page').props.style);
-    expect(typeof opacity === 'number' ? opacity : opacity.__getValue()).toBe(1);
+    expect(drawn()).toBe(1);
   });
 });
 
@@ -352,13 +387,13 @@ describe('on a phone', () => {
       const laid = onPhone(view.container.children as unknown as Part[], { ...glass, fontScale });
       const by = (id: string) => laid.find((p) => p.part.props.testID === id) as Placed;
       const foot = (p: Placed) => p.y + p.height;
-      const [ground, area, title, body, dots, go, skip] = ['', '-words', '-title', '-body', '-dots', '-next', '-skip'].map((part) => by(`tour-story${part}`));
+      const [ground, area, face, title, body, dots, go, skip] = ['', '-words', '-face', '-title', '-body', '-dots', '-next', '-skip'].map((part) => by(`tour-story${part}`));
       const edge = ground.x === 0 && ground.y === 0 && ground.width === glass.width && ground.height === glass.height;
       const order = area.y >= insets.top && foot(area) <= dots.y && foot(dots) < go.y && foot(go) <= skip.y && foot(skip) <= glass.height - insets.bottom - 8;
-      const whole = go.height >= 44 && skip.height >= 44 && dots.height === 7 && dots.width === 33 && go.x >= 24 && go.x + go.width <= glass.width - 24;
+      const whole = face.width === 72 && face.height === 72 && go.height >= 44 && skip.height >= 44 && dots.height === 7 && dots.width === 33 && go.x >= 24 && go.x + go.width <= glass.width - 24;
       const words = [title, body].every((p) => p.x >= 24 && p.x + p.width <= glass.width - 24) && body.width <= 330 && title.y + title.height <= body.y && title.part.props.numberOfLines === undefined && body.part.props.numberOfLines === undefined;
       const reach = foot(by('tour-story-page')) + 1 >= foot(body) && by('tour-story-page').y >= area.y; // nothing above the start of the scroll or under its end (each place is rounded)
-      if (!(edge && order && whole && words && reach)) wrong.push(`${fontScale} reader ${who} page ${at + 1}: ${JSON.stringify({ edge, order, whole, words, reach, area: [area.y, foot(area)], dots: dots.y, go: [go.y, go.height], skip: [skip.y, skip.height], body: [body.x, body.width] })}`);
+      if (!(edge && order && whole && words && reach)) wrong.push(`${fontScale} reader ${who} page ${at + 1}: ${JSON.stringify({ edge, order, whole, words, reach, area: [area.y, foot(area)], face: [face.width, face.height], dots: dots.y, go: [go.y, go.height], skip: [skip.y, skip.height], body: [body.x, body.width] })}`);
       await view.unmount();
     }
     expect(wrong).toEqual([]);
