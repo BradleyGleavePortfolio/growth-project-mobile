@@ -9,7 +9,7 @@ export function ProfileSection({
   initials,
   name,
   email,
-  bioText,
+  bio,
   onOpenBio,
   onOpenPassword,
   colors,
@@ -19,7 +19,8 @@ export function ProfileSection({
   /** The coach's saved name (utils/userName fullNameFor): null when none, never an address. */
   name: string | null;
   email?: string;
-  bioText: string;
+  /** The saved words; null: no row (a sub-coach has no bio). */
+  bio: string | null;
   onOpenBio: () => void;
   onOpenPassword: () => void;
   colors: ThemeColors;
@@ -68,20 +69,24 @@ export function ProfileSection({
           </Text>
         </View>
         <View style={styles.divider} />
-        <TouchableOpacity
-          style={styles.row}
-          onPress={onOpenBio}
-          accessibilityRole="button"
-          accessibilityLabel="Edit bio"
-        >
-          <Ionicons name="create-outline" size={20} color={colors.textSecondary} />
-          <Text style={styles.rowLabel}>Bio</Text>
-          <Text style={styles.rowValueMuted} numberOfLines={1}>
-            {bioText || 'Add a bio'}
-          </Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-        <View style={styles.divider} />
+        {bio === null ? null : (
+          <>
+            <TouchableOpacity
+              style={styles.row}
+              onPress={onOpenBio}
+              accessibilityRole="button"
+              accessibilityLabel="Edit bio"
+            >
+              <Ionicons name="create-outline" size={20} color={colors.textSecondary} />
+              <Text style={styles.rowLabel}>Bio</Text>
+              <Text style={styles.rowValueMuted} numberOfLines={1}>
+                {bio || 'Add a bio'}
+              </Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+            </TouchableOpacity>
+            <View style={styles.divider} />
+          </>
+        )}
         <TouchableOpacity
           style={styles.row}
           onPress={onOpenPassword}
