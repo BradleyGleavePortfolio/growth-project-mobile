@@ -145,7 +145,7 @@ describe('the card', () => {
     expect(screen.queryByText('Skip the tips?')).toBeNull();
     expect(useTourStore.getState()).toMatchObject({ open: 'train', skipped: false });
     await fireEvent.press(within(tip()!).getByText('Skip tips'));
-    await fireEvent.press(within(screen.getByText('Skip the tips?').parent!).getByText('Skip tips'));
+    await fireEvent.press(screen.getAllByText('Skip tips').pop()!);
     await flush();
     expect(!!tip()).toBe(false);
     expect(useTourStore.getState()).toMatchObject({ open: null, skipped: true });
