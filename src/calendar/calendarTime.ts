@@ -73,6 +73,13 @@ export function zonesDiffer(d: Date, a: string, b: string): boolean {
   return formatTime(d, a) !== formatTime(d, b) || calendarDateInZone(d, a) !== calendarDateInZone(d, b);
 }
 
+/** Whose clock a coach's page shows: "In your time, Eastern (New York)"; on a phone in another zone that would be false. */
+export function zoneLine(now: Date, tz: string): string {
+  const place = tz.startsWith('Etc/') ? '' : tz.split('/').slice(1).pop()?.replace(/_/g, ' ');
+  const word = `${zoneWord(now, tz)}${place ? ` (${place})` : ''}`;
+  return zonesDiffer(now, tz, resolveClientTimezone()) ? `Coach calendar time zone: ${word}.` : `In your time, ${word}`;
+}
+
 /** "Monday, October 5 at 9:00 AM" in the client zone. */
 export function formatWhen(iso: string, tz: string = resolveClientTimezone()): string {
   const d = new Date(iso);

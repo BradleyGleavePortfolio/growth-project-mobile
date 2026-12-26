@@ -48,10 +48,9 @@ describe('owner radius scale (12 / 16 / 24) on the Calendar and Messages tab scr
   });
 });
 
-it('Availability steppers carry hitSlop 4 (effective 44 pt not proven here); the Clients filters are 44 wide', () => {
+it('Availability: both times and Remove are 44 high; the Clients filters are 44 wide', () => {
   const avail = read('screens/coach/CoachAvailabilityEditorScreen.tsx');
-  expect(avail.match(/hitSlop=\{4\}\n\s*style=\{\[styles\.stepBtn,/g)).toHaveLength(4);
-  expect(avail).toMatch(/stepBtn: \{[^}]*width: 36,\s*height: 36,/);
+  for (const part of ['timeChip', 'removeBtn']) expect(avail).toMatch(new RegExp(`${part}: \\{[^}]*minHeight: layout\\.touchMin,`));
   expect(avail).toMatch(/windowRow: \{\s*flexDirection: 'row',[^}]*flexWrap: 'wrap',/);
   expect(read('screens/coach/ClientsListScreen.tsx')).toMatch(/filterChip: \{\s*paddingHorizontal: 8,\s*minHeight: 44,\s*minWidth: 44,/);
 });

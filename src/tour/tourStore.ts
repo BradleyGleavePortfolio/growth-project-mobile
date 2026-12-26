@@ -37,6 +37,11 @@ interface TourState extends Tour {
   visit: string | null;
 }
 
+/** The three pages at the first opening (components/tour/TourStory), as the account keeps them. */
+export const STORY = 'story';
+/** They are still to come: everything else of the tour, and what must not stand beside it, waits for that. */
+export const storyDue = ({ known, skipped, seen }: Pick<TourState, 'known' | 'skipped' | 'seen'>): boolean => known && !skipped && !seen.includes(STORY);
+
 export const useTourStore = create<TourState>(() => ({
   userId: null, known: false, answered: false, fresh: false, skipped: false, seen: [], unsent: { restart: false, skipped: false, seen: [] },
   open: null, line: null, visit: null,
@@ -62,6 +67,12 @@ async function readCopy(userId: string): Promise<(Tour & { unsent: Unsent }) | n
   } catch {
     return null;
   }
+}
+
+/** The same before the tabs are there, from the phone's copy. Without one nobody knows, so yes. */
+export async function storyDueAtStart(userId: string): Promise<boolean> {
+  const copy = await readCopy(userId);
+  return !copy || storyDue({ known: true, ...copy });
 }
 
 let copyRead = false; // before that nothing is written or sent, or a tap would wipe what the copy still has to send

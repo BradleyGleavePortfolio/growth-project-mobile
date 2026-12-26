@@ -261,19 +261,28 @@ describe('tick and add', () => {
     await act(async () => { void fireEvent.press(button); void fireEvent.press(button); });
     expect([rowsOf(v).length, said.mock.calls.length]).toEqual([2, 1]);
   });
-  it('a tap in the same moment as "Save changes", before the button turns grey: not taken, the page stays with its ticks, and once the save has its answer it adds', async () => {
+  it('a tap in the same moment as "Try again" of a first save that failed, before the button turns grey: not taken, the page stays with its ticks, and once the save has its answer it adds', async () => {
+    const refused = () => Object.assign(new Error('400'), { isAxiosError: true, response: { status: 400, data: {}, headers: {} } });
     let refuse: () => void = () => undefined;
-    mockEnv.hold = new Promise<void>((_done, no) => { refuse = () => no(Object.assign(new Error('400'), { isAxiosError: true, response: { status: 400, data: {}, headers: {} } })); });
-    const v = await openIt();
+    const answer = () => new Promise<void>((_done, no) => { refuse = () => no(refused()); });
+    mockEnv.hold = answer();
+    const v = await open('new');
+    await addExercises(v, SQUAT);
+    await act(async () => { refuse(); });
+    await wait(500);
+    mockEnv.hold = answer();
+    await openPicker(v); await wait(100);
     await tick(v, PULL);
-    const [save, add] = ['builder-save', 'picker-add'].map((id) => v.getByTestId(id));
-    await act(async () => { void fireEvent.press(save); void fireEvent.press(add); });
-    expect([isOpen(v), rowsOf(v).length, foot(v), said.mock.calls, mockEnv.puts.length]).toEqual([true, 1, ['Add 1 exercise', false], [], 1]);
+    const [again, add] = [v.getByLabelText('Try again'), v.getByTestId('picker-add')];
+    await act(async () => { void fireEvent.press(again); void fireEvent.press(add); });
+    await wait(50);
+    expect([isOpen(v), rowsOf(v).length, foot(v), said.mock.calls.length, mockEnv.puts.length]).toEqual([true, 1, ['Add 1 exercise', false], 1, 2]);
     await act(async () => { refuse(); });
     await wait(500);
     expect(foot(v)).toEqual(['Add 1 exercise', true]);
+    mockEnv.hold = undefined;
     await press(v.getByTestId('picker-add'));
-    expect([isOpen(v), rowsOf(v).length]).toEqual([false, 2]);
+    expect([isOpen(v), (mockEnv.puts.at(-1) as unknown[]).length]).toEqual([false, 2]); // both are in the save it leads to
   });
   it.each([['Back', (v: View) => press(within(v.getByTestId('exercise-picker')).getByLabelText('Back'))], ['the Back of an Android phone', (v: View) => act(async () => { await fireEvent(v.getByTestId('exercise-picker'), 'requestClose'); })]])(
     '%s: nothing is added, and opened again nothing is ticked', async (_way, back) => {
@@ -309,12 +318,11 @@ describe('tick and add', () => {
     const mine = to.mock.contexts.findIndex((c) => (c as unknown as ScrollView).props.testID === 'builder-page');
     expect(to.mock.calls[mine]).toEqual([{ y: 1_000 - 54, animated: false }]);
   });
-  it('a new workout that is on no server yet: "Create plan" saves them', async () => {
+  it('a new workout that is on no server yet: adding them saves it with them', async () => {
     const v = await open('new');
     expect(v.getByText('No exercises yet. Add the first one below.')).toBeTruthy();
-    await addExercises(v, SQUAT, PULL);
     await act(async () => { await fireEvent.changeText(v.getByLabelText('Plan name'), 'Leg day'); });
-    await press(v.getByTestId('builder-save'));
+    await addExercises(v, SQUAT, PULL);
     await wait(500);
     expect(mockEnv.puts).toEqual([[SQUAT, PULL].map((id, i) => expect.objectContaining({ exercise_external_id: id, order: i + 1, sets: 3, reps_or_duration_seconds: 8, rest_seconds: 90 }))]);
   });
@@ -375,10 +383,10 @@ describe('Recent', () => {
 
 describe('the button of the builder', () => {
   const button = (v: View) => v.getByTestId('builder-add');
-  it('is outlined, as wide as the page, beside the one filled button', async () => {
+  it('is the one filled button', async () => {
     const v = await open();
-    expect(flat(button(v))).toMatchObject({ borderWidth: 1, borderColor: lightTokens.accent, minHeight: 54, borderRadius: 12 });
-    expect([flat(button(v)).backgroundColor, v.queryByTestId('builder-add-line'), v.queryByLabelText('Search exercise catalog')]).toEqual([undefined, null, null]);
+    expect(flat(button(v))).toMatchObject({ backgroundColor: lightTokens.accent, minHeight: 54, borderRadius: 12 });
+    expect([v.queryByTestId('builder-save'), v.queryByTestId('builder-add-line'), v.queryByLabelText('Search exercise catalog')]).toEqual([null, null, null]);
   });
   it.each([
     ['a workout that saves itself', 'p1', true, 'Adding exercises needs a connection. Changes to sets, reps and load still save.'],

@@ -40,7 +40,7 @@ describe('SMALL-T2 leaving coach', () => {
       fs.readFileSync(path.join(__dirname, '..', '..', 'screens', 'coach', file), 'utf8');
     expect(LEAVING_COACH_LINE).toMatch(/To sell again, open Settings, tap Deletion scheduled, then Keep account\.$/);
     expect(LEAVING_COACH_LINE).not.toMatch(/Cancel the deletion/);
-    expect(coach(path.join('settings', 'DangerZone.tsx'))).toMatch(/>\s*Deletion scheduled\s*</);
+    expect(coach(path.join('settings', 'DangerZone.tsx'))).toMatch(/ label="Deletion scheduled"/);
     expect(coach('SettingsScreen.tsx')).toContain("text: 'Keep account'");
   });
 

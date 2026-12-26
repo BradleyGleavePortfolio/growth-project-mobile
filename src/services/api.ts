@@ -1041,6 +1041,11 @@ export const coachApi = {
   // check-in is not attached to this coach).
   markCheckInReviewed: (clientId: string, checkInId: string) =>
     api.post(`/coach/clients/${clientId}/check-ins/${checkInId}/reviewed`),
+  // ── The coach's own card, as clients read it ──
+  // PUT /profile answers 409 for every coach. For a coach and an owner; a sub-coach is refused. The server trims,
+  // takes 280 characters at most, keeps an empty bio as null and answers with what it kept.
+  getCard: () => api.get<{ bio: string | null }>('/coach/card'),
+  saveCard: (bio: string | null) => api.patch<{ bio: string | null }>('/coach/card', { bio }),
 };
 
 // ---------------------------------------------------------------------------
@@ -1188,7 +1193,11 @@ export const checkInsApi = {
     sleep_hours?: number | null;
     weight_kg?: number | null;
     notes?: string | null;
+    /** CHECKIN-KEPT-M: the check-in of the coach this answers, and of its own questions the answers that changed (null takes one back). */
+    ask?: { id: string; own: Array<{ id: string; value: string | number | boolean | null }> };
   }) => api.post('/check-ins', data),
+  /** What the coach asks in the check-in of this chat message (404: it asks nothing any more), or in the newest one not answered yet. */
+  ask: (message?: string) => api.get(`/check-ins/ask${message ? `?message=${encodeURIComponent(message)}` : ''}`, { timeout: 10_000 }),
   list: (params?: { from?: string; to?: string; limit?: number }) => {
     const q = new URLSearchParams();
     if (params?.from) q.set('from', params.from);

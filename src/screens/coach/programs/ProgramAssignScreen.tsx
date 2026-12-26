@@ -23,6 +23,9 @@
  * day_index), display only; "{N} selected"; each client's initial; "Already on this program" from every page of
  * useProgramAssignees (an assignee with completed < workouts: the server's already_assigned rule); the foot line with
  * the end day by the server's end_date rule. What the screen sends, its key and every control stay main's.
+ *
+ * SEVERAL-GIVE-M: opened with `clientIds` (the client list's picking) it shows these clients, ticked, with "Show all
+ * clients" under them, and the press opens the results page that is the same for everything given to several.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -35,6 +38,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { StackActions } from "@react-navigation/native";
 import { useTheme } from "../../../theme/ThemeProvider";
 import {
   layout,
@@ -70,7 +74,10 @@ import {
   describeProgramFailure,
   ProgramFailure,
 } from "../../../utils/programErrors";
+import { isoToTypedDate, typeDate, typedDateToIso } from "../../../utils/date";
 import { generateIdempotencyKey } from "../../../utils/idempotency";
+import { startGiving, whyRefused } from "../several/giving";
+import { LEFT, clientsWord, usePickedNames } from "../several/several";
 import { FailureBox, LoadingRow, SmallButton, plural } from "./ProgramUi";
 import type { ProgramsScreenProps } from "./types";
 import { assignmentDay } from "../../../utils/workout/workoutDay";
@@ -79,14 +86,14 @@ export default function ProgramAssignScreen({
   route,
   navigation,
 }: ProgramsScreenProps<"ProgramAssign">) {
-  const { programId } = route.params;
+  const { programId, clientIds } = route.params;
   const { colors, semanticColors } = useTheme();
   // The default theme's light tokens when a theme carries none (ThemeProvider's default context is built from them).
   const sc = semanticColors ?? lightTokens;
   const styles = useMemo(() => makeStyles(sc), [sc]);
   const invalidate = useInvalidatePrograms();
   const program = useProgram(programId);
-  const clients = useAssignableClients();
+  const clients = useAssignableClients(clientIds ? { staleTime: 0 } : undefined);
   // The coach's own clients on this program, every page (tenant-scoped on the server). Absent only in test mocks of
   // usePrograms written before this read (programsFixRound.test.tsx:39), as semanticColors above.
   const assignees = useProgramAssignees?.(programId);
@@ -109,10 +116,19 @@ export default function ProgramAssignScreen({
   );
   const [query, setQuery] = useState("");
   const search = useSearchOnTop();
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [startDate, setStartDate] = useState(() =>
-    toIsoDate(nextMonday(new Date())),
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(clientIds));
+  const [everyone, setEveryone] = useState(!clientIds);
+  const given = useRef(false);
+  const pickedName = usePickedNames(clientIds ? Array.from(selected) : [], true);
+  // Who left the list since the picking: named, not counted and not asked for.
+  const left = clientIds && clients.data && clients.isFetchedAfterMount && !clients.isError
+    ? clientIds.filter((id) => selected.has(id) && !clients.data.some((c) => c.id === id)) : [];
+  const count = selected.size - left.length;
+  // What stands in the box, "10/05/2026", and the day it names, "2026-10-05" (empty while it is no real date).
+  const [typed, setTyped] = useState(() =>
+    isoToTypedDate(toIsoDate(nextMonday(new Date()))),
   );
+  const startDate = typedDateToIso(typed) ?? "";
   const [allowRepeat, setAllowRepeat] = useState(false);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<{
@@ -142,7 +158,10 @@ export default function ProgramAssignScreen({
     });
   }, [navigation, program.data]);
 
-  const all = useMemo(() => clients.data ?? [], [clients.data]);
+  const all = useMemo(
+    () => (clients.data ?? []).filter((c) => everyone || clientIds?.includes(c.id)),
+    [clients.data, everyone, clientIds],
+  );
   const nameById = useMemo(
     () => new Map(all.map((c) => [c.id, c.name])),
     [all],
@@ -265,6 +284,24 @@ export default function ProgramAssignScreen({
     }
   };
 
+  const nameOf = (id: string) => pickedName([id])[0] ?? nameById.get(id) ?? clientsWord(1);
+  /** The picked clients: the run and its results stand on a page of their own, in the place of this one. */
+  const give = () => {
+    if (given.current || count === 0 || !dateOk) return;
+    given.current = true;
+    const key = keyRef.current;
+    const run = startGiving({
+      name: program.data?.name ?? "Program",
+      from: startDate,
+      people: Array.from(selected, (id) => ({ id, name: nameOf(id) })),
+      had: Object.fromEntries(left.map((id) => [id, LEFT])),
+      send: (ids) => programsApi.assign(programId, { client_ids: ids, start_date: startDate, allow_repeat: allowRepeat || undefined }, key),
+      refusal: (err) => whyRefused(err, "assign the program"),
+      after: () => void invalidate(),
+    });
+    navigation.dispatch(StackActions.replace("SeveralGiven", { run }));
+  };
+
   // LO-987R1 C1: the band is forest over the forest route bar while the screen loads, too.
   if (clients.isLoading || program.isLoading)
     return (
@@ -275,10 +312,10 @@ export default function ProgramAssignScreen({
     );
 
   const summary = summarise(results);
-  const assignDisabled = running || selected.size === 0 || !dateOk;
+  const assignDisabled = running || count === 0 || !dateOk;
   const assignLabel = running
     ? "Assigning"
-    : `Assign to ${plural(selected.size, "client", "clients")}`;
+    : `Assign to ${plural(count, "client", "clients")}`;
   const selectLabel = allVisibleSelected
     ? "Clear shown"
     : `Select all shown (${visible.length})`;
@@ -343,7 +380,7 @@ export default function ProgramAssignScreen({
                       onPress={() => {
                         if (running) return;
                         setTappedPill(d.label);
-                        setStartDate(d.value);
+                        setTyped(isoToTypedDate(d.value));
                       }}
                       style={[styles.pill, chosen && styles.pillChosen]}
                     >
@@ -355,15 +392,16 @@ export default function ProgramAssignScreen({
                 })}
               </View>
               <TextInput
-                value={startDate}
+                value={typed}
                 onChangeText={(text) => {
                   setTappedPill(null);
-                  setStartDate(text);
+                  setTyped((prev) => typeDate(text, prev));
                 }}
                 editable={!running}
-                placeholder="YYYY-MM-DD"
+                placeholder="MM/DD/YYYY"
                 placeholderTextColor={mast.muted}
-                accessibilityLabel="Start date, year month day"
+                accessibilityLabel="Start date, month, day, year"
+                keyboardType="number-pad"
                 autoCapitalize="none"
                 autoCorrect={false}
                 maxLength={10}
@@ -374,8 +412,8 @@ export default function ProgramAssignScreen({
                   accessibilityLiveRegion="polite"
                   style={[styles.help, { color: mast.ink }]}
                 >
-                  Enter a real date as YYYY-MM-DD, for example {quickDates[2].value}
-                  .
+                  Enter a real date as month, day, year, for example{" "}
+                  {isoToTypedDate(quickDates[2].value)}.
                 </Text>
               ) : null}
               <View style={styles.switchRow}>
@@ -405,7 +443,7 @@ export default function ProgramAssignScreen({
               {/* C_assign rows 726-745: the section head with Select all at its right. */}
               <View style={styles.headRow}>
                 <Text accessibilityRole="header" style={styles.pageHead}>
-                  {`${selected.size} selected`}
+                  {`${count} selected`}
                 </Text>
                 <Pressable
                   accessibilityRole="button"
@@ -438,6 +476,16 @@ export default function ProgramAssignScreen({
                   style={styles.searchInput}
                 />
               </View>
+              {left.length ? (
+                <View testID="assign-left">
+                  {left.map((id) => (
+                    <View key={id} accessible style={styles.left}>
+                      <Text style={styles.clientName}>{nameOf(id)}</Text>
+                      <Text style={styles.clientSub}>{LEFT}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
             </View>
           </View>
         }
@@ -498,6 +546,11 @@ export default function ProgramAssignScreen({
             </Pressable>
           );
         }}
+        ListFooterComponent={everyone || clients.error ? null : (
+          <View style={styles.showAll}>
+            <SmallButton label="Show all clients" onPress={() => setEveryone(true)} />
+          </View>
+        )}
         ListEmptyComponent={
           clients.error ? null : (
             <Text style={[styles.help, styles.empty]}>
@@ -538,7 +591,7 @@ export default function ProgramAssignScreen({
           accessibilityLabel={assignLabel}
           accessibilityState={{ disabled: assignDisabled }}
           disabled={assignDisabled}
-          onPress={() => void assign(Array.from(selected))}
+          onPress={() => (clientIds ? give() : void assign(Array.from(selected)))}
           style={({ pressed }) => [
             styles.primary,
             assignDisabled && styles.primaryDisabled,
@@ -742,6 +795,8 @@ function makeStyles(sc: SemanticTokens) {
     // "Already on this program" (rows 1174-1199): the muted line under the name.
     clientSub: { ...typography.bodySmall, color: sc.textMuted },
     result: { ...typography.bodySmall, marginTop: 2 },
+    left: { paddingVertical: spacing.sm },
+    showAll: { alignItems: "flex-start", paddingHorizontal: layout.gutter, paddingTop: spacing.md },
     empty: { color: sc.textMuted, textAlign: "center", paddingVertical: spacing.xl, paddingHorizontal: layout.gutter },
     // The pinned foot: 12 pt above, the gutter at the sides and under it (Screen's foot when the tab bar owns the edge).
     foot: {

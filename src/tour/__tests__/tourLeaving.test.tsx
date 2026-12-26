@@ -17,8 +17,15 @@ jest.mock('react-native-safe-area-context', () => ({
   ...jest.requireActual('react-native-safe-area-context'),
   useSafeAreaInsets: () => ({ top: 20, bottom: 34, left: 0, right: 0 }),
 }));
-const mockUser = { id: 'person-A', firstName: 'Maya', coach_id: 'c1' };
-jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
+type Person = { id: string; firstName: string; coach_id?: string };
+const MAYA: Person = { id: 'person-A', firstName: 'Maya', coach_id: 'c1' };
+/** The saved user, which the host follows. */
+const mockSaved = { user: MAYA as Person | null, hears: new Set<() => void>() };
+const save = (user: Person | null) => { mockSaved.user = user; mockSaved.hears.forEach((hear) => hear()); };
+jest.mock('../../hooks/useCurrentUser', () => ({
+  useCurrentUser: () => jest.requireActual('react').useSyncExternalStore(
+    (hear: () => void) => { mockSaved.hears.add(hear); return () => mockSaved.hears.delete(hear); }, () => mockSaved.user),
+}));
 jest.mock('../../hooks/useCommunity', () => ({ useMyCoachName: () => ({ name: 'Sam', loading: false }) }));
 jest.mock('../../hooks/useMacros', () => ({ useCurrentMacrosForSelf: () => ({ data: undefined }) }));
 jest.mock('../../ui/haptics/haptics.service', () => ({
@@ -65,6 +72,7 @@ jest.mock('../../db/fastingDb', () => ({
 import TourHost from '../../components/tour/TourHost';
 import TutorialHost from '../../components/tutorial/TutorialHost';
 import { signOut } from '../../services/authActions';
+import { authEvents } from '../../utils/authEvents';
 import { tutorialStorageKey } from '../../tutorial/tutorialStorage';
 import { __resetTutorialStoreForTests, useTutorialStore } from '../../tutorial/tutorialStore';
 import { tourCopyKey, useTourStore } from '../tourStore';
@@ -85,6 +93,7 @@ describe.each([
     __resetTutorialStoreForTests();
     await AsyncStorage.clear();
     mockAccount.setupHeld = null;
+    mockSaved.user = MAYA;
     await render(host);
     await act(ticks);
     expect({ status: useTutorialStore.getState().tutorial.status, skipped: useTourStore.getState().skipped }).toEqual({ status: 'not_started', skipped: true });
@@ -101,8 +110,11 @@ describe.each([
       await remove(keys);
       if (keys.includes('onboarding_complete')) { during(); await ticks(); }
     });
+    const out = () => save(null);
+    authEvents.on('logout', out);
     await act(async () => { await signOut('person-A', { accountDeleted }); });
     await act(ticks);
+    authEvents.off('logout', out);
     stop();
     spy.mockRestore();
     const left = async (key: string) => (await AsyncStorage.getItem(key)) !== null;
@@ -122,6 +134,14 @@ describe.each([
 
   it('the app comes back to the front in that same moment: nothing is asked and the copy is not written back', async () => {
     expect(await leave(true, front)).toEqual(NOTHING);
+  });
+
+  // LO N1 = LS N1 of round 3 on growth-project-mobile#1248: the store is empty by then, and a second call would fill it again.
+  it.each<[string, Partial<Person>]>([
+    ['a new name', { firstName: 'Maia' }],
+    ['the coach is gone', { coach_id: undefined }],
+  ])('%s lands in that same moment: nothing is asked, started or written back', async (_what, change) => {
+    expect(await leave(true, () => save({ ...MAYA, ...change }))).toEqual(NOTHING);
   });
 
   it('an ordinary sign-out in the same moments starts nothing and keeps both', async () => {
