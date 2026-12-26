@@ -35,6 +35,7 @@ import { useGiving } from '../../../../store/givingStore';
 import MealPlanAssignScreen from '../../meals/MealPlanAssignScreen';
 import { GivenLine } from '../GivenLine';
 import type { Run } from '../giving';
+import GiveWorkoutScreen from '../GiveWorkoutScreen';
 import SeveralActionsScreen from '../SeveralActionsScreen';
 import SeveralChooseScreen from '../SeveralChooseScreen';
 import SeveralGivenScreen from '../SeveralGivenScreen';
@@ -102,6 +103,11 @@ describe.each(SIZES)('%s wide, text at %s', (width, text) => {
     if (short.length) expect([short[0].y >= 0, short[0].y + short[0].height <= at(laid, 'give-submit').y]).toEqual([true, true]);
     else expect(names.y + names.height).toBeLessThanOrEqual(at(laid, 'give-submit').y - 72);
     expect(short).toHaveLength(text === 2 || (width < 390 && text === 1.3) ? 1 : 0);
+  });
+
+  it('the workout for four', async () => {
+    const laid = await lay(<GiveWorkoutScreen navigation={nav} route={route({ planId: 'w1', name: 'Upper body, the long one with every warm-up set', clientIds: IDS })} />, width, text);
+    expect([whole(laid), footIn(laid, 'give-submit')]).toEqual([[], true]);
   });
 
   it('who got it: two failed, one is on another plan, one had it; and the same while it runs', async () => {

@@ -40,7 +40,7 @@ export default function SeveralGivenScreen({ navigation, route }: NativeStackScr
       <PrimaryButton label="Done" loading={!over} onPress={() => navigation.popTo('ClientsList')} testID="given-done" />
     </>}>
       <Masthead title={<Text accessibilityRole="header" style={[ms.title, s.title, { color: sc.textOnAccent }]} testID="given-title">{title}</Text>}
-        sub={`${run.name}, from ${longDay(run.from)}`} onBack={() => navigation.goBack()} />
+        sub={`${run.name}, ${run.once ? 'on' : 'from'} ${longDay(run.from)}`} onBack={() => navigation.goBack()} />
       <PeopleCard>
         {inOrder(run).map(({ id, name }, i) => {
           const line = resultLine(run, id);
