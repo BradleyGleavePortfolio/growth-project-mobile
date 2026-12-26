@@ -11,7 +11,7 @@ import { useMemo } from 'react';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useBlockedUsersHydration } from '../../../hooks/useBlockedUsersHydration';
 import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
-import { lookupReason, type LookupReason, type UnreadByClient } from '../../../utils/coach/clientLookup';
+import { lookupReason, type LookupReason, type UnreadByClient, type WaitingByClient } from '../../../utils/coach/clientLookup';
 import type { RosterClient } from '../../../utils/coach/clientRoster';
 
 export interface CoachBlockList {
@@ -35,7 +35,7 @@ export function useCoachBlockList(): CoachBlockList {
  * list's length (LO m#866 B2). Owner (b#1141): a blocked pair gets no messaging at all, so a blocked client's Reply,
  * Nudge or Say hello is no action; Review stays.
  */
-export function needsYouReason(c: RosterClient, unread: UnreadByClient, blockedIds: ReadonlySet<string>, now?: Date): LookupReason {
-  const r = lookupReason(c, unread, 'needs', now);
+export function needsYouReason(c: RosterClient, unread: UnreadByClient, blockedIds: ReadonlySet<string>, now?: Date, waiting?: WaitingByClient): LookupReason {
+  const r = lookupReason(c, unread, 'needs', now, waiting);
   return r.action && r.action !== 'review' && blockedIds.has(c.id) ? { ...r, action: null } : r;
 }
