@@ -467,7 +467,12 @@ describe('on the phone', () => {
       whole(view, 'check-in-question-done');
       await tap(view, 'check-in-question-remove');
       await tap(view, 'check-in-asks-write');
-      for (const kind of ['In words', '1 to 5', 'Yes or no', 'A number']) { await press(view, kind); whole(view, 'check-in-question-done'); }
+      for (const kind of ['In words', '1 to 5', 'Yes or no', 'A number']) {
+        await press(view, kind);
+        whole(view, 'check-in-question-done');
+        const fields = onPhone(sheetOf(view, 'check-in-question-done'), { ...size, height: 9000 }).filter((p) => p.part.props.accessibilityRole === 'radio');
+        expect([fontScale, kind, new Set(fields.map((p) => p.y)).size]).toEqual([fontScale, kind, fields.length ? 1 : 0]); // side by side, as on the client's page
+      }
       await view.unmount();
     }
   });
@@ -490,6 +495,16 @@ describe('on the phone', () => {
     await write(view, 'How was {plan name}?');
     const { all, scrolls } = seen(cannot('{plan name}'), 'check-in-question-done');
     expect(at(all, BOX).y + 12 + 22 * fontScale).toBeLessThanOrEqual(end(scrolls)); // the line that is written, too
+  });
+
+  it('200 letters at 200 percent on the smallest phone: the box scrolls inside itself, and with the keys up a line of it and the main button are in sight', async () => {
+    phone(320, 568, 2);
+    const view = await asking({ ask: [], own: LONG });
+    await tap(view, 'check-in-asks-own-3');
+    const all = onPhone(sheetOf(view, 'check-in-question-done'), { ...size, height: 538 - 253 });
+    expect(at(all, BOX).height).toBeLessThanOrEqual(120.5);
+    expect(end(at(all, 'check-in-question-done'))).toBeLessThanOrEqual(538 - 253);
+    expect(end(all.filter((p) => /ScrollView/.test(p.part.type)).at(-1)!) - at(all, BOX).y).toBeGreaterThanOrEqual(12 + 22);
   });
 
   it('one forest button on each page, and only what is chosen is forest beside it', async () => {
