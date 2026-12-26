@@ -433,6 +433,22 @@ describe('attacks', () => {
     await fireEvent.press(view.getByRole('button', { name: 'A number' }));
     expect(kindOf(view)).toEqual(['In words']);
   });
+
+  it('two quick taps on the way in and on the close sign: no tick turns, and the page under it stays', async () => {
+    const view = await asking();
+    await fireEvent.press(view.getByRole('checkbox', { name: 'Sleep' }));
+    expect(on(view)).toEqual(FOUR);
+    const again = () => fireEvent.press(view.getAllByLabelText('Cancel').at(-1)!);
+    await tap(view, 'check-in-asks-write');
+    await close(view);
+    await again();
+    expect(view.getByTestId('check-in-asks-done')).toBeTruthy();
+    await close(view);
+    await again();
+    expect(view.getByTestId('content-attach-message').props.value).toBe('How did it go?');
+    await close(view);
+    expect(view.queryByTestId('content-attach-message')).toBeNull();
+  });
 });
 
 describe('on the phone', () => {
