@@ -1,9 +1,7 @@
 /**
- * RECIPE-PAGE-M: the plain functions under a recipe's own page: the numbers, the time, the rows of the ingredients, what goes
- * to the grocery list and the source. Every key of the app's own library is read as optional: an older server and the
- * list's copy on the phone send none, and the page is whole without them. No amount is ever worked out on the phone.
+ * RECIPE-PAGE-M: the plain functions under a recipe's own page: what goes to the grocery list. The parts of a line are read as
+ * optional: an older server and the list's copy on the phone send none. No amount is ever worked out on the phone.
  */
-import { recipeTime, type LibraryRecipe } from '../../lib/recipeLibrary';
 import { groceryItems, type GroceryItem } from './mealplan/planMeal';
 
 /** One line of `ingredients`, read into its parts by the server (GET /recipes/:id alone). */
@@ -17,45 +15,16 @@ interface IngredientLine {
   quantity?: number | null;
   unit?: string | null;
 }
-export interface PageRecipe extends LibraryRecipe {
-  description?: string | null;
-  carbs?: number | null;
-  fat?: number | null;
-  fiber?: number | null;
+interface WithLines {
+  id: string;
   ingredients: string[];
-  instructions: string[];
   /** One for each line of `ingredients`, in its order. */
   ingredient_lines?: unknown;
-  source_name?: string | null;
-  isSaved?: boolean;
 }
 const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 
-/** What one serving holds: "511" over "kcal", "36 g" over "Protein". A number that is missing leaves its place out. */
-export function numbersOf(recipe: PageRecipe): [value: string, label: string][] {
-  const all = [['kcal', recipe.calories], ['Protein', recipe.protein], ['Carbs', recipe.carbs], ['Fat', recipe.fat], ['Fiber', recipe.fiber]] as const;
-  return all.flatMap(([label, n]): [string, string][] => {
-    if (!isNumber(n)) return [];
-    const whole = Math.round(n).toLocaleString('en-US');
-    return [[label === 'kcal' ? whole : `${whole} g`, label]];
-  });
-}
-
-/** "45 min"; for one that stands for hours before it can be eaten "5 min, then overnight". */
-export function pageTime(recipe: PageRecipe): string {
-  const time = recipeTime({ ...recipe, tags: [] });
-  if (recipeTime(recipe) !== 'Overnight') return time;
-  return time ? `${time}, then overnight` : 'Overnight';
-}
-
-export const servingsWords = (n: number | null | undefined): string => (isNumber(n) && n > 0 ? `${n} ${n === 1 ? 'serving' : 'servings'}` : '');
-export function ingredientsTitle(recipe: PageRecipe): string {
-  const servings = servingsWords(recipe.servings).toUpperCase();
-  return servings ? `INGREDIENTS FOR ${servings}` : 'INGREDIENTS';
-}
-
 /** Each line as written, with its parts only where they are sure to be its own: no ingredient is lost or stands under another. */
-function linesOf(recipe: PageRecipe): { raw: string; parts: IngredientLine | null }[] {
+function linesOf(recipe: WithLines): { raw: string; parts: IngredientLine | null }[] {
   const all = Array.isArray(recipe.ingredient_lines) && recipe.ingredient_lines.length === recipe.ingredients.length ? (recipe.ingredient_lines as (IngredientLine | null)[]) : [];
   return recipe.ingredients.map((line, i) => {
     const raw = line.trim();
@@ -64,23 +33,11 @@ function linesOf(recipe: PageRecipe): { raw: string; parts: IngredientLine | nul
   }).filter(({ raw }) => raw !== '');
 }
 
-export interface IngredientRow { name: string; amount?: string; note?: string; grams?: string }
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-/** The rows: name, amount, note and grams; a line that was not taken apart stands whole. */
-export function ingredientRows(recipe: PageRecipe): IngredientRow[] {
-  return linesOf(recipe).map(({ raw, parts }) => {
-    if (!parts) return { name: raw };
-    if (!parts.amount) return { name: capital(raw) };
-    return { name: capital(parts.name), amount: parts.amount, note: parts.note ?? '', grams: isNumber(parts.grams) ? `${parts.grams} g` : '' };
-  });
-}
-
 /** What nobody buys for a recipe. "Tuna in water" is no water. */
 const AT_HOME = new Set(['water', 'ice cubes', 'cooking spray']);
 
 /** What the grocery list gets; without the parts the whole line is the name, as on the page of a plan meal. */
-export function groceryOf(recipe: PageRecipe): GroceryItem[] {
+export function groceryOf(recipe: WithLines): GroceryItem[] {
   return linesOf(recipe).flatMap(({ raw, parts }): GroceryItem[] => {
     if (!parts) return groceryItems({ id: recipe.id, ingredients: [raw] }, null);
     if (AT_HOME.has(parts.name.trim().toLowerCase())) return [];
@@ -91,9 +48,4 @@ export function groceryOf(recipe: PageRecipe): GroceryItem[] {
       source_recipe_id: recipe.id,
     }];
   });
-}
-
-export function sourceWords(recipe: PageRecipe): string {
-  const source = recipe.source_name?.trim();
-  return source ? `From ${source}. The steps are written new for TGP. The agency does not endorse this app.` : '';
 }

@@ -119,7 +119,7 @@ it('the recipe keeps Save, the long title and every per-serving number at 130%',
   await waitFor(() => expect(ui.getByRole('button', { name: 'Save recipe' })).toBeTruthy());
   expect(ui.getByRole('header', { name: recipe.title })).toBeTruthy();
   expect(ui.getByRole('button', { name: 'Go back' })).toBeTruthy();
-  for (const text of ['1,234', 'kcal', '56 g', '140 g', '38 g', '60 min', '4 servings']) expect(ui.getByText(text)).toBeTruthy(); // RECIPE-PAGE-M point 5
+  for (const text of ['1,234 kcal', '56 g', '140 g', '38 g', '60 min total', '4 servings', '15 min prep']) expect(ui.getByText(text)).toBeTruthy();
   expect(StyleSheet.flatten(ui.getByRole('button', { name: 'Save recipe' }).props.style).width).toBe(44);
   expectNothingClamped(ui);
 });

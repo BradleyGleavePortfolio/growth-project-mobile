@@ -1,5 +1,5 @@
-/** RECIPE-PAGE-M: the plain functions under a recipe's own page (points 5, 6, 7 and 9) and the allergen sentence (point 8). */
-import { groceryOf, ingredientRows, ingredientsTitle, numbersOf, pageTime, servingsWords, sourceWords, type PageRecipe } from '../recipePage';
+/** RECIPE-PAGE-M: what a recipe sends to the grocery list (point 7) and the allergen sentence (point 8). */
+import { groceryOf } from '../recipePage';
 import { recipeAllergenDetail, recipeAllergenSummary, type RecipeAllergenFields } from '../../../lib/recipeAllergens';
 
 const LINES: [string, object][] = [
@@ -14,45 +14,10 @@ const LINES: [string, object][] = [
   ['1 can tuna in water (113 g), 5 oz', { name: 'tuna in water', amount: '1 can', note: '5 oz', size: '5 oz', grams: 113, quantity: 1, unit: 'can' }],
   ['cooking spray (1 g), for the pan', { name: 'cooking spray', amount: null, note: 'for the pan', size: null, grams: 1, quantity: null, unit: '' }],
 ];
-const recipe = (more: object = {}) => ({ id: 'r1', title: 'Skillet', calories: 1511.4, protein: 35.9, carbs: 43.4, fat: 22.4, fiber: 10, prep_time_min: 20, cook_time_min: 25, servings: 4, tags: ['dinner'],
-  ingredients: LINES.map(([raw]) => raw), instructions: [], ingredient_lines: LINES.map(([, line]) => line), ...more }) as PageRecipe;
-const old = (more: object = {}) => recipe({ ingredient_lines: undefined, ...more });
-
-it('5: the numbers of one serving, fiber only when the server gives it, a missing one left out', () => {
-  const four = [['1,511', 'kcal'], ['36 g', 'Protein'], ['43 g', 'Carbs'], ['22 g', 'Fat']];
-  expect(numbersOf(recipe())).toEqual([...four, ['10 g', 'Fiber']]);
-  for (const fiber of [undefined, null]) expect(numbersOf(recipe({ fiber }))).toEqual(four);
-  expect(numbersOf(recipe({ calories: null, carbs: 0, fiber: 0 }))).toEqual([['36 g', 'Protein'], ['0 g', 'Carbs'], ['22 g', 'Fat'], ['0 g', 'Fiber']]);
-});
-it.each([
-  [{}, '45 min'], [{ cook_time_min: 69 }, '89 min'], [{ cook_time_min: 175 }, '3 hr 15 min'], [{ prep_time_min: null }, ''],
-  [{ prep_time_min: 5, cook_time_min: 0, tags: ['overnight'] }, '5 min, then overnight'], [{ prep_time_min: null, tags: ['overnight'] }, 'Overnight'],
-])('5: the time of %j is "%s"', (more, words) => { expect(pageTime(recipe(more))).toBe(words); });
-it('5: one serving is one, and no number no words', () => {
-  expect([1, 4, 0, null, undefined].map((n) => servingsWords(n))).toEqual(['1 serving', '4 servings', '', '', '']);
-  expect([1, 4, null].map((servings) => ingredientsTitle(recipe({ servings })))).toEqual(['INGREDIENTS FOR 1 SERVING', 'INGREDIENTS FOR 4 SERVINGS', 'INGREDIENTS']);
-});
-
-it('6: ten lines in rows: a capital, the amount as written, the note under the name, the grams under the amount', () => {
-  const rows = ingredientRows(recipe());
-  expect(rows).toHaveLength(10);
-  expect(rows[0]).toEqual({ name: 'Olive oil', amount: '2 tbsp', note: '', grams: '27 g' });
-  expect(rows[1]).toEqual({ name: 'Onion', amount: '1 1/2 cups', note: 'diced', grams: '240 g' });
-  expect(rows[3]).toEqual({ name: 'Ground coriander', amount: '1/2 tsp', note: '', grams: '' });
-  expect(rows[6]).toEqual({ name: 'Crushed tomatoes', amount: '1 can', note: '14.5 oz, no salt added', grams: '411 g' });
-  expect(rows[9]).toEqual({ name: 'Cooking spray (1 g), for the pan' }); // a line without an amount stands whole
-});
-it('6 and 11: without the parts, with fewer of them, or with parts of another line every line stands whole: no ingredient is lost', () => {
-  const whole = LINES.map(([name]) => ({ name }));
-  const parts = recipe().ingredient_lines as object[];
-  for (const ingredient_lines of [undefined, null, 'x', [], parts.slice(1)]) expect(ingredientRows(recipe({ ingredient_lines }))).toEqual(whole);
-  const turned = ingredientRows(recipe({ ingredient_lines: [parts[1], parts[0], null, { name: ' ' }, ...parts.slice(4)] }));
-  expect(turned.slice(0, 4)).toEqual(whole.slice(0, 4));
-  expect(turned[4]).toMatchObject({ name: 'Sweet potato', amount: '1' });
-});
+const recipe = (more: object = {}) => ({ id: 'r1', ingredients: LINES.map(([raw]) => raw), ingredient_lines: LINES.map(([, line]) => line) as unknown, ...more });
+const from = { source_recipe_id: 'r1' };
 
 it('7: what the grocery list gets: the name with its size, two digits after the point, the unit, the recipe; no water, no spray', () => {
-  const from = { source_recipe_id: 'r1' };
   expect(groceryOf(recipe())).toEqual([
     { name: 'olive oil', quantity: 2, unit: 'tbsp', ...from }, { name: 'onion', quantity: 1.5, unit: 'cup', ...from }, { name: 'rice', quantity: 0.33, unit: 'cup', ...from },
     { name: 'ground coriander', quantity: 0.5, unit: 'tsp', ...from }, { name: 'sweet potato', quantity: 1, ...from },
@@ -63,7 +28,14 @@ it('7: what the grocery list gets: the name with its size, two digits after the 
   expect(groceryOf(recipe(ice))).toEqual([{ name: 'salt', ...from }]);
 });
 it('7: without the parts the whole line is the name, as on the page of a plan meal', () => {
-  expect(groceryOf(old({ ingredients: ['1 cup rice', ' ', `${'long '.repeat(50)}`] }))).toEqual([{ name: '1 cup rice', source_recipe_id: 'r1' }, { name: 'long '.repeat(50).slice(0, 200), source_recipe_id: 'r1' }]);
+  expect(groceryOf(recipe({ ingredient_lines: undefined, ingredients: ['1 cup rice', ' ', 'long '.repeat(50)] }))).toEqual([{ name: '1 cup rice', source_recipe_id: 'r1' }, { name: 'long '.repeat(50).slice(0, 200), source_recipe_id: 'r1' }]);
+});
+
+it('7: with fewer parts than lines, or parts of another line, those lines go whole: no ingredient is lost or taken for another', () => {
+  const parts = LINES.map(([, line]) => line), whole = LINES.map(([name]) => ({ name, ...from }));
+  for (const ingredient_lines of [null, 'x', [], parts.slice(1)]) expect(groceryOf(recipe({ ingredient_lines }))).toEqual(whole);
+  const turned = groceryOf(recipe({ ingredient_lines: [parts[1], parts[0], null, { name: ' ' }, ...parts.slice(4)] }));
+  expect(turned.slice(0, 5)).toEqual([...whole.slice(0, 4), { name: 'sweet potato', quantity: 1, ...from }]);
 });
 
 describe('8: allergens', () => {
@@ -96,10 +68,4 @@ describe('8: allergens', () => {
   ])('a recipe a person wrote keeps its words: %j', (fields, row, page) => {
     for (const own of [fields, { ...fields, library_key: null }]) expect([recipeAllergenSummary(own), recipeAllergenDetail(own)]).toEqual([row, page]);
   });
-});
-
-it('9: the source and that the agency does not endorse the app, only where the server names one', () => {
-  expect(sourceWords(recipe({ source_name: 'One-Pot Meals, November 2022, US Department of Veterans Affairs' }))).toBe(
-    'From One-Pot Meals, November 2022, US Department of Veterans Affairs. The steps are written new for TGP. The agency does not endorse this app.');
-  for (const source_name of [undefined, null, ' ']) expect(sourceWords(recipe({ source_name }))).toBe('');
 });
