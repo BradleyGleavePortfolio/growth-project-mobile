@@ -1,0 +1,3 @@
+src/ui/layout/__tests__/styleCSheetOnPhone.test.tsx
+src/screens/client/__tests__/KitchenRefine201.test.tsx
+src/screens/client/__tests__/KitchenRefine959.test.tsx
