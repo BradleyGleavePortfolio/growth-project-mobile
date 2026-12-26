@@ -1,0 +1,17 @@
+# Throwaway: lives only on a ci/** branch; never merge it.
+name: ci-lane
+on:
+  push:
+    branches: ['ci/**']
+jobs:
+  breaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.13
+          cache: npm
+      - run: npm ci
+      - run: node kill-throwaway.js
