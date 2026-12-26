@@ -1003,6 +1003,9 @@ export const coachApi = {
     api.post(`/coach/clients/${clientId}/messages`, { body }),
   markClientThreadRead: (clientId: string) =>
     api.post(`/coach/clients/${clientId}/messages/read`),
+  /** No answer needed, up to this message: the client waits no more until they write again. Marks nothing read. */
+  markClientMessagesDone: (clientId: string, upToMessageId: string) =>
+    api.post(`/coach/clients/${clientId}/messages/done`, { up_to_message_id: upToMessageId }),
   getUnreadCounts: () => api.get('/coach/messages/unread-count'),
   // ── Nudges ──
   sendNudge: (clientId: string, data: { title: string; body: string }) =>
