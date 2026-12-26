@@ -7,7 +7,7 @@ import React from 'react';
 import { AccessibilityInfo, Animated, Dimensions, Keyboard, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, SafeAreaProvider } from 'react-native-safe-area-context';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
 
 let mockRomanChat = true;
@@ -30,6 +30,8 @@ jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUs
 let mockCoach: string | null = 'Sam';
 jest.mock('../../../hooks/useCommunity', () => ({ useMyCoachName: (id?: string | null) => ({ name: id ? mockCoach : null, settled: true }) }));
 jest.mock('../../../hooks/useMacros', () => ({ useCurrentMacrosForSelf: () => ({ data: undefined }) }));
+let mockOffline = false;
+jest.mock('../../../hooks/useNetworkStatus', () => ({ useNetworkStatus: () => null, isEffectivelyOnline: () => !mockOffline }));
 jest.mock('expo-notifications', () => ({ getPermissionsAsync: async () => ({ status: 'undetermined', canAskAgain: true }) }));
 jest.mock('../../../services/pushNotifications', () => ({ registerForPushNotifications: jest.fn() }));
 jest.mock('../../../screens/join/JoinPackageScreen', () => ({ onClose }: { onClose: () => void }) => {
@@ -54,10 +56,12 @@ jest.mock('../../../services/api', () => {
 import TourHost, { STORY_WAIT_MS } from '../TourHost';
 import TourStory, { STORY_FADE_MS } from '../TourStory';
 import { StatusBarBand, useStatusBarBandWhile } from '../../StatusBarBand';
+import OfflineBanner from '../../OfflineBanner';
 import JoinPackageHost from '../../join/JoinPackageHost';
 import PushPermissionCard from '../../home/PushPermissionCard';
 import { showJoin, type JoinOutcome } from '../../../lib/joinPackage';
 import { lightTokens } from '../../../theme/tokens';
+import { ScreenArea } from '../../../ui/layout/ScreenArea';
 import { restartTour, useTourStore } from '../../../tour/tourStore';
 import { storyPages } from '../../../tour/tourTips';
 
@@ -87,6 +91,7 @@ beforeEach(async () => {
   await close();
   await AsyncStorage.clear();
   mockRomanChat = true;
+  mockOffline = false;
   mockUser = JORDAN;
   mockCoach = 'Sam';
   Object.assign(mockAccount, { tours: {}, up: true, held: null });
@@ -312,6 +317,19 @@ describe('what stands around them', () => {
 });
 
 describe('on a phone', () => {
+  it('the band "You are offline" stays in sight above them: built as in RootNavigator, they start where it ends', async () => {
+    mockOffline = true;
+    const glass = { width: 390, height: 844, fontScale: 1 };
+    Dimensions.set({ window: { ...glass, scale: 2 }, screen: { ...glass, scale: 2 } });
+    const metrics = { insets: mockInsets, frame: { x: 0, y: 0, width: 390, height: 844 } };
+    const view = await render(<SafeAreaProvider initialMetrics={metrics}><OfflineBanner /><ScreenArea><TourHost><Text>Home</Text></TourHost></ScreenArea></SafeAreaProvider>);
+    await wait(20);
+    const laid = onPhone(view.container.children as unknown as Part[], glass);
+    const band = laid.find((p) => p.part.props.accessibilityRole === 'alert') as Placed;
+    const story = laid.find((p) => p.part.props.testID === 'tour-story') as Placed;
+    expect([band.y, band.height > mockInsets.top, story.y, story.y + story.height]).toEqual([0, true, band.height, 844]);
+  });
+
   const LONG = 'Maximiliana-Josephin'; // 20 letters
   const READERS = [{ coached: true, coachFirst: LONG, firstName: LONG }, { coached: false, coachFirst: 'your coach', firstName: LONG }];
   const PHONES = [
