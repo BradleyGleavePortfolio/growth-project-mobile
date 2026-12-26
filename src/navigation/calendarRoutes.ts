@@ -21,5 +21,5 @@ export type CalendarStackParamList = {
     fromChoice?: boolean;
   };
   CalendarSession: { sessionId: string };
-  /** BACK-TO-ORIGIN-M: a planned workout and the coach's chat open here, so Back leads to the calendar. */
-} & Pick<MoreStackParamList, 'WorkoutAssignmentDetail' | 'Messages' | 'ContactView'>;
+  /** BACK-TO-ORIGIN-M: a planned workout and the coach's chat, with the check-in it opens, open here, so Back leads to the calendar. */
+} & Pick<MoreStackParamList, 'WorkoutAssignmentDetail' | 'Messages' | 'ContactView' | 'Habits'>;

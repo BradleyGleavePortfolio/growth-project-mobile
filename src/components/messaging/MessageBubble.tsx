@@ -11,15 +11,17 @@
  *   - replies render a quoted parent stub above the bubble body
  *   - the long-press hold triggers a selection haptic
  *   - a shared card (SHARE-B) draws on cream on either side, the coach's view of a client's Send to {coach}
+ *   - a message that asks for a check-in (CHECKIN-BUTTON-M) has the button "Check in" under its words, where the page opens one
  */
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { useThreadColors, type ThreadColors } from './thread/useThreadColors';
-import { colors as palette, typography, radius } from '../../theme/tokens';
+import { colors as palette, layout, typography, radius } from '../../theme/tokens';
 import { RomanDraftFrame, romanMarked, romanMarkedBubble, type RomanDraftContext } from './RomanDraftMark';
 import { SharedCard, sharedCardLabel } from '../share/shareCards';
+import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import type { ShareSnapshot } from '../../api/shareCardApi';
 import type { ThreadPhotos } from './threadV2';
 
@@ -43,6 +45,8 @@ export interface BubbleMessage {
   card?: ShareSnapshot;
   /** CHAT-PHOTO-SEE-M: its photos, drawn by StyleBBubble; this bubble shows the body, which names them. */
   photos?: ThreadPhotos;
+  /** CHECKIN-BUTTON-M: it asks for a check-in (threadV2). */
+  checkIn?: { ref: string | null };
 }
 
 export interface MessageBubbleProps {
@@ -53,6 +57,31 @@ export interface MessageBubbleProps {
   onLongPress: (m: BubbleMessage) => void;
   onPressParent?: (parentId: string) => void;
   draftContext?: RomanDraftContext;
+  /** Opens today's check-in. Only a page that hands it over gets the button: the client's. */
+  onCheckIn?: (m: BubbleMessage) => void;
+}
+
+/**
+ * CHECKIN-BUTTON-M: the ground of a message that asks for a check-in, in both bubbles. The words and the button stand on it
+ * one after the other, never one in the other: the words are one button to a screen reader, and nothing inside them can be
+ * reached. Any other message (no `onCheckIn`) is its words alone, as they come in.
+ */
+export function CheckInGround({ color, inset, marked, onCheckIn, children }: {
+  color: string;
+  /** The side padding of the words, so the button is as wide as they are. */
+  inset: number;
+  /** Roman's mark stands on the bottom corner: the room for it is under the button then, not under the words. */
+  marked: boolean;
+  onCheckIn?: () => void;
+  children: React.ReactNode;
+}): React.ReactElement {
+  if (!onCheckIn) return <>{children}</>;
+  return (
+    <View style={[ground.box, { backgroundColor: color }, marked && romanMarkedBubble]}>
+      {children}
+      <PrimaryButton label="Check in" accessibilityHint="Opens today's check-in." onPress={onCheckIn} style={[ground.button, { marginHorizontal: inset }]} />
+    </View>
+  );
 }
 
 export function MessageBubble({
@@ -63,11 +92,13 @@ export function MessageBubble({
   onLongPress,
   onPressParent,
   draftContext,
+  onCheckIn,
 }: MessageBubbleProps): React.ReactElement {
   const colors = useThreadColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const marked = romanMarked(message, draftContext);
   const card = message.deleted ? undefined : message.card;
+  const checkIn = message.checkIn && !message.deleted && onCheckIn ? () => onCheckIn(message) : undefined;
 
   const handleLongPress = (): void => {
     HapticService.selection();
@@ -89,6 +120,7 @@ export function MessageBubble({
       ]}
     >
       <RomanDraftFrame marked={marked} isMe={isMe} context={draftContext} width={78} inset={14} onLongPress={handleLongPress}>
+      <CheckInGround color={colors.background} inset={14} marked={marked} onCheckIn={checkIn}>
       <Pressable
         onLongPress={handleLongPress}
         delayLongPress={350}
@@ -102,7 +134,7 @@ export function MessageBubble({
         style={({ pressed }) => [
           styles.bubble,
           card ? styles.bubbleCard : isMe ? styles.bubbleMe : styles.bubbleThem,
-          marked && romanMarkedBubble,
+          marked && !checkIn && romanMarkedBubble,
           pressed && styles.bubblePressed,
         ]}
       >
@@ -149,12 +181,18 @@ export function MessageBubble({
           ) : null}
         </Text>}
       </Pressable>
+      </CheckInGround>
       </RomanDraftFrame>
 
       {receipt ? <View style={styles.receiptWrap}>{receipt}</View> : null}
     </View>
   );
 }
+
+const ground = StyleSheet.create({
+  box: { borderRadius: radius.card, paddingBottom: 16 },
+  button: { minHeight: layout.touchMin },
+});
 
 const makeStyles = (colors: ThreadColors) =>
   StyleSheet.create({

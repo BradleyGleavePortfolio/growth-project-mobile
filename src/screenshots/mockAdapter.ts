@@ -40,7 +40,7 @@ import {
   demoCoachDay,
   demoWearableSamples,
 } from './fixtures';
-import { answerRoman, callsOf, completeWorkout, findFoods, foodsOfTheDay, keepFood, messagesOfTheThread, messagesWithRoman, myCoaches, saveWorkout, sendMessage, workoutsPlanned, workoutsSaved } from './doing';
+import { answerRoman, callsOf, completeWorkout, findFoods, foodsOfTheDay, keepFood, keepPreferences, messagesOfTheThread, messagesWithRoman, myCoaches, preferences, saveWorkout, sendMessage, workoutsPlanned, workoutsSaved } from './doing';
 import { COACH_ANSWERS } from './coaching';
 
 type Handler = (
@@ -63,8 +63,8 @@ const ROUTES: Route[] = [
 
   // Profile / preferences ────────────────────────────────────────────────────
   { method: 'GET',  pattern: /^\/profile$/,                 handler: () => ({ user_id: DEMO_USER.id, ...DEMO_USER.profile }) },
-  { method: 'GET',  pattern: /^\/users\/me\/preferences$/,
-    handler: () => ({ units: 'imperial', tone: 'direct' }) },
+  { method: 'GET',  pattern: /^\/users\/me\/preferences$/, handler: preferences },
+  { method: 'PATCH', pattern: /^\/users\/me\/preferences$/, handler: keepPreferences },
   { method: 'GET',  pattern: /^\/notifications\/preferences$/,
     handler: () => ({ daily_log_reminder: true, fasting_alerts: true }) },
 

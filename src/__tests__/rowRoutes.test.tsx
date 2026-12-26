@@ -184,6 +184,7 @@ import CommunityTodayScreen from '../screens/community/CommunityTodayScreen';
 import CommunityHomeScreen from '../screens/community/CommunityHomeScreen';
 import CommunityWearablePromptsScreen from '../screens/community/CommunityWearablePromptsScreen';
 import NotificationCenterScreen from '../screens/notifications/NotificationCenterScreen';
+import { setUserCache } from '../lib/userCache';
 
 // m#945's switch. Pinned true above only when the real featureFlags has the key, so this file also runs at m#945.
 const SPACE_CHAT_SHIPPED = 'communitySpaceChat' in jest.requireActual('../config/featureFlags').featureFlags;
@@ -1240,6 +1241,7 @@ function renderRow(row: Row) {
   mockCurrentUser = row.role === 'coach'
     ? { id: COACH_USER, name: 'Coach Kim', firstName: 'Kim' }
     : { id: CLIENT, coach_id: COACH_USER, name: 'Dana Cruz', firstName: 'Dana' };
+  if (row.role === 'coach') void setUserCache(mockCurrentUser as never); // signed in: the client list is read for nobody else
   respond(row.http);
   row.before?.();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } });

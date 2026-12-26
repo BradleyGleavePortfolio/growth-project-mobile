@@ -5,7 +5,7 @@
 import type { MealTemplate, MealTemplateItem } from '../../../api/mealTemplatesApi';
 import { calcMacros } from '../macros';
 import { mapFoodItem, type RawFoodItem } from '../mapFoodItem';
-import { foodOfLine, foodsOfMeals, itemsToSend, joinShortNames, mealLine, mealSum, portionWords, shortName } from '../mealFoods';
+import { foodOfLine, foodsLine, foodsOfMeals, itemsToSend, joinShortNames, mealLine, mealSum, portionWords, shortName, unbroken } from '../mealFoods';
 import { unitOptionsFor, type SearchResult } from '../types';
 
 const row = (over: RawFoodItem): SearchResult => mapFoodItem({
@@ -147,13 +147,18 @@ describe('4: the names', () => {
     const long = `Mediterranean ${'very '.repeat(38)}long`;
     expect(long).toHaveLength(208);
     expect(joinShortNames([long, 'white rice', 'Broccoli'])).toBe('White rice and broccoli');
-    expect(joinShortNames([long])).toBe('');
+    // None fits: the first one as far as whole words go, for a meal needs a name; one word alone is cut in its letters.
+    expect(joinShortNames([long])).toBe(`Mediterranean ${'very '.repeat(21)}`.trim());
+    expect(joinShortNames([long, 'x'.repeat(130)]).length).toBeLessThanOrEqual(120);
+    expect(joinShortNames([`${'a'.repeat(119)} bc`])).toBe('A' + 'a'.repeat(118));
+    expect(joinShortNames([`${'a'.repeat(117)} bc`, `${long}`])).toHaveLength(120);
+    expect(joinShortNames([long], Infinity)).toBe(long);
     const twenty = Array.from({ length: 20 }, (_, i) => `Food number ${String.fromCharCode(97 + i)}`);
     const name = joinShortNames(twenty);
     expect(name.length).toBeLessThanOrEqual(120);
     expect(name).toMatch(/^Food number a, food number b, .* and food number g$/);
     expect(joinShortNames(['x'.repeat(120)])).toHaveLength(120);
-    expect(joinShortNames(['x'.repeat(121)])).toBe('');
+    expect(joinShortNames(['x'.repeat(121)])).toHaveLength(120);
   });
 });
 
@@ -218,4 +223,15 @@ describe("5: a coach's own foods, and what is sent", () => {
     expect([recent.length, frequent.length]).toEqual([900, 900]);
     expect(took).toBeLessThan(1000);
   });
+});
+
+it('MEAL-FOODS-PLAN-M: the foods of a meal in one line, by their short names, however many; nothing without foods', () => {
+  const lines = ['Chicken breast, grilled', 'White rice, cooked', 'Avocado', 'Broccoli, steamed'].map((name) => ({ name }));
+  expect([foodsLine(lines), foodsLine([]), foodsLine(null), foodsLine(undefined), foodsLine({} as never)]).toEqual(['Chicken breast, white rice, avocado, broccoli', '', '', '', '']);
+  expect(foodsLine(Array.from({ length: 20 }, (_, i) => ({ name: `Food with a long name ${i}, baked` }))).split(', ')).toHaveLength(20);
+  expect(foodsLine([{ name: 'Egg, boiled' }, { name: 'Egg, fried' }])).toBe('Egg'); // each name once
+});
+
+it('MEAL-FOODS-PLAN-M: a line of numbers breaks between two of them, never inside one or before a dot', () => {
+  expect(unbroken('620 kcal · P 56 · C 62 · F 17').split(' ')).toEqual(['620\u00a0kcal\u00a0·', 'P\u00a056\u00a0·', 'C\u00a062\u00a0·', 'F\u00a017']);
 });

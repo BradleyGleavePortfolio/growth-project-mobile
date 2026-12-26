@@ -1,7 +1,7 @@
 /**
  * tutorialStorage — per-user persistence of tour progress and the onboarding
- * payload the explanation cards read (owner decision T-2: AsyncStorage per
- * user for v1, no server persistence; a reinstall re-runs a short tour).
+ * payload the explanation cards read, in AsyncStorage. That the tour was
+ * skipped or seen to its end is the account's (tour/tourStore, #203-E165).
  *
  * Key: `tgp.clientTutorial.v1:<userId>`. One key per user so a shared device
  * never shows one client's numbers to another.

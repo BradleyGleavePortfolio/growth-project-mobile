@@ -4,10 +4,9 @@
  * macroDisplay.ts; this file only holds state and persistence.
  *
  * Fed by every place that already reads the server's answer:
- *   - `startClientTutorial()` / `setTutorialPayload()` (onboarding complete
- *     payload, or the `GET /me/onboarding` fallback);
+ *   - `ConsultationFlow` (the answer of `POST /me/onboarding/complete`);
  *   - `useMacroTargets()` (Log) and `useCurrentMacrosForSelf()` consumers
- *     (Macros screen, TutorialHost) for `GET /me/macros/current`.
+ *     (Macros screen, TourHost) for `GET /me/macros/current`.
  *
  * Persisted per user at `tgp.macroDisplay.v1:<userId>` so the mode survives a
  * cold start and a dismissed introduction stays dismissed. Only the mode, the

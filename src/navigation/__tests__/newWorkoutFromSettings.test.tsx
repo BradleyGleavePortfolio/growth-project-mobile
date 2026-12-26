@@ -20,10 +20,13 @@ import { builderRows } from '../../testSupport/builderRows';
 
 const mockPlan = (id: string) => ({
   id, coach_id: 'c', name: 'Leg day', type: 'strength', duration_estimate_minutes: 45, created_at: 'x', updated_at: 'x', archived_at: null, program_id: null,
+  ...(id.startsWith('day') ? { name: `Leg ${id}`, program_id: 'prog', week_index: 0, day_index: Number(id.slice(3)) - 1 } : {}),
   exercises: [{ id: '10000000-0000-4000-8000-000000000000', workout_plan_id: id, exercise_external_id: 'squat', order: 1, sets: 3, reps_or_duration_seconds: 10,
     unit: 'reps', rest_seconds: 60, weight_lbs: null, superset_group_id: null, notes: null }],
 });
+const mockProgram = { id: 'prog', name: 'Strength foundations', weeks: 4, days: [1, 4].map((n) => ({ week_index: 0, day_index: n - 1, plan_id: `day${n}`, name: `Leg day${n}`, exercise_count: 1 })) };
 // The switches of the store build that matter here.
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../testSupport/phoneWindows').MODAL_THAT_SAYS); // BUILDER-TOP-M: support opens once the page that adds has gone
 jest.mock('../../config/featureFlags', () => {
   const actual = jest.requireActual('../../config/featureFlags');
   return { ...actual, featureFlags: { ...actual.featureFlags, mwbAutosave: true, coachTabsV2: true, coachHomeV11: true, mwbPrograms: true, coachAiCredits: false, mealPlansV2: false, coachLessons: false } };
@@ -36,7 +39,7 @@ jest.mock('../../services/api', () => {
     __esModule: true, profileApi: quiet, notificationsApi: quiet, deletionApi: quiet, practiceTypeApi: quiet, usersApi: quiet,
     coachApi: { getUnreadCounts: async () => ({ data: { total: 0, by_client: {} } }), getClients: async () => ({ data: [] }) },
     default: {
-      get: async (url: string) => ({ data: url.startsWith('/workout-plans/') ? mockPlan(url.split('/')[2]) : { items: [], next_cursor: null, goal_tags: [] } }),
+      get: async (url: string) => ({ data: url.startsWith('/workout-plans/') ? mockPlan(url.split('/')[2]) : url.endsWith('/programs/prog') ? mockProgram : { items: [], next_cursor: null, goal_tags: [] } }),
       post: async () => ({ data: {} }), put: async () => ({ data: {} }), patch: async () => ({ data: {} }), delete: async () => ({ data: {} }),
     },
   };
@@ -60,6 +63,7 @@ for (const [, modulePath] of source.matchAll(/^import (?!type\b)[^;]*? from '(\.
   if (/CoachWorkoutBuilderScreen|CommandCenterScreen|\/SettingsScreen/.test(modulePath)) continue;
   jest.doMock(`../${modulePath}`, () => ({ __esModule: true, default: function Screen() { return <Text>{modulePath}</Text>; } }));
 }
+jest.doMock('../../screens/coach/programs/ProgramEditorScreen', () => ({ __esModule: true, default: function Screen() { return <Text>The program</Text>; } }));
 jest.doMock('../../screens/coach/ed/FirstPaymentWowHost', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => children }));
 jest.doMock('../CoachCommunityNavigator', () => ({ __esModule: true, default: function Screen() { return <Text>Community</Text>; } }));
 for (const part of ['OverviewScreen', 'AtRiskScreen', 'WinStreaksScreen', 'InboxScreen', 'ActionQueueScreen', 'CoachHomeCards']) {
@@ -213,4 +217,20 @@ it.each([
   expect([nav.getCurrentRoute()?.name, pagesOf(at)?.slice(-2), v.queryByTestId('exercise-picker')]).toEqual(['SupportInbox', ['CoachWorkoutBuilder', 'SupportInbox'], null]);
   await back();
   expect([nav.getCurrentRoute()?.name, names(v), v.getAllByTestId(/^row-\d+-header$/).length]).toEqual(['CoachWorkoutBuilder', ['Leg day'], 1]);
+});
+
+it('BUILDER-TOP-M, a day of a program: another day opens in its place, it is still there after a look at Home, and Back is the program', async () => {
+  const v = await start();
+  await go('Templates', { screen: 'ProgramEditor', params: { programId: 'prog' }, initial: false });
+  await act(async () => { nav.navigate('CoachWorkoutBuilder', { planId: 'day1' }); }); // the program's own call
+  await pass(1_000);
+  expect([names(v), !!v.getByText('Strength foundations')]).toEqual([['Leg day1'], true]);
+  await press(v.getByTestId('builder-day-4'));
+  await pass(1_000);
+  expect([pagesOf('Templates'), names(v)]).toEqual([['ProgramsLibrary', 'ProgramEditor', 'CoachWorkoutBuilder'], ['Leg day4']]);
+  await tab(v, 'Home');
+  await tab(v, 'Programs');
+  expect([nav.getCurrentRoute()?.params, names(v)]).toEqual([{ planId: 'day4' }, ['Leg day4']]);
+  await back();
+  expect([nav.getCurrentRoute()?.name, questions()]).toEqual(['ProgramEditor', []]);
 });

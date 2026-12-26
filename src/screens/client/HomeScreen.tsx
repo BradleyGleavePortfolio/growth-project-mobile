@@ -37,8 +37,8 @@ import CoachIntroductionBanner from '../../components/home/CoachIntroductionBann
 // no coach. Renders nothing unless the server flag coachless_home is on.
 import CoachlessHomeSlot from '../../components/coachless/CoachlessHomeSlot';
 import { useClientNeedsCoach } from '../../components/coachless/JoinCoachState';
-// Client tutorial (C08/C09): pinned macro card, Message your coach row and the
-// passive re-offer line. Renders nothing unless featureFlags.clientTutorial.
+// Client tutorial (C08/C09): pinned macro card and Message your coach row.
+// Renders nothing unless featureFlags.clientTutorial.
 import TutorialHomeSlot from '../../components/tutorial/TutorialHomeSlot';
 // Lighter start for never-trackers (onboarding contract v1 addition 8): the
 // grid shows calories and protein only while the macro display mode is

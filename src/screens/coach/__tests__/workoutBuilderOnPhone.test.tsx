@@ -92,8 +92,8 @@ it.each([[390, 844, 1], [375, 667, 1], [375, 667, 1.3], [360, 640, 1], [360, 640
   await act(async () => { await fireEvent.press(first.getByTestId('builder-save')); });
   await first.unmount();
   const placed = lay(await open(phone), phone);
-  const said = placed.filter((p) => words(p) === 'Saving…').map((p) => ({
-    lines: Math.round(p.height / (typography.caption.lineHeight * fontScale)), inSight: p.y > 47 && p.y + p.height < height / 2 && p.x >= 0 && p.x + p.width <= width,
+  const said = placed.filter((p) => words(p) === 'Saving').map((p) => ({
+    lines: Math.round(p.height / (typography.bodySmall.lineHeight * fontScale)), inSight: p.y > 47 && p.y + p.height < height / 2 && p.x >= 0 && p.x + p.width <= width,
   }));
   expect(said).toEqual([{ lines: 1, inSight: true }]);
 });

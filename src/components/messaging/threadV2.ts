@@ -4,7 +4,8 @@
  * no `sender_role`; also right with the flag OFF), the v2 row fields, and the
  * long-press actions per the backend rules (edit and delete: author, inside
  * 48 hours, live message; edit needs text; pins are thread-shared). SHARE-B (featureFlags.shareSendV1): a row's
- * share card, drawn by both bubbles. CHAT-PHOTO-SEE-M: a row's photos, drawn by the Style B bubble.
+ * share card, drawn by both bubbles. CHAT-PHOTO-SEE-M: a row's photos, drawn by the Style B bubble. CHECKIN-BUTTON-M: a row
+ * that asks for a check-in, for the button under its words in both bubbles.
  */
 import { randomUUID } from 'expo-crypto';
 import type { ActionMenuOption } from './ActionMenu';
@@ -37,6 +38,8 @@ export interface ThreadV2Fields {
   drafted?: boolean;
   card?: ShareSnapshot;
   photos?: ThreadPhotos;
+  /** The message asks for a check-in (card_type 'check_in', with no switch). `ref`: the piece of the package that asks; null in one to many clients. */
+  checkIn?: { ref: string | null };
 }
 
 export function resolveSenderRole(r: Record<string, unknown>, selfId: string | undefined, selfRole: SenderRole): SenderRole {
@@ -62,6 +65,12 @@ function readPhotos(card: unknown): ThreadPhotos | undefined {
   return { items, expiresAt: str(said.expires_at) ?? '', words: said.words !== false };
 }
 
+/** Whether a row's `card` asks for a check-in. Its snapshot is left alone: the message's own words say all, and what it holds may grow. */
+function readCheckIn(card: unknown): ThreadV2Fields['checkIn'] {
+  const c = card as Loose;
+  return c?.card_type === 'check_in' ? { ref: str(c.ref_id) } : undefined;
+}
+
 export function readThreadV2Fields(r: Record<string, unknown>): ThreadV2Fields {
   const rt = r.reply_to && typeof r.reply_to === 'object' ? (r.reply_to as Record<string, unknown>) : null;
   const kinds = ['text', 'voice', 'deleted', 'unavailable'];
@@ -84,6 +93,7 @@ export function readThreadV2Fields(r: Record<string, unknown>): ThreadV2Fields {
     drafted: r.ai_draft_id != null && !str(r.voice_url),
     card: featureFlags.shareSendV1 ? readShareCard(r.card) : undefined,
     photos: readPhotos(r.card),
+    checkIn: readCheckIn(r.card),
   };
 }
 
@@ -107,14 +117,14 @@ export function replyQuoteText(reply: ReplyPreview): string {
 type LocalParent = { id: string; body: string; sender_role: SenderRole } | null | undefined;
 
 /** Bubble fields for a row: the server quote wins over the local lookup. */
-export function bubbleV2Fields(v2: ThreadV2Fields | undefined, clientUserId: string | undefined, local: LocalParent): Pick<BubbleMessage, 'parent' | 'deleted' | 'edited' | 'pinned' | 'drafted' | 'card' | 'photos'> {
+export function bubbleV2Fields(v2: ThreadV2Fields | undefined, clientUserId: string | undefined, local: LocalParent): Pick<BubbleMessage, 'parent' | 'deleted' | 'edited' | 'pinned' | 'drafted' | 'card' | 'photos' | 'checkIn'> {
   const q = v2?.reply_to;
   const parent = q
     ? { id: q.id, body: replyQuoteText(q), sender_role: (q.sender_id && q.sender_id === clientUserId ? 'client' : 'coach') as SenderRole }
     : local
       ? { id: local.id, body: local.body, sender_role: local.sender_role }
       : null;
-  return { parent, deleted: v2?.deleted, edited: !!v2?.edited_at, pinned: !!v2?.pinned_at, drafted: v2?.drafted, card: v2?.card, photos: v2?.photos };
+  return { parent, deleted: v2?.deleted, edited: !!v2?.edited_at, pinned: !!v2?.pinned_at, drafted: v2?.drafted, card: v2?.card, photos: v2?.photos, checkIn: v2?.checkIn };
 }
 
 export function withinEditWindow(createdAt: string, now: number = Date.now()): boolean {

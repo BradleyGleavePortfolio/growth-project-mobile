@@ -100,23 +100,22 @@ describe('coach win moment', () => {
 });
 
 describe('momentum line', () => {
-  it('numbers first, singular and plural, applied count only once there is one; no first person or exclamation', () => {
-    expect(momentumLine([], 0)).toBe('No exercises yet.');
-    expect(momentumLine([{ sets: 1 }], 0)).toBe('1 exercise, 1 set.');
-    expect(momentumLine([{ sets: 3 }, { sets: 4 }, { sets: null }], 1)).toBe('3 exercises, 7 sets. 1 change applied with Ask AI this session.');
-    expect(momentumLine([{ sets: 3 }, { sets: 3 }], 5)).toBe('2 exercises, 6 sets. 5 changes applied with Ask AI this session.');
-    for (const line of [momentumLine([], 2), momentumLine([{ sets: 2 }], 9)]) expect(line).not.toMatch(/!|\b(I|we|We|my|our)\b/);
+  // BUILDER-TOP-M: the count line over the list says the exercises and the minutes; this one says only what Ask AI changed.
+  it('singular and plural, and nothing at all before the first one; no first person or exclamation', async () => {
+    expect(momentumLine(1)).toBe('1 change applied with Ask AI this session.');
+    expect(momentumLine(5)).toBe('5 changes applied with Ask AI this session.');
+    expect(momentumLine(9)).not.toMatch(/!|\b(I|we|We|my|our)\b/);
+    expect((await render(<AiMomentumLine applied={0} sc={lightTokens} />)).toJSON()).toBeNull();
   });
 
   it('pulses (spring) when an apply lands; Reduce Motion keeps the text change without the pulse', async () => {
     const spring = jest.spyOn(Animated, 'spring');
-    const rows = [{ sets: 3 }];
-    const s = await render(<AiMomentumLine rows={rows} applied={0} sc={lightTokens} />);
+    const s = await render(<AiMomentumLine applied={0} sc={lightTokens} />);
     expect(spring).not.toHaveBeenCalled();
-    await s.rerender(<AiMomentumLine rows={rows} applied={2} sc={lightTokens} />);
+    await s.rerender(<AiMomentumLine applied={2} sc={lightTokens} />);
     [expect(spring).toHaveBeenCalledTimes(1), expect(s.getByTestId('ai-momentum-line').props.children).toMatch(/2 changes applied/)];
     mockReduceMotion = true;
-    await s.rerender(<AiMomentumLine rows={rows} applied={3} sc={lightTokens} />);
-    [expect(spring).toHaveBeenCalledTimes(1), expect(s.getByLabelText('1 exercise, 3 sets. 3 changes applied with Ask AI this session.')).toBeTruthy()];
+    await s.rerender(<AiMomentumLine applied={3} sc={lightTokens} />);
+    [expect(spring).toHaveBeenCalledTimes(1), expect(s.getByLabelText('3 changes applied with Ask AI this session.')).toBeTruthy()];
   });
 });

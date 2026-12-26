@@ -53,8 +53,8 @@ export default function PushPermissionCard({
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   // TOUR-133: while the tour runs, its own priming card (61) is the one ask;
-  // the check runs again when it ends, so an answered ask stays answered.
-  const tourBusy = useTutorialStore((s) => s.tutorial.status === 'active' || s.priming);
+  // the check runs again when it ends, so an answered ask stays answered. Also while a start waits for the account (TOUR-KEEP-M).
+  const tourBusy = useTutorialStore((s) => s.tutorial.status === 'active' || s.priming || !!s.pendingStart);
 
   useEffect(() => {
     let mounted = true;

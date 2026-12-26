@@ -630,6 +630,11 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
     setActionTarget(nothing ? null : found ?? null);
   }, [shown, shortMenu]);
 
+  // CHECKIN-BUTTON-M: today's form, over the chat, in the tab the chat stands in. A check-in of a package says which message asks.
+  const openCheckIn = useCallback((m: BubbleMessage) => {
+    navigation.navigate('Habits', { initialTab: 'checkin', ...(m.checkIn?.ref ? { ask: m.id } : {}) });
+  }, [navigation]);
+
   const handleReply = useCallback(() => {
     if (!actionTarget) return;
     setReplyTarget({
@@ -1016,6 +1021,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
                   onRetry={() => retryOutbox(item.v2?.client_message_id)}
                   draftContext={draftContext}
                   onPhotoGone={photoGone}
+                  onCheckIn={openCheckIn}
                 />
               </View>
             );
@@ -1043,6 +1049,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
                 receipt={receiptNode}
                 showTimestamp={showTimestamp}
                 onLongPress={handleLongPress}
+                onCheckIn={openCheckIn}
               />
             </View>
           );

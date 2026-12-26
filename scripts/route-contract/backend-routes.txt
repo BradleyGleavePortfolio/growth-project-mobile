@@ -1,4 +1,4 @@
-# backend-main c1743f595f14805eaebb531e97fe78710cd759a6
+# backend-main 96f35cdbc7a2998ca80808944b428635ed3cb513
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -118,6 +118,7 @@ GET /api/build-week/days/:id
 GET /api/build-week/me
 GET /api/check-ins
 GET /api/check-ins/:id
+GET /api/check-ins/ask
 GET /api/client/copilot
 GET /api/client/copilot/questions
 GET /api/coach/adjustments
@@ -135,6 +136,7 @@ GET /api/coach/brief/today
 GET /api/coach/broadcasts
 GET /api/coach/broadcasts/:id
 GET /api/coach/broadcasts/segment-options
+GET /api/coach/card
 GET /api/coach/client-tags
 GET /api/coach/clients
 GET /api/coach/clients/:id/build-week
@@ -324,7 +326,9 @@ GET /api/scheduling/auth/google/callback
 GET /api/scheduling/auth/google/initiate
 GET /api/scheduling/coach/availability-overrides
 GET /api/scheduling/coach/booking-options
+GET /api/scheduling/coach/bookings/dates
 GET /api/scheduling/coach/calendar
+GET /api/scheduling/coach/calendar/month
 GET /api/scheduling/coaches/:id/availability
 GET /api/scheduling/coaches/:id/open-slots
 GET /api/scheduling/coaches/:id/session-types
@@ -497,6 +501,7 @@ PATCH /api/ai/gateway/drafts/:id
 PATCH /api/assignments/:id
 PATCH /api/assignments/:id/complete
 PATCH /api/coach/broadcasts/:id
+PATCH /api/coach/card
 PATCH /api/coach/clients/:id/messages/:id
 PATCH /api/coach/daily-meal-plans/:id
 PATCH /api/coach/meal-plans/:id
@@ -594,6 +599,8 @@ POST /api/coach/clients/:id/macros
 POST /api/coach/clients/:id/meal-plans
 POST /api/coach/clients/:id/messages
 POST /api/coach/clients/:id/messages/:id/pin
+POST /api/coach/clients/:id/messages/done
+POST /api/coach/clients/:id/messages/photos/upload-url
 POST /api/coach/clients/:id/messages/read
 POST /api/coach/clients/:id/messages/voice-upload
 POST /api/coach/clients/:id/nudges
@@ -724,6 +731,7 @@ POST /api/me/payout-methods/financial-connections/complete
 POST /api/me/payout-methods/financial-connections/session
 POST /api/messages
 POST /api/messages/:id/pin
+POST /api/messages/photos/upload-url
 POST /api/messages/read
 POST /api/messages/report
 POST /api/messages/voice-upload
@@ -738,6 +746,7 @@ POST /api/roman/sessions
 POST /api/roman/sessions/:id/messages
 POST /api/routines
 POST /api/scheduling/coach/availability-overrides
+POST /api/scheduling/coach/bookings
 POST /api/scheduling/coaches/:id/availability
 POST /api/scheduling/session-types
 POST /api/scheduling/sessions

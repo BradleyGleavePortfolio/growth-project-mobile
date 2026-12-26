@@ -19,6 +19,7 @@ import { useWorkouts, type ApiWorkoutSession } from '../../../hooks/useApi';
 import { withProtectedScreen } from '../../../entitlements/withProtectedScreen';
 import { useClientNeedsCoach } from '../../../components/coachless/JoinCoachState';
 import { useStatusBarBand } from '../../../components/StatusBarBand';
+import TourTip from '../../../components/tour/TourTip';
 import { useNetworkStatus } from '../../../hooks/useNetworkStatus';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useToday } from '../../../hooks/useToday';
@@ -220,6 +221,7 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
 }) {
   const { semanticColors: sc } = useTheme();
   const nav = useNavigation<NavigationProp<ParamListBase>>();
+  const pageArea = useRef<ScrollView>(null);
   const today = getTodayString();
   const days = Array.from({ length: 7 }, (_, i) => addDays(getLocalWeekStart(), i));
   const [month, setMonthState] = useState<string | null>(initialMonth ?? null);
@@ -400,7 +402,7 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
   ) : null;
   return (
     <Screen edges={['top']} style={{ backgroundColor: sc.surface.masthead }} contentStyle={styles.content}
-      testID="calendar-week"
+      scrollRef={pageArea} testID="calendar-week"
       refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={onRefresh} tintColor={sc.textOnAccent} />}
       footer={coach || data.coachless ? <View style={[styles.footer, { backgroundColor: sc.bgPrimary }]}>
         {/* Two coaches: name neither, the booking page asks (BOOK-PICK-M). */}
@@ -449,6 +451,7 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
       </View>
       {/* Solid tan page to the footer; only its content inks in (LO-769R B1). */}
       <View style={[styles.page, { backgroundColor: sc.bgPrimary }]} testID="week-page">
+        <TourTip id="calendar" page={pageArea} style={{ marginBottom: 20 }} />
         <Animated.View style={{ opacity: fade }}>
           {data.offline ? <Text accessibilityRole="alert" style={body}>{c[data.hasData ? 'C4S1-S-01' : 'C4S1-S-03']}</Text> : null}
           {data.loading ? <QuietLoading label={c['C4-S-136']} rows={3} testID="week-loading" /> : null}

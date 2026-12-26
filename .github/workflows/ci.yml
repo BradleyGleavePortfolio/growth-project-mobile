@@ -65,6 +65,10 @@ jobs:
         run: npm run lint --if-present
 
       - name: Typecheck
+        # Room for tsc in this step alone. Node stops at about 4 GB by itself and the app needs that much now.
+        # See scripts/__tests__/typecheckRoom.test.js.
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: npx tsc --noEmit
 
       - name: Name the week, for the key below

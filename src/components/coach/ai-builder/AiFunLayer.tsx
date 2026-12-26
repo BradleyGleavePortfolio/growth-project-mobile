@@ -16,17 +16,13 @@ export const AI_STAGGER_MS = 60;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** Numbers first: "6 exercises, 18 sets. 5 changes applied with Ask AI this session." */
-export function momentumLine(rows: ReadonlyArray<{ sets: number | null }>, applied: number): string {
-  const sets = rows.reduce((sum, r) => sum + (typeof r.sets === 'number' && r.sets > 0 ? r.sets : 0), 0);
-  const base = rows.length ? `${plural(rows.length, 'exercise', 'exercises')}, ${plural(sets, 'set', 'sets')}.` : 'No exercises yet.';
-  return applied > 0 ? `${base} ${plural(applied, 'change', 'changes')} applied with Ask AI this session.` : base;
-}
+/** "5 changes applied with Ask AI this session." The page counts the exercises itself (BUILDER-TOP-M). */
+export const momentumLine = (applied: number): string => `${plural(applied, 'change', 'changes')} applied with Ask AI this session.`;
 
-type MomentumProps = { rows: ReadonlyArray<{ sets: number | null }>; applied: number; sc: SemanticTokens };
+type MomentumProps = { applied: number; sc: SemanticTokens };
 
-/** Header momentum line: a short spring pulse each time an Ask AI apply lands (none under Reduce Motion). */
-export function AiMomentumLine({ rows, applied, sc }: MomentumProps) {
+/** Nothing until an Ask AI apply lands, and a short spring pulse each time one does (none under Reduce Motion). */
+export function AiMomentumLine({ applied, sc }: MomentumProps) {
   const reduceMotion = useReduceMotion();
   const pulse = useRef(new Animated.Value(1)).current;
   const seen = useRef(applied);
@@ -37,7 +33,8 @@ export function AiMomentumLine({ rows, applied, sc }: MomentumProps) {
     pulse.setValue(1.06);
     Animated.spring(pulse, { ...AI_SPRING, toValue: 1 }).start();
   }, [applied, pulse, reduceMotion]);
-  const line = momentumLine(rows, applied);
+  if (!applied) return null;
+  const line = momentumLine(applied);
   return (
     <Animated.View style={{ transform: [{ scale: pulse }], alignSelf: 'flex-start' }}>
       <Text testID="ai-momentum-line" accessibilityLabel={line} style={[typography.caption, { color: sc.textMuted, marginBottom: spacing.xs }]}>

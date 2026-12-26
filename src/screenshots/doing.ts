@@ -1,6 +1,6 @@
 /**
  * What a person does on a walk (scripts/ios-walk) stays until the app stops, as on the server: a food logged, a message
- * sent, a workout saved, a question to Roman. The six store frames do none of it, so they read what they always read.
+ * sent, a workout saved, a question to Roman, a tip met. The six store frames do none of it, so they read what they always read.
  */
 import type { InternalAxiosRequestConfig } from 'axios';
 import type { RawFoodItem } from '../utils/log/mapFoodItem';
@@ -43,6 +43,16 @@ export function keepFood(config: InternalAxiosRequestConfig) {
   const entry = { ...body, id: `log-${logged.length + 1}`, user_id: DEMO_USER.id, food_item: food, logged_at: now() } as DailyLogEntry;
   logged.push(entry);
   return entry;
+}
+
+// What the account remembers of Roman's tips (src/tour): skipped, as seed.ts leaves them, until the walk brings them back in Settings.
+let tour = { skipped: true, seen: [] as string[] };
+export const preferences = () => ({ units: 'imperial', tone: 'direct', tour });
+export function keepPreferences(config: InternalAxiosRequestConfig) {
+  const { restart, skipped, seen = [] } = (bodyOf(config).tour ?? {}) as { restart?: boolean; skipped?: boolean; seen?: string[] };
+  const before = restart ? { skipped: false, seen: [] } : tour;
+  tour = { skipped: before.skipped || !!skipped, seen: [...new Set([...before.seen, ...seen])] };
+  return preferences();
 }
 
 export const messagesOfTheThread = () => [...DEMO_MESSAGES, ...sent];

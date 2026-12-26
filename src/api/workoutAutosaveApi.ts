@@ -75,6 +75,7 @@ const NOTES_MAX_LEN = 500; // UpsertExerciseRowDto.notes @MaxLength(500)
 const PLAN_NAME_MAX_LEN = 120; // UpdateWorkoutPlanDto.name @MaxLength(120)
 const SETS_MAX = 100; // UpsertExerciseRowDto.sets @Max(100)
 const DURATION_WEEKS_MAX = 520; // plan_meta.duration_weeks .max(520)
+const WORKOUT_MINUTES_MAX = 600; // plan_meta.duration_estimate_minutes .max(600)
 
 // ─── Exercise-row payload (mirror UpsertExerciseRowSchema) ───────────────────
 
@@ -138,6 +139,8 @@ export const PlanMetaOpSchema = z
         duration_weeks: z.number().int().min(1).max(DURATION_WEEKS_MAX).optional(),
         week_index: z.number().int().min(0).optional(),
         day_index: z.number().int().min(0).optional(),
+        // BUILDER-TOP-M: null empties them. Only for a server whose plan names `day_note`: an older one refuses the save.
+        duration_estimate_minutes: z.number().int().min(1).max(WORKOUT_MINUTES_MAX).nullable().optional(),
       })
       .strict()
       .refine((v) => Object.keys(v).length > 0, {
