@@ -22,7 +22,7 @@ import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 
 jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('react-native/Libraries/Modal/Modal'));
 jest.mock('react-native/Libraries/Modal/RCTModalHostViewNativeComponent', () => jest.requireActual('../../../testSupport/phoneWindows').HOST);
-const { openRow, rowsOf, tick, typeOn } = builderRows({ act, fireEvent, within });
+const { openRow, rowsOf, tapDots, tick, typeOn } = builderRows({ act, fireEvent, within });
 const [SQUAT, BENCH, PULL] = ['seed:legs-001', 'seed:push-001', 'seed:pull-001'];
 
 type Row = Record<string, unknown> & { id: string; exercise_external_id: string; sets: number };
@@ -365,12 +365,15 @@ describe('a new workout', () => {
     await press(v.getByLabelText('Back')); await wait(600);
     expect([pages(), mockWorld.wire, told.mock.calls]).toEqual([['List'], [], []]);
   });
-  it.each([['works', []], ['fails', ['drop']]])('left with Back while its first save runs, and that %s: it is made, or the coach reads that it is not', async (_how, answers) => {
+  it.each([['works', []], ['fails', ['drop']]])('left with Back and "Leave" while its first save runs, and that %s: it is made, or the coach reads that it is not', async (_how, answers) => {
     const v = await open();
     Object.assign(mockWorld, { takes: 2_000, answers: [...answers] });
     await add(v, SQUAT); await wait(500);
-    await press(v.getByLabelText('Back')); await wait(600);
-    expect([pages(), told.mock.calls]).toEqual([['List'], []]);
+    await press(v.getByLabelText('Back')); await wait(100);
+    expect(told.mock.calls.map(([title]) => title)).toEqual(['Leave without saving?']);
+    await act(async () => { told.mock.calls[0][2][1].onPress(); });
+    told.mockClear(); await wait(600);
+    expect(pages()).toEqual(['List']);
     await wait(6_000);
     expect(pages()).toEqual(['List']);
     if (!answers.length) expect([told.mock.calls, mockWorld.plans.made1.exercises.length]).toEqual([[], 1]);
@@ -435,11 +438,13 @@ describe('on the phone', () => {
     expect([Math.round(end(box)), end(name) <= box.y, name.y >= end(at('builder-bar')) - 1.5]).toEqual([phone.height - keyboard, true, true]);
     await act(async () => { DeviceEventEmitter.emit('keyboardDidHide', {}); });
   });
-  it.each([[SMALL, 1], [SMALL, 1.3], [{ width: 360, height: 640, top: 24, bottom: 0 }, 1], [{ width: 360, height: 640, top: 24, bottom: 0 }, 1.3]])('%j, text times %d: the answer of a first save that failed, and "Try again", are in sight without a scroll', async (phone, fontScale) => {
+  it.each([false, true].flatMap((ai) => [SMALL, { width: 360, height: 640, top: 24, bottom: 0 }].flatMap((phone) => [1, 1.3].map((fontScale) => [phone, fontScale, ai] as const))))('%j, text times %d, Ask AI failed too %j: the answer of a first save that failed, and "Try again", are in sight without a scroll', async (phone, fontScale, ai) => {
     await size(phone, fontScale);
     const v = await open({}, phone);
     mockWorld.answers = ['drop'];
     await add(v, SQUAT); await wait(1_000);
+    mockWorld.answers = ['drop'];
+    if (ai) { await tapDots(v, 'ai'); await wait(1_000); }
     const { all, at } = laid(v, phone, fontScale);
     const again = all.find((p) => p.part.props.accessibilityLabel === 'Try again')!;
     expect([again.height >= 43.5, end(again) <= at('builder-foot').y, again.x >= 23.5]).toEqual([true, true, true]);

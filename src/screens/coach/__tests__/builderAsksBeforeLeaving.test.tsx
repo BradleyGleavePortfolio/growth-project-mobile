@@ -347,7 +347,7 @@ describe('the question still stands, and the page is no longer the one on top', 
   });
 
   // Two fingers: the phone's window covers the page, so only a tap in the same moment still reaches "Create plan".
-  it.each(WAYS)('%s and Create plan in one moment: the save closes the page, and Leave takes no second page away', async (_way, leave) => {
+  it.each(WAYS)('%s and Create plan in one moment: the saved page waits for the answer, and Leave takes no second page away', async (_way, leave) => {
     const v = await start();
     await act(async () => { nav.navigate('Programs', { screen: 'ProgramForm', initial: false }); });
     await act(async () => { nav.navigate('Programs', { screen: 'CoachWorkoutBuilder' }); });
@@ -357,7 +357,7 @@ describe('the question still stands, and the page is no longer the one on top', 
     await press(v.getByTestId('builder-save'));
     await pass(2_000);
     expect(alerts().map(([title]) => title)).toEqual(['Leave without saving?']);
-    expect(pages()).toEqual(['ProgramsLibrary', 'ProgramForm']);
+    expect(pages()).toEqual(['ProgramsLibrary', 'ProgramForm', 'CoachWorkoutBuilder']);
     await answer('Leave');
     expect(pages()).toEqual(['ProgramsLibrary', 'ProgramForm']);
     expect(mockEnv.made).toBe(1);
@@ -398,20 +398,92 @@ describe('what counts as something in it', () => {
   });
 });
 
+describe('a new workout that is left while its first save runs', () => {
+  /** Its first exercise makes it: three seconds for the workout, three for its exercises. */
+  const openSaving = async (saves: typeof mockEnv.saves) => {
+    const v = await openNew();
+    await type(v, 'Plan name', 'Push day A');
+    Object.assign(mockEnv, { saves, takes: 3_000 });
+    await addExercises(v, 'squat');
+    await pass(1_000);
+    return v;
+  };
+
+  it.each(WAYS)('%s asks; the save then fails, and Keep working finds the name, the exercise and "Try again"', async (_way, leave) => {
+    const v = await openSaving('fail');
+    await leave(v);
+    expect(alerts().map(([title, text]) => [title, text])).toEqual([['Leave without saving?', 'This workout is not saved yet.']]);
+    onPage();
+    await pass(10_000);
+    await answer('Keep working');
+    onPage();
+    expect([v.getByLabelText('Plan name').props.value, !!v.getByTestId('row-0-header'), alerts().length]).toEqual(['Push day A', true, 1]);
+    mockEnv.saves = 'work';
+    await press(v.getByLabelText('Try again'));
+    await pass(10_000);
+    expect([nav.getCurrentRoute()?.params, mockEnv.made, alerts().length]).toEqual([expect.objectContaining({ planId: 'made' }), 1, 1]);
+  });
+
+  it.each(WAYS)('%s asks; the save lands while the question stands: Leave goes to the list, one page only, and it is stored once', async (_way, leave) => {
+    const v = await openSaving('work');
+    await leave(v);
+    await pass(10_000);
+    onPage();
+    expect([alerts().length, mockEnv.made]).toEqual([1, 1]);
+    await answer('Leave');
+    await pass(10_000);
+    expect([pages(), alerts().length, mockEnv.made]).toEqual([['ProgramsLibrary'], 1, 1]);
+  });
+
+  it.each(WAYS)('%s asks; the save lands while the question stands: Keep working opens the saved one, and nothing asks from then on', async (_way, leave) => {
+    const v = await openSaving('work');
+    await leave(v);
+    await pass(10_000);
+    await answer('Keep working');
+    await pass(1_000);
+    expect([nav.getCurrentRoute()?.params, pages()]).toEqual([expect.objectContaining({ planId: 'made' }), ['ProgramsLibrary', 'CoachWorkoutBuilder']]);
+    await headerBack(v);
+    expect([pages(), alerts().length, mockEnv.made]).toEqual([['ProgramsLibrary'], 1, 1]);
+  });
+
+  it.each(['fail', 'fail the exercises'] as const)('Leave while it runs, and it does not work (%s): the coach reads it in the phone\'s window', async (how) => {
+    const v = await openSaving(how);
+    await headerBack(v);
+    await answer('Leave');
+    atList();
+    await pass(10_000);
+    expect(alerts().map(([title]) => title)).toEqual(['Leave without saving?', 'Could not save workout']);
+    atList();
+  });
+
+  it('nothing in it: Ask AI makes an empty one, and Back meanwhile asks nothing', async () => {
+    Object.assign(mockEnv, { ai: 'on', takes: 1_000 });
+    const v = await openNew();
+    await tapDots(v, 'ai');
+    await pass(300);
+    await headerBack(v);
+    atList();
+    await pass(4_000);
+    expect([alerts(), mockEnv.made]).toEqual([[], 1]);
+  });
+});
+
 describe('while Create plan runs, and after it', () => {
-  it.each(WAYS.filter(([way]) => !/swipe/.test(way)))('%s while it runs goes as before, and the workout is saved', async (_way, leave) => {
+  it.each(WAYS)('%s while it runs asks, and after Leave the save goes on: the workout is saved', async (_way, leave) => {
     const v = await openNew();
     await type(v, 'Plan name', 'Push day A');
     mockEnv.takes = 3_000;
     await press(v.getByTestId('builder-save'));
     await pass(200);
-    expect(nativePage(v).props.preventNativeDismiss).not.toBe(true);
+    expect(nativePage(v).props.preventNativeDismiss).toBe(true);
     await leave(v);
+    onPage();
+    await answer('Leave');
     atList();
     await pass(8_000);
     expect(mockEnv.made).toBe(1);
     atList();
-    expect(alerts()).toHaveLength(0);
+    expect(alerts()).toHaveLength(1);
   });
 
   it('it worked: the page closes by itself, and no window says so', async () => {
@@ -441,7 +513,7 @@ describe('while Create plan runs, and after it', () => {
     expect(questions()).toHaveLength(1);
   });
 
-  it('Ask AI saves the new workout first: Back meanwhile goes to the list, and the list stays', async () => {
+  it('Ask AI saves the new workout first: Back meanwhile asks, Leave goes to the list, and the list stays', async () => {
     mockEnv.ai = 'on';
     const v = await openNew();
     await type(v, 'Plan name', 'Push day A');
@@ -449,14 +521,15 @@ describe('while Create plan runs, and after it', () => {
     await tapDots(v, 'ai');
     await pass(300);
     await headerBack(v);
+    await answer('Leave');
     atList();
     await pass(4_000);
     expect(mockEnv.made).toBe(1);
     atList();
-    expect(alerts()).toHaveLength(0);
+    expect(alerts()).toHaveLength(1);
   });
 
-  it.each(['fail', 'fail the exercises'] as const)('Ask AI saves it first, Back meanwhile, and that save does not work (%s): the coach reads it in the phone\'s window', async (how) => {
+  it.each(['fail', 'fail the exercises'] as const)('Ask AI saves it first, Back and Leave meanwhile, and that save does not work (%s): the coach reads it in the phone\'s window', async (how) => {
     Object.assign(mockEnv, { ai: 'on', saves: how });
     const v = await openNew();
     await type(v, 'Plan name', 'Push day A');
@@ -464,11 +537,35 @@ describe('while Create plan runs, and after it', () => {
     await tapDots(v, 'ai');
     await pass(300);
     await headerBack(v);
+    await answer('Leave');
+    atList();
+    expect(alerts()).toHaveLength(1);
+    await pass(10_000);
+    expect(alerts().slice(1)).toEqual([['Could not save workout', 'The workout could not be saved. Try again in a moment.']]);
+    atList();
+  });
+
+  it.each(['fail', 'fail the exercises'] as const)('a first save that failed, then Ask AI that fails too (%s): "Try again" stays, and saves the exercises, once', async (how) => {
+    mockEnv.ai = 'on';
+    const v = await openNew();
+    await type(v, 'Plan name', 'Push day A');
+    await addSquat(v);
+    mockEnv.saves = how;
+    await tapDots(v, 'ai');
+    await pass(10_000);
+    const words = [/so Ask AI did not open/, 'This workout is not saved yet. Check your connection and try again.'];
+    expect(words.map((one) => !!v.queryByText(one))).toEqual([true, true]);
+    const put = jest.spyOn(jest.requireMock('../../../services/api').default, 'put');
+    mockEnv.saves = 'work';
+    await press(v.getByLabelText('Try again'));
+    await pass(3_000);
+    // Its exercises are sent, it opens as the saved one, and Ask AI does not open by itself.
+    expect([nav.getCurrentRoute()?.params, mockEnv.made, put.mock.calls.length]).toEqual([{ planId: 'made', y: 0 }, 1, 1]);
+    expect(JSON.stringify(put.mock.calls[0])).toContain('squat');
+    expect([...words, 'Try again'].map((one) => v.queryByText(one))).toEqual([null, null, null]);
+    await headerBack(v);
     atList();
     expect(alerts()).toHaveLength(0);
-    await pass(10_000);
-    expect(alerts()).toEqual([['Could not save workout', 'The workout could not be saved. Try again in a moment.']]);
-    atList();
   });
 
   it('Ask AI has saved it: the saved workout opens in its place, and nothing asks from then on', async () => {
