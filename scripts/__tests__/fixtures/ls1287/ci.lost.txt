@@ -1,0 +1,188 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# CI-SPLIT-M: the work runs in parts side by side; the required check is the last
+# job, verify, which collects them. all-switches-on.yml is built the same way.
+# A new commit on a pull request cancels the older parts one by one. A block for
+# the whole workflow would keep the new run waiting until the old verify, which
+# always runs, has had a machine.
+jobs:
+  checks:
+    name: Part - guards, lint, typecheck
+    concurrency:
+      group: ci-pr-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}-checks
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.13
+          cache: npm
+
+      - name: Install deps
+        # `npm ci`, not `npm install`: it installs the exact tree recorded in
+        # package-lock.json and hard-fails when the lockfile and package.json
+        # disagree. Under `npm install` the lockfile was advisory, so a
+        # transitively-hoisted package could satisfy a production import
+        # without ever being declared — CI stayed green while the Metro bundle
+        # would break the moment the hoist moved.
+        run: npm ci
+
+      - name: Vendor-name guard
+        run: npm run guard:vendors
+
+      - name: Hermes guard (@supabase/* dynamic import)
+        # EAS build d3db0b56 failed in createBundleReleaseJsAndAssets: Hermes
+        # rejects supabase-js 2.106.x `import(OTEL_PKG)`. Fails if any
+        # installed @supabase/* file has a non-literal dynamic import(), or
+        # supabase-js is 2.106.0–2.117.1 without a "react-native" condition.
+        run: npm run guard:supabase-hermes
+
+      - name: Expo module Gradle guard (legacy ExpoModulesCorePlugin path)
+        # crisp-sdk-react-native 0.2.1 crashed the Android build on Expo SDK 56:
+        # it still built through ExpoModulesCorePlugin.gradle /
+        # applyKotlinExpoModulesCorePlugin(). Fails if any installed Expo module
+        # (package with expo-module.config.json) still does.
+        run: node scripts/check-expo-module-gradle.js
+
+      - name: EXPO_PUBLIC env manifest guard
+        # Every EXPO_PUBLIC_* the app reads (or eas.json sets) must be declared
+        # in config/expected-env.json with kind, default and reason.
+        run: node scripts/check-expected-env.js
+
+      - name: Validate app config (default mode — catches genuine breakage)
+        # Always runs. Catches the things that always have to be true:
+        # missing custom scheme, mismatched bundle ids, stale Google client
+        # IDs in .env.example, missing expo-notifications plugin, etc.
+        # Placeholders / null store URLs are allowed in this mode — those
+        # are pending-but-expected and only block on release branches.
+        run: npm run validate:config
+
+      - name: Lint
+        run: npm run lint --if-present
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Validate release readiness (release branches only)
+        # Hard-fail gate — runs ONLY on release/* branches, where we are
+        # about to submit to the App Store / Play Store. Treats every
+        # REPLACE_WITH_* placeholder and null store URL as a hard error
+        # and writes RELEASE_BLOCKER.md.
+        #
+        # Why this is branch-scoped: PR #192 round-1 P2-3 hardened
+        # --release to exit non-zero on pending items, which is correct
+        # for a release branch but red-pen-marked main and every feature
+        # PR for weeks while we still didn't have the real Play App
+        # Signing SHA256 / Play Store URL. Honest CI signal on every PR
+        # > vestigial submission-readiness signal on every push.
+        #
+        # When you cut release/v1.0.0 the gate will fire and surface the
+        # remaining release blockers in RELEASE_BLOCKER.md.
+        if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.base_ref, 'release/')
+        run: npm run validate:release
+
+      - name: List every test file, for the collecting job
+        if: ${{ !cancelled() }}
+        run: mkdir parts && npx jest --listTests > parts/test-files.txt
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: test-files
+          path: parts/test-files.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  tests:
+    name: Part - tests ${{ matrix.part }}
+    concurrency:
+      group: ci-pr-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}-tests-${{ matrix.part }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    strategy:
+      # Every part runs to its end, so one push shows every failing test.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.13
+          cache: npm
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Name the week, for the key below
+        id: week
+        run: echo "is=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: The files jest has read before
+        # jest's transform cache. jest keeps each file under its own text, so a
+        # changed file is always read anew. GitHub lets a run load what main
+        # saved, or what its own pull request saved, never another branch's.
+        # Without one the suite runs as it always did, only slower.
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/jest
+          key: jest-ci-${{ matrix.part }}-of-${{ strategy.job-total }}-${{ steps.week.outputs.is }}-${{ hashFiles('package-lock.json', 'package.json', 'babel.config.js') }}
+
+      - name: Test
+        # One jest worker per core; package.json's workerIdleMemoryLimit starts a
+        # worker anew before what finished suites left behind fills its memory.
+        # --shard gives each test file to exactly one part; verify checks it.
+        run: npm test --if-present -- --ci --maxWorkers=100% --cacheDirectory="$RUNNER_TEMP/jest" --passWithNoTests --shard=${{ matrix.part }}/${{ strategy.job-total }} --json --outputFile="$RUNNER_TEMP/tests-${{ matrix.part }}.json"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: tests-${{ matrix.part }}
+          path: ${{ runner.temp }}/tests-${{ matrix.part }}.json
+          if-no-files-found: error
+          # A part that is run again puts its new result in place of the old one.
+          overwrite: true
+          retention-days: 7
+
+  verify:
+    name: Typecheck, lint, test
+    needs: [checks, tests]
+    # Always: GitHub counts a skipped required check as passed. Without it one
+    # failed, cancelled or skipped part would skip this job.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Every part ended with success
+        if: ${{ always() }}
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS"
+
+      - uses: actions/checkout@v6
+        if: ${{ !cancelled() }}
+
+      - uses: actions/download-artifact@v8
+        if: ${{ !cancelled() }}
+        with:
+          path: parts
+          merge-multiple: true
+
+      - name: Every test file ran in exactly one part
+        if: ${{ !cancelled() }}
+        run: node .github/ci-parts/collect.js parts
