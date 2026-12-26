@@ -709,6 +709,8 @@ async function signOutWhileHealthRetires(
 export function resetUserScopedStores(): void {
   const stores: Array<readonly [string, () => void]> = [
     ['coachStore', () => useCoachStore.getState().reset()],
+    // SEVERAL-GIVE-M: what a coach was giving holds clients' names; emptied, a run under way stops too.
+    ['giving', () => useGiving.setState({ runs: [] })],
     ['clientStore', () => useClientStore.getState().reset()],
     ['fastingStore', () => useFastingStore.getState().reset()],
     ['foregroundBannerStore', () => foregroundBannerStore.getState().reset()],
@@ -718,8 +720,6 @@ export function resetUserScopedStores(): void {
     ['blockedUsersStore', () => useBlockedUsersStore.getState().retire()],
     // NAME-LEFTOVERS-M: the tour holds one client's numbers, plan and coach name; the place in it stays saved on the phone.
     ['tutorialStore', () => useTutorialStore.setState(useTutorialStore.getInitialState(), true)],
-    // SEVERAL-GIVE-M: what a coach was giving holds clients' names; emptied, a run under way stops too.
-    ['giving', () => useGiving.setState({ runs: [] })],
   ];
   for (const [name, reset] of stores) {
     try {
