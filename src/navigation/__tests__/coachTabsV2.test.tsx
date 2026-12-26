@@ -235,9 +235,9 @@ const CLIENTS = [
   'NotificationCenter', 'NotificationPreferences', 'FeaturedCoachEditor', 'CoachWorkoutBuilder', 'CoachInvites', 'BulkInvite',
   'CoachCommunityModeration', 'CoachBroadcasts', 'CoachBookingInbox', 'CoachAvailabilityEditor', 'CoachBookingOptions',
   'CoachAppointmentTypes', 'CoachTimeOff', 'SelectClients', 'SeveralActions', 'AskCheckIn', 'CoachBroadcastComposer',
-  'SeveralChoose', 'ProgramAssign', 'MealPlanAssign', 'GiveWorkout', 'SeveralGiven',
+  'SeveralChoose', 'ProgramAssign', 'MealPlanAssign', 'GiveWorkout', 'SeveralGiven', 'CoachSession',
 ];
-const CALENDAR = ['CoachBookingInbox', 'CoachHours', 'CoachAvailabilityEditor', 'CoachBookingOptions', 'CoachAppointmentTypes', 'CoachTimeOff'];
+const CALENDAR = ['CoachBookingInbox', 'CoachSession', 'CoachHours', 'CoachAvailabilityEditor', 'CoachBookingOptions', 'CoachAppointmentTypes', 'CoachTimeOff'];
 type Target = [root: string, screen?: string];
 const NEW_TABS: Target[] = [['MoneyStack'], ['MoneyStack', 'CoachMoney'], ['CalendarStack'], ...CALENDAR.map((s): Target => ['CalendarStack', s])];
 const targets = (on: boolean): Target[] => [

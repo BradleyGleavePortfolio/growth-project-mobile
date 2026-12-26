@@ -132,6 +132,8 @@ beforeEach(async () => {
   await prefsStorage.delete(pushPrimerDismissedKey('coach-1')); // a fresh install
 });
 
+const SESSION = '5d1c7a40-2b0e-4f6e-9a51-6c1f0e2a7b11';
+const OTHER = '7f3e9d20-1c4b-4a8e-b2f6-0d9c8e7a6b51';
 const OVERVIEW = ['CommandCenter', 'CommandCenter'];
 const CLIENTS = ['ClientsStack', 'ClientsList'];
 // [path, how the coach gets there, landing with coachTabsV2 on, landing off]
@@ -162,6 +164,13 @@ const ROWS: [string, () => Promise<unknown>, string[], string[]][] = [
     push.setPushSession({ kind: 'app', userId: 'coach-1', role: 'coach' });
     await step(() => push.routePushTap('CoachBookingInbox', undefined, 'n-2'));
   }, ['CalendarStack', 'CoachBookingInbox'], ['ClientsStack', 'CoachBookingInbox']],
+  ['booking push that names its session, tapped at cold start: opens that session', async () => {
+    push.setPushSession({ kind: 'unknown' });
+    push.routePushTap('CoachBookingInbox', { sessionId: SESSION }, 'n-3');
+    await mount();
+    push.attachPushNavigator(ref);
+    await step(() => push.setPushSession({ kind: 'app', userId: 'coach-1', role: 'coach' }));
+  }, ['CalendarStack', 'CoachSession'], ['ClientsStack', 'CoachSession']],
   // The linking config names no coach route, so a link (here the coach's own
   // invite link) never picks a coach screen; the tab router falls back to its
   // first tab, Overview, with the flag on or off (unchanged by this PR).
@@ -178,6 +187,25 @@ it.each(ROWS.flatMap(([name, run, on, off]) => [
   mockFlags.coachTabsV2 = flag === 'on';
   await run();
   expect(landed()).toEqual(expected);
+});
+
+// COACH-SESSION-C-M: every session has a page of its own over the Calendar, however the coach got to it.
+it.each(['on', 'off'])('two sessions in a row are two pages, the same one twice is one; Back leads to the Calendar, coachTabsV2 %s', async (flag) => {
+  mockFlags.coachTabsV2 = flag === 'on';
+  await mount();
+  push.attachPushNavigator(ref);
+  push.setPushSession({ kind: 'app', userId: 'coach-1', role: 'coach' });
+  const here = () => [ref.getCurrentRoute()?.name, (ref.getCurrentRoute()?.params as { sessionId?: string } | undefined)?.sessionId];
+  await step(() => push.routePushTap('CoachBookingInbox', { sessionId: SESSION }, 'n-4'));
+  await step(() => push.routeInAppNotification('CoachBookingInbox', { sessionId: OTHER }));
+  expect(here()).toEqual(['CoachSession', OTHER]);
+  await step(() => push.routePushTap('NotificationCenter', undefined, 'n-5', `tgp://coach/sessions/${OTHER}`));
+  await step(() => ref.goBack());
+  expect(here()).toEqual(['CoachSession', SESSION]);
+  await step(() => ref.goBack());
+  expect(here()).toEqual(['CoachBookingInbox', undefined]);
+  await step(() => push.routePushTap('CoachBookingInbox', { sessionId: 'no-uuid' }, 'n-6'));
+  expect(here()[0]).toBe('CoachBookingInbox');
 });
 
 // The ask's card reads its memory and the OS permission after mount.
