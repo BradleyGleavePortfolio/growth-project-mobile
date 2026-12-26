@@ -1,8 +1,6 @@
 /**
- * CHECKIN-ASKS-M: the coach decides what a check-in of a package asks, and writes own questions. The real page, its form and
- * the two pages over it; only the server and the signs are stood in, and what a phone does with the room is asked of its own
- * layout engine (phoneScreen.ts). Each case carries the number of its point in the order; a to d are those of the server's
- * review (growth-project-backend#1435).
+ * CHECKIN-ASKS-M: the real page, its form and the two pages over it; only the server and the signs are stood in, and what a
+ * phone does with the room is asked of its own layout engine. A case carries its point of the order; a to d: growth-project-backend#1435.
  */
 import React from 'react';
 import { Alert, DeviceEventEmitter, Dimensions, Keyboard, Platform, ScrollView, StyleSheet } from 'react-native';
@@ -96,8 +94,7 @@ const close = (view: RenderResult) => press(view, 'Cancel');
 const add = async (kind = 'Check-in') => { const view = await open(); await tap(view, 'content-add-button'); await press(view, kind); await fireEvent.changeText(view.getByTestId('content-attach-message'), 'How did it go?'); return view; };
 const edit = async (row: Row) => { rows = [row]; const view = await open(); await tap(view, 'content-row-edit-a'); return view; };
 const ROW = 'content-attach-asks';
-/** An element inside a failing toEqual takes the whole run down with it; this says only whether it is there. */
-const there = (one: unknown) => Boolean(one);
+const there = (one: unknown) => Boolean(one); // an element inside a failing toEqual takes the whole run down
 /** The page "What it asks" of a saved check-in, or of a new one. */
 const asking = async (check_in?: Asks) => { const view = check_in ? await edit(checkIn(check_in)) : await add(); await tap(view, ROW); return view; };
 const says = (view: RenderResult) => view.getByTestId(ROW).props.accessibilityLabel as string;
