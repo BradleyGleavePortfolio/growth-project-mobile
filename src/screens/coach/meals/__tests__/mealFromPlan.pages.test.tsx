@@ -1423,6 +1423,14 @@ describe('MEAL-PLAN-SAFE-M', () => {
       expect([first, kindIs()]).toEqual([['breakfast'], ['breakfast']]);
     });
 
+    it('opened before the plan is there, nothing tapped: once it is read the page stands on the first kind that is free', async () => {
+      const land = hold(READ);
+      await open([{ name: 'MealPicker', params: { planId: 'p1' } }]);
+      await land();
+      await pick('yogurt');
+      expect(kinds().slice(3)).toEqual([expect.stringMatching(/^dinner#\d yogurt$/)]);
+    });
+
     it('LO C1, LS N1: lunch swapped to dinner, the answer lost, the plan read again: still the Swap page of lunch', async () => {
       await open();
       await swapLunch();
