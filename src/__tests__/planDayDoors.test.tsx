@@ -217,7 +217,7 @@ describe('the strip', () => {
     return render(<FileHead name="Maya Lopez" onBack={() => undefined} onDay={onDay} week={workoutWeek(week().data, true)} />).then((v) => {
       const all = onPhone([v.toJSON() as unknown as Part], { width, height: 844, fontScale });
       const days = all.filter((p) => /^file-day-\d$/.test(say(p) ?? ''));
-      const marks = all.filter((p) => p.part.type !== 'Text' && Math.round(p.width) === 36 && Math.round(p.height) === 36);
+      const marks = all.filter((p) => p.part.props.accessibilityRole === 'text' && SPOKEN.includes(String(p.part.props.accessibilityLabel)));
       const letters = all.filter((p) => p.part.type === 'Text' && /^[MTWFS]$/.test(String(p.part.children?.[0])));
       return { days, marks, letters, end: Math.max(...all.map((p) => p.y + p.height)) };
     });
@@ -400,9 +400,10 @@ describe('one tap, one page, and the way back', () => {
       await settle(() => ref.navigate({ name: 'ClientDetail', params: { clientId, clientName }, merge: false } as never));
       await settle(() => fireEvent.press(day(1)!));
       expect(inside().params).toEqual({ clientId, clientName, day: TODAY });
-      expect(mockDays.mock.calls.at(-1)?.[0]).toBe(clientId);
+      expect(within(screen.getByTestId('plan-top')).getByText(clientName)).toBeTruthy();
       await back();
     }
+    expect(mockDays.mock.calls.map(([id]) => id)).toEqual(['client-b', 'client-a']); // the third time a moment later: kept, by client
   });
 });
 
