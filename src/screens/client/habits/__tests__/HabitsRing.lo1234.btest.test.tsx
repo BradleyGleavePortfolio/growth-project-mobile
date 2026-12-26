@@ -32,7 +32,7 @@ jest.mock('../../../../services/api', () => ({
     logHabit: (id: string, body: unknown) => mockLog(id, body),
     delete: jest.fn(),
   },
-  checkInsApi: { list: jest.fn(async () => ({ data: [] })), save: jest.fn() },
+  checkInsApi: { list: jest.fn(async () => ({ data: [] })), save: jest.fn(), ask: async () => ({ data: { ask: null } }) },
 }));
 jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'u1', coach_id: 'c1' }) }));
 jest.mock('../../../../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => mockCoachless }));

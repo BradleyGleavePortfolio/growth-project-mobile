@@ -82,6 +82,7 @@ export const makeStyles = (sc: SemanticTokens) =>
     borderColor: sc.border,
     backgroundColor: sc.bgSurface,
   },
+  ratingBtnEven: { flex: 1, paddingHorizontal: 0 },
   ratingBtnActive: { backgroundColor: sc.accent, borderColor: sc.accent },
   ratingLabel: { ...typography.body, fontSize: 15, lineHeight: 22, letterSpacing: 0, textTransform: 'none', color: sc.textPrimary, textAlign: 'center' },
   ratingLabelActive: { color: sc.textOnAccent },

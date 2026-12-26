@@ -37,8 +37,19 @@ let mockUnread = 0;
 jest.mock('../../hooks/useCommunity', () => ({ useCommunityBadge: () => ({ total: mockUnread }), useCommunityMe: () => ({}), useCommunityCohorts: () => ({}), useCommunityWorkspace: () => ({}), communityKeys: {} }));
 jest.mock('../../components/tour/TourHost', () => ({ children }: { children: React.ReactNode }) => children);
 jest.mock('../../components/tutorial/TutorialTarget', () => ({ children }: { children: React.ReactNode }) => children);
-jest.mock('../../entitlements/withProtectedScreen', () => ({ withProtectedScreen: (screen: unknown) => screen }));
-jest.mock('../../entitlements/EntitlementProvider', () => ({ useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active', messageCoach: jest.fn() }) }));
+/** The lock around the pages of a plan is left out, but for the case that is about it. */
+let mockRealLock = false;
+jest.mock('../../entitlements/withProtectedScreen', () => ({ withProtectedScreen: (Page: React.ComponentType<object>, options?: object) => {
+  let Locked: React.ComponentType<object> | undefined;
+  return function MaybeLocked(props: object) {
+    if (!mockRealLock) return <Page {...props} />;
+    Locked ??= jest.requireActual('../../entitlements/withProtectedScreen').withProtectedScreen(Page, options) as React.ComponentType<object>;
+    return <Locked {...props} />;
+  };
+} }));
+const PLANNED = { entitlementActive: true, confirmedActive: true, status: 'active', messageCoach: jest.fn(), openPlans: jest.fn(), refreshEntitlement: jest.fn() };
+let mockAccess: object = PLANNED;
+jest.mock('../../entitlements/EntitlementProvider', () => ({ useEntitlement: () => mockAccess }));
 jest.mock('../../entitlements/dunning/UpdateCardScreen', () => () => null);
 jest.mock('../../components/community/CommunityTermsGate', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => children, withCommunityTerms: (screen: unknown) => screen }));
 jest.mock('../../components/roman/RomanAvatar', () => () => null);
@@ -57,6 +68,9 @@ jest.mock('../../hooks/useWearableSamples', () => ({ useWearableSamples: () => (
 jest.mock('../../hooks/useHolisticInsights', () => ({ useHolisticInsights: () => ({ data: undefined }) }));
 jest.mock('../../hooks/useApi', () => ({
   useWeightHistory: () => ({ isSuccess: false, refetch: jest.fn() }), useHabits: () => ({ data: [], refetch: jest.fn() }), useHabitLogs: () => ({ data: [], refetch: jest.fn() }),
+  // CHECKIN-KEPT-M: what the real check-in page needs; a message asks one question that names it.
+  useLogHabit: () => ({}), useCreateHabit: () => ({}), useDeleteHabit: () => ({}), useSaveCheckIn: () => ({}), useTodayCheckIn: () => ({ data: null, refetch: jest.fn() }),
+  useCheckInAsk: (message?: string) => ({ data: message ? { id: message, ask: [], own: [{ id: 'q', kind: 'words', text: `Asked by ${message}`, value: null }], date: null } : null, refetch: jest.fn() }),
 }));
 jest.mock('../../components/home/rings/useLatestFast', () => ({ useLatestFast: () => ({ rows: [], refetch: jest.fn() }) }));
 jest.mock('../../offline/sync/sync-engine', () => ({
@@ -113,6 +127,7 @@ const { DunningLockoutProvider } = require('../../entitlements/dunning/DunningLo
 const { dunningLockoutStore } = require('../../entitlements/dunning/dunningLockoutStore');
 const { useBlockedUsersStore } = require('../../store/blockedUsersStore');
 const { getTodayString } = require('../../utils/date');
+const { opensOpenScreen } = require('../../components/ForegroundNotificationBanner') as typeof import('../../components/ForegroundNotificationBanner');
 const { CalendarWeekPage } = real<{ CalendarWeekPage: React.ComponentType<Record<string, unknown>> }>('../../screens/client/calendar/CalendarWeekScreen');
 const Inbox = real<{ default: React.ComponentType<Record<string, unknown>> }>('../../screens/client/MessagesInboxScreen').default;
 const You = real<{ default: React.ComponentType }>('../../screens/client/YouScreen').default;
@@ -172,6 +187,7 @@ beforeEach(() => {
   for (const k of Object.keys(mockWhole)) delete mockWhole[k];
   mockNavs.clear();
   mockUnread = 0;
+  [mockRealLock, mockAccess] = [false, PLANNED];
   mockPlans = [PLAN];
   queryClient.clear();
   useTutorialStore.setState({
@@ -517,6 +533,109 @@ describe('Check in, under a message of the coach, opens the form over the chat, 
     await go(at, { screen: 'Messages', initial: false });
     await fireEvent.press(await view.findByRole('button', { name: 'Check in' }));
     expect([front().name, view.queryByTestId('dunning-lockout-overlay')]).toEqual(['Habits', null]);
+  });
+
+  it('21: a client without a plan can still check in from the chat in Community, with the real lock around the pages', async () => {
+    [mockRealLock, mockAccess] = [true, { ...PLANNED, entitlementActive: false, confirmedActive: false, status: 'inactive' }];
+    const view = await start();
+    await go('CommunityTab', { screen: 'Messages', initial: false });
+    await fireEvent.press(await view.findByRole('button', { name: 'Check in' }));
+    expect([front().name, view.queryByTestId('form')?.props.children]).toEqual(['Habits', 'checkin']);
+  });
+});
+
+// CHECKIN-KEPT-M: the real page, which reads the message's id, in the real navigators.
+describe('10: the check-in page gets the message it was opened for', () => {
+  const Habits = real<{ default: React.ComponentType<object> }>('../../screens/client/HabitsScreen').default;
+  beforeEach(() => { mockWhole.HabitsScreen = Habits; });
+  const form = (ask?: string) => ({ screen: 'Habits', params: { initialTab: 'checkin', ...(ask && { ask }) }, initial: false });
+
+  it.each(Object.keys(ROOTS))('10: in %s it asks what that message asks, and a second message is a page of its own', async (at) => {
+    const view = await start();
+    await go(at, form('m1'));
+    await fireEvent.changeText(await view.findByLabelText('Asked by m1'), 'For the first');
+    await go('Habits', form('m2').params); // as the chat of this tab opens it
+    expect(view.getByLabelText('Asked by m2').props.value).toBe('');
+    expect(view.queryByLabelText('Asked by m1')).toBeNull();
+  });
+
+  const openLink = async () => {
+    /* eslint-disable-next-line @typescript-eslint/no-var-requires */
+    const { resolveAppLink } = require('../incomingLinks') as typeof import('../incomingLinks');
+    const link = resolveAppLink('checkin/today', 'student') as { root: string; screen: string; params: object };
+    await go(link.root, { screen: link.screen, params: link.params, initial: false });
+  };
+
+  it('10: the link to the check-in of today, over the form in Home, keeps the form and what was typed', async () => {
+    const view = await start();
+    await go('Home', form('m1'));
+    await fireEvent.changeText(await view.findByLabelText('Asked by m1'), 'Still here');
+    await openLink();
+    expect([stack('Home'), front().params]).toEqual([['HomeMain', 'Habits'], { initialTab: 'checkin' }]); // the link names no message
+    expect(view.getByLabelText('Asked by m1').props.value).toBe('Still here');
+  });
+
+  // The side that is open, the list or the form, stands in the route: what opens the form knows which one is there.
+  const missed = () => opensOpenScreen(ref as never, { actionScreen: null, actionParams: {}, deepLink: 'tgp://checkin/today' } as never);
+  const side = (view: Awaited<ReturnType<typeof start>>) => (view.queryByTestId('checkin-save') ? 'form' : 'list');
+  const turn = async (view: Awaited<ReturnType<typeof start>>, to: 'habits' | 'checkin') => fireEvent.press(view.getByTestId(`habits-tab-${to}`));
+  const line = (view: Awaited<ReturnType<typeof start>>) => view.getByLabelText('Check-in notes').props.value as string;
+
+  it.each([['opened as the list and turned to the form by hand', undefined, true], ['opened as the form', { initialTab: 'checkin' }, false]])('the link to the check-in of today keeps a typed line: %s', async (_name, params, byHand) => {
+    const view = await start();
+    await go('Home', { screen: 'Habits', params, initial: false });
+    if (byHand) await turn(view, 'checkin');
+    await fireEvent.changeText(await view.findByLabelText('Check-in notes'), 'Knee sore');
+    expect(missed()).toBe(true); // a push that leads to the form shows nothing over the form
+    await openLink();
+    expect([stack('Home'), side(view), line(view)]).toEqual([['HomeMain', 'Habits'], 'form', 'Knee sore']);
+  });
+
+  it('the link opens the form where the client had turned to the list by hand, with what was typed', async () => {
+    const view = await start();
+    await go('Home', { screen: 'Habits', params: { initialTab: 'checkin' }, initial: false });
+    await fireEvent.changeText(await view.findByLabelText('Check-in notes'), 'Knee sore');
+    await turn(view, 'habits');
+    expect([side(view), missed()]).toEqual(['list', false]); // so the push is shown
+    await openLink();
+    expect([stack('Home'), side(view), line(view)]).toEqual([['HomeMain', 'Habits'], 'form', 'Knee sore']);
+  });
+
+  const calendar = async (view: Awaited<ReturnType<typeof start>>) => { await go('CalendarTab'); await fireEvent.press(await view.findByTestId('week-checkin-open')); };
+  it.each([['the link tgp://checkin/today', openLink], ['the calendar', calendar]])('fix 2: %s over the form of a message keeps it only while something typed is not saved, and else opens the page of today', async (_name, way) => {
+    mockBody.CalendarWeekScreen = parts.week;
+    const view = await start();
+    const now = () => [tab(), stack('Home'), side(view), view.queryByLabelText('Asked by m1')?.props.value];
+    await go('Home', form('m1'));
+    await fireEvent.changeText(await view.findByLabelText('Asked by m1'), 'Still here');
+    await way(view);
+    expect(now()).toEqual(['Home', ['HomeMain', 'Habits'], 'form', 'Still here']);
+    await fireEvent.changeText(view.getByLabelText('Asked by m1'), '');
+    for (const to of ['habits', 'checkin'] as const) await turn(view, to); // the two tabs of the page are no way in
+    expect(now()).toEqual(['Home', ['HomeMain', 'Habits'], 'form', '']);
+    await way(view); // the route names no message any more, and the way in is seen all the same
+    expect(now()).toEqual(['Home', ['HomeMain', 'Habits'], 'form', undefined]);
+  });
+
+  it.each(Object.keys(ROOTS))('fix 2: in %s each way in that names no message is seen, also the second one', async (at) => {
+    const view = await start();
+    await go(at, form('m1'));
+    for (const [typed, stays] of [['Still here', true], ['', false]] as const) {
+      await fireEvent.changeText(await view.findByLabelText('Asked by m1'), typed);
+      await go('Habits', form().params);
+      expect([tab(), side(view), view.queryByLabelText('Asked by m1') !== null]).toEqual([at, 'form', stays]);
+    }
+  });
+
+  it.each(Object.keys(ROOTS))('in %s the two tabs turn the page, and the route says which side is open', async (at) => {
+    const view = await start();
+    await go(at, form('m1'));
+    await fireEvent.changeText(await view.findByLabelText('Asked by m1'), 'Still here');
+    await turn(view, 'habits');
+    expect([side(view), front().params]).toEqual(['list', { initialTab: 'habits', ask: 'm1' }]);
+    await turn(view, 'checkin');
+    expect([side(view), front().params]).toEqual(['form', { initialTab: 'checkin', ask: 'm1' }]);
+    expect(view.getByLabelText('Asked by m1').props.value).toBe('Still here');
   });
 });
 

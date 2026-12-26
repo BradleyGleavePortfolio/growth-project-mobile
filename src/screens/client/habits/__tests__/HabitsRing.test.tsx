@@ -33,7 +33,7 @@ jest.mock('../../../../services/api', () => ({
     logHabit: (id: string, body: unknown) => mockLog(id, body),
     delete: jest.fn(),
   },
-  checkInsApi: { list: jest.fn(async () => ({ data: [] })), save: jest.fn() },
+  checkInsApi: { list: jest.fn(async () => ({ data: [] })), save: jest.fn(), ask: async () => ({ data: { ask: null } }) },
 }));
 jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'u1', coach_id: 'c1' }) }));
 jest.mock('../../../../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => mockCoachless }));
@@ -87,8 +87,9 @@ const SUMMARY = {
 
 function Host() {
   const [right, setRight] = React.useState<(() => React.ReactNode) | undefined>(undefined);
+  const [side, setSide] = React.useState<'habits' | 'checkin'>('habits'); // the route holds it in the app
   mockHeader = (o) => { if ('headerRight' in o) setRight(() => o.headerRight); };
-  return <>{right?.()}<HabitsScreen /></>;
+  return <>{right?.()}<HabitsScreen initialTab={side} onTab={setSide} /></>;
 }
 const mount = async () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

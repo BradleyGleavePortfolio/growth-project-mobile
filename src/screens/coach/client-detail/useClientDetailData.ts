@@ -7,6 +7,7 @@ import { loadFailureMessage } from '../../../ui/states/QuietStates';
 import { bucketDateLocal, getTodayString } from '../../../utils/date';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
 import type { ClientProfile, FoodLog, WeightLog } from '../../../types';
+import { answeredAsks } from '../../client/habits/checkInPayload';
 import {
   type CheckInDraftFields,
   type TimelineEvent,
@@ -447,23 +448,33 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+/** CHECKIN-KEPT-M: every answer to the coach's own questions a day holds, one check-in after the other. */
+const ownAnswers = (row: unknown) => answeredAsks(row).flatMap(({ own }) => own);
+
 /** CHECKIN-DRAFT-M: what Roman may reply to, as the server reads it (backend private-context.service.ts checkInSent). */
 export function checkInDraftFields(c: Record<string, unknown>): CheckInDraftFields {
   const note = typeof c.notes === 'string' ? c.notes.trim() : '';
+  const own = ownAnswers(c);
   // A check-in's date is a server calendar date (that day at UTC midnight): the one day rule reads it.
-  return { day: calendarDay(c.date as string | null | undefined), note: note || null, mood: num(c.mood), energy: num(c.energy), sleepHours: num(c.sleep_hours) };
+  return { day: calendarDay(c.date as string | null | undefined), note: note || null, mood: num(c.mood), energy: num(c.energy), sleepHours: num(c.sleep_hours), ...(own.length ? { own } : null) };
 }
 
-/** What the client sent in one check-in, as the coach reads it: the note, then the scores under it (CHECKIN-BOTH-M). */
+/**
+ * What the client sent in one check-in, as the coach reads it: the note, then the scores under it (CHECKIN-BOTH-M). With neither,
+ * how many of the coach's own questions the client answered (CHECKIN-KEPT-M; 0 and No are answers).
+ */
 export function checkInSubtitle(c: {
   notes?: string | null;
   mood?: number | null;
   energy?: number | null;
   sleep_hours?: number | null;
+  answers?: unknown;
 }): string {
   const parts: string[] = [];
   if (typeof c.mood === 'number') parts.push(`Mood ${c.mood}/5`);
   if (typeof c.energy === 'number') parts.push(`Energy ${c.energy}/5`);
   if (typeof c.sleep_hours === 'number') parts.push(`Sleep ${c.sleep_hours} h`);
-  return [c.notes?.trim(), parts.join(' · ')].filter(Boolean).join('\n') || 'Check-in submitted';
+  const answered = ownAnswers(c).filter(({ value }) => value !== null).length;
+  const own = answered ? `Answered ${answered} ${answered === 1 ? 'question' : 'questions'}` : 'Check-in submitted';
+  return [c.notes?.trim(), parts.join(' · ')].filter(Boolean).join('\n') || own;
 }

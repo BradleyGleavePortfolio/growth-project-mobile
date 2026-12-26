@@ -20,13 +20,14 @@ jest.mock('../../../../config/featureFlags', () => {
 });
 const mockList = jest.fn();
 const mockSave = jest.fn();
+const mockAsk = jest.fn();
 jest.mock('../../../../services/api', () => {
   const answer = () => jest.fn(async () => ({ data: [] }));
   const group = () => new Proxy({} as Record<string, unknown>, { get: (t, k: string) => (t[k] ??= answer()) });
   return {
     __esModule: true, default: { get: jest.fn(async () => ({ data: {} })), post: answer(), delete: answer() },
     habitsApi: group(), profileApi: group(), notificationsApi: group(), workoutApi: group(), consentApi: group(),
-    checkInsApi: { list: (...a: unknown[]) => mockList(...a), save: (...a: unknown[]) => mockSave(...a) },
+    checkInsApi: { list: (...a: unknown[]) => mockList(...a), save: (...a: unknown[]) => mockSave(...a), ask: (...a: unknown[]) => mockAsk(...a) },
   };
 });
 let mockUser: Record<string, unknown>;
@@ -72,6 +73,7 @@ beforeEach(() => {
   flags.romanCompetencePill = false;
   mockList.mockReset().mockResolvedValue({ data: [] });
   mockSave.mockReset().mockResolvedValue({ data: {} });
+  mockAsk.mockReset().mockResolvedValue({ data: { ask: null } });
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   bar = [];
@@ -89,8 +91,9 @@ async function open(tab: 'checkin' | 'habits' = 'checkin') {
   const Stack = createNativeStackNavigator();
   function Page() {
     const navigation = React.useContext(NavigationContext) as NavigationProp<ParamListBase>;
+    const [side, setSide] = React.useState(tab); // the route holds it in the app
     const heard = React.useMemo(() => ({ ...navigation, setOptions: (o: Record<string, unknown>) => { bar.push(o); navigation.setOptions(o); } }), [navigation]);
-    return <NavigationContext.Provider value={heard as never}><HabitsScreen initialTab={tab} /></NavigationContext.Provider>;
+    return <NavigationContext.Provider value={heard as never}><HabitsScreen initialTab={side} onTab={setSide} /></NavigationContext.Provider>;
   }
   const view = await render(
     <SafeAreaProvider initialMetrics={{ insets: { top: 47, bottom: 34, left: 0, right: 0 }, frame: { x: 0, y: 0, width: 390, height: 844 } }}>
@@ -307,6 +310,76 @@ describe('Save', () => {
     await fireEvent(view.getByLabelText('Check-in notes'), 'pressIn', { nativeEvent: { locationY: 63 } });
     await keyboardUp();
     expect(to.mock.calls).toEqual([[{ y: 540 + 63 - 44, animated: false }]]);
+  });
+
+  // CHECKIN-KEPT-M: a question of the coach's own stands anywhere on the page, and its box grows as it is typed in.
+  describe('12: on iPhone, a box of a question of the coach', () => {
+    const [TOP, BOX, ROOM] = [700, 760, 320];
+    // The test's View and TextInput share one measureLayout: `tall` is the box's own height.
+    const down = (tall: number) => jest.spyOn(TextInput.prototype as unknown as { measureLayout: (page: unknown, done: (...at: number[]) => void) => void }, 'measureLayout')
+      .mockImplementation(function where(this: unknown, _page, done) { if (this instanceof TextInput) done(24, BOX, 342, tall); else done(24, TOP, 342, 200); });
+    const start = async (kind = 'words') => {
+      DeviceEventEmitter.emit('keyboardDidHide'); // the one of the case before
+      Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'ios' });
+      jest.spyOn(TextInput.prototype, 'isFocused').mockReturnValue(true);
+      down(104);
+      mockAsk.mockResolvedValue({ data: { ask: { id: 'm1', piece: 'p1', sent_at: 'x', ask: ['mood'], own: [{ id: 'q1', kind, text: 'What was hard?', value: null }], date: null } } });
+      const [, to] = scrolls();
+      const view = await open();
+      await ready(view);
+      const area = view.getByTestId('habits-screen-scroll');
+      await fireEvent(area, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: ROOM } }, persist: () => undefined });
+      return { to, view, area, box: await view.findByLabelText('What was hard?') };
+    };
+
+    it.each([['the question stands over its box', 20, TOP - 12], ['in a long answer, the line that was tapped', 400, BOX + 400 - 44]])('%s, over the keyboard', async (_name, tapped, y) => {
+      const { to, box } = await start();
+      down(tapped + 84);
+      await fireEvent(box, 'pressIn', { nativeEvent: { locationY: tapped } });
+      await fireEvent(box, 'focus');
+      expect(to).not.toHaveBeenCalled(); // the page is not shorter yet
+      await keyboardUp();
+      expect(to.mock.calls).toEqual([[{ y, animated: false }]]);
+    });
+
+    it.each([['with its question', ROOM, TOP - 12], ['where there is less room, by itself', 140, BOX + 56 - 44]])('a number that is none, when Save is tapped: the box %s, and under it "Enter a number."', async (_name, room, y) => {
+      const { to, view, area, box } = await start('number');
+      down(56);
+      await fireEvent(area, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: room } }, persist: () => undefined });
+      await fireEvent(box, 'focus');
+      await keyboardUp();
+      await fireEvent.changeText(box, '7,');
+      await fireEvent.changeText(box, '7,,');
+      to.mockClear();
+      await fireEvent.press(view.getByTestId('checkin-save'));
+      expect(view.getByText('Enter a number.')).toBeTruthy();
+      expect(to.mock.calls).toEqual([[{ y, animated: false }]]);
+      expect(BOX + 56 + 10 + 29 - y).toBeLessThanOrEqual(room); // the line under the box, with text at 130 percent
+    });
+
+    it('a number that is none, with no keyboard on the glass (one that is plugged in): its line is brought in sight all the same', async () => {
+      const { to, view, box } = await start('number');
+      const focused = jest.spyOn(TextInput.prototype, 'isFocused').mockReturnValue(false);
+      const focus = jest.spyOn(TextInput.prototype, 'focus').mockClear().mockImplementation(() => { focused.mockReturnValue(true); });
+      await fireEvent.changeText(box, '7,,');
+      await fireEvent.press(view.getByTestId('checkin-save'));
+      expect([focus.mock.calls.length, to.mock.calls]).toEqual([1, [[{ y: TOP - 12, animated: false }]]]);
+    });
+
+    it('keeps its end in sight as it grows, unless the client has gone up to read', async () => {
+      const { to, box, area } = await start();
+      await fireEvent(box, 'focus');
+      await keyboardUp();
+      await fireEvent(area, 'scroll', { nativeEvent: { contentOffset: { x: 0, y: TOP - 12 } } });
+      down(260 + 26);
+      await fireEvent(area, 'contentSizeChange', 390, 2000);
+      expect(to).toHaveBeenCalledTimes(2);
+      expect(to).toHaveBeenLastCalledWith({ y: BOX + 286 - ROOM, animated: false });
+      await fireEvent(area, 'scroll', { nativeEvent: { contentOffset: { x: 0, y: 0 } } });
+      down(260 + 52);
+      await fireEvent(area, 'contentSizeChange', 390, 2026);
+      expect(to).toHaveBeenCalledTimes(2);
+    });
   });
 
   it.each([[false, 'moves'], [true, 'goes at once']])('after a save (reduce motion %s) the note lets go of the keyboard and the page %s to its top, where it says so', async (still) => {

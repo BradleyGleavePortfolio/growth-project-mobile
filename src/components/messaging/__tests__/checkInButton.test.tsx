@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, userEvent } from '@testing-library/react-native';
 
 let mockFlags: Record<string, boolean> = {};
 jest.mock('../../../config/featureFlags', () => ({ get featureFlags() { return mockFlags; } }));
@@ -93,7 +93,7 @@ describe.each(BUBBLES)('%s', (_name, bubble) => {
     const u = await render(bubble(row({ pinned_at: AT }), { onLongPress, onCheckIn }));
     const stops = reached(u.container as unknown as Drawn).filter((stop) => stop.role === 'button');
     expect(stops.map((stop) => stop.says)).toEqual([`Message: ${WORDS}. Pinned. Long press for actions.`, 'Check in']);
-    await fireEvent(u.getByText(WORDS), 'longPress');
+    await userEvent.longPress(u.getByRole('button', { name: /^Message: / })); // a finger, not a handler found above it
     expect([onLongPress.mock.calls.map(([m]) => m.id), onCheckIn.mock.calls]).toEqual([['m1'], []]);
   });
 

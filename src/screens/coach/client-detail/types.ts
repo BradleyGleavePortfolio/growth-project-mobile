@@ -2,6 +2,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import type { ClientsStackParamList } from '../../../navigation/CoachNavigator';
 import type { IoniconName } from '../../../types/common';
+import type { OwnAnswer } from '../../client/habits/checkInPayload';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 export interface SessionSet {
@@ -67,8 +68,12 @@ export type TabKey =
   // PR-HK-3b — coach Sleep & Recovery tab (added after 'healthFitness' from HK-3a).
   | 'sleepRecovery';
 
-/** CHECKIN-DRAFT-M: a check-in's day (YYYY-MM-DD), its note (trimmed, null when blank) and its scores, as the server drafts from them. */
-export interface CheckInDraftFields { day: string; note: string | null; mood: number | null; energy: number | null; sleepHours: number | null }
+/**
+ * CHECKIN-DRAFT-M: a check-in's day (YYYY-MM-DD), its note (trimmed, null when blank) and its scores, as the server drafts from them.
+ * `own` (CHECKIN-KEPT-M): the coach's own questions with the client's answers, in the order they were asked; only for the coach to
+ * read, Roman does not know them. Left out when nothing of the coach's own was asked.
+ */
+export interface CheckInDraftFields { day: string; note: string | null; mood: number | null; energy: number | null; sleepHours: number | null; own?: OwnAnswer[] }
 
 export interface TimelineEvent {
   id: string;
