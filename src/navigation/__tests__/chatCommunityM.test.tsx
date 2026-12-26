@@ -1178,7 +1178,7 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
           expect(shown(view)).toEqual(ALL_READ);
         });
 
-        it('point 3: a block is read at once, also within a second of a pull', async () => {
+        it('point 3: a block is read at once, also within a second of a pull, and a pull after it is still one request', async () => {
           server(2);
           const view = await openHome();
           pause();
@@ -1187,6 +1187,10 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
           await act(async () => require('../../store/blockedUsersStore').useBlockedUsersStore.setState({ blocked: [{ id: SAM.id, name: SAM.name }] }));
           await settle();
           expect(shown(view)).toEqual(counted(1));
+          pause();
+          const reads = mockUnread.mock.calls.length;
+          await pull(view);
+          expect(mockUnread).toHaveBeenCalledTimes(reads + 1);
         });
       });
 
@@ -1307,6 +1311,16 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
         expect(where()).toEqual(LIST); // the older page's Back is the list, as before
         await pressAndroidBack();
         expect(focusedTab()).toBe('CommandCenter');
+      });
+
+      it('point 8: on the older bar (coachTabsV2 off) the community home asks for no number', async () => {
+        mockFlags.coachTabsV2 = false;
+        const view = await mount();
+        const reads = mockUnread.mock.calls.length;
+        await act(async () => ref.navigate('CommunityStack'));
+        await settle();
+        await pull(view);
+        expect(mockUnread).toHaveBeenCalledTimes(reads);
       });
 
       it.each([[true, 1.3], [true, 2], [true, 3.1], [false, 1.3], [false, 2], [false, 3.1]])('point 9 (messaging_core_v2 %s): 320 wide, text x %s: the arrow, the title and the three buttons stand clear of each other and whole', async (v2, text) => {
