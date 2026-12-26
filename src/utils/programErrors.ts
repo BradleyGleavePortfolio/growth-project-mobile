@@ -345,12 +345,16 @@ export function describeProgramFailure(
   };
 }
 
-/** Per-client bulk-assign outcome copy (server message wins when present). */
+/** The server's codes for a client who is not on the coach's list: gone, archived, left or moved. */
+export const OFF_THE_LIST = ["client_not_found", "not_your_client"];
+
+/** Per-client bulk-assign outcome copy. Of who is off the list the server's own sentence, as on the page for several. */
 export function bulkResultCopy(
   code: string | undefined,
   serverMessage: string | undefined,
 ): string {
-  if (code && KNOWN[code]) return KNOWN[code].message;
+  if (code && KNOWN[code] && !(serverMessage && OFF_THE_LIST.includes(code)))
+    return KNOWN[code].message;
   if (serverMessage) return serverMessage;
   return "Not assigned. Retry this client; contact support if it fails again.";
 }
