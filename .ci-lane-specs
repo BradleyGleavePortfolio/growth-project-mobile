@@ -1,0 +1,11 @@
+src/screens/client/__tests__/checkInKept.test.tsx
+src/screens/client/__tests__/checkInKept.lo1268.btest.test.tsx
+src/screens/client/__tests__/checkInKept.ls1268.btest.test.tsx
+src/screens/client/__tests__/checkInKept.lo1268r2.btest.test.tsx
+src/screens/client/__tests__/checkInKept.ls1268r2.btest.test.tsx
+src/navigation/__tests__/backToOrigin.test.tsx
+src/screens/client/__tests__/HabitsCheckInGate.test.tsx
+src/screens/client/__tests__/checkInOnlyChosen.test.tsx
+src/screens/client/habits/__tests__/CheckInPage.test.tsx
+src/__tests__/copyVoice.guard.test.ts
+src/__tests__/zzFix2Breaks.test.ts
