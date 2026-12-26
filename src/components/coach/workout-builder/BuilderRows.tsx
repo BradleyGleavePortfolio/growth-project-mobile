@@ -45,6 +45,7 @@ interface Shared {
 }
 type Styles = ReturnType<typeof makeStyles>;
 type Drag = ReturnType<typeof useBlockDrag>;
+const LAID_MS = 100;
 const say = (name: string, at: number, of: number) => AccessibilityInfo.announceForAccessibility(`${name}, ${at + 1} of ${of}`);
 
 export default function BuilderRows({ rows, page, onHold, onPlace, ...shared }: Shared & {
@@ -57,6 +58,15 @@ export default function BuilderRows({ rows, page, onHold, onPlace, ...shared }: 
   const s = useMemo(() => makeStyles(sc), [sc]);
   const blocks = blocksIn(rows);
   const drag = useBlockDrag({ ids: blocks.map(blockId), off: shared.off || shared.arrows, page, onHold, onPlace });
+  // A new superset is brought into sight, once the phone has said how high it is; the page that linked it still slides away over it.
+  const { fresh } = shared;
+  const bring = useRef<() => void>(() => undefined);
+  bring.current = () => { const one = blocks.find((b) => b[0].superset_group_id === fresh); if (one) drag.show(blockId(one)); };
+  useEffect(() => {
+    if (!fresh) return undefined;
+    const laid = setTimeout(() => bring.current(), LAID_MS);
+    return () => clearTimeout(laid);
+  }, [fresh]);
   let at = 0;
   return (
     <View testID="builder-rows" style={shared.dim && s.dim}>
@@ -88,8 +98,8 @@ function Block({ id, block, from, many, drag, s, ...shared }: Shared & { id: str
   const row = (one: DraftExerciseRow, i: number) => <Row key={one.clientId} {...shared} off={off || arrows} row={one} at={from + i} letter={letter} inner={together} s={s} />;
   return (
     <Animated.View testID={`block-${id}`} onLayout={(e) => drag.measure(id, e.nativeEvent.layout.height)}
-      style={[s.block, drag.over === id && s.over, drag.held === id && s.held, { transform: [{ translateY: drag.slideOf(id) }] }]}>
-      <View style={s.line}>{together ? <Together rows={block} letter={letter} name={name} s={s} /> : row(block[0], 0)}{sign}</View>
+      style={[s.block, drag.over === id && s.held, { transform: [{ translateY: drag.slideOf(id) }] }]}>
+      <View style={s.line}>{together ? <Together rows={block} letter={letter} name={name} arrows={arrows} s={s} /> : row(block[0], 0)}{sign}</View>
       {together ? (
         <View>
           <Bond key={block[0].superset_group_id} id={block[0].superset_group_id} fresh={fresh} s={s} />
@@ -111,7 +121,7 @@ function Dots({ id, name, off, drag, onMove, s }: { id: string; name: string; of
   return (
     <GestureDetector gesture={drag.gestureOf(id)}>
       <View testID={`dots-${id}`} collapsable={false} accessible accessibilityLabel={`Reorder ${name}`} accessibilityState={{ disabled: off }}
-        accessibilityActions={ACTIONS} onAccessibilityAction={(e) => onMove(e.nativeEvent.actionName === 'up' ? 'up' : 'down')} style={[s.sign, s.six]}>
+        accessibilityActions={ACTIONS} onAccessibilityAction={(e) => onMove(e.nativeEvent.actionName === 'up' ? 'up' : 'down')} style={[s.sign, s.six, s.laid]}>
         {three}{three}
       </View>
     </GestureDetector>
@@ -153,10 +163,10 @@ function Bond({ id, fresh, s }: { id: string | null; fresh: string | null; s: St
 const Letter = ({ letter, s }: { letter: string; s: Styles }) => <View style={s.mark}><Text maxFontSizeMultiplier={1.3} style={s.letter}>{letter}</Text></View>;
 
 /** Over the exercises of a superset: its letter, their names, its rounds. */
-function Together({ rows, letter, name, s }: { rows: DraftExerciseRow[]; letter: string; name: string; s: Styles }) {
+function Together({ rows, letter, name, arrows, s }: { rows: DraftExerciseRow[]; letter: string; name: string; arrows: boolean; s: Styles }) {
   const rounds = TRAIN_COPY.rounds(Math.max(...rows.map((r) => r.sets)));
   return (
-    <View accessible accessibilityLabel={[letter, name, TRAIN_COPY.superset, rounds].join(', ')} style={[s.row, s.words]}>
+    <View accessible accessibilityLabel={[letter, name, TRAIN_COPY.superset, rounds].join(', ')} style={[s.row, s.words, !arrows && s.under]}>
       <Letter letter={letter} s={s} />
       <View style={s.words}>
         <Text style={s.name}>{name}</Text>
@@ -166,7 +176,7 @@ function Together({ rows, letter, name, s }: { rows: DraftExerciseRow[]; letter:
   );
 }
 
-function Row({ row, at, letter, inner, names, off, onOpen, s }: Pick<Shared, 'names' | 'off' | 'onOpen'> & { row: DraftExerciseRow; at: number; letter: string; inner: boolean; s: Styles }) {
+function Row({ row, at, letter, inner, names, off, arrows, onOpen, s }: Pick<Shared, 'names' | 'off' | 'arrows' | 'onOpen'> & { row: DraftExerciseRow; at: number; letter: string; inner: boolean; s: Styles }) {
   const italic = useCoachItalic();
   const name = useNames(names, [row]);
   const sets = setsWords(row);
@@ -176,7 +186,7 @@ function Row({ row, at, letter, inner, names, off, onOpen, s }: Pick<Shared, 'na
   const said = [letter, name, sets.spoken.replace(/ sets? of /, ' by '), load?.spoken, restSpoken(row.rest_seconds).replace(/(minutes? \d+) seconds?$/, '$1')];
   return (
     <HapticPressable testID={`row-${at}-header`} accessibilityRole="button" accessibilityLabel={`${said.filter(Boolean).join(', ')}${note ? `. ${note}` : ''}`}
-      disabled={off} onPress={() => onOpen(row.clientId)} containerStyle={s.words} style={[s.row, s.tap]}>
+      disabled={off} onPress={() => onOpen(row.clientId)} containerStyle={s.words} style={[s.row, s.tap, !inner && !arrows && s.under]}>
       {inner ? <View style={s.indent} /> : <Letter letter={letter} s={s} />}
       <View style={s.words}>
         <CoachExerciseName testID={`row-${at}-name`} id={row.exercise_external_id} fallback={names.get(row.exercise_external_id) ?? row.display_name} onName={names.set}
@@ -212,13 +222,15 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   // The six dots stand as drawn, on the middle of the letter and under the three dots of the green top; the margin stays free.
   sign: { width: layout.touchMin, height: layout.touchMin, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 1 },
   six: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 3, marginTop: DOTS_TOP, paddingRight: 8.5 },
+  // They lie on the row, which opens on its whole width; its words end before them.
+  laid: { position: 'absolute', top: 0, right: 0 },
+  under: { paddingRight: layout.touchMin },
   dots: { gap: 3 },
   dot: { width: 2, height: 2, borderRadius: 1, backgroundColor: sc.textMuted },
   arrows: { flexDirection: 'row', marginTop: DOTS_TOP },
   stacked: { flexDirection: 'column' },
   arrow: { color: sc.accentText },
   far: { opacity: 0.4 },
-  over: { zIndex: 1 },
-  held: { ...shadows.md, backgroundColor: sc.bgPrimary, borderRadius: radius.card, borderTopColor: sc.bgPrimary, marginHorizontal: -spacing.md, paddingHorizontal: spacing.md },
+  held: { ...shadows.md, zIndex: 1, backgroundColor: sc.bgPrimary, borderRadius: radius.card, borderTopColor: sc.bgPrimary, marginHorizontal: -spacing.md, paddingHorizontal: spacing.md },
   bond: { position: 'absolute', left: (wsc.letterChip - wsc.letterLine) / 2, top: 0, bottom: spacing.md, width: wsc.letterLine, backgroundColor: sc.data.moss, transformOrigin: 'top' },
 });

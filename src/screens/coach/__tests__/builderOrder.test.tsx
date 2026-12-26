@@ -34,8 +34,8 @@ type Op = { op: string; row_id?: string; row_ids?: string[]; payload?: Row };
 const SEEDS = { 'Back Squat': 'seed:legs-001', 'Barbell Bench Press': 'seed:push-001', 'Romanian Deadlift': 'seed:legs-003', 'Pull Up': 'seed:pull-001', 'Push Up': 'seed:push-003', Plank: 'seed:core-001', 'Front Squat': 'seed:legs-002', 'Leg Press': 'seed:legs-004' };
 type Name = keyof typeof SEEDS;
 const [SQUAT, BENCH, RDL, PULL, PUSH] = Object.keys(SEEDS) as Name[];
-/** `refuse`: what a save is answered with (-1: nothing comes back). `after`: what a save waits for. `changed`: what the saves changed of the rows that were there. */
-const mockWorld = { rows: [] as Row[], states: [] as Row[][], ids: 0, refuse: 0, after: undefined as Promise<void> | undefined, undoAfter: undefined as Promise<void> | undefined, sent: [] as Op[][], changed: new Set<string>(), undone: [] as number[], reduce: false };
+/** `refuse`: what a save is answered with (-1: nothing comes back). `after`: what a save waits for. `changed`: what the saves changed of the rows that were there. `late`: how long an answer is on its way. */
+const mockWorld = { rows: [] as Row[], states: [] as Row[][], ids: 0, refuse: 0, after: undefined as Promise<void> | undefined, undoAfter: undefined as Promise<void> | undefined, late: undefined as ((what: 'save' | 'read') => Promise<void>) | undefined, sent: [] as Op[][], changed: new Set<string>(), undone: [] as number[], reduce: false };
 const mockCopy = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const mockFreshId = () => { mockWorld.ids += 1; return `a0000000-0000-4000-8000-${String(mockWorld.ids).padStart(12, '0')}`; };
 const mockTok = () => (0xabc000 + mockWorld.states.length).toString(16).padStart(16, '0');
@@ -48,10 +48,14 @@ const mockKeep = (rows: Row[]) => {
 jest.mock('../../../services/api', () => {
   const fail = (status: number, data: object = {}) => Promise.reject(Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, ...(status ? { response: { status, data, headers: {} } } : { code: 'ERR_NETWORK' }) }));
   return { __esModule: true, default: {
-    get: async (url: string) => (url.endsWith('/revisions') ? { data: { revisions: [] } }
-      : { data: mockCopy({ id: 'p1', name: 'Full body A', type: 'strength', duration_estimate_minutes: 55, day_note: null, program_id: null, week_index: null, day_index: null, exercises: mockWorld.rows }) }),
+    get: async (url: string) => {
+      if (url.endsWith('/revisions')) return { data: { revisions: [] } };
+      await mockWorld.late?.('read');
+      return { data: mockCopy({ id: 'p1', name: 'Full body A', type: 'strength', duration_estimate_minutes: 55, day_note: null, program_id: null, week_index: null, day_index: null, exercises: mockWorld.rows }) };
+    },
     patch: async (url: string, body: { lock_token: string; ops: Op[] }) => {
       await mockWorld.after;
+      await mockWorld.late?.('save');
       if (!url.endsWith('/autosave')) return { data: { id: 'p1' } };
       if (mockWorld.refuse) return fail(Math.max(0, mockWorld.refuse), { code: 'x' });
       if (body.lock_token !== mockTok()) return fail(409, { code: 'autosave_lock_stale', head_revision_index: mockWorld.states.length - 1, lock_token: mockTok() });
@@ -198,7 +202,7 @@ beforeEach(async () => {
   scrolled = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
   for (const how of ['softImpact', 'mediumImpact'] as const) jest.spyOn(HapticService, how).mockResolvedValue(undefined);
   Dimensions.set({ window: WINDOW, screen: WINDOW });
-  Object.assign(mockWorld, { ids: 0, refuse: 0, after: undefined, undoAfter: undefined, sent: [], changed: new Set(), undone: [], reduce: false });
+  Object.assign(mockWorld, { ids: 0, refuse: 0, after: undefined, undoAfter: undefined, late: undefined, sent: [], changed: new Set(), undone: [], reduce: false });
   holds(SQUAT, BENCH, RDL, PULL, PUSH);
 });
 afterEach(async () => {
@@ -249,6 +253,48 @@ describe('the six dots', () => {
     expect([page(v), offsets(v), v.getByTestId('builder-page').props.scrollEnabled !== false]).toEqual(['A Back Squat | B Barbell Bench Press | C Pull Up | D Romanian Deadlift | E Push Up', [0, 0, 0, 0, 0], true]);
     await saved();
     expect(mockWorld.sent.length).toBe(1);
+  });
+  it('let go: it keeps its ground and its shadow until it has arrived', async () => {
+    const v = await open();
+    const f = finger(v, SQUAT);
+    await f.hold(); await f.by(145); await f.up();
+    await wait(50);
+    const it_ = () => blocks(v).find((b) => within(b).queryByLabelText('Reorder Back Squat'))!;
+    expect(Math.abs(slid(it_()))).toBeGreaterThan(5); // on its way
+    expect(flat(it_())).toMatchObject({ zIndex: 1, backgroundColor: expect.any(String), shadowOpacity: expect.any(Number) });
+    await wait(400);
+    expect([slid(it_()), flat(it_()).backgroundColor, flat(it_()).shadowOpacity]).toEqual([0, undefined, undefined]);
+  });
+  it.each([['the read after it comes at once', 1], ['the read after it for as long', 300]])('a second drag and Undo in the same second, the save on its way for 300 ms, %s: Undo brings back the second, and once more the first', async (_what, read) => {
+    const v = await open();
+    await draw(v, PUSH, -400);
+    await saved();
+    await layOut(v);
+    mockWorld.late = (what) => new Promise((done) => { setTimeout(done, what === 'save' ? 300 : read); });
+    const f = finger(v, SQUAT);
+    await f.hold(); await f.by(110); await f.up();
+    await press(v.getByLabelText('Undo last change'));
+    await wait(3_000);
+    expect([page(v), !!v.queryByText(/still saving/)]).toEqual(['A Push Up | B Back Squat | C Barbell Bench Press | D Romanian Deadlift | E Pull Up', false]);
+    await undo(v);
+    await wait(1_000);
+    expect([page(v), kept()]).toEqual(['A Back Squat | B Barbell Bench Press | C Romanian Deadlift | D Pull Up | E Push Up', 'Back Squat | Barbell Bench Press | Romanian Deadlift | Pull Up | Push Up']);
+  });
+  it('Undo while the save of a second drag is under way: it says so and undoes nothing; pressed again it brings back that drag alone', async () => {
+    const v = await open();
+    await draw(v, PUSH, -400);
+    await saved();
+    await layOut(v);
+    mockWorld.late = () => new Promise((done) => { setTimeout(done, 300); });
+    const f = finger(v, SQUAT);
+    await f.hold(); await f.by(110); await f.up();
+    await wait(900); // sent after 800, answered after 1100
+    await press(v.getByLabelText('Undo last change'));
+    await wait(1_500);
+    expect([page(v), !!v.queryByText(/still saving/)]).toEqual(['A Push Up | B Barbell Bench Press | C Back Squat | D Romanian Deadlift | E Pull Up', true]);
+    await undo(v);
+    await wait(1_000);
+    expect([page(v), kept()]).toEqual(['A Push Up | B Back Squat | C Barbell Bench Press | D Romanian Deadlift | E Pull Up', 'Push Up | Back Squat | Barbell Bench Press | Romanian Deadlift | Pull Up']);
   });
   it('let go where it was: no change, and nothing is saved', async () => {
     const v = await open();
@@ -643,6 +689,45 @@ describe('"Link as superset"', () => {
     expect(page(v)).toBe('A Back Squat | B Barbell Bench Press + Push Up | C Romanian Deadlift | D Pull Up'); // read back, it is the same
     await undo(v);
     expect([page(v), mockWorld.undone]).toEqual(['A Back Squat | B Barbell Bench Press | C Romanian Deadlift | D Pull Up | E Push Up', [0]]);
+  });
+  it('a new superset that is out of sight is brought into sight, once; one that is in sight moves nothing', async () => {
+    const v = await open();
+    await layOut(v, undefined, 400); // the last two begin at 400 and 500 of the page
+    await openLink(v);
+    await tick(v, PULL, PUSH);
+    scrolled.mockClear();
+    await go(v);
+    await wait(1_000);
+    expect([page(v), scrolled.mock.calls]).toEqual(['A Back Squat | B Barbell Bench Press | C Romanian Deadlift | D Pull Up + Push Up', [[{ y: 346, animated: false }]]]); // with the end of the one before it over it
+    await openLink(v);
+    await tick(v, SQUAT, BENCH);
+    await act(async () => { await fireEvent.scroll(v.getByTestId('builder-page'), { nativeEvent: { contentOffset: { x: 0, y: 0 }, contentSize: { width: 390, height: 800 }, layoutMeasurement: { width: 390, height: 400 } } }); });
+    scrolled.mockClear();
+    await go(v);
+    await wait(1_000);
+    expect([page(v), scrolled.mock.calls]).toEqual(['A Back Squat + Barbell Bench Press | B Romanian Deadlift | C Pull Up + Push Up', []]);
+  });
+  it('a new superset whose end is out of sight is brought whole into sight, by the heights it has now', async () => {
+    const v = await open();
+    await layOut(v, undefined, 500); // the third and the fourth stand at 300 to 500
+    await openLink(v);
+    await tick(v, RDL, PULL);
+    scrolled.mockClear();
+    await press(button(v));
+    await layOut(v, [100, 100, 260, 100], 500); // as one they are higher
+    await wait(1_500);
+    expect(scrolled.mock.calls).toEqual([[{ y: 246, animated: false }]]);
+  });
+  it('the page that links stays as it was while it slides away', async () => {
+    const v = await open();
+    await openLink(v);
+    await tick(v, SQUAT, RDL);
+    const seen = () => [head(v), ticks(v).map((t) => [wordsOf(t), t.props.accessibilityState.checked]), wordsOf(button(v))];
+    const before = seen();
+    await press(button(v));
+    expect([page(v), seen()]).toEqual(['A Back Squat + Romanian Deadlift | B Barbell Bench Press | C Pull Up | D Push Up', before]);
+    await wait(600);
+    expect(v.queryByTestId('superset-page')).toBeNull();
   });
   it('across two supersets: each one leaves its own, and one that is left alone is a normal exercise again', async () => {
     holds(`${SQUAT} + ${BENCH}`, `${PULL} + ${PUSH} + Plank`);

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { Animated, AppState, Easing, useWindowDimensions, type ScrollView } from 'react-native';
 import { Gesture, type PanGesture } from 'react-native-gesture-handler';
 import { useReduceMotion } from '../../../screens/client/wearables/components/useReduceMotion';
+import { layout } from '../../../theme/tokens';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 
 /** The page that scrolls, as the phone last told it: how far, how much of it is in sight, how long it is, where the list starts on it. */
@@ -17,6 +18,7 @@ const GLIDE_MS = 200;
 /** From the top of a block to its dots. */
 export const DOTS_TOP = 4;
 const EDGE = 60; // this near the edge of the page the list scrolls along, the nearer the faster
+const NUDGE = 8; // the finger has gone this far toward that edge since the lift: one that keeps still moves nothing
 const FASTEST = 12; // points a step
 const STEP_MS = 16;
 
@@ -110,7 +112,7 @@ export function useBlockDrag({ ids, off, page, onHold, onPlace }: {
       const finger = start + was.finger - was.at;
       const deep = finger < EDGE ? finger - EDGE : Math.max(0, finger - page.height + EDGE);
       const to = Math.min(Math.max(0, page.all - page.height), Math.max(0, page.y + Math.sign(deep) * Math.min(FASTEST, Math.ceil((Math.abs(deep) / EDGE) * FASTEST))));
-      if (!deep || to === page.y) return;
+      if (Math.sign(deep) * (was.finger - was.at) < NUDGE || to === page.y) return;
       page.y = to;
       page.scroll.current?.scrollTo({ y: to, animated: false });
       now.current.follow();
@@ -120,6 +122,13 @@ export function useBlockDrag({ ids, off, page, onHold, onPlace }: {
     void HapticService.softImpact();
     onHold(true);
     setDrag({ id, to: from, held: true });
+  };
+
+  /** A block that is not whole in sight, brought there with the end of the one before it over it, as the page does with a new exercise. */
+  const show = (id: string) => {
+    const top = page.list + topOf(ids, ids.indexOf(id));
+    if (top >= page.y && top + high(id) <= page.y + page.height) return;
+    page.scroll.current?.scrollTo({ y: Math.max(0, Math.min(top - layout.buttonHeight, page.all - page.height)), animated: false });
   };
 
   // The gestures are made once; what they call is of the last draw.
@@ -145,10 +154,9 @@ export function useBlockDrag({ ids, off, page, onHold, onPlace }: {
 
   const measure = useCallback((id: string, height: number) => { heights.set(id, height); }, [heights]);
   return {
-    gestureOf, measure, place,
+    gestureOf, measure, place, show,
     slideOf: (id: string) => slideOf(id, slides),
-    held: drag?.held ? drag.id : null,
-    over: drag?.id ?? null, // it lies over the others until it has settled
+    over: drag?.id ?? null, // held, or on its way to its place: it lies over the others
     /** The blocks as they would stand now: the letters follow at once. */
     order: drag?.held && ids.includes(drag.id) ? moved(drag.id, drag.to) : ids,
   };
