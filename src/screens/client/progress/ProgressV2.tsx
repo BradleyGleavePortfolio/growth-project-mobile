@@ -17,7 +17,7 @@ import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetwork
 import { useTheme } from '../../../theme/ThemeProvider';
 import { colors, motion, radius, schemeCard, typography } from '../../../theme/tokens';
 import { useReduceMotion } from '../wearables/components/useReduceMotion';
-import { QuietRow, QuietSection, Screen } from '../../../ui';
+import { Headline, QuietRow, Screen, TextLink } from '../../../ui';
 import { ForestStatusBar } from '../../../components/StatusBarBand';
 import { PeakStar, SegmentedRing } from '../../../ui/charts/StyleCMarks';
 import PeriodTabs from '../../../components/progress/PeriodTabs';
@@ -34,9 +34,13 @@ import type { WeightLog } from '../../../types';
 import { parseWeightLogRow, weightHistoryRows } from './weightHistory';
 import { settleWeighInsHeld, useSentWeighInKeys, useWeighInsOnPhone } from './offlineWeighIn';
 import LogWeightSheetV2 from './LogWeightSheetV2';
+import { useWeighInChanges } from './useWeighInChanges';
+import { SpaceToast } from '../../../components/community/space-chat/SpaceToast';
 import * as P from './progressV2';
 import { firstNameOrNull } from '../../../utils/userName';
 
+const ROWS = 10;
+const OLDER = 30;
 const short = (day: string) => new Date(P.dayX(day)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const clock = (at: Date) => at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s+/g, ' ').toLowerCase();
 const fail = (what: string) => (err: unknown) => logger.error('progress', `${what} load failed`, { reason: errorMessage(err, what) });
@@ -60,17 +64,19 @@ export default function ProgressV2({ onSaved, logWeightAt }: { onSaved?: () => v
   const unit = P.unitOf(user?.profile?.weight_unit);
   const today = getTodayString();
   const [read, setLogs] = useState<WeightLog[] | null>(null);
-  // OFFLINE-WATER-WEIGHT-M: this phone's weigh-ins (waiting, and sent until a read holds their key) count once.
-  const logs = useWeighInsOnPhone(read, user?.id);
   const [failed, setFailed] = useState(false);
   const [sessions, setSessions] = useState<P.Session[]>([]);
   const [plan, setPlan] = useState<WorkoutWeek | null>(null);
   const [period, setPeriod] = useState<WeightPeriod>('30D');
   const [sheet, setSheet] = useState(false);
-  const [saved, setSaved] = useState<{ lbs: number; at: Date; move: number | null } | null>(null);
+  // WEIGH-IN-FIX-M: the weigh-in the sheet changes; it stays while the sheet slides away. None: Log weight.
+  const [chosen, setChosen] = useState<WeightLog | null>(null);
+  const [shown, setShown] = useState(ROWS);
+  const [saved, setSaved] = useState<{ lbs: number; at: Date; move: number | null; log: WeightLog | null } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [readAt, setReadAt] = useState<Date | null>(null);
-  useEffect(() => { if (logWeightAt) setSheet(true); }, [logWeightAt]);
+  const open = useCallback((log: WeightLog | null) => { setChosen(log); setSheet(true); }, []);
+  useEffect(() => { if (logWeightAt) open(null); }, [logWeightAt, open]);
 
   const userId = user?.id;
   const load = useCallback(async () => {
@@ -89,6 +95,10 @@ export default function ProgressV2({ onSaved, logWeightAt }: { onSaved?: () => v
     ]);
   }, [userId, coachless]);
   useEffect(() => { void load(); }, [load]);
+  const { isGone, change, remove, line } = useWeighInChanges(useCallback((next) => setLogs((rows) => rows && next(rows)), []), load);
+  // OFFLINE-WATER-WEIGHT-M: this phone's weigh-ins (waiting, and sent until a read holds their key) count once.
+  const all = useWeighInsOnPhone(read, user?.id);
+  const logs = all && all.filter((l) => !isGone(l));
   // OFFLINE-WATER-WEIGHT-M (G2): a weigh-in this phone sent is read back once the history holds it.
   const sentKeys = useSentWeighInKeys();
   useEffect(() => { if (sentKeys) void load(); }, [sentKeys, load]);
@@ -101,7 +111,7 @@ export default function ProgressV2({ onSaved, logWeightAt }: { onSaved?: () => v
     fade.setValue(0);
     Animated.timing(fade, { toValue: 1, duration: reduce ? 150 : 300, easing: Easing.bezier(...motion.easing.decel), useNativeDriver: true }).start();
   }, [saved, reduce, fade]);
-  const logged = (lbs: number, queued?: boolean) => {
+  const logged = (lbs: number, queued?: boolean, row?: unknown) => {
     if (queued) {
       // OFFLINE-WATER-WEIGHT-M: no saved moment for a weigh-in the coach cannot see yet. REFINE-972 (index-v2.md:232):
       // with offlineFoodInDay on the page draws it (the ring, its callout, the line under the chart) and says the line.
@@ -116,7 +126,7 @@ export default function ProgressV2({ onSaved, logWeightAt }: { onSaved?: () => v
     const earlier = (logs ?? []).filter((l) => l.date !== today);
     const before = P.trendNow(earlier, today);
     const after = P.trendNow([...earlier, { id: '', userId: '', coachId: '', date: today, weight: lbs, unit: 'lbs', createdAt: '' }], today);
-    setSaved({ lbs, at: new Date(), move: before == null || after == null ? null : after - before });
+    setSaved({ lbs, at: new Date(), move: before == null || after == null ? null : after - before, log: parseWeightLogRow(row, userId ?? '') });
     setSheet(false);
     AccessibilityInfo.announceForAccessibility('Weigh-in saved');
     void load();
@@ -137,6 +147,10 @@ export default function ProgressV2({ onSaved, logWeightAt }: { onSaved?: () => v
   const retry = () => { setRefreshing(true); void load().then(() => setRefreshing(false)); };
   const since = logs?.[0] ? `Since ${P.monthDay(logs[0].date)}` : null;
   const waiting = !!logs?.some((l) => l.pending);
+  // The saved moment ends with its weigh-in: a removed one is spoken of no more, and Undo brings both back.
+  const moment = saved && !(saved.log && isGone(saved.log)) ? saved : null;
+  const ofSaved = moment?.log && (logs?.find((l) => l.id === moment.log?.id) ?? moment.log);
+  const changeSaved = ofSaved ? <TextLink label="Change" tone="onForest" align="start" onPress={() => open(ofSaved)} testID="progress-saved-change" /> : null;
   return (
     <>
       <ForestStatusBar />
@@ -158,7 +172,7 @@ export default function ProgressV2({ onSaved, logWeightAt }: { onSaved?: () => v
           ) : null}
           <View style={[s.row, s.apart]}>
             <Text style={[typography.eyebrow, muted]}>Weight</Text>
-            <Pressable onPress={() => setSheet(true)} accessibilityRole="button" accessibilityLabel="Log weight" testID="progress-log-weight"
+            <Pressable onPress={() => open(null)} accessibilityRole="button" accessibilityLabel="Log weight" testID="progress-log-weight"
               style={[s.row, s.chip, { borderColor: sc.textOnMastheadMuted }]}>
               <Ionicons name="add" size={20} color={sc.textOnAccent} />
               <Text style={[typography.bodyMd, light]}>Log weight</Text>
@@ -180,14 +194,16 @@ export default function ProgressV2({ onSaved, logWeightAt }: { onSaved?: () => v
               <Text style={[typography.body, muted]}>{unit} trend</Text>
             </View>
           ) : null}
-          {saved ? (
+          {moment ? (
             <Animated.View style={[s.row, s.top, { opacity: fade }]} testID="progress-saved" accessibilityLiveRegion="polite">
               <View style={[s.disc, { backgroundColor: sc.data.trend }]}><Ionicons name="checkmark" size={20} color={colors.ink} /></View>
               <View style={s.flex}>
                 <Text style={[typography.bodyMd, light]}>Weigh-in saved</Text>
-                <Text style={[typography.body, muted]}>{`${num(saved.lbs)} ${unit} at ${clock(saved.at)}.${coachless ? '' : ` ${coachName ?? 'Your coach'} sees it.`}`}</Text>
-                {saved.move != null ? <Text style={[typography.body, light]}>{P.trendMove(saved.move, unit)}</Text> : null}
+                <Text style={[typography.body, muted]}>{`${num(moment.lbs)} ${unit} at ${clock(moment.at)}.${coachless ? '' : ` ${coachName ?? 'Your coach'} sees it.`}`}</Text>
+                {moment.move != null ? <Text style={[typography.body, light]}>{P.trendMove(moment.move, unit)}</Text> : null}
+                {fontScale > 1.15 ? changeSaved : null}
               </View>
+              {fontScale > 1.15 ? null : changeSaved}
             </Animated.View>
           ) : offline && readAt && sentence ? <Text style={[typography.body, muted]} testID="progress-updated">{`Updated ${clock(readAt)}`}</Text>
             : sentence ? <Text style={[typography.body, muted]}>{sentence}</Text> : null}
@@ -237,10 +253,21 @@ export default function ProgressV2({ onSaved, logWeightAt }: { onSaved?: () => v
               ) : null}
             </View>
           ) : null}
-          {logs && has ? (
-            <QuietSection title="Recent weigh-ins">
-              <WeighInRows unit={unit} rows={logs.slice(-10).reverse().map((l) => ({ id: l.id, day: short(l.date), weight: Number(num(l.weight)), notes: l.notes }))} />
-            </QuietSection>
+          {has || (!logs && !failed) ? (
+            <View style={s.list} testID="progress-recent">
+              <Headline level="h2">Recent weigh-ins</Headline>
+              {logs ? <WeighInRows unit={unit} rows={logs.slice(-shown).reverse().map((l) => ({
+                id: l.id, day: P.rowDay(l.date, today), weight: Number(num(l.weight)), notes: l.notes,
+                // One that is on this phone alone has no id of the server yet: it can be looked at.
+                ...(l.id === l.clientUuid ? null : { onPress: () => open(l),
+                  spoken: [P.dayYear(l.date, today), `${num(l.weight)} ${unit === 'kg' ? 'kilograms' : 'pounds'}`, l.notes].filter(Boolean).join(', ') }),
+              }))} /> : [0, 1].map((i) => (
+                <View key={i} style={[s.row, s.apart, s.waits]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <View style={[s.bar, { backgroundColor: sc.border }]} /><View style={[s.bar, s.barShort, { backgroundColor: sc.border }]} />
+                </View>
+              ))}
+              {logs && logs.length > shown ? <TextLink label="Show older" tone="accent" underline={false} onPress={() => setShown((n) => n + OLDER)} testID="progress-show-older" /> : null}
+            </View>
           ) : null}
           {featureFlags.clientTimelineV2 ? (
             <QuietRow label="Timeline" detail="Weigh-ins and wins, newest first." onPress={() => navigation.navigate('Timeline')} accessibilityHint="Opens your timeline" testID="progress-timeline" />
@@ -249,7 +276,15 @@ export default function ProgressV2({ onSaved, logWeightAt }: { onSaved?: () => v
         </View>
       </Screen>
       <LogWeightSheetV2 visible={sheet} unit={unit} today={today} lastLog={logs?.[logs.length - 1] ?? null} coachName={coachName}
-        onClose={() => setSheet(false)} onSaved={logged} userId={user?.id} />
+        onClose={() => setSheet(false)} onSaved={logged} userId={user?.id} change={chosen} onRemove={remove}
+        onChange={async (log, data) => {
+          const words = await change(log, data);
+          if (words === null) setSaved((now) => (now?.log?.id === log.id ? null : now));
+          return words;
+        }} />
+      {line ? (
+        <View style={s.line} pointerEvents="box-none"><SpaceToast {...line} key={line.key} stack={!!line.action && fontScale > 1.3} testID="weigh-in-line" /></View>
+      ) : null}
     </>
   );
 }
@@ -276,6 +311,11 @@ const s = StyleSheet.create({
   mid: { ...serif, fontSize: 30, lineHeight: 38 },
   disc: { width: 32, height: 32, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
   gutter: { paddingHorizontal: 24, gap: 24 },
+  list: { gap: 6 },
+  waits: { minHeight: 56 },
+  bar: { width: 96, height: 12, borderRadius: 6 },
+  barShort: { width: 56 },
+  line: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   gutterTop: { paddingTop: 24 },
   tile: { alignSelf: 'stretch', borderRadius: radius.card, padding: 16, gap: 8 },
   grow: { flex: 1 },
