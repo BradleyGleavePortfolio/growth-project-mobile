@@ -24,7 +24,7 @@ import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius, typography } from '../../theme/tokens';
 import { QuietOverline, QuietSection, quietActions } from '../../ui/sections/QuietSection';
-import { useTutorialStore } from '../../tutorial/tutorialStore';
+import { storyDue, useTourStore } from '../../tour/tourStore';
 import { useNoticeSlot } from './HomeNoticeSlot';
 import { CARD_A, SEMI, styleA } from '../../screens/coach/home-v11/HomeParts';
 
@@ -52,9 +52,9 @@ export default function PushPermissionCard({
   const userId = user?.id ?? null;
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
-  // TOUR-133: while the tour runs, its own priming card (61) is the one ask;
-  // the check runs again when it ends, so an answered ask stays answered. Also while a start waits for the account (TOUR-KEEP-M).
-  const tourBusy = useTutorialStore((s) => s.tutorial.status === 'active' || s.priming || !!s.pendingStart);
+  // TOUR-STORIES-M: not while Roman's three pages are due, nor while a client's account has not said so yet: it would come and
+  // go. Of a coach the store knows nobody. The check runs again after them.
+  const tourBusy = useTourStore((s) => storyDue(s) || (!!s.userId && !s.known));
 
   useEffect(() => {
     let mounted = true;
