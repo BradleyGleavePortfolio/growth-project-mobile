@@ -105,7 +105,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import App from '../../App';
 import { __resetDatabaseForTests } from '../offline/database';
-import { countQueuedWorkouts, listRefusedWorkouts, queueWorkout, triggerSync } from '../offline/sync/sync-engine';
+import { countQueuedWorkouts, listRefusedWorkouts, queueWorkout, releaseQueuedWorkout, triggerSync } from '../offline/sync/sync-engine';
 import { answerWith, asked } from '../services/__fixtures__/phoneNetwork';
 import { enqueue, enqueueWaterWeight } from '../services/foodLogQueue';
 import { queryClient } from '../services/queryClient';
@@ -179,7 +179,11 @@ async function leaves(prepare: () => Promise<unknown>): Promise<{ r: View; says:
 }
 const tapsSignOut = () => act(async () => { (box.mock.calls[0][2] as AlertButton[])[1].onPress?.(); });
 const typedToday = async () => { await enqueue(oats); await enqueue(oats); await enqueueWaterWeight('client-A', { kind: 'weight', log: { date: '2026-12-25', weight_lbs: 170 } }); };
-const finished = () => queueWorkout({ clientKey: 'client-A:1', payload: { exercises: [], notes: '' }, userId: 'client-A' });
+/** Finish without a signal, as the logger does it: written down, no answer, let go, so that the next sending may take it. */
+const finished = async () => {
+  await queueWorkout({ clientKey: 'client-A:1', payload: { exercises: [], notes: '' }, userId: 'client-A' });
+  await releaseQueuedWorkout('client-A:1', Object.assign(new Error('Cannot reach server.'), { code: 'ERR_NETWORK' }));
+};
 const openWorkout = () => AsyncStorage.setItem('active_workout_session:client-A', JSON.stringify({ version: 1 }));
 
 describe.each([['is well', mockWell, ''], ['never answers', never, UNCHECKED], ['cannot be opened', refuses, UNCHECKED]])('1, 3: the workout database %s', (_what, way, unchecked) => {
