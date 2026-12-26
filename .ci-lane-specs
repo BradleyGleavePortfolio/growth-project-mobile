@@ -1,0 +1,2 @@
+src/__tests__/loFinishOrders.app.test.tsx
+src/__tests__/signOutFinishWaits.app.test.tsx
