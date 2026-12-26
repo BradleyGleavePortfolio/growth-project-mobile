@@ -33,9 +33,9 @@
  * the copy as it is then, after any save of this client that is on its way.
  *
  * PROFILE-DATE-M: a box that Save refuses comes into sight with its reason, which
- * is read out as well. What
- * a save without an answer may have left on the server stands in the copy
- * (food_unsure), so also after a new start no older food list goes over it.
+ * is read out as well. What a save without an answer may have left on the server
+ * stands in the copy (food_unsure), so also after a new start no older food list
+ * goes over it.
  */
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
