@@ -181,9 +181,6 @@ const mockNext = jest.fn();
 
 type Page = { name: string; field: string; reach: string; el: () => React.ReactElement; params?: Record<string, unknown>; open?: (view: Rendered) => Promise<unknown> };
 const SCROLLS: Page[] = [
-  { name: 'a broadcast, its message', field: 'composer-body', reach: 'composer-send', el: () => <BroadcastComposerScreen /> },
-  { name: 'a broadcast, its day of the month', field: 'composer-month-day', reach: 'composer-send', el: () => <BroadcastComposerScreen />,
-    open: async (view) => fireEvent.press(await view.findByTestId('composer-repeat-monthly')) },
   { name: 'a new message, its client search', field: 'coach-dm-new-search', reach: 'coach-dm-new-row-c8', el: () => <CoachDmNewScreen /> },
   { name: "the client search on Needs you", field: 'needs-search', reach: 'needs-row-c8', el: Needs },
   { name: 'the first package', field: 'wizard-first-package-price', reach: 'wizard-first-package-create', el: Wizard, params: { step: 3 } },
@@ -208,6 +205,9 @@ const RISES: Page[] = [
   { name: 'Continue in the consultation, under a long note', field: 'consult-detail-text-T3', reach: 'consult-continue', el: Question },
   { name: 'the sub-coach invite', field: 'Max clients', reach: 'sub-coach-invite-submit', el: () => <SubCoachInviteModal visible onDismiss={nothing} onInvited={nothing} /> },
   { name: 'the reason for a new coach', field: 'Reason for reassignment', reach: 'Select a coach first', el: () => <ClientReassignModal />, params: { clientId: 'c1', clientName: 'Sam', fromSubCoachId: 's1' } },
+  { name: 'a broadcast, its message', field: 'composer-body', reach: 'composer-send', el: () => <BroadcastComposerScreen /> },
+  { name: 'a broadcast, its day of the month', field: 'composer-month-day', reach: 'composer-send', el: () => <BroadcastComposerScreen />,
+    open: async (view) => fireEvent.press(await view.findByTestId('composer-repeat-monthly')) },
 ];
 const open = async (page: Page): Promise<Rendered> => {
   mockParams = page.params ?? {};
@@ -375,14 +375,14 @@ describe('KEYBOARD-COACH-2-M: a client search low on its page goes to the top of
     const lines = [line('Search', view)];
     await view.unmount();
     const workouts = (await start('Assign a program', 'Search clients by name or email')).view;
-    lines.push(line('Search clients by name or email', workouts), line('Start date, year month day', workouts));
+    lines.push(line('Search clients by name or email', workouts), line('Start date, month, day, year', workouts));
     expect(lines).toEqual([undefined, undefined, undefined]);
   });
 
   it('only the search does it: the start date on Assign, and a page with the keyboard closed again, stay where they are', async () => {
     answerAs('android');
     const { view, to, grows, input } = await start('Assign a program', 'Search clients by name or email');
-    await fireEvent(find(view, 'Start date, year month day') as unknown as Press, 'focus');
+    await fireEvent(find(view, 'Start date, month, day, year') as unknown as Press, 'focus');
     await emit('keyboardDidShow', SHOWN);
     expect(to).not.toHaveBeenCalled();
     await fireEvent(input, 'focus'); // from the date to the search: Android sends no second event for a keyboard that is up

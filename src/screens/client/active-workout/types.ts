@@ -20,6 +20,8 @@ export interface SessionExercise {
   planAssignmentId?: string;
   /** LOGGER-SUPERSET-M: rows next to each other with the same number are one superset (supersetRounds.ts). Saved, never sent. */
   superset?: number;
+  /** The rest the coach wrote for this exercise, while `restSec` is the superset's: it rests so once it stands alone again. */
+  ownRestSec?: number;
   /** Another exercise took its place in the superset: only the sets that were done with it are left. */
   swappedAway?: true;
 }

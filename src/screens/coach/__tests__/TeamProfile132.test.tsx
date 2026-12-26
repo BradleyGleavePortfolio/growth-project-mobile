@@ -46,7 +46,6 @@ jest.mock('../../../components/coach/setup/InviteShareCard', () => {
 import CoachTeamProfileScreen from '../CoachTeamProfileScreen';
 import { coachTeamApi } from '../../../api/coachTeamApi';
 import { BillingSection } from '../settings/BillingSection';
-import { makeStyles as settingsStyles } from '../settings/styles';
 import { featureFlags } from '../../../config/featureFlags';
 
 // Pins EXPO_PUBLIC_FF_COACH_TABS_V2 off: Open Money goes to Money inside Settings here, the five-tab layout (with six tabs Money is its own tab).
@@ -236,12 +235,10 @@ describe('TEAMPROFILE-132', () => {
 
   it('keeps the Settings entry functional without promising a team feature', async () => {
     const open = jest.fn();
-    const view = await render(
-      <BillingSection onOpenTeamProfile={open} colors={mockColors} styles={settingsStyles(mockColors)} />,
-    );
+    const view = await render(<BillingSection onOpenTeamProfile={open} />);
     expect(view.getByText('Business profile')).toBeTruthy();
     expect(view.queryByText('Team / Gym profile')).toBeNull();
-    await fireEvent.press(view.getByLabelText('Open business profile'));
+    await fireEvent.press(view.getByLabelText('Business profile'));
     expect(open).toHaveBeenCalledTimes(1);
   });
 });

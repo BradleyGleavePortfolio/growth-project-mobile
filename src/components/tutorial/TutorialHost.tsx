@@ -21,7 +21,7 @@
  *
  * Route focus is reported by ClientNavigator through `setTutorialRoute`.
  */
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AppState, View, StyleSheet } from 'react-native';
 import { featureFlags } from '../../config/featureFlags';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
@@ -76,8 +76,11 @@ function TutorialEffects(): null {
 
   const firstName = firstNameFor(user);
   const coachLinked = !!user?.coach_id;
+  // A sign-out empties the store first (authActions): a new name or coach after that must not read the saved tour again.
+  const held = useRef<string | null>(null);
+  useEffect(() => { if (tourUserId) held.current = tourUserId; }, [tourUserId]);
   useEffect(() => {
-    if (user?.id) void hydrateTutorial(user.id, firstName, coachLinked);
+    if (user?.id && (held.current !== user.id || useTutorialStore.getState().userId === user.id)) void hydrateTutorial(user.id, firstName, coachLinked);
   }, [user?.id, firstName, coachLinked]);
 
   useEffect(() => attachTutorialSignals(), []);

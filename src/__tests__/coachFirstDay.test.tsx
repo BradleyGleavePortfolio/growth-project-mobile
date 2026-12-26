@@ -26,6 +26,9 @@ jest.mock('../config/featureFlags', () => {
   return { ...actual, featureFlags: { ...actual.featureFlags, ...Object.fromEntries(on.map((k) => [k, true])) } };
 });
 
+// The phone's own wheels are not in jest: this stands in for them, and a test turns it.
+jest.mock('../ui/pickers/PhonePicker', () => ({ bringInSight: () => undefined, PhonePicker: (props: object) => require('react').createElement(require('react-native').View, props) }));
+
 import api from '../services/api';
 import { setUserCache } from '../lib/userCache';
 import { useCoachStore } from '../store/coachStore';
@@ -344,7 +347,7 @@ describe('point 5: the first Calendar', () => {
     await slow.go();
     expect(said()).toEqual([LANDS]);
   });
-  it.each(['Add window', 'Remove window', 'End time plus 30 minutes', 'Start time plus 30 minutes'].flatMap((press) => [[press, 'answers something else'], [press, 'fails']]))(
+  it.each(['Add window', 'Remove window', 'Monday, end time', 'Monday, start time'].flatMap((press) => [[press, 'answers something else'], [press, 'fails']]))(
     'CALENDAR-FIRST-M-2: "%s" pressed while the read of the open page still runs, and then it %s: the hours stay as typed', async (press, late) => {
       qc.setQueryData(['scheduling', 'availability', id(1)], [MONDAY], { updatedAt: Date.now() - 3_600_000 });
       const slow = later(late === 'fails' ? 500 : [{ ...MONDAY, day_of_week: 6 }, { ...MONDAY, id: id(7), day_of_week: 5 }, { ...MONDAY, id: id(8), day_of_week: 4 }]);
@@ -352,9 +355,10 @@ describe('point 5: the first Calendar', () => {
       await waitFor(() => expect(said()).toContain(NOT_YET));
       await fireEvent.press(screen.getByTestId('calendar-step-hours'));
       await waitFor(() => expect(screen.queryAllByLabelText('Remove window')).toHaveLength(1));
-      const hours = () => screen.queryAllByText(/^(\d\d:\d\d|No windows\.)$/).map((t) => t.props.children);
+      const hours = () => screen.queryAllByText(/^(\d+:\d\d [AP]M|No windows\.)$/).map((t) => t.props.children);
       const before = hours();
       await fireEvent.press(screen.queryAllByLabelText(press)[0] ?? screen.getAllByText(press)[1]);
+      if (press.endsWith('time')) await act(async () => { screen.getByTestId('hours-wheels').props.onPicked(new Date(2000, 0, 1, 11, 5)); });
       const typed = hours();
       expect(typed).not.toEqual(before);
       await slow.go();

@@ -61,7 +61,8 @@ describe('workout builder', () => {
   const render = code.slice(code.indexOf('<KeyboardAvoidingView'), code.indexOf('function NumberField('));
   it('has one filled forest action (PrimaryButton) and a back chevron under the status bar', () => {
     expect(render.match(/<PrimaryButton/g)).toHaveLength(1);
-    expect(render).toMatch(/<BuilderBar [^>]*onBack=\{\(\) => navigation\.goBack\(\)\}/); // BUILDER-TOP-M: the bar is a file of its own
+    // BUILDER-TOP-M: the bar is a file of its own. BUILDER-ORDER-M: while the list has its arrows, Back puts them away first.
+    expect(render).toMatch(/<BuilderBar [^\n]*onBack=\{\(\) => \(arrows \? setWantsArrows\(false\) : navigation\.goBack\(\)\)\}/);
     expect(read('components/coach/workout-builder/BuilderTop.tsx')).toMatch(/<ScreenTopBar onBack=\{onBack\} onDark/);
     expect(render).toMatch(/paddingTop: insets\.top \+ spacing\.xs/);
   });

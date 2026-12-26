@@ -148,13 +148,13 @@ jest.mock('../offline', () => ({ triggerSync: jest.fn(async () => undefined) }))
 jest.mock('../entitlements/EntitlementProvider', () => ({
   EntitlementProvider: ({ children }: { children: unknown }) => children,
 }));
-// The setup questions are off: this client opens on Home.
+// The setup questions are off: this client opens on Home. The tour is on, as in the app.
 jest.mock('../config/featureFlags', () => {
   const actual = jest.requireActual('../config/featureFlags');
   return {
     ...actual,
     featureFlags: new Proxy(actual.featureFlags, {
-      get: (t, k) => (k === 'consultationOnboarding' ? false : Reflect.get(t, k)),
+      get: (t, k) => (k === 'consultationOnboarding' ? false : k === 'clientTutorial' ? true : Reflect.get(t, k)),
     }),
   };
 });
@@ -165,6 +165,7 @@ import { Platform } from 'react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import RootNavigator from '../navigation/RootNavigator';
 import { queryClient } from '../services/queryClient';
+import { tourCopyKey } from '../tour/tourStore';
 
 const STUDENT = {
   id: 'client-S',
@@ -190,6 +191,8 @@ beforeEach(async () => {
   await AsyncStorage.setItem('prefs:auth.user_data', JSON.stringify(STUDENT));
   await AsyncStorage.setItem('onboarding_complete', 'true');
   await AsyncStorage.setItem('day_one_completed', 'true');
+  // This client has read Roman's three pages: the sheet waits for them (TOUR-STORIES-M, packagePromptGate.test.ts).
+  await AsyncStorage.setItem(tourCopyKey('client-S'), JSON.stringify({ skipped: false, seen: ['story'] }));
   // Dismissed more than 24h ago, so only the entitlement decides.
   await AsyncStorage.setItem(PROMPT_KEY, new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString());
 });

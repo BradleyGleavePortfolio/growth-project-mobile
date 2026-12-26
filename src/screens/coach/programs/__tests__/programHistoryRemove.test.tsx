@@ -129,6 +129,15 @@ beforeEach(() => {
   mockUnassign.mockResolvedValue({ removed_workouts: 7, kept_workouts: 10 });
 });
 
+it("US-UNITS-M: each run names its first and its last day month first", async () => {
+  const iso = { ...run2, start_date: "2026-11-02T00:00:00.000Z", end_date: "2026-11-27T00:00:00.000Z" };
+  mockAssignees.mockReturnValue(assigneesReturn([iso, run1]));
+  const screen = await render(<ProgramHistoryScreen {...props<Parameters<typeof ProgramHistoryScreen>[0]>()} />);
+  expect(screen.getByText("November 2, 2026 to November 27, 2026 · 0 of 5 workouts done")).toBeTruthy();
+  expect(screen.getByText("September 7, 2026 to October 2, 2026 · 10 of 12 workouts done")).toBeTruthy();
+  expect(screen.queryByText(/2026-/)).toBeNull();
+});
+
 describe("ProgramHistoryScreen Remove scope (B-358-2)", () => {
   it("a client on two runs gets one Remove whose confirmation covers every run", async () => {
     const { removes, alert } = await confirmRemove();

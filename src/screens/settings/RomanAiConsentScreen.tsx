@@ -79,7 +79,7 @@ import {
   type RomanCopyFamily,
 } from '../../lib/consultation/aiConsent';
 import { readUserCacheSync } from '../../lib/userCache';
-import { withSafetyException } from '../../lib/ai/aiCoachless';
+import { romanPrivacyText, useCoachAlert } from '../../lib/romanCrisisSentence';
 import { useCrisisAlertNow } from '../../hooks/useFeatureFlags';
 import { SUPPORT_EMAIL } from '../../lib/consultation/copy';
 import { reportUnexpected } from '../../lib/consultation/report';
@@ -271,15 +271,17 @@ export default function RomanAiConsentScreen({
   // Owner 62x: a client with no coach has no access to Roman (no ledger read, no controls).
   const cachedUser = readUserCacheSync();
   const coachless = Boolean(cachedUser?.id && !cachedUser.coach_id);
-  // CRISIS-APP-COPY: the crisis-sentence copies are asked for, and follow an added exception, exactly while on.
+  // CRISIS-APP-COPY: the crisis-sentence copies are asked for exactly while on.
   const crisisAlert = useCrisisAlertNow();
   const crisisOn = crisisAlert();
+  // ROMAN-QUIET-M: what a client reads about the coach follows the last answer of the flags, also while this is open.
+  const coachAlert = useCoachAlert();
   const [view, setView] = useState<View_>({ phase: 'loading' });
   // B-A: every new choice is made in the copies the server served for the ask on screen (Health-notes while it
   // serves them; FIX-850-R1 B1: crisis or not as the server answered, never rebuilt from the flag), and each write
   // sends the ask whose answer is on screen (b#1047).
   const shownAsk: AiConsentAsk = view.phase === 'ready' ? view.ask : { crisis: crisisOn };
-  const asked = view.phase === 'ready' ? offeredFamilyOf(view.status, shownAsk) : romanFamily(false, crisisOn);
+  const asked = view.phase === 'ready' ? offeredFamilyOf(view.status, shownAsk, coachAlert === 'off') : romanFamily(false, crisisOn);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   /** An onboarding "no" that is still not confirmed after trying again here. */
@@ -560,10 +562,10 @@ export default function RomanAiConsentScreen({
               {view.phase === 'ready' && isNewChoice(view.status)
                 ? // B-A: a new choice shows the one pinned copy it grants, exactly (the asked family's).
                   (allowCopyOf(view.status, asked)?.paragraph.text ?? asked.paragraph)
-                : withSafetyException(
+                : romanPrivacyText(
                     (view.phase === 'ready' && isMemoryAllowed(view.status) && memoryParagraphOf(view.status)) ||
                       family.paragraph,
-                    crisisOn,
+                    coachAlert,
                   )}
             </Text>
           </View>
