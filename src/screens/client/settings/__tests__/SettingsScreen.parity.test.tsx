@@ -1,7 +1,7 @@
 import React from 'react';
 import { Alert, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import SettingsScreen from '../../SettingsScreen';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
@@ -213,7 +213,7 @@ it('keeps password inputs, close, validation, save and confirmed reset/sign-out 
   await fireEvent.changeText(view.getByLabelText('New password'), 'Test-passw0rd');
   await fireEvent.changeText(view.getByLabelText('Confirm new password'), 'Test-passw0rd');
   await fireEvent.press(view.getByLabelText('Update password'));
-  expect(updateSupabasePassword).toHaveBeenCalledWith('Test-passw0rd');
+  expect(updateSupabasePassword).toHaveBeenCalledWith('Test-passw0rd', expect.anything());
   for (const [label, confirm] of [['Sign out', 'Sign out']]) {
     await fireEvent.press(view.getByText(label));
     await waitFor(() => expect(alert.mock.calls.at(-1)?.[2]?.some((button) => button.text === confirm)).toBe(true));
@@ -248,6 +248,62 @@ it('Update again after no answer: the server has this password already, so the f
   await fill();
   expect(await view.findByText('Choose a password different from your current one.')).toBeTruthy();
   alert.mockRestore();
+});
+
+describe('COACH-SETTINGS-2-M, fix round 1: Change password', () => {
+  const same = { ok: false, message: 'Choose a password different from your current one.', same: true } as never;
+  const unsure = { ok: false, message: 'No answer yet. Check your connection, then tap again.', unsure: true } as never;
+  const page = (i: number) => jest.mocked(updateSupabasePassword).mock.calls[i][1]!;
+  type View = Awaited<ReturnType<typeof render>>;
+  const type = async (view: View, password: string) => { for (const field of ['New password', 'Confirm new password']) await fireEvent.changeText(view.getByLabelText(field), password); };
+  const change = async (view: View, password = 'Test-passw0rd') => {
+    await fireEvent.press(view.getByText('Change password'));
+    await type(view, password);
+    await fireEvent.press(view.getByLabelText('Update password'));
+  };
+  let alert: jest.SpyInstance;
+  beforeEach(() => { alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {}); });
+  afterEach(() => alert.mockRestore());
+
+  it('Close forgets the password that got no answer: "the same" is then said as the server says it', async () => {
+    jest.mocked(updateSupabasePassword).mockResolvedValueOnce(unsure).mockResolvedValueOnce(same);
+    const view = await render(<SettingsScreen navigation={navigation} />);
+    await change(view);
+    expect(await view.findByText('No answer yet. Check your connection, then tap again.')).toBeTruthy();
+    await fireEvent.press(view.getByLabelText('Close'));
+    await change(view);
+    expect(await view.findByText('Choose a password different from your current one.')).toBeTruthy();
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('Close tells the change that its page was left', async () => {
+    let end: (v: never) => void = () => undefined;
+    jest.mocked(updateSupabasePassword).mockImplementationOnce(() => new Promise((done) => { end = done; }));
+    const view = await render(<SettingsScreen navigation={navigation} />);
+    await change(view);
+    expect(page(0).left!()).toBe(false);
+    await fireEvent.press(view.getByLabelText('Close'));
+    expect(page(0).left!()).toBe(true);
+    await act(async () => { end({ ok: false, message: '' } as never); });
+    await change(view);
+    await waitFor(() => expect(page(1).left!()).toBe(false));
+  });
+
+  it('a yes after the limit is told as updated; the sheet that still stands on that password goes, another one stays', async () => {
+    jest.mocked(updateSupabasePassword).mockResolvedValueOnce(unsure).mockResolvedValueOnce(unsure);
+    const view = await render(<SettingsScreen navigation={navigation} />);
+    await change(view);
+    expect(await view.findByText('No answer yet. Check your connection, then tap again.')).toBeTruthy();
+    await act(async () => { page(0).onLate!(); });
+    expect(view.queryByLabelText('New password')).toBeNull();
+    expect(alert.mock.calls).toEqual([['Password updated', 'Your password has been changed.']]);
+    await change(view, 'Other-passw0rd');
+    expect(await view.findByText('No answer yet. Check your connection, then tap again.')).toBeTruthy();
+    await type(view, 'half typ');
+    await act(async () => { page(1).onLate!(); });
+    expect(view.getByLabelText('New password').props.value).toBe('half typ');
+    expect(alert).toHaveBeenCalledTimes(2);
+  });
 });
 
 it('shows the saved server values and puts a switch back with a plain line when a save fails', async () => {

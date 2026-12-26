@@ -1,0 +1,10 @@
+src/utils/__tests__/supabaseAuth.limit.test.ts
+src/utils/__tests__/supabaseAuth.test.ts
+src/utils/__tests__/LS1295r1.secondTry.btest.test.ts
+src/screens/coach/settings/__tests__/LS1295r1.coachSheet.btest.test.tsx
+src/screens/coach/settings/__tests__/LO1295.password.test.tsx
+src/screens/client/settings/__tests__/LS1295r1.clientPage.btest.test.tsx
+src/screens/client/settings/__tests__/LO1295.client.test.tsx
+src/screens/coach/__tests__/coachSettingsStyleC.test.tsx
+src/screens/client/settings/__tests__/SettingsScreen.parity.test.tsx
+src/screens/client/__tests__/SettingsScreen.checkInTime.test.tsx

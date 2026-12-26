@@ -672,6 +672,24 @@ it('2M: the next coach on the phone never sees the words of the one before, also
   expect(ui.getByText(NOT_LOADED)).toBeTruthy();
 });
 
+it('2M: a kept copy that the phone hands over late, after the change of account, is not shown to the next coach', async () => {
+  const real = AsyncStorage.getItem;
+  let give: () => void = () => undefined;
+  const slow = new Promise<string>((done) => { give = () => done('Kept words of c1'); });
+  AsyncStorage.getItem = ((key: string) => (key === 'gp_coach_bio_c1' ? slow : real(key))) as typeof real;
+  try {
+    wire['GET /coach/card'] = silent;
+    const ui = await show();
+    await next(ui, DANA);
+    await act(async () => { give(); });
+    await settle();
+    expect(gone(ui.queryByText('Kept words of c1'))).toBe(true);
+    expect(ui.getByLabelText('Bio, not loaded')).toBeTruthy();
+  } finally {
+    AsyncStorage.getItem = real;
+  }
+});
+
 it('2M: a read of the coach before that fails late says nothing to the next one, whose own bio is still waited for', async () => {
   const ui = await show();
   let fail: () => void = () => undefined;
@@ -766,7 +784,7 @@ it('13: the password sheet keeps its fields, its autofill, its rules and what Ca
   update.mockResolvedValue({ ok: true } as never);
   await type('longenough1', 'longenough1');
   await go();
-  expect(update).toHaveBeenLastCalledWith('longenough1');
+  expect(update).toHaveBeenLastCalledWith('longenough1', expect.anything());
   expect(gone(ui.queryByLabelText('New password'))).toBe(true);
   expect(jest.mocked(Alert.alert).mock.calls.at(-1)).toEqual(['Password updated', 'Your password has been changed.']);
 });
@@ -883,6 +901,51 @@ it('2M: another password than the one that got no answer is not taken for it', a
   await update(ui);
   await give[1](SAME);
   expect(ui.getByText(SAME.message)).toBeTruthy();
+});
+
+const handed = (i: number) => jest.mocked(updateSupabasePassword).mock.calls[i][1]!;
+const TOLD = ['Password updated', 'Your password has been changed.'];
+it.each(WAYS)('2M: %s tells the change that its page was left, and a new one that it was not', async (_, leave) => {
+  answers();
+  const ui = await show();
+  await press(row(ui, 'Change password'));
+  await fill(ui, 'longenough1');
+  await update(ui);
+  expect(handed(0).left!()).toBe(false);
+  await leave(ui);
+  expect(handed(0).left!()).toBe(true);
+  await press(row(ui, 'Change password'));
+  await fill(ui, 'longenough1');
+  await update(ui);
+  expect([handed(0).left!(), handed(1).left!()]).toEqual([true, false]);
+});
+
+it('2M: a yes after the limit is told as updated; the sheet that still stands on that password goes, another one stays', async () => {
+  const give = answers();
+  const ui = await show();
+  const late = async (i: number) => { await act(async () => { handed(i).onLate!(); }); };
+  const told = () => jest.mocked(Alert.alert).mock.calls;
+  await press(row(ui, 'Change password'));
+  await fill(ui, 'longenough1');
+  await update(ui);
+  await give[0](UNSURE);
+  await late(0);
+  expect(gone(ui.queryByLabelText('New password'))).toBe(true);
+  expect(told()).toEqual([TOLD]);
+  // Another password is typed by then.
+  await press(row(ui, 'Change password'));
+  await fill(ui, 'longenough2');
+  await update(ui);
+  await give[1](UNSURE);
+  await fill(ui, 'half typ');
+  await late(1);
+  expect(ui.getByLabelText('New password').props.value).toBe('half typ');
+  expect(told()).toEqual([TOLD, TOLD]);
+  // The sheet was left.
+  await press(ui.getByLabelText('Cancel'));
+  await late(1);
+  expect(told()).toEqual([TOLD, TOLD, TOLD]);
+  expect(gone(ui.queryByLabelText('New password'))).toBe(true);
 });
 
 it('16: back from a page behind a row nothing on the page goes and comes again, so it keeps its place in the scroll', async () => {
