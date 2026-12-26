@@ -379,9 +379,11 @@ describe('an iPhone speaks the line of a failed answer', () => {
     await front(view, false);
     await front(view, true);
     expect(said).toHaveBeenCalledTimes(1);
-    await tap(view, 'approve', 'a'); // the same words again: a new failure
+    const [again, slow] = [later<unknown>(), later<unknown>()];
+    mockPatch.mockReturnValueOnce(again.p);
+    await tap(view, 'approve', 'a');
+    await act(async () => { again.no(LOST); }); // the same words again: a new failure
     await waitFor(() => expect(said).toHaveBeenCalledTimes(2));
-    const slow = later<unknown>();
     mockPatch.mockReturnValueOnce(slow.p);
     await tap(view, 'reject', 'b');
     await front(view, false);
