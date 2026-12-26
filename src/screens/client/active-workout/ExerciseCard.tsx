@@ -213,8 +213,8 @@ export function ExerciseCard(card: ExerciseCardProps) {
 }
 
 /** One set of an exercise as its row, on its own card or under a round of a superset (`round`, from 1). */
-export function SetOf({ card, setIdx, nextUp, round, onRemoved }: {
-  card: ExerciseCardProps; setIdx: number; nextUp: boolean; round?: number; onRemoved: () => void;
+export function SetOf({ card, setIdx, nextUp, round, active = !!card.active, onRemoved }: {
+  card: ExerciseCardProps; setIdx: number; nextUp: boolean; round?: number; active?: boolean; onRemoved: () => void;
 }) {
   const { exercise, exIdx, onRemoveSet, styles } = card;
   return (
@@ -226,7 +226,9 @@ export function SetOf({ card, setIdx, nextUp, round, onRemoved }: {
       onToggleComplete={card.onToggleSetComplete}
       colors={card.colors}
       // Under a round no "Set 2" stands before the numbers, so "Previous" begins where they do.
-      styles={round === undefined ? styles : { ...styles, previousLine: { ...styles.previousLine, paddingLeft: 0 } }}
+      styles={round === undefined ? styles : { ...styles, previousLine: { ...styles.previousLine, marginLeft: 0 } }}
+      // The cream card takes 16 and its line on each side: 3 on the left, 1 on the right.
+      cardSides={active ? 36 : 0}
       previous={card.previous?.[setIdx]}
       editable={!card.disabled}
       nextUp={nextUp}
