@@ -115,7 +115,7 @@ const reread = async (change: Partial<typeof mockServer.program>) => {
   await act(async () => { await client.invalidateQueries(); });
   await settle();
 };
-const sheet = () => screen.queryByTestId("copy-week-sheet");
+const sheet = () => screen.queryByTestId("copy-week-sheet") !== null;
 const tiles = () => screen.getAllByRole("checkbox").map((t) => String(t.props.accessibilityLabel));
 const picked = () => tiles().filter((t) => / picked$/.test(t)).map((t) => Number(/\d+/.exec(t)?.[0]));
 const copies = () => mockServer.asks.filter((a) => /\/copy$/.test(a.url));
@@ -141,14 +141,14 @@ describe("the button", () => {
     const row = screen.getByLabelText("Ask AI").parent?.parent;
     expect(screen.getByLabelText("Copy week 1").parent?.parent === row).toBe(true);
     await press("Next week");
-    expect(screen.queryByLabelText(/^Copy week/)).toBeNull();
+    expect(!!screen.queryByLabelText(/^Copy week/)).toBe(false);
     mockAi = false;
     await press("Previous week");
-    expect([!!screen.queryByLabelText("Copy week 1"), screen.queryByLabelText("Ask AI")]).toEqual([true, null]);
+    expect([!!screen.queryByLabelText("Copy week 1"), !!screen.queryByLabelText("Ask AI")]).toEqual([true, false]);
   });
   it.each([["shared by another coach", { can_edit: false }], ["archived", { archived_at: "2026-12-01T00:00:00Z" }]])("1: not in a program that is %s", async (_what, over) => {
     await show(program(4, fullWeek(0), over));
-    expect(screen.queryByLabelText(/^Copy week/)).toBeNull();
+    expect(!!screen.queryByLabelText(/^Copy week/)).toBe(false);
   });
 });
 
@@ -161,9 +161,9 @@ describe("the sheet", () => {
   });
   it("3: the empty weeks after this one are picked; the question comes with a picked week that has a workout on such a day, and Replace it is chosen", async () => {
     await open(program(4, [...fullWeek(0), day(1, 0), day(1, 1), day(2, 6)]));
-    expect([picked(), screen.queryByText(QUESTION)]).toEqual([[4], null]);
+    expect([picked(), !!screen.queryByText(QUESTION)]).toEqual([[4], false]);
     await press("Week 3, 1 workout"); // on a day on which week 1 rests
-    expect(screen.queryByText(QUESTION)).toBeNull();
+    expect(!!screen.queryByText(QUESTION)).toBe(false);
     await press("Week 2, 2 workouts");
     expect(screen.getByText(QUESTION)).toBeTruthy();
     expect(screen.getAllByRole("radio").map((r) => [r.props.accessibilityLabel, r.props.accessibilityState.checked])).toEqual([["Replace it", true], ["Keep it", false]]);
@@ -193,7 +193,7 @@ describe("the sheet", () => {
     await press("Next week");
     await reread({ days: [...fullWeek(0), ...fullWeek(1)] as never });
     await press("Copy week 2");
-    expect(screen.queryByLabelText(/^(All weeks after this|None)$/)).toBeNull();
+    expect(!!screen.queryByLabelText(/^(All weeks after this|None)$/)).toBe(false);
   });
   it("5: 52 weeks: every other week is there", async () => {
     await open(program(52, fullWeek(39)), 40);
@@ -203,13 +203,13 @@ describe("the sheet", () => {
     await open(program(1, fullWeek(0)));
     expect(screen.getByText("This program has one week. Make it longer first.")).toBeTruthy();
     await press("Change the length");
-    expect([mockNav.navigate.mock.calls, sheet()]).toEqual([[["ProgramForm", { programId: "p1" }]], null]);
+    expect([mockNav.navigate.mock.calls, sheet()]).toEqual([[["ProgramForm", { programId: "p1" }]], false]);
   });
   it("9: Copy the whole program is Duplicate, which stays on the page too", async () => {
     await open(program(4, fullWeek(0)));
     await press("Copy the whole program");
     expect(mockServer.asks).toEqual([{ url: "/v1/coach/programs/p1/duplicate", body: {}, key: expect.any(String) }]);
-    expect([mockNav.push.mock.calls, sheet(), !!screen.queryByLabelText("Duplicate")]).toEqual([[["ProgramEditor", { programId: "p2" }]], null, true]);
+    expect([mockNav.push.mock.calls, sheet(), !!screen.queryByLabelText("Duplicate")]).toEqual([[["ProgramEditor", { programId: "p2" }]], false, true]);
   });
   it("11: a tile is a checkbox that says its week, its workouts and that it is picked", async () => {
     await open(program(4, [...fullWeek(0), day(3, 0), day(3, 1)]));
@@ -225,17 +225,18 @@ describe("the press", () => {
     let answer = () => {};
     await open(program(4, [...fullWeek(0), ...fullWeek(1)]));
     mockServer.hold = new Promise((done) => { answer = done; });
-    const button = main();
-    for (let i = 0; i < 10; i += 1) await fireEvent.press(button);
+    // Ten taps in one moment, before the button can be drawn anew.
+    const tap = main().props.onClick as (e: object) => void;
+    await act(async () => { for (let i = 0; i < 10; i += 1) tap({ stopPropagation() {}, preventDefault() {}, persist() {}, nativeEvent: {} }); });
     expect([main().props.accessibilityLabel, main().props.accessibilityState.disabled]).toEqual(["Copying", true]);
     await fireEvent(screen.getByTestId("copy-week"), "requestClose");
     await fireEvent.press(screen.getByLabelText("Close"));
     await fireEvent.press(screen.getByLabelText("Copy the whole program"));
-    expect(!!sheet()).toBe(true);
+    expect(sheet()).toBe(true);
     await act(async () => answer());
     await settle();
     expect(mockServer.asks).toEqual([{ url: "/v1/coach/programs/p1/weeks/0/copy", body: { into: [2, 3], if_filled: "keep" }, key: expect.any(String) }]);
-    expect(sheet()).toBeNull();
+    expect(sheet()).toBe(false);
     expect(screen.getByLabelText("Week 3, Day 1: Upper body, 5 exercises")).toBeTruthy();
     expect(screen.getByText("Week 1 copied into 2 weeks.")).toBeTruthy();
   });
@@ -252,33 +253,33 @@ describe("the press", () => {
     mockServer.next = ["lost"];
     await fireEvent.press(main());
     await settle();
-    expect([sheet(), !!screen.queryByText("Week 1 copied into 2 weeks."), mockServer.copies]).toEqual([null, true, 1]);
+    expect([sheet(), !!screen.queryByText("Week 1 copied into 2 weeks."), mockServer.copies]).toEqual([false, true, 1]);
     expect(copies()[1]).toEqual(copies()[0]);
   });
   it("7: lost and not to be read: only this choice is offered, with the same body and key, and it is one copy", async () => {
     await lose(program(4, fullWeek(0)));
-    expect([!!screen.queryByText(LOST), picked(), screen.queryByLabelText("Contact support")]).toEqual([true, [2, 3, 4], null]);
+    expect([!!screen.queryByText(LOST), picked(), !!screen.queryByLabelText("Contact support")]).toEqual([true, [2, 3, 4], false]);
     await press(/^Week 4/);
     await press("None");
     await press("Copy the whole program");
     expect([picked(), screen.getByLabelText(/^Week 4/).props.accessibilityState, copies().length, mockServer.asks.length]).toEqual([[2, 3, 4], { checked: true, disabled: true }, 1, 1]);
     mockServer.readFails = false;
     await reread({}); // the connection is back and the page reads: the copy stands already
-    expect([picked(), screen.queryByText(QUESTION)]).toEqual([[2, 3, 4], null]);
+    expect([picked(), !!screen.queryByText(QUESTION)]).toEqual([[2, 3, 4], false]);
     await fireEvent.press(main());
     await settle();
     expect(copies()[1]).toEqual(copies()[0]);
-    expect([mockServer.copies, sheet(), !!screen.queryByText("Week 1 copied into 3 weeks.")]).toEqual([1, null, true]);
+    expect([mockServer.copies, sheet(), !!screen.queryByText("Week 1 copied into 3 weeks.")]).toEqual([1, false, true]);
   });
   it("7, 8: lost, closed, and the week asked for again: the first copy is found before another is offered, and Undo brings back the coach's own workout", async () => {
     await lose(program(4, [...fullWeek(0), day(1, 0, { name: "Swim" })]));
     await press("Close");
-    expect([sheet(), !!screen.queryByText(/^Could not look whether the week was copied: /)]).toEqual([null, true]);
+    expect([sheet(), !!screen.queryByText(/^Could not look whether the week was copied: /)]).toEqual([false, true]);
     await press("Copy week 1"); // still no connection: nothing is offered
-    expect(sheet()).toBeNull();
+    expect(sheet()).toBe(false);
     mockServer.readFails = false;
     await press("Copy week 1");
-    expect([sheet(), !!screen.queryByText("Week 1 copied into 3 weeks."), mockServer.copies]).toEqual([null, true, 1]);
+    expect([sheet(), !!screen.queryByText("Week 1 copied into 3 weeks."), mockServer.copies]).toEqual([false, true, 1]);
     await press("Undo");
     expect([!!screen.queryByText(UNDONE), !!screen.queryByLabelText("Week 2, Day 1: Swim, 5 exercises")]).toEqual([true, true]);
   });
@@ -289,9 +290,9 @@ describe("the press", () => {
     await settle();
     const reads = mockServer.reads;
     await press("Close");
-    expect([sheet(), mockServer.reads > reads, screen.queryByTestId("program-copied")]).toEqual([null, true, null]);
+    expect([sheet(), mockServer.reads > reads, !!screen.queryByTestId("program-copied")]).toEqual([false, true, false]);
     await press("Copy week 1");
-    expect([!!sheet(), screen.queryByText(LOST), screen.getByLabelText(/^Week 4/).props.accessibilityState.disabled]).toEqual([true, null, false]);
+    expect([sheet(), !!screen.queryByText(LOST), screen.getByLabelText(/^Week 4/).props.accessibilityState.disabled]).toEqual([true, false, false]);
   });
   it("7: the first press still runs on the server: said, and the same key again", async () => {
     await open(program(4, fullWeek(0)));
@@ -357,7 +358,7 @@ describe("the press", () => {
     await fireEvent.press(main());
     await settle();
     await press("Contact support");
-    expect([sheet(), mockNav.navigate.mock.calls]).toEqual([null, [["SupportInbox"]]]);
+    expect([sheet(), mockNav.navigate.mock.calls]).toEqual([false, [["SupportInbox"]]]);
   });
   it("10: the program was made shorter elsewhere: after the refusal its weeks are the new ones", async () => {
     await open(program(4, fullWeek(0)));
@@ -385,22 +386,22 @@ describe("Undo", () => {
     await fireEvent.press(screen.getByLabelText("Undo"));
     await act(async () => { await jest.advanceTimersByTimeAsync(50); });
     expect(undos()).toEqual([{ url: "/v1/coach/programs/p1/weeks/copy/undo", body: { version: 8 }, key: undefined }]);
-    expect([!!screen.queryByText(UNDONE), screen.queryByLabelText("Undo"), !!screen.queryByLabelText("Week 2, Day 1: Swim, 5 exercises")]).toEqual([true, null, true]);
+    expect([!!screen.queryByText(UNDONE), !!screen.queryByLabelText("Undo"), !!screen.queryByLabelText("Week 2, Day 1: Swim, 5 exercises")]).toEqual([true, false, true]);
     await act(async () => { await jest.advanceTimersByTimeAsync(5800); });
-    expect(screen.queryByText(UNDONE)).toBeTruthy();
+    expect(!!screen.queryByText(UNDONE)).toBe(true);
     await act(async () => { await jest.advanceTimersByTimeAsync(300); });
-    expect(screen.queryByText(UNDONE)).toBeNull();
+    expect(!!screen.queryByText(UNDONE)).toBe(false);
   });
   it("8: the line stays through other weeks, and goes when the program changes, here or on another phone, and when the coach leaves", async () => {
     await copied();
     await press("Next week");
     expect(screen.getByText(LINE)).toBeTruthy();
     await reread({ version: 9 });
-    expect(screen.queryByText(LINE)).toBeNull();
+    expect(!!screen.queryByText(LINE)).toBe(false);
     await cleanup();
     await copied();
     await act(async () => mockBlur?.());
-    expect(screen.queryByText(LINE)).toBeNull();
+    expect(!!screen.queryByText(LINE)).toBe(false);
   });
   it("8: with Keep it, the days that were left", async () => {
     await open(program(3, [...fullWeek(0), day(1, 0), day(2, 0), day(2, 1)]));
@@ -417,7 +418,7 @@ describe("Undo", () => {
     mockServer.next = [mockRefused(409, "copy_undo_gone")];
     await press("Undo");
     expect(screen.getByText("The program was changed after the copy, so it cannot be undone in one step.")).toBeTruthy();
-    expect([screen.queryByText(LINE), screen.queryByLabelText("Undo")]).toEqual([null, null]);
+    expect([!!screen.queryByText(LINE), !!screen.queryByLabelText("Undo")]).toEqual([false, false]);
   });
   it("8: the answer of an Undo that arrived is lost: the program tells it", async () => {
     await copied();
@@ -433,8 +434,8 @@ describe("Undo", () => {
     await settle();
     mockServer.readFails = false;
     if (screen.queryByLabelText("Try again")) await press("Try again");
-    expect(screen.queryByLabelText("Undo")).toBeNull(); // the version moved: nothing to take back any more
-    expect(screen.queryByText(LINE)).toBeNull();
+    expect(!!screen.queryByLabelText("Undo")).toBe(false); // the version moved: nothing to take back any more
+    expect(!!screen.queryByText(LINE)).toBe(false);
   });
   it("8: an Undo that did not arrive can be pressed again", async () => {
     await copied();
