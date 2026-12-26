@@ -30,6 +30,12 @@ export function nameInProgram(qc: QueryClient, programId: string, planId: string
       ? { ...was, days: was.days.map((d) => (d.plan_id === planId ? { ...d, name: name.trim() } : d)) } : undefined));
 }
 
+/** Where a day of the program stands and what it is called, as the phone has it: its page says so before the workout is read. */
+export function dayInProgram(qc: QueryClient, programId: string, planId: string): { place: Place; name: string } | undefined {
+  const day = qc.getQueryData<ProgramDetail>(programKeys.detail(programId))?.days?.find((d) => d.plan_id === planId);
+  return day && { place: { programId, week: day.week_index, day: day.day_index }, name: day.name ?? '' };
+}
+
 export interface DayStripProps {
   place: Place;
   planId: string;

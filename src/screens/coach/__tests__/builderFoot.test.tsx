@@ -58,9 +58,9 @@ jest.mock('../../../services/api', () => {
         return (mockWorld.plans[id] ??= { day_note: null, program_id: null, week_index: null, day_index: null, duration_estimate_minutes: null, type: 'strength', exercises: [], ...body, id });
       });
     },
-    put: async (url: string, body: { exercises: object[] }) => {
+    put: async (url: string, body: { rows: object[] }) => {
       mockWorld.wire.push({ what: `PUT ${idOf(url)}`, body: copy(body) });
-      return written(() => (mockWorld.plans[idOf(url)].exercises = body.exercises.map(mockRow)));
+      return written(() => (mockWorld.plans[idOf(url)].exercises = body.rows.map(mockRow)));
     },
     patch: async (url: string, body: { lock_token: string; ops: { op: string; meta?: object; row_id?: string; payload?: Row }[] }) => {
       const plan = mockWorld.plans[idOf(url)];
@@ -233,7 +233,7 @@ describe('a new workout', () => {
     await wait(2_000);
     expect(sent(/^(POST|PUT|PATCH)/).map(({ what, body }) => [what, body])).toEqual([
       ['POST /workout-plans', { name: 'Legs', type: 'mobility', duration_estimate_minutes: 45 }],
-      ['PUT made1', { exercises: [expect.objectContaining({ exercise_external_id: SQUAT, order: 1, sets: 3 }), expect.objectContaining({ exercise_external_id: BENCH, order: 2 })] }],
+      ['PUT made1', { rows: [expect.objectContaining({ exercise_external_id: SQUAT, order: 1, sets: 3 }), expect.objectContaining({ exercise_external_id: BENCH, order: 2 })] }],
     ]);
     expect([params(), pages(), saveLine(v), rowsOf(v).length, told.mock.calls]).toEqual([{ planId: 'made1', y: 130 }, ['List', 'CoachWorkoutBuilder'], 'Saved', 2, []]);
     expect([v.getByTestId('builder-page').props.contentOffset, v.queryByTestId('exercise-picker-page')]).toEqual([{ x: 0, y: 130 }, null]);
