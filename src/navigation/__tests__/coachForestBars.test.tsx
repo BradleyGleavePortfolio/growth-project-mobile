@@ -116,6 +116,7 @@ const GREEN_BARS: [tab: string, screen: string, bar: Record<string, unknown>][] 
   ['ClientsStack', 'ClientConsultation', { title: 'Consultation', ...BACK }],
   ['ClientsStack', 'FeaturedCoachEditor', { title: 'Featured coach', ...BACK }],
   ['ClientsStack', 'CoachBroadcasts', { title: 'Broadcasts', ...BACK }],
+  ['ClientsStack', 'ProgramAssign', { title: 'Assign program', ...BACK }],
   ['ClientsStack', 'CoachCommunityModeration', { title: 'Community reports', ...BACK }],
   ['ClientsStack', 'CoachCommunityPostDetail', { title: 'Reported post', ...BACK }],
   ['Messages', 'CoachBroadcasts', { title: 'Broadcasts', ...BACK }],
