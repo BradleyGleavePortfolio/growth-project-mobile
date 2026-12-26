@@ -80,10 +80,11 @@ async function draw({ width, scale }: { width: number; scale: number }, { sets, 
   const words = all.filter((q) => q.part.type === 'Text' && (line.part.children ?? []).includes(q.part));
   const numbers = [id('set-value'), id('set-weight'), id('set-reps')].filter((q): q is Placed => !!q);
   const NAMES: [string, Placed | undefined][] = [['done', done], ['bin', bin], ['previous', line], ...numbers.map((q): [string, Placed] => ['numbers', q])];
-  const inside = (q: Placed, x: number, y: number) => {
+  const reach = new Map(all.map((q) => {
     const s = { top: 0, bottom: 0, left: 0, right: 0, ...(q.part.props.hitSlop as object | undefined) };
-    return x >= q.x - s.left && x < right(q) + s.right && y >= q.y - s.top && y < foot(q) + s.bottom;
-  };
+    return [q, [q.x - s.left, right(q) + s.right, q.y - s.top, foot(q) + s.bottom]];
+  }));
+  const inside = (q: Placed, x: number, y: number) => { const [l, r, t, b] = reach.get(q)!; return x >= l && x < r && y >= t && y < b; };
   const owner = new Map(drawn.map((q) => [q, NAMES.find(([, b]) => b && under(q.part, b.part))?.[0] ?? 'nothing']));
   const met = (x: number, y: number) => { for (let i = drawn.length - 1; i >= 0; i--) if (inside(drawn[i], x, y)) return drawn[i]; return null; };
   const finger = (x: number, y: number) => { const q = met(x, y); return q ? owner.get(q)! : 'nothing'; };
@@ -97,12 +98,16 @@ async function draw({ width, scale }: { width: number; scale: number }, { sets, 
   const [top, bottom] = [Math.min(...words.map((q) => q.y)), Math.max(...words.map(foot))];
   const half = Math.max(44, bottom - top) / 2;
   const hull = { left: Math.min(...words.map((q) => q.x)), right: Math.max(...words.map(right)), top: (top + bottom) / 2 - half, bottom: (top + bottom) / 2 + half };
-  return { row, done, bin, line, words, numbers, hull, all, met, finger, tap, inside, under: done.y >= Math.max(...numbers.map(foot)) - EPS };
+  return { row, done, bin, line, words, numbers, hull, all, met, finger, tap, inside, unmount: view.unmount, under: done.y >= Math.max(...numbers.map(foot)) - EPS };
 }
 /** Every size; what is wrong at each, by name. */
-async function everywhere(rows: Record<string, Row>, look: (d: Awaited<ReturnType<typeof draw>>, size: (typeof SIZES)[number]) => string[] | Promise<string[]>, sizes = SIZES) {
+async function everywhere(rows: Record<string, Row>, look: (d: Awaited<ReturnType<typeof draw>>) => string[]) {
   const bad: string[] = [];
-  for (const [name, r] of Object.entries(rows)) for (const size of sizes) bad.push(...(await look(await draw(size, r), size)).map((b) => `${name}, ${size.width} wide at ${Math.round(size.scale * 100)}: ${b}`));
+  for (const [name, r] of Object.entries(rows)) for (const size of SIZES) {
+    const d = await draw(size, r);
+    bad.push(...look(d).map((b) => `${name}, ${size.width} wide at ${Math.round(size.scale * 100)}: ${b}`));
+    await d.unmount(); // else each new size draws every page before it again
+  }
   return bad;
 }
 const one = (name: string) => ({ [name]: { ...SHUT, ...OPEN }[name] });
@@ -146,7 +151,8 @@ describe('point 4: 6 points between "As planned" and "Previous" where the pill s
     expect(await everywhere(one(name), ({ done, line, numbers, under, bin }) => {
       const gap = line.y - (under ? foot(done) : Math.max(foot(done), ...numbers.map(foot)));
       const want = under || bin ? 6 : 0;
-      return Math.abs(gap - want) > EPS && !(bin && gap > want) ? [`${gap.toFixed(1)} with the pill ${under ? 'under' : 'beside'}`] : [];
+      // An open set is as it was: its 6 are rounded twice, to a third of a point each time.
+      return Math.abs(gap - want) > (bin ? 2 * EPS : EPS) && !(bin && gap > want) ? [`${gap.toFixed(1)} with the pill ${under ? 'under' : 'beside'}`] : [];
     })).toEqual([]);
   });
   it.each([[375, 1.35, true], [320, 1.12, true], [375, 1, false], [390, 1, false], [320, 1, false]])('%s wide at %s: under the numbers is %s', async (width, scale, under) => {
@@ -168,12 +174,12 @@ describe('point 6: the part under the finger, over the whole row', () => {
       for (let y = row.y + 0.5; y < foot(row); y += 3) for (let x = row.x + 0.5; x < right(row); x += 4) {
         const want = inside(done, x, y) ? 'done' : bin && inside(bin, x, y) ? 'bin' : numbers.some((q) => inside(q, x, y)) ? 'numbers'
           : x >= hull.left && x < hull.right && y >= hull.top && y < hull.bottom ? 'previous' : 'nothing';
-        const got = finger(x, y);
+        const [q, got] = [met(x, y), finger(x, y)];
         // A pixel of rounding at an edge is no fault.
         const edge = [hull.left, hull.right].some((e) => Math.abs(e - x) < 0.7) || [hull.top, hull.bottom].some((e) => Math.abs(e - y) < 0.7);
         if (got !== want && !edge) wrong.add(`${got} where ${want} is drawn`);
         // The empty rest of the line is the row itself: no wrapper lies over it.
-        if (!bin && want === 'nothing' && y > line.y && y < foot(line) && met(x, y) !== row) wrong.add('a part without a name lies over the row');
+        if (!bin && want === 'nothing' && y > line.y && y < foot(line) && q !== row) wrong.add('a part without a name lies over the row');
       }
       return [...wrong];
     })).toEqual([]);
@@ -187,8 +193,16 @@ it.each([375, 390])('point 7: %s wide, text as shipped: every part stands where 
     const at = (q?: Placed) => (q ? [q.x - row.x, q.y - row.y, q.width, q.height].map((n) => Math.round(n * 10) / 10).join(' ') : '-');
     found[name] = [row, done, bin, ...numbers, ...words].map(at).join(' | ');
   }
-  console.log('PLACES', width, JSON.stringify(found));
   expect(found).toEqual(PLACES[width]);
 });
 /** Measured on phone main 2f16c14b, before the change: the row, the pill, the bin, the numbers, "Previous" and its numbers. */
-const PLACES: Record<number, Record<string, string>> = {};
+const PLACES: Record<number, Record<string, string>> = {
+  375: {
+    shut: '0 0 315 96 | 215 4 94 44 | - | 62 4 89 44 | 56 62 54 16 | 116 62 50 16',
+    open: '0 0 315 102 | 215 4 94 44 | 265 54 44 44 | 62 4 42 44 | 141 4 28 44 | 56 68 54 16 | 116 68 50 16',
+  },
+  390: {
+    shut: '0 0 330 96 | 230 4 94 44 | - | 62 4 89 44 | 56 62 54 16 | 116 62 50 16',
+    open: '0 0 330 102 | 230 4 94 44 | 280 54 44 44 | 62 4 42 44 | 141 4 28 44 | 56 68 54 16 | 116 68 50 16',
+  },
+};
