@@ -24,12 +24,11 @@ jest.mock('../../../hooks/useCommunity', () => ({ useMyCoachName: () => ({ name:
 jest.mock('../../../hooks/useMacros', () => ({ useCurrentMacrosForSelf: () => ({ data: undefined }) }));
 const mockTour = { skipped: false, seen: [] as string[] };
 jest.mock('../../../services/api', () => {
-  type Sent = { tour: { skipped?: boolean; seen?: string[] } };
   return {
     __esModule: true,
     default: {
       get: async () => ({ data: { tour: { ...mockTour } } }),
-      patch: async (_path: string, { tour }: Sent) => { Object.assign(mockTour, { skipped: mockTour.skipped || !!tour.skipped, seen: [...mockTour.seen, ...(tour.seen ?? [])] }); return { data: { tour: { ...mockTour } } }; },
+      patch: async (_path: string, { tour }: { tour: { skipped?: boolean; seen?: string[] } }) => { Object.assign(mockTour, { skipped: mockTour.skipped || !!tour.skipped, seen: [...mockTour.seen, ...(tour.seen ?? [])] }); return { data: { tour: { ...mockTour } } }; },
     },
   };
 });
