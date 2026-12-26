@@ -17,7 +17,7 @@ jest.mock('../../../../api/schedulingApi', () => ({
 }));
 
 import { schedulingApi } from '../../../../api/schedulingApi';
-import { NOW, asks, jan, one } from '../../../../testSupport/coachDay';
+import { LINK, NOW, asks, jan, one } from '../../../../testSupport/coachDay';
 import { answer, monthOf, row } from '../../../../testSupport/coachMonth';
 import { onPhone, type Part, type Placed } from '../../../../testSupport/phoneScreen';
 import CoachBookingInboxScreen from '../../CoachBookingInboxScreen';
@@ -84,7 +84,7 @@ async function phone(width: number, room: number, fontScale: number) {
   await tell();
   const press = async (testID: string) => { await fireEvent.press(view.getByTestId(testID)); await tell(); };
   /** An arrow of the bar, which the navigator draws. */
-  const turn = async (at: 0 | 1, read = true) => {
+  const turn = async (at: 0 | 1 | 2, read = true) => {
     const bar = left!() as React.ReactElement<{ children: React.ReactElement<{ onPress: () => void }>[] }>;
     await act(async () => bar.props.children[at].props.onPress());
     if (read) await waitFor(() => expect(view.queryByLabelText('Loading your month')).toBeNull());
@@ -188,4 +188,61 @@ it.each(ROOMS)('11: at %i with room %i, text at %d: the card of a failed read st
   await tell();
   const card = id('calendar-failed');
   expect([card.y - at() >= 0, under(card) - at() <= room]).toEqual([true, true]);
+});
+
+/** `row` as the week has it. */
+const full = (s: ReturnType<typeof row>) => ({ ...s, ...LINK, title: s.name, session_type: { name: s.name }, coach_id: 'coach-1' });
+it.each([[390, 659, 1, 'completed'], [375, 543, 1, 'no_show'], [375, 543, 1, 'scheduled'], [375, 543, 2, 'completed'], [320, 444, 1.3, 'scheduled']] as const)(
+  '7: at %i with room %i, text at %d: the last session of a day of this week that is over (%s) stands in sight on the tab Day', async (width, room, scale, status) => {
+    const monday = [7, 9, 11, 13, 15, 17, 19].map((hour) => row(`m-${hour}`, jan(`11 ${hour}:00`), 45, { status }));
+    server = () => ({ sessions: monday });
+    api.getCoachCalendar.mockImplementation(async (from, to) => ({ from, to, timezone: 'UTC', stretches: [], full_days: [], sessions: new Date(from) <= jan('11') && new Date(to) > jan('11') ? monday.map(full) : [] }) as never);
+    const { id, press, tell, at } = await phone(width, room, scale);
+    await press('calendar-date-1-11');
+    await press('calendar-month-row-m-19');
+    await tell();
+    const [block, under1, answers] = ['calendar-row-m-19', 'calendar-pinned', 'calendar-day-answer'].map((one) => id(one));
+    expect([block.y - at() >= under1.height, under(answers ?? block) - at() <= room + 0.5, !!answers]).toEqual([true, true, status === 'scheduled']);
+  });
+
+it.each([[390, 659, 2], [375, 543, 1.36], [320, 444, 3.1]] as const)('7: at %i with room %i, text at %d: the row of a session to come is in sight over all that it opens', async (width, room, scale) => {
+  const days = [18, 19, 20, 21, 22].flatMap((day) => [8, 10, 13].map((hour) => row(`d-${day}-${hour}`, jan(`${day} ${hour}:00`), 45)));
+  server = () => ({ sessions: days });
+  api.getCoachCalendar.mockImplementation(async (from, to) => ({ from, to, timezone: 'UTC', stretches: [], full_days: [], sessions: +new Date(from) === +jan('18') ? days.map(full) : [] }) as never);
+  const { view, id, press, tell, at } = await phone(width, room, scale);
+  await press('calendar-date-1-22');
+  await press('calendar-month-row-d-22-10');
+  await tell();
+  const line = id('calendar-row-d-22-10');
+  expect([view.queryAllByTestId('coach-call-link-d-22-10').length, line.y - at() >= 0, line.y - at() + Math.min(line.height, 100) <= room]).toEqual([1, true, true]);
+});
+
+it.each([[390, 659, 2], [375, 543, 1.36], [320, 444, 3.1]] as const)('10: at %i with room %i, text at %d: the row of today is in sight on opening, after "Today", and opens again when it was closed by hand', async (width, room, scale) => {
+  const { id, tell, press, turn, setScroll, at } = await phone(width, room, scale);
+  const today = () => { const head = id('calendar-date-1-13'); return [(head.part.props.accessibilityState as { expanded: boolean }).expanded, head.y - at() >= 0, under(head) - at() <= room + 0.5]; };
+  expect(today()).toEqual([true, true, true]);
+  setScroll(0);
+  await tell();
+  expect(at()).toBe(0); // once: from then on the page is the coach's
+  await turn(1);
+  await tell();
+  await turn(2);
+  await tell();
+  expect(today()).toEqual([true, true, true]);
+  await press('calendar-date-1-13');
+  expect(today()[0]).toBe(false);
+  await turn(1);
+  await tell();
+  await turn(2);
+  await tell();
+  expect(today()).toEqual([true, true, true]);
+});
+
+it('10: at 100 percent the tab opens at its top, and stays there after "Today"', async () => {
+  const { tell, turn, at } = await phone(375, 543, 1);
+  expect(at()).toBe(0);
+  await turn(1);
+  await turn(2);
+  await tell();
+  expect(at()).toBe(0);
 });
