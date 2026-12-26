@@ -1,0 +1,9 @@
+src/screens/coach/several/__tests__/giving.test.ts
+src/screens/coach/several/__tests__/lsAttack.test.tsx
+src/screens/coach/several/__tests__/several.test.ts
+src/screens/coach/several/__tests__/severalGive.test.tsx
+src/screens/coach/several/__tests__/severalGivePhone.test.tsx
+src/screens/coach/several/__tests__/severalGiveUntil.test.tsx
+src/screens/coach/several/__tests__/severalPhone.test.tsx
+src/screens/coach/several/__tests__/severalWalk.test.tsx
+src/__tests__/workoutDayRule.test.ts
