@@ -1,0 +1,5 @@
+src/screens/client/wearables/__tests__/loStepsUndone.newYork.test.tsx
+src/screens/client/wearables/__tests__/loStepsUndone.kolkata.test.tsx
+src/screens/client/wearables/__tests__/loStepsLate.test.tsx
+src/screens/client/wearables/__tests__/loStepsLate.newYork.test.tsx
+src/screens/client/wearables/__tests__/loStepsLate.kolkata.test.tsx
