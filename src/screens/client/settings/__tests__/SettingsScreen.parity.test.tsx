@@ -278,7 +278,8 @@ describe('COACH-SETTINGS-2-M, fix round 1: Change password', () => {
 
   it('Close tells the change that its page was left', async () => {
     let end: (v: never) => void = () => undefined;
-    jest.mocked(updateSupabasePassword).mockImplementationOnce(() => new Promise((done) => { end = done; }));
+    const held = () => new Promise<never>((done) => { end = done; });
+    jest.mocked(updateSupabasePassword).mockImplementationOnce(held).mockImplementationOnce(held);
     const view = await render(<SettingsScreen navigation={navigation} />);
     await change(view);
     expect(page(0).left!()).toBe(false);
@@ -286,7 +287,8 @@ describe('COACH-SETTINGS-2-M, fix round 1: Change password', () => {
     expect(page(0).left!()).toBe(true);
     await act(async () => { end({ ok: false, message: '' } as never); });
     await change(view);
-    await waitFor(() => expect(page(1).left!()).toBe(false));
+    expect([page(0).left!(), page(1).left!()]).toEqual([true, false]);
+    await act(async () => { end({ ok: true } as never); });
   });
 
   it('a yes after the limit is told as updated; the sheet that still stands on that password goes, another one stays', async () => {

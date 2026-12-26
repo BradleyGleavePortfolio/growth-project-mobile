@@ -337,3 +337,16 @@ it('a yes after the limit, while another password waits for it: it is told, and 
   await after(0);
   expect([two.said, onLate.mock.calls.length, sent]).toEqual([{ ok: true }, 1, ['Older-passw0rd', 'Newer-passw0rd']]);
 });
+
+it('a yes in time, while another password waits for it, is told by the call alone', async () => {
+  const [slow, onLate] = [held(), jest.fn()];
+  change = slow.wire;
+  const one = start('Older-passw0rd', { onLate });
+  await after(1000);
+  change = says(200, USER);
+  const two = start('Newer-passw0rd');
+  await after(1000);
+  await slow.give(200, USER);
+  await after(0);
+  expect([one.said, two.said, onLate.mock.calls]).toEqual([{ ok: true }, { ok: true }, []]);
+});
