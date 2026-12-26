@@ -720,6 +720,9 @@ describe('round 1: each sentence is true, and each door has a way back', () => {
     expect([p.rows()[2], p.opened(), p.has('Loading'), pressState(p).busy]).toEqual(['Time, Pick a time', ['kind'], false, false]);
     await p.press('book-kind-hello');
     expect(p.button()).toBe('Book Fri, Jan 15, 9:00 AM');
+    await cleanup();
+    const timed = await mount({ clientId: 'jordan', startAt: iso('18 9:00') }); // a time is there, and still no type to ask with
+    expect([timed.rows()[2].startsWith('Time, Mon, Jan 18, 9:00 AM'), timed.opened(), pressState(timed).busy]).toEqual([true, ['kind'], false]);
   });
 
   it('5, 6: the button turns while the first look runs, but not under a row Time that stands open; a later look leaves it still', async () => {
@@ -755,7 +758,7 @@ describe('round 1: each sentence is true, and each door has a way back', () => {
     const p = await mount({ clientId: 'jordan' }, [375, 583, 1.3]);
     const foot = () => p.lay().find((q) => q.part.props.testID === 'coach-book-footer')!.height;
     const before = foot();
-    expect([p.button(), p.has('Jordan will be told.')]).toEqual([`(${BOOK})`, false]);
+    expect([p.button(), pressState(p).busy, p.has('Jordan will be told.')]).toEqual([`(${BOOK})`, false, false]); // it has its answer, so it does not turn
     const kept = p.view.getByText('Jordan will be told.', { includeHiddenElements: true }).parent!.props;
     expect([css({ props: kept } as Part).opacity, kept.accessibilityElementsHidden, kept.importantForAccessibility]).toEqual([0, true, 'no-hide-descendants']); // neither seen nor read
     [states, look] = [{}, dates];
@@ -798,9 +801,12 @@ describe('round 1: each sentence is true, and each door has a way back', () => {
     await p.press('book-client');
     expect(bring).toHaveBeenCalledTimes(1);
     look = dates;
+    const next = slowly();
     await p.press('book-time');
     await p.time(19, '9:00');
-    expect([p.line(), bring.mock.calls.length]).toEqual(['Outside your hours.', 2]); // the same words of another time
+    expect([p.line(), p.pale(), bring.mock.calls.length]).toEqual(['Outside your hours.', true, 1]); // still that of the time before
+    await next();
+    expect([p.line(), p.pale(), bring.mock.calls.length]).toEqual(['Outside your hours.', false, 2]); // the same words of another time
   });
 });
 
