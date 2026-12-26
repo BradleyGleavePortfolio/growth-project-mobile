@@ -237,6 +237,13 @@ describe('a finger that keeps still (point d: let go at the old place, no change
     await heldStill(v, 2, 800);
     expect([page(v), mockWorld.sent.length]).toEqual([before, 0]);
   });
+  it('goes 12 points away from the edge, still inside its zone, and rests', async () => {
+    const v = await long();
+    const before = page(v);
+    const f = finger(v, PUSH);
+    await f.hold(); await f.by(-12); await wait(1_500); await f.up(); await saved();
+    expect([scrolled.mock.calls.length, page(v), mockWorld.sent.length]).toEqual([0, before, 0]);
+  });
   it('a finger that goes toward the edge still brings the list along', async () => {
     const v = await long();
     const f = finger(v, PUSH);

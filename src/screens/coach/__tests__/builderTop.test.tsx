@@ -77,6 +77,7 @@ jest.mock('../../../services/api', () => {
       mockWorld.sent.push([plan.id, copy(body.ops)]);
       for (const { op, meta, row_id, payload } of body.ops) {
         if (op === 'plan_meta') Object.assign(plan, meta);
+        if (op === 'remove_exercise') plan.exercises = plan.exercises.filter((r) => r.id !== row_id);
         if (op === 'upsert_exercise' && payload) {
           const at = plan.exercises.findIndex((r) => r.id === row_id);
           if (at >= 0) Object.assign(plan.exercises[at], payload); else plan.exercises.push({ ...payload, id: `90000000-0000-4000-8000-00000000000${plan.exercises.length}` });
@@ -251,7 +252,11 @@ describe('the green top', () => {
     const v = await open();
     await type(v, 'Plan name', ' ');
     expect(mast(v).getByText(/^Week/).props.children).toBe('Week 3 \u00b7 Day 2');
+    await typeOn(v, 'Sets', '6', 0); // saved as ever, and the line beside the empty name says nothing of it either
+    await press(v.getByTestId('builder-exercise-done'));
+    expect(v.queryByTestId('mwb-autosave-pill')).toBeNull();
     await wait(3_000);
+    expect(mockWorld.plans.p2.exercises[0].sets).toBe(6);
     expect([v.queryByTestId('mwb-autosave-pill'), mast(v).getByText(/^Week/).props.children, metaSent()]).toEqual([null, 'Week 3 \u00b7 Day 2', []]);
     await type(v, 'Plan name', 'Legs');
     await wait(3_000);
@@ -358,7 +363,7 @@ describe('the days', () => {
     await typeOn(v, 'Sets', '9', 1);
     await wait(1_000);
     read.mockRestore();
-    expect([rowsOf(v).map((r) => r.sets), v.getByLabelText('Plan name').props.value]).toEqual([['7', '9'], 'Legs']);
+    expect([rowsOf(v).map((r) => r.sets), v.getByLabelText('Plan name').props.value, !!v.queryByTestId('builder-exercise')]).toEqual([['7', '9'], 'Legs', true]);
   });
   it('an exercise that was added is there again too, once, on the page and on the server', async () => {
     const v = await open();
@@ -380,6 +385,47 @@ describe('the days', () => {
     await online(true);
     await wait(4_000);
     expect([rowsOf(v).length, mockWorld.plans.p2.exercises.map((r) => r.exercise_external_id)]).toEqual([3, [SQUAT, BENCH, 'seed:pull-001']]);
+  });
+  it('an exercise that was added is no new change when its day is opened again: nothing is written on the phone, and no more is asked than for a number', async () => {
+    const v = await open();
+    await press(dayOf(v, 4)); await wait(1_000);
+    await press(v.getByTestId('builder-add')); await wait(100);
+    await tick(v, 'seed:pull-001');
+    mockWorld.dark = true;
+    await press(v.getByTestId('picker-add')); await wait(400);
+    await online(false);
+    await press(dayOf(v, 2)); await wait(3_000);
+    await typeOn(v, 'Sets', '7', 0); // the other day keeps a number
+    await press(v.getByTestId('builder-exercise-done')); await wait(3_000);
+    const kept = async () => (await AsyncStorage.getAllKeys()).filter((key) => /mirror/.test(key)).sort().map(async (key) => AsyncStorage.getItem(key));
+    const asked = async (day: number, id: string) => { mockWorld.wire = []; await press(dayOf(v, day)); await wait(6_000); return mockWorld.wire.map((one) => one.replace(id, 'it')); };
+    await asked(4, 'p3');
+    const before = await Promise.all(await kept());
+    expect(before).toHaveLength(2);
+    const number = await asked(2, 'p2');
+    const exercise = await asked(4, 'p3');
+    expect([rowsOf(v).length, exercise]).toEqual([3, number]);
+    await asked(2, 'p2');
+    expect(await Promise.all(await kept())).toEqual(before);
+  });
+  it('an exercise that was taken out stays out, on the page and on the server', async () => {
+    const v = await open();
+    await press(dayOf(v, 4)); await wait(1_000);
+    await press(dayOf(v, 2)); await wait(1_000);
+    await online(false);
+    mockWorld.dark = true;
+    await openRow(v, 1);
+    await press(v.getByLabelText('Remove exercise')); await wait(600);
+    expect(rowsOf(v)).toHaveLength(1);
+    for (const again of [1, 2]) {
+      await press(dayOf(v, 4)); await wait(1_000);
+      await press(dayOf(v, 2)); await wait(1_000);
+      expect([again, rowsOf(v).length]).toEqual([again, 1]);
+    }
+    mockWorld.dark = false;
+    await online(true);
+    await wait(4_000);
+    expect([rowsOf(v).length, mockWorld.plans.p2.exercises.map((r) => r.exercise_external_id)]).toEqual([1, [SQUAT]]);
   });
   it('with a line again the same requests go, in the same order, as before the page showed what the phone has kept', async () => {
     const v = await typedInTheDark();
@@ -515,6 +561,16 @@ describe('the days', () => {
     await press(dayOf(v, 4)); await wait(1_000);
     expect(place()).toBe('p3');
   });
+  it('a day that another phone has moved and named anew: the tap says what the program knew, then the workout its own', async () => {
+    const v = await open();
+    Object.assign(mockWorld.plans.p3, { day_index: 4, name: 'Upper body' });
+    let land: () => void = () => undefined;
+    mockWorld.read = new Promise<void>((done) => { land = done; });
+    await press(dayOf(v, 4)); await wait(1_000);
+    expect(wordsOf(v.getByTestId('builder-masthead'))).toMatch(/Week 3 \u00b7 Day 4/);
+    await act(async () => { land(); }); await wait(1_000);
+    expect([v.getByLabelText('Plan name').props.value, /Week 3 \u00b7 Day 5/.test(wordsOf(v.getByTestId('builder-masthead')))]).toEqual(['Upper body', true]);
+  });
   it('a day that was taken out of the program on another phone: its page says so, and Back is the program', async () => {
     const v = await open();
     delete mockWorld.plans.p3;
@@ -608,6 +664,9 @@ describe('the three dots', () => {
     await press(w.getByTestId('row-0-header'));
     await wait(100);
     expect(w.getByTestId('builder-exercise')).toBeTruthy();
+    await act(async () => { mockPhone.word?.(); }); // it says so after all: the page that is open now stays the one page
+    await wait(400);
+    expect([!!w.queryByTestId('builder-exercise'), w.queryByTestId('revision-history-sheet')]).toEqual([true, null]);
   });
   it('Android, where the sheet goes at once: Ask AI opens', async () => {
     as('android');

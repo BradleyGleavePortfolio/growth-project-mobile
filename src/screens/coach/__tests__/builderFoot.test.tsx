@@ -27,8 +27,8 @@ const [SQUAT, BENCH, PULL] = ['seed:legs-001', 'seed:push-001', 'seed:pull-001']
 
 type Row = Record<string, unknown> & { id: string; exercise_external_id: string; sets: number };
 interface Plan { id: string; name: string; type: string; duration_estimate_minutes: number | null; day_note: null; program_id: string | null; week_index: number | null; day_index: number | null; exercises: Row[] }
-/** `answers`, one for each write of a new workout: 'drop' never reaches the server, 'lost' does and its answer does not come back. */
-const mockWorld = { plans: {} as Record<string, Plan>, heads: {} as Record<string, number>, keys: {} as Record<string, string>, wire: [] as { what: string; key?: string; body?: unknown }[], answers: [] as (string | number)[], takes: 0, autosave: true, ids: 0, applied: undefined as undefined | ((ref: object, count: number) => Promise<void>) };
+/** `answers`, one for each write of a new workout: 'drop' never reaches the server, 'lost' does and its answer does not come back. `takes` and `reads`: how long a write and a read take. */
+const mockWorld = { plans: {} as Record<string, Plan>, heads: {} as Record<string, number>, keys: {} as Record<string, string>, wire: [] as { what: string; key?: string; body?: unknown }[], answers: [] as (string | number)[], takes: 0, reads: 0, autosave: true, ids: 0, applied: undefined as undefined | ((ref: object, count: number) => Promise<void>) };
 const mockTok = (id: string) => (0xabc000 + (mockWorld.heads[id] ?? 0)).toString(16).padStart(16, '0');
 const mockRow = (row: object, i: number): Row => ({ unit: 'reps', weight_lbs: null, superset_group_id: null, notes: null, rest_seconds: null, ...row, order: i + 1, id: `${String((mockWorld.ids += 1)).padStart(8, '0')}-0000-4000-8000-000000000000` } as unknown as Row);
 jest.mock('../../../services/api', () => {
@@ -47,6 +47,7 @@ jest.mock('../../../services/api', () => {
     get: async (url: string) => {
       if (/coach\/programs/.test(url)) return { data: { id: 'prog', name: 'Strength foundations', weeks: 6, can_edit: true, days: [{ week_index: 2, day_index: 1, plan_id: 'p2', name: 'Full body A', exercise_count: 2 }] } };
       mockWorld.wire.push({ what: `GET ${idOf(url)}` });
+      if (mockWorld.reads) await new Promise((done) => { setTimeout(done, mockWorld.reads); });
       const plan = mockWorld.plans[idOf(url)];
       return plan ? { data: copy(plan) } : fail(404);
     },
@@ -154,7 +155,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   for (const how of ['warn', 'error'] as const) jest.spyOn(console, how).mockImplementation(() => undefined);
   told = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-  Object.assign(mockWorld, { heads: {}, keys: {}, wire: [], answers: [], takes: 0, autosave: true, ids: 0 });
+  Object.assign(mockWorld, { heads: {}, keys: {}, wire: [], answers: [], takes: 0, reads: 0, autosave: true, ids: 0 });
   const two = () => [SQUAT, BENCH].map((id, i) => mockRow({ exercise_external_id: id, sets: 4, reps_or_duration_seconds: 5 }, i));
   const plan = (id: string, name: string, more: object = {}): Plan => ({ id, name, type: 'strength', duration_estimate_minutes: 55, day_note: null, program_id: null, week_index: null, day_index: null, exercises: two(), ...more });
   mockWorld.plans = { p2: plan('p2', 'Full body A', { program_id: 'prog', week_index: 2, day_index: 1 }), p6: plan('p6', 'Travel day') };
@@ -189,9 +190,10 @@ describe('the foot', () => {
     const v = await open({ planId: 'p2' });
     await act(async () => { await mockWorld.applied?.({ plan_id: 'p2' }, 2); });
     await wait(300);
-    const order = (v.getByTestId('builder-screen') as unknown as Node).children.map((n) => wordsOf(n));
-    const at = order.findIndex((words) => /^Add exercise$/.test(words));
-    expect([at > 0, /2 changes/.test(order[at - 1])]).toEqual([true, true]);
+    expect(wordsOf(v.getByTestId('ai-applied-toast'))).toMatch(/2 changes/);
+    const has = (n: Node | string, id: string): boolean => typeof n !== 'string' && (n.props.testID === id || (n.children ?? []).some((c) => has(c, id)));
+    const order = (v.getByTestId('builder-screen') as unknown as Node).children.flatMap((n) => ['builder-page', 'ai-applied-toast', 'builder-foot'].filter((id) => has(n, id)));
+    expect(order).toEqual(['builder-page', 'ai-applied-toast', 'builder-foot']);
   });
   it('the page that adds says where the workout stands: the week and the day under its name, and nothing on any other workout', async () => {
     const seen: (string | null)[] = [];
@@ -246,6 +248,12 @@ describe('a new workout', () => {
     await press(v.getByLabelText('Back')); await wait(600);
     expect([pages(), told.mock.calls]).toEqual([['List'], []]);
   });
+  it('it opens with its exercises at once, however long the read of it takes', async () => {
+    const v = await open();
+    mockWorld.reads = 5_000;
+    await add(v, SQUAT, BENCH); await wait(1_500);
+    expect([params()?.planId, rowsOf(v).length, v.queryByText(/No exercises yet/)]).toEqual(['made1', 2, null]);
+  });
   it('without a name it is called "New workout", on the page too', async () => {
     const v = await open();
     await add(v, SQUAT); await wait(1_000);
@@ -295,7 +303,8 @@ describe('a new workout', () => {
     const first = sent(/^POST/);
     expect(first.length).toBe(1); // nothing goes by itself
     await press(v.getByLabelText('Try again')); await wait(1_000);
-    const again = sent(/^POST/)[1] ?? first[0]; // the workout is made already when only its exercises failed
+    expect(sent(/^POST/).length).toBe(answers[0] === 'ok' ? 1 : 2); // the workout is made already when only its exercises failed
+    const again = sent(/^POST/)[1] ?? first[0];
     expect([again.key, again.body, new Set(sent(/^PUT/).map((one) => JSON.stringify(one.body))).size]).toEqual([first[0].key, first[0].body, 1]);
     expect([params()?.planId, Object.keys(mockWorld.keys).length, mockWorld.plans.made1.name, mockWorld.plans.made1.exercises.map((r) => r.exercise_external_id), v.queryByText(UNSAVED), saveLine(v)]).toEqual(['made1', 1, 'Legs', [SQUAT, PULL], null, 'Saved']);
   });
