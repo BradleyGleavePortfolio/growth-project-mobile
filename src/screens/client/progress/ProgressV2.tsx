@@ -150,7 +150,6 @@ export default function ProgressV2({ onSaved, logWeightAt }: { onSaved?: () => v
   // The saved moment ends with its weigh-in: a removed one is spoken of no more, and Undo brings both back.
   const moment = saved && !(saved.log && isGone(saved.log)) ? saved : null;
   const ofSaved = moment?.log && (logs?.find((l) => l.id === moment.log?.id) ?? moment.log);
-  const changeSaved = ofSaved ? <TextLink label="Change" tone="onForest" align="start" onPress={() => open(ofSaved)} testID="progress-saved-change" /> : null;
   return (
     <>
       <ForestStatusBar />
@@ -198,12 +197,13 @@ export default function ProgressV2({ onSaved, logWeightAt }: { onSaved?: () => v
             <Animated.View style={[s.row, s.top, { opacity: fade }]} testID="progress-saved" accessibilityLiveRegion="polite">
               <View style={[s.disc, { backgroundColor: sc.data.trend }]}><Ionicons name="checkmark" size={20} color={colors.ink} /></View>
               <View style={s.flex}>
-                <Text style={[typography.bodyMd, light]}>Weigh-in saved</Text>
+                <View style={[s.row, s.apart, s.wrap, s.close]}>
+                  <Text style={[typography.bodyMd, light]}>Weigh-in saved</Text>
+                  {ofSaved ? <TextLink label="Change" tone="onForest" align="start" style={s.link} onPress={() => open(ofSaved)} testID="progress-saved-change" /> : null}
+                </View>
                 <Text style={[typography.body, muted]}>{`${num(moment.lbs)} ${unit} at ${clock(moment.at)}.${coachless ? '' : ` ${coachName ?? 'Your coach'} sees it.`}`}</Text>
                 {moment.move != null ? <Text style={[typography.body, light]}>{P.trendMove(moment.move, unit)}</Text> : null}
-                {fontScale > 1.15 ? changeSaved : null}
               </View>
-              {fontScale > 1.15 ? null : changeSaved}
             </Animated.View>
           ) : offline && readAt && sentence ? <Text style={[typography.body, muted]} testID="progress-updated">{`Updated ${clock(readAt)}`}</Text>
             : sentence ? <Text style={[typography.body, muted]}>{sentence}</Text> : null}
@@ -262,7 +262,7 @@ export default function ProgressV2({ onSaved, logWeightAt }: { onSaved?: () => v
                 ...(l.id === l.clientUuid ? null : { onPress: () => open(l),
                   spoken: [P.dayYear(l.date, today), `${num(l.weight)} ${unit === 'kg' ? 'kilograms' : 'pounds'}`, l.notes].filter(Boolean).join(', ') }),
               }))} /> : [0, 1].map((i) => (
-                <View key={i} style={[s.row, s.apart, s.waits]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <View key={i} style={[s.row, s.apart, s.waits, { borderBottomColor: sc.border }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                   <View style={[s.bar, { backgroundColor: sc.border }]} /><View style={[s.bar, s.barShort, { backgroundColor: sc.border }]} />
                 </View>
               ))}
@@ -311,8 +311,10 @@ const s = StyleSheet.create({
   mid: { ...serif, fontSize: 30, lineHeight: 38 },
   disc: { width: 32, height: 32, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
   gutter: { paddingHorizontal: 24, gap: 24 },
+  close: { rowGap: 0 },
+  link: { minHeight: 28 }, // 44 to the finger, with the link's own 8 on each side
   list: { gap: 6 },
-  waits: { minHeight: 56 },
+  waits: { minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth },
   bar: { width: 96, height: 12, borderRadius: 6 },
   barShort: { width: 56 },
   line: { position: 'absolute', left: 0, right: 0, bottom: 0 },

@@ -285,8 +285,10 @@ describe('6: remove, with Undo', () => {
     await act(async () => away('inactive')); // a phone call in between
     expect(sent).toEqual([]);
     await act(async () => go());
-    await wait(20000);
-    expect(sent.map((s) => s.is)).toEqual(['DELETE /weight/b']);
+    for (const ms of [500, 20000]) { // at once, long before the eight seconds, and not a second time after them
+      await wait(ms);
+      expect(sent.map((s) => s.is)).toEqual(['DELETE /weight/b']);
+    }
   });
   it('6: a second one sends the first, and has eight seconds of its own', async () => {
     await open();
