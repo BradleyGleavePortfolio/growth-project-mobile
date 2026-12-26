@@ -139,7 +139,7 @@ describe('one tap', () => {
   });
   it.each<[string, () => PlanWeek, string, RegExp?]>([
     ['finished', () => week([{ ...at(TUE), state: 'done', can_change: false }, THU]), 'Jordan has finished this workout, so it stays as it was.'],
-    ['no longer on the plan', () => week([THU], { ahead: AHEAD.slice(1) }), "This workout is no longer on Jordan's plan."],
+    ['no longer on the plan', () => week([THU], { ahead: AHEAD.slice(1) }), "Full body A is no longer on Jordan's plan."],
     ['changed since', () => week([at(TUE, 6), THU]), ELSEWHERE],
     ['moved into another week', () => week([THU], { ahead: [ahead('tue', '2026-10-21'), ...AHEAD.slice(1)] }), ELSEWHERE, /^Wed, Oct 21$/],
     ['changed and moved to Friday', () => week([THU, { ...at(TUE, 6), day: '2026-10-16' }]), ELSEWHERE, /^Fri, Oct 16$/],
@@ -164,15 +164,16 @@ describe('one tap', () => {
     await tick();
     expect([screen.queryAllByText('Your client left this day out.').length, spoken().pop()]).toEqual([1, 'Your client left this day out.']);
   });
-  it('no answer: the arrow stays, and the next tap sends the same request with the same key', async () => {
+  it('no answer: what the client has now is read, and the next tap on the arrow sends the same request with the same key', async () => {
     await show();
     await change([at(TUE), THU]);
+    read = () => week(); // it had reached the server
     post.mockRejectedValueOnce(LOST).mockRejectedValueOnce(refusal(500)).mockResolvedValue(back(['tue']));
     for (let i = 0; i < 2; i += 1) {
       await undo();
-      expect([card()?.props.testID, spoken().pop(), arrow(), reps(11)]).toEqual(['plan-send-card', NOT_SAVED, expect.anything(), 1]);
+      await tick();
+      expect([card()?.props.testID, spoken().pop(), arrow(), reps(11)]).toEqual(['plan-send-card', NOT_SAVED, expect.anything(), 0]);
     }
-    read = () => week();
     await undo();
     await tick();
     expect(asked()).toEqual([asked()[0], asked()[0], asked()[0]]);
@@ -192,7 +193,8 @@ describe('one tap', () => {
   });
   it('goes on a finished day as well: the later ones can still go back', async () => {
     await show();
-    await change([{ ...at(TUE), state: 'done', can_change: false }, THU], answer(at(TUE), ['tue', 'tue2']));
+    const done: PlanDay = { ...at(TUE), state: 'done', can_change: false };
+    await change([done, THU], answer(done, ['tue', 'tue2']));
     client.setQueryData(['coach-client-plan', 'c1', '2026-10-19'], week([at(NEXT)], { week_start: '2026-10-19' }));
     post.mockResolvedValue(back(['tue2'], ['tue']));
     await undo();
@@ -362,8 +364,9 @@ describe('a first tap for later days whose answer was lost, then another tap', (
     await show();
     await more();
     await fireEvent.press(screen.getByTestId('plan-days-program'));
+    read = () => week([at(TUE), THU]); // read behind the page at once
     await send();
-    read = () => week([at(TUE), THU]);
+    await tick();
   };
   const puts = () => put.mock.calls.map(([, body, config]) => ({ also: body.also, version: body.version, key: config.headers['Idempotency-Key'] }));
   it('it had reached the server: asked with its key, never to write again, the page says what it did, and the arrow takes it back', async () => {

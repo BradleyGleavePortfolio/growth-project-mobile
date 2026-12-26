@@ -63,9 +63,9 @@ export const sameChange = (a: SaveBody, b: SaveBody): boolean => JSON.stringify(
 
 export const AGAIN = 'Make your change again.';
 /** Why the open day stays as it is, by what it is now. */
-export function stateLine(state: PlanDay['state'] | 'gone', first: string | null): string {
+export function stateLine(state: PlanDay['state'] | 'gone', first: string | null, name?: string): string {
   switch (state) {
-    case 'gone': return `This workout is no longer on ${first ? `${first}'s` : "your client's"} plan.`;
+    case 'gone': return `${name || 'This workout'} is no longer on ${first ? `${first}'s` : "your client's"} plan.`;
     case 'done': return `${first ?? 'Your client'} has finished this workout, so it stays as it was.`;
     case 'left_out': return leftOutWords(first);
     default: return 'This day was changed somewhere else a moment ago. Here it is now.';
@@ -76,10 +76,10 @@ export const refusedAs = (error: unknown): unknown =>
   (errorStatus(error) === 409 ? asRecord((error as ApiErrorLike).response?.data)?.code : null);
 /**
  * The line of a refusal that ends the change: the week is read again and shows the day as it is. Null for everything else,
- * a code nobody knows too: then the change stays and can be sent again.
+ * a code nobody knows too: then the change stays and can be sent again. One that is gone is named: another may stand there.
  */
-export function refusalLine(error: unknown, first: string | null): string | null {
-  if (errorStatus(error) === 404) return stateLine('gone', first);
+export function refusalLine(error: unknown, first: string | null, name?: string): string | null {
+  if (errorStatus(error) === 404) return stateLine('gone', first, name);
   switch (refusedAs(error)) {
     case 'day_changed': return `${stateLine('open', first)} ${AGAIN}`;
     case 'day_done': return stateLine('done', first);
