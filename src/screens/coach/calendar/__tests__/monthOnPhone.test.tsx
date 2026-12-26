@@ -197,22 +197,51 @@ it.each([[390, 659, 1, 'completed'], [375, 543, 1, 'no_show'], [375, 543, 1, 'sc
     const monday = [7, 9, 11, 13, 15, 17, 19].map((hour) => row(`m-${hour}`, jan(`11 ${hour}:00`), 45, { status }));
     server = () => ({ sessions: monday });
     api.getCoachCalendar.mockImplementation(async (from, to) => ({ from, to, timezone: 'UTC', stretches: [], full_days: [], sessions: new Date(from) <= jan('11') && new Date(to) > jan('11') ? monday.map(full) : [] }) as never);
-    const { id, press, tell, at } = await phone(width, room, scale);
+    const { id, press, tell, setScroll, at } = await phone(width, room, scale);
     await press('calendar-date-1-11');
     await press('calendar-month-row-m-19');
     await tell();
     const [block, under1, answers] = ['calendar-row-m-19', 'calendar-pinned', 'calendar-day-answer'].map((one) => id(one));
     expect([block.y - at() >= under1.height, under(answers ?? block) - at() <= room + 0.5, !!answers]).toEqual([true, true, status === 'scheduled']);
+    if (answers) return;
+    setScroll(0);
+    await tell();
+    expect(at()).toBe(0); // once: from then on the page is the coach's
   });
+
+it.each([['pressed another row', 'calendar-row-d-22-13'], ['went to the week after it and back', null]])('7: a week that comes late does not take a coach along who %s meanwhile', async (_name, other) => {
+  const days = [18, 19, 20, 21, 22].flatMap((day) => [8, 10, 13].map((hour) => row(`d-${day}-${hour}`, jan(`${day} ${hour}:00`), 45)));
+  const [held, late] = [days.filter((s) => s.id !== 'd-22-10').map(full), days.map(full)];
+  server = () => ({ sessions: days });
+  let reads = 0;
+  let come: () => void = () => undefined;
+  api.getCoachCalendar.mockImplementation((from, to) => {
+    const week = (sessions: object[]) => ({ from, to, timezone: 'UTC', stretches: [], full_days: [], sessions }) as never;
+    if (+new Date(from) !== +jan('18')) return Promise.resolve(week([]));
+    reads += 1;
+    return other && reads === 1 ? Promise.resolve(week(held)) : new Promise((ok) => { come = () => ok(week(late)); });
+  });
+  const { view, id, press, turn, setScroll, at } = await phone(375, 543, 1);
+  if (other) { await press('calendar-tab-week'); await turn(1, false); await turn(2, false); await press('calendar-tab-month'); }
+  await press('calendar-date-1-22');
+  await press('calendar-month-row-d-22-10');
+  if (other) await press(other);
+  else { await turn(1, false); await turn(0, false); }
+  await act(async () => { come(); await jest.advanceTimersByTimeAsync(10); });
+  await waitFor(() => expect(view.queryAllByTestId('calendar-row-d-22-10')).toHaveLength(1));
+  setScroll(0);
+  expect(id('calendar-row-d-22-10').y > 543).toBe(true); // it would have to be brought
+  await act(async () => (id('calendar-row-d-22-10-whole').part.props.onLayout as () => void)());
+  expect(at()).toBe(0);
+});
 
 it.each([[390, 659, 2], [375, 543, 1.36], [320, 444, 3.1]] as const)('7: at %i with room %i, text at %d: the row of a session to come is in sight over all that it opens', async (width, room, scale) => {
   const days = [18, 19, 20, 21, 22].flatMap((day) => [8, 10, 13].map((hour) => row(`d-${day}-${hour}`, jan(`${day} ${hour}:00`), 45)));
   server = () => ({ sessions: days });
   api.getCoachCalendar.mockImplementation(async (from, to) => ({ from, to, timezone: 'UTC', stretches: [], full_days: [], sessions: +new Date(from) === +jan('18') ? days.map(full) : [] }) as never);
-  const { view, id, press, tell, at } = await phone(width, room, scale);
+  const { view, id, press, at } = await phone(width, room, scale);
   await press('calendar-date-1-22');
-  await press('calendar-month-row-d-22-10');
-  await tell();
+  await press('calendar-month-row-d-22-10'); // the phone tells it once: later only what grew
   const line = id('calendar-row-d-22-10');
   expect([view.queryAllByTestId('coach-call-link-d-22-10').length, line.y - at() >= 0, line.y - at() + Math.min(line.height, 100) <= room]).toEqual([1, true, true]);
 });

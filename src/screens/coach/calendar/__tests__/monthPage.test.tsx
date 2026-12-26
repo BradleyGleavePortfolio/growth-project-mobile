@@ -352,12 +352,16 @@ describe('7: a session pressed in the month and the week in hand', () => {
     expect(r.offers()).toEqual([true, true, ['calendar-row-zoe', 'coach-no-show-zoe', 'coach-complete-zoe']]);
   });
 
-  it.each([['done', 'completed', 'Done'], ['missed', 'no_show', 'Missed']] as const)('one that is %s stands there at once, closed, and stays closed', async (_name, status, says) => {
+  it.each([['done', 'completed', 'Done', false], ['missed', 'no_show', 'Missed', false], ['done, and the week in hand has it', 'completed', 'Done', true]] as const)('one that is %s stands there at once, closed, and stays closed', async (_name, status, says, held) => {
     const over = one('Zoe Ray', 'Check-in call', '7 9:00', '7 9:30', { ...LINK, status });
-    const r = await visit(over, []);
+    const r = await visit(over, held ? [over] : []);
     expect([r.offers(), r.line().props.accessibilityLabel]).toEqual([[false, false, []], `Thu 7, 9:00 AM, Zoe, Check-in call, ${says}`]);
+    if (held) await wait(61_000);
     await r.answer([over]);
     expect([r.offers(), r.line().props.accessibilityLabel]).toEqual([[false, false, []], `Thu 7, 9:00 AM, Zoe, Check-in call, ${says}`]);
+    await wait(61_000);
+    await r.answer([]); // from then on it is a row as any other
+    expect(r.has('calendar-row-zoe')).toBe(false);
   });
 
   it.each([['the week in hand still had it', [zoe]], ['the week in hand never had it', []]] as const)('one that is gone says so and offers nothing: %s', async (_name, then) => {
