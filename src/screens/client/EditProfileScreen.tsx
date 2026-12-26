@@ -37,7 +37,7 @@
  * stands in the copy (food_unsure), so also after a new start no older food list
  * goes over it.
  */
-import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -366,8 +366,7 @@ export default function EditProfileScreen() {
   const pageArea = useRef<ScrollView>(null);
   const parts = useRef<Record<string, View | null>>({}); // the food answers, and the fields Save can refuse
   const part = (name: string) => (box: View | null) => { parts.current[name] = box; };
-  const still = useRef(false);
-  still.current = useReducedMotion();
+  const still = useReducedMotion();
   const [refused, setRefused] = useState<{ field: string; message: string } | null>(null);
 
   const completion = getProfileCompletion(currentUser);
@@ -406,16 +405,10 @@ export default function EditProfileScreen() {
   };
 
   /** The page rolls until this part begins just under the green bar. */
-  const comeTo = useCallback((name: string) => {
+  const comeTo = (name: string) => {
     const at = placeOnPage(pageArea.current, parts.current[name]);
-    if (at) pageArea.current?.scrollTo({ y: Math.max(0, at.top - 12), animated: !still.current });
-  }, []);
-  // Asked for once the reason is drawn: it, and one that went at the same moment, have moved the fields by then.
-  useLayoutEffect(() => {
-    if (!refused) return;
-    comeTo(refused.field);
-    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibilityWithOptions(refused.message, { queue: true }); // Android reads the live words
-  }, [refused, comeTo]);
+    if (at) pageArea.current?.scrollTo({ y: Math.max(0, at.top - 12), animated: !still });
+  };
 
   /**
    * A box that cannot be saved: the reason stands under it, and the page comes to it. The keyboard goes: with large text
@@ -425,6 +418,8 @@ export default function EditProfileScreen() {
     HapticService.warning();
     Keyboard.dismiss();
     setRefused({ field, message });
+    comeTo(field);
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true }); // Android reads the live words
   };
 
   const handleSave = async () => {

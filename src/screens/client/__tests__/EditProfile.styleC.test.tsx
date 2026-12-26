@@ -110,8 +110,7 @@ describe('the page', () => {
       'Workout days per week', 'Equipment access', 'You can revise these any time.', 'Save'];
     expect(words().filter((w) => ORDER.includes(w))).toEqual(ORDER);
     expect(cardOf('Sex')).toBeTruthy();
-    expect(cardOf('Date of birth')).toBe(cardOf('Sex'));
-    expect(cardOf('Height')).toBe(cardOf('Current weight'));
+    expect([cardOf('Date of birth') === cardOf('Sex'), cardOf('Height') === cardOf('Current weight')]).toEqual([true, true]);
     const own = ['Target weight', 'Activity level', 'Primary goal', 'Allergies and restrictions', 'Diet preference', 'Workout days per week', 'Equipment access'];
     expect(new Set(['Sex', 'Height', ...own].map(cardOf)).size).toBe(9);
     for (const label of own.slice(1)) expect([label, flat(screen.getByText(label)).color]).toEqual([label, colors.ink]);
@@ -313,6 +312,11 @@ describe('date of birth', () => {
     await open();
     await types(DAY, typed); await save();
     expect([reasons(), box(DAY), mockUpdate.mock.calls.length]).toEqual([[reason], typed, 0]);
+  });
+  it('14: the copy on the phone holds a day that does not exist: it is not sent back as another day', async () => {
+    await open({ dob: '1990-02-30', date_of_birth: '1990-02-30' });
+    await save();
+    expect([reasons(), box(DAY), mockUpdate.mock.calls.length]).toEqual([[NOT_A_DAY], '02/30/1990', 0]);
   });
 });
 
