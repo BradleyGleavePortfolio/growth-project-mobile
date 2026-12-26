@@ -174,13 +174,15 @@ interface SyncPass {
 }
 
 /**
- * HEALTH-WEIGHT-GONE-M: one run at a time in the whole app. Home, Health and the Connect sheet each start runs. Two
- * at once could have two lists of weights on the way, and the older one could arrive last; and each would save its
- * own copy of the progress over the other's. A run waits for the one before it, however that one ends.
+ * HEALTH-WEIGHT-GONE-M: one run of Apple Health at a time in the whole app. Home, Health and the Connect sheet each
+ * start runs. Two at once could have two lists of weights on the way, and the older one could arrive last; and each
+ * would save its own copy of the progress over the other's. A run waits for the one before it, however that one ends;
+ * a read that Apple Health never answers ends by its time limit (`healthkit/healthKitClient.ts`).
  */
 let lastRun: Promise<unknown> = Promise.resolve();
 
-function oneAtATime<T>(run: () => Promise<T>): Promise<T> {
+function oneAtATime<T>(source: OnDeviceSource, run: () => Promise<T>): Promise<T> {
+  if (source !== 'APPLE_HEALTHKIT') return run();
   const mine = lastRun.then(run);
   lastRun = mine.catch(() => undefined);
   return mine;
@@ -335,7 +337,7 @@ export async function connectOnDevice(
   await fence.assertCurrent();
   await recordLocalAuthorization(scope);
   try {
-    return await oneAtATime(() => runSyncPasses(scope, fence, deps));
+    return await oneAtATime(source, () => runSyncPasses(scope, fence, deps));
   } catch (err) {
     if (err instanceof OnDeviceSessionChangedError) throw err;
     throw new OnDeviceStepError('import', err);
@@ -353,7 +355,7 @@ export async function resumeOnDeviceImport(
   fence: SessionFence,
   deps: OnDeviceImportDeps = {},
 ): Promise<OnDeviceImportOutcome> {
-  return oneAtATime(async () => {
+  return oneAtATime(source, async () => {
     await fence.assertCurrent();
     const auth = await getLocalAuthorization(fence.userId, source);
     if (!auth || auth.connectionId !== connectionId) return { kind: 'not_authorized', source };
@@ -397,7 +399,7 @@ export async function refreshOnDevice(
   if (!fence) return { kind: 'not_authorized', source };
   const { userId } = fence;
 
-  return oneAtATime(async () => {
+  return oneAtATime(source, async () => {
     const auth = await getLocalAuthorization(userId, source);
     if (!auth) return { kind: 'not_authorized', source };
     const remote = remoteConnections.find(
