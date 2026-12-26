@@ -5,8 +5,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import RecipeDetailScreen from '../RecipeDetailScreen';
 
-const mockOn: Record<string, () => void> = {};
-const mockNav = { goBack: jest.fn(), navigate: jest.fn(), isFocused: () => true, addListener: (event: string, run: () => void) => { mockOn[event] = run; return () => undefined; } };
+const mockOn: Record<string, (() => void)[]> = { blur: [], focus: [] };
+const mockNav = { goBack: jest.fn(), navigate: jest.fn(), isFocused: () => true, addListener: (event: string, run: () => void) => { mockOn[event].push(run); return () => { mockOn[event] = mockOn[event].filter((own) => own !== run); }; } };
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => mockNav, useRoute: () => ({ params: { recipeId: 'r1' } }), useFocusEffect: () => undefined, useIsFocused: () => true }));
 const mockApi = { recipe: jest.fn(), bulk: jest.fn(), create: jest.fn(), log: jest.fn() };
 jest.mock('../../../services/api', () => ({ __esModule: true, default: {}, recipesApi: { getById: () => mockApi.recipe(), save: jest.fn(), unsave: jest.fn() }, listsApi: { bulkAdd: (...a: unknown[]) => mockApi.bulk(...a) },
@@ -34,7 +34,7 @@ async function open(recipe: object | null = apps) {
   if (recipe) await screen.findByRole('header', { name: 'Skillet' });
 }
 const clock = (hour: number, minute = 0, day = 4) => jest.setSystemTime(new Date(2026, 11, day, hour, minute));
-const come = async () => act(async () => { mockOn.blur(); mockOn.focus(); });
+const come = async () => act(async () => { [...mockOn.blur, ...mockOn.focus].forEach((run) => run()); });
 beforeEach(() => {
   jest.clearAllMocks();
   clock(17, 42);
