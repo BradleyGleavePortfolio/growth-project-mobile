@@ -1,0 +1,4 @@
+src/screens/client/__tests__/recipePage.functions.test.ts
+src/screens/client/__tests__/RecipePage.test.tsx
+src/screens/client/__tests__/RecipePage.phone.test.tsx
+src/components/mealplan/__tests__/LogPlannedMealButton.recipe.test.tsx
