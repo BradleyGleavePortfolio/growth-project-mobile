@@ -57,9 +57,9 @@ afterEach(async () => {
 
 const after = (ms: number) => jest.advanceTimersByTimeAsync(ms);
 /** What a change has said until now. */
-const start = (password: string) => {
+const start = (password: string, page?: Parameters<typeof updateSupabasePassword>[1]) => {
   const it: { said?: unknown } = {};
-  void updateSupabasePassword(password).then((r) => { it.said = r; });
+  void updateSupabasePassword(password, page).then((r) => { it.said = r; });
   return it;
 };
 
@@ -195,4 +195,145 @@ it.each([['first', 0], ['second', 1]])('the same password again does not wait; a
   await both[1 - i].give(200, USER);
   await after(0);
   expect([three.said, sent[2]]).toEqual([{ ok: true }, 'Other-passw0rd']);
+});
+
+// Fix round 1: once a change was sent and got no answer, nobody says "was not changed" until the server has settled it.
+const SAME = { error_code: 'same_password', msg: 'New password should be different from the old password.' };
+const said = async (password: string) => {
+  const one = start(password);
+  await after(0);
+  return one.said;
+};
+
+it.each([['a yes', 200, USER], ['"the same password"', 422, SAME]])(
+  'after a change without an answer neither a server in trouble (500) nor a lost line says "was not changed"; %s settles it', async (_, status, body) => {
+    change = lost;
+    expect(await said('New-passw0rd')).toEqual({ ok: false, message: NO_ANSWER, unsure: true });
+    change = says(500, { error_code: 'unexpected_failure', msg: 'raw text' });
+    expect(await said('New-passw0rd')).toEqual({ ok: false, message: NO_ANSWER });
+    look = lost;
+    expect(await said('Other-passw0rd')).toEqual({ ok: false, message: NO_ANSWER });
+    [look, change] = [says(200, USER), says(status, body)];
+    await said('New-passw0rd');
+    look = lost;
+    expect(await said('Other-passw0rd')).toEqual({ ok: false, message: NOT_REACHED });
+  });
+
+it('nor while the first one is still on its way', async () => {
+  change = held().wire;
+  start('New-passw0rd');
+  await after(1000);
+  look = lost;
+  expect(await said('Other-passw0rd')).toEqual({ ok: false, message: NO_ANSWER });
+});
+
+it('a no that comes late settles its own change and no other', async () => {
+  const [one, two] = [held(), held()];
+  change = one.wire;
+  start('New-passw0rd');
+  await after(15100);
+  await one.give(422, { error_code: 'weak_password', msg: 'weak' });
+  look = lost;
+  expect(await said('New-passw0rd')).toEqual({ ok: false, message: NOT_REACHED });
+  [look, change] = [says(200, USER), lost];
+  await said('New-passw0rd');
+  change = two.wire;
+  start('New-passw0rd');
+  await after(15100);
+  await two.give(422, { error_code: 'weak_password', msg: 'weak' });
+  look = lost;
+  expect(await said('New-passw0rd')).toEqual({ ok: false, message: NO_ANSWER });
+});
+
+it('a page that was left before the password was sent: it is not sent, and nothing is said', async () => {
+  const [slow, older] = [held(), held()];
+  let gone = false;
+  look = slow.wire;
+  const one = start('New-passw0rd', { left: () => gone });
+  await after(1000);
+  gone = true;
+  await slow.give(200, USER);
+  await after(0);
+  expect([one.said, sent]).toEqual([{ ok: false, message: '' }, []]);
+  // The same while it waits for an older one.
+  gone = false;
+  [look, change] = [says(200, USER), older.wire];
+  start('Older-passw0rd');
+  await after(1000);
+  const two = start('Newer-passw0rd', { left: () => gone });
+  await after(1000);
+  gone = true;
+  await older.give(200, USER);
+  await after(0);
+  expect([two.said, sent]).toEqual([{ ok: false, message: '' }, ['Older-passw0rd']]);
+});
+
+it('a page that was left after the password was sent hears what became of it', async () => {
+  const slow = held();
+  let gone = false;
+  change = slow.wire;
+  const one = start('New-passw0rd', { left: () => gone });
+  await after(1000);
+  gone = true;
+  await slow.give(200, USER);
+  await after(0);
+  expect([one.said, sent]).toEqual([{ ok: true }, ['New-passw0rd']]);
+});
+
+it('a yes after the limit is told once; a yes in time and a no after the limit are not', async () => {
+  const onLate = jest.fn();
+  start('New-passw0rd', { onLate });
+  await after(0);
+  for (const [status, body, told] of [[422, { error_code: 'weak_password', msg: 'weak' }, 0], [200, USER, 1]] as const) {
+    const slow = held();
+    change = slow.wire;
+    const one = start('New-passw0rd', { onLate });
+    await after(15100);
+    expect(one.said).toEqual({ ok: false, message: NO_ANSWER, unsure: true });
+    expect(onLate).not.toHaveBeenCalled();
+    await slow.give(status, body);
+    await after(0);
+    expect(onLate).toHaveBeenCalledTimes(told);
+  }
+  // And it settles the change.
+  look = lost;
+  expect(await said('Other-passw0rd')).toEqual({ ok: false, message: NOT_REACHED });
+});
+
+it('a yes after the limit is not told again when a later try has settled it', async () => {
+  const [slow, onLate] = [held(), jest.fn()];
+  change = slow.wire;
+  start('New-passw0rd', { onLate });
+  await after(15100);
+  change = says(422, SAME);
+  expect(await said('New-passw0rd')).toMatchObject({ same: true });
+  await slow.give(200, USER);
+  await after(0);
+  expect(onLate).not.toHaveBeenCalled();
+});
+
+it('a yes after the limit, while the same password is on its way again: the second try tells it, whatever becomes of that one', async () => {
+  const [slow, onLate] = [held(), jest.fn()];
+  change = slow.wire;
+  start('New-passw0rd', { onLate });
+  await after(15100);
+  change = held().wire;
+  const two = start('New-passw0rd', { onLate });
+  await after(1000);
+  await slow.give(200, USER);
+  await after(15000);
+  expect([two.said, onLate.mock.calls]).toEqual([{ ok: true }, []]);
+});
+
+it('a yes after the limit, while another password waits for it: it is told, and the other one goes', async () => {
+  const [slow, onLate] = [held(), jest.fn()];
+  change = slow.wire;
+  start('Older-passw0rd', { onLate });
+  await after(15100);
+  change = says(200, USER);
+  const two = start('Newer-passw0rd');
+  await after(1000);
+  await slow.give(200, USER);
+  await after(0);
+  expect([two.said, onLate.mock.calls.length, sent]).toEqual([{ ok: true }, 1, ['Older-passw0rd', 'Newer-passw0rd']]);
 });
