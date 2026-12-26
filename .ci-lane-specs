@@ -1,0 +1,17 @@
+src/screens/client/wearables/__tests__/weighInNow.test.tsx
+src/screens/client/wearables/__tests__/weighInNow.newYork.test.tsx
+src/screens/client/wearables/__tests__/weighInNow.kolkata.test.tsx
+src/screens/client/wearables/__tests__/lsUndoA.test.tsx
+src/screens/client/wearables/__tests__/lsUndoA.newYork.test.tsx
+src/screens/client/wearables/__tests__/lsUndoA.kolkata.test.tsx
+src/screens/client/wearables/__tests__/lsUndoB.test.tsx
+src/screens/client/wearables/__tests__/lsUndoB.newYork.test.tsx
+src/screens/client/wearables/__tests__/lsUndoB.kolkata.test.tsx
+src/screens/client/wearables/__tests__/lsLateUndone.test.tsx
+src/screens/client/wearables/__tests__/lsLateUndone.newYork.test.tsx
+src/screens/client/wearables/__tests__/lsLateUndone.kolkata.test.tsx
+src/screens/client/wearables/__tests__/lsLateNamed.test.tsx
+src/screens/client/wearables/__tests__/lsLateNamed.newYork.test.tsx
+src/screens/client/wearables/__tests__/lsLateNamed.kolkata.test.tsx
+src/screens/client/wearables/__tests__/lsCoached.test.tsx
+src/screens/client/wearables/__tests__/lsProbe.test.tsx
