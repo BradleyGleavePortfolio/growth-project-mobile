@@ -371,7 +371,8 @@ export default function ProgramEditorScreen({
     setFailure(null);
     try {
       const found = await findCopy(one);
-      unsureCopy.current = null;
+      // Not found as the sheet closed: the press may still be on its way, so the next "Copy week" looks once more.
+      if (found || then) unsureCopy.current = null;
       if (found && found.program.version === found.copy.version) weekCopied(found);
       else {
         void invalidate();
