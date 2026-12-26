@@ -1,0 +1,15 @@
+src/screens/coach/session/__tests__/coachBookLS2.test.tsx
+src/screens/coach/__tests__/ClientFileLS2.test.tsx
+src/navigation/__tests__/bookDoorLS2.test.tsx
+src/screens/coach/session/__tests__/coachBookU1.test.tsx
+src/screens/coach/session/__tests__/coachBookU3a.test.tsx
+src/screens/coach/session/__tests__/coachBookU3b.test.tsx
+src/screens/coach/session/__tests__/coachBookU5a.test.tsx
+src/screens/coach/session/__tests__/coachBookU5b.test.tsx
+src/screens/coach/session/__tests__/coachBookU6.test.tsx
+src/screens/coach/session/__tests__/coachBookU7a.test.tsx
+src/screens/coach/session/__tests__/coachBookU7b.test.tsx
+src/navigation/__tests__/bookDoorU2.test.tsx
+src/navigation/__tests__/coachForestBarsU2.test.tsx
+src/screens/coach/__tests__/ClientFileU4a.test.tsx
+src/screens/coach/__tests__/ClientFileU4b.test.tsx
