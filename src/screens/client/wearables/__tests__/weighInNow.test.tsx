@@ -27,7 +27,7 @@ jest.mock('../../../../api/wearablesSamplesApi', () => ({
   ...jest.requireActual('../../../../api/wearablesSamplesApi'),
   wearablesSamplesApi: { getSamples: (p: Ask) => mockAsk(p) },
 }));
-jest.mock('../../../../config/featureFlags', () => ({ featureFlags: { healthPages: true } }));
+jest.mock('../../../../config/featureFlags', () => ({ featureFlags: { healthPages: true, shareSendV1: true } }));
 jest.mock('../../../../hooks/useWearableConnections', () => ({
   useWearableConnections: () => ({ data: [{ provider: 'APPLE_HEALTHKIT', status: 'connected', last_synced_at: null }], refetch: jest.fn() }),
 }));
