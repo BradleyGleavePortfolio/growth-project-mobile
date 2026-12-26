@@ -781,13 +781,14 @@ describe('a client\'s copy', () => {
     await press(button(v));
     expect([says(v), mockWorld.made.length]).toEqual(['Assigned (dim)', 1]);
   });
-  it.each([['refused', 403], ['without a signal', -1]] as const)('%s: it says that Jordan did not get it, and can be tapped again', async (_what, refuse) => {
+  // GIVE-REASON-M: a refusal is no fault of the connection.
+  it.each([['refused', 403, 'Something went wrong. Not given.'], ['without a signal', -1, 'The workout was not assigned to Jordan. Check your connection and try again.']] as const)('%s: it says that Jordan did not get it, and can be tapped again', async (_what, refuse, line) => {
     const v = await open(COPY);
     if (refuse < 0) await online(false);
     mockWorld.refuse = refuse;
     await press(button(v));
     await wait(400);
-    expect([says(v), answer(v)]).toEqual(['Assign to Jordan for today', 'The workout was not assigned to Jordan. Check your connection and try again.']);
+    expect([says(v), answer(v)]).toEqual(['Assign to Jordan for today', line]);
     await online(true);
     mockWorld.refuse = 0;
     await press(button(v));

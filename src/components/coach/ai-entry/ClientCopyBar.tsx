@@ -2,7 +2,7 @@
  * the rows at that moment (backend writeAssignmentSnapshot), so it comes after Ask AI, and the last edit is saved first.
  * BUILDER-TOP-M: the note stands on the page itself, without a box round it and the button.
  * GIVE-REASON-M: a refusal says its reason; of a client who is not on the list it is not asked for again. */
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, Text, View } from 'react-native';
 import HapticPressable from '../../HapticPressable';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -28,8 +28,8 @@ export function ClientCopyBar({ planId, clientId, firstName, prepare }: {
   const [note, setNote] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [gone, setGone] = useState(false);
-  // Android reads the live region; an iPhone has none.
-  useEffect(() => { if (Platform.OS === 'ios' && note) AccessibilityInfo.announceForAccessibility(note); }, [note]);
+  // Android reads the live region; an iPhone has none and is told, the same line a second time too.
+  const tell = (line: string) => { setNote(line); if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(line); };
   const copy = clientCopyCopy(firstName);
   const busy = assign.isPending;
   const off = busy || done || gone;
@@ -37,18 +37,18 @@ export function ClientCopyBar({ planId, clientId, firstName, prepare }: {
     if (off) return;
     setNote(null);
     const { ok, content } = await prepare();
-    if (!ok) return setNote(copy.saving);
+    if (!ok) return tell(copy.saving);
     try {
       // The server keeps a calendar day: today on this phone, not the UTC day of now.
       await assign.mutateAsync({ planId, content, input: { client_id: clientId, scheduled_for: getTodayString() } });
       fireAiHaptic('success');
       setDone(true);
-      setNote(copy.assigned);
+      tell(copy.assigned);
     } catch (err) {
       fireAiHaptic('error');
       const why = whyNotThisClient(err);
       setGone(!!why?.gone);
-      setNote(why?.line ?? copy.failed);
+      tell(why?.line ?? copy.failed);
     }
   };
   return (
