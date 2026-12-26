@@ -16,7 +16,8 @@ export const PeopleCard = ({ children }: { children: React.ReactNode }) => {
 export function PersonRow({ id, name, heavy, line, spoken, first, end }: { id: string; name: string; heavy?: React.ReactNode; line?: string; spoken: string; first: boolean; end?: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
   const quiet = useQuietInk();
-  const initials = name.split(/\s+/).filter(Boolean).map((w) => w[0]);
+  // Without the email that tells two of one name apart.
+  const initials = name.replace(/ \(.*\)$/, '').split(/\s+/).filter(Boolean).map((w) => w[0]);
   return (
     <View style={[s.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.border }]} testID={`person-${id}`}>
       <View accessible accessibilityLabel={spoken} style={s.who}>

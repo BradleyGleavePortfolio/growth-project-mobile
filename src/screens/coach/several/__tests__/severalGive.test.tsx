@@ -377,6 +377,7 @@ describe('4: a meal plan', () => {
     await openMeal(['ana', 'ana2', 'ben']);
     const names = () => people().map(([, words]) => words.split(',')[0]);
     expect(names()).toEqual(['Ana Lopez (ana@example.com)', 'Ana Lopez (ana2@example.com)', 'Ben Carter']);
+    expect(within(screen.getByTestId('person-ana')).getByText('AL')).toBeTruthy();
     await press('give-submit');
     await settle();
     expect(names()).toEqual(['Ana Lopez (ana@example.com)', 'Ana Lopez (ana2@example.com)', 'Ben Carter']);
