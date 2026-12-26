@@ -22,7 +22,7 @@ function monthRead(first: Date) {
   };
 }
 
-/** `on`: the tab stands. While it does not, nothing is asked; what changed meanwhile is read when it stands again. */
+/** `on`: the tab stands and is in view. While it is not, nothing is asked; what changed meanwhile is read when it stands again. */
 export function useCoachMonth(first: Date, on: boolean) {
   const qc = useQueryClient();
   const [gone, setGone] = useState(false);
@@ -32,9 +32,10 @@ export function useCoachMonth(first: Date, on: boolean) {
     ...monthRead(first), enabled: on && !gone, refetchInterval: 60_000,
     retry: (failures, err) => !calendarUnavailable(err) && failures < 2,
   });
-  if (!gone && calendarUnavailable(error)) setGone(true); // for as long as the page lives
+  // What a read said before the tab stood, or before the app was closed, counts for nothing: the tab reads again when it stands.
+  if (on && !gone && calendarUnavailable(error)) setGone(true); // for as long as the page lives
   // As in useShownWeek: a read that starts again without a month in hand forgets why the last one failed.
-  if (isError && !data && failed?.error !== error) setFailed({ month, error });
+  if (on && isError && !data && failed?.error !== error) setFailed({ month, error });
   const there = !!data;
   useEffect(() => {
     if (!on || !there) return;

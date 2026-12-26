@@ -22,16 +22,18 @@ export interface PressRowProps {
   /** Under the row: what it opened, or the answer to its button. `onGrow` gets it each time it takes more room, and the row with it. */
   below?: React.ReactNode;
   onGrow?: (below: View, whole?: View | null) => void;
+  /** Gets the row with all under it when it first stands, and each time it takes another height. */
+  onStand?: (whole: View) => void;
   testID?: string;
 }
 
 /** The row is one button, and a second one in `children` is its neighbour: never a button inside a button. */
-export function PressRow({ label, onPress, expanded, below, onGrow, testID, style, children }: PressRowProps & { style: object; children: React.ReactNode }) {
+export function PressRow({ label, onPress, expanded, below, onGrow, onStand, testID, style, children }: PressRowProps & { style: object; children: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
   const box = useRef<View>(null);
   const whole = useRef<View>(null);
   return (
-    <View ref={whole} collapsable={false} testID={testID && `${testID}-whole`}>
+    <View ref={whole} collapsable={false} onLayout={onStand && (() => { if (whole.current) onStand(whole.current); })} testID={testID && `${testID}-whole`}>
       <View style={style}>
         {onPress ? (
           <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={expanded === undefined ? undefined : { expanded }} onPress={onPress} testID={testID}

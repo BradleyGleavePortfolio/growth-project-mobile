@@ -45,6 +45,10 @@ const TICK = 30_000;
 const FURTHEST = 52; // weeks either way
 /** `from` lies beyond the edge when the month opened that week: from there the way back is free, and none leads further. */
 const inReach = (monday: Date, today: Date, from: Date) => Math.abs(+monday - +today) <= Math.max(+dayAt(today, FURTHEST * 7 + 1) - +today, Math.abs(+from - +today));
+/** Ended and without its outcome; the server takes none for pending_provider. */
+const unmarked = (p: Placed) => p.is === 'mark' && p.s.status === 'scheduled';
+/** A press on it opens its call link and its buttons, or its outcome. */
+const offers = (p: Placed) => p.is === 'coming' || p.is === 'now' || unmarked(p);
 const GONE = 'No longer at this time.'; // true for a session that was cancelled and for one that was moved
 const DAY = 54; // "Wed 28" in a row of the week card
 
@@ -175,7 +179,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const [asked, setAsked] = useState(false); // once seen, the requests stay mounted: an answer under way still says how it ended
   const [lined, setLined] = useState(false); // on this visit to the tab the line under its title stood: it keeps its room, so no card moves
   const { now, inView, monday, data, isThis, failure } = week;
-  const month = useShownMonth(now, tab === 'month');
+  const month = useShownMonth(now, tab === 'month' && inView);
   if (month.gone && tab === 'month') setTab('week'); // a server without the month
   const requestsQ = useUpcomingSessionsByStatus(REQUESTED);
   const endedQ = useEndedSessionsByStatus(ENDED_OPEN);
@@ -192,9 +196,11 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
 
   // A PRESS ON A SESSION, in one place: the row opens under itself, one at a time. `answer`: it was cancelled or moved here, and
   // the row stays where it stood to say so; `moved`: the start it was moved to, and where the page shows that one, its row there says so.
+  // `visit`: it was pressed in the month, which knows less of it than its week.
   // COACH-SESSION-C-M: press becomes navigation.navigate('CoachSession', { sessionId: p.s.id }).
-  const [open, setOpen] = useState<{ p: Placed; at: number; answer?: string; moved?: number } | null>(null);
-  const press = (p: Placed) => setOpen((row) => (row && !row.moved && row.p.s.id === p.s.id ? null : { p, at: Date.now() })); // a moved row that shows as a button stands closed
+  const [open, setOpen] = useState<{ p: Placed; at: number; answer?: string; moved?: number; visit?: boolean } | null>(null);
+  const seek = useRef<string | null>(null); // the session pressed in the month, until its row has been brought into sight
+  const press = (p: Placed) => { seek.current = null; setOpen((row) => (row && !row.moved && row.p.s.id === p.s.id ? null : { p, at: Date.now() })); }; // a moved row that shows as a button stands closed
   // That answer goes for good once a new week in hand has the session at another time, or no more: it was moved again, by either side, or
   // cancelled. Of a time in another week it knows nothing. Only as the week changes: the answer comes before the week in hand has it.
   useLayoutEffect(() => {
@@ -225,10 +231,12 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     setOpen((row) => (row?.p.s.id === s.id ? null : row));
   };
 
-  const leave = () => { setOpen(null); news.current = false; setLined(false); toTop(); };
+  /** The page from its top, with nothing open. */
+  const anew = useCallback(() => { setOpen(null); news.current = false; seek.current = null; toTop(); }, [toTop]);
+  const leave = () => { anew(); setLined(false); };
   const change = (to: Tab) => { leave(); setTab(to); if (to === 'requests') setAsked(true); };
   const { go } = week;
-  const travel = useCallback((weeks: number) => { setOpen(null); news.current = false; toTop(); go(weeks); }, [go, toTop]);
+  const travel = useCallback((weeks: number) => { anew(); go(weeks); }, [go, anew]);
   // The day chosen last while its week stands, else today, else that Monday.
   const day = chosen && +mondayOf(chosen) === +monday ? chosen : isThis ? dayAt(now) : monday;
   const at = +day;
@@ -241,12 +249,20 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     if (turns && !inReach(mondayOf(to), mondayOf(today), mondayOf(from))) return;
     setChosen(sameDay(to, today) ? null : to);
     if (turns) travel(by);
-    else { setOpen(null); news.current = false; toTop(); }
-  }, [at, travel, toTop]);
+    else anew();
+  }, [at, travel, anew]);
   const { turn: turnMonth } = month;
   const turn = useCallback((months: number) => { toTop(); turnMonth(months); }, [turnMonth, toTop]);
   useArrows(navigation, ARROWS[tab === 'month' ? `month${month.end}` as const : tab], { day: step, week: travel, month: turn, requests: travel }[tab], tab === 'day' ? sameDay(day, now) : tab === 'month' ? month.isThis : isThis);
-  const readAll = () => Promise.all([week.refetch(), requestsQ.refetch(), endedQ.refetch(), firstSteps.read(first), tab === 'month' ? month.refetch() : null]);
+  const readAll = () => Promise.all([week.refetch(), requestsQ.refetch(), endedQ.refetch(), firstSteps.read(first), tab === 'month' ? month.refetch({ cancelRefetch: false }) : null]); // back in view the month has begun to read by itself
+  // Day shows one day alone: there a session that was moved to another day has gone as well. On Week its row moves.
+  const stands = (p: Placed) => p.s.id === open?.p.s.id && (tab === 'week' || +p.start === +open.p.start || sameDay(p.start, day));
+  // A session pressed in the month stands in its week as the month has it, with nothing to press, until the week in hand holds it (`bare`).
+  // One that does not is read again at once. Once a read that ended after the press has it, it is as one that was pressed here.
+  const found = open?.visit ? list.find(stands) : undefined;
+  if (open && found && week.readAt >= open.at) setOpen(offers(found) ? { p: found, at: open.at } : null);
+  const lacks = !!open?.visit && !!data && !found;
+  useEffect(() => { if (lacks && open && week.readAt < open.at && !week.isFetching) void week.refetch(); }, [lacks]); // eslint-disable-line react-hooks/exhaustive-deps
   // The tab stays mounted: back in view it reads again. `fresh` is false from the moment it is left until that read is over.
   const away = useRef(false);
   const [fresh, setFresh] = useState(true);
@@ -278,14 +294,15 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     return page(<CalendarTop title="Requests" sub={line && requestsQ.isRefetchError ? notRefreshed(line) : line}>{tabs}</CalendarTop>, readAll, <>{answering}</>);
   }
   if (tab === 'month') {
-    // A PRESS ON A SESSION OF THE MONTH, in one place: the tab Week on its week, with its row open when that offers something. That tab
-    // shows this week from today on, so one of the days before stands on the tab Day. COACH-SESSION-C-M: it opens the session's page.
+    // A PRESS ON A SESSION OF THE MONTH, in one place: the tab Week on its week, with its row in sight, open when that offers something. That
+    // tab shows this week from today on, so one of the days before stands on the tab Day. COACH-SESSION-C-M: it opens the session's page.
     const visit = (p: Placed) => {
       const before = p.is !== 'now' && p.start < dayAt(now) && +mondayOf(p.start) === +mondayOf(now);
       if (before) setChosen(dayAt(p.start));
       change(before ? 'day' : 'week');
       week.open(p.start);
-      if (p.is === 'coming' || p.is === 'now' || (p.is === 'mark' && p.s.status === 'scheduled')) setOpen({ p, at: Date.now() });
+      seek.current = p.s.id;
+      setOpen({ p, at: Date.now(), visit: true });
     };
     const name = monthName(month.first, now);
     const note = month.data ? month.isError ? isConnectionFailure(month.error) ? (
@@ -297,7 +314,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     ), readAll, (
       <>
         {answering}
-        <MonthPage month={month} now={now} note={note} failed={!month.data && !!month.failure} onSession={visit} onRequest={() => change('requests')} show={show} />
+        <MonthPage month={month} now={now} note={note} failed={!month.data && !!month.failure} waiting={waiting} onSession={visit} onRequest={() => change('requests')} show={show} />
       </>
     ));
   }
@@ -323,8 +340,6 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
 
   // A row that stands open, or says that it was cancelled or moved, stays when a new answer leaves its session out. `out`: cancelled
   // or moved away here, or gone, which only a read that ended after the press can tell. It is not next, not counted, and has no clock.
-  // Day shows one day alone: there a session that was moved to another day has gone as well. On Week its row moves.
-  const stands = (p: Placed) => p.s.id === open?.p.s.id && (tab === 'week' || +p.start === +open.p.start || sameDay(p.start, day));
   const kept = open && !list.some(stands) ? place([open.p.s], now) : [];
   const stood = open?.moved && !kept.length ? null : open; // moved to a time that is shown as well: it stands there
   const out = stood && (stood.answer || (kept.length && week.readAt >= stood.at && !onTheWay(stood.p.s.id))) ? stood.p.s.id : null;
@@ -335,12 +350,13 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   /** What a press does, what stands under the row, and its second button. */
   const acts = (p: Placed, lead = ''): Acts => {
     const { id } = p.s;
-    const row = stood?.p.s.id === id ? stood : null;
-    const over = p.is === 'mark' && p.s.status === 'scheduled'; // the server takes no outcome for pending_provider
+    const bare = lacks && open?.p.s.id === id;
+    const row = stood?.p.s.id === id && !bare ? stood : null;
+    const over = unmarked(p) && !bare;
     // A row opened with its call link keeps it, also when the session ends or goes meanwhile: a half typed link is not lost.
-    const link = row ? row.p.is !== 'mark' : !over;
+    const link = row ? row.p.is === 'coming' || row.p.is === 'now' : !over;
     const mine = row && (row.answer || link || over) ? row : null; // one opened for its outcome closes once that is recorded
-    const opens = over || p.is === 'coming' || p.is === 'now' || !!mine;
+    const opens = !bare && (offers(p) || !!mine);
     const here = !stood && open?.p.s.id === id && +p.start === open.moved ? open.answer : null; // its new place, once the week in hand has it there: the row says from where, this under it where to
     const why = said[id] && !said[id].n.status ? said[id] : null;
     const box = !mine || mine.answer ? null : link ? linkActions(p.s, (n) => {
@@ -351,7 +367,14 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     // answer: not once it has its outcome, or has gone.
     const under = why && id !== out && p.is !== 'done' && p.is !== 'missed' && !(box && link && why.by === 'link') ? why.n.text : null;
     return {
-      label: '', testID: `calendar-row-${id}`, onGrow: (block, whole) => bring((here && whole) || block, !mine), answer: mine?.answer ?? (id === out ? GONE : undefined), refused: why?.at,
+      label: '', testID: `calendar-row-${id}`, answer: mine?.answer ?? (id === out ? GONE : undefined), refused: why?.at,
+      // The row pressed in the month comes into sight when it first stands here, and once more with what it opens.
+      onStand: (whole) => { if (seek.current === id) { show(whole); if (!box && !bare) seek.current = null; } },
+      onGrow: (block, whole) => {
+        const sought = seek.current === id;
+        if (sought) seek.current = null;
+        bring(((here || sought) && whole) || block, !mine);
+      },
       onPress: mine?.answer ? undefined : p.is === 'request' ? () => change('requests') : opens ? () => press(p) : undefined,
       expanded: opens && !mine?.answer ? !!mine : undefined,
       action: over && !(mine && !link) ? outcomeActions(p.s, (n) => heard(p.s, n, 'row'), lead) : null,

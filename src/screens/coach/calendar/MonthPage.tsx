@@ -20,29 +20,35 @@ import { clock, dayAt, dayName, namesOf, sameDay, type Placed } from './calendar
 
 const LARGE = 1.3; // above it the numbers of a day have no room beside each other: a list stands in place of the grid
 
-/** The month that stands: which one, its read, its days and the chosen one. `on`: its tab stands. */
+/** The month that stands: which one, its read, its days and the chosen one. `on`: its tab stands and is in view. */
 export function useShownMonth(now: Date, on: boolean) {
   // null: the month that holds today, and today, also after midnight. A month that was turned to has no day until it is read.
   const [at, setAt] = useState<{ first: Date; day: Date | null } | null>(null);
   const first = at?.first ?? monthAt(now);
   const read = useCoachMonth(first, on);
   const { data } = read;
+  const [home, setHome] = useState(0);
   const days = useMemo(() => monthDays(data, first, now), [data, +first, now]); // eslint-disable-line react-hooks/exhaustive-deps
   const day = at ? at.day : dayAt(now);
   if (at && !day && data) setAt({ first, day: firstDay(days) }); // from here on it is as good as chosen: a session that goes takes no day away
   const away = monthsFrom(now, first);
   return {
     ...read, first, days, day,
+    /** How often the coach has come back by "Today". */
+    home,
     isThis: !away && !!day && sameDay(day, now),
     /** The arrow that leads no further. */
     end: (away >= FURTHEST ? 1 : away <= -FURTHEST ? -1 : 0) as -1 | 0 | 1,
     /** Months forward or back; 0: today again. */
-    turn: useCallback((months: number) => setAt((was) => {
-      const today = new Date();
-      const to = monthAt(months ? was?.first ?? today : today, months);
-      const far = monthsFrom(today, to);
-      return Math.abs(far) > FURTHEST ? was : far ? { first: to, day: null } : null;
-    }), []),
+    turn: useCallback((months: number) => {
+      if (!months) setHome((n) => n + 1);
+      setAt((was) => {
+        const today = new Date();
+        const to = monthAt(months ? was?.first ?? today : today, months);
+        const far = monthsFrom(today, to);
+        return Math.abs(far) > FURTHEST ? was : far ? { first: to, day: null } : null;
+      });
+    }, []),
     choose: useCallback((to: Date) => setAt(sameDay(to, new Date()) ? null : { first: monthAt(to), day: to }), []),
   };
 }
@@ -53,16 +59,19 @@ export interface MonthPageProps {
   /** What there is to say about the read; `failed`: it is the card of a month that could not be read. */
   note: React.ReactNode;
   failed: boolean;
+  /** The requests in hand, whole: the month does not say of one that it asks to move a session. */
+  waiting: Placed[];
   onSession: (p: Placed) => void;
   onRequest: () => void;
   /** Brings a block into sight, when it is not. */
   show: (block: View) => void;
 }
 
-export function MonthPage({ month, now, note, failed, onSession, onRequest, show }: MonthPageProps) {
+export function MonthPage({ month, now, note, failed, waiting, onSession, onRequest, show }: MonthPageProps) {
   const { semanticColors: sc } = useTheme();
   const { width, fontScale } = useWindowDimensions();
-  const { days, day, data, choose } = month;
+  const { days, day, data, home, choose } = month;
+  const large = fontScale > LARGE;
   const nameOf = useMemo(() => namesOf(days.flatMap((d) => d.list)), [days]);
   // A tap on a day brings its head and its first row into sight, and so does a failure: both answer a press.
   const [taps, setTaps] = useState(0);
@@ -72,9 +81,19 @@ export function MonthPage({ month, now, note, failed, onSession, onRequest, show
   const bringCard = () => { if (failed && card.current) show(card.current); };
   const tap = (to: Date) => { void HapticService.selection(); choose(to); setTaps((n) => n + 1); };
   const [shut, setShut] = useState<number | null>(null); // the day of the list whose row was closed again
-  const large = fontScale > LARGE;
+  // The list is longer than the phone: the row of the chosen day is brought into sight once as it opens, and with "Today", which also opens it again.
+  const due = useRef(large);
+  const seen = useRef(home);
+  const bringRow = () => { if (due.current && sight.current) { due.current = false; show(sight.current); } };
+  useEffect(() => {
+    if (!large || seen.current === home) return;
+    seen.current = home;
+    due.current = true;
+    setShut(null);
+    bringRow();
+  }, [home]); // eslint-disable-line react-hooks/exhaustive-deps
   const under = note ? <View ref={card} onLayout={bringCard}>{note}</View> : null;
-  const head = (tall: number) => <View ref={sight} collapsable={false} pointerEvents="none" style={[styles.sight, { maxHeight: tall * fontScale }]} testID="calendar-month-sight" />;
+  const head = (tall: number) => <View ref={sight} collapsable={false} onLayout={bringRow} pointerEvents="none" style={[styles.sight, { maxHeight: tall * fontScale }]} testID="calendar-month-sight" />;
 
   const whole = (d: MonthDay) => (
     <View style={styles.day} testID="calendar-month-day">
@@ -82,7 +101,8 @@ export function MonthPage({ month, now, note, failed, onSession, onRequest, show
       {d.off ? <Text style={[typography.bodySmall, styles.strong, { color: sc.textPrimary }]}>{offWords(d.off)}</Text> : null}
       {d.list.length ? (
         <CalendarTimeline rows={d.list.map((p) => {
-          const words = rowWords(p, nameOf(p.s), now);
+          const s = p.is === 'request' ? waiting.find((w) => w.s.id === p.s.id)?.s : null;
+          const words = rowWords(s ? { ...p, s } : p, nameOf(p.s), now);
           return { ...words, id: p.s.id, time: clock(p.start), inked: p.is === 'request', testID: `calendar-month-row-${p.s.id}`, onPress: p.is === 'request' ? onRequest : () => onSession(p) };
         })} />
       ) : <Text style={[typography.body, cardStyles.grey]}>{`No sessions on ${dayName(d.date)}.`}</Text>}

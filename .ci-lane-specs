@@ -1,0 +1,12 @@
+src/screens/coach/calendar/__tests__/ls1271Month.test.tsx
+src/screens/coach/calendar/__tests__/lo1271Sight.btest.test.tsx
+src/screens/coach/calendar/__tests__/monthPage.test.tsx
+src/screens/coach/calendar/__tests__/monthOnPhone.test.tsx
+src/screens/coach/calendar/__tests__/moveInRow.test.tsx
+src/screens/coach/calendar/__tests__/dayPage.test.tsx
+src/screens/coach/calendar/__tests__/dayOnPhone.test.tsx
+src/screens/coach/calendar/__tests__/answersOnPhone.test.tsx
+src/screens/coach/calendar/__tests__/weekOnPhone.test.tsx
+src/screens/coach/calendar/__tests__/lsMoveInSight.test.tsx
+src/screens/coach/__tests__/coachWeek.test.tsx
+src/screens/coach/__tests__/coachWeekGone.test.tsx
