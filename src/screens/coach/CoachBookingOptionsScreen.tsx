@@ -237,7 +237,7 @@ export default function CoachBookingOptionsScreen({ route }: { route?: { params?
     setErrors(result.errors);
     setSavedNote(null);
     if (!result.options) {
-      setFormError('Fix the options marked below, then save again.');
+      setFormError('Fix the options marked above, then save again.');
       return;
     }
     setFormError(null);
@@ -256,7 +256,7 @@ export default function CoachBookingOptionsScreen({ route }: { route?: { params?
           const next: BookingFieldErrors = {};
           next[field.field] = field.message;
           setErrors(next);
-          setFormError('Booking options were not saved. Fix the option marked below, then save again.');
+          setFormError('Booking options were not saved. Fix the option marked above, then save again.');
         } else if (schedulingErrorStatus(err) === 404 && schedulingErrorCode(err) === 'COACH_NOT_FOUND') {
           setFormError('Booking options were not saved. Finish coach profile setup first, then save again.');
         } else {
