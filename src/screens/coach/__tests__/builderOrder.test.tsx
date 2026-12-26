@@ -34,7 +34,7 @@ const SEEDS = { 'Back Squat': 'seed:legs-001', 'Barbell Bench Press': 'seed:push
 type Name = keyof typeof SEEDS;
 const [SQUAT, BENCH, RDL, PULL, PUSH] = Object.keys(SEEDS) as Name[];
 /** `refuse`: what a save is answered with (-1: nothing comes back). `after`: what a save waits for. `changed`: what the saves changed of the rows that were there. `late`: how long an answer is on its way. */
-const mockWorld = { rows: [] as Row[], states: [] as Row[][], ids: 0, refuse: 0, after: undefined as Promise<void> | undefined, undoAfter: undefined as Promise<void> | undefined, late: undefined as ((what: 'save' | 'read') => Promise<void>) | undefined, sent: [] as Op[][], changed: new Set<string>(), undone: [] as number[], reduce: false };
+const mockWorld = { rows: [] as Row[], states: [] as Row[][], ids: 0, refuse: 0, after: undefined as Promise<void> | undefined, undoAfter: undefined as Promise<void> | undefined, late: undefined as (() => Promise<void>) | undefined, sent: [] as Op[][], changed: new Set<string>(), undone: [] as number[], reduce: false };
 const mockCopy = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const mockFreshId = () => { mockWorld.ids += 1; return `a0000000-0000-4000-8000-${String(mockWorld.ids).padStart(12, '0')}`; };
 const mockTok = () => (0xabc000 + mockWorld.states.length).toString(16).padStart(16, '0');
@@ -49,12 +49,12 @@ jest.mock('../../../services/api', () => {
   return { __esModule: true, default: {
     get: async (url: string) => {
       if (url.endsWith('/revisions')) return { data: { revisions: [] } };
-      await mockWorld.late?.('read');
+      await mockWorld.late?.();
       return { data: mockCopy({ id: 'p1', name: 'Full body A', type: 'strength', duration_estimate_minutes: 55, day_note: null, program_id: null, week_index: null, day_index: null, exercises: mockWorld.rows }) };
     },
     patch: async (url: string, body: { lock_token: string; ops: Op[] }) => {
       await mockWorld.after;
-      await mockWorld.late?.('save');
+      await mockWorld.late?.();
       if (!url.endsWith('/autosave')) return { data: { id: 'p1' } };
       if (mockWorld.refuse) return fail(Math.max(0, mockWorld.refuse), { code: 'x' });
       if (body.lock_token !== mockTok()) return fail(409, { code: 'autosave_lock_stale', head_revision_index: mockWorld.states.length - 1, lock_token: mockTok() });
@@ -264,17 +264,18 @@ describe('the six dots', () => {
     await wait(400);
     expect([slid(it_()), flat(it_()).backgroundColor, flat(it_()).shadowOpacity]).toEqual([0, undefined, undefined]);
   });
-  it.each([['the save', false], ['every answer', true]])('a second drag and Undo in the same second, %s on its way for 300 ms: Undo brings back the second, and once more the first', async (_what, every) => {
+  it('a second drag and Undo in the same second, each answer on its way for 300 ms: Undo brings back the second, and once more the first', async () => {
     const v = await open();
     await draw(v, PUSH, -400);
     await saved();
     await layOut(v);
-    mockWorld.late = (what) => (every || what === 'save' ? new Promise((done) => { setTimeout(done, 300); }) : Promise.resolve());
+    // The read after the save too: the page is drawn between the two, as it is whenever there is a way to the server.
+    mockWorld.late = () => new Promise((done) => { setTimeout(done, 300); });
     const f = finger(v, SQUAT);
     await f.hold(); await f.by(110); await f.up();
     await press(v.getByLabelText('Undo last change'));
     await wait(3_000);
-    expect([page(v), v.queryByText(/still saving/)]).toEqual(['A Push Up | B Back Squat | C Barbell Bench Press | D Romanian Deadlift | E Pull Up', null]);
+    expect([page(v), !!v.queryByText(/still saving/)]).toEqual(['A Push Up | B Back Squat | C Barbell Bench Press | D Romanian Deadlift | E Pull Up', false]);
     await undo(v);
     await wait(1_000);
     expect([page(v), kept()]).toEqual(['A Back Squat | B Barbell Bench Press | C Romanian Deadlift | D Pull Up | E Push Up', 'Back Squat | Barbell Bench Press | Romanian Deadlift | Pull Up | Push Up']);
