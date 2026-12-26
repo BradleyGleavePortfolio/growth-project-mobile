@@ -174,7 +174,8 @@ export class WeightList {
       await this.assertOn();
       const until = now ?? new Date();
       const from = this.reachBack(until, weights);
-      const raw = await client.readWeights({ since: new Date(from), until });
+      const fix = (globalThis as unknown as { LSFIX?: string }).LSFIX === 'b1';
+      const raw = (await client.readWeights({ since: new Date(fix ? from - 1000 : from), until })).filter((s) => !fix || !(Date.parse(s.startDate) < from));
       fence.throwIfStopped();
       // iOS never says that reading is switched off, it hands over nothing. So nothing is not "no weights".
       if (raw.length === 0) return false;
