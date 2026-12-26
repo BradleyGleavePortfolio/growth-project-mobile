@@ -27,6 +27,7 @@ import { safetyGold } from '../../../theme/safetyGold';
 import {
   commandCenterApi,
   ActionQueueItem,
+  isPinnedAlert,
   isSafetyAlert,
   safetyQuote,
 } from '../../../services/commandCenterApi';
@@ -44,9 +45,11 @@ interface Props {
   onSelectClient?: (userId: string, displayName: string) => void;
   /** A Roman safety alert card opens its detail screen (owner 57w). */
   onOpenSafetyAlert?: (item: ActionQueueItem) => void;
+  /** A community safety alert opens where the coach can act (openCommunityAlert). */
+  onOpenCommunityAlert?: (item: ActionQueueItem) => void;
 }
 
-export default function ActionQueueScreen({ onSelectClient, onOpenSafetyAlert }: Props) {
+export default function ActionQueueScreen({ onSelectClient, onOpenSafetyAlert, onOpenCommunityAlert }: Props) {
   const [state, setState] = useState<LoadState>('loading');
   const [items, setItems] = useState<ActionQueueItem[]>([]);
   const [totalPending, setTotalPending] = useState(0);
@@ -149,7 +152,7 @@ export default function ActionQueueScreen({ onSelectClient, onOpenSafetyAlert }:
           </View>
         }
         renderItem={({ item }) =>
-          isSafetyAlert(item) ? (
+          isPinnedAlert(item) ? (
             // Owner 57w / 57x: one card style for every safety alert. The
             // client's own words stay out of analytics capture, and a crisis
             // alert never shows them (#ROMAN-CRISIS-ALERT). Line 1 shows in
@@ -159,10 +162,10 @@ export default function ActionQueueScreen({ onSelectClient, onOpenSafetyAlert }:
                 clientName={item.client_name}
                 message={item.message}
                 messageLines={0}
-                quote={safetyQuote(item.alert_type, item.quote)}
+                quote={isSafetyAlert(item) ? safetyQuote(item.alert_type, item.quote) : null}
                 hideClientName
                 tag={<SafetyChip style={styles.safetyTag} />}
-                onPress={() => onOpenSafetyAlert?.(item)}
+                onPress={() => (isSafetyAlert(item) ? onOpenSafetyAlert : onOpenCommunityAlert)?.(item)}
                 onDismiss={() => handleDismiss(item.alert_id, item.client_name)}
                 testID="command-center-safety-alert-row"
                 style={styles.safetyRow}
