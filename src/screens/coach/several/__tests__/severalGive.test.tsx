@@ -233,6 +233,27 @@ describe('3: a program', () => {
     expect(screen.getByTestId('given-title').props.children).toBe('Given to 2 clients');
   });
 
+  it('8: ten presses in one moment send a program once', async () => {
+    await open('ProgramAssign', { programId: 'p1', clientIds: ['maya', 'ben'] });
+    const button = screen.getByLabelText('Assign to 2 clients');
+    await act(async () => { for (let i = 0; i < 10; i += 1) button.props.onClick?.({ stopPropagation: () => undefined }); });
+    await settle();
+    expect(gives()).toHaveLength(1);
+  });
+
+  it('9: who left the list since the picking is named, not counted and not asked for', async () => {
+    await open('SeveralActions', { ids: FOUR });
+    db.clients = [MAYA, ANA, OMAR];
+    await act(async () => ref.navigate('ClientsStack', { screen: 'ProgramAssign', params: { programId: 'p1', clientIds: FOUR } }));
+    await settle();
+    expect(read(screen.getByTestId('assign-left'))).toBe('Ben CarterNot on your list any more');
+    expect(screen.getByText('3 selected')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Assign to 3 clients'));
+    await settle();
+    expect(gives()[0][1].client_ids).toEqual(['maya', 'ana', 'omar']);
+    expect([screen.getByTestId('given-title').props.children, people().at(-1)]).toEqual(['Given to 3 clients', ['ben', 'Ben Carter, Not on your list any more']]);
+  });
+
   it('3: without the picked it is the page it was: everybody, nobody ticked, its own results', async () => {
     await open('ProgramAssign', { programId: 'p1' });
     expect(screen.getAllByRole('checkbox').filter((r) => r.props.accessibilityState.checked)).toEqual([]);
@@ -332,17 +353,45 @@ describe('4: a meal plan', () => {
     expect(screen.getByTestId('give-submit').props.accessibilityState.disabled).toBe(false);
   });
 
-  it('9: who left the list since the picking is named before the press, and the answer says why; the others are given', async () => {
+  it('9: who left the list since the picking is named before the press, not counted and not asked for; the others are given', async () => {
     await open('SeveralActions', { ids: FOUR });
     db.clients = [MAYA, ANA, OMAR];
-    mockPost.mockImplementationOnce(async (_u: string, body: { client_ids: string[] }) => ({ data: { results: body.client_ids.map((client_id) => (client_id === 'ben' ? { client_id, status: 'failed', code: 'not_your_client', message: 'Not on your client list.' } : { client_id, status: 'assigned' })) } }));
     await act(async () => ref.navigate('ClientsStack', { screen: 'MealPlanAssign', params: { planId: 'lean', clientIds: FOUR } }));
     await settle();
-    expect(people().find(([id]) => id === 'ben')).toEqual(['ben', 'Ben, Not on your list any more']);
+    expect(people().at(-1)).toEqual(['ben', 'Ben Carter, Not on your list any more']);
+    expect(label('give-submit')).toBe('Give to 3 clients');
     await press('give-submit');
     await settle();
-    expect([screen.getByTestId('given-title').props.children, people()[0]]).toEqual(['Given to 3 of 4', ['ben', 'Ben, Not on your client list.']]);
-    expect(screen.queryAllByTestId(/^given-again/)).toEqual([]);
+    expect(gives()[0][1].client_ids).toEqual(['maya', 'omar', 'ana']);
+    expect([screen.getByTestId('given-title').props.children, people().at(-1)]).toEqual(['Given to 3 clients', ['ben', 'Ben Carter, Not on your list any more']]);
+  });
+
+  it('9: only who left was picked: no button, and nothing untrue at the foot', async () => {
+    await open('SeveralActions', { ids: ['ben'] });
+    db.clients = [MAYA, ANA, OMAR];
+    await act(async () => ref.navigate('ClientsStack', { screen: 'MealPlanAssign', params: { planId: 'lean', clientIds: ['ben'] } }));
+    await settle();
+    expect(people()).toEqual([['ben', 'Ben Carter, Not on your list any more']]);
+    expect(screen.queryAllByTestId(/^give-/)).toEqual([]);
+  });
+
+  it('7: two clients with one whole name are told apart by their email, before the press and after it', async () => {
+    db.clients = [ANA, client('ana2', 'Ana Lopez'), BEN];
+    await openMeal(['ana', 'ana2', 'ben']);
+    const names = () => people().map(([, words]) => words.split(',')[0]);
+    expect(names()).toEqual(['Ana Lopez (ana@example.com)', 'Ana Lopez (ana2@example.com)', 'Ben Carter']);
+    await press('give-submit');
+    await settle();
+    expect(names()).toEqual(['Ana Lopez (ana@example.com)', 'Ana Lopez (ana2@example.com)', 'Ben Carter']);
+  });
+
+  it('4: the press waits until the plans of everyone are read', async () => {
+    const answers = mockGet.getMockImplementation()!;
+    mockGet.mockImplementation((url: string) => (url.endsWith('/cut/assignments') ? new Promise(() => undefined) : answers(url)));
+    await openMeal();
+    expect(screen.getByTestId('give-submit').props.accessibilityState.disabled).toBe(true);
+    await press('give-submit');
+    expect(gives()).toHaveLength(0);
   });
 
   it('4: without the picked it is the page it was', async () => {

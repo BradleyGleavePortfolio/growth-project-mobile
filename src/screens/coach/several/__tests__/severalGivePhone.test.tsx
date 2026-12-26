@@ -46,7 +46,7 @@ mockRoster.push(row('c1', 'Maya Chen', { ...SIGNED_UP, dietary_restrictions: ['n
 const IDS = ['c1', 'c2', 'c3', 'c4'];
 const nav = { navigate: jest.fn(), goBack: jest.fn(), dispatch: jest.fn(), popTo: jest.fn() } as never;
 const route = (params: object) => ({ key: 'k', name: 'x', params }) as never;
-const run = (more: Partial<Run> = {}): Run => ({ key: 1, name: 'Lean week', from: '2027-01-11', seen: false, send: jest.fn(), after: jest.fn(), refusal: () => undefined, had: ['c2'],
+const run = (more: Partial<Run> = {}): Run => ({ key: 1, name: 'Lean week', from: '2027-01-11', seen: false, send: jest.fn(), after: jest.fn(), refusal: () => undefined, had: { c2: 'Has it until Jan 17' },
   people: [{ id: 'c4', name: 'Omar Reyes' }, { id: 'c1', name: 'Maya Chen' }, { id: 'c3', name: LONG }, { id: 'c2', name: 'Ana Lopez' }],
   results: { c4: { client_id: 'c4', status: 'failed', message: 'This client was not assigned because of a server problem. Try again, or contact support with reference 0b0c5a52-1f4e-4a7e-9a53-6d1f4c0c8d11.' },
     c3: { client_id: 'c3', status: 'failed', message: 'Something went wrong. Not given.' }, c1: { client_id: 'c1', status: 'assigned', also_on: { name: 'Cutting', ends_on: '2027-01-17' } } }, ...more });
@@ -98,7 +98,11 @@ describe.each(SIZES)('%s wide, text at %s', (width, text) => {
     expect(whole(laid)).toEqual([]);
     expect(footIn(laid, 'give-submit')).toBe(true);
     const names = laid.find((p) => p.part.type === 'Text' && /^Food limits\. Maya: .*Omar has not said yet\.$/.test(said(p.part)))!;
-    if (width > 320 && text < 2) expect(names.y + names.height).toBeLessThanOrEqual(at(laid, 'give-submit').y - 12);
+    // The tab bar takes 60 of the page's height. Where the names would go under the foot, their short form stands over the button.
+    const short = laid.filter((p) => p.part.type === 'Text' && /^Maya: .*Omar has not said yet\.$/.test(said(p.part)));
+    if (short.length) expect([short[0].y >= 0, short[0].y + short[0].height <= at(laid, 'give-submit').y]).toEqual([true, true]);
+    else expect(names.y + names.height).toBeLessThanOrEqual(at(laid, 'give-submit').y - 72);
+    expect(short).toHaveLength(text === 2 || (width === 320 && text === 1.3) ? 1 : 0);
   });
 
   it('the workout for four', async () => {

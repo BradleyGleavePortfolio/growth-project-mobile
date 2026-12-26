@@ -17,7 +17,7 @@ const run = (key: number) => useGiving.getState().runs.find((r) => r.key === key
 const settle = async () => { for (let i = 0; i < 20; i += 1) await Promise.resolve(); };
 const sizes = () => send.mock.calls.map(([ids]) => ids.length);
 /** A run that has ended with these answers. */
-const ended = (results: GiveResult[], had?: string[]): Run => ({ key: 1, name: 'x', from: '2027-01-11', people: [...results.map((r) => ({ id: r.client_id, name: r.client_id })), ...(had ?? []).map((id) => ({ id, name: id }))], had, send, after, refusal: () => undefined,
+const ended = (results: GiveResult[], had?: Record<string, string>): Run => ({ key: 1, name: 'x', from: '2027-01-11', people: [...results.map((r) => ({ id: r.client_id, name: r.client_id })), ...Object.keys(had ?? {}).map((id) => ({ id, name: id }))], had, send, after, refusal: () => undefined,
   results: Object.fromEntries(results.map((r) => [r.client_id, r])), seen: false });
 const r = (client_id: string, status: GiveResult['status'], more: Partial<GiveResult> = {}): GiveResult => ({ client_id, status, ...more });
 
@@ -100,7 +100,7 @@ it('10: signing out empties the run, and no further block goes', async () => {
 });
 
 it('4: who had it before the press is not sent, is not counted and stays in the list', async () => {
-  const key = give(4, { had: ['c1'] });
+  const key = give(4, { had: { c1: 'Has it already' } });
   await settle();
   expect(send.mock.calls).toEqual([[['c0', 'c2', 'c3']]]);
   expect(runTitle(run(key))).toBe('Given to 3 clients');
@@ -124,11 +124,11 @@ it('7: each result in words, the failed first in the words of the server', () =>
   const run = ended([
     r('a', 'assigned'), r('b', 'assigned', { also_on: { name: 'Cutting', ends_on: '2027-01-17' } }), r('c', 'assigned', { also_on: { name: 'Cutting', ends_on: null } }),
     r('d', 'already_assigned'), r('e', 'failed', { code: 'not_your_client', message: 'This person is not on your client list, so nothing was given.' }), r('f', 'failed', { code: 'assign_failed', message: 'A server problem, reference 0b0c.' }),
-  ], ['g']);
+  ], { g: 'Has it until Jan 17' });
   expect(inOrder(run).map(({ id }) => [id, resultLine(run, id)])).toEqual([
     ['e', 'This person is not on your client list, so nothing was given.'], ['f', 'Something went wrong. Not given.'],
     ['a', 'From Mon, Jan 11'], ['b', 'From Mon, Jan 11. Also on Cutting until Jan 17.'], ['c', 'From Mon, Jan 11. Also on Cutting.'],
-    ['d', 'Has it already'], ['g', 'Has it already'],
+    ['d', 'Has it already'], ['g', 'Has it until Jan 17'],
   ]);
   // 9: asking once more for somebody who left would get the same answer
   expect([canTryAgain(run.results.e), canTryAgain(run.results.f), canTryAgain(run.results.a)]).toEqual([false, true, false]);
