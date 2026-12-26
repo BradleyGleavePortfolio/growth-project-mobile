@@ -353,7 +353,7 @@ function ProfileHarness(props: {
       initials="SL"
       name={[props.firstName, props.lastName].filter(Boolean).join(" ") || null}
       email={props.email}
-      bioText="Add a short bio"
+      bio="Add a short bio"
       onOpenBio={jest.fn()}
       onOpenPassword={jest.fn()}
       colors={colors}
