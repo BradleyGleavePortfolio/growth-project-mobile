@@ -925,3 +925,87 @@ describe('10 and 12: on the glass', () => {
     expect(again.x >= line.x + line.width || again.y >= line.y + line.height).toBe(true);
   });
 });
+
+describe('round 2: the page is open as the day turns: each answer goes to the day of the question it answers', () => {
+  const thursdays = (own: Question[]): Card => ({ ...card('thu', own), sent_at: `${THU}T07:00:00.000Z` });
+  const moment = () => act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+  /** Midnight with a request still on its way. */
+  const turn = async () => { mockDay = THU; await act(async () => { [...front].forEach((say) => say('active')); }); await moment(); };
+
+  it('round 2: an own answer that was changed and put back holds no day: from Home the page is the new day\'s, and so is the save', async () => {
+    cards = [card('wed', [Q.scale])];
+    rows[WED] = row(WED, { mood: 2, answers: answered(cards[0], { 'q-scale': 4 }) });
+    const view = await open();
+    for (const choice of ['5 of 5', '4 of 5']) await tap(view, choice);
+    await still();
+    await on(THU);
+    expect([seen(view, Q.scale.text), button(view)]).toEqual([false, 'Save check-in']);
+    await tap(view, 'Great');
+    await saved(view);
+    expect([posted, rows[WED].mood]).toEqual([[{ date: THU, mood: 5 }], 2]);
+  });
+
+  it('round 2: midnight before the read of the new day is there: what is chosen meanwhile is the new day\'s, with the question that comes', async () => {
+    cards = [card('wed', [Q.scale])];
+    const view = await open();
+    await tap(view, '4 of 5');
+    await saved(view);
+    cards = [thursdays([Q.yes]), ...cards];
+    let read!: () => void;
+    mockAsk.mockImplementationOnce(() => new Promise((done) => { read = () => done(asks()); }));
+    await turn();
+    await tap(view, 'Great');
+    await act(async () => read());
+    await still();
+    await tap(view, 'No');
+    await saved(view, 2);
+    expect([posted[1], rows[WED].mood]).toEqual([{ date: THU, mood: 5, ask: { id: 'thu', own: [{ id: 'q-yes', value: false }] } }, null]);
+  });
+
+  it('round 2: the read after yesterday\'s save failed: yesterday\'s question is not asked again on the new day, so no answer of today can land on yesterday', async () => {
+    cards = [card('wed', [Q.scale])];
+    const view = await open();
+    await tap(view, '4 of 5');
+    mockAsk.mockRejectedValue(new Error('No connection'));
+    await saved(view);
+    await on(THU);
+    expect([seen(view, Q.scale.text), button(view)]).toEqual([false, 'Save check-in']);
+    await tap(view, 'Great');
+    await saved(view, 2);
+    expect([posted[1], rows[WED].mood, chosen(view, 'Great')]).toEqual([{ date: THU, mood: 5 }, null, true]);
+  });
+
+  it.each([['from Home the next answer is the new day\'s', undefined, 'No', { date: THU, ask: { id: 'thu', own: [{ id: 'q-yes', value: false }] } }],
+    ['from the chat the page stays with that check-in and its day', 'wed', '5 of 5', { date: WED, ask: { id: 'wed', own: [{ id: 'q-scale', value: 5 }] } }],
+  ])('round 2: midnight while a save is on its way: it lands on the day it was sent for; %s', async (_name, ask, next, sent) => {
+    cards = [card('wed', [Q.scale])];
+    const view = await open(ask);
+    await tap(view, '4 of 5');
+    let reply!: () => void;
+    mockSave.mockImplementationOnce((body: Sent) => new Promise((done) => { posted.push(JSON.parse(JSON.stringify(body)) as Sent); reply = () => done(keep(posted[0])); }));
+    await save(view);
+    await waitFor(() => expect(posted).toHaveLength(1));
+    cards = [thursdays([Q.yes]), ...cards];
+    await on(THU);
+    await act(async () => reply());
+    await still();
+    expect(kept().map(({ id, date }) => [id, date])).toEqual([['wed', WED]]);
+    await tap(view, next);
+    await saved(view, 2);
+    expect(posted[1]).toEqual(sent);
+  });
+
+  it('round 2: today\'s questions did not load: the first letter in an answer that stands keeps the form, and so does the save', async () => {
+    cards = [card('wed', [Q.words])];
+    rows[WED] = row(WED, { answers: answered(cards[0], { 'q-words': 'Late dinners' }) });
+    mockAsk.mockRejectedValueOnce(new Error('No connection')).mockImplementation(() => new Promise(() => undefined));
+    const view = await open();
+    await write(view, Q.words.text, 'Late dinners on Tuesday');
+    await moment();
+    expect(!!view.queryByTestId('checkin-loading')).toBe(false);
+    await save(view);
+    await waitFor(() => expect(posted).toEqual([{ date: WED, ask: { id: 'wed', own: [{ id: 'q-words', value: 'Late dinners on Tuesday' }] } }]));
+    await moment();
+    expect([!!view.queryByTestId('checkin-loading'), field(view, Q.words.text), button(view)]).toEqual([false, 'Late dinners on Tuesday', 'Update check-in']);
+  });
+});
