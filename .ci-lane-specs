@@ -1,0 +1,4 @@
+-i
+src/__tests__/loChatPhotoAttack.test.tsx
+src/services/__tests__/loChatPhotoDays.test.ts
+src/__tests__/loChatPhotoBreaks.test.js
