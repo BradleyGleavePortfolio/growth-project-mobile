@@ -34,10 +34,10 @@ const mockSent: unknown[] = [];
 jest.mock('../../../services/api', () => ({
   __esModule: true,
   default: {
-    get: async () => ({ data: { tour: { skipped: false, seen: [] } } }),
+    get: async () => ({ data: { tour: { skipped: false, seen: ['story'] } } }), // the three pages are over
     patch: async (_path: string, { tour }: { tour: { seen?: string[]; skipped?: true } }) => {
       mockSent.push(tour);
-      return { data: { tour: { skipped: tour.skipped === true, seen: tour.seen ?? [] } } };
+      return { data: { tour: { skipped: tour.skipped === true, seen: ['story', ...(tour.seen ?? [])] } } };
     },
   },
 }));
@@ -133,7 +133,7 @@ describe('the card', () => {
   it('is seen the moment it is shown, and says so once', async () => {
     await render(page(SAM));
     await flush();
-    expect(useTourStore.getState()).toMatchObject({ open: 'train', seen: ['train'] });
+    expect(useTourStore.getState()).toMatchObject({ open: 'train', seen: ['story', 'train'] });
     expect(mockSent).toEqual([{ seen: ['train'] }]);
   });
 
@@ -158,7 +158,7 @@ describe('the card', () => {
     expect(timing.mock.calls[0][1]).toMatchObject({ toValue: 1, duration: TIP_FADE_MS });
     expect(TIP_FADE_MS).toBe(180);
     await cleanup();
-    useTourStore.setState({ seen: [], visit: null, open: null, line: null });
+    useTourStore.setState({ seen: ['story'], visit: null, open: null, line: null });
     timing.mockReturnValue({ start: () => undefined, stop: () => undefined, reset: () => undefined }); // a fade that takes its time
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
     await render(page(SAM));
@@ -214,12 +214,13 @@ describe('when it comes', () => {
     ['only a copy on this phone says "not skipped"', { answered: false }],
     ['it is not settled how a tour of version 0.5 ended here', { fresh: true }],
     ['skipped', { skipped: true }],
-    ['seen', { seen: ['train'] }],
+    ['seen', { seen: ['story', 'train'] }],
+    ['the three pages are still due', { seen: [] }],
   ])('%s: none, and what is learned during the visit waits for the next one', async (_name, state) => {
     useTourStore.setState(state);
     await render(page(SAM));
     expect(!!tip()).toBe(false);
-    await act(async () => { useTourStore.setState({ known: true, answered: true, fresh: false, skipped: false, seen: [] }); });
+    await act(async () => { useTourStore.setState({ known: true, answered: true, fresh: false, skipped: false, seen: ['story'] }); });
     expect(!!tip()).toBe(false);
     await screen.rerender(page(SAM, 'train', 'drawn again')); // the page is drawn anew in the same visit
     expect(!!tip()).toBe(false);
@@ -269,7 +270,7 @@ describe('when it comes', () => {
   it('a page that is not in front shows none and has none counted', async () => {
     mockInFront = false;
     await render(page(SAM));
-    expect([!!tip(), useTourStore.getState().seen]).toEqual([false, []]);
+    expect([!!tip(), useTourStore.getState().seen]).toEqual([false, ['story']]);
   });
 
   it('Home\'s comes only after another one, and "story" is none', async () => {
@@ -300,7 +301,7 @@ describe('on a phone', () => {
     for (const width of [320, 375, 390]) for (const fontScale of [1, 1.3, 2]) for (const who of [{ coached: true, coachFirst: 'Christopher' }, ALONE]) {
       const size = { width, height: 844, scale: 3, fontScale };
       Dimensions.set({ window: size, screen: size });
-      useTourStore.setState({ seen: id === 'home' ? ['train'] : [], visit: null, open: null, line: null });
+      useTourStore.setState({ seen: id === 'home' ? ['story', 'train'] : ['story'], visit: null, open: null, line: null });
       if (tourTips[id](who) === null) continue;
       const view = await render(<View style={{ paddingHorizontal: GUTTER[id] }}>{page(who, id)}</View>);
       const laid = onPhone(view.container.children as unknown as Part[], size);
