@@ -101,7 +101,8 @@ int main() {
   float width = 0, height = 0; std::string stop;
   for (std::string text; std::getline(std::cin, text);) {
     std::istringstream in(text); std::string op; in >> op;
-    if (op == "R") in >> width >> height;
+    if (op == "P") { float px = 3; in >> px; YGConfigSetPointScaleFactor(config, px); }
+    else if (op == "R") in >> width >> height;
     else if (op == "N") { int id, parent; in >> id >> parent; nodes.push_back(YGNodeNewWithConfig(config)); parents.push_back(parent); if (parent >= 0) YGNodeInsertChild(nodes[parent], nodes[id], YGNodeGetChildCount(nodes[parent])); }
     else if (op == "S") { std::string name, value; in >> name; std::getline(in >> std::ws, value); try { known.at(name)(nodes.back(), value); } catch (const std::exception&) { if (stop.empty()) stop = name + " " + value; } }
     else if (op == "T") {
@@ -202,7 +203,7 @@ const flat = (part: Part): Style => (StyleSheet.flatten(part.props.style as obje
 
 /** Every part of `tree` with its place on a phone of that size, with the text as large as the person set it. */
 export function onPhone(tree: Part[], phone: { width: number; height: number; fontScale: number; insets?: Record<string, number> }): Placed[] {
-  const lines = [`R ${phone.width} ${phone.height}`];
+  const lines = [`P ${(globalThis as { lsDots?: number }).lsDots ?? 3}`, `R ${phone.width} ${phone.height}`];
   const parts: Part[] = [];
   const box = (part: Part, parent: number, style: Style): number => {
     lines.push(`N ${parts.length} ${parent}`);
