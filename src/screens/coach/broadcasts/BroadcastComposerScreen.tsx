@@ -13,7 +13,7 @@
  * the place of the audience, who does not get it is said by name, and after sending the client list says so. Opened from
  * Broadcasts it is what it was. Both wear the green top and white cards.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { StackActions, useNavigation, usePreventRemove, type NavigationProp, type ParamListBase } from '@react-navigation/native';
@@ -26,6 +26,7 @@ import { Screen } from '../../../ui/layout/Screen';
 import { Masthead, mealStyles as ms } from '../meals/mealUi';
 import { PickedLeftOut, PickedTo } from '../several/PickedTo';
 import { doneLine, useQuietInk } from '../several/several';
+import { usePickedLook } from '../several/usePickedLook';
 import {
   BODY_MAX,
   WEEKDAYS_SHORT,
@@ -95,13 +96,8 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
   const options = useQuery({ queryKey: ['broadcasts', 'segment-options'], queryFn: () => broadcastsApi.segmentOptions() });
   const segment = useMemo(() => segmentFor(audience), [audience]);
   const ready = audienceReady(audience);
-  const preview = useQuery({
-    queryKey: ['broadcasts', 'preview', JSON.stringify(segment)],
-    queryFn: () => broadcastsApi.preview(segment),
-    enabled: ready,
-    ...(picked ? { staleTime: 0 } : null), // a block may have ended since these clients were last looked at
-  });
-  const count = preview.data?.recipient_count;
+  const { preview, count, looking, lookAgain, page } = usePickedLook(segment, picked, ready);
+  const atPress = useRef<{ count?: number; planned: boolean }>({ planned: false }); // what the line after sending is made from
 
   const recurrence = recurrenceFor(repeat);
   const { send, isPending, sent } = useBroadcastSend(
@@ -119,14 +115,14 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
   // Leave only after the successful send has disabled the native-stack guard.
   useEffect(() => {
     if (!sent) return;
-    if (picked) navigation.dispatch(StackActions.popTo('ClientsList', { said: doneLine(sent, later || repeat.kind !== 'none', count) }));
+    if (picked) navigation.dispatch(StackActions.popTo('ClientsList', { said: doneLine(sent, atPress.current.planned, atPress.current.count) }));
     else navigation.goBack();
-  }, [sent]); // eslint-disable-line react-hooks/exhaustive-deps -- once, as the send left it
+  }, [sent]); // eslint-disable-line react-hooks/exhaustive-deps -- once
 
-  const who = count === undefined ? 'the selected clients' : count === 1 ? '1 client' : `${count} clients`;
+  const whoOf = (n: number | undefined) => (n === undefined ? 'the selected clients' : n === 1 ? '1 client' : `${n} clients`);
 
   const onSubmit = () => {
-    if (isPending) return;
+    if (isPending || looking) return;
     const problem = composerProblem({ body, audience, later, sendAt, repeat, now: new Date() });
     if (problem) {
       setFormError(problem);
@@ -137,6 +133,18 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
       return;
     }
     setFormError(null);
+    if (!picked) {
+      ask(whoOf(count));
+      return;
+    }
+    void lookAgain().then((now) => {
+      if (!now || !navigation.isFocused()) return;
+      atPress.current = { count: now.count, planned: later || repeat.kind !== 'none' };
+      ask(whoOf(now.count));
+    });
+  };
+
+  const ask = (who: string) => {
     const title = recurrence
       ? `Repeat this for ${who}?`
       : later && sendAt
@@ -156,7 +164,7 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
   const onPick = (_e: DateTimePickerEvent, picked?: Date) => {
     const which = picker;
     setPicker(Platform.OS === 'ios' ? which : null);
-    if (!picked) return;
+    if (!picked || held) return;
     if (which === 'repeatTime') {
       setRepeat((r) => ({ ...r, localTime: toLocalTime(picked) }));
       return;
@@ -210,6 +218,7 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
       </View>
     ) : null;
 
+  const held = (!!picked && (isPending || looking)) || undefined; // what was looked at and what goes out are one
   const countLine = (
     <Text style={[typography.bodySmall, { color: sc.textPrimary, marginTop: picked ? 0 : spacing.sm }]} accessibilityLiveRegion="polite" testID="composer-count">
       {!ready
@@ -222,20 +231,20 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
     </Text>
   );
   return (
-    <Screen edges={['bottom']} contentStyle={styles.content} testID="broadcast-composer" footer={<>
+    <Screen edges={['bottom']} contentStyle={styles.content} scrollRef={page} testID="broadcast-composer" footer={<>
       {formError ? (
         <Text style={[typography.bodySmall, { color: colors.error }]} accessibilityLiveRegion="polite" testID="composer-error">
           {formError}
         </Text>
       ) : null}
       {/* Every picked client is left out: the button waits, and the row "To" says why. */}
-      <PrimaryButton onPress={onSubmit} disabled={isPending || (!!picked && count === 0)} wrap testID="composer-send"
-        accessibilityLabel={picked && !isPending ? undefined : 'Review and send broadcast'}
-        label={isPending ? 'Sending' : repeat.kind !== 'none' ? 'Start repeating' : later ? 'Schedule' : picked && count ? `Send to ${who}` : 'Send now'} />
+      <PrimaryButton onPress={onSubmit} loading={looking} busy={isPending || looking} disabled={isPending || (!!picked && count === 0)} wrap testID="composer-send"
+        accessibilityLabel={picked ? undefined : 'Review and send broadcast'}
+        label={isPending ? 'Sending' : repeat.kind !== 'none' ? 'Start repeating' : later ? 'Schedule' : picked && count ? `Send to ${whoOf(count)}` : 'Send now'} />
     </>}>
       {masthead}
       {/* Who is left out stands under the names, not under the text: on a small phone it would be out of sight there. */}
-      {picked ? <><PickedTo ids={picked} />{count === undefined ? countLine : <PickedLeftOut ids={picked} preview={preview.data} />}</> : (
+      {picked ? <><PickedTo ids={picked} held={!!held} />{count === undefined ? countLine : null}<PickedLeftOut ids={picked} preview={preview.data} /></> : (
         <View style={card}>
           <Text style={[styles.label, muted]}>Send to</Text>
           <View style={styles.wrap}>
@@ -280,6 +289,7 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
         <TextInput
           value={body}
           onChangeText={setBody}
+          editable={!looking}
           multiline
           maxLength={BODY_MAX}
           placeholder="Gym closed Monday, do the home plan."
@@ -296,19 +306,19 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
       <View style={card}>
         <Text style={[styles.label, muted]}>When</Text>
         <View style={styles.wrap}>
-          <Pressable onPress={() => setLater(false)} accessibilityRole="button" accessibilityState={{ selected: !later }} accessibilityLabel={repeat.kind === 'none' ? 'Send now' : 'Start now'} style={chip(!later)} testID="composer-now">
+          <Pressable disabled={held} onPress={() => setLater(false)} accessibilityRole="button" accessibilityState={{ selected: !later }} accessibilityLabel={repeat.kind === 'none' ? 'Send now' : 'Start now'} style={chip(!later)} testID="composer-now">
             <Text style={chipText(!later)}>{repeat.kind === 'none' ? 'Send now' : 'Start now'}</Text>
           </Pressable>
-          <Pressable onPress={() => { setLater(true); if (!sendAt) setSendAt(new Date(Date.now() + 3_600_000)); }} accessibilityRole="button" accessibilityState={{ selected: later }} accessibilityLabel={repeat.kind === 'none' ? 'Schedule for later' : 'Start later'} style={chip(later)} testID="composer-later">
+          <Pressable disabled={held} onPress={() => { setLater(true); if (!sendAt) setSendAt(new Date(Date.now() + 3_600_000)); }} accessibilityRole="button" accessibilityState={{ selected: later }} accessibilityLabel={repeat.kind === 'none' ? 'Schedule for later' : 'Start later'} style={chip(later)} testID="composer-later">
             <Text style={chipText(later)}>{repeat.kind === 'none' ? 'Schedule' : 'Start later'}</Text>
           </Pressable>
         </View>
         {later && sendAt ? (
           <View style={styles.wrap}>
-            <Pressable onPress={() => setPicker('date')} accessibilityRole="button" accessibilityLabel={`Date, ${formatWhen(sendAt.toISOString())}`} style={chip(false)} testID="composer-date">
+            <Pressable disabled={held} onPress={() => setPicker('date')} accessibilityRole="button" accessibilityLabel={`Date, ${formatWhen(sendAt.toISOString())}`} style={chip(false)} testID="composer-date">
               <Text style={chipText(false)}>{sendAt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</Text>
             </Pressable>
-            <Pressable onPress={() => setPicker('time')} accessibilityRole="button" accessibilityLabel="Time" style={chip(false)} testID="composer-time">
+            <Pressable disabled={held} onPress={() => setPicker('time')} accessibilityRole="button" accessibilityLabel="Time" style={chip(false)} testID="composer-time">
               <Text style={chipText(false)}>{formatLocalTime(toLocalTime(sendAt))}</Text>
             </Pressable>
           </View>
@@ -318,7 +328,7 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
         <Text style={[styles.label, muted]}>Repeat</Text>
         <View style={styles.wrap}>
           {(Object.keys(REPEAT_LABELS) as RepeatKind[]).map((k) => (
-            <Pressable key={k} onPress={() => setRepeat((r) => ({ ...r, kind: k }))} accessibilityRole="button" accessibilityState={{ selected: repeat.kind === k }} accessibilityLabel={REPEAT_LABELS[k]} style={chip(repeat.kind === k)} testID={`composer-repeat-${k}`}>
+            <Pressable disabled={held} key={k} onPress={() => setRepeat((r) => ({ ...r, kind: k }))} accessibilityRole="button" accessibilityState={{ selected: repeat.kind === k }} accessibilityLabel={REPEAT_LABELS[k]} style={chip(repeat.kind === k)} testID={`composer-repeat-${k}`}>
               <Text style={chipText(repeat.kind === k)}>{REPEAT_LABELS[k]}</Text>
             </Pressable>
           ))}
@@ -328,7 +338,7 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
             {WEEKDAYS_SHORT.map((d, i) => {
               const on = repeat.weekdays.includes(i);
               return (
-                <Pressable key={d} onPress={() => setRepeat((r) => ({ ...r, weekdays: on ? r.weekdays.filter((x) => x !== i) : [...r.weekdays, i] }))} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={d} style={chip(on)} testID={`composer-weekday-${i}`}>
+                <Pressable disabled={held} key={d} onPress={() => setRepeat((r) => ({ ...r, weekdays: on ? r.weekdays.filter((x) => x !== i) : [...r.weekdays, i] }))} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={d} style={chip(on)} testID={`composer-weekday-${i}`}>
                   <Text style={chipText(on)}>{d}</Text>
                 </Pressable>
               );
@@ -339,6 +349,7 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
           <TextInput
             value={String(repeat.monthDay || '')}
             onChangeText={(t) => setRepeat((r) => ({ ...r, monthDay: Number(t.replace(/\D/g, '')) || 0 }))}
+            editable={!held}
             keyboardType="number-pad"
             maxLength={2}
             accessibilityLabel="Day of the month"
@@ -348,7 +359,7 @@ export default function BroadcastComposerScreen({ route }: { route?: { params?: 
         ) : null}
         {repeat.kind !== 'none' ? (
           <View>
-            <Pressable onPress={() => setPicker('repeatTime')} accessibilityRole="button" accessibilityLabel={`Time of day, ${formatLocalTime(repeat.localTime)}`} style={[chip(false), { alignSelf: 'flex-start', marginTop: spacing.sm }]} testID="composer-repeat-time">
+            <Pressable disabled={held} onPress={() => setPicker('repeatTime')} accessibilityRole="button" accessibilityLabel={`Time of day, ${formatLocalTime(repeat.localTime)}`} style={[chip(false), { alignSelf: 'flex-start', marginTop: spacing.sm }]} testID="composer-repeat-time">
               <Text style={chipText(false)}>{`At ${formatLocalTime(repeat.localTime)}`}</Text>
             </Pressable>
             {pickerFor(['repeatTime'])}

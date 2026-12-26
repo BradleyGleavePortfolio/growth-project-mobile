@@ -32,9 +32,9 @@ export const BODY_MAX = 4000;
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** The audience as the backend segment ({ match, rules }); 'all' is no rules. */
+/** The audience as the backend segment ({ match, rules }); 'all' is no rules. Nobody picked stays a rule, which the server refuses, and never becomes everyone. */
 export function segmentFor(a: Audience): BroadcastSegment {
-  if (a.kind === 'all' || a.values.length === 0) return { match: 'all', rules: [] };
+  if (a.kind === 'all' || (a.values.length === 0 && a.kind !== 'client')) return { match: 'all', rules: [] };
   return { match: 'all', rules: [{ field: a.kind, op: 'in', values: [...a.values] }] };
 }
 

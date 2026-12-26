@@ -53,6 +53,17 @@ it('8: the picked go out as one rule of ids, and the list of broadcasts says who
   expect(describeAudience(segmentFor({ kind: 'client', values: ['a'] }))).toBe('1 client you picked');
 });
 
+it('8: a client rule without ids stays a rule, which the server refuses: never everyone', () => {
+  expect(segmentFor({ kind: 'client', values: [] })).toEqual({ match: 'all', rules: [{ field: 'client', op: 'in', values: [] }] });
+  expect(segmentFor({ kind: 'all', values: [] })).toEqual({ match: 'all', rules: [] });
+});
+
+it('5: a name is compared with the whole list, not with the picked alone', () => {
+  const [baker, stone, cleo] = [c('1', 'Bea Baker'), c('2', 'bea Stone'), c('3', 'Cleo Ray')];
+  expect([...shortNames([baker, cleo], [baker, stone, cleo]).values()]).toEqual(['Bea Baker', 'Cleo']);
+  expect([...shortNames([baker], [baker, c('4', 'Bea Baker')]).values()]).toEqual(['Bea Baker (1@example.com)']);
+});
+
 it('9: who does not get it, by name up to three, then the number, and never who closed the messages', () => {
   expect(closedLine(['Ben'], 1)).toBe('Ben does not get it: messages between you are closed.');
   expect(closedLine(['Ben', 'Ana', 'Omar', 'Theo', 'Uma'], 5)).toBe('Ben, Ana, Omar and 2 more do not get it: messages between you are closed.');

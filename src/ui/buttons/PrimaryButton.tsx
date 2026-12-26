@@ -26,12 +26,14 @@ export interface PrimaryButtonProps {
   onPress: (e?: GestureResponderEvent) => void;
   disabled?: boolean;
   loading?: boolean; // spinner, presses ignored, label kept for screen readers
+  /** On its way, with the label still in sight: screen readers hear it is busy. Pass `disabled` too. */
+  busy?: boolean;
   haptic?: boolean; // light impact on press (default true)
   accessibilityHint?: string;
   /** What a screen reader says when it must be fuller than the visible label (default = label). */
   accessibilityLabel?: string;
-  /** A long label may take a second line and the button grows (default: one line). */
-  wrap?: boolean;
+  /** A long label may take a second line, or as many as the number says, and the button grows (default: one line). */
+  wrap?: boolean | number;
   /** The press hands back what `onPress` returned, as a TouchableOpacity does, so a caller can wait for it (default: nothing). */
   awaitable?: boolean;
   testID?: string;
@@ -51,6 +53,7 @@ export function PrimaryButton({
   onPress,
   disabled = false,
   loading = false,
+  busy = loading,
   haptic = true,
   accessibilityHint,
   accessibilityLabel,
@@ -92,7 +95,7 @@ export function PrimaryButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: inert, busy: loading, ...(expanded === undefined ? null : { expanded }) }}
+      accessibilityState={{ disabled: inert, busy, ...(expanded === undefined ? null : { expanded }) }}
       testID={testID}
       style={[wrap ? [styles.primary, styles.primaryWrap] : styles.primary, { backgroundColor: disabled ? sc.disabledBg : cream ? sc.textOnAccent : sc.accent }, style]}
     >
@@ -103,7 +106,7 @@ export function PrimaryButton({
             <ActivityIndicator color={labelColor} testID={testID ? `${testID}-spinner` : undefined} />
           ) : (
             labelled(
-              <Text style={[styles.primaryLabel, { color: labelColor, ...(icon ? { flexShrink: 1 } : null) }]} numberOfLines={wrap ? 2 : 1} maxFontSizeMultiplier={1.6}>
+              <Text style={[styles.primaryLabel, { color: labelColor, ...(icon ? { flexShrink: 1 } : null) }]} numberOfLines={typeof wrap === 'number' ? wrap : wrap ? 2 : 1} maxFontSizeMultiplier={1.6}>
                 {label}
               </Text>,
             )

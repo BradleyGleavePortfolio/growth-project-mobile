@@ -412,6 +412,8 @@ export interface RescheduleSessionInput {
   start_at: string;
   end_at: string;
   reason?: string;
+  /** Start time the actor saw; a session moved meanwhile answers SESSION_MOVED. */
+  expected_start_at?: string;
   // Deprecated display metadata, excluded from the current strict DTO.
   client_timezone?: string;
 }
