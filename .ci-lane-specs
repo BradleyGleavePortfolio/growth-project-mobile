@@ -1,0 +1,17 @@
+src/screens/coach/client-plan/__tests__/clientPlanUndoAttack.test.tsx
+src/screens/coach/client-plan/__tests__/clientPlanUndo.test.tsx
+src/screens/coach/lsm1/__tests__/undo.test.tsx
+src/screens/coach/lsm2/__tests__/undo.test.tsx
+src/screens/coach/lsm2/__tests__/attack.test.tsx
+src/screens/coach/lsm3/__tests__/undo.test.tsx
+src/screens/coach/lsm3/__tests__/attack.test.tsx
+src/screens/coach/lsm4/__tests__/undo.test.tsx
+src/screens/coach/lsm4/__tests__/attack.test.tsx
+src/screens/coach/lsm5/__tests__/undo.test.tsx
+src/screens/coach/lsm5/__tests__/attack.test.tsx
+src/screens/coach/lsm6/__tests__/undo.test.tsx
+src/screens/coach/lsm6/__tests__/attack.test.tsx
+src/screens/coach/lsm7/__tests__/undo.test.tsx
+src/screens/coach/lsm7/__tests__/attack.test.tsx
+src/screens/coach/lsm8/__tests__/undo.test.tsx
+src/screens/coach/lsm8/__tests__/attack.test.tsx
