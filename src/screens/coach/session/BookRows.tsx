@@ -64,10 +64,10 @@ export function BookRow({ word, value, quiet = false, small, open, first = false
   );
 }
 
-/** The sentence under a row that says why the button waits, or what a coach should know before the press: each time it is said (`about` tells one from the next, null: not now) it comes into sight. */
-export function InSight({ about, children }: { about: string | null; children: React.ReactNode }) {
+/** The sentence under a row that says why the button waits, or what a coach should know before the press: it comes into sight each time it is `said`. */
+export function InSight({ said: now, children }: { said: boolean; children: React.ReactNode }) {
   const box = useRef<View>(null);
-  useEffect(() => { if (about) bringInSight(box.current); }, [about]);
+  useEffect(() => { if (now) bringInSight(box.current); }, [now]);
   return <View ref={box} collapsable={false}>{children}</View>;
 }
 
@@ -75,7 +75,7 @@ interface OptionProps { word: string; small?: string; on: boolean; disabled: boo
 function Option({ word, small, on, disabled, onPress, testID }: OptionProps) {
   const { semanticColors: sc } = useTheme();
   return (
-    <Pressable accessibilityRole="radio" accessibilityState={{ checked: on, disabled }} accessibilityLabel={[word, small].filter(Boolean).join(', ')} disabled={disabled} testID={testID}
+    <Pressable accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={[word, small].filter(Boolean).join(', ')} disabled={disabled} testID={testID}
       onPress={() => { if (!on) void HapticService.selection(); onPress(); }} style={({ pressed }) => [styles.option, pressed && styles.pressed]}>
       <View style={[styles.radio, { borderColor: on ? sc.accent : sc.textMuted }]}>{on ? <View style={[styles.dot, { backgroundColor: sc.accent }]} /> : null}</View>
       <View style={styles.fill}>

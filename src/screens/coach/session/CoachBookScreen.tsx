@@ -177,7 +177,7 @@ function BookForm({ clientId, startAt, kindId, navigation, onBooked }: FormProps
           <BookRow word="Time" {...row('time')} onPress={kind && (() => toggle('time'))}
             value={start ? withDot(longWords(start).slice(0, -clockWords(start).length - 2), clockWords(start)) : waits.time ? 'Loading' : open === 'time' ? '' : 'Pick a time'} quiet={!start}
             small={start && open !== 'time' ? clientWords(start, look.zoneOf(client?.id), who === 'Your client' ? undefined : who) : null}
-            under={unchecked || line ? <InSight about={!open && (look.fresh || look.failed) ? [client?.id, kind?.id, stands, line].join() : null}>
+            under={unchecked || line ? <InSight said={!open && (look.fresh || look.failed)}>
               {unchecked ? <QuietError layout="inline" message="The time could not be checked." onRetry={look.again} retrying={look.trying} testID="book-look-error" />
                 : <View style={!look.fresh && !look.failed && styles.pale} accessibilityLiveRegion="polite" testID="book-line">{small(line ?? '')}</View>}
             </InSight> : null}>

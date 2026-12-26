@@ -694,6 +694,7 @@ describe('round 1: each sentence is true, and each door has a way back', () => {
     return async () => { await act(async () => go()); await wait(); };
   };
   const pressState = (p: Awaited<ReturnType<typeof mount>>) => p.view.getByTestId('book-press').props.accessibilityState as { busy: boolean; disabled: boolean };
+  const fill = (p: Awaited<ReturnType<typeof mount>>) => (StyleSheet.flatten(p.view.getByTestId('book-press').props.style) as { backgroundColor?: string }).backgroundColor;
   const TAKEN = { state: 'taken' as const, skipped: true, taken_by: { client_name: 'Ana Reyes', start_at: iso('18 9:00'), end_at: later('18 9:00') } };
   const cases: Record<string, () => void> = {
     'the time is taken': () => { states[iso('18 9:00')] = TAKEN; },
@@ -716,7 +717,7 @@ describe('round 1: each sentence is true, and each door has a way back', () => {
   it('5: only a welcome call: nothing loads, so the row Time does not say so', async () => {
     kinds = [type('hello', 'Welcome call', { is_welcome: true, duration_minutes: 20 })];
     const p = await mount({ clientId: 'jordan' });
-    expect([p.rows()[2], p.opened(), p.has('Loading')]).toEqual(['Time, Pick a time', ['kind'], false]);
+    expect([p.rows()[2], p.opened(), p.has('Loading'), pressState(p).busy]).toEqual(['Time, Pick a time', ['kind'], false, false]);
     await p.press('book-kind-hello');
     expect(p.button()).toBe('Book Fri, Jan 15, 9:00 AM');
   });
@@ -729,7 +730,8 @@ describe('round 1: each sentence is true, and each door has a way back', () => {
     expect([p.button(), pressState(p).busy]).toEqual(['(Pick a time)', false]);
     await p.press('book-time');
     expect(pressState(p).busy).toBe(true);
-    await answer();
+    const [waiting, green] = [fill(p), (await answer(), fill(p))]; // it waits in its own green, as every waiting button of the app
+    expect(waiting).toBe(green);
     expect([p.button(), pressState(p).busy, p.has('Jordan will be told.')]).toEqual([BOOK, false, true]);
     await p.press('book-client');
     await p.press('book-client-ana');
@@ -738,12 +740,24 @@ describe('round 1: each sentence is true, and each door has a way back', () => {
     expect([p.button(), p.has('Ana will be told.')]).toEqual([BOOK, true]);
   });
 
+  it('5: no client yet, or no time: there is nothing to look at, so the button does not turn', async () => {
+    const p = await mount();
+    expect([p.button(), pressState(p).busy, slots().length]).toEqual(['(Pick a client)', false, 1]);
+    await cleanup();
+    open = {};
+    const none = await mount({ clientId: 'jordan' });
+    await none.press('book-time'); // closed by the coach, with no time chosen
+    expect([none.button(), none.opened(), pressState(none).busy]).toEqual(['(Pick a time)', [], false]);
+  });
+
   it.each(Object.keys(cases))('6: %s: nobody will be told, so it does not say so, and its room stays', async (name) => {
     cases[name]();
     const p = await mount({ clientId: 'jordan' }, [375, 583, 1.3]);
     const foot = () => p.lay().find((q) => q.part.props.testID === 'coach-book-footer')!.height;
     const before = foot();
     expect([p.button(), p.has('Jordan will be told.')]).toEqual([`(${BOOK})`, false]);
+    const kept = p.view.getByText('Jordan will be told.', { includeHiddenElements: true }).parent!.props;
+    expect([css({ props: kept } as Part).opacity, kept.accessibilityElementsHidden, kept.importantForAccessibility]).toEqual([0, true, 'no-hide-descendants']); // neither seen nor read
     [states, look] = [{}, dates];
     await p.press('book-client');
     await p.press('book-client-ana');
