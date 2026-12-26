@@ -1,0 +1,5 @@
+src/__tests__/lsHead.mine.app.test.tsx
+src/__tests__/lsNoOwner.mine.app.test.tsx
+src/__tests__/lsSilentStore.app.test.tsx
+src/__tests__/signOutSilentDatabase.app.test.tsx
+src/offline/sync/__tests__/retryLater.test.ts
