@@ -10,7 +10,7 @@
 import React from 'react';
 import { Dimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { getTodayString } from '../../../utils/date';
 
 let mockRings = true;
@@ -203,7 +203,7 @@ describe('the tour on the new Home', () => {
     expect(tour().status).toBe('completed'); // step 7's "Got it"
     expect(tour().outcomes).toMatchObject({ macros: 'done', first_message: 'done', complete: 'done' });
     expect(screen.getByTestId('tutorial-push-priming')).toBeTruthy();
-    await act(async () => { fireEvent.press(screen.getByLabelText('Not now')); });
+    await act(async () => { fireEvent.press(within(screen.getByTestId('tutorial-push-priming')).getByLabelText('Not now')); });
     expect(screen.queryByTestId('tutorial-overlay')).toBeNull();
   });
 

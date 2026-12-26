@@ -69,6 +69,19 @@ describe('PushPermissionCard (deferred OS prompt)', () => {
     expect(mockStore.get(pushPrimerDismissedKey('u1'))).toBe('true');
   });
 
+  it('TOUR-133: hides while the three pages are due, and stays away after them once it was answered', async () => {
+    mockGetPerms.mockResolvedValue({ status: 'undetermined', canAskAgain: true });
+    useTourStore.setState({ userId: 'u1', known: true });
+    const { queryByTestId } = await render(<PushPermissionCard />);
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+    expect(queryByTestId('push-permission-card')).toBeNull();
+    mockStore.set(pushPrimerDismissedKey('u1'), 'true'); // "Not now", said before the pages were over
+    await act(async () => useTourStore.setState({ seen: ['story'] }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+    expect(queryByTestId('push-permission-card')).toBeNull();
+    useTourStore.setState(useTourStore.getInitialState(), true);
+  });
+
   it('TOUR-KEEP-M, TOUR-STORIES-M: stays away while the three pages are due, or nobody knows yet, so it does not come and go', async () => {
     mockGetPerms.mockResolvedValue({ status: 'undetermined', canAskAgain: true });
     useTourStore.setState({ userId: 'u1' });
