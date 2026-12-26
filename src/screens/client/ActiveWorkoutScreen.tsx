@@ -34,6 +34,8 @@ import {
   type PersistedActiveWorkoutSession,
 } from '../../storage/activeWorkoutSession';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { readUserCacheSync } from '../../lib/userCache';
+import { authEpoch } from '../../services/accountBinding';
 import { byIdQuery } from '../../hooks/exerciseByIdQuery';
 import { useBodyWeightExercises } from '../../hooks/useBodyWeightExercises';
 import { errorMessage } from '../../types/common';
@@ -949,6 +951,13 @@ export default function ActiveWorkoutScreen() {
           finishingRef.current = true;
           cancelRestAlert();
           setSaving(true);
+          // SIGNOUT-LIMIT-M: a request goes out under the sign-in of its moment, and Finish may have waited on the phone's
+          // database since the tap. A name that cannot be read for a moment is nobody else, as long as nobody signed out.
+          const tappedIn = authEpoch();
+          const stillSignedIn = () => {
+            const now = readUserCacheSync()?.id;
+            return !userId || (now ? now === userId : authEpoch() === tappedIn);
+          };
           if (persistDebounceRef.current) {
             clearTimeout(persistDebounceRef.current);
             persistDebounceRef.current = null;
@@ -1094,6 +1103,13 @@ export default function ActiveWorkoutScreen() {
             });
           }
 
+          // No wait between this look and the request below. A queued workout stays on the phone, for its own person.
+          if (!stillSignedIn()) {
+            if (queued) releaseQueuedWorkout(queueKey, new Error('its person is not signed in')).catch(() => undefined);
+            setSaving(false);
+            return;
+          }
+
           // Analytics gets the event name only, never workout values.
           track('workout_logged');
 
@@ -1183,7 +1199,7 @@ export default function ActiveWorkoutScreen() {
                 // could not queue it (settleQueuedWorkout sends a queued one),
                 // call the assignment completion endpoint with the full
                 // exercise/set payload. Non-fatal — the workout is already saved.
-                if (assignmentId && !queued) {
+                if (assignmentId && !queued && stillSignedIn()) {
                   workoutBuilderApi.completeMyAssignment(assignmentId, {
                     completion_payload: completionPayload,
                     idempotency_key: idempotencyKeyRef.current,
