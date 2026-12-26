@@ -1,5 +1,6 @@
 /**
- * What Roman says at the top of each page the first time the client opens it (TOUR-CARDS-C-M; sheet 49, owner #203-E208).
+ * What Roman says on the three pages at the first opening (TOUR-STORIES-M), and at the top of each page the first time the
+ * client opens it (TOUR-CARDS-C-M; sheet 49, owner #203-E208).
  * All the words are here, each under the id the account keeps (tourStore: 2 to 32 letters, digits or underscores, first a
  * small letter; an id outside that rule would stay unsent for ever). A client without a coach never reads of one.
  */
@@ -43,3 +44,24 @@ export const TIP_IDS = Object.keys(tourTips) as TipId[];
 /** This client can come to meet the tip: there is a sentence for them, and the page opens to them (Community's own only with a coach). */
 export const canMeet = (id: TipId, coached: boolean): boolean =>
   (coached || id !== 'community') && tourTips[id]({ coached, coachFirst: YOUR_COACH }) !== null;
+
+/** One of Roman's full pages (components/tour/TourStory). */
+export interface StoryPage {
+  title: string;
+  body: string;
+}
+
+/** The three pages of a client's first opening. `firstName` is the client's own, null while none is known. */
+export function storyPages({ coached, coachFirst, firstName }: TipReader & { firstName: string | null }): StoryPage[] {
+  const Coach = atStart(coachFirst);
+  const chat = coached
+    ? 'I am the assistant in this app. Ask me about your plan, your food or your week.'
+    : "I am the assistant in this app. I work from a coach's guidance, so I open once you join a coach.";
+  return [
+    { title: firstName ? `Welcome, ${firstName}. I am Roman.` : 'Welcome. I am Roman.', body: featureFlags.romanChat ? chat : 'I show you around.' },
+    coached
+      ? { title: `${Coach} and Roman`, body: `${Coach} leads your plan, and I help you follow it. When you write to ${coachFirst} in Messages, ${coachFirst} reads it, not me.` }
+      : { title: 'Start on your own', body: 'Food, workouts and check-ins are open today. A coach can join you at any time.' },
+    { title: 'One thing at a time', body: 'The first time you open a page, a short tip says what it is for. That is the whole tour.' },
+  ];
+}

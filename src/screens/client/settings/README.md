@@ -16,7 +16,7 @@ No "Redo profile setup" (PROFILE-CACHE-M): once the server keeps setup done at s
 
 Sign out (SESSION-KEEP-130): before the confirm opens, one bounded try (4 s) sends the foods saved offline, the finished workouts and the coach messages still waiting on this phone. The confirm then names anything still unsent, for example "1 workout and 2 foods have not synced yet and will be removed from this phone.", and otherwise asks "Are you sure you want to sign out?" (`prepareSignOutConfirm` in `services/authActions.ts`; Profile uses the same confirm).
 
-`ClientTutorialSetting` is a flat row within Support, with no separate Tutorial heading or filled card. It reads "Show the tips again" in every state and is never dead: the account forgets the skip and what was seen (`restartTour`, `src/tour`), and the tour starts from its first card on Home. It is the only way back after a skip (#203-E165).
+`ClientTutorialSetting` is a flat row within Support, with no separate Tutorial heading or filled card. It reads "Show the tips again" in every state and is never dead: the account forgets the skip and what was seen (`restartTour`, `src/tour`), and the tour starts with Roman's three pages on Home. It is the only way back after a skip (#203-E165).
 
 Rendered parity coverage in `__tests__/SettingsScreen.parity.test.tsx` enumerates every part-1 row in its new group and exercises all navigation targets, steppers, switches, biometric directions, appearance choices, the tutorial row in every state, password controls, reset and sign-out. `../__tests__/SettingsScreen.checkInTime.test.tsx` retains account-specific saved/missing-time and stored-dark-fallback coverage. The legacy Roman consent heading fixture reflects the approved new grouping.
 

@@ -23,7 +23,7 @@ jest.mock('../../../theme/ThemeProvider', () => ({
 }));
 
 import PushPermissionCard, { pushPrimerDismissedKey } from '../PushPermissionCard';
-import { __resetTutorialStoreForTests, useTutorialStore } from '../../../tutorial/tutorialStore';
+import { useTourStore } from '../../../tour/tourStore';
 
 describe('PushPermissionCard (deferred OS prompt)', () => {
   beforeEach(() => {
@@ -69,28 +69,30 @@ describe('PushPermissionCard (deferred OS prompt)', () => {
     expect(mockStore.get(pushPrimerDismissedKey('u1'))).toBe('true');
   });
 
-  it('TOUR-133: hides while the tour priming card shows, and stays away once that is answered', async () => {
+  it('TOUR-133: hides while the three pages are due, and stays away after them once it was answered', async () => {
     mockGetPerms.mockResolvedValue({ status: 'undetermined', canAskAgain: true });
-    useTutorialStore.setState({ priming: true });
+    useTourStore.setState({ userId: 'u1', known: true });
     const { queryByTestId } = await render(<PushPermissionCard />);
-    await new Promise((r) => setTimeout(r, 10));
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
     expect(queryByTestId('push-permission-card')).toBeNull();
-    mockStore.set(pushPrimerDismissedKey('u1'), 'true'); // "Not now" on the priming card
-    await act(async () => useTutorialStore.setState({ priming: false }));
-    await new Promise((r) => setTimeout(r, 10));
+    mockStore.set(pushPrimerDismissedKey('u1'), 'true'); // "Not now", said before the pages were over
+    await act(async () => useTourStore.setState({ seen: ['story'] }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
     expect(queryByTestId('push-permission-card')).toBeNull();
-    __resetTutorialStoreForTests();
+    useTourStore.setState(useTourStore.getInitialState(), true);
   });
 
-  it('TOUR-KEEP-M: stays away while a start of the tour waits for the account, so it does not come and go', async () => {
+  it('TOUR-KEEP-M, TOUR-STORIES-M: stays away while the three pages are due, or nobody knows yet, so it does not come and go', async () => {
     mockGetPerms.mockResolvedValue({ status: 'undetermined', canAskAgain: true });
-    useTutorialStore.setState({ pendingStart: { restart: false } });
+    useTourStore.setState({ userId: 'u1' });
     const { queryByTestId, findByTestId } = await render(<PushPermissionCard />);
-    await new Promise((r) => setTimeout(r, 10));
-    expect(queryByTestId('push-permission-card')).toBeNull();
-    await act(async () => useTutorialStore.setState({ pendingStart: null })); // the account said: skipped
+    const still = async () => { await act(async () => { await new Promise((r) => setTimeout(r, 10)); }); return !!queryByTestId('push-permission-card'); };
+    expect(await still()).toBe(false);
+    await act(async () => useTourStore.setState({ known: true })); // the pages are due
+    expect(await still()).toBe(false);
+    await act(async () => useTourStore.setState({ skipped: true })); // the account said: skipped
     expect(await findByTestId('push-permission-card')).toBeTruthy();
-    __resetTutorialStoreForTests();
+    useTourStore.setState(useTourStore.getInitialState(), true);
   });
 
   it('stays hidden when already granted', async () => {

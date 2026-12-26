@@ -22,13 +22,13 @@ export const STATUS_BAR_BAND_Z_INDEX = 1000; // above app content, below modal l
 // One store for every such screen: each focus adds its own entry and its blur
 // removes only that entry, so the newest focused screen paints the band and
 // the order of one screen's blur and the next one's focus does not matter.
-let owners: { color: string }[] = [];
+let owners: { color: string; over?: boolean }[] = [];
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 };
-const setOwners = (next: { color: string }[]) => {
+const setOwners = (next: typeof owners) => {
   owners = next;
   listeners.forEach((listener) => listener());
 };
@@ -43,13 +43,14 @@ export function useStatusBarBand(color: string) {
 
 // ROUND-989: the same band for a screen that already reads its own focus (useIsFocused), Roman's drafts list: it owns
 // the band while focused and gives it back on blur or unmount, as useStatusBarBand's focus effect does.
-export function useStatusBarBandWhile(color: string, focused: boolean) {
+// TOUR-STORIES-M: `over`, for a page that lies over all the others: it keeps the band when one behind it comes to the front.
+export function useStatusBarBandWhile(color: string, focused: boolean, over = false) {
   useEffect(() => {
     if (!focused) return undefined;
-    const owner = { color };
+    const owner = { color, over };
     setOwners([...owners, owner]);
     return () => setOwners(owners.filter((o) => o !== owner));
-  }, [color, focused]);
+  }, [color, focused, over]);
 }
 
 // K1-OVERVIEW: the coach's client file, whose deep-forest masthead runs to the top edge.
@@ -60,7 +61,7 @@ export function ForestStatusBar() {
 
 export function StatusBarBand() {
   const insets = useSafeAreaInsets();
-  const color = useSyncExternalStore(subscribe, () => owners[owners.length - 1]?.color);
+  const color = useSyncExternalStore(subscribe, () => (owners.find((o) => o.over) ?? owners[owners.length - 1])?.color);
   if (insets.top <= 0) return null;
   return (
     <View

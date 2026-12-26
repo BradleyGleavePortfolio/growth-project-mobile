@@ -754,12 +754,11 @@ export default function WorkoutScreen() {
       contentStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={sc.accent} colors={[sc.accent]} />}
     >
-        <TrainHead on={trainV2} rows={assignmentRows} today={today} state={trainState} reading={reading} wait={startWait} userId={currentUser?.id}>
+        <TrainHead on={trainV2} rows={assignmentRows} today={today} state={trainState} reading={reading} wait={startWait} userId={currentUser?.id}
+          // Twelve points under the green top, which leaves 24 itself.
+          tip={<TourTip id="train" page={pageArea} style={{ marginHorizontal: layout.gutter, marginTop: trainV2 ? -12 : 12, marginBottom: 20 }} />}>
           {header}
         </TrainHead>
-
-        {/* Twelve points under the green top, which leaves 24 itself. */}
-        <TourTip id="train" page={pageArea} style={{ marginHorizontal: layout.gutter, marginTop: trainV2 ? -12 : 12, marginBottom: 20 }} />
 
         <WorkoutSyncCards userId={currentUser?.id} onSynced={loadData} assignments={Array.isArray(assignmentsQuery.data) ? assignmentsQuery.data : undefined} />
 
