@@ -289,6 +289,21 @@ describe('B1: an answer is looked at once, as it comes', () => {
     }
   });
 
+  it('B1: Add pressed again with the same wrong end: a new answer too; the same words grown by a larger text size are none', async () => {
+    const p = await timeOff();
+    await fireEvent(p.view.getByTestId('time-off-full-day'), 'valueChange', false);
+    await p.press('To');
+    await p.turn(clock(h(8)));
+    for (const n of [1, 2]) {
+      spoken.length = 0;
+      await p.press('Add time off');
+      await told(p, /^The end time/, 0, 22);
+      expect([looks(), spoken]).toEqual([n, [END_FIRST]]);
+      await told(p, /^The end time/, 0, 29);
+      expect(looks()).toBe(n);
+    }
+  });
+
   const three = { sessions: Array(3).fill({ status: 'scheduled', start_at: '2026-12-23T18:00:00Z', end_at: '2026-12-23T19:00:00Z' }) } as unknown as CoachCalendar;
   it.each([[false, 2], [true, 1]])('B1: the answer grows a moment later, the calendar open: %s', async (isOpen, times) => {
     let answer: (c: CoachCalendar) => void = () => undefined;
