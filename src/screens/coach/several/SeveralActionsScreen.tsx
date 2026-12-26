@@ -6,6 +6,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { featureFlags } from '../../../config/featureFlags';
 import type { ClientsStackParamList } from '../../../navigation/CoachNavigator';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { typography } from '../../../theme/tokens';
@@ -23,10 +24,14 @@ export default function SeveralActionsScreen({ navigation, route }: NativeStackS
   const { ids } = route.params;
   const names = usePickedNames(ids)();
   const messages = useBroadcastsOn();
-  const actions: Action[] = messages ? [
+  const actions: Action[] = [...(messages ? [
     { key: 'message', icon: 'chatbubble-outline', name: 'Send a message', line: 'Each gets it in their own chat.', open: () => navigation.navigate('CoachBroadcastComposer', { ids }) },
     { key: 'check-in', icon: 'checkbox-outline', name: 'Ask for a check-in', line: 'Mood, energy, sleep and a line.', open: () => navigation.navigate('AskCheckIn', { ids }) },
-  ] : [];
+  ] satisfies Action[] : []), ...(featureFlags.mwbPrograms ? [
+    { key: 'program', icon: 'barbell-outline', name: 'Give a program', line: 'Each gets their own copy.', open: () => navigation.navigate('SeveralChoose', { kind: 'program', ids }) },
+  ] satisfies Action[] : []), ...(featureFlags.mealPlansV2 ? [
+    { key: 'meal-plan', icon: 'restaurant-outline', name: 'Give a meal plan', line: 'From a day you choose.', open: () => navigation.navigate('SeveralChoose', { kind: 'meal', ids }) },
+  ] satisfies Action[] : [])];
   const one = ids.length === 1 && names.length === 1;
   return (
     <Screen edges={['bottom']} testID="several-actions">
