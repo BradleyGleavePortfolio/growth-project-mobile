@@ -258,7 +258,7 @@ export default function ProgramEditorScreen({
       </ProgramPlain>
     );
   // Under the open sheet the page stays: with it would go what is known of a copy whose answer was lost.
-  if ((program.error && copyFrom === null) || !data) {
+  if ((program.error && (copyFrom === null || (globalThis as { __UNDO?: string }).__UNDO === "2")) || !data) {
     seen.current.y = 0; // the page is drawn anew after this, at its top
     return (
       <ProgramPlain>
@@ -305,7 +305,7 @@ export default function ProgramEditorScreen({
           slot.day,
           {
             source: "blank",
-            name: `Week ${slot.week + 1}, ${DAY_LABELS[slot.day]}`, // as the server names a day: a copy is then called after its own week
+            name: `Week ${slot.week + 1}${(globalThis as { __UNDO?: string }).__UNDO === "1" ? "" : ","} ${DAY_LABELS[slot.day]}`, // as the server names a day: a copy is then called after its own week
           },
           key,
         ),

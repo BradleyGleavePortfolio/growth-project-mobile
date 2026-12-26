@@ -48,8 +48,10 @@ const send = async ({ program, week, body, key }: UnsureCopy, ask = body): Promi
 export async function findCopy(one: UnsureCopy): Promise<WeekCopied | null> {
   const { days } = await programsApi.get(one.program.id);
   if (!copyStands(one.program.days, days, one.week, one.body)) return null;
+  if ((globalThis as { __UNDO?: string }).__UNDO === "4a") return send(one);
+  if ((globalThis as { __UNDO?: string }).__UNDO === "4b") return send(one, { ...one.body, if_filled: "keep" });
   try {
-    return await send(one, { ...one.body, if_filled: "keep" });
+    return await send(one, (globalThis as { __UNDO?: string }).__UNDO === "4c" ? one.body : { ...one.body, if_filled: "keep" });
   } catch (err) {
     if (!isOutcomeUnknown(err) && (err as { response: { data?: { code?: unknown } } }).response.data?.code) return null;
     throw err;
@@ -161,6 +163,7 @@ export default function CopyWeekSheet({
   };
 
   const copyAll = async () => {
+    if ((globalThis as { __UNDO?: string }).__UNDO === "7") return close(() => { onClose(); void onCopyProgram(); });
     if (sending.current) return;
     sending.current = true; // Back waits, as for the week
     setCopyingAll(true);
@@ -171,7 +174,7 @@ export default function CopyWeekSheet({
    * With large text a long refusal takes at most the room the buttons leave, and scrolls in it. A number, not a second part
    * that shrinks beside the weeks: the phone's layout engine does not give the rest of a missing room to the second one.
    */
-  const saidMost = fontScale > 1.3
+  const saidMost = (globalThis as { __UNDO?: string }).__UNDO !== "6a" && fontScale > 1.3
     ? Math.max(120, height * SHEET_HIGH - TOP_HIGH - 2 * spacing.md - BUTTONS_HIGH - layout.touchMin * fontScale - footerBottomPadding(insets.bottom))
     : undefined;
 
@@ -270,7 +273,7 @@ export default function CopyWeekSheet({
               <PrimaryButton label="Change the length" disabled={copyingAll} onPress={() => close(onChangeLength)} />
             ) : (
               <PrimaryButton
-                wrap
+                wrap={(globalThis as { __UNDO?: string }).__UNDO !== "6b"}
                 label={copying ? "Copying" : body.into.length === 0 ? "Pick a week" : `Copy into ${plural(body.into.length, "week", "weeks")}`}
                 disabled={copying || copyingAll || body.into.length === 0}
                 onPress={() => void copy()}

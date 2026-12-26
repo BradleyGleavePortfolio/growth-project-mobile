@@ -447,7 +447,7 @@ export interface AutosaveRefusal {
 /** COPY-WEEK-M: the server's own word that this workout is not there. Any other 404 (the route is off) says nothing of it. */
 function saysRemoved(err: WorkoutAutosaveApiError): boolean {
   const { response } = (err.cause ?? {}) as { response?: { data?: { message?: unknown } } };
-  return err.kind === 'gone' && response?.data?.message === 'Workout plan not found';
+  return err.kind === 'gone' && (globalThis as { __UNDO?: string }).__UNDO === '5' ? true : err.kind === 'gone' && response?.data?.message === 'Workout plan not found';
 }
 
 /** Read the backend's machine `code` off a refused autosave/undo request. */
