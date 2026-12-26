@@ -22,7 +22,11 @@ jest.mock("@react-navigation/native", () => ({
 }));
 jest.mock("@expo/vector-icons", () => ({ Ionicons: () => null }));
 jest.mock("../../../../theme/ThemeProvider", () => ({
-  useTheme: () => ({ colors: new Proxy({}, { get: () => "#123456" }) }),
+  useTheme: () => ({
+    colors: new Proxy({}, { get: () => "#123456" }),
+    // COACH-PROGRAMS-2-C-M: the form's green top and foot (mealUi's Masthead, PageFoot) read the semantic colours.
+    semanticColors: jest.requireActual("../../../../theme/tokens").lightTokens,
+  }),
 }));
 jest.mock("@tanstack/react-query", () => ({
   // services/queryClient.ts builds a real client when it loads (reached via m#1000's RefusedWorkoutCard and sync-engine).
