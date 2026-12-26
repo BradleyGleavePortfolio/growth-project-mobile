@@ -82,11 +82,14 @@ const CLIENT = [
       type('Legs are sore after Monday, so I took it easy on the squats today. Can we swap the lunges for step ups this week?'), see('step ups this week?')),
     step('message-sent', 'Messages', press('Send message'), see('Message: Legs are sore')),
   ] },
-  // Roman's tips (src/tour/tourTips.ts), brought back in Settings: one card on each page the first time it is opened, and
-  // Home's after another one. "Got it" is tapped once; the others end when the tab is left.
+  // Roman's three pages and tips (src/tour/tourTips.ts), brought back in Settings: the pages over Home first, then one card
+  // on each page the first time it is opened, and Home's after another one. "Got it" is tapped once; the others end when the tab is left.
   { name: 'tour', open: '01-home', steps: [
     step('tour-settings', 'Settings', see('Message Sam'), whole('You'), to(SETTINGS), { tapOn: SETTINGS }, to('tutorial-settings-button')),
-    step('tour-again', 'HomeMain', tap('tutorial-settings-button'), see('Message Sam')),
+    step('tour-story', 'HomeMain', tap('tutorial-settings-button'), see('I am Roman.')),
+    step('tour-story-coach', 'HomeMain', tap('tour-story-next'), see('Sam and Roman')),
+    step('tour-story-tips', 'HomeMain', tap('tour-story-next'), see('One thing at a time')),
+    step('tour-again', 'HomeMain', tap('tour-story-next'), see('Message Sam')),
     step('tour-train', 'WorkoutMain', whole('Train'), see('This is Train')),
     step('tour-train-read', 'WorkoutMain', tap('tour-tip-ok'), seeId('train-start')),
     step('tour-food', 'Log', whole('Log food'), see('This is Food')),
