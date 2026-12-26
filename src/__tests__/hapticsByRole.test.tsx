@@ -14,6 +14,7 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
 }));
 const mockSecure: Record<string, string | null> = {};
+let mockSetUp = true;
 jest.mock('../services/secureStorage', () => ({
   secureStorage: {
     getItem: jest.fn(async (k: string) => mockSecure[k] ?? null),
@@ -30,7 +31,7 @@ jest.mock('../services/api', () => ({
   authApi: { me: async () => ({ data: { profile: { date_of_birth: '1990-01-01' } } }) },
   __esModule: true,
   default: {
-    get: jest.fn(async () => ({ data: { is_complete: true } })),
+    get: jest.fn(async () => ({ data: { is_complete: mockSetUp } })),
     post: jest.fn(async () => ({ data: {} })),
   },
 }));
@@ -77,7 +78,11 @@ jest.mock('../navigation/ClientNavigator', () => {
   return () => React.createElement(Text, { testID: 'nav-client' }, 'client');
 });
 jest.mock('../navigation/OnboardingNavigator', () => () => null);
-jest.mock('../navigation/CoachWizardNavigator', () => () => null);
+jest.mock('../navigation/CoachWizardNavigator', () => {
+  const React = jest.requireActual('react');
+  const { Text } = jest.requireActual('react-native');
+  return () => React.createElement(Text, { testID: 'nav-wizard' }, 'wizard');
+});
 jest.mock('../navigation/Day1OnboardingNavigator', () => () => null);
 jest.mock('../components/OfflineBanner', () => () => null);
 jest.mock('../components/PackageSelectionSheet', () => {
@@ -136,7 +141,7 @@ async function open(id: string, role: string) {
   await AsyncStorage.setItem('day_one_completed', 'true');
   queryClient.clear();
   const r = await render(<QueryClientProvider client={queryClient}><RootNavigator /></QueryClientProvider>);
-  await r.findByTestId(PAGES[role]);
+  await r.findByTestId(mockSetUp ? PAGES[role] : 'nav-wizard');
   await act(async () => { await new Promise((done) => { setTimeout(done, 0); }); });
 }
 const plays = async () => {
@@ -148,6 +153,7 @@ const kept = (key: string, on: boolean) => AsyncStorage.setItem(key, JSON.string
 const ALL = Object.keys(HapticService).length;
 
 beforeEach(async () => {
+  mockSetUp = true;
   await AsyncStorage.clear();
   for (const k of Object.keys(mockSecure)) delete mockSecure[k];
   setHapticsEnabled(true);
@@ -181,6 +187,13 @@ it('a person who is both keeps one switch per role: each rules the pages of its 
   await cleanup();
   await kept('gp_client_settings', false);
   await refreshEnabled();
+  expect(await plays()).toBe(0);
+});
+
+it('the pages of the coach\'s setup follow the same switch', async () => {
+  mockSetUp = false;
+  await kept('gp_coach_settings_u1', false);
+  await open('u1', 'coach');
   expect(await plays()).toBe(0);
 });
 

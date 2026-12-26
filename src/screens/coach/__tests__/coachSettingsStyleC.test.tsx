@@ -587,6 +587,9 @@ it.each([['answers', BIO], ['fails', null]])('2M: words the coach is typing stay
   await save(ui);
   expect(sent).toEqual([['PATCH /coach/card', { bio: 'Half a thought' }]]);
   expect(ui.getByText('Half a thought')).toBeTruthy();
+  // What was saved is known: the box opens again at once.
+  await openBio(ui);
+  expect(plain(box(ui))).toMatchObject({ value: 'Half a thought', editable: true });
 });
 
 it('2M: a page that comes into view behind an open sheet reads nothing', async () => {
@@ -667,6 +670,23 @@ it('2M: the next coach on the phone never sees the words of the one before, also
   expect(gone(ui.queryByLabelText('Bio, not loaded'))).toBe(false);
   await openBio(ui);
   expect(ui.getByText(NOT_LOADED)).toBeTruthy();
+});
+
+it('2M: a read of the coach before that fails late says nothing to the next one, whose own bio is still waited for', async () => {
+  const ui = await show();
+  let fail: () => void = () => undefined;
+  wire['GET /coach/card'] = () => new Promise((_, no) => { fail = () => no(new Error('Network Error')); });
+  await comeBack();
+  const slow = held();
+  wire['GET /coach/card'] = slow.answer;
+  await next(ui, DANA);
+  await openBio(ui);
+  expect(ui.getByLabelText('Bio').props.editable).toBe(false);
+  await act(async () => { fail(); });
+  await settle();
+  expect(gone(ui.queryByText(NOT_LOADED))).toBe(true);
+  await slow.give({ bio: 'Card of c2' });
+  expect(plain(box(ui))).toMatchObject({ value: 'Card of c2', editable: true });
 });
 
 it.each([['a refusal', 503, REFUSED], ['no answer', undefined, NO_ANSWER]])('2M: %s that comes after the change of account says nothing to the next coach', async (_, status, why) => {
