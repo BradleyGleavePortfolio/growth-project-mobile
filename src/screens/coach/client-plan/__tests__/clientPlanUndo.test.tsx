@@ -79,7 +79,8 @@ const more = async (times = 1) => {
 };
 const send = () => fireEvent.press(screen.getByTestId('plan-send'));
 /** One change is sent, and the server has `then` in the open week from now on. */
-const change = async (then: PlanDay[], sent = answer()) => { put.mockResolvedValueOnce(sent); await more(); read = () => week(then); await send(); await tick(); };
+const change = async (then: PlanDay[], gave = answer()) => { put.mockResolvedValueOnce(gave); await more(); read = () => week(then); await send(); await tick(); };
+const sent = async () => { await show(); await change([at(TUE), THU]); };
 const asked = () => post.mock.calls.map(([url, body, config]) => ({ url, body, key: config.headers['Idempotency-Key'] }));
 const kept = () => client.getQueryCache().findAll({ queryKey: ['coach-client-plan', 'c1'] }).map((q) => q.queryKey[2]);
 const later = () => { const it: { come: (a: unknown) => Promise<void> } = {} as never; const p = new Promise((yes) => { it.come = (a) => act(async () => yes(a)); }); return Object.assign(it, { p }); };
@@ -144,8 +145,7 @@ describe('one tap', () => {
     ['moved into another week', () => week([THU], { ahead: [ahead('tue', '2026-10-21'), ...AHEAD.slice(1)] }), ELSEWHERE, /^Wed, Oct 21$/],
     ['changed and moved to Friday', () => week([THU, { ...at(TUE, 6), day: '2026-10-16' }]), ELSEWHERE, /^Fri, Oct 16$/],
   ])('nothing went back: the day is read and its line stands: %s', async (_, now, line, date = /Tue, Oct 13$/) => {
-    await show();
-    await change([at(TUE), THU]);
+    await sent();
     (HapticService.success as jest.Mock).mockClear();
     post.mockResolvedValue(back([], ['tue']));
     read = now;
@@ -165,8 +165,7 @@ describe('one tap', () => {
     expect([screen.queryAllByText('Your client left this day out.').length, spoken().pop()]).toEqual([1, 'Your client left this day out.']);
   });
   it('no answer: what the client has now is read, and the next tap on the arrow sends the same request with the same key', async () => {
-    await show();
-    await change([at(TUE), THU]);
+    await sent();
     read = () => week(); // it had reached the server
     post.mockRejectedValueOnce(LOST).mockRejectedValueOnce(refusal(500)).mockResolvedValue(back(['tue']));
     for (let i = 0; i < 2; i += 1) {
@@ -180,8 +179,7 @@ describe('one tap', () => {
     expect(card()).toHaveTextContent(BACK);
   });
   it('unsent steps go first, one a tap, then the sent change', async () => {
-    await show();
-    await change([at(TUE), THU]);
+    await sent();
     await more();
     await more();
     post.mockResolvedValue(back(['tue']));
@@ -203,8 +201,7 @@ describe('one tap', () => {
     expect(card()).toHaveTextContent(`${BACK} 1 stays as it was.`);
   });
   it('it went back but the week does not load: the changed day does not stand under those words', async () => {
-    await show();
-    await change([at(TUE), THU]);
+    await sent();
     post.mockResolvedValue(back(['tue']));
     read = () => { throw refusal(400); };
     await undo();
@@ -217,8 +214,7 @@ describe('one tap', () => {
     expect(card()).toHaveTextContent(BACK);
   });
   it('nothing went back and the week does not load: that is not known, so the arrow stays', async () => {
-    await show();
-    await change([at(TUE), THU]);
+    await sent();
     post.mockResolvedValue(back([], ['tue']));
     read = () => { throw refusal(400); };
     await undo();
@@ -226,8 +222,7 @@ describe('one tap', () => {
     expect(arrow()).not.toBeNull();
   });
   it('the client is not the coach\'s any more: nothing of the plan stays in sight', async () => {
-    await show();
-    await change([at(TUE), THU]);
+    await sent();
     post.mockRejectedValue(refusal(403));
     read = () => { throw refusal(403); };
     await undo();
@@ -239,8 +234,7 @@ describe('one tap', () => {
 describe('while it runs', () => {
   it('two quick taps are one request, the arrow is dim and says that it is off, and nothing leaves the day', async () => {
     const it = later();
-    await show();
-    await change([at(TUE), THU]);
+    await sent();
     post.mockReturnValue(it.p);
     await act(async () => { const { onClick } = arrow()!.props; for (let i = 0; i < 2; i += 1) onClick({ stopPropagation: () => undefined }); });
     expect([post.mock.calls.length, arrow()?.props.accessibilityState.disabled, StyleSheet.flatten(arrow()?.props.style).opacity, card()]).toEqual([1, true, 0.38, null]);
@@ -257,8 +251,7 @@ describe('while it runs', () => {
   });
   it('Send and the arrow in one moment: the new change goes out, and the one before it is not taken back', async () => {
     const it = later();
-    await show();
-    await change([at(TUE), THU]);
+    await sent();
     await more();
     put.mockReturnValue(it.p);
     await act(async () => { const both = [screen.getByTestId('plan-send').props, arrow()!.props]; for (const { onClick } of both) onClick({ stopPropagation: () => undefined }); });
@@ -271,8 +264,7 @@ describe('while it runs', () => {
   });
   it('a read that began before the answer does not bring the change back', async () => {
     const [slow, old] = [later(), later()];
-    await show();
-    await change([at(TUE), THU]);
+    await sent();
     await tick(6_000);
     read = () => old.p;
     await act(async () => { foreground.forEach((f) => f('active')); });
@@ -290,8 +282,7 @@ describe('while it runs', () => {
     ['left the page', () => act(async () => { nav.dispatch(StackActions.popToTop()); })],
   ])('an answer after the coach has %s says nothing there, and no old week is left', async (_, go) => {
     const it = later();
-    await show();
-    await change([at(TUE), THU]);
+    await sent();
     post.mockReturnValue(it.p);
     await undo();
     read = (_week, who) => (who === 'c2' ? week([{ ...TUE, name: 'Legs' }]) : week());
@@ -343,16 +334,14 @@ describe('what can be taken back', () => {
     expect(asked()[1].body.change_id).toBe('second');
   });
   it('signed in as somebody else: it is gone', async () => {
-    await show();
-    await change([at(TUE), THU]);
+    await sent();
     mockCoach = { id: 'kim', name: 'Kim Park' };
     await act(async () => { authEvents.emit('login'); });
     expect([reps(11), arrow()]).toEqual([1, null]);
   });
   it('a server that cannot take a change back shows no arrow after Send', async () => {
     can = ['save', 'later'];
-    await show();
-    await change([at(TUE), THU]);
+    await sent();
     expect([reps(11), arrow()]).toEqual([1, null]);
   });
 });
