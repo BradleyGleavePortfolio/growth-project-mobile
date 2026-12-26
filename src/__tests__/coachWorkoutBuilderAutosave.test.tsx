@@ -17,6 +17,11 @@
  * heavyweight deps (theme, icons, navigation, the workout-builder query hooks)
  * so the mount is deterministic. The autosave API is mocked at the boundary so
  * we can assert call counts without real axios.
+ *
+ * BUILDER-TOP-2-M: a workout that saves by itself has no "Save changes". The
+ * cases that read that button's state read the line under the name instead
+ * ("Saving", "Saved"), and what the button would have sent is read off the page
+ * and off the next autosave.
  */
 
 import React from 'react';
@@ -25,7 +30,7 @@ import { exerciseLibraryApi } from '../api/exerciseLibraryApi';
 import { builderRows } from '../testSupport/builderRows';
 
 // AIB-5: Ask AI status reads 404 (current production backend), so the entry stays hidden.
-const { minutesBox } = builderRows({ act, fireEvent, within });
+const { dotsLine, minutesBox, rowsOf } = builderRows({ act, fireEvent, within });
 jest.mock('../api/aiBuilderApi', () => ({ ...jest.requireActual('../api/aiBuilderApi'), aiBuilderApi: { getStatus: () => Promise.resolve(null) } }));
 jest.mock('../api/exerciseLibraryApi', () => ({
   exerciseLibraryApi: { getById: jest.fn().mockRejectedValue(new Error('Catalog unavailable in this isolated autosave test')) },
@@ -330,10 +335,13 @@ describe('CoachWorkoutBuilderScreen — flag ON wiring', () => {
     await act(async () => {
       await fireEvent.changeText(getByLabelText('Plan name'), 'Push day B');
     });
+    // "Saved" stood there before the edit, so only what follows it proves a save: "Saving", the request, and "Saved" on its answer.
+    expect([getByTestId('mwb-autosave-pill').props.accessibilityLabel, mockAutosaveCall.mock.calls.length]).toEqual(['Saving', 0]);
     await act(async () => {
       jest.advanceTimersByTime(900);
     });
-    await waitFor(() => expect(getByTestId('mwb-autosave-pill').props.accessibilityLabel).toMatch(/^Sav(ing|ed)$/));
+    await waitFor(() => expect(mockAutosaveCall.mock.calls.map(([call]) => call.body.ops)).toEqual([[{ op: 'plan_meta', meta: { name: 'Push day B' } }]]));
+    await waitFor(() => expect(getByTestId('mwb-autosave-pill').props.accessibilityLabel).toBe('Saved'));
   });
 
   it('drives a PATCH /autosave after an edit + debounce', async () => {
@@ -451,7 +459,7 @@ describe('CoachWorkoutBuilderScreen — kill/replay cache reconcile (P1)', () =>
     expect(replayArgs.body?.ops?.[0]?.op).toBe('plan_meta');
   });
 
-  it('blocks explicit Save while the replay is in flight, then re-enables it', async () => {
+  it('says "Saving" while the replay is in flight, and "Saved" once it has landed', async () => {
     setFlag(true);
     mockReadMirror.mockResolvedValueOnce(mirroredRename());
 
@@ -463,23 +471,14 @@ describe('CoachWorkoutBuilderScreen — kill/replay cache reconcile (P1)', () =>
     mockAutosaveCall.mockReturnValueOnce(replayPending);
 
     const Screen = loadScreen();
-    const { getByLabelText } = await render(<Screen />);
+    const { getByTestId } = await render(<Screen />);
+    const line = () => getByTestId('mwb-autosave-pill').props.accessibilityLabel;
 
-    // While the replay is in flight the Save button is disabled (replayInFlight
-    // true) so a full-replace Save cannot race the refetch and revert the rescue.
     await waitFor(() => expect(mockAutosaveCall).toHaveBeenCalled());
-    const saveButton = getByLabelText('Save changes');
-    expect(saveButton.props.accessibilityState?.disabled).toBe(true);
+    expect(line()).toBe('Saving');
 
-    // Settle the replay (200). This is the TERMINAL network outcome, which
-    // clears `replayInFlight` — but Save does not re-enable on that alone. Per
-    // the post-R9 gate lifecycle, `replayAdoptionPending` extends the hold past
-    // the terminal outcome until the post-replay forced refetch has DELIVERED,
-    // been adopted into `rows`, and the autosave baseline has reanchored. Here
-    // the default mocks resolve that refetch successfully against the settled
-    // EXISTING_PLAN cache, so adoption + rebaseline complete and the gate then
-    // drops — Save becomes available only once BOTH the terminal outcome AND the
-    // adoption gate have cleared.
+    // Settle the replay (200). This is the TERMINAL network outcome, which clears `replayInFlight`; the refetch that the replay
+    // drove has answered as well.
     await act(async () => {
       resolveReplay({
         head_revision_index: 1,
@@ -488,14 +487,11 @@ describe('CoachWorkoutBuilderScreen — kill/replay cache reconcile (P1)', () =>
       });
       await Promise.resolve();
     });
-    await waitFor(() =>
-      expect(
-        getByLabelText('Save changes').props.accessibilityState?.disabled,
-      ).toBe(false),
-    );
+    await waitFor(() => expect(line()).toBe('Saved'));
+    expect(mockSetExercisesMutateAsync).not.toHaveBeenCalled(); // the whole list is never written over the rescue
   });
 
-  it('holds Save disabled through a 409-rebased replay retry, then adopts refreshed truth before Save uses the rescued row', async () => {
+  it('never says "Saved" through a 409-rebased replay retry, then adopts refreshed truth: the rescued row stands there, and no stale one is sent', async () => {
     setFlag(true);
     jest.useFakeTimers();
 
@@ -505,9 +501,7 @@ describe('CoachWorkoutBuilderScreen — kill/replay cache reconcile (P1)', () =>
     // race: while the cache is empty the adoption effect early-returns on
     // `!existingPlan`, so it NEVER records `initialLoadDoneRef` and NEVER
     // consumes the replay/conflict-driven refetchSeq bumps. The screen still
-    // carries the coach's in-progress LOCAL working copy (the rename below) — the
-    // state a naive full-replace Save would push to the server if it raced the
-    // retry, clobbering the rescued edit.
+    // carries the coach's in-progress LOCAL working copy (the rename below).
     mockCurrentPlan = undefined;
     mockReadMirror.mockResolvedValueOnce(mirroredRename());
 
@@ -517,7 +511,7 @@ describe('CoachWorkoutBuilderScreen — kill/replay cache reconcile (P1)', () =>
     // the replay settles immediately with no retry to gate against). The 409 is
     // an autosave_lock_stale, which fast-forwards the lock and rebases+requeues
     // the still-unsaved ops; the SECOND send (the rebased retry) is also held
-    // open so we can observe that Save stays disabled across the retry window.
+    // open so we can observe what the line says across the retry window.
     let rejectReplay: (e: unknown) => void = () => {};
     const replayPending = new Promise((_resolve, reject) => {
       rejectReplay = reject;
@@ -531,7 +525,9 @@ describe('CoachWorkoutBuilderScreen — kill/replay cache reconcile (P1)', () =>
       .mockReturnValueOnce(retryPending);
 
     const Screen = loadScreen();
-    const { getByLabelText, rerender } = await render(<Screen />);
+    const view = await render(<Screen />);
+    const { getByLabelText, queryByTestId, rerender } = view;
+    const line = () => queryByTestId('mwb-autosave-pill')?.props.accessibilityLabel ?? 'nothing';
 
     // The replay's first send is now in flight (held) and the cache is empty, so
     // the adoption effect has early-returned on every render so far
@@ -563,13 +559,8 @@ describe('CoachWorkoutBuilderScreen — kill/replay cache reconcile (P1)', () =>
       expect(mockAutosaveCall.mock.calls.length).toBeGreaterThanOrEqual(2),
     );
 
-    // R8 GATE-HOLD: a replayed 409 is NOT terminal — the retry is still in
-    // flight, so Save MUST remain disabled. (The R7 code cleared the gate on
-    // the 409 here, which would re-enable Save and let a stale full-replace
-    // race the retry and erase the rescue.)
-    expect(
-      getByLabelText('Save changes').props.accessibilityState?.disabled,
-    ).toBe(true);
+    // R8 GATE-HOLD: a replayed 409 is NOT terminal — the retry is still in flight.
+    expect(line()).not.toBe('Saved');
 
     // Now let the held replay retry land its terminal 200 while the cache is
     // STILL empty. The terminal 200 clears the replay gate and settles
@@ -592,17 +583,9 @@ describe('CoachWorkoutBuilderScreen — kill/replay cache reconcile (P1)', () =>
       await Promise.resolve();
     });
 
-    // R9 GATE-HOLD (terminal-200-to-adoption window — Fix #1): the retry's 200
-    // is terminal so `replayInFlight` is now clear, BUT the forced refetch has
-    // not delivered refreshed truth yet (the cache is still empty / not adopted
-    // into `rows`, baseline not reanchored). Save MUST still be DISABLED here —
-    // this is exactly the gap a naive full-replace Save would exploit to push
-    // the stale pre-refetch rows and erase the rescue. `replayAdoptionPending`
-    // holds the gate across this window; this assertion FAILS if Fix #1 is
-    // reverted (the gate would drop the instant the replay 200 landed).
-    expect(
-      getByLabelText('Save changes').props.accessibilityState?.disabled,
-    ).toBe(true);
+    // R9 GATE-HOLD (terminal-200-to-adoption window — Fix #1): the retry's 200 is terminal, BUT the forced refetch has not
+    // delivered refreshed truth yet: the cache is still empty.
+    expect(line()).not.toBe('Saved');
 
     // The reconciliation refetch the replay drove now delivers DIFFERENT
     // refreshed server truth: the rescued `deadlift` row landed and the stale
@@ -616,12 +599,7 @@ describe('CoachWorkoutBuilderScreen — kill/replay cache reconcile (P1)', () =>
       await Promise.resolve();
     });
 
-    // Save re-enables only after the retry settled AND refreshed truth adopted.
-    await waitFor(() =>
-      expect(
-        getByLabelText('Save changes').props.accessibilityState?.disabled,
-      ).toBe(false),
-    );
+    await waitFor(() => expect(line()).toBe('Saved'));
 
     // The reconciliation invalidated + refetched the plan cache.
     expect(mockInvalidateQueries).toHaveBeenCalledWith({
@@ -629,40 +607,28 @@ describe('CoachWorkoutBuilderScreen — kill/replay cache reconcile (P1)', () =>
     });
     expect(mockRefetch).toHaveBeenCalled();
 
-    // Fire explicit Save now that the gate has released and refreshed truth is
-    // adopted.
+    // The page carries the RESCUED `deadlift` row (5 sets of 5), and what is typed after it sends itself alone: no stale row, and
+    // never the whole list over the rescue.
+    expect(rowsOf(view).map(({ sets, count }) => [sets, count])).toEqual([['5', '5']]);
+    const before = mockAutosaveCall.mock.calls.length;
     await act(async () => {
-      await fireEvent.press(getByLabelText('Save changes'));
-      await Promise.resolve();
+      await fireEvent.changeText(getByLabelText('Plan name'), 'Rescued name B');
+      jest.advanceTimersByTime(900);
     });
-
-    // The full-replace setExercises payload carries the RESCUED `deadlift` row
-    // (refreshed server truth that the gate-held replay reconciliation adopted),
-    // and the STALE `squat` row — which the pre-kill cache held and a naive Save
-    // racing the retry would have re-pushed — is absent. This proves the screen
-    // adopted post-replay truth rather than overwriting it with stale rows.
-    await waitFor(() => expect(mockSetExercisesMutateAsync).toHaveBeenCalled());
-    const setArgs = mockSetExercisesMutateAsync.mock.calls[0]?.[0] as {
-      planId: string;
-      rows: Array<{ exercise_external_id: string }>;
-    };
-    expect(setArgs.planId).toBe('plan-1');
-    const externalIds = setArgs.rows.map((r) => r.exercise_external_id);
-    expect(externalIds).toContain('deadlift');
-    expect(externalIds).not.toContain('squat');
+    await waitFor(() => expect(mockAutosaveCall.mock.calls.slice(before).map(([call]) => call.body.ops)).toEqual([[{ op: 'plan_meta', meta: { name: 'Rescued name B' } }]]));
+    expect(mockSetExercisesMutateAsync).not.toHaveBeenCalled();
   });
 
   // R10 METADATA-RESCUE PATH (Fix #2): a replayed `plan_meta` rename lands on
   // the server during the replay. Before Fix #2 the screen adopted only server
   // ROWS on the post-replay refetch and left `name`/`type` at their pre-replay
-  // values, so the rebaseline anchored to STALE meta and the next explicit
-  // full-replace Save reverted the rescued rename. Fix #2 adopts FULL server
-  // truth — metadata as well as rows — on the replay-adoption path, so an
-  // explicit Save after the gate releases sends the RESCUED name/type. This
-  // test FAILS if Fix #2 is reverted: the PUT/updateMut payload would carry the
-  // stale pre-replay 'Push day A'/'strength' instead of the rescued values.
-  it('preserves the rescued plan_meta name and type on the explicit Save after a replay + refetch + gate release', async () => {
+  // values, so the rebaseline anchored to STALE meta and the next save reverted
+  // the rescued rename. Fix #2 adopts FULL server truth — metadata as well as
+  // rows. This test FAILS if Fix #2 is reverted: the page would show the stale
+  // pre-replay 'Push day A'/'strength' and send them with the next change.
+  it('the rescued plan_meta name and type stand on the page after a replay + refetch, and the next change sends neither back', async () => {
     setFlag(true);
+    jest.useFakeTimers();
 
     // Refreshed server truth the post-replay reconciliation delivers: the
     // rescued rename landed AND the type advanced. Distinct from EXISTING_PLAN
@@ -679,8 +645,7 @@ describe('CoachWorkoutBuilderScreen — kill/replay cache reconcile (P1)', () =>
     mockCurrentPlan = undefined;
     mockReadMirror.mockResolvedValueOnce(mirroredRename());
 
-    // Let the replay land a normal terminal 200 so `replayInFlight` clears; the
-    // adoption gate then holds Save until the forced refetch delivers + adopts.
+    // Let the replay land a normal terminal 200 so `replayInFlight` clears.
     mockAutosaveCall.mockResolvedValueOnce({
       head_revision_index: 1,
       lock_token: 'feedfacefeedface',
@@ -688,7 +653,8 @@ describe('CoachWorkoutBuilderScreen — kill/replay cache reconcile (P1)', () =>
     });
 
     const Screen = loadScreen();
-    const { getByLabelText, rerender } = await render(<Screen />);
+    const view = await render(<Screen />);
+    const { getByLabelText, rerender } = view;
 
     // Replay fired and the forced reconciliation refetch was driven.
     await waitFor(() => expect(mockAutosaveCall).toHaveBeenCalled());
@@ -703,60 +669,35 @@ describe('CoachWorkoutBuilderScreen — kill/replay cache reconcile (P1)', () =>
       await Promise.resolve();
     });
 
-    // Save re-enables only after the gate releases (terminal outcome + adoption).
-    await waitFor(() =>
-      expect(
-        getByLabelText('Save changes').props.accessibilityState?.disabled,
-      ).toBe(false),
-    );
-
-    // Fire explicit Save.
+    await waitFor(() => expect(getByLabelText('Plan name').props.value).toBe('Rescued name A'));
+    expect((await dotsLine(view, 'minutes'))?.words).toContain('Cardio');
+    const before = mockAutosaveCall.mock.calls.length;
     await act(async () => {
-      await fireEvent.press(getByLabelText('Save changes'));
-      await Promise.resolve();
+      await fireEvent.changeText(getByLabelText('Plan name'), 'Rescued name B');
+      jest.advanceTimersByTime(900);
     });
-
-    // The PUT/updateMut payload carries the RESCUED metadata adopted from server
-    // truth — not the stale pre-replay 'Push day A'/'strength'.
-    await waitFor(() => expect(mockUpdateMutateAsync).toHaveBeenCalled());
-    const updateArgs = mockUpdateMutateAsync.mock.calls[0]?.[0] as {
-      planId: string;
-      input: { name: string; type: string };
-    };
-    expect(updateArgs.planId).toBe('plan-1');
-    expect(updateArgs.input.name).toBe('Rescued name A');
-    expect(updateArgs.input.type).toBe('cardio');
+    await waitFor(() => expect(mockAutosaveCall.mock.calls.slice(before).map(([call]) => call.body.ops)).toEqual([[{ op: 'plan_meta', meta: { name: 'Rescued name B' } }]]));
+    expect(mockUpdateMutateAsync).not.toHaveBeenCalled();
   });
 
   // R10 RECOVERABLE-REFRESH PATH (Fix #1): if the replay-driven forced refetch
   // HARD-FAILS (rejects / resolves with an error) the refreshed server truth
-  // never arrives on that attempt. The gate must NOT silently clear into a
-  // normal enabled Save — that reopens the stale full-replace window the gate
-  // exists to close (a Save built from the pre-refetch rows would erase the
-  // rescued edit). Instead Save STAYS BLOCKED and the status pill surfaces a
-  // recoverable "Edited elsewhere — tap to refresh" affordance; tapping it
-  // re-runs the refetch, which on success adopts the refreshed truth and
-  // releases the gate. This is the user-visible path out, so Save is never
-  // locked forever.
-  //
-  // This test REPLACES the R9 "degrades (re-enables Save) on hard-fail" test,
-  // which embodied the OLD behavior Fix #1 corrects. It FAILS if Fix #1 is
-  // reverted: the reverted code clears `replayAdoptionPending` on hard-fail, so
-  // Save would be ENABLED at the first assertion below.
-  it('keeps Save blocked and surfaces a recoverable refresh state when the post-replay forced refetch hard-fails, then recovers on a successful Refresh', async () => {
+  // never arrives on that attempt. The page must NOT silently say "Saved":
+  // the status pill surfaces a recoverable "Edited elsewhere — tap to refresh"
+  // affordance; tapping it re-runs the refetch, which on success adopts the
+  // refreshed truth. This is the user-visible path out, so the page is never
+  // locked forever. It FAILS if Fix #1 is reverted: the pill would read "Saved"
+  // over the rows from before the replay.
+  it('surfaces a recoverable refresh state when the post-replay forced refetch hard-fails, then recovers on a successful Refresh', async () => {
     setFlag(true);
     mockReadMirror.mockResolvedValueOnce(mirroredRename());
-    // Start on the canonical plan so `name` is non-empty: the ONLY thing that
-    // can keep Save disabled here is the adoption gate, which is what proves the
-    // fix (a reverted Fix #1 would clear the gate on hard-fail and ENABLE Save).
     mockCurrentPlan = EXISTING_PLAN;
     // The forced reconciliation refetch hard-fails on its FIRST attempt (the
     // network read errored). The default `mockRefetch` resolves `{}` (success)
     // on every later call, so the Refresh re-run below succeeds.
     mockRefetch.mockResolvedValueOnce({ isError: true });
 
-    // Let the replay settle with a normal terminal 200 so `replayInFlight`
-    // clears; the only thing keeping Save disabled is then the adoption gate.
+    // Let the replay settle with a normal terminal 200 so `replayInFlight` clears.
     mockAutosaveCall.mockResolvedValueOnce({
       head_revision_index: 1,
       lock_token: 'feedfacefeedface',
@@ -764,28 +705,17 @@ describe('CoachWorkoutBuilderScreen — kill/replay cache reconcile (P1)', () =>
     });
 
     const Screen = loadScreen();
-    const { getByLabelText, getByTestId, rerender } = await render(<Screen />);
+    const view = await render(<Screen />);
+    const { getByTestId, rerender } = view;
 
     // Replay fired (and so did the forced refetch that hard-failed).
     await waitFor(() => expect(mockAutosaveCall).toHaveBeenCalled());
     await waitFor(() => expect(mockRefetch).toHaveBeenCalled());
 
-    // The replay reached a terminal 200 AND the refetch hard-failed. Save MUST
-    // stay DISABLED (the gate did not silently clear into a stale full-replace).
-    await waitFor(() =>
-      expect(
-        getByLabelText('Save changes').props.accessibilityState?.disabled,
-      ).toBe(true),
-    );
-
-    // The status pill surfaces the recoverable refresh affordance — the calm,
-    // truthful "tap to refresh" conflict copy — which is the user-visible path
-    // out. (If Fix #1 were reverted the pill would not enter this state.)
+    // The replay reached a terminal 200 AND the refetch hard-failed. The status pill surfaces the recoverable refresh affordance —
+    // the calm, truthful "tap to refresh" conflict copy — which is the user-visible path out.
+    await waitFor(() => expect(getByTestId('mwb-autosave-pill').props.accessibilityLabel).toBe('Edited elsewhere — tap to refresh'));
     const pill = getByTestId('mwb-autosave-pill');
-    expect(pill.props.accessibilityLabel).toBe(
-      'Edited elsewhere — tap to refresh',
-    );
-
     const refetchCallsBefore = mockRefetch.mock.calls.length;
 
     // The Refresh re-run succeeds and the reconciliation refetch now delivers
@@ -810,13 +740,8 @@ describe('CoachWorkoutBuilderScreen — kill/replay cache reconcile (P1)', () =>
     // The Refresh re-ran the reconciliation refetch.
     expect(mockRefetch.mock.calls.length).toBeGreaterThan(refetchCallsBefore);
 
-    // Save re-enables only after the successful Refresh adopts truth + releases
-    // the gate.
-    await waitFor(() =>
-      expect(
-        getByLabelText('Save changes').props.accessibilityState?.disabled,
-      ).toBe(false),
-    );
+    await waitFor(() => expect(getByTestId('mwb-autosave-pill').props.accessibilityLabel).toBe('Saved'));
+    expect(rowsOf(view).map(({ sets, count }) => [sets, count])).toEqual([['5', '5']]);
   });
 });
 
@@ -979,8 +904,9 @@ describe('CoachWorkoutBuilderScreen — mirror-degraded durability (P1, #36)', (
 // ─── AUDIT-07-125: cold open from the Programs library ───────────────────────
 
 describe('CoachWorkoutBuilderScreen — plan not cached when the screen opens (AUDIT-07-125)', () => {
-  it('fills in the saved name, type and duration once the plan loads, and holds Save until then', async () => {
+  it('fills in the saved name, type and duration once the plan loads, and sends none of it back', async () => {
     setFlag(true);
+    jest.useFakeTimers();
     const CARDIO_PLAN: typeof EXISTING_PLAN = {
       ...EXISTING_PLAN,
       name: 'Week 1 Mon',
@@ -993,7 +919,7 @@ describe('CoachWorkoutBuilderScreen — plan not cached when the screen opens (A
     const { getByLabelText, getByTestId, queryByTestId, rerender } = view;
 
     expect(getByTestId('mwb-plan-loading')).toBeTruthy();
-    expect(getByLabelText('Save changes').props.accessibilityState?.disabled).toBe(true);
+    expect(queryByTestId('mwb-autosave-pill')).toBeNull(); // nothing is said of a workout that is not there yet
 
     mockCurrentPlan = CARDIO_PLAN;
     await act(async () => {
@@ -1004,18 +930,13 @@ describe('CoachWorkoutBuilderScreen — plan not cached when the screen opens (A
     await waitFor(() => expect(getByLabelText('Plan name').props.value).toBe('Week 1 Mon'));
     expect((await minutesBox(view)).props.value).toBe('30'); // BUILDER-TOP-M: behind the three dots
     expect(queryByTestId('mwb-plan-loading')).toBeNull();
-    expect(getByLabelText('Save changes').props.accessibilityState?.disabled).toBe(false);
-
+    expect(getByTestId('mwb-autosave-pill').props.accessibilityLabel).toBe('Saved');
+    await act(async () => { jest.advanceTimersByTime(2_000); });
+    expect(mockAutosaveCall).not.toHaveBeenCalled();
     await act(async () => {
-      await fireEvent.press(getByLabelText('Save changes'));
-      await Promise.resolve();
+      await fireEvent.changeText(getByLabelText('Plan name'), 'Week 1 Tue');
+      jest.advanceTimersByTime(900);
     });
-    await waitFor(() => expect(mockUpdateMutateAsync).toHaveBeenCalled());
-    const args = mockUpdateMutateAsync.mock.calls[0]?.[0] as {
-      input: { name: string; type: string; duration_estimate_minutes?: number };
-    };
-    expect(args.input).toEqual({ name: 'Week 1 Mon', type: 'cardio', duration_estimate_minutes: 30 });
-    const rowsArg = mockSetExercisesMutateAsync.mock.calls[0]?.[0] as { rows: unknown[] };
-    expect(rowsArg.rows).toHaveLength(1);
+    await waitFor(() => expect(mockAutosaveCall.mock.calls.map(([call]) => call.body.ops)).toEqual([[{ op: 'plan_meta', meta: { name: 'Week 1 Tue' } }]]));
   });
 });
