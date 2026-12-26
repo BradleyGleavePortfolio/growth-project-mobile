@@ -1,0 +1,5 @@
+src/screens/coach/several/__tests__/lsGiving.test.ts
+src/screens/coach/several/__tests__/lsPages.test.tsx
+src/screens/coach/several/__tests__/lsQ2.test.tsx
+src/screens/coach/several/__tests__/lsQ3.test.tsx
+src/screens/coach/several/__tests__/lsQ4.test.tsx
