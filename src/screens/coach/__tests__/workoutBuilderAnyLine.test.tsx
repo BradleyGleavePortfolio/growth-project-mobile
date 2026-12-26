@@ -1095,16 +1095,17 @@ describe('from the tap that saves a whole page to the answer, nothing on it chan
     await p.write('three', 0); await saveAndClose(p); await pass(20_000);
     expect([ended(), atRest(kind)]).toEqual([WELL[kind], ['bench|3x10|60|three', 'plank|3x10|60|']]);
   });
-  it('a client\'s copy is not given to the client before the last edit is saved', async () => {
+  it('a client\'s copy is not given to the client before the last edit is saved: it says that it is still saving', async () => {
     mockEnv.params = { clientId: 'c1', clientName: 'Sam Lee' };
     mockEnv.world.plan('w1', [{}]);
     const p = await open();
     mockEnv.world.delay = { get: 300, patch: 2_000, name: 200 };
     await p.press('Increase sets'); await closeRow(p.v);
-    await act(async () => { void fireEvent.press(p.v.getByTestId('client-copy-assign')); });
-    let given: string[] | undefined; // as it is on the server once the request to assign lands: the stand-in makes something of it
-    for (let t = 0; t < 10_000; t += 100) { await pass(100); if (made().length) given ??= brief(); }
-    expect(given).toEqual(['bench|4x10|60|']);
+    const give = () => act(async () => { void fireEvent.press(p.v.getByTestId('client-copy-assign')); });
+    await give(); await pass(10_000);
+    expect([!!p.v.queryByText(/still saving/), made()]).toEqual([true, []]); // the stand-in would have made something of a request
+    await give(); await pass(2_000);
+    expect([made().length, brief()]).toEqual([1, ['bench|4x10|60|']]);
   });
   it.each(['saved', 'new'])('a %s workout, the page to add from open as the save begins: nothing is added while it runs, the ticks stay, and after it they are added', async (kind) => {
     const p = await readyToSave(kind);

@@ -349,6 +349,17 @@ describe('the days', () => {
     await wait(4_000);
     expect([mockWorld.plans.p2.name, mockWorld.plans.p2.exercises.map((r) => r.sets), mockWorld.plans.p3.exercises.map((r) => r.sets), wordsOf(state(v))]).toEqual(['Legs', [7, 9], [4, 4], 'Week 3 \u00b7 Day 2 \u00b7 Saved']);
   });
+  it('what is typed before the phone has found what it kept stays on top of it', async () => {
+    const v = await typedInTheDark();
+    const kept = new Map(await Promise.all((await AsyncStorage.getAllKeys()).map(async (key) => [key, await AsyncStorage.getItem(key)] as const)));
+    const read = jest.spyOn(AsyncStorage, 'getItem').mockImplementation(async (key) => { await new Promise((done) => { setTimeout(done, 600); }); return kept.get(key) ?? null; });
+    await press(dayOf(v, 2)); await wait(400);
+    expect(rowsOf(v).map((r) => r.sets)).toEqual(['4', '4']);
+    await typeOn(v, 'Sets', '9', 1);
+    await wait(1_000);
+    read.mockRestore();
+    expect([rowsOf(v).map((r) => r.sets), v.getByLabelText('Plan name').props.value]).toEqual([['7', '9'], 'Legs']);
+  });
   it('an exercise that was added is there again too, once, on the page and on the server', async () => {
     const v = await open();
     await press(dayOf(v, 4)); await wait(1_000);

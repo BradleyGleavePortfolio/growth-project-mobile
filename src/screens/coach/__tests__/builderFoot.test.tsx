@@ -15,7 +15,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { queryClient as appClient } from '../../../services/queryClient';
 import { builderRows } from '../../../testSupport/builderRows';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
-import { freshPhone } from '../../../testSupport/phoneWindows';
+import { freshPhone, phone as mockPhone } from '../../../testSupport/phoneWindows';
 import { lightTokens } from '../../../theme/tokens';
 import { authEvents } from '../../../utils/authEvents';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
@@ -259,6 +259,13 @@ describe('a new workout', () => {
     const key = nav.getCurrentRoute()?.key;
     await wait(900);
     expect([params()?.planId, nav.getCurrentRoute()?.key === key, v.queryByTestId('exercise-picker-page')]).toEqual(['made1', false, null]);
+  });
+  it('an iPhone that never says that the page that adds has gone does not hold it up', async () => {
+    const v = await open();
+    await pick(v, SQUAT);
+    mockPhone.slide = null;
+    await press(v.getByTestId('picker-add')); await wait(1_500);
+    expect([params()?.planId, rowsOf(v).length]).toEqual(['made1', 1]);
   });
   it('quick second taps and a slow answer make no second one; the page holds still meanwhile', async () => {
     const v = await open();
