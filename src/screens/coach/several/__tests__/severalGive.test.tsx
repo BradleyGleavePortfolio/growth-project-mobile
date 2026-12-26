@@ -41,6 +41,7 @@ import { useGiving } from '../../../../store/givingStore';
 import ClientLookupScreen from '../../lookup/ClientLookupScreen';
 import MealPlanAssignScreen from '../../meals/MealPlanAssignScreen';
 import ProgramAssignScreen from '../../programs/ProgramAssignScreen';
+import GiveWorkoutScreen from '../GiveWorkoutScreen';
 import SeveralActionsScreen from '../SeveralActionsScreen';
 import SeveralChooseScreen from '../SeveralChooseScreen';
 import SeveralGivenScreen from '../SeveralGivenScreen';
@@ -60,12 +61,13 @@ const FOUR = ['maya', 'ben', 'ana', 'omar'];
 const slot = (kcal: number) => ({ id: `s${kcal}`, meal_template_id: 'm', slot_label: 'lunch', order: 0, meal_template: { id: 'm', name: 'Bowl', calories_kcal: kcal, protein_g: 1, carbs_g: 1, fats_g: 1 } });
 const plan = (id: string, name: string, slots = [slot(2050)]) => ({ id, coach_id: 'k', name, notes: null, created_at: '2026-10-01', archived_at: null, slots });
 const program = (id: string, name: string, filled_days = 4) => ({ id, name, description: null, goal_tag: null, weeks: 6, days_per_week: 4, filled_days, assigned_count: 0, package_count: 0, is_regime: false, regime_display_name: null, version: 1, can_edit: true, updated_at: '2026-10-01', archived_at: null });
+const workout = (id: string, name: string, exercise_count = 5) => ({ id, name, type: 'strength', duration_estimate_minutes: exercise_count ? 45 : null, exercise_count, updated_at: '2026-10-01' });
 const on = (id: string, starts_on = '2026-10-01', ends_on: string | null = null) => ({ id: `a-${id}`, client_id: id, starts_on: `${starts_on}T00:00:00.000Z`, ends_on: ends_on && `${ends_on}T00:00:00.000Z` });
 /** What the server sends for a fault of its own (backend main, give-to-several.ts:81, program-library.service.ts:1454). */
 const FAULT = { status: 'failed', code: 'assign_failed', message: 'This client was not assigned because of a server problem. Try again, or contact support with reference 0b0c5a52-1f4e-4a7e-9a53-6d1f4c0c8d11.' };
 const network = () => Object.assign(new Error('Network Error'), { isAxiosError: true });
 
-let db: { clients: Row[]; plans: Row[]; runs: Record<string, Row[]>; programs: Row[]; broadcasts: boolean; fail: string };
+let db: { clients: Row[]; plans: Row[]; runs: Record<string, Row[]>; programs: Row[]; workouts: Row[]; broadcasts: boolean; fail: string };
 const ref = createNavigationContainerRef<ParamListBase>();
 const Stack = createNativeStackNavigator<ClientsStackParamList>();
 const Tabs = createBottomTabNavigator();
@@ -77,6 +79,7 @@ const Clients = () => (
     <Stack.Screen name="SeveralChoose" component={SeveralChooseScreen} />
     <Stack.Screen name="ProgramAssign" component={ProgramAssignScreen} />
     <Stack.Screen name="MealPlanAssign" component={MealPlanAssignScreen} />
+    <Stack.Screen name="GiveWorkout" component={GiveWorkoutScreen} />
     <Stack.Screen name="SeveralGiven" component={SeveralGivenScreen} />
   </Stack.Navigator>
 );
@@ -111,7 +114,7 @@ beforeEach(() => {
   useGiving.setState({ runs: [] });
   appQueryClient()?.clear();
   jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
-  db = { clients: [MAYA, BEN, ANA, OMAR, NINA], plans: [plan('lean', 'Lean week'), plan('cut', 'Cutting')], runs: {}, programs: [program('p1', 'Strength foundations')], broadcasts: true, fail: '' };
+  db = { clients: [MAYA, BEN, ANA, OMAR, NINA], plans: [plan('lean', 'Lean week'), plan('cut', 'Cutting')], runs: {}, programs: [program('p1', 'Strength foundations')], workouts: [workout('w1', 'Upper body'), workout('w2', 'Empty one', 0)], broadcasts: true, fail: '' };
   mockClients.mockImplementation(async (status: string, after: string | undefined, take: number) => {
     if (db.fail === 'roster' && take === 20) throw network();
     const from = after ? db.clients.findIndex((c) => c.id === after) + 1 : 0;
@@ -124,6 +127,7 @@ beforeEach(() => {
     if (runs) return { data: db.runs[runs[1]] ?? [] };
     if (url === '/coach/daily-meal-plans') return { data: db.plans };
     if (url.startsWith('/coach/daily-meal-plans/')) return { data: db.plans.find((p) => url.endsWith(`/${p.id}`)) };
+    if (url.endsWith('/saved-workouts')) return { data: { items: db.workouts, next_cursor: null } };
     if (url === '/v1/coach/programs') return { data: { items: db.programs, next_cursor: null, goal_tags: [] } };
     if (url.endsWith('/assignees')) return { data: { items: [], next_cursor: null } };
     if (url.startsWith('/v1/coach/programs/')) return { data: { ...db.programs[0], days: [{ week_index: 0, day_index: 0, plan_id: 'w', name: 'Upper', type: 'strength' }], packages: [] } };
@@ -134,16 +138,15 @@ beforeEach(() => {
 afterEach(async () => { await cleanup(); qc?.clear(); jest.useRealTimers(); });
 
 describe('1, 2: what to do and which one', () => {
-  it('1: two more rows, in their words', async () => {
+  it('1: three more rows, in their words', async () => {
     await open('SeveralActions', { ids: FOUR });
-    expect(['several-program', 'several-meal-plan'].map(label)).toEqual(['Give a program. Each gets their own copy.', 'Give a meal plan. From a day you choose.']);
-    expect(screen.queryByText('Give a workout')).toBeNull(); // the second pull request
+    expect(['several-program', 'several-workout', 'several-meal-plan'].map(label)).toEqual(['Give a program. Each gets their own copy.', 'Give a workout. One saved workout, on one day.', 'Give a meal plan. From a day you choose.']);
   });
 
   it('1: a server without broadcasts: Select stands on the list all the same, and only what gives a plan is offered', async () => {
     db.broadcasts = false;
     await open('SeveralActions', { ids: FOUR });
-    expect(screen.queryAllByTestId(/^several-(?!actions)/).map((r) => r.props.testID)).toEqual(['several-program', 'several-meal-plan']);
+    expect(screen.queryAllByTestId(/^several-(?!actions)/).map((r) => r.props.testID)).toEqual(['several-program', 'several-workout', 'several-meal-plan']);
     await act(async () => ref.goBack());
     expect(screen.getByTestId('lookup-select')).toBeTruthy();
   });
@@ -180,8 +183,8 @@ describe('1, 2: what to do and which one', () => {
     expect([pages().at(-1), ref.getCurrentRoute()?.params]).toEqual(['MealPlanAssign', { planId: 'lean', clientIds: FOUR }]);
   });
 
-  it.each([['program', 'No programs yet.', 'ProgramForm'], ['meal', 'No day plans yet.', 'DayPlanBuilder']] as const)('2: no %s: it says so only after a finished read, and Make one leads to its page', async (kind, none, page) => {
-    db.programs = []; db.plans = [];
+  it.each([['program', 'No programs yet.', 'ProgramForm'], ['workout', 'No saved workouts yet.', 'CoachWorkoutBuilder'], ['meal', 'No day plans yet.', 'DayPlanBuilder']] as const)('2: no %s: it says so only after a finished read, and Make one leads to its page', async (kind, none, page) => {
+    db.programs = []; db.plans = []; db.workouts = [];
     await open('SeveralChoose', { kind, ids: FOUR });
     expect(screen.getByText(none)).toBeTruthy();
     await press('choose-make');
@@ -347,6 +350,46 @@ describe('4: a meal plan', () => {
     expect(screen.getAllByText('Assign to a client').length).toBeGreaterThan(0);
     expect(screen.getAllByTestId(/^client-/)).toHaveLength(5);
     expect(screen.queryAllByTestId(/^person-|^give-/)).toEqual([]);
+  });
+});
+
+describe('5: a workout', () => {
+  it('5: the list, then one day for the picked: the request field by field, and the result says that day', async () => {
+    await open('SeveralActions', { ids: FOUR });
+    await press('several-workout');
+    await waitFor(() => screen.getByTestId('choose-w1'));
+    expect(screen.getAllByTestId(/^choose-/).map((r) => r.props.accessibilityLabel)).toEqual(['Upper body, 5 exercises · about 45 min', 'Empty one, No exercises yet']);
+    await press('choose-w1');
+    expect(ref.getCurrentRoute()?.params).toEqual({ planId: 'w1', name: 'Upper body', clientIds: FOUR });
+    expect(people().map(([, words]) => words)).toEqual(['Maya Chen', 'Ben Carter', 'Ana Lopez', 'Omar Reyes']);
+    const chips = within(screen.getByLabelText('Day')).getAllByRole('radio');
+    expect(chips.slice(0, 2).map((c) => c.props.accessibilityLabel)).toEqual(['Today', 'Tomorrow']);
+    await fireEvent.press(chips[1]);
+    expect(label('give-submit')).toBe('Give to 4 clients');
+    await press('give-submit');
+    await settle();
+    expect(gives()).toEqual([['/workout-plans/w1/assignments/several', { client_ids: FOUR, scheduled_for: plus(1) }]]);
+    expect(people()[0][1]).toBe(`Maya Chen, On ${said(plus(1))}`);
+    expect(pages()).toEqual(['ClientsList', 'SeveralActions', 'SeveralChoose', 'SeveralGiven']);
+  });
+
+  it('5, 7: a fault of the server: its reference is not read out, and Try again sends that one', async () => {
+    mockPost.mockResolvedValueOnce({ data: { results: [{ client_id: 'maya', status: 'assigned' }, { client_id: 'ben', ...FAULT }] } });
+    await open('GiveWorkout', { planId: 'w1', name: 'Upper body', clientIds: ['maya', 'ben'] });
+    await press('give-submit');
+    await settle();
+    expect(people()[0]).toEqual(['ben', 'Ben Carter, Something went wrong. Not given.']);
+    await press('given-again-ben');
+    await settle();
+    expect(gives()[1][1]).toEqual({ client_ids: ['ben'], scheduled_for: today });
+  });
+
+  it('5: archived meanwhile, each reads it', async () => {
+    mockPost.mockRejectedValue({ response: { status: 404, data: { message: 'Workout plan not found' } } });
+    await open('GiveWorkout', { planId: 'w1', name: 'Upper body', clientIds: ['ben'] });
+    await press('give-submit');
+    await settle();
+    expect(people()).toEqual([['ben', 'Ben Carter, This workout was archived.']]);
   });
 });
 

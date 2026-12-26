@@ -7,9 +7,10 @@ A coach picks clients on the list and does one thing for all of them. Nothing he
 | `SelectClientsScreen` | `SelectClients { from?, ids?, change? }` | The picking: the list's search, chips, counts and order (`utils/coach/clientLookup`, never a copy). `from` brings the list's filter and words along, `ids` starts with these picked, `change` is the picking opened again from a message. |
 | `SeveralActionsScreen` | `SeveralActions { ids }` | One row for each thing that can be done. A row that does not work is not drawn. |
 | `AskCheckInScreen` | `AskCheckIn { ids }` | A message with the card `check_in`, now: the client's chat shows the button "Check in" under it. |
-| `SeveralChooseScreen` | `SeveralChoose { kind, ids }` | Which program or day plan, newest first as the server lists them, with a search from eight on. One with nothing in it cannot be tapped. |
+| `SeveralChooseScreen` | `SeveralChoose { kind, ids }` | Which program, saved workout or day plan, newest first as the server lists them, with a search from eight on. One with nothing in it cannot be tapped. |
 | `../programs/ProgramAssignScreen` | `ProgramAssign { programId, clientIds }` | The Programs tab's own page with the picked ticked and only them shown; without `clientIds` it is that page as it was. |
 | `../meals/MealPlanAssignScreen` | `MealPlanAssign { planId, clientIds }` | The same for a day plan. The food limits of the picked stand over the list (`meals/FoodLimitsNote`); while they cannot be read, the button waits. Who has the plan on these days already is not asked for again. |
+| `GiveWorkoutScreen` | `GiveWorkout { planId, name, clientIds }` | One saved workout, on one day. |
 | `SeveralGivenScreen` | `SeveralGiven { run }` | What became of each, for everything that is given. It takes the place of the page with the button. |
 | `../broadcasts/BroadcastComposerScreen` | `CoachBroadcastComposer { ids }` | The message; without `ids` it is the composer of Broadcasts. |
 
