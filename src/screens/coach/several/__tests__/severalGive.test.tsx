@@ -373,6 +373,17 @@ describe('5: a workout', () => {
     expect(pages()).toEqual(['ClientsList', 'SeveralActions', 'SeveralChoose', 'SeveralGiven']);
   });
 
+  it('5, 7: a fault of the server: its reference is not read out, and Try again sends that one', async () => {
+    mockPost.mockResolvedValueOnce({ data: { results: [{ client_id: 'maya', status: 'assigned' }, { client_id: 'ben', ...FAULT }] } });
+    await open('GiveWorkout', { planId: 'w1', name: 'Upper body', clientIds: ['maya', 'ben'] });
+    await press('give-submit');
+    await settle();
+    expect(people()[0]).toEqual(['ben', 'Ben Carter, Something went wrong. Not given.']);
+    await press('given-again-ben');
+    await settle();
+    expect(gives()[1][1]).toEqual({ client_ids: ['ben'], scheduled_for: today });
+  });
+
   it('5: archived meanwhile, each reads it', async () => {
     mockPost.mockRejectedValue({ response: { status: 404, data: { message: 'Workout plan not found' } } });
     await open('GiveWorkout', { planId: 'w1', name: 'Upper body', clientIds: ['ben'] });
