@@ -58,7 +58,7 @@ const silent = (late: () => unknown = () => 0) => new Promise((resolve, reject) 
 });
 const after = (ms: number, value: number) => new Promise((resolve) => { setTimeout(() => resolve(value), ms); });
 const answerTheRest = async () => {
-  while (held.length > 0) { held.splice(0).forEach((answer) => answer()); await jest.advanceTimersByTimeAsync(20_000); }
+  do { held.splice(0).forEach((answer) => answer()); await jest.advanceTimersByTimeAsync(20_000); } while (held.length > 0);
 };
 
 /** Lets `ms` go by on the clock of the test: what came by then, and after how long. Undefined: nothing came. */

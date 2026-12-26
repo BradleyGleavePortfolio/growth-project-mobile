@@ -116,7 +116,9 @@ jest.setTimeout(120_000);
 const JO = { id: 'client-A', email: 'jo@example.com', role: 'student', name: 'Jo Smith', profile: { onboardingCompleted: true, date_of_birth: '1990-01-01' } };
 const ANN = { ...JO, id: 'client-B', email: 'ann@example.com', name: 'Ann Gray' };
 const UNCHECKED = 'Finished workouts could not be checked. Any that have not synced will be removed from this phone.';
-const never: Step = () => new Promise(() => undefined);
+/** No answer as long as its case runs. It comes after it, so that a sign-out that waits does not hold the next case. */
+const held: Array<(v?: unknown) => void> = [];
+const never: Step = () => new Promise((resolve) => { held.push(resolve); });
 const refuses: Step = async () => { throw new Error('unable to open database file'); };
 const wait = async (ms: number) => { for (let gone = 0; gone < ms; gone += 250) await act(async () => { await jest.advanceTimersByTimeAsync(250); }); };
 type View = Awaited<ReturnType<typeof render>>;
@@ -156,7 +158,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await cleanup();
-  await act(async () => { await jest.advanceTimersByTimeAsync(20_000); });
+  do { await act(async () => { held.splice(0).forEach((answer) => answer()); await jest.advanceTimersByTimeAsync(20_000); }); } while (held.length > 0);
   jest.restoreAllMocks();
   queryClient.clear();
   jest.useRealTimers();
@@ -249,8 +251,7 @@ it('3: the workout database needs 9 seconds to open, with one finished workout i
 
 it('5, 6: the removal gets no answer and another person signs in: nothing shows, counts or sends the row that stayed', async () => {
   const { r } = await leaves(finished);
-  let answers: () => void = () => undefined;
-  mockPhone.remove = () => new Promise((resolve) => { answers = () => resolve(undefined); });
+  mockPhone.remove = never;
   await tapsSignOut();
   await until(r, 'nav-auth');
   expect(await countQueuedWorkouts(JO.id)).toBe(1);
@@ -274,6 +275,6 @@ it('5, 6: the removal gets no answer and another person signs in: nothing shows,
 
   // The store answers again: the removal ends by itself, and only Jo's row goes.
   expect(await countQueuedWorkouts(JO.id)).toBe(1);
-  await act(async () => { answers(); await jest.advanceTimersByTimeAsync(0); });
+  await act(async () => { held.splice(0).forEach((answer) => answer()); await jest.advanceTimersByTimeAsync(0); });
   expect(await countQueuedWorkouts(JO.id)).toBe(0);
 });
