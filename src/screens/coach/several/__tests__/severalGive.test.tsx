@@ -61,6 +61,8 @@ const slot = (kcal: number) => ({ id: `s${kcal}`, meal_template_id: 'm', slot_la
 const plan = (id: string, name: string, slots = [slot(2050)]) => ({ id, coach_id: 'k', name, notes: null, created_at: '2026-10-01', archived_at: null, slots });
 const program = (id: string, name: string, filled_days = 4) => ({ id, name, description: null, goal_tag: null, weeks: 6, days_per_week: 4, filled_days, assigned_count: 0, package_count: 0, is_regime: false, regime_display_name: null, version: 1, can_edit: true, updated_at: '2026-10-01', archived_at: null });
 const on = (id: string, starts_on = '2026-10-01', ends_on: string | null = null) => ({ id: `a-${id}`, client_id: id, starts_on: `${starts_on}T00:00:00.000Z`, ends_on: ends_on && `${ends_on}T00:00:00.000Z` });
+/** What the server sends for a fault of its own (backend main, give-to-several.ts:81, program-library.service.ts:1454). */
+const FAULT = { status: 'failed', code: 'assign_failed', message: 'This client was not assigned because of a server problem. Try again, or contact support with reference 0b0c5a52-1f4e-4a7e-9a53-6d1f4c0c8d11.' };
 const network = () => Object.assign(new Error('Network Error'), { isAxiosError: true });
 
 let db: { clients: Row[]; plans: Row[]; runs: Record<string, Row[]>; programs: Row[]; broadcasts: boolean; fail: string };
@@ -214,12 +216,12 @@ describe('3: a program', () => {
     expect(people()[0]).toEqual(['maya', `Maya Chen, From ${said(toIsoDate(start))}`]);
   });
 
-  it('3, 7: one failed: the words of the server, and Try again sends that one under the same key', async () => {
-    mockPost.mockResolvedValueOnce({ data: { results: [{ client_id: 'maya', status: 'assigned' }, { client_id: 'ben', status: 'failed', code: 'assign_failed', message: 'Server words.' }] } });
+  it('3, 7: a fault of the server: its reference is not read out, and Try again sends that one under the same key', async () => {
+    mockPost.mockResolvedValueOnce({ data: { results: [{ client_id: 'maya', status: 'assigned' }, { client_id: 'ben', ...FAULT }] } });
     await open('ProgramAssign', { programId: 'p1', clientIds: ['maya', 'ben'] });
     await fireEvent.press(screen.getByLabelText('Assign to 2 clients'));
     await settle();
-    expect(people()).toEqual([['ben', 'Ben Carter, Server words.'], ['maya', expect.stringContaining('Maya Chen, From ')]]);
+    expect(people()).toEqual([['ben', 'Ben Carter, Something went wrong. Not given.'], ['maya', expect.stringContaining('Maya Chen, From ')]]);
     await press('given-again-ben');
     await settle();
     const [first, second] = gives();
@@ -284,6 +286,17 @@ describe('4: a meal plan', () => {
     expect(screen.getByTestId('give-submit').props.accessibilityState.disabled).toBe(false);
   });
 
+  it('4: past midnight between the look and the press: the day that was shown goes out, and the result says it', async () => {
+    jest.useFakeTimers({ now: new Date(2027, 0, 11, 23, 58), doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'performance', 'hrtime', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback'] });
+    await openMeal(['ben']);
+    expect(within(screen.getByLabelText('Starts')).getAllByRole('radio')[0].props.accessibilityState.checked).toBe(true);
+    jest.setSystemTime(new Date(2027, 0, 12, 0, 3));
+    await press('give-submit');
+    await settle();
+    expect(gives()[0][1]).toEqual({ client_ids: ['ben'], starts_on: '2027-01-11' });
+    expect(people()[0][1]).toBe('Ben Carter, From Mon, Jan 11');
+  });
+
   it('4: nobody has one: one quiet sentence', async () => {
     await openMeal(['ben', 'ana']);
     expect(screen.getByText('No food limits named.')).toBeTruthy();
@@ -340,8 +353,8 @@ describe('4: a meal plan', () => {
 describe('7 to 10: who got it', () => {
   const mixed = { data: { results: [
     { client_id: 'maya', status: 'assigned', also_on: { name: 'Cutting', ends_on: '2027-01-17' } },
-    { client_id: 'omar', status: 'failed', code: 'assign_failed', message: 'Try later.' },
-    { client_id: 'ben', status: 'failed', code: 'assign_failed', message: 'Try later.' },
+    { client_id: 'omar', ...FAULT },
+    { client_id: 'ben', ...FAULT },
     { client_id: 'ana', status: 'failed', code: 'not_your_client', message: 'This person is not on your client list, so nothing was given.' },
   ] } };
 
@@ -353,6 +366,9 @@ describe('7 to 10: who got it', () => {
     expect(screen.getByTestId('given-title').props.children).toBe('Given to 1 of 4');
     expect(people().slice(0, 3).map(([id]) => id).sort()).toEqual(['ana', 'ben', 'omar']);
     expect(people()[3][1]).toBe(`Maya Chen, From ${said(today)}. Also on Cutting until Jan 17.`);
+    expect(screen.getAllByText('Something went wrong. Not given.')).toHaveLength(2);
+    expect(screen.queryByText(/reference/)).toBeNull();
+    expect(screen.getByText('This person is not on your client list, so nothing was given.')).toBeTruthy();
     expect(screen.queryByTestId('given-again-ana')).toBeNull();
     expect(label('given-again')).toBe('Try 2 again');
     await press('given-again');
