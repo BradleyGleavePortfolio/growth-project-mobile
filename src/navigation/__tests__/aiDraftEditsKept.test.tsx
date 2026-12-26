@@ -370,6 +370,20 @@ describe('8: "Discard edits?" is asked once for each page with changes', () => {
     expect([pages(), boxes()]).toEqual([[LIST, 'file of B'], ['Discard edits?', 'Discard edits?']]);
   });
 
+  it.each<[string, string, () => Promise<void>, string[]]>([
+    ['the new draft of another client', B, newOne, ['new']],
+    ['the new draft of the same client', A, newOne, ['new']],
+    ['the file of a client, which a push message opened,', B, () => pushOpens(A), ['file of A']],
+  ])('8: the question is up when %s comes over the page: "Discard" takes away the draft it asks about, and nothing else', async (_, of, over, left) => {
+    await inOlderDraftOf(of);
+    await type();
+    await back();
+    await over();
+    expect([pages(), boxes()]).toEqual([[LIST, file(of), 'older', ...left], ['Discard edits?']]);
+    await choose('Discard edits?', 'Discard');
+    expect([pages(), boxes(), sent()]).toEqual([[LIST, file(of), ...left], ['Discard edits?'], []]);
+  });
+
   it('8: both are left at once, back to the list of clients: one question after the other, and "Keep editing" loses nothing', async () => {
     await twoWithChanges();
     const toList = () => act(async () => { nav.dispatch(StackActions.popToTop()); });
