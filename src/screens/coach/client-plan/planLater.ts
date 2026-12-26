@@ -21,7 +21,7 @@ function changeOf(draft: PlanDraft): { rows: PlanRow[]; anew: boolean } | null {
   const read = draft.day.exercises;
   const now = new Map(sent.map((r) => [r.from, Object.keys(r).length > 1]));
   const stay = read.filter((r) => now.has(r.order)).map((r) => r.order);
-  return { rows: read.filter((r) => now.get(r.order) !== false), anew: sent.map((r) => r.from).join() !== stay.join() };
+  return { rows: read.filter((r) => now.get(r.order) !== false), anew: sent.some((r) => r.from === undefined) || sent.map((r) => r.from).join() !== stay.join() };
 }
 
 /** What stands under "Just this day". Nothing for a note alone: it belongs to its day. */
@@ -43,19 +43,17 @@ export function laterChoices(w: PlanWeek, draft: PlanDraft): LaterChoice[] {
 }
 
 /**
- * Whether a later workout surely keeps its own numbers, so that the card may say it. On the server a weight stands only
- * beside work it was given for: after a swap, in another unit, and where the count is more than a quarter higher than before,
- * the later workout can get a lighter weight than its own, or none.
- * One taken out and added again counts as changed in all of it.
+ * Whether a later workout surely keeps its own numbers, so that the card may say it. On the server an exercise that is taken
+ * out goes there too, whatever its numbers are. And a weight stands only beside work it was given for: after a swap, in
+ * another unit, and where the count is more than a quarter higher than before, the later workout can get a lighter weight
+ * than its own, or none.
  */
 export function keepsItsOwn(draft: PlanDraft): boolean {
   const sent = saveBody(draft)?.exercises ?? [];
-  const read = draft.day.exercises;
-  const out = read.filter((r) => !sent.some((s) => s.from === r.order)).flatMap((r) => [r.key, r.exercise_external_id]);
-  return sent.every((s) => {
-    const was = read.find((r) => r.order === s.from);
-    if (!was) return !out.includes(s.exercise_external_id ?? '');
-    return s.exercise_external_id === undefined && s.unit === undefined && (s.reps_or_duration_seconds ?? 0) <= was.reps_or_duration_seconds * 1.25;
+  return draft.day.exercises.every((was) => {
+    const now = sent.find((r) => r.from === was.order);
+    return !!now && now.exercise_external_id === undefined && now.unit === undefined
+      && (now.reps_or_duration_seconds ?? 0) <= was.reps_or_duration_seconds * 1.25;
   });
 }
 
