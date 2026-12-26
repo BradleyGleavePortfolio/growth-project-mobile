@@ -1,5 +1,6 @@
 /** HEALTH-WEIGHT-GONE-M, point 8 (sheet 45, panel 12): where to change a weight that comes from Apple Health. */
 import React from 'react';
+import { Platform } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 
 const mockSamples = jest.fn();
@@ -54,4 +55,16 @@ it.each<[string, Record<string, unknown>, string[], string | null, number]>([
   await open(params, sources, used, days);
   expect(screen.getByTestId('metric-detail')).toBeTruthy();
   expect(screen.queryByText(/Apple Health\. To change/)).toBeNull();
+});
+
+it('8. fix 7. on an Android phone, with the weights of an iPhone from before: no such line', async () => {
+  const os = Platform.OS;
+  Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+  try {
+    await open(WEIGHT, ['APPLE_HEALTHKIT'], 'APPLE_HEALTHKIT');
+    expect(screen.getByTestId('metric-detail')).toBeTruthy();
+    expect(screen.queryByText(LINE)).toBeNull();
+  } finally {
+    Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
+  }
 });
