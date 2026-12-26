@@ -52,8 +52,8 @@ const run = (more: Partial<Run> = {}): Run => ({ key: 1, name: 'Lean week', from
 const SIZES = [320, 375, 390].flatMap((width) => [1, 1.3, 2].map((text) => [width, text] as const));
 let qc: QueryClient;
 
-async function lay(page: React.ReactElement, width: number, text: number): Promise<Placed[]> {
-  Object.assign(mockPhone, { width, height: width === 390 ? 844 : width === 375 ? 667 : 568, fontScale: text });
+async function lay(page: React.ReactElement, width: number, text: number, tall = width === 390 ? 844 : width === 375 ? 667 : 568): Promise<Placed[]> {
+  Object.assign(mockPhone, { width, height: tall, fontScale: text });
   qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   await render(<SafeAreaInsetsContext.Provider value={edges()}><QueryClientProvider client={qc}>{page}</QueryClientProvider></SafeAreaInsetsContext.Provider>);
   await act(async () => { for (let i = 0; i < 10; i += 1) await new Promise((r) => setTimeout(r, 0)); });
@@ -101,7 +101,7 @@ describe.each(SIZES)('%s wide, text at %s', (width, text) => {
     const short = laid.filter((p) => p.part.type === 'Text' && /^Maya: .*Omar has not said yet\.$/.test(said(p.part)));
     if (short.length) expect([short[0].y >= 0, short[0].y + short[0].height <= at(laid, 'give-submit').y]).toEqual([true, true]);
     else expect(names.y + names.height).toBeLessThanOrEqual(at(laid, 'give-submit').y - 72);
-    expect(short).toHaveLength(text === 2 || (width === 320 && text === 1.3) ? 1 : 0);
+    expect(short).toHaveLength(text === 2 || (width < 390 && text === 1.3) ? 1 : 0);
   });
 
   it('who got it: two failed, one is on another plan, one had it; and the same while it runs', async () => {
@@ -125,4 +125,18 @@ describe.each(SIZES)('%s wide, text at %s', (width, text) => {
     const laid = await lay(<GivenLine onOpen={jest.fn()} />, width, text);
     expect(whole(laid)).toEqual([]);
   });
+});
+
+// AUDIT LO 8096083978, C1: on these six the names stood under the foot, whole or in part. The tab bar's 60 are taken off.
+it.each([[320, 568, 1.118], [360, 640, 1.235], [360, 640, 1.3], [320, 693, 1.353], [375, 667, 1.353], [393, 852, 1.786]])('%s by %s, text at %s: the food limits stand in sight before the press', async (width, tall, text) => {
+  await lay(<MealPlanAssignScreen navigation={nav} route={route({ planId: 'p0', clientIds: IDS })} />, width, text, tall);
+  const room = tall - 60;
+  const laid = onPhone([screen.toJSON()].flat() as unknown as Part[], { ...mockPhone, height: room, insets: { ...edges(), bottom: 0 } });
+  const button = at(laid, 'give-submit');
+  const find = (words: RegExp) => laid.find((p) => p.part.type === 'Text' && words.test(said(p.part)));
+  const short = find(/^Maya: .*Omar has not said yet\.$/);
+  const names = short ?? find(/^Food limits\. Maya: .*Omar has not said yet\.$/)!;
+  expect(names.y).toBeGreaterThanOrEqual(0);
+  expect(names.y + names.height).toBeLessThanOrEqual(short ? button.y : button.y - 12);
+  expect(button.y + button.height).toBeLessThanOrEqual(room + 0.5);
 });
