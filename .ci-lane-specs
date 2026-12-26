@@ -1,0 +1,11 @@
+src/screens/coach/__tests__/checkInAsks.test.tsx
+src/__tests__/keyboardSafeSheets.test.tsx
+src/__tests__/truthfulCopy.guard.test.ts
+src/__tests__/copyVoice.guard.test.ts
+src/__tests__/CoachPackageContentsScreen.test.tsx
+src/__tests__/packageContentAdd.brokenChain.test.tsx
+src/__tests__/packageContentAdd.emptyDayPlan.test.tsx
+src/__tests__/packageContentAdd.lateUpload.test.tsx
+src/__tests__/coachMediaPicker.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/screens/coach/__tests__/coachSheetsB3134.test.tsx

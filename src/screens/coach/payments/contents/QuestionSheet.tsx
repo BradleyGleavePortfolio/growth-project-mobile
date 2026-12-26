@@ -62,8 +62,6 @@ export function SheetPage({ id, title, onClose, button, onButton, error, scroll,
 }) {
   const sheet = useSheetStyles();
   const { bottom } = useWindowInsets();
-  const { height } = useWindowDimensions();
-  const [top, setTop] = useState(0); // how far down the phone the sheet starts, for the keyboard view (ContentAttachForm)
   const [keys, setKeys] = useState(false); // the keyboard covers the foot of the phone: no second gap over it
   useEffect(() => {
     const when = Platform.OS === 'ios' ? 'Will' : 'Did';
@@ -74,8 +72,7 @@ export function SheetPage({ id, title, onClose, button, onButton, error, scroll,
     if (error && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(error); // Android reads the live line
   }, [error]);
   return (
-    <KeyboardAvoidingView style={sheet.page} keyboardVerticalOffset={top}>
-      <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setTop(Math.max(0, height - e.nativeEvent.layout.height))} />
+    <View style={sheet.page}>
       <SheetTop title={title} onClose={onClose} closeLabel="Cancel" />
       <ScrollView ref={scroll} contentContainerStyle={[sheet.content, s.content]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         {children}
@@ -86,7 +83,7 @@ export function SheetPage({ id, title, onClose, button, onButton, error, scroll,
           <Text style={sheet.buttonText}>{button}</Text>
         </TouchableOpacity>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -101,9 +98,15 @@ interface Props {
 }
 
 export default function QuestionSheet({ visible, ...page }: Props & { visible: boolean }) {
+  const sheet = useSheetStyles();
+  const { height } = useWindowDimensions();
+  const [top, setTop] = useState(0); // how far down the phone the sheet starts: the keyboard view counts from there (ContentAttachForm)
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={page.onClose}>
-      <QuestionPage {...page} />
+      <KeyboardAvoidingView style={sheet.page} keyboardVerticalOffset={top}>
+        <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setTop(Math.max(0, height - e.nativeEvent.layout.height))} />
+        <QuestionPage {...page} />
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -111,8 +114,7 @@ export default function QuestionSheet({ visible, ...page }: Props & { visible: b
 function QuestionPage({ question, others, onSave, onRemove, onClose }: Props) {
   const { semanticColors: sc } = useTheme();
   const sheet = useSheetStyles();
-  const seen = useMemo(() => ({ ...makeStyles(sc), section: { marginBottom: 0, gap: 10 } }), [sc]);
-  const { width, height, fontScale } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
   const [was] = useState(question); // the page stays as it is while it slides away
   const [text, setText] = useState(was?.text ?? '');
   const [kind, setKind] = useState<QuestionKind>(was?.kind ?? 'words');
@@ -168,18 +170,7 @@ function QuestionPage({ question, others, onSave, onRemove, onClose }: Props) {
           {KINDS.map((one) => <PickPill key={one.kind} label={one.label} selected={one.kind === kind} onPress={settled(() => setKind(one.kind))} />)}
         </View>
       </View>
-      <View style={sheet.group}>
-        <Text style={sheet.label} accessibilityElementsHidden importantForAccessibility="no">Your client sees</Text>
-        <View
-          style={[sheet.card, { backgroundColor: sc.bgPrimary, paddingVertical: 16, paddingHorizontal: Math.min(16, (width - 2 * layout.gutter - FIVE) / 2) }]}
-          pointerEvents="none"
-          accessible
-          accessibilityLabel={`Your client sees, ${text ? `${text}, ` : ''}${howAnswered(kind)}`}
-          testID="check-in-question-seen"
-        >
-          <Question question={{ id: '', kind, text, value: null }} value={null} onChange={() => undefined} insisted={0} sc={sc} styles={seen} />
-        </View>
-      </View>
+      <ClientSees kind={kind} text={text} />
       {was ? <TextLink label="Remove this question" underline={false} align="start" onPress={settled(onRemove)} testID="check-in-question-remove" /> : null}
     </SheetPage>
   );
@@ -187,6 +178,28 @@ function QuestionPage({ question, others, onSave, onRemove, onClose }: Props) {
 
 /** Five fields of 44 with 8 between them, and the card's two edges: on the narrowest phone they stand in one row too, as on the client's page. */
 const FIVE = 5 * layout.touchMin + 4 * 8 + 1;
+
+/** A still picture of the question on the client's page: it is not filled in here, and a screen reader hears it in one. */
+function ClientSees({ kind, text }: { kind: QuestionKind; text: string }) {
+  const { semanticColors: sc } = useTheme();
+  const sheet = useSheetStyles();
+  const styles = useMemo(() => ({ ...makeStyles(sc), section: { marginBottom: 0, gap: 10 } }), [sc]);
+  const side = Math.min(16, (useWindowDimensions().width - 2 * layout.gutter - FIVE) / 2);
+  return (
+    <View style={sheet.group}>
+      <Text style={sheet.label} accessibilityElementsHidden importantForAccessibility="no">Your client sees</Text>
+      <View
+        style={[sheet.card, { backgroundColor: sc.bgPrimary, paddingVertical: 16, paddingHorizontal: side }]}
+        pointerEvents="none"
+        accessible
+        accessibilityLabel={`Your client sees, ${text ? `${text}, ` : ''}${howAnswered(kind)}`}
+        testID="check-in-question-seen"
+      >
+        <Question question={{ id: '', kind, text, value: null }} value={null} onChange={() => undefined} insisted={0} sc={sc} styles={styles} />
+      </View>
+    </View>
+  );
+}
 
 const s = StyleSheet.create({
   content: { paddingBottom: 20 }, // the button is not in it
