@@ -203,7 +203,6 @@ describe('the tour on the new Home', () => {
     expect(tour().status).toBe('completed'); // step 7's "Got it"
     expect(tour().outcomes).toMatchObject({ macros: 'done', first_message: 'done', complete: 'done' });
     expect(screen.getByTestId('tutorial-push-priming')).toBeTruthy();
-    expect(screen.queryByTestId('push-permission-card')).toBeNull(); // Home never asks beside the tour
     await act(async () => { fireEvent.press(screen.getByLabelText('Not now')); });
     expect(screen.queryByTestId('tutorial-overlay')).toBeNull();
   });

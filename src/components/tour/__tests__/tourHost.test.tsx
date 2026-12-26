@@ -166,6 +166,13 @@ describe('what the account is asked', () => {
     expect(mockAccount.reads).toBe(1);
   });
 
+  it('again as well while only the three pages are left (TOUR-STORIES-M)', async () => {
+    mockAccount.tour = { skipped: false, seen: [...TIP_IDS] };
+    await app();
+    await front();
+    expect([mockAccount.reads, mockAsked.at(-1)]).toEqual([2, 'c1']);
+  });
+
   it('without a coach: again while one of their own four is left, and not after that', async () => {
     mockUser = { id: 'u1' };
     mockAccount.tour = { skipped: false, seen: ['story', 'train', 'food', 'calendar'] };

@@ -51,7 +51,7 @@ export default function TourStory({ pages, onDone, onSkip }: { pages: StoryPage[
           ))}
         </View>
         <PrimaryButton label={last ? 'Start' : 'Next'} tone="cream" haptic={false} onPress={onNext} testID="tour-story-next" />
-        <TextLink label="Skip" tone="onForest" onPress={() => setAsking(true)} testID="tour-story-skip" />
+        <TextLink label="Skip" tone="onForest" onPress={() => setAsking(true)} labelStyle={styles.skip} testID="tour-story-skip" />
       </View>
       <SkipSheet visible={asking} onSkip={onSkip} onClose={() => setAsking(false)} />
     </View>
@@ -75,7 +75,7 @@ function Page({ page, count, reduced }: { page: StoryPage; count: string; reduce
       <Animated.View testID="tour-story-page" style={[styles.page, { opacity: fade }]}>
         <View testID="tour-story-face" {...SILENT}><RomanAvatar size={72} /></View>
         <Text testID="tour-story-count" accessibilityLabel={`Page ${count}`} style={[typography.eyebrow, { color: sc.textOnMastheadMuted }]}>{count}</Text>
-        <Text ref={title} testID="tour-story-title" accessibilityRole="header" maxFontSizeMultiplier={1.4} style={[typography.h1, styles.centred, { color: sc.textOnAccent }]}>
+        <Text ref={title} testID="tour-story-title" accessibilityRole="header" maxFontSizeMultiplier={1.4} style={[typography.h1, styles.centred, styles.title, { color: sc.textOnAccent }]}>
           {page.title}
         </Text>
         <Text testID="tour-story-body" style={[typography.body, styles.centred, styles.body, { color: withAlpha(sc.textOnAccent, 0.86) }]}>{page.body}</Text>
@@ -91,8 +91,10 @@ const styles = StyleSheet.create({
   middle: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: SIDE, paddingVertical: 16 },
   page: { alignItems: 'center', gap: 14 },
   centred: { textAlign: 'center' },
+  title: { fontFamily: typography.h3.fontFamily, fontWeight: typography.h3.fontWeight },
   body: { lineHeight: 23, maxWidth: 330 },
   foot: { paddingHorizontal: SIDE, paddingTop: 8, gap: 6 },
   dots: { flexDirection: 'row', alignSelf: 'center', gap: 6 },
+  skip: { fontFamily: typography.bodyMd.fontFamily, fontWeight: typography.bodyMd.fontWeight },
   dot: { width: 7, height: 7, borderRadius: 4 },
 });

@@ -4,7 +4,7 @@
  * notifications. Only the account's answers and the page behind are ours. With the real tabs: navigation/__tests__/tourTips.nav.test.tsx.
  */
 import React from 'react';
-import { AccessibilityInfo, Animated, Dimensions, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Dimensions, Keyboard, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -264,7 +264,7 @@ describe('when they come', () => {
 
 describe('what stands around them', () => {
   it('the strip behind the clock is theirs, also after a page behind them came to the front; then it is that page\'s', async () => {
-    const strip = () => StyleSheet.flatten(screen.getByTestId('status-bar-band').props.style).backgroundColor;
+    const strip = () => StyleSheet.flatten(screen.getByTestId('status-bar-band', HIDDEN).props.style).backgroundColor;
     await open();
     expect(strip()).toBe(lightTokens.surface.forestBand);
     await screen.rerender(<App deep />);
@@ -276,16 +276,20 @@ describe('what stands around them', () => {
 
   it('a screen reader finds the page alone, its title has the focus on each, and the picture and the dots are silent', async () => {
     const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => undefined);
+    focus.mockClear();
+    const keyboard = jest.spyOn(Keyboard, 'dismiss');
     await open();
+    expect(keyboard).toHaveBeenCalledTimes(1); // of a chat behind them
     expect(screen.getByTestId('tour-story').props.accessibilityViewIsModal).toBe(true);
-    expect([screen.queryByText('Home'), !!screen.getByText('Home', HIDDEN)]).toEqual([null, true]);
+    const tabs = () => screen.getByText('Home', HIDDEN).parent!.props;
+    expect([tabs().accessibilityElementsHidden, tabs().importantForAccessibility]).toEqual([true, 'no-hide-descendants']);
     expect([!!screen.queryByTestId('tour-story-dots'), !!screen.queryByTestId('tour-story-face')]).toEqual([false, false]);
     await tap('Next');
     await tap('Next');
     expect(focus.mock.calls.map(([title, event]) => [(title as unknown as { props: { children: string } }).props.children, event]))
       .toEqual([ONE, TWO, THREE].map(([title]) => [title, 'focus']));
     await tap('Start');
-    expect(screen.getByText('Home')).toBeTruthy();
+    expect([tabs().accessibilityElementsHidden, tabs().importantForAccessibility]).toEqual([false, 'auto']);
   });
 
   it('each page fades in over 200 ms, and stands there at once with Reduce Motion', async () => {
@@ -335,7 +339,7 @@ describe('on a phone', () => {
       const order = area.y >= insets.top && foot(area) <= dots.y && foot(dots) < go.y && foot(go) <= skip.y && foot(skip) <= glass.height - insets.bottom - 8;
       const whole = go.height >= 44 && skip.height >= 44 && dots.height === 7 && dots.width === 33 && go.x >= 24 && go.x + go.width <= glass.width - 24;
       const words = [title, body].every((p) => p.x >= 24 && p.x + p.width <= glass.width - 24) && body.width <= 330 && title.y + title.height <= body.y && title.part.props.numberOfLines === undefined && body.part.props.numberOfLines === undefined;
-      const reach = foot(by('tour-story-page')) >= foot(body) && by('tour-story-page').y >= area.y; // nothing is above the start of the scroll, or under its end
+      const reach = foot(by('tour-story-page')) + 1 >= foot(body) && by('tour-story-page').y >= area.y; // nothing above the start of the scroll or under its end (each place is rounded)
       if (!(edge && order && whole && words && reach)) wrong.push(`${fontScale} reader ${who} page ${at + 1}: ${JSON.stringify({ edge, order, whole, words, reach, area: [area.y, foot(area)], dots: dots.y, go: [go.y, go.height], skip: [skip.y, skip.height], body: [body.x, body.width] })}`);
       await view.unmount();
     }
