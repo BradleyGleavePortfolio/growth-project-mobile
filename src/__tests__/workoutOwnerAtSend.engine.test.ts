@@ -138,3 +138,25 @@ it('6: the next person has a workout too: it goes out in the next sync, and the 
   await pushQueuedWorkouts();
   expect(mockCalls).toEqual(['ann: create z']);
 });
+
+describe('6: the answer of Finish comes late', () => {
+  it('another person is signed in already: "done" does not go out for them, and goes out once when Jo is back', async () => {
+    await write('a', { assignment: true });
+    mockAs = 'ann';
+    await settleQueuedWorkout('a', 's1');
+    await pushQueuedWorkouts();
+    expect(mockCalls).toEqual([]);
+    mockAs = 'jo';
+    await pushQueuedWorkouts();
+    await pushQueuedWorkouts();
+    expect(mockCalls).toEqual(['jo: done plan a']);
+  });
+
+  it('the row was written down before the phone knew who it is: "done" goes out for the person who finished', async () => {
+    mockAs = null;
+    await queueWorkout({ clientKey: 'a', userId: null, payload: { exercises: [] }, assignment: { assignmentId: 'plan a', input: {} } } as Parameters<typeof queueWorkout>[0]);
+    mockAs = 'jo';
+    await settleQueuedWorkout('a', 's1');
+    expect(mockCalls).toEqual(['jo: done plan a']);
+  });
+});

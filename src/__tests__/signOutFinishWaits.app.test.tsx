@@ -6,10 +6,6 @@
  * Real: App.tsx, RootNavigator, the live workout, the sign-out, the workout queue and its database code, the request code.
  * Stand-ins: the network, the phone's storage module, its database, fonts and notices, and the Train page.
  */
-type Step = () => Promise<unknown>;
-const mockWell: Step = async () => undefined;
-/** `workouts`: the opening of the workout database. `count`, `remove`: what is asked of it once it is open. */
-const mockPhone = { workouts: mockWell, count: mockWell, remove: mockWell };
 type MockDb = Record<'getFirstAsync' | 'getAllAsync' | 'execAsync' | 'runAsync', (sql: string, values?: unknown[]) => Promise<unknown>>;
 /** The database on the phone: closing it keeps what is in it, so that a new start of the app opens the same one. */
 let mockKept: MockDb | null = null;
@@ -109,11 +105,10 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import App from '../../App';
 import { __resetDatabaseForTests } from '../offline/database';
-import { countQueuedWorkouts, pushQueuedWorkouts, queueWorkout, releaseQueuedWorkout, triggerSync } from '../offline/sync/sync-engine';
+import { countQueuedWorkouts } from '../offline/sync/sync-engine';
 import type { AxiosAdapter } from 'axios';
 import api from '../services/api';
 import { answerWith, type Answers } from '../services/__fixtures__/phoneNetwork';
-import { enqueue, enqueueWaterWeight } from '../services/foodLogQueue';
 import { queryClient } from '../services/queryClient';
 import { __resetSessionFenceForTests } from '../services/sessionFence';
 import { authEvents } from '../utils/authEvents';
@@ -121,11 +116,6 @@ import { authEvents } from '../utils/authEvents';
 jest.setTimeout(120_000);
 const JO = { id: 'client-A', email: 'jo@example.com', role: 'student', name: 'Jo Smith', profile: { onboardingCompleted: true, date_of_birth: '1990-01-01' } };
 const ANN = { ...JO, id: 'client-B', email: 'ann@example.com', name: 'Ann Gray' };
-const UNCHECKED = 'Finished workouts could not be checked. Any that have not synced will be removed from this phone.';
-/** No answer as long as its case runs. It comes after it, so that a sign-out that waits does not hold the next case. */
-const held: Array<(v?: unknown) => void> = [];
-const never: Step = () => new Promise((resolve) => { held.push(resolve); });
-const refuses: Step = async () => { throw new Error('unable to open database file'); };
 const wait = async (ms: number) => { for (let gone = 0; gone < ms; gone += 250) await act(async () => { await jest.advanceTimersByTimeAsync(250); }); };
 type View = Awaited<ReturnType<typeof render>>;
 const stands = (r: View, page: 'nav-client' | 'nav-auth') => r.queryByTestId(page) !== null;
@@ -140,7 +130,6 @@ async function isSignedIn(who: typeof JO) {
   await AsyncStorage.setItem('onboarding_complete', 'true');
   await AsyncStorage.setItem(`onboarding_done:${who.id}`, 'true');
 }
-const oats = { kind: 'manual' as const, food: { name: 'Oats', brand_or_restaurant: null, category: 'grains', serving_description: '1 cup', serving_size_grams: 80, calories: 300, protein_g: 10, carbs_g: 54, fat_g: 5, tags: [], search_aliases: [] }, log: { date: '2026-12-25', meal_type: 'breakfast' as const, quantity_multiplier: 1 } };
 
 let box: jest.SpyInstance;
 beforeEach(async () => {
@@ -149,7 +138,6 @@ beforeEach(async () => {
   queryClient.clear();
   await __resetDatabaseForTests();
   __resetSessionFenceForTests();
-  Object.assign(mockPhone, { workouts: mockWell, count: mockWell, remove: mockWell });
   mockKept = null;
   mockGate.shut = false; mockGate.waiting = [];
   sent.length = 0;
@@ -167,12 +155,11 @@ beforeEach(async () => {
 afterEach(async () => {
   await cleanup();
   answers();
-  do { await act(async () => { held.splice(0).forEach((answer) => answer()); await jest.advanceTimersByTimeAsync(20_000); }); } while (held.length > 0);
+  await act(async () => { await jest.advanceTimersByTimeAsync(20_000); });
   jest.restoreAllMocks();
   queryClient.clear();
   jest.useRealTimers();
 });
-
 
 const sent: Array<{ what: string; as: string; body: unknown }> = [];
 /** What goes over the network, and under whose sign-in. */
@@ -193,34 +180,11 @@ const forAnn = (): Answers => ({
   'GET /workouts': { data: [] }, 'POST /workouts': { status: 201, data: { id: 'w1' } },
 });
 const forJo = (): Answers => ({ ...forAnn(), 'GET /auth/me': { data: JO } });
-/** Finish without a signal, as the logger does it: written down, the request failed, let go for the next sending. */
-async function finish(who: string, n: number) {
-  const clientKey = `${who}:1700000000${n}`;
-  await queueWorkout({ clientKey, payload: { workout_name: `${who} ${n}`, exercises: [], notes: '' }, userId: who });
-  await releaseQueuedWorkout(clientKey, Object.assign(new Error('no answer'), { code: 'ERR_NETWORK' }));
-}
 async function signsIn(r: View, who: typeof JO) {
   await act(async () => { await isSignedIn(who); authEvents.emit('login'); });
   await until(r, 'nav-client');
 }
-/** What the sign-out box says to Jo, who has these on the phone and no signal. */
-async function leaves(prepare: () => Promise<unknown>): Promise<{ r: View; says: string }> {
-  await isSignedIn(JO);
-  mockSignal = false;
-  answerWith({ 'GET /workouts': null, 'GET /auth/me': null, 'GET /me/first-win/status': null, 'POST /log/food': null, 'POST /foods': null, 'PATCH /users/me/push-token': null, 'POST /workouts': null, 'POST /nutrition/water': null, 'POST /weight': null });
-  const r = await render(<App />);
-  await until(r, 'nav-client');
-  await act(async () => { await prepare(); });
-  await fireEvent.press(r.getByTestId('nav-client'));
-  for (let s = 0; s < 8 && box.mock.calls.length === 0; s += 1) await wait(1000);
-  expect(box).toHaveBeenCalledTimes(1);
-  return { r, says: box.mock.calls[0][1] as string };
-}
 const tapsSignOut = () => act(async () => { (box.mock.calls[0][2] as AlertButton[])[1].onPress?.(); });
-const typedToday = async () => { await enqueue(oats); await enqueue(oats); await enqueueWaterWeight('client-A', { kind: 'weight', log: { date: '2026-12-25', weight_lbs: 170 } }); };
-const finished = () => queueWorkout({ clientKey: 'client-A:1', payload: { exercises: [], notes: '' }, userId: 'client-A' });
-const openWorkout = () => AsyncStorage.setItem('active_workout_session:client-A', JSON.stringify({ version: 1 }));
-
 
 it('F: Finish of Jo waits on the silent store; Jo leaves the logger and signs out, Ann signs in, the store answers: nothing of Jo goes out as Ann', async () => {
   await isSignedIn(JO);
@@ -250,5 +214,7 @@ it('F: Finish of Jo waits on the silent store; Jo leaves the logger and signs ou
   await signsIn(r, ANN);
   await act(async () => { answers(); });
   await settle();
-  expect(workoutsSent().filter((x) => x.as.includes('Ann'))).toEqual([]);
+  expect(workoutsSent()).toEqual([]);
+  // It stays on the phone, for its own person.
+  expect((await rows(JO.id)).map((x) => x.sync_status)).toEqual(['pending']);
 });
