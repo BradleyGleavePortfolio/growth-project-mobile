@@ -53,7 +53,7 @@ function faults(all: Placed[], width: number) {
 describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
   const [width, height, , bottom, fontScale] = size;
   const floor = height - TAB_BAR - bottom;
-  it('1 and 7: the page and its foot stand whole, and the foot is all in sight under the page', async () => {
+  it('5 and 6: every number, ingredient and step stands whole, and the foot is all in sight under the page', async () => {
     await open(size);
     const all = laid(size);
     const foot = byId(all, 'recipe-foot');
@@ -63,6 +63,9 @@ describe.each(SIZES)('%i by %i (edges %i and %i), text %f', (...size) => {
     expect(end(foot)).toBeLessThanOrEqual(floor + 0.5);
     expect(end(byId(all, 'recipe-page'))).toBeLessThanOrEqual(foot.y + 0.5);
     expect(byId(all, 'recipe-page').height).toBeGreaterThan(fontScale < 2 ? 200 : 120);
+    const tops = new Set(['1,511', '136 g', '143 g', '122 g', '110 g'].map((n) => Math.round(page.find((p) => words(p) === n)!.y)));
+    if (fontScale === 1 && width === 390) expect(tops.size).toBe(1);
+    if (fontScale > 1 || width === 320) expect(tops.size).toBeGreaterThan(1);
   });
   it('1: a tap that failed answers in the foot, in sight', async () => {
     await open(size);

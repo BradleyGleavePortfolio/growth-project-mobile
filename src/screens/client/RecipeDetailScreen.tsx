@@ -8,13 +8,15 @@ import {
   ActivityIndicator,
   Image,
   ScrollView,
+  useWindowDimensions,
 } from 'react-native';
+import Svg, { Line } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listsApi, recipesApi } from '../../services/api';
 import { errorStatus } from '../../types/common';
-import { RecipeAllergenFields, isHiddenForAllergens, recipeAllergenDetail } from '../../lib/recipeAllergens';
+import { isHiddenForAllergens, recipeAllergenDetail } from '../../lib/recipeAllergens';
 import { useComeBack } from '../../hooks/useComeBack';
 import { startOfToday, useToday } from '../../hooks/useToday';
 
@@ -27,46 +29,38 @@ import { gold, typography, radius, SemanticTokens } from '../../theme/tokens';
 import { PrimaryButton, Screen } from '../../ui';
 import { StyleCLoadingLines, StyleCMasthead, StyleCNotice, StyleCPaper, StyleCSheet, useBottomInset, useStyleCScreen } from '../../ui/layout/StyleCPage';
 import { mealOfHour, mealWord } from './kitchen/kitchen';
-import { groceryOf } from './recipePage';
+import { groceryOf, ingredientRows, ingredientsTitle, numbersOf, pageTime, servingsWords, sourceWords, type IngredientRow, type PageRecipe } from './recipePage';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-interface Recipe extends RecipeAllergenFields {
-  id: string;
-  title: string;
-  description?: string;
-  prep_time_min: number;
-  cook_time_min: number;
-  servings: number;
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  ingredients: string[];
-  /** The server's parts of each line (GET /recipes/:id); an older server and the list's copy send none. */
-  ingredient_lines?: unknown;
-  instructions: string[];
-  tags: string[];
-  image_url?: string;
-  isSaved?: boolean;
-}
-
-// ─── Sub-components ───────────────────────────────────────────────────────────
-function MacroCard({ label, value, unit }: {
-  label: string; value: number; unit: string;
-}) {
+// ─── The parts of the page ────────────────────────────────────────────────────
+/** One ingredient: the name, a dotted leader and the amount, the note and the grams under them. Large text stands in one column. */
+function Ingredient({ row: { name, amount, note, grams } }: { row: IngredientRow }) {
   const { semanticColors: colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  if (!Number.isFinite(value)) return null;
+  const big = useWindowDimensions().fontScale > 1.15;
+  if (!amount) return <View style={styles.wholeLine}><Text style={styles.listItemText}>{name}</Text></View>;
   return (
-    <View style={styles.macroCard}>
-      <Text style={styles.macroValue}>{Math.round(value).toLocaleString('en-US')} {unit}</Text>
-      <Text style={styles.macroLabel}>{label}</Text>
+    <View style={styles.ingredientRow} accessible accessibilityLabel={[name, amount, grams, note].filter(Boolean).join(', ')}>
+      <View style={big ? styles.leadBig : styles.lead}>
+        <Text style={[styles.words, styles.leadName]}>{name}</Text>
+        {big ? null : (
+          <View style={styles.dots}>
+            <Svg width="100%" height={2}><Line x1={1} y1={1} x2="100%" y2={1} stroke={colors.textMuted} strokeWidth={1.5} strokeLinecap="round" strokeDasharray="0.01 3" /></Svg>
+          </View>
+        )}
+        <Text style={[styles.words, !big && styles.leadAmount]}>{big && grams ? `${amount}, ${grams}` : amount}</Text>
+      </View>
+      {note || (grams && !big) ? (
+        <View style={styles.under}>
+          <Text style={[styles.small, styles.underNote]}>{note}</Text>
+          {grams && !big ? <Text style={styles.small}>{grams}</Text> : null}
+        </View>
+      ) : null}
     </View>
   );
 }
 
 /** The plan meal's request, sheet and words (PlanMealScreen): a second tap adds again only after the sheet is closed. */
-function GroceryLink({ recipe }: { recipe: Recipe }) {
+function GroceryLink({ recipe }: { recipe: PageRecipe }) {
   const { semanticColors: colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -113,7 +107,7 @@ function GroceryLink({ recipe }: { recipe: Recipe }) {
 const readNow = () => ({ meal: mealOfHour(new Date().getHours() * 60 + new Date().getMinutes()), day: String(startOfToday().getTime()) });
 
 /** The foot: one serving to the meal of now, read when the page opens and each time it comes back into view. */
-function LogFoot({ recipe }: { recipe: Recipe }) {
+function LogFoot({ recipe }: { recipe: PageRecipe }) {
   const { semanticColors: colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const bottom = useBottomInset();
@@ -144,13 +138,13 @@ export default function RecipeDetailScreen() {
   // cache, but that cache has no `isSaved`, so it counts as already stale and
   // GET /recipes/:id always runs once to supply the saved state.
   const initialFromCache = (() => {
-    const list = queryClient.getQueryData<Recipe[]>(['recipes']);
+    const list = queryClient.getQueryData<PageRecipe[]>(['recipes']);
     return list?.find((r) => r.id === recipeId);
   })();
 
-  const { data, isLoading, isError, error, refetch, isFetching } = useQuery<Recipe>({
+  const { data, isLoading, isError, error, refetch, isFetching } = useQuery<PageRecipe>({
     queryKey: ['recipe', recipeId],
-    queryFn: () => recipesApi.getById(recipeId).then((r) => r.data as Recipe),
+    queryFn: () => recipesApi.getById(recipeId).then((r) => r.data as PageRecipe),
     enabled: !!recipeId,
     initialData: initialFromCache,
     initialDataUpdatedAt: 0,
@@ -171,9 +165,6 @@ export default function RecipeDetailScreen() {
     if (recipe?.isSaved !== undefined) setIsSaved(recipe.isSaved);
   }, [recipe?.isSaved]);
 
-  const totalTime = Number.isFinite(recipe?.prep_time_min) && Number.isFinite(recipe?.cook_time_min)
-    ? (recipe?.prep_time_min ?? 0) + (recipe?.cook_time_min ?? 0) : null;
-
   const handleToggleSave = useCallback(async () => {
     if (saving || !recipe) return;
     setSaving(true);
@@ -182,7 +173,7 @@ export default function RecipeDetailScreen() {
       await (next ? recipesApi.save(recipe.id) : recipesApi.unsave(recipe.id));
       setIsSaved(next);
       // Reopening this recipe and the Saved filter both show the new state.
-      queryClient.setQueryData<Recipe>(['recipe', recipe.id], (old) => (old ? { ...old, isSaved: next } : old));
+      queryClient.setQueryData<PageRecipe>(['recipe', recipe.id], (old) => (old ? { ...old, isSaved: next } : old));
       void queryClient.invalidateQueries({ queryKey: ['recipes', 'saved'] });
     } catch {
       Alert.alert('Could not update saved recipe', 'The saved-recipe change could not be confirmed. Check your connection and tap the bookmark again.');
@@ -223,6 +214,9 @@ export default function RecipeDetailScreen() {
     );
   }
 
+  const metas = ([['time-outline', pageTime(recipe)], ['restaurant-outline', servingsWords(recipe.servings)]] as const).filter(([, words]) => words);
+  const numbers = numbersOf(recipe);
+  const source = sourceWords(recipe);
   return (
     <Screen edges={['top']} scroll={false} {...page}>
     <ScrollView testID="recipe-page" style={styles.page} contentContainerStyle={styles.content}>
@@ -256,53 +250,37 @@ export default function RecipeDetailScreen() {
             <Text style={styles.recipeDesc}>{recipe.description}</Text>
           ) : null}
 
-          <View style={styles.metaRow}>
-            {totalTime !== null && <View style={styles.metaItem}>
-              <Ionicons name="time-outline" size={16} color={colors.textMuted} />
-              <Text style={styles.metaText}>{totalTime} min total</Text>
-            </View>}
-            {Number.isFinite(recipe.servings) && <View style={styles.metaItem}>
-              <Ionicons name="restaurant-outline" size={16} color={colors.textMuted} />
-              <Text style={styles.metaText}>{recipe.servings} servings</Text>
-            </View>}
-            {recipe.prep_time_min > 0 && (
-              <View style={styles.metaItem}>
-                <Ionicons name="cut-outline" size={16} color={colors.textMuted} />
-                <Text style={styles.metaText}>{recipe.prep_time_min} min prep</Text>
-              </View>
-            )}
-          </View>
-
-          {/* Tags */}
-          {recipe.tags.length > 0 ? (
-            <View style={styles.tagsRow}>
-              {recipe.tags.map((tag) => (
-                <View key={tag} style={styles.tag}>
-                  <Text style={styles.tagText}>{tag}</Text>
+          {metas.length > 0 ? (
+            <View style={styles.metaRow}>
+              {metas.map(([icon, words]) => (
+                <View key={icon} style={styles.metaItem}>
+                  <Ionicons name={icon} size={16} color={colors.textMuted} />
+                  <Text style={styles.metaText}>{words}</Text>
                 </View>
               ))}
             </View>
           ) : null}
-        </View>
-      </FadeInView>
-
-      {/* Macro breakdown */}
-      <FadeInView duration={250}>
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>PER SERVING</Text>
-          <View style={styles.macroGrid}>
-            <MacroCard label="Calories" value={recipe.calories} unit="kcal" />
-            <MacroCard label="Protein" value={recipe.protein} unit="g" />
-            <MacroCard label="Carbs" value={recipe.carbs} unit="g" />
-            <MacroCard label="Fat" value={recipe.fat} unit="g" />
-          </View>
+          {numbers.length > 0 ? (
+            <>
+              <Text style={styles.sectionTitle} accessibilityRole="header">PER SERVING</Text>
+              <View style={styles.numbers} testID="recipe-numbers">
+                {numbers.map(([value, label]) => (
+                  <View key={label} accessible accessibilityLabel={`${value} ${label}`}>
+                    <Text style={styles.number}>{value}</Text>
+                    <Text style={styles.small}>{label}</Text>
+                  </View>
+                ))}
+              </View>
+            </>
+          ) : null}
+          <View style={styles.rule} />
         </View>
       </FadeInView>
 
       {/* Allergens: only what the recipe itself declares, never guessed from the text */}
       <FadeInView duration={250}>
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>ALLERGENS</Text>
+          <Text style={styles.sectionTitle} accessibilityRole="header">ALLERGENS</Text>
           <Text style={styles.listItemText}>{recipeAllergenDetail(recipe)}</Text>
           <Text style={styles.recipeDesc}>Brands differ. Read the labels before you cook.</Text>
         </View>
@@ -311,15 +289,8 @@ export default function RecipeDetailScreen() {
       {/* Ingredients */}
       <FadeInView duration={250}>
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>INGREDIENTS</Text>
-          {/* A hairline row per ingredient (C_recipe), not a bullet; the rows sit flush, without the section gap. */}
-          <View>
-            {recipe.ingredients.map((ingredient, i) => (
-              <View key={i} style={styles.ingredientRow}>
-                <Text style={styles.listItemText}>{ingredient}</Text>
-              </View>
-            ))}
-          </View>
+          <Text style={styles.sectionTitle} accessibilityRole="header">{ingredientsTitle(recipe)}</Text>
+          <View>{ingredientRows(recipe).map((row, i) => <Ingredient key={i} row={row} />)}</View>
           <GroceryLink recipe={recipe} />
         </View>
       </FadeInView>
@@ -327,7 +298,7 @@ export default function RecipeDetailScreen() {
       {/* Instructions */}
       <FadeInView duration={250}>
         <View style={[styles.section, styles.lastSection]}>
-          <Text style={styles.sectionTitle}>METHOD</Text>
+          <Text style={styles.sectionTitle} accessibilityRole="header">METHOD</Text>
           {recipe.instructions.map((step, i) => (
             <View key={i} style={styles.stepItem}>
               <View style={styles.stepNumber}>
@@ -336,6 +307,7 @@ export default function RecipeDetailScreen() {
               <Text style={styles.stepText}>{step}</Text>
             </View>
           ))}
+          {source ? <Text style={styles.source}>{source}</Text> : null}
         </View>
       </FadeInView>
       </StyleCPaper>
@@ -369,12 +341,10 @@ const makeStyles = (colors: SemanticTokens) =>
 
   section: {
     marginHorizontal: 24,
-    paddingVertical: 24,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    gap: 10,
+    paddingTop: 20,
+    gap: 8,
   },
-  lastSection: { borderBottomWidth: 0, paddingBottom: 60 },
+  lastSection: { paddingBottom: 24 },
 
   recipeDesc: { ...typography.bodySmall, color: colors.textMuted },
 
@@ -382,32 +352,27 @@ const makeStyles = (colors: SemanticTokens) =>
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   metaText: { ...typography.bodySmall, color: colors.textMuted, fontVariant: ['tabular-nums'] },
 
-  tagsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tag: {
-    backgroundColor: colors.bgPrimary,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.chip,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  tagText: { ...typography.bodySmall, color: colors.textMuted },
+  sectionTitle: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', lineHeight: 14, color: colors.textMuted },
 
-  sectionTitle: { ...typography.eyebrow, color: colors.textMuted },
+  // Sheet 44, frame 4: the numbers in one row over a hairline; with large text or on a narrow phone they take the next line.
+  numbers: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 16, rowGap: 8 },
+  number: { ...typography.h2, fontSize: 26, letterSpacing: 0, color: colors.textPrimary, fontVariant: ['lining-nums'] },
+  small: { ...typography.bodySmall, fontSize: 13, lineHeight: 18, color: colors.textMuted },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginTop: 6 },
 
-  macroGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 },
-  macroCard: {
-    flex: 1,
-    minWidth: '40%',
-    paddingVertical: 12,
-    gap: 2,
-  },
-  macroValue: { ...typography.h2, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-  macroLabel: { ...typography.bodySmall, color: colors.textMuted },
-
-  ingredientRow: { paddingVertical: 12, minHeight: 44, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  wholeLine: { paddingVertical: 12, minHeight: 44, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  ingredientRow: { paddingVertical: 6 },
+  lead: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  leadBig: { gap: 2 },
+  words: { ...typography.body, lineHeight: 22, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+  leadName: { flexShrink: 1 },
+  dots: { flex: 1, minWidth: 16, height: 2, marginTop: 14 },
+  leadAmount: { flexShrink: 0, maxWidth: '50%', textAlign: 'right' },
+  under: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+  underNote: { flexShrink: 1 },
   groceryLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   linkText: { ...typography.bodyMd, color: colors.accentText, textDecorationLine: 'underline' },
+  source: { ...typography.bodySmall, fontSize: 13, lineHeight: 19, color: colors.textMuted, marginTop: 10 },
   foot: { backgroundColor: colors.bgPrimary, paddingHorizontal: 24, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   listItemText: { ...typography.body, flex: 1, color: colors.textPrimary },
 

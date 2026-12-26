@@ -73,6 +73,14 @@ it('2: "Another meal or amount" opens the sheet with the servings', async () => 
   expect(screen.getByText('Servings')).toBeTruthy();
 });
 
+it('5, 6 and 9: the numbers, two metas and no tags; each ingredient in its row and as one sentence; the source at the end', async () => {
+  await open();
+  const numbers = within(screen.getByTestId('recipe-numbers'));
+  for (const words of ['511', 'kcal', '36 g', 'Protein', '43 g', 'Carbs', '22 g', 'Fat', '10 g', 'Fiber']) expect(numbers.getByText(words)).toBeTruthy();
+  for (const words of ['45 min', '4 servings', 'INGREDIENTS FOR 4 SERVINGS', 'Onion', '1/2 cup', 'diced', '80 g', '15 oz, drained', `From ${SOURCE}. The steps are written new for TGP. The agency does not endorse this app.`]) expect(screen.getAllByText(words).length).toBeGreaterThan(0);
+  for (const words of [/min prep/, 'high-protein', 'dinner']) expect(screen.queryByText(words)).toBeNull();
+  expect(screen.getByLabelText('Onion, 1/2 cup, 80 g, diced')).toBeTruthy();
+});
 it('7: the ingredients go to the grocery list once; a second tap adds again only after the sheet is closed; View List opens it', async () => {
   await open();
   const link = screen.getByRole('button', { name: 'Add ingredients to grocery list' });
@@ -101,10 +109,11 @@ it("8: an app's recipe says what it contains and may contain; under every recipe
   expect([screen.getByText('Contains dairy. May contain gluten.'), screen.getByText('Brands differ. Read the labels before you cook.')]).toHaveLength(2);
   expect(screen.queryByText('Check the ingredients below before you cook.')).toBeNull();
 });
-it('11: an older server: whole lines as written, and it logs and adds to the grocery list all the same', async () => {
+it('11: an older server: whole lines as written, no fiber, no source, and it logs and adds to the grocery list all the same', async () => {
   await open(coachs);
   for (const line of coachs.ingredients) expect(screen.getByText(line)).toBeTruthy();
   expect([screen.getByText('Contains dairy.'), screen.getByText('Brands differ. Read the labels before you cook.')]).toHaveLength(2);
+  expect([screen.queryByText('Fiber'), screen.queryByText(/^From /)]).toEqual([null, null]);
   await fireEvent.press(screen.getByRole('button', { name: 'Add ingredients to grocery list' }));
   await screen.findByText('4 ingredients added to your grocery list.');
   expect(mockApi.bulk.mock.calls[0][1]).toEqual(coachs.ingredients.map((name) => ({ name, source_recipe_id: 'r1' })));
