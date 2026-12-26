@@ -235,7 +235,7 @@ describe('4: one thing at a time', () => {
     const heard = () => { const { accessibilityRole, accessibilityLabel, accessibilityState } = p.view.getByTestId('book-client').props; return [accessibilityRole, accessibilityLabel, accessibilityState.expanded]; };
     expect(heard()).toEqual(['button', 'Client, Jordan Fox', false]);
     await p.press('book-client');
-    expect([heard()[2], p.view.getByTestId('book-client-jordan').props.accessibilityState, p.view.getByTestId('book-client-ana').props.accessibilityState]).toEqual([true, { checked: true }, { checked: false }]);
+    expect([heard()[2], p.view.getByTestId('book-client-jordan').props.accessibilityState, p.view.getByTestId('book-client-ana').props.accessibilityState]).toEqual([true, { checked: true, disabled: false }, { checked: false, disabled: false }]);
   });
 
   it('the clients: a search from eight names on, over a list of 200 too', async () => {
