@@ -49,7 +49,7 @@ it.each<[string, Record<string, unknown>, string[], string | null, number]>([
   ['another source', WEIGHT, ['HEALTH_CONNECT'], null, 5],
   ['two sources, and the other one is shown', WEIGHT, ['HEALTH_CONNECT', 'APPLE_HEALTHKIT'], 'HEALTH_CONNECT', 5],
   ["a coach on a client's page", { ...WEIGHT, clientId: 'c1' }, ['APPLE_HEALTHKIT'], 'APPLE_HEALTHKIT', 5],
-  ['no weight yet', WEIGHT, ['APPLE_HEALTHKIT'], null, 0],
+  ['no weight yet, though Apple Health is the chosen source', WEIGHT, ['APPLE_HEALTHKIT'], 'APPLE_HEALTHKIT', 0],
 ])('8. %s: no such line', async (_name, params, sources, used, days) => {
   await open(params, sources, used, days);
   expect(screen.getByTestId('metric-detail')).toBeTruthy();
