@@ -1,0 +1,10 @@
+src/screens/coach/calendar/__tests__/ls1271Month.test.tsx
+src/screens/coach/calendar/__tests__/ls1271Phone.test.tsx
+src/screens/coach/calendar/__tests__/ls1271.sydney.test.ts
+src/screens/coach/calendar/__tests__/ls1271.santiago.test.ts
+src/screens/coach/calendar/__tests__/ls1271.manila.test.ts
+src/screens/coach/calendar/__tests__/ls1271.losAngeles.test.ts
+src/screens/coach/calendar/__tests__/ls1271.kolkata.test.ts
+src/screens/coach/calendar/__tests__/ls1271UndoneC1.test.tsx
+src/screens/coach/calendar/__tests__/ls1271UndoneCount.test.tsx
+src/screens/coach/calendar/__tests__/ls1271UndoneOn.test.tsx
