@@ -123,7 +123,7 @@ describe('one tap', () => {
     client.setQueryData(['coach-client-plan', 'c1', '2026-10-19'], week([at(NEXT)], { week_start: '2026-10-19' }));
     expect([reps(11), arrow()]).toEqual([1, expect.anything()]);
     const toTop = jest.spyOn((ScrollView as unknown as { prototype: Record<string, jest.Mock> }).prototype, 'scrollTo');
-    [get, HapticService.success as jest.Mock].forEach((m) => m.mockClear());
+    [get, HapticService.success as jest.Mock, toTop].forEach((m) => m.mockClear());
     post.mockResolvedValue(back(went, stayed));
     read = () => week();
     await undo();
