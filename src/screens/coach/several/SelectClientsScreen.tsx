@@ -12,6 +12,7 @@ import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { coachApi } from '../../../services/api';
 import { useCoachStore } from '../../../store/coachStore';
 import { rememberUnreadCounts } from '../../../store/closedClientsStore';
+import { NOT_READ, nextInOrder, useWaiting } from '../../../store/doneMarksStore';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { gold, layout, radius, typography } from '../../../theme/tokens';
 import { PrimaryButton, TextLink } from '../../../ui/buttons/PrimaryButton';
@@ -20,7 +21,7 @@ import { HapticService } from '../../../ui/haptics/haptics.service';
 import { Screen, useScreenInsets } from '../../../ui/layout/Screen';
 import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
 import { rosterDisplayName, sortRoster, type RosterClient } from '../../../utils/coach/clientRoster';
-import { FILTER_LABELS, SEARCH_FIRST_AT, initialsOf, lookupReason, matchesLookupFilter, narrowRoster, type LookupFilter, type UnreadByClient } from '../../../utils/coach/clientLookup';
+import { FILTER_LABELS, SEARCH_FIRST_AT, initialsOf, lookupReason, matchesLookupFilter, narrowRoster, readWaiting, type LookupFilter, type UnreadByClient } from '../../../utils/coach/clientLookup';
 import { readPlanEnded, rowLine, withoutBlocked, type PlanEndedPage } from '../home-v11/planEndedData';
 import { useCoachBlockList } from '../home-v11/blockList';
 import { Masthead, mealStyles as ms } from '../meals/mealUi';
@@ -46,11 +47,17 @@ export default function SelectClientsScreen({ navigation, route }: NativeStackSc
   const [unread, setUnread] = useState<UnreadByClient | null>();
   const [ended, setEnded] = useState<PlanEndedPage | null>();
   const blocks = useCoachBlockList();
+  const [waits, setWaits] = useState(NOT_READ); // the short list says "Read, not answered" too (NEEDS-ANSWER-M), so its rows do here
+  const { waiting: unanswered } = useWaiting(coachId, waits, useMemo(() => new Set(blocks.blockedIds), [blocks.blockedIds]));
 
   const short = clients.length < SEARCH_FIRST_AT; // the list's two layouts: by the last log, or A to Z with the chip for ended plans
   const read = useCallback(async () => {
+    const began = nextInOrder();
     const [u, e] = await Promise.allSettled([coachApi.getUnreadCounts(), short ? null : readPlanEnded()]);
-    if (u.status === 'fulfilled') rememberUnreadCounts(coachId, u.value); // whose chat is closed, as every reader of it hands on
+    if (u.status === 'fulfilled') {
+      rememberUnreadCounts(coachId, u.value); // whose chat is closed, as every reader of it hands on
+      setWaits({ map: readWaiting(u.value?.data), began });
+    }
     setUnread((was) => (u.status === 'fulfilled' ? (u.value?.data?.by_client as UnreadByClient) ?? {} : was ?? null));
     setEnded((was) => (e.status === 'fulfilled' ? e.value : was ?? null));
   }, [short, coachId]);
@@ -160,7 +167,7 @@ export default function SelectClientsScreen({ navigation, route }: NativeStackSc
         : (
           <View ph-no-capture style={[ms.card, s.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}>
             {shown.map((c, i) => {
-              const line = (chip === 'ended' && endedLine.get(c.id)) || lookupReason(c, unread ?? {}, short ? 'needs' : 'recent').text;
+              const line = (chip === 'ended' && endedLine.get(c.id)) || lookupReason(c, unread ?? {}, short ? 'needs' : 'recent', undefined, short ? unanswered : undefined).text;
               return <PickRow key={c.id} client={c} first={i === 0} on={on.has(c.id)} onToggle={toggle} line={(namesakes.get(rosterDisplayName(c)) ?? 0) > 1 && c.email ? `${c.email} · ${line}` : line} />;
             })}
           </View>
