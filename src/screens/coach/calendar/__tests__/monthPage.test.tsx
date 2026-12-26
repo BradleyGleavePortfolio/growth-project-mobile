@@ -17,7 +17,7 @@ jest.mock('../../../../api/schedulingApi', () => ({
 }));
 
 import { schedulingApi } from '../../../../api/schedulingApi';
-import { NOW, jan, weekOf } from '../../../../testSupport/coachDay';
+import { LINK, NOW, jan, one, weekOf } from '../../../../testSupport/coachDay';
 import { answer, monthOf, row } from '../../../../testSupport/coachMonth';
 import { brand, colors, gold, lightTokens } from '../../../../theme/tokens';
 import { HapticService } from '../../../../ui/haptics/haptics.service';
@@ -303,6 +303,105 @@ describe('the month', () => {
     expect(r.queryAllByText(/^[MTWFS]$/)).toHaveLength(0);
     expect(r.queryAllByText(/^[MTWFS]$/, { includeHiddenElements: true })).toHaveLength(7);
     for (const b of r.getAllByRole('button')) expect(within(b).queryAllByRole('button')).toHaveLength(0);
+  });
+});
+
+describe('7: a session pressed in the month and the week in hand', () => {
+  const calendar = (sessions: (from: Date) => CoachingSession[] | Promise<CoachingSession[]>) => api.getCoachCalendar.mockImplementation(async (from, to) => (
+    { from, to, timezone: 'UTC', generated_at: from, min_notice_minutes: 5, booking_window_days: 120, stretches: [], full_days: [], sessions: await sessions(new Date(from)) }));
+  const slim = (s: CoachingSession) => row(s.id, new Date(s.start_at), (+new Date(s.end_at) - +new Date(s.start_at)) / 60_000, { client_id: s.client_id, client_name: s.client_name, status: s.status, name: s.title, meeting_link_status: s.meeting_link_status });
+  const zoe = one('Zoe Ray', 'Check-in call', '21 9:00', '21 9:30', LINK);
+  /** The page after a press in the month on `s`, of which the week read a moment ago said `then`; what is asked from then on waits for `come`. */
+  async function visit(s: CoachingSession, then: CoachingSession[]) {
+    const monday = +jan('11') + Math.floor((+new Date(s.start_at) - +jan('11')) / (7 * 86_400_000)) * 7 * 86_400_000;
+    let first = true;
+    let come: (sessions: CoachingSession[]) => void = () => undefined;
+    calendar((from) => {
+      if (+from !== monday) return weekOf(from).sessions;
+      if (first) { first = false; return then; }
+      return new Promise((ok) => { come = ok; });
+    });
+    server = (from, to) => { const m = monthOf(from, to); return { ...m, sessions: [...m.sessions!, slim(s)] }; };
+    const r = await mount('week');
+    const label = monday > +jan('11') ? 'Next week' : 'Previous week';
+    if (monday !== +jan('11')) { await r.arrow(label); await r.arrow('This week'); }
+    await r.open('month');
+    await r.tap(`1-${new Date(s.start_at).getDate()}`);
+    const asked = api.getCoachCalendar.mock.calls.length;
+    await fireEvent.press(r.getByTestId(`calendar-month-row-${s.id}`));
+    await wait(10);
+    const line = () => r.getByTestId(`calendar-row-${s.id}`);
+    /** Whether the row is a button, what stands under it and what else can be pressed there. */
+    const offers = () => [line().props.accessibilityRole === 'button', r.has('calendar-open'), r.queryAllByRole('button').map((b) => String(b.props.testID)).filter((id) => id.endsWith(`-${s.id}`))];
+    return { ...r, line, offers, asked: () => api.getCoachCalendar.mock.calls.length - asked, answer: async (sessions: CoachingSession[]) => { await act(async () => come(sessions)); await wait(10); } };
+  }
+
+  it('a week that does not hold it yet is read again at once: until then its row stands with nothing to press, then its link and its buttons come', async () => {
+    const r = await visit(zoe, []);
+    expect([r.offers(), r.line().props.accessibilityLabel, r.asked()]).toEqual([[false, false, []], 'Thu 21, 9:00 AM, Zoe, Check-in call', 1]);
+    await r.answer([zoe]);
+    expect([r.line().props.accessibilityState.expanded, r.getByTestId('coach-call-link-zoe').props.value]).toEqual([true, LINK.video_url]);
+    expect(r.offers()).toEqual([true, true, ['calendar-row-zoe', 'coach-save-link-zoe', 'coach-cancel-session-zoe']]);
+  });
+
+  it('one that has ended without its answer: no Mark done before the week holds it, then its two buttons', async () => {
+    const ended = one('Zoe Ray', 'Check-in call', '7 9:00', '7 9:30', LINK);
+    const r = await visit(ended, []);
+    expect(r.offers()).toEqual([false, false, []]);
+    await r.answer([ended]);
+    expect(r.offers()).toEqual([true, true, ['calendar-row-zoe', 'coach-no-show-zoe', 'coach-complete-zoe']]);
+  });
+
+  it.each([['done', 'completed', 'Done'], ['missed', 'no_show', 'Missed']] as const)('one that is %s stands there at once, closed, and stays closed', async (_name, status, says) => {
+    const over = one('Zoe Ray', 'Check-in call', '7 9:00', '7 9:30', { ...LINK, status });
+    const r = await visit(over, []);
+    expect([r.offers(), r.line().props.accessibilityLabel]).toEqual([[false, false, []], `Thu 7, 9:00 AM, Zoe, Check-in call, ${says}`]);
+    await r.answer([over]);
+    expect([r.offers(), r.line().props.accessibilityLabel]).toEqual([[false, false, []], `Thu 7, 9:00 AM, Zoe, Check-in call, ${says}`]);
+  });
+
+  it.each([['the week in hand still had it', [zoe]], ['the week in hand never had it', []]] as const)('one that is gone says so and offers nothing: %s', async (_name, then) => {
+    const r = await visit(zoe, [...then]);
+    expect(r.has('calendar-open')).toBe(then.length > 0);
+    await wait(61_000);
+    await r.answer([]);
+    expect([r.offers(), r.line().props.accessibilityLabel]).toEqual([[false, false, []], 'Zoe, Check-in call, No longer at this time.']);
+  });
+
+  it('once a read after the press has held it, a half typed link stays when the session goes, as in a row opened on Week', async () => {
+    const r = await visit(zoe, []);
+    await r.answer([zoe]);
+    await fireEvent.changeText(r.getByTestId('coach-call-link-zoe'), 'https://half');
+    await wait(61_000);
+    await r.answer([]);
+    expect([words(r.getByTestId('calendar-week-card')).includes('No longer at this time.'), r.getByTestId('coach-call-link-zoe').props.value]).toEqual([true, 'https://half']);
+  });
+
+  it('one that stands on another day of this week by now has gone from the day that was pressed', async () => {
+    const [was, is] = [one('Zoe Ray', 'Check-in call', '11 9:00', '11 9:30', { ...LINK, status: 'completed' }), one('Zoe Ray', 'Check-in call', '12 9:00', '12 9:30', { ...LINK, status: 'completed' })];
+    const r = await visit(was, [is]);
+    expect([r.getAllByRole('header')[0].props.children, r.offers()]).toEqual(['Monday, Jan 11', [false, false, []]]);
+    await r.answer([is]);
+    expect([r.offers(), r.line().props.accessibilityLabel]).toEqual([[false, false, []], expect.stringContaining('No longer at this time.')]);
+  });
+
+  it('a client who asks to move a session: in the words of the request the page has in hand, else as the month has it', async () => {
+    const nina = { ...weekOf(jan('11')).sessions.find((s) => s.id === 'nina')!, moved_from_start_at: jan('12 9:00').toISOString(), moved_by_role: 'client' as const };
+    api.listMySessions.mockImplementation(async (_n, o) => (o?.status?.includes('requested') ? [nina] : []));
+    const r = await mount();
+    expect([r.getByTestId('calendar-month-row-nina').props.accessibilityLabel, r.below().slice(-1)]).toEqual(['3:30 PM, Nina asks to move a check-in call here', ['Nina asks to move a check-in call here']]);
+    await r.tap('1-20');
+    expect(r.getByTestId('calendar-month-row-tara').props.accessibilityLabel).toBe('5:00 PM, Tara asks for a strength session');
+  });
+
+  it('back on the page after ten minutes elsewhere the month that stands is asked for once', async () => {
+    const r = await mount();
+    await r.say('blur');
+    await wait(600_000);
+    const before = reads().length;
+    await r.say('focus');
+    await wait(1000);
+    expect(reads().slice(before).filter((one) => one === 'Dec 28')).toHaveLength(1);
   });
 });
 
