@@ -1,0 +1,12 @@
+src/utils/__tests__/supabaseAuth.limit.test.ts
+src/screens/client/settings/__tests__/SettingsScreen.parity.test.tsx
+breaks/06/supabaseAuth.limit.test.ts
+breaks/22/SettingsScreen.parity.test.tsx
+breaks/68/supabaseAuth.limit.test.ts
+breaks/69/supabaseAuth.limit.test.ts
+breaks/71/supabaseAuth.limit.test.ts
+breaks/78/SettingsScreen.parity.test.tsx
+breaks/79/SettingsScreen.parity.test.tsx
+breaks/80/SettingsScreen.parity.test.tsx
+breaks/81/SettingsScreen.parity.test.tsx
+breaks/21/SettingsScreen.parity.test.tsx
