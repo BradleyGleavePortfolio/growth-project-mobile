@@ -31,7 +31,7 @@
  * explicit Save button stays in BOTH modes as the big-save fallback.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { RouteProp, useNavigation, usePreventRemove, useRoute, type ParamListBase } from '@react-navigation/native';
@@ -103,10 +103,10 @@ import BuilderExercisePage from '../../components/coach/workout-builder/BuilderE
 import BuilderRows, { workoutLine } from '../../components/coach/workout-builder/BuilderRows';
 import BuilderMenu, { minutesOf, typeWord, type MenuLine } from '../../components/coach/workout-builder/BuilderMenu';
 import { BuilderBar, BuilderMast } from '../../components/coach/workout-builder/BuilderTop';
-import { nameInProgram } from '../../components/coach/workout-builder/DayStrip';
+import { dayInProgram, nameInProgram } from '../../components/coach/workout-builder/DayStrip';
 import ExercisePicker from '../../components/coach/workout-builder/ExercisePicker';
 import { linkRows, placeBlock, takeApart } from '../../components/coach/workout-builder/blockOrder';
-import { placeOf } from '../../components/coach/workout-builder/programWeek';
+import { placeOf, type Place } from '../../components/coach/workout-builder/programWeek';
 import SupersetPage from '../../components/coach/workout-builder/SupersetPage';
 import type { PageRoom } from '../../components/coach/workout-builder/useBlockDrag';
 import { useNextWindow } from '../../hooks/useNextWindow';
@@ -134,6 +134,8 @@ const BOX_CLOSES_MS = 400;
 const DAY_OPENS_MS = 200;
 /** By then a page that lay over this one has slid away: an iPhone refuses a window while another leaves. */
 const WINDOW_LEAVES_MS = 700;
+/** The answers in the bar grow with the phone's text up to here. */
+const BAR_GROWS = 1.3;
 /** Scrolled further, the workout's name and what stands under it are behind the bar. */
 const TOP_GONE = 60;
 const KEPT_WORDS = "You're offline. Workout edits are saved on this phone and sent when you reconnect.";
@@ -168,8 +170,9 @@ function historyGatePhase(ref: {
   return ref.current?.phase ?? null;
 }
 
-/** openAi (AIB-FINISH-127): open Ask AI on arrival; a new workout is saved first (Ask AI works on a saved plan). */
-type RouteParam = { planId?: string; openAi?: boolean; clientId?: string; clientName?: string };
+/** openAi (AIB-FINISH-127): open Ask AI on arrival; a new workout is saved first (Ask AI works on a saved plan). `place` and `name`
+ * (BUILDER-TOP-2-M): what the program calls the day that was tapped, until its workout is there. */
+type RouteParam = { planId?: string; openAi?: boolean; clientId?: string; clientName?: string; place?: Place; name?: string };
 
 /**
  * Placeholder lock token + base index used for the FIRST autosave attempt.
@@ -374,16 +377,25 @@ export default function CoachWorkoutBuilderScreen() {
   const updateMut = useUpdateWorkoutPlan();
   const setExercisesMut = useSetWorkoutExercises();
 
-  const [name, setName] = useState<string>(existingPlan?.name ?? '');
+  const [name, setName] = useState<string>(existingPlan?.name ?? route.params?.name ?? '');
   const [type, setType] = useState<WorkoutType>(
     existingPlan?.type ?? 'strength',
   );
   const [duration, setDuration] = useState<string>(boxOf(existingPlan?.duration_estimate_minutes));
   const minutesSave = savesMinutes(existingPlan);
-  // The workout's place in its program. A client's copy is no day of one.
-  const clientId = route.params?.clientId;
-  const place = useMemo(() => (clientId ? null : placeOf(existingPlan)), [clientId, existingPlan]);
-  /** Refused, or edited elsewhere: no other day opens over it, and its name is not the program's. */
+  // The workout's place in its program, or until it is read the one it was tapped at. A client's copy is no day of one.
+  const { clientId, place: tappedAt } = route.params ?? {};
+  const place = useMemo(() => (clientId ? null : existingPlan ? placeOf(existingPlan) : tappedAt ?? null), [clientId, existingPlan, tappedAt]);
+  // BUILDER-TOP-2-M: a page that takes the place of another one comes without a slide, so the green stands still. Back slides as ever.
+  const inPlace = tappedAt !== undefined;
+  useLayoutEffect(() => {
+    if (!inPlace) return undefined;
+    navigation.setOptions({ animation: 'none' });
+    const stands = setTimeout(() => navigation.setOptions({ animation: 'default' }), WINDOW_LEAVES_MS);
+    return () => clearTimeout(stands);
+  }, [inPlace, navigation]);
+  /** Refused, edited elsewhere, or held by this page alone (no room on the phone, no line): no other day opens over it, and its
+   * name is not the program's. */
   const stuckRef = useRef(false);
   const nameTypedRef = useRef(false);
   // AUDIT-07-125: a plan opened from the Programs library (a program day or a
@@ -426,7 +438,18 @@ export default function CoachWorkoutBuilderScreen() {
   const [aiOpen, setAiOpen] = useState(false);
   const [revisionsOpen, setRevisionsOpen] = useState(false); // AIB-6: shown with Ask AI, the status and revisions routes ship together (b#808)
   const [going, setGoing] = useState<string | null>(null);
-  const over = adding.visible || linking.visible || openRow !== null || menu.visible || aiOpen || revisionsOpen || going !== null;
+  // The sheet still slides away: an iPhone refuses a page that is asked for meanwhile, and the line that was tapped comes next. Its
+  // word that it has gone may never come, so it does not hold the page for longer than it slides.
+  const sheetLeaves = menu.there && !menu.visible;
+  const [wordless, setWordless] = useState(0); // the opening that did not say it
+  useEffect(() => {
+    const waited = sheetLeaves ? setTimeout(() => setWordless(menu.opening), WINDOW_LEAVES_MS) : undefined;
+    return () => clearTimeout(waited);
+  }, [sheetLeaves, menu.opening]);
+  const other = adding.visible || linking.visible || openRow !== null || aiOpen || revisionsOpen || going !== null;
+  const otherRef = useRef(other);
+  otherRef.current = other;
+  const over = other || menu.visible || (sheetLeaves && wordless !== menu.opening);
   const overRef = useRef(over);
   overRef.current = over;
   const online = isEffectivelyOnline(useNetworkStatus());
@@ -737,8 +760,10 @@ export default function CoachWorkoutBuilderScreen() {
       return words(next) === words(page.rows) ? cur : draftRows(next, cur);
     });
   }, []);
+  const [drawn] = useState(Boolean(existingPlan));
   const newest = useMemo<AutosaveNewest<WorkoutBuilderWorkingCopy>>(() => ({
     isRead: planIsRead !== false,
+    drawn,
     read: async () => {
       // The read the page opened with, when it is still on its way.
       const read = await readNewest({ cancelRefetch: false });
@@ -748,7 +773,7 @@ export default function CoachWorkoutBuilderScreen() {
     lay: layChanges,
     stored: storedCopy,
     show: showLaid,
-  }), [copyToLay, planIsRead, readNewest, showLaid]);
+  }), [copyToLay, drawn, planIsRead, readNewest, showLaid]);
 
   const autosave = useAutosave<WorkoutBuilderWorkingCopy>({
     planId: planId ?? '',
@@ -1264,7 +1289,8 @@ export default function CoachWorkoutBuilderScreen() {
     void autosave.flush();
   }, [replayRefetch, runReplayRefetch, autosave]);
 
-  stuckRef.current = !!autosave.refusal || pillStatus === 'conflict';
+  const onlyOnPage = autosave.mirrorDegraded && autosave.hasPending && (!online || autosave.status === 'offline');
+  stuckRef.current = !!autosave.refusal || pillStatus === 'conflict' || onlyOnPage;
   const goingRef = useRef<string | null>(null);
   const dayTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(dayTimer.current), []);
@@ -1285,9 +1311,9 @@ export default function CoachWorkoutBuilderScreen() {
     void autosaveFlush();
     dayTimer.current = setTimeout(() => {
       if (historyGateRef.current || savingRef.current || stuckRef.current) return goTo(null);
-      navigation.replace(route.name, { planId: next });
+      navigation.replace(route.name, { planId: next, ...(place && dayInProgram(qc, place.programId, next)) });
     }, DAY_OPENS_MS);
-  }, [autosaveFlush, goTo, navigation, planId, route.name]);
+  }, [autosaveFlush, goTo, navigation, place, planId, qc, route.name]);
 
   // The minutes of a server that does not save them by themselves: once, when their part of the sheet closes. It may refuse them
   // (an older one lets only the head coach change a workout): the box goes back, and all else saves on.
@@ -1317,7 +1343,7 @@ export default function CoachWorkoutBuilderScreen() {
     linking.open(true);
   };
   /** A line runs once the sheet has gone: nothing lies over the page then. */
-  const line = (key: string, words: string, run: () => void, off = false): MenuLine => ({ key, words, off, onPress: () => { overRef.current = false; run(); } });
+  const line = (key: string, words: string, run: () => void, off = false): MenuLine => ({ key, words, off, onPress: () => { if (otherRef.current) return; overRef.current = false; run(); } });
   const lines: MenuLine[] = [
     ...(ai.visible && (autosaveEnabled || aiOnNew) ? [line('ai', 'Ask AI to change this workout', openAi, saving !== 'no')] : []),
     line('rename', 'Rename', rename, boxesOff),
@@ -1329,7 +1355,7 @@ export default function CoachWorkoutBuilderScreen() {
 
   // Only what is true: the phone has kept what was typed, and it is sent by itself.
   const keeps = autosaveEnabled && !editorLocked && !autosave.refusal && !planLoading && !autosave.mirrorDegraded;
-  const [inFront, setInFront] = useState(true);
+  const [inFront, setInFront] = useState(() => navigation.isFocused?.() ?? true);
   useEffect(() => {
     if (!autosaveEnabled) return undefined;
     const told = [navigation.addListener('focus', () => setInFront(true)), navigation.addListener('blur', () => setInFront(false))];
@@ -1338,14 +1364,17 @@ export default function CoachWorkoutBuilderScreen() {
   useOfflineLine(keeps && inFront ? KEPT_WORDS : null);
 
   const savesNow = saving !== 'no' || autosave.hasPending || autosave.replayInFlight || replayRefetch === 'running' || pillStatus === 'saving' || pillStatus === 'syncing';
+  // An empty name is never sent, so nothing beside it says "Saved".
+  const nameless = isEditing && !planLoading && !name.trim();
   const saveWord = !isEditing ? (saving === 'no' ? 'Not saved yet' : 'Saving')
     : !autosaveEnabled ? null
       : historyBusy ? 'Working'
-        : editorLocked || planLoading ? null
+        : editorLocked || planLoading || nameless ? null
           : savesNow ? 'Saving' : 'Saved';
 
-  // The answers of Undo, of a save that was refused and of Ask AI stand under the line; on a page that is scrolled away from it, in
-  // the bar, where the arrow is.
+  // The answers of Undo and of Ask AI stand under the line; on a page that is scrolled away from it, in the bar, where the arrow is.
+  // Why a save was refused stands under the line alone. The bar does not scroll, so its answers leave room for what stands under them
+  // at any size of the phone's text.
   const [away, setAway] = useState(false);
   const { onScroll: keepBox } = fieldInView;
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -1359,13 +1388,14 @@ export default function CoachWorkoutBuilderScreen() {
     const t = away && fine ? setTimeout(() => setHistoryNotice(null), 10_000) : undefined;
     return () => clearTimeout(t);
   }, [away, fine]);
+  const grows = away ? BAR_GROWS : undefined;
   const answers = [
     autosave.refusal && !away ? <Text key="refused" testID="mwb-autosave-refusal" accessibilityLiveRegion="polite" style={styles.answer}>{describeAutosaveRefusal(autosave.refusal)}</Text> : null,
-    aiSaveError ? <Text key="ai" testID="ai-save-error" accessibilityRole="alert" style={styles.answer}>{aiSaveError}</Text> : null,
-    historyNotice ? <Text key="undo" accessibilityLiveRegion="polite" style={styles.answer}>{historyNotice}</Text> : null,
+    aiSaveError ? <Text key="ai" testID="ai-save-error" accessibilityRole="alert" maxFontSizeMultiplier={grows} style={styles.answer}>{aiSaveError}</Text> : null,
+    historyNotice ? <Text key="undo" accessibilityLiveRegion="polite" maxFontSizeMultiplier={grows} style={styles.answer}>{historyNotice}</Text> : null,
     historyGate && historyGate.phase !== 'running' ? (
       <HapticPressable key="again" accessibilityRole="button" accessibilityLabel="Check again" onPress={() => void checkHistoryAgain()} style={styles.checkAgain}>
-        <Text style={styles.answerWords}>Check again</Text>
+        <Text maxFontSizeMultiplier={grows} style={styles.answerWords}>Check again</Text>
       </HapticPressable>
     ) : null,
   ].filter(Boolean);
@@ -1403,7 +1433,7 @@ export default function CoachWorkoutBuilderScreen() {
             nameTypedRef.current = true;
             setName(next);
           }}
-          save={{ word: saveWord, pill: autosaveEnabled && !historyBusy ? { status: pillStatus, lastSavedAt: autosave.lastSavedAt, mirrorDegraded: autosave.mirrorDegraded, refused: !!autosave.refusal } : null, onPress: onPillPress }}
+          save={{ word: saveWord, pill: autosaveEnabled && !historyBusy && (!nameless || stuckRef.current) ? { status: pillStatus, lastSavedAt: autosave.lastSavedAt, mirrorDegraded: autosave.mirrorDegraded, refused: !!autosave.refusal } : null, onPress: onPillPress }}
           // Without autosave a tap would lose what was typed.
           days={place && planId && autosaveEnabled ? { planId, name: autosave.refusal ? existingPlan?.name ?? '' : name, going, onDay: openDay } : null}>
           {away ? null : answers}

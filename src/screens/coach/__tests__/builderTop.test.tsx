@@ -375,13 +375,14 @@ describe('the days', () => {
     mockWorld.wire = [];
     await press(dayOf(v, 2));
     await wait(1_000);
-    mockWorld.wire.push('the line is back');
+    expect(new Set(mockWorld.wire)).toEqual(new Set(['GET p2'])); // it is read again now and then, and nothing is sent
+    mockWorld.wire = [];
     mockWorld.dark = false;
     await online(true);
     await wait(6_000);
-    // As they went at a5ae3589: a read, a save that learns the newest state, a read of it, the same save on top of it, a read.
+    // As they went at a5ae3589, one by one: a read, a save that learns the newest state, a read of it, the same save on top of it, a read.
     const steps = `plan_meta {"name":"Legs"}, upsert_exercise ["${mockWorld.plans.p2.exercises[0].id}",7]`;
-    expect(mockWorld.wire).toEqual(['GET p2', 'the line is back', 'GET p2', `PATCH p2 old ${steps}`, 'GET p2', `PATCH p2 fresh ${steps}`, 'GET p2']);
+    expect(mockWorld.wire).toEqual(['GET p2', `PATCH p2 old ${steps}`, 'GET p2', `PATCH p2 fresh ${steps}`, 'GET p2']);
   });
   it('quick taps on three days open the last one, once', async () => {
     const v = await open();

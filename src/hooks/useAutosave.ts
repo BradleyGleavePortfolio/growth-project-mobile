@@ -194,6 +194,8 @@ export interface AutosaveNewest<TWorkingCopy> {
   ) => Required<WaitingChange<TWorkingCopy>>;
   /** What the server holds once `saved` is saved over `before`. */
   stored: (before: TWorkingCopy, saved: TWorkingCopy) => TWorkingCopy;
+  /** BUILDER-TOP-2-M: the page stands on a copy that the phone has. What earlier visits kept is shown on it before the newest one is read. */
+  drawn?: boolean;
   /** Draw the result. `seen` is the copy that was on the page when it was made. */
   show: (laid: TWorkingCopy, seen: TWorkingCopy) => void;
 }
@@ -600,6 +602,8 @@ export function useAutosave<TWorkingCopy>(
   // What earlier visits left on the phone, oldest first, until it has been laid over that copy.
   const waitingRef = useRef<Parameters<AutosaveNewest<TWorkingCopy>['lay']>[1]>([]);
   const keptReadRef = useRef<Promise<void> | null>(null);
+  // BUILDER-TOP-2-M: the page as drawn with it, before that copy was read.
+  const shownRef = useRef<TWorkingCopy | null>(null);
   // Copies sent without an answer: the server may hold any of them.
   const sentRef = useRef<TWorkingCopy[]>([]);
   // One refused save (400: it named a row that is gone) is compared again and sent once more.
@@ -812,15 +816,23 @@ export function useAutosave<TWorkingCopy>(
     if (isTakenOver() || (!waits && !openingRef.current)) letGo(planId, meRef.current);
   }, [planId, isTakenOver]);
 
+  /** BUILDER-TOP-2-M: `copy` is what the phone kept, as the page shows it. That waits already: only what is typed over it is a change. */
+  const isAsKept = useCallback((copy: TWorkingCopy): boolean => {
+    const shown = shownRef.current;
+    if (!shown || pendingNextRef.current?.snapshot !== shown) return false;
+    const steps = (one: TWorkingCopy) => JSON.stringify([diffRef.current(shown, one), diffRef.current(one, shown)]);
+    return steps(copy) === steps(shown);
+  }, []);
+
   /**
    * ROW-NOTE-M: `copy` is not what is on its way to the server. With no difference to the last saved copy, that means the coach took
    * something back: the server may have it already, or will, so what waits must be the page as it is now.
    */
   const isTakenBack = useCallback((copy: TWorkingCopy): boolean => {
     const onItsWay = pendingNextRef.current ?? currentInFlightRef.current ?? readBackRef.current?.batch;
-    if (!newestRef.current || !onItsWay) return false;
+    if (!newestRef.current || !onItsWay || isAsKept(copy)) return false;
     return diffRef.current(onItsWay.snapshot, copy).length > 0 || diffRef.current(copy, onItsWay.snapshot).length > 0;
-  }, []);
+  }, [isAsKept]);
 
   /** A batch that did not land waits again; with `newest`, one made since holds all of it, and is the one that waits. */
   const keepWaiting = useCallback((batch: PendingBatch<TWorkingCopy>) => {
@@ -1410,7 +1422,7 @@ export function useAutosave<TWorkingCopy>(
     if (keptReadRef.current) await keptReadRef.current;
     if (mountedRef.current && newestRef.current) owners.set(planIdRef.current, meRef.current);
 
-    let ops = diffRef.current(lastSavedValueRef.current, latestValueRef.current);
+    let ops = isAsKept(latestValueRef.current) ? [] : diffRef.current(lastSavedValueRef.current, latestValueRef.current);
     // ROW-NOTE-M: taken back. The page as it is now waits in the place of what it was, here and on the phone, and goes the way
     // of a visit's first save: a 409, a read of the plan, and a comparison that says what is still to be sent, if anything.
     // (Its steps are never applied: they are the ones it takes the place of.)
@@ -1459,7 +1471,7 @@ export function useAutosave<TWorkingCopy>(
     safeSet(setHasPending, true);
     await sendBatch(batch);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [safeSet, sendBatch, writeMirror, isTakenBack]);
+  }, [safeSet, sendBatch, writeMirror, isAsKept, isTakenBack]);
   flushRef.current = flush;
 
   /**
@@ -1709,7 +1721,7 @@ export function useAutosave<TWorkingCopy>(
   // ─── Debounced arm on value change ──────────────────────────────────────────
   useEffect(() => {
     if (!enabled) return;
-    const ops = diffRef.current(lastSavedValueRef.current, value);
+    const ops = isAsKept(value) ? [] : diffRef.current(lastSavedValueRef.current, value);
     if (ops.length === 0 && !isTakenBack(value)) {
       // The working copy matches the saved baseline again (e.g. an edit was
       // reverted before the debounce fired). Clear the dirty signal so a stale
@@ -1739,7 +1751,7 @@ export function useAutosave<TWorkingCopy>(
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, enabled, debounceMs, flush, setDirty, safeSet, computeHasPending, isTakenBack]);
+  }, [value, enabled, debounceMs, flush, setDirty, safeSet, computeHasPending, isAsKept, isTakenBack]);
 
   // ─── AppState background force-flush (the kill-the-app case) ────────────────
   useEffect(() => {
@@ -1820,6 +1832,19 @@ export function useAutosave<TWorkingCopy>(
         if (mirrored.changes) replay.idempotencyKey = generateIdempotencyKey();
         pendingNextRef.current = replay;
         if (openedRef.current) rebaselineToConflictRef.current(lastSavedValueRef.current);
+        else if (mirrored.changes && newestRef.current.drawn) {
+          // BUILDER-TOP-2-M: the read of the newest copy may never be answered, so the page says now what the phone has kept.
+          // It waits as before, and lies over the newest copy once that is there. Under the names the page has for its rows, so
+          // that each is found once; what was typed since the page was drawn stays on top.
+          const { lay, show } = newestRef.current;
+          const [base, seen] = [lastSavedValueRef.current, latestValueRef.current];
+          const shown = lay(lay(base, waitingRef.current).mine, [{ base, mine: base }]).mine;
+          shownRef.current = shown;
+          lastSavedValueRef.current = shown;
+          latestValueRef.current = lay(shown, [{ base, mine: seen }]).mine;
+          pendingNextRef.current = { ...replay, snapshot: shown };
+          if (mountedRef.current) show(latestValueRef.current, seen);
+        }
         return;
       }
       await sendBatch(replay);
