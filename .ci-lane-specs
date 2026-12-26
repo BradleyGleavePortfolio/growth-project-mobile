@@ -1,0 +1,9 @@
+src/navigation/__tests__/communityAlertM.test.tsx
+src/navigation/__tests__/LO1294DismissRoad.btest.test.tsx
+src/__tests__/fix934r3RiskConsumers.test.tsx
+src/__tests__/coachSafetyAlert.test.tsx
+src/__tests__/commandCenterScreens.test.tsx
+src/utils/coach/__tests__/needsYou.test.ts
+src/utils/coach/__tests__/LS934R3RiskPriority.btest.test.ts
+src/screens/coach/lookup/__tests__/needsAnswerM.test.tsx
+src/screens/coach/__tests__/ClientLookupUI4.test.tsx
