@@ -163,6 +163,11 @@ describe('B4 — food logger no longer silently saves zeros', () => {
     expect(parseQuantityInput(3)).toBe(3);
   });
 
+  it.each([['1,200', 1200], ['12,500', 12500], ['1,234,567', 1234567], ['1,200.5', 1200.5], ['1,5', 1.5], ['1200,5', 1200.5], ['0,375', 0.375], [',5', 0.5],
+    ['1,2000', null], ['12,34', 12.34], ['1200,500', null], ['1,20,300', null], ['1.200,5', null]])('parseQuantityInput reads %s as %p: a comma before three digits marks the thousands', (typed, number) => {
+    expect(parseQuantityInput(typed)).toBe(number);
+  });
+
   it('quantityMultiplier preserves per-serving semantics', () => {
     // PER_SERVING rows: qty IS the multiplier, full stop.
     const food = { nutrient_basis: 'PER_SERVING' as const };

@@ -26,6 +26,7 @@ import {
 import { countWaterWeight, flush as flushFoodLogQueue, getQueueLength as foodQueueLength } from './foodLogQueue';
 import { BROWSE_COPY_KEY_PREFIX } from '../utils/log/browseCache';
 import { OUTBOX_KEY_PREFIX, outboxLength, releaseOutbox, sendOutboxBeforeSignOut } from './messageOutbox';
+import { wipe as wipeChatPhotos } from './chatPhotos';
 import { signOutQueues } from './signOutQueues';
 import { activeWorkoutSessionKey } from '../storage/activeWorkoutSession';
 import { AUTOSAVE_MIRROR_KEY_PREFIX } from '../storage/autosaveMirror';
@@ -50,6 +51,7 @@ import { ROMAN_JOIN_OFFER_KEY_PREFIX } from '../lib/romanJoinOffer';
 import { onboardingDoneKey } from '../lib/profileOnboarding';
 import { tutorialStorageKey } from '../tutorial/tutorialStorage';
 import { useTutorialStore } from '../tutorial/tutorialStore';
+import { tourCopyKey, useTourStore } from '../tour/tourStore';
 import { deletionScheduledThisSession } from './deletionSchedule';
 import { releaseAgeHolds } from '../lib/ageGate';
 import { withStartupTimeout } from '../lib/startupTimebox';
@@ -490,12 +492,14 @@ export interface SignOutOptions {
  * The signing-out account's keys that an ordinary sign-out keeps on purpose
  * (the first-payment shown mark, firstPaymentGate; the Roman join-offer mark,
  * lib/romanJoinOffer; PROFILE-CACHE-M: the setup done mark, lib/profileOnboarding;
- * NAME-LEFTOVERS-M: the saved app tour, tutorial/tutorialStorage)
+ * NAME-LEFTOVERS-M: the saved app tour, tutorial/tutorialStorage; TOUR-KEEP-M: what the account remembers of it, tour/tourStore)
  * and that only a confirmed or scheduled account deletion removes. Only that
  * account's keys: another account on this phone keeps its own.
  */
 function deletedAccountKeys(userId: string): string[] {
-  return [firstPaymentSeenKey(userId), `${ROMAN_JOIN_OFFER_KEY_PREFIX}${userId}`, onboardingDoneKey(userId), tutorialStorageKey(userId)];
+  return [
+    firstPaymentSeenKey(userId), `${ROMAN_JOIN_OFFER_KEY_PREFIX}${userId}`, onboardingDoneKey(userId), tutorialStorageKey(userId), tourCopyKey(userId),
+  ];
 }
 
 export async function signOut(userId?: string | null, opts: SignOutOptions = {}): Promise<void> {
@@ -593,6 +597,12 @@ async function signOutWhileHealthRetires(
   // The messages outbox stops writing before its saved list is removed below,
   // so a send still in flight cannot put it back.
   releaseOutbox();
+  // The same for the tour of an account that leaves for good: a late answer would write its copy back. The saved tour
+  // goes first: Home is still on the screen, and to its host the other one emptied alone reads as "not skipped".
+  if (accountLeaving) {
+    useTutorialStore.setState(useTutorialStore.getInitialState(), true);
+    useTourStore.setState(useTourStore.getInitialState(), true);
+  }
   const prefixedKeys = await collectPrefixedKeys();
   const perUserKeys = signingOutUserId
     ? [
@@ -642,6 +652,8 @@ async function signOutWhileHealthRetires(
         opts.sessionFence ? secureStorage.removeItem(k, opts.sessionFence) : secureStorage.removeItem(k),
       ),
       AsyncStorage.removeMany([...ASYNC_SIGN_OUT_KEYS, ...prefixedKeys, ...perUserKeys]),
+      // CHAT-PHOTO-LINE-M: the photos of the messages removed here, and those still in a tray.
+      signingOutUserId ? wipeChatPhotos(signingOutUserId) : undefined,
       // R15 (PR #161): route new user-scoped MMKV keys through proper storage
       // wrappers so native MMKV is actually cleared and the AsyncStorage-shim's
       // `prefs:` / `cache:` namespaces are honored.
@@ -717,6 +729,8 @@ export function resetUserScopedStores(): void {
     ['blockedUsersStore', () => useBlockedUsersStore.getState().retire()],
     // NAME-LEFTOVERS-M: the tour holds one client's numbers, plan and coach name; the place in it stays saved on the phone.
     ['tutorialStore', () => useTutorialStore.setState(useTutorialStore.getInitialState(), true)],
+    // TOUR-KEEP-M: an answer that comes later finds nobody and is dropped; the copy stays on the phone.
+    ['tourStore', () => useTourStore.setState(useTourStore.getInitialState(), true)],
   ];
   for (const [name, reset] of stores) {
     try {
