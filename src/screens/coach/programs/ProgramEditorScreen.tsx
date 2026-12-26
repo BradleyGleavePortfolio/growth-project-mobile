@@ -304,7 +304,7 @@ export default function ProgramEditorScreen({
           slot.day,
           {
             source: "blank",
-            name: `Week ${slot.week + 1} ${DAY_LABELS[slot.day]}`,
+            name: `Week ${slot.week + 1}, ${DAY_LABELS[slot.day]}`,
           },
           key,
         ),

@@ -47,12 +47,12 @@ export function workoutsInTheWay(days: ProgramDay[], week: number, into: number[
  */
 export const copyBody = (days: ProgramDay[], week: number, picked: Iterable<number>, choice: IfFilled): CopyWeekInput => {
   const into = [...picked].sort((a, b) => a - b);
-  return { into, if_filled: workoutsInTheWay(days, week, into) > 0 ? choice : "keep" };
+  return { into, if_filled: choice };
 };
 
 /** The weeks that really get a workout: with "keep" one that is filled on all these days gets none. */
 export function weeksWritten(days: ProgramDay[], week: number, { into, if_filled }: CopyWeekInput): number[] {
-  if (if_filled === "replace") return into;
+  if (if_filled) return into;
   const fills = inWeek(days, week).length;
   const written = into.filter((w) => workoutsInTheWay(days, week, [w]) < fills);
   return written.length > 0 ? written : into;

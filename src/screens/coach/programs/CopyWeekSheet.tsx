@@ -123,7 +123,7 @@ export default function CopyWeekSheet({
   const copy = async () => {
     if (sending.current) return;
     sending.current = true;
-    const one = unsure ?? { program: live, week, body, key: generateIdempotencyKey() };
+    const one = unsure ? { ...unsure, key: generateIdempotencyKey() } : { program: live, week, body, key: generateIdempotencyKey() };
     setCopying(true);
     setFailure(null);
     const done = (copied: WeekCopied) => {
