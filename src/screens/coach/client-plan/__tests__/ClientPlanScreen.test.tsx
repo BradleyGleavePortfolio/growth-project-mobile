@@ -398,6 +398,44 @@ describe('a workout of a coming week, opened by its id', () => {
   });
 });
 
+// DECISION 8020845719 on #1176, point 5: the client moved the workout since the phone last heard of it.
+describe('a workout that moved into another week', () => {
+  const at = (d: string) => ({ ahead: [{ ...AHEAD[0], id: 'late', day: d }], ahead_complete: true });
+  const move = async (now: string) => {
+    server = (_, asked) => (asked === '2026-10-19' ? week([day('late', '2026-10-22', 'Moved')], { week_start: asked, ...at('2026-10-22') }) : week([TUE], at('2026-10-22')));
+    await show(); await settled('Full body A');
+    await press('Next week'); await settled('Moved'); await cleanup(); await seconds(30);
+    server = (_, asked) => {
+      const monday = asked === 'now' ? '2026-10-12' : asked;
+      return week([...(monday === '2026-10-12' ? [TUE] : []), ...(mondayOf(now) === monday ? [day('late', now, 'Moved')] : [])], { week_start: monday, ...at(now) });
+    };
+    get.mockClear();
+    mockDrawn.length = 0;
+  };
+  it.each([
+    ['on another day of that week', '2026-10-23', 'Fri, Oct 23'], ['this week', '2026-10-16', 'Fri, Oct 16'], ['a week later still', '2026-10-28', 'Wed, Oct 28'],
+  ])('opens where it stands now, never on a rest day: %s', async (_, now, line) => {
+    await move(now);
+    for (const params of [{ workoutId: 'late' }, { workoutId: 'late', day: '2026-10-22' }]) {
+      await show(params);
+      await seconds(5);
+      expect([screen.queryByText(line), screen.getByTestId('plan-day-title').props.children]).toEqual([expect.anything(), 'Moved']);
+      const [monday, d] = mockDrawn[mockDrawn.length - 1];
+      expect([monday, d]).toEqual([mondayOf(now), now]);
+      await cleanup();
+      await seconds(30);
+    }
+    expect(get.mock.calls.length).toBeLessThanOrEqual(8);
+  });
+  it('two answers that send each other on forever are not asked forever', async () => {
+    server = (_, asked) => (asked === '2026-10-19' ? week([], { week_start: asked, ...at('2026-10-16') }) : week([TUE], at('2026-10-22')));
+    await show({ workoutId: 'late' });
+    await seconds(20);
+    expect(get.mock.calls.length).toBeLessThanOrEqual(6);
+    expect(screen.getByTestId('plan-day-title')).toBeTruthy();
+  });
+});
+
 it('a very full week and a very long day are drawn whole', async () => {
   const days = Array.from({ length: 21 }, (_, i) => day(`d${i}`, `2026-10-${12 + (i % 7)}`, `Workout ${i}`));
   server = () => week([...days, day('long', '2026-10-13', 'Long', { exercises: Array.from({ length: 200 }, (_, i) => row(i + 1, 'squat')) })]);
