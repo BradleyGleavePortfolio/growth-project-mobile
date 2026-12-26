@@ -108,7 +108,7 @@ async function start(): Promise<View> {
 /** Home's gear (its own call), Settings, Coach tools, "Workout builder". */
 async function tapRow(v: View) {
   await go('SettingsStack', { screen: 'SettingsHome', pop: true });
-  await press(v.getByLabelText('Open workout builder'));
+  await press(v.getByLabelText('Workout builder'));
   expect(nav.getCurrentRoute()?.name).toBe('CoachWorkoutBuilder');
 }
 /** A new workout from that row, with a name and an exercise in it. */
@@ -230,7 +230,7 @@ it('BUILDER-TOP-M, a day of a program: another day opens in its place, it is sti
   expect([pagesOf('Templates'), names(v)]).toEqual([['ProgramsLibrary', 'ProgramEditor', 'CoachWorkoutBuilder'], ['Leg day4']]);
   await tab(v, 'Home');
   await tab(v, 'Programs');
-  expect([nav.getCurrentRoute()?.params, names(v)]).toEqual([{ planId: 'day4' }, ['Leg day4']]);
+  expect([nav.getCurrentRoute()?.params, names(v)]).toEqual([{ planId: 'day4', place: { programId: 'prog', week: 0, day: 3 }, name: 'Leg day4' }, ['Leg day4']]);
   await back();
   expect([nav.getCurrentRoute()?.name, questions()]).toEqual(['ProgramEditor', []]);
 });

@@ -6,7 +6,7 @@
  */
 import React from 'react';
 import { Alert } from 'react-native';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { SessionType } from '../../../api/schedulingApi';
 
@@ -35,13 +35,15 @@ jest.mock('../../../api/schedulingApi', () => {
     },
   };
 });
+jest.mock('../../../ui/pickers/PhonePicker', () => ({ bringInSight: () => undefined, PhonePicker: (props: object) => require('react').createElement(require('react-native').View, props) }));
 jest.mock('../../../hooks/useCurrentUser', () => ({
   useCurrentUser: () => ({ id: 'coach-1', email: 'c@x', role: 'coach' }),
 }));
 
 import { schedulingApi } from '../../../api/schedulingApi';
 import CoachAppointmentTypesScreen, { validateDraft, emptyDraft, isHttpsLink } from '../CoachAppointmentTypesScreen';
-import CoachTimeOffScreen, { describeOverride, validateTimeOff } from '../CoachTimeOffScreen';
+import CoachTimeOffScreen, { validateTimeOff } from '../CoachTimeOffScreen';
+import { describeOverride } from '../calendar/pickHours';
 import CoachBookingInboxScreen from '../CoachBookingInboxScreen';
 import CoachAvailabilityEditorScreen from '../CoachAvailabilityEditorScreen';
 import type { CoachingSession } from '../../../api/schedulingApi';
@@ -110,7 +112,7 @@ describe('Coach native scheduling agenda', () => {
 
   it('uses the server scheduling time zone in the weekly editor', async () => {
     const r = await renderQ(<CoachAvailabilityEditorScreen route={{ key: 'a', name: 'CoachAvailabilityEditor', params: { coachId: 'coach-1' } }} />);
-    await waitFor(() => expect(r.getByText(/coach calendar time zone: America/)).toBeTruthy());
+    await waitFor(() => expect(r.getByText(/Pacific \(Los Angeles\)/)).toBeTruthy());
     expect(api.getOpenSlots).toHaveBeenCalledWith('coach-1', expect.objectContaining({ durationMinutes: 60 }));
   });
 });
@@ -240,11 +242,12 @@ describe('CoachTimeOffScreen', () => {
       id: 'ov-2', coach_id: 'coach-1', date: '2030-12-26', start_minute: 780, end_minute: 900, kind: 'block', note: null,
     });
     const r = await renderQ(<CoachTimeOffScreen />);
-    await waitFor(() => expect(r.getByText('2030-12-24, full day off')).toBeTruthy());
-    await fireEvent.changeText(r.getByTestId('time-off-date'), '2030-12-26');
+    await waitFor(() => expect(r.getByText('Tue, Dec 24, 2030, full day off')).toBeTruthy());
+    const pick = async (button: string, to: Date) => { await fireEvent.press(r.getByTestId(button)); await act(async () => { r.getByTestId('time-off-picker').props.onPicked(to); }); };
+    await pick('time-off-date', new Date(2030, 11, 26, 12));
     await fireEvent(r.getByTestId('time-off-full-day'), 'valueChange', false);
-    await fireEvent.changeText(r.getByTestId('time-off-start'), '13:00');
-    await fireEvent.changeText(r.getByTestId('time-off-end'), '15:00');
+    await pick('time-off-start', new Date(2000, 0, 1, 13));
+    await pick('time-off-end', new Date(2000, 0, 1, 15));
     await fireEvent.press(r.getByTestId('time-off-add'));
     await waitFor(() =>
       expect(api.createAvailabilityOverride).toHaveBeenCalledWith({
@@ -270,14 +273,11 @@ describe('CoachTimeOffScreen', () => {
   });
 
   it('validates date and times', () => {
-    expect(validateTimeOff('12/26/2030', true, '', '', '2030-01-01')).toMatch(/YYYY-MM-DD/);
-    expect(validateTimeOff('2029-01-01', true, '', '', '2030-01-01')).toMatch(/today or a later/);
-    expect(validateTimeOff('2030-12-26', false, '15:00', '13:00', '2030-01-01')).toMatch(/after the start/);
-    expect(validateTimeOff('2030-12-26', false, '9:00', '13:00', '2030-01-01')).toMatch(/HH:MM/);
-    expect(validateTimeOff('2030-12-26', true, '', '', '2030-01-01')).toBeNull();
-    expect(validateTimeOff('2030-02-30', true, '', '', '2030-01-01')).toMatch(/does not exist/);
-    expect(describeOverride({ id: 'x', coach_id: 'c', date: '2030-12-26', start_minute: 780, end_minute: 900, kind: 'block', note: null })).toBe(
-      '2030-12-26, off 13:00 to 15:00',
-    );
+    const hours = { start: 780, end: 900 };
+    expect(validateTimeOff('2029-01-01', true, hours, '2030-01-01')).toMatch(/today or a later/);
+    expect(validateTimeOff('2030-12-26', false, { start: 900, end: 780 }, '2030-01-01')).toMatch(/after the start/);
+    expect(validateTimeOff('2030-12-26', false, hours, '2030-01-01')).toBeNull();
+    expect(validateTimeOff('2030-12-26', true, { start: 900, end: 780 }, '2030-01-01')).toBeNull();
+    expect(describeOverride({ date: '2030-12-26', start_minute: 780, end_minute: 900, kind: 'block' }, '2030-12-20')).toBe('Thu, Dec 26, off 1:00 PM to 3:00 PM');
   });
 });

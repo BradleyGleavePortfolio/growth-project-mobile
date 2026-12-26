@@ -5,9 +5,9 @@
  *
  * Coached: a forest card for the coach (name, unread count, last message) opens the thread; a cream card for Roman
  * (messages left today, GET /me/roman/usage) opens Roman's chat; the line under it opens Your conversations with Roman,
- * which states the safety exception in full. No coach: the coach card offers Join a coach and Contact support, the
- * Roman card says Roman works with a coach (with the app's crisis line), and the client's old Roman chats stay one tap
- * away. Each read fails on its own and only hides its part (the last good value stays); every card still opens.
+ * which states the safety exception in full while there is one (romanPrivacyText). No coach: the coach card offers
+ * Join a coach and Contact support, the Roman card says Roman works with a coach (with the app's crisis line), and
+ * the client's old Roman chats stay one tap away. Each read fails on its own and only hides its part (the last good value stays); every card still opens.
  * FR-880 (owner 10-23, "Dissapear"): while the coach chat is closed (I blocked my coach, or the server's inbox leaves
  * the coach row out: it does while either person blocks; with messaging v2 off the thread read's closed header says it,
  * FR-880R2) the coach card leaves the list, with no name and no unread; an unblock reads again and the card comes back.
@@ -25,6 +25,7 @@ import { messagingV2Api, type InboxThread } from '../../api/messagingV2Api';
 import { inboxLine } from '../../components/messaging/threadV2';
 import { COMMUNITY_REPORT_CRISIS_LINE } from '../../api/communitySafetyApi';
 import { crisisWords } from '../../lib/crisisDial';
+import { romanPrivacyText, useCoachAlert } from '../../lib/romanCrisisSentence';
 import { featureFlags } from '../../config/featureFlags';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -194,6 +195,7 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
   const { messageCoach } = useEntitlement();
   const openSupport = useOpenSupport();
   const roman = featureFlags.romanChat;
+  const coachAlert = useCoachAlert();
   const history = useRomanHistory(roman && needsCoach);
   const chatCount = history.count !== null && history.count > 0 ? history.count : null;
   const tap = (go: () => void) => () => {
@@ -252,7 +254,8 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
     const first = closed ? null : firstNameOrNull(coach.name);
     const unread = coach.unread > 99 ? '99+' : String(coach.unread);
     const coachLabel = `${first ? `${first}, your coach` : 'Your coach'}${coach.unread > 0 ? `, ${unread} unread` : ''}${coach.preview ? `. ${coach.preview}` : ''}`;
-    const privacy = `${first ?? 'Your coach'} never sees this chat, with one safety exception.`;
+    // Before the first answer of the flags the line promises nothing and only names where it leads.
+    const privacy = romanPrivacyText(`${first ?? 'Your coach'} never sees this chat.`, coachAlert) || ROMAN_CHATS_COPY.entryLabel;
     body = (
       <>
         {closed ? null : (

@@ -320,12 +320,14 @@ export async function settleQueuedWorkout(
   serverId: string,
 ): Promise<boolean> {
   try {
+    const finishedAs = await currentUserIdForPush();
     const db = await getDatabase();
-    const row = await db.getFirstAsync<{ id: string; payload?: string | null; assignment_json?: string | null }>(
-      `SELECT id, payload, assignment_json FROM workout_logs WHERE client_key = ? LIMIT 1`,
+    const row = await db.getFirstAsync<{ id: string; payload?: string | null; assignment_json?: string | null; user_id?: string | null }>(
+      `SELECT id, payload, assignment_json, user_id FROM workout_logs WHERE client_key = ? LIMIT 1`,
       [clientKey],
     );
     if (!row) return false;
+    const owner = row.user_id ?? finishedAs;
     if (await keepForUpdate(row.id, clientKey, serverId)) {
       await sendQueuedRow({
         id: row.id,
@@ -333,12 +335,13 @@ export async function settleQueuedWorkout(
         server_id: serverId,
         assignment_json: row.assignment_json ?? null,
         client_key: clientKey,
+        user_id: owner,
       } as QueuedRow, clientKey);
       // sendQueuedRow sends the completion after the update and refreshes the list itself.
       return false;
     }
     await markSynced(row.id, serverId);
-    return row.assignment_json ? await sendAssignmentCompletion(row.id, row.assignment_json) : false;
+    return row.assignment_json ? await sendAssignmentCompletion(row.id, row.assignment_json, owner) : false;
   } finally {
     heldKeys.delete(clientKey);
     // An update that did not get through waits from here on: count it.
@@ -599,7 +602,7 @@ async function pushPending(): Promise<void> {
   let sent = 0;
 
   for (const row of rows) {
-    if (waitingOutRetryAfter()) break;
+    if (waitingOutRetryAfter() || !(await isSignedIn(currentUserId))) break;
     if (typeof row.payload === 'string' && row.payload) {
       const outcome = await pushQueuedRow(row);
       if (outcome === 'sent') sent++;
@@ -672,6 +675,14 @@ async function currentUserIdForPush(): Promise<string | undefined> {
   }
 }
 
+/**
+ * SIGNOUT-LIMIT-M: whether `owner` is still the person signed in. Asked right before each request of the queue: a request
+ * goes out under the sign-in of its moment, and the row may have waited on the database or the server since it was read.
+ */
+async function isSignedIn(owner: string | null | undefined): Promise<boolean> {
+  return (await currentUserIdForPush()) === (owner ?? undefined);
+}
+
 /** POST one queued whole workout, then its coach-assignment completion. */
 type PushOutcome = 'sent' | 'dead_letter' | 'kept';
 
@@ -715,11 +726,16 @@ async function sendQueuedRow(row: QueuedRow, key: string): Promise<PushOutcome> 
   try {
     // server_id is set when an earlier copy is on the server: update it.
     let serverId = row.server_id;
+    // Somebody else's row stays as it is, for its own person.
+    if (!(await isSignedIn(row.user_id))) return 'kept';
     if (!serverId) {
       const response = await createWorkoutOnce(body, key);
       const data = response.data as { id?: string; workout?: { id?: string } };
       serverId = data?.id ?? data?.workout?.id ?? '';
-      if (await keepForUpdate(row.id, key, serverId)) await updateWorkoutOnce(serverId, body);
+      if (await keepForUpdate(row.id, key, serverId)) {
+        if (!(await isSignedIn(row.user_id))) return 'kept';
+        await updateWorkoutOnce(serverId, body);
+      }
     } else {
       await updateWorkoutOnce(serverId, body);
     }
@@ -733,7 +749,7 @@ async function sendQueuedRow(row: QueuedRow, key: string): Promise<PushOutcome> 
     return 'dead_letter';
   }
   if (row.assignment_json) {
-    await sendAssignmentCompletion(row.id, row.assignment_json);
+    await sendAssignmentCompletion(row.id, row.assignment_json, row.user_id);
   }
   return 'sent';
 }
@@ -752,11 +768,12 @@ function logRefusal(what: string, err: unknown): void {
 /**
  * Mark the coach's assignment complete for a workout that is already on the
  * server. Clears the stored request on success or on a refusal; keeps it for
- * the next cycle when there was no answer.
+ * the next cycle when there was no answer or when `owner` is not signed in any more.
  */
 async function sendAssignmentCompletion(
   rowId: string,
   assignmentJson: string,
+  owner: string | null | undefined,
 ): Promise<boolean> {
   const db = await getDatabase();
   let parsed: QueuedAssignmentCompletion | null = null;
@@ -766,6 +783,7 @@ async function sendAssignmentCompletion(
     parsed = null;
   }
   if (parsed?.assignmentId) {
+    if (!(await isSignedIn(owner))) return false;
     try {
       await workoutBuilderApi.completeMyAssignment(parsed.assignmentId, parsed.input);
     } catch (err: unknown) {
@@ -796,7 +814,7 @@ async function retryAssignmentCompletions(userId: string): Promise<number> {
     for (const row of rows) {
       if (waitingOutRetryAfter()) break;
       if (row.client_key && heldKeys.has(row.client_key)) continue;
-      if (await sendAssignmentCompletion(row.id, row.assignment_json)) sent++;
+      if (await sendAssignmentCompletion(row.id, row.assignment_json, userId)) sent++;
     }
   } catch (err) {
     if (__DEV__) {

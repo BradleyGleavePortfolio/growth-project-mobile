@@ -34,6 +34,8 @@ import {
   type PersistedActiveWorkoutSession,
 } from '../../storage/activeWorkoutSession';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { readUserCacheSync } from '../../lib/userCache';
+import { authEpoch } from '../../services/accountBinding';
 import { byIdQuery } from '../../hooks/exerciseByIdQuery';
 import { useBodyWeightExercises } from '../../hooks/useBodyWeightExercises';
 import { errorMessage } from '../../types/common';
@@ -104,6 +106,7 @@ import { carryWeight, enterWeight, lastTimeFirst, ownWeight, withoutSet } from '
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
 import { blockBests, type BlockBest } from './active-workout/blockBest';
 import { useScreenStaysOn } from './active-workout/useScreenStaysOn';
+import { useSandSheet } from './active-workout/useSandSheet';
 import { getTodayString } from '../../utils/date';
 import { featureFlags } from '../../config/featureFlags';
 import { logger } from '../../utils/logger';
@@ -253,6 +256,7 @@ export default function ActiveWorkoutScreen() {
   const restEndsAtRef = useRef(0);
   const restTotalRef = useRef(0); // its whole length in seconds, for the ring (RestBand)
   const [showAddModal, setShowAddModal] = useState(false);
+  const sheet = useSandSheet(showAddModal);
   // True from the Finish confirmation until the server answers. Blocks a
   // second Finish (which logged the workout twice) and shows progress.
   const [saving, setSaving] = useState(false);
@@ -947,6 +951,13 @@ export default function ActiveWorkoutScreen() {
           finishingRef.current = true;
           cancelRestAlert();
           setSaving(true);
+          // SIGNOUT-LIMIT-M: a request goes out under the sign-in of its moment, and Finish may have waited on the phone's
+          // database since the tap. A name that cannot be read for a moment is nobody else, as long as nobody signed out.
+          const tappedIn = authEpoch();
+          const stillSignedIn = () => {
+            const now = readUserCacheSync()?.id;
+            return !userId || (now ? now === userId : authEpoch() === tappedIn);
+          };
           if (persistDebounceRef.current) {
             clearTimeout(persistDebounceRef.current);
             persistDebounceRef.current = null;
@@ -1092,6 +1103,13 @@ export default function ActiveWorkoutScreen() {
             });
           }
 
+          // No wait between this look and the request below. A queued workout stays on the phone, for its own person.
+          if (!stillSignedIn()) {
+            if (queued) releaseQueuedWorkout(queueKey, new Error('its person is not signed in')).catch(() => undefined);
+            setSaving(false);
+            return;
+          }
+
           // Analytics gets the event name only, never workout values.
           track('workout_logged');
 
@@ -1181,7 +1199,7 @@ export default function ActiveWorkoutScreen() {
                 // could not queue it (settleQueuedWorkout sends a queued one),
                 // call the assignment completion endpoint with the full
                 // exercise/set payload. Non-fatal — the workout is already saved.
-                if (assignmentId && !queued) {
+                if (assignmentId && !queued && stillSignedIn()) {
                   workoutBuilderApi.completeMyAssignment(assignmentId, {
                     completion_payload: completionPayload,
                     idempotency_key: idempotencyKeyRef.current,
@@ -1674,7 +1692,7 @@ export default function ActiveWorkoutScreen() {
             notStarted: at !== upNext?.block && sets.length > 0 && !sets.some((set) => set.completed),
             foldable: !!upNext && !block.includes(lastTicked) && sets.length > 0 && sets.every((set) => set.completed),
           };
-          const changeRest = (restSec: number) => setSessionExercises((prev) => prev.map((e, i) => (block.includes(i) ? { ...e, restSec } : e)));
+          const changeRest = (restSec: number) => setSessionExercises((prev) => prev.map((e, i) => (block.includes(i) ? { ...e, restSec, ownRestSec: undefined } : e)));
           const cards = block.map((exIdx): ExerciseCardProps => {
             const exercise = sessionExercises[exIdx];
             return {
@@ -1719,8 +1737,9 @@ export default function ActiveWorkoutScreen() {
     </Screen>
 
       {/* Add Exercise Modal */}
-      <Modal visible={showAddModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowAddModal(false)}>
-        <View style={styles.modalContainer}>
+      {sheet.clock}
+      <Modal visible={sheet.visible} animationType="slide" presentationStyle="pageSheet" statusBarTranslucent onRequestClose={() => setShowAddModal(false)}>
+        <View style={[styles.modalContainer, sheet.room]} testID="exercise-sheet">
           <View style={styles.modalHeader}>
             <HapticPressable intent="light" style={styles.modalClose} onPress={() => setShowAddModal(false)} accessibilityRole="button" accessibilityLabel="Close">
               <Ionicons name="close" size={24} color={colors.textPrimary} />
