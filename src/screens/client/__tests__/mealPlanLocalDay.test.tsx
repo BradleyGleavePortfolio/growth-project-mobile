@@ -130,9 +130,9 @@ function server(date?: string): ClientTodayResponse {
 /** meal-plan-notice.ts:122-126, the link a notice carries: in force on the server's day -> tgp://meal-plan/<id>, else tgp://plan. */
 const noticeLink = (id: string) => (server().assignments.some((a) => a.id === id) ? `tgp://meal-plan/${id}` : 'tgp://plan');
 const mealOf = (a: DailyMealPlanAssignmentWithPlan) => a.daily_meal_plan.slots[0].meal_template.name;
-/** The page's eyebrow for a day (ClientDailyMealPlanScreen longDay, the same formula in the same process). */
+/** The page's eyebrow for a day (formatDate of src/utils/date.ts, the same formula in the same process). */
 const longDay = (date: string) =>
-  new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+  new Date(`${date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 const eyebrow = (day: string, herDay: string) => (day === herDay ? `Today, ${longDay(day)}` : longDay(day)).toUpperCase();
 
 const PHONES = [
