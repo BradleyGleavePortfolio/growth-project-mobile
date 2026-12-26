@@ -152,8 +152,11 @@ export function SmallButton({
   accessibilityHint,
   icon,
   wrap = false,
+  spoken = label,
 }: {
   label: string;
+  /** For a screen reader, where the word alone does not say which row it is for. */
+  spoken?: string;
   onPress: () => void;
   disabled?: boolean;
   /** `outline`: K3 C_week, a forest edge and forest words on the page's own ground. */
@@ -177,7 +180,7 @@ export function SmallButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={spoken}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}

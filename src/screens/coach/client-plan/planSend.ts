@@ -49,11 +49,11 @@ export function keyFor(open: OpenKeys, dayId: string, body: SaveBody): string {
 
 /**
  * The line of a refusal that ends the change: the week is read again and shows the day as it is. Null for everything else,
- * a code nobody knows too: then the change stays and can be sent again.
+ * a code nobody knows too: then the change stays and can be sent again. One that is gone is named: another may stand there.
  */
-export function refusalLine(error: unknown, first: string | null): string | null {
+export function refusalLine(error: unknown, first: string | null, name?: string): string | null {
   const status = errorStatus(error);
-  if (status === 404) return `This workout is no longer on ${first ? `${first}'s` : "your client's"} plan.`;
+  if (status === 404) return `${name || 'This workout'} is no longer on ${first ? `${first}'s` : "your client's"} plan.`;
   switch (status === 409 ? asRecord((error as ApiErrorLike).response?.data)?.code : null) {
     case 'day_changed': return 'This day was changed somewhere else a moment ago. Here it is now. Make your change again.';
     case 'day_done': return `${first ?? 'Your client'} has finished this workout, so it stays as it was.`;
