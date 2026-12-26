@@ -42,7 +42,10 @@ async function mockPost(url: string, body: Row, config?: { headers: Record<strin
         const there = stands(w, d);
         if (there && body.if_filled === "keep") { kept += 1; continue; }
         if (there) out.add(there);
-        made.push({ ...d, week_index: w, plan_id: `copy${mockServer.copies}-${w}-${d.day_index}` });
+        // NAMED_BY_PLACE of program-week-copy.ts: a workout called after its place is called after its new one.
+        const { name } = d as Day & { name?: string };
+        const called = /^Week \d+, Day \d+$/.test(name ?? "") ? `Week ${w + 1}, Day ${d.day_index + 1}` : name;
+        made.push(Object.assign({ ...d, week_index: w, plan_id: `copy${mockServer.copies}-${w}-${d.day_index}` }, { name: called }));
       }
       mockServer.before = p.days;
       mockServer.program = { ...p, version: p.version + 1, days: [...p.days.filter((d) => !out.has(d)), ...made] };
@@ -63,6 +66,15 @@ jest.mock("../../../../services/api", () => ({
   default: {
     get: async () => { mockServer.reads += 1; if (mockServer.readFails) throw mockOffline(); return { data: mockServer.program }; },
     post: (u: string, b: Row, c?: never) => mockPost(u, b, c),
+    /** setDay of program-library.service.ts: the name that was sent, else "Week N, Day M". */
+    put: async (url: string, body: Row) => {
+      const [week, d] = (/days\/(\d+)\/(\d+)$/.exec(url) ?? []).slice(1).map(Number);
+      const name = (body.name as string | undefined) ?? `Week ${week + 1}, Day ${d + 1}`;
+      const made = { week_index: week, day_index: d, plan_id: `own-${week}-${d}`, name, type: "strength", duration_estimate_minutes: null, exercise_count: 0, updated_at: "x" };
+      const p = mockServer.program;
+      mockServer.program = { ...p, version: p.version + 1, days: [...p.days, made] };
+      return { data: mockServer.program };
+    },
   },
   coachApi: {},
 }));
@@ -367,6 +379,23 @@ describe("the press", () => {
     await fireEvent.press(main());
     await settle();
     expect(tiles()).toEqual(["Week 2, empty, picked"]);
+  });
+});
+
+describe("the names in the copied weeks (review LO round 1, B1)", () => {
+  const names = () => mockServer.program.days.map((d) => (d as Day & { name: string }).name.replace(",", ""));
+  it("B1: a workout from New workout in week 1, copied into weeks 2 to 4: no copy is called Week 1", async () => {
+    await show(program(4, []));
+    await press("Week 1, Day 1: rest day, empty");
+    await press("New workout");
+    await press("Copy week 1");
+    await press("Copy into 3 weeks");
+    expect(names()).toEqual(["Week 1 Day 1", "Week 2 Day 1", "Week 3 Day 1", "Week 4 Day 1"]);
+  });
+  it("B1: a name of the coach's own stays the same in each week", async () => {
+    await open(program(3, [day(0, 0)]));
+    await press("Copy into 2 weeks");
+    expect(names()).toEqual(["Upper body", "Upper body", "Upper body"]);
   });
 });
 
