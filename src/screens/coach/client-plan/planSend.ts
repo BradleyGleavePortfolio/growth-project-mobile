@@ -24,13 +24,16 @@ export function laterWords(choice: LaterChoice, nameOf: (exerciseId: string) => 
 
 /** How many later days a sent change reached, and how many of the chosen ones stayed. */
 export interface Reached { later: number; stayed: number }
+const stayWords = (n: number): string => (n === 1 ? '1 stays as it was.' : n ? `${n} stay as they were.` : '');
+export const reachedWords = ({ later, stayed }: Reached): string => [
+  later === 1 ? 'This day and 1 later one are changed.' : later ? `This day and ${later} later ones are changed.` : '', stayWords(stayed),
+].filter(Boolean).join(' ');
+/** PLAN-DAY-UNDO-M: what the page says when a sent change went back. */
+export const takenBackWords = (stayed: number): string => ['Your change is taken back.', stayWords(stayed)].filter(Boolean).join(' ');
 /** What the page says after a change reached the client: its large line and the sentences under it, those about later days first. */
 export const sentWords = (first: string | null, { later, stayed }: Reached = { later: 0, stayed: 0 }): string[] => [
   `Changed for ${first ?? 'your client'}`,
-  ...(later || stayed ? [[
-    later === 1 ? 'This day and 1 later one are changed.' : later ? `This day and ${later} later ones are changed.` : '',
-    stayed === 1 ? '1 stays as it was.' : stayed ? `${stayed} stay as they were.` : '',
-  ].filter(Boolean).join(' ')] : []),
+  ...(later || stayed ? [reachedWords({ later, stayed })] : []),
   `${first ?? 'Your client'} sees the change the next time this workout opens. Done days and a workout in progress stay as they were.`,
 ];
 
@@ -48,16 +51,39 @@ export function keyFor(open: OpenKeys, dayId: string, body: SaveBody): string {
 }
 
 /**
+ * The requests with later days that got no answer yet, without the one with `key`, each as a question: its key tells the
+ * server which one is meant, and as its version fits no day the server can say what it did then, and never do it now.
+ */
+export const unanswered = (open: OpenKeys, dayId: string, key: string): Array<{ body: SaveBody; key: string }> =>
+  Object.entries(open).map(([request, its]) => ({ of: JSON.parse(request) as [string, SaveBody], key: its }))
+    .filter(({ of: [id, body], key: its }) => id === dayId && body.also && its !== key)
+    .map(({ of: [, body], key: its }) => ({ body: { ...body, version: 'asked' }, key: its }));
+/** Whether two requests change the day itself in the same way. */
+export const sameChange = (a: SaveBody, b: SaveBody): boolean => JSON.stringify([a.exercises, a.note]) === JSON.stringify([b.exercises, b.note]);
+
+export const AGAIN = 'Make your change again.';
+/** Why the open day stays as it is, by what it is now. */
+export function stateLine(state: PlanDay['state'] | 'gone', first: string | null): string {
+  switch (state) {
+    case 'gone': return `This workout is no longer on ${first ? `${first}'s` : "your client's"} plan.`;
+    case 'done': return `${first ?? 'Your client'} has finished this workout, so it stays as it was.`;
+    case 'left_out': return leftOutWords(first);
+    default: return 'This day was changed somewhere else a moment ago. Here it is now.';
+  }
+}
+
+export const refusedAs = (error: unknown): unknown =>
+  (errorStatus(error) === 409 ? asRecord((error as ApiErrorLike).response?.data)?.code : null);
+/**
  * The line of a refusal that ends the change: the week is read again and shows the day as it is. Null for everything else,
  * a code nobody knows too: then the change stays and can be sent again.
  */
 export function refusalLine(error: unknown, first: string | null): string | null {
-  const status = errorStatus(error);
-  if (status === 404) return `This workout is no longer on ${first ? `${first}'s` : "your client's"} plan.`;
-  switch (status === 409 ? asRecord((error as ApiErrorLike).response?.data)?.code : null) {
-    case 'day_changed': return 'This day was changed somewhere else a moment ago. Here it is now. Make your change again.';
-    case 'day_done': return `${first ?? 'Your client'} has finished this workout, so it stays as it was.`;
-    case 'day_left_out': return leftOutWords(first);
+  if (errorStatus(error) === 404) return stateLine('gone', first);
+  switch (refusedAs(error)) {
+    case 'day_changed': return `${stateLine('open', first)} ${AGAIN}`;
+    case 'day_done': return stateLine('done', first);
+    case 'day_left_out': return stateLine('left_out', first);
     default: return null;
   }
 }

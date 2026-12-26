@@ -1,5 +1,5 @@
 /** PLAN-DAY-SEND-M: which key goes with which request, what each refusal means, and the kept week after an answer. */
-import { keyFor, laterWords, refusalLine, sentWords, withDay, type OpenKeys } from '../planSend';
+import { keyFor, laterWords, refusalLine, sentWords, unanswered, withDay, type OpenKeys } from '../planSend';
 import type { PlanDay, PlanWeek } from '../planTypes';
 
 const refusal = (status: number, code?: unknown) => ({ response: { status, data: { code, message: 'words of the server' } } });
@@ -22,6 +22,13 @@ describe('one key for one request', () => {
     const open: OpenKeys = {};
     const keys = [body, { ...body, also: ['a'] }, { ...body, also: ['a', 'b'] }].map((b) => keyFor(open, 'tue', b));
     expect([new Set(keys).size, keyFor(open, 'tue', { ...body, also: ['a'] })]).toEqual([3, keys[1]]);
+  });
+  it('a lost request with later days can be asked for: its own key and days, and a version that no day has', () => {
+    const open: OpenKeys = {};
+    const [lost, own] = [{ ...body, also: ['a'] }, { ...body, also: ['b'] }].map((b) => keyFor(open, 'tue', b));
+    keyFor(open, 'tue', body); // this day alone
+    keyFor(open, 'thu', { ...body, also: ['a'] });
+    expect(unanswered(open, 'tue', own)).toEqual([{ key: lost, body: { ...body, also: ['a'], version: 'asked' } }]);
   });
   it('with nothing open the same words get a new key', () => {
     expect(keyFor({}, 'tue', body)).not.toBe(keyFor({}, 'tue', body));
