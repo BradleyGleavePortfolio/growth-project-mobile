@@ -1,14 +1,13 @@
 /**
- * Sol B-310-4 on #310, root level: the consultation-to-tutorial hand-off
- * survives a shutdown between the server's completion and "Show me around".
+ * Sol B-310-4 on #310, root level: a shutdown between the server's completion
+ * and "Show me around".
  *
  * Backend #607 marks the profile onboarding-complete inside POST
  * /me/onboarding/complete. If the app closes after that 200 (or the 200 is
  * lost) and the next boot sees the completed profile (a fresh sign-in, a
- * reinstall, another phone), RootNavigator mounts the client app, not the
- * consultation, so ConsultationFlow's replay never runs. The tour must still
- * start, from the server's completion, and a finished or paused tour must
- * never restart by itself. Real RootNavigator and real TutorialHost; only
+ * reinstall, another phone), RootNavigator mounts the client app: not the
+ * questions again, not Day 1, and nothing asks for the questions' result
+ * (Roman's tips are the pages' own, src/tour). Real RootNavigator; only
  * native and network edges are mocked (harness of
  * rootNavigatorConsultationComplete.test.tsx).
  */
@@ -25,14 +24,7 @@ jest.mock('../services/secureStorage', () => ({
   },
 }));
 jest.mock('../services/authActions', () => ({ signOut: jest.fn(async () => {}) }));
-const mockOnboarding: { body: unknown; fail: boolean } = { body: null, fail: false };
-const mockGet = jest.fn(async (url: string) => {
-  if (url === '/me/onboarding') {
-    if (mockOnboarding.fail) throw Object.assign(new Error('Network Error'), {});
-    return { data: mockOnboarding.body };
-  }
-  return { data: { is_complete: true } };
-});
+const mockGet = jest.fn(async (_url: string) => ({ data: { is_complete: true } }));
 jest.mock('../services/api', () => ({
   authApi: { me: async () => ({ data: { profile: { date_of_birth: '1990-01-01' } } }) },
   __esModule: true,
@@ -82,28 +74,11 @@ jest.mock('../navigation/CoachNavigator', () => {
     return React.createElement(Text, { testID: 'nav-coach' }, me ? JSON.stringify(me) : 'none');
   };
 });
-// The client app with the REAL TutorialHost around it (the overlay and the
-// live-data hooks are stubbed), so the hand-off logic runs as in the app.
 jest.mock('../navigation/ClientNavigator', () => {
   const React = jest.requireActual('react');
   const { Text } = jest.requireActual('react-native');
-  const TutorialHost = jest.requireActual('../components/tutorial/TutorialHost').default;
-  return () =>
-    React.createElement(
-      TutorialHost,
-      { tabs: ['HomeTab', 'WorkoutTab'], onNavigate: () => undefined },
-      React.createElement(Text, { testID: 'nav-client' }, 'client'),
-    );
+  return () => React.createElement(Text, { testID: 'nav-client' }, 'client');
 });
-jest.mock('../components/tutorial/TutorialOverlay', () => () => null);
-jest.mock('../hooks/useMacros', () => ({ useCurrentMacrosForSelf: () => ({ data: undefined }) }));
-jest.mock('../hooks/useWearableConnections', () => ({ useWearableConnections: () => ({ data: undefined }) }));
-jest.mock('../hooks/useCurrentUser', () => ({
-  useCurrentUser: () => ({ id: 'client-C', name: 'Cam', firstName: 'Cam', role: 'student' }),
-}));
-jest.mock('../ui/haptics/haptics.service', () => ({
-  HapticService: { success: jest.fn(async () => undefined), selection: jest.fn(async () => undefined), warning: jest.fn(async () => undefined) },
-}));
 jest.mock('../navigation/OnboardingNavigator', () => () => null);
 jest.mock('../navigation/CoachWizardNavigator', () => () => null);
 jest.mock('../navigation/Day1OnboardingNavigator', () => {
@@ -138,14 +113,13 @@ jest.mock('../services/firstWinApi', () => ({
   firstWinApi: { getStatus: () => mockFirstWin() },
   WinType: {},
 }));
-let mockConsultFlag = true;
 jest.mock('../config/featureFlags', () => {
   const actual = jest.requireActual('../config/featureFlags');
   return {
     ...actual,
     featureFlags: new Proxy(actual.featureFlags, {
       get: (t, k) =>
-        k === 'consultationOnboarding' ? mockConsultFlag : k === 'clientTutorial' ? true : Reflect.get(t, k),
+        k === 'consultationOnboarding' || k === 'clientTutorial' ? true : Reflect.get(t, k),
     }),
   };
 });
@@ -169,13 +143,11 @@ jest.mock('../config/purchaseSurfaces', () => ({
   nonP2PPurchasesHidden: () => mockHidden,
 }));
 import React from 'react';
-import { render, cleanup, waitFor } from '@testing-library/react-native';
+import { render, cleanup } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClientProvider } from '@tanstack/react-query';
 import RootNavigator from '../navigation/RootNavigator';
 import { queryClient } from '../services/queryClient';
-import { __resetTutorialStoreForTests, useTutorialStore } from '../tutorial/tutorialStore';
-import { tutorialStorageKey } from '../tutorial/tutorialStorage';
 
 /** The next boot after the server completed: the profile says done, nothing local. */
 const SERVER_DONE = {
@@ -186,22 +158,11 @@ const SERVER_DONE = {
   profile: { onboardingCompleted: true, day_one_completed: false },
 };
 
-const RESULT = {
-  macros: { calories: 1789, protein_g: 150, carbs_g: 185, fat_g: 50 },
-  program: { id: 'prog-a', name: 'Foundations', days_per_week: 3, weeks: 4, why: [] },
-  spaces: [{ id: 'sp1', name: 'All members' }],
-  coach: { id: 'coach-1', display_name: 'Bradley' },
-};
-
 beforeEach(async () => {
   await AsyncStorage.clear();
   queryClient.clear();
-  __resetTutorialStoreForTests();
   for (const k of Object.keys(mockSecure)) delete mockSecure[k];
   mockSecure['supabase_token'] = 'jwt-C';
-  mockConsultFlag = true;
-  mockOnboarding.body = { completed: true, answers: {}, result: RESULT };
-  mockOnboarding.fail = false;
   mockGet.mockClear();
   mockFirstWin.mockReset();
   mockFirstWin.mockResolvedValue({ data: { completed: false } });
@@ -221,88 +182,11 @@ const mount = () =>
     </QueryClientProvider>,
   );
 
-const onboardingReads = () => mockGet.mock.calls.filter(([u]) => u === '/me/onboarding').length;
-
-async function seedTour(status: 'active' | 'paused' | 'completed') {
-  const state = {
-    version: 1,
-    status,
-    stepIndex: status === 'completed' ? 0 : 1,
-    gateIndex: 0,
-    outcomes: {},
-    startedAt: '2026-10-01T10:00:00.000Z',
-    completedAt: status === 'completed' ? '2026-10-01T10:30:00.000Z' : null,
-    updatedAt: '2026-10-01T10:30:00.000Z',
-  };
-  await AsyncStorage.setItem(tutorialStorageKey('client-C'), JSON.stringify({ state, payload: RESULT }));
-}
-
-describe('B-310-4: cold boot after the server completed the consultation', () => {
-  it('shutdown after the complete 200 and before "Show me around": the app mounts and Roman\'s tour starts with the server result', async () => {
-    const r = await mount();
-    await r.findByTestId('nav-client');
-    expect(r.queryByTestId('nav-consultation')).toBeNull();
-    expect(r.queryByTestId('nav-day1')).toBeNull();
-    await waitFor(() => expect(useTutorialStore.getState().tutorial.status).toBe('active'));
-    const s = useTutorialStore.getState();
-    expect(s.userId).toBe('client-C');
-    expect(s.payload?.program?.name).toBe('Foundations');
-    expect(s.payload?.macros?.calories).toBe(1789);
-    // Persisted, so the next boot resumes this tour instead of starting again.
-    await waitFor(async () => {
-      const raw = await AsyncStorage.getItem(tutorialStorageKey('client-C'));
-      expect(JSON.parse(raw ?? '{}').state?.status).toBe('active');
-    });
-  });
-
-  it('a lost POST response is the same case: the server says completed, so the tour starts', async () => {
-    mockOnboarding.body = { completed: true, answers: {}, result: { complete: RESULT } };
-    const r = await mount();
-    await r.findByTestId('nav-client');
-    await waitFor(() => expect(useTutorialStore.getState().tutorial.status).toBe('active'));
-    expect(useTutorialStore.getState().payload?.program?.name).toBe('Foundations');
-  });
-
-  it.each(['completed', 'paused'] as const)('a %s tour on this phone never restarts by itself', async (status) => {
-    await seedTour(status);
-    const r = await mount();
-    await r.findByTestId('nav-client');
-    await waitFor(() => expect(useTutorialStore.getState().hydrated).toBe(true));
-    await new Promise((res) => setTimeout(res, 20));
-    expect(useTutorialStore.getState().tutorial.status).toBe(status);
-    expect(onboardingReads()).toBe(0);
-  });
-
-  it('a client who never did the consultation (server: not completed) gets no tour', async () => {
-    mockOnboarding.body = { completed: false, answers: null, result: null };
-    const r = await mount();
-    await r.findByTestId('nav-client');
-    await waitFor(() => expect(onboardingReads()).toBe(1));
-    await new Promise((res) => setTimeout(res, 20));
-    expect(useTutorialStore.getState().tutorial.status).toBe('not_started');
-  });
-
-  it('offline at boot: nothing starts and nothing breaks; the next boot tries again', async () => {
-    mockOnboarding.fail = true;
-    const r = await mount();
-    await r.findByTestId('nav-client');
-    await waitFor(() => expect(onboardingReads()).toBe(1));
-    await new Promise((res) => setTimeout(res, 20));
-    expect(useTutorialStore.getState().tutorial.status).toBe('not_started');
-  });
-
-  it('flag off: no read and no tour (unchanged)', async () => {
-    mockConsultFlag = false;
-    await AsyncStorage.setItem(
-      'prefs:auth.user_data',
-      JSON.stringify({ ...SERVER_DONE, profile: { onboardingCompleted: true, day_one_completed: true } }),
-    );
-    mockFirstWin.mockResolvedValue({ data: { completed: true } });
-    const r = await mount();
-    await r.findByTestId('nav-client');
-    await waitFor(() => expect(useTutorialStore.getState().hydrated).toBe(true));
-    await new Promise((res) => setTimeout(res, 20));
-    expect(onboardingReads()).toBe(0);
-    expect(useTutorialStore.getState().tutorial.status).toBe('not_started');
-  });
+it('B-310-4: cold boot after the server completed the consultation: the app, not the questions, not Day 1, and the result is not asked for', async () => {
+  const r = await mount();
+  await r.findByTestId('nav-client');
+  expect(r.queryByTestId('nav-consultation')).toBeNull();
+  expect(r.queryByTestId('nav-day1')).toBeNull();
+  await new Promise((res) => setTimeout(res, 20));
+  expect(mockGet.mock.calls.filter(([url]) => url === '/me/onboarding')).toEqual([]);
 });
