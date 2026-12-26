@@ -1,0 +1,38 @@
+# Throwaway: measures what tsc needs. Lives only on a ci/** branch; never merge it.
+name: ci-lane
+on:
+  push:
+    branches: ['ci/**']
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        commits:
+          - ae1d18ed37ff668764126c984496477605d2b3da 02c6f2ed39601b43f701b3f6496de39f19341c09
+          - 69c79d16ba9ba4c5a09b1caec8dd6fab9158b15e a8dfda1a7a9cf0d0fd0ac7f905b76f8458feb78d 6162625e9797efab9da83f90994c510a3d287470 ace10516ee21731f5b1adbf89729285a1861806a
+          - 9a240458fb559970cd8f27aec9b647ff084418ce 04da4cdb705efce801259298835b09f6f9546374 5507233f4cf10d61a559e77d70fb67cdccc1c210
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.13
+          cache: npm
+      - name: The runner
+        run: nproc; free -m; node -e 'console.log("node", process.version, "heap limit MB", require("v8").getHeapStatistics().heap_size_limit/1048576)'
+      - name: Measure
+        shell: bash
+        run: |
+          last=
+          for c in ${{ matrix.commits }}; do
+            git fetch -q --depth 1 origin "$c" && git checkout -qf "$c" || exit 1
+            lock=$(sha256sum package-lock.json)
+            [ "$lock" = "$last" ] || npm ci > /tmp/ci.log 2>&1 || { tail -20 /tmp/ci.log; exit 1; }
+            last=$lock
+            echo "=== $c"
+            /usr/bin/time -f 'PEAK_RSS_KB %M WALL %E' node --expose-gc --max-old-space-size=12288 node_modules/typescript/bin/tsc --noEmit --extendedDiagnostics; echo "exit $?"
+          done
+          echo "=== $c again, as the check runs it but for the limit"
+          NODE_OPTIONS=--max-old-space-size=8192 /usr/bin/time -f 'PEAK_RSS_KB %M WALL %E' npx tsc --noEmit --extendedDiagnostics; echo "exit $?"
