@@ -596,6 +596,8 @@ describe("Workout editor (WE_A)", () => {
     const view = await mountBuilder(47);
     await pickType(view, "Cardio");
     const bar = await view.findByTestId("ai-prompt-bar");
+    // BUILDER-TOP-2-M: this stand-in's window never says that it has gone; the page waits no longer than a sheet slides.
+    await act(async () => { await new Promise((gone) => setTimeout(gone, 800)); });
     await act(async () => {
       await fireEvent.press(bar);
     });

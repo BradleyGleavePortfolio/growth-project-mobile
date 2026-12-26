@@ -183,7 +183,7 @@ it('what is read, and in which order: the bar, the name, the line, each exercise
   expect(spoken(page)).toEqual([
     'Back', 'Edit workout plan', 'Undo last change', 'Workout actions', 'Plan name', 'Saved', '2 exercises \u00b7 about 55 min',
     'Reorder', 'A, Back Squat, 3 by 10, rest 1 minute. Pause one second at the bottom.', 'Reorder Back Squat', 'B, Bench Press, 3 by 10, rest 1 minute', 'Reorder Bench Press',
-    'Add exercise', 'Save changes',
+    'Add exercise',
   ]);
   await press(v.getByLabelText('Workout actions'));
   expect(spoken(v.getByTestId('builder-menu-sheet') as unknown as Node)).toEqual(['Ask AI to change this workout', 'Rename', 'Type and minutes, Strength, 55 min', 'Link as superset', 'Redo', 'History']);

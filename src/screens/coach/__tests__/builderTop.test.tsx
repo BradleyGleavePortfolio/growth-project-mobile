@@ -375,7 +375,7 @@ describe('the days', () => {
     mockWorld.wire = [];
     await press(dayOf(v, 2));
     await wait(1_000);
-    expect(new Set(mockWorld.wire)).toEqual(new Set(['GET p2'])); // it is read again now and then, and nothing is sent
+    expect(mockWorld.wire.filter((one) => !one.startsWith('GET'))).toEqual([]); // read again now and then, and nothing is sent
     mockWorld.wire = [];
     mockWorld.dark = false;
     await online(true);

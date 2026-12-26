@@ -53,14 +53,7 @@ beforeEach(() => { jest.useFakeTimers(); lists = []; starts = []; mockLand.lengt
 /** The sign-out lets go of the saves a case left on their way. */
 afterEach(() => { authEvents.emit('logout'); jest.useRealTimers(); });
 
-it('its own copy goes, and one that "Save changes" put on the list while it was on its way stays', async () => {
-  const { page, land, list } = await sending();
-  await act(async () => { page.result.current.layOver({ text: 'theirs' }); });
-  await land();
-  expect(await list()).toEqual([{ text: 'one' }]);
-});
-
-it('with nothing put on after it, the list is empty', async () => {
+it('its own copy goes: the list is empty', async () => {
   const { land, list } = await sending();
   await land();
   expect(await list()).toEqual([]);
@@ -68,20 +61,20 @@ it('with nothing put on after it, the list is empty', async () => {
 
 it('its own copy is not on the list any more, as every copy got a new name meanwhile: nothing is taken off', async () => {
   const { page, land, list } = await sending();
-  await act(async () => { page.result.current.layOver({ text: 'theirs' }); page.result.current.rebaselineToConflict({ text: 'theirs' }); });
+  await act(async () => { page.result.current.rebaselineToConflict({ text: 'theirs' }); });
   await land();
-  expect(await list()).toEqual([{ text: 'one', renamed: true }, { text: 'one', renamed: true }]);
+  expect(await list()).toEqual([{ text: 'one', renamed: true }]);
 });
 
-it('the plan was opened again meanwhile: the page before it keeps its starting point and its copy, so what its "Save changes" read before that is not taken for newer', async () => {
+it('the plan was opened again meanwhile: the page before it keeps its starting point and its copy, so what it read before that is not taken for newer', async () => {
   const { page, land } = await sending();
   await openPage();
   await land();
-  await act(async () => { page.result.current.layOver({ text: '' }); });
+  await act(async () => { page.result.current.rebaselineToConflict({ text: '' }); });
   expect([starts.pop(), lists.pop()]).toEqual([{ text: '' }, [{ text: 'one' }]]);
 });
 
-it('"Save changes" waits for every autosave of the workout that has left, one of the page before this one too', async () => {
+it('a save beside the autosave (the minutes of an older server) waits for every autosave of the workout that has left, one of the page before this one too', async () => {
   await sending();
   const next = await openPage();
   await next.rerender({ value: { text: 'two' } });

@@ -205,10 +205,9 @@ const owners = new Map<string, object>();
 /** ROW-NOTE-M: the save of a plan that is on its way. A page that opens meanwhile reads the plan once more after it. */
 const onTheWay = new Map<string, Promise<unknown>>();
 /**
- * BUILDER-SAVE-M: "Save changes" on its way, by plan, from the tap to its answer. The server refuses one of two writes that meet,
- * and an older name could land after the newer: so no autosave leaves before the save has its answer, and the save waits for the
- * one that has left (`autosaveAnswered`). A workout that is opened again meanwhile is shut until then: the list on its way would
- * write over whatever is changed on it.
+ * BUILDER-SAVE-M: the save of a whole workout on its way, by plan, from the tap to its answer: a new one, or with autosave switched
+ * off any (BUILDER-TOP-2-M). No autosave leaves before it has its answer, and a workout that is opened again meanwhile is shut until
+ * then: the list on its way would write over whatever is changed on it.
  */
 export const savesOnTheirWay = new Map<string, Promise<void>>();
 /** Done when the autosaves of this plan that have left have their answers, or can have none any more. */
@@ -229,6 +228,8 @@ const closedPages = new Map<string, { page: object; onLine: (state: NetInfoState
 let stopLine: (() => void) | null = null;
 /** Goes up at each sign-out. A page of an earlier sign-in sends nothing and writes nothing down. */
 let signIn = 0;
+/** BUILDER-TOP-2-M: the sign-in of now. Work that began in an earlier one sends nothing more and says nothing. */
+export const signInNow = () => signIn;
 
 function stopLineIfNoneWaits(): void {
   if (closedPages.size > 0) return;
@@ -314,12 +315,11 @@ export interface UseAutosaveArgs<TWorkingCopy> {
    * on mount (MWB-4 #237 R6). The caller MUST treat its cached plan as stale
    * here: a force-quit/relaunch replay can land the rescued edit on the server
    * while the reopened builder still shows a stale React Query cache (staleTime
-   * 5min + persisted cold-start hydration), after which the legacy explicit
-   * Save full-replace would erase the rescue. The screen force-invalidates AND
+   * 5min + persisted cold-start hydration). The screen force-invalidates AND
    * refetches `['workout-plans', planId]` (and the list) so the refreshed
-   * server truth rebaselines the form BEFORE the builder is savable. Paired
-   * with {@link UseAutosaveResult.replayInFlight}, which blocks explicit Save
-   * until the replay settles so Save cannot race the refetch.
+   * server truth rebaselines the form. Paired with
+   * {@link UseAutosaveResult.replayInFlight}, which holds Undo until the replay
+   * settles.
    */
   onReplay?: () => void;
   /** ROW-NOTE-M: lay every change over the server's newest copy. Fixed for the life of the page, but for what it reads. */
@@ -334,7 +334,7 @@ export interface UseAutosaveResult<TWorkingCopy = unknown> {
   version: number;
   /** Current optimistic-lock token (advances on each save / conflict). */
   lockToken: string;
-  /** Force an immediate flush (used by Save button / background / beforeRemove). */
+  /** Force an immediate flush (used by background / beforeRemove / a tap on another day). */
   flush: () => Promise<void>;
   /** True when there are buffered, not-yet-confirmed ops. */
   hasPending: boolean;
@@ -368,9 +368,8 @@ export interface UseAutosaveResult<TWorkingCopy = unknown> {
    * the rescued ops into the baseline. A replay 409 that rebases+requeues keeps
    * this raised (the 409 is not terminal); it clears only on the descendant's
    * terminal 200 / hard reject, or on a 409 whose rebase finds nothing left to
-   * send (adopted). The screen blocks (disables) explicit Save while this is
-   * true so a full-replace Save cannot race the in-flight replay retry + cache
-   * refetch and erase the rescued edit (MWB-4 #237 R6/R8 P1).
+   * send (adopted). While it is true the screen holds Undo and says "Saving"
+   * (MWB-4 #237 R6/R8 P1).
    */
   replayInFlight: boolean;
   /**
@@ -436,8 +435,6 @@ export interface UseAutosaveResult<TWorkingCopy = unknown> {
   refusal: AutosaveRefusal | null;
   /** ROW-NOTE-M: the server's copy was read outside a save: lay what waits over it. False, and nothing done, during a save: that reads its own. */
   adopt: (serverCopy: TWorkingCopy) => boolean;
-  /** ROW-NOTE-M: the page's copy, and all that waits, over `serverCopy`: for a caller about to save the whole of it itself. */
-  layOver: (serverCopy: TWorkingCopy) => TWorkingCopy;
 }
 
 /** See {@link UseAutosaveResult.refusal}. */
@@ -492,8 +489,8 @@ interface PendingBatch<TWorkingCopy> {
    * whose rebase finds no remaining work (the reconciliation refetch already
    * absorbed the rescued ops). A 409 that rebases+requeues is NOT terminal —
    * the descendant carries this tag and clears the gate on its own terminal
-   * outcome, so an explicit full-replace Save can never race the in-flight
-   * replay retry and erase the rescued edit (MWB-4 #237 R8 P1). A normal
+   * outcome, so an Undo can never race the in-flight replay retry (MWB-4 #237
+   * R8 P1). A normal
    * debounced/queued batch is never a replay.
    */
   isReplay?: boolean;
@@ -534,8 +531,7 @@ export function useAutosave<TWorkingCopy>(
   const dirtyStateRef = useRef(false);
   // MWB-4 #237 R6 (P1): true from the instant a mirrored batch is found on
   // mount until that replayed batch reaches a terminal server outcome. Drives
-  // the screen's Save-blocked gate so an explicit full-replace Save cannot race
-  // the replay + cache refetch and erase the rescued edit.
+  // the screen's gate for Undo, so it cannot race the replay + cache refetch.
   const [replayInFlight, setReplayInFlight] = useState(false);
   const replayInFlightRef = useRef(false);
   // MWB-4 #237 R9 (P1, fifty-failures #36): true when the last offline-mirror
@@ -689,7 +685,7 @@ export function useAutosave<TWorkingCopy>(
   // a 200, a hard reject, or a 409 whose rebase leaves nothing to re-send (the
   // reconciliation refetch already absorbed the rescued ops). It is NOT cleared
   // on a 409 that rebases+requeues — that retry is still in flight (MWB-4 #237
-  // R8 P1). Keeps the ref and the state in lockstep so the screen's Save-blocked
+  // R8 P1). Keeps the ref and the state in lockstep so the screen's
   // gate (which reads the state) and any internal check (the ref) never disagree.
   const clearReplayInFlight = useCallback(() => {
     if (!replayInFlightRef.current) return;
@@ -777,7 +773,7 @@ export function useAutosave<TWorkingCopy>(
         // Carry the replay tag forward onto the requeued retry. A replayed 409
         // is NOT terminal for the rescued edit: the batch is rebased onto the
         // fresh head and re-sent. The descendant retry must stay tagged so the
-        // Save-blocked gate is released only when THAT retry reaches a truly
+        // gate is released only when THAT retry reaches a truly
         // terminal outcome (200 / hard reject), never on the intermediate 409
         // that merely requeues it (MWB-4 #237 R8 P1).
         isReplay: batch.isReplay,
@@ -972,15 +968,15 @@ export function useAutosave<TWorkingCopy>(
         hasSavedRef.current = true;
         // The replayed batch (or its rebased+requeued descendant) reached the
         // server successfully — the rescued edit is now durable on the server
-        // and this is the replay's terminal 200. Release the Save-blocked gate;
+        // and this is the replay's terminal 200. Release the gate;
         // the screen's onReplay/onSaved already forced the cache refetch that
         // rebaselines the form (MWB-4 #237 R6/R8 P1).
         if (batch.isReplay) clearReplayInFlight();
         clearBackoffTimer();
         indexRef.current = res.head_revision_index;
         tokenRef.current = res.lock_token;
-        // A page that is taken over sends no more, and leaves its starting point where it is: what its "Save changes" has read may be
-        // older than this save, and would be taken for newer.
+        // A page that is taken over sends no more, and leaves its starting point where it is: what it has read may be older than this
+        // save, and would be taken for newer.
         if (isTakenOver()) return;
         // The user's ops landed — advance the diff baseline to the EXACT working
         // copy this batch's ops were diffed up to (batch.snapshot), NOT the
@@ -991,8 +987,8 @@ export function useAutosave<TWorkingCopy>(
         lastSavedValueRef.current = newestRef.current
           ? newestRef.current.stored(lastSavedValueRef.current, batch.snapshot)
           : batch.snapshot;
-        // What came up to this copy is part of it. What "Save changes" put on the list since may still land, so it stays; so does
-        // the whole list when this copy is not on it: one copy too few adds an exercise twice.
+        // What came up to this copy is part of it. The whole list stays when this copy is not on it: one copy too few adds an
+        // exercise twice.
         sentRef.current = sentRef.current.slice(sentRef.current.indexOf(batch.snapshot) + 1);
         retriedRefusalRef.current = false;
         // Recompute the dirty signal against the freshly-advanced baseline. If
@@ -1116,8 +1112,8 @@ export function useAutosave<TWorkingCopy>(
           // (MWB-4 #237 R8 P1). This branch fast-forwards the lock/index, then
           // rebases + REQUEUES the still-unsaved ops and pumps them again — so
           // the rescued edit has NOT necessarily landed and the retry is still
-          // in flight. Clearing the Save-blocked gate here (the R7 bug) let an
-          // explicit full-replace Save race that retry and erase the rescue.
+          // in flight. Clearing the gate here (the R7 bug) let another
+          // write race that retry and erase the rescue.
           // We therefore HOLD the gate across the 409 and release it only on a
           // truly terminal replay outcome: below, the gate clears iff the
           // rebase finds NO remaining work (the caller's reconciliation refetch
@@ -1214,7 +1210,7 @@ export function useAutosave<TWorkingCopy>(
             // Replay terminal + reconciled: this was a replayed batch and the
             // caller's refetch/adoption has folded the rescued ops into the
             // baseline (the diff is now empty), so there is no remaining replay
-            // work and the refreshed truth is adopted. Release the Save-blocked
+            // work and the refreshed truth is adopted. Release the
             // gate (MWB-4 #237 R8 P1).
             if (batch.isReplay) clearReplayInFlight();
             safeSet(setHasPending, computeHasPending());
@@ -1294,8 +1290,8 @@ export function useAutosave<TWorkingCopy>(
         keepWaiting(batch);
         // A replayed batch (or its requeued descendant) hit a hard reject: the
         // rescued edit will not apply as-is, but this IS terminal for the replay
-        // attempt. Release the gate so the coach is not locked out of explicit
-        // Save indefinitely; the screen's onReplay already forced a cache
+        // attempt. Release the gate so the coach is not locked out of Undo
+        // indefinitely; the screen's onReplay already forced a cache
         // refetch (MWB-4 #237 R6/R8 P1).
         if (batch.isReplay) clearReplayInFlight();
         if (err instanceof WorkoutAutosaveApiError && err.kind === 'forbidden') {
@@ -1670,16 +1666,6 @@ export function useAutosave<TWorkingCopy>(
     return true;
   }, []);
 
-  const layOver = useCallback((serverCopy: TWorkingCopy): TWorkingCopy => {
-    if (!newestRef.current || !enabledRef.current) return latestValueRef.current;
-    const change = { base: lastSavedValueRef.current, mine: latestValueRef.current, sent: sentRef.current };
-    const { mine } = newestRef.current.lay(serverCopy, [...waitingRef.current, change]);
-    // On the list goes what the coach has, not what others changed: that was never the coach's to take back. A copy of its own:
-    // an autosave on its way may hold the same one, and takes that off the list when it is refused.
-    sentRef.current = [...sentRef.current, { ...change.mine }];
-    return mine;
-  }, []);
-
   const adoptServerHead = useCallback(
     (next: {
       headRevisionIndex: number;
@@ -1798,9 +1784,7 @@ export function useAutosave<TWorkingCopy>(
       // edit was confirmed server-side. Raise the replay-in-flight gate BEFORE
       // the network attempt and notify the screen so it force-invalidates and
       // refetches its (possibly stale, persisted-hydrated) cache. The gate
-      // blocks explicit Save until the replay reaches a terminal outcome so a
-      // full-replace Save cannot race the refetch and erase the rescued edit
-      // (MWB-4 #237 R6 P1).
+      // holds Undo until the replay reaches a terminal outcome (MWB-4 #237 R6 P1).
       replayInFlightRef.current = true;
       safeSet(setReplayInFlight, true);
       if (!newestRef.current || !mirrored.changes) onReplayRef.current?.();
@@ -1929,8 +1913,7 @@ export function useAutosave<TWorkingCopy>(
       readHead,
       refusal,
       adopt,
-      layOver,
     }),
-    [status, lastSavedAt, version, tokenState, flush, hasPending, mirrorDegraded, rebaseline, replayInFlight, rebaselineTo, rebaselineToConflict, adoptServerHead, readHead, refusal, adopt, layOver],
+    [status, lastSavedAt, version, tokenState, flush, hasPending, mirrorDegraded, rebaseline, replayInFlight, rebaselineTo, rebaselineToConflict, adoptServerHead, readHead, refusal, adopt],
   );
 }
