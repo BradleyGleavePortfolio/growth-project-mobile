@@ -148,6 +148,7 @@ describe('the card', () => {
     await tap(/^Leg press, 3 sets of/);
     await fireEvent.press(screen.getByText('Remove from this day'));
     expect(rows()[2]).toBe('Every workout with Leg press. 5 later workouts, until Nov 7');
+    expect(which()).toHaveTextContent(/until Nov 7Jordan gets this when you tap Send\.$/); // it goes from every picked day, with its own numbers there
   });
   it('a swap: the exercise of before is named, the day stands at its top, and nothing is said about numbers that stay', async () => {
     await show();
@@ -272,6 +273,16 @@ describe('sending', () => {
     await send();
     expect([which(), also()]).toEqual([null, [TUESDAYS, undefined]]);
   });
+  it('a read behind the page that fails, with nothing sent, leaves the choices and the pick', async () => {
+    await show();
+    await more();
+    await pick('program');
+    read = () => { throw refusal(400); };
+    await reread();
+    expect([get.mock.calls.length, rows()]).toEqual([2, [DAY, `* ${WEEKLY}`, EVERY]]);
+    await send();
+    expect(also()).toEqual([TUESDAYS]);
+  });
   it('a read that comes while nothing is sent gives the new count, and a pick of other days goes', async () => {
     await show();
     await more();
@@ -333,6 +344,19 @@ describe('after it', () => {
     expect([there('3 \u00d7 11'), there('The plan did not load.')]).toEqual([1, 0]);
     await more();
     expect(which()).toBeNull();
+  });
+  it('left and opened again before that read is in: the week of before the answer gives no count, a new read does', async () => {
+    await show();
+    await more();
+    read = () => later().p;
+    await send();
+    await act(async () => { nav.dispatch(StackActions.popToTop()); });
+    read = () => week([SAVED, THU], { ahead: AHEAD.filter((d) => d.id !== 'tue3') });
+    await act(async () => { nav.dispatch(StackActions.push('ClientPlan', { clientId: 'c1', clientName: 'Jordan Reyes' })); });
+    await tick();
+    await titled('Full body A');
+    await more();
+    expect(rows().slice(0, 2)).toEqual([`* ${DAY}`, 'Every Tuesday from now on. 2 later workouts, until Nov 3']);
   });
   it('an answer that changed nothing reads nothing again', async () => {
     put.mockResolvedValue(answer([], TUESDAYS));

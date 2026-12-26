@@ -51,6 +51,10 @@ it.each<[string, (d: PlanDraft) => PlanDraft, string[]]>([
   ['nothing', (d) => d, []],
 ])('changed: %s', (_, change, lines) => { expect(read(change)).toEqual(lines); });
 
+it('the only exercise is taken out and another one added: the added one counts, whatever is left of the order', () => {
+  const only = { ...TUE, exercises: [row(1, 'squat', 'old-squat')] };
+  expect(read((d) => removeRow(addRow(d, 'curl'), d.rows[0].key), week(), only)).toEqual([TUESDAYS]);
+});
 it('two exercises that stand together on more days are "these exercises"', () => {
   const both = week([...TUES, ...FRIS.map((d) => ({ ...d, keys: ['bench', 'squat'] }))]);
   expect(read((d) => reps('bench')(reps()(d)), both)).toEqual([TUESDAYS, EVERY('these exercises')]);
@@ -95,9 +99,9 @@ describe('a workout keeps its own numbers: said only where the server keeps ever
   it.each<[string, boolean, (d: PlanDraft) => PlanDraft]>([
     ['fewer reps', true, to(3)], ['a quarter more', true, to(12)], ['more than a quarter more', false, to(13)], ['seconds in place of reps', false, to(10, 'seconds')],
     ['other sets, rest and weight', true, (d) => changeRow(d, at(d, 'old-squat'), { sets: 5, rest_seconds: 60, weight_lbs: 90 })],
-    ['one taken out', true, (d) => removeRow(d, at(d, 'bench'))], ['one added', true, (d) => addRow(d, 'curl')], ['another order', true, (d) => moveRow(d, at(d, 'bench'), 'up')],
+    ['one taken out', false, (d) => removeRow(d, at(d, 'bench'))], ['one added', true, (d) => addRow(d, 'curl')], ['another order', true, (d) => moveRow(d, at(d, 'bench'), 'up')],
     ['a swap', false, swap], ['a swap beside another change', false, (d) => reps('bench')(swap(d))],
-    ['taken out and added again', false, (d) => addRow(removeRow(d, at(d, 'old-squat')), 'squat')],
+    ['one taken out beside another change', false, (d) => removeRow(reps()(d), at(d, 'bench'))], ['taken out and added again', false, (d) => addRow(removeRow(d, at(d, 'old-squat')), 'squat')],
   ])('%s: %s', (_, said, change) => { expect(keepsItsOwn(change(openDraft(TUE)))).toBe(said); });
   it('4 to 5, 8 to 10, 12 to 15 and fewer fit; 3 to 5, 5 to 8 and 3 to 10 do not', () => {
     const from = (n: number) => ({ ...TUE, exercises: [{ ...row(1, 'squat', 'old-squat'), reps_or_duration_seconds: n }] });
