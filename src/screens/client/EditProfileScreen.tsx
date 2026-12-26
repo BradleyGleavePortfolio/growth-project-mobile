@@ -8,9 +8,11 @@
  * yes_occasional / home_gym / no_gym) — UI copy is written so it can later
  * absorb a finer-grained equipment schema without renaming the screen.
  *
- * About you, Body and Goal group every existing field on one page.
- * Hairline inputs show pounds/cm beside values; Save is the only primary
- * action. Semantic theme colours keep the surface ready for a dark pass.
+ * PROFILE-EDIT-C-M: a page of the green "You" family (StyleCYouPage.tsx, drawing
+ * C_profile). About you, Body and Goal group every field on white cards; Save is
+ * the only primary action and stays in the foot. Height is typed in feet and
+ * inches and the date of birth as month, day, year; the form keeps centimeters
+ * and the ISO day, and an answer nobody changed is sent exactly as it was saved.
  * Back cancels without writing; validation stays beside its own input.
  *
  * On save we PUT the populated fields (snake_case to match
@@ -30,21 +32,24 @@
  * still runs takes over what that save changed. Save fills the request from
  * the copy as it is then, after any save of this client that is on its way.
  *
- * PROFILE-DATE-M: a box that Save refuses comes into sight with its reason. What
+ * PROFILE-DATE-M: a box that Save refuses comes into sight with its reason, which
+ * is read out as well. What
  * a save without an answer may have left on the server stands in the copy
  * (food_unsure), so also after a new start no older food list goes over it.
  */
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TextInput,
+  AccessibilityInfo,
   Alert,
-  ActivityIndicator,
   Keyboard,
-  type LayoutChangeEvent,
+  Platform,
+  Pressable,
   type ScrollView,
+  type TextInputProps,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import HapticPressable from '../../components/HapticPressable';
@@ -61,10 +66,12 @@ import { refreshRecipeReads } from '../../lib/recipeAllergens';
 import { errorMessage } from '../../types/common';
 import { track } from '../../lib/analytics';
 import { HapticService } from '../../ui/haptics/haptics.service';
-import { typography, radius, spacing, SemanticTokens } from '../../theme/tokens';
+import { colors as palette, gold, layout, radius, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 import { MoreStackParamList } from '../../navigation/ClientNavigator';
-import { Screen } from '../../ui';
+import { PrimaryButton, Screen } from '../../ui';
+import { placeOnPage } from '../../ui/layout/keepInView';
+import { StyleCGroup, StyleCRing, StyleCSection, StyleCYouBar, StyleCYouBody, StyleCYouMasthead, styleCRow, styleCYouContent } from '../../ui/layout/StyleCYouPage';
 import {
   getProfileCompletion,
   buildProfileUpdatePayload,
@@ -75,6 +82,7 @@ import {
 import { applyRestrictionPicks, restrictionName, restrictionNames, RESTRICTION_CHOICES, toggleRestriction } from '../../lib/foodRestrictions';
 import { readServerProfile } from '../../lib/profileOnboarding';
 import { confirmsMinClientAge } from '../../lib/ageGate';
+import { isoToTypedDate, typeDate, typedDateToIso } from '../../utils/date';
 import { calcBMR, calcTDEE, calcMacros, calculateAge } from '../../utils/nutrition';
 import { patchUserCache, readUserCache, readUserCacheSync } from '../../lib/userCache';
 
@@ -128,7 +136,7 @@ const GYM_OPTIONS: { value: GymMembership; label: string; description: string }[
   { value: 'no_gym', label: 'Bodyweight only', description: 'Outdoors or living-room training' },
 ];
 
-const WORKOUT_DAY_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
+const WORKOUT_DAY_ROWS = [[1, 2, 3, 4], [5, 6, 7]];
 
 const ACTIVITY_OPTIONS: {
   value: ActivityLevel;
@@ -170,16 +178,27 @@ interface FormState {
   dietRestrictionsAnswered: boolean;
 }
 
-/** What was tapped or typed on this page. Of the food list: the names taken out, and the words picked. */
-type Picks = Partial<Omit<FormState, 'dietRestrictions' | 'dietRestrictionsAnswered'>> & { food?: { out: string[]; picked: string[] } };
+/** A height as its two boxes hold it. */
+type Height = { feet: string; inches: string };
+/**
+ * What was tapped or typed on this page. The date as it stands in its box, and both boxes of the height from the first key
+ * on. Of the food list: the names taken out, and the words picked.
+ */
+type Picks = Partial<Omit<FormState, 'heightCm' | 'dietRestrictions' | 'dietRestrictionsAnswered'>> & { height?: Height; food?: { out: string[]; picked: string[] } };
 
 /** The copy on this phone with the picks on top. The food list keeps every answer nobody touched here. */
-function formWith(saved: FormState, { food, ...picks }: Picks): FormState {
-  if (!food) return { ...saved, ...picks };
+function formWith(saved: FormState, { food, dob, height, ...picks }: Picks): FormState {
+  const form = {
+    ...saved,
+    ...picks,
+    dob: dob === undefined ? saved.dob : typedDateToIso(dob) ?? dob, // what is no date yet stays as typed: Save refuses it
+    heightCm: height ? typedHeight(height, saved.heightCm) : saved.heightCm,
+  };
+  if (!food) return form;
   // None takes out what was shown when it was tapped. An answer that has come in since stands, and None does not.
   const came = restrictionNames(saved.dietRestrictions).some((name) => name !== 'None' && !food.out.includes(name));
   const picked = came ? food.picked.filter((word) => restrictionName(word) !== 'None') : food.picked;
-  return { ...saved, ...picks, dietRestrictions: applyRestrictionPicks(saved.dietRestrictions, food.out, picked), dietRestrictionsAnswered: true };
+  return { ...form, dietRestrictions: applyRestrictionPicks(saved.dietRestrictions, food.out, picked), dietRestrictionsAnswered: true };
 }
 
 /**
@@ -248,18 +267,31 @@ function profileToForm(profile: CurrentUser['profile']): FormState {
   };
 }
 
+/** A saved height to the nearest inch, as Profile writes it (formatHeight in lib/consultation/copy.ts). */
+const wholeInches = (cm: string) => Math.round(Number(cm) / 2.54);
+function feetAndInches(cm: string): Height {
+  return cm ? { feet: String(Math.floor(wholeInches(cm) / 12)), inches: String(wholeInches(cm) % 12) } : { feet: '', inches: '' };
+}
+/** The centimeters of a typed height: the saved number while the boxes say what they said of it, else as the sign-up writes it. */
+function typedHeight({ feet, inches }: Height, saved: string): string {
+  if (!feet && !inches) return '';
+  const typed = Number(feet) * 12 + Number(inches);
+  return saved && typed === wholeInches(saved) ? saved : String(Math.round(typed * 2.54 * 10) / 10);
+}
+
 const DOB_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function isValidDob(value: string): boolean {
-  if (!DOB_RE.test(value)) return false;
+/** Why a date of birth cannot be saved; null when it can. */
+function dobProblem(value: string): string | null {
   const date = new Date(`${value}T00:00:00Z`);
   // February 30 is read as March 2: the day kept would not be the day typed.
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return false;
+  if (!DOB_RE.test(value) || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+    return 'Enter a real date as month, day, year, for example 04/15/1992.';
+  }
   const now = new Date();
-  if (date > now) return false;
   const yearsAgo = (now.getTime() - date.getTime()) / (365.25 * 24 * 3600 * 1000);
   // Younger than the server takes, and it refuses nearly every page until an older date stands there (backend auth.guard.ts).
-  return confirmsMinClientAge(value, now) && yearsAgo <= 110;
+  return date <= now && confirmsMinClientAge(value, now) && yearsAgo <= 110 ? null : 'Enter a date of birth for an age between 16 and 110.';
 }
 
 function isValidTargetWeight(raw: string): boolean {
@@ -314,9 +346,10 @@ function tryComputeMacrosFromForm(form: FormState): {
   };
 }
 
+/** The words of this page grow to twice their size, as the rows of StyleCYouPage.tsx do; a pill's, like a button's, to 1.6. */
+const GROWS = 2;
+
 export default function EditProfileScreen() {
-  const { semanticColors: colors } = useTheme();
-  const styles = useStyles();
   const navigation = useNavigation<Nav>();
   const currentUser = useCurrentUser();
   const held = useCaloriesHeld();
@@ -331,19 +364,21 @@ export default function EditProfileScreen() {
   const form = useMemo(() => formWith(saved, own.picks), [saved, own.picks]);
   const [saving, setSaving] = useState(false);
   const pageArea = useRef<ScrollView>(null);
-  const tops = useRef<Record<string, number>>({}); // where the food answers, and the boxes Save can refuse, begin on the page
-  const placed = (part: string) => (e: LayoutChangeEvent) => { tops.current[part] = e.nativeEvent.layout.y; };
-  const still = useReducedMotion();
-  const [dobError, setDobError] = useState<string | null>(null);
-  const [weightError, setWeightError] = useState<{ field: string; message: string } | null>(null);
+  const parts = useRef<Record<string, View | null>>({}); // the food answers, and the fields Save can refuse
+  const part = (name: string) => (box: View | null) => { parts.current[name] = box; };
+  const still = useRef(false);
+  still.current = useReducedMotion();
+  const [refused, setRefused] = useState<{ field: string; message: string } | null>(null);
 
   const completion = getProfileCompletion(currentUser);
 
-  const setField = <K extends Exclude<keyof Picks, 'food'>>(key: K, value: Picks[K]) => {
+  /** `next` is told the picks before this one: a key goes on from what its box holds by then. */
+  const pick = (key: keyof Picks, next: (before: Picks) => Picks) => {
     // A box typed in loses its reason now, not at the next Save: the boxes under it stand in their places again by then.
-    if (key === 'dob') setDobError(null); else if (key === weightError?.field) setWeightError(null);
-    setPage((prev) => ({ ...prev, picks: { ...prev.picks, [key]: value } }));
+    if (key === refused?.field) setRefused(null);
+    setPage((prev) => ({ ...prev, picks: { ...prev.picks, ...next(prev.picks) } }));
   };
+  const setField = <K extends Exclude<keyof Picks, 'dob' | 'height' | 'food'>>(key: K, value: Picks[K]) => pick(key, (before) => ({ ...before, [key]: value }));
 
   // Any tap answers the question, also one that takes "None" off again.
   const tapRestriction = (name: string) => {
@@ -370,24 +405,39 @@ export default function EditProfileScreen() {
     else navigation.goBack();
   };
 
-  const comeTo = (part: string) => pageArea.current?.scrollTo({ y: tops.current[part] ?? 0, animated: !still });
+  /** The page rolls until this part begins just under the green bar. */
+  const comeTo = useCallback((name: string) => {
+    const at = placeOnPage(pageArea.current, parts.current[name]);
+    if (at) pageArea.current?.scrollTo({ y: Math.max(0, at.top - 12), animated: !still.current });
+  }, []);
+  // Asked for once the reason is drawn: it, and one that went at the same moment, have moved the fields by then.
+  useLayoutEffect(() => {
+    if (!refused) return;
+    comeTo(refused.field);
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibilityWithOptions(refused.message, { queue: true }); // Android reads the live words
+  }, [refused, comeTo]);
 
-  /** A box that cannot be saved: the reason stands under it, and the page comes to it, for Save stands far below. */
+  /**
+   * A box that cannot be saved: the reason stands under it, and the page comes to it. The keyboard goes: with large text
+   * there is no room over it for both, and an iPhone would bring the box in use back instead (useFieldInView).
+   */
   const refuse = (field: string, message: string) => {
     HapticService.warning();
-    setDobError(field === 'dob' ? message : null);
-    setWeightError(field === 'dob' ? null : { field, message });
-    comeTo(field);
+    Keyboard.dismiss();
+    setRefused({ field, message });
   };
 
   const handleSave = async () => {
     // From the top of the page, so no reason above the box it comes to goes away at the same moment.
-    if (form.dob && !isValidDob(form.dob)) return refuse('dob', 'Enter a date as YYYY-MM-DD for an age between 16 and 110.');
+    const dayProblem = form.dob ? dobProblem(form.dob) : null;
+    if (dayProblem) return refuse('dob', dayProblem);
     if (!isValidCurrentWeightLbs(form.currentWeight)) return refuse('currentWeight', 'Enter a current weight between 60 and 700 lbs.');
-    if (!isValidHeightCm(form.heightCm)) return refuse('heightCm', 'Enter a height between 90 and 250 cm.');
+    const { feet, inches } = own.picks.height ?? { feet: '', inches: '' };
+    if (Number(inches) > 11 || (inches && !feet)) return refuse('height', 'Enter feet, and inches from 0 to 11.');
+    // 90 to 250 cm: of whole inches that is 36 to 98.
+    if (!isValidHeightCm(form.heightCm)) return refuse('height', 'Enter a height between 3 ft 0 in and 8 ft 2 in.');
     if (!isValidTargetWeight(form.targetWeight)) return refuse('targetWeight', 'Enter a weight between 50 and 700 lbs.');
-    setDobError(null);
-    setWeightError(null);
+    setRefused(null);
 
     if (Object.keys(buildProfileUpdatePayload(form)).length === 0) {
       navigation.goBack();
@@ -517,471 +567,254 @@ export default function EditProfileScreen() {
     return next.length === 0;
   })();
 
+  /** A choice of this page: what it says, whether it is the one, and what a tap does. */
+  const choice = (label: string, selected: boolean, onPress: () => void) => ({ label, selected, onPress, disabled: saving });
+  const field = (name: string) => ({ name, area: part(name), reason: refused?.field === name ? refused.message : undefined, off: saving });
+  const height = own.picks.height ?? feetAndInches(saved.heightCm);
+  const typeHeight = (typed: Partial<Height>) => pick('height', (before) => ({ height: { ...(before.height ?? height), ...typed } }));
+
   return (
-    <Screen edges={['top']} scrollClearsKeyboard scrollRef={pageArea} contentStyle={styles.content}>
-      <View style={styles.header}>
-        <HapticPressable
-          intent="light"
-          onPress={() => navigation.goBack()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-        >
-          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
-        </HapticPressable>
-        <Text style={styles.title}>Edit profile</Text>
-        <View style={styles.backBtn} />
-      </View>
-
-      <Text style={styles.lede}>
-        Update the details used for daily targets and training preferences.
-      </Text>
-
-      <Text style={styles.overline}>ABOUT YOU</Text>
-      <Section label="Sex">
-        <View style={styles.rowChoices}>
-          {SEX_OPTIONS.map((opt) => (
-            <ChoicePill
-              key={opt.value}
-              label={opt.label}
-              selected={form.sex === opt.value}
-              onPress={() => setField('sex', opt.value)}
-              disabled={saving}
-            />
-          ))}
-        </View>
-      </Section>
-
-      <Section label="Date of birth" hint="Format: YYYY-MM-DD" onLayout={placed('dob')}>
-        <TextInput
-          style={[styles.input, dobError ? styles.inputError : null]}
-          value={form.dob}
-          onChangeText={(t) => setField('dob', t)}
-          placeholder="1992-04-15"
-          placeholderTextColor={colors.textMuted}
-          keyboardType="numbers-and-punctuation"
-          autoCapitalize="none"
-          autoCorrect={false}
-          maxLength={10}
-          editable={!saving}
-          accessibilityLabel="Date of birth"
+    <Screen
+      edges={['top']}
+      scrollRef={pageArea}
+      contentStyle={styleCYouContent}
+      header={<StyleCYouBar onBack={() => navigation.goBack()} />}
+      footer={(
+        <PrimaryButton
+          testID="edit-save"
+          label={isComplete ? 'Save' : 'Save progress'}
+          accessibilityLabel="Save profile"
+          loading={saving}
+          haptic={false}
+          onPress={() => { void HapticService.mediumImpact?.(); void handleSave(); }}
         />
-        {dobError ? <Text style={styles.errorText}>{dobError}</Text> : null}
-      </Section>
-
-      <Text style={styles.overline}>BODY</Text>
-      <Section label="Current weight" onLayout={placed('currentWeight')}>
-        <View style={styles.unitRow}>
-          <TextInput
-            style={[styles.input, weightError?.field === 'currentWeight' ? styles.inputError : null]}
-            value={form.currentWeight}
-            onChangeText={(t) => setField('currentWeight', t.replace(/[^0-9.]/g, ''))}
-            placeholder="180"
-            placeholderTextColor={colors.textMuted}
-            keyboardType="decimal-pad"
-            editable={!saving}
-            accessibilityLabel="Current weight in pounds"
-          />
-          <Text style={styles.unit}>lbs</Text>
-        </View>
-        {weightError?.field === 'currentWeight' ? <Text style={styles.errorText}>{weightError.message}</Text> : null}
-      </Section>
-
-      <Section label="Height" onLayout={placed('heightCm')}>
-        <View style={styles.unitRow}>
-          <TextInput
-            style={[styles.input, weightError?.field === 'heightCm' ? styles.inputError : null]}
-            value={form.heightCm}
-            onChangeText={(t) => setField('heightCm', t.replace(/[^0-9]/g, ''))}
-            placeholder="178"
-            placeholderTextColor={colors.textMuted}
-            keyboardType="number-pad"
-            maxLength={3}
-            editable={!saving}
-            accessibilityLabel="Height in centimeters"
-          />
-          <Text style={styles.unit}>cm</Text>
-        </View>
-        {weightError?.field === 'heightCm' ? <Text style={styles.errorText}>{weightError.message}</Text> : null}
-      </Section>
-
-      <Text style={styles.overline}>GOAL</Text>
-      <Section label="Target weight" onLayout={placed('targetWeight')}>
-        <View style={styles.unitRow}>
-          <TextInput
-            style={[styles.input, weightError?.field === 'targetWeight' ? styles.inputError : null]}
-            value={form.targetWeight}
-            onChangeText={(t) => setField('targetWeight', t.replace(/[^0-9.]/g, ''))}
-            placeholder="165"
-            placeholderTextColor={colors.textMuted}
-            keyboardType="decimal-pad"
-            editable={!saving}
-            accessibilityLabel="Target weight in pounds"
-          />
-          <Text style={styles.unit}>lbs</Text>
-        </View>
-        {weightError?.field === 'targetWeight' ? <Text style={styles.errorText}>{weightError.message}</Text> : null}
-      </Section>
-
-      <Section
-        label="Activity level"
-        hint="Used with body details to calculate daily calorie targets."
-      >
-        {ACTIVITY_OPTIONS.map((opt) => (
-          <SelectRow
-            key={opt.value}
-            label={opt.label}
-            description={opt.description}
-            selected={form.activityLevel === opt.value}
-            onPress={() => setField('activityLevel', opt.value)}
-            disabled={saving}
-          />
-        ))}
-      </Section>
-
-      <Section
-        label="Primary goal"
-        hint="Choose a goal for daily calorie targets."
-      >
-        {GOAL_OPTIONS.map((opt) => (
-          <SelectRow
-            key={opt.value}
-            label={opt.label}
-            description={opt.value === 'maintain' || held(opt.value) === false ? opt.description : undefined}
-            selected={form.primaryGoal === opt.value}
-            onPress={() => setField('primaryGoal', opt.value)}
-            disabled={saving}
-          />
-        ))}
-      </Section>
-
-      <Section
-        label="Allergies and restrictions"
-        hint="Record allergies and dietary restrictions. Pick None if you have none."
-        onLayout={placed('food')}
-      >
-        <View style={styles.rowChoicesWrap}>
-          {[...RESTRICTION_CHOICES, ...also].map((label) => (
-            <ChoicePill
-              key={label}
-              label={label}
-              selected={pickedRestrictions.includes(label)}
-              onPress={() => tapRestriction(label)}
-              disabled={saving}
+      )}
+    >
+      <StyleCYouMasthead title="Edit profile" line="Update the details used for daily targets and training preferences." />
+      <StyleCYouBody>
+        <StyleCSection title="About you">
+          <StyleCGroup>
+            <Question label="Sex" />
+            {SEX_OPTIONS.map((opt) => (
+              <SelectRow key={opt.value} {...choice(opt.label, form.sex === opt.value, () => setField('sex', opt.value))} />
+            ))}
+            <Field
+              {...field('dob')}
+              label="Date of birth"
+              hint="Month, day, year"
+              boxes={[{
+                spoken: 'Date of birth', value: own.picks.dob ?? isoToTypedDate(saved.dob), placeholder: 'MM/DD/YYYY', keyboardType: 'number-pad', maxLength: 10,
+                onChangeText: (t) => pick('dob', (before) => ({ dob: typeDate(t, before.dob ?? isoToTypedDate(saved.dob)) })),
+              }]}
             />
-          ))}
-        </View>
-      </Section>
+          </StyleCGroup>
+        </StyleCSection>
 
-      <Section label="Diet preference">
-        <View style={styles.rowChoicesWrap}>
-          {DIET_OPTIONS.map((opt) => (
-            <ChoicePill
-              key={opt.value}
-              label={opt.label}
-              selected={form.dietType === opt.value}
-              onPress={() => setField('dietType', opt.value)}
-              disabled={saving}
+        <StyleCSection title="Body">
+          <StyleCGroup>
+            <Field
+              {...field('currentWeight')}
+              label="Current weight"
+              boxes={[{ spoken: 'Current weight in pounds', value: form.currentWeight, unit: 'lbs', placeholder: '180', onChangeText: (t) => setField('currentWeight', t.replace(/[^0-9.]/g, '')) }]}
             />
-          ))}
-        </View>
-      </Section>
-
-      <Section label="Workout days per week">
-        <View style={styles.rowChoices}>
-          {WORKOUT_DAY_OPTIONS.map((n) => (
-            <ChoicePill
-              key={n}
-              label={String(n)}
-              selected={form.workoutDaysPerWeek === n}
-              onPress={() => setField('workoutDaysPerWeek', n)}
-              disabled={saving}
+            <Field
+              {...field('height')}
+              label="Height"
+              boxes={[
+                { spoken: 'Height, feet', value: height.feet, unit: 'ft', placeholder: '5', keyboardType: 'number-pad', maxLength: 1, onChangeText: (t) => typeHeight({ feet: t.replace(/[^0-9]/g, '') }) },
+                { spoken: 'Height, inches', value: height.inches, unit: 'in', placeholder: '10', keyboardType: 'number-pad', maxLength: 2, onChangeText: (t) => typeHeight({ inches: t.replace(/[^0-9]/g, '') }) },
+              ]}
             />
-          ))}
-        </View>
-      </Section>
+          </StyleCGroup>
+        </StyleCSection>
 
-      <Section
-        label="Equipment access"
-        hint="Record the equipment available for training."
-      >
-        {GYM_OPTIONS.map((opt) => (
-          <SelectRow
-            key={opt.value}
-            label={opt.label}
-            description={opt.description}
-            selected={form.gymMembership === opt.value}
-            onPress={() => setField('gymMembership', opt.value)}
-            disabled={saving}
-          />
-        ))}
-      </Section>
-
-      <HapticPressable
-        intent="medium"
-        style={[styles.saveBtn, saving ? styles.saveBtnDisabled : null]}
-        onPress={handleSave}
-        disabled={saving}
-        accessibilityRole="button"
-        accessibilityLabel="Save profile"
-      >
-        {saving ? (
-          <ActivityIndicator color={colors.textOnAccent} accessibilityLabel="Saving profile" />
-        ) : (
-          <Text style={styles.saveBtnText}>{isComplete ? 'Save' : 'Save progress'}</Text>
-        )}
-      </HapticPressable>
-
-      <Text style={styles.footnote}>
-        You can revise these any time.
-      </Text>
+        <StyleCSection title="Goal">
+          <StyleCGroup>
+            <Field
+              {...field('targetWeight')}
+              label="Target weight"
+              boxes={[{ spoken: 'Target weight in pounds', value: form.targetWeight, unit: 'lbs', placeholder: '165', onChangeText: (t) => setField('targetWeight', t.replace(/[^0-9.]/g, '')) }]}
+            />
+          </StyleCGroup>
+          <StyleCGroup>
+            <Question label="Activity level" hint="Used with body details to calculate daily calorie targets." />
+            {ACTIVITY_OPTIONS.map((opt) => (
+              <SelectRow key={opt.value} description={opt.description} {...choice(opt.label, form.activityLevel === opt.value, () => setField('activityLevel', opt.value))} />
+            ))}
+          </StyleCGroup>
+          <StyleCGroup>
+            <Question label="Primary goal" hint="Choose a goal for daily calorie targets." />
+            {GOAL_OPTIONS.map((opt) => (
+              <SelectRow
+                key={opt.value}
+                description={opt.value === 'maintain' || held(opt.value) === false ? opt.description : undefined}
+                {...choice(opt.label, form.primaryGoal === opt.value, () => setField('primaryGoal', opt.value))}
+              />
+            ))}
+          </StyleCGroup>
+          <View ref={part('food')} testID="edit-food" collapsable={false}>
+            <StyleCGroup>
+              <Question label="Allergies and restrictions" hint="Record allergies and dietary restrictions. Pick None if you have none.">
+                <View style={s.pills}>
+                  {[...RESTRICTION_CHOICES, ...also].map((label) => (
+                    <ChoicePill key={label} {...choice(label, pickedRestrictions.includes(label), () => tapRestriction(label))} />
+                  ))}
+                </View>
+              </Question>
+            </StyleCGroup>
+          </View>
+          <StyleCGroup>
+            <Question label="Diet preference">
+              <View style={s.pills}>
+                {DIET_OPTIONS.map((opt) => (
+                  <ChoicePill key={opt.value} {...choice(opt.label, form.dietType === opt.value, () => setField('dietType', opt.value))} />
+                ))}
+              </View>
+            </Question>
+          </StyleCGroup>
+          <StyleCGroup>
+            <Question label="Workout days per week">
+              {WORKOUT_DAY_ROWS.map((row) => (
+                <View key={row[0]} style={s.days}>
+                  {row.map((n) => <ChoicePill key={n} even {...choice(String(n), form.workoutDaysPerWeek === n, () => setField('workoutDaysPerWeek', n))} />)}
+                  {row.length < 4 ? <View style={s.even} /> : null}
+                </View>
+              ))}
+            </Question>
+          </StyleCGroup>
+          <StyleCGroup>
+            <Question label="Equipment access" hint="Record the equipment available for training." />
+            {GYM_OPTIONS.map((opt) => (
+              <SelectRow key={opt.value} description={opt.description} {...choice(opt.label, form.gymMembership === opt.value, () => setField('gymMembership', opt.value))} />
+            ))}
+          </StyleCGroup>
+        </StyleCSection>
+        <Text maxFontSizeMultiplier={GROWS} style={[s.small, s.last]}>You can revise these any time.</Text>
+      </StyleCYouBody>
     </Screen>
   );
 }
 
-function Section({
-  label,
-  hint,
-  onLayout,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  onLayout?: (e: LayoutChangeEvent) => void;
-  children: React.ReactNode;
-}) {
-  const styles = useStyles();
+/** What a card asks, in ink, and what it is for; the pills stand in it, the rows of a choice under it. */
+function Question({ label, hint, children }: { label: string; hint?: string; children?: React.ReactNode }) {
+  const { semanticColors: sc } = useTheme();
   return (
-    <View style={styles.section} onLayout={onLayout}>
-      <Text style={styles.sectionLabel}>{label}</Text>
-      {hint ? <Text style={styles.sectionHint}>{hint}</Text> : null}
-      <View style={styles.sectionBody}>{children}</View>
+    <View style={s.question}>
+      <Text maxFontSizeMultiplier={GROWS} style={[styleCRow.label, { color: sc.textPrimary }]}>{label}</Text>
+      {hint ? <Text maxFontSizeMultiplier={GROWS} style={s.small}>{hint}</Text> : null}
+      {children}
     </View>
   );
 }
 
-function ChoicePill({
-  label,
-  selected,
-  onPress,
-  disabled,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-  disabled: boolean;
-}) {
-  const styles = useStyles();
-  return (
-    <HapticPressable
-      intent="light"
-      style={[styles.pill, selected ? styles.pillSelected : null]}
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityState={{ selected, disabled }}
-      accessibilityLabel={label}
-    >
-      <Text style={[styles.pillLabel, selected ? styles.pillLabelSelected : null]}>
-        {label}
-      </Text>
-    </HapticPressable>
-  );
-}
+interface Box extends Pick<TextInputProps, 'value' | 'placeholder' | 'onChangeText' | 'maxLength' | 'keyboardType'> { spoken: string; unit?: string }
 
-function SelectRow({
-  label,
-  description,
-  selected,
-  onPress,
-  disabled,
-}: {
-  label: string;
-  description?: string;
-  selected: boolean;
-  onPress: () => void;
-  disabled: boolean;
+/**
+ * A field of C_profile: its small label, the value under it, the unit at the right on that line. The whole row opens the
+ * box. The edge at its left is forest while it is in use, and gold while a reason stands under the value.
+ */
+function Field({ name, label, hint, reason, boxes, area, off }: {
+  name: string; label: string; hint?: string; reason?: string; boxes: Box[]; area: React.Ref<View>; off: boolean;
 }) {
-  const { semanticColors: colors } = useTheme();
-  const styles = useStyles();
+  const { semanticColors: sc } = useTheme();
+  const inputs = useRef<(TextInput | null)[]>([]);
+  const [inUse, setInUse] = useState<string | null>(null);
+  /** A tap beside the box. A screen reader meets the box alone. */
+  const opens = (i: number) => ({ accessible: false, focusable: false, disabled: off, onPress: () => inputs.current[i]?.focus() });
   return (
-    <HapticPressable
-      intent="light"
-      style={[styles.selectRow, selected ? styles.selectRowSelected : null]}
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityState={{ selected, disabled }}
-      accessibilityLabel={label}
-    >
-      <View style={{ flex: 1 }}>
-        <Text style={[styles.selectRowLabel, selected ? styles.selectRowLabelSelected : null]}>
-          {label}
-        </Text>
-        {description ? <Text style={styles.selectRowDescription}>{description}</Text> : null}
+    <Pressable ref={area} testID={`edit-${name}`} {...opens(0)} style={s.field}>
+      <Text maxFontSizeMultiplier={GROWS} style={s.small}>{label}</Text>
+      <View style={s.boxes}>
+        {boxes.map(({ spoken, unit, ...input }, i) => (
+          <Pressable key={spoken} {...opens(i)} style={s.box}>
+            <TextInput
+              keyboardType="decimal-pad"
+              {...input}
+              ref={(it) => { inputs.current[i] = it; }}
+              accessibilityLabel={spoken}
+              editable={!off}
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxFontSizeMultiplier={GROWS}
+              placeholderTextColor={sc.textMuted}
+              onFocus={() => setInUse(spoken)}
+              onBlur={() => setInUse((now) => (now === spoken ? null : now))}
+              style={[s.value, { color: sc.textPrimary }]}
+            />
+            {unit ? <Text maxFontSizeMultiplier={GROWS} style={s.small}>{unit}</Text> : null}
+          </Pressable>
+        ))}
       </View>
-      {selected ? (
-        <Ionicons name="checkmark-outline" size={20} color={colors.accentText} />
-      ) : null}
+      {reason ? <Text accessibilityLiveRegion="polite" maxFontSizeMultiplier={GROWS} style={[s.small, { color: sc.textPrimary }]}>{reason}</Text> : null}
+      {hint ? <Text maxFontSizeMultiplier={GROWS} style={s.small}>{hint}</Text> : null}
+      {reason || inUse ? <View pointerEvents="none" style={[s.edge, { backgroundColor: reason ? gold[500] : sc.accent }]} /> : null}
+    </Pressable>
+  );
+}
+
+interface ChoiceProps { label: string; selected: boolean; onPress: () => void; disabled: boolean }
+
+/** White with a hairline; forest with a check once chosen. The check has its room beforehand, so no pill moves at a tap. */
+function ChoicePill({ label, selected, onPress, disabled, even }: ChoiceProps & { /** As wide as the others in its row. */ even?: boolean }) {
+  const { semanticColors: sc } = useTheme();
+  const color = selected ? sc.textOnAccent : sc.textPrimary;
+  return (
+    <HapticPressable
+      intent="light"
+      containerStyle={even ? s.even : s.fits}
+      style={[s.pill, even && s.evenPill, selected ? { backgroundColor: sc.accent, borderColor: sc.accent } : { backgroundColor: sc.bgSurface, borderColor: sc.surface.sageLine }]}
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ selected, disabled }}
+      accessibilityLabel={label}
+    >
+      {selected ? <View pointerEvents="none" style={s.check}><Ionicons name="checkmark" size={14} color={color} /></View> : null}
+      <Text maxFontSizeMultiplier={1.6} style={[s.pillLabel, { color }]}>{label}</Text>
     </HapticPressable>
   );
 }
 
-function useStyles() {
-  const { semanticColors } = useTheme();
-  return useMemo(() => createStyles(semanticColors), [semanticColors]);
+function SelectRow({ label, description, selected, onPress, disabled }: ChoiceProps & { description?: string }) {
+  const { semanticColors: sc } = useTheme();
+  return (
+    <HapticPressable
+      intent="light"
+      style={styleCRow.row}
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ selected, disabled }}
+      accessibilityLabel={label}
+    >
+      <StyleCRing on={selected} />
+      <View style={s.fill}>
+        <Text maxFontSizeMultiplier={GROWS} style={[styleCRow.label, { color: sc.textPrimary }]}>{label}</Text>
+        {description ? <Text maxFontSizeMultiplier={GROWS} style={s.small}>{description}</Text> : null}
+      </View>
+    </HapticPressable>
+  );
 }
 
-const createStyles = (colors: SemanticTokens) => StyleSheet.create({
-  // Screen owns the inset top (insets.top + 12) and the page colour.
-  content: {
-    paddingHorizontal: 24,
-    paddingBottom: 64,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  backBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    ...typography.h2,
-    color: colors.textPrimary,
-  },
-  lede: {
-    ...typography.body,
-    color: colors.textMuted,
-    marginBottom: spacing['2xl'],
-  },
-  section: {
-    marginBottom: spacing['2xl'],
-  },
-  overline: {
-    ...typography.eyebrow,
-    color: colors.textMuted,
-    marginBottom: spacing.lg,
-  },
-  sectionLabel: {
-    ...typography.bodySmall,
-    color: colors.textPrimary,
-    marginBottom: spacing.sm,
-  },
-  sectionHint: {
-    ...typography.bodySmall,
-    color: colors.textMuted,
-    marginBottom: spacing.md,
-  },
-  sectionBody: {
-    marginTop: 4,
-  },
-  rowChoices: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  rowChoicesWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
+const s = StyleSheet.create({
+  small: { ...typography.bodySmall, lineHeight: 20, color: palette.graphite },
+  fill: { flex: 1, minWidth: 0 },
+  question: { paddingHorizontal: 16, paddingVertical: 14, gap: 4 },
+  field: { minHeight: 60, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 10 },
+  boxes: { flexDirection: 'row', gap: 24 },
+  box: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  value: { ...typography.body, lineHeight: 22, flex: 1, minWidth: 0, minHeight: 28, padding: 0, fontVariant: ['tabular-nums'] },
+  edge: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 3 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  days: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  even: { flex: 1 },
+  fits: { maxWidth: '100%' },
   pill: {
-    minWidth: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    minHeight: layout.touchMin, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 22, paddingVertical: 10,
+    borderRadius: radius.chip, borderWidth: StyleSheet.hairlineWidth,
   },
-  pillSelected: {
-    borderColor: colors.accentText,
-  },
-  pillLabel: {
-    ...typography.bodySmall,
-    color: colors.textMuted,
-    fontWeight: '500' as const,
-  },
-  pillLabelSelected: {
-    color: colors.textPrimary,
-  },
-  unitRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  unit: {
-    ...typography.bodySmall,
-    color: colors.textMuted,
-    paddingLeft: spacing.md,
-    minWidth: 44,
-  },
-  input: {
-    ...typography.body,
-    color: colors.textPrimary,
-    flexGrow: 1,
-    fontVariant: ['tabular-nums'],
-    minHeight: 48,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    paddingVertical: 14,
-  },
-  inputError: {
-    borderColor: colors.textPrimary,
-  },
-  errorText: {
-    ...typography.bodySmall,
-    color: colors.textPrimary,
-    marginTop: 6,
-  },
-  selectRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 44,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    marginBottom: 8,
-  },
-  selectRowSelected: {
-    borderColor: colors.accentText,
-  },
-  selectRowLabel: {
-    ...typography.body,
-    color: colors.textPrimary,
-    fontWeight: '500' as const,
-  },
-  selectRowLabelSelected: {
-    color: colors.textPrimary,
-  },
-  selectRowDescription: {
-    ...typography.bodySmall,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  saveBtn: {
-    backgroundColor: colors.accent,
-    minHeight: 52,
-    borderRadius: radius.button,
-    paddingVertical: 18,
-    alignItems: 'center',
-    marginTop: spacing.lg,
-  },
-  saveBtnDisabled: {
-    opacity: 0.6,
-  },
-  saveBtnText: {
-    ...typography.bodyMd,
-    color: colors.textOnAccent,
-  },
-  footnote: {
-    ...typography.bodySmall,
-    color: colors.textMuted,
-    textAlign: 'center',
-    marginTop: spacing.lg,
-  },
+  evenPill: { paddingHorizontal: 0 },
+  check: { position: 'absolute', top: 0, bottom: 0, left: 5, justifyContent: 'center' },
+  pillLabel: { ...typography.bodySmall, lineHeight: 20, fontFamily: typography.bodyMd.fontFamily, fontWeight: typography.bodyMd.fontWeight, textAlign: 'center' },
+  last: { textAlign: 'center' },
 });

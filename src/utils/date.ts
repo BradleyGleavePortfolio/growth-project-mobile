@@ -126,6 +126,8 @@ export function typeDate(next: string, prev = ''): string {
   let end = next.length;
   for (let old = prev.length; end > start && old > start && next[end - 1] === prev[old - 1]; old -= 1) end -= 1;
   const put = next.slice(start, end);
+  // One sign put back where a slash was taken away is that slash, no pasted date: a 0 of our own would fill the box.
+  if (/^[/.-]$/.test(put)) return `${next.slice(0, start)}/${next.slice(end)}`;
   // A whole date, with signs or without any; what follows it, a time, is left out.
   const [, m, d, y] = /^\s*(\d\d?)[/.-](\d\d?)[/.-](\d{4})(?!\d)/.exec(next.replace(/^(\d\d)(\d\d)(?=\d{4})/, '$1/$2/')) ?? [];
   const pasted = /\D/.test(put) || (put.length > 1 && !next.includes('/'));
