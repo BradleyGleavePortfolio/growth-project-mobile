@@ -54,6 +54,8 @@ jest.mock('../services/secureStorage', () => ({
   },
 }));
 jest.mock('../services/authActions', () => ({ signOut: jest.fn(async () => {}) }));
+const mockPicked = jest.fn(async () => undefined as unknown);
+jest.mock('../services/pickedPhotos', () => ({ readsPicked: jest.fn(), clearPicked: () => mockPicked() }));
 jest.mock('../services/api', () => ({
   __esModule: true,
   default: { get: jest.fn(async () => ({ data: { is_complete: true } })), post: jest.fn(async () => ({ data: {} })) },
@@ -212,6 +214,14 @@ it('a well phone waits for no limit: the pages are there within two seconds, and
   expect(stands(r)).toBe('Bea');
   await wait(20_000);
   expect([mockDrawn, (captureError as jest.Mock).mock.calls, (captureErrorWithoutPii as jest.Mock).mock.calls]).toEqual([['Bea'], [], []]);
+});
+
+it('CHAT-PHOTO-M: what a photo pick left on the phone is cleared once at the start, and a phone that never ends it keeps nobody waiting', async () => {
+  mockPicked.mockReturnValueOnce(never());
+  await leaveCache('user-B', BEA, () => undefined, pass);
+  const r = await render(<App />);
+  await wait(2000);
+  expect([stands(r), mockPicked.mock.calls.length]).toEqual(['Bea', 1]);
 });
 
 it.each(FOUR)('%s: the answer comes one second after the limit, and the open page stays as it is', async (step) => {

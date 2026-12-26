@@ -213,8 +213,8 @@ describe('it goes, once and in turn', () => {
     expect('body' in mockServer.rows[0]).toBe(false);
   });
 
-  it('a slow server: the listeners hear which one is on its way, a second call sends nothing more, and it cannot be taken away', async () => {
-    mockServer.says.put = ['hold'];
+  it('a slow server: the listeners hear which one is on its way, a second call sends nothing more, and once the message itself is out it cannot be taken away', async () => {
+    mockServer.says.send = ['hold'];
     await write(1);
     await wait();
     const { key } = items()[0];
@@ -641,6 +641,19 @@ describe('nothing stays behind', () => {
     expect([count('put'), mockPhone.heard.size]).toEqual([0, 0]);
     await expect(photos.upload({ role: 'coach', clientId: 'c1' }, A, photo)).resolves.toMatchObject({ key: 'chat1/key-2' });
     photos.letGo(A, [photo.name]);
+  });
+
+  it.each(['link', 'put'] as Kind[])('taken away while only its photos go up (%s): nobody gets it, its files go, and the next text goes at once', async (kind) => {
+    mockServer.says[kind] = ['hold'];
+    await write(2);
+    text('after');
+    await wait();
+    const { key } = items()[0];
+    expect([line.sendingKey(A), line.removeFromOutbox(A, key), line.removeFromOutbox(A, key), items().map((i) => i.body)]).toEqual([key, true, false, ['after']]);
+    if (kind === 'link') mockServer.hold[0](); // an upload that has begun is stopped: nothing waits for its end
+    await wait();
+    expect([onServer(), count('put'), mockPhone.cancelled]).toEqual([[['after', 0]], ...(kind === 'put' ? [1, 1] : [0, 0])]);
+    expect([events.map((e) => e.type), items(), kept(), line.sendingKey(A)]).toEqual([['sent'], [], 0, null]);
   });
 
   it('found on the server while its photos go up again: the upload ends there, nobody hears of a failure, and the next text goes', async () => {

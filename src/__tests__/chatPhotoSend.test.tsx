@@ -80,7 +80,7 @@ jest.mock('expo-image-manipulator', () => ({
   } },
 }));
 jest.mock('expo-file-system/legacy', () => ({
-  documentDirectory: 'file:///doc/', FileSystemUploadType: { BINARY_CONTENT: 0 }, makeDirectoryAsync: async () => undefined,
+  documentDirectory: 'file:///doc/', cacheDirectory: 'file:///cache/', FileSystemUploadType: { BINARY_CONTENT: 0 }, makeDirectoryAsync: async () => undefined,
   copyAsync: async ({ from, to }: { from: string; to: string }) => { const of = mockPhone.files.get(from); if (!of) throw new Error('no file'); mockPhone.files.set(to, of); },
   getInfoAsync: async (f: string) => { const of = mockPhone.files.get(f); return of ? { exists: true, size: of.w * of.h } : { exists: false }; },
   deleteAsync: async (f: string) => { [...mockPhone.files.keys()].filter(mockTo(f)).forEach((k) => mockPhone.files.delete(k)); },
@@ -228,6 +228,49 @@ describe('the plus', () => {
 });
 
 describe('picking', () => {
+  // LO round 1, B1: an iPhone closes the library at once and then fetches the photos, one that is only in the cloud too.
+  it('words are sent while the phone still fetches the photos: they are not thrown away without a word', async () => {
+    await open();
+    choose(['1.heic', 900, 900], ['2.heic', 900, 900]);
+    const assets = await mockPhone.library();
+    let hand: () => void = () => undefined;
+    mockPhone.library = async () => { await new Promise<void>((go) => { hand = go; }); return assets; };
+    try {
+      await add();
+      await later(20_000);
+      await type('This is my plate');
+      if (canSend()) await send();
+      await later(50);
+    } finally {
+      await act(async () => hand());
+    }
+    await later(200);
+    expect(tray()).toBe('12');
+  });
+
+  it.each<[string, () => Promise<object>, string, unknown[]]>([
+    ['they come', async () => { choose(['1.heic', 900, 900], ['2.heic', 900, 900]); return mockPhone.library(); }, '123', []],
+    ['closed without a choice', async () => ({ canceled: true, assets: null }), '1', []],
+    ['one cannot be fetched', async () => { mockPhone.files.set('file:///cache/ImagePicker/one.heic', { w: 900, h: 900 }); throw new Error('Failed to read an image'); }, '1', [['Photo not added', 'The request could not be completed. Try again in a moment.']]],
+  ])('a pick is being made from the tap on, and the page shows it: Send and the plus are off, words can be written; then %s', async (_name, end, shows, alerted) => {
+    await open();
+    await pick(1);
+    let hand: () => void = () => undefined;
+    mockPhone.library = async () => { await new Promise<void>((go) => { hand = go; }); return end(); };
+    await add();
+    const look = () => [tray(), u.queryAllByLabelText('Loading').length, canSend(), !u.getByLabelText('Add photos').props.accessibilityState.disabled];
+    expect(look()).toEqual(['1', 1, false, false]);
+    await type('This is my plate');
+    await later(20_000);
+    expect([look(), said()]).toEqual([['1', 1, false, false], []]);
+    await act(async () => hand());
+    await later(100);
+    expect([look(), box(), said(), left()]).toEqual([[shows, 0, true, shows !== '123'], 'This is my plate', alerted, 0]);
+    await send();
+    await later(10);
+    expect(mockServer.sent.map((m) => [m.body, (m.photos as object[]).length])).toEqual([['This is my plate', shows.length]]);
+  });
+
   it('as many as are free, in the order they were tapped, and only when the sheet has gone; with three the plus is off', async () => {
     await open();
     choose(['a.heic', 3000, 4000]);
@@ -527,6 +570,24 @@ describe('it does not go', () => {
     await type('words');
     await send();
     expect(await options(/^Photo\. Message: words/)).toEqual(['Send again', 'Copy', 'Delete', 'Cancel']);
+  });
+
+  it.each<[Kind, boolean]>([['link', true], ['put', true], ['send', false]])('Delete from a menu that was opened while it waited, tapped when the signal is back and it is on its way (%s): taken out while only its photos go up (%s), else it goes and the row says so', async (kind, away) => {
+    await open();
+    await signal(false);
+    await pick(2);
+    await send();
+    await type('after');
+    await send();
+    const menu = await hold(/^2 photos\. Long press/);
+    mockServer.says[kind] = ['hold'];
+    await signal(true);
+    await menu.choose('Delete');
+    await later(10);
+    expect([photos('own').length, said()]).toEqual([away ? 0 : 2, []]);
+    await act(async () => mockServer.held[0]());
+    await later(100);
+    expect([texts(), kept(), photos('own').length, u.queryByText(/Sending|Not sent/), said()]).toEqual(away ? [['after'], 0, 0, null, []] : [['-', 'after'], 2, 2, null, []]);
   });
 
   it('a tap on the picture of one that failed sends it again, as a tap on words does; one on its way opens at full size', async () => {

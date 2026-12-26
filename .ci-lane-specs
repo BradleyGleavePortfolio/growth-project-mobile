@@ -1,0 +1,7 @@
+src/services/__tests__/pickedPhotos.test.tsx
+src/services/__tests__/LO1260R1.pickedFilesStay.btest.test.ts
+src/services/__tests__/chatPhotoLine.test.ts
+src/__tests__/chatPhotoSend.test.tsx
+src/__tests__/appOpensSlowPhone.app.test.tsx
+src/config/__tests__/iosPrivacyManifest.test.js
+src/config/__tests__/LS1238.precompiledPrivacy.test.js
