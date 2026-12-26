@@ -658,7 +658,7 @@ describe('fix 1: from Home, more than one check-in of the coach', () => {
     keep({ date: WED, ask: { id: 'wed', own: [{ id: 'q-scale', value: 4 }] } });
     mockAsk.mockImplementation((message?: string) => (message ? new Promise(() => undefined) : Promise.resolve(asks())));
     await act(async () => { await client.invalidateQueries({ queryKey: ['check-ins'] }); await new Promise((r) => setTimeout(r, 5)); });
-    expect([!!view.queryByTestId('checkin-loading'), field(view, 'Check-in notes')]).toEqual([false, 'Half a sent']);
+    expect([!!view.queryByTestId('checkin-loading'), paper(view).slice(0, 2), field(view, 'Check-in notes')]).toEqual([false, ['Kim asks', Q.yes.text], 'Half a sent']);
   });
 
   it('fix 1: two answered today, the last with nothing of the coach\'s own: the answers of the other stay in sight', async () => {
@@ -760,11 +760,16 @@ describe('fix 2: "Open today\'s check-in" over a page that is open', () => {
     expect([posted[1], rows[WED].mood]).toEqual([{ date: THU, mood: 5 }, null]);
   });
 
-  it('fix 2: over the page from Home it is a new visit: a newer check-in is asked', async () => {
+  it.each([['right after it read', false], ['after a read of it that failed', true]])('fix 2: over the page from Home, %s, it is a new visit: a newer check-in is asked', async (_name, failed) => {
+    client.setDefaultOptions({ queries: { retry: false, staleTime: 30_000 } }); // as in the app
     cards = [card('m1', [Q.scale])];
     const view = await open();
     await tap(view, '4 of 5');
     await saved(view);
+    if (failed) {
+      mockAsk.mockRejectedValueOnce(new Error('No connection'));
+      await wait();
+    }
     cards = [noons(card('m2', [Q.yes])), ...cards];
     await link(view);
     expect([paper(view).slice(0, 2), button(view)]).toEqual([['Kim asks', Q.yes.text], 'Save check-in']);

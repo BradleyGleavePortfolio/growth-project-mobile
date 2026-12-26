@@ -213,7 +213,9 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask, unsaved }
   const stands = ask ? undefined : holds ? holds.id : own ? own.ask : answeredLast(todayRow);
   const compare = !holds && !!stands && !!got;
   const standsQ = useCheckInAsk(compare ? stands : '', today, compare);
-  const newer = compare && standsQ.data?.id === stands && Number(got.sentAt) > Number(standsQ.data.sentAt);
+  // The check-in the form stood with last. Until the two are compared the form stays with it, and never goes back to loading.
+  const stood = useRef<string | null | undefined>(undefined);
+  const newer = compare && (standsQ.first ? got.id === stood.current : standsQ.data?.id === stands && Number(got.sentAt) > Number(standsQ.data.sentAt));
   const read = stands === undefined || got?.id === stands || newer ? got : null;
   const asked = askOnPage(read, todayRow, day, stands);
   /** One check-in of the coach that nobody answered yet is not saved, whatever the day holds already. */
@@ -251,13 +253,12 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask, unsaved }
     setOwn((mine) => ({ ask: asked.id, typed: { ...(mine?.ask === asked.id ? mine.typed : null), [id]: value } }));
   };
   // Nothing goes from under the finger as the day turns: only the first read keeps the form back, and a failed one hides no unsaved answer.
-  const stood = useRef(false); // the form was there: what is compared later takes it away no more
-  const waiting = (askQ.first || (standsQ.first && !stood.current) || todayCheckInQ.isLoading) && today === openedOn;
-  useEffect(() => { stood.current ||= !waiting; });
+  const waiting = (askQ.first || (standsQ.first && stood.current === undefined) || todayCheckInQ.isLoading) && today === openedOn;
+  useEffect(() => { if (!waiting) stood.current = asked?.id ?? null; });
   const unread = todayCheckInQ.isError && todayCheckInQ.data === undefined && !Object.keys(changes).length && !own;
   /** The questions did not load. Never said over questions that stand there with their answers. */
   const unasked = !romanLocked && askQ.data === undefined && !asked?.own.length;
-  if (!ask && !holds && !waiting && !unasked && asked?.date === today) setHeld({ id: asked.id, day: today, on: today });
+  if (!ask && !holds && !waiting && !standsQ.first && !unasked && asked?.date === today) setHeld({ id: asked.id, day: today, on: today });
   const dailyAlone = waiting ? !ask : !asked?.own.length && DAILY_ASKS.every((what) => picked.includes(what));
   // ROMAN-EXTRAS-M (#161-2 op 1): the server's check-in streak, from the save reply or today's row. On the day it
   // reaches 3, 7 or 30, Roman's line takes the place of "Check-in saved" (coached clients only).

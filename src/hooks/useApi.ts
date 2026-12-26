@@ -398,19 +398,22 @@ export function useTodayCheckIn(date: string, enabled = true) {
 /**
  * CHECKIN-KEPT-M: what the check-in of this chat message asks, or, without one, the newest that is not answered yet; null when
  * nothing is asked, also for a message that asks nothing any more (404). `data` is the last answer the page had: a read that
- * fails, or is on its way for a new day, takes no question away. Never kept on the phone. `first`: the page still waits for it.
+ * fails, or is on its way for a new day, takes no question away. Never kept on the phone. Each visit reads for itself: what the
+ * page before it read is not its answer while a new one is on its way. `first`: the page still waits for it.
  */
 export function useCheckInAsk(message: string | undefined, day: string, enabled: boolean) {
-  const { data, isLoading, isFetching, failureCount, errorUpdateCount, refetch } = useQuery<AskedCheckIn | null>({
+  const { data, isFetching, failureCount, errorUpdateCount, refetch } = useQuery<AskedCheckIn | null>({
     queryKey: ['check-ins', 'ask', message ?? day],
     queryFn: () => checkInsApi.ask(message).then((r) => askedCheckIn(r.data), (err) => { if (errorStatus(err) === 404) return null; throw err; }),
     enabled,
+    refetchOnMount: 'always',
     gcTime: 0,
     meta: { persist: false },
   });
-  const last = useRef(data);
-  if (data !== undefined) last.current = data;
-  return { data: last.current, first: isLoading && last.current === undefined && !failureCount && !errorUpdateCount, isFetching, refetch };
+  const last = useRef<typeof data>(undefined);
+  const first = isFetching && last.current === undefined && !failureCount && (data !== undefined || !errorUpdateCount);
+  if (data !== undefined && !first) last.current = data;
+  return { data: last.current, first, isFetching, refetch };
 }
 
 export function useSaveCheckIn() {
