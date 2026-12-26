@@ -1,0 +1,3 @@
+src/ui/layout/__tests__/loSheet.test.tsx
+src/components/tour/__tests__/loTip.test.tsx
+src/navigation/__tests__/loTips.nav.test.tsx
