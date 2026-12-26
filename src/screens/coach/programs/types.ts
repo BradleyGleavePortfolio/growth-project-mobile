@@ -1,5 +1,6 @@
 /** S-MWB — route params for the coach Programs stack. */
 import type { MealTemplateItem } from "../../../api/mealTemplatesApi";
+import type { PlanPlace } from "../meals/planSlots";
 import type {
   NativeStackNavigationProp,
   NativeStackScreenProps,
@@ -20,12 +21,13 @@ export type ProgramsStackParamList = {
   ProgramHistory: { programId: string };
   CoachWorkoutBuilder: { planId?: string; openAi?: boolean } | undefined;
   SupportInbox: undefined;
-  MealEditor: { mealId?: string; picked?: { options?: string[]; recipeId?: string | null; foods?: MealTemplateItem[]; swap?: number; at: number } } | undefined;
+  /** MEAL-FOODS-PLAN-M: `from` is the day plan it was opened from; a new meal goes into it at that place. */
+  MealEditor: { mealId?: string; from?: { planId: string } & Partial<PlanPlace>; picked?: { options?: string[]; recipeId?: string | null; foods?: MealTemplateItem[]; swap?: number; at: number } } | undefined;
   DayPlanBuilder: { planId?: string; assigned?: string } | undefined;
   MealPicker: { planId: string; index?: number };
   MealOptionsPicker: { mealId?: string; mealName: string; chosen: string[] };
   /** MEAL-FOODS-M: `foods` are those the meal has now, `swap` the place of the one to be swapped; what was added comes back in `picked`. No name: none was typed. */
-  MealFoods: { mealName?: string; foods: MealTemplateItem[]; swap?: number };
+  MealFoods: { mealName?: string; foods: MealTemplateItem[]; swap?: number; planId?: string };
   MealRecipePicker: { mealId?: string; mealName: string; recipeId: string | null };
   MealPlanAssign: { planId: string };
 };
