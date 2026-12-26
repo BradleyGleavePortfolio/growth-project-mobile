@@ -347,7 +347,7 @@ describe('the question still stands, and the page is no longer the one on top', 
   });
 
   // Two fingers: the phone's window covers the page, so only a tap in the same moment still reaches "Create plan".
-  it.each(WAYS)('%s and Create plan in one moment: the saved page waits for the answer, and Leave takes no second page away', async (_way, leave) => {
+  it.each(WAYS)('%s and Create plan in one moment: the saved page waits for the answer, and Leave takes no page away that the coach was not leaving', async (way, leave) => {
     const v = await start();
     await act(async () => { nav.navigate('Programs', { screen: 'ProgramForm', initial: false }); });
     await act(async () => { nav.navigate('Programs', { screen: 'CoachWorkoutBuilder' }); });
@@ -359,7 +359,7 @@ describe('the question still stands, and the page is no longer the one on top', 
     expect(alerts().map(([title]) => title)).toEqual(['Leave without saving?']);
     expect(pages()).toEqual(['ProgramsLibrary', 'ProgramForm', 'CoachWorkoutBuilder']);
     await answer('Leave');
-    expect(pages()).toEqual(['ProgramsLibrary', 'ProgramForm']);
+    expect(pages()).toEqual(/tab/.test(way) ? ['ProgramsLibrary'] : ['ProgramsLibrary', 'ProgramForm']);
     expect(mockEnv.made).toBe(1);
   });
 });
@@ -456,6 +456,17 @@ describe('a new workout that is left while its first save runs', () => {
     atList();
   });
 
+  it('another page opened over it while it ran, and the coach is back on it: what is typed there now is asked about too', async () => {
+    const v = await openSaving('work');
+    await act(async () => { nav.navigate('Programs', { screen: 'SupportInbox' }); });
+    await pass(10_000);
+    await pressAndroidBack();
+    onPage();
+    await type(v, 'Plan name', 'Pull day');
+    await headerBack(v);
+    expect(questions()).toHaveLength(1);
+  });
+
   it('nothing in it: Ask AI makes an empty one, and Back meanwhile asks nothing', async () => {
     Object.assign(mockEnv, { ai: 'on', takes: 1_000 });
     const v = await openNew();
@@ -533,7 +544,7 @@ describe('while Create plan runs, and after it', () => {
     Object.assign(mockEnv, { ai: 'on', saves: how });
     const v = await openNew();
     await type(v, 'Plan name', 'Push day A');
-    mockEnv.takes = 1_000;
+    mockEnv.takes = 2_000;
     await tapDots(v, 'ai');
     await pass(300);
     await headerBack(v);
@@ -561,7 +572,7 @@ describe('while Create plan runs, and after it', () => {
     await pass(3_000);
     // Its exercises are sent, it opens as the saved one, and Ask AI does not open by itself.
     expect([nav.getCurrentRoute()?.params, mockEnv.made, put.mock.calls.length]).toEqual([{ planId: 'made', y: 0 }, 1, 1]);
-    expect(JSON.stringify(put.mock.calls[0])).toContain('squat');
+    expect(JSON.stringify(put.mock.calls[0])).toContain('"rows":[{"exercise_external_id":"seed:legs-001","order":1,');
     expect([...words, 'Try again'].map((one) => v.queryByText(one))).toEqual([null, null, null]);
     await headerBack(v);
     atList();

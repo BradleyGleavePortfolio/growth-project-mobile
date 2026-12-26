@@ -824,17 +824,20 @@ export default function CoachWorkoutBuilderScreen() {
   }, [autosaveEnabled, navigation, autosaveFlush, place, planId, qc]);
 
   // BUILDER-ASKS-M: a new workout is only on this page until its first save, so every way off it asks, once at a time. By
-  // usePreventRemove, so an iPhone's swipe is held too. While a save runs nothing asks; after one that failed it does again.
-  const onlyHere = !isEditing && saving === 'no' && (rows.length > 0 || type !== 'strength' || !!(name.trim() || duration.trim()));
-  const askingRef = useRef(false);
+  // usePreventRemove, so an iPhone's swipe is held too. It asks while that first save runs as well: it can still fail.
+  const onlyHere = !isEditing && (rows.length > 0 || type !== 'strength' || !!(name.trim() || duration.trim()));
+  const askingRef = useRef<Promise<boolean> | null>(null); // the question that stands: whether the coach leaves
+  const savedRef = useRef(false);
   usePreventRemove(onlyHere, ({ data }) => {
-    if (askingRef.current) return;
-    askingRef.current = true;
-    const stay = () => { askingRef.current = false; };
+    if (savedRef.current) navigation.dispatch(data.action); // The page goes by itself, its first save done.
+    if (savedRef.current || askingRef.current) return;
+    let answer: (leaves: boolean) => void = () => undefined;
+    askingRef.current = new Promise((done) => { answer = (leaves) => { askingRef.current = null; done(leaves); }; });
+    const stay = () => answer(false);
     Alert.alert('Leave without saving?', 'This workout is not saved yet.', [
       { text: 'Keep working', style: 'cancel', onPress: stay },
       { text: 'Leave', style: 'destructive', onPress: () => {
-        stay();
+        answer(true);
         // This page and no other: `dispatch` adds the page, `target` is its stack. None once a save has closed this one.
         if (!pageGoneRef.current) navigation.dispatch({ ...data.action, target: navigation.getState().key });
       } },
@@ -945,12 +948,15 @@ export default function CoachWorkoutBuilderScreen() {
           closeAdding(() => { clearTimeout(late); gone(); });
         });
       }
-      // Left meanwhile with Back: the page on top now is another one, and is neither replaced nor closed.
-      const stands = !pageGoneRef.current && !isOver();
       ended();
       if (why === 'save' && !featureFlags.mwbAutosave) Alert.alert('Plan saved', 'Workout plan saved successfully.');
+      // Left meanwhile with Back: the page on top now is another one, and is neither replaced nor closed. A question that still
+      // stands is answered first.
+      const stands = !(await askingRef.current) && !pageGoneRef.current && !isOver();
+      savedRef.current = stands;
       if (stands && why === 'save') navigation.goBack();
       else if (stands) navigation.replace(route.name, why === 'ai' ? { planId: id, openAi: true } : { planId: id, y: room.y });
+      savedRef.current = false;
     } catch {
       if (isOver()) return;
       // Left meanwhile: nobody would read it on this page, so the phone's own window says it.
@@ -1363,14 +1369,14 @@ export default function CoachWorkoutBuilderScreen() {
   }, [away, fine]);
   const grows = away ? BAR_GROWS : undefined;
   // For as long as there is something to save: an exercise, or a name whose "Create plan" was tapped.
-  const unsaved = firstFailed && askedFor !== 'ai' && (rows.length > 0 || (askedFor === 'save' && !!name.trim()));
+  const unsaved = (firstFailed || !!aiSaveError) && (rows.length > 0 || (askedFor === 'save' && !!name.trim()));
   const answers = [
     autosave.refusal && !away ? <Text key="refused" testID="mwb-autosave-refusal" accessibilityLiveRegion="polite" style={styles.answer}>{describeAutosaveRefusal(autosave.refusal)}</Text> : null,
     aiSaveError ? <Text key="ai" testID="ai-save-error" accessibilityRole="alert" maxFontSizeMultiplier={grows} style={styles.answer}>{aiSaveError}</Text> : null,
     historyNotice ? <Text key="undo" accessibilityLiveRegion="polite" maxFontSizeMultiplier={grows} style={styles.answer}>{historyNotice}</Text> : null,
     unsaved ? <Text key="unsaved" accessibilityRole="alert" maxFontSizeMultiplier={grows} style={styles.answer}>{UNSAVED_WORDS}</Text> : null,
     unsaved ? (
-      <HapticPressable key="try" accessibilityRole="button" accessibilityLabel="Try again" onPress={() => void onSave(askedFor)} style={styles.checkAgain}>
+      <HapticPressable key="try" accessibilityRole="button" accessibilityLabel="Try again" onPress={() => void onSave(askedFor === 'ai' ? 'add' : askedFor)} style={styles.checkAgain}>
         <Text maxFontSizeMultiplier={grows} style={styles.answerWords}>Try again</Text>
       </HapticPressable>
     ) : null,
