@@ -123,7 +123,8 @@ export function resultLine(run: Run, id: string): string | undefined {
   if (run.had?.includes(id)) return HAS_IT;
   const r = run.results[id];
   if (!r || (run.going?.ids.includes(id) && r.status === 'failed')) return undefined;
-  if (r.status === 'failed') return r.message || NOT_GIVEN;
+  // 'assign_failed' is the server's own fault, with a long reference (it is in its log and in Sentry); every other reason helps the coach.
+  if (r.status === 'failed') return r.code === 'assign_failed' ? NOT_GIVEN : r.message || NOT_GIVEN;
   if (r.status === 'already_assigned') return HAS_IT;
   const other = 'also_on' in r ? r.also_on : undefined;
   return `${run.once ? 'On' : 'From'} ${dayName(run.from)}${other ? `. Also on ${other.name}${other.ends_on ? ` until ${shortDay(other.ends_on.slice(0, 10))}` : ''}.` : ''}`;

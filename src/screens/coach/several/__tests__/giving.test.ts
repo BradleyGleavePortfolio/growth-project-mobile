@@ -123,7 +123,7 @@ it.each<[string, GiveResult[], string, string]>([
 it('7: each result in words, the failed first in the words of the server', () => {
   const run = ended([
     r('a', 'assigned'), r('b', 'assigned', { also_on: { name: 'Cutting', ends_on: '2027-01-17' } }), r('c', 'assigned', { also_on: { name: 'Cutting', ends_on: null } }),
-    r('d', 'already_assigned'), r('e', 'failed', { code: 'not_your_client', message: 'This person is not on your client list, so nothing was given.' }), r('f', 'failed', { code: 'assign_failed' }),
+    r('d', 'already_assigned'), r('e', 'failed', { code: 'not_your_client', message: 'This person is not on your client list, so nothing was given.' }), r('f', 'failed', { code: 'assign_failed', message: 'A server problem, reference 0b0c.' }),
   ], ['g']);
   expect(inOrder(run).map(({ id }) => [id, resultLine(run, id)])).toEqual([
     ['e', 'This person is not on your client list, so nothing was given.'], ['f', 'Something went wrong. Not given.'],
