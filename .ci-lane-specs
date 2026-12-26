@@ -1,0 +1,5 @@
+src/navigation/__tests__/zzDraftEditsBreaks.test.ts
+src/navigation/__tests__/aiDraftEditsKept.test.tsx
+src/__tests__/aiWorkoutDraftKeep131.test.tsx
+src/__tests__/draftFound.test.tsx
+src/screens/coach/__tests__/draftsAnswersM.test.tsx

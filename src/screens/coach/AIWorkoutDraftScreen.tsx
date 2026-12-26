@@ -95,10 +95,12 @@ export default function AIWorkoutDraftScreen() {
     setPayload(model.view);
   }, []);
 
-  usePreventRemove(dirty, ({ data }) => {
+  usePreventRemove(dirty, ({ data: { action } }) => {
+    // Back names no stack, and would then take away whatever came over this page while the question was up.
+    const leave = () => navigation.dispatch(action.type === 'GO_BACK' ? { ...action, source: route.key, target: navigation.getState().key } : action);
     Alert.alert('Discard edits?', 'Changes that have not been saved will be removed.', [
       { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+      { text: 'Discard', style: 'destructive', onPress: leave },
     ]);
   });
 
