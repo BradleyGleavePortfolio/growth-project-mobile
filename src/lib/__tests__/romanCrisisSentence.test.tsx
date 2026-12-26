@@ -11,7 +11,8 @@
  * conversations with Roman. Each place is walked for every account and every
  * switch state through the real useFeatureFlags (server map -> hook -> helper
  * -> screen). The sentence shows only for a client with a coach while the
- * switch is on; every other row reads exactly today's text.
+ * switch is on; every other row reads exactly today's text. ROMAN-QUIET-M: what the four places read once the key is
+ * gone, or before any answer, is in romanQuiet.test.
  */
 import fs from 'fs';
 import path from 'path';
@@ -23,7 +24,7 @@ import { authEpoch } from '../../services/accountBinding';
 import { featureFlagsKeys } from '../../hooks/useFeatureFlags';
 import type { CurrentUser } from '../../hooks/useCurrentUser';
 import { ROMAN_CHATS_COPY } from '../../screens/settings/romanChatsCopy';
-import { ROMAN_CRISIS_TOLD_SENTENCE, ROMAN_SAFETY_EXCEPTION, withCrisisSentence } from '../romanCrisisSentence';
+import { ROMAN_CRISIS_TOLD_SENTENCE, ROMAN_SAFETY_EXCEPTION, romanPrivacyText } from '../romanCrisisSentence';
 
 jest.mock('../../services/sentry', () => ({ captureErrorWithoutPii: jest.fn(), captureError: jest.fn(), setSentryUser: jest.fn() }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
@@ -104,8 +105,8 @@ const LIST: [place: string, mount: Mount, today: (coached: boolean) => string][]
       await waitFor(() => expect(screen.getByTestId('roman-chats-empty')).toBeTruthy());
       return () => String(screen.getByTestId('roman-chats-intro').props.children);
     },
-    // Main states the exception here for every account (m#723 K1 removes it for a coach and a client with no coach).
-    () => ROMAN_CHATS_COPY.intro,
+    // The page adds the exception for every account (m#723 K1 removes it for a coach and a client with no coach).
+    () => ROMAN_CHATS_COPY.intro.replace('never sees them.', `never sees them. ${EXCEPTION}`),
   ],
 ];
 const ROWS = LIST.flatMap(([place, mount, today]) =>
@@ -144,7 +145,7 @@ describe('the crisis sentence follows the Roman safety-reply exception (CRISIS-A
     expect(ROMAN_CRISIS_TOLD_SENTENCE).toBe(TOLD);
     expect(ROMAN_SAFETY_EXCEPTION).toBe(EXCEPTION);
     const noCoach = 'Your Roman conversations are kept until you delete them or your account';
-    expect(withCrisisSentence(noCoach, true)).toBe(noCoach);
+    expect(romanPrivacyText(noCoach, 'crisis')).toBe(noCoach);
   });
 
   it('the list is complete: outside tests only these files state the exception', () => {
@@ -158,16 +159,21 @@ describe('the crisis sentence follows the Roman safety-reply exception (CRISIS-A
       .filter((f) => fs.readFileSync(f, 'utf8').includes('sees the message that prompted it'))
       .map((f) => path.relative(root, f).split(path.sep).join('/'))
       .sort();
-    // romanCrisisSentence.ts holds the exception only to find it.
-    expect(files).toEqual(['lib/romanCrisisSentence.ts', 'screens/settings/romanChatsCopy.ts', 'screens/trustCenterSharing.ts']);
+    expect(files).toEqual(['lib/romanCrisisSentence.ts']);
   });
 
-  it('only the two screens apply the sentence, both through the shared hook', () => {
+  it('the four places apply the sentences, all through the shared hook and function', () => {
     const root = path.resolve(__dirname, '../..');
     const uses = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
-    for (const f of ['screens/TrustCenterScreen.tsx', 'screens/settings/RomanConversationsScreen.tsx']) {
-      expect(uses(f)).toMatch(/useRomanCrisisSentence\(\)/);
-      expect(uses(f)).not.toMatch(/withCrisisSentence|roman_crisis_alert/);
+    for (const f of [
+      'screens/TrustCenterScreen.tsx',
+      'screens/client/MessagesInboxScreen.tsx',
+      'screens/settings/RomanAiConsentScreen.tsx',
+      'screens/settings/RomanConversationsScreen.tsx',
+    ]) {
+      expect(uses(f)).toMatch(/useCoachAlert\(\)/);
+      expect(uses(f)).toMatch(/romanPrivacyText\(/);
+      expect(uses(f)).not.toMatch(/roman_crisis_alert/);
     }
   });
 });

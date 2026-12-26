@@ -26,7 +26,7 @@ jest.mock('../../../services/api', () => ({
     logHabit: (...args: unknown[]) => mockLogHabit(...args),
     delete: (...args: unknown[]) => mockDeleteHabit(...args),
   },
-  checkInsApi: { list: (...args: unknown[]) => mockGetCheckIns(...args), save: (...args: unknown[]) => mockSaveCheckIn(...args) },
+  checkInsApi: { list: (...args: unknown[]) => mockGetCheckIns(...args), save: (...args: unknown[]) => mockSaveCheckIn(...args), ask: async () => ({ data: { ask: null } }) },
   fastingApi: {
     getHistory: (...args: unknown[]) => mockGetHistory(...args),
     start: (...args: unknown[]) => mockStartFast(...args),
@@ -119,8 +119,13 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+/** The page and what holds its open side: the route in the app, a state here. */
+function Sides() {
+  const [side, setSide] = React.useState<'habits' | 'checkin'>('habits');
+  return <HabitsScreen initialTab={side} onTab={setSide} />;
+}
 const renderHabits = () => render(
-  <QueryClientProvider client={queryClient}><HabitsScreen /></QueryClientProvider>,
+  <QueryClientProvider client={queryClient}><Sides /></QueryClientProvider>,
 );
 
 describe('Habits — production DTO, check-off and server history', () => {

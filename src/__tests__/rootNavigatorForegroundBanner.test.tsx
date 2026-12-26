@@ -151,6 +151,7 @@ import { queryClient, persisterKeyForUser } from '../services/queryClient';
 import { installForegroundHandler } from '../services/pushNotifications';
 import { foregroundBannerStore } from '../store/foregroundBannerStore';
 import { resetUserScopedStores } from '../services/authActions';
+import { tourCopyKey } from '../tour/tourStore';
 
 const TITLE = 'Stand-in title';
 const BODY = 'Stand-in body';
@@ -185,6 +186,8 @@ beforeEach(async () => {
   await AsyncStorage.setItem('onboarding_complete', 'true');
   await AsyncStorage.setItem('day_one_completed', 'true');
   await AsyncStorage.setItem(PROMPT_KEY, new Date().toISOString());
+  // This client has read Roman's three pages: the sheet waits for them (TOUR-STORIES-M, packagePromptGate.test.ts).
+  await AsyncStorage.setItem(tourCopyKey('client-S'), JSON.stringify({ skipped: false, seen: ['story'] }));
 });
 afterEach(async () => {
   await act(async () => foregroundBannerStore.getState().reset());
