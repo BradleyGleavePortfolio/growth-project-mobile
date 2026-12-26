@@ -35,7 +35,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { RouteProp, useNavigation, usePreventRemove, useRoute, type ParamListBase } from '@react-navigation/native';
+import { CommonActions, RouteProp, StackActions, useNavigation, usePreventRemove, useRoute, type ParamListBase } from '@react-navigation/native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -954,8 +954,11 @@ export default function CoachWorkoutBuilderScreen() {
       // stands is answered first.
       const stands = !(await askingRef.current) && !pageGoneRef.current && !isOver();
       savedRef.current = stands;
-      if (stands && why === 'save') navigation.goBack();
-      else if (stands) navigation.replace(route.name, why === 'ai' ? { planId: id, openAi: true } : { planId: id, y: room.y });
+      if (stands) {
+        // This page and no other, as "Leave" does: one that lies on top of it stays there, and Ask AI does not open over that.
+        const saves = why === 'ai' && (navigation.isFocused?.() ?? true) ? { planId: id, openAi: true } : { planId: id, y: room.y };
+        navigation.dispatch({ ...(why === 'save' ? CommonActions.goBack() : StackActions.replace(route.name, saves)), target: navigation.getState().key });
+      }
       savedRef.current = false;
     } catch {
       if (isOver()) return;

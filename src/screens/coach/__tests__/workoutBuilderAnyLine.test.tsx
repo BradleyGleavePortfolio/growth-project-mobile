@@ -55,11 +55,13 @@ jest.mock('@react-native-community/netinfo', () => ({
   },
 }));
 jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/routers'), // StackActions and CommonActions
   __esModule: true,
   usePreventRemove: jest.fn(),
   useRoute: () => { const e = mockEnv; e.draws += 1; return { name: 'B', params: { planId: e.planId, ...e.params } }; },
   useNavigation: () => ({
-    goBack: () => { mockEnv.goBack += 1; }, replace: (_: string, to: object) => { mockEnv.replaced.push(to); }, navigate: jest.fn(),
+    goBack: () => { mockEnv.goBack += 1; }, replace: (_: string, to: object) => { mockEnv.replaced.push(to); }, navigate: jest.fn(), getState: () => ({ key: 'stack' }),
+    dispatch: (to: { type: string; payload: { params: object } }) => { if (to.type === 'REPLACE') mockEnv.replaced.push(to.payload.params); else mockEnv.goBack += 1; },
     addListener: (on: string, f: () => void) => { const set = on === 'focus' ? mockEnv.front : mockEnv.leave; set.add(f); return () => { set.delete(f); }; },
   }),
 }));
