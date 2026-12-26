@@ -117,6 +117,20 @@ describe('the tab and its reads', () => {
     expect([r.tabs(), api.getCoachMonth.mock.calls.length]).toEqual([['Day *', 'Week', 'Requests 1'], 1]);
   });
 
+  it('1: a 404 that comes when the coach has left the tab counts for nothing: the next press asks again, and then the tab goes', async () => {
+    let fail: () => void = () => undefined;
+    server = () => new Promise((_ok, no) => { fail = () => no(refused(404)); });
+    const r = await mount();
+    await r.open('week');
+    await act(async () => fail());
+    await wait(10);
+    expect(r.tabs()).toEqual(['Day', 'Week *', 'Month', 'Requests 1']);
+    server = () => refused(404);
+    await r.open('month');
+    await wait(10);
+    expect([r.tabs(), api.getCoachMonth.mock.calls.length]).toEqual([['Day', 'Week *', 'Requests 1'], 2]);
+  });
+
   it('1: where the page of the week is not there, there is no Month', async () => {
     api.getCoachCalendar.mockRejectedValue(refused(404));
     const r = await mount('week');
