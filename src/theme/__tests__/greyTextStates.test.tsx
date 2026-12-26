@@ -52,7 +52,7 @@ describe('B1 allergy prompt: Later while a save is pending', () => {
     const saving = fireEvent.press(screen.getByLabelText('Save restrictions'));
     await Promise.resolve(); // let the press's own act() commit submitting=true (no overlapping act)
     await Promise.resolve();
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith([]));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(['None']));
     await waitFor(() => expect(textColor(screen.getByText('Set this up later'))).toBe(colors.stone));
     expect(screen.getByLabelText('Set this up later').props.accessibilityState).toMatchObject({ disabled: true });
 

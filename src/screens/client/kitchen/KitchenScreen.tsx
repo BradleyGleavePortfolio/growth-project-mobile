@@ -16,8 +16,9 @@ import api, { logApi, recipesApi } from '../../../services/api';
 import { mealTemplatesApi } from '../../../api/mealTemplatesApi';
 import { SAVED_MEALS_KEY, savedFoodsApi, type SavedMeal } from '../../../api/savedFoodsApi';
 import { RECIPES_READY } from '../../../config/recipesAvailability';
-import { useCurrentUser } from '../../../hooks/useCurrentUser';
+import { useCurrentUser, type CurrentUser } from '../../../hooks/useCurrentUser';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
+import { dietOf, forDiet, type LibraryRecipe } from '../../../lib/recipeLibrary';
 import { useClientStore } from '../../../store/clientStore';
 import { useTheme } from '../../../theme/ThemeProvider';
 import {
@@ -41,10 +42,10 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 export default function KitchenScreen() {
   const user = useCurrentUser();
   // Remount on identity change, so no meal, count or late answer crosses accounts.
-  return <KitchenPage key={user?.id ?? 'signed-out'} userId={user?.id ?? ''} coachId={user?.coach_id ?? null} />;
+  return <KitchenPage key={user?.id ?? 'signed-out'} userId={user?.id ?? ''} coachId={user?.coach_id ?? null} profile={user?.profile} />;
 }
 
-function KitchenPage({ userId, coachId }: { userId: string; coachId: string | null }) {
+function KitchenPage({ userId, coachId, profile }: { userId: string; coachId: string | null; profile: CurrentUser['profile'] }) {
   const page = useStyleCScreen();
   const { semanticColors: sc } = useTheme();
   const s = useMemo(() => makeStyles(sc), [sc]);
@@ -60,7 +61,7 @@ function KitchenPage({ userId, coachId }: { userId: string; coachId: string | nu
   // The Recipes page's own read (RecipesScreen.tsx listQuery).
   const recipes = useQuery({
     queryKey: ['recipes'],
-    queryFn: () => recipesApi.list().then((r) => r.data as Array<{ created_by_id?: string }>),
+    queryFn: () => recipesApi.list().then((r) => r.data as LibraryRecipe[]),
     staleTime: 5 * 60 * 1000,
     enabled: RECIPES_READY,
   });
@@ -115,9 +116,10 @@ function KitchenPage({ userId, coachId }: { userId: string; coachId: string | nu
   const meals = savedMealsOf(saved.data);
   const first = coached ? coachFirst(coach.data) : null;
   const card = coached ? planCard(plan.data, daily.data, today) : null;
-  const recipeList = Array.isArray(recipes.data) ? recipes.data : null;
+  // RECIPES-M: what the Recipes page shows on All, by its own function: the client's diet leaves some of the app's out.
+  const recipeList = Array.isArray(recipes.data) ? forDiet(recipes.data, dietOf(profile)) : null;
   const recipeCount = recipeList
-    ? recipesDetail(recipeList.length, coached ? recipeList.filter((r) => r?.created_by_id === coachId).length : 0,
+    ? recipesDetail(recipeList.length, coached ? recipeList.filter((r) => r.created_by_id === coachId).length : 0,
       coached ? first ?? 'your coach' : null)
     : null;
   const groceryCount = Array.isArray(grocery.data) ? toGetWords(toGet(grocery.data, 'grocery')) : null;

@@ -75,12 +75,12 @@ describe('AllergySafetyPrompt copy (ALLERGY-128)', () => {
     expect(allText()).toMatch(/check each recipe's ingredients before you cook/i);
   });
 
-  it('says hiding is on only for rule on, and that undeclared recipes and diets do not hide', async () => {
+  it('7: says hiding is on only for rule on, that undeclared recipes still show, and what a diet does', async () => {
     await renderPrompt('on');
     const text = allText();
-    expect(text).toContain('Recipes that list an allergen you choose are hidden.');
-    expect(text).toContain('Vegetarian, Vegan and Pescatarian are saved but do not hide recipes.');
-    expect(text).toContain('Recipes without declared allergens still show');
+    // RECIPES-M: a diet narrows the app's own recipes since the page holds them, so the sentence that it does nothing went.
+    expect(text).toContain("This is saved to your profile. Recipes that list an allergen you choose are hidden. Vegetarian, Vegan and Pescatarian narrow the TGP recipes to yours. "
+      + "Recipes without declared allergens still show, so check each recipe's ingredients before you cook. Choose None if you have no restrictions.");
     expect(text).not.toMatch(/not filtered/);
   });
 
@@ -127,10 +127,11 @@ describe('AllergySafetyPrompt copy (ALLERGY-128)', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(['Fish']));
   });
 
-  it('saves None as an empty list', async () => {
+  // An empty list is also what an account sends that was never asked, so None went unanswered after the next sign-in.
+  it('7: saves None as the word, as Edit profile does', async () => {
     const { onSubmit } = await renderPrompt();
     await fireEvent.press(screen.getByLabelText('None'));
     await fireEvent.press(screen.getByLabelText('Save restrictions'));
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith([]));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(['None']));
   });
 });

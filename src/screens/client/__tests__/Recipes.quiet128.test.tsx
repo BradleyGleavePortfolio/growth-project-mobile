@@ -18,7 +18,8 @@ jest.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: mockData, i
 jest.mock('../../../theme/ThemeProvider', () => ({ useTheme: () => ({ semanticColors: require('../../../theme/tokens').lightTokens, colors: new Proxy({}, { get: () => 'legacy' }) }) }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'client', profile: { diet_restrictions: mockRestrictions } }) }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
-jest.mock('../../../services/api', () => ({ recipesApi: { save: jest.fn(async () => ({})), unsave: jest.fn(async () => ({})) }, profileApi: { update: jest.fn(async () => ({})) } }));
+jest.mock('../../../services/api', () => ({ recipesApi: { save: jest.fn(async () => ({})), unsave: jest.fn(async () => ({})) }, profileApi: { update: jest.fn(async () => ({})) },
+  authApi: { me: async () => ({ data: { id: 'client', profile: { dietary_restrictions: [] } } }) } })); // the sheet reads the saved list first (RECIPES-M)
 jest.mock('../../../components/FadeInView', () => ({ children }: { children: React.ReactNode }) => children);
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 beforeEach(() => { jest.clearAllMocks(); mockError = false; mockLoading = false; mockRestrictions = []; });
@@ -27,20 +28,22 @@ it('keeps list navigation, all filters, search/clear, and refresh reachable as t
   mockData = [recipe];
   const ui = await render(<RecipesScreen />);
   expect(StyleSheet.flatten(ui.getByText('Lentil soup').props.style).fontFamily).toBe('CormorantGaramond_500Medium'); // Style C serif recipe name (STYLE-KITCHEN-M)
-  expect(ui.getByText('320 kcal · 24 g protein per serving')).toBeTruthy();
-  expect(ui.getByText('40 g carbs · 8 g fat per serving')).toBeTruthy();
-  await fireEvent.press(ui.getByRole('button', { name: 'Open Lentil soup' }));
+  // RECIPES-M point 1: the row of the Prep guide. The second line, the kcal in it at this text size; no carbs and fat.
+  expect(ui.getByText('25 min · 24 g protein · 320 kcal')).toBeTruthy();
+  expect(ui.queryByText(/carbs|fat/)).toBeNull();
+  await fireEvent.press(ui.getByRole('button', { name: 'Lentil soup, 25 min, 24 g protein, 320 kcal, Allergens not declared' }));
   expect(mockNavigate).toHaveBeenCalledWith('RecipeDetail', { recipeId: 'r1' });
   await fireEvent.press(ui.getByRole('button', { name: 'Go back' }));
   expect(mockBack).toHaveBeenCalledTimes(1);
-  for (const tag of ['All', 'Saved', 'breakfast', 'lunch', 'dinner', 'high-protein', 'low-carb', 'meal-prep', 'quick', 'vegan', 'gluten-free']) {
+  // RECIPES-M point 2: the chips in words, in their order.
+  for (const tag of ['All', 'Saved', 'Breakfast', 'Lunch', 'Dinner', 'Snacks', 'High protein', 'Quick', 'Cook ahead', 'Vegetarian', 'Vegan', 'Dairy free', 'Gluten free']) {
     await fireEvent.press(ui.getByRole('button', { name: tag }));
-    expect(Boolean(ui.queryByText('Lentil soup'))).toBe(tag === 'All' || tag === 'Saved' || tag === 'vegan');
+    expect(Boolean(ui.queryByText('Lentil soup'))).toBe(tag === 'All' || tag === 'Saved' || tag === 'Vegan');
   }
   await fireEvent.press(ui.getByRole('button', { name: 'All' }));
-  await fireEvent.changeText(ui.getByPlaceholderText('Search recipes…'), 'toast');
+  await fireEvent.changeText(ui.getByPlaceholderText('Search recipes'), 'toast');
   expect(ui.getByText('No matches')).toBeTruthy();
-  await fireEvent.changeText(ui.getByPlaceholderText('Search recipes…'), '');
+  await fireEvent.changeText(ui.getByPlaceholderText('Search recipes'), '');
   expect(ui.getByText('Lentil soup')).toBeTruthy();
   await act(() => ui.getByTestId('recipes-list').props.refreshControl.props.onRefresh());
   expect(mockRefetch).toHaveBeenCalledTimes(1);
@@ -51,7 +54,7 @@ it('uses neutral empty copy and does not invent absent list nutrition or time', 
   expect(ui.getByText('Recipes available to this account appear here.')).toBeTruthy();
   mockData = [{ ...recipe, calories: null, protein: null, carbs: null, fat: null, prep_time_min: null }];
   await ui.rerender(<RecipesScreen />);
-  expect(ui.queryByText(/kcal|protein per serving|min/)).toBeNull();
+  expect(ui.queryByText(/kcal|g protein|min/)).toBeNull(); // "High protein" is a chip
 });
 it('retains detail data, numbered method, save/unsave, and back with semantic colours', async () => {
   mockData = recipe;
@@ -92,7 +95,7 @@ it.each(['save', 'later'])('retains allergy prompt %s and dismiss callbacks', as
   if (action === 'save') {
     await fireEvent.press(ui.getByRole('button', { name: 'None' }));
     await fireEvent.press(ui.getByRole('button', { name: 'Save restrictions' }));
-    expect(profileApi.update).toHaveBeenCalledWith({ diet_restrictions: [] });
+    expect(profileApi.update).toHaveBeenCalledWith({ diet_restrictions: ['None'] }); // as Edit profile saves it (RECIPES-M)
   } else await fireEvent.press(ui.getByRole('button', { name: 'Set this up later' }));
   await waitFor(() => expect(AsyncStorage.setItem).toHaveBeenCalledWith('allergy_prompt_shown', 'true'));
   await waitFor(() => expect(ui.queryByRole('button', { name: 'Set this up later' })).toBeNull());
@@ -107,7 +110,7 @@ it('shows loading and list failure honestly and keeps stored zero nutrition', as
   expect(ui.getByText("Couldn't load recipes")).toBeTruthy();
   mockError = false; mockData = [{ ...recipe, calories: 0, protein: 0 }];
   await ui.rerender(<RecipesScreen />);
-  expect(ui.getByText('0 kcal · 0 g protein per serving')).toBeTruthy();
+  expect(ui.getByText('25 min · 0 g protein · 0 kcal')).toBeTruthy(); // RECIPES-M point 1
   mockData = { ...recipe, calories: null, protein: null, carbs: null, fat: null, prep_time_min: null };
   await ui.rerender(<RecipeDetailScreen />);
   expect(ui.queryByText(/kcal|min total|Calories|Protein|Carbs|Fat/)).toBeNull();

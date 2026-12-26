@@ -27,7 +27,7 @@ export default function MealOptionsPickerScreen({ route, navigation }: ProgramsS
   const all = meals.data && pickerMeals(meals.data, mealId, '');
   const shown = meals.data && pickerMeals(meals.data, mealId, q);
   const muted = [typography.bodySmall, { color: sc.textMuted }];
-  const done = () => navigation.popTo('MealEditor', { mealId, picked: { options: ids, at: Date.now() } });
+  const done = () => navigation.popTo('MealEditor', { mealId, picked: { options: ids, at: Date.now() } }, { merge: true });
   return (
     <Screen edges={['bottom']} contentStyle={styles.content}
       footer={<PrimaryButton label="Done" wrap testID="options-done" disabled={!all?.length} onPress={done} />}>
