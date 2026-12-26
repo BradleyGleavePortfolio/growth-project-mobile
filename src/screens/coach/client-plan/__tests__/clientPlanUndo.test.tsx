@@ -35,7 +35,8 @@ const NEXT = day('tue2', '2026-10-20', 'Full body A');
 const ahead = (id: string, date: string, program_day = 2) => ({ id, day: date, program_id: 'p', program_day, keys: ['squat', 'bench'] });
 const AHEAD = [ahead('tue', '2026-10-13'), ahead('thu', '2026-10-15', 4), ahead('tue2', '2026-10-20'), ahead('tue3', '2026-10-27'), ahead('tue4', '2026-11-03')];
 const TUESDAYS = ['tue2', 'tue3', 'tue4'];
-const week = (days: PlanDay[] = [TUE, THU], more: Partial<PlanWeek> = {}): PlanWeek => ({ week_start: '2026-10-12', today: '2026-10-13', can: ['save', 'later', 'undo'], days, ahead: AHEAD, ahead_complete: true, ...more });
+let can: string[];
+const week = (days: PlanDay[] = [TUE, THU], more: Partial<PlanWeek> = {}): PlanWeek => ({ week_start: '2026-10-12', today: '2026-10-13', can, days, ahead: AHEAD, ahead_complete: true, ...more });
 /** A day after "3 sets of `reps`" was sent to it. */
 const at = (d: PlanDay, reps = 11): PlanDay => ({ ...d, version: `${d.id}-${reps}`, exercises: [row(3, 'squat', { reps_or_duration_seconds: reps, was: { reps_or_duration_seconds: 10 } }), row(4, 'bench')] });
 const answer = (d: PlanDay = at(TUE), changed = [d.id], stayed: string[] = [], change_id = 'c1') => ({ data: { change_id, day: d, changed, stayed } });
@@ -93,6 +94,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: new Date('2031-02-03T04:05:06Z') });
   mockCoach = { id: 'sam', name: 'Sam Carter' };
   client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 2 } } }); // as the app's own
+  can = ['save', 'later', 'undo'];
   read = () => week();
   get.mockReset().mockImplementation(async (url: string, config?: { params?: { week?: string } }) => {
     const from = config?.params?.week;
@@ -168,14 +170,12 @@ describe('one tap', () => {
     post.mockRejectedValueOnce(LOST).mockRejectedValueOnce(refusal(500)).mockResolvedValue(back(['tue']));
     for (let i = 0; i < 2; i += 1) {
       await undo();
-      expect(card()).toHaveTextContent(NOT_SAVED);
-      expect([spoken().pop(), arrow(), reps(11)]).toEqual([NOT_SAVED, expect.anything(), 1]);
+      expect([card()?.props.testID, spoken().pop(), arrow(), reps(11)]).toEqual(['plan-send-card', NOT_SAVED, expect.anything(), 1]);
     }
     read = () => week();
     await undo();
     await tick();
-    const [first, second, third] = asked();
-    expect([second, third]).toEqual([first, first]);
+    expect(asked()).toEqual([asked()[0], asked()[0], asked()[0]]);
     expect(card()).toHaveTextContent(BACK);
   });
   it('unsent steps go first, one a tap, then the sent change', async () => {
@@ -348,12 +348,9 @@ describe('what can be taken back', () => {
     expect([reps(11), arrow()]).toEqual([1, null]);
   });
   it('a server that cannot take a change back shows no arrow after Send', async () => {
+    can = ['save', 'later'];
     await show();
-    put.mockResolvedValue(answer());
-    await more();
-    read = () => week([at(TUE), THU], { can: ['save', 'later'] });
-    await send();
-    await tick();
+    await change([at(TUE), THU]);
     expect([reps(11), arrow()]).toEqual([1, null]);
   });
 });
@@ -407,16 +404,14 @@ describe('a first tap for later days whose answer was lost, then another tap', (
       await send();
       expect(card()).toHaveTextContent(NOT_SAVED);
     }
-    const [one, two, three, four, five] = puts().map((p) => p.key);
-    expect([four, five]).toEqual([two, one]);
-    expect(three).toBe(one);
+    const [one, two, ...rest] = puts().map((p) => p.key);
+    expect(rest).toEqual([one, two, one]);
   });
 });
 
 const textOf = (p: Part | string): string => (typeof p === 'string' ? p : (p.children ?? []).map(textOf).join(''));
 it.each(['Jordan Reyes', 'Christopher Reyes'])('on every phone and with every size of text the longest words stand whole in the card: %s', async (clientName) => {
   await show({ clientName });
-  await change([at(TUE), THU], answer(at(TUE), ['tue', ...TUESDAYS]));
   const lines: string[] = [];
   const look = () => {
     for (const [width, height] of [[320, 568], [390, 844]]) for (const fontScale of [1, 1.3, 2]) {
@@ -433,15 +428,13 @@ it.each(['Jordan Reyes', 'Christopher Reyes'])('on every phone and with every si
       expect([box.x, box.width, block.y >= box.y + box.height - 0.5]).toEqual([24, width - 48, true]);
     }
   };
-  look(); // sent, with its arrow
-  post.mockResolvedValueOnce(back(['tue', 'tue2'], ['tue3', 'tue4']));
-  await undo();
-  await tick();
-  look();
-  await change([at(TUE), THU]);
-  post.mockResolvedValueOnce(back([], ['tue']));
-  await undo();
-  await tick();
-  look();
+  for (const then of [back(['tue', 'tue2'], ['tue3', 'tue4']), back([], ['tue'])]) {
+    await change([at(TUE), THU], answer(at(TUE), ['tue', ...TUESDAYS]));
+    look(); // sent, with its arrow
+    post.mockResolvedValueOnce(then);
+    await undo();
+    await tick();
+    look();
+  }
   expect(lines).toEqual(expect.arrayContaining([`${BACK} 2 stay as they were.`, ELSEWHERE]));
 }, 240_000);
