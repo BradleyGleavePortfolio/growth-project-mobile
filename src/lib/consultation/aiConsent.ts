@@ -31,12 +31,15 @@ import {
   AI_CONSENT_HEALTH_CRISIS_COPY_SHA256,
   AI_CONSENT_HEALTH_CRISIS_MEMORY_COPY_SHA256,
   AI_CONSENT_HEALTH_MEMORY_COPY_SHA256,
+  AI_CONSENT_HEALTH_QUIET_COPY_SHA256,
+  AI_CONSENT_HEALTH_QUIET_MEMORY_COPY_SHA256,
   AI_CONSENT_MEMORY_COPY_SHA256,
   AI_CONSENT_PARAGRAPH,
   AI_CONSENT_PARAGRAPH_COACH_FREE,
   AI_CONSENT_PARAGRAPH_CRISIS,
   AI_CONSENT_PARAGRAPH_HEALTH,
   AI_CONSENT_PARAGRAPH_HEALTH_CRISIS,
+  AI_CONSENT_PARAGRAPH_HEALTH_QUIET,
   AI_CONSENT_PARAGRAPH_PRE57C,
   AI_CONSENT_PRE57C_COPY_SHA256,
   AI_CONSENT_PRE57C_MEMORY_COPY_SHA256,
@@ -49,6 +52,8 @@ import {
   AI_CONSENT_HEALTH_CRISIS_MEMORY_VERSION,
   AI_CONSENT_HEALTH_CRISIS_VERSION,
   AI_CONSENT_HEALTH_MEMORY_VERSION,
+  AI_CONSENT_HEALTH_QUIET_MEMORY_VERSION,
+  AI_CONSENT_HEALTH_QUIET_VERSION,
   AI_CONSENT_HEALTH_VERSION,
   AI_CONSENT_MEMORY_VERSION,
   AI_CONSENT_PRE57C_MEMORY_VERSION,
@@ -114,6 +119,17 @@ const HEALTH_CRISIS_FAMILY: RomanCopyFamily = {
   boxLabel: AI_CONSENT_CHECKBOX_LABEL,
 };
 
+/** ROMAN-QUIET-M: the Health-notes copies once nobody is alerted any more, client-ai-v14 / v15. */
+const HEALTH_QUIET_FAMILY: RomanCopyFamily = {
+  coachFree: false,
+  baseVersion: AI_CONSENT_HEALTH_QUIET_VERSION,
+  baseSha256: AI_CONSENT_HEALTH_QUIET_COPY_SHA256,
+  memoryVersion: AI_CONSENT_HEALTH_QUIET_MEMORY_VERSION,
+  memorySha256: AI_CONSENT_HEALTH_QUIET_MEMORY_COPY_SHA256,
+  paragraph: AI_CONSENT_PARAGRAPH_HEALTH_QUIET,
+  boxLabel: AI_CONSENT_CHECKBOX_LABEL,
+};
+
 const PRE57C_FAMILY: RomanCopyFamily = {
   coachFree: false,
   baseVersion: AI_CONSENT_PRE57C_VERSION,
@@ -147,6 +163,7 @@ export function romanFamilyOf(status: AiConsentStatusResponse | null | undefined
   if (v === AI_CONSENT_CRISIS_VERSION || v === AI_CONSENT_CRISIS_MEMORY_VERSION) return CRISIS_FAMILY;
   if (v === AI_CONSENT_HEALTH_VERSION || v === AI_CONSENT_HEALTH_MEMORY_VERSION) return HEALTH_FAMILY;
   if (v === AI_CONSENT_HEALTH_CRISIS_VERSION || v === AI_CONSENT_HEALTH_CRISIS_MEMORY_VERSION) return HEALTH_CRISIS_FAMILY;
+  if (v === AI_CONSENT_HEALTH_QUIET_VERSION || v === AI_CONSENT_HEALTH_QUIET_MEMORY_VERSION) return HEALTH_QUIET_FAMILY;
   if (v === AI_CONSENT_PRE57C_VERSION || v === AI_CONSENT_PRE57C_MEMORY_VERSION) return PRE57C_FAMILY;
   return romanFamily(v === AI_CONSENT_COACH_FREE_VERSION || v === AI_CONSENT_COACH_FREE_MEMORY_VERSION);
 }
@@ -197,18 +214,19 @@ export function romanGrantBody(
  * copies count (box 2 on P0 shows that family's text); without it, any this build knows.
  */
 export function isLiveRomanGrant(status: AiConsentStatusResponse | null | undefined, family?: RomanCopyFamily): boolean {
-  return (family ? [family] : [COACHED_FAMILY, CRISIS_FAMILY, HEALTH_FAMILY, HEALTH_CRISIS_FAMILY, PRE57C_FAMILY, COACH_FREE_FAMILY]).some(
+  return (family ? [family] : [COACHED_FAMILY, CRISIS_FAMILY, HEALTH_FAMILY, HEALTH_CRISIS_FAMILY, HEALTH_QUIET_FAMILY, PRE57C_FAMILY, COACH_FREE_FAMILY]).some(
     (f) => isLiveGrant(status, f.baseVersion) || isLiveGrant(status, f.memoryVersion),
   );
 }
 
 /** CONSENT-SETTINGS: the ask P0 sends first (owner #162-6, b#1117); Settings and the AI help sheet send it too. */
 export const ROMAN_HEALTH_ASK: AiConsentAsk = { healthNotes: true };
+const HEALTH_FAMILIES = [HEALTH_QUIET_FAMILY, HEALTH_CRISIS_FAMILY, HEALTH_FAMILY];
 
-/** The server served the Health-notes copies: client-ai-v10 to v13 is current, or its memory offer is v10 / v11. */
+/** The server served the Health-notes copies: client-ai-v10 to v15 is current, or its memory offer is v10, v11 or v15. */
 export function servesHealthNotes(status: AiConsentStatusResponse | null | undefined): boolean {
   const offer = status?.memory_copy ?? status?.upgrade;
-  return [HEALTH_FAMILY, HEALTH_CRISIS_FAMILY].some((f) => romanFamilyOf(status) === f || offer?.version === f.memoryVersion);
+  return HEALTH_FAMILIES.some((f) => romanFamilyOf(status) === f || offer?.version === f.memoryVersion);
 }
 
 /**
@@ -231,15 +249,16 @@ export async function readRomanConsent(
 
 /**
  * FIX-850-R1 B1: the copies a new agreement (Allow, memory on, memory off) is made in: the ones the server served for
- * `ask` (its memory offer, else its current copies), within the copies that ask names (Health-notes v12 / v10 or
- * v13 / v11; crisis_alert v8 / v9 or v6 / v7; else v6 / v7). Never rebuilt from the phone's crisis flag, which only
- * picks when the answer names none of them. A live grant's copies are its own (B-A, b#1047), so outside the
- * Health-notes ask they name nothing new.
+ * `ask` (its memory offer, else its current copies), within the copies that ask names (Health-notes v12 / v10,
+ * v13 / v11 or v14 / v15; crisis_alert v8 / v9 or v6 / v7; else v6 / v7). Never rebuilt from the phone's crisis
+ * flag, which only picks when the answer names none of them. A live grant's copies are its own (B-A, b#1047), so
+ * outside the Health-notes ask they name nothing new. `quiet` (ROMAN-QUIET-M: the flags' last answer says nobody is alerted): that
+ * nothing new is then v4 / v5, what the server serves for every other ask, not the copies with the exception.
  */
-export function offeredFamilyOf(status: AiConsentStatusResponse | null | undefined, ask: AiConsentAsk): RomanCopyFamily {
-  const fallback = romanFamily(ask.coachFree, !!ask.crisis, !!ask.healthNotes);
+export function offeredFamilyOf(status: AiConsentStatusResponse | null | undefined, ask: AiConsentAsk, quiet = false): RomanCopyFamily {
+  const fallback = quiet && !ask.coachFree && !ask.healthNotes ? PRE57C_FAMILY : romanFamily(ask.coachFree, !!ask.crisis, !!ask.healthNotes);
   if (!status || ask.coachFree) return fallback;
-  const named = ask.healthNotes ? [HEALTH_CRISIS_FAMILY, HEALTH_FAMILY] : ask.crisis ? [CRISIS_FAMILY, COACHED_FAMILY] : [COACHED_FAMILY];
+  const named = ask.healthNotes ? HEALTH_FAMILIES : ask.crisis ? [CRISIS_FAMILY, COACHED_FAMILY] : [COACHED_FAMILY];
   const offer = (status.memory_copy ?? status.upgrade)?.version;
   const own = !status.granted || ask.healthNotes ? named.find((f) => f === romanFamilyOf(status)) : undefined;
   return named.find((f) => f.memoryVersion === offer) ?? own ?? fallback;
