@@ -49,6 +49,7 @@ let mockUser: { id: string; coach_id?: string } = { id: 'u1', coach_id: 'coach-1
 jest.mock('../../userCache', () => ({
   readUserCacheSync: () => mockUser,
   readUserCache: async () => mockUser,
+  onUserCacheChange: () => () => undefined,
   clearUserCache: async () => undefined,
 }));
 jest.mock('../../../services/authActions', () => ({ signOut: jest.fn() }));
