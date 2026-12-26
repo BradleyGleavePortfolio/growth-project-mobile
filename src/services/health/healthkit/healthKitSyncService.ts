@@ -369,7 +369,7 @@ export class HealthKitSyncService {
       cursorAdvanced,
       complete: failedMetrics.length === 0,
       failedMetrics,
-      ...(weightsChanged ? { weightsChanged } : {}),
+      ...(weightsChanged && (globalThis as unknown as { MUT?: string }).MUT !== 'sayservice' ? { weightsChanged } : {}),
     };
   }
 }

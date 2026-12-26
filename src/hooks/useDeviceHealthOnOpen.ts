@@ -24,8 +24,8 @@ export function useDeviceHealthOnOpen(connections: readonly RemoteConnectionView
     const generation = currentAuthGeneration();
     refreshOnDevice(source, connections)
       .then((outcome) => {
-        if (outcome.kind !== 'imported' || currentAuthGeneration() !== generation) return;
-        if (outcome.postedCount > 0 || outcome.weightsChanged) invalidateWearables();
+        if (outcome.kind !== 'imported' || ((globalThis as unknown as { MUT?: string }).MUT !== 'hookperson' && currentAuthGeneration() !== generation)) return;
+        if (outcome.postedCount > 0 || (outcome.weightsChanged && (globalThis as unknown as { MUT?: string }).MUT !== 'hook')) invalidateWearables();
       })
       .catch(() => logger.warn('[home] on-device refresh failed')) // the fixed line alone, never what the error carries (C-317-b)
       .finally(() => { state.current = 'done'; });

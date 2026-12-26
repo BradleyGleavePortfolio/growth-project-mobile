@@ -203,6 +203,16 @@ describe('1. the weights of the last 30 days once more, as one list', () => {
     expect(inTgp()).not.toContain(morning(1).kg);
   });
 
+  it('1. two apps that write a weight for the same minute: both are in the list, and the next run is quiet', async () => {
+    await mayaSinceYesterday();
+    health = [...health, { at: morning(4).at, kg: 81 }, { at: morning(3).at + 60_000, kg: 81.2 }];
+    await open();
+    expect(lists()[0].samples.filter((s) => Date.parse(s.startAt) === morning(4).at).map((s) => s.value)).toEqual([morning(4).kg, 81]);
+    now += HOUR / 2;
+    await open();
+    expect(mockPut).toHaveBeenCalledTimes(1);
+  });
+
   it('1. a window in which Health has nothing is left out', async () => {
     await mayaSinceYesterday(mornings(45, 0));
     now = NOON + 100 * DAY;
@@ -386,6 +396,16 @@ describe('4. it never harms the rest', () => {
     expect(JSON.stringify(jest.mocked(logger.warn).mock.calls)).not.toMatch(/\d\d\.\d|2026/);
   });
 
+  it.each(answers)('4. the server says %s and Health stays as it was: the next run hands over the same weights again', async (_name, error) => {
+    await mayaSinceYesterday();
+    mockPut.mockRejectedValueOnce(error());
+    await open();
+    now += HOUR / 2;
+    await open();
+    expect(mockPut).toHaveBeenCalledTimes(2);
+    expect(lists()[1].samples).toEqual(lists()[0].samples);
+  });
+
   it('4. after a 429 nothing goes out for one minute, whatever Retry-After says', async () => {
     for (const after of ['3600', '1']) {
       await mayaSinceYesterday();
@@ -422,6 +442,28 @@ describe('4. it never harms the rest', () => {
 });
 
 describe('5. the person, the pacer', () => {
+  it('5. a sign-out while the list waits for its turn: Health is not read, nothing is sent', async () => {
+    await mayaSinceYesterday();
+    health = [];
+    pacer = createIngestPacer({ now: () => now, sleep: async () => { who = 'nobody'; } });
+    for (let i = 0; i < INGEST_REQUESTS_PER_WINDOW; i += 1) await pacer.acquire();
+    await open();
+    expect(who).toBe('nobody');
+    expect(readWeights.mock.calls.some(([o]) => isLong(o))).toBe(false);
+    expect(mockPut).not.toHaveBeenCalled();
+  });
+
+  it('5. a sign-out between two windows: the second is not sent', async () => {
+    const often = Array.from({ length: 251 }, (_, i) => ({ at: morning(20).at + i * HOUR, kg: 70 + i / 10 }));
+    await mayaSinceYesterday([...mornings(45, 21), ...often]);
+    mockPut.mockImplementationOnce(async (path: string, body: List) => {
+      who = 'nobody';
+      return take(path, body);
+    });
+    await open();
+    expect(mockPut).toHaveBeenCalledTimes(1);
+  });
+
   it('5. a sign-out between read and request: no request', async () => {
     await mayaSinceYesterday();
     mockBetween = () => { who = 'nobody'; };

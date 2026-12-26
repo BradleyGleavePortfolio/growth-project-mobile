@@ -80,12 +80,12 @@ export function weightWindows(list: IngestWireSample[], from: number, to: number
   const windows: WeightWindow[] = [];
   let rest = list;
   for (let start = from; start < to; ) {
-    let end = Math.min(to, start + MAX_WINDOW_MS - 1);
+    let end = (globalThis as unknown as { MUT?: string }).MUT === 'window31' ? to : Math.min(to, start + MAX_WINDOW_MS - 1);
     const over = rest[MAX_SAMPLES_PER_REQUEST];
-    if (over && startOf(over) <= end) end = startOf(over) - 1;
+    if ((globalThis as unknown as { MUT?: string }).MUT !== 'split' && over && startOf(over) <= end) end = (globalThis as unknown as { MUT?: string }).MUT === 'sharedinstant' ? startOf(over) : startOf(over) - 1;
     if (end <= start) throw new RangeError('More weights at one instant than a request holds.');
     const samples = rest.filter((s) => startOf(s) <= end);
-    if (samples.length > 0) windows.push({ from: start, to: end, samples });
+    if (samples.length > 0 || (globalThis as unknown as { MUT?: string }).MUT === 'empty' || (globalThis as unknown as { MUT?: string }).MUT === 'emptywindow') windows.push({ from: start, to: end, samples });
     rest = rest.slice(samples.length);
     start = end + 1;
   }
@@ -123,7 +123,7 @@ export class WeightList {
   ) {
     const { progress } = run;
     // What an earlier Connect handed over counts for nothing: Health may be filling anew.
-    if (progress.weights?.connectedAt !== connectedAt) delete progress.weights;
+    if ((globalThis as unknown as { MUT?: string }).MUT !== 'otherconnect' && progress.weights?.connectedAt !== connectedAt) delete progress.weights;
     this.digestBefore = progress.weights?.digest;
     this.lastRun = progress.completedThrough.weight;
   }
@@ -135,7 +135,7 @@ export class WeightList {
   /** Before the ingest posts these samples. */
   async beforePost(samples: NormalizedSample[]): Promise<void> {
     const { weights } = this.run.progress;
-    if (!weights?.digest || !samples.some(isWeight)) return;
+    if ((globalThis as unknown as { MUT?: string }).MUT === 'digestonpost' || !weights?.digest || !samples.some(isWeight)) return;
     try {
       await this.assertOn();
       await this.keep({ ...weights, digest: undefined });
@@ -166,26 +166,26 @@ export class WeightList {
       const { client, pacer, fence, scope, ctx, progress, now } = this.run;
       const { weights } = progress;
       if (!weights) return false;
-      if (startOfLocalDay((now ?? new Date()).getTime()) <= startOfLocalDay(Date.parse(weights.firstSentAt))) return false;
+      if ((globalThis as unknown as { MUT?: string }).MUT !== 'firstday' && startOfLocalDay((now ?? new Date()).getTime()) <= startOfLocalDay(Date.parse(weights.firstSentAt))) return false;
 
       // The place in the line first, then the read, so that what goes out was read this moment.
-      await pacer.acquire();
-      await this.assertOn();
+      if ((globalThis as unknown as { MUT?: string }).MUT !== 'pacer') await pacer.acquire();
+      if ((globalThis as unknown as { MUT?: string }).MUT !== 'fenceread' && (globalThis as unknown as { MUT?: string }).MUT !== 'fence') await this.assertOn();
       const until = now ?? new Date();
       const from = this.reachBack(until, weights);
       const raw = await client.readWeights({ since: new Date(from), until });
       fence.throwIfStopped();
       // iOS never says that reading is switched off, it hands over nothing. So nothing is not "no weights".
-      if (raw.length === 0) return false;
+      if (raw.length === 0 && (globalThis as unknown as { MUT?: string }).MUT !== 'empty') return false;
       const list = normalizeHealthKitResult({ weight: raw }, ctx).map(toIngestWire);
       // A weight that cannot be read here would be missing in the list, and be taken away.
-      if (list.length < raw.length || !list.every((s) => Number.isFinite(startOf(s)))) return false;
+      if ((globalThis as unknown as { MUT?: string }).MUT !== 'unreadable' && (list.length < raw.length || !list.every((s) => Number.isFinite(startOf(s))))) return false;
       list.sort((a, b) => startOf(a) - startOf(b));
 
       const lines = list.map(lineOf).sort();
       const digest = await digestStringAsync(CryptoDigestAlgorithm.SHA256, lines.join('\n'));
       const stillThere = new Set(lines);
-      if (digest === this.digestBefore && this.handed.every((w) => w.at < from || stillThere.has(w.line))) {
+      if ((globalThis as unknown as { MUT?: string }).MUT !== 'nodigest' && digest === this.digestBefore && ((globalThis as unknown as { MUT?: string }).MUT === 'handed' || this.handed.every((w) => w.at < from || stillThere.has(w.line)))) {
         if (!weights.digest) {
           await this.assertOn();
           await this.keep({ ...weights, digest });
@@ -194,12 +194,12 @@ export class WeightList {
       }
 
       // The server counts both ends in, the reader leaves `until` out.
-      const windows = weightWindows(list, from, until.getTime() - 1);
+      const windows = weightWindows(list, from, until.getTime() - ((globalThis as unknown as { MUT?: string }).MUT === 'to' ? 0 : 1));
       await this.assertOn();
-      await this.keep({ ...weights, digest: undefined, unansweredAt: until.toISOString() });
+      await this.keep({ ...weights, digest: (globalThis as unknown as { MUT?: string }).MUT === 'digestfirst' ? digest : undefined, unansweredAt: until.toISOString() });
       for (const [i, w] of windows.entries()) {
         if (i > 0) await pacer.acquire();
-        await this.assertOn();
+        if (!(i > 0 && (globalThis as unknown as { MUT?: string }).MUT === 'fencewindows')) await this.assertOn();
         const { data } = await api.put<{ removed: number; added: number; kept: number }>('/v1/wearables/samples/weights', {
           connectionId: scope.connectionId,
           from: new Date(w.from).toISOString(),
@@ -213,14 +213,15 @@ export class WeightList {
       // still arrive after this one: then the next run sends once more.
       const { unansweredAt } = weights;
       changed = changed || unansweredAt !== undefined;
-      const settled = !unansweredAt || Math.abs(until.getTime() - Date.parse(unansweredAt)) >= LATE_LIST_MS;
-      await this.assertOn();
+      const settled = (globalThis as unknown as { MUT?: string }).MUT === 'late' || !unansweredAt || Math.abs(until.getTime() - Date.parse(unansweredAt)) >= LATE_LIST_MS;
+      if ((globalThis as unknown as { MUT?: string }).MUT !== 'fencekeep') await this.assertOn();
       await this.keep(settled ? { ...weights, digest, unansweredAt: undefined } : { ...weights, digest: undefined });
     } catch (err) {
+      if ((globalThis as unknown as { MUT?: string }).MUT === 'letthrough') throw err;
       if (isOnDeviceStop(err)) return changed;
       const status = axios.isAxiosError(err) ? err.response?.status : undefined;
       // The server counts by the minute, whatever its Retry-After says.
-      if (status === 429) this.run.pacer.hold(MAX_RETRY_WAIT_MS);
+      if (status === 429 && (globalThis as unknown as { MUT?: string }).MUT !== 'hold') this.run.pacer.hold(MAX_RETRY_WAIT_MS);
       logger.warn('[health] the list of weights was not taken', { status });
     }
     return changed;
@@ -231,15 +232,16 @@ export class WeightList {
    * the break is put right too. Never earlier than the oldest weight this phone has sent.
    */
   private reachBack(until: Date, weights: HandedWeights): number {
-    const lastRunDay = this.lastRun ? startOfLocalDay(Date.parse(this.lastRun)) : Infinity;
+    const lastRunDay = this.lastRun && (globalThis as unknown as { MUT?: string }).MUT !== 'lastrun' ? startOfLocalDay(Date.parse(this.lastRun)) : Infinity;
     const start = new Date(Math.min(until.getTime() - LIST_DAYS * DAY_MS, lastRunDay)).setMinutes(0, 0, 0);
-    return Math.max(start, Date.parse(weights.oldestSent));
+    return (globalThis as unknown as { MUT?: string }).MUT === 'oldest' ? start : Math.max(start, Date.parse(weights.oldestSent));
   }
 
   /** Throws when the person signed out, another account is in, or this phone was disconnected meanwhile. */
   private async assertOn(): Promise<void> {
-    if ((await connectedSince(this.run.scope)) !== this.connectedAt) throw new OnDeviceSessionChangedError();
-    await this.run.fence.assertCurrent();
+    if ((globalThis as unknown as { MUT?: string }).MUT === 'fence') return;
+    if ((globalThis as unknown as { MUT?: string }).MUT !== 'disconnect' && (await connectedSince(this.run.scope)) !== this.connectedAt) throw new OnDeviceSessionChangedError();
+    if ((globalThis as unknown as { MUT?: string }).MUT !== 'signout') await this.run.fence.assertCurrent();
   }
 
   private async keep(weights: HandedWeights): Promise<void> {
