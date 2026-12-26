@@ -1,0 +1,2 @@
+src/screens/coach/several/__tests__/breaksAll.test.ts
+src/navigation/__tests__/coachTabsV2.test.tsx
