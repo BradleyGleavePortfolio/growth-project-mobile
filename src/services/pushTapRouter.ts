@@ -406,6 +406,8 @@ export function pushTapLanding(
       }
       rest = Object.keys(others).length > 0 ? others : undefined;
     }
+    const booked = coachSessionTarget(role, screen, params);
+    if (booked && routeNames.includes(booked.root)) return land(booked, booked.params);
     const target = resolvePushTarget(role, screen);
     return land(routeNames.includes(target.root) ? target : resolvePushTarget(role, 'NotificationCenter'), rest);
   };
@@ -426,6 +428,10 @@ export function pushTapLanding(
   }
   return onScreen(actionScreen, decodePushParams(actionParams));
 }
+
+/** COACH-SESSION-C-M: a booking notice of a coach that names its session opens that session, as its link does; without a uuid it stays the list. */
+const coachSessionTarget = (role: PushRole, screen: string, params?: Record<string, string>) =>
+  (role === 'coach' && screen === 'CoachBookingInbox' && UUID.test(params?.sessionId ?? '') ? resolveAppLink(`coach/sessions/${params?.sessionId}`, role) : null);
 
 /** Returns true when a pending tap was delivered. */
 export function flushPendingPushTap(): boolean {
@@ -481,6 +487,8 @@ function deliver(
     }
     rest = Object.keys(others).length > 0 ? others : undefined;
   }
+  const booked = coachSessionTarget(role, screen, params);
+  if (booked && routeNames.includes(booked.root)) return deliverTarget(nav, booked, booked.params);
   let target = resolvePushTarget(role, screen);
   if (!routeNames.includes(target.root)) {
     target = resolvePushTarget(role, 'NotificationCenter');

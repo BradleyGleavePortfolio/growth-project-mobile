@@ -7,7 +7,8 @@
  * explicit timeZone, so DST is handled by the platform tables, not by
  * offset arithmetic here.
  */
-import { resolveClientTimezone } from '../api/schedulingApi';
+import { resolveClientTimezone, type CoachingSession } from '../api/schedulingApi';
+import { nameOrNull } from '../utils/userName';
 
 export interface Slot {
   start_at: string;
@@ -123,6 +124,38 @@ export function formatSessionSpan(startIso: string, endIso: string, tz?: string)
   const b = clockParts(e, tz);
   const start = a.period === b.period ? a.clock : `${a.clock} ${a.period}`;
   return `${day} · ${start}–${b.clock} ${b.period}`;
+}
+
+/** "1:00 to 1:30 PM", "11:30 AM to 12:15 PM" over noon: COACH-SESSION-C-M, the coach's page of one session. */
+export function sessionHours(startIso: string, endIso: string, tz?: string): string {
+  const [a, b] = [startIso, endIso].map((iso) => clockParts(new Date(iso), tz));
+  return `${a.clock}${a.period === b.period ? '' : `\u00A0${a.period}`} to ${b.clock}\u00A0${b.period}`;
+}
+
+/** "Friday" for today and the six days after it (`near`: a weekday alone says which), else "Friday, October 23". */
+export function dayInWords(iso: string, now: Date, tz: string = resolveClientTimezone()): { day: string; near: boolean } {
+  const noon = (d: Date) => Date.parse(`${calendarDateInZone(d, tz)}T12:00:00Z`);
+  const ahead = (noon(new Date(iso)) - noon(now)) / 86_400_000;
+  const near = ahead >= 0 && ahead <= 6;
+  const label = formatDayLabel(new Date(iso), tz);
+  return { day: near ? label.split(',')[0] : label, near };
+}
+
+/**
+ * What the server writes to a client whose session the coach cancels, letter by letter (emitCancelled in its
+ * booking.emitter.ts), in the client's zone. Null without a zone this phone can write in, and for a name that is an address.
+ */
+export function cancelledNotice(s: Pick<CoachingSession, 'coach_name' | 'session_type' | 'start_at'>, clientTz: string | null | undefined): string | null {
+  if (!clientTz || (s.coach_name && !nameOrNull(s.coach_name))) return null;
+  try {
+    const when = new Intl.DateTimeFormat('en-US', {
+      timeZone: clientTz, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+    }).format(new Date(s.start_at)).replace(/\u202F/g, ' ');
+    const what = s.session_type?.name?.trim().slice(0, 60) || 'session';
+    return `${s.coach_name?.slice(0, 32) || 'Someone'} cancelled the ${what} on ${when}. You can book a new time in Calendar.`.slice(0, 160);
+  } catch {
+    return null;
+  }
 }
 
 /**

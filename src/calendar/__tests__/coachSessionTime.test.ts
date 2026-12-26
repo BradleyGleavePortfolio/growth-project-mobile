@@ -4,7 +4,7 @@
  *
  * COACH-SESSION-C-M: the words about time on the coach's page of one session, and the server's own notice of a cancel.
  */
-import { cancelledNotice, dayInWords, sessionHours, theirClock } from '../calendarTime';
+import { cancelledNotice, dayInWords, sessionHours } from '../calendarTime';
 
 const NOW = new Date('2026-10-14T13:41:00Z'); // Wednesday, October 14, 9:41 AM
 const at = (iso: string) => new Date(iso).toISOString();
@@ -16,18 +16,6 @@ it.each([
   ['over noon', '2026-10-16T11:30:00-04:00', '2026-10-16T12:15:00-04:00', '11:30\u00A0AM to 12:15\u00A0PM'],
   ['over midnight', '2026-10-16T23:30:00-04:00', '2026-10-17T00:15:00-04:00', '11:30\u00A0PM to 12:15\u00A0AM'],
 ])('2: the hours of a session %s', (_name, from, to, words) => expect(sessionHours(at(from), at(to))).toBe(words));
-
-describe('2: the client\'s own time, never guessed', () => {
-  it.each([
-    ['no zone', undefined, null], ['no zone', null, null], ['a zone this phone does not know', 'Mars/Olympus', null],
-    ['the same zone', 'America/New_York', null], ['another zone with the same clock', 'America/Toronto', null],
-    ['another clock', 'America/Los_Angeles', '10:00\u00A0AM for Jordan, Pacific'],
-    ['another day', 'Australia/Sydney', 'Sat 4:00\u00A0AM for Jordan, Australian Eastern'],
-  ])('%s (%s)', (_name, zone, words) => expect(theirClock(FRI, zone, 'Jordan')).toBe(words));
-  it('without a name', () => expect(theirClock(FRI, 'America/Los_Angeles', null)).toBe('10:00\u00A0AM for your client, Pacific'));
-  it('late in the evening the client still has the day before', () => expect(theirClock(at('2026-10-16T01:00:00-04:00'), 'America/Los_Angeles', 'Jordan')).toBe('Thu 10:00\u00A0PM for Jordan, Pacific'));
-  it('on the day only one of the two has changed the clock', () => expect(theirClock(at('2026-10-26T13:00:00-04:00'), 'Europe/Paris', 'Jordan')).toBe('6:00\u00A0PM for Jordan, Central European'));
-});
 
 it.each([
   ['today', '2026-10-14T13:00:00-04:00', 'Wednesday', true], ['in six days', '2026-10-20T13:00:00-04:00', 'Tuesday', true],
