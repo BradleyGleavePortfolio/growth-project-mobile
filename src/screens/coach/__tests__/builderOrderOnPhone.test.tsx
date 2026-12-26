@@ -88,11 +88,13 @@ describe.each(SIZES)('%d wide, text times %d', (width, fontScale) => {
   const phone = { width, height: 844, fontScale };
   it('the six dots and the arrows stand beside the names, take a thumb each, and nothing is cut', async () => {
     const v = await open(phone);
-    const look = (parts: RegExp, many: number) => {
+    const look = (parts: RegExp, many: number, arrows = false) => {
       const { all, at, said } = laid(v, 'builder-page', phone);
       const signs = at(parts);
       expect([signs.length, signs.filter((p) => p.width < 43.5 || p.height < 43.5 || p.x < 0 || wide(p) > width)]).toEqual([many, []]);
-      expect(signs.flatMap((a, i) => [...signs.slice(i + 1), ...at(/^row-\d-header$/)].filter((b) => over(a, b)))).toEqual([]);
+      // The row runs on under the dots, its words end before them.
+      const written = all.filter((p) => p.part.type === 'Text' && /[^\ue000-\uf8ff]/.test(words(p.part)));
+      expect(signs.flatMap((a, i) => [...signs.slice(i + 1), ...written, ...(arrows ? at(/^row-\d-header$/) : [])].filter((b) => over(a, b)))).toEqual([]);
       expect(cut(all.filter((p) => p.x > 16), width)).toEqual([]);
       const names = [...[0, 1].map((i) => at(`row-${i}-name`)[0]), said('Pull Up + Push Up')];
       expect(names.filter((n) => !whole(n, phone)).map((n) => words(n.part))).toEqual([]);
@@ -101,11 +103,15 @@ describe.each(SIZES)('%d wide, text times %d', (width, fontScale) => {
     const dots = look(/^dots-/, 3);
     // Beside the first line of the name, as drawn.
     dots.signs.forEach((d, i) => expect(Math.abs(d.y + d.height / 2 - (dots.names[i].y + 12 * fontScale))).toBeLessThan(12 * fontScale));
+    // A tap anywhere from margin to margin opens the exercise, also beside its last line, under the dots.
+    const open_ = dots.at(/^row-\d-header$/);
+    expect(open_.map((r) => [r.x, wide(r)].map(Math.round))).toEqual(Array(4).fill([24, width - 24]));
+    for (const i of [0, 1]) expect(Math.abs(end(open_[i]) - end(dots.at(/^block-/)[i]))).toBeLessThan(1);
     const [count, reorder] = [laid(v, 'builder-page', phone).all.find((p) => /^4 exercises/i.test(words(p.part)) && p.part.type === 'Text')!, dots.at('builder-reorder')[0]];
     // The count turns beside the word, and never inside its longest one, "exercises" in capitals.
     expect([over(count, reorder), reorder.height >= 43.5, reorder.width >= 43.5, count.width >= 80 * fontScale]).toEqual([false, true, true, true]);
     await press(v.getByTestId('builder-reorder'));
-    look(/^move-(up|down)-/, 10);
+    look(/^move-(up|down)-/, 10, true);
   });
   it('the page that links: the check, the letter and the name beside each other, the panel under the rows, nothing cut', async () => {
     const v = await open(phone);
