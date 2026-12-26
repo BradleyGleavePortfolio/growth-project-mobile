@@ -456,6 +456,17 @@ describe('a new workout that is left while its first save runs', () => {
     atList();
   });
 
+  it('another page opened over it while it ran, and the coach is back on it: what is typed there now is asked about too', async () => {
+    const v = await openSaving('work');
+    await act(async () => { nav.navigate('Programs', { screen: 'SupportInbox' }); });
+    await pass(10_000);
+    await pressAndroidBack();
+    onPage();
+    await type(v, 'Plan name', 'Pull day');
+    await headerBack(v);
+    expect(questions()).toHaveLength(1);
+  });
+
   it('nothing in it: Ask AI makes an empty one, and Back meanwhile asks nothing', async () => {
     Object.assign(mockEnv, { ai: 'on', takes: 1_000 });
     const v = await openNew();
