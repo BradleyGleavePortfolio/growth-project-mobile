@@ -30,6 +30,8 @@ export function CalendarTabs<K extends string>({ tabs, value, onChange }: { tabs
   const cap = Math.max(1, Math.min(GROWTH, (room - gaps * NEAR) / words));
   const scale = Math.min(fontScale, cap);
   const columnGap = Math.max(NEAR, Math.min(FAR, (room - words * scale) / gaps));
+  // As high as with words at their largest: the page under it stays where it is when a number comes to a tab or goes.
+  const minHeight = Math.max(layout.touchMin, Math.ceil(typography.body.lineHeight * Math.min(fontScale, GROWTH)) + mealStyles.line.height + mealStyles.line.marginTop);
   return (
     <View accessibilityRole="tablist" style={[mealStyles.tabs, styles.tabs, { columnGap }]}>
       {tabs.map(([key, label]) => {
@@ -37,7 +39,7 @@ export function CalendarTabs<K extends string>({ tabs, value, onChange }: { tabs
         const short = Math.ceil(Math.max(0, layout.touchMin - wide(label, TAB) * scale)) + 1; // "Day" reaches into the side margin: 44 to the finger
         return (
           <Pressable key={key} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} testID={`calendar-tab-${key}`}
-            style={({ pressed }) => [mealStyles.tab, short > 1 && { marginLeft: -short, paddingLeft: short }, pressed && mealStyles.pressed]}
+            style={({ pressed }) => [mealStyles.tab, { minHeight }, short > 1 && { marginLeft: -short, paddingLeft: short }, pressed && mealStyles.pressed]}
             onPress={() => { if (!on) { void HapticService.selection(); onChange(key); } }}>
             <Text maxFontSizeMultiplier={cap} style={[on ? typography.bodyMd : typography.body, mealStyles.tabText, { color: on ? sc.textOnAccent : sc.textOnMastheadMuted }]}>{label}</Text>
             <View style={[mealStyles.line, on && { backgroundColor: sc.data.leaf }]} />

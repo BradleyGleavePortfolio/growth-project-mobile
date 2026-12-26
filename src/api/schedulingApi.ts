@@ -371,6 +371,20 @@ export interface CoachingSession {
   client_name?: string | null;
 }
 
+/** A session of the coach's month: what a count, a name and one line need. `name`: what kind it is. */
+export type CoachMonthSession = Pick<CoachingSession, 'id' | 'client_id' | 'client_name' | 'start_at' | 'end_at' | 'status' | 'meeting_link_status'>
+  & { name: string; repeats?: boolean };
+/** GET /scheduling/coach/calendar/month: the signed-in coach's own calendar for up to 42 days (backend #1424). */
+export interface CoachMonth {
+  from: string;
+  to: string;
+  /** The zone of the coach's hours, in which the days off are named; the phone's may differ. */
+  timezone: string;
+  generated_at: string;
+  sessions: CoachMonthSession[];
+  days_off: { date: string; note: string | null }[];
+}
+
 /** What a part of a coach's day without a session is. A later server may add one: leave out what is not known. */
 export type CalendarStretchKind = 'open' | 'not_bookable' | 'outside_hours' | 'time_off' | 'break';
 export interface CalendarStretch {
@@ -562,6 +576,12 @@ export const schedulingApi = {
 
   deleteAvailabilityOverride: async (id: string): Promise<void> => {
     await api.delete(`/scheduling/coach/availability-overrides/${encodeURIComponent(id)}`);
+  },
+
+  getCoachMonth: async (from: string, to: string): Promise<CoachMonth> => {
+    const res = await api.get<CoachMonth>('/scheduling/coach/calendar/month', { params: { from, to } });
+    if (!Array.isArray(res.data?.sessions)) throw new Error('The month answer held no sessions.');
+    return res.data;
   },
 
   getCoachCalendar: async (from: string, to: string): Promise<CoachCalendar> => {
