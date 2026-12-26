@@ -330,10 +330,13 @@ describe('CoachWorkoutBuilderScreen — flag ON wiring', () => {
     await act(async () => {
       await fireEvent.changeText(getByLabelText('Plan name'), 'Push day B');
     });
+    // "Saved" stood there before the edit, so only what follows it proves a save: "Saving", the request, and "Saved" on its answer.
+    expect([getByTestId('mwb-autosave-pill').props.accessibilityLabel, mockAutosaveCall.mock.calls.length]).toEqual(['Saving', 0]);
     await act(async () => {
       jest.advanceTimersByTime(900);
     });
-    await waitFor(() => expect(getByTestId('mwb-autosave-pill').props.accessibilityLabel).toMatch(/^Sav(ing|ed)$/));
+    await waitFor(() => expect(mockAutosaveCall.mock.calls.map(([call]) => call.body.ops)).toEqual([[{ op: 'plan_meta', meta: { name: 'Push day B' } }]]));
+    await waitFor(() => expect(getByTestId('mwb-autosave-pill').props.accessibilityLabel).toBe('Saved'));
   });
 
   it('drives a PATCH /autosave after an edit + debounce', async () => {
