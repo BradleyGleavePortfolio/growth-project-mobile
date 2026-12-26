@@ -1,0 +1,7 @@
+src/navigation/__tests__/tourTips.nav.test.tsx
+src/components/tour/__tests__/tourStory.test.tsx
+src/components/tour/__tests__/tourHost.test.tsx
+src/components/tour/__tests__/tourTip.test.tsx
+src/components/home/__tests__/PushPermissionCard.test.tsx
+src/lib/__tests__/packagePromptGate.test.ts
+src/tour/__tests__/tourLeaving.test.tsx
