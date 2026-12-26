@@ -377,7 +377,7 @@ function makeStyles(sc: SemanticTokens) {
     partText: { ...typography.bodyMd, color: sc.accentText, textDecorationLine: 'underline' },
     muted: { ...typography.bodySmall, color: sc.textMuted },
     // RECIPE-PAGE-M (sheet 44, frames 4, 6 and 7): the foot sets the room over the button; the answer left and Undo right; the servings row.
-    flush: { marginTop: 0 },
+    flush: { marginTop: 0, paddingVertical: 8 },
     apart: { justifyContent: 'space-between' },
     servings: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 14 },
     servingsLabel: { ...typography.body, color: sc.textPrimary },
