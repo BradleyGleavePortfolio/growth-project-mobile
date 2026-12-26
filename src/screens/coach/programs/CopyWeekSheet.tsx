@@ -34,17 +34,26 @@ export interface UnsureCopy {
   key: string;
 }
 
-const send = async ({ program, week, body, key }: UnsureCopy): Promise<WeekCopied> => {
-  const answer = await programsApi.copyWeek(program.id, week, body, key);
+const send = async ({ program, week, body, key }: UnsureCopy, ask = body): Promise<WeekCopied> => {
+  const answer = await programsApi.copyWeek(program.id, week, ask, key);
   // With "keep" a full week gets nothing: the server counts it among `weeks`, the coach is told of the others alone.
   const into = weeksWritten(program.days, week, body).slice(0, Math.max(1, answer.copy.copied));
   return { ...answer, week, into, before: program.days };
 };
 
-/** Reads the program after a lost answer. When the copy stands, the same key gives its answer; null when it does not. */
+/**
+ * Reads the program after a lost answer. When the copy stands, its key gives its answer again; null when it did not arrive.
+ * It never writes: every place is filled then, so a key the server has not seen is refused with "keep".
+ */
 export async function findCopy(one: UnsureCopy): Promise<WeekCopied | null> {
   const { days } = await programsApi.get(one.program.id);
-  return copyStands(one.program.days, days, one.week, one.body) ? send(one) : null;
+  if (!copyStands(one.program.days, days, one.week, one.body)) return null;
+  try {
+    return await send(one, { ...one.body, if_filled: "keep" });
+  } catch (err) {
+    if (!isOutcomeUnknown(err) && (err as { response: { data?: { code?: unknown } } }).response.data?.code) return null;
+    throw err;
+  }
 }
 
 const LOST = "The connection dropped. Tap again: it is never copied twice.";
@@ -73,7 +82,8 @@ export default function CopyWeekSheet({
   onCopied: (copied: WeekCopied) => void;
   /** The program on the page may not be the newest one any more. */
   onReload: () => void;
-  onCopyProgram: () => void;
+  /** Ends when the new program opens, or when the page says why not. */
+  onCopyProgram: () => Promise<void>;
   onChangeLength: () => void;
 }) {
   const { semanticColors: sc } = useTheme();
@@ -91,6 +101,7 @@ export default function CopyWeekSheet({
   const [picks, setPicks] = useState<ReadonlySet<number>>(() => new Set(suggestedWeeks(counts, week)));
   const [choice, setChoice] = useState<IfFilled>("replace");
   const [copying, setCopying] = useState(false);
+  const [copyingAll, setCopyingAll] = useState(false);
   const [failure, setFailure] = useState<ProgramFailure | null>(null);
   const sending = useRef(false); // two taps in one moment
   // A long program: the first rows come with the sheet, the others right after it.
@@ -115,7 +126,7 @@ export default function CopyWeekSheet({
     void HapticService.selection();
     setPicks(allLater ? new Set() : new Set([...picks, ...later]));
   };
-  const held = copying || unsure !== null;
+  const held = copying || copyingAll || unsure !== null;
   const close = (then: () => void = () => onClose(unsure ?? undefined)) => {
     if (!sending.current) then();
   };
@@ -147,6 +158,13 @@ export default function CopyWeekSheet({
       sending.current = false;
       setCopying(false);
     }
+  };
+
+  const copyAll = async () => {
+    if (sending.current) return;
+    sending.current = true; // Back waits, as for the week
+    setCopyingAll(true);
+    await onCopyProgram();
   };
 
   const room = width - 2 * layout.gutter;
@@ -228,7 +246,8 @@ export default function CopyWeekSheet({
               </>
             )}
           </ScrollView>
-          <View style={styles.foot} testID="copy-week-foot">
+          {/* A long refusal in large text scrolls, once the weeks over it have given all their room: the buttons never leave. */}
+          <ScrollView style={styles.said} bounces={false} testID="copy-week-words">
             {failure ? (
               <FailureBox failure={failure} beforeStep={() => close()} />
             ) : inTheWay > 0 && weeks > 1 ? (
@@ -237,16 +256,18 @@ export default function CopyWeekSheet({
                 {choice === "replace" ? `${plural(inTheWay, "workout", "workouts")} will be replaced.` : `${plural(inTheWay, "workout stays as it is", "workouts stay as they are")}.`}
               </Text>
             ) : null}
+          </ScrollView>
+          <View style={styles.foot} testID="copy-week-foot">
             {weeks === 1 ? (
-              <PrimaryButton label="Change the length" onPress={() => close(onChangeLength)} />
+              <PrimaryButton label="Change the length" disabled={copyingAll} onPress={() => close(onChangeLength)} />
             ) : (
               <PrimaryButton
                 label={copying ? "Copying" : body.into.length === 0 ? "Pick a week" : `Copy into ${plural(body.into.length, "week", "weeks")}`}
-                disabled={copying || body.into.length === 0}
+                disabled={copying || copyingAll || body.into.length === 0}
                 onPress={() => void copy()}
               />
             )}
-            <TextLink label="Copy the whole program" tone="accent" disabled={held} onPress={() => close(onCopyProgram)} labelStyle={styles.link} />
+            <TextLink label={copyingAll ? "Copying" : "Copy the whole program"} tone="accent" disabled={held} onPress={() => void copyAll()} labelStyle={styles.link} />
           </View>
         </View>
       </View>
@@ -305,7 +326,7 @@ const styles = StyleSheet.create({
   scrim: { flex: 1, justifyContent: "flex-end" },
   sheet: { maxHeight: "90%", paddingTop: spacing.sm, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
   grab: { width: 36, height: 5, borderRadius: radius.chip, alignSelf: "center", marginBottom: spacing.md },
-  scroll: { flexGrow: 0, flexShrink: 1, paddingHorizontal: layout.gutter },
+  scroll: { flexGrow: 0, flexShrink: 1000, paddingHorizontal: layout.gutter },
   one: { marginTop: spacing.lg, marginBottom: spacing.sm },
   head: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", minHeight: layout.touchMin },
   eyebrow: { ...typography.eyebrow, lineHeight: 16 },
@@ -322,7 +343,8 @@ const styles = StyleSheet.create({
   choice: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 48, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
   line: { borderTopWidth: StyleSheet.hairlineWidth },
   words: { flex: 1 },
-  foot: { flexShrink: 0, paddingHorizontal: layout.gutter, paddingTop: spacing.md, gap: spacing.xs },
+  said: { flexGrow: 0, flexShrink: 1, paddingHorizontal: layout.gutter, marginTop: spacing.md },
+  foot: { flexShrink: 0, paddingHorizontal: layout.gutter, paddingTop: spacing.xs, gap: spacing.xs },
   sum: { textAlign: "center", marginBottom: spacing.xs },
   link: { textAlign: "center" },
   down: { opacity: 0.6 },

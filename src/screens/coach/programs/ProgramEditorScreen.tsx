@@ -257,7 +257,8 @@ export default function ProgramEditorScreen({
         <CardsLoading label="Loading program" />
       </ProgramPlain>
     );
-  if (program.error || !data) {
+  // Under the open sheet the page stays: with it would go what is known of a copy whose answer was lost.
+  if ((program.error && copyFrom === null) || !data) {
     seen.current.y = 0; // the page is drawn anew after this, at its top
     return (
       <ProgramPlain>
@@ -304,7 +305,7 @@ export default function ProgramEditorScreen({
           slot.day,
           {
             source: "blank",
-            name: `Week ${slot.week + 1} ${DAY_LABELS[slot.day]}`,
+            name: `Week ${slot.week + 1}, ${DAY_LABELS[slot.day]}`, // as the server names a day: a copy is then called after its own week
           },
           key,
         ),
@@ -348,6 +349,7 @@ export default function ProgramEditorScreen({
     const copy = await run("duplicate", "duplicate the program", (key) =>
       programsApi.duplicate(programId, undefined, key),
     );
+    setCopyFrom(null); // "Copy the whole program" in the sheet: it says "Copying" until now
     if (copy) navigation.push("ProgramEditor", { programId: copy.id });
   };
 
@@ -749,10 +751,7 @@ export default function ProgramEditorScreen({
           }}
           onCopied={weekCopied}
           onReload={() => void invalidate()}
-          onCopyProgram={() => {
-            setCopyFrom(null);
-            void duplicate();
-          }}
+          onCopyProgram={duplicate}
           onChangeLength={() => {
             setCopyFrom(null);
             navigation.navigate("ProgramForm", { programId });
