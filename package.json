@@ -24,6 +24,15 @@
     "smoke:android": "bash scripts/release-smoke.sh",
     "qa:invite": "bash scripts/invite-qa.sh"
   },
+  "expo": {
+    "autolinking": {
+      "ios": {
+        "buildFromSource": [
+          "expo-image-manipulator"
+        ]
+      }
+    }
+  },
   "jest": {
     "preset": "jest-expo",
     "setupFilesAfterEnv": [

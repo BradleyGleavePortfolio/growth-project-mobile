@@ -2,6 +2,7 @@
  * CHAT-PHOTO-LINE-M: a photo of the coach and client chat while it is only on this phone, for both sides' pages.
  *
  * - pickFromLibrary() and makeSmall() bring one in (CHAT-PHOTO-M): a small JPEG written anew, the picker's file deleted.
+ *   What a pick that fails or an app that is closed in the middle leaves goes too (services/pickedPhotos).
  * - keep() copies that JPEG to documentDirectory/chat-photos/<account id>/ under a random name. Only that NAME is ever
  *   saved: the path of the app's folder changes with an update.
  * - A file goes when nobody needs it. The line (services/messageOutbox) drops it when its message is on the server or

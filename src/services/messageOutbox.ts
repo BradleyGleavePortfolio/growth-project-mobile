@@ -63,6 +63,8 @@ let ready: Promise<void> | null = null;
 let running: Promise<void> | null = null;
 let rerun: { uid: string; manual: boolean } | null = null;
 let sending: string | null = null;
+/** The message itself is out, not its photos alone: it cannot be taken back. */
+let out: string | null = null;
 const listeners = new Set<Listener>();
 
 /** No answer, a server fault or a rate limit: the message may still go; anything else is a refusal. */
@@ -184,14 +186,15 @@ export async function sendPhotosViaOutbox(uid: string, message: { body: string; 
 }
 
 /**
- * Takes a message that failed or waits out of the line, its photos too, and lets the ones after it go. False when it is
- * on its way right now, or not in the line any more: nothing was done.
+ * Takes a message that failed, waits or has only its photos on their way out of the line, its photos too, and lets the ones
+ * after it go. False when the message itself is out, or not in the line any more: nothing was done.
  */
 export function removeFromOutbox(uid: string, key: string): boolean {
   const item = readOutbox(uid).find((i) => i.key === key);
-  if (!item || sending === key) return false;
+  if (!item || out === key) return false;
   commit(uid, items.filter((i) => i !== item));
-  if (item.failed && !item.refused) void drainOutbox(uid);
+  if (sending === key) stopUploads(); // sendInOrder sees that it has left, and goes on with the next one
+  else if (item.failed && !item.refused) void drainOutbox(uid);
   return true;
 }
 
@@ -251,6 +254,7 @@ export function drainOutbox(uid: string, manual = false): Promise<void> {
 
 /** The message itself, after its photos. No answer while the app was in the back: paused, as an upload is. */
 async function send(head: OutboxItem, photos?: SentPhoto[]): Promise<ThreadMessage> {
+  out = head.key;
   let wasBack = AppState.currentState === 'background';
   const app = AppState.addEventListener('change', (state) => { wasBack = wasBack || state === 'background'; });
   try {
@@ -259,6 +263,7 @@ async function send(head: OutboxItem, photos?: SentPhoto[]): Promise<ThreadMessa
     const error = toMessagingError(err);
     throw wasBack && error.kind === 'network' ? new MessagingApiError('network', 0, UPLOAD_PAUSED, error.userMessage) : error;
   } finally {
+    out = null;
     app.remove();
   }
 }

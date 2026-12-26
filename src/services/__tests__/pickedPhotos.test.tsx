@@ -176,6 +176,17 @@ describe('at the start of the app and after a pick for the coach chat', () => {
   });
 });
 
+it('a pick for the coach chat that is still open keeps its copies when the app draws itself anew, and its photos come into the tray', async () => {
+  const { shut, go } = gate();
+  mockPhone.library = async () => { const chosen = copied('one.heic', 'two.heic'); await shut; return chosen; };
+  await act(async () => tray.current.add());
+  await clearPicked();
+  expect([cache(), tray.current.making]).toEqual([['one.heic', 'two.heic'], 1]);
+  go();
+  await settle();
+  expect([tray.current.photos.length, tray.current.making, cache()]).toEqual([2, 0, []]);
+});
+
 describe('at a sign-out', () => {
   const signOut = async () => { await act(async () => { authEvents.emit('logout'); }); await settle(); };
 

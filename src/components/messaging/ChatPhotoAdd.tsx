@@ -12,17 +12,19 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { drop, letGo, makeSmall, MAX_PHOTOS, pickFromLibrary, uri, type ChatPhoto } from '../../services/chatPhotos';
+import { clearPicked, readsPicked } from '../../services/pickedPhotos';
 import { colors, layout, lightTokens, radius, spacing, typography, withAlpha } from '../../theme/tokens';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { useWindowInsets } from '../../ui/layout/ScreenArea';
 import { authEvents } from '../../utils/authEvents';
 
-/** `making`: how many are still being made small. */
+/** `making`: how many are still being made small; one from the tap on the library until it says how many come. */
 interface Kept { account: string; photos: ChatPhoto[]; making: number }
 const NOTHING: Kept = { account: '', photos: [], making: 0 };
 const trays = new Map<string, Kept>();
 const pages = new Set<() => void>();
 let picking = false;
+readsPicked(() => ({ picking, files: [] }));
 
 const put = (key: string, tray: Kept) => { trays.set(key, tray); pages.forEach((draw) => draw()); };
 const listen = (draw: () => void) => { pages.add(draw); return () => { pages.delete(draw); }; };
@@ -52,7 +54,8 @@ async function addTo(key: string, account: string): Promise<void> {
   const free = MAX_PHOTOS - (trays.get(key)?.photos.length ?? 0);
   if (picking || free < 1) return;
   picking = true;
-  put(key, trays.get(key) ?? { account, photos: [], making: 0 });
+  // An iPhone closes the library at once and fetches the photos after that: all that time the page shows that they come.
+  put(key, { account, photos: trays.get(key)?.photos ?? [], making: 1 });
   /** Its tray, if it was not let go meanwhile. */
   const change = (photos: ChatPhoto[], making: number) => {
     const tray = trays.get(key);
@@ -70,9 +73,11 @@ async function addTo(key: string, account: string): Promise<void> {
     }
   } catch {
     trouble = 'The request could not be completed. Try again in a moment.';
+    change([], 0);
   } finally {
     picking = false;
   }
+  void clearPicked(); // a library that failed in the middle names none of the copies it made
   if (trouble && trays.has(key)) Alert.alert('Photo not added', trouble);
 }
 
@@ -154,7 +159,7 @@ export function ChatPhotoTray({ tray }: { tray: PhotoTray }): React.ReactElement
         </View>
       ))}
       {Array.from({ length: tray.making }, (_x, i) => (
-        <View key={i} style={s.cell}><View style={[s.small, s.made]}><ActivityIndicator size="small" color={colors.forest} /></View></View>
+        <View key={i} style={s.cell}><View style={[s.small, s.made]}><ActivityIndicator size="small" color={colors.forest} accessibilityLabel="Loading" /></View></View>
       ))}
     </View>
   );
