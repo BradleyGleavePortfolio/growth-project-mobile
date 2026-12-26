@@ -44,7 +44,7 @@ const ANSWER = "62 g, Jordan. Sam's dinner covers 45 g of it, so a Greek yoghurt
 const said = (o: Record<string, unknown> = {}) => ({ id: 'rm2', role: 'assistant', content: ANSWER, interrupted: false, createdAt: '2026-11-04T18:02:00.000Z', ...o });
 const asked = { id: 'rm1', role: 'user', content: 'How much protein is left?', interrupted: false, createdAt: '2026-11-04T18:01:00.000Z' };
 const mockFlags = { messaging_core_v2: true };
-jest.mock('../../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: mockFlags }) }));
+jest.mock('../../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: mockFlags, data: { flags: { roman_crisis_alert: false } } }) }));
 const mockReduce = jest.fn(() => false);
 jest.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => mockReduce() }));
 let mockUser: { id: string; coach_id?: string } | null = null; // the signed-in user (FR-880R4); none unless a test sets one

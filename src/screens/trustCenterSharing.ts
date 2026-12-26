@@ -22,22 +22,14 @@ export type TrustCoachView =
 const COACH_LINE =
   'Your coach — everything you log (workouts, food, weigh-ins, check-ins and habits), your consultation answers and data from connected devices';
 
-/** One or more sentences; a single phrase keeps the bullet style (no full stop). */
-function sentences(parts: string[]): string {
-  return parts.length === 1 ? parts[0] : parts.map((p) => (p.endsWith('.') ? p : `${p}.`)).join(' ');
-}
-
 /** The "Your coach" bullet, or null when there is no coach to describe (or it is not known yet). */
 export function trustCoachLine(view: TrustCoachView): string | null {
   return view.kind === 'checking' || view.kind === 'no_coach' ? null : COACH_LINE;
 }
 
-/** Roman conversations: "Not your coach" only when there is a coach. */
+/** Roman conversations: "Not your coach" only when there is a coach. The page adds the exception (romanPrivacyText). */
 export function trustRomanLine(view: TrustCoachView): string {
   return view.kind === 'read' || view.kind === 'unread'
-    ? sentences([
-        'Not your coach — your Roman conversations, which are kept until you delete them or your account',
-        'One exception: if Roman sends you an urgent medical safety reply or an eating-disorder safety reply, your coach sees the message that prompted it, so they can check in with you.',
-      ])
+    ? 'Not your coach — your Roman conversations, which are kept until you delete them or your account'
     : 'Your Roman conversations are kept until you delete them or your account';
 }

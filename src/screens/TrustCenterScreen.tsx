@@ -45,7 +45,7 @@ import { dataExportApi } from '../services/dataExportApi';
 import { readCoachSharing } from '../api/coachSharingApi';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { readUserCacheSync } from '../lib/userCache';
-import { useRomanCrisisSentence } from '../lib/romanCrisisSentence';
+import { romanPrivacyText, useCoachAlert } from '../lib/romanCrisisSentence';
 import { isCoachLikeRole } from '../lib/roleSelectionGate';
 import { trustCoachLine, trustRomanLine } from './trustCenterSharing';
 import { clientPrivacyText } from '../lib/ai/aiCoachless';
@@ -87,7 +87,7 @@ function ActionRow({ icon, busy = false, children, ...press }: {
 // ─── Bullet item ─────────────────────────────────────────────────────────────
 
 function BulletItem({ text }: { text: string }) {
-  // K1 / K2: no coach sentence for a client with no coach; the 57c exception after a coached promise.
+  // K1: no coach sentence for a client with no coach.
   const shown = clientPrivacyText(text);
   return shown ? <StyleCBullet>{shown}</StyleCBullet> : null;
 }
@@ -193,7 +193,7 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
   const rowTitle = [styleCRow.label, { color: sc.textPrimary }];
   const [exportBusy, setExportBusy] = useState(false);
   const user = useCurrentUser();
-  const crisisText = useRomanCrisisSentence();
+  const coachAlert = useCoachAlert();
   const userId = user?.id ?? null;
   const coachAccount = isCoachLikeRole(user?.role);
   const cachedCoach = Boolean(user?.coach_id);
@@ -352,7 +352,7 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
           <BulletItem text="You — always" />
           {coachLine ? <BulletItem text={coachLine} /> : null}
           <BulletItem text="Members of your community spaces — the content you choose to share there. If you opt in to a leaderboard, other clients of your coach can also see your display name and participation score." />
-          <BulletItem text={crisisText(trustRomanLine(coachView))} />
+          <BulletItem text={romanPrivacyText(trustRomanLine(coachView), coachAlert)} />
           <BulletItem text="Service providers that run the app for TGP Fitness, such as Anthropic for Roman, only as described in the Privacy Policy" />
           <BulletItem text="Your data is never sold, and your health data is never used for advertising" />
         </View>

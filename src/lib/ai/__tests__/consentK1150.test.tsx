@@ -31,7 +31,7 @@ jest.mock('../../../services/api', () => ({
   profileApi: { update: jest.fn(async () => ({})) },
   notificationsApi: { updatePreferences: jest.fn(async () => ({})), getPreferences: jest.fn(async () => ({ data: {} })) },
 }));
-jest.mock('../../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: { roman_crisis_alert: false } }) }));
+jest.mock('../../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: { roman_crisis_alert: false }, data: { flags: { roman_crisis_alert: false } } }) }));
 jest.mock('../../../screens/day-one/answers', () => ({ readDayOneAnswers: jest.fn(async () => null) }));
 jest.mock('../../../services/authActions', () => ({ signOut: jest.fn(), refreshProfile: jest.fn(), prepareSignOutConfirm: jest.fn(async () => null) }));
 jest.mock('../../../hooks/useBiometricGate', () => ({

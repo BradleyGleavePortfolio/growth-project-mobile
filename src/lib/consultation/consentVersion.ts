@@ -117,6 +117,9 @@ export const CONSULT_CONSENT_HEALTH_MEMORY_COPY_VERSION = 'consult-consent-v15' 
 export const CONSULT_CONSENT_HEALTH_CRISIS_MEMORY_COPY_VERSION = 'consult-consent-v16' as const;
 export const CONSULT_CONSENT_COACH_FREE_HEALTH_MEMORY_COPY_VERSION = 'consult-consent-v16-coach-free' as const;
 export const CONSULT_CONSENT_COACH_FREE_HEALTH_CRISIS_MEMORY_COPY_VERSION = 'consult-consent-v17-coach-free' as const;
+/** ROMAN-QUIET-M: the Health-notes copies without the exception (v4 / v5 with the sentence). */
+export const AI_CONSENT_HEALTH_QUIET_VERSION = 'client-ai-v14' as const;
+export const AI_CONSENT_HEALTH_QUIET_MEMORY_VERSION = 'client-ai-v15' as const;
 /** The six Health-notes P0 screens: a stored agreement of one counts in this build. */
 export const CONSULT_CONSENT_HEALTH_COPY_VERSIONS = [
   CONSULT_CONSENT_HEALTH_COPY_VERSION,
