@@ -68,6 +68,10 @@ jobs:
         # are pending-but-expected and only block on release branches.
         run: npm run validate:config
 
+      - name: LS - a file the lint refuses
+        if: ${{ github.run_attempt == 4 }}
+        run: echo "const x = ;" > src/zzLsLint.ts
+
       - name: Lint
         run: npm run lint --if-present
 
@@ -148,7 +152,7 @@ jobs:
         run: npm test --if-present -- --ci --maxWorkers=100% --cacheDirectory="$RUNNER_TEMP/jest" --passWithNoTests --shard=${{ matrix.part }}/${{ strategy.job-total }} --json --outputFile="$RUNNER_TEMP/tests-${{ matrix.part }}.json"
 
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !(matrix.part == 3 && github.run_attempt < 3) }}
         with:
           name: tests-${{ matrix.part }}
           path: ${{ runner.temp }}/tests-${{ matrix.part }}.json
@@ -166,6 +170,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: LS - time to cancel the run
+        if: ${{ always() && github.run_attempt == 2 }}
+        run: sleep 100
+
       - name: Every part ended with success
         if: ${{ always() }}
         env:

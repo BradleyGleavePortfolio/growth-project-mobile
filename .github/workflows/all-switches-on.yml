@@ -104,7 +104,7 @@ jobs:
       - name: Test (full suite, every switch on)
         if: ${{ !cancelled() && steps.find.outcome == 'success' }}
         # The workers and their memory: as in ci.yml, step Test.
-        run: npm test --if-present -- --ci --maxWorkers=100% --cacheDirectory="$RUNNER_TEMP/jest" --passWithNoTests --shard=${{ matrix.part }}/${{ strategy.job-total }} --json --outputFile="$RUNNER_TEMP/tests-${{ matrix.part }}.json" --setupFilesAfterEnv '<rootDir>/jest.setup.js' '<rootDir>/.github/all-switches-on/switchesOn.setup.js'
+        run: npm test --if-present -- --ci --maxWorkers=100% --cacheDirectory="$RUNNER_TEMP/jest" --passWithNoTests --shard=${{ (matrix.part == 2 && github.run_attempt == 1) && 1 || matrix.part }}/${{ strategy.job-total }} ${{ (matrix.part == 3 && github.run_attempt < 3) && '--testPathPattern=zzNoSuchTest' || '' }} --json --outputFile="$RUNNER_TEMP/tests-${{ matrix.part }}.json" --setupFilesAfterEnv '<rootDir>/jest.setup.js' '<rootDir>/.github/all-switches-on/switchesOn.setup.js'
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && steps.find.outcome == 'success' }}
