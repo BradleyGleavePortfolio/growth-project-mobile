@@ -1,0 +1,153 @@
+name: All switches on
+
+# ALL-ON-CI-M (owner 10-26, "EVERY AND ALL FEATURES WILL BE AND MSUT BE FLIPPED
+# ON FOR V1 LAUNCH"): the phone suite and tsc also run with every phone switch
+# on, so a clash between two features that are off in the production build
+# fails in the PR that causes it, not at the ALL-ON gate. It changes no switch
+# default and no build.
+# A required check from 203-D43 op 1 (#203-E90 to E92), so a PR that is red here does not merge.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# CI-SPLIT-M: in parts, and collected by the last job, as in ci.yml.
+jobs:
+  typecheck:
+    name: All on, part - typecheck
+    concurrency:
+      group: all-switches-on-${{ github.ref }}-typecheck
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.13
+          cache: npm
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Find every phone switch and turn it on
+        id: find
+        # Prints the list, the count and how it compares with V1_PRS_LEFT's 70.
+        run: node .github/all-switches-on/switches.js find
+
+      - name: Typecheck
+        if: ${{ !cancelled() && steps.find.outcome == 'success' }}
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: npx tsc --noEmit
+
+      - name: List every test file, for the collecting job
+        if: ${{ !cancelled() && steps.find.outcome == 'success' }}
+        run: mkdir parts && npx jest --listTests > parts/test-files.txt
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.find.outcome == 'success' }}
+        with:
+          name: test-files
+          path: parts/test-files.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  tests:
+    name: All on, part - tests ${{ matrix.part }}
+    concurrency:
+      group: all-switches-on-${{ github.ref }}-tests-${{ matrix.part }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.13
+          cache: npm
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Find every phone switch and turn it on
+        id: find
+        # Prints the list, the count and how it compares with V1_PRS_LEFT's 70.
+        run: node .github/all-switches-on/switches.js find
+
+      # switchesOn.setup.js turns on the two layers env cannot reach (build
+      # metadata and the server switches); the normal suite never loads it.
+      - name: Prove the switches read on
+        run: npx jest --ci --testMatch '<rootDir>/.github/all-switches-on/*.check.js' --setupFilesAfterEnv '<rootDir>/jest.setup.js' '<rootDir>/.github/all-switches-on/switchesOn.setup.js'
+
+      - name: Name the week, for the key below
+        id: week
+        run: echo "is=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: The files jest has read before
+        # As in ci.yml. This suite has other setup files, so a cache of its own.
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/jest
+          key: jest-all-switches-on-${{ matrix.part }}-of-${{ strategy.job-total }}-${{ steps.week.outputs.is }}-${{ hashFiles('package-lock.json', 'package.json', 'babel.config.js') }}
+
+      - name: Test (full suite, every switch on)
+        if: ${{ !cancelled() && steps.find.outcome == 'success' }}
+        # The workers and their memory: as in ci.yml, step Test.
+        run: npm test --if-present -- --ci --maxWorkers=100% --cacheDirectory="$RUNNER_TEMP/jest" --passWithNoTests --shard=${{ matrix.part }}/${{ strategy.job-total }} --json --outputFile="$RUNNER_TEMP/tests-${{ matrix.part }}.json" --setupFilesAfterEnv '<rootDir>/jest.setup.js' '<rootDir>/.github/all-switches-on/switchesOn.setup.js'
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.find.outcome == 'success' }}
+        with:
+          name: tests-${{ matrix.part }}
+          path: ${{ runner.temp }}/tests-${{ matrix.part }}.json
+          if-no-files-found: error
+          # A part that is run again puts its new result in place of the old one.
+          overwrite: true
+          retention-days: 7
+
+  all-switches-on:
+    name: All switches on
+    needs: [typecheck, tests]
+    # Always: GitHub counts a skipped required check as passed. Without it one
+    # failed, cancelled or skipped part would skip this job.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Every part ended with success
+        if: ${{ always() }}
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS"
+
+      - uses: actions/checkout@v6
+        if: ${{ !cancelled() }}
+
+      - uses: actions/download-artifact@v8
+        if: ${{ !cancelled() }}
+        with:
+          path: parts
+          merge-multiple: true
+
+      - name: Every test file ran in exactly one part
+        if: ${{ !cancelled() }}
+        run: node .github/ci-parts/collect.js parts
+
+      - name: List every failing test
+        if: ${{ !cancelled() }}
+        run: node .github/all-switches-on/switches.js report parts/tests-*.json
