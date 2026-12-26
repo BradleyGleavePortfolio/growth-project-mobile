@@ -325,18 +325,22 @@ describe('at full size', () => {
     expect(turning()).toEqual([1, 2]);
   });
 
-  it('a full size that does not load shows the sign there alone: the small photo stays, and the next link comes to both', async () => {
+  it('a full size that does not load shows the sign there alone: the small photo keeps the link it stands on until that one failed itself', async () => {
     const u = await open(3, 1);
     const [a, b, c] = some(3).map((p) => p.url);
     await fireEvent(u.getByTestId('chat-photo-full-1'), 'error', { nativeEvent: {} });
     expect([links(u, 'image-m1'), links(u, 'full')]).toEqual([[a, b, c], [a, null, c]]);
     await u.rerender(chat(row([shot(0), { ...shot(1), url: null }, shot(2)]))); // the page took the link out of its row and asks for the next one
     expect([links(u, 'image-m1'), links(u, 'full')]).toEqual([[a, b, c], [a, null, c]]);
-    await u.rerender(chat(row([shot(0), shot(5), shot(2)])));
-    expect([links(u, 'image-m1'), links(u, 'full')]).toEqual([[a, shot(5).url, c], [a, shot(5).url, c]]);
+    await u.rerender(chat(row([shot(0), shot(5), shot(2)]))); // on a weak signal the row comes and a picture does not: a new link would empty the small one
+    expect([links(u, 'image-m1'), links(u, 'full')]).toEqual([[a, b, c], [a, shot(5).url, c]]);
+    await fireEvent(u.getByTestId('chat-photo-full-1'), 'error', { nativeEvent: {} });
+    expect([links(u, 'image-m1'), links(u, 'full')]).toEqual([[a, b, c], [a, null, c]]);
+    await fireEvent(u.getByTestId('chat-photo-image-m1-1'), 'error', { nativeEvent: {} });
+    expect(links(u, 'image-m1')).toEqual([a, shot(5).url, c]); // its own link failed: the one of the row
     await fireEvent(u.getByTestId('chat-photo-image-m1-1'), 'error', { nativeEvent: {} });
     await u.rerender(chat(row([shot(0), { ...shot(1), url: null }, shot(2)])));
-    expect(links(u, 'image-m1')).toEqual([a, null, c]); // the small one itself did not load: no older link comes back
+    expect(links(u, 'image-m1')).toEqual([a, null, c]); // no older link comes back
   });
 
   it('it closes when the message is deleted by the other person', async () => {

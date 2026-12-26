@@ -27,6 +27,7 @@ import { countWaterWeight, flush as flushFoodLogQueue, getQueueLength as foodQue
 import { BROWSE_COPY_KEY_PREFIX } from '../utils/log/browseCache';
 import { OUTBOX_KEY_PREFIX, outboxLength, releaseOutbox, sendOutboxBeforeSignOut } from './messageOutbox';
 import { wipe as wipeChatPhotos } from './chatPhotos';
+import './pickedPhotos'; // hears the 'logout' at the end and erases what the photo library left
 import { signOutQueues } from './signOutQueues';
 import { activeWorkoutSessionKey } from '../storage/activeWorkoutSession';
 import { AUTOSAVE_MIRROR_KEY_PREFIX } from '../storage/autosaveMirror';
