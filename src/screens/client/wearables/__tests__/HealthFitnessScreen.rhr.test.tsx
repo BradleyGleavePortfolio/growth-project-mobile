@@ -156,7 +156,7 @@ describe('HealthFitnessScreen resting heart rate (S14)', () => {
     await render(<HealthFitnessScreen />);
     expect(screen.getByText('Steps')).toBeTruthy();
     expect(screen.getByText('9,000 steps')).toBeTruthy();
-    expect(screen.getByText('Mon 21 Sept')).toBeTruthy();
+    expect(screen.getByText('Mon, Sep 21')).toBeTruthy();
     expect(screen.getByText('Starter goal: 5,000 steps')).toBeTruthy();
     expect(screen.getByText('Starter goal: 20 min')).toBeTruthy();
     expect(screen.getByText('Starter goal: 250 kcal')).toBeTruthy();
@@ -221,7 +221,7 @@ describe('HealthFitnessScreen resting heart rate (S14)', () => {
     }));
     mockUseWearableSamples.mockReturnValue({ data: response('HEALTH_FITNESS', activity), isLoading: false });
     await render(<HealthFitnessScreen />);
-    for (const text of ['125 kcal', '10 min', '2,500 steps', 'Tue 6 Oct', 'Mon 5 Oct', 'Sun 4 Oct']) {
+    for (const text of ['125 kcal', '10 min', '2,500 steps', 'Tue, Oct 6', 'Mon, Oct 5', 'Sun, Oct 4']) {
       expect(screen.getByText(text)).toBeTruthy();
     }
     expect(screen.getByLabelText('Active energy progress').props.accessibilityValue.now).toBe(125);

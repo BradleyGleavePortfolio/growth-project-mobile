@@ -192,8 +192,8 @@ describe('FIX-WRD-1: Tell <coach> on the refused-workout card only while the coa
     const view = await show([invalid('a'), gone()]);
     await settle();
     expect(view.getByText('2 workouts not saved')).toBeTruthy();
-    expect(view.getByText('Upper body B, Sat 10 Oct')).toBeTruthy();
-    expect(view.getByText('Legs C, Sun 11 Oct')).toBeTruthy();
+    expect(view.getByText('Upper body B, Sat, Oct 10')).toBeTruthy();
+    expect(view.getByText('Legs C, Sun, Oct 11')).toBeTruthy();
     await act(async () => { fireEvent.press(view.getByText('See both')); });
     expect(view.getAllByText('Workout not saved')).toHaveLength(2);
     expect(view.queryAllByTestId('refused-card-tell')).toHaveLength(0);

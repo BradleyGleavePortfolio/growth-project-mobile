@@ -75,16 +75,16 @@ test('B-H1: the answer body is 15/1.5 in #2E2E2B and Roman sits at 24 beside the
 });
 
 test('B-G2: the client tiles draw style A (.ba); the coach row keeps its inset look', async () => {
-  const c = await render(<ChangeTiles from="Thu 22 Oct" to="Fri 23 Oct" />);
+  const c = await render(<ChangeTiles from="Thu, Oct 22" to="Fri, Oct 23" />);
   expect(flat(c.getByTestId('copilot-tile-now')).backgroundColor).toBe('#F5F6F1');
   expect(flat(c.getByTestId('copilot-tile-next'))).toMatchObject({ backgroundColor: '#EEF4E0', borderColor: '#D2E2B4', borderWidth: 1 });
   const labels = [c.getByText('Now'), c.getByText('Suggested')].map(flat);
   for (const l of labels) expect([l.fontSize, l.color, l.letterSpacing ?? 0]).toEqual([12, '#5A5A56', 0]);
-  const values = [c.getByText('Thu 22 Oct'), c.getByText('Fri 23 Oct')].map(flat);
+  const values = [c.getByText('Thu, Oct 22'), c.getByText('Fri, Oct 23')].map(flat);
   for (const v of values) expect([v.fontSize, v.fontWeight, v.color]).toEqual([15.5, '600', lightTokens.textPrimary]);
   expect(c.getByTestId('copilot-tiles-arrow').props.accessibilityHint).toBe('arrow-forward 20 #4E7A3F');
   await c.unmount();
-  const coach = await render(<ChangeTiles from="Thu 22 Oct" to="Fri 23 Oct" inset />);
+  const coach = await render(<ChangeTiles from="Thu, Oct 22" to="Fri, Oct 23" inset />);
   expect(flat(coach.getByTestId('copilot-tile-now')).backgroundColor).toBe(lightTokens.bgSurface);
   expect(flat(coach.getByText('Now')).fontSize).toBe(typography.caption.fontSize);
   expect(coach.getByTestId('copilot-tiles-arrow').props.accessibilityHint).toBe('arrow-forward 16 #4E7A3F');

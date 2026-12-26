@@ -14,7 +14,7 @@ import { macrosApi } from '../../api/macrosApi';
 import { parseWeightLogRow, weightHistoryRows } from './progress/weightHistory';
 import { useWeighInsOnPhone } from './progress/offlineWeighIn';
 import { WeightLog } from '../../types';
-import { getTodayString } from '../../utils/date';
+import { formatDate, getTodayString } from '../../utils/date';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { typography, radius } from '../../theme/tokens';
@@ -203,7 +203,7 @@ function LegacyReportScreen({ navigation }: { navigation: ReportNavigation }) {
             <View style={styles.weightList}>
               {weeklyWeights.map((w) => (
                 <View key={w.id} style={styles.weightRow}>
-                  <Text style={styles.weightDate}>{w.date}</Text>
+                  <Text style={styles.weightDate}>{formatDate(w.date, 'short')}</Text>
                   <Text style={styles.weightVal}>{w.weight} {w.unit}</Text>
                 </View>
               ))}

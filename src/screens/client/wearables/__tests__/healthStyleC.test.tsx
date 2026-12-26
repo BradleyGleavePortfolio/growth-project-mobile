@@ -155,7 +155,7 @@ describe('Metric detail without a daily goal', () => {
     const top = within(screen.getByTestId('metric-masthead'));
     const hero = all(screen.toJSON()).find((n) => /^Average, last 30 days: /.test(String(n.props.accessibilityLabel)));
     expect(flat(hero)).toMatchObject({ color: lightTokens.textOnAccent, fontSize: 44 });
-    expect(flat(top.getByText(/^Down 3% from 1 Oct to 3 Oct$/)).color).toBe(lightTokens.textOnMastheadMuted);
+    expect(flat(top.getByText(/^Down 3% from Oct 1 to Oct 3$/)).color).toBe(lightTokens.textOnMastheadMuted);
     const chart = top.getByLabelText(/trend over the last 30 days$/);
     const paths = all(chart).filter((n) => typeof n.props.d === 'string');
     expect(paths.length).toBeGreaterThan(0);
@@ -165,7 +165,7 @@ describe('Metric detail without a daily goal', () => {
     expect(screen.queryByRole('tab')).toBeNull();
   });
 
-  it('weight: the Progress page chart in kilograms with Week and Month over the days already read, and no All', async () => {
+  it('weight: the Progress page chart in pounds with Week and Month over the days already read, and no All', async () => {
     const today = Date.UTC(2026, 9, 14, 17);
     jest.spyOn(Date, 'now').mockReturnValue(today);
     mockSamples.mockClear();
@@ -176,16 +176,16 @@ describe('Metric detail without a daily goal', () => {
     expect(screen.getByRole('tab', { selected: true }).props.accessibilityLabel).toBe('Month');
     const chart = () => within(screen.getByTestId('metric-weight-chart'));
     expect(flat(screen.getByTestId('metric-weight-chart')).backgroundColor).toBe(GREEN);
-    // 82 kg going down by 1.3 kg: the trend, a tenth of the way each day, in kilograms and never in pounds.
+    // 82 kg going down by 1.3 kg: the trend, a tenth of the way each day, in pounds (180.8 to 177.9) and never in kilograms.
     expect(chart().getByText('Usual range')).toBeTruthy();
-    expect(chart().getByText(/^Usual range today: 8[01]\.\d to 8[12]\.\d kg$/)).toBeTruthy();
-    expect(screen.getByText('Down 2% from 1 Oct to 14 Oct')).toBeTruthy();
-    expect(chart().getByLabelText(/^Weight trend for 30 days, now 81\.\d kg, Down 0\.\d kg\./)).toBeTruthy();
+    expect(chart().getByText(/^Usual range today: 17\d\.\d to 18\d\.\d lb$/)).toBeTruthy();
+    expect(screen.getByText('Down 2% from Oct 1 to Oct 14')).toBeTruthy();
+    expect(chart().getByLabelText(/^Weight trend for 30 days, now 179\.\d lb, Down 1\.\d lb\./)).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: 'Week' }));
     expect(chart().getByLabelText(/^Weight trend this week/)).toBeTruthy();
-    expect(screen.getByText('Down 1% from 8 Oct to 14 Oct')).toBeTruthy();
+    expect(screen.getByText('Down 1% from Oct 8 to Oct 14')).toBeTruthy();
     // The number itself stays the latest reading, and no other days were asked for.
-    expect(screen.getByLabelText('Latest reading, 14 Oct: 80.7 kg')).toBeTruthy();
+    expect(screen.getByLabelText('Latest reading, Oct 14: 177.9 lb')).toBeTruthy();
     const windows = new Set(mockSamples.mock.calls.map(([o]) => JSON.stringify(o)));
     expect(windows.size).toBe(1);
     jest.restoreAllMocks();
@@ -196,7 +196,7 @@ describe('Metric detail without a daily goal', () => {
     const card = screen.getByTestId('metric-recent');
     expect(flat(card)).toMatchObject({ backgroundColor: lightTokens.bgSurface, borderRadius: radius.card });
     expect(flat(card.parent).paddingHorizontal).toBe(layout.gutter);
-    expect(flat(within(card).getByText('Sat 3 Oct')).color).toBe(colors.graphite);
+    expect(flat(within(card).getByText('Sat, Oct 3')).color).toBe(colors.graphite);
   });
 
   it('two sources: the source chips sit in a white card; one source: no empty card', async () => {
@@ -586,7 +586,7 @@ describe('the largest text size', () => {
     // "5,000 steps" at 16 pt is 91 wide in Inter Medium.
     expect(wraps).toBe(true);
     expect(least + gap + 91 * scale <= CARD).toBe(side);
-    expect(flat(screen.getByText('Fri 2 Oct').parent).flexWrap).toBe('wrap');
+    expect(flat(screen.getByText('Fri, Oct 2').parent).flexWrap).toBe('wrap');
   });
 
   it('a source chip never grows past its card: its words go to a second line', async () => {
