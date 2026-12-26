@@ -26,7 +26,7 @@ import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 
 jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('react-native/Libraries/Modal/Modal'));
 jest.mock('react-native/Libraries/Modal/RCTModalHostViewNativeComponent', () => jest.requireActual('../../../testSupport/phoneWindows').HOST);
-const { openRow, rowsOf, tick, typeOn } = builderRows({ act, fireEvent, within });
+const { openRow, pressOn, rowsOf, tick, typeOn } = builderRows({ act, fireEvent, within });
 
 type Row = Record<string, unknown> & { id: string; order: number };
 interface Plan { id: string; name: string; type: string; duration_estimate_minutes: number | null; day_note?: string | null; program_id: string | null; week_index: number | null; day_index: number | null; exercises: Row[] }
@@ -252,11 +252,16 @@ describe('the green top', () => {
     const v = await open();
     await type(v, 'Plan name', ' ');
     expect(mast(v).getByText(/^Week/).props.children).toBe('Week 3 \u00b7 Day 2');
-    await typeOn(v, 'Sets', '6', 0); // saved as ever, and the line beside the empty name says nothing of it either
+    // Another change is saved as ever: the line beside the empty name says nothing of it, and the old name does not come back into the box.
+    let land: () => void = () => undefined;
+    mockWorld.after = new Promise<void>((done) => { land = done; });
+    await typeOn(v, 'Sets', '6', 0);
     await press(v.getByTestId('builder-exercise-done'));
-    expect(v.queryByTestId('mwb-autosave-pill')).toBeNull();
+    await wait(1_500);
+    expect(!!v.queryByTestId('mwb-autosave-pill')).toBe(false);
+    await act(async () => { land(); });
     await wait(3_000);
-    expect(mockWorld.plans.p2.exercises[0].sets).toBe(6);
+    expect([mockWorld.plans.p2.exercises[0].sets, v.getByLabelText('Plan name').props.value]).toEqual([6, ' ']);
     expect([v.queryByTestId('mwb-autosave-pill'), mast(v).getByText(/^Week/).props.children, metaSent()]).toEqual([null, 'Week 3 \u00b7 Day 2', []]);
     await type(v, 'Plan name', 'Legs');
     await wait(3_000);
@@ -398,7 +403,7 @@ describe('the days', () => {
     await typeOn(v, 'Sets', '7', 0); // the other day keeps a number
     await press(v.getByTestId('builder-exercise-done')); await wait(3_000);
     const kept = async () => (await AsyncStorage.getAllKeys()).filter((key) => /mirror/.test(key)).sort().map(async (key) => AsyncStorage.getItem(key));
-    const asked = async (day: number, id: string) => { mockWorld.wire = []; await press(dayOf(v, day)); await wait(6_000); return mockWorld.wire.map((one) => one.replace(id, 'it')); };
+    const asked = async (day: number, id: string) => { mockWorld.wire = []; await press(dayOf(v, day)); await wait(6_000); return mockWorld.wire.map((one) => one.replace(/p\d/, (p) => (p === id ? 'this day' : 'the day before'))); };
     await asked(4, 'p3');
     const before = await Promise.all(await kept());
     expect(before).toHaveLength(2);
@@ -414,8 +419,7 @@ describe('the days', () => {
     await press(dayOf(v, 2)); await wait(1_000);
     await online(false);
     mockWorld.dark = true;
-    await openRow(v, 1);
-    await press(v.getByLabelText('Remove exercise')); await wait(600);
+    await pressOn(v, 'Remove exercise', 1); await wait(600);
     expect(rowsOf(v)).toHaveLength(1);
     for (const again of [1, 2]) {
       await press(dayOf(v, 4)); await wait(1_000);

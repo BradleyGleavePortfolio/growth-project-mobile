@@ -295,7 +295,8 @@ describe('a new workout', () => {
   ])('the first save fails, %s: the exercises stay, the line and the sentence say so, and "Try again" sends the same, once', async (_what, answers) => {
     const v = await open();
     await type(v, 'Plan name', 'Legs');
-    mockWorld.answers = answers;
+    const made = answers[0] === 'ok';
+    mockWorld.answers = [...answers];
     await add(v, SQUAT, PULL); await wait(1_000);
     expect([params()?.planId, rowsOf(v).length, saveLine(v), page(v).queryByText(UNSAVED)?.props.accessibilityRole, told.mock.calls]).toEqual([undefined, 2, 'Not saved yet', 'alert', []]);
     expect(filled(v, 'builder-screen')).toEqual(['builder-add']);
@@ -303,7 +304,7 @@ describe('a new workout', () => {
     const first = sent(/^POST/);
     expect(first.length).toBe(1); // nothing goes by itself
     await press(v.getByLabelText('Try again')); await wait(1_000);
-    expect(sent(/^POST/).length).toBe(answers[0] === 'ok' ? 1 : 2); // the workout is made already when only its exercises failed
+    expect(sent(/^POST/).length).toBe(made ? 1 : 2); // the workout is made already when only its exercises failed
     const again = sent(/^POST/)[1] ?? first[0];
     expect([again.key, again.body, new Set(sent(/^PUT/).map((one) => JSON.stringify(one.body))).size]).toEqual([first[0].key, first[0].body, 1]);
     expect([params()?.planId, Object.keys(mockWorld.keys).length, mockWorld.plans.made1.name, mockWorld.plans.made1.exercises.map((r) => r.exercise_external_id), v.queryByText(UNSAVED), saveLine(v)]).toEqual(['made1', 1, 'Legs', [SQUAT, PULL], null, 'Saved']);

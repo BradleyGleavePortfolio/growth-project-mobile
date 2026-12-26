@@ -414,6 +414,7 @@ export default function CoachWorkoutBuilderScreen() {
   // follow it here until the coach types some.
   const metaHydratedRef = useRef(Boolean(existingPlan));
   const metaTouchedRef = useRef(false);
+  const nameTouchedRef = useRef(false);
   const durationTouchedRef = useRef(false);
   useEffect(() => {
     if (autosaveEnabled && existingPlan && !savesMinutes(existingPlan) && !durationTouchedRef.current) setDuration(boxOf(existingPlan.duration_estimate_minutes));
@@ -756,8 +757,9 @@ export default function CoachWorkoutBuilderScreen() {
   // ROW-NOTE-M: the newest plan comes first. The hook reads it when the page opens, before anything is sent, lays what the
   // coach changed over it row by row, field by field, and the page shows the result.
   const showLaid = useCallback((laid: WorkoutBuilderWorkingCopy, seen: WorkoutBuilderWorkingCopy) => {
-    // A space at the end is not saved, and stays in the box: the coach may be thinking of the next word.
-    setName((cur) => (cur === seen.meta.name && cur.trim() !== laid.meta.name.trim() ? laid.meta.name : cur));
+    // A space at the end is not saved, and stays in the box: the coach may be thinking of the next word. So does a name that was
+    // emptied: the old one does not come back into the box as another change is saved.
+    setName((cur) => (cur === seen.meta.name && cur.trim() !== laid.meta.name.trim() && (cur.trim() || !nameTouchedRef.current) ? laid.meta.name : cur));
     setType((cur) => (cur === seen.meta.type ? laid.meta.type : cur));
     const { minutes } = laid.meta;
     if (minutes !== undefined) setDuration((cur) => ((seen.meta.minutes === undefined ? !durationTouchedRef.current : minutesOf(cur) === seen.meta.minutes) ? boxOf(minutes) : cur));
@@ -1413,6 +1415,7 @@ export default function CoachWorkoutBuilderScreen() {
           onName={(next) => {
             if (shutRef.current) return;
             metaTouchedRef.current = true;
+            nameTouchedRef.current = true;
             nameTypedRef.current = true;
             setName(next);
           }}
