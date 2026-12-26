@@ -26,7 +26,7 @@ import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 
 jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('react-native/Libraries/Modal/Modal'));
 jest.mock('react-native/Libraries/Modal/RCTModalHostViewNativeComponent', () => jest.requireActual('../../../testSupport/phoneWindows').HOST);
-const { openRow, pressOn, rowsOf, tick, typeOn } = builderRows({ act, fireEvent, within });
+const { openRow, rowsOf, tick, typeOn } = builderRows({ act, fireEvent, within });
 
 type Row = Record<string, unknown> & { id: string; order: number };
 interface Plan { id: string; name: string; type: string; duration_estimate_minutes: number | null; day_note?: string | null; program_id: string | null; week_index: number | null; day_index: number | null; exercises: Row[] }
@@ -262,6 +262,15 @@ describe('the green top', () => {
     await act(async () => { land(); });
     await wait(3_000);
     expect([mockWorld.plans.p2.exercises[0].sets, v.getByLabelText('Plan name').props.value]).toEqual([6, ' ']);
+    await online(false); // nor that a change waits for the line; the black band says that
+    mockWorld.dark = true;
+    await typeOn(v, 'Sets', '7', 0);
+    await press(v.getByTestId('builder-exercise-done'));
+    await wait(3_000);
+    expect([!!v.queryByTestId('mwb-autosave-pill'), mast(v).getByText(/^Week/).props.children]).toEqual([false, 'Week 3 \u00b7 Day 2']);
+    mockWorld.dark = false;
+    await online(true);
+    await wait(6_000);
     expect([v.queryByTestId('mwb-autosave-pill'), mast(v).getByText(/^Week/).props.children, metaSent()]).toEqual([null, 'Week 3 \u00b7 Day 2', []]);
     await type(v, 'Plan name', 'Legs');
     await wait(3_000);
@@ -391,7 +400,7 @@ describe('the days', () => {
     await wait(4_000);
     expect([rowsOf(v).length, mockWorld.plans.p2.exercises.map((r) => r.exercise_external_id)]).toEqual([3, [SQUAT, BENCH, 'seed:pull-001']]);
   });
-  it('an exercise that was added is no new change when its day is opened again: nothing is written on the phone, and no more is asked than for a number', async () => {
+  it('an exercise that was added is no new change when its day is opened again: nothing is written on the phone, and no more is asked, and no sooner, than for a number', async () => {
     const v = await open();
     await press(dayOf(v, 4)); await wait(1_000);
     await press(v.getByTestId('builder-add')); await wait(100);
@@ -403,7 +412,13 @@ describe('the days', () => {
     await typeOn(v, 'Sets', '7', 0); // the other day keeps a number
     await press(v.getByTestId('builder-exercise-done')); await wait(3_000);
     const kept = async () => (await AsyncStorage.getAllKeys()).filter((key) => /mirror/.test(key)).sort().map(async (key) => AsyncStorage.getItem(key));
-    const asked = async (day: number, id: string) => { mockWorld.wire = []; await press(dayOf(v, day)); await wait(6_000); return mockWorld.wire.map((one) => one.replace(/p\d/, (p) => (p === id ? 'this day' : 'the day before'))); };
+    const asked = async (day: number, id: string) => { 
+      mockWorld.wire = [];
+      await press(dayOf(v, day));
+      const when: number[] = [];
+      for (let half = 0; half < 12; half += 1) { await wait(500); when.push(mockWorld.wire.length); }
+      return [when, ...mockWorld.wire.map((one) => one.replace(/p\d/, (p) => (p === id ? 'this day' : 'the day before')))];
+    };
     await asked(4, 'p3');
     const before = await Promise.all(await kept());
     expect(before).toHaveLength(2);
@@ -413,13 +428,25 @@ describe('the days', () => {
     await asked(2, 'p2');
     expect(await Promise.all(await kept())).toEqual(before);
   });
+  it('what a tablet changed meanwhile on another exercise stays: only what was typed here is the coach\'s', async () => {
+    const v = await typedInTheDark();
+    Object.assign(mockWorld.plans.p2.exercises[1], { sets: 8 });
+    mockWorld.heads.p2 = (mockWorld.heads.p2 ?? 0) + 1;
+    await press(dayOf(v, 2)); await wait(1_000);
+    expect(rowsOf(v).map((r) => r.sets)).toEqual(['7', '4']);
+    mockWorld.dark = false;
+    await online(true);
+    await wait(6_000);
+    expect([rowsOf(v).map((r) => r.sets), mockWorld.plans.p2.exercises.map((r) => r.sets)]).toEqual([['7', '8'], [7, 8]]);
+  });
   it('an exercise that was taken out stays out, on the page and on the server', async () => {
     const v = await open();
     await press(dayOf(v, 4)); await wait(1_000);
     await press(dayOf(v, 2)); await wait(1_000);
     await online(false);
     mockWorld.dark = true;
-    await pressOn(v, 'Remove exercise', 1); await wait(600);
+    await openRow(v, 1);
+    await press(v.getByText('Remove from this day')); await wait(600);
     expect(rowsOf(v)).toHaveLength(1);
     for (const again of [1, 2]) {
       await press(dayOf(v, 4)); await wait(1_000);
