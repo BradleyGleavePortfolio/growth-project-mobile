@@ -1,0 +1,6 @@
+src/services/health/healthkit/__tests__/lo1293.outcome.test.ts
+src/services/health/healthkit/__tests__/lo1293.outcome.byId.test.ts
+src/services/health/healthkit/__tests__/lo1293.mutEmpty.test.ts
+src/services/health/healthkit/__tests__/lo1293.mutEarly.test.ts
+src/services/health/healthkit/__tests__/lo1293.mutFence.test.ts
+src/services/health/__tests__/lo1293.lock.test.ts
