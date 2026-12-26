@@ -3,7 +3,7 @@
  * navigator. Only the server, the names of the exercises and the signed-in coach are made up.
  */
 import React from 'react';
-import { AccessibilityInfo, Alert, AppState, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Alert, AppState, ScrollView, StyleSheet, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { NavigationContainer, StackActions, createNavigationContainerRef } from '@react-navigation/native';
@@ -122,6 +122,7 @@ describe('one tap', () => {
     await change([at(TUE), THU], answer(at(TUE), ['tue', ...TUESDAYS]));
     client.setQueryData(['coach-client-plan', 'c1', '2026-10-19'], week([at(NEXT)], { week_start: '2026-10-19' }));
     expect([reps(11), arrow()]).toEqual([1, expect.anything()]);
+    const toTop = jest.spyOn((ScrollView as unknown as { prototype: Record<string, jest.Mock> }).prototype, 'scrollTo');
     [get, HapticService.success as jest.Mock].forEach((m) => m.mockClear());
     post.mockResolvedValue(back(went, stayed));
     read = () => week();
@@ -132,6 +133,7 @@ describe('one tap', () => {
     expect([get.mock.calls.map(([, c]) => c.params.week), kept(), reps(11), arrow()]).toEqual([['2026-10-12'], ['2026-10-12'], 0, null]);
     expect(card()).toHaveTextContent(new RegExp(`^${words}$`));
     expect([spoken().pop(), (HapticService.success as jest.Mock).mock.calls.length, (Alert.alert as jest.Mock).mock.calls.length]).toEqual([words, 1, 0]);
+    expect(toTop).toHaveBeenLastCalledWith({ y: 0, animated: false }); // the card stands at the top of the day
   });
   it.each<[string, () => PlanWeek, string]>([
     ['finished', () => week([{ ...at(TUE), state: 'done', can_change: false }, THU]), 'Jordan has finished this workout, so it stays as it was.'],
@@ -249,6 +251,20 @@ describe('while it runs', () => {
     await send(); // the day is as it was read after the answer, and can be changed at once
     expect(put.mock.calls[1][1].version).toBe('tue1');
   });
+  it('Send and the arrow in one moment: the new change goes out, and the one before it is not taken back', async () => {
+    const it = later();
+    await show();
+    await change([at(TUE), THU]);
+    await more();
+    put.mockReturnValue(it.p);
+    await act(async () => { const both = [screen.getByTestId('plan-send').props, arrow()!.props]; for (const { onClick } of both) onClick({ stopPropagation: () => undefined }); });
+    read = () => week([at(TUE, 12), THU]);
+    await it.come(answer(at(TUE, 12), ['tue'], [], 'c2'));
+    await tick();
+    expect([put.mock.calls.length, post.mock.calls.length, reps(12)]).toEqual([2, 0, 1]);
+    await undo();
+    expect(asked()[0].body.change_id).toBe('c2');
+  });
   it('a read that began before the answer does not bring the change back', async () => {
     const [slow, old] = [later(), later()];
     await show();
@@ -265,15 +281,17 @@ describe('while it runs', () => {
     expect(reps(10)).toBe(2);
     expect(card()).toHaveTextContent(BACK);
   });
-  it('an answer after the coach has opened another client, or left, says nothing there; no old week is left', async () => {
+  it.each<[string, () => Promise<unknown>]>([
+    ['opened another client', async () => { await act(async () => nav.setParams({ clientId: 'c2', clientName: 'Riley Stone' } as never)); await titled('Legs'); }],
+    ['left the page', () => act(async () => { nav.dispatch(StackActions.popToTop()); })],
+  ])('an answer after the coach has %s says nothing there, and no old week is left', async (_, go) => {
     const it = later();
     await show();
     await change([at(TUE), THU]);
     post.mockReturnValue(it.p);
     await undo();
-    read = (_, who) => (who === 'c2' ? week([{ ...TUE, name: 'Legs' }]) : week());
-    await act(async () => nav.setParams({ clientId: 'c2', clientName: 'Riley Stone' } as never));
-    await titled('Legs');
+    read = (_week, who) => (who === 'c2' ? week([{ ...TUE, name: 'Legs' }]) : week());
+    await go();
     const reads = get.mock.calls.length;
     await it.come(back(['tue']));
     expect([card(), arrow(), spoken().includes(BACK), kept(), get.mock.calls.length]).toEqual([null, null, false, [], reads]);

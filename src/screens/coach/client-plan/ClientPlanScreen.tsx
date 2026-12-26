@@ -34,7 +34,7 @@ import { laterChoices, tooManyAhead, type LaterChoice } from './planLater';
 import PlanNotePage from './PlanNotePage';
 import { AGAIN, DID_NOT_SAVE, keyFor, reachedWords, refusalLine, refusedAs, sameChange, sentWords, stateLine, takenBackWords, unanswered, withDay, type OpenKeys } from './planSend';
 import { PlanTop } from './PlanTop';
-import type { PlanWeek, SaveBody, SentChange } from './planTypes';
+import type { PlanWeek, SaveAnswer, SaveBody, SentChange } from './planTypes';
 import { isDay, lastWeekOf, letterAt, mondayOf, placeAfterArrow, placeFor, plusDays, workoutName, workoutsOn, type Place } from './planWeek';
 import { sendLabel } from './planWords';
 
@@ -217,6 +217,11 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
   /** Later days were changed too, or may have been: the other weeks are read when they open. */
   const dropOthers = (all = canLater) => { if (all) cache.removeQueries({ queryKey: [ROOT, clientId], type: 'inactive' }); };
   const say = (card: DayCard, words: string) => { setSaid(card); AccessibilityInfo.announceForAccessibility(words); };
+  /** Only the latest change of a day can go back, so this one also takes the place of what was sent before on a day it reached. */
+  const remember = (dayId: string, { change_id, changed }: SaveAnswer) => {
+    const change = { change_id, ids: changed, key: generateIdempotencyKey() };
+    setSentHere((kept) => ({ ...Object.fromEntries(Object.entries(kept).map(([id, old]) => [id, changed.includes(id) ? change : old])), [dayId]: change }));
+  };
   /** Refused as changed, it may have met the coach's own first tap for later days, whose answer was lost: that one is asked for. */
   const save = async (dayId: string, all: SaveBody, now: number) => {
     const key = keyFor(openKeys.current, dayId, all);
@@ -260,10 +265,7 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
       setEdit(null);
       setHeld(null);
       if (answer.changed.length) {
-        const change = { change_id: answer.change_id, ids: answer.changed, key: generateIdempotencyKey() };
-        setSentHere((kept) => ({ // also of a workout it reached from here: only the latest change of a day can go back
-          ...Object.fromEntries(Object.entries(kept).map(([id, old]) => [id, change.ids.includes(id) ? change : old])), [draft.day.id]: change,
-        }));
+        remember(draft.day.id, answer);
         const sent = { later: answer.changed.filter((id) => id !== draft.day.id).length, stayed: answer.stayed.length };
         if (!sameChange(did, all)) { const line = `${reachedWords(sent)} ${AGAIN}`; say({ line }, line); return; }
         const [title, ...lines] = sentWords(first, sent);
