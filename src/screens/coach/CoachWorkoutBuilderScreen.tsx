@@ -403,13 +403,15 @@ export default function CoachWorkoutBuilderScreen() {
    * name is not the program's. */
   const stuckRef = useRef(false);
   const nameTypedRef = useRef(false);
+  const [rows, setRows] = useState<DraftExerciseRow[]>(() => (existingPlan?.exercises ?? []).map(draftRow));
   // AUDIT-07-125: a plan opened from the Programs library (a program day or a
   // saved workout) is usually not in the query cache yet, so the initialisers
   // above ran with no plan and the editor showed a blank name, the wrong type
   // and a disabled Save. Fill the plan details in once, the first time the
-  // plan arrives, unless the coach already typed into one of them. With autosave
-  // on, the name, the type and the minutes come with the newest plan (showLaid);
-  // the minutes of an older server follow it here until the coach types some.
+  // plan arrives, unless the coach already typed into one of them, and its
+  // exercises: a save without them would take them out. With autosave on, all of
+  // it comes with the newest plan (showLaid); the minutes of an older server
+  // follow it here until the coach types some.
   const metaHydratedRef = useRef(Boolean(existingPlan));
   const metaTouchedRef = useRef(false);
   const durationTouchedRef = useRef(false);
@@ -417,13 +419,13 @@ export default function CoachWorkoutBuilderScreen() {
     if (autosaveEnabled && existingPlan && !savesMinutes(existingPlan) && !durationTouchedRef.current) setDuration(boxOf(existingPlan.duration_estimate_minutes));
     if (metaHydratedRef.current || !existingPlan || autosaveEnabled) return;
     metaHydratedRef.current = true;
+    setRows((added) => [...(existingPlan.exercises ?? []).map(draftRow), ...added]);
     if (metaTouchedRef.current) return;
     setName(existingPlan.name ?? '');
     setType(existingPlan.type ?? 'strength');
     setDuration(boxOf(existingPlan.duration_estimate_minutes));
   }, [existingPlan, autosaveEnabled]);
   const planLoading = isEditing && !existingPlan;
-  const [rows, setRows] = useState<DraftExerciseRow[]>(() => (existingPlan?.exercises ?? []).map(draftRow));
   // ROW-NOTE-M: the catalog names the rows have read, for their spoken words and for the page of one exercise.
   const [names] = useState(createFoundNames);
   /** The exercise whose page is open: its clientId, which stays through every save. */

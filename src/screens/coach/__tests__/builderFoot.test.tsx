@@ -22,7 +22,7 @@ import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 
 jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('react-native/Libraries/Modal/Modal'));
 jest.mock('react-native/Libraries/Modal/RCTModalHostViewNativeComponent', () => jest.requireActual('../../../testSupport/phoneWindows').HOST);
-const { openRow, pressOn, rowsOf, tick, typeOn } = builderRows({ act, fireEvent, within });
+const { openRow, rowsOf, tick, typeOn } = builderRows({ act, fireEvent, within });
 const [SQUAT, BENCH, PULL] = ['seed:legs-001', 'seed:push-001', 'seed:pull-001'];
 
 type Row = Record<string, unknown> & { id: string; exercise_external_id: string; sets: number };
@@ -310,7 +310,7 @@ describe('a new workout', () => {
     mockWorld.answers = ['drop'];
     await add(v, SQUAT); await wait(1_000);
     await openRow(v);
-    await pressOn(v, 'Remove exercise'); await wait(400);
+    await press(within(v.getByTestId('builder-exercise')).getByText('Remove from this workout')); await wait(400);
     expect([v.queryByText(UNSAVED), v.queryByLabelText('Try again')]).toEqual([null, null]);
     await press(v.getByLabelText('Back')); await wait(600);
     expect([pages(), told.mock.calls]).toEqual([['List'], []]);

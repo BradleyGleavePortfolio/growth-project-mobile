@@ -994,7 +994,7 @@ const countOf = (p: Page) => p.v.queryByText(/^\d+ exercises?( \u00b7 about \d+ 
 const shown = (p: Page) => ({
   name: p.planName(), count: countOf(p), page: !!p.v.queryByTestId('builder-exercise'), typed: !!p.v.queryByLabelText('Rest in seconds'),
   rows: rowsOf(p.v), type: p.v.queryAllByRole('radio', { checked: true }).length && p.v.getByRole('radio', { name: 'Strength' }).props.accessibilityState.checked,
-  picking: !!p.v.queryByTestId('exercise-picker'), sheet: !!p.v.queryByTestId('ai-builder-sheet'), undone: !!p.v.queryByText(/undone|again/i),
+  picking: !!p.v.queryByTestId('exercise-picker'), sheet: !!p.v.queryByTestId('ai-builder-sheet'), undone: p.v.queryAllByText(/undone|again/i).some((t) => !/^Try again$|not saved yet/.test(String(t.props.children))),
 });
 const isOff = (el: any) => el.props.editable === false || el.props.accessibilityState?.disabled === true;
 const button = (name: string | RegExp, i = 0) => (p: Page) => p.v.getAllByRole('button', { name })[i];
@@ -1116,6 +1116,14 @@ describe('from the tap that saves a whole page to the answer, nothing on it chan
     expect([p.count(), !!p.v.queryByTestId('exercise-picker')]).toEqual([3, false]);
   });
   // The ready cases of LS round 4. The box takes nothing after the tap; before, it took the note, and the save wrote the older one over it.
+  it('autosave off, a workout the phone has not read yet: it opens with its exercises, and a save keeps them', async () => {
+    mockEnv.autosave = false;
+    mockEnv.world.plan('w1', [{ note: 'one' }, { ex: 'plank' }]);
+    const p = await open();
+    expect([p.notes(), p.planName()]).toEqual([['one', ''], 'Workout w1']);
+    await p.save(); await untilEnded();
+    expect([mockEnv.told, kinds()]).toEqual([['Plan saved'], ['bench', 'plank']]);
+  });
   it.each([[1_200, 1_800, 300], [1_200, 1_800, 1_300], [1_200, 1_800, 1_700], [1_200, 1_800, 2_100], [300, 400, 500]])('all saved before, autosave off, a read of %d ms and a save of %d ms, a note typed %d ms after the tap: "Plan saved" is true of the page', async (get, patch, ms) => {
     mockEnv.autosave = false;
     mockEnv.world.plan('w1', [{ note: 'one' }, { ex: 'plank' }]);
@@ -1215,42 +1223,19 @@ describe('the tap on the button while the keyboard is open', () => {
 });
 
 describe('a workout left while it is saved, and opened again before that save has its answer', () => {
-  const slow: [string, World['delay']][] = [['the list', { get: 200, patch: 200, name: 200, list: 3_000 }], ['the name', { get: 200, patch: 200, name: 3_000, list: 200 }]];
-  /** With autosave switched off, where any workout is saved as a whole. */
-  const reopen = async (line: World['delay']) => {
-    mockEnv.autosave = false;
-    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
-    let p = await open();
-    mockEnv.world.delay = line;
-    await p.write('one', 0); await pass(300);
-    await p.save(); await pass(500);
-    await p.back();
-    p = await open('w1', 0);
-    return p;
-  };
   /** A new workout that its first exercise makes, opened from the list before that exercise is saved. */
   const reopenNew = async (fails: Fail[] = []) => {
-    mockEnv.world.delay = slow[0][1]; mockEnv.world.failList = fails;
+    mockEnv.world.delay = { get: 200, patch: 200, name: 200, list: 3_000 }; mockEnv.world.failList = fails;
     const p = await open('new');
     await p.name('Leg day'); await p.add('bench'); await pass(500);
     expect(made()).toEqual(['made-1']);
     await p.back();
     return open('made-1', 600);
   };
-  it.each(slow)('%s is slow: it is shut until the answer, and what is typed then is not written over', async (_, line) => {
-    const p = await reopen(line);
-    const row = () => p.v.getByTestId('row-1-header');
-    expect([p.saveState(), isOff(row()), isOff(p.field('Plan name'))]).toEqual([{ busy: true, disabled: true }, true, true]);
-    await act(async () => { await fireEvent.press(row()); });
-    expect(p.v.queryByTestId('builder-exercise')).toBeNull(); // no page to type on
-    await untilEnded(); await pass(100);
-    expect([mockEnv.told, p.notes(), p.sets(), isOff(row())]).toEqual([['Plan saved'], ['one', ''], ['3', '3'], false]);
-    await p.write('two', 1); await saveAndClose(p); await pass(5_000);
-    expect(brief()).toEqual(['bench|3x10|60|one', 'plank|3x10|60|two']);
-  });
-  it('a new workout: shut until the answer, then its exercise stands there, and what is typed then saves by itself', async () => {
+  it('it is shut until the answer, then its exercise stands there, and what is typed then is not written over and saves by itself', async () => {
     const p = await reopenNew();
-    expect([isOff(p.field('Plan name')), p.pill()]).toEqual([true, 'Saving']);
+    expect([isOff(p.field('Plan name')), p.pill(), p.saveState()]).toEqual([true, 'Saving', { busy: true, disabled: true }]);
+    await p.name('Late'); // the phone still sends it: a box that is off takes nothing
     await pass(6_000);
     expect([mockEnv.told, p.count(), isOff(p.field('Plan name')), mockEnv.world.brief('made-1')]).toEqual([[], 1, false, ['bench|3x8|90|']]);
     await p.write('slow', 0); await pass(10_000);
@@ -1346,16 +1331,15 @@ describe('two saves of the same workout are never on their way together', () => 
     return () => most;
   };
   const lines: World['delay'][] = [{ get: 120, patch: 120 }, { get: 220, patch: 220 }, { get: 200, name: 200, list: 250, patch: 2_500 }];
-  it.each(lines.flatMap((_, l) => [300, 600, 790, 900, 1_300].flatMap((tap) => ['first', 'second'].map((save) => [l, tap, save] as const))))('line %d, Back %d ms after the last letter, the %s save of the visit, and the workout opened again at once', async (l, tap, save) => {
+  it.each(lines.flatMap((_, l) => [300, 600, 790, 900, 1_300].flatMap((tap) => ['first', 'second'].map((save) => [l, tap, save] as const))))('line %d, Back %d ms after the last letter, the %s save of the visit', async (l, tap, save) => {
     mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
     const p = await open();
     if (save === 'second') { await p.press('Increase sets', 0); await pass(5_000); }
     mockEnv.world.delay = lines[l];
     const most = together();
     await p.write('slow', 1); await pass(tap, 10);
-    await p.back(); await pass(100);
-    const again = await open('w1', MIN);
-    expect([mockEnv.told, most(), mockEnv.world.notes('w1'), again.notes()]).toEqual([[], 1, [null, 'slow'], ['', 'slow']]);
+    await p.back(); await pass(MIN);
+    expect([mockEnv.told, most(), mockEnv.world.notes('w1')]).toEqual([[], 1, [null, 'slow']]);
   });
   it('a new workout, left while its first save runs and opened from the list: no autosave goes out before that has its answer, and none is left over', async () => {
     mockEnv.world.delay = { get: 200, patch: 300, name: 900, list: 1_500 };

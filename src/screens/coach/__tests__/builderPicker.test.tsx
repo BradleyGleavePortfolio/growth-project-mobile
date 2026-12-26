@@ -282,7 +282,7 @@ describe('tick and add', () => {
     expect(foot(v)).toEqual(['Add 1 exercise', true]);
     mockEnv.hold = undefined;
     await press(v.getByTestId('picker-add'));
-    expect([isOpen(v), rowsOf(v).length]).toEqual([false, 2]);
+    expect([isOpen(v), (mockEnv.puts.at(-1) as unknown[]).length]).toEqual([false, 2]); // both are in the save it leads to
   });
   it.each([['Back', (v: View) => press(within(v.getByTestId('exercise-picker')).getByLabelText('Back'))], ['the Back of an Android phone', (v: View) => act(async () => { await fireEvent(v.getByTestId('exercise-picker'), 'requestClose'); })]])(
     '%s: nothing is added, and opened again nothing is ticked', async (_way, back) => {
