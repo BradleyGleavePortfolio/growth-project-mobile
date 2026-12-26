@@ -10,14 +10,15 @@
  * REFINE-929 (ctx#457 GOAL): the masthead carries the screen's summary under a 40 pt title, plus the list dashes and the
  * confirmation sheet those frames draw.
  */
-import React, { useCallback, useContext, useEffect, useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useStatusBarBand } from '../../components/StatusBarBand';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors as palette, gold, layout, radius, typography, withAlpha } from '../../theme/tokens';
 import { HapticService } from '../haptics/haptics.service';
+import { useWindowInsets } from './ScreenArea';
 
 // The kitchen drawing's 14pt tile/notice sits between the semantic action and
 // card corners. Derive this local variant from the owner's rounded scale;
@@ -130,32 +131,49 @@ export function StyleCDashes({ total, done, label }: { total: number; done: numb
 }
 
 /** Confirmation sheet (ctx#457 prep-added): the line-drawing tile, a serif title, a muted line, one primary action and
- *  a quiet link. The link, the scrim and the system back all close it. */
+ *  a quiet link. The link, the scrim and the system back all close it.
+ *  SHEET-SCROLL-M: 44 pt of the dim page always stay under the status bar. What large text leaves no room for scrolls
+ *  above the button and the link; where these two alone would take more than half of the sheet, they scroll along. */
 export function StyleCSheet({ visible, icon, title, body, action, onAction, link, onClose }: {
   visible: boolean; icon: string; title: string; body: string; action: string; onAction: () => void; link: string; onClose: () => void;
 }) {
   const sc = useTheme().semanticColors;
   const bottom = useBottomInset();
-  const buttonHeight = 56 * Math.max(1, useWindowDimensions().fontScale * 0.9);
+  const { height, fontScale } = useWindowDimensions();
+  const buttonHeight = 56 * Math.max(1, fontScale * 0.9);
+  const dim = useWindowInsets().top + layout.touchMin;
+  const [footHeight, setFootHeight] = useState(0);
+  const footScrolls = footHeight > (height - dim) / 2;
+  const words = useRef<ScrollView>(null);
+  // An iPhone keeps the closed sheet drawn while it slides away: opened again by then, it would stand where it was left.
+  useLayoutEffect(() => { if (visible) words.current?.scrollTo({ y: 0, animated: false }); }, [visible]);
+  const foot = (
+    <View style={s.sheetFoot} onLayout={(e) => setFootHeight(e.nativeEvent.layout.height)}>
+      <Pressable accessibilityRole="button" accessibilityLabel={action} accessibilityState={{ disabled: false, busy: false }}
+        onPress={() => { void HapticService.softImpact(); onAction(); }}
+        style={({ pressed }) => [s.sheetAction, { minHeight: buttonHeight, backgroundColor: sc.accent }, pressed && s.pressed]}>
+        <Text maxFontSizeMultiplier={1.6} style={[s.sheetActionText, { color: sc.textOnAccent }]}>{action}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={link} accessibilityState={{ disabled: false }}
+        hitSlop={8} onPress={onClose} style={({ pressed }) => [s.sheetLink, pressed && s.pressed]}>
+        <Text style={[s.sheetLinkText, { color: sc.accentText }]}>{link}</Text>
+      </Pressable>
+    </View>
+  );
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       {/* REFINE-959 (ctx#457 prep-added .dim, rgba(26,26,24,.42) over the whole page): ink at 0.42, running under the
           sheet's rounded top so its corners show against the dim. */}
-      <Pressable testID="stylec-scrim" style={[s.scrim, { backgroundColor: withAlpha(sc.textPrimary, 0.42) }]} onPress={onClose} accessible={false} importantForAccessibility="no" />
+      <Pressable testID="stylec-scrim" style={[s.scrim, { minHeight: dim + radius.sheet, backgroundColor: withAlpha(sc.textPrimary, 0.42) }]} onPress={onClose} accessible={false} importantForAccessibility="no" />
       <View accessibilityViewIsModal style={[s.sheet, { backgroundColor: sc.bgPrimary, paddingBottom: bottom + 12 }]}>
         <View style={[s.grab, { backgroundColor: sc.border }]} />
-        <StyleCThumb icon={icon} size={72} />
-        <Text accessibilityRole="header" style={[typography.h2, s.emptyText, s.bigTitle, s.sheetTitle, { color: sc.textPrimary }]}>{title}</Text>
-        <Text style={[typography.body, s.emptyText, s.sheetBody, { color: sc.textMuted }]}>{body}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={action} accessibilityState={{ disabled: false, busy: false }}
-          onPress={() => { void HapticService.softImpact(); onAction(); }}
-          style={({ pressed }) => [s.sheetAction, { minHeight: buttonHeight, backgroundColor: sc.accent }, pressed && s.pressed]}>
-          <Text maxFontSizeMultiplier={1.6} style={[s.sheetActionText, { color: sc.textOnAccent }]}>{action}</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={link} accessibilityState={{ disabled: false }}
-          hitSlop={8} onPress={onClose} style={({ pressed }) => [s.sheetLink, pressed && s.pressed]}>
-          <Text style={[s.sheetLinkText, { color: sc.accentText }]}>{link}</Text>
-        </Pressable>
+        <ScrollView ref={words} style={s.sheetWords} contentContainerStyle={s.sheetWordsIn} alwaysBounceVertical={false}>
+          <StyleCThumb icon={icon} size={72} />
+          <Text accessibilityRole="header" style={[typography.h2, s.emptyText, s.bigTitle, s.sheetTitle, { color: sc.textPrimary }]}>{title}</Text>
+          <Text style={[typography.body, s.emptyText, s.sheetBody, { color: sc.textMuted }]}>{body}</Text>
+          {footScrolls ? foot : null}
+        </ScrollView>
+        {footScrolls ? null : foot}
       </View>
     </Modal>
   );
@@ -263,8 +281,12 @@ const s = StyleSheet.create({
   dashes: { flexDirection: 'row', gap: 5, flexShrink: 1, minWidth: 0 },
   dash: { width: 22, flexShrink: 1, minWidth: 0, height: 4, borderRadius: radius.chip },
   scrim: { flex: 1, marginBottom: -radius.sheet },
-  sheet: { alignItems: 'center', borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: layout.gutter, paddingTop: 10 },
+  sheet: { flexShrink: 1, alignItems: 'center', borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: layout.gutter, paddingTop: 10 },
   grab: { width: 40, height: 5, borderRadius: radius.chip, marginBottom: 22 },
+  // As wide as the sheet, so the scroll bar stands at its edge and not on the words.
+  sheetWords: { alignSelf: 'stretch', marginHorizontal: -layout.gutter },
+  sheetWordsIn: { alignItems: 'center', paddingHorizontal: layout.gutter },
+  sheetFoot: { alignSelf: 'stretch' }, // never flexShrink: a phone would cut the buttons
   bigTitle: { fontSize: 27, lineHeight: 32.4, letterSpacing: 0 },
   sheetTitle: { marginTop: 18, fontFamily: 'CormorantGaramond_500Medium', fontWeight: '500' },
   sheetBody: { marginTop: 8, marginBottom: 22, lineHeight: 23.2, letterSpacing: 0 },

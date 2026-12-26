@@ -230,7 +230,7 @@ describe('a client with a coach, new on this phone', () => {
     expect(screen.queryByText('Skip the tips?')).toBeNull();
     expect(tips()).toEqual([SAM.food]);
     await press('Skip tips');
-    await fireEvent.press(within(screen.getByText('Skip the tips?').parent!).getByText('Skip tips'));
+    await fireEvent.press(screen.getAllByText('Skip tips').pop()!);
     await settle();
     expect(tips()).toEqual([]);
     expect(tour()).toEqual({ skipped: true, seen: ['train', 'food'] });
