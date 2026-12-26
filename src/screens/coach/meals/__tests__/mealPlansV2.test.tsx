@@ -6,7 +6,8 @@ import { act, configure, fireEvent, render, waitFor } from '@testing-library/rea
 
 type Row = Record<string, any>;
 const mockDb = { meals: [] as Row[], plans: [] as Row[], assignments: [] as Row[], clients: [] as Row[], foods: [] as Row[], fail: {} as Record<string, unknown>, log: [] as string[] };
-const mockNav = { navigate: jest.fn(), goBack: jest.fn(), setParams: jest.fn(), popTo: jest.fn(), dispatch: jest.fn() };
+const mockNav = { navigate: jest.fn(), goBack: jest.fn(), setParams: jest.fn(), popTo: jest.fn(),
+  dispatch: jest.fn((to: unknown) => { if (typeof to === 'function' && to({ key: 'stack' }).type === 'GO_BACK') mockNav.goBack(); }) }; // the Add and the Swap page name their stack on the way back
 let mockFlag = true;
 let mockFood = false;
 let mockGuard: ((e: { data: { action: unknown } }) => void) | undefined;

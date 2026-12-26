@@ -24,11 +24,14 @@ function startedSeeds(saved: PersistedActiveWorkoutSession): SessionExerciseSeed
 
 /** Done back to back with the row before it; the ids themselves say nothing. */
 const joined = (rows: SessionExerciseSeed[], i: number) => !!rows[i].supersetGroupId && rows[i].supersetGroupId === rows[i - 1]?.supersetGroupId;
+const inSuperset = (rows: SessionExerciseSeed[], i: number) => joined(rows, i) || (i + 1 < rows.length && joined(rows, i + 1));
 /** Same rows, same order, the same supersets. Another name or note is no other exercise. `numbers`: the rows' own too. */
 function sameExercises(was: SessionExerciseSeed[], now: SessionExerciseSeed[], numbers: boolean): boolean {
   return was.length === now.length && was.every((a, i) => {
     const b = now[i];
     return a.exerciseId === b.exerciseId && a.sets === b.sets && a.reps === b.reps && a.restSec === b.restSec && a.weightLbs === b.weightLbs
+      // In a superset the longest rest that is written counts, so an empty one is not the 60 the timer reads for it.
+      && (!inSuperset(now, i) || !a.restEmpty === !b.restEmpty)
       && unitOf(a) === unitOf(b) && (!numbers || a.planOrder === b.planOrder) && joined(was, i) === joined(now, i);
   });
 }

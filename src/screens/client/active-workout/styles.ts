@@ -4,8 +4,8 @@ import { layout, lightTokens as sc, radius } from '../../../theme/tokens';
 
 // REDO-LIVE-133 (owner 17:07, decision 133-4): every corner comes from the
 // semantic radius tokens; the page margin is layout.gutter (24). The live
-// workout takes its insets, top bar and Finish button from src/ui (Screen,
-// ScreenTopBar, PrimaryButton). topBar / topCenter / topTitle / finishBtn /
+// workout takes its insets and Finish button from src/ui (Screen, PrimaryButton)
+// and its green top bar from WorkoutBar (workouts/workoutStyleC.tsx). topBar / topCenter / topTitle / finishBtn /
 // content are kept for WorkoutHistoryEditScreen, which shares these styles.
 
 export const makeStyles = (colors: ThemeColors) =>
