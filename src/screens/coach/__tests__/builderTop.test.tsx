@@ -37,8 +37,9 @@ const rowOf = (plan: number, ex: string, i: number): Row => ({
 const planOf = (n: number, name: string, day: number | null, more: Partial<Plan> = {}): Plan => ({
   id: `p${n}`, name, type: 'strength', duration_estimate_minutes: 55, day_note: null, program_id: day === null ? null : 'prog', week_index: day === null ? null : 2, day_index: day, exercises: [rowOf(n, SQUAT, 0), rowOf(n, BENCH, 1)], ...more,
 });
-/** `refuse`: what a save is answered with (-1: nothing comes back). `after` and `read`: what a save and a read of a workout wait for. */
-const mockWorld = { plans: {} as Record<string, Plan>, heads: {} as Record<string, number>, program: 'ok' as 'ok' | 'never' | 404, refuse: 0, after: undefined as Promise<void> | undefined, read: undefined as Promise<void> | undefined, undo: 200, sent: [] as [string, { op: string }[]][], patched: [] as [string, object][], asked: [] as string[], made: [] as object[], autosave: true, ai: 'on' as 'on' | null };
+/** `refuse`: what a save is answered with (-1: nothing comes back). `after` and `read`: what a save and a read of a workout wait for.
+ * `dark`: no line, so a read is not answered either. `wire`: every request about a workout, in its order. */
+const mockWorld = { plans: {} as Record<string, Plan>, heads: {} as Record<string, number>, program: 'ok' as 'ok' | 'never' | 404, refuse: 0, after: undefined as Promise<void> | undefined, read: undefined as Promise<void> | undefined, undo: 200, dark: false, wire: [] as string[], sent: [] as [string, { op: string }[]][], patched: [] as [string, object][], asked: [] as string[], made: [] as object[], autosave: true, ai: 'on' as 'on' | null };
 const mockTok = (id: string) => (0xabc000 + (mockWorld.heads[id] ?? 0)).toString(16).padStart(16, '0');
 jest.mock('../../../services/api', () => {
   const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -48,6 +49,8 @@ jest.mock('../../../services/api', () => {
   return { __esModule: true, default: {
     get: async (url: string) => {
       mockWorld.asked.push(url);
+      if (idOf(url)) mockWorld.wire.push(`GET ${idOf(url)}`);
+      if (mockWorld.dark) return fail(0);
       if (url.endsWith('/revisions')) return { data: { revisions: [] } };
       if (/coach\/programs/.test(url)) {
         if (mockWorld.program === 'never') return new Promise(() => undefined);
@@ -61,13 +64,14 @@ jest.mock('../../../services/api', () => {
     },
     patch: async (url: string, body: { lock_token: string; ops: { op: string; meta?: object; row_id?: string; payload?: Row }[] }) => {
       const plan = mockWorld.plans[idOf(url)];
+      if (body.ops) mockWorld.wire.push(`PATCH ${plan.id} ${body.lock_token === mockTok(plan.id) ? 'fresh' : 'old'} ${body.ops.map((o) => `${o.op} ${JSON.stringify(o.meta ?? [o.row_id, o.payload?.sets])}`).join(', ')}`);
       if (!url.endsWith('/autosave')) {
         mockWorld.patched.push([plan.id, copy(body)]);
         if (mockWorld.refuse) return fail(mockWorld.refuse);
         return { data: copy(Object.assign(plan, body)) };
       }
       await mockWorld.after;
-      if (mockWorld.refuse === -1) return fail(0);
+      if (mockWorld.refuse === -1 || mockWorld.dark) return fail(0);
       if (mockWorld.refuse) return fail(mockWorld.refuse, { code: 'x' });
       if (body.lock_token !== mockTok(plan.id)) return fail(409, { code: 'autosave_lock_stale', head_revision_index: mockWorld.heads[plan.id] ?? 0, lock_token: mockTok(plan.id) });
       mockWorld.sent.push([plan.id, copy(body.ops)]);
@@ -117,13 +121,13 @@ type Pages = Record<'Program' | 'CoachWorkoutBuilder' | 'SupportInbox', object |
 const Stack = createNativeStackNavigator<Pages>();
 const nav = createNavigationContainerRef<Pages>();
 let client: QueryClient;
-async function open(params: object = { planId: 'p2' }, phone: Phone = IPHONE): Promise<Drawn> {
+async function open(params: object = { planId: 'p2' }, phone: Phone = IPHONE, over: 'SupportInbox'[] = []): Promise<Drawn> {
   client = new QueryClient({ defaultOptions: { queries: { ...appClient.getDefaultOptions().queries, retry: false } } });
   const v = await render(
     <SafeAreaProvider initialMetrics={{ insets: { top: phone.top, bottom: phone.bottom, left: 0, right: 0 }, frame: { x: 0, y: 0, width: phone.width, height: phone.height } }}>
       <QueryClientProvider client={client}>
         <OfflineBanner />
-        <NavigationContainer ref={nav} initialState={{ index: 1, routes: [{ name: 'Program' }, { name: 'CoachWorkoutBuilder', params }] }}>
+        <NavigationContainer ref={nav} initialState={{ index: 1 + over.length, routes: [{ name: 'Program' }, { name: 'CoachWorkoutBuilder', params }, ...over.map((name) => ({ name }))] }}>
           <Stack.Navigator screenOptions={{ headerShown: false }}>
             <Stack.Screen name="Program">{() => null}</Stack.Screen>
             <Stack.Screen name="CoachWorkoutBuilder" component={CoachWorkoutBuilderScreen} />
@@ -163,12 +167,19 @@ beforeEach(async () => {
   for (const how of ['warn', 'error'] as const) jest.spyOn(console, how).mockImplementation(() => undefined);
   asked = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   const plans = [planOf(1, 'Upper', 0), planOf(2, 'Full body A', 1), planOf(3, 'Full body B', 3), planOf(4, 'Full body C', 5), planOf(5, 'Lower', 6, { week_index: 1 }), planOf(6, 'Travel day', null)];
-  Object.assign(mockWorld, { plans: Object.fromEntries(plans.map((p) => [p.id, p])), heads: {}, program: 'ok', refuse: 0, after: undefined, read: undefined, undo: 200, sent: [], patched: [], asked: [], made: [], autosave: true, ai: 'on' });
+  Object.assign(mockWorld, { plans: Object.fromEntries(plans.map((p) => [p.id, p])), heads: {}, program: 'ok', refuse: 0, after: undefined, read: undefined, undo: 200, dark: false, wire: [], sent: [], patched: [], asked: [], made: [], autosave: true, ai: 'on' });
 });
 afterEach(async () => {
   await online(true); await clearUserCache();
   authEvents.emit('logout'); client.clear(); Dimensions.set({ window: window0, screen: window0 }); jest.useRealTimers(); jest.restoreAllMocks();
 });
+
+/** The phone's own page of the route on top. */
+const nativePage = (v: Drawn): Record<string, any> => {
+  const key = nav.getCurrentRoute()?.key;
+  const root = v.root as unknown as { props: Record<string, any>; queryAll: (match: (n: { props: Record<string, any> }) => boolean) => { props: Record<string, any> }[] };
+  return root.queryAll((n) => n.props?.screenId === key && n.props?.stackAnimation !== undefined)[0]?.props ?? {};
+};
 
 describe('the green top', () => {
   it('a day of a program: its program in the bar, its name in the serif with no label in sight, "Week 3, Day 2, Saved" and the seven days', async () => {
@@ -236,6 +247,21 @@ describe('the green top', () => {
     await wait(3_000);
     expect([mockWorld.plans.p2.name, wordsOf(state(v))]).toEqual(['Legs', 'Week 3 \u00b7 Day 2 \u00b7 Saved']);
   });
+  it('while the name is empty nothing says "Saved": on a day the place alone, on a saved workout nothing; the empty name is not sent', async () => {
+    const v = await open();
+    await type(v, 'Plan name', ' ');
+    expect(mast(v).getByText(/^Week/).props.children).toBe('Week 3 \u00b7 Day 2');
+    await wait(3_000);
+    expect([v.queryByTestId('mwb-autosave-pill'), mast(v).getByText(/^Week/).props.children, metaSent()]).toEqual([null, 'Week 3 \u00b7 Day 2', []]);
+    await type(v, 'Plan name', 'Legs');
+    await wait(3_000);
+    expect([wordsOf(state(v)), metaSent()]).toEqual(['Week 3 \u00b7 Day 2 \u00b7 Saved', [['p2', { name: 'Legs' }]]]);
+    await v.unmount();
+    const w = await open({ planId: 'p6' });
+    await type(w, 'Plan name', '');
+    await wait(1_500);
+    expect([w.queryByTestId('mwb-autosave-pill'), mast(w).queryByText(/Sav/)]).toEqual([null, null]);
+  });
   it('with autosave switched off nothing is said to be saved, and "Save changes" saves', async () => {
     mockWorld.autosave = false;
     const v = await open();
@@ -292,20 +318,70 @@ describe('the days', () => {
     await wait(100);
     expect([place(), metaSent()]).toEqual(['p2', [['p2', { name: 'Legs' }]]]);
   });
-  it('without a connection it is kept on the phone, and there again when the day is opened again', async () => {
+  /** Sets and a new name typed without a connection, then the next day; the line is still gone. */
+  const typedInTheDark = async () => {
     const v = await open();
     await press(dayOf(v, 4)); await wait(1_000); // both days have been read
     await press(dayOf(v, 2)); await wait(1_000);
     await online(false);
-    mockWorld.refuse = -1;
+    mockWorld.dark = true;
     await typeOn(v, 'Sets', '7', 0);
     await press(v.getByTestId('builder-exercise-done'));
+    await type(v, 'Plan name', 'Legs');
     await press(dayOf(v, 4));
-    await wait(2_000);
+    await wait(6_000);
     expect(place()).toBe('p3');
+    return v;
+  };
+  it('without a connection it is kept on the phone, and stands there when the day is opened again, in the words of the line too', async () => {
+    const v = await typedInTheDark();
     await press(dayOf(v, 2));
-    await wait(2_000);
-    expect(rowsOf(v)[0].sets).toBe('7');
+    await wait(1_000);
+    expect([rowsOf(v)[0].sets, rowsOf(v)[1].sets, v.getByLabelText('Plan name').props.value, letters(v), wordsOf(state(v))]).toEqual(['7', '4', 'Legs', 'U|L||B||C|', 'Week 3 \u00b7 Day 2 \u00b7 Offline \u2014 saved on device, will sync']);
+    // Typed on top of it, and opened once more: both are there.
+    await typeOn(v, 'Sets', '9', 1);
+    await press(v.getByTestId('builder-exercise-done'));
+    await press(dayOf(v, 4)); await wait(1_000);
+    await press(dayOf(v, 2)); await wait(1_000);
+    expect([rowsOf(v)[0].sets, rowsOf(v)[1].sets, v.getByLabelText('Plan name').props.value]).toEqual(['7', '9', 'Legs']);
+    mockWorld.dark = false;
+    await online(true);
+    await wait(4_000);
+    expect([mockWorld.plans.p2.name, mockWorld.plans.p2.exercises.map((r) => r.sets), mockWorld.plans.p3.exercises.map((r) => r.sets), wordsOf(state(v))]).toEqual(['Legs', [7, 9], [4, 4], 'Week 3 \u00b7 Day 2 \u00b7 Saved']);
+  });
+  it('an exercise that was added is there again too, once, on the page and on the server', async () => {
+    const v = await open();
+    await press(dayOf(v, 4)); await wait(1_000);
+    await press(dayOf(v, 2)); await wait(1_000);
+    await press(v.getByTestId('builder-add')); await wait(100);
+    await tick(v, 'seed:pull-001');
+    mockWorld.dark = true; // the line goes between the tick and the tap
+    await press(v.getByTestId('picker-add')); await wait(400);
+    await online(false);
+    await press(dayOf(v, 4)); await wait(3_000);
+    for (const again of [1, 2]) {
+      await press(dayOf(v, 2)); await wait(1_000);
+      expect([again, rowsOf(v).length]).toEqual([again, 3]);
+      await press(dayOf(v, 4)); await wait(1_000);
+    }
+    await press(dayOf(v, 2)); await wait(1_000);
+    mockWorld.dark = false;
+    await online(true);
+    await wait(4_000);
+    expect([rowsOf(v).length, mockWorld.plans.p2.exercises.map((r) => r.exercise_external_id)]).toEqual([3, [SQUAT, BENCH, 'seed:pull-001']]);
+  });
+  it('with a line again the same requests go, in the same order, as before the page showed what the phone has kept', async () => {
+    const v = await typedInTheDark();
+    mockWorld.wire = [];
+    await press(dayOf(v, 2));
+    await wait(1_000);
+    mockWorld.wire.push('the line is back');
+    mockWorld.dark = false;
+    await online(true);
+    await wait(6_000);
+    // As they went at a5ae3589: a read, a save that learns the newest state, a read of it, the same save on top of it, a read.
+    const steps = `plan_meta {"name":"Legs"}, upsert_exercise ["${mockWorld.plans.p2.exercises[0].id}",7]`;
+    expect(mockWorld.wire).toEqual(['GET p2', 'the line is back', 'GET p2', `PATCH p2 old ${steps}`, 'GET p2', `PATCH p2 fresh ${steps}`, 'GET p2']);
   });
   it('quick taps on three days open the last one, once', async () => {
     const v = await open();
@@ -357,6 +433,75 @@ describe('the days', () => {
     await press(dayOf(v, 4));
     await wait(1_000);
     expect([place(), chosen(v)]).toEqual(['p2', 2]);
+  });
+  const look = (v: Drawn) => ({
+    top: JSON.stringify([!!bar(v).queryByText('Strength foundations'), letters(v), chosen(v), flat(v.getByTestId('builder-days', HIDDEN)).opacity ?? 1]),
+    words: `${v.getByLabelText('Plan name').props.value}: ${(mast(v).queryAllByText(/Day \d/).map(wordsOf))[0]}`,
+  });
+  it.each([['still being read', false], ['not to be had without a connection', true]])('a day the phone has never read, %s: its program, the strip, its place and its name stand there from the tap on, and nothing slides', async (_what, dark) => {
+    const v = await open();
+    let read: () => void = () => undefined;
+    mockWorld.read = new Promise((done) => { read = done; });
+    if (dark) { mockWorld.dark = true; await online(false); }
+    await press(dayOf(v, 4));
+    const [seen, slides] = [[] as ReturnType<typeof look>[], [] as (string | undefined)[]];
+    for (let at = 0; at < 1_500; at += 50) {
+      seen.push(look(v));
+      if (place() === 'p3') slides.push(nativePage(v).stackAnimation);
+      await wait(50);
+    }
+    expect([...new Set(seen.map((one) => one.top))]).toEqual([JSON.stringify([true, 'U|A||B||C|', 4, 1])]);
+    expect([...new Set(seen.map((one) => one.words))]).toEqual(['Full body A: Week 3 \u00b7 Day 2 \u00b7 Saved', 'Full body B: Week 3 \u00b7 Day 4']);
+    expect([slides[0], slides[slides.length - 1]]).toEqual(['none', 'default']); // Back slides as ever
+    if (dark) return expect(v.getByText(/could not be loaded/)).toBeTruthy();
+    expect(v.queryAllByTestId(/^row-/)).toEqual([]);
+    // Moved and called something else on another phone meanwhile: the workout's own win, and nothing is sent.
+    Object.assign(mockWorld.plans.p3, { name: 'Pull', day_index: 4 });
+    await act(async () => { read(); });
+    await wait(4_000);
+    expect([look(v).words, letters(v), chosen(v), mockWorld.sent]).toEqual(['Pull: Week 3 \u00b7 Day 5 \u00b7 Saved', 'U|A|||P|C|', 5, []]);
+  });
+  it('a third day is tapped while the second is still read: it opens, and Back is still the program', async () => {
+    const v = await open();
+    mockWorld.read = new Promise(() => undefined);
+    await press(dayOf(v, 4)); await wait(400);
+    expect(place()).toBe('p3');
+    await press(dayOf(v, 6)); await wait(400);
+    expect([place(), look(v).words, chosen(v), nav.getRootState().routes.map((r) => r.name)]).toEqual(['p4', 'Full body C: Week 3 \u00b7 Day 6', 6, ['Program', 'CoachWorkoutBuilder']]);
+  });
+  it('a tap on the open day takes a waiting tap back', async () => {
+    const v = await open();
+    await press(dayOf(v, 4)); await wait(100);
+    await press(dayOf(v, 2));
+    expect(chosen(v)).toBe(2);
+    await wait(1_500);
+    expect([place(), chosen(v)]).toEqual(['p2', 2]);
+  });
+  it('a refused name is not the program\'s: neither in the strip nor on the page of the program', async () => {
+    const v = await open();
+    mockWorld.refuse = 403;
+    await type(v, 'Plan name', 'Legs');
+    await wait(3_000);
+    expect([letters(v), v.getByLabelText('Plan name').props.value]).toEqual(['U|A||B||C|', 'Legs']);
+    await press(v.getByLabelText('Back'));
+    await wait(600);
+    expect((client.getQueryData(['coach', 'programs', 'detail', 'prog']) as { days: { name: string }[] }).days[1].name).toBe('Full body A');
+  });
+  it('no room on the phone and no line: the day stays open, as nothing holds what was typed but its page', async () => {
+    const v = await open();
+    const write = jest.spyOn(AsyncStorage, 'setItem').mockRejectedValue(new Error('no room'));
+    await online(false);
+    mockWorld.dark = true;
+    await type(v, 'Plan name', 'Legs');
+    await press(dayOf(v, 4));
+    await wait(2_000);
+    expect([place(), chosen(v), v.getByLabelText('Plan name').props.value]).toEqual(['p2', 2, 'Legs']);
+    // With room again it is kept, and the next tap goes.
+    write.mockRestore();
+    await type(v, 'Plan name', 'Legs B');
+    await wait(1_500);
+    await press(dayOf(v, 4)); await wait(1_000);
+    expect(place()).toBe('p3');
   });
   it('a day that was taken out of the program on another phone: its page says so, and Back is the program', async () => {
     const v = await open();
@@ -433,7 +578,35 @@ describe('the three dots', () => {
     expect(v.getByTestId(page)).toBeTruthy();
     expect([mockPhone.up !== null, mockPhone.up?.props.testID === 'builder-menu']).toEqual([true, false]);
   });
-  it('"Redo" after an Undo', async () => {
+  it('"History", and a row tapped while the sheet still leaves: one page; an iPhone that never says it has gone does not hold the page', async () => {
+    const v = await open();
+    await openMenu(v);
+    await press(v.getByTestId('menu-history'));
+    await wait(100);
+    await press(v.getByTestId('row-0-header'));
+    await wait(1_000);
+    expect([!!v.queryByTestId('revision-history-sheet'), v.queryByTestId('builder-exercise')]).toEqual([true, null]);
+    await v.unmount();
+    mockPhone.up = null;
+    const w = await open();
+    await openMenu(w);
+    mockPhone.slide = null;
+    await press(w.getByTestId('menu-history'));
+    await wait(800);
+    await press(w.getByTestId('row-0-header'));
+    await wait(100);
+    expect(w.getByTestId('builder-exercise')).toBeTruthy();
+  });
+  it('Android, where the sheet goes at once: Ask AI opens', async () => {
+    as('android');
+    const v = await open();
+    await openMenu(v);
+    await press(v.getByTestId('menu-ai'));
+    await wait(100);
+    expect(v.getByTestId('ai-builder-sheet')).toBeTruthy();
+  });
+  it.each(['ios', 'android'])('"Redo" after an Undo (%s)', async (os) => {
+    as(os);
     const v = await open();
     await type(v, 'Plan name', 'Legs');
     await wait(3_000);
@@ -561,6 +734,23 @@ describe('type and minutes', () => {
     await type(v, 'Plan name', 'Legs');
     await wait(3_000);
     expect([!!v.getByText('2 exercises \u00b7 about 40 min'), mockWorld.plans.p2]).toEqual([true, expect.objectContaining({ name: 'Legs', duration_estimate_minutes: 40 })]);
+  });
+  it('minutes the coach touches while the newest copy is still read stay, also when that is the first to name the day\'s note', async () => {
+    delete mockWorld.plans.p2.day_note;
+    const v = await open();
+    await press(dayOf(v, 4)); await wait(1_000);
+    let read: () => void = () => undefined;
+    mockWorld.read = new Promise((ok) => { read = ok; });
+    await press(dayOf(v, 2)); await wait(600); // on what the phone has
+    await toMinutes(v);
+    await type(v, 'Estimated duration in minutes', '45');
+    Object.assign(mockWorld.plans.p2, { day_note: null, duration_estimate_minutes: 40 });
+    await act(async () => { read(); });
+    await wait(400);
+    expect(minutes(v).props.value).toBe('45');
+    await done(v);
+    await wait(3_000);
+    expect([mockWorld.plans.p2.duration_estimate_minutes, !!v.getByText(/about 45 min/i)]).toEqual([45, true]);
   });
   it('typed on a day, then another day at once: the minutes are in their own day', async () => {
     const v = await open();
@@ -690,6 +880,14 @@ describe('the black band without a connection', () => {
     await wait(500);
     expect(band(v)).toEqual([NEW]);
   });
+  it('a page that opens under another one is not in front: the old line until it is', async () => {
+    const v = await open(undefined, undefined, ['SupportInbox']);
+    await online(false);
+    expect(band(v)).toEqual([OLD]);
+    await act(async () => { nav.goBack(); });
+    await wait(500);
+    expect(band(v)).toEqual([NEW]);
+  });
   it.each([
     ['a new workout', {}, true, 0], ['autosave switched off', { planId: 'p2' }, false, 0], ['a workout that has not loaded', { planId: 'gone' }, true, 0], ['a coach who may not change it', { planId: 'p2' }, true, 403],
   ] as const)('%s: the old line, as nothing is kept', async (_what, params, autosave, refuse) => {
@@ -748,6 +946,34 @@ describe('on the phone', () => {
     const disc = all.find((p) => p.width === 34 && p.height === 34)!;
     expect([Math.round(at('mwb-autosave-pill').y), Math.round(disc.y), Math.round(end(disc)), Math.round(end(at('builder-masthead')))]).toEqual([134, 182, 216, 233]);
     expect(seven.every((d) => d.height >= 44)).toBe(true);
+  });
+  it('the green is 233 points high from day to day, read or not, and while the name is empty', async () => {
+    await size(IPHONE, 1);
+    const v = await open();
+    let read: () => void = () => undefined;
+    mockWorld.read = new Promise((done) => { read = done; });
+    const tall: number[] = [];
+    const measure = () => tall.push(Math.round(end(laid(v, 'builder-screen', IPHONE, 1).at('builder-masthead'))));
+    measure();
+    await press(dayOf(v, 4)); measure();
+    await wait(600); measure();
+    await act(async () => { read(); }); await wait(600); measure();
+    await type(v, 'Plan name', ''); measure();
+    expect([place(), tall]).toEqual(['p3', [233, 233, 233, 233, 233]]);
+  });
+  it.each([{ width: 320, height: 568, top: 20, bottom: 0 }, { width: 375, height: 667, top: 20, bottom: 0 }])('%j, text times 2: far down the list "Check again" stands in sight, over the tab bar and what lies on it', async (phone) => {
+    await size(phone, 2);
+    const v = await open(undefined, phone);
+    await type(v, 'Plan name', 'Legs');
+    await wait(3_000);
+    await act(async () => { await fireEvent.scroll(v.getByTestId('builder-page'), { nativeEvent: { contentOffset: { x: 0, y: 400 }, contentSize: { height: 2_000, width: phone.width }, layoutMeasurement: { height: 300, width: phone.width } } }); });
+    mockWorld.undo = 500;
+    await press(v.getByLabelText('Undo last change'));
+    await wait(1_000);
+    const room = phone.height - phone.bottom - 60; // the tab bar
+    const { all, at } = laid(v, 'builder-screen', { ...phone, height: room }, 2);
+    const again = all.find((p) => p.part.props.accessibilityLabel === 'Check again')!;
+    expect([again.height >= 43.5, end(again) <= (at('builder-foot')?.y ?? room)]).toEqual([true, true]);
   });
   it.each([[{ width: 375, height: 667, top: 20, bottom: 0 }, 1], [{ width: 375, height: 667, top: 20, bottom: 0 }, 1.3], [{ width: 360, height: 640, top: 24, bottom: 0 }, 1.3]])('%j, text times %d: a whole row stands between the top and the tab bar', async (phone, fontScale) => {
     await size(phone, fontScale);
