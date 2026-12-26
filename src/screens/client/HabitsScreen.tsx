@@ -134,12 +134,13 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask, unsaved }
   const [own, setOwn] = useState<{ ask: string; typed: Record<string, OwnValue> } | null>(null);
   const [insisted, setInsisted] = useState<{ id: string; times: number } | null>(null);
   const askQ = useCheckInAsk(ask ?? own?.ask, today, !romanLocked);
-  // From Home a check-in that another day holds is over, unless an answer to it waits here.
-  const got = (!ask && !own && askQ.data?.date && askQ.data.date !== today ? null : askQ.data) ?? null;
   // From Home, once the answers of a check-in stand on the page, just saved or from before, the page stays with that one for the
   // day, and longer while an answer to it waits. `id` null: the day was saved with nothing asked. `day` holds the answers.
   const [held, setHeld] = useState<{ id: string | null; day: string; on: string } | null>(null);
-  const holds = held && (own || held.on === today) ? held : null;
+  const holds = held && (held.on === today || own?.ask === held.id) ? held : null;
+  // From Home a check-in that another day holds, by the read or by a save of this page, is over, unless an answer to it waits here.
+  const over = askQ.data?.date ?? (askQ.data?.id === held?.id ? held?.day : undefined);
+  const got = (!ask && !own && over && over !== today ? null : askQ.data) ?? null;
   /** The day this page reads and saves: the one that holds the answers already, else today. */
   const day = holds?.day ?? got?.date ?? today;
   const todayCheckInQ = useTodayCheckIn(day);
@@ -236,6 +237,9 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask, unsaved }
   const typed = own && own.ask === asked?.id ? own.typed : {};
   /** The coach's own questions whose answer the client changed; a value that is undefined is no number yet. */
   const changedOwn = (asked?.own ?? []).filter((q) => q.id in typed).map((q) => ({ id: q.id, before: q.value, value: ownValue(q.kind, typed[q.id]) })).filter((q) => q.value !== q.before);
+  // As the day turns, an own answer that was put back as it was saved waits no longer.
+  const [turned, setTurned] = useState(today);
+  if (turned !== today) { setTurned(today); if (!changedOwn.length) setOwn(null); }
   const nothingToSave = Object.keys(checkIn).length === 1 && !changedOwn.length && !asked?.own.some((q) => q.value !== null);
   const standing: Record<string, unknown> = buildCheckInPayload({ ...saved, date: day });
   const dirty = changedOwn.length > 0 || Object.entries(checkIn).some(([key, value]) => value !== standing[key]);
@@ -252,8 +256,8 @@ function HabitsPage({ onSaved, initialTab: tab = 'habits', onTab, ask, unsaved }
     setInsisted(null);
     setOwn((mine) => ({ ask: asked.id, typed: { ...(mine?.ask === asked.id ? mine.typed : null), [id]: value } }));
   };
-  // Nothing goes from under the finger as the day turns: only the first read keeps the form back, and a failed one hides no unsaved answer.
-  const waiting = (askQ.first || (standsQ.first && stood.current === undefined) || todayCheckInQ.isLoading) && today === openedOn;
+  // Nothing goes from under the finger: only the first read keeps the form back, and a failed one hides no unsaved answer.
+  const waiting = ((stood.current === undefined && (askQ.first || standsQ.first)) || todayCheckInQ.isLoading) && today === openedOn;
   useEffect(() => { if (!waiting) stood.current = asked?.id ?? null; });
   const unread = todayCheckInQ.isError && todayCheckInQ.data === undefined && !Object.keys(changes).length && !own;
   /** The questions did not load. Never said over questions that stand there with their answers. */
