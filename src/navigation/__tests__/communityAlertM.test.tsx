@@ -71,6 +71,11 @@ for (const file of ['CoachNavigator.tsx', 'CoachCommunityNavigator.tsx']) {
     jest.doMock(`../${screen}`, () => ({ __esModule: true, default: () => <Text>{screen}</Text> }));
   }
 }
+// The Needs you list takes Roman's own lines from his alert page.
+jest.doMock('../../screens/coach/CoachSafetyAlertScreen', () => ({
+  __esModule: true, default: () => <Text>CoachSafetyAlertScreen</Text>,
+  SAFETY_ALERT_SUMMARY: jest.requireActual('../../screens/coach/CoachSafetyAlertScreen').SAFETY_ALERT_SUMMARY,
+}));
 let mockRealList = false;
 jest.doMock('../../screens/coach/ClientsListScreen', () => ({
   __esModule: true,
@@ -218,8 +223,15 @@ describe('where a tap on Actions leads', () => {
     expect(view.queryByText('My words.')).toBeNull();
   });
 
+  it.each([...KINDS, 'a_kind_of_tomorrow'])('no quote (%s): a quote the server sends is neither drawn nor spoken', async (kind) => {
+    const view = await actions(row(kind, { quote: 'My words.', sent_at: '2026-12-26T09:00:00.000Z' }));
+    expect(view.getByText(`The line of ${kind}.`)).toBeTruthy();
+    expect(view.queryByText(/My words/)).toBeNull();
+    expect(view.queryByLabelText(/My words/)).toBeNull();
+  });
+
   it.each(KINDS)('the look (%s): at 320 wide and text at 130 percent a long name is drawn whole', async (kind) => {
-    const name = 'Maria Fernanda de la Cruz Villanueva-Santos';
+    const name = 'Constantinos Papadimitriou'; // 25 letters
     const view = await actions(row(kind, { client_name: name }));
     await view.findByText(name);
     const [{ part: card }] = findParts(view.toJSON() as unknown as Part, (p) => p.props.testID === 'command-center-safety-alert-row');
@@ -235,11 +247,12 @@ describe('where a tap on Actions leads', () => {
 
 describe('the Needs you list', () => {
   const list = async (...rows: object[]) => {
+    const group = rows.some((r) => /^(community|roman)/.test((r as { alert_type: string }).alert_type)) ? 'safety' : 'alerts';
     mockRealList = true;
     mockRows = rows;
     const view = await render(<NavigationContainer ref={ref}><CoachNavigator /></NavigationContainer>);
     await act(async () => ref.navigate('ClientsStack', { screen: 'ClientsList', params: { view: 'needs' } }));
-    await waitFor(() => expect(view.getByTestId('needs-group-safety')).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId(`needs-group-${group}`)).toBeTruthy());
     return view;
   };
 
@@ -248,6 +261,20 @@ describe('the Needs you list', () => {
     expect(view.getAllByTestId(/^needs-(safety|alert)-a-/).map((r) => r.props.testID)).toEqual([
       ...KINDS.map((k) => `needs-safety-a-${k}`), 'needs-alert-a-high_churn_risk']);
     expect(view.getByText(`The line of ${KINDS[0]}.`)).toBeTruthy();
+  });
+
+  it("Roman's and the community's alerts stand together under Safety, in the server's order", async () => {
+    const safety = [KINDS[0], 'roman_crisis_reply', KINDS[1], 'roman_urgent_reply', 'roman_eating_disorder_reply'];
+    const view = await list(row('high_churn_risk'), row(safety[0]), row(safety[1]), row('missed_checkins'), ...safety.slice(2).map((k) => row(k)));
+    expect(view.getAllByTestId(/^needs-(safety|alert)-a-/).map((r) => r.props.testID)).toEqual([
+      ...safety.map((k) => `needs-safety-a-${k}`), 'needs-alert-a-high_churn_risk', 'needs-alert-a-missed_checkins']);
+  });
+
+  it.each([...KINDS, 'a_kind_of_tomorrow'])('no quote (%s): a quote the server sends is neither drawn nor spoken', async (kind) => {
+    const view = await list(row(kind, { quote: 'My words.', sent_at: '2026-12-26T09:00:00.000Z' }));
+    expect(view.getByText(`The line of ${kind}.`)).toBeTruthy();
+    expect(view.queryByText(/My words/)).toBeNull();
+    expect(view.queryByLabelText(/My words/)).toBeNull();
   });
 
   it.each([

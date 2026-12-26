@@ -165,6 +165,7 @@ export default function ActionQueueScreen({ onSelectClient, onOpenSafetyAlert, o
                 quote={isSafetyAlert(item) ? safetyQuote(item.alert_type, item.quote) : null}
                 // A community alert has no page that names the person: their full name stays on the card.
                 hideClientName={isSafetyAlert(item)}
+                titleLines={0}
                 tag={<SafetyChip style={styles.safetyTag} />}
                 onPress={() => (isSafetyAlert(item) ? onOpenSafetyAlert : onOpenCommunityAlert)?.(item)}
                 onDismiss={() => handleDismiss(item.alert_id, item.client_name)}
