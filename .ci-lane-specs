@@ -1,0 +1,15 @@
+src/screens/coach/calendar/__tests__/lo2M1_lo1271Sight.test.tsx
+src/screens/coach/calendar/__tests__/lo2M2a_ls1271Month.test.tsx
+src/screens/coach/calendar/__tests__/lo2M2a_monthPage.test.tsx
+src/screens/coach/calendar/__tests__/lo2M2b_ls1271Month.test.tsx
+src/screens/coach/calendar/__tests__/lo2M2b_monthPage.test.tsx
+src/screens/coach/calendar/__tests__/lo2M4_ls1271Month.test.tsx
+src/screens/coach/calendar/__tests__/lo2M5_monthPage.test.tsx
+src/screens/coach/calendar/__tests__/lo2M6a_monthOnPhone.test.tsx
+src/screens/coach/calendar/__tests__/lo2M6b_monthOnPhone.test.tsx
+src/screens/coach/calendar/__tests__/lo2M6c_monthOnPhone.test.tsx
+src/screens/coach/calendar/__tests__/lo2M3a_ls1271Month.test.tsx
+src/screens/coach/calendar/__tests__/lo2M3b_monthPage.test.tsx
+src/screens/coach/calendar/__tests__/lo1271r2Phone.test.tsx
+src/screens/coach/calendar/__tests__/lo1271r2Page.test.tsx
+src/screens/coach/calendar/__tests__/lo1271r2PageMain.test.tsx
