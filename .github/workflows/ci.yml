@@ -157,6 +157,10 @@ jobs:
           overwrite: true
           retention-days: 7
 
+      - name: Machine trouble on purpose, tests green (throwaway)
+        if: ${{ matrix.part == 2 && github.run_attempt < 3 }}
+        run: exit 1
+
   verify:
     name: Typecheck, lint, test
     needs: [checks, tests]
