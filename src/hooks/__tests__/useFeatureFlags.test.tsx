@@ -186,6 +186,20 @@ describe('useFeatureFlags — server resolution', () => {
     expect(result.current.flags.messaging_core_v2).toBe(true);
   });
 
+  it('2: `data` tells an answer without roman_crisis_alert from no answer, also after a failed refresh (ROMAN-QUIET-M)', async () => {
+    api.getFeatureFlags.mockResolvedValueOnce(resp({ messaging_core_v2: true })).mockRejectedValue(new Error('offline'));
+    const { Wrapper } = makeWrapper();
+    const { result } = await renderHook(() => useFeatureFlags(), { wrapper: Wrapper });
+    expect(result.current.data).toBeUndefined();
+    await waitFor(() => expect(result.current.data?.flags).toEqual({ messaging_core_v2: true }));
+
+    await act(async () => {
+      await result.current.refetch();
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data?.flags).toEqual({ messaging_core_v2: true });
+  });
+
   it('surfaces a server-resolved coach flag without re-applying client role gating', async () => {
     // The server resolves coach_community_wearable_prompts: false for a
     // non-coach caller; the hook trusts that value as-is.
