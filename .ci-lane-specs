@@ -1,0 +1,5 @@
+src/screens/coach/__tests__/lsBreak_b1scroll.test.tsx
+src/screens/coach/__tests__/lsBreak_b2timer.test.tsx
+src/screens/coach/__tests__/lsBreak_b4all.test.tsx
+src/screens/coach/__tests__/lsBreak_b7glide.test.tsx
+src/screens/coach/__tests__/lsBreak_b8block.test.tsx
