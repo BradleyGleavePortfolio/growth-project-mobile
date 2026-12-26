@@ -27,6 +27,7 @@ jest.mock('../../../services/api', () => ({
     allergens: () => mockAllergens(), save: async () => ({}), unsave: async () => ({}),
   },
   profileApi: { update: (body: unknown) => mockUpdate(body) },
+  authApi: { me: async () => ({ data: { id: 'client', profile: { dietary_restrictions: [] } } }) }, // the sheet reads the saved list first (RECIPES-M)
   prepGuideApi: { getWeeklyGuide: () => mockGuide() },
   listsApi: { bulkAdd: jest.fn() },
 }));
@@ -70,7 +71,7 @@ describe('recipe rows say only what the author declared', () => {
     expect(ui.getByText('Declared free of 9 common allergens')).toBeTruthy();
     expect(ui.getByText('Contains dairy; other allergens not declared')).toBeTruthy();
     expect(ui.getAllByText('Allergens not declared')).toHaveLength(2); // noodles and the pre-rule lentil soup
-    await fireEvent.press(ui.getByRole('button', { name: 'Open Peanut satay' }));
+    await fireEvent.press(ui.getByRole('button', { name: /^Peanut satay, .*Contains peanuts and tree nuts$/ }));
     expect(mockNavigate).toHaveBeenCalledWith('RecipeDetail', { recipeId: 'satay' });
   });
 
@@ -108,7 +109,7 @@ describe('the one-time allergy prompt follows the server', () => {
     answer(guideOn([]));
     const text = (await lede(ui)).replace(/\s+/g, ' ');
     expect(text).toContain('Recipes that list an allergen you choose are hidden.');
-    expect(text).toContain('Vegetarian, Vegan and Pescatarian are saved but do not hide recipes.');
+    expect(text).toContain('Vegetarian, Vegan and Pescatarian narrow the TGP recipes to yours.'); // RECIPES-M point 7
     expect(text).toContain("Recipes without declared allergens still show, so check each recipe's ingredients before you cook.");
   });
 
