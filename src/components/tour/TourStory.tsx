@@ -18,7 +18,7 @@ import type { StoryPage } from '../../tour/tourTips';
 
 export const STORY_FADE_MS = 200;
 /** A page takes no tap for this long: the second of two quick ones, or a finger on its way to what stood there before. */
-const REST_MS = 400;
+export const REST_MS = 400;
 const SILENT = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
 
 export default function TourStory({ pages, onDone, onSkip }: { pages: StoryPage[]; onDone: () => void; onSkip: () => void }): React.ReactElement {

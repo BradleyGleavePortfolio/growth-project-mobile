@@ -15,7 +15,7 @@ import { hydrateTour, markSeen, skipTour, STORY, storyDue, useTourStore } from '
 import { canMeet, storyPages, TIP_IDS } from '../../tour/tourTips';
 import { loadTutorial } from '../../tutorial/tutorialStorage';
 import { firstNameFor, firstNameOrNull, YOUR_COACH } from '../../utils/userName';
-import TourStory from './TourStory';
+import TourStory, { REST_MS } from './TourStory';
 import { TipReaderContext } from './TourTip';
 
 /** The three pages belong to the opening of the app: an answer that comes later than this waits for the next one. */
@@ -36,6 +36,23 @@ function useStory(userId: string | undefined): boolean {
     setUp((was) => due && (was || again || Date.now() - opened <= STORY_WAIT_MS));
   }, [due, again, opened]);
   return due && up;
+}
+
+/**
+ * The pages go with a tap on Start or "Skip tips", and the next of a few quick ones is for nobody: for REST_MS an empty layer
+ * takes it, in sight of Home, and each touch on it starts that time anew. A screen reader does not find it.
+ */
+function Rest({ story }: { story: boolean }): React.ReactElement | null {
+  const [on, setOn] = useState(false);
+  const [touches, setTouches] = useState(0);
+  useLayoutEffect(() => {
+    if (story) { setOn(true); return undefined; }
+    const timer = setTimeout(() => setOn(false), REST_MS);
+    return () => clearTimeout(timer);
+  }, [story, touches]);
+  return on && !story ? (
+    <View testID="tour-rest" collapsable={false} style={StyleSheet.absoluteFill} onTouchStart={() => setTouches((n) => n + 1)} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+  ) : null;
 }
 
 /** A tour of version 0.5 on this phone, from before the account remembered: how it ended is told once. */
@@ -87,6 +104,7 @@ function Host({ children }: { children: React.ReactNode }): React.ReactElement {
       {/* collapsable off: this box is there from the start, so nothing in the tabs is made anew when the pages come or go. */}
       <View collapsable={false} style={styles.tabs} accessibilityElementsHidden={story} importantForAccessibility={story ? 'no-hide-descendants' : 'auto'}>{children}</View>
       {story && who ? <TourStory pages={storyPages({ ...who, firstName: firstNameFor(user) })} onDone={() => markSeen(STORY)} onSkip={skipTour} /> : null}
+      <Rest story={story} />
     </TipReaderContext.Provider>
   );
 }
