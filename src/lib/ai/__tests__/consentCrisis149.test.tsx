@@ -22,8 +22,8 @@ import { NOW } from '../../consultation/__fixtures__/consultFixtures';
 import { aiStatus, makeApi, resetStores } from '../../consultation/__fixtures__/flowHarness';
 import { isLiveRomanGrant, resetAiLedgerWritesForTests, romanFamily, romanFamilyOf, romanGrantBody } from '../../consultation/aiConsent';
 import { isConsentAnswerCurrent } from '../../consultation/engine';
-import { withCrisisSentence } from '../../romanCrisisSentence';
-import { clientPrivacyText, withSafetyException } from '../aiCoachless';
+import { romanPrivacyText } from '../../romanCrisisSentence';
+import { clientPrivacyText } from '../aiCoachless';
 import * as copy from '../../consultation/copy';
 
 const mockGet = jest.fn(async () => ({ status: 200, data: null }));
@@ -40,7 +40,12 @@ jest.mock('../../../services/sentry', () => ({ captureError: jest.fn(), captureE
 jest.mock('../../analytics', () => ({ reset: jest.fn(), track: jest.fn() }));
 jest.mock('expo-font', () => ({ isLoaded: () => true, loadAsync: jest.fn(async () => undefined) }));
 let mockUser: { id: string; coach_id?: string } = { id: 'u1', coach_id: 'coach-1' };
-jest.mock('../../userCache', () => ({ readUserCacheSync: () => mockUser, readUserCache: async () => null, clearUserCache: async () => undefined }));
+jest.mock('../../userCache', () => ({
+  readUserCacheSync: () => mockUser,
+  readUserCache: async () => mockUser,
+  onUserCacheChange: () => () => undefined,
+  clearUserCache: async () => undefined,
+}));
 jest.mock('../../../offline/sync/sync-engine', () => ({ deleteWorkoutLogsForUser: jest.fn(async () => 0) }));
 jest.mock('../../../services/queryClient', () => ({
   retireAndDrainIdentityPersistences: jest.fn(async () => undefined),
@@ -161,7 +166,7 @@ const ROWS: { row: string; check: (on: boolean) => void | Promise<void> }[] = [
       // STORE-E4 (owner #184-E5 op 1): P0 shows the one box and no AI paragraph; the two-box copies above stay
       // pinned because records written on them keep counting (isConsentAnswerCurrent).
       expect(source('screens/consultation/QuestionScreen.tsx')).toContain('oneBoxConsentScreenCopy(!!ctx?.coachless)');
-      expect(source('screens/consultation/QuestionScreen.tsx')).not.toMatch(/consentScreenCopy\(|AI_CONSENT_PARAGRAPH\b|withSafetyException\(/);
+      expect(source('screens/consultation/QuestionScreen.tsx')).not.toMatch(/consentScreenCopy\(|AI_CONSENT_PARAGRAPH\b|romanPrivacyText\(/);
     },
   },
   {
@@ -211,17 +216,20 @@ const ROWS: { row: string; check: (on: boolean) => void | Promise<void> }[] = [
   {
     row: 'Your conversations with Roman intro and Trust & Privacy Roman line: once, right after the exception (rendered: romanCrisisSentence.test)',
     check: (on) => {
-      for (const text of [ROMAN_CHATS_COPY.intro, trustRomanLine({ kind: 'unread' })]) {
-        expect(clientPrivacyText(withCrisisSentence(text, on), false)).toBe(on ? text.replace(B_EXCEPTION, `${B_EXCEPTION} ${B_TOLD}`) : text);
-      }
-      expect(source('screens/settings/RomanConversationsScreen.tsx')).toContain('{clientPrivacyText(crisisText(ROMAN_CHATS_COPY.intro))}');
-      expect(source('screens/TrustCenterScreen.tsx')).toContain('<BulletItem text={crisisText(trustRomanLine(coachView))} />');
+      const said = on ? `${B_EXCEPTION} ${B_TOLD}` : B_EXCEPTION;
+      const alert = on ? 'crisis' : 'on';
+      const intro = ROMAN_CHATS_COPY.intro;
+      expect(clientPrivacyText(romanPrivacyText(intro, alert), false)).toBe(intro.replace('never sees them.', `never sees them. ${said}`));
+      const line = trustRomanLine({ kind: 'unread' });
+      expect(clientPrivacyText(romanPrivacyText(line, alert), false)).toBe(`${line}. ${said}`);
+      expect(source('screens/settings/RomanConversationsScreen.tsx')).toContain('{clientPrivacyText(romanPrivacyText(ROMAN_CHATS_COPY.intro, coachAlert))}');
+      expect(source('screens/TrustCenterScreen.tsx')).toContain('<BulletItem text={romanPrivacyText(trustRomanLine(coachView), coachAlert)} />');
     },
   },
   {
     row: 'older grants and P0 records keep their own texts and stay current: nobody is asked again',
     check: (on) => {
-      for (const text of [B_V6, B_V7, B_V8, B_V9]) expect(withSafetyException(text, on)).toBe(text);
+      for (const text of [B_V6, B_V7, B_V8, B_V9]) expect(romanPrivacyText(text, on ? 'crisis' : 'on')).toBe(text);
       for (const n of [4, 5, 6, 7, 8, 9]) expect(isLiveRomanGrant(live(`client-ai-v${n}`))).toBe(true);
       expect(romanGrantBody(null, romanFamilyOf(live('client-ai-v8')))).toMatchObject({ version: 'client-ai-v8', copy_sha256: PIN.v8 });
       expect(romanFamilyOf(live('client-ai-v9'))).toBe(romanFamily(false, true));
@@ -263,16 +271,16 @@ const ROWS: { row: string; check: (on: boolean) => void | Promise<void> }[] = [
   {
     row: 'the list is complete: one literal each, and every file that composes the exception or reads the ledger is a row above',
     check: () => {
-      expect(filesWith(/sees the message that prompted it/)).toEqual(['lib/romanCrisisSentence.ts', 'screens/settings/romanChatsCopy.ts', 'screens/trustCenterSharing.ts']);
+      expect(filesWith(/sees the message that prompted it/)).toEqual(['lib/romanCrisisSentence.ts']);
       expect(filesWith(/your coach is told that it happened/)).toEqual(['lib/romanCrisisSentence.ts']);
       expect(
-        filesWith(/ROMAN_SAFETY_EXCEPTION|AI_CONSENT_SAFETY_EXCEPTION|withSafetyException\(|AI_CONSENT_PARAGRAPH\b|ROMAN_CHATS_COPY\.intro|trustRomanLine\(|consentScreenCopy\(/),
+        filesWith(/ROMAN_SAFETY_EXCEPTION|AI_CONSENT_SAFETY_EXCEPTION|romanPrivacyText\(|AI_CONSENT_PARAGRAPH\b|ROMAN_CHATS_COPY\.intro|trustRomanLine\(|consentScreenCopy\(/),
       ).toEqual([
-        'lib/ai/aiCoachless.ts',
         'lib/consultation/aiConsent.ts',
         'lib/consultation/copy.ts',
         'lib/romanCrisisSentence.ts',
         'screens/TrustCenterScreen.tsx',
+        'screens/client/MessagesInboxScreen.tsx',
         'screens/settings/RomanAiConsentScreen.tsx',
         'screens/settings/RomanConversationsScreen.tsx',
         'screens/trustCenterSharing.ts',
@@ -280,7 +288,7 @@ const ROWS: { row: string; check: (on: boolean) => void | Promise<void> }[] = [
       // The other K1 / K2 texts state no coach promise, so no exception is added to them (and no sentence follows).
       expect(filesWith(/clientPrivacyText\(/)).toEqual(['lib/ai/aiCoachless.ts', 'screens/TrustCenterScreen.tsx', 'screens/client/SettingsScreen.tsx', 'screens/settings/RomanConversationsScreen.tsx']);
       for (const t of [ROMAN_CHATS_COPY.confirmAllBody, "Allow or withdraw Roman and your coach's AI tools using your information", `${trustCoachLine({ kind: 'unread' })}`]) {
-        expect(withSafetyException(t, true)).toBe(t);
+        expect(romanPrivacyText(t, 'crisis')).toBe(t);
       }
       // Ledger readers: the three that show its text ask by the flag; the gate reads only liveness (a live v8 / v9
       // grant reads its own copies under any ask) and opens the sheet; the drain only withdraws. STORE-E4 retired

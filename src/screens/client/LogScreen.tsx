@@ -862,7 +862,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
 
   const notesNode = (
     <>
-      <TourTip id="food" page={pageArea} style={{ marginBottom: 20 }} />
+      {/* Not in the first frame, before the account is known: that is the older food log, and the day takes its place. */}
+      {currentUser ? <TourTip id="food" page={pageArea} style={{ marginBottom: 20 }} /> : null}
       {pendingElsewhere > 0 ? (
         <Note accessibilityLiveRegion="polite" testID="log-offline-pending">
           {pendingElsewhere === 1

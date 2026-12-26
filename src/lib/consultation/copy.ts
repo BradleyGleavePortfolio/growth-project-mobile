@@ -89,6 +89,8 @@ export const withHealthNotes = (paragraph: string): string =>
 /** client-ai-v12 / v13: v6 / v8 with the sentence; shown only when the server answers with them. */
 export const AI_CONSENT_PARAGRAPH_HEALTH = withHealthNotes(AI_CONSENT_PARAGRAPH);
 export const AI_CONSENT_PARAGRAPH_HEALTH_CRISIS = withHealthNotes(AI_CONSENT_PARAGRAPH_CRISIS);
+/** ROMAN-QUIET-M: client-ai-v14, the paragraph from before the exception with the Health-notes sentence. */
+export const AI_CONSENT_PARAGRAPH_HEALTH_QUIET = withHealthNotes(AI_CONSENT_PARAGRAPH_PRE57C);
 
 /** Box 2 (optional, unticked by default). */
 export const AI_CONSENT_CHECKBOX_LABEL =
@@ -208,6 +210,10 @@ export const CONSENT_HEALTH_MEMORY_COPY_SHA256 = '2472c790626ed1ca2d6d7aaa87a39c
 export const CONSENT_HEALTH_CRISIS_MEMORY_COPY_SHA256 = '6c03faf6263e93a90f67eb56e748611a29c6cab7fc2af044f3922f61aff16d0c';
 export const CONSENT_COACH_FREE_HEALTH_MEMORY_COPY_SHA256 = '839832214a19353323a18f8e64443bba6db7172f3982c413a65281a72a441c54';
 export const CONSENT_COACH_FREE_HEALTH_CRISIS_MEMORY_COPY_SHA256 = '4030570aae763dd4b4ca578b0472298070e8ce0eea60cc18a123d952fc767ba1';
+
+/** ROMAN-QUIET-M: copy sha256 of client-ai-v14 / v15 (v15 is the server's memory paragraph). */
+export const AI_CONSENT_HEALTH_QUIET_COPY_SHA256 = 'bb2afc9a4bcecd760a59dc4aec62067c1649d05b57c64b49290319cbdcf911fb';
+export const AI_CONSENT_HEALTH_QUIET_MEMORY_COPY_SHA256 = '8159853f155221ada837902e05cd4ad696ecdc2ebaad169f8d2a099d9caab2e5';
 
 /**
  * The P0 screen a client sees and what its record names: `version` / `sha256` with this build's

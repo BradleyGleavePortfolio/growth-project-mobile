@@ -125,7 +125,7 @@ test('one past answer reads back from its chat with the facts Roman used', async
   const s = await render(wrap(<ClientPathCopilotScreen />));
   expect(await s.findByText('Friday works.')).toBeTruthy();
   expect(s.getByText('Can I swap Thursday for Friday?')).toBeTruthy();
-  expect(s.getByText('You asked · Thu 15 Oct, 2:33 PM')).toBeTruthy();
+  expect(s.getByText('You asked · Thu, Oct 15, 2:33 PM')).toBeTruthy();
   expect(s.getByText('Workout log')).toBeTruthy();
 });
 
@@ -250,7 +250,7 @@ test('past questions use style A: compact forest masthead, month headings, 60-hi
   expect(flat(s.getByText('September 2026'))).toMatchObject({ paddingTop: 18 });
   expect(flat(s.getByTestId('copilot-past-m1'))).toMatchObject({ minHeight: 60, paddingVertical: 11, paddingHorizontal: 16 });
   expect(flat(s.getByText('Why did my weight go up after Saturday?'))).toMatchObject({ fontSize: 15, lineHeight: 20 });
-  expect(flat(s.getByText('Sun 18 Oct'))).toMatchObject({ fontSize: 12.5, color: '#5A5A56' });
+  expect(flat(s.getByText('Sun, Oct 18'))).toMatchObject({ fontSize: 12.5, color: '#5A5A56' });
   expect(flat(s.getByTestId('copilot-past-m2-outcome'))).toMatchObject({ fontSize: 12, fontWeight: '600', borderRadius: 6, backgroundColor: '#EEF4E0', color: '#2C4A36' });
   expect(flat(s.getByTestId('copilot-past-m3-outcome'))).toMatchObject({ backgroundColor: '#F2F2EE', color: '#5A5A56' });
 });

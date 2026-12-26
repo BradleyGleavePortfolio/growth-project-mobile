@@ -100,8 +100,8 @@ describe('MetricDetailScreen helpers', () => {
   ];
 
   it('dates read in UTC, as the Health overview does', () => {
-    expect(dayLabel(START)).toBe('1 Oct');
-    expect(dayLabel(START + DAY, true)).toBe('Fri 2 Oct');
+    expect(dayLabel(START)).toBe('Oct 1');
+    expect(dayLabel(START + DAY, true)).toBe('Fri, Oct 2');
   });
 
   it('titles are sentence case with acronyms kept', () => {
@@ -113,8 +113,8 @@ describe('MetricDetailScreen helpers', () => {
   it('says what the hero number is and which days the change compares', () => {
     expect(heroCaption('sum', pts)).toBe('Total, last 30 days');
     expect(heroCaption('avg', pts)).toBe('Average, last 30 days');
-    expect(heroCaption('latest', pts)).toBe('Latest reading, 3 Oct');
-    expect(changeLine(pts)).toBe('Up 25% from 1 Oct to 3 Oct');
+    expect(heroCaption('latest', pts)).toBe('Latest reading, Oct 3');
+    expect(changeLine(pts)).toBe('Up 25% from Oct 1 to Oct 3');
     expect(changeLine([pts[0]])).toBe('Last 30 days');
   });
 
@@ -136,12 +136,12 @@ describe.each(DEVICES)('Metric detail at $name', ({ frame, insets }) => {
     expect(screen.getByText('Fitness')).toBeTruthy();
     expect(screen.getByText('Total, last 30 days')).toBeTruthy();
     expect(screen.getByText('15,000')).toBeTruthy();
-    expect(screen.getByText('Up 25% from 1 Oct to 3 Oct')).toBeTruthy();
+    expect(screen.getByText('Up 25% from Oct 1 to Oct 3')).toBeTruthy();
     expect(screen.getByText('Starter goal')).toBeTruthy();
     expect(screen.getByText('5,000 steps')).toBeTruthy();
     expect(screen.getByText('Reached on 2 of 3 days with data')).toBeTruthy();
     expect(screen.getByText('Recent days')).toBeTruthy();
-    expect(screen.getByLabelText('Sat 3 Oct, 5,000')).toBeTruthy();
+    expect(screen.getByLabelText('Sat, Oct 3, 5,000')).toBeTruthy();
     expect(screen.getByTestId('glow-chart')).toBeTruthy();
     expectQuietTree(r.toJSON());
   });
