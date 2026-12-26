@@ -19,7 +19,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
 type Row = Record<string, any>;
 const mockSent: Row[][] = [];
-const mockNav = { navigate: jest.fn(), goBack: jest.fn(), setParams: jest.fn() };
+const mockNav = { navigate: jest.fn(), goBack: jest.fn(), setParams: jest.fn(), dispatch: jest.fn((): void => { mockNav.goBack(); }) };
 const mockMeal = (id: string, name: string) =>
   ({ id, coach_id: 'coach', name, description: null, calories_kcal: 500, protein_g: 30, carbs_g: 50, fats_g: 15, fiber_g: null, items: null, created_at: '2026-11-01T00:00:00.000Z', archived_at: null });
 const mockMeals = [mockMeal('m1', 'Overnight oats'), mockMeal('m2', 'Chicken rice bowl'), mockMeal('m3', 'Salmon and greens'), mockMeal('m4', 'Greek yogurt')];

@@ -49,6 +49,7 @@ export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScre
     ...(name?.trim() && name.trim() !== p.name ? { name: name.trim() } : {}),
     ...(note !== undefined && note.trim() !== (p.notes ?? '') ? { notes: note.trim() } : {}),
   };
+  const unsaved = JSON.stringify(edits) !== '{}';
   const flush = () => {
     const key = JSON.stringify(edits);
     if (!p || key === '{}') return undefined;
@@ -60,7 +61,7 @@ export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScre
   };
   // Back, swipe and Android back wait for the save (native-stack guard), then replay; a failed save keeps screen, draft and error.
   const [exit, setExit] = useState<NavigationAction>();
-  usePreventRemove(!exit && JSON.stringify(edits) !== '{}', ({ data }) => void flush()?.then((ok) => ok && setExit(data.action)));
+  usePreventRemove(!exit && unsaved, ({ data }) => void flush()?.then((ok) => ok && setExit(data.action)));
   useEffect(() => { if (exit) navigation.dispatch(exit); }, [exit, navigation]);
   const back = () => navigation.goBack();
   const onDark = { color: sc.textOnAccent };
@@ -164,7 +165,7 @@ export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScre
         <Ionicons name="add" size={22} color={sc.accentText} />
         <Text style={[typography.bodyMd, { color: sc.accentText }]}>Add a meal</Text>
       </HapticPressable>
-      {update.error ? <Text accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{planSaveFailed(update.error)}</Text> : null}
+      {update.error && unsaved ? <Text accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{planSaveFailed(update.error)}</Text> : null}
       {clients ? (
         <Text style={[typography.bodySmall, { color: sc.textMuted }]}>
           {`Changes reach the ${count(clients, 'client', 'clients')} on this plan right away. Food they already logged stays as it was.`}

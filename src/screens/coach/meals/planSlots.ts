@@ -32,6 +32,10 @@ const freeOrder = (kind: SlotLabel, taken: SlotPick[]) => {
 /** 7: a meal goes with its time when it has one: the server clears a time that is not sent. */
 const sent = ({ meal_template_id, slot_label, order, time_of_day }: SlotPick) => ({ meal_template_id, slot_label, order, ...(time_of_day ? { time_of_day } : null) });
 
+/** The row where a try put its meal. */
+const isAt = (x: DailyMealPlanSlot, at?: SlotPick) =>
+  !!at && x.meal_template_id === at.meal_template_id && x.slot_label === at.slot_label && x.order === at.order;
+
 /**
  * The plan's meals with this one in its place. A Swap keeps the meal's order, and its time while the kind stays; moved to a
  * kind that already holds that order, it takes a free one. A place that is gone from the plan meanwhile is a new one, unless
@@ -40,7 +44,7 @@ const sent = ({ meal_template_id, slot_label, order, time_of_day }: SlotPick) =>
  */
 function inPlace(slots: DailyMealPlanSlot[], meal_template_id: string, place: PlanPlace, tried?: SlotPick, was?: string): { mine: SlotPick; all: SlotPick[] } {
   const old = slots.find((x) => x.id === place.slotId && (!was || x.meal_template_id === was))
-    ?? slots.find((x) => tried && x.meal_template_id === tried.meal_template_id && x.slot_label === tried.slot_label && x.order === tried.order)
+    ?? slots.find((x) => isAt(x, tried))
     ?? slots.find((x) => x.meal_template_id === was);
   if (was && !old) throw new NoLongerThere();
   const kind = (was && old?.slot_label) || place.kind;
@@ -64,7 +68,7 @@ export function usePlanSlots(planId = '') {
   const qc = useQueryClient();
   const update = useUpdateDailyMealPlan();
   const tried = useRef<SlotPick>(undefined);
-  const lastTry = ['meal-plan-try', planId]; // for the pages opened after this one, until a save lands
+  const lastTry = ['meal-plan-try', planId]; // for the pages opened after this one, until a save lands or the cache drops it (ten minutes)
   const read = () => qc.fetchQuery<DailyMealPlan>({ queryKey: ['daily-meal-plans', planId], queryFn: () => mealTemplatesApi.getPlan(planId).then((r) => r.data), staleTime: 0, retry: false });
   const { mutateAsync, isPending, error, variables, reset } = useMutation({
     mutationFn: async ({ next }: { next: (slots: DailyMealPlanSlot[]) => SlotPick[]; made?: boolean }) => {
@@ -80,6 +84,12 @@ export function usePlanSlots(planId = '') {
       throw new NoLongerThere(`This meal is no longer in ${plan.name}. Nothing was changed.`);
     },
   });
+  /** Where the last try put a meal: one of this page, or of an earlier page for the same row or for the same meal at the same kind. */
+  const lastPlace = ({ slotId, kind }: Partial<PlanPlace>, mealId?: string) => {
+    const before = qc.getQueryData<Try>(lastTry);
+    const same = before && ((slotId && before.slotId === slotId) || (before.meal_template_id === mealId && before.slot_label === kind));
+    return tried.current ?? (same ? before : undefined);
+  };
   return {
     isPending: isPending || look.isPending,
     reset: () => { reset(); look.reset(); },
@@ -87,15 +97,12 @@ export function usePlanSlots(planId = '') {
     /** Before a new meal is made for the place of `was` alone: is `was` still in the plan? Refused when it is not. */
     look: look.mutateAsync,
     put: (mealId: string, place: PlanPlace, made?: boolean, was?: string) => mutateAsync({ made, next: (slots) => {
-      // A try of an earlier page counts for the row that was tapped then, and for the same meal at the same kind.
-      const before = qc.getQueryData<Try>(lastTry);
-      const again = before && ((place.slotId && before.slotId === place.slotId) || (before.meal_template_id === mealId && before.slot_label === place.kind)) ? before : undefined;
-      const { mine, all } = inPlace(slots, mealId, place, tried.current ?? again, was);
+      const { mine, all } = inPlace(slots, mealId, place, lastPlace(place, mealId), was);
       tried.current = mine;
       qc.setQueryData<Try>(lastTry, { ...mine, slotId: place.slotId });
       return all;
     } }),
-    remove: (slotId: string) => mutateAsync({ next: (slots) => slots.filter((x) => x.id !== slotId) }),
+    remove: (slotId: string) => mutateAsync({ next: (slots) => slots.filter((x) => x.id !== slotId && !isAt(x, lastPlace({ slotId }))) }),
   };
 }
 

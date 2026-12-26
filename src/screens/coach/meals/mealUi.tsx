@@ -145,9 +145,10 @@ export function FirstCard({ title, body, children }: { title: string; body?: str
 /**
  * Masthead choice chips, one picked (cream fill, ink text); selection haptic. `pick` ends the row with a chip that
  * opens a date picker; when the choice is none of the items, that chip is the picked one and says it (`chosen`).
+ * `again`: a tap on the one that is on already is told too, for a page that chose it itself.
  */
-export function Chips<T extends string | number>({ items, value, onChange, label, scroll, pick }: { items: [T, string][]; value: T; onChange: (v: T) => void; label: string;
-  scroll?: boolean; pick?: { label: string; open: boolean; onPress: () => void; chosen?: string } }) {
+export function Chips<T extends string | number>({ items, value, onChange, label, scroll, again, pick }: { items: [T, string][]; value: T; onChange: (v: T) => void; label: string;
+  scroll?: boolean; again?: boolean; pick?: { label: string; open: boolean; onPress: () => void; chosen?: string } }) {
   const { semanticColors: sc } = useTheme();
   const look = (on: boolean) => ({ borderColor: on ? sc.bgSurface : sc.data.plannedOnDark, backgroundColor: on ? sc.bgSurface : 'transparent' });
   const ink = (on: boolean) => [on ? typography.bodyMd : typography.body, { color: on ? sc.textPrimary : sc.textOnAccent }];
@@ -157,7 +158,7 @@ export function Chips<T extends string | number>({ items, value, onChange, label
         const on = key === value;
         return (
           <Pressable key={String(key)} accessibilityRole="radio" accessibilityLabel={text} accessibilityState={{ checked: on }}
-            onPress={() => { if (!on) { void HapticService.selection(); onChange(key); } }}
+            onPress={() => { if (!on) void HapticService.selection(); if (!on || again) onChange(key); }}
             style={({ pressed }) => [s.chip, look(on), pressed && s.pressed]}>
             <Text style={ink(on)}>{text}</Text>
           </Pressable>

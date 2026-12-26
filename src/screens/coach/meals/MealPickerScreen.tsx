@@ -47,10 +47,12 @@ export default function MealPickerScreen({ route, navigation }: ProgramsScreenPr
   if (!tapped && opened) setTapped(opened);
   const [busy, setBusy] = useState(false); // from the tap to the last answer, also between the two saves of a food
   const shown = useRef<(typeof slots)[number]>(undefined);
-  if (!busy) shown.current = slots.find((x) => x.id === (tapped ?? opened));
+  const failed = useRef(false); // a save of this page failed: the row it is about may be gone, and the page is still about it
+  if (!busy) shown.current = slots.find((x) => x.id === (tapped ?? opened)) ?? (failed.current ? shown.current : undefined);
   const current = shown.current; // while a save runs the page stays as it was: its answer may have that row no more
   const [picked, setKind] = useState<SlotLabel>();
   const kind = picked ?? current?.slot_label ?? SLOT_LABELS.find((k) => !slots.some((x) => x.slot_label === k)) ?? 'snack';
+  if (!picked && plan.data) setKind(kind); // the kind the page opened with stays: a plan that is read again under it does not move the place
   const slot = current && SLOT_NAMES[current.slot_label].toLowerCase();
   const newMeal = useNewMeal();
   const own = useMemo(() => foodsOfMeals(meals.data ?? []), [meals.data]);
@@ -68,12 +70,12 @@ export default function MealPickerScreen({ route, navigation }: ProgramsScreenPr
   const running = useRef(false); // two taps before the rows are off are one
   const [closed, setClosed] = useState(false);
   usePreventRemove(busy && !closed, () => undefined);
-  useEffect(() => { if (closed) navigation.goBack(); }, [closed, navigation]);
+  // This page and no other, also when a page was opened over it: `dispatch` adds the page, `target` is its stack.
+  useEffect(() => { if (closed) navigation.dispatch((state) => ({ type: 'GO_BACK', target: state.key })); }, [closed, navigation]);
   const run = async (work: () => Promise<unknown>) => {
     if (running.current) return;
     running.current = true;
     setBusy(true);
-    setKind(kind); // the plan is read again after a save, also a failed one: the place keeps its kind
     newMeal.reset();
     planSlots.reset();
     try {
@@ -83,6 +85,7 @@ export default function MealPickerScreen({ route, navigation }: ProgramsScreenPr
       setClosed(true);
     } catch {
       void HapticService.error();
+      failed.current = true;
       running.current = false;
       setBusy(false);
     }
@@ -97,7 +100,6 @@ export default function MealPickerScreen({ route, navigation }: ProgramsScreenPr
 
   const make = () => {
     if (running.current) return;
-    setKind(kind);
     navigation.navigate('MealEditor', { from: { planId, ...place } });
   };
 
@@ -111,7 +113,7 @@ export default function MealPickerScreen({ route, navigation }: ProgramsScreenPr
     <Screen edges={['bottom']} contentStyle={styles.content}
       footer={slot ? <TextLink label={`Remove ${slot}`} onPress={() => void run(() => planSlots.remove(place.slotId as string))} /> : undefined}>
       <Masthead title={slot ? `Swap ${slot}` : 'Add a meal'} sub={plan.data?.name} onBack={() => navigation.goBack()}>
-        <Chips items={SLOT_LABELS.map((k): [SlotLabel, string] => [k, SLOT_NAMES[k]])} value={kind} onChange={setKind} label="Meal" />
+        <Chips items={SLOT_LABELS.map((k): [SlotLabel, string] => [k, SLOT_NAMES[k]])} value={kind} onChange={setKind} again label="Meal" />
       </Masthead>
       <PlanFoodLimits planId={planId} short />
       {planSlots.said ? <Text accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{planSlots.said}</Text> : null}
