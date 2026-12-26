@@ -15,7 +15,8 @@
  * or moved there by arrows, and SupersetPage links two or more as a superset. BUILDER-PICKER-M: "Add exercise" opens the page that
  * adds several at once (ExercisePicker). BUILDER-TOP-M: the green top knows the
  * program, the week and the day (BuilderTop, DayStrip), and what a coach does now
- * and then stands behind the three dots (BuilderMenu).
+ * and then stands behind the three dots (BuilderMenu). BUILDER-TOP-2-M: "Add exercise" stands in the foot (BuilderFoot), always in
+ * sight; the first one makes a new workout.
  *
  * Palette note: every color comes from useTheme() semantic tokens, including
  * the primary action's accent fill and its on-accent label.
@@ -27,8 +28,8 @@
  * 409 rebases by refetching the plan, and the line under the workout's name says
  * where the save stands. When the flag is OFF the autosave hook is mounted with `enabled:
  * false` (fully inert — no timers, no network, no mirror) and the screen behaves
- * byte-identically to its legacy explicit-Save (PUT replace-all) form. The
- * explicit Save button stays in BOTH modes as the big-save fallback.
+ * byte-identically to its legacy explicit-Save (PUT replace-all) form. Only
+ * then is there a button that saves: a workout that saves by itself has none.
  */
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -72,7 +73,7 @@ import { Overline, PrimaryButton, useScreenInsets } from '../../ui';
 import type { SemanticTokens } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import { featureFlags } from '../../config/featureFlags';
-import { autosaveAnswered, savesOnTheirWay, useAutosave, type AutosaveNewest } from '../../hooks/useAutosave';
+import { autosaveAnswered, savesOnTheirWay, signInNow, useAutosave, type AutosaveNewest } from '../../hooks/useAutosave';
 import { generateClientId } from '../../utils/clientId';
 import { useOfflineLine } from '../../components/OfflineBanner';
 import RevisionHistorySheet from '../../components/coach/ai-entry/RevisionHistorySheet';
@@ -102,11 +103,12 @@ import { describeAutosaveRefusal } from './workoutBuilderAccess';
 import BuilderExercisePage from '../../components/coach/workout-builder/BuilderExercisePage';
 import BuilderRows, { workoutLine } from '../../components/coach/workout-builder/BuilderRows';
 import BuilderMenu, { minutesOf, typeWord, type MenuLine } from '../../components/coach/workout-builder/BuilderMenu';
+import BuilderFoot from '../../components/coach/workout-builder/BuilderFoot';
 import { BuilderBar, BuilderMast } from '../../components/coach/workout-builder/BuilderTop';
 import { dayInProgram, nameInProgram } from '../../components/coach/workout-builder/DayStrip';
 import ExercisePicker from '../../components/coach/workout-builder/ExercisePicker';
 import { linkRows, placeBlock, takeApart } from '../../components/coach/workout-builder/blockOrder';
-import { placeOf, type Place } from '../../components/coach/workout-builder/programWeek';
+import { placeOf, placeWords, type Place } from '../../components/coach/workout-builder/programWeek';
 import SupersetPage from '../../components/coach/workout-builder/SupersetPage';
 import type { PageRoom } from '../../components/coach/workout-builder/useBlockDrag';
 import { useNextWindow } from '../../hooks/useNextWindow';
@@ -138,6 +140,7 @@ const WINDOW_LEAVES_MS = 700;
 const BAR_GROWS = 1.3;
 /** Scrolled further, the workout's name and what stands under it are behind the bar. */
 const TOP_GONE = 60;
+const UNSAVED_WORDS = 'This workout is not saved yet. Check your connection and try again.';
 const KEPT_WORDS = "You're offline. Workout edits are saved on this phone and sent when you reconnect.";
 
 /** S-MWB-3: the undo / redo barrier phases (see the screen body). */
@@ -171,8 +174,9 @@ function historyGatePhase(ref: {
 }
 
 /** openAi (AIB-FINISH-127): open Ask AI on arrival; a new workout is saved first (Ask AI works on a saved plan). `place` and `name`
- * (BUILDER-TOP-2-M): what the program calls the day that was tapped, until its workout is there. */
-type RouteParam = { planId?: string; openAi?: boolean; clientId?: string; clientName?: string; place?: Place; name?: string };
+ * (BUILDER-TOP-2-M): what the program calls the day that was tapped, until its workout is there. `y`: where the page of a new workout
+ * stood, which opens again as the saved one. */
+type RouteParam = { planId?: string; openAi?: boolean; clientId?: string; clientName?: string; place?: Place; name?: string; y?: number };
 
 /**
  * Placeholder lock token + base index used for the FIRST autosave attempt.
@@ -387,7 +391,8 @@ export default function CoachWorkoutBuilderScreen() {
   const { clientId, place: tappedAt } = route.params ?? {};
   const place = useMemo(() => (clientId ? null : existingPlan ? placeOf(existingPlan) : tappedAt ?? null), [clientId, existingPlan, tappedAt]);
   // BUILDER-TOP-2-M: a page that takes the place of another one comes without a slide, so the green stands still. Back slides as ever.
-  const inPlace = tappedAt !== undefined;
+  const [stoodAt] = useState(route.params?.y);
+  const inPlace = tappedAt !== undefined || stoodAt !== undefined;
   useLayoutEffect(() => {
     if (!inPlace) return undefined;
     navigation.setOptions({ animation: 'none' });
@@ -472,10 +477,11 @@ export default function CoachWorkoutBuilderScreen() {
   const historyBusy = historyGate?.phase === 'running';
   const editorLocked = historyGate !== null;
 
-  // BUILDER-SAVE-M: from the tap on the save button to the answer nothing on the page changes, so "Plan saved" is true of all of
-  // it. The buttons are off from the tap on (`savingRef`: one tap saves once). The boxes are off once the one in use has closed
-  // (`shutRef`): the phone may still put its last word right. Nothing turns grey, as it does for undo: the save button turns.
-  // `before`: shut from the start, for a save of the page before this one. The pill at the top says so: that button is out of sight.
+  // BUILDER-SAVE-M: from the tap that saves to the answer nothing on the page changes, so what is said then is true of all of it.
+  // BUILDER-TOP-2-M: with autosave on that is the first save of a new workout alone. The buttons are off from the tap on
+  // (`savingRef`: one tap saves once). The boxes are off once the one in use has closed (`shutRef`): the phone may still put its
+  // last word right. Nothing turns grey, as it does for undo: the main button turns. `before`: shut from the start, for a save of
+  // the page before this one. The line at the top says so.
   const [saving, setSaving] = useState<'no' | 'closing' | 'shut' | 'before'>(() => (savesOnTheirWay.has(planId ?? '') ? 'before' : 'no'));
   const savingRef = useRef(saving !== 'no');
   const shutRef = useRef(saving !== 'no');
@@ -521,6 +527,8 @@ export default function CoachWorkoutBuilderScreen() {
   // BUILDER-PICKER-M: where the rows end, and the place that is brought into sight once the new ones are drawn.
   const rowsEnd = useRef(0);
   const toShow = useRef<number | null>(null);
+  /** BUILDER-TOP-2-M: the exercises of a new workout are saved as soon as they are on the page, and the workout with them. */
+  const saveNewRef = useRef<(() => void) | null>(null);
   /** At the end, in the order they come. False, and nothing changes, while a save or an undo runs. */
   const addExercises = useCallback((exercises: PickerExercise[]): boolean => {
     if (historyGateRef.current || savingRef.current) return false;
@@ -534,6 +542,7 @@ export default function CoachWorkoutBuilderScreen() {
     toShow.current = rowsEnd.current;
     setRows((cur) => [...cur, ...fresh]);
     AccessibilityInfo.announceForAccessibilityWithOptions(`${fresh.length} ${fresh.length === 1 ? 'exercise' : 'exercises'} added`, { queue: true });
+    saveNewRef.current?.();
     return true;
   }, [names]);
   const { ref: pageArea } = fieldInView;
@@ -582,7 +591,7 @@ export default function CoachWorkoutBuilderScreen() {
     return () => { back.remove(); left?.(); };
   }, [arrows, navigation]);
   // Where the page that scrolls stands: a held block takes it along at its edges. While one is held the page does not scroll by itself.
-  const [room] = useState<PageRoom>(() => ({ scroll: pageArea, y: 0, height: 0, all: 0, list: 0 }));
+  const [room] = useState<PageRoom>(() => ({ scroll: pageArea, y: stoodAt ?? 0, height: 0, all: 0, list: 0 }));
   const [held, setHeld] = useState(false);
 
   const removeRow = useCallback((clientId: string) => {
@@ -641,10 +650,10 @@ export default function CoachWorkoutBuilderScreen() {
   );
 
   // MWB-4 #237 R9/R10 (P1): the refetch that a replay of an older version's kept
-  // steps drives. While it runs, explicit Save waits for it. When it HARD-FAILS,
-  // Save stays blocked and the status pill shows the calm "Edited elsewhere — tap
-  // to refresh" affordance; tapping it re-runs the refetch, and a success releases
-  // Save, so it is never locked forever (fifty-failures #28/#36).
+  // steps drives. While it runs, Undo waits for it. When it HARD-FAILS, Undo
+  // stays off and the status pill shows the calm "Edited elsewhere — tap to
+  // refresh" affordance; tapping it re-runs the refetch, and a success releases
+  // Undo, so it is never locked forever (fifty-failures #28/#36).
   const [replayRefetch, setReplayRefetch] = useState<'idle' | 'running' | 'failed'>('idle');
 
   // S-MWB-2 builder undo/redo: session stacks of plan revision indexes (see
@@ -726,7 +735,7 @@ export default function CoachWorkoutBuilderScreen() {
   // mount (MWB-4 #237 R6 P1). The cached plan may be older than those steps, so we
   // force-INVALIDATE the single-plan key (and the list), then drive an
   // unconditional refetch. The hook holds `replayInFlight` until the replay
-  // settles; `replayRefetch` holds explicit Save through this read as well.
+  // settles; `replayRefetch` holds Undo through this read as well.
   const runReplayRefetch = useCallback(() => {
     if (!autosaveEnabled) return;
     if (planId) {
@@ -811,7 +820,7 @@ export default function CoachWorkoutBuilderScreen() {
     return unsubscribe;
   }, [autosaveEnabled, navigation, autosaveFlush, place, planId, qc]);
 
-  // BUILDER-ASKS-M: a new workout is only on this page until "Create plan", so every way off it asks, once at a time. By
+  // BUILDER-ASKS-M: a new workout is only on this page until its first save, so every way off it asks, once at a time. By
   // usePreventRemove, so an iPhone's swipe is held too. While a save runs nothing asks; after one that failed it does again.
   const onlyHere = !isEditing && saving === 'no' && (rows.length > 0 || type !== 'strength' || !!(name.trim() || duration.trim()));
   const askingRef = useRef(false);
@@ -868,131 +877,93 @@ export default function CoachWorkoutBuilderScreen() {
     setRows(plan.exercises.map(draftRow));
   }, []);
 
-  // Block explicit Save while a kept batch is being replayed on mount (MWB-4 #237
-  // R6 P1), and through the refetch that drives (R9/R10 P1): Save is a full
-  // replace, so it must not race the rescued edit.
-  // AUDIT-07-125: never send a full-replace Save for a plan that has not
-  // loaded yet; its exercise list would be empty and erase the saved one.
-  const saveReady =
-    saving === 'no' &&
-    !planLoading &&
-    !editorLocked &&
-    !autosave.replayInFlight &&
-    replayRefetch === 'idle' &&
-    !createMut.isPending &&
-    !updateMut.isPending &&
-    !setExercisesMut.isPending;
-  const canSave = name.trim().length > 0 && saveReady;
-  // U3 (AIB-FINISH-127): Ask AI on a new workout runs this same save (a blank name becomes NEW_WORKOUT_NAME), then reopens the
+  // U3 (AIB-FINISH-127): Ask AI on a new workout runs the same save (a blank name becomes NEW_WORKOUT_NAME), then reopens the
   // screen on the saved plan with the sheet open: the save, close and reopen the coach used to do by hand.
   const [aiSaveError, setAiSaveError] = useState<string | null>(null);
+  /** What the save on its way, or the last one, was asked for: the button of the page ("save"), a first exercise, or Ask AI. */
+  const [askedFor, setAskedFor] = useState<'save' | 'add' | 'ai'>('save');
+  const [firstFailed, setFirstFailed] = useState(false);
 
-  const autosaveLayOver = autosave.layOver;
   /** The page as last drawn: a save takes what stands on it once it is shut. */
   const pageRef = useRef({ name, type, duration, rows });
   pageRef.current = { name, type, duration, rows };
-  /** "Create plan" makes one workout, however often it is tapped: the one it made, and whether it has asked for one. */
-  const madeRef = useRef<string | undefined>(undefined);
+  /** A page makes one workout, however often it is asked to: the one it made, and whether it has asked for one. */
+  const madeRef = useRef<WorkoutPlan | undefined>(undefined);
   const askedRef = useRef(false);
-  const onSave = useCallback(async (forAi = false) => {
-    if (savingRef.current || historyGateRef.current || !(name.trim() || forAi)) return;
+  const { close: closeAdding } = adding;
+  /**
+   * The save of a whole page: a new workout, or with autosave switched off any. One that exists and saves by itself has none.
+   * BUILDER-TOP-2-M: the first exercise makes a new workout ("add"), which then opens as the saved one in the place of this page.
+   */
+  const onSave = useCallback(async (why: 'save' | 'add' | 'ai' = 'save') => {
+    if (savingRef.current || historyGateRef.current || !(name.trim() || why !== 'save')) return;
+    setAskedFor(why);
+    setAiSaveError(null);
+    // The coach has signed out: nothing more is sent, and nothing is said over the sign-in page.
+    const signedIn = signInNow();
+    const isOver = () => signInNow() !== signedIn;
     let answered: () => void = () => undefined;
     const save = new Promise<void>((done) => { answered = done; });
     if (planId) savesOnTheirWay.set(planId, save);
+    const ended = () => {
+      if (savesOnTheirWay.get(planId ?? madeRef.current?.id ?? '') === save) savesOnTheirWay.delete(planId ?? madeRef.current?.id ?? '');
+      answered();
+    };
     try {
       await shutPage();
-      if (planId && autosaveEnabled) await autosaveAnswered(planId);
       const page = pageRef.current;
-      let input = { name: page.name.trim() || name.trim() || NEW_WORKOUT_NAME, type: page.type };
-      let saveRows = page.rows;
-      let cleanDuration = minutesOf(page.duration) ?? undefined;
-      if (autosaveEnabled) {
-        // ROW-NOTE-M: this save replaces the whole plan, so it too goes on top of the newest one.
-        const read = await readNewest();
-        if (read?.isError) throw new Error('the workout plan was not read before the save');
-        if (read?.data?.exercises) {
-          const laid = autosaveLayOver(serverCopyOf(read.data));
-          const { minutes, ...meta } = laid.meta;
-          input = { ...meta, name: meta.name.trim() };
-          saveRows = draftRows(laid.rows, page.rows);
-          // As the page shows it: the newest one, unless the coach typed another.
-          if (minutes !== undefined) cleanDuration = minutes ?? undefined;
-          else if (!durationTouchedRef.current) cleanDuration = read.data.duration_estimate_minutes ?? undefined;
-        }
-      }
+      const input = { name: page.name.trim() || name.trim() || NEW_WORKOUT_NAME, type: page.type };
+      const minutes = minutesOf(page.duration);
       const makes = !planId && !madeRef.current;
       const askedBefore = askedRef.current;
       if (makes) {
         askedRef.current = true;
-        madeRef.current = (await createMut.mutateAsync({ ...input, duration_estimate_minutes: cleanDuration })).id;
+        madeRef.current = await createMut.mutateAsync({ ...input, duration_estimate_minutes: minutes ?? undefined });
       }
-      const resolvedPlanId = planId ?? madeRef.current;
-      if (resolvedPlanId) savesOnTheirWay.set(resolvedPlanId, save);
+      const id = planId ?? madeRef.current?.id;
+      if (!id || isOver()) return;
+      savesOnTheirWay.set(id, save);
       // One that was asked for before, its answer lost, is given back as it was asked for then.
-      const plan = resolvedPlanId && (!makes || askedBefore)
-        ? await updateMut.mutateAsync({ planId: resolvedPlanId, input: { ...input, duration_estimate_minutes: cleanDuration ?? null } })
-        : undefined;
-
-      if (resolvedPlanId) {
-        // MWB-4 #237 R14 (D-001): the fuller payload (incl. weight_lbs +
-        // superset_group_id) is gated on `featureFlags.mwbAutosave`. With the
-        // flag ON it round-trips those fields so an explicit Save does not erase
-        // server-preserved values the coach never re-entered (R11 P1). With the
-        // flag OFF the body is byte-identical to the legacy base-branch shape.
-        // We pass the raw flag (not the composite `autosaveEnabled`, which also
-        // requires isEditing + planId) so a freshly created plan saved under the
-        // flag still gets the fuller, parity-correct payload.
-        const payload: UpsertExerciseRowInput[] = buildSetExercisesPayload(
-          saveRows,
-          featureFlags.mwbAutosave,
-        );
-        await setExercisesMut.mutateAsync({
-          planId: resolvedPlanId,
-          rows: payload,
-          plan,
+      const plan = !makes || askedBefore
+        ? await updateMut.mutateAsync({ planId: id, input: { ...input, duration_estimate_minutes: minutes } })
+        : madeRef.current;
+      if (isOver()) return;
+      // MWB-4 #237 R14 (D-001): the fuller payload (incl. weight_lbs + superset_group_id) is gated on `featureFlags.mwbAutosave`:
+      // with the flag OFF the body is byte-identical to the legacy base-branch shape.
+      const saved = await setExercisesMut.mutateAsync({ planId: id, rows: buildSetExercisesPayload(page.rows, featureFlags.mwbAutosave), plan });
+      if (isOver()) return;
+      if (why === 'add' && plan) {
+        // It opens with what was just saved: the page is not empty for a moment. Not while the page that added the exercises still
+        // slides away over this one.
+        if (Array.isArray(saved) && saved.length === page.rows.length) qc.setQueryData<WorkoutPlan>(['workout-plans', id], { ...plan, exercises: saved });
+        await new Promise<void>((gone) => {
+          const late = setTimeout(gone, WINDOW_LEAVES_MS);
+          closeAdding(() => { clearTimeout(late); gone(); });
         });
-        // All of the page is on the server now: an autosave that waited has nothing left to send.
-        const kept = autosaveEnabled ? qc.getQueryData<WorkoutPlan>(['workout-plans', planId]) : undefined;
-        if (kept && autosaveAdopt(serverCopyOf(kept))) laidPlanRef.current = kept;
       }
-      // Left meanwhile with Back: the page on top now is another one, and is not replaced.
-      if (forAi && resolvedPlanId) return pageGoneRef.current ? undefined : navigation.replace(route.name, { planId: resolvedPlanId, openAi: true });
-      Alert.alert('Plan saved', 'Workout plan saved successfully.');
-      // Left meanwhile with the back arrow: the page on top now is another one.
-      if (!pageGoneRef.current) navigation.goBack();
+      // Left meanwhile with Back: the page on top now is another one, and is neither replaced nor closed.
+      const stands = !pageGoneRef.current && !isOver();
+      ended();
+      if (why === 'save' && !featureFlags.mwbAutosave) Alert.alert('Plan saved', 'Workout plan saved successfully.');
+      if (stands && why === 'save') navigation.goBack();
+      else if (stands) navigation.replace(route.name, why === 'ai' ? { planId: id, openAi: true } : { planId: id, y: room.y });
     } catch {
-      // Left meanwhile with Back: nobody would read it on this page, so the window below says it.
-      if (forAi && !pageGoneRef.current) return setAiSaveError(NEW_WORKOUT_SAVE_FAILED);
-      Alert.alert(
-        'Could not save workout',
-        'The workout could not be saved. Try again in a moment.',
-      );
+      if (isOver()) return;
+      // Left meanwhile: nobody would read it on this page, so the phone's own window says it.
+      if (pageGoneRef.current || !featureFlags.mwbAutosave) Alert.alert('Could not save workout', 'The workout could not be saved. Try again in a moment.');
+      else if (why === 'ai') setAiSaveError(NEW_WORKOUT_SAVE_FAILED);
+      else setFirstFailed(true);
     } finally {
-      savesOnTheirWay.delete(planId ?? madeRef.current ?? '');
-      answered();
+      ended();
       openPage();
     }
-  }, [
-    autosaveAdopt,
-    autosaveEnabled,
-    autosaveLayOver,
-    readNewest,
-    createMut,
-    name,
-    navigation,
-    planId,
-    qc,
-    openPage,
-    route.name,
-    setExercisesMut,
-    shutPage,
-    updateMut,
-  ]);
+  }, [closeAdding, createMut, name, navigation, openPage, planId, qc, room, route.name, setExercisesMut, shutPage, updateMut]);
+  saveNewRef.current = featureFlags.mwbAutosave && !isEditing ? () => void onSave('add') : null;
 
   // MWB-4 #237 R10 (P1): the status pill renders the hook's own `autosave.status`
   // EXCEPT when the replay's forced refetch has hard-failed — then we render the
   // recoverable 'conflict' state ("Edited elsewhere — tap to refresh") so the
-  // coach has a visible, calm path out while Save stays blocked. The hook's
+  // coach has a visible, calm path out while Undo stays off. The hook's
   // status does not model a refetch failure (it tracks the send lifecycle), so
   // the screen owns this overlay. When the failed state is active the pill's tap
   // re-runs the refetch (`runReplayRefetch`); otherwise it retries the flush as
@@ -1243,10 +1214,10 @@ export default function CoachWorkoutBuilderScreen() {
     const t = aiToast ? setTimeout(() => setAiToast(null), 10_000) : undefined;
     return () => clearTimeout(t);
   }, [aiToast]);
-  // A new workout: with Ask AI on, the tap saves it first (onSave(true) reopens the screen with the sheet open). Paused or out of
+  // A new workout: with Ask AI on, the tap saves it first (onSave('ai') reopens the screen with the sheet open). Paused or out of
   // credits, the sheet opens straight away with that state and nothing is saved.
   const aiOnNew = !isEditing && featureFlags.mwbAutosave;
-  const savingNew = !isEditing && (createMut.isPending || setExercisesMut.isPending);
+  const savingNew = saving !== 'no' && askedFor === 'ai';
   const aiBarLabel = savingNew ? NEW_WORKOUT_SAVING : isBlank ? NEW_WORKOUT_PROMPT : 'Ask AI to change this workout';
   const openAi = useCallback(() => {
     if ((!autosaveEnabled && !aiOnNew) || savingRef.current || overRef.current) return;
@@ -1255,10 +1226,8 @@ export default function CoachWorkoutBuilderScreen() {
       overRef.current = true;
       return setAiOpen(true);
     }
-    if (!saveReady) return;
-    setAiSaveError(null);
-    void onSave(true);
-  }, [autosaveEnabled, aiOnNew, ai.status?.state, saveReady, onSave]);
+    void onSave('ai');
+  }, [autosaveEnabled, aiOnNew, ai.status?.state, onSave]);
   // Arrival with openAi (Ask AI on a new workout, or New workout with AI in the library): once the plan has loaded, open the
   // sheet; on a new workout take the same path as a tap on the Ask AI bar. BUILDER-TOP-M: not over another page. It comes once that
   // one has slid away.
@@ -1372,10 +1341,10 @@ export default function CoachWorkoutBuilderScreen() {
         : editorLocked || planLoading || nameless ? null
           : savesNow ? 'Saving' : 'Saved';
 
-  // The answers of Undo and of Ask AI stand under the line; on a page that is scrolled away from it, in the bar, where the arrow is.
-  // Why a save was refused stands under the line alone. The bar does not scroll, so its answers leave room for what stands under them
-  // at any size of the phone's text.
-  const [away, setAway] = useState(false);
+  // The answers of Undo, of Ask AI and of a first save that failed stand under the line; on a page that is scrolled away from it, in
+  // the bar, where the arrow is. Why a save was refused stands under the line alone. The bar does not scroll, so its answers leave
+  // room for what stands under them at any size of the phone's text.
+  const [away, setAway] = useState((stoodAt ?? 0) > TOP_GONE);
   const { onScroll: keepBox } = fieldInView;
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     keepBox(e);
@@ -1389,16 +1358,27 @@ export default function CoachWorkoutBuilderScreen() {
     return () => clearTimeout(t);
   }, [away, fine]);
   const grows = away ? BAR_GROWS : undefined;
+  // For as long as there is something to save: an exercise, or a name whose "Create plan" was tapped.
+  const unsaved = firstFailed && saving === 'no' && askedFor !== 'ai' && (rows.length > 0 || (askedFor === 'save' && !!name.trim()));
   const answers = [
     autosave.refusal && !away ? <Text key="refused" testID="mwb-autosave-refusal" accessibilityLiveRegion="polite" style={styles.answer}>{describeAutosaveRefusal(autosave.refusal)}</Text> : null,
     aiSaveError ? <Text key="ai" testID="ai-save-error" accessibilityRole="alert" maxFontSizeMultiplier={grows} style={styles.answer}>{aiSaveError}</Text> : null,
     historyNotice ? <Text key="undo" accessibilityLiveRegion="polite" maxFontSizeMultiplier={grows} style={styles.answer}>{historyNotice}</Text> : null,
+    unsaved ? <Text key="unsaved" accessibilityRole="alert" maxFontSizeMultiplier={grows} style={styles.answer}>{UNSAVED_WORDS}</Text> : null,
+    unsaved ? (
+      <HapticPressable key="try" accessibilityRole="button" accessibilityLabel="Try again" onPress={() => void onSave(askedFor)} style={styles.checkAgain}>
+        <Text maxFontSizeMultiplier={grows} style={styles.answerWords}>Try again</Text>
+      </HapticPressable>
+    ) : null,
     historyGate && historyGate.phase !== 'running' ? (
       <HapticPressable key="again" accessibilityRole="button" accessibilityLabel="Check again" onPress={() => void checkHistoryAgain()} style={styles.checkAgain}>
         <Text maxFontSizeMultiplier={grows} style={styles.answerWords}>Check again</Text>
       </HapticPressable>
     ) : null,
   ].filter(Boolean);
+
+  const savesItself = featureFlags.mwbAutosave;
+  const addLine = online ? null : `Adding exercises needs a connection.${keeps ? ' Changes to sets, reps and load still save.' : ''}`;
 
   return (
     <KeyboardAvoidingView
@@ -1423,7 +1403,7 @@ export default function CoachWorkoutBuilderScreen() {
       </BuilderBar>
       {/* Round what scrolls: on Android the six dots and the page's own scroll know of each other only so. */}
       <GestureHandlerRootView style={styles.scrolls}>
-      <ScrollView {...fieldInView} onScroll={onScroll} scrollEnabled={!held} testID="builder-page" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
+      <ScrollView {...fieldInView} onScroll={onScroll} scrollEnabled={!held} testID="builder-page" contentOffset={stoodAt === undefined ? undefined : { x: 0, y: stoodAt }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
         onLayout={(e) => { fieldInView.onLayout(e); room.height = e.nativeEvent.layout.height; }}
         onContentSizeChange={(_width, height) => { fieldInView.onContentSizeChange(); room.all = height; }}>
         <BuilderMast name={name} nameRef={nameRef} locked={boxesOff} place={place}
@@ -1495,26 +1475,26 @@ export default function CoachWorkoutBuilderScreen() {
           )}
         </View>
 
-        {/* Outlined: "Save changes" is the one filled button of this page. Without a connection as C_offline draws it. */}
-        {online ? null : (
-          <Text testID="builder-add-line" accessibilityLiveRegion="polite" style={styles.addLine}>
-            {`Adding exercises needs a connection.${keeps ? ' Changes to sets, reps and load still save.' : ''}`}
-          </Text>
+        {/* A new workout is made by its first exercise. One that has only a name yet is made here. */}
+        {savesItself && !isEditing && rows.length === 0 && name.trim() ? (
+          <HapticPressable testID="builder-save" accessibilityRole="button" accessibilityState={{ disabled: buttonsOff }} disabled={buttonsOff} onPress={() => void onSave()}
+            containerStyle={styles.addRoom} style={styles.add}>
+            <Text style={[typography.bodyMd, { color: sc.accentText }]}>Create plan</Text>
+          </HapticPressable>
+        ) : null}
+        {/* With autosave switched off nothing saves by itself: the button that saves is the filled one, at the end of the list, and
+            "Add exercise" stands outlined over it. */}
+        {savesItself ? null : (
+          <>
+            {addLine ? <Text testID="builder-add-line" accessibilityLiveRegion="polite" style={styles.addLine}>{addLine}</Text> : null}
+            <HapticPressable testID="builder-add" accessibilityRole="button" accessibilityState={{ disabled: buttonsOff || !online }} disabled={buttonsOff || !online}
+              onPress={openPicker} containerStyle={styles.addRoom} style={[styles.add, !online && styles.addOff]}>
+              <Text style={[typography.bodyMd, { color: online ? sc.accentText : sc.textOnDisabled }]}>Add exercise</Text>
+            </HapticPressable>
+            <PrimaryButton testID="builder-save" label={isEditing ? 'Save changes' : 'Create plan'} disabled={!name.trim() || planLoading || saving !== 'no'}
+              loading={saving !== 'no'} onPress={() => void onSave()} style={styles.saveBtn} />
+          </>
         )}
-        <HapticPressable testID="builder-add" accessibilityRole="button" accessibilityState={{ disabled: buttonsOff || !online }} disabled={buttonsOff || !online}
-          onPress={openPicker} containerStyle={styles.addRoom} style={[styles.add, !online && styles.addOff, editorLocked && styles.dim]}>
-          <Text style={[typography.bodyMd, { color: online ? sc.accentText : sc.textOnDisabled }]}>Add exercise</Text>
-        </HapticPressable>
-
-        {/* The one filled forest action (DS-PRIMITIVES-133 PrimaryButton). */}
-        <PrimaryButton
-          label={isEditing ? 'Save changes' : 'Create plan'}
-          disabled={!canSave}
-          loading={saving !== 'no' || createMut.isPending || updateMut.isPending || setExercisesMut.isPending}
-          onPress={() => void onSave()}
-          style={styles.saveBtn}
-          testID="builder-save"
-        />
       </ScrollView>
       </GestureHandlerRootView>
       {aiToast ? (
@@ -1523,6 +1503,7 @@ export default function CoachWorkoutBuilderScreen() {
             onUndo={() => { setAiToast(null); void runHistoryStep('undo'); }} />
         </View>
       ) : null}
+      {savesItself ? <BuilderFoot line={addLine} off={editorLocked} busy={saving !== 'no'} onAdd={openPicker} /> : null}
       <BuilderMenu window={menu} lines={lines}
         details={{
           type, minutes: duration, off: boxesOff, onDone: () => void sendMinutes(),
@@ -1546,7 +1527,7 @@ export default function CoachWorkoutBuilderScreen() {
         paused={editorLocked && !historyBusy} pill={autosaveEnabled ? { status: pillStatus, mirrorDegraded: autosave.mirrorDegraded, refused: !!autosave.refusal } : null} onPill={onPillPress}
         onChange={(ids, patch) => ids.forEach((id) => updateRow(id, patch))} onSwap={swapRow} onRemove={removeRow} onClose={closeExercise} />
       {adding.there ? (
-        <ExercisePicker key={adding.opening} visible={adding.visible} onGone={adding.onGone} title={name.trim()} rows={rows} ofProgram={!!existingPlan?.program_id} busy={buttonsOff} onAdd={addExercises}
+        <ExercisePicker key={adding.opening} visible={adding.visible} onGone={adding.onGone} title={name.trim()} under={place ? placeWords(place) : undefined} rows={rows} ofProgram={!!existingPlan?.program_id} busy={buttonsOff} onAdd={addExercises}
           onClose={() => adding.close()}
           onSupport={() => adding.close(() => openSupportFrom(navigation))} // the support inbox opens on the page under it, and its chat over that: so it goes first
         />

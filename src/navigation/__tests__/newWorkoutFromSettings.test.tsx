@@ -230,7 +230,7 @@ it('BUILDER-TOP-M, a day of a program: another day opens in its place, it is sti
   expect([pagesOf('Templates'), names(v)]).toEqual([['ProgramsLibrary', 'ProgramEditor', 'CoachWorkoutBuilder'], ['Leg day4']]);
   await tab(v, 'Home');
   await tab(v, 'Programs');
-  expect([nav.getCurrentRoute()?.params, names(v)]).toEqual([{ planId: 'day4' }, ['Leg day4']]);
+  expect([nav.getCurrentRoute()?.params, names(v)]).toEqual([{ planId: 'day4', place: { programId: 'prog', week: 0, day: 3 }, name: 'Leg day4' }, ['Leg day4']]);
   await back();
   expect([nav.getCurrentRoute()?.name, questions()]).toEqual(['ProgramEditor', []]);
 });
