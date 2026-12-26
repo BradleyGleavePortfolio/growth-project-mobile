@@ -205,9 +205,13 @@ export const makeStyles = (colors: ThemeColors) =>
   // measures the row twice, the second time with its height known, and there the button grew to the height of the whole
   // card, so "Previous" and the bin hung half out of it (a browser gives such a column no free height, so no web picture
   // showed it). Where the text is too large for one line, the numbers go under the word.
-  previousLine: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 40 },
-  // From the left, not stretched: on one line the button ends with its words, so a finger on the empty rest changes nothing.
-  previousOwnLine: { flexBasis: '100%', alignItems: 'flex-start' },
+  // LOGGER-PREVIOUS-M: the room on the left is a margin, so it is no part of the button.
+  previousLine: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', alignItems: 'center', gap: 6, minHeight: 44, marginLeft: 40 },
+  // Words that do not fit on one line: a row that wraps takes the whole room, a column is as wide as its longer line.
+  previousTwoLines: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'flex-start', justifyContent: 'center' },
+  // From the left, not stretched: the button ends with its words, so a finger on the empty rest changes nothing. The line
+  // itself takes no finger (box-none): it lies over the reach of "As planned" above it.
+  previousOwnLine: { flexBasis: '100%', alignItems: 'flex-start', pointerEvents: 'box-none' },
   previousBesideBin: { flexGrow: 1, flexShrink: 1, alignItems: 'flex-start' },
   // SET-EDIT-M: under an open set, "Previous" (when shown) on the left and the
   // remove control on the right, on one line.
@@ -217,6 +221,8 @@ export const makeStyles = (colors: ThemeColors) =>
   // cannot land on the bin drawn under it, and between the numbers and a pill
   // that wraps under them.
   setLineOpen: { rowGap: 6 },
+  // Before "Previous" for a finger: long words on a narrow phone lie under the 6 points of reach below the pill.
+  setLineDone: { zIndex: 1 },
   // C1 v2 "As planned": an outlined pill, filled forest on the next set to do.
   asPlannedBtn: {
     minWidth: 44,
