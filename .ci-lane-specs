@@ -1,0 +1,13 @@
+src/__tests__/coachWorkoutBuilderUndo.test.tsx
+src/__tests__/timedSets196Builder.test.tsx
+src/screens/coach/__tests__/builderAsksBeforeLeaving.test.tsx
+src/screens/coach/__tests__/builderFoot.test.tsx
+src/screens/coach/__tests__/builderTop.test.tsx
+src/screens/coach/__tests__/exerciseNote.test.tsx
+src/screens/coach/__tests__/savedWorkoutsFresh.test.tsx
+src/screens/coach/__tests__/workoutBuilderAnyLine.test.tsx
+src/screens/coach/programs/__tests__/copyWeek.test.ts
+src/screens/coach/programs/__tests__/copyWeekPage.test.tsx
+src/hooks/__tests__/useAutosave.test.tsx
+src/__tests__/coachWorkoutBuilderAutosave.test.tsx
+src/navigation/__tests__/newWorkoutFromSettings.test.tsx

@@ -63,6 +63,14 @@ it("7: a copy stands when all its places have a new workout; a day that was kept
   expect([stands(before, keep), stands([...before, made(1, 1)], keep), stands([...before, made(1, 4)], keep)]).toEqual([false, true, false]);
 });
 
+it("7: it goes on only when every place has a workout, the kept ones too, and this week has no day it did not have at the press", () => {
+  const before = [day(0, 0), day(0, 1), day(1, 0)];
+  const own = { ...day(1, 1), plan_id: "own" };
+  const stands = (now: ProgramDay[]) => copyStands(before, now, 0, { into: [1], if_filled: "keep" });
+  expect([stands([...before, own]), stands([day(0, 1), day(1, 0), own])]).toEqual([true, true]);
+  expect([stands([day(0, 0), day(0, 1), own]), stands([...before, own, day(0, 4)]), stands([day(0, 0), day(0, 4), day(1, 0), own])]).toEqual([false, false, false]);
+});
+
 it("8: the line, and what tells that an Undo did arrive", () => {
   expect([copiedLine(2, 2, 0), copiedLine(0, 1, 1), copiedLine(2, 2, 3)]).toEqual([
     "Week 3 copied into 2 weeks.", "Week 1 copied into 1 week. 1 filled day was kept.", "Week 3 copied into 2 weeks. 3 filled days were kept.",

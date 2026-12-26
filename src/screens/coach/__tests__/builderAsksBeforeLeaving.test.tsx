@@ -456,15 +456,18 @@ describe('a new workout that is left while its first save runs', () => {
     atList();
   });
 
-  it('another page opened over it while it ran, and the coach is back on it: what is typed there now is asked about too', async () => {
+  it('another page opened over it while it ran, and the coach is back on it: it is the saved one, so what is typed there now saves itself and nothing asks', async () => {
     const v = await openSaving('work');
     await act(async () => { nav.navigate('Programs', { screen: 'SupportInbox' }); });
     await pass(10_000);
+    expect(pages()).toEqual(['ProgramsLibrary', 'CoachWorkoutBuilder', 'SupportInbox']);
     await pressAndroidBack();
     onPage();
+    expect(nav.getCurrentRoute()?.params).toEqual(expect.objectContaining({ planId: 'made' }));
     await type(v, 'Plan name', 'Pull day');
     await headerBack(v);
-    expect(questions()).toHaveLength(1);
+    atList();
+    expect(alerts()).toHaveLength(0);
   });
 
   it('nothing in it: Ask AI makes an empty one, and Back meanwhile asks nothing', async () => {

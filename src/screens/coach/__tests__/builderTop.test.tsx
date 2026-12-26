@@ -544,6 +544,19 @@ describe('the days', () => {
     await wait(1_000);
     expect(place()).not.toBe('p2');
   });
+  it('COPY-WEEK-M beside BUILDER-TOP-2-M: a removed workout says so with an empty name too, and keeps nobody from the other days when the phone has no room for what was typed', async () => {
+    const v = await open();
+    jest.spyOn(AsyncStorage, 'setItem').mockRejectedValue(new Error('no room'));
+    Object.assign(mockWorld, { refuse: 404, why: 'Workout plan not found' });
+    await type(v, 'Plan name', 'Legs');
+    await wait(3_000);
+    await type(v, 'Plan name', ' ');
+    await wait(1_500);
+    expect([v.queryByTestId('mwb-autosave-pill')?.props.accessibilityLabel, !!mast(v).queryByTestId('mwb-autosave-refusal')]).toEqual(['Not saved \u2014 workout removed', true]);
+    await press(dayOf(v, 4));
+    await wait(1_000);
+    expect(place()).toBe('p3');
+  });
   it.each([['Ask AI', 'ai', 'ai-builder-sheet'], ['the history', 'history', 'revision-history-sheet']])('a tap that lands on a day while %s is open does nothing', async (_what, key, page) => {
     const v = await open();
     await openMenu(v);
