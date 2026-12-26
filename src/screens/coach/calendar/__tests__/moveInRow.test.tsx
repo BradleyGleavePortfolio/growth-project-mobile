@@ -23,7 +23,7 @@ jest.mock('../../../../api/schedulingApi', () => ({
 
 import { schedulingApi } from '../../../../api/schedulingApi';
 import { calendarErrorMessage } from '../../../../calendar/schedulingErrors';
-import { asks, jan, NOW, one } from '../../../../testSupport/coachDay';
+import { asks, jan, LINK, NOW, one } from '../../../../testSupport/coachDay';
 import { onPhone, type Part, type Placed } from '../../../../testSupport/phoneScreen';
 import CoachBookingInboxScreen from '../../CoachBookingInboxScreen';
 import { cardStyles } from '../RequestCard';
@@ -572,6 +572,29 @@ describe('FIX ROUND 1: the answer to a move that was taken', () => {
         .toEqual([[`Moved to ${['Wed', 'Thu', 'Fri', 'Sat'][to - 13]}, Jan ${to}, 12:30 PM.`, cardStyles.grey.color, true, true]]);
       expect([seen(row), p.row()]).toEqual([true, expect.stringContaining(`Moved by you from ${['Wed', 'Thu', 'Fri', 'Sat'][Number(from) - 13]}`)]);
     });
+
+  // LS round 2, C1 (COACH-MONTH-M). As many lines before as after, so the lower part of the row tells the phone nothing new when the row changes its place.
+  it.each([[14, 16], [16, 14]])('1: moved before, and the phone tells its layout before the week in hand has the new time: from Jan %i to Jan %i row and words are whole on the screen', async (from, to) => {
+    held = [...week(5), session({ ...LINK, moved_by_role: 'client', moved_from_start_at: iso('11 9:00'), start_at: iso(`${from} 13:00`), end_at: iso(`${from} 14:00`) })];
+    open = [`${to} 12:30`];
+    let done: () => void = () => undefined;
+    api.rescheduleSession.mockImplementation((id, { start_at, end_at }) => new Promise((ok) => { done = () => ok(take(id, { start_at, end_at })); }));
+    const [p, room] = [await mount(390, 659), 659];
+    await p.tell();
+    for (const testID of ['calendar-row-jordan', 'coach-move-session-jordan']) { await p.press(testID); await p.tell(); }
+    await fireEvent(p.view.getByTestId('time-choice'), 'touchStart');
+    await p.choose(to, '12:30');
+    await fireEvent(p.view.getByTestId('time-choice'), 'touchEnd'); await p.tell();
+    const button = p.id('coach-move-send-jordan');
+    await act(async () => (ScrollView.prototype.scrollTo as unknown as (o: { y: number }) => void)({ y: Math.max(p.at(), button.y + button.height + 16 - room) }));
+    await p.send(); await p.tell();
+    await act(async () => done()); await p.tell(); // drawn with the answer, the row still at its old place
+    await wait(500); await p.tell();
+    const parts = p.lay();
+    const top = Math.min(p.at(), Math.max(0, parts[parts.findIndex((q) => q.part.props.testID === 'coach-calendar') + 1].height - room));
+    const seen = (q: Placed) => q.y >= top - 0.5 && q.y + q.height <= top + room + 0.5;
+    expect([seen(p.id('calendar-row-jordan')), answers(p).map((q) => [drawn(q.part), seen(q)])]).toEqual([true, [[`Moved to ${to === 16 ? 'Sat' : 'Thu'}, Jan ${to}, 12:30 PM.`, true]]]);
+  });
 
   it.each(['calendar-tab-week', 'calendar-tab-day'] as const)('1, 3: %s: the answer comes a moment before the week in hand has the new time, and is not taken for an old one', async (tab) => {
     let done: () => void = () => undefined;
