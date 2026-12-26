@@ -1,0 +1,6 @@
+src/navigation/__tests__/communityAlertM.test.tsx
+src/__tests__/coachSafetyAlert.test.tsx
+src/__tests__/commandCenterScreens.test.tsx
+src/__tests__/fix934r3RiskConsumers.test.tsx
+src/navigation/__tests__/zz01.test.tsx
+src/navigation/__tests__/zz02.test.tsx

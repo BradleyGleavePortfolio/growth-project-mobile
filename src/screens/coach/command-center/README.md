@@ -62,9 +62,9 @@ All list screens support:
   line in full at any text size, then the client's message on one muted line) and open `CoachSafetyAlertScreen`. A crisis alert never shows the
   client's words, on the card or the screen (`safetyQuote`); its screen line is "Roman sent {first name} a crisis safety
   reply. Please check in with them today." Any other type stays an ordinary row. Tests: `coachSafetyAlert.test.tsx`.
-- COMMUNITY-ALERT-M: `community_photo_safety` and `community_text_safety` wear the same card and are pinned with these
-  (`isPinnedAlert`), without a quote or an alert page: `openCommunityAlert` opens the file of a person on the coach's list,
-  else the space, else the Community page. Test: `src/navigation/__tests__/communityAlertM.test.tsx`.
+- COMMUNITY-ALERT-M: `community_photo_safety` and `community_text_safety` wear the same card, with the name and without a
+  quote, and are pinned with these (`isPinnedAlert`). They have no alert page: `openCommunityAlert` opens the file of a
+  person on the coach's list, else the space, else the Community page. Test: `src/navigation/__tests__/communityAlertM.test.tsx`.
 - SAFETY-CHAT-ROUTE (agent 159): the screen's Message {first name} opens that client's chat through `openInboxChat`; with the
   six tabs in Messages over the inbox, so Back lands on the inbox, then on the alert (off: over the alert, as before). Test:
   `src/__tests__/coachChatRoute159.test.tsx`.

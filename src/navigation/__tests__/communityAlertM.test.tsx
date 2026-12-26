@@ -203,11 +203,12 @@ describe('where a tap on Actions leads', () => {
     expect(where()).toEqual(['CommandCenter']);
   });
 
-  it.each(KINDS)('the look (%s): safety gold with the Safety tag and the server\'s line in full, never a quote', async (kind) => {
+  it.each(KINDS)('the look (%s): safety gold with the name, the Safety tag and the server\'s line in full, never a quote', async (kind) => {
     const view = await actions(row(kind, { quote: 'My words.' }));
     const card = view.getByTestId('command-center-safety-alert-row');
     expect(StyleSheet.flatten(card.props.style)).toMatchObject({ backgroundColor: safetyGold.card, borderColor: safetyGold.edge });
-    expect(card.props.accessibilityLabel).toBe(`The line of ${kind}.`);
+    expect(view.getByText('Jordan Lee')).toBeTruthy(); // the whole name: the page a tap opens does not say who
+    expect(card.props.accessibilityLabel).toBe(`Jordan Lee. The line of ${kind}.`);
     expect(view.getByText(`The line of ${kind}.`).props.numberOfLines).toBe(0);
     expect(view.getByTestId('safety-tag', { includeHiddenElements: true })).toBeTruthy();
     expect(view.queryByText('My words.')).toBeNull();
