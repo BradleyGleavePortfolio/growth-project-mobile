@@ -90,6 +90,7 @@ it('open slots sends the session type so the server sizes slots to it', async ()
 });
 
 it('session types: archived ones only on explicit request', async () => {
+  mockApi.get.mockResolvedValue({ data: [] }); // an answer that is no list is a failed read
   await schedulingApi.listSessionTypes('c1');
   expect(mockApi.get).toHaveBeenLastCalledWith('/scheduling/coaches/c1/session-types');
   await schedulingApi.listSessionTypes('c1', { includeArchived: true });
