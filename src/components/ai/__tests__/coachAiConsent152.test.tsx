@@ -43,12 +43,10 @@ import { aiBuilderApi, toAiBuilderError, type AiBuilderProposal, type AiBuilderS
 import type { ProgramDay } from '../../../api/programsApi';
 import { lightTokens, radius } from '../../../theme/tokens';
 import { CoachRomanSwitch } from '../../../screens/coach/settings/CoachRomanSwitch';
-import { makeStyles } from '../../../screens/coach/settings/styles';
 import { coachAiConsentApi, markCoachAskedAtSignUp, parseCoachAiConsentStatus, type CoachAiConsentOutcome, type CoachAiConsentState } from '../../../api/coachAiConsentApi';
 import { ROMAN_LOADING_A11Y_LABEL } from '../../roman/romanVoice';
 import { COACH_AI_CONSENT_COPY as COPY, COACH_AI_CONSENT_COPY_SHA256 } from '../../../lib/ai/coachAiConsentCopy';
 import { aiRefusalCopy, aiRefusalFromHttp, aiRefusalFromStreamCode, aiRefusalOf } from '../../../lib/ai/aiRefusal';
-import type { ThemeColors } from '../../../theme/ThemeProvider';
 import http from '../../../services/api';
 
 const ok = (state: CoachAiConsentState) => ({ kind: 'ok' as const, status: { state, granted: state === 'granted', asked: state !== 'not_asked' } });
@@ -186,16 +184,13 @@ describe.each([false, true])('refusal corners (compact=%s)', (compact) => {
 });
 
 describe('Settings > Privacy switch', () => {
-  const colors = new Proxy({}, { get: () => '#000000' }) as ThemeColors;
-  const styles = makeStyles(colors);
-
   it('on for a grant; off withdraws at once', async () => {
     const api = makeApi('granted');
-    const r = await render(<CoachRomanSwitch colors={colors} styles={styles} api={api} />);
+    const r = await render(<CoachRomanSwitch api={api} />);
     const sw = await r.findByTestId('coach-settings-roman-ai-switch');
     expect(sw.props.value).toBe(true);
-    expect(r.getByTestId('coach-settings-roman-ai-icon').props).toMatchObject({ name: 'shield-checkmark-outline', size: 20, color: colors.textSecondary });
-    expect(r.getByTestId('coach-settings-roman-ai-divider').props.style).toEqual(styles.divider);
+    // COACH-SETTINGS-C-M: the icon of a Style C row; the line to the next row is the card's (StyleCGroup), not this row's own.
+    expect(r.getByTestId('coach-settings-roman-ai-icon').children[0]).toMatchObject({ props: { name: 'shield-checkmark-outline', size: 22, color: lightTokens.accentText } });
     expect(r.getByText(COPY.switchHint)).toBeTruthy();
     await fireEvent(sw, 'valueChange', false);
     await waitFor(() => expect(r.getByTestId('coach-settings-roman-ai-switch').props.value).toBe(false));
@@ -204,7 +199,7 @@ describe('Settings > Privacy switch', () => {
 
   it('off after a withdrawal; a tap on the row opens the request and Allow turns it on', async () => {
     const api = makeApi('withdrawn');
-    const r = await render(<CoachRomanSwitch colors={colors} styles={styles} api={api} />);
+    const r = await render(<CoachRomanSwitch api={api} />);
     await fireEvent.press(await r.findByTestId('coach-settings-roman-ai'));
     expect(api.grant).not.toHaveBeenCalled();
     await fireEvent.press(await r.findByText(COPY.allow));
@@ -213,7 +208,7 @@ describe('Settings > Privacy switch', () => {
 
   it('a withdrawal that is not saved goes back on and says so', async () => {
     const api = { ...makeApi('granted'), withdraw: jest.fn(async () => ({ kind: 'unavailable' as const, status: 503 as const })) };
-    const r = await render(<CoachRomanSwitch colors={colors} styles={styles} api={api} />);
+    const r = await render(<CoachRomanSwitch api={api} />);
     await fireEvent(await r.findByTestId('coach-settings-roman-ai-switch'), 'valueChange', false);
     expect(await r.findByTestId('coach-settings-roman-ai-failed')).toBeTruthy();
     expect(r.getByTestId('coach-settings-roman-ai-switch').props.value).toBe(true);
