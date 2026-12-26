@@ -104,6 +104,7 @@ import { carryWeight, enterWeight, lastTimeFirst, ownWeight, withoutSet } from '
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
 import { blockBests, type BlockBest } from './active-workout/blockBest';
 import { useScreenStaysOn } from './active-workout/useScreenStaysOn';
+import { useSandSheet } from './active-workout/useSandSheet';
 import { getTodayString } from '../../utils/date';
 import { featureFlags } from '../../config/featureFlags';
 import { logger } from '../../utils/logger';
@@ -253,6 +254,7 @@ export default function ActiveWorkoutScreen() {
   const restEndsAtRef = useRef(0);
   const restTotalRef = useRef(0); // its whole length in seconds, for the ring (RestBand)
   const [showAddModal, setShowAddModal] = useState(false);
+  const sheet = useSandSheet(showAddModal);
   // True from the Finish confirmation until the server answers. Blocks a
   // second Finish (which logged the workout twice) and shows progress.
   const [saving, setSaving] = useState(false);
@@ -1674,7 +1676,7 @@ export default function ActiveWorkoutScreen() {
             notStarted: at !== upNext?.block && sets.length > 0 && !sets.some((set) => set.completed),
             foldable: !!upNext && !block.includes(lastTicked) && sets.length > 0 && sets.every((set) => set.completed),
           };
-          const changeRest = (restSec: number) => setSessionExercises((prev) => prev.map((e, i) => (block.includes(i) ? { ...e, restSec } : e)));
+          const changeRest = (restSec: number) => setSessionExercises((prev) => prev.map((e, i) => (block.includes(i) ? { ...e, restSec, ownRestSec: undefined } : e)));
           const cards = block.map((exIdx): ExerciseCardProps => {
             const exercise = sessionExercises[exIdx];
             return {
@@ -1719,8 +1721,9 @@ export default function ActiveWorkoutScreen() {
     </Screen>
 
       {/* Add Exercise Modal */}
-      <Modal visible={showAddModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowAddModal(false)}>
-        <View style={styles.modalContainer}>
+      {sheet.clock}
+      <Modal visible={sheet.visible} animationType="slide" presentationStyle="pageSheet" statusBarTranslucent onRequestClose={() => setShowAddModal(false)}>
+        <View style={[styles.modalContainer, sheet.room]} testID="exercise-sheet">
           <View style={styles.modalHeader}>
             <HapticPressable intent="light" style={styles.modalClose} onPress={() => setShowAddModal(false)} accessibilityRole="button" accessibilityLabel="Close">
               <Ionicons name="close" size={24} color={colors.textPrimary} />

@@ -172,7 +172,7 @@ it('a rest goes on under the sheet of Add exercise, and ends there with its one 
   expect(view.queryByTestId('rest-timer')).toBeNull();
 });
 
-it('the ring: 40 across, a stroke of 4, leaf over the frame line; a screen reader passes it and is not told each second', async () => {
+it('the ring: 40 across, a stroke of 4, leaf over the drawn #3A5C46; a screen reader passes it and is not told each second', async () => {
   const view = await open();
   await tick(view);
   expect(view.queryByTestId('rest-ring')).toBeNull(); // hidden from a screen reader
@@ -183,7 +183,7 @@ it('the ring: 40 across, a stroke of 4, leaf over the frame line; a screen reade
   expect([paint('rest-ring-whole').strokeWidth, paint('rest-ring-left').strokeWidth].map(Number)).toEqual([4, 4]);
   const ink = (hex: string) => (parseInt(hex.slice(1), 16) | 0xff000000) >>> 0;
   const stroke = (id: string) => ((paint(id).stroke as { payload: number }).payload >>> 0);
-  expect([stroke('rest-ring-whole'), stroke('rest-ring-left')]).toEqual([ink(sc.data.frameOnDark), ink(sc.data.leaf)]);
+  expect([stroke('rest-ring-whole'), stroke('rest-ring-left')]).toEqual([ink('#3A5C46'), ink(sc.data.leaf)]);
   const box = view.getByTestId('rest-timer') as unknown as Host;
   expect([box, ...box.queryAll(() => true)].filter((n) => n.props.accessibilityLiveRegion || n.props['aria-live'] || n.props.accessibilityRole === 'timer')).toEqual([]);
 });
