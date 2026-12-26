@@ -19,6 +19,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import type { GetSamplesParams } from '../../../../api/wearablesSamplesApi';
+import api from '../../../../services/api';
 
 type Ask = GetSamplesParams;
 const mockAsk = jest.fn<Promise<object>, [Ask]>();
@@ -26,7 +27,7 @@ jest.mock('../../../../api/wearablesSamplesApi', () => ({
   ...jest.requireActual('../../../../api/wearablesSamplesApi'),
   wearablesSamplesApi: { getSamples: (p: Ask) => mockAsk(p) },
 }));
-jest.mock('../../../../config/featureFlags', () => ({ featureFlags: { healthPages: true } }));
+jest.mock('../../../../config/featureFlags', () => ({ featureFlags: { healthPages: true, shareSendV1: true } }));
 jest.mock('../../../../hooks/useWearableConnections', () => ({
   useWearableConnections: () => ({ data: [{ provider: 'APPLE_HEALTHKIT', status: 'connected', last_synced_at: null }], refetch: jest.fn() }),
 }));
@@ -176,6 +177,15 @@ describe.each([
     expect(nav.getCurrentRoute()?.params).toEqual(WEIGHT);
     expect(screen.getByLabelText(`Latest reading, ${new Date(now - 5 * 60_000).getUTCDate()} Dec: 79.3 kg`)).toBeTruthy();
   });
+});
+
+// STEPS-WAIT-M: with a switch missing from the model above, the share sheet of Steps asked a real network for the coach's
+// name, and settled() waited for it: red whenever the runner's look for that server took more than a second.
+it.each(PAGES)('%s asks for the readings and nothing else', async (_name, route, params) => {
+  const other = jest.spyOn(api, 'get').mockResolvedValue({ data: {} });
+  await open(route, params);
+  expect(asked()).toHaveLength(1);
+  expect(other.mock.calls).toEqual([]);
 });
 
 it('the pages of one hour share one saved answer: the server is asked once', async () => {
