@@ -66,9 +66,10 @@ beforeEach(() => {
   jest.spyOn(Date, 'now').mockImplementation(() => now);
   alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  mockSay.mockReset().mockImplementation(async (method: string) => {
+  mockSay.mockReset().mockImplementation(async (method: string, url: string) => {
     if (method !== 'get' && refusal) throw refusal();
-    return { data: method === 'get' ? { contents: rows } : {} };
+    if (method !== 'get') return { data: {} };
+    return { data: url === AT ? { contents: rows } : /daily-meal-plans/.test(url) ? [] : { items: [], next_cursor: null } }; // the form opens on a kind that reads its library
   });
   as('ios');
   phone(390, 844);
@@ -139,7 +140,7 @@ describe('the row in the form', () => {
   ])('1: says "%s"', async (words, asks) => {
     const view = await edit(checkIn(asks));
     expect(says(view)).toBe(`What it asks, ${words}`);
-    expect(view.getByText(words)).toBeTruthy();
+    expect(view.getByText(words).props.children).toBe(words.replace('a line', 'a\u00a0line').replace('A line', 'A\u00a0line').replace(' own', '\u00a0own')); // no line ends inside a pair
   });
 
   it('1: stands under the hour, for every time, Right away too, and not for a message', async () => {
@@ -451,6 +452,16 @@ describe('attacks', () => {
     await close(view);
     expect(view.queryByTestId('content-attach-message')).toBeNull();
   });
+
+  it('the clock of the phone set back an hour while a page stands: every tap is still taken', async () => {
+    const view = await asking();
+    now -= 3_600_000;
+    await tap(view, 'check-in-asks-write');
+    expect(view.getByTestId(BOX)).toBeTruthy();
+    now -= 3_600_000;
+    await close(view);
+    expect(view.queryByTestId(BOX)).toBeNull();
+  });
 });
 
 describe('on the phone', () => {
@@ -467,7 +478,12 @@ describe('on the phone', () => {
       whole(view, 'check-in-question-done');
       await tap(view, 'check-in-question-remove');
       await tap(view, 'check-in-asks-write');
-      for (const kind of ['In words', '1 to 5', 'Yes or no', 'A number']) { await press(view, kind); whole(view, 'check-in-question-done'); }
+      for (const kind of ['In words', '1 to 5', 'Yes or no', 'A number']) {
+        await press(view, kind);
+        whole(view, 'check-in-question-done');
+        const fields = onPhone(sheetOf(view, 'check-in-question-done'), { ...size, height: 9000 }).filter((p) => p.part.props.accessibilityRole === 'radio');
+        expect([fontScale, kind, new Set(fields.map((p) => p.y)).size]).toEqual([fontScale, kind, fields.length ? 1 : 0]); // side by side, as on the client's page
+      }
       await view.unmount();
     }
   });
@@ -490,6 +506,16 @@ describe('on the phone', () => {
     await write(view, 'How was {plan name}?');
     const { all, scrolls } = seen(cannot('{plan name}'), 'check-in-question-done');
     expect(at(all, BOX).y + 12 + 22 * fontScale).toBeLessThanOrEqual(end(scrolls)); // the line that is written, too
+  });
+
+  it('200 letters at 200 percent on the smallest phone: the box scrolls inside itself, and with the keys up a line of it and the main button are in sight', async () => {
+    phone(320, 568, 2);
+    const view = await asking({ ask: [], own: LONG });
+    await tap(view, 'check-in-asks-own-3');
+    const all = onPhone(sheetOf(view, 'check-in-question-done'), { ...size, height: 538 - 253 });
+    expect(at(all, BOX).height).toBeLessThanOrEqual(120.5);
+    expect(end(at(all, 'check-in-question-done'))).toBeLessThanOrEqual(538 - 253);
+    expect(end(all.filter((p) => /ScrollView/.test(p.part.type)).at(-1)!) - at(all, BOX).y).toBeGreaterThanOrEqual(12 + 22);
   });
 
   it('one forest button on each page, and only what is chosen is forest beside it', async () => {

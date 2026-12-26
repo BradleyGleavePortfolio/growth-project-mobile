@@ -711,7 +711,8 @@ function AsksRow({ value, onPress }: { value: string; onPress: () => void }) {
     <TouchableOpacity style={styles.asksRow} onPress={onPress} accessibilityRole="button" accessibilityLabel={`What it asks, ${value}`} testID="content-attach-asks">
       <Text style={sheet.strong}>What it asks</Text>
       <View style={[styles.asksValue, { flexBasis: 120 * fontScale }]}>
-        <Text style={[sheet.words, styles.hour]}>{value}</Text>
+        {/* 'a line' and '2 own' stay on one line. */}
+        <Text style={[sheet.words, styles.hour]}>{value.replace(/(\ba|\d) (?=line|own)/gi, '$1\u00a0')}</Text>
         <Ionicons name="chevron-forward" size={18} color={colors.graphite} />
       </View>
     </TouchableOpacity>

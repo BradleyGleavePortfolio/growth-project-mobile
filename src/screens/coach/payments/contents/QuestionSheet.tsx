@@ -47,11 +47,11 @@ function whyNot(text: string, others: string[]): string | null {
   return others.some((other) => other.toLowerCase() === text.toLowerCase()) ? 'Each thing can be asked once.' : null;
 }
 
-/** The second of two quick taps lands on what has just come up under the finger: right after `changed` nothing `settled` is taken. */
+/** The second of two quick taps lands on what has just come up under the finger: right after `changed` nothing `settled` is taken. A clock set back does not hold a tap up. */
 export function quickTaps(at = 0) {
   return {
     changed: () => { at = Date.now(); },
-    settled: (go: () => void) => () => { if (Date.now() - at >= SECOND_TAP_MS) go(); },
+    settled: (go: () => void) => () => { if (Math.abs(Date.now() - at) >= SECOND_TAP_MS) go(); },
   };
 }
 
