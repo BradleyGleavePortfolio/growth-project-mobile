@@ -4,7 +4,7 @@
  */
 import { useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { mealTemplatesApi, type CreateMealTemplateInput, type DailyMealPlan, type DailyMealPlanSlot, type SlotLabel } from '../../../api/mealTemplatesApi';
+import { mealTemplatesApi, type CreateMealTemplateInput, type DailyMealPlan, type DailyMealPlanSlot, type MealTemplate, type SlotLabel } from '../../../api/mealTemplatesApi';
 import { useCreateMealTemplate, useUpdateDailyMealPlan, useUpdateMealTemplate } from '../../../hooks/useMealTemplates';
 import { httpStatus, planSaveFailed, sortedSlots } from './mealUi';
 
@@ -30,11 +30,14 @@ const sent = ({ meal_template_id, slot_label, order, time_of_day }: SlotPick) =>
 /**
  * The plan's meals with this one in its place. A Swap keeps the meal's order, and its time while the kind stays; moved to a
  * kind that already holds that order, it takes a free one. A place that is gone from the plan meanwhile is a new one, unless
- * it stands where the last try put it (`tried`): the plan took it and only the answer was lost.
+ * it stands where the last try put it (`tried`): the plan took it and only the answer was lost. In place of a certain meal
+ * (`was`, 4) it goes where that meal stands now, and keeps the kind it has there.
  */
-function inPlace(slots: DailyMealPlanSlot[], meal_template_id: string, { kind, slotId }: PlanPlace, tried?: SlotPick): { mine: SlotPick; all: SlotPick[] } {
-  const old = slots.find((x) => x.id === slotId)
-    ?? slots.find((x) => tried && x.meal_template_id === tried.meal_template_id && x.slot_label === tried.slot_label && x.order === tried.order);
+function inPlace(slots: DailyMealPlanSlot[], meal_template_id: string, place: PlanPlace, tried?: SlotPick, was?: string): { mine: SlotPick; all: SlotPick[] } {
+  const old = slots.find((x) => x.id === place.slotId && (!was || x.meal_template_id === was))
+    ?? slots.find((x) => tried && x.meal_template_id === tried.meal_template_id && x.slot_label === tried.slot_label && x.order === tried.order)
+    ?? slots.find((x) => x.meal_template_id === was);
+  const kind = (was && old?.slot_label) || place.kind;
   const others = slots.filter((x) => x !== old);
   const order = old && !others.some((x) => x.slot_label === kind && x.order === old.order) ? old.order : freeOrder(kind, others);
   const mine = { meal_template_id, slot_label: kind, order, time_of_day: old?.slot_label === kind ? old.time_of_day : null };
@@ -63,8 +66,8 @@ export function usePlanSlots(planId = '') {
     isPending,
     reset,
     said: error ? (variables?.made ? notThereYet(error) : planSaveFailed(error)) : undefined,
-    put: (mealId: string, place: PlanPlace, made?: boolean) => mutateAsync({ made, next: (slots) => {
-      const { mine, all } = inPlace(slots, mealId, place, tried.current);
+    put: (mealId: string, place: PlanPlace, made?: boolean, was?: string) => mutateAsync({ made, next: (slots) => {
+      const { mine, all } = inPlace(slots, mealId, place, tried.current, was);
       tried.current = mine;
       return all;
     } }),
@@ -72,16 +75,27 @@ export function usePlanSlots(planId = '') {
   };
 }
 
+/** 8: the coach's day plans for the question of point 4: read first when they are not read yet or old (as useDailyMealPlans). */
+export function useReadPlans() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => qc.fetchQuery<DailyMealPlan[]>({ queryKey: ['daily-meal-plans'], queryFn: () => mealTemplatesApi.listPlans().then((r) => r.data), staleTime: 5 * 60 * 1000, retry: false }) });
+}
+
 /**
  * 5: a new meal that is made once. When the save after it fails, the next one goes on with that same meal, with what the
- * coach changed meanwhile. `of` is what it is made of: another food is another meal.
+ * coach changed meanwhile. `of` is what it is made of: another food is another meal. `like` (4) is the meal it is a copy of:
+ * an option that was archived and a recipe that is gone stay behind, as no client sees them and a new meal may not have them.
  */
 export function useNewMeal() {
+  const qc = useQueryClient();
   const create = useCreateMealTemplate();
   const change = useUpdateMealTemplate();
   const made = useRef(new Map<string | undefined, { id: string; as: string }>());
   return useMutation({
-    mutationFn: async ({ input, of }: { input: CreateMealTemplateInput; of?: string }) => {
+    mutationFn: async ({ input: asked, of, like }: { input: CreateMealTemplateInput; of?: string; like?: MealTemplate }) => {
+      const live = like && await qc.fetchQuery<MealTemplate[]>({ queryKey: ['meal-templates'], queryFn: () => mealTemplatesApi.listTemplates().then((r) => r.data), staleTime: 0, retry: false });
+      const gone = live?.some((m) => m.id === like?.id && !m.recipe_id) && asked.recipe_id === like?.recipe_id;
+      const input = live ? { ...asked, swap_template_ids: asked.swap_template_ids?.filter((id) => live.some((m) => m.id === id)), ...(gone ? { recipe_id: null } : null) } : asked;
       const as = JSON.stringify(input);
       const before = made.current.get(of);
       const id = before?.id ?? (await create.mutateAsync(input)).id;
