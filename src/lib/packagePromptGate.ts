@@ -34,11 +34,15 @@
  *    the Day 1 sheet, and when it does not offer the sheet it saves the time,
  *    so the entitlement read runs at most once a day. Android asks only after
  *    a skip, as before.
+ *  - TOUR-STORIES-M: not at a start that shows Roman's three pages (due by the phone's copy, or no copy yet). Nothing is
+ *    read or saved then, so the next start offers.
  */
 import { Platform } from 'react-native';
 import { clientPaymentsApi } from '../api/clientPaymentsApi';
 import { dunningApi } from '../entitlements/dunning/dunningApi';
 import { prefsStorage } from '../storage/mmkv';
+import { featureFlags } from '../config/featureFlags';
+import { storyDueAtStart } from '../tour/tourStore';
 import { readUserCache } from './userCache';
 import { readRenewal, shownOnce, type Renewal } from './planRenewal';
 
@@ -71,6 +75,7 @@ export async function packagePromptDueAtStart(userId: string, now: number = Date
     const lastAt = await prefsStorage.getStringAsync(key);
     const ios = Platform.OS === 'ios';
     if (lastAt ? !(now - new Date(lastAt).getTime() > DAY_MS) : !ios) return false;
+    if (featureFlags.clientTutorial && (await storyDueAtStart(userId))) return false;
     const offer = await readOffer();
     if (offer && offer.renewal?.state !== 'ended' && !(await shownOnce(userId))) return true;
     if (ios) await prefsStorage.set(key, new Date(now).toISOString());

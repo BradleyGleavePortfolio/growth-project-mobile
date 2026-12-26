@@ -8,6 +8,7 @@ import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
+import { savesOnTheirWay } from '../../../hooks/useAutosave';
 import { authEvents } from '../../../utils/authEvents';
 import { builderRows } from '../../../testSupport/builderRows';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
@@ -86,11 +87,9 @@ it.each([320, 360, 390].flatMap((width) => [1, 1.3, 2].map((fontScale) => [width
   ]);
 });
 
-it.each([[390, 844, 1], [375, 667, 1], [375, 667, 1.3], [360, 640, 1], [360, 640, 1.3]])('%d by %d, text %d: a workout opened again while its save runs says "Saving" in sight, whole, with no scroll', async (width, height, fontScale) => {
+it.each([[390, 844, 1], [375, 667, 1], [375, 667, 1.3], [360, 640, 1], [360, 640, 1.3]])('%d by %d, text %d: a new workout opened from the list while its first save runs says "Saving" in sight, whole, with no scroll', async (width, height, fontScale) => {
   const phone = { width, height, fontScale };
-  const first = await open(phone);
-  await act(async () => { await fireEvent.press(first.getByTestId('builder-save')); });
-  await first.unmount();
+  savesOnTheirWay.set('w1', new Promise(() => undefined));
   const placed = lay(await open(phone), phone);
   const said = placed.filter((p) => words(p) === 'Saving').map((p) => ({
     lines: Math.round(p.height / (typography.bodySmall.lineHeight * fontScale)), inSight: p.y > 47 && p.y + p.height < height / 2 && p.x >= 0 && p.x + p.width <= width,

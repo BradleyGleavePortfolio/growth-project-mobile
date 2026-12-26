@@ -5,6 +5,7 @@
  * CoachBookingInboxScreen.tsx, so that no file imports in a circle. It asks for no navigator: the page is drawn without
  * one in tests, and `navigation` is the prop of its stack.
  * COACH-DAY-M: the tab Day shows one day of the same read (DayPage.tsx); which day, and the way to it, stand here.
+ * COACH-MONTH-M: the tab Month has a read of its own (MonthPage.tsx); what a press in it does stands here.
  */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -28,7 +29,9 @@ import { CalendarTimeline, LETTER, PressRow, drawn, type TimelineRow } from './C
 import type { FirstSteps } from '../CalendarFirstSteps';
 import { DayPage, DayTop, type Acts } from './DayPage';
 import { Facts, ShowMore, WhiteCard, cardStyles, notRefreshed } from './RequestCard';
+import { MonthPage, useShownMonth } from './MonthPage';
 import { dayOf } from './calendarDay';
+import { monthLine, monthName } from './calendarMonth';
 import { DOT, requestsLine } from './requestWords';
 import {
   byStart, clock, clockOn, dayAt, dayName, holds, mondayOf, namesOf, numbersLine, numbersOf, ofToday, ofWeek, place, count,
@@ -40,7 +43,12 @@ const CONFIRMED: readonly SchedulingSessionStatus[] = ['scheduled', 'pending_pro
 const ENDED_OPEN: readonly SchedulingSessionStatus[] = ['scheduled'];
 const TICK = 30_000;
 const FURTHEST = 52; // weeks either way
-const inReach = (monday: Date, today: Date) => Math.abs(+monday - +today) <= +dayAt(today, FURTHEST * 7 + 1) - +today;
+/** `from` lies beyond the edge when the month opened that week: from there the way back is free, and none leads further. */
+const inReach = (monday: Date, today: Date, from: Date) => Math.abs(+monday - +today) <= Math.max(+dayAt(today, FURTHEST * 7 + 1) - +today, Math.abs(+from - +today));
+/** Ended and without its outcome; the server takes none for pending_provider. */
+const unmarked = (p: Placed) => p.is === 'mark' && p.s.status === 'scheduled';
+/** A press on it opens its call link and its buttons, or its outcome. */
+const offers = (p: Placed) => p.is === 'coming' || p.is === 'now' || unmarked(p);
 const GONE = 'No longer at this time.'; // true for a session that was cancelled and for one that was moved
 const DAY = 54; // "Wed 28" in a row of the week card
 
@@ -73,6 +81,9 @@ export function useShownWeek(navigation?: CalendarNavigation) {
   if (!gone && calendarUnavailable(error)) setGone(true); // for as long as the page lives
   // A read that starts again without a saved week forgets why the last one failed. The card stays until there is a week.
   if (isError && !data && failed?.error !== error) setFailed({ week: +monday, error });
+  // A week opened for a session of the month is read at once, however short ago it was read: the month may know more than the week in hand.
+  const [visits, setVisits] = useState(0);
+  useEffect(() => { if (visits) void refetch({ cancelRefetch: false }); }, [visits, refetch]);
 
   useEffect(() => {
     if (gone || !inView) return undefined;
@@ -96,23 +107,30 @@ export function useShownWeek(navigation?: CalendarNavigation) {
     go: useCallback((weeks: number) => setPicked((at) => {
       const today = mondayOf(new Date());
       const to = weeks ? dayAt(at ?? today, weeks * 7) : today;
-      return !inReach(to, today) ? at : +to === +today ? null : to;
+      return !inReach(to, today, at ?? today) ? at : +to === +today ? null : to;
     }), []),
+    /** The week that holds this day, read anew. */
+    open: useCallback((d: Date) => { setPicked(+mondayOf(d) === +mondayOf(new Date()) ? null : mondayOf(d)); setVisits((n) => n + 1); }, []),
   };
 }
 export type ShownWeek = ReturnType<typeof useShownWeek>;
 
-const ARROWS = { day: ['Previous day', 'Next day', 'Today'], week: ['Previous week', 'Next week', 'This week'], requests: null } as const;
+/** The words of a tab's arrows; `end`: the one that leads no further. */
+type Arrows = readonly [earlier: string, later: string, back: string, end?: number];
+const MONTH = ['Previous month', 'Next month', 'Today'] as const;
+const ARROWS: Record<Exclude<Tab, 'month'> | 'month-1' | 'month0' | 'month1', Arrows | null> = {
+  day: ['Previous day', 'Next day', 'Today'], week: ['Previous week', 'Next week', 'This week'], 'month-1': [...MONTH, -1], month0: MONTH, month1: [...MONTH, 1], requests: null,
+};
 /** Earlier (-1) and later (1), and back to now (0), at the left of the bar, in the words of the tab that stands. */
 function useArrows(navigation: CalendarNavigation | undefined, words: (typeof ARROWS)[keyof typeof ARROWS], go: (by: number) => void, isThis: boolean) {
   // Pushed onto another page (the old tab layout) the bar has Back at that place.
   const [first] = useState(() => navigation?.getState?.()?.routes[0]?.name === 'CoachBookingInbox');
   useLayoutEffect(() => {
     if (!navigation?.setOptions || !first || !words) return undefined;
-    const [earlier, later, back] = words;
+    const [earlier, later, back, end] = words;
     const to = (by: number) => () => { void HapticService.selection(); go(by); };
     const arrow = (label: string, name: 'chevron-back' | 'chevron-forward', by: number) => (
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={to(by)} style={({ pressed }) => [styles.arrow, pressed && mealStyles.pressed]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={by === end || undefined} onPress={to(by)} style={({ pressed }) => [styles.arrow, by === end && styles.still, pressed && mealStyles.pressed]}>
         <Ionicons name={name} size={24} color={forestBar.headerTintColor} />
       </Pressable>
     );
@@ -131,7 +149,7 @@ function useArrows(navigation: CalendarNavigation | undefined, words: (typeof AR
   }, [navigation, first, words, isThis, go]);
 }
 
-type Tab = 'day' | 'week' | 'requests';
+type Tab = 'day' | 'week' | 'month' | 'requests';
 type Read = ReturnType<typeof useUpcomingSessionsByStatus>;
 const rowsOf = (q: Read) => (q.data?.pages ?? []).flat();
 const empty = (q: Read) => q.isSuccess && !rowsOf(q).length;
@@ -164,6 +182,8 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const [asked, setAsked] = useState(false); // once seen, the requests stay mounted: an answer under way still says how it ended
   const [lined, setLined] = useState(false); // on this visit to the tab the line under its title stood: it keeps its room, so no card moves
   const { now, inView, monday, data, isThis, failure } = week;
+  const month = useShownMonth(now, tab === 'month' && inView);
+  if (month.gone && tab === 'month') setTab('week'); // a server without the month
   const requestsQ = useUpcomingSessionsByStatus(REQUESTED);
   const endedQ = useEndedSessionsByStatus(ENDED_OPEN);
   const list = useMemo(() => place(data?.sessions ?? [], now), [data, now]);
@@ -179,9 +199,11 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
 
   // A PRESS ON A SESSION, in one place: the row opens under itself, one at a time. `answer`: it was cancelled or moved here, and
   // the row stays where it stood to say so; `moved`: the start it was moved to, and where the page shows that one, its row there says so.
+  // `visit`: it was pressed in the month, which knows less of it than its week.
   // COACH-SESSION-C-M: press becomes navigation.navigate('CoachSession', { sessionId: p.s.id }).
-  const [open, setOpen] = useState<{ p: Placed; at: number; answer?: string; moved?: number } | null>(null);
-  const press = (p: Placed) => setOpen((row) => (row && !row.moved && row.p.s.id === p.s.id ? null : { p, at: Date.now() })); // a moved row that shows as a button stands closed
+  const [open, setOpen] = useState<{ p: Placed; at: number; answer?: string; moved?: number; visit?: boolean } | null>(null);
+  const seek = useRef<string | null>(null); // the session pressed in the month, until its row has been brought into sight
+  const press = (p: Placed) => { seek.current = null; setOpen((row) => (row && !row.moved && row.p.s.id === p.s.id ? null : { p, at: Date.now() })); }; // a moved row that shows as a button stands closed
   // That answer goes for good once a new week in hand has the session at another time, or no more: it was moved again, by either side, or
   // cancelled. Of a time in another week it knows nothing. Only as the week changes: the answer comes before the week in hand has it.
   useLayoutEffect(() => {
@@ -212,10 +234,12 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     setOpen((row) => (row?.p.s.id === s.id ? null : row));
   };
 
-  const leave = () => { setOpen(null); news.current = false; setLined(false); toTop(); };
+  /** The page from its top, with nothing open. */
+  const anew = useCallback(() => { setOpen(null); news.current = false; seek.current = null; toTop(); }, [toTop]);
+  const leave = () => { anew(); setLined(false); };
   const change = (to: Tab) => { leave(); setTab(to); if (to === 'requests') setAsked(true); };
   const { go } = week;
-  const travel = useCallback((weeks: number) => { setOpen(null); news.current = false; toTop(); go(weeks); }, [go, toTop]);
+  const travel = useCallback((weeks: number) => { anew(); go(weeks); }, [go, anew]);
   // The day chosen last while its week stands, else today, else that Monday.
   const day = chosen && +mondayOf(chosen) === +monday ? chosen : isThis ? dayAt(now) : monday;
   const at = +day;
@@ -225,13 +249,22 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     const [from, today] = [new Date(at), new Date()];
     const to = dayAt(by ? from : today, by);
     const turns = +mondayOf(to) !== +mondayOf(from);
-    if (turns && !inReach(mondayOf(to), mondayOf(today))) return;
+    if (turns && !inReach(mondayOf(to), mondayOf(today), mondayOf(from))) return;
     setChosen(sameDay(to, today) ? null : to);
     if (turns) travel(by);
-    else { setOpen(null); news.current = false; toTop(); }
-  }, [at, travel, toTop]);
-  useArrows(navigation, ARROWS[tab], tab === 'day' ? step : travel, tab === 'day' ? sameDay(day, now) : isThis);
-  const readAll = () => Promise.all([week.refetch(), requestsQ.refetch(), endedQ.refetch(), firstSteps.read(first)]);
+    else anew();
+  }, [at, travel, anew]);
+  const { turn: turnMonth } = month;
+  const turn = useCallback((months: number) => { toTop(); turnMonth(months); }, [turnMonth, toTop]);
+  useArrows(navigation, ARROWS[tab === 'month' ? `month${month.end}` as const : tab], { day: step, week: travel, month: turn, requests: travel }[tab], tab === 'day' ? sameDay(day, now) : tab === 'month' ? month.isThis : isThis);
+  const readAll = () => Promise.all([week.refetch(), requestsQ.refetch(), endedQ.refetch(), firstSteps.read(first), tab === 'month' ? month.refetch({ cancelRefetch: false }) : null]); // back in view the month has begun to read by itself
+  // Day shows one day alone: there a session that was moved to another day has gone as well. On Week its row moves.
+  const stands = (p: Placed) => p.s.id === open?.p.s.id && (tab === 'week' || +p.start === +open.p.start || sameDay(p.start, day));
+  // A session pressed in the month stands in its week as the month has it, with nothing to press, until the week in hand holds it (`lacks`).
+  // Once a read that ended after the press has it, it is as one that was pressed here.
+  const found = open?.visit ? list.find(stands) : undefined;
+  if (open && found && week.readAt >= open.at) setOpen(offers(found) ? { p: found, at: open.at } : null);
+  const lacks = !!open?.visit && !!data && !found;
   // The tab stays mounted: back in view it reads again. `fresh` is false from the moment it is left until that read is over.
   const away = useRef(false);
   const [fresh, setFresh] = useState(true);
@@ -248,7 +281,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const more = known && requestsQ.hasNextPage;
   const tabs = (
     <CalendarTabs value={tab} onChange={change}
-      tabs={[['day', 'Day'], ['week', 'Week'], ['requests', known && waiting.length ? `Requests ${waiting.length}${more ? '+' : ''}` : 'Requests']]} />
+      tabs={[['day', 'Day'], ['week', 'Week'], ...(month.gone ? [] : [['month', 'Month'] as [Tab, string]]), ['requests', known && waiting.length ? `Requests ${waiting.length}${more ? '+' : ''}` : 'Requests']]} />
   );
   const answering = asked ? (
     <View style={[styles.section, tab !== 'requests' && styles.away]}>
@@ -261,6 +294,31 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     const line = requestsLine(waiting.map((p) => p.s), !!requestsQ.hasNextPage, +now) ?? (lined ? ' ' : null);
     if (line && inView && !lined) setLined(true);
     return page(<CalendarTop title="Requests" sub={line && requestsQ.isRefetchError ? notRefreshed(line) : line}>{tabs}</CalendarTop>, readAll, <>{answering}</>);
+  }
+  if (tab === 'month') {
+    // A PRESS ON A SESSION OF THE MONTH, in one place: the tab Week on its week, with its row in sight, open when that offers something. That
+    // tab shows this week from today on, so one of the days before stands on the tab Day. COACH-SESSION-C-M: it opens the session's page.
+    const visit = (p: Placed) => {
+      const before = p.is !== 'now' && p.start < dayAt(now) && +mondayOf(p.start) === +mondayOf(now);
+      if (before) setChosen(dayAt(p.start));
+      change(before ? 'day' : 'week');
+      week.open(p.start);
+      seek.current = p.s.id;
+      setOpen({ p, at: Date.now(), visit: true });
+    };
+    const name = monthName(month.first, now);
+    const note = month.data ? month.isError ? isConnectionFailure(month.error) ? (
+      <GoldNote icon="cloud-offline-outline">{`You\u2019re offline. This is your month as of ${clockOn(new Date(month.readAt), now)}.`}</GoldNote>
+    ) : <Failed read={month} task="load your month" testID="calendar-stale" /> : null
+      : month.failure ? <WeekFailed title="Your month did not load." error={month.failure} onRetry={() => void month.refetch()} retrying={month.isFetching} /> : <Loading label="Loading your month" />;
+    return page(( // as wide for every month as the longest one with its year: the grid under it never moves
+      <CalendarTop title={name} letter={252 / name.length} sub={month.data ? monthLine(month.days) : ' '}>{tabs}</CalendarTop>
+    ), readAll, (
+      <>
+        {answering}
+        <MonthPage month={month} now={now} note={note} failed={!month.data && !!month.failure} waiting={waiting} onSession={visit} onRequest={() => change('requests')} show={show} />
+      </>
+    ));
   }
 
   const days = weekDays(data ? inWeek : null, monday, now);
@@ -284,8 +342,6 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
 
   // A row that stands open, or says that it was cancelled or moved, stays when a new answer leaves its session out. `out`: cancelled
   // or moved away here, or gone, which only a read that ended after the press can tell. It is not next, not counted, and has no clock.
-  // Day shows one day alone: there a session that was moved to another day has gone as well. On Week its row moves.
-  const stands = (p: Placed) => p.s.id === open?.p.s.id && (tab === 'week' || +p.start === +open.p.start || sameDay(p.start, day));
   const kept = open && !list.some(stands) ? place([open.p.s], now) : [];
   const stood = open?.moved && !kept.length ? null : open; // moved to a time that is shown as well: it stands there
   const out = stood && (stood.answer || (kept.length && week.readAt >= stood.at && !onTheWay(stood.p.s.id))) ? stood.p.s.id : null;
@@ -296,13 +352,14 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   /** What a press does, what stands under the row, and its second button. */
   const acts = (p: Placed, lead = ''): Acts => {
     const { id } = p.s;
-    const row = stood?.p.s.id === id ? stood : null;
-    const over = p.is === 'mark' && p.s.status === 'scheduled'; // the server takes no outcome for pending_provider
+    const bare = lacks && open?.p.s.id === id;
+    const row = stood?.p.s.id === id && !bare ? stood : null;
+    const over = unmarked(p) && !bare;
     // A row opened with its call link keeps it, also when the session ends or goes meanwhile: a half typed link is not lost.
-    const link = row ? row.p.is !== 'mark' : !over;
+    const link = row ? row.p.is === 'coming' || row.p.is === 'now' : !over;
     const mine = row && (row.answer || link || over) ? row : null; // one opened for its outcome closes once that is recorded
-    const opens = over || p.is === 'coming' || p.is === 'now' || !!mine;
-    const here = !stood && open?.p.s.id === id ? open.answer : null; // its new place: the row says from where, this under it where to
+    const opens = !bare && (offers(p) || !!mine);
+    const here = !stood && open?.p.s.id === id && +p.start === open.moved ? open.answer : null; // its new place, once the week in hand has it there: the row says from where, this under it where to
     const why = said[id] && !said[id].n.status ? said[id] : null;
     const box = !mine || mine.answer ? null : link ? linkActions(p.s, (n) => {
       heard(p.s, n, 'link');
@@ -312,7 +369,14 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     // answer: not once it has its outcome, or has gone.
     const under = why && id !== out && p.is !== 'done' && p.is !== 'missed' && !(box && link && why.by === 'link') ? why.n.text : null;
     return {
-      label: '', testID: `calendar-row-${id}`, onGrow: (block, whole) => bring((here && whole) || block, !mine), answer: mine?.answer ?? (id === out ? GONE : undefined), refused: why?.at,
+      label: '', testID: `calendar-row-${id}`, answer: mine?.answer ?? (id === out ? GONE : undefined), refused: why?.at,
+      // The row pressed in the month comes into sight when it first stands here, and once more with what it opens.
+      onStand: (whole) => { if (seek.current === id) { show(whole); if (!box && !bare) seek.current = null; } },
+      onGrow: (block, whole) => {
+        const sought = seek.current === id;
+        if (sought) seek.current = null;
+        bring(((here || sought) && whole) || block, !mine);
+      },
       onPress: mine?.answer ? undefined : p.is === 'request' ? () => change('requests') : opens ? () => press(p) : undefined,
       expanded: opens && !mine?.answer ? !!mine : undefined,
       action: over && !(mine && !link) ? outcomeActions(p.s, (n) => heard(p.s, n, 'row'), lead) : null,
@@ -490,13 +554,13 @@ function PastSessions({ read, shown, said, now, card, show, actions }: { read: R
 }
 
 /** C_error. Not LoadFailed of mealUi.tsx: that one asks for a navigator. */
-function WeekFailed({ error, onRetry, retrying }: { error: unknown; onRetry: () => void; retrying: boolean }) {
+function WeekFailed({ title = FAILED[0], error, onRetry, retrying }: { title?: string; error: unknown; onRetry: () => void; retrying: boolean }) {
   const { semanticColors: sc } = useTheme();
   const support = useOpenSupport();
   useEffect(() => { void HapticService.error(); }, []);
   return (
     <View accessibilityRole="alert" style={[mealStyles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID="calendar-failed">
-      <Text style={[mealStyles.cardTitle, { color: sc.textPrimary }]}>{FAILED[0]}</Text>
+      <Text style={[mealStyles.cardTitle, { color: sc.textPrimary }]}>{title}</Text>
       <Text style={[typography.body, cardStyles.grey]}>{isConnectionFailure(error) ? 'Your sessions are safe. Check your connection and try again.' : FAILED[1]}</Text>
       <PrimaryButton label="Try again" icon="refresh" onPress={onRetry} loading={retrying} />
       {support ? <TextLink label="Contact support" tone="accent" underline={false} onPress={() => { support(); }} /> : null}
@@ -507,6 +571,7 @@ function WeekFailed({ error, onRetry, retrying }: { error: unknown; onRetry: () 
 const styles = StyleSheet.create({
   arrows: { flexDirection: 'row', alignItems: 'center', marginLeft: -spacing.sm },
   arrow: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
+  still: { opacity: 0.35 },
   back: { justifyContent: 'center', paddingHorizontal: spacing.xs },
   heads: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md },
   eyebrow: { fontFamily: voiceFaces.semibold, letterSpacing: 1.1, lineHeight: 22 },

@@ -29,6 +29,11 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, [cb]),
 }));
 jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'u', name: 'Alex', email: 'alex@example.com' }) }));
+// The last answer of the flags holds roman_crisis_alert, off (ROMAN-QUIET-M: romanQuiet.test has the other answers).
+jest.mock('../../../../hooks/useFeatureFlags', () => ({
+  ...jest.requireActual('../../../../hooks/useFeatureFlags'),
+  useFeatureFlags: () => ({ flags: { roman_crisis_alert: false }, data: { flags: { roman_crisis_alert: false } } }),
+}));
 jest.mock('../../../../services/api', () => ({
   __esModule: true, default: { get: jest.fn(async () => { throw new Error('off'); }), post: jest.fn() },
   profileApi: { update: jest.fn(async () => ({})) }, fastingApi: { start: jest.fn() },

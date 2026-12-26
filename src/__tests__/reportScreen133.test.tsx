@@ -104,6 +104,15 @@ it.each([183, 177])('a %s lb weigh-in after 180 reads in the same colour: no red
   expect(StyleSheet.flatten(change.props.style).color).toBe(jest.requireActual('../constants/colors').default.primary);
 });
 
+it('US-UNITS-M: a weigh-in stands beside its day, month first', async () => {
+  jest.mocked(weightApi.getHistory).mockResolvedValue({ data: [{ id: 'w1', date: '2026-10-17T00:00:00.000Z', weight_lbs: 178.9 }] } as Awaited<ReturnType<typeof weightApi.getHistory>>);
+  jest.mocked(logApi.getDaily).mockResolvedValue({ data: { entries: [] } } as Awaited<ReturnType<typeof logApi.getDaily>>);
+  const s = await mount(DEVICES[1]);
+  expect(await s.findByText('Oct 17')).toBeTruthy();
+  expect(s.getByText('178.9 lbs')).toBeTruthy();
+  expect(s.queryByText(/2026-10/)).toBeNull();
+});
+
 it('uses the rounded tokens only and the shared wrapper', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'screens', 'client', 'ReportScreen.tsx'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
