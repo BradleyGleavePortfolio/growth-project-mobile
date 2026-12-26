@@ -1,0 +1,4 @@
+src/components/tour/__tests__/tourStory.test.tsx
+src/components/tour/__tests__/tourHost.test.tsx
+src/screens/client/__tests__/RingsHomeTour.test.tsx
+src/components/home/__tests__/PushPermissionCard.test.tsx
