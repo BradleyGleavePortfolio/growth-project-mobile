@@ -600,6 +600,7 @@ async function pushPending(): Promise<void> {
 
   for (const row of rows) {
     if (waitingOutRetryAfter()) break;
+    if ((await currentUserIdForPush()) !== currentUserId) return;
     if (typeof row.payload === 'string' && row.payload) {
       const outcome = await pushQueuedRow(row);
       if (outcome === 'sent') sent++;
@@ -795,6 +796,7 @@ async function retryAssignmentCompletions(userId: string): Promise<number> {
     );
     for (const row of rows) {
       if (waitingOutRetryAfter()) break;
+      if ((await currentUserIdForPush()) !== userId) break;
       if (row.client_key && heldKeys.has(row.client_key)) continue;
       if (await sendAssignmentCompletion(row.id, row.assignment_json)) sent++;
     }
