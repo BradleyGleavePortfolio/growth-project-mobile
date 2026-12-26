@@ -161,7 +161,7 @@ describe('1. a list goes out only for a weight that is gone from Health', () => 
     expect(server.size).toBe(45);
     expect(inTgp()).not.toContain(morning(5).kg);
     expect(mockPut.mock.invocationCallOrder[0]).toBeGreaterThan(Math.max(...mockPost.mock.invocationCallOrder));
-    const at = new Date(morning(6).at).toISOString();
+    const at = appleTime(morning(6).at);
     expect(lists()).toEqual([{
       connectionId: MAYA.connectionId,
       from: new Date(morning(6).at - 1).toISOString(),
@@ -284,6 +284,15 @@ describe('2. what Health has and this phone never handed over goes through the i
     expect(server.size).toBe(45);
   });
 
+  it('1. a weight handed over 60 days ago and deleted now goes too', async () => {
+    await mayaSinceYesterday();
+    now += 40 * DAY;
+    remove(20);
+    await open();
+    expect(server.size).toBe(45);
+    expect(server.has(morning(20).at)).toBe(false);
+  });
+
   it('2. a weight older than 30 days that turns up in Health is not sent, not even again and again', async () => {
     await mayaSinceYesterday(mornings(29, 0));
     health = [morning(33), ...health];
@@ -298,7 +307,7 @@ describe('2. what Health has and this phone never handed over goes through the i
     await AsyncStorage.clear();
     await connect();
     await open();
-    expect(await kept()).toEqual({ connectedAt: new Date(NOON).toISOString(), records: Object.fromEntries(mornings(29, 0).map((w) => [`id-${w.at}`, w.at])), missingSince: {} });
+    expect(await kept()).toEqual({ connectedAt: new Date(NOON).toISOString(), records: Object.fromEntries(mornings(29, 0).map((w) => [`id-${w.at}`, w.at])), missingSince: {}, taken: {} });
     const key = (await AsyncStorage.getAllKeys()).find((k) => k.includes('progress')) as string;
     expect(await AsyncStorage.getItem(key)).not.toContain('81.23');
     await retireOnDeviceSource(MAYA.userId, MAYA.source, new Date(NOON).toISOString());
@@ -375,6 +384,43 @@ describe('3. nothing read, nothing sent, nothing forgotten', () => {
   });
 });
 
+it.each([3, 32])('fix 3. a phone put back from a backup, its Health whole after %s days: every weight that went is back', async (days) => {
+  await mayaSinceYesterday(mornings(29, 1));
+  const all = health;
+  health = [morning(28), morning(2)];
+  await open();
+  now += DAY;
+  await open();
+  expect(server.size).toBe(2); // TGP shows what Health shows
+  now += (days - 1) * DAY;
+  health = [...all, { at: now - HOUR, kg: 79 }];
+  const ingest = mockPost.getMockImplementation() as (path: string, body: IngestWireSample[]) => unknown;
+  let failed = false;
+  mockPost.mockImplementation(async (path: string, body: IngestWireSample[]) => {
+    if (body.length > 1 && !failed) { failed = true; throw httpError(500); }
+    return ingest(path, body);
+  });
+  await open(); // the day's weight arrives, the ones to bring back do not
+  expect(failed).toBe(true);
+  expect(server.size).toBeLessThan(5);
+  now += HOUR;
+  await open();
+  now += HOUR;
+  mockPost.mockClear();
+  await open();
+  expect(inTgp()).toEqual([...all.map((w) => w.kg), 79]);
+  expect(posted()).toEqual([[79]]); // and it is not sent again and again
+});
+
+it('fix 5. the oldest weight kept, written with a part of a millisecond, is not taken for one that is gone', async () => {
+  await mayaSinceYesterday();
+  // Health looks at the time it wrote and reports it rounded up.
+  readWeights.mockImplementation((o, cb) => cb(null, health.filter((w) => w.at - 0.4 >= Date.parse(o.startDate) && w.at - 0.4 < Date.parse(o.endDate)).map(native)));
+  remove(5);
+  await open();
+  expect(lists().map(stretch)).toEqual([[morning(6).at, morning(5).at]]);
+});
+
 describe('fix 4. more than five gone at once: Health may be filling anew', () => {
   const six = [3, 5, 7, 9, 11, 13];
 
@@ -397,6 +443,19 @@ describe('fix 4. more than five gone at once: Health may be filling anew', () =>
     await open();
     expect(server.size).toBe(40);
     expect(await kept()).toMatchObject({ missingSince: {} });
+  });
+
+  it('fix 4. one that waits its day is not taken along by the list of another', async () => {
+    await mayaSinceYesterday();
+    remove(...six);
+    await open();
+    now += DAY;
+    remove(4, 6);
+    await open(); // from the 5th day to its nearest one lies the 6th
+    expect([6, 5, 4, 3].filter((d) => server.has(morning(d).at))).toEqual([6, 5, 4]);
+    now += DAY;
+    await open();
+    expect(server.size).toBe(38);
   });
 
   it('fix 4. they come back in part an hour later: the rest still waits its day', async () => {

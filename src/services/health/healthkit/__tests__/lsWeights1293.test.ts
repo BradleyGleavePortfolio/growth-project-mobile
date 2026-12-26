@@ -276,7 +276,7 @@ describe('a long random life', () => {
       const [h, s] = [health.filter((w) => w.at >= since).map((w) => `${w.at} ${w.kg}`).sort(), [...server].filter(([t]) => t >= since).map(([t, kg]) => `${t} ${kg}`).sort()];
       if (JSON.stringify(h) !== JSON.stringify(s)) wrong.push(`seed ${seed}: in the end Health ${h.length} TGP ${s.length}, only in Health ${h.filter((x) => !s.includes(x)).length}, only in TGP ${s.filter((x) => !h.includes(x)).length}`);
     }
-    expect(puts).toBeGreaterThan(400);
+    expect(puts).toBeGreaterThan(200); // 400 when a list went out for each change; now only for a weight that is gone
     expect(wrong).toEqual([]);
   }, 200_000);
 });
