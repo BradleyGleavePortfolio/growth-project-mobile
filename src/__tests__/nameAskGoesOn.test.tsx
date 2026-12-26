@@ -461,11 +461,19 @@ describe.each(PLACES)('NAME-ASK-3-M: %s', (_who, user, question) => {
 
   it.each<[string, () => void]>([
     ['nothing waits', () => undefined],
-    ['the read of what waits fails', () => { jest.mocked(countQueuedWorkouts).mockImplementation(async () => { throw new Error('disk'); }); }],
-    ['the read of what waits never answers', () => { jest.mocked(countQueuedWorkouts).mockImplementation(() => new Promise(() => undefined)); }],
+    ['the read of what waits fails', () => { jest.mocked(getQueueLength).mockImplementation(async () => { throw new Error('disk'); }); }],
+    ['the read of what waits never answers', () => { jest.mocked(getQueueLength).mockImplementation(() => new Promise(() => undefined)); }],
   ])('%s: the box opens with the words of today', async (_case, arrange) => {
     arrange();
     expect((await box()).body).toBe(TODAY);
+  });
+
+  it.each<[string, () => Promise<number>]>([
+    ['fails', async () => { throw new Error('disk'); }],
+    ['never answers', () => new Promise(() => undefined)],
+  ])('SIGNOUT-LIMIT-M 2, 3: the count of the finished workouts %s: the box says that they could not be checked', async (_case, count) => {
+    jest.mocked(countQueuedWorkouts).mockImplementation(count);
+    expect((await box()).body).toBe('Finished workouts could not be checked. Any that have not synced will be removed from this phone.');
   });
 
   /** The phone is being read for the box until the case answers with the workouts that wait. */
@@ -489,7 +497,7 @@ describe.each(PLACES)('NAME-ASK-3-M: %s', (_who, user, question) => {
   });
 
   it('AGE-RECORD-M: after a read that failed Sign out opens the box again', async () => {
-    jest.mocked(countQueuedWorkouts).mockImplementation(async () => { throw new Error('disk'); });
+    jest.mocked(getQueueLength).mockImplementation(async () => { throw new Error('disk'); });
     const { view } = await box();
     await choose(view, 'Sign out');
     await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));

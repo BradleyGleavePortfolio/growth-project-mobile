@@ -3,20 +3,36 @@
  * be opened, still names the foods, the weigh-ins and the open workout that it removes, and still sends them first when
  * there is a signal. The cases are those of the LS review of #1236.
  *
+ * SIGNOUT-LIMIT-M (the cases with a number in the name, the points of its order): the box comes within eight seconds, says
+ * that the finished workouts could not be checked, and the sign-out ends though their removal gets no answer.
+ *
  * Real: App.tsx, RootNavigator, the gate, the sign-out, the food queue, the workout queue and its database code, the
  * session store, the request code. Stand-ins: the network, the phone's storage module, its database, fonts and notices,
  * and the pages. The page of the client signs out as YouScreen does.
  */
 type Step = () => Promise<unknown>;
 const mockWell: Step = async () => undefined;
-const mockPhone = { workouts: mockWell };
+/** `workouts`: the opening of the workout database. `count`, `remove`: what is asked of it once it is open. */
+const mockPhone = { workouts: mockWell, count: mockWell, remove: mockWell };
+type MockDb = Record<'getFirstAsync' | 'runAsync', (sql: string, values?: unknown[]) => Promise<unknown>>;
+/** The database on the phone: closing it keeps what is in it, so that a new start of the app opens the same one. */
+let mockKept: MockDb | null = null;
 const mockSecure: Record<string, string | null> = {};
 let mockSignal = true;
 jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), loadAsync: async () => undefined }));
 jest.mock('expo-sqlite', () => ({
   openDatabaseAsync: async (name: string) => {
-    if (name === ':memory:') await mockPhone.workouts(); // the workout queue's database (offline/database.ts) in a test
-    return jest.requireActual('../offline/__fixtures__/phoneDatabase').openDatabaseAsync();
+    const open = (): Promise<MockDb> => jest.requireActual('../offline/__fixtures__/phoneDatabase').openDatabaseAsync();
+    if (name !== ':memory:') return open();
+    await mockPhone.workouts(); // the workout queue's database (offline/database.ts) in a test
+    const db = mockKept ?? await open();
+    mockKept = db;
+    return {
+      ...db,
+      getFirstAsync: async (sql: string, values?: unknown[]) => { if (sql.includes('COUNT(*)')) await mockPhone.count(); return db.getFirstAsync(sql, values); },
+      runAsync: async (sql: string, values?: unknown[]) => { if (sql === 'DELETE FROM workout_logs WHERE user_id = ?') await mockPhone.remove(); return db.runAsync(sql, values); },
+      closeAsync: async () => undefined,
+    };
   },
 }));
 jest.mock('expo-secure-store', () => ({
@@ -89,15 +105,20 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import App from '../../App';
 import { __resetDatabaseForTests } from '../offline/database';
-import { queueWorkout } from '../offline/sync/sync-engine';
-import { answerWith } from '../services/__fixtures__/phoneNetwork';
+import { countQueuedWorkouts, listRefusedWorkouts, queueWorkout, triggerSync } from '../offline/sync/sync-engine';
+import { answerWith, asked } from '../services/__fixtures__/phoneNetwork';
 import { enqueue, enqueueWaterWeight } from '../services/foodLogQueue';
 import { queryClient } from '../services/queryClient';
 import { __resetSessionFenceForTests } from '../services/sessionFence';
+import { authEvents } from '../utils/authEvents';
 
 jest.setTimeout(120_000);
 const JO = { id: 'client-A', email: 'jo@example.com', role: 'student', name: 'Jo Smith', profile: { onboardingCompleted: true, date_of_birth: '1990-01-01' } };
-const never: Step = () => new Promise(() => undefined);
+const ANN = { ...JO, id: 'client-B', email: 'ann@example.com', name: 'Ann Gray' };
+const UNCHECKED = 'Finished workouts could not be checked. Any that have not synced will be removed from this phone.';
+/** No answer as long as its case runs. It comes after it, so that a sign-out that waits does not hold the next case. */
+const held: Array<(v?: unknown) => void> = [];
+const never: Step = () => new Promise((resolve) => { held.push(resolve); });
 const refuses: Step = async () => { throw new Error('unable to open database file'); };
 const wait = async (ms: number) => { for (let gone = 0; gone < ms; gone += 250) await act(async () => { await jest.advanceTimersByTimeAsync(250); }); };
 type View = Awaited<ReturnType<typeof render>>;
@@ -107,11 +128,11 @@ async function until(r: View, page: 'nav-client' | 'nav-auth'): Promise<void> {
   for (let s = 0; s < 60 && !stands(r, page); s += 1) await wait(1000);
   expect(stands(r, page)).toBe(true);
 }
-async function joIsSignedIn() {
-  mockSecure.supabase_token = 'session of Jo';
-  await AsyncStorage.setItem('prefs:auth.user_data', JSON.stringify(JO));
+async function isSignedIn(who: typeof JO) {
+  mockSecure.supabase_token = `session of ${who.name}`;
+  await AsyncStorage.setItem('prefs:auth.user_data', JSON.stringify(who));
   await AsyncStorage.setItem('onboarding_complete', 'true');
-  await AsyncStorage.setItem(`onboarding_done:${JO.id}`, 'true');
+  await AsyncStorage.setItem(`onboarding_done:${who.id}`, 'true');
 }
 const oats = { kind: 'manual' as const, food: { name: 'Oats', brand_or_restaurant: null, category: 'grains', serving_description: '1 cup', serving_size_grams: 80, calories: 300, protein_g: 10, carbs_g: 54, fat_g: 5, tags: [], search_aliases: [] }, log: { date: '2026-12-25', meal_type: 'breakfast' as const, quantity_multiplier: 1 } };
 
@@ -122,7 +143,8 @@ beforeEach(async () => {
   queryClient.clear();
   await __resetDatabaseForTests();
   __resetSessionFenceForTests();
-  mockPhone.workouts = mockWell;
+  Object.assign(mockPhone, { workouts: mockWell, count: mockWell, remove: mockWell });
+  mockKept = null;
   for (const k of Object.keys(mockSecure)) delete mockSecure[k];
   mockSignal = true;
   jest.clearAllMocks();
@@ -136,7 +158,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await cleanup();
-  await act(async () => { await jest.advanceTimersByTimeAsync(20_000); });
+  do { await act(async () => { held.splice(0).forEach((answer) => answer()); await jest.advanceTimersByTimeAsync(20_000); }); } while (held.length > 0);
   jest.restoreAllMocks();
   queryClient.clear();
   jest.useRealTimers();
@@ -144,34 +166,36 @@ afterEach(async () => {
 
 /** What the sign-out box says to Jo, who has these on the phone and no signal. */
 async function leaves(prepare: () => Promise<unknown>): Promise<{ r: View; says: string }> {
-  await joIsSignedIn();
+  await isSignedIn(JO);
   mockSignal = false;
   answerWith({ 'GET /workouts': null, 'GET /auth/me': null, 'GET /me/first-win/status': null, 'POST /log/food': null, 'POST /foods': null, 'PATCH /users/me/push-token': null, 'POST /workouts': null, 'POST /nutrition/water': null, 'POST /weight': null });
   const r = await render(<App />);
   await until(r, 'nav-client');
   await act(async () => { await prepare(); });
   await fireEvent.press(r.getByTestId('nav-client'));
-  for (let s = 0; s < 30 && box.mock.calls.length === 0; s += 1) await wait(1000);
+  for (let s = 0; s < 8 && box.mock.calls.length === 0; s += 1) await wait(1000);
   expect(box).toHaveBeenCalledTimes(1);
   return { r, says: box.mock.calls[0][1] as string };
 }
 const tapsSignOut = () => act(async () => { (box.mock.calls[0][2] as AlertButton[])[1].onPress?.(); });
 const typedToday = async () => { await enqueue(oats); await enqueue(oats); await enqueueWaterWeight('client-A', { kind: 'weight', log: { date: '2026-12-25', weight_lbs: 170 } }); };
+const finished = () => queueWorkout({ clientKey: 'client-A:1', payload: { exercises: [], notes: '' }, userId: 'client-A' });
 const openWorkout = () => AsyncStorage.setItem('active_workout_session:client-A', JSON.stringify({ version: 1 }));
 
-describe.each([['is well', mockWell], ['never answers', never], ['cannot be opened', refuses]])('the workout database %s', (_what, way) => {
+describe.each([['is well', mockWell, ''], ['never answers', never, UNCHECKED], ['cannot be opened', refuses, UNCHECKED]])('1, 3: the workout database %s', (_what, way, unchecked) => {
+  const and = (known: string) => [known, unchecked].filter(Boolean).join(' ');
   beforeEach(() => { mockPhone.workouts = way; });
 
   it('two foods and a weigh-in wait on the phone: the box names them before they go', async () => {
-    expect((await leaves(typedToday)).says).toBe('2 foods and 1 weigh-in have not synced yet and will be removed from this phone.');
+    expect((await leaves(typedToday)).says).toBe(and('2 foods and 1 weigh-in have not synced yet and will be removed from this phone.'));
   });
 
   it('a workout is still open: the box names it before it goes', async () => {
-    expect((await leaves(openWorkout)).says).toBe('1 workout has not synced yet and will be removed from this phone.');
+    expect((await leaves(openWorkout)).says).toBe(and('1 workout has not synced yet and will be removed from this phone.'));
   });
 
-  it('nothing waits: the box is the plain question', async () => {
-    expect((await leaves(async () => undefined)).says).toBe('Are you sure you want to sign out?');
+  it('nothing else waits: the plain question, or the one sentence', async () => {
+    expect((await leaves(async () => undefined)).says).toBe(unchecked || 'Are you sure you want to sign out?');
   });
 });
 
@@ -180,7 +204,7 @@ it('the workout database never answers: all that is gone from the phone after Si
   const { r, says } = await leaves(async () => { await typedToday(); await openWorkout(); });
   const waits = async () => (await AsyncStorage.getAllKeys()).filter((k) => /^(pending_food_logs_|active_workout_session:)/.test(k)).sort();
   expect(await waits()).toEqual(['active_workout_session:client-A', 'pending_food_logs_client-A']);
-  expect(says).toBe('1 workout, 2 foods and 1 weigh-in have not synced yet and will be removed from this phone.');
+  expect(says).toBe(`1 workout, 2 foods and 1 weigh-in have not synced yet and will be removed from this phone. ${UNCHECKED}`);
   await tapsSignOut();
   await until(r, 'nav-auth');
   expect(await waits()).toEqual([]);
@@ -198,6 +222,59 @@ it('the workout database never answers and the signal is back: the foods are sen
 });
 
 it('the workout database is well and a finished workout waits in it: the box names it', async () => {
-  const { says } = await leaves(() => queueWorkout({ clientKey: 'client-A:1', payload: { exercises: [], notes: '' }, userId: 'client-A' }));
+  const { says } = await leaves(finished);
   expect(says).toBe('1 workout has not synced yet and will be removed from this phone.');
+});
+
+it('1, 3, 5: the workout database opens and then never answers: the box names the rest, and Sign out ends', async () => {
+  const { r, says } = await leaves(async () => {
+    await finished();
+    await typedToday();
+    await openWorkout();
+    Object.assign(mockPhone, { count: never, remove: never });
+  });
+  expect(says).toBe(`1 workout, 2 foods and 1 weigh-in have not synced yet and will be removed from this phone. ${UNCHECKED}`);
+  await tapsSignOut();
+  await until(r, 'nav-auth');
+});
+
+it('3: the workout database needs 9 seconds to open, with one finished workout in it: the box does not say that none waits', async () => {
+  const { says } = await leaves(async () => {
+    await finished();
+    await __resetDatabaseForTests(); // the app was started again
+    mockPhone.workouts = () => new Promise((resolve) => { setTimeout(() => resolve(undefined), 9000); });
+  });
+  expect(says).toBe(UNCHECKED);
+  await wait(9000);
+  expect(await countQueuedWorkouts(JO.id)).toBe(1);
+});
+
+it('5, 6: the removal gets no answer and another person signs in: nothing shows, counts or sends the row that stayed', async () => {
+  const { r } = await leaves(finished);
+  mockPhone.remove = never;
+  await tapsSignOut();
+  await until(r, 'nav-auth');
+  expect(await countQueuedWorkouts(JO.id)).toBe(1);
+
+  mockSignal = true;
+  answerWith({
+    'GET /auth/me': { data: ANN }, 'GET /me/first-win/status': { data: { completed: true } }, 'PATCH /users/me/push-token': { data: {} },
+    'GET /workouts': { data: [] }, 'POST /workouts': { status: 201, data: { id: 'w1' } },
+  });
+  await act(async () => { await isSignedIn(ANN); authEvents.emit('login'); });
+  await until(r, 'nav-client');
+  await act(async () => { await triggerSync(); });
+  expect(asked).toContain('GET /workouts'); // the sync did run, for Ann
+  expect(asked).not.toContain('POST /workouts');
+  expect(await countQueuedWorkouts(ANN.id, { includeParked: true })).toBe(0);
+  expect(await listRefusedWorkouts(ANN.id)).toEqual([]);
+  box.mockClear();
+  await fireEvent.press(r.getByTestId('nav-client'));
+  await wait(1000);
+  expect(box.mock.calls.map((c) => c[1])).toEqual(['Are you sure you want to sign out?']);
+
+  // The store answers again: the removal ends by itself, and only Jo's row goes.
+  expect(await countQueuedWorkouts(JO.id)).toBe(1);
+  await act(async () => { held.splice(0).forEach((answer) => answer()); await jest.advanceTimersByTimeAsync(0); });
+  expect(await countQueuedWorkouts(JO.id)).toBe(0);
 });

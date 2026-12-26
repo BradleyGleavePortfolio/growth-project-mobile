@@ -340,6 +340,8 @@ async function resolveSigningOutUserId(explicit?: string | null): Promise<string
 export interface UnsyncedLogs {
   /** Finished workouts waiting to be sent or refused by the server, plus a workout still open. */
   workouts: number;
+  /** SIGNOUT-LIMIT-M: the phone did not say how many finished workouts wait, so `workouts` is the open one alone. */
+  workoutsUnchecked?: boolean;
   /** Foods saved offline, including any the server refused. */
   foods: number;
   /**
@@ -356,13 +358,21 @@ export interface UnsyncedLogs {
 /** Upper bound of the one send attempt before a sign-out (weak signal). */
 const SIGN_OUT_SEND_TIMEOUT_MS = 4000;
 
-async function readUnsynced(userId: string) {
+/**
+ * SIGNOUT-LIMIT-M: how long Sign out waits for the workout database. Counted before and after the send, the box is there
+ * within eight seconds of the tap. A removal that gets no answer is not taken back: it ends when the database answers.
+ */
+const WORKOUT_COUNT_MS = 2000;
+const WORKOUT_REMOVE_MS = 3000;
+
+/** `queued` is null when the workout database gave no answer within `countMs` or failed; 0 for `countMs` does not ask it. */
+async function readUnsynced(userId: string, countMs: number) {
   const [[queued, open, foods, messages, waterWeight], others] = await Promise.all([
     Promise.all([
-      // A workout database that cannot be opened counts none: the rest below is still named, and sent first. A silent one is
-      // given up after eight seconds. That holds in the box of Sign out, not at the first tap of the age step and the name
-      // question, whose box waits one second (UNSENT_READ_MS). One that opens and then never answers holds the count.
-      countQueuedWorkouts(userId, { includeParked: true }).catch(() => 0),
+      // No answer is not "none": the box says so, and the rest below is still named, and sent first.
+      countMs > 0
+        ? withStartupTimeout(countQueuedWorkouts(userId, { includeParked: true }), 'unsent workouts', countMs).catch(() => null)
+        : null,
       AsyncStorage.getItem(activeWorkoutSessionKey(userId)),
       foodQueueLength({ includeParked: true }),
       outboxLength(userId),
@@ -376,7 +386,8 @@ async function readUnsynced(userId: string) {
 }
 
 const toUnsyncedLogs = (left: Awaited<ReturnType<typeof readUnsynced>>): UnsyncedLogs => ({
-  workouts: left.queued + left.open, foods: left.foods, messages: left.others.reduce((sum, o) => sum + o.n, left.messages),
+  workouts: (left.queued ?? 0) + left.open, workoutsUnchecked: left.queued === null, foods: left.foods,
+  messages: left.others.reduce((sum, o) => sum + o.n, left.messages),
   water: left.water, weighIns: left.weighIns,
 });
 
@@ -390,11 +401,11 @@ export async function sendUnsyncedLogs(userId?: string | null): Promise<Unsynced
   try {
     const id = await resolveSigningOutUserId(userId);
     if (!id) return { workouts: 0, foods: 0, messages: 0 };
-    let left = await readUnsynced(id);
+    let left = await readUnsynced(id, WORKOUT_COUNT_MS);
     const sends: Array<Promise<unknown>> = [];
     // One flush sends the foods, glasses and weigh-ins of the one queue, in order.
     if (left.foods + left.water + left.weighIns > 0) sends.push(flushFoodLogQueue());
-    if (left.queued > 0) sends.push(pushQueuedWorkouts());
+    if (left.queued) sends.push(pushQueuedWorkouts());
     if (left.messages > 0) sends.push(sendOutboxBeforeSignOut(id));
     for (const { q, n } of left.others) if (n > 0) sends.push(q.send(id));
     if (sends.length > 0) {
@@ -406,7 +417,8 @@ export async function sendUnsyncedLogs(userId?: string | null): Promise<Unsynced
         }),
       ]);
       clearTimeout(timer);
-      left = await readUnsynced(id);
+      // A database that gave no answer is not asked again in the same tap.
+      left = await readUnsynced(id, left.queued === null ? 0 : WORKOUT_COUNT_MS);
     }
     return toUnsyncedLogs(left);
   } catch (err) {
@@ -415,16 +427,21 @@ export async function sendUnsyncedLogs(userId?: string | null): Promise<Unsynced
   }
 }
 
-/** "2 workouts, 1 food, 1 water entry, 1 weigh-in and 1 message have not synced yet and will be removed from this phone.", or null. */
-export function unsyncedLogsMessage({ workouts, foods, messages, water = 0, weighIns = 0 }: UnsyncedLogs): string | null {
+const WORKOUTS_UNCHECKED = 'Finished workouts could not be checked. Any that have not synced will be removed from this phone.';
+
+/**
+ * "2 workouts, 1 food, 1 water entry, 1 weigh-in and 1 message have not synced yet and will be removed from this phone.",
+ * then WORKOUTS_UNCHECKED when the phone did not say how many finished workouts wait; null when neither holds.
+ */
+export function unsyncedLogsMessage({ workouts, workoutsUnchecked, foods, messages, water = 0, weighIns = 0 }: UnsyncedLogs): string | null {
   const parts = ([[workouts, 'workout', 'workouts'], [foods, 'food', 'foods'], [water, 'water entry', 'water entries'],
     [weighIns, 'weigh-in', 'weigh-ins'], [messages, 'message', 'messages']] as const)
     .filter(([n]) => n > 0)
     .map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
-  if (parts.length === 0) return null;
+  if (parts.length === 0) return workoutsUnchecked ? WORKOUTS_UNCHECKED : null;
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
   const verb = workouts + foods + water + weighIns + messages === 1 ? 'has' : 'have';
-  return `${list} ${verb} not synced yet and will be removed from this phone.`;
+  return `${list} ${verb} not synced yet and will be removed from this phone.${workoutsUnchecked ? ` ${WORKOUTS_UNCHECKED}` : ''}`;
 }
 
 let signOutConfirmPending = false;
@@ -451,6 +468,8 @@ export function prepareSignOutConfirm(userId?: string | null): Promise<string | 
 
 /** How long a sign-out box may wait for what is read on this phone. */
 const UNSENT_READ_MS = 1000;
+/** SIGNOUT-LIMIT-M: the workout database has half of it, so that a silent one does not take the names of the rest along. */
+const UNSENT_WORKOUT_COUNT_MS = UNSENT_READ_MS / 2;
 
 /**
  * NAME-ASK-3-M: the same question for a box that must open at once, before the app: it only counts what waits on this
@@ -461,7 +480,7 @@ const UNSENT_READ_MS = 1000;
 export function prepareSignOutConfirmOnPhone(nothing: string): Promise<string | null> {
   const read = async () => {
     const id = await resolveSigningOutUserId();
-    return (id && unsyncedLogsMessage(toUnsyncedLogs(await readUnsynced(id)))) || nothing;
+    return (id && unsyncedLogsMessage(toUnsyncedLogs(await readUnsynced(id, UNSENT_WORKOUT_COUNT_MS)))) || nothing;
   };
   return oneSignOutConfirm(() => withStartupTimeout(read(), 'unsent work', UNSENT_READ_MS));
 }
@@ -565,10 +584,11 @@ async function signOutWhileHealthRetires(
   }
 
   // Drop the signing-out user's offline workout rows (keeps other users'
-  // rows intact for the shared-device account-switching scenario).
+  // rows intact for the shared-device account-switching scenario). A database that does not answer holds nothing up: a row
+  // that stays a while carries its owner's id, and nobody else's page, count or send reads it.
   if (signingOutUserId) {
     try {
-      await deleteWorkoutLogsForUser(signingOutUserId);
+      await withStartupTimeout(deleteWorkoutLogsForUser(signingOutUserId), 'removal of the workouts', WORKOUT_REMOVE_MS);
     } catch (err) {
       logger.warn('AuthActions', 'deleteWorkoutLogsForUser failed', err);
     }

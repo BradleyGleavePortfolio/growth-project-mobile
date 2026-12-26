@@ -114,13 +114,14 @@ it('still no signal: the confirm says what will be removed from this phone', asy
   expect(JSON.parse((await AsyncStorage.getItem('pending_food_logs_user-A'))!)).toHaveLength(1);
 });
 
-it('the workouts on this phone cannot be counted: the foods and the open workout are still named, and still sent first', async () => {
+it('SIGNOUT-LIMIT-M 3: the workouts on this phone cannot be counted: the box says so, the foods and the open workout are still named, and still sent first', async () => {
   await logFoodOffline();
   await leaveWorkoutOpen();
   engine.countQueuedWorkouts.mockRejectedValue(new Error('unable to open database file'));
   foodApi.create.mockRejectedValue(NO_ANSWER);
 
-  const named = '1 workout and 1 food have not synced yet and will be removed from this phone.';
+  const named = '1 workout and 1 food have not synced yet and will be removed from this phone. '
+    + 'Finished workouts could not be checked. Any that have not synced will be removed from this phone.';
   await expect(prepareSignOutConfirmOnPhone('Nothing waits.')).resolves.toBe(named);
   await expect(prepareSignOutConfirm('user-A')).resolves.toBe(named);
 
