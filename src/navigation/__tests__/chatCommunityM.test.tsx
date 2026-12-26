@@ -96,7 +96,7 @@ jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockMe })
 const mockServer: { v2: boolean; broadcasts: boolean | 'failed'; broadcastReads: number } = { v2: true, broadcasts: true, broadcastReads: 0 };
 jest.mock('../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: { messaging_core_v2: mockServer.v2 }, isLoading: false }) }));
 // The header's other two entries are real; their reads answer so both draw (none waiting, broadcasts on).
-jest.mock('../../hooks/useCoachCommunity', () => ({ ...jest.requireActual('../../hooks/useCoachCommunity'), useCoachFlagged: () => ({ data: [] }) }));
+jest.mock('../../hooks/useCoachCommunity', () => ({ ...jest.requireActual('../../hooks/useCoachCommunity'), useCoachFlagged: () => ({ data: [], refetch: async () => undefined }) }));
 jest.mock('../../api/broadcastsApi', () => ({ ...jest.requireActual('../../api/broadcastsApi'), broadcastsAvailable: async () => {
   mockServer.broadcastReads += 1;
   if (mockServer.broadcasts === 'failed') throw new Error('Network Error');
