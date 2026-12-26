@@ -12,6 +12,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { PrimaryButton, TextLink } from '../../../ui/buttons/PrimaryButton';
 import { Screen } from '../../../ui/layout/Screen';
 import { rosterDisplayName } from '../../../utils/coach/clientRoster';
+import { getTodayString } from '../../../utils/date';
 import { Chips, Masthead, httpStatus } from '../meals/mealUi';
 import { dayName, noonOf, startGiving, whyRefused } from './giving';
 import { PeopleCard, PersonRow } from './PeopleRows';
@@ -21,7 +22,7 @@ export default function GiveWorkoutScreen({ navigation, route }: NativeStackScre
   const { semanticColors: sc } = useTheme();
   const { planId, name, clientIds } = route.params;
   const clients = useCoachStore((st) => st.clients);
-  const [day, setDay] = useState(() => toIsoDate(new Date()));
+  const [day, setDay] = useState(getTodayString);
   const [picking, setPicking] = useState(false);
   const given = useRef(false);
   const today = new Date();

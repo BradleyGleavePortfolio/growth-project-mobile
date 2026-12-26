@@ -83,6 +83,7 @@ const SAVES_AND_READS: Array<[file: string, what: string, uses: RegExp]> = [
   ['src/offline/models/WorkoutLog.ts', 'legacy queued row: date is the local day it was logged', /date: instantDay\(/],
   ['src/components/coach/ai-entry/ClientCopyBar.tsx', "coach assigns a client copy: scheduled_for is the coach's local today", /scheduled_for: getTodayString\(\)/],
   ['src/screens/coach/programs/ProgramAssignScreen.tsx', 'program start day (local picker) and the assigned span shown back', /assignmentDay\(r\.first_scheduled_for\)/],
+  ['src/screens/coach/several/GiveWorkoutScreen.tsx', "coach gives one saved workout to the picked: scheduled_for is the calendar day of the chip or the picker, first the coach's local today", /useState\(getTodayString\)[\s\S]*scheduled_for: day \}/],
   // MISSED-DAY-CARD-M: Move on Train's missed-day card saves her own workout on the first free day this week.
   ['src/screens/client/train/MissedDayCard.tsx', "missed-day card's Move: scheduled_for is the free day moveDayFor finds by assigned day", /scheduled_for: moveTo/],
   // Client reads
@@ -300,6 +301,7 @@ const LISTED_LINES: Record<string, Array<[snippet: string, why: string]>> = {
   'src/screens/client/ActiveWorkoutScreen.tsx': [['started_at: sessionStartTimeRef.current.toISOString()', 'the start instant sent to the server, not a day read']],
   'src/offline/models/WorkoutLog.ts': [['loggedAt: new Date(row.logged_at)', 'the queued row keeps its logged instant']],
   'src/components/coach/ai-entry/ClientCopyBar.tsx': [['scheduled_for: getTodayString()', "the save of the coach's local today (listed above)"]],
+  'src/screens/coach/several/GiveWorkoutScreen.tsx': [['scheduled_for: day }', 'the save of the picked calendar day, sent as "YYYY-MM-DD" (listed above)']],
   'src/screens/client/train/MissedDayCard.tsx': [
     ['scheduled_for: moveTo', "Move's save: moveTo is a calendar day from moveDayFor (missedDay.ts, listed above), counted by assignmentDay"],
     ['scheduled_for: k.to', "a Move held until the week read shows it (FIX-MDC-1): k.to is the day that save sent, read back by assignmentDay"],
