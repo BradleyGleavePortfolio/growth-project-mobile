@@ -16,7 +16,7 @@ const mockServer = {
   program: {} as Row & { days: Day[]; version: number; weeks: number },
   asks: [] as Ask[], reads: 0, readFails: false, copies: 0, done: new Map<string, unknown>(), before: [] as Day[],
   /** What the next writes meet, in turn: an error before the work, or "lost": the work is done and the answer is not. */
-  next: [] as unknown[], hold: null as Promise<void> | null,
+  next: [] as unknown[], hold: null as Promise<void> | null, slowRead: null as Promise<void> | null,
 };
 const mockOffline = () => Object.assign(new Error("Network Error"), { isAxiosError: true });
 const mockRefused = (status: number, code?: string, message = "x") => ({ response: { status, data: { code, message } } });
@@ -42,8 +42,12 @@ async function mockPost(url: string, body: Row, config?: { headers: Record<strin
         const there = stands(w, d);
         if (there && body.if_filled === "keep") { kept += 1; continue; }
         if (there) out.add(there);
-        made.push({ ...d, week_index: w, plan_id: `copy${mockServer.copies}-${w}-${d.day_index}` });
+        // NAMED_BY_PLACE of program-week-copy.ts: a workout called after its place is called after its new one.
+        const { name } = d as Day & { name?: string };
+        const called = /^Week \d+, Day \d+$/.test(name ?? "") ? `Week ${w + 1}, Day ${d.day_index + 1}` : name;
+        made.push(Object.assign({ ...d, week_index: w, plan_id: `copy${mockServer.copies}-${w}-${d.day_index}` }, { name: called }));
       }
+      if (made.length === 0) throw mockRefused(409, "copy_week_nothing");
       mockServer.before = p.days;
       mockServer.program = { ...p, version: p.version + 1, days: [...p.days.filter((d) => !out.has(d)), ...made] };
       mockServer.done.set(key ?? "", { version: p.version + 1, weeks: into.length, copied: made.length, replaced: out.size, kept });
@@ -61,8 +65,17 @@ async function mockPost(url: string, body: Row, config?: { headers: Record<strin
 jest.mock("../../../../services/api", () => ({
   __esModule: true,
   default: {
-    get: async () => { mockServer.reads += 1; if (mockServer.readFails) throw mockOffline(); return { data: mockServer.program }; },
+    get: async () => { mockServer.reads += 1; const slow = mockServer.slowRead; mockServer.slowRead = null; await slow; if (mockServer.readFails) throw mockOffline(); return { data: mockServer.program }; },
     post: (u: string, b: Row, c?: never) => mockPost(u, b, c),
+    /** setDay of program-library.service.ts: the name that was sent, else "Week N, Day M". */
+    put: async (url: string, body: Row) => {
+      const [week, d] = (/days\/(\d+)\/(\d+)$/.exec(url) ?? []).slice(1).map(Number);
+      const name = (body.name as string | undefined) ?? `Week ${week + 1}, Day ${d + 1}`;
+      const made = { week_index: week, day_index: d, plan_id: `own-${week}-${d}`, name, type: "strength", duration_estimate_minutes: null, exercise_count: 0, updated_at: "x" };
+      const p = mockServer.program;
+      mockServer.program = { ...p, version: p.version + 1, days: [...p.days, made] };
+      return { data: mockServer.program };
+    },
   },
   coachApi: {},
 }));
@@ -126,7 +139,7 @@ const LOST = "The connection dropped. Tap again: it is never copied twice.";
 const UNDONE = "Undone. The program is as it was.";
 
 beforeEach(() => {
-  Object.assign(mockServer, { asks: [], reads: 0, readFails: false, copies: 0, done: new Map(), before: [], next: [], hold: null });
+  Object.assign(mockServer, { asks: [], reads: 0, readFails: false, copies: 0, done: new Map(), before: [], next: [], hold: null, slowRead: null });
   mockAi = true;
   mockNav.navigate.mockClear();
   mockNav.push.mockClear();
@@ -204,6 +217,26 @@ describe("the sheet", () => {
     expect(screen.getByText("This program has one week. Make it longer first.")).toBeTruthy();
     await press("Change the length");
     expect([mockNav.navigate.mock.calls, sheet()]).toEqual([[["ProgramForm", { programId: "p1" }]], false]);
+  });
+  it("9 (C3 of LO): after a tap on Copy the whole program the word there is Copying, and the sheet stays until the new program opens", async () => {
+    let answer = () => {};
+    await open(program(4, fullWeek(0)));
+    mockServer.hold = new Promise((done) => { answer = done; });
+    await press("Copy the whole program");
+    const foot = () => screen.getAllByText("Copying").length;
+    expect([sheet(), sheet() && foot(), mockNav.push.mock.calls.length]).toEqual([true, 1, 0]);
+    expect(main().props.accessibilityState.disabled).toBe(true);
+    await press("Close");
+    expect(sheet()).toBe(true);
+    await act(async () => answer());
+    await settle();
+    expect([sheet(), mockNav.push.mock.calls, mockServer.asks.length]).toEqual([false, [["ProgramEditor", { programId: "p2" }]], 1]);
+  });
+  it("9: Copy the whole program that fails: the sheet goes and the page says it", async () => {
+    await open(program(4, fullWeek(0)));
+    mockServer.next = [mockRefused(500)];
+    await press("Copy the whole program");
+    expect([sheet(), !!screen.queryByText(/^Could not duplicate the program because/)]).toEqual([false, true]);
   });
   it("9: Copy the whole program is Duplicate, which stays on the page too", async () => {
     await open(program(4, fullWeek(0)));
@@ -370,6 +403,75 @@ describe("the press", () => {
   });
 });
 
+describe("a lost answer (review round 1)", () => {
+  const oneDay = (week: number, d: number, name = "Upper body") => day(week, d, { name });
+  it("B1 of LS: the page opens from the phone's own copy and its read is still under way; Replace it, the answer is lost, that read fails: the way back to the coach's own workout stays", async () => {
+    let fail = () => {};
+    mockServer.program = program(2, [day(0, 0), day(1, 0, { name: "Swim" })]);
+    client.setQueryData(["coach", "programs", "detail", "p1"], mockServer.program);
+    mockServer.slowRead = new Promise<void>((_done, no) => { fail = () => no(mockOffline()); });
+    await show(mockServer.program);
+    await press("Copy week 1");
+    await press("Week 2, 1 workout");
+    Object.assign(mockServer, { next: ["lost"], readFails: true });
+    await fireEvent.press(main());
+    await settle();
+    expect([mockServer.copies, !!screen.queryByText(LOST)]).toEqual([1, true]);
+    await act(async () => fail());
+    await settle();
+    mockServer.readFails = false; // the connection is back
+    if (screen.queryByLabelText("Try again")) await press("Try again");
+    if (sheet() && screen.queryByText(LOST)) { await fireEvent.press(main()); await settle(); }
+    if (sheet()) await press("Close");
+    if (!screen.queryByLabelText("Undo")) await press("Copy week 1");
+    expect(!!screen.queryByLabelText("Undo")).toBe(true);
+    await press("Undo");
+    expect(!!screen.queryByLabelText("Week 2, Day 1: Swim, 5 exercises")).toBe(true);
+  });
+  it("LO-3: a press that never arrived, the sheet closed, the coach fills that day anew: the look does not replace the new workout", async () => {
+    await open(program(4, [oneDay(0, 0), oneDay(1, 0, "Swim"), oneDay(2, 0), oneDay(3, 0)]));
+    await press("Week 2, 1 workout");
+    Object.assign(mockServer, { next: [mockOffline()], readFails: true });
+    await fireEvent.press(main());
+    await settle();
+    await press("Close");
+    mockServer.readFails = false;
+    // The day is cleared and made again, here or on another phone.
+    await reread({ version: 9, days: [oneDay(0, 0), day(1, 0, { name: "Hours of work", plan_id: "own-new" }), oneDay(2, 0), oneDay(3, 0)] as never });
+    await press("Copy week 1");
+    expect(mockServer.program.days.find((d) => d.week_index === 1)?.plan_id).toBe("own-new");
+    expect([mockServer.copies, sheet()]).toEqual([0, true]);
+  });
+  it("LO-4: the same with empty weeks: the coach can still copy", async () => {
+    await open(program(2, [oneDay(0, 0)]));
+    Object.assign(mockServer, { next: [mockOffline()], readFails: true });
+    await fireEvent.press(main());
+    await settle();
+    await press("Close");
+    mockServer.readFails = false;
+    await reread({ version: 9, days: [oneDay(0, 0), day(1, 0, { name: "Own", plan_id: "own-new" })] as never });
+    await press("Copy week 1");
+    expect(sheet()).toBe(true);
+  });
+});
+
+describe("the names in the copied weeks (review LO round 1, B1)", () => {
+  const names = () => mockServer.program.days.map((d) => (d as Day & { name: string }).name.replace(",", ""));
+  it("B1: a workout from New workout in week 1, copied into weeks 2 to 4: no copy is called Week 1", async () => {
+    await show(program(4, []));
+    await press("Week 1, Day 1: rest day, empty");
+    await press("New workout");
+    await press("Copy week 1");
+    await press("Copy into 3 weeks");
+    expect(names()).toEqual(["Week 1 Day 1", "Week 2 Day 1", "Week 3 Day 1", "Week 4 Day 1"]);
+  });
+  it("B1: a name of the coach's own stays the same in each week", async () => {
+    await open(program(3, [day(0, 0)]));
+    await press("Copy into 2 weeks");
+    expect(names()).toEqual(["Upper body", "Upper body", "Upper body"]);
+  });
+});
+
 describe("Undo", () => {
   const copied = async (p = program(4, [...fullWeek(0), day(1, 0, { name: "Swim" })])) => {
     await open(p);
@@ -483,7 +585,8 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     await press("Week 2, 1 workout");
     const { all, id, label } = laid(width, height, text);
     const [button, scroll, foot, link] = [label(/^Copy into 11 weeks$/), id("copy-week-scroll"), id("copy-week-foot"), label(/^Copy the whole program$/)];
-    expect([button.y >= foot.y, button.height, link.y + link.height <= height - 34, scroll.height >= 100, Math.abs(scroll.y + scroll.height - foot.y) < 1]).toEqual([true, 54, true, true, true]);
+    const words = id("copy-week-words");
+    expect([button.y >= foot.y, button.height, link.y + link.height <= height - 34, scroll.height >= 100, Math.abs(scroll.y + scroll.height - words.y) < 1]).toEqual([true, 54, true, true, true]);
     checkAll(all, width);
     // A tile's words stand on one line each, inside it.
     for (const tile of all.filter((p) => p.part.props.accessibilityRole === "checkbox")) {
@@ -514,7 +617,27 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
       const { all, label, id } = laid(width, height, text);
       const said = all.find((p) => p.part.type === "Text" && (p.part.children ?? []).join("") === words)!;
       const button = label(/^Copy into 11 weeks$/);
-      expect([said.y >= id("copy-week-foot").y, said.y + said.height <= button.y, button.y + button.height < height - 34]).toEqual([true, true, true]);
+      expect([said.y >= id("copy-week-words").y, said.y + said.height <= button.y, button.y + button.height < height - 34]).toEqual([true, true, true]);
+    }
+  });
+
+  it.each(SIZES)("10 (C6 of LS): %i by %i, text at %f: with the longest refusals both buttons stay on the phone, and the words have the room above them", async (width, height, text) => {
+    phone(width, height, text);
+    await open(program(12, [...fullWeek(0), day(1, 0)]));
+    await press("Week 2, 1 workout");
+    for (const status of [404, 500, 401]) {
+      mockServer.next = [mockRefused(status)];
+      await fireEvent.press(main());
+      await settle();
+      const { all, label } = laid(width, height, text);
+      const said = all.find((p) => p.part.type === "Text" && /^Could not copy this week/.test((p.part.children ?? []).join("")))!;
+      const [button, link] = [label(/^Copy into 11 weeks$/), label(/^Copy the whole program$/)];
+      expect([status, button.height, button.y > 0, link.y + link.height <= height - 34]).toEqual([status, 54, true, true]);
+      if (text < 2) expect([status, said.y + said.height <= button.y]).toEqual([status, true]); // whole, without a scroll
+      else {
+        const words = all.find((p) => p.part.props.testID === "copy-week-words")!;
+        expect([status, words.y + words.height <= button.y, words.height >= 120, words.part.type]).toEqual([status, true, true, "RCTScrollView"]);
+      }
     }
   });
 

@@ -941,7 +941,7 @@ describe('CoachWorkoutBuilderScreen — mirror-degraded durability (P1, #36)', (
     const { WorkoutAutosaveApiError } = jest.requireMock('../api/workoutAutosaveApi') as {
       WorkoutAutosaveApiError: new (kind: string, status: number, message: string) => Error;
     };
-    mockAutosaveCall.mockRejectedValueOnce(new WorkoutAutosaveApiError('gone', 404, 'Workout plan not found'));
+    mockAutosaveCall.mockRejectedValueOnce(Object.assign(new WorkoutAutosaveApiError('gone', 404, 'refused'), { cause: { response: { status: 404, data: { message: 'Workout plan not found' } } } }));
     const Screen = loadScreen();
     const { getByLabelText, getByTestId } = await render(<Screen />);
     await act(async () => { await fireEvent.changeText(getByLabelText('Plan name'), 'Push day B'); });
