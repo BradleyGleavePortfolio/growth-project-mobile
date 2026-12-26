@@ -32,7 +32,6 @@ async function mockPost(url: string, body: Row, config?: { headers: Record<strin
   const copy = /\/weeks\/(\d+)\/copy$/.exec(url);
   if (copy) {
     if (!mockServer.done.has(key ?? "")) {
-      mockServer.copies += 1;
       const into = body.into as number[];
       const week = p.days.filter((d) => d.week_index === Number(copy[1]));
       const stands = (w: number, d: Day) => p.days.find((x) => x.week_index === w && x.day_index === d.day_index);
@@ -45,9 +44,10 @@ async function mockPost(url: string, body: Row, config?: { headers: Record<strin
         // NAMED_BY_PLACE of program-week-copy.ts: a workout called after its place is called after its new one.
         const { name } = d as Day & { name?: string };
         const called = /^Week \d+, Day \d+$/.test(name ?? "") ? `Week ${w + 1}, Day ${d.day_index + 1}` : name;
-        made.push(Object.assign({ ...d, week_index: w, plan_id: `copy${mockServer.copies}-${w}-${d.day_index}` }, { name: called }));
+        made.push(Object.assign({ ...d, week_index: w, plan_id: `copy${mockServer.copies + 1}-${w}-${d.day_index}` }, { name: called }));
       }
       if (made.length === 0) throw mockRefused(409, "copy_week_nothing");
+      mockServer.copies += 1;
       mockServer.before = p.days;
       mockServer.program = { ...p, version: p.version + 1, days: [...p.days.filter((d) => !out.has(d)), ...made] };
       mockServer.done.set(key ?? "", { version: p.version + 1, weeks: into.length, copied: made.length, replaced: out.size, kept });
@@ -225,7 +225,7 @@ describe("the sheet", () => {
     await press("Copy the whole program");
     const foot = () => screen.getAllByText("Copying").length;
     expect([sheet(), sheet() && foot(), mockNav.push.mock.calls.length]).toEqual([true, 1, 0]);
-    expect(main().props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByLabelText("Copy into 3 weeks").props.accessibilityState.disabled).toBe(true);
     await press("Close");
     expect(sheet()).toBe(true);
     await act(async () => answer());

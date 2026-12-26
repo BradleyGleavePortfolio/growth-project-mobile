@@ -87,7 +87,7 @@ export default function CopyWeekSheet({
   onChangeLength: () => void;
 }) {
   const { semanticColors: sc } = useTheme();
-  const { width, fontScale } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const insets = useScreenInsets();
   const reduced = useReducedMotion();
   /**
@@ -166,6 +166,14 @@ export default function CopyWeekSheet({
     setCopyingAll(true);
     await onCopyProgram();
   };
+
+  /**
+   * With large text a long refusal takes at most the room the buttons leave, and scrolls in it. A number, not a second part
+   * that shrinks beside the weeks: the phone's layout engine does not give the rest of a missing room to the second one.
+   */
+  const saidMost = fontScale > 1.3
+    ? Math.max(120, height * SHEET_HIGH - TOP_HIGH - 2 * spacing.md - BUTTONS_HIGH - layout.touchMin * fontScale - footerBottomPadding(insets.bottom))
+    : undefined;
 
   const room = width - 2 * layout.gutter;
   const inARow = Math.max(1, Math.min(3, Math.floor((room + TILE_GAP) / (TILE_WORDS * fontScale + TILE_AROUND + TILE_GAP))));
@@ -247,7 +255,7 @@ export default function CopyWeekSheet({
             )}
           </ScrollView>
           {/* A long refusal in large text scrolls, once the weeks over it have given all their room: the buttons never leave. */}
-          <ScrollView style={styles.said} bounces={false} testID="copy-week-words">
+          <ScrollView style={[styles.said, { maxHeight: saidMost }]} bounces={false} testID="copy-week-words">
             {failure ? (
               <FailureBox failure={failure} beforeStep={() => close()} />
             ) : inTheWay > 0 && weeks > 1 ? (
@@ -318,6 +326,10 @@ const WeekTile = React.memo(function WeekTile({ week, workouts, segments, picked
 const CHOICES: [IfFilled, string][] = [["replace", "Replace it"], ["keep", "Keep it"]];
 const FIRST_TILES = 12;
 const RING = 40;
+const SHEET_HIGH = 0.9;
+/** The grip with its margins, and the green button with its words on two lines. */
+const TOP_HIGH = 25;
+const BUTTONS_HIGH = 95;
 const TILE_GAP = spacing.sm;
 /** "7 workouts" at normal text, from the letters of the font, and the tile's edges beside it. */
 const TILE_WORDS = 66;
@@ -325,9 +337,9 @@ const TILE_AROUND = 14;
 
 const styles = StyleSheet.create({
   scrim: { flex: 1, justifyContent: "flex-end" },
-  sheet: { maxHeight: "90%", paddingTop: spacing.sm, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
+  sheet: { maxHeight: `${SHEET_HIGH * 100}%`, paddingTop: spacing.sm, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
   grab: { width: 36, height: 5, borderRadius: radius.chip, alignSelf: "center", marginBottom: spacing.md },
-  scroll: { flexGrow: 0, flexShrink: 1000, paddingHorizontal: layout.gutter },
+  scroll: { flexGrow: 0, flexShrink: 1, paddingHorizontal: layout.gutter },
   one: { marginTop: spacing.lg, marginBottom: spacing.sm },
   head: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", minHeight: layout.touchMin },
   eyebrow: { ...typography.eyebrow, lineHeight: 16 },
@@ -344,7 +356,7 @@ const styles = StyleSheet.create({
   choice: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 48, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
   line: { borderTopWidth: StyleSheet.hairlineWidth },
   words: { flex: 1 },
-  said: { flexGrow: 0, flexShrink: 1, paddingHorizontal: layout.gutter, marginTop: spacing.md },
+  said: { flexGrow: 0, flexShrink: 0, paddingHorizontal: layout.gutter, marginTop: spacing.md },
   foot: { flexShrink: 0, paddingHorizontal: layout.gutter, paddingTop: spacing.xs, gap: spacing.xs },
   sum: { textAlign: "center", marginBottom: spacing.xs },
   link: { textAlign: "center" },
