@@ -8,7 +8,7 @@
  * (meals/mealUi Masthead); clients are white cards on sand, and A to Z rows under serif letters. What stands where is UI-4's.
  */
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { AppState, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
@@ -25,6 +25,7 @@ import { useShareStop } from '../../../lib/coachSetup/shareStop';
 import { coachApi } from '../../../services/api';
 import { ROSTER_PAGE_SIZE, useCoachStore } from '../../../store/coachStore';
 import { rememberUnreadCounts } from '../../../store/closedClientsStore';
+import { NOT_READ, dropUnsent, markDone, nextInOrder, sendDone, undoDone, useWaiting } from '../../../store/doneMarksStore';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { colors as palette, layout, radius, spacing, typography } from '../../../theme/tokens';
 import { Overline, useScreenInsets } from '../../../ui';
@@ -34,8 +35,8 @@ import { EmptyStateNoResults } from '../../../ui/empty-states';
 import { matchesRosterSearch, rosterDisplayName, sortRoster, type RosterClient } from '../../../utils/coach/clientRoster';
 import {
   FILTER_LABELS, SEARCH_FIRST_AT, firstName, groupByLetter, initialsOf, lastLoggedWord, lookupReason, matchesLookupFilter,
-  needsYouSentence, parseLookupQuery, readRecentClientIds, recentFromRoster, rememberRecentClient,
-  type LookupAction, type LookupFilter, type LookupReason, type UnreadByClient,
+  needsYouSentence, parseLookupQuery, readRecentClientIds, readWaiting, recentFromRoster, rememberRecentClient,
+  type LookupAction, type LookupFilter, type LookupReason, type UnreadByClient, type WaitingByClient,
 } from '../../../utils/coach/clientLookup';
 import { HomeSheet, type DraftAsk } from '../home-v11/DraftSheets';
 import {
@@ -81,6 +82,8 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const endedSeq = useRef(0);
   const [ask, setAsk] = useState<DraftAsk | null>(null);
   const [unread, setUnread] = useState<UnreadByClient>({});
+  const [waits, setWaits] = useState(NOT_READ); // the same answer: who was read and not answered (NEEDS-ANSWER-M)
+  const newest = useRef(0); // the read shown: answers can cross, and an older one changes nothing
   // LS-933R2 B1: the same answer's b#1153 closed_client_ids (a block either way; absent on an older server, read as
   // MessagesScreen does), for this coach; null until it has answered once. The peek's Send nudge waits for it.
   const [closedIds, setClosedIds] = useState<{ coach: string; ids: ReadonlySet<string> } | null>(null);
@@ -141,9 +144,13 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     if (!coachId) return;
     setUnreadState('loading');
     setRecentIds(await readRecentClientIds(coachId));
+    const began = nextInOrder();
     const [u, a] = await Promise.allSettled([coachApi.getUnreadCounts(), coachApi.getClients('archived', undefined, ROSTER_PAGE_SIZE), loadEnded(), loadAlerts()]);
+    if (began < newest.current) return;
     // A failed unread read keeps the counts already shown. The archived count shows only when one page holds them all.
     if (u.status === 'fulfilled') {
+      newest.current = began;
+      setWaits({ map: readWaiting(u.value?.data), began });
       setUnread((u.value?.data?.by_client as UnreadByClient) ?? {});
       const closed: unknown = u.value?.data?.closed_client_ids;
       setClosedIds({ coach: coachId, ids: new Set(Array.isArray(closed) ? closed.filter((x): x is string => typeof x === 'string') : []) });
@@ -159,6 +166,13 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     if (needsView && archived) { setFilterStatus('active'); return; }
     if (coachId) loadClients(coachId, filterStatus);
   }, [coachId, filterStatus, loadClients, needsView, archived, setFilterStatus]);
+  // NEEDS-ANSWER-M: Done is sent when the coach leaves the list: a chat, a client's file, Back, another tab (all blur) or the app.
+  useEffect(() => navigation.addListener('blur', () => sendDone(coachId)), [navigation, coachId]);
+  useEffect(() => {
+    if (!coachId) return undefined;
+    const app = AppState.addEventListener('change', (state) => { if (state === 'background') sendDone(coachId); });
+    return () => { app.remove(); dropUnsent(coachId); };
+  }, [coachId]);
   useEffect(() => {
     void loadSide();
     return navigation.addListener('focus', () => {
@@ -171,6 +185,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const onRefresh = useCallback(async () => {
     if (!coachId) return;
     setRefreshing(true);
+    sendDone(coachId); // a pull takes the rows with Undo away
     again();
     await Promise.all([loadClients(coachId, filterStatus, { silent: true }), loadSide()]).finally(() => setRefreshing(false));
   }, [again, coachId, filterStatus, loadClients, loadSide]);
@@ -204,6 +219,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   // Owner (b#1141): a blocked pair gets no messaging at all, so no Message, Nudge, Reply or Say hello on any lookup row.
   const blockedIds = useMemo(() => new Set(blockList.blockedIds), [blockList.blockedIds]);
   const canMessage = (c: RosterClient) => !blockedIds.has(c.id);
+  const { waiting, undo } = useWaiting(coachId, waits, blockedIds);
   // LS-933R2 B1: the peek's Send nudge is messaging too: 'me' (this coach blocked them, the rows' rule), 'them' (the
   // server's closed_client_ids, a block either way), 'open', or null while either list is unread.
   const closedKnown = !!closedIds && closedIds.coach === coachId;
@@ -391,7 +407,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     // Mockup 1's order: last logged first (sortRoster 'recent').
     // A blocked client's Reply, Nudge or Say hello is no action at all, so the sentence, the Needs you view and the Home's
     // tile never count it (one rule: needsYouReason).
-    const all = sortRoster(roster, 'recent').map((c) => ({ c, r: needsYouReason(c, unread, blockedIds) }));
+    const all = sortRoster(roster, 'recent').map((c) => ({ c, r: needsYouReason(c, unread, blockedIds, undefined, waiting) }));
     const rows = needsView ? all.filter((x) => x.r.action) : all;
     const needs = all.filter((x) => x.r.action).length;
     body = (
@@ -515,13 +531,19 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   );
   if (needsView) {
     // NEEDS-YOU-M: variant B of NEEDS-YOU-R2, the Home card's grouping (needsYouAreas), so its numbers are the list's.
-    const rows = sortRoster(archived ? [] : roster, 'recent').map((client) => ({ client, reason: needsYouReason(client, unread, blockedIds) }))
-      .filter((r) => r.reason.action !== null);
+    const all = sortRoster(archived ? [] : roster, 'recent');
+    const areasOf = (who: WaitingByClient) => needsYouAreas(
+      all.map((client) => ({ client, reason: needsYouReason(client, unread, blockedIds, undefined, who) })).filter((r) => r.reason.action !== null),
+      unread, alerts.items, blockedIds, who,
+    );
+    // NEEDS-ANSWER-M: the numbers leave out who was marked Done; that row stands in its place, with Undo, until the coach leaves.
+    const routine = areasOf({ ...waiting, ...undo }).routine.map((r) => (r.reason.since && undo[r.client.id] ? { ...r, done: true } : r));
     return (
       <View style={s.screen} onLayout={onPage}>
         <ForestStatusBar />
         <NeedsYouList
-          areas={needsYouAreas(rows, unread, alerts.items, blockedIds)}
+          areas={areasOf(waiting)}
+          routine={routine}
           rosterCount={roster.length}
           loading={archived || isLoading || !blockKnown || alerts.state === 'loading' || unreadState === 'loading'}
           error={loadError || (unreadState === 'error' ? 'Clients did not load. Check the connection and try again.' : null)}
@@ -538,6 +560,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
           onOpenAlert={() => navigation.getParent()?.navigate('CommandCenter', { tab: 'action-queue' })}
           onOpenClient={openClient}
           onAction={runAction}
+          onDone={(c, done) => { if (coachId) { if (done) markDone(coachId, c.id, waiting[c.id]); else undoDone(coachId, c.id); } }}
         />
         {overlays}
       </View>

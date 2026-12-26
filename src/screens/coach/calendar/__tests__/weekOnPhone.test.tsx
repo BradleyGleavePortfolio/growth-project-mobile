@@ -35,7 +35,7 @@ const moved = { moved_by_role: 'client' as const, moved_from_start_at: new Date(
 const WEEK = [
   one('done', 'Ana Reyes', 'Check-in call', 12, 9, { status: 'completed', client_id: 'mark' }), one('missed', 'Leo Park', 'Check-in call', 13, 9, { status: 'no_show' }),
   one('mark', 'Ana Reyes', 'Check-in call', 14, 0), one('long', `${LONG} Berg`, 'A long talk about the plan for the next twelve weeks', 14, 10),
-  one('late', null, 'Strength session', 14, 12), one('ask', 'Nina Ortiz', 'Check-in call', 14, 22, ask),
+  one('late', null, 'Strength session', 14, 12, { ...moved, moved_by_role: 'coach' }), one('ask', 'Nina Ortiz', 'Check-in call', 14, 22, ask),
   one('thu', 'Ruth Hall', 'Welcome call', 15, 10, moved), one('fri', `${LONG} Hall`, 'Form review', 16, 12, { ...ask, ...moved }), one('sun', 'Jo Li', 'Form review', 18, 10),
 ];
 const sixty = Array.from({ length: 50 }, (_, i) => one(`r${i}`, 'Ben Ford', 'Form review', 20, 10, ask));

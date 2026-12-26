@@ -1003,6 +1003,9 @@ export const coachApi = {
     api.post(`/coach/clients/${clientId}/messages`, { body }),
   markClientThreadRead: (clientId: string) =>
     api.post(`/coach/clients/${clientId}/messages/read`),
+  /** No answer needed, up to this message: the client waits no more until they write again. Marks nothing read. */
+  markClientMessagesDone: (clientId: string, upToMessageId: string) =>
+    api.post(`/coach/clients/${clientId}/messages/done`, { up_to_message_id: upToMessageId }),
   getUnreadCounts: () => api.get('/coach/messages/unread-count'),
   // ── Nudges ──
   sendNudge: (clientId: string, data: { title: string; body: string }) =>
@@ -1185,7 +1188,11 @@ export const checkInsApi = {
     sleep_hours?: number | null;
     weight_kg?: number | null;
     notes?: string | null;
+    /** CHECKIN-KEPT-M: the check-in of the coach this answers, and of its own questions the answers that changed (null takes one back). */
+    ask?: { id: string; own: Array<{ id: string; value: string | number | boolean | null }> };
   }) => api.post('/check-ins', data),
+  /** What the coach asks in the check-in of this chat message (404: it asks nothing any more), or in the newest one not answered yet. */
+  ask: (message?: string) => api.get(`/check-ins/ask${message ? `?message=${encodeURIComponent(message)}` : ''}`, { timeout: 10_000 }),
   list: (params?: { from?: string; to?: string; limit?: number }) => {
     const q = new URLSearchParams();
     if (params?.from) q.set('from', params.from);

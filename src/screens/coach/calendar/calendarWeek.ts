@@ -147,19 +147,20 @@ function pair({ s, is }: Placed, name: string): string {
   return `${name} ${asks}${asks.startsWith('asks to move') ? ' here' : ''}`;
 }
 
-/** A row of today. The first one still to come (`next`) says in how many minutes it begins, up to an hour ahead. */
-export function todayWords(p: Placed, name: string, next: boolean, now: Date): RowWords {
+/** A row of today. The first one still to come (`next`) says in how many minutes it begins, up to an hour ahead. `moved`: a line of its own over `line`. */
+export function todayWords(p: Placed, name: string, next: boolean, now: Date): RowWords & { moved: string | null } {
   const { s, start, end, is } = p;
   const away = Math.ceil((+start - +now) / 60_000);
   const soon = next && away < 60;
   const by = new Date(s.request_expires_at ?? NaN);
   const link = `${DOT}${linkWords(s)}`;
+  const moved = is === 'coming' || is === 'now' ? movedWords(s, name, now) : null;
   const line = is === 'request' ? (+by ? `Answer by ${clockOn(by, now)}` : null)
     : is === 'done' ? 'Done' : is === 'missed' ? 'Missed' : is === 'mark' ? `Ended ${bareClock(end)}`
       : is === 'now' ? `Until ${bareClock(end)}${link}` : `${soon ? `In ${away}` : Math.round((+end - +start) / 60_000)} min${link}`;
-  const label = next ? spoken(`Up next, ${kindOf(s)} with ${name}`, clock(start), soon ? `in ${count(away, 'minute')}${link}` : line)
-    : is === 'request' ? spoken(clock(start), pair(p, name), line) : spoken(clock(start), name, kindOf(s), line);
-  return { title: pair(p, name), line, label };
+  const label = next ? spoken(`Up next, ${kindOf(s)} with ${name}`, clock(start), moved, soon ? `in ${count(away, 'minute')}${link}` : line)
+    : is === 'request' ? spoken(clock(start), pair(p, name), line) : spoken(clock(start), name, kindOf(s), moved, line);
+  return { title: pair(p, name), line, label, moved };
 }
 /** A row of another day: a second line only when there is something to know. */
 export function weekWords(p: Placed, name: string, now: Date): RowWords {

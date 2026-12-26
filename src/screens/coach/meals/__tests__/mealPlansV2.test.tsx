@@ -2,7 +2,7 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, configure, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 type Row = Record<string, any>;
 const mockDb = { meals: [] as Row[], plans: [] as Row[], assignments: [] as Row[], clients: [] as Row[], foods: [] as Row[], fail: {} as Record<string, unknown>, log: [] as string[] };
@@ -79,6 +79,7 @@ import api from '../../../../services/api';
 import { EATS_EVERYTHING, SIGNED_UP } from '../../../../lib/__fixtures__/savedProfileRows';
 import { HapticService } from '../../../../ui/haptics/haptics.service';
 
+configure({ asyncUtilTimeout: 4000 }); // the food bank waits 600 ms for the next letter, as the food page does
 const meal = (id: string, name: string, k: number, p: number, c: number, f: number) =>
   ({ id, coach_id: 'coach', name, description: null, calories_kcal: k, protein_g: p, carbs_g: c, fats_g: f, archived_at: null });
 const slot = (id: string, meal_template_id: string, slot_label: string, order: number) => ({ id, meal_template_id, slot_label, order });
@@ -424,14 +425,15 @@ it("#MEAL-2: the picker lists the coach's meals first, then the food bank; a foo
   const s = await open(MealPicker, { planId: 'p1' });
   expect([await s.findByText('Your meals'), s.getByText('Food bank'), s.getByText('Search above to add a food at the portion you pick.')]).toBeTruthy();
   await fireEvent.changeText(s.getByTestId('pick-search'), 'chicken');
-  expect(await s.findByLabelText('Chicken breast, grilled, Per 100g · 165 kcal · P 31 · C 0 · F 4')).toBeTruthy();
+  expect(await s.findByLabelText('Chicken breast, grilled, 100 g, 31 g protein, 165 kcal')).toBeTruthy();
   expect(s.getAllByText(/Chicken|Overnight/).map((t) => t.props.children)).toEqual(['Chicken rice bowl', 'Chicken breast, grilled', 'Chicken skin']);
   await fireEvent.press(s.getByTestId('food-0'));
   await fireEvent.changeText(s.getByLabelText('Food quantity'), '150');
   await fireEvent.press(s.getByLabelText('Portion unit g'));
   await fireEvent.press(s.getByText('Use this food'));
   await waitFor(() => expect(mockNav.goBack).toHaveBeenCalledTimes(1));
-  expect(mockDb.meals[3]).toMatchObject({ id: 'm4', name: 'Chicken breast, grilled', description: '150 g', calories_kcal: 248, protein_g: 47, carbs_g: 0, fats_g: 5 });
+  expect(mockDb.meals[3]).toMatchObject({ id: 'm4', name: 'Chicken breast, grilled', calories_kcal: 248, protein_g: 47, carbs_g: 0, fats_g: 5, items: [{ name: 'Chicken breast, grilled', portion: '150 g', grams: 150, quantity: 150, unit: 'g' }] });
+  expect(mockDb.meals[3].description).toBeUndefined();
   expect(slots()).toEqual(['m1 breakfast 0', 'm2 lunch 1', 'm4 dinner 2']);
 });
 
@@ -451,11 +453,11 @@ it.each<[string, number, string, Row]>([
 });
 
 it("#MEAL-2: the coach's meals stay when the food bank fails or finds nothing", async () => {
-  mockDb.fail['GET /foods/search?q=chicken&limit=20'] = { response: { status: 500, data: {} } };
+  mockDb.fail['GET /foods/search?q=chicken&limit=50'] = { response: { status: 500, data: {} } };
   const s = await open(MealPicker, { planId: 'p1' });
   await fireEvent.changeText(await s.findByTestId('pick-search'), 'chicken');
-  expect([await s.findByText('The food bank didn’t load.'), s.getByTestId('pick-m2')]).toBeTruthy();
-  delete mockDb.fail['GET /foods/search?q=chicken&limit=20'];
+  expect([await s.findByText('Search unavailable. Check your connection.'), s.getByTestId('pick-m2')]).toBeTruthy();
+  delete mockDb.fail['GET /foods/search?q=chicken&limit=50'];
   await fireEvent.press(s.getByText('Try again'));
   expect(await s.findByTestId('food-1')).toBeTruthy();
   await fireEvent.changeText(s.getByTestId('pick-search'), 'zzz');

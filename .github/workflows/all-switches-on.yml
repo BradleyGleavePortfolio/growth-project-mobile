@@ -48,6 +48,9 @@ jobs:
 
       - name: Typecheck
         if: ${{ !cancelled() && steps.find.outcome == 'success' }}
+        # The room for tsc: as in ci.yml, step Typecheck.
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: npx tsc --noEmit
 
       - name: Name the week, for the key below

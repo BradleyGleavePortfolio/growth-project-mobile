@@ -255,9 +255,12 @@ describe("ProgramEditorScreen", () => {
     });
     const screen = await renderEditor();
     expect(screen.getByText("Partner intro")).toBeTruthy();
+    // One week at a time (DECISION 7989170425): week 2 is one step away.
+    await fireEvent.press(screen.getByLabelText("Next week"));
     expect(
       screen.getByLabelText("Week 2, Day 7: rest day, empty"),
     ).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Previous week"));
     await fireEvent.press(
       screen.getByLabelText("Week 1, Day 1: Full body A, 6 exercises"),
     );

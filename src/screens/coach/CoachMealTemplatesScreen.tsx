@@ -9,6 +9,10 @@
  * and grams. The foods go with the save only when the coach changed them:
  * the server tells every client on a plan with the meal when a list differs.
  *
+ * MEAL-FOODS-PLAN-M: opened from a day plan (`from`) it shows the food limits of that plan's clients, and a new meal goes
+ * into the plan: two saves, the meal and then its place, and a second try never makes a second meal (meals/planSlots). A
+ * change of a meal that stands in other plans too asks: in all of them, or a new meal in this one place of this plan.
+ *
  * PLAN-SWAPS-COACH-M (Style 1 "Meal page", PICK #ALM-P3): the editor is the meal page: Options for clients, the
  * Recipe card and Details; one request on Save meal carries the whole option list and the recipe (R2).
  */
@@ -25,11 +29,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { usePreventRemove } from '@react-navigation/native';
-import type { CreateMealTemplateInput, MealTemplate, MealTemplateItem } from '../../api/mealTemplatesApi';
+import type { CreateMealTemplateInput, DailyMealPlan, MealTemplate, MealTemplateItem } from '../../api/mealTemplatesApi';
 import { RECIPES_READY } from '../../config/recipesAvailability';
 import {
   useArchiveMealTemplate,
-  useCreateMealTemplate,
+  useDailyMealPlan,
+  useDailyMealPlans,
   useMealTemplates,
   useUpdateMealTemplate,
 } from '../../hooks/useMealTemplates';
@@ -42,17 +47,35 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import { firstPortion } from '../../utils/log/firstPortion';
 import { foodOfLine, itemsToSend, joinShortNames, mealSum } from '../../utils/log/mealFoods';
 import type { ProgramsScreenProps, ProgramsStackParamList } from './programs/types';
-import { LoadFailed, Masthead, macroLine, mealStyles as ms, num } from './meals/mealUi';
+import { LoadFailed, Masthead, count, macroLine, mealStyles as ms, num } from './meals/mealUi';
 import { optionRows, saveRefused } from './meals/mealLinks';
 import { useAnsweredOnce, useCoachRecipes } from './meals/coachRecipes';
 import { OptionsBlock, RecipeCard, blockTitle, card as panel } from './meals/MealEditorBlocks';
 import { FoodAmountPage, MealFoodsBlock, SWAP, amountOf, type FoodAmount } from './meals/MealFoodsBlock';
+import { PlanFoodLimits } from './meals/FoodLimitsNote';
+import { useNewMeal, usePlanSlots, useReadPlans } from './meals/planSlots';
 
 /** Backend main's CreateMealTemplateDto maxima. */
 const LIMITS = { calories_kcal: 2000, protein_g: 300, carbs_g: 400, fats_g: 200 } as const;
 const OVER = 'Up to 2,000 kcal, 300 g protein, 400 g carbs and 200 g fat.';
 type Nav = ProgramsScreenProps<'MealEditor'>['navigation'];
-type Picked = NonNullable<ProgramsStackParamList['MealEditor']>['picked'];
+type Params = NonNullable<ProgramsStackParamList['MealEditor']>;
+const holds = (meal: MealTemplate) => (plan: DailyMealPlan) => plan.slots.some((slot) => slot.meal_template_id === meal.id);
+
+/**
+ * 6: how many of the coach's plans hold this meal. The plans could not be read: that a change reaches clients, and no number.
+ * Opened from a day plan (`planId`) Save meal asks (4), so nothing is said here while that plan has the meal.
+ */
+function useReach(meal: MealTemplate | undefined, planId?: string) {
+  const plans = useDailyMealPlans();
+  const answered = useAnsweredOnce(plans);
+  if (!meal) return undefined;
+  if (!answered) return plans.isError && !planId ? 'A change reaches every client on a day plan with this meal.' : undefined;
+  const held = (plans.data ?? []).filter(holds(meal));
+  const many = held.length;
+  if (held.some((plan) => plan.id === planId)) return undefined;
+  return many ? `In ${count(many, 'day plan', 'day plans')}. A change reaches every client on ${many === 1 ? 'it' : 'them'}.` : undefined;
+}
 
 /**
  * PLAN-SWAPS-COACH-M (Style 1 "Meal page", PICK #ALM-P3): an existing meal opens only from a list read that is fresh
@@ -66,7 +89,7 @@ export default function CoachMealTemplatesScreen({ route, navigation }: Programs
   const mealId = route.params?.mealId;
   const meal = answered ? list.data?.find((m) => m.id === mealId) : undefined;
   if (!mealId || meal) {
-    return <MealForm meal={meal} live={list.data} answered={answered} picked={route.params?.picked} navigation={navigation} sc={sc} />;
+    return <MealForm meal={meal} live={list.data} answered={answered} params={route.params} navigation={navigation} sc={sc} />;
   }
   const loading = !answered && !list.isError;
   return (
@@ -87,6 +110,12 @@ export default function CoachMealTemplatesScreen({ route, navigation }: Programs
     </Screen>
   );
 }
+
+/** 4: does the save change anything? Foods are sent only when they differ. */
+const differs = (sends: Partial<CreateMealTemplateInput>, was: MealTemplate) => {
+  const had = { ...was, description: was.description ?? '', swap_template_ids: was.swap_template_ids ?? [], recipe_id: was.recipe_id ?? null };
+  return (Object.keys(sends) as (keyof CreateMealTemplateInput)[]).some((key) => JSON.stringify(sends[key]) !== JSON.stringify(had[key]));
+};
 
 /**
  * R13: Archive this meal beside Save meal in one row (a New meal has Save meal only); a refused save says why above it.
@@ -112,10 +141,14 @@ function Footer({ archive, held, saving, disabled, onSave, onArchive, line }: { 
   );
 }
 
-function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: MealTemplate; live?: MealTemplate[]; answered: boolean;
-  picked: Picked; navigation: Nav; sc: SemanticTokens }) {
+function MealForm({ meal, live, answered, params: { from, picked } = {}, navigation, sc }: { meal?: MealTemplate; live?: MealTemplate[]; answered: boolean;
+  params?: Params; navigation: Nav; sc: SemanticTokens }) {
   const onDone = () => navigation.goBack();
-  const createMut = useCreateMealTemplate();
+  const newMeal = useNewMeal();
+  const slots = usePlanSlots(from?.planId);
+  const planName = useDailyMealPlan(from?.planId).data?.name;
+  const readPlans = useReadPlans();
+  const reach = useReach(meal, from?.planId);
   const updateMut = useUpdateMealTemplate();
   const archiveMut = useArchiveMealTemplate();
   const recipes = useCoachRecipes();
@@ -128,8 +161,9 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
   const [options, setOptions] = useState<string[]>(meal?.swap_template_ids ?? []);
   const [recipeId, setRecipeId] = useState<string | null>(meal?.recipe_id ?? null);
   const [editing, setEditing] = useState(false);
-  const [opened] = useState(meal?.items); // `meal` follows the list, which another device may change
-  const [foods, setFoods] = useState<MealTemplateItem[]>(opened ?? []);
+  const [opened] = useState(meal); // `meal` follows the list, which another device may change
+  const [kept, setKept] = useState(opened?.items); // the foods the server has: those it was opened with, or a new meal was made with
+  const [foods, setFoods] = useState<MealTemplateItem[]>(opened?.items ?? []);
   const [amount, setAmount] = useState<FoodAmount | null>(null);
   const name = typedName ?? joinShortNames(foods.map((food) => food.name)); // a new meal is called by its foods until a name is typed
   // What stood in the boxes without a hand of the coach: nothing, or the sum of the foods the meal was opened with.
@@ -143,7 +177,8 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
     if (picked.recipeId !== undefined) setRecipeId(picked.recipeId);
     const { foods: added, swap } = picked;
     if (added) setFoods((before) => (swap === undefined ? [...before, ...added] : before.flatMap((food, i) => (i === swap ? added : [food]))));
-  }, [picked]);
+    navigation.setParams({ picked: undefined }); // taken: a form that is drawn anew does not take them again
+  }, [picked, navigation]);
   const scroll = useRef<ScrollView>(null);
   const nameField = useRef<TextInput>(null);
   const detailsY = useRef(0);
@@ -155,11 +190,11 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
   const [pinned, setPinned] = useState(false);
 
   const styles = useMemo(() => makeFormStyles(sc), [sc]);
-  const pending = createMut.isPending || updateMut.isPending || archiveMut.isPending;
-  const failed = createMut.error ?? updateMut.error ?? archiveMut.error;
+  const pending = newMeal.isPending || slots.isPending || readPlans.isPending || updateMut.isPending || archiveMut.isPending;
+  const failed = newMeal.error ?? updateMut.error ?? archiveMut.error;
   // Null without foods, or when one of them has no numbers: then the typed ones count.
   const sum = mealSum(foods);
-  const items = itemsToSend(opened, foods);
+  const items = itemsToSend(opened?.items, foods);
   const words = { name: name.trim(), description: description.trim(), swap_template_ids: options, recipe_id: recipeId };
   const input: CreateMealTemplateInput = {
     ...words,
@@ -171,6 +206,8 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
     }),
     ...(items ? { items } : null),
   };
+  // Foods that count and did not change stay on the server with their numbers, as another device may have saved them.
+  const sends: Partial<CreateMealTemplateInput> = sum && !items ? words : input;
   const boxes: [string, (n: string) => string][] = [[calories, (n) => `${n} kcal`], [protein, (n) => `P ${n}`], [carbs, (n) => `C ${n}`], [fats, (n) => `F ${n}`]];
   const typed = sum && boxes.map(([box]) => box).join() !== untyped
     ? boxes.filter(([box]) => box).map(([box, say]) => say(num(Number(box)))).join(' · ') : '';
@@ -182,12 +219,14 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
     !over &&
     !pending;
 
-  // Foods that are new, changed or gone are lost with the page: every way off it asks, once at a time (the swipe too). A save or
-  // an archive that went through closes the page without a question.
+  // Foods that are new, changed or gone are lost with the page: every way off it asks, once at a time (the swipe too). While they
+  // are on their way to the server the page is held without a word, and so is every save of a page opened from a plan; a save or an
+  // archive that went through closes it.
   const [closed, setClosed] = useState(0);
   const asking = useRef(false);
-  usePreventRemove(!!items && !pending && !closed, ({ data }) => {
-    if (asking.current) return;
+  const running = useRef(false); // two taps before the button is off are one
+  usePreventRemove((!!itemsToSend(kept, foods) || (!!from && pending)) && !closed, ({ data }) => {
+    if (pending || asking.current) return;
     asking.current = true;
     const stay = () => { asking.current = false; };
     Alert.alert('Leave without saving?', undefined, [
@@ -196,8 +235,13 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
       { text: 'Leave', style: 'destructive', onPress: () => { stay(); navigation.dispatch({ ...data.action, target: navigation.getState().key }); } },
     ], { onDismiss: stay });
   });
-  useEffect(() => { if (closed) navigation.goBack(); }, [closed, navigation]);
+  const planId = opened ? undefined : from?.planId;
+  useEffect(() => {
+    if (closed) { if (planId) navigation.popTo('DayPlanBuilder', { planId }, { merge: true }); else navigation.goBack(); }
+  }, [closed, planId, navigation]);
   const run = async (work: () => Promise<unknown>) => {
+    if (running.current) return;
+    running.current = true;
     try {
       await work();
       void HapticService.success();
@@ -205,6 +249,41 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
     } catch {
       void HapticService.error();
     }
+    running.current = false;
+  };
+  const copied = useRef(false);
+  /** A new meal, and what stands on the page as one (4); opened from a plan it goes into that place. */
+  const make = async () => {
+    const id = await newMeal.mutateAsync({ input: foods.length ? { ...input, items: foods } : input, like: opened });
+    copied.current = !!opened;
+    setKept(foods);
+    if (from) await slots.put(id, from, true, opened?.id);
+  };
+  const change = () => run(() => (opened ? updateMut.mutateAsync({ id: opened.id, input: sends }) : make()));
+  /** 4, 8: a meal of a day plan that stands in other plans too is changed in all of them, or in that plan alone. */
+  const ask = async (was: MealTemplate) => {
+    if (running.current || asking.current) return;
+    asking.current = true;
+    newMeal.reset(); // what went wrong before this question is over
+    const answer = (then?: () => Promise<void>) => () => { asking.current = false; void then?.(); };
+    const held = (await readPlans.mutateAsync().catch(() => undefined))?.filter(holds(was));
+    if (held && held.length < 2) { answer(change)(); return; }
+    const all = !held ? 'all of them' : held.length === 2 ? 'both' : `all ${held.length}`;
+    // On another device the meal left this plan, or the plan was archived: there is no place here to change it alone.
+    const here = held ? held.find((plan) => plan.id === from?.planId)?.name : planName ?? 'this plan';
+    Alert.alert(held ? `This meal is in ${held.length} day plans` : 'This meal may be in other day plans',
+      `${held ? '' : 'They could not be read. '}Save the change in ${all}${here ? `, or only in ${here}` : ''}?`, [
+        { text: `In ${held ? all : 'all'} plans`, onPress: answer(change) },
+        ...(here ? [{ text: `Only in ${here.length > 20 ? 'this plan' : here}`, onPress: answer(() => run(make)) }] : []),
+        { text: 'Cancel', style: 'cancel', onPress: answer() },
+      ], { onDismiss: answer() });
+  };
+  const save = () => {
+    void HapticService.mediumImpact();
+    // The new meal was made and the plan did not take it: the answer is given, this goes on with that meal (5).
+    if (copied.current) void run(make);
+    else if (from && opened && differs(sends, opened)) void ask(opened);
+    else void change();
   };
   const archive = () => meal && Alert.alert(`Archive ${meal.name}?`,
     'It leaves your meal list. Day plans that use it keep it until you swap it.', [
@@ -213,7 +292,7 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
     ]);
   const note = description.trim();
   const removeFood = (line?: MealTemplateItem) => setFoods((before) => before.filter((food) => food !== line));
-  const addFoods = (swap?: number) => navigation.navigate('MealFoods', { mealName: typedName?.trim(), foods, swap });
+  const addFoods = (swap?: number) => navigation.navigate('MealFoods', { mealName: typedName?.trim(), foods, swap, planId: from?.planId });
   const swapFood = (line?: MealTemplateItem) => { if (line) addFoods(foods.indexOf(line)); };
   const openFood = (line: MealTemplateItem) => {
     const food = mealSum([line]) && foodOfLine(line);
@@ -226,12 +305,8 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
       edges={['bottom']}
       scroll={false}
       contentStyle={st.bare}
-      footer={<Footer archive={!!meal} saving={pending} disabled={!canSave} line={failed && !pending ? saveRefused(failed) : undefined}
-        onArchive={archive} onSave={() => {
-          void HapticService.mediumImpact();
-          // Foods that count and did not change stay on the server with their numbers, as another device may have saved them.
-          void run(() => (meal ? updateMut.mutateAsync({ id: meal.id, input: sum && !items ? words : input }) : createMut.mutateAsync(input)));
-        }} />}
+      footer={<Footer archive={!!meal} saving={pending} disabled={!canSave} line={pending ? undefined : failed ? saveRefused(failed) : slots.said}
+        onArchive={archive} onSave={save} />}
     >
       <ScrollView ref={scroll} testID="meal-scroll" style={st.fill} contentContainerStyle={[st.content, styles.page]}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false} scrollEventThrottle={16}
@@ -248,7 +323,8 @@ function MealForm({ meal, live, answered, picked, navigation, sc }: { meal?: Mea
         {note ? <Text style={[styles.note, { color: sc.textOnMastheadMuted }]}>{`“${note}”`}</Text> : null}
       </Masthead>
       </View>
-      <MealFoodsBlock foods={foods} typed={typed} over={sum && over ? OVER : undefined} held={pending} onOpen={openFood} onAdd={() => addFoods()} />
+      {from ? <PlanFoodLimits planId={from.planId} short /> : null}
+      <MealFoodsBlock foods={foods} typed={typed} reach={reach} over={sum && over ? OVER : undefined} held={pending} onOpen={openFood} onAdd={() => addFoods()} />
       <OptionsBlock rows={optionRows(options, live, answered)} editing={editing} held={pending} onEditing={setEditing} onChange={setOptions}
         onAdd={() => navigation.navigate('MealOptionsPicker', { mealId: meal?.id, mealName: name.trim(), chosen: options })} />
       {/* COACH-FIRST-DAY-M (owner #203-E221): no block about recipes until they can be made; a meal saved with one keeps it. */}
