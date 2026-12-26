@@ -164,7 +164,7 @@ function QuestionPage({ question, others, onSave, onRemove, onClose }: Props) {
           onLayout={(e) => { box.current = e.nativeEvent.layout; if (typing) boxInSight(); }}
           onFocus={() => { setTyping(true); boxInSight(); }}
           onBlur={() => setTyping(false)}
-          style={[sheet.field, sheet.fieldText, s.box, { maxHeight: height / (4 + fontScale) }, typing && { borderColor: sc.accent }]}
+          style={[sheet.field, sheet.fieldText, s.box, { maxHeight: height / (4.5 + fontScale) }, typing && { borderColor: sc.accent }]}
           multiline
           submitBehavior="blurAndSubmit"
           returnKeyType="done"
