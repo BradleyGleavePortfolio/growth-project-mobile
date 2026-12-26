@@ -159,9 +159,7 @@ describe('the row in the form', () => {
 describe('what it asks', () => {
   it('2: a page of its own with the four of the daily check-in, all on; a tap turns one off and on', async () => {
     const view = await asking();
-    expect(view.getByRole('header', { name: 'What it asks' })).toBeTruthy();
-    expect(view.getByText('From the daily check-in')).toBeTruthy();
-    expect(on(view)).toEqual(FOUR);
+    expect([view.getByRole('header', { name: 'What it asks' }), view.getByText('From the daily check-in'), on(view)]).toEqual([expect.anything(), expect.anything(), FOUR]);
     await press(view, 'Mood');
     await press(view, 'Sleep');
     await press(view, 'Mood');
@@ -198,8 +196,7 @@ describe('what it asks', () => {
     const view = await asking({ ask: [], own: many(9) });
     expect(view.queryByText('Ten questions is the most.')).toBeNull();
     await write(view, 'The tenth?');
-    expect(view.queryByTestId('check-in-asks-write')).toBeNull();
-    expect(view.getByText('Ten questions is the most.')).toBeTruthy();
+    expect([view.queryByTestId('check-in-asks-write'), view.getByText('Ten questions is the most.')]).toEqual([null, expect.anything()]);
     await done(view);
     expect((await askedFor(view))!.own).toHaveLength(10);
   });
@@ -209,8 +206,7 @@ describe('what it asks', () => {
     const sends = () => view.getByRole('switch', { name: 'Send it even if the client has already checked in that day' });
     expect(sends().props.value).toBe(false);
     await write(view, 'What was the hardest part?');
-    expect(sends().props.value).toBe(false);
-    expect(view.getByText(LEFT_OUT)).toBeTruthy();
+    expect([sends().props.value, view.getByText(LEFT_OUT)]).toEqual([false, expect.anything()]);
     await fireEvent(sends(), 'valueChange', true);
     expect([sends().props.value, view.queryByText(LEFT_OUT)]).toEqual([true, null]);
     await done(view);
@@ -269,8 +265,7 @@ describe('one question', () => {
     await tap(view, 'check-in-asks-write');
     expect(view.getByRole('header', { name: 'Your question' })).toBeTruthy();
     expect(view.getByTestId(BOX).props).toMatchObject({ autoFocus: true, maxLength: 200, multiline: true, value: '', accessibilityLabel: 'What do you want to know?' });
-    expect(view.getByText('Start from one of these')).toBeTruthy();
-    expect(kindOf(view)).toEqual(['In words']);
+    expect([view.getByText('Start from one of these'), kindOf(view)]).toEqual([expect.anything(), ['In words']]);
     await type(view, 'W');
     expect(view.queryByText('Start from one of these')).toBeNull();
   });
@@ -364,8 +359,7 @@ describe('one question', () => {
 
 describe('attacks', () => {
   it('opened, changed and left by the close sign, both pages: nothing has changed', async () => {
-    const saved = { ask: ['energy'], own: [HARD], when_done: 'send' as const };
-    const view = await asking(saved);
+    const view = await asking({ ask: ['energy'], own: [HARD], when_done: 'send' });
     await press(view, 'Mood');
     await write(view, 'Another?');
     await tap(view, 'check-in-asks-own-0');
@@ -373,7 +367,7 @@ describe('attacks', () => {
     await close(view);
     expect(view.getByTestId('check-in-asks-own-0').props.accessibilityLabel).toBe(`${HARD.text}, In words`);
     await close(view);
-    expect(await askedFor(view)).toEqual(saved);
+    expect(await askedFor(view)).toEqual({ ask: ['energy'], own: [HARD], when_done: 'send' });
     await tap(view, 'content-row-edit-a');
     await tap(view, ROW);
     expect([on(view), view.queryByTestId('check-in-asks-own-1')]).toEqual([['Energy'], null]);
@@ -384,7 +378,7 @@ describe('attacks', () => {
     const view = await edit(row);
     await tap(view, ROW);
     await done(view);
-    await save(view);
+    expect(await askedFor(view)).toEqual(row.cadence_payload.check_in);
     expect(sent()[0].cadence_payload).toEqual(row.cadence_payload);
   });
 
