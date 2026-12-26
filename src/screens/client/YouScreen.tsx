@@ -5,8 +5,8 @@
  * More rows until their homes ship), Sign out.
  * Coachless clients get every row; only Roman needs a coach (owner 10-17). Detail: src/screens/client/README.md.
  */
-import React, { useCallback, useEffect, useReducer, useState } from 'react';
-import { Alert, Image, Platform, Pressable, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { Alert, Image, Platform, Pressable, StatusBar, StyleSheet, Text, View, useWindowDimensions, type ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
@@ -23,6 +23,7 @@ import { messageCoachLabel } from '../../components/home/HomeHeaderActions';
 import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import RomanAvatar from '../../components/roman/RomanAvatar';
+import TourTip from '../../components/tour/TourTip';
 import TutorialTarget from '../../components/tutorial/TutorialTarget';
 import { YOUR_PLANS_COPY, planPrice } from '../../components/purchase/YourPlansPanel';
 import { YOUR_PLANS_QUERY_KEY, listClientPlans, type ClientPlan } from '../../lib/packagePayment';
@@ -126,6 +127,7 @@ export default function YouScreen() {
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
   const insets = useScreenInsets();
+  const pageArea = useRef<ScrollView>(null);
   useStatusBarBand(sc.surface.masthead); // the strip behind the clock, as Train; before the page's own focus read below
   // Large text: Edit moves under the name so the name keeps the width (no word split mid-name).
   const editUnder = useWindowDimensions().fontScale > 1.15;
@@ -343,7 +345,7 @@ export default function YouScreen() {
   ];
 
   return (
-    <Screen edges={[]} testID="you-screen" contentStyle={styles.screenContent}>
+    <Screen edges={[]} scrollRef={pageArea} testID="you-screen" contentStyle={styles.screenContent}>
       <View style={[styles.masthead, { paddingTop: insets.top + layout.statusBarGap + 16 }]}>
         {/* A pull-down shows forest above the masthead, never a bone gap (as MetricDetailV2). */}
         <View style={styles.bleed} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="you-masthead-bleed" />
@@ -352,6 +354,7 @@ export default function YouScreen() {
         {identity}
       </View>
       <View style={styles.body}>
+        <TourTip id="you" page={pageArea} style={{ marginBottom: 16 }} />
         {coachCard}
         {yourPlan.length > 0 ? section(yourPlan[0].section, yourPlan.map(itemRow)) : null}
         {section(YOU_COPY.account, row('plans', 'ticket-outline', YOU_COPY.yourPlans, () => navigation.navigate('ClientPackages'), {
