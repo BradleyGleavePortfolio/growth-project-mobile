@@ -1,0 +1,3 @@
+src/screens/coach/__tests__/builderOrder.test.tsx
+src/screens/coach/__tests__/builderOrderStillFinger.test.tsx
+src/screens/coach/__tests__/builderOrderOnPhone.test.tsx
