@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { ActionSheetIOS, Platform } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, userEvent } from '@testing-library/react-native';
 import api from '../services/api';
 
 jest.mock('../theme/ThemeProvider', () => ({ useTheme: () => ({
@@ -107,7 +107,7 @@ describe.each(SWITCHES)('the client, with c3StyleB %s and shareSendV1 %s', (c3St
     const u = await open(MessagesScreen, say('plan', 1, 'Hey Maya, how did this week go?', PACKAGE));
     await fireEvent.press(buttons(u)[0]);
     expect([menu.mock.calls.length, opened().length]).toEqual([0, 1]);
-    await fireEvent(u.getByText('Hey Maya, how did this week go?'), 'longPress');
+    await userEvent.longPress(u.getByRole('button', { name: /^Message: Hey Maya/ })); // a finger, not a handler found above it
     await tick(100);
     expect([menu.mock.calls[0]?.[0].options.slice(0, 2), opened().length]).toEqual([['Reply', 'Copy'], 1]);
   });
