@@ -1,0 +1,6 @@
+src/screens/coach/programs/__tests__/ls1279Attack.test.tsx
+src/screens/coach/lsb1/__tests__/copyWeekPage.test.tsx
+src/screens/coach/lsb2/__tests__/copyWeekPage.test.tsx
+src/screens/coach/lsb2/__tests__/copyWeek.test.ts
+src/screens/coach/lsb3/__tests__/copyWeekPage.test.tsx
+src/screens/coach/lsb4/__tests__/copyWeekPage.test.tsx
