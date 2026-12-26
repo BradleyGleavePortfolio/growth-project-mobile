@@ -152,11 +152,11 @@ describe('Settings UI — Apple 1.2 discoverable blocked-users entry', () => {
     expect(mockNavigate).toHaveBeenCalledWith('BlockedUsers');
   });
 
-  it('coach SettingsScreen Blocked Users row calls navigation.navigate("BlockedUsers")', async () => {
+  it('coach SettingsScreen Blocked users row calls navigation.navigate("BlockedUsers")', async () => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const CoachSettings = require('../../screens/coach/SettingsScreen').default;
     const { getByLabelText } = await render(<CoachSettings />);
-    await fireEvent.press(getByLabelText('Blocked Users'));
+    await fireEvent.press(getByLabelText(/^Blocked users, /));
     expect(mockNavigate).toHaveBeenCalledWith('BlockedUsers');
   });
 });

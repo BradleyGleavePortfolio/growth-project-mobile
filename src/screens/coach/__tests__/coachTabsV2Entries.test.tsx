@@ -142,7 +142,7 @@ it('Money: no Back on the Money tab root, Back above it, and flag off Back as to
 
 const read = (rel: string) => fs.readFileSync(path.join(__dirname, '..', '..', '..', rel), 'utf8');
 it.each([
-  ['Settings Back', 'screens/coach/SettingsScreen.tsx', /featureFlags\.coachTabsV2 && navigation\.canGoBack\(\) \?[\s\S]{0,80}onPress=\{\(\) => navigation\.goBack\(\)\}[\s\S]{0,80}accessibilityLabel="Back"/],
+  ['Settings Back', 'screens/coach/SettingsScreen.tsx', /const back = featureFlags\.coachTabsV2 && navigation\.canGoBack\(\) \? \(\) => navigation\.goBack\(\) : undefined;[\s\S]*<StyleCYouBar onBack=\{back\} backTestID="settings-back" \/>/],
   ['Settings Money row', 'screens/coach/SettingsScreen.tsx', /if \(featureFlags\.coachTabsV2\) navigation\.navigate\('MoneyStack', \{ screen: 'CoachMoney', pop: true \}\);/],
   ['Settings booking rows', 'screens/coach/SettingsScreen.tsx', /const bookingTab = featureFlags\.coachTabsV2 \? 'CalendarStack' : 'ClientsStack';/],
   ['Home Money card', 'screens/coach/command-center/CoachHomeCards.tsx', /featureFlags\.coachTabsV2\s*\?\s*navigation\.navigate\("MoneyStack", \{ screen: "CoachMoney", pop: true \}\)/],

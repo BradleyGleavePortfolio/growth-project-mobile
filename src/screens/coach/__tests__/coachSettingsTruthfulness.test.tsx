@@ -26,25 +26,16 @@ describe('coach Settings truthfulness', () => {
     expect(hooks).toContain('export function useMealPlanToday(');
   });
 
+  // COACH-SETTINGS-C-M: the save moved from the page to settings/useCoachBio.ts and to PATCH /coach/card.
   it('caches and confirms a bio only after the API accepts it', () => {
-    const saveBody = settingsSource.match(/const handleSaveBio = async \(\) => \{([\s\S]*?)\n {2}\};/)?.[1];
-    expect(saveBody).toBeDefined();
-    if (!saveBody) return;
-
-    const apiUpdate = saveBody.indexOf('await profileApi.update({ bio: bioText })');
-    const cacheUpdate = saveBody.indexOf("await AsyncStorage.setItem('gp_coach_bio_' + userId, bioText)");
-    const successTap = saveBody.indexOf('successTap()');
-    const closeEditor = saveBody.indexOf('setShowBioModal(false)');
-    const failureStart = saveBody.indexOf('} catch (err) {');
-    const failureEnd = saveBody.indexOf('\n    }\n\n    // Keep the local cache', failureStart);
-    const failureBranch = saveBody.slice(failureStart, failureEnd);
-
-    expect(apiUpdate).toBeGreaterThanOrEqual(0);
-    expect(cacheUpdate).toBeGreaterThan(apiUpdate);
-    expect(successTap).toBeGreaterThan(cacheUpdate);
-    expect(closeEditor).toBeGreaterThan(successTap);
-    expect(failureBranch).toContain('The bio was not saved. Check the connection and try again.');
-    expect(failureBranch).toContain('return;');
-    expect(failureBranch).not.toContain('setShowBioModal(false)');
+    const hook = fs.readFileSync(path.join(__dirname, '../settings/useCoachBio.ts'), 'utf8');
+    const saveBody = hook.match(/const save = async \(\) => \{([\s\S]*?)\n {2}\};/)?.[1] ?? '';
+    const [accepted, failureBranch] = saveBody.slice(saveBody.indexOf('try {')).split('} catch (err) {');
+    const at = ['await coachApi.saveCard(', 'close();', 'successTap();', 'keepCopy(userId, kept)'].map((step) => accepted.indexOf(step));
+    expect(at[0]).toBeGreaterThanOrEqual(0);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(failureBranch).toContain('setError(errorStatus(err) === undefined ? NO_ANSWER : REFUSED)');
+    expect(failureBranch).not.toMatch(/close\(\)|successTap|keepCopy/);
+    expect(hook).toContain("const NO_ANSWER = 'The bio was not saved. Check the connection and try again.';");
   });
 });

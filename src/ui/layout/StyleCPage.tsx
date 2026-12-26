@@ -40,12 +40,12 @@ export function StyleCMasthead(props: StyleCMastheadProps) {
 }
 
 /** The Back chevron (44 pt) and one optional control, light on the green: the masthead's first row. */
-export function StyleCBackRow({ onBack, backLabel = 'Back', trailing }: Pick<StyleCMastheadProps, 'onBack' | 'backLabel' | 'trailing'>) {
+export function StyleCBackRow({ onBack, backLabel = 'Back', backTestID, trailing }: Pick<StyleCMastheadProps, 'onBack' | 'backLabel' | 'trailing'> & { backTestID?: string }) {
   const sc = useTheme().semanticColors;
   return (
     <View style={s.bar}>
       {onBack ? (
-        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={backLabel} style={s.icon}>
+        <Pressable testID={backTestID} onPress={onBack} accessibilityRole="button" accessibilityLabel={backLabel} style={s.icon}>
           <Ionicons name="chevron-back" size={26} color={sc.textOnAccent} />
         </Pressable>
       ) : <View />}

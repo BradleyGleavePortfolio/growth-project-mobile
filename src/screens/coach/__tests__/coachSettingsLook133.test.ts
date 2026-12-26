@@ -1,11 +1,8 @@
 /**
- * REDO-COACH-133 (c), QA-COACH-SET-129 visual pass. U5 ("—" while the client
- * count loads or fails) and U9 (Notification preferences opens through
- * ClientsStack) were already fixed on main by COACH-SETTINGS-131 and stay
- * covered by SettingsScreen.coachSettings131.test.tsx. This file holds the
- * look: serif title under the real status bar, 11 pt overlines, rounded
- * hairline groups with no cream fills (owner 17:07), token radii, text of
- * 13 pt or more, sentence case, and a sign out that is not an alarm.
+ * REDO-COACH-133 (c), QA-COACH-SET-129 visual pass, carried to Style C by COACH-SETTINGS-C-M: the page is made of the
+ * shared parts of the pages behind You (green top, white cards), so no part of it brings a cream fill, a corner or a
+ * text size of its own; text of 13 pt or more, sentence case, and a sign out that is not an alarm. What is drawn is held
+ * by coachSettingsStyleC.test.tsx; U5 and U9 stay in SettingsScreen.coachSettings131.test.tsx.
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -13,42 +10,33 @@ import * as path from 'path';
 const dir = path.join(__dirname, '..');
 const read = (rel: string) => fs.readFileSync(path.join(dir, rel), 'utf8');
 const SCREEN = read('SettingsScreen.tsx');
-const STYLES = read('settings/styles.ts');
-const PARTS = ['ProfileSection.tsx', 'DangerZone.tsx', 'SettingsToggles.tsx', 'BillingSection.tsx'].map((f) => read(`settings/${f}`));
+const PARTS = fs.readdirSync(path.join(dir, 'settings')).filter((f) => /\.tsx?$/.test(f)).map((f) => read(`settings/${f}`));
 const ALL = [SCREEN, ...PARTS];
 
-const block = (name: string) => STYLES.match(new RegExp(`\\n  ${name}: \\{([\\s\\S]*?)\\n  \\},`))?.[1] ?? '';
-
 describe('coach Settings look', () => {
-  it('serif Headline title with the top inset, no fixed 60 pt top', () => {
-    expect(SCREEN).toMatch(/<Headline level="h1">Settings<\/Headline>/);
-    expect(SCREEN).toMatch(/paddingTop: insets\.top \+ layout\.statusBarGap \+ 12/);
-    expect(STYLES).not.toMatch(/paddingTop:\s*60/);
+  it('the green top holds the title and the status bar, no fixed 60 pt top', () => {
+    expect(SCREEN).toMatch(/<Screen edges=\{\['top'\]\} contentStyle=\{styleCYouContent\}/);
+    expect(read('settings/CoachMasthead.tsx')).toMatch(/<StyleCYouMasthead title="Settings">/);
+    for (const code of ALL) expect(code).not.toMatch(/paddingTop:\s*60/);
   });
 
-  it('every section opens with the shared 11 pt Overline', () => {
-    for (const code of ALL) expect(code).not.toMatch(/<Text style=\{styles\.sectionHeader\}>/);
-    expect((SCREEN.match(/<Overline style=\{styles\.sectionHeader\}>/g) ?? []).length).toBeGreaterThanOrEqual(8);
+  it('every section is a titled StyleCSection around one white card', () => {
+    const count = (code: string, tag: RegExp) => (code.match(tag) ?? []).length;
+    const sections = ALL.reduce((sum, code) => sum + count(code, /<StyleCSection title="/g), 0);
+    expect(sections).toBe(14);
+    // One card more: the version lines at the foot stand without a title.
+    expect(ALL.reduce((sum, code) => sum + count(code, /<StyleCGroup>/g), 0)).toBe(sections + 1);
+    for (const code of ALL) expect(code).not.toMatch(/<Overline|settings\/styles|makeStyles/);
   });
 
-  it('groups are rounded hairlines with no fill; radii come from the tokens', () => {
-    const section = block('section');
-    expect(section).toMatch(/borderRadius: radius\.card/);
-    expect(section).toMatch(/borderWidth: StyleSheet\.hairlineWidth/);
-    expect(section).not.toMatch(/backgroundColor/);
-    expect(block('profileCard')).not.toMatch(/backgroundColor/);
-    const literals = [...STYLES.matchAll(/borderRadius:\s*(\d+)/g)].map((m) => Number(m[1]));
-    expect(literals).toEqual([28]); // the avatar circle only
+  it('no fill, corner or text size of its own: they come from the tokens', () => {
+    for (const code of ALL) {
+      expect(code).not.toMatch(/#[0-9A-Fa-f]{6}\b|\.cream\b|borderRadius:\s*\d|fontSize:/);
+    }
   });
 
-  it('text is 13 pt or more (11 pt only through the eyebrow token)', () => {
-    for (const m of STYLES.matchAll(/fontSize:\s*(\d+)/g)) expect(Number(m[1])).toBeGreaterThanOrEqual(13);
-  });
-
-  it('sign out is a quiet outlined action, not red', () => {
-    expect(block('signOutButton')).not.toMatch(/colors\.error/);
-    expect(block('signOutText')).not.toMatch(/colors\.error/);
-    expect(read('settings/DangerZone.tsx')).toMatch(/>Sign out</);
+  it('sign out is a quiet line of ink, not red', () => {
+    expect(read('settings/DangerZone.tsx')).toMatch(/<TextLink label="Sign out" tone="ink" underline=\{false\}/);
     expect(SCREEN).toContain("Alert.alert('Sign out'");
     expect(SCREEN).not.toContain("'Sign Out'");
   });
@@ -57,7 +45,7 @@ describe('coach Settings look', () => {
     for (const code of ALL) {
       for (const title of ['Client Management', 'Active Clients', 'Coach Tools', 'Workout Builder', 'Booking Inbox', 'App Preferences',
         'Privacy & Data', 'Sign Out', 'Change Password', 'Edit Bio', 'Blocked Users', 'Invite Codes', 'Time Off', 'Appointment Types']) {
-        expect(code).not.toContain(`>${title}<`);
+        expect(code).not.toMatch(new RegExp(`(label|title)="${title}"|>${title}<`));
       }
     }
   });

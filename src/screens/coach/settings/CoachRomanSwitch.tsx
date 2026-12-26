@@ -3,17 +3,18 @@
  * CoachAiConsentSheet; off withdraws at once. Re-read on focus; an unsaved withdrawal goes back on and says so.
  */
 import React, { useContext, useEffect, useState } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 import CoachAiConsentSheet from '../../../components/ai/CoachAiConsentSheet';
 import { AI_CONSENT_SHEET_COPY } from '../../../components/ai/AiConsentSheet';
 import { coachAiConsentApi, type CoachAiConsentApi } from '../../../api/coachAiConsentApi';
 import { COACH_AI_CONSENT_COPY as COPY } from '../../../lib/ai/coachAiConsentCopy';
-import type { ThemeColors } from '../../../theme/ThemeProvider';
-import type { SettingsStyles } from './styles';
+import { useTheme } from '../../../theme/ThemeProvider';
+import { colors, typography } from '../../../theme/tokens';
+import { StyleCProblem, StyleCRowIcon, styleCRow } from '../../../ui/layout/StyleCYouPage';
 
-export function CoachRomanSwitch({ colors, styles, api = coachAiConsentApi }: { colors: ThemeColors; styles: SettingsStyles; api?: CoachAiConsentApi }) {
+export function CoachRomanSwitch({ api = coachAiConsentApi }: { api?: CoachAiConsentApi }) {
+  const sc = useTheme().semanticColors;
   const navigation = useContext(NavigationContext);
   const [on, setOn] = useState<boolean | null>(null);
   const [asking, setAsking] = useState(false);
@@ -52,18 +53,19 @@ export function CoachRomanSwitch({ colors, styles, api = coachAiConsentApi }: { 
   return (
     <>
       {/* The whole row toggles (88 pt target); the Switch stays the one accessible element. */}
-      <Pressable style={styles.row} onPress={() => toggle(!on)} disabled={busy} accessible={false} testID="coach-settings-roman-ai">
-        <Ionicons name="shield-checkmark-outline" size={20} color={colors.textSecondary} accessible={false} testID="coach-settings-roman-ai-icon" />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.rowLabel}>{COPY.switchLabel}</Text>
-          <Text style={styles.rowSubLabel}>{COPY.switchHint}</Text>
+      <Pressable style={styleCRow.row} onPress={() => toggle(!on)} disabled={busy} accessible={false} testID="coach-settings-roman-ai">
+        <StyleCRowIcon name="shield-checkmark-outline" testID="coach-settings-roman-ai-icon" />
+        <View style={s.words}>
+          <Text maxFontSizeMultiplier={2} style={[styleCRow.label, { color: sc.textPrimary }]}>{COPY.switchLabel}</Text>
+          <Text maxFontSizeMultiplier={2} style={s.hint}>{COPY.switchHint}</Text>
         </View>
         <Switch
           value={on}
           onValueChange={toggle}
           disabled={busy}
-          trackColor={{ false: colors.border, true: colors.primary }}
-          thumbColor={colors.white}
+          trackColor={{ false: sc.border, true: sc.accent }}
+          thumbColor={sc.textOnAccent}
+          ios_backgroundColor={sc.border}
           accessibilityRole="switch"
           accessibilityLabel={COPY.switchLabel}
           accessibilityHint={COPY.switchHint}
@@ -72,11 +74,10 @@ export function CoachRomanSwitch({ colors, styles, api = coachAiConsentApi }: { 
         />
       </Pressable>
       {failed ? (
-        <Text style={[styles.rowSubLabel, { paddingHorizontal: 16, paddingBottom: 12 }]} accessibilityRole="alert" testID="coach-settings-roman-ai-failed">
-          {AI_CONSENT_SHEET_COPY.unavailable}
-        </Text>
+        <View style={s.failed}>
+          <StyleCProblem role="alert" testID="coach-settings-roman-ai-failed">{AI_CONSENT_SHEET_COPY.unavailable}</StyleCProblem>
+        </View>
       ) : null}
-      <View style={styles.divider} testID="coach-settings-roman-ai-divider" />
       <CoachAiConsentSheet
         visible={asking}
         api={api}
@@ -90,3 +91,9 @@ export function CoachRomanSwitch({ colors, styles, api = coachAiConsentApi }: { 
     </>
   );
 }
+
+const s = StyleSheet.create({
+  words: { flex: 1, minWidth: 0 },
+  hint: { ...typography.bodySmall, lineHeight: 20, marginTop: 2, color: colors.graphite },
+  failed: { paddingHorizontal: 16, paddingBottom: 14 },
+});
