@@ -453,6 +453,63 @@ describe("a lost answer (review round 1)", () => {
     await press("Copy week 1");
     expect(sheet()).toBe(true);
   });
+
+  const planAt = (week: number, d: number) => mockServer.program.days.find((x) => x.week_index === week && x.day_index === d)?.plan_id ?? null;
+  /** "Replace it" over Swim. No answer, and neither the read in the sheet nor the one that Close starts finds the copy: only then the press comes to the server. */
+  const late = async () => {
+    await open(program(2, [oneDay(0, 0), oneDay(1, 0, "Swim")]));
+    await press("Week 2, 1 workout");
+    mockServer.next = [mockOffline()];
+    await fireEvent.press(main());
+    await settle();
+    await press("Close");
+    const { url, body, key } = copies()[0];
+    await act(async () => { await mockPost(url, body, { headers: { "Idempotency-Key": key as string } }); });
+    await press("Copy week 1");
+  };
+  /** What a coach does when the sheet opens again. */
+  const again = async () => { if (!sheet()) return; await press("Week 2, 1 workout"); await fireEvent.press(main()); await settle(); };
+  it("L2 of LO: a copy that lands after the look of Close is found before another one is offered: one copy", async () => {
+    await late();
+    expect([sheet(), !!screen.queryByLabelText("Undo")]).toEqual([false, true]);
+    await again();
+    expect(mockServer.copies).toBe(1);
+  });
+  it("LS2-6: a copy that lands after the look of Close: Undo brings back the coach's own workout, not the first copy", async () => {
+    await late();
+    await again();
+    await press("Undo");
+    expect(planAt(1, 0)).toBe("plan-1-0");
+  });
+  /** The press never arrives, the look of Close cannot read, and the days are others when "Copy week 1" is tapped again. */
+  const never = async (days: unknown[]) => {
+    Object.assign(mockServer, { next: [mockOffline()], readFails: true });
+    await fireEvent.press(main());
+    await settle();
+    await press("Close");
+    mockServer.readFails = false;
+    await reread({ version: 9, days: days as never });
+    await press("Copy week 1");
+  };
+  it("L7 of LO: Keep it never arrived, the kept day is cleared and the free one filled by hand: the look writes nothing", async () => {
+    await open(program(2, [oneDay(0, 0), oneDay(0, 1), oneDay(1, 0, "Swim")]));
+    await press("Week 2, 1 workout");
+    await press("Keep it");
+    await never([oneDay(0, 0), oneDay(0, 1), day(1, 1, { name: "Own", plan_id: "own-new" })]);
+    expect([mockServer.copies, mockServer.program.days.filter((d) => d.week_index === 1).map((d) => d.plan_id)]).toEqual([0, ["own-new"]]);
+  });
+  it("LS2-1: the same, and the sheet opens on what is there", async () => {
+    await open(program(2, [oneDay(0, 0), oneDay(0, 1), oneDay(1, 0, "Swim")]));
+    await press("Week 2, 1 workout");
+    await press("Keep it");
+    await never([oneDay(0, 0), oneDay(0, 1), day(1, 1, { name: "Own", plan_id: "own-1" })]);
+    expect([mockServer.copies, planAt(1, 0), planAt(1, 1), sheet()]).toEqual([0, null, "own-1", true]);
+  });
+  it("LS2-2: never arrived, week 2 is filled by hand and week 1 has one more day: the look writes nothing", async () => {
+    await open(program(2, [oneDay(0, 0)]));
+    await never([oneDay(0, 0), oneDay(0, 4, "New"), day(1, 0, { name: "Own", plan_id: "own-1" })]);
+    expect([mockServer.copies, planAt(1, 0), planAt(1, 4), sheet()]).toEqual([0, "own-1", null, true]);
+  });
 });
 
 describe("the names in the copied weeks (review LO round 1, B1)", () => {
@@ -575,7 +632,7 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     for (const p of all.filter(({ part }) => /^(button|checkbox|radio)$/.test(String(part.props.accessibilityRole)) && part.props.accessibilityLabel !== "Close")) expect([p.part.props.accessibilityLabel, p.height >= 43.9]).toEqual([p.part.props.accessibilityLabel, true]);
     for (const p of all.filter(({ part }) => part.type === "Text" && [...(part.children ?? []).join("")].length > 1)) {
       expect([p.part.children, p.x >= 23.5, p.x + p.width <= width - 23.5]).toEqual([p.part.children, true, true]);
-      expect(p.part.props.numberOfLines === 1 && !/^(Copy into|Pick a|Copying|Change the)/.test((p.part.children ?? []).join(""))).toBe(false);
+      expect(p.part.props.numberOfLines === 1 && !/^(Copy into|Pick a|Copying)/.test((p.part.children ?? []).join(""))).toBe(false);
     }
   };
 
@@ -596,6 +653,16 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     }
   });
   const onPhoneWords = (part: Part): Part[] => (part.type === "Text" ? [part] : (part.children ?? []).flatMap((c) => (typeof c === "string" ? [] : onPhoneWords(c))));
+
+  it.each(SIZES)("6 (N1 of LO, C3 of LS): %i by %i, text at %f: a program of one week: the words of its button take a second line, never dots", async (width, height, text) => {
+    phone(width, height, text);
+    await open(program(1, fullWeek(0)));
+    const { all, label } = laid(width, height, text);
+    const [button, link] = [label(/^Change the length$/), label(/^Copy the whole program$/)];
+    const words = all.find((p) => p.part.type === "Text" && (p.part.children ?? []).join("") === "Change the length")!;
+    expect([words.part.props.numberOfLines, words.y >= button.y, words.y + words.height <= button.y + button.height, link.y + link.height <= height - 34]).toEqual([2, true, true, true]);
+    checkAll(all, width);
+  });
 
   it("5: 52 weeks at 320 wide with text at 200 percent: every week is there, inside the edges, and the button in sight", async () => {
     phone(320, 568, 2);
