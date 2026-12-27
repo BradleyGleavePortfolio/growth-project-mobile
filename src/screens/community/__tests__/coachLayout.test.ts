@@ -4,11 +4,16 @@
  * everything within 3 levels; Done sends only the rows whose section or place changed, renumbered 0, 1, 2 (b#1272
  * CONTRACT 7325950774: a space not sent keeps its parent and order; LS N1: send only what changed). Names and ids are
  * made up; the k01 drawing's layers plus a level-3 section.
+ *
+ * Fix round 1 of growth-project-mobile#1318: the top level holds its spaces first and its sections after them, each moved among its own
+ * kind, as the Home and the client's list draw it. U3, U5, U6 and U8 expect that; U10 to U12 are new.
  */
 import {
   applyDraft, canMoveBy, draftOf, draftRows, keepsVisibilityLine, layoutChanges, moveBy, moveInto, moveTargets, parentOf,
-  reconcile,
+  placeWords, reconcile,
 } from '../coachLayout';
+import { isSection as isLayer, layerSpaces } from '../../../components/community/spaceLayers';
+import type { SpaceItem } from '../../../components/community/SpaceTree';
 import { coachSpaceTree } from '../coachSpaceTree';
 import type { CoachCohort } from '../../../api/coachCommunityApi';
 
@@ -56,6 +61,9 @@ describe('U2: Move up and Move down', () => {
     expect(moveBy(d, uuid(11), 1).get(null)).toEqual(ids(12, 11, 13, 18));
     expect([canMoveBy(d, uuid(11), -1), canMoveBy(d, uuid(11), 1)]).toEqual([false, true]);
     expect([canMoveBy(d, uuid(18), -1), canMoveBy(d, uuid(18), 1)]).toEqual([true, false]);
+    // The last space and the first section: each is the edge of its kind.
+    expect([canMoveBy(d, uuid(12), 1), canMoveBy(d, uuid(13), -1)]).toEqual([false, false]);
+    expect([moveBy(d, uuid(12), 1), moveBy(d, uuid(13), -1)]).toEqual([d, d]);
     expect([canMoveBy(d, uuid(19), -1), canMoveBy(d, uuid(19), 1)]).toEqual([false, false]);
     expect(moveBy(d, uuid(11), -1)).toBe(d);
     expect(moveBy(d, uuid(18), 1)).toBe(d);
@@ -70,10 +78,11 @@ describe('U2: Move up and Move down', () => {
 });
 
 describe('U3: Move to (Move here)', () => {
-  it('puts the space last in the picked section, or last at the top level', () => {
+  it('puts the space last in the picked section, or last among the spaces of the top level', () => {
     const d = draftOf(K01);
     const top = moveInto(d, uuid(17), null);
-    expect(top.get(null)).toEqual(ids(11, 12, 13, 18, 17));
+    expect(top.get(null)).toEqual(ids(11, 12, 17, 13, 18));
+    expect(moveInto(d, uuid(15), null).get(null)).toEqual(ids(11, 12, 13, 18, 15)); // a section: last of all
     expect(top.get(uuid(13))).toEqual(ids(14, 15));
     const open = moveInto(d, uuid(12), uuid(18));
     expect(open.get(uuid(18))).toEqual(ids(19, 12));
@@ -161,7 +170,11 @@ describe('U5: what Done sends', () => {
   });
   it('a move to the top level sends a null parent; the section it left keeps its order and sends nothing', () => {
     const d = moveInto(draftOf(K01), uuid(14), null);
-    expect(layoutChanges(K01, d)).toStrictEqual([{ id: uuid(14), parent_id: null, sort_order: 4 }]);
+    expect(layoutChanges(K01, d)).toStrictEqual([
+      { id: uuid(14), parent_id: null, sort_order: 2 },
+      { id: uuid(13), parent_id: null, sort_order: 3 },
+      { id: uuid(18), parent_id: null, sort_order: 4 },
+    ]);
   });
   it('a row the server sent without its number: nothing in a section that did not change, its number in one that did', () => {
     const list = K01.map((c) => (c.id === uuid(19) ? { ...c, sort_order: undefined } : c));
@@ -203,13 +216,17 @@ describe('U8: the server numbers spaces across the whole community', () => {
       { id: uuid(15), parent_id: uuid(13), sort_order: 2 },
     ]);
   });
-  it('a space moved out of a section: only that space is sent', () => {
-    expect(layoutChanges(K01G, moveInto(draftOf(K01G), uuid(19), null))).toStrictEqual([{ id: uuid(19), parent_id: null, sort_order: 4 }]);
+  it('a space moved out of a section to the top level: that space and the sections it now stands over', () => {
+    expect(layoutChanges(K01G, moveInto(draftOf(K01G), uuid(19), null))).toStrictEqual([
+      { id: uuid(19), parent_id: null, sort_order: 2 },
+      { id: uuid(13), parent_id: null, sort_order: 3 },
+      { id: uuid(18), parent_id: null, sort_order: 4 },
+    ]);
   });
   it('the server, applying only what is sent, ends with exactly the draft', () => {
     let d = moveBy(draftOf(K01G), uuid(17), -1);
     d = moveInto(d, uuid(16), uuid(13));
-    d = moveBy(d, uuid(12), 1);
+    d = moveBy(d, uuid(12), -1);
     d = moveInto(d, uuid(21), null);
     const after = saveOn(K01G, d);
     expect(coachSpaceTree(after).map((r) => [r.cohort.id, r.parent?.id ?? null])).toEqual(draftRows(K01G, d).map((r) => [r.cohort.id, r.parent?.id ?? null]));
@@ -222,13 +239,13 @@ describe('U6: a newer list keeps every move', () => {
     const moved = moveInto(draftOf(K01), uuid(17), null);
     const newer = [...K01.filter((c) => c.id !== uuid(19)), row(30, 'Recipes', { parent_id: uuid(13), sort_order: 3 })];
     const d = reconcile(moved, newer);
-    expect(d.get(null)).toEqual(ids(11, 12, 13, 18, 17));
+    expect(d.get(null)).toEqual(ids(11, 12, 17, 13, 18));
     expect(d.get(uuid(13))).toEqual(ids(14, 15, 30));
     expect(d.get(uuid(18)) ?? []).toEqual([]);
   });
-  it('the spaces of a section deleted meanwhile go last at the top level', () => {
+  it('the spaces of a section deleted meanwhile go last among the spaces of the top level', () => {
     const newer = K01.filter((c) => c.id !== uuid(18)).map((c) => (c.id === uuid(19) ? { ...c, parent_id: null, sort_order: 5 } : c));
-    expect(reconcile(draftOf(K01), newer).get(null)).toEqual(ids(11, 12, 13, 19));
+    expect(reconcile(draftOf(K01), newer).get(null)).toEqual(ids(11, 12, 19, 13));
   });
 });
 
@@ -241,5 +258,79 @@ describe('U7: the visibility line (l3)', () => {
   it('a members-only or unknown visibility draws no line', () => {
     expect(keepsVisibilityLine(row(40, 'Old cohort', { visibility: 'members' }))).toBeNull();
     expect(keepsVisibilityLine(row(41, 'Odd', { visibility: 'secret' }))).toBeNull();
+  });
+});
+
+describe('U10: an old order that mixes spaces and sections at the top level', () => {
+  // Open to all over everything, Everyone under Spring: as the page let a coach save it before.
+  const MIXED = K01.map((c) => ({ ...c, sort_order: ({ [uuid(18)]: 0, [uuid(11)]: 1, [uuid(13)]: 2, [uuid(12)]: 3 } as Record<string, number>)[c.id] ?? c.sort_order }));
+  it('is shown with the spaces first, each kind in its own order', () => {
+    expect(draftOf(MIXED).get(null)).toEqual(ids(11, 12, 18, 13));
+  });
+  it('is no move of the coach: nothing to send', () => {
+    expect(layoutChanges(MIXED, draftOf(MIXED))).toEqual([]);
+    expect(layoutChanges(MIXED, moveBy(moveBy(draftOf(MIXED), uuid(17), -1), uuid(17), 1))).toEqual([]);
+  });
+  it('is saved as it is shown with the first move, wherever that is', () => {
+    const d = moveBy(draftOf(MIXED), uuid(17), -1);
+    expect(layoutChanges(MIXED, d).filter((r) => r.parent_id === null)).toStrictEqual([
+      { id: uuid(11), parent_id: null, sort_order: 0 },
+      { id: uuid(12), parent_id: null, sort_order: 1 },
+      { id: uuid(18), parent_id: null, sort_order: 2 },
+      { id: uuid(13), parent_id: null, sort_order: 3 },
+    ]);
+    expect(coachSpaceTree(saveOn(MIXED, d)).filter((r) => r.level === 1).map((r) => r.cohort.id)).toEqual(ids(11, 12, 18, 13));
+  });
+});
+
+describe('U11: what the coach sees here is what the clients get (spaceLayers, the function of their list)', () => {
+  /** The client's list, top to bottom: every id with the section it stands in. A section with no space in it is not drawn there. */
+  const client = (list: CoachCohort[]): [string, string | null][] => {
+    const { top, sections } = layerSpaces(list.filter((c) => c.kind === 'section'), list.filter((c) => c.kind !== 'section'), (c) => ({ key: c.id, label: c.name }) as never);
+    const walk = (items: readonly SpaceItem[], parent: string | null): [string, string | null][] =>
+      items.flatMap((i): [string, string | null][] => [[i.key, parent], ...(isLayer(i) ? walk(i.rows, i.key) : [])]);
+    return walk([...top, ...sections], null);
+  };
+  const coach = (list: CoachCohort[], draft = draftOf(list)): [string, string | null][] => {
+    const all = draftRows(list, draft);
+    const full = new Set(all.filter((r) => r.cohort.kind !== 'section').flatMap((r) => r.ancestors));
+    return all.filter((r) => r.cohort.kind !== 'section' || full.has(r.cohort.id)).map((r) => [r.cohort.id, r.parent?.id ?? null]);
+  };
+  it('the drawing, before and after a move over the edge of a kind', () => {
+    expect(client(K01)).toEqual(coach(K01));
+    const d = moveInto(draftOf(K01), uuid(17), null);
+    expect(client(saveOn(K01, d))).toEqual(coach(K01, d));
+  });
+  it('300 communities, each tidied with 8 moves and saved: the same rows in the same order', () => {
+    let seed = 20261227;
+    const any = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+    for (let run = 0; run < 300; run += 1) {
+      const list: CoachCohort[] = [];
+      const count = 6 + any(20);
+      const numbers = Array.from({ length: count }, (_, i) => i).sort(() => any(3) - 1);
+      for (let i = 0; i < count; i += 1) {
+        const homes = [null, ...list.filter((c) => c.kind === 'section' && !list.some((p) => p.id === c.parent_id && p.parent_id)).map((c) => c.id)];
+        list.push(row(100 + i, `S${i}`, { kind: any(3) === 0 ? 'section' : 'chat', parent_id: homes[any(homes.length)], sort_order: numbers[i] }));
+      }
+      let d = draftOf(list);
+      for (let m = 0; m < 8; m += 1) {
+        const id = list[any(count)].id;
+        const to = moveTargets(draftRows(list, d), id);
+        d = any(2) === 0 ? moveBy(d, id, any(2) === 0 ? -1 : 1) : moveInto(d, id, any(4) === 0 || !to.length ? null : to[any(to.length)].cohort.id);
+      }
+      const after = saveOn(list, d);
+      expect(client(after)).toEqual(coach(list, d));
+      expect(layoutChanges(after, d)).toEqual([]);
+    }
+  });
+});
+
+describe('U12: the words a move is told with', () => {
+  it('the name, its place and how many stand there, and its section', () => {
+    const d = draftOf(K01);
+    expect(placeWords(K01, d, uuid(17))).toBe('Food questions, now 3 of 3 in Spring 8-week program.');
+    expect(placeWords(K01, d, uuid(12))).toBe('Everyone, now 2 of 2.'); // among the spaces
+    expect(placeWords(K01, d, uuid(13))).toBe('Spring 8-week program, now 1 of 2.'); // among the sections
+    expect(placeWords(K01, d, uuid(99))).toBeNull();
   });
 });

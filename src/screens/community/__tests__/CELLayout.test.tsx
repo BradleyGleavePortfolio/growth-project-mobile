@@ -1,5 +1,5 @@
 /**
- * COACH-EDIT-LAYOUT-M E1 to E26: Edit layout (C6CHAT-S-V2 l1 and l3), drawn by the real coach
+ * COACH-EDIT-LAYOUT-M E1 to E31: Edit layout (C6CHAT-S-V2 l1 and l3), drawn by the real coach
  * Community stack with every switch on ([R27]); the server is mocked at b#1272's CONTRACT (7325950774): GET
  * /community/cohorts rows carry parent_id and sort_order, and PATCH /community/workspaces/:id/layout takes { spaces: [{ id,
  * parent_id, sort_order }] } and answers every live space. Done goes through the real coachCommunityApi.saveLayout, so
@@ -16,9 +16,11 @@
  * 12-27, brought over from growth-project-mobile#1058 (35a7d569) onto the white pages: the page is opened by its route (the
  * row that opens it is the Home's), the saved order is read from the list every coach page reads, and E8 is rewritten:
  * the order of 12-27 says "leaving with changes asks first", where #1058 dropped the moves without a word. New: E16 to E26.
+ * Fix round 1 (DECISION 8132031686): the top level draws its spaces first and its sections after them, as the Home and the client's
+ * list do (E2, E4, E5, E7 and E21 expect that order now), and E27 to E31.
  */
 import React from 'react';
-import { Alert, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Alert, StyleSheet } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
@@ -310,8 +312,14 @@ describe('Edit layout (l1)', () => {
     expect([disabled(view, 'edit-layout-menu-up'), disabled(view, 'edit-layout-menu-down')]).toEqual([false, true]);
     await tap(view, 'edit-layout-menu-scrim', true);
     await uikit(view);
+    // The last space and the first section are the edges of their kind: no space goes under a section.
+    await menuFor(view, 11);
+    expect([disabled(view, 'edit-layout-menu-up'), disabled(view, 'edit-layout-menu-down')]).toEqual([false, true]);
+    await tap(view, 'edit-layout-menu-scrim', true);
+    await uikit(view);
     // A section moves with what it holds.
     await menuFor(view, 13);
+    expect([disabled(view, 'edit-layout-menu-up'), disabled(view, 'edit-layout-menu-down')]).toEqual([true, false]);
     await press(view, 'edit-layout-menu-down');
     expect(rows(view)).toEqual([12, 11, 18, 19, 13, 14, 15, 16, 21, 17, 20].map(uuid));
     expect(mockPatch).not.toHaveBeenCalled();
@@ -350,14 +358,14 @@ describe('the Move sheet (l3)', () => {
     expect(view.getByTestId('move-sheet-top').props.accessibilityState).toEqual({ checked: true });
     await press(view, 'move-sheet-here');
     expect(view.queryByTestId('move-sheet')).toBeNull();
-    expect(rows(view)).toEqual([11, 12, 13, 14, 15, 16, 21, 18, 19, 20, 17].map(uuid));
+    expect(rows(view)).toEqual([11, 12, 17, 13, 14, 15, 16, 21, 18, 19, 20].map(uuid));
     expect(flat(what(view, 17)).paddingLeft).toBe(16);
     // The scrim closes it with nothing moved.
     await moveTo(view, 12);
     await press(view, `move-sheet-${uuid(20)}`);
     await scrim(view);
     expect(view.queryByTestId('move-sheet')).toBeNull();
-    expect(rows(view)).toEqual([11, 12, 13, 14, 15, 16, 21, 18, 19, 20, 17].map(uuid));
+    expect(rows(view)).toEqual([11, 12, 17, 13, 14, 15, 16, 21, 18, 19, 20].map(uuid));
   });
 });
 
@@ -378,10 +386,13 @@ describe('Done', () => {
     expect(patchBody()).toStrictEqual({ spaces: [
       { id: uuid(12), parent_id: null, sort_order: 0 },
       { id: uuid(11), parent_id: null, sort_order: 1 },
-      { id: uuid(17), parent_id: null, sort_order: 5 },
+      { id: uuid(17), parent_id: null, sort_order: 2 },
+      { id: uuid(13), parent_id: null, sort_order: 3 },
+      { id: uuid(18), parent_id: null, sort_order: 4 },
+      { id: uuid(20), parent_id: null, sort_order: 5 },
     ] });
     expect(mockHaptics.success).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(listOrder()).toEqual([12, 11, 13, 14, 15, 16, 21, 18, 19, 20, 17].map(uuid)));
+    await waitFor(() => expect(listOrder()).toEqual([12, 11, 17, 13, 14, 15, 16, 21, 18, 19, 20].map(uuid)));
   });
 
   it('E11: the server numbers spaces across the community (b#1272): nothing moved sends nothing; Move up sends one section', async () => {
@@ -437,7 +448,7 @@ describe('Done', () => {
       expect((Alert.alert as jest.Mock).mock.calls[0][1]).toBe('This changed while you were looking at it. The latest layout is shown now.');
       expect(mockGet.mock.calls.filter(([url]) => String(url).split('?')[0] === '/community/cohorts').length).toBe(reads + 1);
       // The draft is the server's layout now: Food questions back in its place, Everyone gone, Program chat at the top.
-      expect(rows(view)).toEqual([11, 13, 15, 16, 21, 17, 18, 19, 20, 14].map(uuid));
+      expect(rows(view)).toEqual([11, 14, 13, 15, 16, 21, 17, 18, 19, 20].map(uuid));
       expect(mockHaptics.error).toHaveBeenCalledTimes(1);
       expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityEditLayout');
       expect(view.getByTestId('edit-layout-done').props.accessibilityState).toEqual({ disabled: false, busy: false });
@@ -840,16 +851,116 @@ describe('a newer list while the page is open', () => {
     expect(mockPatch).not.toHaveBeenCalled();
   });
 
-  it('E21: a move made here stays when a space made meanwhile comes in, last in its place', async () => {
+  it('E21: a move made here stays when a space made meanwhile comes in, last among the spaces', async () => {
     serve();
     const view = await openEdit();
     await menuFor(view, 17);
     await press(view, 'edit-layout-menu-up');
     await newer([...LAYERS(), space(30, 'Food on the go', { sort_order: 9 })]);
-    await waitFor(() => expect(rows(view)).toEqual([11, 12, 13, 14, 17, 15, 16, 21, 18, 19, 20, 30].map(uuid)));
+    await waitFor(() => expect(rows(view)).toEqual([11, 12, 30, 13, 14, 17, 15, 16, 21, 18, 19, 20].map(uuid)));
     await press(view, 'edit-layout-done');
     await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
-    expect(patchBody().spaces.map((r: Row) => r.id)).toEqual([17, 15].map(uuid));
+    expect(patchBody().spaces.map((r: Row) => r.id)).toEqual([30, 13, 18, 20, 17, 15].map(uuid)); // the top level's own order too: the server had 30 last
+  });
+});
+
+describe('fix round 1 (DECISION 8132031686)', () => {
+  const page = () => ref.getCurrentRoute()?.name;
+  const asked = () => (Alert.alert as jest.Mock).mock.calls.map((c) => c[0] as string);
+  /** Morning Mobility's section was numbered first of all, over Announcements. */
+  const mixed = () => LAYERS().map((c) => (c.id === uuid(18) ? { ...c, sort_order: -1 } : c));
+
+  it('E27: an old order with a section over the spaces is shown as everybody sees it; that alone asks nothing and sends nothing', async () => {
+    serve(mixed());
+    const view = await openEdit();
+    expect(rows(view)).toEqual([11, 12, 18, 19, 13, 14, 15, 16, 21, 17, 20].map(uuid));
+    await act(async () => { ref.goBack(); });
+    await waitFor(() => expect(page()).toBe('CoachCommunityHome'));
+    await openEdit(view);
+    await press(view, 'edit-layout-done');
+    await waitFor(() => expect(page()).toBe('CoachCommunityHome'));
+    expect([asked().length, mockPatch.mock.calls.length]).toEqual([0, 0]);
+    // The next Done that saves a move, here one inside a section, saves this order with it.
+    await openEdit(view);
+    await menuFor(view, 17);
+    await press(view, 'edit-layout-menu-up');
+    await press(view, 'edit-layout-done');
+    await waitFor(() => expect(page()).toBe('CoachCommunityHome'));
+    expect(patchBody().spaces.filter((r: Row) => r.parent_id === null).map((r: Row) => [r.id, r.sort_order]))
+      .toEqual([[uuid(18), 2], [uuid(13), 3]]);
+    await waitFor(() => expect(listOrder()).toEqual([11, 12, 18, 19, 13, 14, 17, 15, 16, 21, 20].map(uuid)));
+  });
+
+  it('E28: a space moved into a folded section opens it, and every section it sits in', async () => {
+    serve();
+    const view = await openEdit();
+    await press(view, `edit-layout-section-${uuid(15)}`);
+    await press(view, `edit-layout-section-${uuid(13)}`);
+    await press(view, `edit-layout-section-${uuid(18)}`);
+    expect(rows(view)).toEqual([11, 12, 13, 18, 20].map(uuid));
+    await moveTo(view, 12);
+    await press(view, `move-sheet-${uuid(15)}`);
+    await press(view, 'move-sheet-here');
+    expect(rows(view)).toEqual([11, 13, 14, 15, 16, 21, 12, 17, 18, 20].map(uuid)); // Open to all stays folded
+    expect(what(view, 15).props.accessibilityState).toEqual({ expanded: true });
+  });
+
+  it('E29: a move is told aloud, once, with the name and its new place; on an iPhone once the window has gone', async () => {
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    const said = () => say.mock.calls.map((c) => c[0]);
+    serve();
+    const view = await openEdit();
+    await menuFor(view, 12);
+    await tap(view, 'edit-layout-menu-up');
+    expect(said()).toEqual([]); // the menu still slides away: the screen reader would drop the words
+    await uikit(view);
+    expect(said()).toEqual(['Everyone, now 1 of 2.']);
+    // In the Move sheet, which stays: at once.
+    await moveTo(view, 17);
+    await press(view, 'move-sheet-up');
+    expect(said()).toEqual(['Everyone, now 1 of 2.', 'Food questions, now 2 of 3 in Spring 8-week program.']);
+    await press(view, `move-sheet-${uuid(18)}`);
+    await press(view, 'move-sheet-here');
+    expect(said().slice(2)).toEqual(['Food questions, now 2 of 2 in Open to all.']);
+    // A section among the sections.
+    await menuFor(view, 20);
+    await press(view, 'edit-layout-menu-up');
+    expect(said().slice(3)).toEqual(['Coaching corner, now 2 of 3.']);
+    // Nothing moved, nothing said: the place it already has, and a sheet that is only closed.
+    await moveTo(view, 17);
+    await press(view, 'move-sheet-here');
+    await moveTo(view, 17);
+    await scrim(view);
+    expect(said()).toHaveLength(4);
+  });
+
+  it('E30: on Android, where a window goes at once, the move is told once too', async () => {
+    jest.replaceProperty(RN.Platform, 'OS', 'android');
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    serve();
+    const view = await openEdit();
+    await menuFor(view, 12);
+    await press(view, 'edit-layout-menu-up');
+    expect(say.mock.calls).toEqual([['Everyone, now 1 of 2.']]);
+  });
+
+  it('E31: a save that landed and whose answer was lost: the list is read again, so the Home has what the clients have and nothing asks', async () => {
+    serve();
+    const landed = mockPatch.getMockImplementation() as (url: string, body: unknown) => Promise<unknown>;
+    mockPatch.mockImplementation(async (url: string, body: unknown) => {
+      await landed(url, body);
+      throw Object.assign(new Error('Network Error'), { isAxiosError: true });
+    });
+    const view = await openEdit();
+    await menuFor(view, 12);
+    await press(view, 'edit-layout-menu-up');
+    await press(view, 'edit-layout-done');
+    await waitFor(() => expect(asked()).toHaveLength(1)); // why there was no answer
+    await waitFor(() => expect(listOrder().slice(0, 2)).toEqual([uuid(12), uuid(11)]));
+    expect(page()).toBe('CoachCommunityEditLayout');
+    await act(async () => { ref.goBack(); });
+    await waitFor(() => expect(page()).toBe('CoachCommunityHome'));
+    expect(asked()).toHaveLength(1);
   });
 });
 
