@@ -5,7 +5,9 @@ Phase 11 / Track 3 — Typed haptic feedback singleton for The Growth Project mo
 ## Overview
 
 `HapticService` wraps `expo-haptics` with a consistent typed API and respects the
-user's `Haptics enabled` preference stored in `gp_client_settings` via AsyncStorage.
+"Haptics" switch of the pages that are open: the coach's on a coach's pages, the client's
+everywhere else. It is the only file that calls `expo-haptics`; `src/__tests__/hapticsByRole.test.tsx`
+refuses another one.
 
 ## Usage
 
@@ -45,10 +47,16 @@ HapticService.error();
 
 ## Preference
 
-The user controls haptics via **Settings > App Preferences > Haptics enabled**.
-The preference is persisted in `gp_client_settings` (AsyncStorage key) via `useSettings`.
+There is one switch per role, and a person who is both keeps the two apart.
 
-When the toggle changes:
+| Pages | Switch | Kept on the phone | In the service |
+|---|---|---|---|
+| Coach and owner (`RootNavigator` state `coach` or `coach_wizard`) | Coach Settings > App preferences > Haptics | `gp_coach_settings_<user id>` (stays at sign-out) | `followCoachHaptics(id)` when the pages open, `setCoachHapticsEnabled(v)` at the tap |
+| All others | Client Settings > App Preferences > Haptics enabled | `gp_client_settings` via `useSettings` (removed at sign-out) | `refreshEnabled()` at the start, `setHapticsEnabled(v)` at the tap |
+
+A switch that was never set, or cannot be read, is on.
+
+When the client's toggle changes:
 1. `useSettings.updateSetting('hapticsEnabled', v)` persists to AsyncStorage.
 2. `setHapticsEnabled(v)` updates the in-memory flag in `HapticService` synchronously.
 3. All subsequent calls are silently no-oped until re-enabled.
@@ -130,7 +138,11 @@ src/
         haptics.service.test.ts   # Jest tests (mock expo-haptics)
 src/
   hooks/
-    useSettings.ts                # Updated: calls setHapticsEnabled on toggle
+    useSettings.ts                # Client: calls setHapticsEnabled on toggle
+  navigation/
+    RootNavigator.tsx             # followCoachHaptics(id) on a coach's pages, null elsewhere
+  screens/coach/
+    SettingsScreen.tsx            # Coach: calls setCoachHapticsEnabled on toggle
 ```
 
 ## Testing
@@ -145,3 +157,4 @@ Tests cover:
 - `setHapticsEnabled()` overrides synchronously.
 - `refreshEnabled()` reads from AsyncStorage.
 - Defaults to enabled when AsyncStorage returns null.
+- A coach's pages follow the coach's own switch; a late read changes neither the next coach's nor a newer choice.
