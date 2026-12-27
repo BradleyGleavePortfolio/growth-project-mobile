@@ -35,11 +35,11 @@ export default function DayTools({ tools, style, testID }: { tools: DayTool[]; s
 }
 
 // A 1 pt forest border, corner 16, at least 72 tall, the glyph above the words, 6 between them, Inter 500 15/19. The tools of a
-// row are equally tall where the words of one take a second line.
+// row are equally tall, their glyphs at one height, where the words of one take a second line.
 const s = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
   cell: { flex: 1 },
-  tool: { flexGrow: 1, minHeight: 72, paddingVertical: 8, paddingHorizontal: 12, gap: 6, alignItems: 'flex-start', justifyContent: 'center',
+  tool: { flexGrow: 1, minHeight: 72, paddingVertical: 10.5, paddingHorizontal: 12, gap: 6, alignItems: 'flex-start',
     borderRadius: radius.card, borderWidth: 1 },
   words: { ...typography.bodyMd, fontSize: 15, lineHeight: 19, letterSpacing: 0 },
 });

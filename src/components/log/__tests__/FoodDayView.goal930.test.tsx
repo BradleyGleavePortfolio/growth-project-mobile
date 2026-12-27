@@ -89,12 +89,12 @@ describe('D1 C_first: the drawn tool tiles, with the one tile whose feature is o
     expect(within(row).getAllByRole('button').map((b) => b.props.testID)).toEqual(['food-day-first-manual']);
   });
 
-  it('the tile: 1 pt forest border, corner 16, at least 72 tall, padding 8 12, glyph above the label gap 6 (.c-big2 a :122)', async () => {
+  it('the tile: 1 pt forest border, corner 16, at least 72 tall, padding 10.5 12, glyph above the label gap 6 (.c-big2 a :122)', async () => {
     await show();
     const tile = await screen.findByTestId('food-day-first-manual');
     const s = flat(tile);
     expect(s).toEqual(expect.objectContaining({ borderWidth: 1, borderColor: colors.forest, borderRadius: 16, minHeight: 72,
-      paddingVertical: 8, paddingHorizontal: 12, gap: 6, alignItems: 'flex-start', justifyContent: 'center' }));
+      paddingVertical: 10.5, paddingHorizontal: 12, gap: 6, alignItems: 'flex-start' }));
     expect(s.flexDirection ?? 'column').toBe('column');
     // The drawn pencil at 24, above the words (C_first.html's own path; until FOOD-C2-MATCH-M the app's create-outline).
     const glyph = tile.queryAll((x) => x.props.height === 24 && x.props.width === 24)[0];

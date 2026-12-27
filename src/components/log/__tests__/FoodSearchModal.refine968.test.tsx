@@ -262,7 +262,7 @@ describe('the drawn parts (C_add.html)', () => {
     await show();
     const tile = screen.getByRole('button', { name: 'Quick add, enter a food manually' });
     expect(flat(tile)).toMatchObject({ borderWidth: 1, borderColor: lightTokens.accent, borderRadius: radius.card, minHeight: 72,
-      gap: 6, paddingVertical: 8, paddingHorizontal: 12, alignItems: 'flex-start', justifyContent: 'center' });
+      gap: 6, paddingVertical: 10.5, paddingHorizontal: 12, alignItems: 'flex-start' });
     const inside = kids(tile);
     expect(inside[0].props).toMatchObject({ svgKind: 'Svg', width: 24, height: 24, stroke: lightTokens.accentText, strokeWidth: 1.6 });
     expect(svgsIn(inside[0], 'Path').map((p) => p.props.d)).toEqual(['M13 3.5L6 13h5l-1 7.5 7-9.5h-5z']);
