@@ -96,7 +96,7 @@ describe('during a workout', () => {
   });
 
   it('an exercise without a set left is not done', () => {
-    expect(said({ assignments: [a], active: underWay(a, (l) => l.map((e, i) => (i === 0 ? { ...e, sets: [] } : e))) })).toBe('0 of 8 done');
+    expect(said({ assignments: [a], active: underWay(a, (l) => mark(l.map((e, i) => (i === 0 ? { ...e, sets: [] } : e)), 1)) })).toBe('1 of 8 done');
   });
 
   it('an exercise the client added never raises the total, nor the count', () => {
@@ -109,7 +109,7 @@ describe('during a workout', () => {
     expect(said({ assignments: [a], active: underWay(a, (l) => withoutLone(markAll(l, [0, 1, 2, 3, 4, 5, 6]).filter((_, i) => i !== 7))) })).toBe('7 of 8 done');
   });
 
-  it('the coach changes the day meanwhile: it is the workout she began, as on its own page', () => {
+  it('the coach changes the day meanwhile: the workout stands as it was begun, as on its own page', () => {
     const newer = given('a1', 10);
     expect(said({ assignments: [newer], active: underWay(a, (l) => markAll(l, [0, 1, 2])) })).toBe('3 of 8 done');
     // The coach's save gives the same rows new numbers.
@@ -171,6 +171,8 @@ describe('after a swap', () => {
     const full = (l: SessionExercise[]) => swapped(mark(l, 0), 0, 'Dips');
     expect(said({ assignments: [pair], active: underWay(pair, full) })).toBe('0 of 3 done');
     expect(said({ assignments: [pair], active: underWay(pair, (l) => mark(full(l), 1)) })).toBe('1 of 3 done');
+    // The new one taken out again.
+    expect(said({ assignments: [pair], active: underWay(pair, (l) => full(l).filter((_, i) => i !== 1)) })).toBe('0 of 3 done');
   });
 });
 

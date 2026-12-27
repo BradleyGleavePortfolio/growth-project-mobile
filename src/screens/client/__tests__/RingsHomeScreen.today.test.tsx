@@ -4,7 +4,7 @@
  * and the real queue are in src/__tests__/ringsTodayM.home.test.tsx, the count's own rules in movements.test.ts.
  */
 import React from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, StyleSheet, type AppStateStatus } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { buildPhoneLayout, phoneLayout, removePhoneLayout, type Part } from '../../../testSupport/phoneLayout';
 import { addDays, getTodayString } from '../../../utils/date';
@@ -136,6 +136,8 @@ describe('the three rings', () => {
     const dials = screen.getByTestId('home-dials').children as unknown as Part[];
     expect(dials.map((d) => d.props.testID)).toEqual(['home-dial-calories', 'home-dial-protein', 'home-dial-movements']);
     for (const words of ['Calories', '1,170', 'kcal left', '1,030 of 2,200', 'Protein', '99 g', 'left', '66 of 165 g', 'Movements', '3 of 8', 'done']) expect(screen.getByText(words)).toBeTruthy();
+    // Figures of one height: the serif's own zero reads like the letter o.
+    for (const figure of ['1,170', '99 g', '3 of 8']) expect(StyleSheet.flatten(screen.getByText(figure).props.style).fontVariant).toEqual(['lining-nums', 'tabular-nums']);
     for (const [label, to] of [
       ['Calories, 1,170 kcal left, 1,030 of 2,200. Opens Food', ['Log']],
       ['Protein, 99 g left, 66 of 165 g. Opens Food', ['Log']],
@@ -280,12 +282,20 @@ describe('when Home reads again', () => {
     await sees(movements('7 of 8 done'));
   });
 
+  it('a finished workout comes to the phone while Home is open: the number moves without a new visit', async () => {
+    await render(<HomeScreen />);
+    await sees(movements('0 of 8 done'));
+    await act(async () => { await new Promise((r) => setTimeout(r, 800)); }); // past the second look of this visit
+    mockUnsent.mockResolvedValue([finished('A', 8, 8)]);
+    await act(async () => { workoutSyncEvents.emit('queued', { count: 1 }); });
+    await sees(movements('8 of 8 done'));
+  });
+
   it('another person on this phone never sees the number of the one before', async () => {
     mockActive.mockResolvedValue(underWay('A', 8, 3));
     const view = await render(<HomeScreen />);
     await sees(movements('3 of 8 done'));
-    offline();
-    mockActive.mockResolvedValue(null);
+    mockActive.mockReturnValue(new Promise(() => undefined)); // not one of the new person's reads has answered yet
     mockUser.id = 'u2';
     try {
       await view.rerender(<HomeScreen />);
@@ -299,6 +309,8 @@ describe('when Home reads again', () => {
 describe('over midnight', () => {
   const clock = (at: Date) => jest.useFakeTimers({ now: at });
   const late = new Date(2026, 4, 2, 23, 59, 0);
+  /** Two steps: what Home still does of itself after it opened, and then the night with nothing else to wake it. */
+  const wait = async () => { for (const ms of [2000, 2 * 60_000]) await act(async () => { await jest.advanceTimersByTimeAsync(ms); }); };
 
   it('Home left open turns to the new day by itself: the day is read, and the count starts anew', async () => {
     clock(late);
@@ -308,20 +320,20 @@ describe('over midnight', () => {
     mockUnsent.mockImplementation(async () => [{ ...finished('A', 8, 8), day: '2026-05-02' }]);
     await render(<HomeScreen />);
     await sees(movements('8 of 8 done'));
-    await act(async () => { await jest.advanceTimersByTimeAsync(2 * 60_000); });
+    await wait();
     await sees(movements('0 of 5 done'));
     expect(mockDay.loadDayData).toHaveBeenLastCalledWith('u1', '2026-05-03');
   });
 
-  it('the new day cannot be read: a dash, not the day before', async () => {
+  it('the new day is not read yet: a dash, not the day before', async () => {
     clock(late);
     mockDay.selectedDate = '2026-05-02';
     mockAssignments.mockImplementation(async () => [given('A', 8, { scheduled_for: '2026-05-02' })]);
     mockActive.mockResolvedValue(underWay('A', 8, 3, late.getTime() - 60_000));
     await render(<HomeScreen />);
     await sees(movements('3 of 8 done'));
-    offline();
-    await act(async () => { await jest.advanceTimersByTimeAsync(2 * 60_000); });
+    mockActive.mockReturnValue(new Promise(() => undefined)); // not one read of the new day has answered yet
+    await wait();
     await sees(movements('\u2014 done'));
   });
 });
