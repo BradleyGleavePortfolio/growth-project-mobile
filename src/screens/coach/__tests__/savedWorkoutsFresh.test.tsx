@@ -89,10 +89,11 @@ jest.mock('../../../config/featureFlags', () => ({ featureFlags: { mwbAutosave: 
 jest.mock('../../client/wearables/components/useReduceMotion', () => ({ __esModule: true, useReduceMotion: () => true }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/routers'), // StackActions and CommonActions
   usePreventRemove: jest.fn(),
   useRoute: () => ({ name: 'B', params: { planId: mockServer.planId } }),
   useNavigation: () => ({
-    goBack: jest.fn(), replace: jest.fn(), navigate: jest.fn(), setOptions: jest.fn(),
+    goBack: jest.fn(), replace: jest.fn(), navigate: jest.fn(), setOptions: jest.fn(), getState: () => ({ key: 'stack' }), dispatch: jest.fn(),
     addListener: (on: string, f: () => void) => { if (on === 'beforeRemove') mockServer.leave.add(f); return () => { mockServer.leave.delete(f); }; },
   }),
   useFocusEffect: jest.fn(),
