@@ -73,6 +73,8 @@ describe('iPhone', () => {
     // Cancel: the sheet stays, on its foods; its own button asks again.
     await act(async () => { chosen.answer(2); });
     expect(within(screen.getByTestId('food-tools')).getByRole('button', { name: 'Photo of a meal' })).toBeTruthy();
+    // The phone may say again that the sheet stands (the app comes back to the front): it does not ask again.
+    await stands();
     expect(menu).toHaveBeenCalledTimes(1);
   });
 
