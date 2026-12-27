@@ -100,7 +100,9 @@ client_2_activity and client_5_drawer (CLIENT-COMMUNITY-HOME-M, #DYN-E90). A dee
 holds the community's gold letter and its name, whole at every text size (one line from 28
 down to 22, then more lines, never dots), and Search with `communitySearch`. The name is the
 coach's own; while it is still the one from set-up (`named` false on the workspace answer,
-or the word "Community" from an older server) it is "{Coach}'s community".
+or the word "Community" from an older server) it is "{Coach}'s community". A server that sends
+`coach` has the whole answer: null there, an address or "Member" is no name, and the title
+stays "Community". The name is read again each time the page is back in front.
 
 Under it stands `components/community/CommunityTabs`: Home and Activity always, Challenges
 once there is one to show this client (#203-E222). Activity carries its number and is the

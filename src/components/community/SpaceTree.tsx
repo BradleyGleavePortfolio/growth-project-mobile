@@ -44,6 +44,7 @@ import { splitCohorts } from './space-chat/leaveMute';
 import { foldCount, isSection, layerSpaces, placeUnder } from './spaceLayers';
 import SpaceGlyph, { type GlyphName } from './SpaceGlyph';
 import { firstNameOrNull, YOUR_COACH, atStart } from '../../utils/userName';
+import { MEMBER } from '../../api/memberName';
 
 export type SpaceTarget =
   | { kind: 'space'; id: string }
@@ -103,6 +104,8 @@ const lockOf = (c: CommunityLockedRow, coach: string): SpaceLock | null =>
   c.reason.kind === 'coach' ? { coach, by: 'coach' } : c.reason.packages[0] ? { coach, by: 'package', pkg: c.reason.packages[0] } : null;
 
 const SHARING = ['community', 'home', 'leaderboard-sharing'] as const;
+/** The community's own name (useCommunityWorkspace), for every community. */
+const TITLE = ['community', 'workspace'] as const;
 
 /** The community name, its sections, and the load state, from today's endpoints. */
 export function useSpaceTree() {
@@ -134,8 +137,9 @@ export function useSpaceTree() {
     const back = focused && !wasFocused.current;
     wasFocused.current = focused;
     if (back && holdsLock) void qc.invalidateQueries({ queryKey: communityKeys.cohorts() });
-    // The client may come back from sharing the score, or from hiding it.
-    if (back) void qc.invalidateQueries({ queryKey: SHARING });
+    // The client may come back from sharing the score, or from hiding it; and this page stays open under its tab, so a
+    // name the coach saved meanwhile is read here too, once for each return.
+    if (back) for (const queryKey of [SHARING, TITLE]) void qc.invalidateQueries({ queryKey });
   }, [qc, focused, holdsLock]);
   const workspace = useCommunityWorkspace(workspaceId);
   const coachName = useQuery({
@@ -212,17 +216,19 @@ export function useSpaceTree() {
     if (results.some((r) => r?.isError)) void HapticService.error();
   };
   // The name on top: the coach's own. While it is still the one from set-up (`named` false; an older server sends no
-  // `named`, and that name is "Community"), it is the coach's: "Sam's community", read with the community or beside it, and
-  // gone with a closed coaching chat like every other use of the coach's name.
+  // `named`, and that name is "Community"), it is the coach's: "Sam's community", gone with a closed coaching chat like
+  // every other use of the coach's name. A server that sends `coach` has the whole answer (null: no name saved, or a
+  // block); an older one leaves it to the read beside it. An address and the server's "Member" are no names.
   const title = workspace.data?.name.trim() || 'Community';
   const named = extra(workspace.data, 'named');
   const unnamed = workspace.data != null && (typeof named === 'boolean' ? !named : title === 'Community');
-  const sent = extra(extra(workspace.data, 'coach') as object | undefined, 'first_name');
-  const owner = coachChat.closed ? null : (typeof sent === 'string' ? firstNameOrNull(sent) : null) ?? first;
+  const sent = extra(workspace.data, 'coach') as object | null | undefined;
+  const given = sent === undefined ? first : extra(sent ?? undefined, 'first_name');
+  const owner = coachChat.closed || typeof given !== 'string' || given.includes('@') || given === MEMBER ? null : firstNameOrNull(given);
   return {
     name: !unnamed ? title : owner && coachChat.known ? `${owner}'s community` : 'Community',
     /** The name is still being read: a page says nothing rather than a name that then changes. */
-    naming: workspace.isLoading || (unnamed && (!coachChat.known || (!owner && !coachChat.closed && coachName.isLoading))),
+    naming: workspace.isLoading || (unnamed && (!coachChat.known || (sent === undefined && !coachChat.closed && coachName.isLoading))),
     hasChallenge: challenges.length > 0,
     sections,
     /** Her coach row has its answer (useCoachChatClosed `known`: the saved block list and the thread read; true with no coach). */
@@ -258,7 +264,7 @@ export function Monogram({ name, size = 44 }: { name: string; size?: number }): 
   return (
     <View style={[s.tile, { width: size, height: size, borderRadius: size < 44 ? 10 : 12 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Text style={[s.letter, { fontSize: Math.round(size * 0.585), lineHeight: size * 0.75 }]} maxFontSizeMultiplier={1}>
-        {name.charAt(0).toUpperCase()}
+        {(Array.from(name)[0] ?? '').toUpperCase()}
       </Text>
     </View>
   );
