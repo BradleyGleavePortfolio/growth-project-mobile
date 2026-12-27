@@ -1,0 +1,93 @@
+{
+ "rootDir": "..",
+ "projects": [
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/q1.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "q1",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/navigation/__tests__/bookPickFromCalendar.test.tsx",
+    "<rootDir>/src/navigation/__tests__/zzb.bookPickFromCalendar.test.tsx",
+    "<rootDir>/src/hooks/__tests__/voiceFindCatchUp.test.tsx",
+    "<rootDir>/src/hooks/__tests__/zzb.voiceFindCatchUp.test.tsx",
+    "<rootDir>/src/services/__tests__/sweepMealPlans.B2.resumeRereadsPlan.test.tsx",
+    "<rootDir>/src/services/__tests__/zzb.sweepMealPlans.B2.resumeRereadsPlan.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/q2.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "q2",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/navigation/__tests__/bookPickFromCalendar.test.tsx",
+    "<rootDir>/src/navigation/__tests__/zzb.bookPickFromCalendar.test.tsx",
+    "<rootDir>/src/hooks/__tests__/voiceFindCatchUp.test.tsx",
+    "<rootDir>/src/hooks/__tests__/zzb.voiceFindCatchUp.test.tsx",
+    "<rootDir>/src/services/__tests__/sweepMealPlans.B2.resumeRereadsPlan.test.tsx",
+    "<rootDir>/src/services/__tests__/zzb.sweepMealPlans.B2.resumeRereadsPlan.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/q3.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "q3",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/navigation/__tests__/bookPickFromCalendar.test.tsx",
+    "<rootDir>/src/navigation/__tests__/zzb.bookPickFromCalendar.test.tsx",
+    "<rootDir>/src/hooks/__tests__/voiceFindCatchUp.test.tsx",
+    "<rootDir>/src/hooks/__tests__/zzb.voiceFindCatchUp.test.tsx",
+    "<rootDir>/src/services/__tests__/sweepMealPlans.B2.resumeRereadsPlan.test.tsx",
+    "<rootDir>/src/services/__tests__/zzb.sweepMealPlans.B2.resumeRereadsPlan.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/q4.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "q4",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/navigation/__tests__/bookPickFromCalendar.test.tsx",
+    "<rootDir>/src/navigation/__tests__/zzb.bookPickFromCalendar.test.tsx",
+    "<rootDir>/src/hooks/__tests__/voiceFindCatchUp.test.tsx",
+    "<rootDir>/src/hooks/__tests__/zzb.voiceFindCatchUp.test.tsx",
+    "<rootDir>/src/services/__tests__/sweepMealPlans.B2.resumeRereadsPlan.test.tsx",
+    "<rootDir>/src/services/__tests__/zzb.sweepMealPlans.B2.resumeRereadsPlan.test.tsx"
+   ]
+  }
+ ]
+}
