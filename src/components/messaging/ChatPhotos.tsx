@@ -11,7 +11,7 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import { useWindowInsets } from '../../ui/layout/ScreenArea';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import { useTheme } from '../../theme/ThemeProvider';
-import { colors as palette, layout, radius, spacing, typography, withAlpha } from '../../theme/tokens';
+import { colors as palette, forestPop, layout, radius, spacing, typography, withAlpha } from '../../theme/tokens';
 import { THREAD_PAGE, withPhotosOf, withoutLink, type Row } from './threadPage';
 import type { ThreadPhotos } from './threadV2';
 
@@ -191,7 +191,7 @@ const s = StyleSheet.create({
   // One or two photos are 240 wide as drawn, three as wide as a shared card, and none wider than the bubble may be.
   row: { width: 240, maxWidth: '100%', flexDirection: 'row', gap: 4 },
   three: { width: 288 },
-  photo: { flex: 1, borderRadius: radius.card, overflow: 'hidden', backgroundColor: palette.cream, alignItems: 'center', justifyContent: 'center' },
+  photo: { flex: 1, borderRadius: radius.card, overflow: 'hidden', backgroundColor: forestPop.sage, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.85 },
   full: { flex: 1, backgroundColor: palette.ink },
   page: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },

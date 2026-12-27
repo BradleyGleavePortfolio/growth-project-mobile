@@ -488,11 +488,15 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       await act(async () => routePushTap('Messages', { clientId: DANA.id, clientName: DANA.name }, 'space-chat-left-open'));
       await settle();
       expect(where()).toEqual(DANAS_CHAT);
+      expect(barTabs(view)).toHaveLength(0); // COACH-CHAT-BOX-M: no bar in the client's chat either; Back is the list, which has it
+      await act(async () => ref.goBack());
+      await settle();
+      expect(stackOf('Messages')).toEqual(['MessagesInbox']);
+      expect(barTabs(view)).toHaveLength(6);
       await tapChatTab(view);
       detach();
       expect(community()).toEqual(SPACES_HOME);
       expect(barTabs(view)).toHaveLength(6);
-      expect(stackOf('Messages')).toEqual(['MessagesInbox', 'ClientMessages']); // the client's chat stays where it was
     });
 
     it('control: a tap on the selected Clients tab goes back to its first page, the rule the chat tab now follows', async () => {
@@ -892,7 +896,9 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       await push('row-2');
       await waitFor(() => expect(where()).toEqual(DANAS_CHAT));
       detach();
-      await tapMessages(view);
+      await act(async () => ref.navigate('CommunityStack', { screen: 'CoachCommunityHome' })); // no bar in the chat (COACH-CHAT-BOX-M): another push leads away
+      await settle();
+      expect(stackOf('Messages')).toEqual(['MessagesInbox', 'ClientMessages']); // the client's chat stays where it was
       await tapRow(view);
       expect([focusedTab(), stackOf('Messages')]).toEqual(['Messages', ['MessagesInbox']]);
       await back();

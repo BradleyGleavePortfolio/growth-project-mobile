@@ -24,7 +24,7 @@ import { subscribeToMessages } from '../../services/realtime';
 import { cacheStorage } from '../../storage/mmkv';
 import { useChatDraft } from '../../lib/chatDrafts';
 import { useThreadColors, type ThreadColors } from '../../components/messaging/thread/useThreadColors';
-import { typography, radius, layout, forestPop as fp, neutral } from '../../theme/tokens';
+import { typography, radius, layout, forestPop as fp } from '../../theme/tokens';
 import { Headline, Screen, ScreenTopBar, useScreenInsets } from '../../ui';
 import NoCoachCard from '../../components/coachless/NoCoachCard';
 import { errorStatus, errorCode } from '../../types/common';
@@ -56,8 +56,9 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { usePhotoGone } from '../../components/messaging/ChatPhotos';
-import { StyleBBubble, StyleBDayMark, StyleBFirstCard, StyleBHeader, StyleBLoading, StyleBQueued, dayB } from '../../components/messaging/StyleBThread';
+import { StyleBBubble, StyleBDayMark, StyleBFirstCard, StyleBHeader, StyleBLoading, StyleBQueued, arrowB, boxB, boxHeightB, boxHintB, dayB } from '../../components/messaging/StyleBThread';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
+import { useChatFoot } from '../../navigation/chatTabBar';
 import { useNewestInView } from '../../ui/layout/keepInView';
 import { useReadOnScreen } from '../../hooks/useReadOnScreen';
 import { THREAD_PAGE, forNextStart, mergeById, newestFrom, olderAfter, withAnswer, withNewestPage } from '../../components/messaging/threadPage';
@@ -157,8 +158,6 @@ export default function MessagesScreen() {
 }
 
 /** The Style B field grows to five lines of 22, as large as the phone's text, then scrolls; its padding and line stand around them. */
-const FIVE_LINES = 5 * 22;
-const FIELD_EDGES = 22;
 
 function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const keyboardOffset = useScreenAreaKeyboardOffset();
@@ -178,6 +177,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const online = isEffectivelyOnline(useNetworkStatus());
   const reduceMotion = useReducedMotion();
   const { fontScale } = useWindowDimensions();
+  const foot = useChatFoot({ navigation, route }, insets.bottom);
   const [messages, setMessages] = useState<Message[]>([]);
   const onPage = useRef(messages);
   onPage.current = messages;
@@ -799,7 +799,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
     return (
       <>
       {/* MESSAGES-NO-COACH-C-M: MOCK-C3 B_coachless, the Messages list's own page and green coach card. */}
-      <Screen edges={['top']} header={<ScreenTopBar onBack={() => navigation.goBack()} backLabel="Go back" />} testID="messages-no-coach">
+      <Screen edges={foot > 0 ? ['top', 'bottom'] : ['top']} header={<ScreenTopBar onBack={() => navigation.goBack()} backLabel="Go back" />} testID="messages-no-coach">
         <Headline level="h1" style={styles.noCoachTitle}>Messages</Headline>
         {/* Owner 2026-10-01 13:28: a client without a coach is a complete
             state. This screen says what is missing and offers a working
@@ -1062,14 +1062,14 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
         }}
       />
 
-      {closed ? <ConversationClosedLine by={by} name={coachName} style={styles.closedBar} testID="messages-closed" /> : !open ? null : <>
+      {closed ? <ConversationClosedLine by={by} name={coachName} style={{ paddingBottom: foot > 0 ? 12 + foot : 36 }} testID="messages-closed" /> : !open ? null : <>
       <ReplyComposer target={replyTarget} onCancel={() => setReplyTarget(null)} />
 
-      <View style={[styles.inputBar, styleB && styles.bInputBar]}>
+      <View style={[styleB ? boxB.bar : styles.inputBar, foot > 0 && { paddingBottom: 8 + foot }]}>
         <TextInput
-          style={[styles.chatInput, styleB && [styles.bChatInput, { maxHeight: FIVE_LINES * fontScale + FIELD_EDGES }]]}
+          style={styleB ? [boxB.field, boxHeightB(fontScale)] : styles.chatInput}
           placeholder={replyTarget ? 'Reply…' : 'Type a message...'}
-          placeholderTextColor={styleB ? fp.n700 : colors.textMuted}
+          placeholderTextColor={styleB ? boxHintB : colors.textMuted}
           value={inputText}
           onChangeText={setInputText}
           multiline
@@ -1077,18 +1077,16 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
           accessibilityLabel="Message text"
         />
         <TouchableOpacity
-          style={[styles.sendBtn, (!inputText.trim() || sending) && (styleB ? styles.bSendBtnDisabled : styles.sendBtnDisabled)]}
+          style={[styleB ? boxB.send : styles.sendBtn, (!inputText.trim() || sending) && (styleB ? boxB.sendOff : styles.sendBtnDisabled)]}
           onPress={handleSend}
           disabled={!inputText.trim() || sending}
           accessibilityRole="button"
           accessibilityLabel="Send message"
           accessibilityState={{ disabled: !inputText.trim() || sending, busy: sending }}
         >
-          <Ionicons
-            name={styleB ? 'arrow-up' : 'send-outline'}
-            size={styleB ? 22 : 20}
-            color={inputText.trim() && !sending ? colors.textOnPrimary : styleB ? fp.brand400 : colors.textOnDisabled}
-          />
+          {styleB ? <Ionicons {...arrowB(!!inputText.trim() && !sending)} /> : (
+            <Ionicons name="send-outline" size={20} color={inputText.trim() && !sending ? colors.textOnPrimary : colors.textOnDisabled} />
+          )}
         </TouchableOpacity>
       </View>
       </>}
@@ -1281,14 +1279,7 @@ const makeStyles = (colors: ThreadColors) => {
     alignItems: 'center',
   },
   sendBtnDisabled: { backgroundColor: colors.disabledBg },
-  // Style B (C3B-THREAD), COACH-CHAT-WHITE-M: a white pill of 44 with a sage line, on a bar with one; Send is sage until there are words.
+  // Style B (C3B-THREAD); its box is boxB in StyleBThread.tsx, the coach's too.
   bChatList: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 16 },
-  bInputBar: { borderTopWidth: 1, borderTopColor: fp.sageLine, paddingTop: 8, paddingBottom: 8, paddingRight: 10, gap: 8 },
-  closedBar: { paddingBottom: 36 },
-  bChatInput: {
-    backgroundColor: neutral[0], borderWidth: 1, borderColor: fp.sageLine, borderRadius: layout.touchMin / 2,
-    paddingHorizontal: 16, paddingVertical: 10, fontSize: 15, lineHeight: 22, color: fp.ink,
-  },
-  bSendBtnDisabled: { backgroundColor: fp.sage },
   });
 };

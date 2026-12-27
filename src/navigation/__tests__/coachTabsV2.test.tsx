@@ -724,10 +724,11 @@ it('every chat opened outside Clients goes through coachInbox.ts, and every file
     'CoachInboxV2.tsx', 'ClientDetailScreen.tsx', 'CoachSafetyAlertScreen.tsx', 'ClientInsightScreen.tsx', 'ClientLookupScreen.tsx', 'PlanEnded.tsx', 'ClientPlanScreen.tsx',
     'pushTapRouter.ts']; // COACH-ROW-CHAT: a coach's message row (the COACH-ROW-CHAT cases below)
   expect(callers.map(([file]) => file).sort()).toEqual(rows.sort());
-  // Only the navigator, the chat itself and Clients screens that open a chat over themselves name the route.
+  // Only the navigator, the chat itself, the rule that hides the bar in it (chatTabBar.ts opens nothing) and Clients screens
+  // that open a chat over themselves name the route.
   const naming = SOURCES.filter(([, source]) => /["']ClientMessages["']/.test(source)).map(([file]) => file);
   expect(naming.sort()).toEqual(
-    ['ClientDetailScreen.tsx', 'ClientMessagesScreen.tsx', 'CoachNavigator.tsx', 'coachInbox.ts'].sort(),
+    ['ClientDetailScreen.tsx', 'ClientMessagesScreen.tsx', 'CoachNavigator.tsx', 'chatTabBar.ts', 'coachInbox.ts'].sort(),
   );
 });
 
