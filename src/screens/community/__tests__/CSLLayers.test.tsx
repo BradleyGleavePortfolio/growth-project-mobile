@@ -974,7 +974,8 @@ describe('COACH-NEW-SPACE-M, fix round 1: one tap, one step', () => {
     await tapFoot(view);
   }
   const name = (view: View, to = 'Food on the go') => act(async () => { fireEvent.changeText(view.getByTestId('new-space-name'), to); });
-  const bodies = () => mockPost.mock.calls.map(([, body]) => body);
+  /** What was made. (After a public space the Home asks for its invite link too, a call of its own.) */
+  const bodies = () => mockPost.mock.calls.filter(([url]) => url === `/community/workspaces/${WS}/cohorts`).map(([, body]) => body);
 
   it('T1: Public picked, two quick taps on Next: the page that says what people see opens, no public space is made; a later tap makes it', async () => {
     serve();
@@ -1041,7 +1042,8 @@ describe('COACH-NEW-SPACE-M, fix round 1: one tap, one step', () => {
   it('T5: "You can change this later." is not said while Public is picked: a public space cannot be changed in the app', async () => {
     serve();
     const view = await openNewSpace();
-    await toWho(view);
+    await name(view);
+    await press(view, 'new-space-next');
     const later = () => view.queryByText('You can change this later.') !== null;
     expect(later()).toBe(true);
     await press(view, 'new-space-public');

@@ -24,7 +24,8 @@
  * D10C-W6; a layout refusal says main's 409 sentence) and keeps every entry. Close on v1 leaves; Back on a later step steps
  * back with the entries kept, and so do Android's Back and the iPhone edge swipe: usePreventRemove holds them (native-stack
  * passes preventNativeDismiss to the native screen only for it; ClientNavigator.tsx's m#521 note). A Create leaves once,
- * with nothing held. Nothing is saved to the phone. Every word draws whole at 320 pt and 130% text.
+ * with nothing held. Nothing is saved to the phone. Every word draws whole at 320 pt and 130% text. Every step opens at its
+ * top, and its foot button does nothing for its first 400 ms, so a double tap never goes through two steps.
  *
  * COACH-SPACE-ACCESS-M: with the route's `edit` (Who has access, Change visibility) the page is Change visibility for that
  * space: no name, kind or Inside. It opens on v2 titled "Change visibility" with Back and no step counter, the space's
@@ -33,8 +34,8 @@
  * 'clients' } or { visibility: 'package', package_ids } (useUpdateCohortAccess), once, and leaves once to Who has access. A
  * refused save says why and keeps the choice. Public is not offered here: the server refuses it for an existing space.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Keyboard, Platform, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Keyboard, Platform, ScrollView, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import { StackActions, useNavigation, usePreventRemove, useRoute } from '@react-navigation/native';
 import HapticPressable from '../../components/HapticPressable';
 import { Screen } from '../../ui/layout/Screen';
@@ -102,14 +103,21 @@ function Option({ icon, title, line, on, opens = false, onPress, testID }: {
   );
 }
 
+/** The step on the page, and when it took another one's place (performance.now; never, for the step the page opened on). */
+type Shown = { step: Step; since: number };
+/** The button of the next step stands where the last one was tapped: this soon after a step change a tap on it is still the
+ * second one of a double tap, and it does nothing (a public space cannot be taken back in the app). */
+const SECOND_TAP_MS = 400;
+
 /** The one button at the foot (GOAL 13): 52 tall, corner 12, 16 from the sides and above the phone's edge (Screen's footer
  * stands 24 and 8 away), its label 600. */
-function FootButton({ label, disabled = false, loading = false, onPress, testID }: {
-  label: string; disabled?: boolean; loading?: boolean; onPress: () => void; testID: string;
+function FootButton({ label, shown, disabled = false, loading = false, onPress, testID }: {
+  label: string; shown: React.RefObject<Shown>; disabled?: boolean; loading?: boolean; onPress: () => void; testID: string;
 }): React.ReactElement {
   const off = disabled || loading;
+  const tap = () => { if (performance.now() - shown.current.since >= SECOND_TAP_MS) onPress(); };
   return (
-    <HapticPressable intent="light" onPress={onPress} disabled={off} accessibilityRole="button" accessibilityLabel={label}
+    <HapticPressable intent="light" onPress={tap} disabled={off} accessibilityRole="button" accessibilityLabel={label}
       accessibilityState={{ disabled: off, busy: loading }} containerStyle={s.foot} style={[s.button, disabled && !loading && s.buttonOff]} testID={testID}>
       {loading ? <ActivityIndicator color={fp.onDeep} testID={`${testID}-spinner`} />
         : <Text style={[s.buttonText, disabled && s.buttonTextOff]} maxFontSizeMultiplier={1.6}>{label}</Text>}
@@ -151,6 +159,14 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   const invite = useRef<{ cohortId: string; name: string } | null>(null);
   const trimmed = name.trim();
   const named = Array.from(trimmed).length >= NAME_MIN;
+  // Every step opens at its top, whatever the last one was scrolled to, and its button waits out a double tap (FootButton).
+  const shown = useRef<Shown>({ step, since: -Infinity });
+  const area = useRef<ScrollView>(null);
+  useLayoutEffect(() => {
+    if (shown.current.step === step) return;
+    shown.current = { step, since: performance.now() };
+    area.current?.scrollTo({ y: 0, animated: false });
+  }, [step]);
   const stepBack = () => setStep(step === 'packages' || step === 'public' ? 'who' : 'name');
   // The top bar's two side slots take their content's width (Close or Back, the counter) and the wider of the two on
   // both sides, so the title stays centred and the counter keeps one line at any text size; the title wraps at a space.
@@ -266,21 +282,21 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   );
 
   const footer = step === 'name' ? (
-    <FootButton label="Next: visibility" disabled={!named} testID="new-space-next" onPress={next} />
+    <FootButton shown={shown} label="Next: visibility" disabled={!named} testID="new-space-next" onPress={next} />
   ) : edit ? (
-    <FootButton label="Save changes" disabled={busy || !canSave} loading={busy} testID="new-space-save"
+    <FootButton shown={shown} label="Save changes" disabled={busy || !canSave} loading={busy} testID="new-space-save"
       onPress={() => saveAccess(step === 'who' ? { visibility: 'clients' } : { visibility: 'package', package_ids: picked })} />
   ) : step === 'who' && whoNow !== 'clients' ? (
-    <FootButton label="Next" testID="new-space-next"
+    <FootButton shown={shown} label="Next" testID="new-space-next"
       onPress={() => { void HapticService.selection(); if (whoNow === 'public') setStep('public'); else openPackages(); }} />
   ) : step === 'who' ? (
-    <FootButton label="Create space" disabled={busy} loading={busy} testID="new-space-create"
+    <FootButton shown={shown} label="Create space" disabled={busy} loading={busy} testID="new-space-create"
       onPress={() => send({ name: trimmed, kind, visibility: 'clients', ...inside })} />
   ) : step === 'public' ? (
-    <FootButton label="Create public space" disabled={busy} loading={busy} testID="new-space-create"
+    <FootButton shown={shown} label="Create public space" disabled={busy} loading={busy} testID="new-space-create"
       onPress={() => send({ name: trimmed, kind, visibility: 'public', ...inside })} />
   ) : (
-    <FootButton label="Create space" disabled={busy || picked.length === 0} loading={busy} testID="new-space-create"
+    <FootButton shown={shown} label="Create space" disabled={busy || picked.length === 0} loading={busy} testID="new-space-create"
       onPress={() => send({ name: trimmed, kind, visibility: 'package', package_ids: picked, ...inside })} />
   );
 
@@ -337,7 +353,7 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
               onPress={() => choose('public')} testID="new-space-public" />}
           </View>
         )}
-        {edit ? null : <Text style={s.small}>You can change this later.</Text>}
+        {edit || whoNow === 'public' ? null : <Text style={s.small}>You can change this later.</Text>}
       </>
     );
   } else if (step === 'public') {
@@ -390,7 +406,7 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   }
 
   return (
-    <Screen header={header} footer={footer} contentStyle={s.content} testID="coach-new-space">
+    <Screen header={header} footer={footer} contentStyle={s.content} scrollRef={area} testID="coach-new-space">
       {body}
     </Screen>
   );
