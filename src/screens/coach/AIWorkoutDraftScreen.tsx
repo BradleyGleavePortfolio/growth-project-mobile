@@ -487,7 +487,7 @@ export default function AIWorkoutDraftScreen() {
           <TouchableOpacity
             style={[styles.btnApprove, approving && { opacity: 0.6 }]}
             onPress={handleApprove}
-            disabled={approving}
+            disabled={approving || saving} // a second save over the first one would take its answer for words typed since
             accessibilityRole="button"
             accessibilityLabel="Approve draft"
           >
