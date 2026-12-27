@@ -42,6 +42,8 @@ import { workoutApi } from '../../services/api';
 import { workoutBuilderApi } from '../../api/workoutBuilderApi';
 import type { CompleteAssignmentInput } from '../../api/workoutBuilderApi';
 import { generateId } from '../../utils/date';
+import { workoutDay } from '../../utils/workout/workoutDay';
+import type { WorkoutRowLike } from '../../utils/workout/workoutDoneToday';
 import { readUserCache, readUserCacheSync } from '../../lib/userCache';
 import { isHeld, isRetryLater, retryAfterMs } from './retryLater';
 import { readRefusal, refusalOf, type WorkoutRefusal } from './refusal';
@@ -392,6 +394,50 @@ export async function countQueuedWorkouts(
     [userId, ...onTheWay],
   );
   return Number(row?.n ?? 0);
+}
+
+export interface UnsentCompletion {
+  /** The workout's one key from its start on (the queue's client_key). */
+  key: string;
+  /** The day it is saved on, "YYYY-MM-DD". */
+  day: string;
+  /** The stored workout's id, once the server has it and only the finish of the coach's day still waits. */
+  serverId: string | null;
+  /** The server refused it. It stays on this phone until the client sends it again or removes it. */
+  refused: boolean;
+  /** The coach's workout it finishes, with what the finish says of each exercise; null for the client's own workout. */
+  assignmentId: string | null;
+  payload: unknown;
+  /** The exercises with a set done, as POST /workouts sends them. */
+  exercises: WorkoutRowLike['exercises'];
+}
+
+/**
+ * RINGS-TODAY-M: the client's finished workouts the server has not wholly answered for: not sent, refused, or stored with
+ * the finish of the coach's day still waiting. Home counts today's movements from them. It only reads.
+ */
+export async function listUnsentCompletions(userId: string): Promise<UnsentCompletion[]> {
+  if (!userId) return [];
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<{ id: string; client_key: string | null; sync_status: string; server_id: string | null; payload: string; assignment_json: string | null }>(
+    `SELECT id, client_key, sync_status, server_id, payload, assignment_json FROM workout_logs
+      WHERE payload IS NOT NULL AND user_id = ?
+        AND (sync_status IN ('pending', 'dead_letter') OR (sync_status = 'synced' AND assignment_json IS NOT NULL))
+      ORDER BY logged_at, client_key`,
+    [userId],
+  );
+  return rows.flatMap((row) => {
+    try {
+      const body = JSON.parse(row.payload) as { date?: string; exercises?: UnsentCompletion['exercises'] };
+      const finish = row.assignment_json ? (JSON.parse(row.assignment_json) as QueuedAssignmentCompletion) : null;
+      return [{
+        key: row.client_key ?? row.id, day: workoutDay(body), serverId: row.server_id || null, refused: row.sync_status === 'dead_letter',
+        assignmentId: finish?.assignmentId ?? null, payload: finish?.input?.completion_payload ?? null, exercises: body.exercises,
+      }];
+    } catch {
+      return []; // a row nobody can read is never sent either (sendQueuedRow)
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------

@@ -24,7 +24,7 @@ jest.mock('../entitlements/EntitlementProvider', () => ({
 jest.mock('../entitlements/dunning/DunningBanner', () => ({ DunningBanner: () => null }));
 jest.mock('../config/featureFlags', () => {
   const actual = jest.requireActual('../config/featureFlags');
-  return { ...actual, featureFlags: { ...actual.featureFlags, clientHomeRings: true, romanChat: false, learnCourses: false, clientTutorial: false } };
+  return { ...actual, featureFlags: { ...actual.featureFlags, clientHomeRings: true, clientTrainV2: true, romanChat: false, learnCourses: false, clientTutorial: false } };
 });
 
 import HomeScreen from '../screens/client/HomeScreen';
@@ -75,7 +75,8 @@ async function home() {
     <QueryClientProvider client={queryClient}>
       <NavigationContainer ref={nav}>
         <Stack.Navigator screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="Home" component={HomeScreen} />
+          {/* Every end of a workout leads to the page of this name (ActiveWorkoutScreen toTrain); here Home stands there. */}
+          <Stack.Screen name="WorkoutMain" component={HomeScreen} />
           <Stack.Screen name="ActiveWorkout" component={ActiveWorkoutScreen} />
         </Stack.Navigator>
       </NavigationContainer>
@@ -95,11 +96,12 @@ const openLogger = async (view: View) => {
   });
   return view.findByTestId('set-done-0-0');
 };
+const onHome = () => waitFor(() => expect(nav.getCurrentRoute()?.name).toBe('WorkoutMain'));
 /** Save for later, the logger's own way out of a workout under way. */
 const leave = async () => {
   jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => { buttons?.find((b) => b.text === 'Save for later')?.onPress?.(); });
   await act(async () => { nav.goBack(); });
-  await waitFor(() => expect(nav.getCurrentRoute()?.name).toBe('Home'));
+  await onHome();
 };
 
 beforeEach(async () => {
@@ -129,10 +131,11 @@ it('finished with no signal, sent later, read from the server: 2 of 3 all the wa
   signal = false;
   await fireEvent.press(await openLogger(view));
   await fireEvent.press(await view.findByTestId('set-done-1-0'));
+  jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => { buttons?.find((b) => b.text === 'Finish')?.onPress?.(); }); // one set is open
   await fireEvent.press(await view.findByTestId('finish-workout'));
   await fireEvent.press(await view.findByTestId('send-to-coach'));
   await fireEvent.press(await view.findByTestId('summary-back'));
-  await waitFor(() => expect(nav.getCurrentRoute()?.name).not.toBe('ActiveWorkout'));
+  await onHome();
   await settled();
   await shows(view, '2 of 3 done');
   expect(today[0].completed_at).toBeNull();

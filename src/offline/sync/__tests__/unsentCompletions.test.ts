@@ -40,8 +40,8 @@ it("waiting on the phone: the coach's workout with its finish, and the client's 
   await finish('jo:2');
   const before = await table();
   expect(await listUnsentCompletions('jo')).toEqual([
-    { key: 'jo:1', day: '2026-05-02', serverId: null, assignmentId: 'a1', payload: completion, exercises },
-    { key: 'jo:2', day: '2026-05-02', serverId: null, assignmentId: null, payload: null, exercises },
+    { key: 'jo:1', day: '2026-05-02', serverId: null, refused: false, assignmentId: 'a1', payload: completion, exercises },
+    { key: 'jo:2', day: '2026-05-02', serverId: null, refused: false, assignmentId: null, payload: null, exercises },
   ]);
   expect(await table()).toEqual(before);
 });
@@ -49,7 +49,7 @@ it("waiting on the phone: the coach's workout with its finish, and the client's 
 it('refused by the server: still in the list', async () => {
   await finish('jo:1', { assignmentId: 'a1', error: REFUSED });
   expect((await table())[0]).toMatchObject({ sync_status: 'dead_letter' });
-  expect(await listUnsentCompletions('jo')).toMatchObject([{ key: 'jo:1', assignmentId: 'a1' }]);
+  expect(await listUnsentCompletions('jo')).toMatchObject([{ key: 'jo:1', assignmentId: 'a1', refused: true }]);
 });
 
 it('the workout is stored and its finish is not: in the list, with the id it has; gone once both are', async () => {
