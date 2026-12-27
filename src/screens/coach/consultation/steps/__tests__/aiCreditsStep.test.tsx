@@ -26,6 +26,7 @@ jest.mock('../../../../../config/featureFlags', () => {
   return { ...actual, featureFlags };
 });
 
+import KRMeetRoman from '../KRMeetRoman';
 import KCAICredits from '../KCAICredits';
 import K8PracticeReady from '../K8PracticeReady';
 import CoachConsultationFlow from '../../CoachConsultationFlow';
@@ -135,7 +136,7 @@ describe('K8 AI credits row', () => {
 });
 
 describe('KC in the flow', () => {
-  const steps = { ...STEP_COMPONENTS, KC: KCAICredits };
+  const steps = { ...STEP_COMPONENTS, KR: KRMeetRoman, KC: KCAICredits };
   async function fromK6(credits: CoachCredits | null) {
     await AsyncStorage.setItem(
       draftKey('kc1'),
@@ -154,8 +155,10 @@ describe('KC in the flow', () => {
     return { ui, api };
   }
 
-  it('goes K6, KC, K8 for a head coach; back from K8 returns to KC', async () => {
+  it('goes K6, KR, KC, K8 for a head coach; back from K8 returns to KC, KR and K6', async () => {
     const { ui } = await fromK6(SOLD);
+    expect(ui.getByTestId('coach-step-KR')).toBeTruthy();
+    await fireEvent.press(ui.getByTestId('kr-continue'));
     expect(ui.getByTestId('coach-step-KC')).toBeTruthy();
     expect(ui.getByText('Your practice · 5 of 5')).toBeTruthy();
     await fireEvent.press(ui.getByTestId('kc-continue'));
@@ -163,16 +166,22 @@ describe('KC in the flow', () => {
     expect(ui.getByText('$125 every month, on your Money page.')).toBeTruthy();
     await fireEvent.press(ui.getByTestId('coach-consult-topbar-back'));
     expect(ui.getByTestId('coach-step-KC')).toBeTruthy();
+    await fireEvent.press(ui.getByTestId('coach-consult-topbar-back'));
+    expect(ui.getByTestId('coach-step-KR')).toBeTruthy();
+    await fireEvent.press(ui.getByTestId('coach-consult-topbar-back'));
+    expect(ui.getByTestId('coach-step-K6')).toBeTruthy();
   });
 
   it('pauses on KC through Finish later', async () => {
     const { ui, api } = await fromK6(SOLD);
+    await fireEvent.press(ui.getByTestId('kr-continue'));
     await fireEvent.press(ui.getByTestId('coach-consult-finish-later'));
     await waitFor(() => expect(api.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ display_name: 'Jordan Reyes' }), 'KC'));
   });
 
-  it('goes straight from K6 to K8, with no credits row, without a pool', async () => {
+  it('goes straight from K6 to K8, with no Roman page and no credits row, without a pool (a member of a team, credits that did not load)', async () => {
     const { ui } = await fromK6(null);
+    expect(ui.queryByTestId('coach-step-KR')).toBeNull();
     expect(ui.queryByTestId('coach-step-KC')).toBeNull();
     expect(ui.getByTestId('coach-step-K8')).toBeTruthy();
     expect(ui.queryByTestId('k8-credits')).toBeNull();

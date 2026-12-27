@@ -31,6 +31,11 @@ describe('coach consultation flow registry (prototype 77-85)', () => {
     expect(visibleSteps({ clients_today: '11_25' }, on)).toContain('K7');
   });
 
+  it('shows KR "Meet Roman." and KC only with the credits of a head coach (ROMAN-MEET-M)', () => {
+    expect(visibleSteps({ clients_today: 'none' }, { ...all, creditsOn: true })).toEqual(['K0', 'K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'KR', 'KC', 'K8']);
+    expect(eyebrowFor(progressFor('KR', {}, { ...all, creditsOn: true }))).toBe('Your practice · 5 of 5');
+  });
+
   it('skips steps that have no component, so the last built step completes', () => {
     expect(nextStep('K1', {}, pr1)).toBe('K2');
     expect(nextStep('K2', {}, pr1)).toBeNull();
