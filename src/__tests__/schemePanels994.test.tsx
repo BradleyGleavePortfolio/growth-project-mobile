@@ -339,6 +339,8 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/programs/ProgramsLibraryScreen.tsx', 1, 'icon tile (the disc of a saved workout)'],
   ['screens/coach/several/PeopleRows.tsx', 1, 'hairline (the edge of a white initials round)'],
   ['screens/coach/several/SelectClientsScreen.tsx', 1, 'hairline (the edge of a white initials round)'],
+  ['screens/community/CoachEditLayoutScreen.tsx', 5, 'hairline (over the foot), sheet grab, skeleton, icon tile (the failed read)'],
+  ['screens/community/CoachMoveSheet.tsx', 3, 'sheet grab, the one line on visibility as drawn (l3, order of 12-27), comment'],
   ['screens/community/CoachNewSpaceScreen.tsx', 4, 'hairline on a white card (an unpicked kind, visibility or package card), icon tile, skeleton'],
   // COACH-REPORTS-M (C6CHAT-S-V2 k06): the held words and what an open report says stand on sage as drawn; no scheme panel.
   ['screens/community/CoachCommunityModerationScreen.tsx', 4, 'chip (how long there is), the drawn box of a report, hairline on a white card, hairline on a white button'],
@@ -350,6 +352,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/community/CoachSpaceAccessScreen.tsx', 4, 'icon tile (a member\'s letter, the failed state\'s cloud), skeleton'],
   ['screens/community/CoachSpacesHomeScreen.tsx', 3, 'icon tile (the failed read), skeleton'],
   ['screens/community/CoachSpaceAccessScreen.tsx', 6, 'the current choice as k04 draws it (the owner\'s pick, in place of the cream card), icon tile (a member\'s letter, the failed state\'s cloud), skeleton, comment'],
+  ['screens/community/CoachSpaceTag.tsx', 2, 'chip (the Clients and Package tags, l1)'],
   ['screens/community/CoachSpacesHomeScreen.tsx', 5, 'chip (the Clients and Package tags), icon tile, skeleton'],
   ['screens/community/CoachActivityTab.tsx', 5, 'chip (an unpicked filter chip\'s outline), icon tile (a person\'s letter, the failed read), skeleton'],
   ['screens/community/CommunityClassroomScreen.tsx', 1, 'hairline on a white card'],

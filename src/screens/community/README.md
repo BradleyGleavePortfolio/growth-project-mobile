@@ -248,6 +248,17 @@ the space does that). `CoachSpacePostingScreen.tsx` (k05) is behind Who can post
 save only what changed, once per tap. The bar, the button and the drawn signs of these
 pages are in `components/community/coach/SpaceFormParts.tsx`; the bottom bar steps
 aside on all three (`CoachNavigator`). Tests: `CSSMSpaceSettings.test.tsx`.
+## Edit layout, the coach's order and sections (COACH-EDIT-LAYOUT-M)
+
+`CoachEditLayoutScreen.tsx` (C6CHAT-S-V2 l1, route `CoachCommunityEditLayout`, registered with the S v2 Home; the menu behind the
+community's name opens it) draws the coach's tree with who sees each space (`CoachSpaceTag.tsx`: the tags stand on this page
+only). The three dots of a row give Move to, Move up and Move down; Move to opens `CoachMoveSheet.tsx` (l3), so everything
+works without a drag. Moves change a draft on the phone (`coachLayout.ts`). Done sends one PATCH
+/community/workspaces/:id/layout with only the rows that changed, then every page that reads `useCoachCohorts()` has the new
+order. Leaving with moves that are not saved asks first; while Done saves, Back waits. A layout that changed on another phone
+is shown as it is now, and the page says so. At most 3 levels, and a section never goes inside itself. New section and New
+space open New space with each section's level in the draft. Tests: `CELLayout.test.tsx`, `CELLayout.btestLO1.test.tsx`,
+`coachLayout.test.ts`, `CoachSpaceTag.test.tsx`.
 
 ## Who has access and Change visibility (COACH-SPACE-ACCESS-M)
 
