@@ -5,7 +5,7 @@
  * and side index under "Opened recently". Mockups and HTML:
  * tgp-agent-context planning/v1_1_ui/ui-4-client-lookup/.
  * COACH-CLIENTS-C-M (K1 Style C, C_list): the date, title, count, buttons and the search box are on the forest top
- * (meals/mealUi Masthead); clients are white cards on sand, and A to Z rows under serif letters. What stands where is UI-4's.
+ * (meals/mealUi Masthead); clients are outlined white cards on the page, and A to Z rows under serif letters. What stands where is UI-4's.
  */
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
@@ -53,7 +53,8 @@ import { Masthead } from '../meals/mealUi';
 import { isSafetyAlert, type ActionQueueItem } from '../../../services/commandCenterApi';
 import { readOpenAlerts } from '../command-center/coachHomeSources';
 import { needsYouAreas } from '../../../utils/coach/needsYou';
-import { broadcastsOn } from '../several/several';
+import { GivenLine } from '../several/GivenLine';
+import { broadcastsOn, canGive } from '../several/several';
 import LookupSideIndex, { LETTERS } from './LookupSideIndex';
 
 // route.params.view 'needs' (for the coach Home's Needs you tile): the Needs you layout at any roster size, only clients with an
@@ -124,7 +125,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const { state: share, again } = useShareStop(navigation);
   const archived = filterStatus === 'archived';
   const needsView = route?.params?.view === 'needs';
-  // SEVERAL-PICK-M: "Select" stands only where something can be done for several, which today is a message (broadcasts).
+  // SEVERAL-PICK-M: "Select" stands only where something can be done for several, a message (broadcasts) or a plan (SEVERAL-GIVE-M).
   const [several, setSeveral] = useState(false);
   const said = route?.params?.said;
   useEffect(() => {
@@ -255,7 +256,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const results = endedOn ? endedRows.map((x) => x.c) : roster.filter(matches);
   const recent = recentFromRoster(recentIds, archived ? [] : roster);
 
-  const canSelect = several && !archived && !needsView && roster.length > 1;
+  const canSelect = (several || canGive()) && !archived && !needsView && roster.length > 1;
   const pick = (c?: RosterClient) => navigation.navigate('SelectClients', { from: searchFirst ? { filter: chip === 'ended' && !endedOn ? null : chip, query } : { filter: null, query: '' }, ...(c ? { ids: [c.id] } : null) });
   const holdToPick = (c: RosterClient) => (canSelect ? () => pick(c) : undefined);
   const select = canSelect ? (
@@ -362,7 +363,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const listing = !loading && !failed && searchFirst;
   const header = (
     <>
-      {/* iOS overscroll above the green stays forest, never a sand strip. */}
+      {/* iOS overscroll above the green stays forest, never a strip of the page. */}
       <View style={s.pull} importantForAccessibility="no" accessibilityElementsHidden pointerEvents="none" testID="lookup-pull" />
       <View onLayout={(e) => setGreenH(e.nativeEvent.layout.height)} testID="lookup-masthead">
         <Masthead
@@ -408,6 +409,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
           <Text style={s.saidText}>{said}</Text>
         </View>
       ) : null}
+      <GivenLine onOpen={(run) => navigation.navigate('SeveralGiven', { run })} />
       {teamEntry ? <HapticPressable intent="light" style={s.azRow} onPress={() => navigation.getParent()?.navigate('TeamStack')} accessibilityRole="button" accessibilityLabel="Team" testID="lookup-team-entry">
         <Ionicons name="briefcase-outline" size={20} color={colors.textSecondary} /><Text style={s.azName}>Team</Text><Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
       </HapticPressable> : null}
@@ -569,6 +571,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     );
     // NEEDS-ANSWER-M: the numbers leave out who was marked Done; that row stands in its place, with Undo, until the coach leaves.
     const routine = areasOf({ ...waiting, ...undo }).routine.map((r) => (r.reason.since && undo[r.client.id] ? { ...r, done: true } : r));
+    const openActions = () => navigation.getParent()?.navigate('CommandCenter', { tab: 'action-queue' });
     return (
       <View style={s.screen} onLayout={onPage}>
         <ForestStatusBar />
@@ -584,11 +587,11 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
           onRetry={() => { if (coachId) loadClients(coachId, 'active'); void loadSide(); }}
           onBack={() => navigation.getParent()?.navigate('CommandCenter')}
           onOpenSafety={(i) => {
-            if (!isSafetyAlert(i)) return;
-            navigation.navigate('CoachSafetyAlert', { alertType: i.alert_type, clientId: i.client_id, clientName: i.client_name, quote: i.quote ?? null, sentAt: i.sent_at ?? i.created_at });
+            if (!isSafetyAlert(i)) openActions(); // a community alert is dismissed only there
+            else navigation.navigate('CoachSafetyAlert', { alertType: i.alert_type, clientId: i.client_id, clientName: i.client_name, quote: i.quote ?? null, sentAt: i.sent_at ?? i.created_at });
           }}
           // Every other alert opens Actions, where it is read and dismissed (the Home has no Open alerts row now).
-          onOpenAlert={() => navigation.getParent()?.navigate('CommandCenter', { tab: 'action-queue' })}
+          onOpenAlert={openActions}
           onOpenClient={openClient}
           onAction={runAction}
           onDone={(c, done) => { if (coachId) { if (done) markDone(coachId, c.id, waiting[c.id]); else undoDone(coachId, c.id); } }}

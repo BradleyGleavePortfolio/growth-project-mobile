@@ -768,7 +768,7 @@ const makeStyles = (colors: ThemeColors) =>
     footer: {
       borderTopWidth: 1,
       borderTopColor: colors.border,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
       paddingHorizontal: layout.gutter,
       paddingTop: 12,
       paddingBottom: 20,
@@ -833,7 +833,7 @@ const makeStyles = (colors: ThemeColors) =>
     },
     rejectCard: {
       width: '85%',
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
       borderRadius: radius.card,
       padding: 20,
     },

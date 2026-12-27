@@ -9,7 +9,7 @@ In a member's space chat the space list button stands beside the bell, whose pla
 space name takes the size at which its words stay whole (`space-chat/fitSpaceName`); the member line is never larger.
 Tests: `COMMUNITYCM.back.test.tsx`, `challengeKeyboard.test.tsx`.
 
-CommunityComposerScreen uses the shared deep bar, white fields on the sand, DTO character
+CommunityComposerScreen uses the shared deep bar, outlined white fields on the page, DTO character
 limits and one forest Post/Send action in a white foot, with "Post published." right over it
 (`communityAnswersInSight.test.tsx`). A read that failed under a field that is open is a quiet line
 with Try again under the count, so the words never move; the large "did not load" stands only where

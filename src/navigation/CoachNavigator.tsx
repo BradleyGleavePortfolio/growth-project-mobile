@@ -16,6 +16,7 @@ import MessagesScreen from '../screens/coach/MessagesScreen';
 import SettingsScreen from '../screens/coach/SettingsScreen';
 import RomanChatScreen from '../screens/roman/RomanChatScreen';
 import ClientDetailScreen from '../screens/coach/ClientDetailScreen';
+import ClientPlanScreen, { type ClientPlanParamList } from '../screens/coach/client-plan/ClientPlanScreen';
 import ProgramsStackNavigator from './ProgramsStackNavigator';
 // Codes: the b#658 Codes screen when the server has code tools on, else the legacy InviteCodesScreen.
 import CoachCodesEntry from '../screens/coach/CoachCodesEntry';
@@ -91,6 +92,11 @@ import FeaturedCoachEditorScreen from '../screens/coach/featured/FeaturedCoachEd
 import BroadcastComposerScreen from '../screens/coach/broadcasts/BroadcastComposerScreen';
 import SelectClientsScreen from '../screens/coach/several/SelectClientsScreen';
 import AskCheckInScreen from '../screens/coach/several/AskCheckInScreen';
+import GiveWorkoutScreen from '../screens/coach/several/GiveWorkoutScreen';
+import SeveralChooseScreen from '../screens/coach/several/SeveralChooseScreen';
+import SeveralGivenScreen from '../screens/coach/several/SeveralGivenScreen';
+import ProgramAssignScreen from '../screens/coach/programs/ProgramAssignScreen';
+import MealPlanAssignScreen from '../screens/coach/meals/MealPlanAssignScreen';
 import SeveralActionsScreen from '../screens/coach/several/SeveralActionsScreen';
 import type { LookupFilter } from '../utils/coach/clientLookup';
 // Coach AI v1 — generate/edit/approve workout and insight drafts per client.
@@ -209,8 +215,15 @@ export type ClientsStackParamList = {
   SelectClients: { from?: { filter: LookupFilter | 'ended' | null; query: string }; ids?: string[]; change?: boolean };
   SeveralActions: { ids: string[] };
   AskCheckIn: { ids: string[] };
+  /** SEVERAL-GIVE-M: which program or day plan, then the page that gives it (the Programs tab's own, for these clients), then who got it. */
+  SeveralChoose: { kind: 'program' | 'workout' | 'meal'; ids: string[] };
+  ProgramAssign: { programId: string; clientIds?: string[] };
+  MealPlanAssign: { planId: string; clientIds?: string[] };
+  GiveWorkout: { planId: string; name: string; clientIds: string[] };
+  SeveralGiven: { run: number };
   /** initialTab: opens on that tab (the daily brief opens Workouts). */
   ClientDetail: { clientId: string; clientName: string; initialTab?: 'workouts' | 'logs' | 'timeline' };
+  ClientPlan: ClientPlanParamList['ClientPlan'];
   /**
    * S14 round 3: the coach-only wearable coaching prompts for one client,
    * opened from the client's Health tab. Registered only behind
@@ -437,6 +450,7 @@ function ClientsStackNavigator() {
     >
       <ClientsStack.Screen name="ClientsList"       component={ClientsListScreen} />
       <ClientsStack.Screen name="ClientDetail"      component={ClientDetailScreen} />
+      <ClientsStack.Screen name="ClientPlan"        component={ClientPlanScreen} />
       {featureFlags.communityWearablePrompts ? (
         <ClientsStack.Screen
           name="ClientWearablePrompts"
@@ -529,6 +543,16 @@ function ClientsStackNavigator() {
       <ClientsStack.Screen name="SelectClients" component={SelectClientsScreen} />
       <ClientsStack.Screen name="SeveralActions" component={SeveralActionsScreen} />
       <ClientsStack.Screen name="AskCheckIn" component={AskCheckInScreen} />
+      <ClientsStack.Screen name="SeveralChoose" component={SeveralChooseScreen} />
+      <ClientsStack.Screen
+        name="ProgramAssign"
+        component={ProgramAssignScreen}
+        options={{ ...forestBar, headerShown: true, title: 'Assign program', headerBackTitle: 'Back' }}
+        layout={forestBarLayout}
+      />
+      <ClientsStack.Screen name="MealPlanAssign" component={MealPlanAssignScreen} />
+      <ClientsStack.Screen name="GiveWorkout" component={GiveWorkoutScreen} />
+      <ClientsStack.Screen name="SeveralGiven" component={SeveralGivenScreen} />
       {/* AUDIT-10-125 B-1 — opened from CommunityReportsEntry (coach Messages header). */}
       <ClientsStack.Screen
         name="CoachCommunityModeration"

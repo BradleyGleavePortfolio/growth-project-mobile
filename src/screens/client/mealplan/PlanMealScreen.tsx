@@ -321,7 +321,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   leadName: { ...typography.body, color: sc.textPrimary, flexShrink: 1 },
   dots: { flex: 1, minWidth: 16, height: 2, marginTop: 6 },
   leadAmount: { ...typography.body, color: sc.textPrimary, fontVariant: ['tabular-nums'], flexShrink: 0, maxWidth: '45%', textAlign: 'right' },
-  // C_recipe's steps: a serif numeral in gold (gold 800 on the sand paper, as RecipeDetail), the step beside it.
+  // C_recipe's steps: a serif numeral in gold (gold 800 on the white paper, as RecipeDetail), the step beside it.
   step: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 4 },
   stepNo: { ...typography.h3, fontSize: 24, lineHeight: 28, minWidth: 16, color: gold[800], fontVariant: ['lining-nums'] },
   // C_recipe .foot: the page's own ground, no rule above it.
