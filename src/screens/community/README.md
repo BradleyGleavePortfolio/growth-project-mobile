@@ -184,7 +184,7 @@ press and hold on a space, or its screen reader actions, offers Space settings, 
 and, on a public one, its invite. What a sheet opens waits until the sheet has gone.
 
 Activity is `CoachActivityTab.tsx` (the client's Activity draws it too): new rows bold with a
-leaf dot, "Nothing new" while it is empty. A reply opens its thread once the stack has
+leaf dot, "Nothing new" while it is empty; only a pull turns its wheel. A reply opens its thread once the stack has
 `CommunitySpaceThread`, until then the space at that message.
 
 While the Messages tab opens this page (`chatOpensSpaces()` in `navigation/coachInbox.ts`), its first row is "Client
