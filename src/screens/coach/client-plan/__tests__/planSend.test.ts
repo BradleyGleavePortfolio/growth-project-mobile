@@ -38,6 +38,10 @@ describe('what a refusal means', () => {
   ])('%j ends the change, with its line', (error, named, nameless) => {
     expect([refusalLine(error, 'Jordan'), refusalLine(error, null)]).toEqual([named, nameless]);
   });
+  it('a workout that is gone is named: another one may stand on that day (DECISION 8020845719 on #1176, point 3)', () => {
+    expect([refusalLine(refusal(404), 'Jordan', 'Full body A'), refusalLine(refusal(404), null, 'Full body A'), refusalLine(refusal(404), 'Jordan', '')])
+      .toEqual(["Full body A is no longer on Jordan's plan.", "Full body A is no longer on your client's plan.", "This workout is no longer on Jordan's plan."]);
+  });
   it.each([
     ['no signal', new Error('Network Error')], ['no words', undefined], ['a page of a gateway', { response: { status: 409, data: '<html>' } }],
     ['no body', { response: { status: 409 } }], ['a code nobody knows', refusal(409, 'in_progress')], ['a code that is no text', refusal(409, { code: 'day_done' })],
