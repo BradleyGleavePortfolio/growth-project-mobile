@@ -356,7 +356,7 @@ describe('a name the crisis check knows (crisis_flag), as every other community 
     expect(why(view)).toBe(`${LINE}\n\n${REFUSED}`);
     expect(within(line).getAllByRole('link', { includeHiddenElements: true }).map(drawnText)).toEqual(['call 911', 'call or text 988']);
     expect(line.props.accessibilityLabel).toBe(`${LINE}\n\n${REFUSED}`.replace('call 911', 'call 9 1 1'));
-    expect((AccessibilityInfo.announceForAccessibility as jest.Mock).mock.calls).toEqual([[line.props.accessibilityLabel]]);
+    expect((AccessibilityInfo.announceForAccessibility as jest.Mock).mock.calls).toEqual([[`${LINE}\n\n${REFUSED}`]]);
     const own = (StyleSheet.flatten(line.props.style) ?? {}) as Record<string, unknown>;
     expect(Object.keys(own).filter((k) => /^(padding|border)/.test(k))).toEqual([]);
     expect(reachOut(line as never)).toEqual([]);

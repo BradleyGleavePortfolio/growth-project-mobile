@@ -42,12 +42,10 @@ function NameForm({ now, rename, sending, onDone }: { now: NameNow; rename: Rena
   const fits = length >= MIN && length <= MAX;
   const busy = rename.isPending;
   const why = refused ?? (length > MAX ? RULE : null);
-  const words = why === null ? null : crisisWords(why);
-  const spoken = words?.accessibilityLabel ?? why;
   // An iPhone does not read a live region.
   useEffect(() => {
-    if (spoken && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(spoken);
-  }, [spoken]);
+    if (why && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(why);
+  }, [why]);
 
   const change = (next: string) => {
     setText(next);
@@ -71,9 +69,9 @@ function NameForm({ now, rename, sending, onDone }: { now: NameNow; rename: Rena
       <TextInput value={text} onChangeText={change} onSubmitEditing={save} submitBehavior="submit" returnKeyType="done" autoFocus autoCapitalize="words"
         {...(Platform.OS === 'ios' ? { selectionColor: fp.forest } : { cursorColor: fp.forest })} accessibilityLabel="Community name"
         onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} style={[s.field, typing && s.typing]} testID="community-name-field" />
-      {words ? (
+      {why ? (
         <View style={s.why}>
-          <Text style={s.whyText} accessibilityLiveRegion="assertive" testID="community-name-why" {...words} />
+          <Text style={s.whyText} accessibilityLiveRegion="assertive" testID="community-name-why" {...crisisWords(why)} />
         </View>
       ) : <Text style={s.help}>Your clients see this at the top.</Text>}
       <Pressable onPress={save} disabled={!fits || busy} accessibilityRole="button" accessibilityLabel="Save" accessibilityState={{ disabled: !fits || busy, busy }}

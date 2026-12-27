@@ -623,6 +623,7 @@ const EXEMPT: { file: string; kinds: Kind[]; why: string; passes?: true; exports
   { file: 'screens/community/CoachCommunityEventsScreen.tsx', kinds: ['composer', 'list'], why: 'coach admin: event details; the coach\'s own events' },
   // COACH-SPACE-SETTINGS-M (CSSM-OP1, for the operator's grant, as D10C-OP2 for New space): Space settings' two text boxes.
   { file: 'screens/community/CoachSpaceSettingsScreen.tsx', kinds: ['composer'], why: 'coach admin: his own space\'s name and description' },
+  { file: 'components/community/coach/CommunityNameSheet.tsx', kinds: ['composer'], why: 'coach admin: the name of the coach\'s own community (COACH-COMMUNITY-NAME-M)' },
   { file: 'screens/settings/RomanChatsConfirmSheet.tsx', kinds: ['composer'], why: 'Roman (the assistant), not a member' },
   { file: 'screens/community/CoachCommunityModerationScreen.tsx', kinds: ['list'], why: 'moderation: the coach must see reported words to remove them (the removal path itself)' },
   { file: 'screens/coach/CommunityReportsEntry.tsx', kinds: ['list'], why: 'moderation: the count of reports waiting' },
