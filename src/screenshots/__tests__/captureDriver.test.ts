@@ -262,7 +262,7 @@ describe('the store capture driver', () => {
   const MAIN_TEXTS: Record<string, string[]> = {
     '01-home': ['930', '77 g', '0 of 8', 'Fat 34 g of 70', '67 of 100 oz', 'h asleep', 'lb in 30 days', 'Last fast', '2 of 3', '8,412'],
     '03-workout': ['heaviest in your last 50 saved workouts', 'Previous'],
-    '04-food': ['930 kcal and 77 g protein left', 'Salmon, sweet potato', '67 / 100 oz', "Sam's plan for today"],
+    '04-food': ['930 kcal and 77 g protein left', 'Salmon, sweet potato', '67 of 100 oz', "Sam's plan for today"],
     '05-messages': ['Sam Carter'],
     '06-coach-overview': ['win this week', '1 new message', 'REACH-OUTS', '2,850', 'Needs you, 1', '100%', 'Plan ended last 7 days'],
   };
