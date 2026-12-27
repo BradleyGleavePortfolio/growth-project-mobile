@@ -1022,7 +1022,7 @@ describe('round 2: the page is open as the day turns: each answer goes to the da
     expect(!!view.queryByTestId('checkin-loading')).toBe(false);
     await save(view);
     await waitFor(() => expect(posted).toEqual([{ date: WED, ask: { id: 'wed', own: [{ id: 'q-words', value: 'Late dinners on Tuesday' }] } }]));
-    await waitFor(() => expect(button(view)).toBe('Update check-in'));
-    expect([!!view.queryByTestId('checkin-loading'), field(view, Q.words.text)]).toEqual([false, 'Late dinners on Tuesday']);
+    await moment();
+    expect([!!view.queryByTestId('checkin-loading'), field(view, Q.words.text), button(view)]).toEqual([false, 'Late dinners on Tuesday', 'Update check-in']);
   });
 });
