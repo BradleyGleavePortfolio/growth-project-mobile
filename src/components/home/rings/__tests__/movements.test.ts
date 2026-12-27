@@ -325,6 +325,25 @@ describe('not read, or the read failed: a dash, never a zero', () => {
     expect(said({ assignments: [a], active: underWay(a, (l) => markAll(l, [0, 1, 2])), unsent: null })).toBe('3 of 8 done');
   });
 
+  it("the list this phone keeps, when the server's is not read: what it knows, and no zero for what it cannot", () => {
+    const b = given('b1', 4);
+    const done = { ...a, completed_at: `${today}T18:00:00Z`, completion_payload: completion(underWay(a, (l) => markAll(l, [0, 1, 2, 3, 4])).sessionExercises) };
+    const kept = (list: ClientWorkoutAssignmentWithPlan[], sentSince: string[] | null = []) => ({ assignments: null, history: null, kept: { list, sentSince } });
+    const session = underWay(a, (l) => markAll(l, [0, 1, 2]));
+    expect(said(kept([a]))).toBe('0 of 8 done');
+    expect(said({ ...kept([a]), active: session })).toBe('3 of 8 done');
+    expect(said({ ...kept([a]), unsent: [waiting(session)] })).toBe('3 of 8 done');
+    expect(said(kept([done, b], ['a1']))).toBe('5 of 12 done, 2 workouts');
+    expect(dial(kept([a, b], ['a1']))).toEqual(dash); // sent since, and the list does not say so
+    expect(dial(kept([a], null))).toEqual(dash);
+    expect(said({ ...kept([a], null), active: session })).toBe('3 of 8 done');
+    expect(dial({ ...kept([a]), unsent: null })).toEqual(dash);
+    // A day without one from the coach needs the saved workouts too, as ever.
+    expect(dial(kept([given('t1', 8, { scheduled_for: '2026-05-03' })]))).toEqual(dash);
+    // The server's own list stands before it.
+    expect(said({ assignments: [b], kept: { list: [a], sentSince: [] } })).toBe('0 of 4 done');
+  });
+
   it('the saved workouts matter only on a day without one from the coach', () => {
     expect(dial({ assignments: [], history: null })).toEqual(dash);
     expect(said({ assignments: [a], history: null })).toBe('0 of 8 done');
