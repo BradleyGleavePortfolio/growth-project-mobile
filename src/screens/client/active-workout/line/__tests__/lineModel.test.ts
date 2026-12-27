@@ -52,6 +52,16 @@ describe('which set this is', () => {
     expect(setLabel([row('Bench Dip', [{ ...open(), round: 1 }, { ...open(), round: 2 }])], { exercise: 0, set: 0 })).toBe('Set 2 of 3');
     expect(pairAt(after, { exercise: 2, set: 0 })).toEqual([0, 2]);
   });
+
+  it('never says "Round 4 of 3": a round done with the exercise before the swap still counts', () => {
+    // Three and four rounds; the fourth of the longer one is done first, then that exercise is swapped.
+    const before = [row('Row', [open(), open(), open()], { superset: 1 }), row('Push-up', [open(), open(), open(), done()], { superset: 1 })];
+    const after = swapExercise(before, 1, { id: 'dip', name: 'Bench Dip', muscle: 'triceps' } as Exercise);
+    expect([after[1].exerciseName, after[1].swappedAway]).toEqual(['Push-up', true]);
+    const labels = after.flatMap(({ sets }, exercise) => sets.map((_, set) => setLabel(after, { exercise, set })));
+    expect(labels).toContain('Round 4 of 4');
+    expect(new Set(labels.map((label) => label.split(' of ')[1]))).toEqual(new Set(['4']));
+  });
 });
 
 describe('the numbers of a set', () => {
@@ -82,6 +92,7 @@ describe('the numbers of a set', () => {
     expect(numbersSpoken(numbersOf(open(35, 10), undefined))).toBe('35 pounds, 10 times');
     expect(numbersSpoken(numbersOf(open(1, 1), undefined))).toBe('1 pound, 1 time');
     expect(numbersSpoken(numbersOf(open(0, 40), undefined, true, true))).toBe('40 seconds');
+    expect(numbersSpoken(numbersOf(open(0, 1), undefined, true, true))).toBe('1 second');
   });
 
   it('asks for a weight only where nobody knows it', () => {
