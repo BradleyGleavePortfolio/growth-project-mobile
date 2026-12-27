@@ -177,9 +177,9 @@ nothing while another page is in front. The platform owner sees several communit
 `homeTree` keeps one community's rows together. A public space has a globe, an
 announcement space a speaker. The parts are `components/community/coach/CoachSpaceRow.tsx`.
 
-A tap on the name slides up what is not a space (`CoachHomeSheets.tsx`): Inbox (the rows of
-its first page, less the people the coach blocks; a KT-2 REGISTRY row), Direct messages,
-Events, Reports (always, Apple 1.2) and Edit layout, each only while the stack has its page. A
+A tap on the name slides up what is not a space (`CoachHomeSheets.tsx`): Community name (below),
+Inbox (the rows of its first page, less the people the coach blocks; a KT-2 REGISTRY row), Direct
+messages, Events, Reports (always, Apple 1.2) and Edit layout, each only while the stack has its page. A
 press and hold on a space, or its screen reader actions, offers Space settings, Who has access
 and, on a public one, its invite. What a sheet opens waits until the sheet has gone.
 
@@ -204,6 +204,19 @@ With both switches off the K2 page (`CoachCommunityHomeScreen.tsx`)
 keeps its cards; its Direct messages row is a plain row. Tests: `D10CCoachHome.test.tsx`,
 `components/community/coach/__tests__/coachHomeSheets.test.tsx`, `CoachActivity.test.tsx`, `D10CNewSpace.test.tsx`,
 `navigation/__tests__/D10CCoachHomeSwitch.test.tsx`, `api/__tests__/D10CCreateBody.test.ts`.
+
+## The coach names the community (COACH-COMMUNITY-NAME-M)
+
+The first row behind the name on the coach's Home, "Community name" with the name of today at its right, opens
+`components/community/coach/CommunityNameSheet.tsx`: one field and Save. The row is there only for the community's own
+coach, and only while the server says whether a name was chosen (`named`); an older server cannot save one. The field starts
+with the chosen name or, before that, with the server's `suggested_name` (the business name of the sign-up). 2 to 60
+characters, counted as a person counts them. `useRenameCommunity` sends PATCH /community/workspaces/:id `{ name }` and puts
+the answer into the one key the coach's Home and the client's Home read (`useCommunityWorkspace`), then reads it again. A
+refused name stays in the field with the reason under it; a flagged one shows the 911 and 988 line as every community text
+does. The tile takes `tileLetter(name)` (`components/community/tileLetter.ts`): the first letter or digit, or a whole flag or
+picture when the name has none. Tests: `components/community/coach/__tests__/communityNameSheet.test.tsx`,
+`components/community/__tests__/tileLetter.test.ts`.
 
 ## What the coach's list knows of each space (COACH-SPACE-DATA-M)
 
