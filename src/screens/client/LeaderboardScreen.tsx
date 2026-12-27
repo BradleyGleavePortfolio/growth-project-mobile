@@ -102,7 +102,8 @@ function Board({ client, coachId }: { client: CurrentUser; coachId: string }): R
 
   const asked = useRef(0);
   const inSettings = useRef(false);
-  /** One read of the board; the newest ends the wait. Undefined: asked again since, or that page is open and the way back asks again. */
+  /** One read of the board; the newest ends the wait. Undefined: it was asked again since, or Board settings is open and the way
+   * back asks again. */
   const read = useCallback(async () => {
     asked.current += 1;
     const mine = asked.current;

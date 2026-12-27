@@ -84,7 +84,10 @@ function useBoardSettings(usual: string) {
     const shown = own?.displayName ?? usualNow.current;
     const name = shown === MEMBER || shown === usualNow.current ? '' : shown;
     const { typed, name: before } = now.current;
-    put({ phase: 'ready', shared: board.viewer.is_opted_in, name, shown, score: own?.combinedScore ?? board.viewer.score, typed: typed.trim() === before ? name : typed });
+    put({
+      phase: 'ready', shared: board.viewer.is_opted_in, name, shown, score: own?.combinedScore ?? board.viewer.score,
+      typed: typed.trim() === before ? name : typed,
+    });
   }, [put]);
   const load = useCallback(async () => {
     put({ phase: 'loading' });
@@ -134,7 +137,8 @@ function useBoardSettings(usual: string) {
     }
     const own = ownRow(board);
     end({
-      phase: 'ready', shared: enabled, name: enabled ? name : '', shown: own?.displayName ?? (name || usualNow.current), score: own?.combinedScore ?? now.current.score,
+      phase: 'ready', shared: enabled, name: enabled ? name : '', shown: own?.displayName ?? (name || usualNow.current),
+      score: own?.combinedScore ?? now.current.score,
       saved: enabled && (name || now.current.saving) ? name : null, failed: null, problem: null,
     });
     if (enabled && !board) {
@@ -182,7 +186,8 @@ function useSpoken(words: string | null): void {
 
 /**
  * Stands on the page only while the switch is on its way or the field holds a name the board does not have. Back, the
- * phone's own Back and the swipe then wait for the save (usePreventRemove, because an iPhone's swipe does not ask a listener). A second Back waits for nothing.
+ * phone's own Back and the swipe then wait for the answer (usePreventRemove, because an iPhone's swipe does not ask a
+ * listener). A second Back waits for nothing.
  */
 function HoldBack({ save }: { save: () => Promise<boolean> }): null {
   const navigation = useNavigation();

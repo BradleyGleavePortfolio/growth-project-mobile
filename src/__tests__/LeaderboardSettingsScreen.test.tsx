@@ -380,7 +380,11 @@ describe('the switch and the name together', () => {
   it('a second tap while the first is on its way changes nothing', async () => {
     server.on = true;
     await open();
-    await act(async () => { fireEvent(toggle(), 'valueChange', false); fireEvent(toggle(), 'valueChange', true); });
+    const answer = slowServer();
+    await flip(false);
+    await flip(true);
+    expect(toggle().props.value).toBe(false);
+    await answer();
     expect(others()).toHaveTextContent(/^Nothing\. You are private\./);
     expect(sent().map((b) => b.enabled)).toEqual([false]);
   });
