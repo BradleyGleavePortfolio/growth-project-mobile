@@ -11,6 +11,7 @@ import { exerciseNameKey } from '../../../utils/workout/exerciseSearch';
 import { setVolume } from '../../../utils/workout/exerciseUnit';
 import { prettifyExerciseName } from '../../../utils/workout/buildActiveWorkout';
 import { libraryExerciseId } from '../../../utils/workout/exerciseId';
+import type { Replaced } from '../../../utils/workout/notDone';
 import { useExerciseNames } from '../../../hooks/useExerciseNames';
 import { fitShare } from '../../../ui/text/FitText';
 import { AdjustForClientEntry } from '../../../components/coach/ai-entry/AdjustForClient';
@@ -167,17 +168,20 @@ export function WorkoutsTab({
                   of every set, and the notes the client wrote. */}
               {exList.map((e, i) => (
                 <View key={`${e.exerciseId}-${i}`} style={{ marginTop: i === 0 ? 0 : 8 }} testID={`coach-session-${session.id}-exercise-${i}`}>
-                  <Text style={[body, { color: sc.textPrimary }]}>{e.exerciseName}</Text>
-                  <Text style={body}>{formatCoachSessionSets(e.sets, e.unit, e.askedSets)}</Text>
+                  <NameOf {...e.inPlaceOf}>
+                    {(old) => <DoneRow name={e.exerciseName} old={old} sets={formatCoachSessionSets(e.sets, e.unit, e.askedSets)} look={body} color={sc.textPrimary} />}
+                  </NameOf>
                   {typeof e.rpe === 'number' ? <Text style={meta}>{`RPE ${e.rpe}`}</Text> : null}
                   {e.notes ? (
                     <Text style={body}>Client note: {e.notes}</Text>
                   ) : null}
                 </View>
               ))}
-              {skipped.map((r) => (r.name || !r.exerciseId
-                ? <SkippedRow key={r.planOrder} name={r.name ?? 'Exercise'} sets={r.asked} look={body} />
-                : <SkippedById key={r.planOrder} id={r.exerciseId} sets={r.asked} look={body} />))}
+              {skipped.map((r) => (
+                <NameOf key={r.planOrder} name={r.name} exerciseId={r.exerciseId}>
+                  {(name, waits) => (waits ? null : <SkippedRow name={name ?? 'Exercise'} sets={r.asked} look={body} />)}
+                </NameOf>
+              ))}
               {session.notes && session.notes !== session.routineName ? (
                 <Text style={[body, { marginTop: spacing.md }]} testID={`coach-session-${session.id}-note`}>
                   Workout note: {session.notes}
@@ -208,10 +212,33 @@ export function WorkoutsTab({
 
 const ofAll = (n: number, all: number) => (all > n ? `${n} of ${all}` : `${n}`);
 
-type Skipped = { sets: number; look: TextStyle };
+type NameProps = Replaced & { children: (name: string | null, waits: boolean) => React.ReactElement | null };
 
-/** SKIPPED-SEEN-M: assigned, and not one set done. Read as one sentence. */
-function SkippedRow({ name, sets, look }: Skipped & { name: string }) {
+/** SKIPPED-SEEN-M: the name of an exercise of the coach. Only one that is known by its id alone is looked up. */
+function NameOf({ name, exerciseId, children }: NameProps) {
+  return name || !exerciseId ? children(name ?? null, false) : <LookUpName exerciseId={exerciseId}>{children}</LookUpName>;
+}
+
+function LookUpName({ exerciseId, children }: NameProps & { exerciseId: string }) {
+  const { names, loading } = useExerciseNames([exerciseId]);
+  // An id that holds no words is never shown.
+  const words = libraryExerciseId(exerciseId) || /^exr_/i.test(exerciseId) ? 'Exercise' : prettifyExerciseName(exerciseId);
+  return children(names[exerciseId] ?? (loading || words === 'Exercise' ? null : words), !names[exerciseId] && loading);
+}
+
+/** An exercise the client did. One done in place of the coach's says so, and is read as one sentence then. */
+function DoneRow({ name, old, sets, look, color }: { name: string; old: string | null; sets: string; look: TextStyle; color: string }) {
+  return (
+    <View {...(old ? { accessible: true, accessibilityLabel: `${name}, in place of ${old}, ${sets}` } : {})}>
+      <Text style={[look, { color }]}>{name}</Text>
+      {old ? <Text style={look}>{`In place of ${old}`}</Text> : null}
+      <Text style={look}>{sets}</Text>
+    </View>
+  );
+}
+
+/** Assigned, and not one set done: read as one sentence. */
+function SkippedRow({ name, sets, look }: { name: string; sets: number; look: TextStyle }) {
   const asked = `${sets} ${sets === 1 ? 'set' : 'sets'}`;
   return (
     <View accessible accessibilityLabel={`${name}, skipped, ${asked}`} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, marginTop: 8 }}>
@@ -222,15 +249,6 @@ function SkippedRow({ name, sets, look }: Skipped & { name: string }) {
       <Text style={look}>Skipped</Text>
     </View>
   );
-}
-
-/** The same where only the exercise's id is known: the row waits for its name. A part of its own, because only it asks. */
-function SkippedById({ id, ...rest }: Skipped & { id: string }) {
-  const { names, loading } = useExerciseNames([id]);
-  if (!names[id] && loading) return null;
-  // An id that holds no words is never shown.
-  const words = libraryExerciseId(id) || /^exr_/i.test(id) ? 'Exercise' : prettifyExerciseName(id);
-  return <SkippedRow name={names[id] ?? words} {...rest} />;
 }
 
 // K1 Style C (MOCKUP3/K1/style-c/C_workouts): the this-week rows lead with a day tile.

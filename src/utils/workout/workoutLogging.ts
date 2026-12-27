@@ -7,7 +7,7 @@ import { libraryExerciseId, routineExerciseId } from './exerciseId';
 import { toServerMuscleGroup } from './muscleGroup';
 import { instantDay, workoutDay } from './workoutDay';
 import { unitField } from './exerciseUnit';
-import { notDoneReader, plannedDayOf, serverNotDone, setsOf } from './notDone';
+import { notDoneReader, plannedDayOf, replacedReader, serverNotDone, setsOf } from './notDone';
 import { supersetsIn } from '../../screens/client/active-workout/supersetRounds';
 import type { RoutineExercise, SessionExercise } from '../../screens/client/active-workout/types';
 
@@ -171,6 +171,8 @@ export type CoachSessionRow = {
   post_notes?: unknown;
   /** What was assigned and not done, as the server counts it (utils/workout/notDone). */
   not_done?: unknown;
+  /** Which exercise the client did in place of which of the coach's. */
+  swapped?: unknown;
   exercises?: CoachSessionExercise[];
 };
 
@@ -223,8 +225,10 @@ export function mapCoachWorkoutSessions(rows: unknown, plannedDays?: unknown) {
   // The summary sends its newest saves first; the coach reads newest day first.
   const list = newestWorkoutsFirst(Array.isArray(rows) ? (rows as CoachSessionRow[]) : []);
   const readNotDone = notDoneReader(list, plannedDays);
+  const readReplaced = replacedReader(list, plannedDays);
   return list.map((s) => {
     const left = readNotDone(s);
+    const replacedBy = readReplaced(s);
     const finishedAt = s.completed_at || s.created_at || s.date || '';
     const finishedMs = new Date(finishedAt).getTime();
     const minutes = typeof s.duration_minutes === 'number' ? s.duration_minutes : null;
@@ -254,6 +258,7 @@ export function mapCoachWorkoutSessions(rows: unknown, plannedDays?: unknown) {
         // "2 of 3 sets" only where this line lists every set done of the coach's row: a swapped-in exercise or a second
         // workout of the day may hold some of them.
         const askedSets = left?.rows.find((r) => r.planOrder === ex.plan_order && r.done === n)?.asked;
+        const inPlaceOf = replacedBy(ex);
         const sets = Array.isArray(ex.sets_data) && ex.sets_data.length > 0
           ? ex.sets_data
           : Array.from({ length: n }, (_, i) => ({
@@ -272,6 +277,7 @@ export function mapCoachWorkoutSessions(rows: unknown, plannedDays?: unknown) {
           // TIMED-SETS-M: a set the coach asked in seconds reads sec (b#1219).
           ...(ex.asked_unit === 'seconds' ? { unit: 'seconds' as const } : {}),
           ...(askedSets ? { askedSets } : {}),
+          ...(inPlaceOf ? { inPlaceOf } : {}),
         };
       })),
     };

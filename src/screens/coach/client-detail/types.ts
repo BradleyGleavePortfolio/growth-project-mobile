@@ -3,7 +3,7 @@ import type { RouteProp } from '@react-navigation/native';
 import type { ClientsStackParamList } from '../../../navigation/CoachNavigator';
 import type { IoniconName } from '../../../types/common';
 import type { OwnAnswer } from '../../client/habits/checkInPayload';
-import type { NotDoneRow } from '../../../utils/workout/notDone';
+import type { NotDoneRow, Replaced } from '../../../utils/workout/notDone';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 export interface SessionSet {
@@ -21,6 +21,8 @@ export interface SessionExercise {
   notes?: string;
   /** The sets the coach asked for, only when the client did fewer and all of those are in `sets`. */
   askedSets?: number;
+  /** The exercise of the coach that this one was done in place of, only when it is known. */
+  inPlaceOf?: Replaced;
 }
 
 export interface WorkoutSession {
