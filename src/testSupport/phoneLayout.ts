@@ -33,6 +33,7 @@ static const std::map<std::string, Set> NUMBERS = {
   {"width", YGNodeStyleSetWidth}, {"height", YGNodeStyleSetHeight},
   {"minWidth", YGNodeStyleSetMinWidth}, {"minHeight", YGNodeStyleSetMinHeight},
   {"top", edge(YGNodeStyleSetPosition, YGEdgeTop)}, {"right", edge(YGNodeStyleSetPosition, YGEdgeRight)},
+  {"bottom", edge(YGNodeStyleSetPosition, YGEdgeBottom)}, {"left", edge(YGNodeStyleSetPosition, YGEdgeLeft)},
   {"maxWidth", YGNodeStyleSetMaxWidth}, {"maxHeight", YGNodeStyleSetMaxHeight},
   {"flex", YGNodeStyleSetFlex}, {"flexGrow", YGNodeStyleSetFlexGrow}, {"flexShrink", YGNodeStyleSetFlexShrink},
   {"gap", [](YGNodeRef n, float v) { YGNodeStyleSetGap(n, YGGutterAll, v); }},
@@ -95,6 +96,8 @@ int main() {
         for (float& w : t->wide) in >> w;
         YGNodeSetContext(node, t);
         YGNodeSetMeasureFunc(node, wrapped);
+      } else if (name == "width" && value.back() == '%') {
+        YGNodeStyleSetWidthPercent(node, std::stof(value));
       } else if (NUMBERS.count(name)) {
         NUMBERS.at(name)(node, std::stof(value));
       } else if (WORDS.count(name + ":" + value)) {
@@ -115,7 +118,7 @@ int main() {
 `;
 
 /** Paint and type: nothing here moves a box. A Text's own size comes from its words. */
-const PAINT = /^(color|backgroundColor|border\w*(Color|Radius)|opacity|font\w+|lineHeight|letterSpacing|text(Align|Decoration\w+)|resizeMode|tintColor)$/;
+const PAINT = /^(color|backgroundColor|border\w*(Color|Radius)|opacity|font\w+|lineHeight|letterSpacing|text(Align|Transform|Decoration\w+)|resizeMode|tintColor)$/;
 /** What react-native's own ScrollView stands on (ScrollView.js, baseVertical); its content is one box inside it. */
 const SCROLL = { flexGrow: 1, flexShrink: 1, flexDirection: 'column', overflow: 'scroll' };
 
@@ -171,7 +174,8 @@ export function phoneLayout(root: Part, textSize: number, advance?: Record<strin
     const style = { ...(scrolls ? SCROLL : null), ...more, ...(StyleSheet.flatten(part.props.style as object) as object) } as Record<string, string | number | undefined>;
     const line = Object.entries(style).filter(([name, value]) => value !== undefined && !PAINT.test(name)).map(([name, value]) => `${name} ${value}`);
     const at = parts.push({ part, parent }) - 1;
-    const words = part.children.some((c) => typeof c === 'string') ? drawnText(part) : ''; // a Text inside a Text (a link) is more of its words
+    const written = part.children.some((c) => typeof c === 'string') ? drawnText(part) : ''; // a Text inside a Text (a link) is more of its words
+    const words = style.textTransform === 'uppercase' ? written.toUpperCase() : written;
     if (words && style.fontSize !== undefined) {
       const grown = Math.min(textSize, (part.props.maxFontSizeMultiplier as number | undefined) ?? Infinity);
       const letterWide = (letter: string) => (advance ? advance[letter] : fromFontFile(String(style.fontFamily))(letter));

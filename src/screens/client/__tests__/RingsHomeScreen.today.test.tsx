@@ -35,6 +35,7 @@ const mockRead = (data: unknown) => ({ data, isSuccess: true, isError: false, re
 jest.mock('../../../hooks/useWearableSamples', () => ({ useWearableSamples: () => mockRead(undefined) }));
 jest.mock('../../../hooks/useWearableConnections', () => ({ useWearableConnections: () => mockRead(mockSource ? [{ status: 'connected' }] : []) }));
 jest.mock('../../../hooks/useDeviceHealthOnOpen', () => ({ useDeviceHealthOnOpen: jest.fn() }));
+jest.mock('../../../hooks/useHolisticInsights', () => ({ useHolisticInsights: () => ({ data: undefined }) }));
 let mockCheckIn: unknown;
 jest.mock('../../../hooks/useApi', () => ({
   ...jest.requireActual('../../../hooks/useApi'),
@@ -100,7 +101,7 @@ function underWay(id: string, n: number, done: number, startedAtMs = Date.now() 
 const finished = (id: string, n: number, done: number) => {
   const { session } = underWay(id, n, done);
   return {
-    key: `u1:${session.startedAtMs}`, day: getTodayString(), assignmentId: id, serverId: null, exercises: [],
+    key: `u1:${session.startedAtMs}`, day: getTodayString(), assignmentId: id, serverId: null, refused: false, exercises: [],
     payload: { exercises: session.sessionExercises.map((e) => ({ exerciseName: e.exerciseName, workoutPlanExerciseId: null, sets: e.sets.map((s) => ({ status: s.completed ? 'completed' : 'skipped' })) })) },
   };
 };

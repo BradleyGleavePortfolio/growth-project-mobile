@@ -1,9 +1,9 @@
 /**
- * FASTING-TILE-M (#ALM-E94): the rings Home's Fasting tile, 4th in the grid as drawn (coached.html:162), in every state.
+ * FASTING-TILE-M (#ALM-E94): the rings Home's Fasting tile, 5th in the grid as drawn (RINGS-TODAY-M), in every state.
  * HomeTiles renders bare with HomeTiles.offline.oww.test.tsx's mocks (no QueryClient); GET /fasting/history answers
  * per case; the clock is fixed (18:00 local, the W4 row) and timers are fake.
  *   F1-F8 = W1-W8; F9 a fast across midnight; F10 the same across a zone change; F11 the minute clock (W2);
- *   O1 the order; N1 the tap; R1 pull and open refetch; X1 no write; U1 the six other tiles as at base;
+ *   O1 the order; N1 the tap; R1 pull and open refetch; X1 no write; U1 the seven other tiles as at base;
  *   C1 class-first: every row shape reads the target as the Fasting screen does (FastingScreen.tsx:92, :107).
  * FIX-1079-1 (#203-E152, OPERATOR RULING OR-1211-1): S1-S5 the Start fast button (W1 only), B1-B2 the green tile border.
  * FIX-1079-2 (#ALM-D98 op 2, #ALM-E107): the button also in W5 (a fast ended, no eating window open): S5 now W1 and W5
@@ -69,7 +69,8 @@ jest.mock('../../../../components/FadeInView', () => {
 });
 
 const netinfo = jest.requireMock('@react-native-community/netinfo') as { __setState: (s: object) => void; __reset: () => void };
-const day = { ready: true, protein: 0, simple: false, waterOz: 16 };
+const day = { ready: true, carbs: 0, simple: false, waterOz: 16 };
+const sleep = { value: '7.3 h', small: 'asleep', sub: '', progress: null, source: 'checkin' as const };
 const MIN = 60_000;
 const H = 60 * MIN;
 // 18:00 local on 12-10 (W4's "now"); every instant below is built in local time, so each case reads the same in any zone.
@@ -84,7 +85,7 @@ const answer = (rows: Row[]) => Promise.resolve({ data: rows });
 
 const settle = () => act(async () => undefined);
 async function renderTiles(refreshing = false) {
-  const v = await render(<HomeTiles day={day} checkIn={null} refreshing={refreshing} noSource={false} />);
+  const v = await render(<HomeTiles day={day} sleep={sleep} checkIn={null} refreshing={refreshing} noSource={false} />);
   await settle();
   await settle();
   return v;
@@ -170,7 +171,7 @@ it.each<[string, () => void]>([
   const v = await renderTiles();
   expect(spoken(v)).toBe('Fasting, —');
   expect(barWidth(v)).toBeNull();
-  expect(v.getByTestId('home-tile-protein')).toBeTruthy();
+  expect(v.getByTestId('home-tile-carbs')).toBeTruthy();
   expect(v.getByTestId('home-tile-checkin')).toBeTruthy();
 });
 
@@ -209,16 +210,16 @@ it('F11: the running fast ticks each minute (+60 s moves W2)', async () => {
   expect(mockFasting.getHistory).toHaveBeenCalledTimes(1); // the clock redraws; it never reads again
 });
 
-it('O1: seven tiles in the drawn order, Fasting 4th beside Weight, Check-in alone in the last row', async () => {
+it('O1: eight tiles in the drawn order, Sleep beside Weight, Fasting beside Habits, Steps beside Check-in', async () => {
   mockFasting.getHistory.mockReturnValue(answer([]));
   const v = await renderTiles();
   const tile = /^home-tile-[a-z]+$/;
   expect(v.getAllByTestId(tile).map((t) => t.props.testID)).toEqual([
-    'home-tile-protein', 'home-tile-water', 'home-tile-weight', 'home-tile-fasting', 'home-tile-habits', 'home-tile-steps', 'home-tile-checkin',
+    'home-tile-carbs', 'home-tile-water', 'home-tile-sleep', 'home-tile-weight', 'home-tile-fasting', 'home-tile-habits', 'home-tile-steps', 'home-tile-checkin',
   ]);
   const rows = v.getByTestId('home-tiles').children.filter((c): c is Exclude<typeof c, string> => typeof c !== 'string');
   expect(rows.map((row) => within(row).queryAllByTestId(tile).map((t) => t.props.testID))).toEqual([
-    ['home-tile-protein', 'home-tile-water'], ['home-tile-weight', 'home-tile-fasting'], ['home-tile-habits', 'home-tile-steps'], ['home-tile-checkin'],
+    ['home-tile-carbs', 'home-tile-water'], ['home-tile-sleep', 'home-tile-weight'], ['home-tile-fasting', 'home-tile-habits'], ['home-tile-steps', 'home-tile-checkin'],
   ]);
 });
 
@@ -244,7 +245,7 @@ it('R1: each open of Home and each pull reads the fasts again', async () => {
   await settle();
   expect(mockFasting.getHistory).toHaveBeenCalledTimes(2);
   expect(spoken(v)).toBe('Fasting, 14 h 50 m of 16 h, 1 h 10 m left');
-  await v.rerender(<HomeTiles day={day} checkIn={null} refreshing noSource={false} />);
+  await v.rerender(<HomeTiles day={day} sleep={sleep} checkIn={null} refreshing noSource={false} />);
   await settle();
   expect(mockFasting.getHistory).toHaveBeenCalledTimes(3);
   expect(mockWeight.refetch).toHaveBeenCalledTimes(2); // the same refetchAll as every other tile read
@@ -261,12 +262,12 @@ it('X1: no tap, open or minute tick writes a fast (start, end and remove stay on
   expect(mockFasting.deleteFast).not.toHaveBeenCalled();
 });
 
-it('U1: the six other tiles read as at base', async () => {
+it('U1: the seven other tiles read as at base', async () => {
   mockFasting.getHistory.mockReturnValue(answer([older, running(14 * H + 50 * MIN)]));
   const v = await renderTiles();
   const label = (id: string) => v.getByTestId(`home-tile-${id}`).props.accessibilityLabel;
-  expect(['protein', 'water', 'weight', 'habits', 'steps', 'checkin'].map(label)).toEqual([
-    'Protein, 0 g, Carbs 0 g, Fat 0 g', 'Water, 16 of 64 oz', 'Weight, 180 lb', 'Habits, —', 'Steps, —', 'Check-in, —',
+  expect(['carbs', 'water', 'sleep', 'weight', 'habits', 'steps', 'checkin'].map(label)).toEqual([
+    'Carbs, 0 g, Fat 0 g', 'Water, 16 of 64 oz', 'Sleep, 7.3 h asleep', 'Weight, 180 lb', 'Habits, —', 'Steps, —', 'Check-in, —',
   ]);
 });
 
