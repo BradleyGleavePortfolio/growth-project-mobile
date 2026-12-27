@@ -148,6 +148,21 @@ describe('joined: "7 of 12, 14 days left"', () => {
     await act(async () => { mockFocus?.(); });
     expect(await screen.findByLabelText('8 of 12 sessions')).toBeTruthy();
   });
+  it('shares a read that is on its way: Community Home asks for the same list when the app is back, and that is one read', async () => {
+    answers(challenge({ my_participation: mine(7) }));
+    await openTab();
+    await screen.findByLabelText('7 of 12 sessions');
+    const [lists, shares] = [api.listChallenges.mock.calls.length, get.mock.calls.length];
+    let answer = (_page: unknown): void => undefined;
+    api.listChallenges.mockReturnValue(new Promise((done) => { answer = done; }) as never);
+    await act(async () => {
+      void client.refetchQueries({ queryKey: ['community', 'challenges'], type: 'active' }, { cancelRefetch: false });
+      mockFocus?.();
+    });
+    await act(async () => answer({ challenges: [challenge({ my_participation: mine(8) })], next_cursor: null }));
+    expect(await screen.findByLabelText('8 of 12 sessions')).toBeTruthy();
+    expect([api.listChallenges.mock.calls.length, get.mock.calls.length]).toEqual([lists + 1, shares + 1]);
+  });
 });
 
 describe('not joined', () => {
@@ -224,6 +239,15 @@ describe('which one, and what stands under it', () => {
     expect((await screen.findByTestId('community-challenges-leaderboard')).props.accessibilityLabel).toBe('Leaderboard');
     expect(screen.queryByText('Private')).toBeNull();
   });
+  it('large letters on a small phone: "Private" goes under "Leaderboard", no word breaks and no sign shrinks', async () => {
+    answers(challenge({ my_participation: mine(7) }));
+    await openTab();
+    await screen.findByText('Private');
+    const words = StyleSheet.flatten(screen.getByTestId('community-challenges-leaderboard-words').props.style);
+    expect(words).toMatchObject({ flex: 1, flexDirection: 'row', flexWrap: 'wrap' });
+    expect(StyleSheet.flatten(screen.getByText('Leaderboard').props.style)).toMatchObject({ flexGrow: 1 });
+    expect(StyleSheet.flatten(screen.getByText('Leaderboard').props.style).flex).toBeUndefined(); // its own width counts
+  });
   it('draws no lesson and no Classroom: they are v1.1', async () => {
     answers(challenge({ my_participation: mine(7) }));
     await openTab();
@@ -251,6 +275,18 @@ describe('a server without the new keys', () => {
     expect(screen.queryByText(/of 12/)).toBeNull();
     expect(screen.queryByTestId('community-challenge-join')).toBeNull();
     expect(screen.queryByTestId('community-challenge-log')).toBeNull();
+  });
+  it('a new challenge in the list does not send the open page back to waiting: it keeps its place', async () => {
+    answers(challenge());
+    api.getChallenge.mockResolvedValue({ challenge: challenge(), participation: mine(7) });
+    await openTab();
+    await screen.findByLabelText('7 of 12 sessions');
+    answers(challenge(), challenge({ id: 'ch-2', title: 'Steps in November' }));
+    api.getChallenge.mockImplementation((id: string) => (id === 'ch-2' ? new Promise(() => undefined) : Promise.resolve({ challenge: challenge(), participation: mine(7) })) as never);
+    await act(async () => { mockFocus?.(); });
+    await waitFor(() => expect(api.getChallenge).toHaveBeenCalledWith('ch-2'));
+    expect(screen.queryByTestId('community-challenges-asking')).toBeNull();
+    expect(screen.getByLabelText('7 of 12 sessions')).toBeTruthy();
   });
   it('a challenge for everybody has no space: "Challenges"', async () => {
     answers(challenge({ cohort_id: null, my_participation: mine(7) }));
