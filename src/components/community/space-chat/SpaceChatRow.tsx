@@ -383,8 +383,8 @@ const s = StyleSheet.create({
   newRule: { flex: 1, height: 2, borderRadius: 1, backgroundColor: fp.leaf },
   glyph: { width: 24, height: 24, justifyContent: 'center', gap: 3, paddingLeft: 3 }, bar: { height: 2, borderRadius: 1 },
   hash: { width: 18, height: 18 },
-  hashH: { position: 'absolute', left: 3, width: 12, height: 1.7, borderRadius: 1 },
-  hashV: { position: 'absolute', top: 2.5, width: 1.7, height: 13, borderRadius: 1, transform: [{ rotate: '6deg' }] },
+  hashH: { position: 'absolute', left: 3, width: 12, height: 1.4, borderRadius: 1 },
+  hashV: { position: 'absolute', top: 2.5, width: 1.4, height: 13, borderRadius: 1, transform: [{ rotate: '7deg' }] },
 });
 
 /** CHAT-LOOK-M: what stands before a space's name, as the space list draws it: the loudspeaker for Announcements, the globe
@@ -392,7 +392,7 @@ const s = StyleSheet.create({
 export function SpaceSign({ kind, visibility, color, size = 18 }: { kind?: string; visibility?: unknown; color: string; size?: number }): React.ReactElement {
   const icon = kind === 'announcement' ? 'megaphone-outline' : visibility === 'public' ? 'globe-outline' : null;
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="space-chat-sign">
+    <View style={{ width: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="space-chat-sign">
       {icon ? <Ionicons name={icon} size={size} color={color} /> : <HashGlyph color={color} />}
     </View>
   );
@@ -404,7 +404,7 @@ export const MenuGlyph = ({ color }: { color: string }): React.ReactElement => (
 );
 export const HashGlyph = ({ color }: { color: string }): React.ReactElement => (
   <View style={s.hash} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="space-chat-hash">
-    {[5.9, 10.4].map((top) => <View key={top} style={[s.hashH, { top, backgroundColor: color }]} />)}
-    {[6.1, 10.2].map((left) => <View key={left} style={[s.hashV, { left, backgroundColor: color }]} />)}
+    {[6.05, 10.55].map((top) => <View key={top} style={[s.hashH, { top, backgroundColor: color }]} />)}
+    {[6.05, 10.55].map((left) => <View key={left} style={[s.hashV, { left, backgroundColor: color }]} />)}
   </View>
 );

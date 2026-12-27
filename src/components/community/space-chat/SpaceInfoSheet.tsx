@@ -161,7 +161,9 @@ interface PeopleProps {
 function BigPeople(p: PeopleProps): React.ReactElement {
   const more = !!useSpaceMembers(p.cohortId, true).hasNextPage; // one page holds everyone: nobody else to ask for
   const staff = useSpaceStaff(p.cohortId, more);
-  return <People {...p} staff={staff.data ?? (!more ? [] : staff.isLoading ? 'wait' : 'failed')} />;
+  return (
+    <People {...p} staff={staff.data ?? (!more ? [] : staff.isLoading ? 'wait' : 'failed')} />
+  );
 }
 
 function People({ cohortId, name, count = 0, viewerId, offline, coachId, onMessageCoach, staff }: PeopleProps): React.ReactElement | null {
@@ -311,7 +313,7 @@ const s = StyleSheet.create({
   body: { gap: spacing.md, paddingBottom: spacing.xs },
   purpose: { ...typography.body, fontSize: 15, lineHeight: 22, color: fp.ink },
   group: { gap: 2 },
-  overline: { color: brand[500], marginTop: spacing.sm, marginBottom: spacing.xs },
+  overline: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 12, lineHeight: 16, letterSpacing: 1.1, color: brand[500], marginTop: spacing.lg, marginBottom: spacing.xs },
   // The space chat's avatar (SpaceChatRow: 40 pt, 12 pt corners) beside a 44 pt row.
   // Large text: a button that no longer fits beside the name stands under it.
   person: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', columnGap: spacing.md, minHeight: 52, paddingVertical: 6 },
@@ -329,8 +331,8 @@ const s = StyleSheet.create({
   },
   outlineText: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 15, lineHeight: 20, color: fp.forest, textAlign: 'center' },
   more: { marginTop: spacing.sm },
-  // s05_big: a white field, 44 tall, a sage line, the glass (the app's own SearchBar).
-  search: { gap: 10, minHeight: 44, paddingVertical: 0, paddingLeft: 14, paddingRight: 0, borderRadius: radius.button, borderColor: fp.sageLine, backgroundColor: neutral[0] },
+  // s05_big: a white field, a sage line, the glass (the app's own SearchBar); as tall empty as with its Clear button in it.
+  search: { gap: 10, minHeight: Platform.OS === 'ios' ? 46 : 50, paddingVertical: 0, paddingLeft: 14, paddingRight: 0, borderRadius: radius.button, borderColor: fp.sageLine, backgroundColor: neutral[0] },
   searchField: { minWidth: 0, minHeight: 44, paddingRight: 14, fontFamily: 'Inter_400Regular', color: fp.ink },
   found: { paddingTop: spacing.sm },
   none: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, color: fp.ink, paddingVertical: spacing.sm },

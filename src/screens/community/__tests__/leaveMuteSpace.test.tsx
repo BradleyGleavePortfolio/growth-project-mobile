@@ -69,10 +69,12 @@ jest.mock('../../../hooks/useCommunity', () => {
   };
 });
 jest.mock('../../../components/community/SafetyMenu', () => {
-  const { Text } = jest.requireActual('react-native');
-  return (p: { testID: string; authorUserId: string; onBlocked?: (id: string) => void }) => (
-    <Text testID={p.testID} accessibilityLabel="Report or block" onPress={() => p.onBlocked?.(p.authorUserId)}>menu</Text>
-  );
+  // CHAT-LOOK-M: no ••• of its own; the page runs the Block a hold or a screen reader chose through its handle.
+  const { forwardRef, useImperativeHandle } = jest.requireActual('react');
+  return forwardRef((p: { authorUserId: string; onBlocked?: (id: string) => void }, ref: unknown) => {
+    useImperativeHandle(ref, () => ({ open: () => true, block: () => { p.onBlocked?.(p.authorUserId); return true; } }));
+    return null;
+  });
 });
 // The realtime channel stands in: the ping handler useCommunityBadge subscribes is kept for L11 to call.
 const mockPing: { current: ((p?: { event: string }) => void) | null } = { current: null };

@@ -273,7 +273,7 @@ describe('SPACE-REPLIES-OFF-CHAT-M rule 2 (b#1275 item 3): no Reply anywhere whi
     mockSpace = { kind: 'announcement', posting_policy: 'coach', replies_enabled: false };
     const r = await open();
     expect(r.getByTestId('space-chat-composer-field')).toBeTruthy();
-    expect(actionsOf(r, /^jo b\., .*\. body m3$/)).toEqual(['copy', 'report', 'block']);
+    expect(actionsOf(r, /^jo b\., .*\. body m3$/)).toEqual(['copy', 'report', 'block', 'remove']); // CHAT-LOOK-M: his Remove for everyone, from the •••
     await hold(r, 'm3');
     expect(r.queryByTestId('space-chat-sheet-reply')).toBeNull();
   });
