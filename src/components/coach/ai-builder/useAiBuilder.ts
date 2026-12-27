@@ -1,23 +1,13 @@
 /** useAiBuilder (AIB-5): idle -> thinking (staged reveal) -> review -> applying. Nothing reaches the plan before Apply. */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import * as Haptics from 'expo-haptics';
 import { aiBuilderApi, applyAnswer, toAiBuilderError, type AiBuilderInjuryArea, type AiBuilderProposal, type AiBuilderQuickAction, type AiBuilderRef, type AiBuilderStatus } from '../../../api/aiBuilderApi';
+import { HapticService } from '../../../ui/haptics/haptics.service';
 import { AI_STAGES, aiStages, APPLY_LOST, describeAiBuilderError, WAIT_FOR_SAVE_COPY } from './aiBuilderCopy';
 
 export type AiHaptic = 'light' | 'medium' | 'success' | 'warning' | 'error' | 'selection';
 
-/** Haptics are decoration: an unsupported device (web, simulator) must never break a tap. */
 export function fireAiHaptic(kind: AiHaptic): void {
-  void (async () => {
-    try {
-      const { ImpactFeedbackStyle: I, NotificationFeedbackType: N } = Haptics;
-      await (kind === 'selection' ? Haptics.selectionAsync()
-        : kind === 'light' || kind === 'medium' ? Haptics.impactAsync(kind === 'light' ? I.Light : I.Medium)
-        : Haptics.notificationAsync(kind === 'success' ? N.Success : kind === 'warning' ? N.Warning : N.Error));
-    } catch {
-      // No haptic engine on this device: nothing to do.
-    }
-  })();
+  void HapticService[kind === 'light' ? 'softImpact' : kind === 'medium' ? 'mediumImpact' : kind]();
 }
 
 const AI_STAGE_MS = 700; // staged reveal step; card ticks capped at 5 per reveal
