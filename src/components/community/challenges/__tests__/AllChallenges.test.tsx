@@ -153,6 +153,9 @@ describe('open to join', () => {
     expect(item('km').getByText('Oct 10 to Nov 9 · 100 km goal')).toBeTruthy();
     expect(item('win').getByText('Starts Nov 1 · 20 sessions goal')).toBeTruthy();
     expect(StyleSheet.flatten(screen.getByTestId('community-challenge-listitem-km').props.style)).toMatchObject({ backgroundColor: neutral[0], borderColor: fp.sageLine, borderRadius: 20 });
+    // Measured on the board: a white card's title is 21, the deep card's 24; a card with Join is 152 high.
+    expect(StyleSheet.flatten(screen.getByText('100 km walking month').props.style)).toMatchObject({ fontSize: 21, lineHeight: 27, marginTop: 0 });
+    expect(StyleSheet.flatten(screen.getByText('Open to join').props.style)).toMatchObject({ marginTop: 6, marginBottom: 13 });
     const join = StyleSheet.flatten(screen.getByTestId('community-challenge-join-km').props.style);
     expect(join).toMatchObject({ borderWidth: 1, borderColor: fp.forest, borderRadius: 12 });
     expect(join.minHeight).toBeGreaterThanOrEqual(44);
@@ -189,6 +192,7 @@ describe('finished', () => {
     expect(StyleSheet.flatten(screen.getByTestId('community-challenge-reached-sep').props.style)).toMatchObject({ width: 28, height: 28, backgroundColor: fp.leaf, borderColor: fp.moss });
     expect(screen.getByText('Goal reached Sep 28 · 300 of 300 minutes')).toBeTruthy();
     expect(StyleSheet.flatten(screen.getByText('September plank minutes').props.style)).toMatchObject({ fontFamily: 'Inter_600SemiBold', fontSize: 16 });
+    expect(StyleSheet.flatten(screen.getByTestId('community-challenge-listitem-sep').props.style)).toMatchObject({ paddingVertical: 19, paddingHorizontal: 15 }); // the drawn 20 and 16, with its line
   });
   it('one that ended before the goal has its days and the total, without a tick or a word of blame', async () => {
     answers(plank({ my_participation: mine('sep', 120, 300) }));
