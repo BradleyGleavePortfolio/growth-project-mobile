@@ -480,7 +480,7 @@ const chartLeaf = '#A3C46A';
 
 /** Light-mode semantic tokens (default — matches existing bone/ink palette). */
 export const lightTokens: SemanticTokens = {
-  bgPrimary:   '#FFFDF8',  // bone: the page is white, so a card on it needs its outline (WHITE-PAGE-M)
+  bgPrimary:   '#F7EED9',  // bone: the page is white, so a card on it needs its outline (WHITE-PAGE-M)
   bgSurface:   '#FFFDF8',
   textPrimary: '#1A1A18',  // ink (~17.14:1 on bone)
   // Warm taupe muted. Darkened from #78736E (only 4.10:1 on cream, AA FAIL

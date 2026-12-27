@@ -303,7 +303,7 @@ export default function TeamMembersScreen() {
 
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.background },
+    container: { flex: 1, backgroundColor: colors.surface },
     inner: {
       paddingHorizontal: 24,
       paddingTop: 32,

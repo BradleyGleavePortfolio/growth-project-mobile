@@ -201,7 +201,7 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: 'flex-end',
     },
     sheet: {
-      backgroundColor: colors.background,
+      backgroundColor: colors.surface,
       borderTopLeftRadius: 16,
       borderTopRightRadius: 16,
       paddingTop: 8,
