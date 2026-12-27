@@ -16,7 +16,8 @@ import { NavigationContext } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import CommunityPage from '../../components/community/CommunityPage';
 import { CommunityDidNotLoad, CommunityWait } from '../../components/community/CommunityStates';
-import SafetyMenu, { type SafetyMenuHandle } from '../../components/community/SafetyMenu';
+import { useSafetyHolds } from '../../components/community/SafetyHold';
+import SafetyMenu from '../../components/community/SafetyMenu';
 import {
   BoardLink, BoardRow, NobodyElse, NoCoachCard, Overline, PlaceCard, PrivateCard, SlidersGlyph,
 } from '../../components/community/leaderboard/BoardParts';
@@ -34,7 +35,6 @@ import { queryClient } from '../../services/queryClient';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
 import { forestPop as fp } from '../../theme/tokens';
 import { useScreenInsets } from '../../ui';
-import { HapticService } from '../../ui/haptics/haptics.service';
 import { firstNameOrNull, YOUR_COACH } from '../../utils/userName';
 
 /** The coach as Community Home names them: the same saved read, and no name once the coaching chat is closed. */
@@ -149,11 +149,8 @@ function Board({ client, coachId }: { client: CurrentUser; coachId: string }): R
     }
   };
 
-  // Block, asked in the community's own words: one menu for the page, aimed at the row that was held.
-  const [held, setHeld] = useState<{ person: LeaderboardEntry; time: number } | null>(null);
-  const menu = useCallback((handle: SafetyMenuHandle | null) => {
-    if (handle?.block()) void HapticService.mediumImpact();
-  }, []);
+  // Block, asked by the community's own hold and in its own words. A name is no kind of report the server takes.
+  const holds = useSafetyHolds();
 
   const whose = `${coach}'s`;
   const settings = (
@@ -187,35 +184,35 @@ function Board({ client, coachId }: { client: CurrentUser; coachId: string }): R
   const alone = board.every((e) => e.isRequester);
   const rows = !shares || alone ? [] : full ? board : besideOwn(board);
   return page(
-    <>
-      <FlatList
-        data={rows}
-        keyExtractor={(e) => e.userId}
-        testID="leaderboard-list"
-        contentContainerStyle={[s.top, { paddingBottom: 24 + insets.bottom }]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={fp.forest} colors={[fp.forest]} />}
-        ListHeaderComponent={!shares ? (
-          <PrivateCard count={board.filter((e) => !e.isRequester).length} whose={whose} name={own?.displayName ?? nameOthersSee(client)}
-            saving={saving} problem={problem} onShare={() => void share()}
-            onHow={() => navigation?.navigate('LeaderboardSettings', { at: 'what-counts' })} />
-        ) : (
-          <>
-            {own ? <PlaceCard rank={own.rank} count={board.length} score={own.combinedScore} change={own.weekDelta} />
-              : alone ? <View style={s.nobody}><NobodyElse /></View> : null}
-            {rows.length && !full && own ? <Overline style={s.beside}>Beside you</Overline> : <View style={s.gap} />}
-          </>
-        )}
-        renderItem={({ item, index }) => (
-          <BoardRow person={item} first={index === 0} last={index === rows.length - 1} onBlock={() => setHeld({ person: item, time: (held?.time ?? 0) + 1 })} />
-        )}
-        ListFooterComponent={rows.length && rows.length < board.length
-          ? <BoardLink label="Show the full board" onPress={() => setFull(true)} testID="leaderboard-full-link" /> : null}
-      />
-      {held ? (
-        <SafetyMenu key={held.time} ref={menu} trigger={false} targetType="post" targetId={held.person.userId} authorUserId={held.person.userId}
-          authorName={held.person.displayName} viewerUserId={client.id} viewerCoachId={coachId} testID="leaderboard-safety" />
-      ) : null}
-    </>,
+    <FlatList
+      data={rows}
+      keyExtractor={(e) => e.userId}
+      testID="leaderboard-list"
+      contentContainerStyle={[s.top, { paddingBottom: 24 + insets.bottom }]}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={fp.forest} colors={[fp.forest]} />}
+      ListHeaderComponent={!shares ? (
+        <PrivateCard count={board.filter((e) => !e.isRequester).length} whose={whose} name={own?.displayName ?? nameOthersSee(client)}
+          saving={saving} problem={problem} onShare={() => void share()}
+          onHow={() => navigation?.navigate('LeaderboardSettings', { at: 'what-counts' })} />
+      ) : (
+        <>
+          {own ? <PlaceCard rank={own.rank} count={board.length} score={own.combinedScore} change={own.weekDelta} />
+            : alone ? <View style={s.nobody}><NobodyElse /></View> : null}
+          {rows.length && !full && own ? <Overline style={s.beside}>Beside you</Overline> : <View style={s.gap} />}
+        </>
+      )}
+      renderItem={({ item, index }) => (
+        <>
+          <BoardRow person={item} first={index === 0} last={index === rows.length - 1} hold={holds.hold(item.userId, 'block')} />
+          {item.isRequester ? null : (
+            <SafetyMenu ref={holds.menu(item.userId)} trigger={false} targetType="post" targetId={item.userId} authorUserId={item.userId}
+              authorName={item.displayName} viewerUserId={client.id} viewerCoachId={coachId} testID="leaderboard-safety" />
+          )}
+        </>
+      )}
+      ListFooterComponent={rows.length && rows.length < board.length
+        ? <BoardLink label="Show the full board" onPress={() => setFull(true)} testID="leaderboard-full-link" /> : null}
+    />,
   );
 }
 

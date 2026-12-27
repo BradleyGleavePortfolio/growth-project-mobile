@@ -9,6 +9,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
 import HapticPressable from '../../HapticPressable';
+import type { SafetyHoldBinding } from '../SafetyHold';
 import { useTheme } from '../../../theme/useTheme';
 import { brand, forestPop as fp, neutral, radius } from '../../../theme/tokens';
 
@@ -132,10 +133,10 @@ export function NobodyElse(): React.ReactElement {
 }
 
 /** Where a row stands in the card the rows make together: the first and the last one close it. */
-export function BoardRow({ person, first, last, onBlock }: {
+export function BoardRow({ person, first, last, hold }: {
   person: BoardPerson; first: boolean; last: boolean;
-  /** Asks to block another person: a press and hold, or the row's own action for a screen reader. */
-  onBlock?: () => void;
+  /** Asks to block another person: the community's own press and hold, or the row's action for a screen reader. */
+  hold?: SafetyHoldBinding;
 }): React.ReactElement {
   const own = person.isRequester;
   const label = `Rank ${person.rank}, ${own ? 'you, ' : ''}${person.displayName}, score ${person.combinedScore} of 100`;
@@ -154,13 +155,13 @@ export function BoardRow({ person, first, last, onBlock }: {
   );
   return (
     <View style={[s.card, s.rows, first ? s.firstRow : null, last ? s.lastRow : null]}>
-      {own || !onBlock ? (
+      {own || !hold ? (
         <View style={[s.row, own ? s.own : null]} accessible accessibilityLabel={label}
           testID={own ? 'leaderboard-self-row' : `leaderboard-row-${person.userId}`}>{parts}</View>
       ) : (
         <Pressable style={s.row} accessible accessibilityLabel={label} testID={`leaderboard-row-${person.userId}`}
-          onLongPress={onBlock} delayLongPress={350} accessibilityActions={[{ name: 'block', label: `Block ${person.displayName}` }]}
-          onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'block') onBlock(); }}>{parts}</Pressable>
+          {...hold} accessibilityActions={[{ name: 'block', label: `Block ${person.displayName}` }]}
+          onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'block') hold.onLongPress(); }}>{parts}</Pressable>
       )}
     </View>
   );
