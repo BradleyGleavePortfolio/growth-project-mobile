@@ -261,6 +261,11 @@ const flagged = (id: string, target_type: string, target_id: string, content: st
   can_act: true,
   ...extra,
 });
+/** COACH-REPORTS-M (k06): a report stands closed; what it says and its decisions are drawn once it is opened. */
+const openReport = (id: string) => (view: Awaited<ReturnType<typeof render>>): void => {
+  if (!view.queryByTestId(`coach-community-flagged-hide-${id}`)) fireEvent.press(view.getByTestId(`coach-community-flagged-open-${id}`));
+  expect(view.getByTestId(`coach-community-flagged-hide-${id}`)).toBeTruthy();
+};
 
 // ─── The row table ───────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -390,6 +395,7 @@ const ROWS: Row[] = [
       '/community/moderation/flagged': { items: [flagged(uuid(200), 'post', uuid(300), 'first post'), flagged(uuid(201), 'post', uuid(301), 'a reported post')] },
     },
     screen: () => <CoachCommunityModerationScreen />,
+    beforeTap: openReport(uuid(201)),
     tap: { testID: `coach-community-flagged-content-${uuid(201)}` },
     expected: opens('CoachCommunityPostDetail', { postId: uuid(301), flagged: true }),
   },
@@ -406,6 +412,7 @@ const ROWS: Row[] = [
     id: 'B2p', title: 'flagged captionless photo', role: 'coach', host: COACH_COMMUNITY_HOST,
     http: { ...EMPTY_STATES, '/community/moderation/flagged': { items: [flagged(uuid(205), 'message', uuid(305), '', { image: { url: 'https://img.example/p.jpg', width: 600, height: 800, expires_at: '2026-11-09T18:00:00.000Z' } })] } },
     screen: () => <CoachCommunityModerationScreen />,
+    beforeTap: openReport(uuid(205)),
     tap: { testID: `coach-community-flagged-row-${uuid(205)}` },
     expected: { kind: 'inPlace', reason: 'a reported photo is drawn whole with the decisions beside it, so the row names nothing it does not show', drawn: (ctx) => {
       expect(ctx.view.getByTestId(`coach-community-flagged-photo-${uuid(205)}`)).toBeTruthy();
@@ -423,10 +430,11 @@ function moderationInPlace(id: string, title: string, target: string, item: { id
     host: COACH_COMMUNITY_HOST,
     http: { ...EMPTY_STATES, '/community/moderation/flagged': { items: [item] } },
     screen: () => <CoachCommunityModerationScreen />,
+    beforeTap: openReport(item.id),
     tap: { testID: `coach-community-flagged-content-${item.id}` },
     expected: {
       kind: 'inPlace',
-      reason: `a reported ${target} is drawn whole beside the decisions: the content, photo or player and Hide, Warn, Ban, Dismiss, so the row names nothing it does not show`,
+      reason: `a reported ${target}, once opened, is drawn whole over its decisions: the content, photo or player, then Hide, Warn, Ban, Dismiss, so the row names nothing it does not show`,
       drawn: (ctx) => {
         expect(ctx.view.getByTestId(`coach-community-flagged-row-${item.id}`)).toBeTruthy();
         expect(ctx.view.getByTestId(`coach-community-flagged-hide-${item.id}`)).toBeTruthy();

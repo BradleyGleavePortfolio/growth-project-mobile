@@ -259,3 +259,10 @@ stops working). A public space's Public tag on the Home opens the same sheet, an
 its row offers it as a VoiceOver action. The token is read on each open and never
 written to disk. Tests: `CoachPublicSpace.test.tsx`,
 `api/__tests__/CoachInviteLinksApi.test.ts`.
+
+Community reports (`CoachCommunityModerationScreen`, C6CHAT-S-V2 k06): a white page under its own white bar, with Apple's
+promise "Each report is reviewed within 24 hours." on it with reports and with none. Oldest first. A report stands closed:
+the reason, the space and how long there is, its words held back. "Open report" shows who wrote it, when, the words, the
+photo or the voice note, and only then the four decisions (Hide, Warn, Ban, Dismiss), each with its question first. One
+report is open at a time, so a closed one has no player. Tests: `coachReportsPage.test.tsx`, `coachModerationPhoto.test.tsx`,
+`coachModerationVoice.oneAtATime.test.tsx`, `coachWindowsClose.test.tsx`.
