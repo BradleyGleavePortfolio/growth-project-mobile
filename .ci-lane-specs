@@ -1,0 +1,5 @@
+src/components/log/__tests__/FoodDayView.photo.test.tsx
+src/components/log/day/__tests__/KeptPhotoRow.test.tsx
+src/utils/log/__tests__/dailyEntry.test.ts
+src/utils/log/__tests__/mealPhotoAttach.test.ts
+src/services/__tests__/queryCacheMealPhotos.test.ts
