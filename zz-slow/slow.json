@@ -1,0 +1,41 @@
+{
+ "rootDir": "..",
+ "projects": [
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/a.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "a",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/navigation/__tests__/zzb.bookPickFromCalendar.test.tsx",
+    "<rootDir>/src/screens/coach/programs/__tests__/zzb.programPageStyleC.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/b.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "b",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/navigation/__tests__/zzb.bookPickFromCalendar.test.tsx",
+    "<rootDir>/src/screens/coach/programs/__tests__/zzb.programPageStyleC.test.tsx"
+   ]
+  }
+ ]
+}
