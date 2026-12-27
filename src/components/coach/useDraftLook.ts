@@ -52,6 +52,8 @@ interface Ask {
 }
 
 const asks = new Map<string, Ask>();
+/** The drafts that were ready or opened before: none of them is the answer to a later ask. */
+const known = new Set<string>();
 /** The open pages of each client: told when what they draw has changed. */
 const pages = new Map<string, Set<() => void>>();
 /** Moves at every sign-out, so an answer that is still on its way then goes nowhere. */
@@ -63,6 +65,7 @@ function forgetAll(): void {
   signIn += 1;
   asks.forEach((ask) => clearInterval(ask.timer));
   asks.clear();
+  known.clear();
   pages.forEach((_, clientId) => draw(clientId));
 }
 authEvents.on('logout', forgetAll);
@@ -87,15 +90,18 @@ function saw(clientId: string, ask: Ask, listed: PendingDraftSummary[]): void {
   const before = ask.newestBefore;
   if (before === null) {
     ask.newestBefore = Math.max(...listed.map((d) => Date.parse(d.createdAt)));
-    if (performance.now() - ask.tap >= LOOK_EVERY_MS) ask.perhaps = ofKind[0]?.id;
+    if (performance.now() - ask.tap >= LOOK_EVERY_MS && !known.has(ofKind[0]?.id)) ask.perhaps = ofKind[0]?.id;
     return;
   }
   const asked = ofKind.find((d) => Date.parse(d.createdAt) > before);
-  if (asked) settle(clientId, ask, { ...IDLE, found: asked });
+  if (!asked) return;
+  known.add(asked.id);
+  settle(clientId, ask, { ...IDLE, found: asked });
 }
 
 /** The coach opened this draft: it is not called ready any more, nor missing. */
 function opened(clientId: string, id: string): void {
+  known.add(id);
   const ask = asks.get(clientId);
   if (!ask) return;
   const inSight = ask.shown.found?.id === id;
