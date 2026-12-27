@@ -128,7 +128,7 @@ export function PlaceCard({ rank, count, score, change }: { rank: number; count:
 }
 
 export function NobodyElse(): React.ReactElement {
-  return <Text style={s.heading} testID="leaderboard-empty-opted-in">Nobody else shares yet.</Text>;
+  return <Text style={[s.heading, s.under]} testID="leaderboard-empty-opted-in">Nobody else shares yet.</Text>;
 }
 
 /** Where a row stands in the card the rows make together: the first and the last one close it. */
@@ -171,7 +171,7 @@ export function NoCoachCard(): React.ReactElement {
   return (
     <View style={[s.card, s.inner]} testID="leaderboard-no-coach">
       <View style={s.tile}><Ionicons name="people-outline" size={24} color={fp.forest} /></View>
-      <Text style={[s.body, s.noCoach]}>
+      <Text style={[s.body, s.under]}>
         The leaderboard ranks clients of the same coach. It opens once a coach adds you to their roster.
       </Text>
     </View>
@@ -185,7 +185,7 @@ const s = StyleSheet.create({
   tile: { width: 52, height: 52, borderRadius: radius.card, backgroundColor: fp.sage, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
   heading: { fontFamily: 'CormorantGaramond_500Medium', fontSize: 30, lineHeight: 36, color: fp.ink, marginBottom: 6 },
   body: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 24, color: fp.n700 },
-  noCoach: { marginTop: 4 },
+  under: { marginTop: 4 },
   overline: { fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.1, textTransform: 'uppercase', color: brand[500] },
   preview: { marginTop: 18, marginBottom: 8 },
   previewRow: { flexWrap: 'wrap', paddingHorizontal: 14, marginBottom: 18 },
