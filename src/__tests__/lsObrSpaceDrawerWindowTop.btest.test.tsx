@@ -20,7 +20,7 @@ import { ScreenArea } from '../ui/layout/ScreenArea';
 import { SpaceListButton } from '../components/community/SpaceDrawer';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
-jest.mock('@react-navigation/native', () => ({ useRoute: () => ({ params: { cohortId: 'space-jordan' } }) }));
+jest.mock('@react-navigation/native', () => ({ useRoute: () => ({ params: { cohortId: 'space-jordan' } }), useNavigation: () => ({}) }));
 jest.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 jest.mock('../components/community/SpaceTree', () => ({
   Monogram: () => null,
