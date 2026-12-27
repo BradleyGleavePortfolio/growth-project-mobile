@@ -1631,7 +1631,7 @@ export default function ActiveWorkoutScreen() {
       saveForLater: () => saveForLater(() => (overAnother() ? toTrain() : navigation.goBack())),
       inFront: () => navigation.isFocused(),
     };
-    return <><LineWorkout engine={engine} />{picker}</>;
+    return <><LineWorkout key={openedRef.current} engine={engine} />{picker}</>;
   }
   if (summaryOpen && assignmentId) {
     return (

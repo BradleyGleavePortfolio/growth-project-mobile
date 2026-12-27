@@ -9,8 +9,11 @@ export interface LineSetProps {
   engine: LineEngine;
   /** The set in front. */
   at: Cursor;
-  /** The big button: marks the set (one that is done stays done) and goes on. */
-  onDone: () => void;
+  /**
+   * The big button: marks the set and goes on; one that is done stays done. A blank takes last time's number first, as the
+   * page shows it; `typed` names the fields that hold the client's own 0.
+   */
+  onDone: (typed?: ReadonlyArray<'weight' | 'reps'>) => void;
   /** The dots. */
   onMore: () => void;
 }
@@ -27,7 +30,7 @@ export function LineNow({ engine, at, onDone, onMore }: LineSetProps): React.Rea
     <LinePage
       page="now" top="dots" onTop={onMore} bar={barParts(exercises)} testID="line-now"
       groups={[[{ kind: 'label', text: setLabel(exercises, at) }, { kind: 'name', text: exerciseName }]]}
-      button={{ label: asks ? lineWords.addWeight : lineWords.done, onPress: asks ? () => setAsked(here) : onDone }}
+      button={{ label: asks ? lineWords.addWeight : lineWords.done, onPress: asks ? () => setAsked(here) : () => onDone() }}
     />
   );
 }

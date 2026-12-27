@@ -11,7 +11,7 @@ export function LinePair({ engine, at, onDone, onMore }: LineSetProps): React.Re
     <LinePage
       page="pair" top="dots" onTop={onMore} bar={barParts(exercises)} testID="line-pair"
       groups={[[{ kind: 'label', text: setLabel(exercises, at) }, { kind: 'name', text: exercises[at.exercise].exerciseName }]]}
-      button={{ label: lineWords.done, onPress: onDone }}
+      button={{ label: lineWords.done, onPress: () => onDone() }}
     />
   );
 }

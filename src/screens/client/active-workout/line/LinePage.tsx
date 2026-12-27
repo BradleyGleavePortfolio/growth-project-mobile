@@ -30,6 +30,9 @@ const SERIF = 'CormorantGaramond_500Medium';
 const LIT = 'CormorantGaramond_600SemiBold';
 /** Android cuts a text off at its box: this much of the air that `trim` takes away stays in it, as padding. */
 const BOX = 1.211;
+/** Two taps on the button closer than this are one, also when the page changed under the finger: Send stands where the last Done stood. */
+const ONE_TAP_MS = 500;
+let tappedAt = 0;
 
 /** One line, box or clip of a page. */
 export interface LineDraw extends LinePiece {
@@ -162,7 +165,13 @@ function BigButton({ label, look = 'full', onPress, busy = false, off = false, s
   const inert = off || busy;
   return (
     <Pressable
-      onPress={() => { void HapticService.softImpact(); onPress(); }}
+      onPress={() => {
+        const now = Date.now();
+        if (Math.abs(now - tappedAt) < ONE_TAP_MS) return; // a phone clock set back does not hold the button
+        tappedAt = now;
+        void HapticService.softImpact();
+        onPress();
+      }}
       disabled={inert}
       accessibilityRole="button"
       accessibilityLabel={spoken ?? label}
@@ -224,11 +233,14 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
 
   const draw = (row: LineRow<LineDraw>) => {
     const { piece } = row;
-    if (!piece) return <View key={row.key} style={{ flexBasis: row.height, flexGrow: row.grow, flexShrink: 1, minHeight: row.min }} />;
+    // From its least height it grows to the counted one, and shares what a phone's own letters leave or take. (Not by flexBasis:
+    // a phone passes over it in what scrolls.)
+    const grows = { height: row.min, flexGrow: 1000 * (row.height - row.min) + row.grow, maxHeight: Number.isFinite(row.max) ? row.max : undefined };
+    if (!piece) return <View key={row.key} style={grows} />;
     const { kind, draw: own } = piece;
     if (kind === 'clip') {
       return (
-        <View key={row.key} testID="line-clip" style={[styles.clip, { flexBasis: row.height, flexGrow: row.grow, minHeight: row.min, maxHeight: row.max, backgroundColor: colors.panel }]}>
+        <View key={row.key} testID="line-clip" style={[styles.clip, grows, { backgroundColor: colors.panel }]}>
           <View style={[styles.film, { width: row.film ?? s.col }]}>{own?.(row, colors, null)}</View>
         </View>
       );
@@ -308,7 +320,7 @@ const styles = StyleSheet.create({
   middle: { flex: 1, minHeight: 0 },
   content: { paddingHorizontal: GUTTER },
   shared: { flexGrow: 1 },
-  clip: { flexShrink: 1000, borderRadius: radius.card, overflow: 'hidden', alignItems: 'center' },
+  clip: { borderRadius: radius.card, overflow: 'hidden', alignItems: 'center' },
   film: { flex: 1 },
   figure: { flexDirection: 'row', alignItems: 'flex-start' },
   figureText: { fontFamily: SERIF },

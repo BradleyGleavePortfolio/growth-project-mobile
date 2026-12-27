@@ -8,6 +8,7 @@ import { BackHandler, View } from 'react-native';
 import { useMyCoaches } from '../../../../hooks/useCalendar';
 import { useMyWorkoutAssignments } from '../../../../hooks/useWorkoutBuilder';
 import { YOUR_COACH, firstNameOrNull } from '../../../../utils/userName';
+import { previousSets } from '../sessionQuality';
 import { nextSet } from '../supersetRounds';
 import { LineDone } from './LineDone';
 import { LineList } from './LineList';
@@ -20,7 +21,7 @@ import { lineColors } from './lineRules';
 
 /** The first name of the coach who set this workout, as today's last page reads it; "your coach" without one. */
 function useCoachName(assignmentId?: string): string {
-  const coaches = useMyCoaches(true).data;
+  const coaches = useMyCoaches(!!assignmentId).data;
   const mine = useMyWorkoutAssignments().data?.find((row) => row.id === assignmentId);
   return firstNameOrNull((coaches?.find((coach) => coach.coach_id === mine?.assigned_by_coach_id) ?? coaches?.[0])?.name) ?? YOUR_COACH;
 }
@@ -66,12 +67,20 @@ export function LineWorkout({ engine }: { engine: LineEngine }): React.ReactElem
   if (behind === 'menu') return <LineMenu engine={engine} at={at} onList={() => setBehind('list')} onPick={pick} onClose={() => setBehind(null)} />;
   const onMore = () => setBehind('menu');
   if (rest.on && !cursor) return <LineRest engine={engine} at={at} last={lastDone(exercises)} onPick={pick} onMore={onMore} />;
-  // Done: the set is marked, unless it was only opened again to look or to change it, and the workout goes on.
-  const onDone = () => {
-    const { completed } = exercises[at.exercise].sets[at.set];
+  // Done: the set is marked, unless it was only opened again to look or to change it, and the workout goes on. What is saved
+  // is what the set holds, so a blank takes last time's number, which the page shows in its place (as SetLogger does).
+  const onDone = (typed: ReadonlyArray<'weight' | 'reps'> = []) => {
+    const { exerciseName, unit, sets } = exercises[at.exercise];
+    const { completed, prescribedZero, weight, reps } = sets[at.set];
+    const last = previousSets(engine.history, exerciseName, unit)[at.set];
     pick(null);
-    if (!completed) engine.toggle(at.exercise, at.set);
-    else if (!nextSet(exercises)) engine.finish();
+    if (completed) {
+      if (!nextSet(exercises)) engine.finish();
+      return;
+    }
+    if (last && weight <= 0 && !prescribedZero && !typed.includes('weight')) engine.enter(at.exercise, at.set, 'weight', last.weight);
+    if (last && reps <= 0 && !typed.includes('reps')) engine.enter(at.exercise, at.set, 'reps', last.reps);
+    engine.toggle(at.exercise, at.set);
   };
   const Page = pairAt(exercises, at).length > 1 ? LinePair : LineNow;
   return <Page engine={engine} at={at} onDone={onDone} onMore={onMore} />;
