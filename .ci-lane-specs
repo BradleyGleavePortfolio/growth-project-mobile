@@ -1,0 +1,7 @@
+src/screens/client/active-workout/line/__tests__/useClips.test.tsx
+src/screens/client/active-workout/line/__tests__/clipPlayer.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/clipFiles.test.ts
+src/screens/client/active-workout/line/__tests__/keptClips.test.tsx
+src/screens/client/active-workout/line/__tests__/lineWorkout.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/lineFrame.phone.test.tsx
+src/screens/client/active-workout/line/__tests__/lineSwitchOff.test.tsx
