@@ -13,14 +13,15 @@ import { notifyManager, type QueryClient } from '@tanstack/react-query';
 export async function drawn(...clients: QueryClient[]) {
   let more = true;
   const off = clients.flatMap((client) => [client.getQueryCache(), client.getMutationCache()]).map((cache) => cache.subscribe(() => { more = true; }));
-  while (more) {
+  for (let turn = 1; more; turn += 1) {
+    if (turn > 200) throw new Error('The page never comes to rest: what it is told makes it ask again, without end.');
     more = false;
     await act(() => new Promise<void>((told) => notifyManager.schedule(() => told())));
   }
   off.forEach((stop) => stop());
 }
 
-/** Every request is answered and drawn, also one that is only asked once another is answered. */
+/** Every read is answered and drawn, also one that is only asked once another is answered. A save that is still out does not count. */
 export async function allAnswered(...clients: QueryClient[]) {
   do await drawn(...clients);
   while (clients.some((client) => client.isFetching()));
