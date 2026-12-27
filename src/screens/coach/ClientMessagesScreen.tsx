@@ -22,7 +22,7 @@ import { subscribeToMessages } from '../../services/realtime';
 import type { ClientsStackParamList } from '../../navigation/CoachNavigator';
 import { useUnsentReply } from '../../navigation/coachInbox';
 import { useTheme } from '../../theme/ThemeProvider';
-import { colors as palette, gold, layout, radius, type SemanticTokens } from '../../theme/tokens';
+import { colors as palette, gold, layout, radius, schemeCardOutline, type SemanticTokens } from '../../theme/tokens';
 import { useScreenInsets } from '../../ui';
 import { errorMessage } from '../../types/common';
 import { useBlockedUsersStore, filterOutBlocked } from '../../store/blockedUsersStore';
@@ -589,6 +589,8 @@ const makeStyles = (sc: SemanticTokens) =>
     paddingVertical: 12,
     backgroundColor: sc.bgSurface,
     borderRadius: radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    ...schemeCardOutline,
     borderLeftWidth: 3,
     borderLeftColor: gold[500],
   },

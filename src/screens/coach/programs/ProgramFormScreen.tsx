@@ -51,6 +51,7 @@ import {
   gold,
   layout,
   radius,
+  schemeCardOutline,
   spacing,
   typography,
   voiceFaces,
@@ -107,7 +108,7 @@ export function ProgramTop({
   const over = (width - 2 * layout.gutter - RING - spacing.lg) / Math.min(fontScale, NAME_GROWS) < NAME_ROOM;
   return (
     <View {...(silent ? SILENT : null)} testID="program-top">
-      {/* A pull shows green above the top, never sand. */}
+      {/* A pull shows green above the top, never the page. */}
       <View {...SILENT} style={styles.pull} pointerEvents="none" testID="program-pull" />
       <Masthead
         underBar
@@ -722,6 +723,8 @@ const styles = StyleSheet.create({
   error: { fontSize: 13, lineHeight: 19, fontFamily: voiceFaces.regular, paddingBottom: spacing.xs },
   conflict: {
     borderRadius: radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    ...schemeCardOutline,
     borderLeftWidth: 3,
     borderLeftColor: gold[500],
     padding: spacing.lg,

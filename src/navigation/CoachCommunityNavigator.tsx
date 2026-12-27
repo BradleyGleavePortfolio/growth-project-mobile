@@ -111,7 +111,7 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
         // hands over none, so Back reads "Back", never the route's name.
         title: '',
         headerTintColor: Colors.textPrimary,
-        headerStyle: { backgroundColor: Colors.surface },
+        headerStyle: { backgroundColor: Colors.background },
         contentStyle: { backgroundColor: Colors.background },
       }}
     >

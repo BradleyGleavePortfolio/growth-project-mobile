@@ -37,6 +37,7 @@ import { isSafetyAlert, type ActionQueueItem } from '../../../services/commandCe
 import { featureFlags } from '../../../config/featureFlags';
 import CoachHomeV11 from '../home-v11/CoachHomeV11';
 import { openClientsList, openInboxChat } from '../../../navigation/coachInbox';
+import { openCommunityAlert } from '../../../navigation/communityAlert';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import CreditMomentsHost from '../../../components/coach/credits/CreditMomentsHost';
 
@@ -145,6 +146,8 @@ export default function CommandCenterScreen({
       initial: false,
     });
   };
+  const openFromCommunity = (item: ActionQueueItem) =>
+    openCommunityAlert(navigation, item, () => selectClient(item.client_id, item.client_name));
 
   const renderContent = () => {
     switch (activeTab) {
@@ -186,7 +189,13 @@ export default function CommandCenterScreen({
       case 'inbox':
         return <InboxScreen onOpenThread={openThread} />;
       case 'action-queue':
-        return <ActionQueueScreen onSelectClient={selectClient} onOpenSafetyAlert={openSafetyAlert} />;
+        return (
+          <ActionQueueScreen
+            onSelectClient={selectClient}
+            onOpenSafetyAlert={openSafetyAlert}
+            onOpenCommunityAlert={openFromCommunity}
+          />
+        );
     }
   };
 

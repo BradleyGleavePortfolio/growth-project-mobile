@@ -15,7 +15,7 @@ export default function RomanQuoteStrip({ quote, testID, fill, style }: {
   const { semanticColors: c } = useTheme();
   return (
     <View
-      style={[styles.quote, { backgroundColor: fill ?? c.bgPrimary }, style]}
+      style={[styles.quote, { backgroundColor: fill ?? c.bgPrimary, borderColor: c.border }, style]}
       accessible
       accessibilityRole="text"
       accessibilityLabel={`Replying to: ${quote}`}
@@ -31,7 +31,7 @@ export default function RomanQuoteStrip({ quote, testID, fill, style }: {
 
 const styles = StyleSheet.create({
   quote: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radius.control,
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: 6, paddingHorizontal: spacing.sm, marginBottom: 6,
   },
   quoteBar: { width: 2, alignSelf: 'stretch', borderRadius: radius.control },

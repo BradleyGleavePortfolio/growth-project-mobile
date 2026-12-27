@@ -334,7 +334,7 @@ describe('sending', () => {
   it.each([
     [409, 'day_changed', 'This day was changed somewhere else a moment ago. Here it is now. Make your change again.'],
     [409, 'day_done', 'Jordan has finished this workout, so it stays as it was.'], [409, 'day_left_out', 'Jordan left this day out.'],
-    [404, 'not_found', "This workout is no longer on Jordan's plan."],
+    [404, 'not_found', "Full body A is no longer on Jordan's plan."],
   ])('%i %s: the week is read again and says why, the change is gone', async (status, code, line) => {
     put.mockRejectedValue(refusal(status, code));
     await show({ day: '2026-10-13' });
@@ -473,6 +473,174 @@ describe('leaving', () => {
     await it.fail(refusal(409, 'day_changed'));
     expect(get.mock.calls.length).toBe(asks); // nothing is read for the one before
     expect([card(), spoken(), wrote.mock.calls.length]).toEqual([null, [], 0]);
+  });
+});
+
+// DECISION 8020845719 on #1176, points 1 to 7: what both readers found, before the first coach sees the page.
+describe('after round 1 of the page', () => {
+  const DID_NOT = 'That did not save. Check your connection, then try again.';
+  const SEES = /sees the change the next time this workout opens/;
+  const REST = 'Rest day';
+  const title = () => screen.getByTestId('plan-day-title').props.children;
+  /** The phone was put down for a moment and is taken up again. */
+  const front = async () => { await act(async () => { await jest.advanceTimersByTimeAsync(6_000); foreground.forEach((f) => f('active')); }); await tick(); };
+  const noteThis = async (words: string) => { await fireEvent.press(screen.getByTestId('plan-note-open')); await fireEvent.changeText(screen.getByTestId('plan-note-box'), words); await fireEvent.press(screen.getByTestId('plan-note-done')); };
+  const twice = async (label: string) => { const { onClick } = screen.getByLabelText(label).props; await act(async () => { for (let i = 0; i < 2; i += 1) onClick({ stopPropagation: () => undefined }); }); };
+
+  it.each([
+    ['done', { ...TUE, version: 'v2', state: 'done', can_change: false, kept_earlier: true }, 'Jordan trained the version from before your change.'],
+    ['left out', { ...SAVED, state: 'left_out', can_change: false }, 'Jordan left this day out.'],
+  ] as Array<[string, PlanDay, string]>)('1: %s by the time the phone is taken up again: nothing says that the client will still see the change', async (_, now, line) => {
+    await show();
+    await more();
+    await send();
+    expect(there('Changed for Jordan')).toBe(1);
+    read = () => week([now, THU]);
+    await front();
+    expect([there(line), there('Changed for Jordan'), there(SEES)]).toEqual([1, 0, 0]);
+  });
+  it('1: the answer was lost, the client finished meanwhile, and the same tap again is answered: nothing is said or felt that is not so', async () => {
+    put.mockRejectedValue(LOST);
+    await show();
+    await more();
+    await send();
+    (AccessibilityInfo.announceForAccessibility as jest.Mock).mockClear();
+    put.mockResolvedValue(answer({ ...TUE, version: 'v3', state: 'done', can_change: false, kept_earlier: true }));
+    await send();
+    expect([sent()[1].key === sent()[0].key, there('Done.'), there(SEES), spoken(), (HapticService.success as jest.Mock).mock.calls.length]).toEqual([true, 1, 0, [], 0]);
+  });
+  it.each([
+    ['taken back', () => tap('Undo last change')],
+    ['discarded for another day, and back', async () => { await tap('Thursday 15, planned, Lower body'); await choose('Discard changes'); await titled('Lower body'); await tap('Tuesday 13, today, Full body A'); }],
+  ])('2: no answer, but the server has the change: the week is read behind the page, and once more when it is %s', async (_, back) => {
+    put.mockImplementation(async () => { read = () => week([SAVED, THU]); throw LOST; });
+    await show();
+    await more();
+    await send();
+    await tick();
+    expect([there(DID_NOT), !!button(), kept()?.days[0].version, get.mock.calls.length]).toEqual([1, true, 'v2', 2]);
+    await back();
+    await titled('Full body A');
+    await tick();
+    expect([there('Changed for Jordan \u00b7 was 3 \u00d7 10'), button(), get.mock.calls.length]).toEqual([1, null, 3]);
+    await front();
+    await tap('Thursday 15, planned, Lower body');
+    expect(get.mock.calls.length).toBe(4); // the phone taken up again; nothing is asked a second time for the lost one
+  });
+  it.each([
+    ['day_done', { state: 'done', can_change: false }], ['day_left_out', { state: 'left_out', can_change: false }], ['day_changed', { version: 'v9' }],
+  ] as const)('3: %s, and the client had moved it to Wednesday: the page goes there with it', async (code, now) => {
+    await show({ day: '2026-10-13' });
+    await more();
+    put.mockRejectedValue(refusal(409, code));
+    read = () => week([{ ...TUE, ...now, day: '2026-10-14' } as PlanDay, THU]);
+    await send();
+    expect([there(REST), title(), there('Wed, Oct 14')]).toEqual([0, 'Full body A', 1]);
+  });
+  it('3: moved into next week meanwhile: that week is read, whatever was kept of it', async () => {
+    read = (_c, w) => (w === '2026-10-19' ? week([], { week_start: w }) : week([TUE, THU]));
+    await show();
+    await tap('Next week');
+    await titled(REST);
+    await tap('Previous week');
+    await titled('Full body A');
+    await more();
+    put.mockRejectedValue(refusal(409, 'day_changed'));
+    const MOVED = { ...TUE, version: 'v9', day: '2026-10-20' };
+    read = (_c, w) => (w === '2026-10-19' ? week([MOVED], { week_start: w }) : week([THU], { ahead: [{ id: 'tue', day: MOVED.day, program_id: null, program_day: null, keys: [] }] }));
+    await send();
+    await titled('Full body A');
+    expect([there(REST), there('Tue, Oct 20'), there(/^This day was changed somewhere else/)]).toEqual([0, 1, 1]);
+  });
+  it('3: gone, with a second workout on the day: the line names the one that is gone', async () => {
+    read = () => week([{ ...TUE, name: 'Week 3 \u00b7 Foundations \u00b7 Full body A', program: { id: 'p1', name: 'Foundations', week: 3, weeks: 6 } }, PUSH, THU]);
+    put.mockRejectedValue(refusal(404));
+    await show({ workoutId: 'tue' });
+    await more();
+    read = () => week([PUSH, THU]);
+    await send();
+    expect([title(), there("Full body A is no longer on Jordan's plan.")]).toEqual(['Push day', 1]);
+  });
+  it('4: not the coach\'s client any more when Send is tapped: the page of a refused read, and not a word about the connection', async () => {
+    put.mockRejectedValue(refusal(403));
+    await show();
+    await more();
+    read = () => { throw refusal(403); };
+    await send();
+    expect([there(DID_NOT), there('The plan did not load.'), button(), spoken()]).toEqual([0, 1, null, []]);
+  });
+  it.each([['refused', refusal(403)], ['lost', LOST]])('4: a read finds that out while the change is on its way, which then is %s: nothing is said, aloud neither', async (_, error) => {
+    const it = later();
+    put.mockReturnValue(it.p);
+    await show();
+    await more();
+    await send();
+    read = () => { throw refusal(403); };
+    await front();
+    await it.fail(error);
+    await tick();
+    expect([there('The plan did not load.'), there(DID_NOT), button(), spoken()]).toEqual([1, 0, null, []]);
+  });
+  it('5: the answer names a day of a week that was seen a moment ago: no rest day under "Changed for Jordan"', async () => {
+    read = (_c, w) => (w === '2026-10-19' ? week([], { week_start: w }) : week([TUE, THU]));
+    await show();
+    await tap('Next week');
+    await titled(REST);
+    await tap('Previous week');
+    await titled('Full body A');
+    await more();
+    await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
+    read = () => new Promise(() => undefined); // that week is on its way
+    put.mockResolvedValue(answer({ ...SAVED, day: '2026-10-20' }));
+    await send();
+    await tick();
+    expect([there(REST), !!screen.getByLabelText('Loading')]).toEqual([0, true]);
+  });
+  it('6: set back by hand there is nothing to send, and a newer read shows: the client has finished it', async () => {
+    await show();
+    await more();
+    await tap(SQUAT);
+    await tap('Decrease reps');
+    await fireEvent.press(screen.getByTestId('plan-exercise-done'));
+    expect([card(), button(), !!arrow()]).toEqual([null, null, true]); // both steps can still be taken back
+    read = () => week([{ ...TUE, version: 'v3', state: 'done', can_change: false }, THU]);
+    await front();
+    expect([!!screen.queryByTestId('plan-day-card'), there('Done.'), arrow()]).toEqual([true, 1, null]);
+  });
+  it.each(['Back', 'Next week', 'Thursday 15, planned, Lower body'])('7: %s tapped twice in one moment asks once, and leaves one page; asked and kept, the next tap asks again', async (label) => {
+    await show();
+    await act(async () => nav.dispatch(StackActions.replace('Chat'))); // two pages lie under this one
+    await act(async () => nav.dispatch(StackActions.push('ClientPlan', { clientId: 'c1', clientName: 'Jordan Reyes' })));
+    await titled('Full body A');
+    await more();
+    for (let i = 0; i < 2; i += 1) { await tap(label); await choose('Keep editing'); }
+    asked().mockClear();
+    await twice(label);
+    expect(asked()).toHaveBeenCalledTimes(1);
+    await choose('Discard changes');
+    await tick();
+    expect([nav.getRootState().routes.length, button()]).toEqual([label === 'Back' ? 2 : 3, null]);
+  });
+  it('7: the second read after a refusal is on its way when somebody else signs in: nothing is said there', async () => {
+    await show();
+    await noteThis('Go slow.');
+    const second = later();
+    put.mockRejectedValue(refusal(409, 'day_changed'));
+    read = () => second.p;
+    await send();
+    mockCoach = { id: 'kim', name: 'Kim Park' };
+    await act(async () => { authEvents.emit('login'); });
+    await second.come(week([TUE, THU]));
+    await tick();
+    expect([card(), spoken()]).toEqual([null, []]);
+  });
+  it('7: a second workout comes to the day while the first is changed: the step back leaves the first one open', async () => {
+    await show();
+    await more();
+    read = () => week([TUE, PUSH, THU]);
+    await front();
+    await tap('Undo last change');
+    expect(title()).toBe('Full body A');
   });
 });
 
@@ -657,9 +825,12 @@ it.each([['Push day'], ['Upper body strength and conditioning with accessories']
   whole(`Also on this day: ${name}, done`, 2);
 }, 120_000);
 
-it('nothing in the app opens the page yet: no route, no button and no link names it', () => {
+// PLAN-DAY-DOORS-M turned this round: until then nothing opened the page.
+it('two places in the app name the page: the clients\' stack with its route, and the client\'s file, which pushes it', () => {
   const src = path.join(__dirname, '../../../..');
   const names = (readdirSync(src, { recursive: true, encoding: 'utf8' })).filter((f) => /\.tsx?$/.test(f) && !/__tests__|client-plan/.test(f));
   expect(names.length).toBeGreaterThan(1000);
-  expect(names.filter((f) => /client-plan\/ClientPlanScreen|['"]ClientPlan['"]/.test(readFileSync(path.join(src, f), 'utf8')))).toEqual([]);
+  expect(names.filter((f) => /client-plan\/ClientPlanScreen|['"]ClientPlan['"]/.test(readFileSync(path.join(src, f), 'utf8')))).toEqual(['navigation/CoachNavigator.tsx', 'screens/coach/ClientDetailScreen.tsx']);
+  // Pushed, never navigated to: an open page with an unsent change is not turned into another one.
+  expect(readFileSync(path.join(src, 'screens/coach/ClientDetailScreen.tsx'), 'utf8').match(/navigation\.\w+\('ClientPlan'/g)).toEqual(["navigation.push('ClientPlan'"]);
 });

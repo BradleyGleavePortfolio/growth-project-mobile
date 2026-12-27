@@ -8,7 +8,7 @@
  *   2. the members: the shared pieces mounted as the app mounts them, and one row per member for what its style reads;
  *   3. a census of every pale green family name and value under src/ outside tests: a use that is not in the table
  *      below, with its role, fails here, so a new pale green panel cannot arrive unseen;
- *   4. the text and ground pairs measured on the Sunlit sand page (owner #203-E86), each against main's ratio.
+ *   4. the text and ground pairs measured on the white page (WHITE-PAGE-M), each against its ratio on the sand page before it.
  */
 
 import * as fs from 'fs';
@@ -32,7 +32,7 @@ jest.mock('react-native-safe-area-context', () => ({
 const SRC = path.resolve(__dirname, '..');
 const read = (relative: string): string => fs.readFileSync(path.join(SRC, relative), 'utf8');
 
-const SAND = '#F7EED9';
+const PAGE = '#FFFDF8';
 const CREAM = '#F1E8D5';
 const FOREST = '#2C4A36';
 const LIGHT_WORDS = '#FBF7F0';
@@ -430,37 +430,37 @@ describe('census of the pale green family under src/', () => {
   });
 });
 
-// ─── Text and ground pairs on Sunlit sand ────────────────────────────────────
-// [what, text, ground, the floor it must clear, the measured ratio cut to two places, main's ratio on its near-white page].
+// ─── Text and ground pairs on the white page ─────────────────────────────────
+// [what, text, ground, the floor it must clear, the measured ratio cut to two places, the ratio on the sand page].
 // 4.5:1 for body text; 3:1 for 18 pt, bold 14 pt and icons.
 const PAIRS: ReadonlyArray<readonly [string, () => string, () => string, number, number, number]> = [
-  ['ink on the page', () => colors.ink, () => lightTokens.bgPrimary, 4.5, 15.09, 16.58],
-  ['graphite on the page', () => colors.graphite, () => lightTokens.bgPrimary, 4.5, 12.09, 13.28],
-  ['charcoal on the page', () => colors.charcoal, () => lightTokens.bgPrimary, 4.5, 9.43, 10.36],
-  ['forest on the page', () => colors.forest, () => lightTokens.bgPrimary, 4.5, 8.49, 9.33],
-  ['gold[800] on the page (the recipe step numerals)', () => gold[800], () => lightTokens.bgPrimary, 4.5, 6.59, 7.24],
-  ['neutral[700] on the page', () => neutral[700], () => lightTokens.bgPrimary, 4.5, 5.99, 6.59],
-  ['error on the page', () => colors.error, () => lightTokens.bgPrimary, 4.5, 5.6, 6.15],
-  ['textMuted on the page', () => lightTokens.textMuted, () => lightTokens.bgPrimary, 4.5, 4.87, 5.35],
-  ['brand[400] on the page', () => brand[400], () => lightTokens.bgPrimary, 4.5, 4.81, 5.29],
-  ['semantic.warning.fg on the page (a connection row)', () => semantic.warning.fg, () => lightTokens.bgPrimary, 4.5, 6.59, 4.78],
-  ['Colors.noticeWarningText on the page', () => Colors.noticeWarningText, () => Colors.background, 4.5, 6.59, 4.78],
-  ['page-coloured words on forest', () => Colors.textOnPrimary, () => colors.forest, 4.5, 8.49, 9.33],
-  ['light words on the offline banner', () => lightTokens.textOnAccent, () => Colors.offlineBanner, 4.5, 4.7, 4.78],
-  ['light words on the mobility template button', () => lightTokens.textOnAccent, () => Colors.templateMobility, 4.5, 4.5, 4.58],
-  ['ink on the cream card', () => colors.ink, () => schemeCard.backgroundColor, 4.5, 14.31, 14.25],
-  ['forest on the cream card', () => colors.forest, () => schemeCard.backgroundColor, 4.5, 8.05, 8.03],
-  ['textMuted on the cream card', () => lightTokens.textMuted, () => schemeCard.backgroundColor, 4.5, 4.62, 4.6],
-  ['neutral[700] on the cream card', () => neutral[700], () => schemeCard.backgroundColor, 4.5, 5.68, 5.67],
-  ['light words on the forest bar', () => schemeBar.text, () => schemeBar.fill, 4.5, 9.18, 11.48],
-  ['the forest edge against the cream card', () => schemeCard.borderLeftColor, () => schemeCard.backgroundColor, 3, 8.05, 0],
-  ['the forest edge against the page', () => schemeCard.borderLeftColor, () => lightTokens.bgPrimary, 3, 8.49, 0],
+  ['ink on the page', () => colors.ink, () => lightTokens.bgPrimary, 4.5, 17.14, 15.09],
+  ['graphite on the page', () => colors.graphite, () => lightTokens.bgPrimary, 4.5, 13.73, 12.09],
+  ['charcoal on the page', () => colors.charcoal, () => lightTokens.bgPrimary, 4.5, 10.71, 9.43],
+  ['forest on the page', () => colors.forest, () => lightTokens.bgPrimary, 4.5, 9.65, 8.49],
+  ['gold[800] on the page (the recipe step numerals)', () => gold[800], () => lightTokens.bgPrimary, 4.5, 7.48, 6.59],
+  ['neutral[700] on the page', () => neutral[700], () => lightTokens.bgPrimary, 4.5, 6.81, 5.99],
+  ['error on the page', () => colors.error, () => lightTokens.bgPrimary, 4.5, 6.36, 5.6],
+  ['textMuted on the page', () => lightTokens.textMuted, () => lightTokens.bgPrimary, 4.5, 5.53, 4.87],
+  ['brand[400] on the page', () => brand[400], () => lightTokens.bgPrimary, 4.5, 5.46, 4.81],
+  ['semantic.warning.fg on the page (a connection row)', () => semantic.warning.fg, () => lightTokens.bgPrimary, 4.5, 7.48, 6.59],
+  ['Colors.noticeWarningText on the page', () => Colors.noticeWarningText, () => Colors.background, 4.5, 7.48, 6.59],
+  ['page-coloured words on forest', () => Colors.textOnPrimary, () => colors.forest, 4.5, 9.65, 8.49],
+  ['light words on the offline banner', () => lightTokens.textOnAccent, () => Colors.offlineBanner, 4.5, 4.7, 4.7],
+  ['light words on the mobility template button', () => lightTokens.textOnAccent, () => Colors.templateMobility, 4.5, 4.5, 4.5],
+  ['ink on the cream card', () => colors.ink, () => schemeCard.backgroundColor, 4.5, 14.31, 14.31],
+  ['forest on the cream card', () => colors.forest, () => schemeCard.backgroundColor, 4.5, 8.05, 8.05],
+  ['textMuted on the cream card', () => lightTokens.textMuted, () => schemeCard.backgroundColor, 4.5, 4.62, 4.62],
+  ['neutral[700] on the cream card', () => neutral[700], () => schemeCard.backgroundColor, 4.5, 5.68, 5.68],
+  ['light words on the forest bar', () => schemeBar.text, () => schemeBar.fill, 4.5, 9.18, 9.18],
+  ['the forest edge against the cream card', () => schemeCard.borderLeftColor, () => schemeCard.backgroundColor, 3, 8.05, 8.05],
+  ['the forest edge against the page', () => schemeCard.borderLeftColor, () => lightTokens.bgPrimary, 3, 9.65, 8.49],
 ];
 
-describe('text and ground pairs on Sunlit sand (owner #203-E86)', () => {
-  it('the page is Sunlit sand', () => {
-    expect(lightTokens.bgPrimary).toBe(SAND);
-    expect(Colors.background).toBe(SAND);
+describe('text and ground pairs on the white page (WHITE-PAGE-M)', () => {
+  it('the page is white', () => {
+    expect(lightTokens.bgPrimary).toBe(PAGE);
+    expect(Colors.background).toBe(PAGE);
   });
 
   it.each(PAIRS)('%s', (_what, text, ground, floor, measured) => {

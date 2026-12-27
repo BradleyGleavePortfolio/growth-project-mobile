@@ -35,7 +35,7 @@ import { StyleCLoadingLines, StyleCMastheadView, StyleCMastText, StyleCPaper, St
 import { MastheadBand, mast, useCoachItalic } from '../client/workouts/workoutStyleC';
 import { GROUND, HEADLINE_MAX, LABEL_MAX, STACK_FROM } from './ground';
 import { useTheme } from '../../theme/ThemeProvider';
-import { colors as palette, gold, layout, radius, typography, withAlpha, type SemanticTokens } from '../../theme/tokens';
+import { colors as palette, gold, layout, radius, schemeCardOutline, typography, withAlpha, type SemanticTokens } from '../../theme/tokens';
 import type { IoniconName } from '../../types/common';
 import {
   AppNotification,
@@ -525,7 +525,7 @@ const makeStyles = (sc: SemanticTokens, dark: boolean) => {
     listContent: { paddingHorizontal: layout.gutter, paddingBottom: 40, flexGrow: 1 },
     loadingMore: { paddingVertical: 20 },
     inlineError: { marginTop: 16, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, borderRadius: radius.card,
-      borderLeftWidth: 3, borderLeftColor: sc.accent, backgroundColor: sc.bgSurface },
+      borderWidth: StyleSheet.hairlineWidth, ...schemeCardOutline, borderLeftWidth: 3, borderLeftColor: sc.accent, backgroundColor: sc.bgSurface },
     noticeText: { ...typography.bodySmall, color: small },
     emptyContainer: { flex: 1, paddingTop: 24 },
     emptyWords: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingBottom: 24 },

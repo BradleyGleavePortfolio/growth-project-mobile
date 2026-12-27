@@ -298,7 +298,7 @@ describe('The older food log (C_day, C_error, C_offline)', () => {
     expect(flat(rule)).toMatchObject({ height: 1, backgroundColor: gold[300], opacity: 0.8 });
   });
 
-  it('has everything else on the sand page with the 24 pt top, in today\'s order, its small grey words graphite', async () => {
+  it('has everything else on the white page with the 24 pt top, in today\'s order, its small grey words graphite', async () => {
     await render(<LogScreen />);
     expect(flat(screen.getByTestId('food-log-page'))).toMatchObject({ backgroundColor: sc.bgPrimary, borderTopLeftRadius: 24, borderTopRightRadius: 24 });
     inOrder(['food-log-masthead', 'Food log', 'Previous day', 'Next day', 'daily-summary-hero', 'food-log-page', 'daily-summary-full',
