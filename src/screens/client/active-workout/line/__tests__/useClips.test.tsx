@@ -18,9 +18,10 @@ jest.mock('expo-video', () => {
 const mockRead = jest.fn();
 jest.mock('../../../../../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: { getById: (id: string) => mockRead(id) } }));
 /** Each page of a test has its own: whether it is the one in front. */
-const mockPlace = React.createContext({ front: true });
+const placeOf = () => { const place = { front: true, isFocused: () => place.front, addListener: () => () => undefined }; return place; };
+const mockPlace = React.createContext(placeOf());
 jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'), useIsFocused: () => jest.requireActual('react').useContext(mockPlace).front,
+  ...jest.requireActual('@react-navigation/native'), useNavigation: () => jest.requireActual('react').useContext(mockPlace),
 }));
 
 const GOBLET = 'seed:legs-027';
@@ -35,7 +36,7 @@ const goblet = ex(GOBLET, 'Goblet Squat');
 let client: QueryClient;
 const ago = (minutes: number) => ({ updatedAt: Date.now() - minutes * 60_000 });
 const known = (id: string, url: string | null, minutes = 1) => client.setQueryData(['exercises', 'by-id', id], answer(id, url), ago(minutes));
-const open = (first: ClipOf | null, place = { front: true }) => renderHook(({ exercise }: { exercise: ClipOf | null }) => useClip(exercise), {
+const open = (first: ClipOf | null, place = placeOf()) => renderHook(({ exercise }: { exercise: ClipOf | null }) => useClip(exercise), {
   initialProps: { exercise: first },
   wrapper: ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={client}><mockPlace.Provider value={place}>{children}</mockPlace.Provider></QueryClientProvider>
@@ -243,7 +244,7 @@ describe('one clip, one player', () => {
   });
 
   it('a page under it gives the player up, and has it back when it is in front again', async () => {
-    const place = { front: true };
+    const place = placeOf();
     const start = await open(goblet, place);
     await settle();
     await players[0].loaded();
