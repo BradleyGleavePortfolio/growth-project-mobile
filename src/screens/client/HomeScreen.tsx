@@ -428,6 +428,8 @@ export default function HomeScreen() {
               height: 60,
               backgroundColor: sc.bgSurface,
               borderRadius: radius.button,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: sc.border,
             }}
             testID="cta-skeleton"
           />

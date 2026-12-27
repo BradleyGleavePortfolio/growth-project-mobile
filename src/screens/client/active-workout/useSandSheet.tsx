@@ -1,8 +1,8 @@
 /**
- * LOGGER-ADD-SET-M: a sand sheet over the live workout, whose top is green under a light clock. An iPhone keeps that green
- * behind the sheet. On Android the sheet is a window of its own from the very top of the phone: it takes the clock's colour
+ * LOGGER-ADD-SET-M: a sheet in the page colour over the live workout, whose top is green under a light clock. An iPhone
+ * keeps that green behind the sheet. On Android the sheet is a window of its own from the very top of the phone: it takes the clock's colour
  * of the page under it once, as it opens (react-native ReactModalHostView.updateSystemAppearance), and light figures cannot
- * be read on sand. So there the dark clock goes up first and the sheet opens on the next frame, as on HousePackageScreen,
+ * be read on the page. So there the dark clock goes up first and the sheet opens on the next frame, as on HousePackageScreen,
  * with its own ground under the clock and over the phone's buttons.
  */
 import React, { useEffect, useState } from 'react';

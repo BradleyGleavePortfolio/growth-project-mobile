@@ -163,7 +163,7 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
   };
 
   // The green top (shared Masthead) owns the room under the status bar and is the head of the list: it is there from the
-  // first moment and scrolls away with the page. A pull shows green above it, never a gap of sand.
+  // first moment and scrolls away with the page. A pull shows green above it, never a gap of the page.
   return (
     <Screen edges={[]} scroll={false} contentStyle={styles.body} testID="coach-packages">
       <FlatList

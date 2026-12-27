@@ -243,7 +243,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   rule: { height: 1, alignSelf: 'stretch', backgroundColor: mast.rule, marginTop: spacing.md },
   bone: { borderRadius: radius.button, backgroundColor: sc.data.frameOnDark, opacity: 0.55 },
   boneLine: { height: 16, width: '85%', marginTop: 14 },
-  // The paper (radius 24) starts 4 pt under the rule (C_day, C_week); Sunlit sand (owner 203-E86).
+  // The paper (radius 24) starts 4 pt under the rule (C_day, C_week); the page colour.
   paper: { flexGrow: 1, marginTop: -radius.sheet, paddingHorizontal: layout.gutter, paddingTop: 20, paddingBottom: spacing['3xl'],
     backgroundColor: sc.bgPrimary, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
   paperBone: { borderRadius: radius.button, backgroundColor: sc.data.trackLight },

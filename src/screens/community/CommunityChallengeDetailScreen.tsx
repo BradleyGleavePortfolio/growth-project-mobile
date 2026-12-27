@@ -615,7 +615,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
         </Text>
         {joined && fraction !== null ? (
           <View
-            style={[styles.track, { backgroundColor: semanticColors.bgSurface }]}
+            style={[styles.track, { backgroundColor: semanticColors.data.trackLight }]}
             accessibilityRole="progressbar"
             accessibilityLabel={`Your progress: ${Math.round(fraction * 100)} percent`}
             testID="community-challenge-progress-track"
