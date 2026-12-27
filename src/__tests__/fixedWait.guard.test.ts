@@ -155,6 +155,8 @@ src/screens/coach/several/__tests__/severalGivePhone.test.tsx
 src/screens/coach/several/__tests__/severalGiveUntil.test.tsx
 src/screens/coach/several/__tests__/severalPhone.test.tsx
 src/screens/community/__tests__/CCWMWelcome.test.tsx
+src/screens/community/__tests__/CELLayout.btestLO1318.test.tsx
+src/screens/community/__tests__/CELLayout.btestLS1.test.tsx
 src/screens/community/__tests__/COMMUNITYCM.back.test.tsx
 src/screens/community/__tests__/COMMUNITYCM.unsent.test.tsx
 src/screens/community/__tests__/CSLLayers.test.tsx
