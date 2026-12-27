@@ -353,6 +353,8 @@ export function useCreateCohort(): UseMutationResult<
         // D10-BUILD-COMMUNITY: the new space's tag shows at once.
         ...(input.kind ? { kind: input.kind } : {}),
         ...(input.visibility ? { visibility: input.visibility } : {}),
+        // COACH-SPACE-LAYERS-M: and it sits in its section at once.
+        ...(input.parent_id ? { parent_id: input.parent_id } : {}),
       };
       qc.setQueryData<CoachCohort[]>(coachCommunityKeys.cohorts(), [
         optimistic,
@@ -453,18 +455,24 @@ export function useUpdateCohortAccess(
  * picked reads nothing. While a new set is read the last number stays (placeholder); a failed read gives no number.
  * The route names the coach's workspace: the one /community/me already holds for Spaces Home (same query, no new
  * read); until it is known, or with the community switched off, nothing is read and there is no number.
+ * COACH-SPACE-DATA-M (from mobile#1053): the count is never saved to the phone, and it is read again once the phone is
+ * back online, as every coach read.
  */
 export function usePackageReach(packageIds: readonly string[]): UseQueryResult<number> {
   const ids = [...packageIds].sort();
   const me = useCommunityMe();
   const workspaceId = me.data?.feature_flag_state === 'enabled' ? (me.data.workspace_id ?? null) : null;
-  return useQuery({
+  const on = workspaceId !== null && ids.length > 0;
+  const q = useQuery({
     queryKey: [...coachCommunityKeys.all, 'reach', workspaceId, ids.join(',')],
     queryFn: () => coachCommunityApi.getPackageReach(workspaceId as string, ids),
-    enabled: workspaceId !== null && ids.length > 0,
+    enabled: on,
     placeholderData: keepPreviousData,
     staleTime: 30_000,
+    meta: { persist: false },
   });
+  useRefetchOnReconnect(q.refetch, on);
+  return q;
 }
 
 /** Variables for useModerateFlagged. */
