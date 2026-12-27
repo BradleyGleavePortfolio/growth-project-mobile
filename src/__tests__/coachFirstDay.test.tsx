@@ -14,6 +14,7 @@ import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } f
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios';
 import type { CurrentUser } from '../hooks/useCurrentUser';
 
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../testSupport/phoneWindows').MODAL_THAT_SAYS);
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: () => null, MaterialIcons: () => null, MaterialCommunityIcons: () => null, Feather: () => null,
@@ -138,16 +139,18 @@ const ME = {
 };
 const SPACES = { feature_flag_state: 'enabled', cohorts: [{ id: id(4), workspace_id: WS, name: 'Everyone', is_default: true, kind: 'chat', visibility: 'clients', member_count: 3, my_role: 'client', unread_count: 0 }] };
 
-describe('point 1: the row Direct messages on the coach Community home', () => {
-  const open = async () => { await draw(() => <CoachSpacesHomeScreen />); await screen.findByTestId('coach-dm-entry'); await quiet(); };
-  it('says nothing when its list was read and is empty, and still opens the list', async () => {
+describe('point 1: Direct messages behind the community\'s name', () => {
+  it('says its name alone when the list is empty, and still opens the list', async () => {
     server = { [ROUTE.me]: ME, [ROUTE.spaces]: SPACES, [ROUTE.dms]: { threads: [] } };
-    await open();
-    expect(sent).toContain(ROUTE.dms);
+    await draw(() => <CoachSpacesHomeScreen />);
+    await screen.findByTestId('coach-home-name');
+    await quiet();
+    await fireEvent.press(screen.getByTestId('coach-home-name'));
+    const row = await screen.findByTestId('coach-home-menu-dms');
     expect(screen.queryByText('No conversations yet')).toBeNull();
-    expect(screen.queryByTestId('coach-dm-entry-count')).toBeNull();
-    expect(screen.getByTestId('coach-dm-entry').props.accessibilityLabel).toBe('Direct messages');
-    await fireEvent.press(screen.getByTestId('coach-dm-entry'));
+    expect(row.props.accessibilityLabel).toBe('Direct messages');
+    expect(within(row).getAllByText(/./)).toHaveLength(1);
+    await fireEvent.press(row);
     expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityDmList');
   });
 });

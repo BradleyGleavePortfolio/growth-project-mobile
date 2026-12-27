@@ -105,6 +105,9 @@ describe.each<[string, SemanticTokens]>([['light', lightTokens], ['dark', darkTo
 it.each<[string, string, string, number]>([
   ['charcoal cue text on sage', colors.charcoal, lightTokens.surface.sage, TEXT],
   ['food limits note, Try again', lightTokens.accentText, colors.limitsBg, TEXT],
+  ['up-next card, foods and days', colors.charcoal, colors.nextCard, TEXT],
+  ['up-next card, before a workout', lightTokens.textMuted, colors.nextCard, TEXT],
+  ['up-next card, links', lightTokens.accentText, colors.nextCard, TEXT],
   ['charcoal legend and history labels on the page', colors.charcoal, lightTokens.bgPrimary, TEXT],
   ['effort 9-10 fill on the page', lightTokens.data.deep, lightTokens.bgPrimary, MARK],
   ['missed ring on the white disc of the open day', lightTokens.data.missed, lightTokens.textOnAccent, MARK],
