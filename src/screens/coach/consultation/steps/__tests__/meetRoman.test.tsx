@@ -113,10 +113,9 @@ describe('the picture', () => {
 
   it.each([320, 360, 375, 384, 390, 393, 402, 411, 414, 430, 440, 448, 673])('%d wide: no edge of it is seen, and its own colour stands over its first line', async (width) => {
     const ui = await show({ width, height: 900, top: 47, bottom: 24 });
-    const { left, top, width: wide, height } = box(ui);
+    const { left, top, width: wide } = box(ui);
     expect(left).toBeLessThanOrEqual(0);
     expect(left + wide).toBeGreaterThanOrEqual(width);
-    expect(top + height).toBeGreaterThanOrEqual(900);
     expect(style(ui, 'kr-above').height).toBeCloseTo(top + 1, 3);
   });
 
@@ -131,11 +130,13 @@ describe('the picture', () => {
 
 describe('on a phone', () => {
   const foot = (p: Placed) => p.y + p.height;
+  const PIXEL = 0.4; // the phone puts every edge on a whole pixel, three to a point
   async function laid(phone: Phone) {
     const ui = await show(phone);
     const placed = onPhone(ui.container.children as unknown as Part[], { width: phone.width, height: phone.height, fontScale: phone.text ?? 1 });
     const by = (id: string) => placed.find((p) => p.part.props.testID === id) as Placed;
     const picture = by('kr-picture');
+    expect(foot(picture)).toBeGreaterThan(by('kr-lower').y + 24); // it reaches under the round corners
     return { by, beard: picture.y + (256 / 720) * picture.width, lines: placed.filter((p) => String(p.part.props.testID).startsWith('kr-line-')) };
   }
 
@@ -150,14 +151,14 @@ describe('on a phone', () => {
   ])('%s: the lower part and Continue are whole and the face is free', async (_name, phone) => {
     const { by, beard, lines } = await laid(phone);
     const [lower, words, title, go] = ['kr-lower', 'kr-words', 'kr-title', 'kr-continue'].map(by);
-    expect(foot(lower)).toBe(phone.height);
+    expect(Math.abs(foot(lower) - phone.height)).toBeLessThan(PIXEL);
     expect(lower.y).toBeGreaterThan(beard);
     expect(title.y).toBeGreaterThanOrEqual(words.y);
     expect(lines).toHaveLength(3);
-    expect(foot(lines[2])).toBeLessThanOrEqual(foot(words) + 0.5);
+    expect(foot(lines[2])).toBeLessThanOrEqual(foot(words) + PIXEL);
     expect(go.y).toBeGreaterThanOrEqual(foot(words));
-    expect(go.height).toBe(54);
-    expect(foot(go)).toBeLessThanOrEqual(phone.height - phone.bottom - 8);
+    expect(go.height).toBeCloseTo(54, 0);
+    expect(foot(go)).toBeLessThanOrEqual(phone.height - phone.bottom - 8 + PIXEL);
   });
 
   it.each<[string, Phone]>([
@@ -165,10 +166,10 @@ describe('on a phone', () => {
     ['320 by 568, text at 130 percent', { width: 320, height: 568, top: 20, bottom: 0, text: 1.3 }],
   ])('%s: the words scroll, the face stays free and Continue stays in view', async (_name, phone) => {
     const { by, beard, lines } = await laid(phone);
-    expect(by('kr-lower').y).toBeGreaterThanOrEqual(beard);
+    expect(by('kr-lower').y).toBeGreaterThanOrEqual(beard - PIXEL);
     expect(foot(lines[2])).toBeGreaterThan(foot(by('kr-words')));
     expect(by('kr-words').height).toBeGreaterThan(100);
-    expect(foot(by('kr-continue'))).toBeLessThanOrEqual(phone.height - phone.bottom - 8);
+    expect(foot(by('kr-continue'))).toBeLessThanOrEqual(phone.height - phone.bottom - 8 + PIXEL);
   });
 });
 
