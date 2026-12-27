@@ -274,8 +274,8 @@ describe('Plan a meal and the two checkouts', () => {
   const MEAL = { date: '2026-12-27', slotId: 's-gone' };
   const PAY = { checkoutUrl: 'https://checkout.stripe.com/c/pay', packageName: 'Strength Builder' };
   const LINK = { shareToken: 'abc-123_DEF' };
-  const plan = { id: 'p1', title: 'Strength Builder', description: 'Get strong.', priceCents: 9900, currency: 'usd', billingInterval: 'monthly',
-    intervalCount: 1, trialDays: null, features: [], coach: { id: null, displayName: 'Sam', bio: null, verified: true } };
+  const plan = { package_id: 'p1', package_name: 'Strength Builder', description: 'Get strong.', price_cents: 9900, currency: 'usd', billing_cycle: 'monthly',
+    trial_days: null, features: [], coach: { display_name: 'Sam', avatar_url: null, bio: null, verified: true } }; // as the server sends it
   const sells = async () => plan;
 
   it.each([

@@ -252,8 +252,8 @@ describe('plan ended: the open row (WHITE-REPAIRS-M)', () => {
     const card = flat(v.getByTestId('plan-ended-yesterday-card'));
     expect([ground.backgroundColor, ground.borderRadius]).toEqual([forestPop.sage, card.borderRadius]);
     expect(ratio(ground.backgroundColor as string, card.backgroundColor as string)).toBeGreaterThanOrEqual(1.15);
-    // Its initials stand on their own dark disc.
-    const words = within(row).getAllByText(/./, hidden).filter((t) => t.props.children !== 'SO');
+    // Its initials stand on their own dark disc; an icon is no word.
+    const words = within(row).getAllByText(/./, hidden).filter((t) => typeof t.props.children === 'string' && t.props.children !== 'SO');
     expect(words.map((t) => t.props.children)).toEqual(['Sam Okafor', 'Plan', 'ended', '1', 'day', 'ago ·', 'Monthly coaching', 'Messaged Oct 20']);
     for (const t of words) expect(ratio(flat(t).color as string, ground.backgroundColor as string)).toBeGreaterThanOrEqual(4.5);
     // What must not be lost: the two buttons, both inside the ground, and what a screen reader hears.
