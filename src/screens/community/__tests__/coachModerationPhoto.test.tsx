@@ -9,6 +9,7 @@
  * link or a failed load shows the cannot-show notice (never a blank tile) and
  * never refetches on its own; a fresh link retries; a removed photo draws no
  * tile and reads "Removed"; text, voice and post rows are unchanged.
+ * COACH-REPORTS-M (k06, #DYN-E88 point 6 "slack looks sleek"): a report stands closed, so each case opens it first.
  */
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
@@ -26,7 +27,8 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: jest.fn() }),
+  useNavigation: () => ({ navigate: jest.fn(), setOptions: () => undefined }),
+  useFocusEffect: () => undefined,
 }));
 
 type QueryStub = {
@@ -97,19 +99,25 @@ beforeEach(() => {
   mockModerate.mockReset();
 });
 
+/** The page with its one report opened. */
+async function renderOpen() {
+  const view = await render(<CoachCommunityModerationScreen />);
+  await fireEvent.press(view.getByTestId(`coach-community-flagged-open-${ID}`));
+  return view;
+}
+
 describe('PHOTO-MOD-M — a reported photo in the report queue', () => {
   it('shows a thumbnail that opens the photo full size and closes again', async () => {
     queue([item()]);
-    const { getByTestId, queryByTestId, getByText, getByLabelText } = await render(
-      <CoachCommunityModerationScreen />,
-    );
+    const { getByTestId, queryByTestId, getByText, getByLabelText } = await renderOpen();
     const thumb = getByTestId(`coach-community-flagged-photo-${ID}-thumb`);
     expect(thumb.props.accessibilityLabel).toBe('Photo from Maya Patel');
     expect(getByTestId(`coach-community-flagged-photo-${ID}-image`).props.source).toEqual({
       uri: URL_A,
     });
     expect(getByText(PHOTO_HELP)).toBeTruthy();
-    expect(getByText('Spring block · photo · Spam or scams')).toBeTruthy();
+    expect(getByText('Reported for: Spam or scams')).toBeTruthy();
+    expect(getByText('Reported in Spring block')).toBeTruthy();
     expect(queryByTestId(`coach-community-flagged-photo-${ID}-full`)).toBeNull();
 
     await fireEvent.press(thumb);
@@ -122,12 +130,12 @@ describe('PHOTO-MOD-M — a reported photo in the report queue', () => {
 
   it('a captionless photo draws no empty text line; a caption still shows', async () => {
     queue([item()]);
-    const first = await render(<CoachCommunityModerationScreen />);
+    const first = await renderOpen();
     expect(first.queryByTestId(`coach-community-flagged-content-${ID}`)).toBeNull();
     await first.unmount();
 
     queue([item({ content: 'Look at this' })]);
-    const second = await render(<CoachCommunityModerationScreen />);
+    const second = await renderOpen();
     expect(second.getByTestId(`coach-community-flagged-content-${ID}`)).toBeTruthy();
     expect(second.getByText('Look at this')).toBeTruthy();
     expect(second.getByTestId(`coach-community-flagged-photo-${ID}-thumb`)).toBeTruthy();
@@ -137,7 +145,7 @@ describe('PHOTO-MOD-M — a reported photo in the report queue', () => {
     'a photo row keeps %s, behind the confirmation, naming the photo',
     async (action) => {
       queue([item()]);
-      const { getByTestId, getByText } = await render(<CoachCommunityModerationScreen />);
+      const { getByTestId, getByText } = await renderOpen();
       await fireEvent.press(getByTestId(`coach-community-flagged-${action}-${ID}`));
       expect(getByText(/this photo from Maya Patel/)).toBeTruthy();
       expect(mockModerate).not.toHaveBeenCalled();
@@ -151,9 +159,7 @@ describe('PHOTO-MOD-M — a reported photo in the report queue', () => {
 
   it('no link (storage could not sign it) shows the cannot-show notice, not a blank tile', async () => {
     queue([item({ image: { url: null, width: 1200, height: 900, expires_at: 'x' } })]);
-    const { getByTestId, queryByTestId, getByText } = await render(
-      <CoachCommunityModerationScreen />,
-    );
+    const { getByTestId, queryByTestId, getByText } = await renderOpen();
     expect(getByTestId(`coach-community-flagged-photo-${ID}-failed`)).toBeTruthy();
     expect(getByText(PHOTO_FAILED)).toBeTruthy();
     expect(queryByTestId(`coach-community-flagged-photo-${ID}-thumb`)).toBeNull();
@@ -163,7 +169,7 @@ describe('PHOTO-MOD-M — a reported photo in the report queue', () => {
 
   it('a malformed image reads as cannot-show, never a blank tile or a crash', async () => {
     queue([item({ image: { url: 42 } })]);
-    const { getByTestId, queryByTestId } = await render(<CoachCommunityModerationScreen />);
+    const { getByTestId, queryByTestId } = await renderOpen();
     expect(getByTestId(`coach-community-flagged-photo-${ID}-failed`)).toBeTruthy();
     expect(queryByTestId(`coach-community-flagged-photo-${ID}-thumb`)).toBeNull();
   });
@@ -171,7 +177,7 @@ describe('PHOTO-MOD-M — a reported photo in the report queue', () => {
   it('a failed load shows the notice, does not refetch on its own, and a fresh link retries', async () => {
     queue([item()]);
     const refetch = mockFlagged.current.refetch;
-    const view = await render(<CoachCommunityModerationScreen />);
+    const view = await renderOpen();
     await fireEvent(view.getByTestId(`coach-community-flagged-photo-${ID}-image`), 'error', {
       nativeEvent: { error: 'expired' },
     });
@@ -188,7 +194,7 @@ describe('PHOTO-MOD-M — a reported photo in the report queue', () => {
 
   it('a load failure in the full-size view closes it onto the notice', async () => {
     queue([item()]);
-    const { getByTestId, queryByTestId } = await render(<CoachCommunityModerationScreen />);
+    const { getByTestId, queryByTestId } = await renderOpen();
     await fireEvent.press(getByTestId(`coach-community-flagged-photo-${ID}-thumb`));
     await fireEvent(getByTestId(`coach-community-flagged-photo-${ID}-full`), 'error', {
       nativeEvent: { error: 'expired' },
@@ -199,11 +205,10 @@ describe('PHOTO-MOD-M — a reported photo in the report queue', () => {
 
   it('a removed photo (image null) draws no tile and reads Removed, decisions kept', async () => {
     queue([item({ image: null, removed: true, content: 'Removed' })]);
-    const { getByText, queryByTestId, getByTestId } = await render(
-      <CoachCommunityModerationScreen />,
-    );
+    const { getByText, queryByTestId, getByTestId } = await renderOpen();
     expect(getByText('Removed')).toBeTruthy();
-    expect(getByText('Spring block · photo · Spam or scams')).toBeTruthy();
+    expect(getByText('Reported for: Spam or scams')).toBeTruthy();
+    expect(getByText('Reported in Spring block')).toBeTruthy();
     expect(queryByTestId(`coach-community-flagged-photo-${ID}`)).toBeNull();
     expect(queryByTestId(`coach-community-flagged-photo-${ID}-thumb`)).toBeNull();
     expect(queryByTestId(`coach-community-flagged-photo-${ID}-failed`)).toBeNull();
@@ -212,7 +217,7 @@ describe('PHOTO-MOD-M — a reported photo in the report queue', () => {
 
   it('removed wins over a stale image (key off removed first)', async () => {
     queue([item({ removed: true, content: 'Removed' })]);
-    const { queryByTestId, getByText } = await render(<CoachCommunityModerationScreen />);
+    const { queryByTestId, getByText } = await renderOpen();
     expect(getByText('Removed')).toBeTruthy();
     expect(queryByTestId(`coach-community-flagged-photo-${ID}-thumb`)).toBeNull();
   });
@@ -221,9 +226,9 @@ describe('PHOTO-MOD-M — a reported photo in the report queue', () => {
     const text = item({ image: undefined, content: 'Plain words' });
     delete (text as Record<string, unknown>).image;
     queue([text]);
-    const { queryByTestId, getByText } = await render(<CoachCommunityModerationScreen />);
+    const { queryByTestId, getByText } = await renderOpen();
     expect(getByText('Plain words')).toBeTruthy();
-    expect(getByText('Spring block · message · Spam or scams')).toBeTruthy();
+    expect(getByText('Reported in Spring block')).toBeTruthy();
     expect(queryByTestId(`coach-community-flagged-photo-${ID}-thumb`)).toBeNull();
     expect(queryByTestId(`coach-community-flagged-photo-${ID}-failed`)).toBeNull();
 
