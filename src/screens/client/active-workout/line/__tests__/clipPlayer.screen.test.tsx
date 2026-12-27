@@ -8,7 +8,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Exercise } from '../../../../../api/exerciseLibraryApi';
-import { firstPicture, forgetPlayers, players } from '../../../../../testSupport/fakeVideo';
+import { forgetPlayers, players } from '../../../../../testSupport/fakeVideo';
 import { forgetFilms } from '../clipFilms';
 import { useClipSlot } from '../clipSlot';
 import { LinePage, type LineDraw } from '../LinePage';
@@ -52,6 +52,8 @@ const has = (url: string | null) => client.setQueryData(['exercises', 'by-id', G
 const hidden = { includeHiddenElements: true };
 const view = () => screen.getByTestId('clip-view', hidden).props;
 const cover = () => screen.queryByTestId('clip-cover', hidden);
+/** The first picture of the clip stands on the page. */
+const firstPicture = () => act(async () => { (view().onFirstFrameRender as () => void)(); });
 
 beforeEach(() => {
   jest.useFakeTimers();

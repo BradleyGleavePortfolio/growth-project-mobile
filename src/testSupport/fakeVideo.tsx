@@ -3,9 +3,8 @@
  * nothing by itself: a test says when a clip is loaded, when its first picture stands there, and when it fails. Test code only.
  * Use: jest.mock('expo-video', () => jest.requireActual('<path>/testSupport/fakeVideo').fakeVideo());
  */
-import React from 'react';
+import React, { act } from 'react'; // not the testing library's: this file stands beside the app's code (declaredDependencies.test.ts)
 import { View } from 'react-native';
-import { act, screen } from '@testing-library/react-native';
 
 type Heard = (payload: Record<string, unknown>) => void;
 
@@ -61,6 +60,3 @@ export const fakeVideo = () => ({
   createVideoPlayer: (link: string) => { const made = new FakePlayer(link); players.push(made); return made; },
   VideoView,
 });
-
-/** The first picture of the clip stands on the page. */
-export const firstPicture = () => act(async () => { (screen.getByTestId('clip-view', { includeHiddenElements: true }).props.onFirstFrameRender as () => void)(); });
