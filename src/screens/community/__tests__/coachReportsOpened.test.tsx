@@ -210,8 +210,20 @@ it.each([
 describe('a link lives 15 minutes', () => {
   /** The page has stood open this long: the links came with the read. */
   const later = (minutes: number) => { const now = Date.now; const plus = minutes * MINUTE; jest.spyOn(Date, 'now').mockImplementation(() => now() + plus); };
-  const all = () => JSON.stringify(hand.view.toJSON());
-  const waiting = () => { let go: (items: unknown[]) => void = () => undefined; let stop: () => void = () => undefined; answer = () => new Promise((yes, no) => { go = (items) => yes({ data: { items } }); stop = () => no(Object.assign(new Error('Network Error'), { isAxiosError: true, config: {} })); }); return { go: (...items: unknown[]) => act(async () => { go(items); await new Promise((r) => setTimeout(r, 5)); }), stop: () => act(async () => { stop(); await new Promise((r) => setTimeout(r, 5)); }) }; };
+  type Host = { props: Record<string, unknown> };
+  const hosts = (match: (n: Host) => boolean) => (hand.view.root as unknown as { queryAll: (m: (n: Host) => boolean) => Host[] }).queryAll(match);
+  /** The pictures the phone is asked for. */
+  const pictures = () => hosts((n) => n.props.source !== undefined).map((n) => (n.props.source as { uri?: string }).uri).filter(Boolean);
+  /** From now on the queue is answered only when the test says so. */
+  const waiting = () => {
+    const held = { yes: (_: unknown) => undefined as void, no: (_: unknown) => undefined as void };
+    answer = () => new Promise((yes, no) => { Object.assign(held, { yes, no }); });
+    const then = (run: () => void) => act(async () => { run(); await new Promise((done) => setTimeout(done, 5)); });
+    return {
+      go: (...items: unknown[]) => then(() => held.yes({ data: { items } })),
+      stop: () => then(() => held.no(Object.assign(new Error('Network Error'), { isAxiosError: true, config: {} }))),
+    };
+  };
 
   it('a photo opened after more than ten: the queue is read again first, once, and the new link is shown', async () => {
     queue(report(1, photo('https://img.example/old.jpg')), report(2));
@@ -221,10 +233,10 @@ describe('a link lives 15 minutes', () => {
     await tap(1);
     expect(reads()).toBe(2);
     expect(view.getByText('Name 1')).toBeTruthy();
-    expect(all()).not.toContain('old.jpg');
+    expect(pictures()).toEqual([]);
     expect(view.queryByTestId(`${T('photo', 1)}-failed`)).toBeNull();
     await read.go(report(1, photo('https://img.example/new.jpg')), report(2));
-    expect(all()).toContain('new.jpg');
+    expect(pictures()).toEqual(['https://img.example/new.jpg']);
     expect(reads()).toBe(2);
   });
 
@@ -266,8 +278,9 @@ describe('a link lives 15 minutes', () => {
     expect(reads()).toBe(2);
     // Pulled down, the new link comes, as the words say.
     queue(report(1, photo('https://img.example/new.jpg')), report(2));
-    await act(async () => { view.root.queryAll((n: { props: Record<string, unknown> }) => typeof n.props.onRefresh === 'function')[0].props.onRefresh(); });
-    await waitFor(() => expect(all()).toContain('new.jpg'));
+    const pull = hosts((n) => !!n.props.refreshControl)[0].props.refreshControl as { props: { onRefresh: () => void } };
+    await act(async () => { pull.props.onRefresh(); });
+    await waitFor(() => expect(pictures()).toEqual(['https://img.example/new.jpg']));
   });
 });
 
