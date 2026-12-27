@@ -16,6 +16,9 @@
  *      another page, a ClientDetail of its own in this one's place.
  *   5. "Reject" → reason modal → POST /coach/ai/drafts/:draftId/reject.
  *
+ * Each draft has a page of its own (getId, CoachNavigator): `draftId` never changes under what is typed here, and another
+ * draft or a push message may open over this page while one of its boxes is up.
+ *
  * Doctrine-clean: theme tokens, no emoji, no hex literals.
  */
 
@@ -92,10 +95,12 @@ export default function AIWorkoutDraftScreen() {
     setPayload(model.view);
   }, []);
 
-  usePreventRemove(dirty, ({ data }) => {
+  usePreventRemove(dirty, ({ data: { action } }) => {
+    // Back names no stack, and would then take away whatever came over this page while the question was up.
+    const leave = () => navigation.dispatch(action.type === 'GO_BACK' ? { ...action, source: route.key, target: navigation.getState().key } : action);
     Alert.alert('Discard edits?', 'Changes that have not been saved will be removed.', [
       { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+      { text: 'Discard', style: 'destructive', onPress: leave },
     ]);
   });
 
@@ -287,7 +292,8 @@ export default function AIWorkoutDraftScreen() {
       fireAiHaptic('warning');
       setShowRejectModal(false);
       Alert.alert('Rejected', 'Draft rejected.', [
-        { text: 'OK', onPress: () => navigation.goBack() },
+        // This very page goes, as after Approve; goBack would take whatever lies over it.
+        { text: 'OK', onPress: () => navigation.dispatch({ ...StackActions.pop(), target: navigation.getState().key }) },
       ]);
     } catch (err) {
       fireAiHaptic('error');
