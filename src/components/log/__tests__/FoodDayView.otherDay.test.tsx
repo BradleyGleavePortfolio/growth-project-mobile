@@ -109,7 +109,7 @@ const open = async (date = today) => {
 };
 /** The words of a part, as they are read on one line. */
 const words = (node: unknown): string => (typeof node === 'string' ? node : ((node as { children?: unknown[] }).children ?? []).map(words).join(''));
-const page = () => words(screen.getByTestId('food-day'));
+const page = () => words(screen.getByTestId('food-day')).replace(/\u00A0/g, ' ');
 /** What of these is on the page; never a part itself in an assertion: a failing one would print the whole tree. */
 const there = (...ids: string[]) => ids.filter((id) => !!screen.queryByTestId(id));
 const says = (...lines: (string | RegExp)[]) => lines.filter((line) => screen.queryAllByText(line).length > 0);
@@ -200,19 +200,18 @@ it('tomorrow opens on the same page and takes a food', async () => {
   expect(await logOats()).toMatchObject({ date: tomorrow, meal_type: 'breakfast' });
 });
 
-it.each([['no account yet', null], ['an account', { id: 'client' }]])('from the first frame, with %s, the older page is never drawn', async (_what, user) => {
-  mockUser = user;
-  const seen: boolean[] = [];
-  const Probe = () => { React.useEffect(() => { seen.push(!!screen.queryByTestId('food-log-page')); }); return null; };
+it('before the phone has read who is signed in, the day waits as its skeleton: never the older page, and nothing read for nobody', async () => {
+  mockUser = null;
   useClientStore.getState().setSelectedDate(today);
-  await render(<QueryClientProvider client={new QueryClient()}><LogScreen /><Probe /></QueryClientProvider>);
-  expect(there('food-log-page')).toEqual([]);
-  if (!user) {
-    expect(screen.getByTestId('food-day-loading')).toBeTruthy();
-    // Nobody is known: nothing is read for anybody.
-    expect([mockGet.mock.calls, mockDaily.mock.calls]).toEqual([[], []]);
-  }
-  expect(seen).not.toContain(true);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const tree = () => <QueryClientProvider client={client}><LogScreen /></QueryClientProvider>;
+  const view = await render(tree());
+  expect(there('food-log-page', 'food-day-loading')).toEqual(['food-day-loading']);
+  expect([mockGet.mock.calls, mockDaily.mock.calls]).toEqual([[], []]);
+  mockUser = { id: 'client' };
+  await view.rerender(tree());
+  expect(await screen.findByText('Log what you eat today')).toBeTruthy();
+  chosenLook();
 });
 
 describe('the day did not load', () => {

@@ -8,6 +8,7 @@
  * after the now line. A workout with no time follows the pre-workout meal (or closes the day).
  */
 import type { FoodLog } from '../../types';
+import { bucketDateLocal } from '../date';
 import type { DaySlot, FoodDay } from './foodDay';
 
 export type TimelineItem =
@@ -31,11 +32,15 @@ export function clockOf(min: number): string {
   return `${h % 12 === 0 ? 12 : h % 12}:${mm} ${h < 12 ? 'am' : 'pm'}`;
 }
 
-/** A log row's local clock time, or null when the row has no readable createdAt. */
+/**
+ * A log row's local clock time, or null when the row has no readable createdAt. FOOD-DAY-ONE-M: a food written down on
+ * another day than its own (yesterday's dinner, logged this morning) has no time either: the clock then is not that day's.
+ */
 export function logMinutes(log: FoodLog): number | null {
   if (!log.createdAt) return null;
   const d = new Date(log.createdAt);
-  return Number.isNaN(d.getTime()) ? null : d.getHours() * 60 + d.getMinutes();
+  if (Number.isNaN(d.getTime()) || (log.date && bucketDateLocal(d) !== log.date)) return null;
+  return d.getHours() * 60 + d.getMinutes();
 }
 
 const firstLogMin = (slot: DaySlot): number | null => {

@@ -107,8 +107,8 @@ export function withQueuedFoods(
 /** True for a row that counts in the day's numbers (everything but a refused offline food). */
 export const countsInDay = (log: FoodLog): boolean => log.offline !== 'refused';
 
-/** OFFLINE-WATER-WEIGHT-M: a water entry as the water card lists it; a glass on this phone carries its state. */
-export type ShownWaterEntry = WaterEntry & { offline?: 'waiting' | 'refused' };
+/** OFFLINE-WATER-WEIGHT-M: a water entry as the water card lists it; a glass on this phone carries its state, and when it was refused. */
+export type ShownWaterEntry = WaterEntry & { offline?: 'waiting' | 'refused'; refused_at?: string };
 
 const ML_PER_OZ = 29.5735;
 
@@ -132,7 +132,8 @@ export function withQueuedWater(
     const answerId = (item as SentWaterWeightLog).answerId;
     if ((answerId && onServer.has(answerId)) || added.some((a) => a.id === item.id)) continue;
     const offline = item.parkedAt ? 'refused' : 'waiting';
-    added.push({ id: item.id, amount_ml: item.log.amount_ml, logged_at: new Date(item.createdAt || Date.now()).toISOString(), offline });
+    added.push({ id: item.id, amount_ml: item.log.amount_ml, logged_at: new Date(item.createdAt || Date.now()).toISOString(), offline,
+      ...(item.parkedAt ? { refused_at: new Date(item.parkedAt).toISOString() } : {}) });
     if (offline === 'waiting') ml += item.log.amount_ml;
   }
   return { waterOz: Math.round(ml / ML_PER_OZ), waterEntries: added.length ? [...server.entries, ...added] : server.entries };

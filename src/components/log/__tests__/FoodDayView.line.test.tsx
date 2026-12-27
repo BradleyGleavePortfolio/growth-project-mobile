@@ -165,7 +165,8 @@ it.each([320, 360, 393].flatMap((width) => [1, 1.3, 2, 3.1].flatMap((fontScale) 
     mockWindow = { ...mockWindow, width, fontScale };
     await AsyncStorage.setItem('gp_client_settings', JSON.stringify({ unit: set }));
     await render(<WaterRow today currentOz={67} onAdd={jest.fn()} />);
-    const row = await screen.findByLabelText(unit === 'oz' ? /ounces/ : /milliliters\./).then(() => screen.getByTestId('water-row'));
+    await screen.findByLabelText(unit === 'oz' ? /^Water, .* ounces/ : /^Water, .* milliliters/);
+    const row = screen.getByTestId('water-row');
     const frames = framesOf(row);
     const [words, small, large] = within(row).getAllByRole('button').map((b) => frames.get(b)!);
     for (const f of [words, small, large]) {
