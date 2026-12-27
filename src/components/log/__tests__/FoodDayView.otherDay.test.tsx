@@ -3,7 +3,7 @@
 // that did not load keeps the green top and every way to log, a plan that did not load leaves the day's meals to be seen,
 // and the day's carbs and fat stand in one quiet line under the last meal. Real page and store; only the network is mocked.
 import React from 'react';
-import { Alert, Text } from 'react-native';
+import { Alert } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LogScreen from '../../../screens/client/LogScreen';
@@ -348,11 +348,11 @@ describe('the day\'s carbs and fat', () => {
     expect(says(/Carbs/)).toEqual([]);
   });
 
-  it('no line while the day is still being read', async () => {
+  it.each([['today', today, "Loading today's meals"], ['yesterday', yesterday, "Loading this day's meals"]])('no line while %s is still being read, and its rest says so for its own day', async (_what, date, spoken) => {
     mockDaily.mockReturnValue(new Promise(() => {}));
-    useClientStore.getState().setSelectedDate(today);
-    await render(<QueryClientProvider client={new QueryClient()}><LogScreen /><Text>beside</Text></QueryClientProvider>);
-    expect(screen.getByTestId('food-day-loading')).toBeTruthy();
+    useClientStore.getState().setSelectedDate(date);
+    await render(<QueryClientProvider client={new QueryClient()}><LogScreen /></QueryClientProvider>);
+    expect(screen.getByTestId('food-day-loading').props.accessibilityLabel).toBe(spoken);
     expect(says(/Carbs/)).toEqual([]);
   });
 });
