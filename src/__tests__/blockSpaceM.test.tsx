@@ -276,7 +276,7 @@ describe('BS2: a row drawn without the rule', () => {
         <Row id="x" name="Kim Lee" isCoach={isCoach} createdAt="2026-10-22T08:00:00.000Z" body="Hello" authorId="coach-2" viewerUserId="me-1" viewerCoachId="coach-1" offline={false} />
       </QueryClientProvider>,
     );
-    expect(await blockWords(r, 'x', 'dots')).toBe(words);
+    expect(await blockWords(r, 'x', 'screen reader')).toBe(words);
   });
 });
 
@@ -348,7 +348,7 @@ describe('BS4: the block itself, in the menu\'s own words and call', () => {
     refuse = { status: 403, data: { error: 'forbidden', code: 'community.block.workspace_coach',
       message: 'You cannot block your coach. You can report a message or post, or email the safety contact in Community safety.' } };
     const r = await open();
-    await askBlock(r, 'kim-text', 'dots');
+    await askBlock(r, 'kim-text', 'screen reader');
     await answer('Block');
     expect(alert).toHaveBeenLastCalledWith('Not blocked', expect.stringMatching(/^You cannot block your coach\./));
     expect(r.getByTestId('space-chat-row-kim-text')).toBeTruthy();
@@ -359,7 +359,7 @@ describe('BS4: the block itself, in the menu\'s own words and call', () => {
 describe('BS5: the way back', () => {
   it('BS5: Community safety lists the blocked coach; Unblock sends one unblock and their messages are back', async () => {
     const r = await open();
-    await askBlock(r, 'kim-text', 'dots');
+    await askBlock(r, 'kim-text', 'screen reader');
     await answer('Block');
     await waitFor(() => expect(r.queryByTestId('space-chat-row-kim-text')).toBeNull());
     await r.rerender(<QueryClientProvider client={client}><Safety /></QueryClientProvider>);
