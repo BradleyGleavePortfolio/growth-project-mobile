@@ -87,12 +87,12 @@ export function WorkoutsTab({
         <Pressable
           testID="workouts-build-with-ai"
           accessibilityRole="button"
-          accessibilityLabel={`Build a program for ${first} with AI`}
-          accessibilityHint="Opens the Coach AI program generator. Nothing reaches the client until you approve it."
+          accessibilityLabel={`Build a program for ${first} with Roman`}
+          accessibilityHint="Opens Roman's program generator. Nothing reaches the client until you approve it."
           onPress={onBuildWithAi}
           style={{ alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 4, padding: spacing.lg, backgroundColor: sc.accent, marginBottom: spacing.md }}
         >
-          <Text style={[typography.bodyMd, { color: sc.textOnAccent, textAlign: 'center' }]}>{`Build a program for ${first} with AI`}</Text>
+          <Text style={[typography.bodyMd, { color: sc.textOnAccent, textAlign: 'center' }]}>{`Build a program for ${first} with Roman`}</Text>
         </Pressable>
       ) : null}
       {onOpenClientCopy ? <AdjustForClientEntry firstName={first} onOpened={onOpenClientCopy} /> : null}

@@ -34,13 +34,14 @@ import type { ClientsStackParamList } from '../../navigation/CoachNavigator';
 import type { CoachAiDraftType, CoachAiStatus } from '../../types/coachAi';
 import { errorMessage } from '../../types/common';
 import AiRefusalNotice from '../ai/AiRefusalNotice';
+import RomanFace from '../roman/RomanFace';
 import { aiRefusalOf, type AiRefusal } from '../../lib/ai/aiRefusal';
 import { layout, radius } from '../../theme/tokens';
 import { useDraftLook, type Refusal } from './useDraftLook';
 
-const AI_UNAVAILABLE = 'AI is temporarily unavailable. Try again later.';
-const LOOKING = 'Still generating. This can take up to 5 minutes. You can leave this page and find it under Pending AI drafts later.';
-const NOTHING_CAME = 'No draft arrived. Look in Pending AI drafts before you generate again.';
+const AI_UNAVAILABLE = 'Roman is not available right now. Try again later.';
+const LOOKING = "Still generating. This can take up to 5 minutes. You can leave this page and find it under Roman's drafts later.";
+const NOTHING_CAME = "No draft arrived. Look in Roman's drafts before you generate again.";
 
 type Mode = 'workout' | 'insight' | null;
 
@@ -270,7 +271,6 @@ export default function CoachAiSection({
           testID="coach-ai-cta-workout"
         />
         <CoachAiCta
-          icon="sparkles-outline"
           label="Generate weekly insight"
           disabled={!ready || looking}
           onPress={() => {
@@ -325,7 +325,7 @@ export default function CoachAiSection({
         </TouchableOpacity>
       ) : null}
 
-      {/* Pending AI drafts inbox button */}
+      {/* Roman's drafts inbox button */}
       {ready && !lookLine && !readyDraft ? (
         <TouchableOpacity
           style={styles.inboxBtn}
@@ -335,7 +335,7 @@ export default function CoachAiSection({
           testID="coach-ai-inbox-btn"
         >
           <Ionicons name="albums-outline" size={14} color={colors.textMuted} />
-          <Text style={styles.inboxBtnText}>Pending AI drafts</Text>
+          <Text style={styles.inboxBtnText}>{"Roman's drafts"}</Text>
         </TouchableOpacity>
       ) : null}
 
@@ -348,7 +348,7 @@ export default function CoachAiSection({
       >
         <View style={styles.modalContainer}>
           <ModalHeader
-            title="Pending AI drafts"
+            title="Roman's drafts"
             onClose={() => setInboxOpen(false)}
           />
           <ScrollView contentContainerStyle={styles.modalContent}>
@@ -560,7 +560,8 @@ function CoachAiCta({
   onPress,
   testID,
 }: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  /** Without one: Roman's face. */
+  icon?: React.ComponentProps<typeof Ionicons>['name'];
   label: string;
   disabled: boolean;
   onPress: () => void;
@@ -578,11 +579,7 @@ function CoachAiCta({
       accessibilityLabel={label}
       testID={testID}
     >
-      <Ionicons
-        name={icon}
-        size={20}
-        color={disabled ? colors.textMuted : colors.primary}
-      />
+      {icon ? <Ionicons name={icon} size={20} color={disabled ? colors.textMuted : colors.primary} /> : <RomanFace size={20} />}
       <Text style={[styles.ctaText, disabled && styles.ctaTextDisabled]} numberOfLines={2}>
         {label}
       </Text>

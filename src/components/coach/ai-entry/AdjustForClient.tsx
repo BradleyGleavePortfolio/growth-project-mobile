@@ -4,7 +4,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import HapticPressable from '../../HapticPressable';
-import { Ionicons } from '@expo/vector-icons';
+import RomanFace from '../../roman/RomanFace';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, spacing, typography } from '../../../theme/tokens';
 import { footerBottomPadding, useScreenInsets } from '../../../ui';
@@ -74,7 +74,7 @@ function PickSheet({ firstName, visible, onClose, onGone, onOpened }: { firstNam
             </HapticPressable>
           </View>
           <Text style={[typography.caption, { color: sc.textMuted, marginBottom: spacing.sm }]}>
-            {`Pick a saved workout. ${firstName} gets a copy to adjust with Ask AI; the saved workout stays as it is.`}
+            {`Pick a saved workout. ${firstName} gets a copy to adjust with Roman; the saved workout stays as it is.`}
           </Text>
           {error ? <Text testID="adjust-for-client-error" accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{error}</Text> : null}
           <ScrollView contentContainerStyle={{ paddingBottom: spacing.lg }}>
@@ -109,9 +109,9 @@ function Entry({ firstName, onOpened }: EntryProps) {
   return (
     <>
       <HapticPressable testID="workouts-adjust-with-ai" accessibilityRole="button" accessibilityLabel={`Adjust a saved workout for ${firstName}`}
-        accessibilityHint="Copies the workout for this client and opens Ask AI. Nothing reaches the client until you assign it."
+        accessibilityHint="Copies the workout for this client and opens Ask Roman. Nothing reaches the client until you assign it."
         onPress={() => sheet.open(firstName)} style={[styles.entry, { borderColor: sc.border }]}>
-        <Ionicons name="sparkles-outline" size={20} color={sc.accentText} />
+        <RomanFace size={24} />
         <Text style={[typography.bodyMd, { color: sc.textPrimary }]}>{`Adjust a saved workout for ${firstName}`}</Text>
       </HapticPressable>
       {/* The page it opens brings a sheet of its own (Ask AI), which an iPhone would refuse while this one still leaves. */}

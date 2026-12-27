@@ -1,9 +1,10 @@
-/** Ask AI sheet (AIB-5): prompt, chips, staged reveal, change cards with keep toggles, Apply N / Discard. Cards spring in on a stagger; Reduce Motion: no springs, no stagger. */
+/** Ask Roman sheet (AIB-5): prompt, chips, staged reveal, change cards with keep toggles, Apply N / Discard. Cards spring in on a stagger; Reduce Motion: no springs, no stagger. */
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import HapticPressable from '../../HapticPressable';
 import CoachExerciseName from '../workout-builder/CoachExerciseName';
 import AiRefusalNotice from '../../ai/AiRefusalNotice';
+import RomanFace from '../../roman/RomanFace';
 import { useReduceMotion } from '../../../screens/client/wearables/components/useReduceMotion';
 import { AI_BUILDER_INJURY_AREAS, AI_BUILDER_INSTRUCTION_MAX, AI_BUILDER_QUICK_ACTIONS, type AiBuilderChange, type AiBuilderInjuryArea, type AiBuilderQuickAction } from '../../../api/aiBuilderApi';
 import { layout, radius, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
@@ -72,7 +73,7 @@ export default function AiBuilderSheet({ open, onClose, ai, isBlank, sc, clientF
   const blocked = st === 'paused' || st === 'not_configured' ? PAUSED_COPY : st === 'no_credits' ? noCreditsCopy(ai.status?.credits.resets_at ?? null) : ai.statusError;
   const busy = ai.phase === 'thinking' || ai.phase === 'applying';
   const p = ai.proposal;
-  const prompt = isBlank ? 'Describe the workout to build' : 'Ask AI to change this workout';
+  const prompt = isBlank ? 'Describe the workout to build' : 'Ask Roman to change this workout';
   const canSend = !busy && !!text.trim();
   const n = ai.acceptedIds.length;
   const pop = useRef(new Animated.Value(1)).current; // the Apply count pops when a keep toggle changes it
@@ -116,16 +117,20 @@ export default function AiBuilderSheet({ open, onClose, ai, isBlank, sc, clientF
       <KeyboardAvoidingView style={[styles.backdrop, { backgroundColor: sc.overlay }]}>
         <View testID="ai-builder-sheet" style={[styles.sheet, { backgroundColor: sc.bgPrimary, borderColor: sc.border, paddingBottom: footerBottomPadding(insets.bottom) }]}>
           <View style={[styles.handle, { backgroundColor: sc.border }]} accessible={false} />
-          <View style={styles.row}>
-            <Text accessibilityRole="header" style={[typography.h2, styles.grow, { color: sc.textPrimary }]}>Ask AI</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close Ask AI" onPress={close} disabled={ai.phase === 'applying'} hitSlop={12} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+          <View testID="ai-builder-head" style={styles.row}>
+            <RomanFace size={40} />
+            <View style={styles.grow}>
+              <Text accessibilityRole="header" style={[typography.h2, { color: sc.textPrimary }]}>Ask Roman</Text>
+              <Text style={[typography.caption, { color: sc.textMuted }]}>AI assistant</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close Ask Roman" onPress={close} disabled={ai.phase === 'applying'} hitSlop={12} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
               <Text style={[typography.bodyMd, { color: sc.accentText }]}>Close</Text>
             </Pressable>
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: spacing.lg }}>
             {blocked ? line('ai-builder-blocked', blocked) : null}
             {ai.statusError ? (
-              <HapticPressable intent="light" testID="ai-builder-retry" accessibilityRole="button" accessibilityLabel="Check Ask AI again" accessibilityState={{ disabled: ai.checking }}
+              <HapticPressable intent="light" testID="ai-builder-retry" accessibilityRole="button" accessibilityLabel="Check again" accessibilityState={{ disabled: ai.checking }}
                 disabled={ai.checking} onPress={ai.retryStatus} style={[styles.button, styles.outline, { borderColor: sc.border }]}>
                 <Text style={[typography.bodyMd, { color: sc.textPrimary }]}>{ai.checking ? 'Checking' : 'Try again'}</Text>
               </HapticPressable>
@@ -147,7 +152,7 @@ export default function AiBuilderSheet({ open, onClose, ai, isBlank, sc, clientF
                     )}
                   </View>
                 ) : null}
-                <Pressable testID="ai-builder-send" accessibilityRole="button" accessibilityLabel="Send to Ask AI" accessibilityState={{ disabled: !canSend }}
+                <Pressable testID="ai-builder-send" accessibilityRole="button" accessibilityLabel="Send to Roman" accessibilityState={{ disabled: !canSend }}
                   disabled={!canSend} onPress={() => send()} style={({ pressed }) => [styles.button, { backgroundColor: canSend ? sc.accent : sc.disabledBg }, pressed && styles.pressed]}>
                   <Text style={[typography.bodyMd, { color: canSend ? sc.textOnAccent : sc.textOnDisabled }]}>Send</Text>
                 </Pressable>
