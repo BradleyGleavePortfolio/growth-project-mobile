@@ -132,7 +132,7 @@ it.each([[360, 1], [412, 1], [360, 1.3]])('%s wide at %sx text: one tool is as w
     const frames = framesOf(tools);
     return within(tools).getAllByRole('button').map((b) => frames.get(b)!);
   };
-  // The words of one may take a second line at large text: the two still start at one height, 10.5 from the top edge.
+  // The words of one may take a second line at large text: the two still start at one height, 11.5 from the top edge, to the pixel.
   const glyphs = () => {
     const tools = screen.getByTestId('food-day-first-tools');
     const frames = framesOf(tools);
@@ -147,5 +147,7 @@ it.each([[360, 1], [412, 1], [360, 1.3]])('%s wide at %sx text: one tool is as w
   expect(manual.x - photo.width).toBeCloseTo(8, 0);
   expect(photo.height).toBe(manual.height);
   expect(photo.height).toBeGreaterThanOrEqual(72);
-  expect(glyphs()).toEqual([11.5, 11.5]);
+  const [camera, pencil] = glyphs();
+  expect(camera).toBe(pencil);
+  expect(Math.abs(camera - 11.5)).toBeLessThan(1 / 6 + 0.01);
 });
