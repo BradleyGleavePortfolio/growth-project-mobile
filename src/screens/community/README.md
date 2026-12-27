@@ -210,6 +210,18 @@ and gives v3's total line from `usePackageReach` (COMMUNITY-PACKAGE-REACH-BE).
 Public is COACH-PUBLIC-SPACE-M's. Tests: `CSAMAccess.test.tsx`,
 `CSAMChangeVisibility.test.tsx`.
 
+## New space: sections, Inside and round choices (COACH-NEW-SPACE-M)
+
+Step 1 of `CoachNewSpaceScreen.tsx` has three kinds, Section the third ("A space that holds spaces. It has no chat of its
+own."), and Inside: `CoachInsideSheet.tsx` lists Top level and the sections a space can sit in (at most 3 levels, never one
+still on its way to the server), and the create sends `parent_id` only when a section is picked. Section is not offered where
+it could hold nothing. Edit layout can open the page with `kind: 'section'` and with `levels`, each section's level in its
+draft. Step 2 is three round choices: All my clients creates from there, Included with a package and Public on TGP go on with
+Next; a section cannot be public, because nobody could join it from a link. Inside a package section Next opens the packages
+with that section's own picked; they stay in that section, from the first frame in which the list no longer has it. A picked
+card is sage with a 2 px forest edge. Change visibility (`edit`) has none of the new parts and keeps its package button.
+Tests: `CSLLayers.test.tsx`, `D10CNewSpace.test.tsx`, `CSAMChangeVisibility.test.tsx`, `CoachPublicSpace.test.tsx`.
+
 ## Public on TGP, the coach's half (COACH-PUBLIC-SPACE-M)
 
 New space's step 2 has a third card, Public on TGP (C6CHAT-S-V2 v2). It opens
