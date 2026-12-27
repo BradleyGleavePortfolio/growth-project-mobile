@@ -291,6 +291,7 @@ export default function ContentAttachForm({
       writeMessage('');
     }
     setAsks(asksOf(content));
+    setAsking(false);
     setError('');
     setOpening((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -587,7 +588,7 @@ export default function ContentAttachForm({
                 {isMessage && (hasHour || isCheckIn) ? (
                   <View>
                     {hasHour ? <HourField at={when.at} onPick={(at) => plan({ at })} last={!says && !isCheckIn} /> : <View style={sheet.line} />}
-                    {isCheckIn ? <AsksRow value={asksInWords(asks)} onPress={() => { Keyboard.dismiss(); setAsking(true); }} /> : null}
+                    {isCheckIn ? <AsksRow value={asksInWords(asks)} disabled={saving} onPress={() => { Keyboard.dismiss(); setAsking(true); }} /> : null}
                     {isCheckIn && says ? <View style={sheet.line} /> : null}
                   </View>
                 ) : null}
@@ -608,7 +609,7 @@ export default function ContentAttachForm({
           </View>
 
           {isEdit && isMessage ? (
-            <Text style={sheet.small}>New words go to everyone who has not had this yet. A new day or time counts for new clients.</Text>
+            <Text style={sheet.small}>{`New words${isCheckIn ? ' and questions' : ''} go to everyone who has not had this yet. A new day or time counts for new clients.`}</Text>
           ) : null}
 
           <View style={styles.end}>
@@ -703,12 +704,15 @@ function HourField({ at, onPick, last }: { at: string; onPick: (at: string) => v
   );
 }
 
-/** What a check-in asks, in one value: beside its words while both have room, else under them. A tap opens the page of its own. */
-function AsksRow({ value, onPress }: { value: string; onPress: () => void }) {
+/**
+ * What a check-in asks, in one value: beside its words while both have room, else under them. A tap opens the page of its
+ * own; not while a save is on its way: the answer closes the form, and an iPhone then keeps a page that nobody can close.
+ */
+function AsksRow({ value, disabled, onPress }: { value: string; disabled: boolean; onPress: () => void }) {
   const sheet = useSheetStyles();
   const { fontScale } = useWindowDimensions();
   return (
-    <TouchableOpacity style={styles.asksRow} onPress={onPress} accessibilityRole="button" accessibilityLabel={`What it asks, ${value}`} testID="content-attach-asks">
+    <TouchableOpacity style={styles.asksRow} onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={`What it asks, ${value}`} testID="content-attach-asks">
       <Text style={sheet.strong}>What it asks</Text>
       <View style={[styles.asksValue, { flexBasis: 120 * fontScale }]}>
         {/* 'a line' and '2 own' stay on one line. */}

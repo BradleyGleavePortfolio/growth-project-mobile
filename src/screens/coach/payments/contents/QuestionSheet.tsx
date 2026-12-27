@@ -1,7 +1,7 @@
 /**
  * CHECKIN-ASKS-M: the page "Your question" (sheet 39, panel 7): the words of one own question of a check-in and how the
  * client answers it, with a still picture made of the parts of the client's own page. What the server refuses in a question
- * (check-in-asks.ts there) is refused here first, in its words. Nothing leaves the page but through its main button.
+ * (check-in-asks.ts there) is refused here first, in this page's own words. Nothing leaves the page but through its main button.
  */
 import React, { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { AccessibilityInfo, Keyboard, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
@@ -41,10 +41,10 @@ const READY: { text: string; kind: QuestionKind }[] = [
 
 /** Why this cannot be asked, for the coach; null when it can. */
 function whyNot(text: string, others: string[]): string | null {
-  if (!text || text.length > QUESTION_MAX || NOT_ONE_LINE.test(text)) return `A question is one line of 1 to ${QUESTION_MAX} letters.`;
+  if (!text || text.length > QUESTION_MAX || NOT_ONE_LINE.test(text)) return `Write your question on one line, up to ${QUESTION_MAX} letters.`;
   const word = wordInBrackets(text);
-  if (word) return `${word} cannot be filled in inside a question. Take the brackets out.`;
-  return others.some((other) => other.toLowerCase() === text.toLowerCase()) ? 'Each thing can be asked once.' : null;
+  if (word) return `${word} does not work in a question. Take the brackets out.`;
+  return others.some((other) => other.toLowerCase() === text.toLowerCase()) ? 'This question is already on your list.' : null;
 }
 
 /** The second of two quick taps lands on what has just come up under the finger: right after `changed` nothing `settled` is taken. A clock set back does not hold a tap up. */

@@ -119,7 +119,7 @@ function AsksPage({ asks = FIRST, onDone, onClose }: Props) {
             </Pressable>
           ) : null}
         </View>
-        {own.length < OWN_MAX ? null : <Text style={sheet.small}>Ten questions is the most.</Text>}
+        {own.length < OWN_MAX ? null : <Text style={sheet.small}>Ten questions is the limit.</Text>}
       </View>
       <View style={s.anyway}>
         <View style={s.words}>
