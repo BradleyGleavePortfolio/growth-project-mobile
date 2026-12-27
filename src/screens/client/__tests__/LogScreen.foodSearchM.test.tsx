@@ -117,7 +117,7 @@ const at = (text: string) => {
   return i;
 };
 type HostNode = { props: Record<string, unknown>; children: Array<HostNode | string> | null };
-/** The tool row's three drawn columns, as rendered (host tree). */
+/** The places in the tool row, as rendered (host tree). */
 function toolCells(): HostNode[] {
   let row: HostNode | null = null;
   const walk = (n: unknown) => {
@@ -185,14 +185,12 @@ describe.each([['switch off: the classic Food log', false], ['switch on: the Sty
     expect(screen.queryAllByText(/Showing results for/)).toHaveLength(0);
   });
 
-  it('c12 U4: the Quick add tile, pressed with its event, opens an empty form on a fresh sheet and after typed words; column 3 stays empty',
+  it('c12 U4: the Quick add tile, pressed with its event, opens an empty form on a fresh sheet and after typed words; no place in its row is empty',
     async () => {
       jest.mocked(foodApi.search).mockResolvedValue(today('fairlife', [usda]) as never);
       await openSheet();
       const tools = screen.getByTestId('food-tools');
-      const cells = toolCells();
-      expect(cells).toHaveLength(3);
-      expect(cells[2].children ?? []).toHaveLength(0);
+      expect(toolCells().map((c) => c.children?.length ?? 0)).toEqual([1, 1]);
       await fireEvent.press(within(tools).getByRole('button', { name: 'Quick add, enter a food manually' }), { nativeEvent: {}, type: 'press' });
       expect((await screen.findByPlaceholderText('Food name')).props.value).toBe('');
       await fireEvent.press(screen.getByText('Back to search'));
