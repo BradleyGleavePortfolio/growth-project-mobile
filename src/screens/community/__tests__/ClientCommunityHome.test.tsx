@@ -298,6 +298,13 @@ describe('the name on top: the coach\'s own, and whole', () => {
     ['a coach who chose this very word', { name: 'Community', named: true }, 'Sam Rivera', 'Community'],
     ['no name chosen and no coach\'s name', { name: 'Community', named: false, coach: { first_name: null } }, null, 'Community'],
     ['a name from set-up of another shape', { name: 'My group', named: false }, 'Sam Rivera', "Sam's community"],
+    // growth-project-backend#1460: once the server says who the coach is, that is the whole answer.
+    ['the server says the coach has no name saved, whatever the older read says', { name: 'Community', named: false, coach: { first_name: null } }, 'Sam Rivera', 'Community'],
+    ['the server names no coach at all (a block, either way)', { name: 'Community', named: false, coach: null }, 'Sam Rivera', 'Community'],
+    ['an address in place of a first name', { name: 'Community', named: false, coach: { first_name: 'sam.rivera@example.com' } }, 'Sam Rivera', 'Community'],
+    ['anything with an @ in it', { name: 'Community', named: false, coach: { first_name: 'sam@gym' } }, null, 'Community'],
+    ['the server\'s own word for no name', { name: 'Community', named: false, coach: { first_name: 'Member' } }, null, 'Community'],
+    ['an older server with an address saved as the coach\'s name', { name: 'Community' }, 'sam@gym', 'Community'],
   ])('%s', async (_case, given, name, drawn) => {
     workspace = given;
     coach = name;
@@ -318,6 +325,27 @@ describe('the name on top: the coach\'s own, and whole', () => {
     await act(async () => { useBlockedUsersStore.setState({ blocked: [{ id: 'coach-sam', displayName: 'Sam', role: 'coach', blockedAt: '2026-12-27T09:00:00Z' }] }); });
     await waitFor(() => expect(view.getByTestId('community-home-name').props.children).toBe('Community'));
     expect(view.queryByText(/Sam/)).toBeNull();
+  });
+});
+
+describe('the name stays true', () => {
+  it('a name the coach saved meanwhile stands there when the page is back in front, read once for each return', async () => {
+    workspace = { name: 'Community', named: false, coach: { first_name: 'Sam' } };
+    const view = await mount();
+    await waitFor(() => expect(view.getByTestId('community-home-name').props.children).toBe("Sam's community"));
+    const reads = () => mockGet.mock.calls.filter(([url]) => url === `/community/workspaces/${WS}`).length;
+    expect(reads()).toBe(1);
+    await press(view, 'space-row-leaderboard');
+    workspace = { name: NAME, named: true, coach: { first_name: 'Sam' } };
+    await act(async () => { ref.goBack(); });
+    await waitFor(() => expect(view.getByTestId('community-home-name').props.children).toBe(NAME));
+    expect(reads()).toBe(2);
+  });
+
+  it('the tile takes a whole first character, not half an emoji', async () => {
+    workspace = { name: '\u{1F33F} Green Room' };
+    const view = await mount();
+    expect(view.getByText('\u{1F33F}', { includeHiddenElements: true })).toBeTruthy();
   });
 });
 
