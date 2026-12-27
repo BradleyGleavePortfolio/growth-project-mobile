@@ -310,6 +310,8 @@ it.each([...intoClients(true), ...intoClients(false)])('coachTabsV2 %s: %s opens
 // opens a chat with the real `openInboxChat` both inboxes use; a client's file opens it the way ClientDetail does.
 const stackOf = (tab: string) => ref.getRootState().routes.find((r) => r.name === tab)?.state?.routes.map((r) => r.name);
 const MESSAGES_TAB = tabName('Messages', 5);
+/** COACH-CHAT-BOX-M: how many tabs the bar shows: none in a client's chat that lies over another page. */
+const onBar = (view: Awaited<ReturnType<typeof mount>>) => view.queryAllByRole('tab').length;
 
 it('flag on: a chat opened from Messages opens in Messages; Back (also from its contact page) and the Messages tab return to the inbox', async () => {
   mockCommandCenter.__USING_MOCK_DATA = false; // what ships: the coach lands on Overview
@@ -317,14 +319,16 @@ it('flag on: a chat opened from Messages opens in Messages; Back (also from its 
   await fireEvent.press(view.getByRole('tab', { name: MESSAGES_TAB }));
   await fireEvent.press(view.getByText('../screens/coach/MessagesScreen'));
   expect([focusedTab(), stackOf('Messages'), stackOf('ClientsStack')]).toEqual(['Messages', ['MessagesInbox', 'ClientMessages'], ['ClientsList']]);
-  expect(view.getByRole('tab', { name: MESSAGES_TAB })).toBeSelected();
+  expect(onBar(view)).toBe(0);
   await fireEvent.press(view.getByText('../screens/coach/ClientMessagesScreen'));
-  expect(stackOf('Messages')).toEqual(['MessagesInbox', 'ClientMessages', 'ContactView']);
+  expect([stackOf('Messages'), onBar(view)]).toEqual([['MessagesInbox', 'ClientMessages', 'ContactView'], 6]);
+  expect(view.getByRole('tab', { name: MESSAGES_TAB })).toBeSelected();
   await act(async () => ref.goBack());
-  expect(ref.getCurrentRoute()?.name).toBe('ClientMessages');
+  expect([ref.getCurrentRoute()?.name, onBar(view)]).toEqual(['ClientMessages', 0]);
   await act(async () => ref.goBack());
-  expect([focusedTab(), ref.getCurrentRoute()?.name]).toEqual(['Messages', 'MessagesInbox']);
+  expect([focusedTab(), ref.getCurrentRoute()?.name, onBar(view)]).toEqual(['Messages', 'MessagesInbox', 6]);
   await fireEvent.press(view.getByText('../screens/coach/MessagesScreen'));
+  await fireEvent.press(view.getByText('../screens/coach/ClientMessagesScreen'));
   await fireEvent.press(view.getByRole('tab', { name: MESSAGES_TAB }));
   await waitFor(() => expect([focusedTab(), ref.getCurrentRoute()?.name]).toEqual(['Messages', 'MessagesInbox']));
 });
@@ -334,8 +338,16 @@ it("flag on: a chat opened from a client's file stays in Clients; Back returns t
   await act(async () => ref.navigate('ClientsStack', { screen: 'ClientDetail', params: CHAT }));
   await fireEvent.press(view.getByText('../screens/coach/ClientDetailScreen'));
   expect([focusedTab(), stackOf('ClientsStack'), stackOf('Messages')]).toEqual(['ClientsStack', ['ClientsList', 'ClientDetail', 'ClientMessages'], undefined]);
+  expect(onBar(view)).toBe(0);
   await act(async () => ref.goBack());
-  expect([focusedTab(), ref.getCurrentRoute()?.name]).toEqual(['ClientsStack', 'ClientDetail']);
+  expect([focusedTab(), ref.getCurrentRoute()?.name, onBar(view)]).toEqual(['ClientsStack', 'ClientDetail', 6]);
+});
+
+it('COACH-CHAT-BOX-M: a chat that is the first page of Messages has no page to go back to: the bar stays, with Messages selected', async () => {
+  const view = await mount();
+  await act(async () => ref.navigate('Messages', { screen: 'ClientMessages', params: CHAT }));
+  expect([stackOf('Messages'), onBar(view)]).toEqual([['ClientMessages'], 6]);
+  expect(view.getByRole('tab', { name: MESSAGES_TAB })).toBeSelected();
 });
 
 it.each([true, false])("coachTabsV2 %s: Message on a client file's safety card opens the chat in Messages over the inbox, the file kept in Clients (off: over the file); Back lands there", async (on) => {
@@ -510,9 +522,10 @@ it.each([
   const [chatTab, root] = on ? ['Messages', 'MessagesInbox'] : ['ClientsStack', 'ClientsList'];
   expect([focusedTab(), stackOf(chatTab), ref.getCurrentRoute()?.params]).toEqual([chatTab, [root, 'ClientMessages'], CHAT]);
   if (opened.length) expect([messagesKeys()[0], before.includes(messagesKeys()[1])]).toEqual([before[0], false]);
-  expect(view.getByRole('tab', { name: on ? MESSAGES_TAB : /^Clients, tab/ })).toBeSelected();
+  expect(onBar(view)).toBe(0);
   await act(async () => ref.goBack());
   expect([focusedTab(), ref.getCurrentRoute()?.name]).toEqual([chatTab, root]);
+  expect(view.getByRole('tab', { name: on ? MESSAGES_TAB : /^Clients, tab/ })).toBeSelected();
   if (!on || tab === 'Messages') return;
   await act(async () => ref.goBack());
   expect([focusedTab(), ref.getCurrentRoute()?.name]).toEqual([tab, screen ?? ROOTS[tab] ?? tab]);
@@ -678,8 +691,9 @@ it.each([true, false].flatMap((on) => [[on, 'Reply', REPLY], [on, 'the peek Mess
   expect([focusedTab(), stackOf('Messages'), stackOf('ClientsStack'), ref.getCurrentRoute()?.params]).toEqual(on
     ? ['Messages', ['MessagesInbox', 'ClientMessages'], ['ClientsList'], CHAT]
     : ['ClientsStack', undefined, ['ClientsList', 'ClientMessages'], CHAT]);
-  expect(view.getByRole('tab', { name: on ? MESSAGES_TAB : /^Clients, tab/ })).toBeSelected();
+  expect(onBar(view)).toBe(0);
   await act(async () => ref.goBack());
+  expect(view.getByRole('tab', { name: on ? MESSAGES_TAB : /^Clients, tab/ })).toBeSelected();
   expect([focusedTab(), ref.getCurrentRoute()?.name]).toEqual(on ? ['Messages', 'MessagesInbox'] : ['ClientsStack', 'ClientsList']);
 });
 
@@ -689,7 +703,7 @@ it.each([['Reply', REPLY], ['peek Message Sam', PEEK_MESSAGE]])("flag on: the lo
   const view = await mount();
   await act(async () => ref.navigate('Messages', { screen: 'ClientMessages', params: OTHER, initial: false }));
   await fireEvent.changeText(view.getByLabelText('Message text'), 'See you at six');
-  await fireEvent.press(view.getByRole('tab', { name: /^Clients, tab/ }));
+  await act(async () => ref.navigate('ClientsStack')); // a notice: the bar is away in a chat
   for (const id of taps) await fireEvent.press(await view.findByTestId(id));
   expect(ask).not.toHaveBeenCalled();
   expect([stackOf('Messages'), ref.getCurrentRoute()?.params, box(view)]).toEqual([['MessagesInbox', 'ClientMessages'], CHAT, '']);
@@ -758,10 +772,11 @@ it('COACH-ROW-CHAT flag on: a message row opens that client\'s chat over the inb
   await tapRow(rowFor(DANA));
   expect(navigate.mock.calls).toEqual([['Messages', { screen: 'ClientMessages', params: DANA, initial: false }]]);
   expect([focusedTab(), stackOf('Messages'), ref.getCurrentRoute()?.params]).toEqual(['Messages', ['MessagesInbox', 'ClientMessages'], DANA]);
-  expect(view.getByRole('tab', { name: MESSAGES_TAB })).toBeSelected();
+  expect(onBar(view)).toBe(0);
   navigate.mockRestore();
   await act(async () => ref.goBack());
   expect([focusedTab(), ref.getCurrentRoute()?.name]).toEqual(['Messages', 'MessagesInbox']);
+  expect(view.getByRole('tab', { name: MESSAGES_TAB })).toBeSelected();
 });
 
 it.each([

@@ -165,6 +165,8 @@ const root = () => ref.getRootState() as unknown as StateLike;
 const tab = () => root().routes[root().index].name;
 const stack = (name: string) => root().routes.find((r) => r.name === name)?.state?.routes.map((r) => r.name);
 const front = () => ref.getCurrentRoute() as { key: string; name: string; params?: object };
+/** COACH-CHAT-BOX-M: the chat with the coach is the whole screen, as a space's chat is; every other page keeps the bar. */
+const barShows = (view: Awaited<ReturnType<typeof render>>) => view.queryByLabelText('Train') !== null;
 const go = (to: string, params?: object) => act(async () => { ref.navigate(to, params); });
 /** The page's own Back. */
 const back = () => act(async () => { mockNavs.get(front().key)?.goBack(); });
@@ -226,7 +228,7 @@ const TAPS: Tap[] = [
 const ROOTS: Record<string, string> = { Home: 'HomeMain', WorkoutTab: 'WorkoutMain', CalendarTab: 'CalendarHome', MoreTab: 'MoreIndex', CommunityTab: 'CommunityTab' };
 
 describe.each([['You was never opened', false], ['You holds another page', true]])('the page opens in the tab the client is in (%s)', (_you, youOpen) => {
-  it.each(TAPS)('%s: the bar stays, Back leads to where the tap was, and two fast taps open one page', async (_name, from, page, module, draws, press, opens, more = {}) => {
+  it.each(TAPS)('%s: the bar stays (away in a chat), Back leads to where the tap was, and two fast taps open one page', async (_name, from, page, module, draws, press, opens, more = {}) => {
     setFlags(more.flags);
     if (more.plans) mockPlans = more.plans;
     mockBody[module] = parts[draws];
@@ -243,15 +245,16 @@ describe.each([['You was never opened', false], ['You holds another page', true]
     await waitFor(() => expect([tab(), front().name]).toEqual([from, opens]));
     expect(stack(from)).toEqual([...before, opens]);
     if (more.params) expect(front().params).toEqual(more.params);
+    expect(barShows(view)).toBe(opens !== 'Messages');
     expect(root().routes.filter((r) => r.name !== from).map((r) => [r.name, stack(r.name)])).toEqual(others); // no other tab moved
 
     await back();
-    expect([tab(), front().name]).toEqual([from, page]);
+    expect([tab(), front().name, barShows(view)]).toEqual([from, page, page !== 'CommunitySpaceChat']);
     expect(stack(from)).toEqual(before);
   });
 });
 
-it.each([['Home', 'Progress'], ['WorkoutTab', 'YourWeeks'], ['CalendarTab', 'WorkoutAssignmentDetail'], ['CommunityTab', 'Messages'], ['MoreTab', 'Messages']])(
+it.each([['Home', 'Progress'], ['WorkoutTab', 'YourWeeks'], ['CalendarTab', 'WorkoutAssignmentDetail'], ['CommunityTab', 'Habits'], ['MoreTab', 'Habits']])(
   'a second tap on the button of %s, with %s open in it, leads to its first page', async (from, page) => {
     const view = await start();
     await go(from, { screen: page, params: DETAIL, initial: false });
@@ -400,15 +403,15 @@ describe('the name in the chat opens the page with Block over the chat, and Back
   });
   afterEach(() => jest.restoreAllMocks());
   const through = async (view: View, at: string, below: string[]) => {
-    await waitFor(() => expect([tab(), front().name]).toEqual([at, 'Messages']));
+    await waitFor(() => expect([tab(), front().name, barShows(view)]).toEqual([at, 'Messages', false]));
     await fireEvent.press(await view.findByLabelText('View Sam Rivera contact details'));
     expect(front()).toMatchObject({ name: 'ContactView', params: { contactId: 'k1', displayName: 'Sam Rivera', role: 'coach' } });
     expect([tab(), stack(at)]).toEqual([at, [...below, 'Messages', 'ContactView']]);
-    expect(view.getByLabelText('Block user')).toBeTruthy();
+    expect([!!view.getByLabelText('Block user'), barShows(view)]).toEqual([true, true]);
     await back();
-    expect([tab(), stack(at)]).toEqual([at, [...below, 'Messages']]);
-    await back();
-    expect([tab(), stack(at)]).toEqual([at, below]);
+    expect([tab(), stack(at), barShows(view)]).toEqual([at, [...below, 'Messages'], false]);
+    await fireEvent.press(view.getByLabelText('Go back')); // the arrow on the chat's own bar
+    expect([tab(), stack(at), barShows(view)]).toEqual([at, below, true]);
   };
 
   it.each(Object.entries(ROOTS))('in %s, over %s', async (at, first) => {
@@ -434,6 +437,22 @@ describe('the name in the chat opens the page with Block over the chat, and Back
     await act(async () => { push.routePushTap('Messages', undefined, 'push-3'); });
     await through(view, 'Home', ['HomeMain']);
     push.__resetPushTapRouterForTests();
+  });
+
+  it.each(Object.keys(ROOTS).slice(1))('COACH-CHAT-BOX-M: the first page of %s, with nothing under it to go back to: the bar stays', async (at) => {
+    const view = await start();
+    await go(at, { screen: 'Messages' });
+    expect([tab(), stack(at), barShows(view)]).toEqual([at, ['Messages'], true]);
+    await fireEvent.press(view.getByLabelText('Home'));
+    expect([tab(), barShows(view)]).toEqual(['Home', true]);
+  });
+
+  it('COACH-CHAT-BOX-M: Home is always there, so the chat that opens in it with no word about what lies under it has Home there', async () => {
+    const view = await start();
+    await go('Home', { screen: 'Messages' }); // the crisis card, Membership, a link of the lock
+    expect([stack('Home'), barShows(view)]).toEqual([['HomeMain', 'Messages'], false]);
+    await fireEvent.press(await view.findByLabelText('Go back'));
+    expect([front().name, barShows(view)]).toEqual(['HomeMain', true]);
   });
 
   // BLOCK-MY-COACH-M-2: the chat stays open for a client whose payment failed, so the page with Block does too.
@@ -499,7 +518,7 @@ describe('Check in, under a message of the coach, opens the form over the chat, 
   afterEach(() => jest.restoreAllMocks());
   const there = () => root().routes.map((r) => [r.name, stack(r.name)]);
 
-  it.each(Object.entries(ROOTS))('21: in %s, over %s: the bar stays, two fast taps open one form, and it opens again after Back', async (at, first) => {
+  it.each(Object.entries(ROOTS))('21: in %s, over %s: no tab moves, two fast taps open one form, and it opens again after Back', async (at, first) => {
     const view = await start();
     await go(at, { screen: 'Messages', initial: false });
     const before = there();

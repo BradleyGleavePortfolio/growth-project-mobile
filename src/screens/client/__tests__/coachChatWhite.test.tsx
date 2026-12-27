@@ -4,7 +4,7 @@
  * strip behind the clock beside it; only the server is stood in. Places are laid out by the phone's own engine (phoneScreen).
  */
 import React from 'react';
-import { Platform, StyleSheet, Text } from 'react-native';
+import { DeviceEventEmitter, Platform, StyleSheet, Text } from 'react-native';
 import { act, cleanup, fireEvent, render, within, type RenderResult } from '@testing-library/react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -12,6 +12,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import api from '../../../services/api';
 import { queryClient } from '../../../services/queryClient';
 import { STATUS_BAR_BONE, StatusBarBand } from '../../../components/StatusBarBand';
+import MessageBubble from '../../../components/messaging/MessageBubble';
 import { StyleBBubble, StyleBLoading, StyleBQueued, dayB, timeB, type StyleBBubbleProps } from '../../../components/messaging/StyleBThread';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
 import { colors, forestPop as fp, gold, neutral } from '../../../theme/tokens';
@@ -55,9 +56,9 @@ const CREAM = '#F1E8D5';
 const Stack = createNativeStackNavigator();
 const nav = createNavigationContainerRef<Record<string, object | undefined>>();
 const Pale = () => <Text>a page with a top of its own</Text>;
-const chat = (top = 47) => render(
+const chat = (top = 47, under = [{ name: 'Home' }]) => render(
   <SafeAreaInsetsContext.Provider value={{ top, bottom: 34, left: 0, right: 0 }}>
-    <NavigationContainer ref={nav} initialState={{ index: 1, routes: [{ name: 'Home' }, { name: 'Messages' }] }}>
+    <NavigationContainer ref={nav} initialState={{ index: under.length, routes: [...under, { name: 'Messages' }] }}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Home" component={Pale} />
         <Stack.Screen name="Messages" component={MessagesScreen} />
@@ -151,6 +152,13 @@ describe('"every page white" (#DYN-E101): no cream in the chat', () => {
     expect(drawn(u).length).toBeGreaterThan(1);
     expect(coloursOf(u)).not.toContain(CREAM);
   });
+});
+
+it.each([true, false])('COACH-CHAT-BOX-M: a shared card in the older bubble is white with the sage line (own %s)', async (isMe) => {
+  const card = { kind: 'weigh_in_run', value: 14, words: 'days in a row', from: '2026-10-04', to: '2026-10-17' };
+  const u = await render(<MessageBubble isMe={isMe} message={{ id: 'm1', body: '', created_at: at(-3), card } as never} onLongPress={jest.fn()} />);
+  const look = flat(u.getByLabelText(/days in a row/) as never);
+  expect(look).toMatchObject({ backgroundColor: neutral[0], borderWidth: 1, borderColor: fp.sageLine });
 });
 
 describe('green on top', () => {
@@ -304,7 +312,7 @@ describe('the box and its button', () => {
     await settle();
     const box = u.getByLabelText('Message text');
     expect(flat(box)).toMatchObject({ backgroundColor: neutral[0], borderWidth: 1, borderColor: fp.sageLine, borderRadius: 22, fontSize: 15, lineHeight: 22, color: fp.ink });
-    expect(flat(box.parent as never)).toMatchObject({ borderTopWidth: 1, borderTopColor: fp.sageLine, paddingTop: 8, paddingBottom: 8 });
+    expect(flat(box.parent as never)).toMatchObject({ borderTopWidth: 1, borderTopColor: fp.sageLine, paddingTop: 8 });
     const send = () => [flat(u.getByLabelText('Send message')).backgroundColor, inkOf(u.getByLabelText('Send message'), 'arrow-up')];
     expect(send()).toEqual([fp.sage, fp.brand400]);
     await fireEvent.changeText(box, '   ');
@@ -312,6 +320,32 @@ describe('the box and its button', () => {
     await fireEvent.changeText(box, 'See you at 6');
     expect(send()).toEqual([fp.forest, fp.onDeep]);
     expect(flat(u.getByLabelText('Send message'))).toMatchObject({ width: 44, height: 44 });
+  });
+
+  // COACH-CHAT-BOX-M: the bottom bar is away in the chat (chatTabBar.ts), so the page itself keeps clear of the home line.
+  const foot = (u: RenderResult) => flat(u.getByLabelText('Message text').parent as never).paddingBottom;
+  const keys = (says: 'Show' | 'Hide') => act(async () => { DeviceEventEmitter.emit(`keyboardDid${says}`, { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: says === 'Show' ? 544 : 844, width: 390, height: says === 'Show' ? 300 : 0 } }); });
+  it('over another page the box stands 8 above the home line, and 8 above the keyboard while it is up', async () => {
+    const u = await chat();
+    await settle();
+    expect(foot(u)).toBe(8 + 34);
+    await keys('Show');
+    expect(foot(u)).toBe(8);
+    await keys('Hide');
+    expect(foot(u)).toBe(8 + 34);
+  });
+
+  it('as the first page of its tab the bar is under it and holds the home line: 8', async () => {
+    const u = await chat(47, []);
+    await settle();
+    expect(foot(u)).toBe(8);
+  });
+
+  it('closed: the line keeps clear of the home line too', async () => {
+    mockServer.headers = { 'x-conversation-closed': 'blocked_by_them' };
+    const u = await chat();
+    await settle();
+    expect(flat(u.getByTestId('messages-closed'))).toMatchObject({ paddingBottom: 12 + 34 });
   });
 
   it.each([[360, 1], [360, 1.3], [412, 1], [412, 2]])('%i wide, text times %d: one line is 44 (more with larger text), five lines all show, a sixth scrolls', async (width, text) => {
