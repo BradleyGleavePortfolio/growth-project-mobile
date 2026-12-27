@@ -2,7 +2,8 @@
 
 Every page a client opens from Community home has a way back in every state. The space
 chat, a lesson, a challenge, an event and a post use `communityBack`: one page back, or Community
-home when nothing is beneath it. `CommunityPage` holds the keyboard view of the last four around the bar and the page.
+home when nothing is beneath it. `CommunityPage` holds the keyboard view of the last four and of
+the leaderboard around the bar and the page; `subtitle` and `trailing` give its bar a second line and a button at the right.
 `CommunityStates` holds their wait (three still rows), their "did not load", and the rule that a true "none yet" is read
 again when its page is back in front (`useReadAgainWhenEmpty`).
 In a member's space chat the space list button stands beside the bell, whose place is kept before it comes, and a long
