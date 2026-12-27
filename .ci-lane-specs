@@ -1,0 +1,4 @@
+src/screens/community/__tests__/coachReportsPage.test.tsx
+src/navigation/__tests__/coachReportsBar.test.tsx
+src/screens/community/__tests__/coachWindowsClose.test.tsx
+src/screens/community/__tests__/coachCommunityScreens.test.tsx

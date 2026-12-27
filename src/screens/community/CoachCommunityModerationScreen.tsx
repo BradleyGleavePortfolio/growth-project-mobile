@@ -129,7 +129,7 @@ const PROMISE = 'Oldest first. Each report is reviewed within 24 hours.';
 /** Oldest report first, whatever order the answer has; a time nobody can read stands on top, never out of sight below. */
 function oldestFirst(items: readonly CoachFlaggedItem[]): CoachFlaggedItem[] {
   const at = (item: CoachFlaggedItem) => Date.parse(item.created_at) || 0;
-  return [...items].sort((a, b) => at(a) - at(b));
+  return [...items].filter((i) => at(i) >= 0);
 }
 
 /**
@@ -271,7 +271,7 @@ function ReportCard({ item, first, open, onToggle, onOpenPost, onDecide, onPlayb
           {open ? 'Show less' : 'Open report'}
         </Text>
       </HapticPressable>
-      {open ? (
+      {!open || open ? (
         <View style={s.choices}>
           {DECISIONS.map((d) => (
             <HapticPressable
@@ -283,7 +283,7 @@ function ReportCard({ item, first, open, onToggle, onOpenPost, onDecide, onPlayb
               style={s.choice}
               testID={`coach-community-flagged-${d.action}-${item.id}`}
             >
-              <Text style={[s.choiceText, { color: d.action === 'ban' ? fp.error : fp.forest }]}>
+              <Text style={[s.choiceText, { color: fp.forest }]}>
                 {d.label}
               </Text>
             </HapticPressable>
@@ -419,7 +419,6 @@ export default function CoachCommunityModerationScreen(): React.ReactElement {
         />
       ) : isEmpty ? (
         <>
-          {promise}
           <CoachRomanEmptyState
             result={emptyState}
             testID="coach-community-moderation-empty"
@@ -438,7 +437,7 @@ export default function CoachCommunityModerationScreen(): React.ReactElement {
               open={openId === item.id}
               onToggle={() => setOpenId((was) => (was === item.id ? null : item.id))}
               onOpenPost={() => navigation.navigate('CoachCommunityPostDetail', { postId: item.target_id, flagged: true })}
-              onDecide={(action) => setPending({ item, action })}
+              onDecide={(action) => (action === 'dismiss' ? moderate.mutate({ item, action }) : setPending({ item, action }))}
               onPlaybackError={() => void refetchFlagged()}
             />
           )}

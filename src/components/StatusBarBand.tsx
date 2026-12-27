@@ -69,7 +69,7 @@ export function StatusBarBand() {
       testID="status-bar-band"
       pointerEvents="none"
       style={[styles.band, { height: insets.top, backgroundColor: color ?? STATUS_BAR_BONE }]}
-    >{color && color !== STATUS_BAR_BONE ? <StatusBar style="light" /> : null}</View>
+    >{color ? <StatusBar style="light" /> : null}</View>
   );
 }
 
