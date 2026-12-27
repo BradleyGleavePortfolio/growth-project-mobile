@@ -148,6 +148,21 @@ describe('joined: "7 of 12, 14 days left"', () => {
     await act(async () => { mockFocus?.(); });
     expect(await screen.findByLabelText('8 of 12 sessions')).toBeTruthy();
   });
+  it('shares a read that is on its way: Community Home asks for the same list when the app is back, and that is one read', async () => {
+    answers(challenge({ my_participation: mine(7) }));
+    await openTab();
+    await screen.findByLabelText('7 of 12 sessions');
+    const [lists, shares] = [api.listChallenges.mock.calls.length, get.mock.calls.length];
+    let answer = (_page: unknown): void => undefined;
+    api.listChallenges.mockReturnValue(new Promise((done) => { answer = done; }) as never);
+    await act(async () => {
+      void client.refetchQueries({ queryKey: ['community', 'challenges'], type: 'active' }, { cancelRefetch: false });
+      mockFocus?.();
+    });
+    await act(async () => answer({ challenges: [challenge({ my_participation: mine(8) })], next_cursor: null }));
+    expect(await screen.findByLabelText('8 of 12 sessions')).toBeTruthy();
+    expect([api.listChallenges.mock.calls.length, get.mock.calls.length]).toEqual([lists + 1, shares + 1]);
+  });
 });
 
 describe('not joined', () => {
