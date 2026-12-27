@@ -73,7 +73,7 @@ export default function AddClientSheet({ cohortId, inside, visible, onClose, onG
       </View>
     ) : <ActivityIndicator style={s.loading} color={fp.forest} accessibilityLabel="Loading your clients" testID="add-client-loading" />;
   } else if (shown.length === 0) {
-    const line = offered.length > 0 ? `No clients match "${query.trim()}".` : clients.length > 0 ? 'Every client of yours is in this space.' : 'No clients yet';
+    const line = offered.length > 0 ? `No clients match "${query.trim()}".` : rosterOf(roster.data).size > 0 ? 'No one else to add.' : 'No clients yet';
     body = <Text style={s.line} accessibilityLiveRegion="polite">{line}</Text>;
   } else {
     body = (

@@ -7,22 +7,23 @@
  * package" with the names of its packages and "Access ends on its own when a client's package ends.", "All my
  * clients" or "Public on TGP" with their v2 lines (a 'members' space, hand-picked before visibility, draws no card);
  * Change visibility (New space's v2 and v3 for this space, CoachNewSpaceScreen's `edit`), except for a public space
- * (switching to or from Public is COACH-PUBLIC-SPACE-M's); "{n} members" and a row per person but the coach himself:
+ * (switching to or from Public is COACH-PUBLIC-SPACE-M's); "{n} members" and a row per person but the coach, by name:
  * a letter tile, the name and, for a package member, "{package} · until {date}" from the roster's access (the package
  * alone with no end date). A member with a membership row has a menu, "Options for {name}", whose one entry, Remove,
  * goes through the confirm and then DELETE (useRemoveMember: the row leaves at
  * once and comes back if refused, with the shared community words). A person the rule lets in with no row has no
  * menu: the server has nothing to remove (community-cohort-members.service.ts remove, 404).
  * Last, Add a client (AddClientSheet), except for a public space, where the link is the way in. Under it one line says
- * what came of it, from the list read again after the add, and it goes as soon as the list says otherwise.
+ * what came of it, from the list read again after the add, and it goes as soon as the list says otherwise. It is the end
+ * of the page, and the page goes there when it comes: on a long list it would stand under the edge.
  *
  * KT-2: a person in my block store leaves the list and the count at once (useBlockedUsersStore), with no new read.
  * States: the s01 still skeleton ("Loading your community"); s03 (its cloud tile, words and Try again, as the Home
  * draws it) when the space or its roster does not load (an error tick when the retry fails too). The package names
  * come from the coach's own package list; a name it does not hold is left out, never guessed.
  */
-import React, { useState } from 'react';
-import { AccessibilityInfo, Alert, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Alert, Modal, Platform, Pressable, StyleSheet, Text, View, type ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
@@ -34,11 +35,12 @@ import { Screen, useScreenInsets } from '../../ui/layout/Screen';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { coachCommunityKeys, useCoachCohortDetail, useRemoveMember } from '../../hooks/useCoachCommunity';
-import type { AddAnswer, AddedClient } from '../../hooks/useCoachSpaceSettings';
+import type { AddAnswer, AddCame, AddedClient } from '../../hooks/useCoachSpaceSettings';
 import type { CoachCohortMember } from '../../api/coachCommunityApi';
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { coachPackagesApi } from '../../api/packagesApi';
 import { useNextWindow } from '../../hooks/useNextWindow';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
 import { brand, colors, forestPop as fp, layout, radius, semantic, typography, withAlpha } from '../../theme/tokens';
 import type { CoachCommunityNav, CoachCommunityRoute, SpaceAccessEdit } from './coachCommunityNavTypes';
@@ -85,14 +87,16 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
   const menu = useNextWindow<CoachCohortMember>();
   const [pending, setPending] = useState<CoachCohortMember | null>(null);
   const adding = useNextWindow<true>();
-  const [added, setAdded] = useState<(AddedClient & { inside: boolean }) | null>(null);
+  const [added, setAdded] = useState<(AddedClient & { came: AddCame }) | null>(null);
+  const page = useRef<ScrollView>(null);
+  const reduceMotion = useReducedMotion();
 
   const cohort = detail.data?.cohort;
   const name = cohort?.name ?? route.params?.cohortName ?? '';
   const titles = new Map((packages.data ?? []).map((p) => [p.id, p.title] as const));
   const blockedIds = new Set(blocked.map((b) => b.id));
-  // The coach is the one looking: his own row is not listed. A person I blocked leaves at once (KT-2).
-  const rows = (detail.data?.members ?? []).filter((m) => m.role !== 'owner' && !blockedIds.has(m.user_id));
+  // The coach is the one looking, so the coach's own row is not listed. A person I blocked leaves at once (KT-2).
+  const rows = (detail.data?.members ?? []).filter((m) => m.role !== 'owner' && !blockedIds.has(m.user_id)).sort((a, b) => a.name.localeCompare(b.name));
   const visibility = cohort?.visibility ?? '';
   const choice = CHOICES[visibility];
   const linked = cohort?.package_ids ?? [];
@@ -115,20 +119,29 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
     });
   };
 
-  const lineOf = (a: { name: string; inside: boolean }) => addedLine(a.name, name, a.inside, visibility);
+  // In a public space a removed person can come back by the link; anywhere else only the coach lets them in again.
+  const removed = visibility === 'public' ? `They leave ${name}. The link still lets anyone join.` : 'They can no longer open it.';
+  const lineOf = (a: { name: string; came: AddCame }) => addedLine(a.name, name, a.came);
   const onAnswer = (answer: AddAnswer, who: AddedClient) => {
     if ('unread' in answer) {
       const f = describeCommunityFailure(answer.unread, 'load_space');
       Alert.alert(f.title, f.message);
       return;
     }
-    const now = { ...who, inside: answer.inside };
+    const now = { ...who, came: answer.came };
     setAdded(now);
-    if (now.inside) void HapticService.success();
+    if (now.came === 'in') void HapticService.success();
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(lineOf(now)); // Android reads the live line
   };
   // Only while the list says the same: a person removed or blocked since takes the line along.
-  const told = added && !blockedIds.has(added.id) && rows.some((m) => m.user_id === added.id) === added.inside ? added : null;
+  const told = added && !blockedIds.has(added.id) && rows.some((m) => m.user_id === added.id) === (added.came === 'in') ? added : null;
+  const line = told ? lineOf(told) : null;
+  // A frame later: an Android phone scrolls before it draws what is new, and would stop at the old end (as useAnswerInSight).
+  useEffect(() => {
+    if (!line) return undefined;
+    const frame = requestAnimationFrame(() => page.current?.scrollToEnd({ animated: !reduceMotion }));
+    return () => cancelAnimationFrame(frame);
+  }, [line, reduceMotion]);
 
   let body: React.ReactNode;
   if (detail.isLoading) {
@@ -202,13 +215,13 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
             <Text style={[s.memberName, s.words, s.add]}>Add a client</Text>
           </HapticPressable>
         ) : null}
-        {told ? <Text style={s.told} accessibilityLiveRegion="polite" testID="space-access-said">{lineOf(told)}</Text> : null}
+        {line ? <Text style={s.told} accessibilityLiveRegion="polite" testID="space-access-said">{line}</Text> : null}
       </>
     );
   }
 
   return (
-    <Screen header={<SettingsBar title={name} onBack={() => navigation.goBack()} testID="space-access" />} contentStyle={s.content} testID="coach-space-access">
+    <Screen header={<SettingsBar title={name} onBack={() => navigation.goBack()} testID="space-access" />} scrollRef={page} contentStyle={s.content} testID="coach-space-access">
       {body}
       {adding.there ? (
         <AddClientSheet key={adding.opening} cohortId={cohortId} inside={new Set((detail.data?.members ?? []).map((m) => m.user_id))}
@@ -230,7 +243,7 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
         </View>
       </Modal>
       <ConfirmModal visible={pending != null} title="Remove this client"
-        body={pending ? `Remove ${pending.name} from ${name}? They can no longer open it.` : undefined}
+        body={pending ? `Remove ${pending.name} from ${name}? ${removed}` : undefined}
         confirmLabel="Remove" variant="destructive" busy={remove.isPending} onConfirm={confirmRemove}
         onCancel={() => setPending(null)} testID="space-access-remove-confirm" />
     </Screen>
@@ -246,7 +259,7 @@ const s = StyleSheet.create({
   choiceTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 22, color: fp.ink },
   choiceNames: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, color: colors.charcoal },
   choiceLine: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19, color: fp.n700, marginTop: 4 },
-  change: { minHeight: layout.touchMin, marginBottom: 4, borderRadius: radius.button, borderWidth: 2, borderColor: fp.forest, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 },
+  change: { minHeight: layout.touchMin, marginBottom: 4, borderRadius: radius.button, borderWidth: 1.5, borderColor: fp.forest, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 },
   changeText: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 21, color: fp.forest, textAlign: 'center' },
   member: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 },
   letter: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: fp.sage },

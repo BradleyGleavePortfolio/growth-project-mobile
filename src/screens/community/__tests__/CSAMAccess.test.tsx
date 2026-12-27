@@ -382,6 +382,7 @@ describe('A10: Add a client', () => {
 
   it('what came of the add comes into sight by itself: the page goes to its end, once, and not before there is a line', async () => {
     const toEnd = jest.spyOn(ScrollView.prototype as unknown as { scrollToEnd: (o?: unknown) => void }, 'scrollToEnd').mockImplementation(() => undefined);
+    toEnd.mockClear(); // the preset's ScrollView keeps one mock for the whole file
     serve(ALL);
     answer([asClient(JORDAN, 'Jordan'), asClient(RILEY, 'Riley')]);
     const view = await openAccess();

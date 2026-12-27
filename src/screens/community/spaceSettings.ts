@@ -10,6 +10,7 @@
  *   - The words of each row value are the drawings' (S2_k03_rename, S2_k05_posting) and today's app (New space v2).
  */
 import type { CoachCohortDetail } from '../../api/coachCommunityApi';
+import type { AddCame } from '../../hooks/useCoachSpaceSettings';
 
 /** COACH-SPACE-SETTINGS-BE (1): Announcements and Everyone, both made at setup, read as default spaces. */
 export const DEFAULT_SPACE_FIELD = 'is_default_space';
@@ -64,12 +65,11 @@ export const postingLabel = (p: PostingPolicy): string => (p === 'coach' ? 'Only
 export const onlyYouLine = (replies: boolean | null): string =>
   replies === false ? 'Only you post. Members react.' : 'Only you post. Members react and reply in threads.';
 
-/** What came of Add a client, from the list read again after it. Not in it: a package space still asks for its package;
- * anywhere else the client left it themselves, and only their own Join brings them back (spaces they left). */
-export function addedLine(client: string, space: string, inside: boolean, visibility: string): string {
-  if (inside) return `${client} is in ${space}.`;
-  if (visibility === 'package') return `${client} is not in yet. ${space} opens with its package. Change visibility opens it to all clients.`;
-  return `${client} left ${space}. Ask them to tap Join to come back.`;
+/** What came of Add a client (useAddClient). A client who left comes back only by their own Join (Spaces you left). */
+export function addedLine(client: string, space: string, came: AddCame): string {
+  if (came === 'in') return `${client} is in ${space}.`;
+  if (came === 'left') return `${client} left ${space}. Ask them to tap Join to come back.`;
+  return came === 'package' ? `${client} is not in yet. ${space} opens with its package.` : `${client} is not in yet.`;
 }
 
 export const clientsLabel = (n: number): string => `${n} ${n === 1 ? 'client' : 'clients'}`;
