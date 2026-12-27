@@ -6,7 +6,7 @@
  */
 const FULL = 19;
 const LEAST = 15;
-const HASH = 20;
+const HASH = 24;
 /** The bar's 6 pt sides, its four 44 pt buttons, its two 2 pt gaps and the name's 4 pt start. */
 const SIDES = 12 + 4 * 44 + 4 + 4;
 
