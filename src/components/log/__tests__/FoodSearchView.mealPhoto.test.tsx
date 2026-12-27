@@ -113,7 +113,7 @@ afterEach(() => {
 });
 
 // The words, not the elements: a red comparison of elements prints a tree so large that the runner dies before it says why.
-const said = (cells: ReturnType<typeof kids>) => cells.map((c) => within(c).getByRole('button').props.accessibilityLabel);
+const said = (cells: ReturnType<typeof kids>) => cells.map((c) => c.queryAll((x) => x.props.accessibilityRole === 'button')[0].props.accessibilityLabel);
 
 describe('case 1: the tile beside Quick add', () => {
   it.each([[1], [1.3]])('at %sx text: Photo of a meal first, Quick add last, two halves and no empty place', async (scale) => {
