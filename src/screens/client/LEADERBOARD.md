@@ -7,31 +7,29 @@ to the requesting user's coach roster.
 
 ## Screens
 
-### `LeaderboardScreen.tsx`
+### `LeaderboardScreen.tsx` (LEADERBOARD-M)
 
-Entry point for viewing the leaderboard.
+The board of one coach's clients who share a score. Drawn in `CommunityPage` (the deep bar with Back,
+"Leaderboard", "Sam's clients, last 30 days" and the sliders to Board settings); its parts are in
+`src/components/community/leaderboard/BoardParts.tsx`.
 
 **States:**
 
 | State | What renders |
 |-------|-------------|
-| Loading | Centered activity indicator. |
-| Error | Error message + "Try again" button. A display name the community content filter refuses (422 `community.content.rejected`) shows the server's reason instead of the generic copy. |
-| Not opted in | Opt-in card (empty-state copy + toggle + display name input). |
-| Opted in, no peers | "No peers have opted in yet" copy. |
-| Populated | Ranked list of rows. |
+| Loading | Three still rows. They stay until the list of blocked people has answered too. |
+| Error | "Unable to load the leaderboard. Check your connection and try again." and Try again. |
+| No coach | One calm card: the leaderboard opens once a coach adds the person. No board read, no settings. |
+| Private (`viewer.is_opted_in` false) | A white card: why to share, how many share, the one row others would see (a name, no score), "Share my place", "How the score works" (settings, at "What counts"). Nobody else is named and the own score is not shown. Under it: body weight and money are never ranked. |
+| Shared | The own place among those who share, "Score 78 of 100, up 4 since the last update", then Beside you: the one above, the person, the one below. "Show the full board" shows every row in place. |
+| Shared, alone | "Nobody else shares yet." The own score stays. |
 
-**Row anatomy:**
+A refused or failed "Share my place" is said on the card, over the button: the word check's own reason
+(422 `community.content.rejected`), or "Could not save your preference. Try again."
 
-- Rank number.
-- Display name (user-configured or derived `"{firstName} {lastInitial}."`).
-- Score bar (0–100 mapped to full width).
-- Combined score (integer, 18px Inter SemiBold).
-- Week delta (`+4` / `-2`) in forest/oxblood; hidden when zero or null.
-
-**Requesting user's row:** always rendered. Highlighted with a 2px oxblood
-bottom border (`testID="leaderboard-self-row"`). Position in list matches
-their actual rank.
+**Who is on it:** a person the viewer blocked leaves the rows, the count and the places at once, also when
+the server's answer still holds them. Press and hold a row (or its "Block" action for a screen reader) to
+block; the own row has none. A name alone is no kind of report the server takes, so a row offers no Report.
 
 ### `LeaderboardSettingsScreen.tsx`
 
@@ -94,23 +92,17 @@ navigation.navigate('LeaderboardSettings');
 
 ## Design Doctrine
 
-- Bone (`#FFFDF8`) background, ink (`#1A1A18`) text.
-- Oxblood (`#4A0404`) for the self-row underline accent.
-- Cormorant SemiBold for headings, Inter for body and scores.
-- No emoji, no podiums, no medals, no confetti.
+- White page (`#FFFDF8`), white cards (radius 20) with a sage line and no shadow; colours from `forestPop`.
+- One forest button in the private state; the person's own row and the preview are sage.
+- Cormorant for the place and the headings, Inter for everything else.
+- No emoji, no podiums, no medals, no confetti, no red.
 - Numbers over adjectives throughout.
 
 ---
 
 ## Tests
 
-`src/__tests__/LeaderboardScreen.test.tsx` — source-level guards:
-
-- Self-row testID and oxblood highlight.
-- `combinedScore` field used; no raw health/finance fields.
-- Canonical empty-state copy present.
-- Display name `maxLength={40}`.
-- Cormorant + Inter font references.
-- No emoji or podium language.
-- LeaderboardSettingsScreen: toggle testID, metric labels, privacy copy.
-- `leaderboardApi.ts`: exports, endpoint path, score range comment.
+`src/__tests__/LeaderboardScreen.test.tsx`: each state above by what a person sees and does, who is never shown,
+the names, the places, a blocked person, late answers, large text and tap targets; then source guards for the
+settings page (toggle, metric labels, privacy copy, name length) and `leaderboardApi.ts`.
+`leaderboardNameRejected.test.tsx`: a refused name. `leaderboardRedo.test.tsx`: the shared page.

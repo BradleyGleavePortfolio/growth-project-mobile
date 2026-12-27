@@ -58,17 +58,33 @@ beforeEach(() => {
   api.save.mockResolvedValue({ success: true, enabled: true });
 });
 
-it('opt-in card: a refused name shows the reason from the server, not a generic retry', async () => {
+// LEADERBOARD-M, "I picked mockups for leaderboards/challenges" (#DYN-E103): the page has no name field any more. A name the
+// server still refuses keeps its reason, on the card itself, with the button and the way to Board settings in place.
+it('"I picked mockups for leaderboards/challenges": a refused name shows the reason from the server, not a generic retry', async () => {
   api.get.mockResolvedValue(board(false));
   api.save.mockRejectedValueOnce(rejectedName());
   await render(<LeaderboardScreen />);
-  await fireEvent.changeText(await screen.findByTestId('leaderboard-display-name-input'), 'kys');
-  await fireEvent.press(screen.getByTestId('leaderboard-opt-in-button'));
+  await fireEvent.press(await screen.findByTestId('leaderboard-opt-in-button'));
   expect(await screen.findByText(REJECTED)).toBeTruthy();
   expect(screen.queryByText('Could not save your preference. Try again.')).toBeNull();
-  // Try again still leads back to the opt-in card.
-  await fireEvent.press(screen.getByLabelText('Retry loading leaderboard'));
-  expect(await screen.findByTestId('leaderboard-opt-in-card')).toBeTruthy();
+  expect(screen.getByTestId('leaderboard-save-error').props.accessibilityLiveRegion).toBe('polite');
+  expect(screen.getByTestId('leaderboard-opt-in-card')).toBeTruthy();
+  expect(screen.getByTestId('leaderboard-settings-link')).toBeTruthy();
+  // A second try takes the reason away and goes through.
+  api.get.mockResolvedValue(board(true));
+  await fireEvent.press(screen.getByTestId('leaderboard-opt-in-button'));
+  expect(await screen.findByTestId('leaderboard-self-hero')).toBeTruthy();
+  expect(screen.queryByText(REJECTED)).toBeNull();
+});
+
+it('the board: any other failure to share keeps the generic words, and nothing is shown as shared', async () => {
+  api.get.mockResolvedValue(board(false));
+  api.save.mockRejectedValueOnce(Object.assign(new Error('500'), { response: { status: 500, data: {} } }));
+  await render(<LeaderboardScreen />);
+  await fireEvent.press(await screen.findByTestId('leaderboard-opt-in-button'));
+  expect(await screen.findByText('Could not save your preference. Try again.')).toBeTruthy();
+  expect(screen.getByTestId('leaderboard-opt-in-card')).toBeTruthy();
+  expect(screen.queryByTestId('leaderboard-self-hero')).toBeNull();
 });
 
 // LEADERBOARD-SETTINGS-M, "I picked mockups for leaderboards/challenges" (#DYN-E103): the picked page saves a name when the field is left, with no button.
