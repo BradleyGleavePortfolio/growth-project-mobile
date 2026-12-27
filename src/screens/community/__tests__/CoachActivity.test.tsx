@@ -151,6 +151,8 @@ const row = (n: number, kind: string, actor: { id: string; name: string; is_coac
 const REPLY_MAYA = row(1, 'reply', { id: MAYA, name: 'Maya' }, { excerpt: 'Cottage cheese with fruit. Very filling.' });
 const REPLY_NOAH = row(2, 'reply', { id: NOAH, name: 'Noah' }, { unread: false, created_at: new Date(Date.now() - 3 * 86_400_000).toISOString() });
 const MENTION_RILEY = row(3, 'mention', { id: RILEY, name: 'Riley' }, { excerpt: 'What did you add to the oats?' });
+/** A row's time as drawn: without "am" and "pm". */
+const drawnTime = (iso: string): string => inboxRowTime(iso).replace(/ [ap]m$/, '');
 const POST_SAM = row(4, 'announcement', { id: 'coach-sam', name: 'Sam', is_coach: true }, { cohort_id: uuid(11), cohort_name: 'Announcements', excerpt: 'Week 3 starts Monday' });
 const page = (items: unknown[], extra: Record<string, unknown> = {}) => ({ filter: 'all', items, next_before: null, unread_count: items.filter((i) => (i as { unread: boolean }).unread).length, ...extra });
 
@@ -308,8 +310,8 @@ describe('A3: the rows (c11)', () => {
     expect(within(r(REPLY_MAYA)).getByText('Cottage cheese with fruit. Very filling.')).toBeTruthy();
     expect(within(r(REPLY_MAYA)).getByText('M', { includeHiddenElements: true })).toBeTruthy();
     expect(within(r(MENTION_RILEY)).getByText('R', { includeHiddenElements: true })).toBeTruthy();
-    expect(within(r(REPLY_MAYA)).getByText(inboxRowTime(REPLY_MAYA.created_at))).toBeTruthy();
-    expect(within(r(REPLY_NOAH)).getByText(inboxRowTime(REPLY_NOAH.created_at))).toBeTruthy();
+    expect(within(r(REPLY_MAYA)).getByText(drawnTime(REPLY_MAYA.created_at))).toBeTruthy();
+    expect(within(r(REPLY_NOAH)).getByText(drawnTime(REPLY_NOAH.created_at))).toBeTruthy();
     for (const it of [MENTION_RILEY, POST_SAM, REPLY_MAYA]) {
       const dot = within(r(it)).getByTestId(`coach-activity-dot-${it.id}`, { includeHiddenElements: true });
       expect(flat(dot)).toEqual(expect.objectContaining({ backgroundColor: fp.leaf, borderColor: fp.moss }));
@@ -353,14 +355,27 @@ describe('A3b: as the goal picture coach_3_activity draws them (COMMUNITY-GOAL, 
     expect(flat(said)).toEqual(expect.objectContaining({ fontSize: 14, lineHeight: 20, color: fp.n700 }));
     expect(said.props.numberOfLines).toBe(2);
     expect(title(REPLY_NOAH, 'Words of row 2').fontSize).toBe(14); // only a mention is quoted
-    expect(title(REPLY_NOAH, inboxRowTime(REPLY_NOAH.created_at))).toEqual(expect.objectContaining({ fontSize: 13, lineHeight: 18 }));
+    expect(title(REPLY_NOAH, drawnTime(REPLY_NOAH.created_at))).toEqual(expect.objectContaining({ fontSize: 13, lineHeight: 18 }));
     const row = view.getByTestId(`coach-activity-row-${MENTION_RILEY.id}`);
     expect(flat(row)).toEqual(expect.objectContaining({ paddingVertical: 10, paddingHorizontal: 20, gap: 10 }));
     expect(flat(within(row).getByTestId(`coach-activity-dot-${MENTION_RILEY.id}`, { includeHiddenElements: true }))).toEqual(expect.objectContaining({ width: 12, height: 12, borderWidth: 1 })); // 10 inside the edge, as drawn
     expect(flat(within(row).getByText('R', { includeHiddenElements: true })).fontSize).toBe(15);
     // The time closes the row; it is no line of the words beside it.
     const parts = row.children as { props: { children?: unknown } }[];
-    expect(parts[parts.length - 1].props.children).toBe(inboxRowTime(MENTION_RILEY.created_at));
+    expect(parts[parts.length - 1].props.children).toBe(drawnTime(MENTION_RILEY.created_at));
+  });
+
+  it('a time of today reads "9:20" and "7:05", as drawn; a screen reader hears "9:20 am" and "7:05 pm"', async () => {
+    const today = (h: number, m: number) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.toISOString(); };
+    serve(base(page([{ ...MENTION_RILEY, created_at: today(19, 5) }, { ...REPLY_NOAH, created_at: today(9, 20) }])));
+    const view = await mount();
+    await openActivity(view);
+    const riley = view.getByTestId(`coach-activity-row-${MENTION_RILEY.id}`);
+    const noah = view.getByTestId(`coach-activity-row-${REPLY_NOAH.id}`);
+    expect(within(riley).getByText('7:05')).toBeTruthy();
+    expect(riley.props.accessibilityLabel).toMatch(/, 7:05 pm, new$/);
+    expect(within(noah).getByText('9:20')).toBeTruthy();
+    expect(noah.props.accessibilityLabel).toMatch(/, 9:20 am$/);
   });
 
   it('the chips are 34 high in a target of 44, 14 at 600, white with a thin line until picked', async () => {

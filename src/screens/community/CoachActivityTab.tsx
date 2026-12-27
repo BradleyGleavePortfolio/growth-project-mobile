@@ -64,6 +64,9 @@ function titleOf(r: ActivityRow): string {
   return `${name} replied in a thread you are in`;
 }
 
+/** The time as the goal picture draws it: "9:20", "Mon", "Oct 3". A screen reader hears it whole, "9:20 am". */
+const shownTime = (iso: string): string => inboxRowTime(iso).replace(/ [ap]m$/, '');
+
 function ActivityItem({ row, onOpen }: { row: ActivityRow; onOpen: (r: ActivityRow) => void }): React.ReactElement {
   const title = titleOf(row);
   const excerpt = row.excerpt?.trim() ?? '';
@@ -83,7 +86,7 @@ function ActivityItem({ row, onOpen }: { row: ActivityRow; onOpen: (r: ActivityR
         <Text style={[s.title, row.unread && s.new]}>{title}</Text>
         {excerpt ? <Text style={s.excerpt} numberOfLines={2}>{row.kind === 'mention' ? `\u201c${excerpt}\u201d` : excerpt}</Text> : null}
       </View>
-      <Text style={s.time} maxFontSizeMultiplier={1.3}>{inboxRowTime(row.created_at)}</Text>
+      <Text style={s.time} maxFontSizeMultiplier={1.3}>{shownTime(row.created_at)}</Text>
     </HapticPressable>
   );
 }
