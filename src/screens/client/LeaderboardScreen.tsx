@@ -51,7 +51,7 @@ import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 function ScoreBar({ score, sc }: { score: number; sc: SemanticTokens }) {
   const barStyles = useMemo(
     () => StyleSheet.create({
-      track: { height: 3, backgroundColor: sc.bgSurface, borderRadius: radius.chip, overflow: 'hidden' },
+      track: { height: 3, backgroundColor: sc.data.trackLight, borderRadius: radius.chip, overflow: 'hidden' },
       fill:  { height: 3, backgroundColor: sc.accent,    borderRadius: radius.chip },
     }),
     [sc],

@@ -315,7 +315,7 @@ function makeStyles(colors: ThemeColors) {
       paddingHorizontal: 20,
     },
     card: {
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
       borderRadius: 16,
       padding: 24,
       gap: 24,

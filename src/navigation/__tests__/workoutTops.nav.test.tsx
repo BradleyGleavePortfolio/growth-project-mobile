@@ -176,7 +176,7 @@ describe.each([...PHONES, NO_SIGNAL])('the live workout on $phone', (phone) => {
     expect([flat(time).color, flat(time).fontVariant]).toEqual([INK, ['tabular-nums']]);
     // A straight lower edge with no rule.
     expect([flat(bar).borderBottomLeftRadius, flat(bar).borderBottomRightRadius, flat(bar).borderBottomWidth]).toEqual([undefined, undefined, undefined]);
-    // "Block A of A" and "0 / 3 sets" stay on the sand under it and scroll.
+    // "Block A of A" and "0 / 3 sets" stay on the page under it and scroll.
     const scroll = view.getByTestId('active-workout-scroll');
     expect(within(scroll).getByTestId('live-block-line')).toBeTruthy();
     expect(within(scroll).getByTestId('live-set-count')).toBeTruthy();
@@ -210,7 +210,7 @@ it('a rest goes on while another tab is open, and that tab has its own top', asy
   await waitFor(() => expect(within(view.getByTestId('rest-timer')).getByText('0:50')).toBeTruthy(), { timeout: 3000 });
 });
 
-describe('the sand sheet over the green workout', () => {
+describe('the white sheet over the green workout', () => {
   const icons = () => mockClocks[mockClocks.length - 1]?.[0];
   const search = 'Search exercises...';
   const on = async (os: 'ios' | 'android', run: () => Promise<void>) => {

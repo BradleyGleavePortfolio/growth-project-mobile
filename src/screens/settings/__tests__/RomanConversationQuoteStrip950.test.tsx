@@ -55,7 +55,7 @@ const readHistory = (message: RomanMessage) => {
 
 const room = () => render(<RomanMessageBubble message={msg('user', REPLY)} testID="u" />);
 
-describe('QUOTE-STRIP-950: a quoted user turn in the history draws its strip right-aligned, with a fill other than the page background', () => {
+describe('QUOTE-STRIP-950: a quoted user turn in the history draws its strip right-aligned, with an edge of its own', () => {
   const historyStrip = async () => {
     const screen = await readHistory(msg('user', REPLY));
     const strip = flat((await screen.findByTestId('roman-transcript-message-m1-quote')).props.style);
@@ -71,11 +71,11 @@ describe('QUOTE-STRIP-950: a quoted user turn in the history draws its strip rig
     expect(strip.maxWidth).toBeUndefined();
   });
 
-  it('case 2: its fill is the room\'s (bgPrimary), not the bubble\'s bgSurface', async () => {
+  it('case 2: its fill is the room\'s (bgPrimary), and an outline parts it from the bubble, which is as white', async () => {
     const { strip, page } = await historyStrip();
     expect(page).toBeTruthy();
     expect(strip.backgroundColor).toBe(lightTokens.bgPrimary);
-    expect(strip.backgroundColor).not.toBe(lightTokens.bgSurface);
+    expect(strip).toMatchObject({ borderWidth: StyleSheet.hairlineWidth, borderColor: lightTokens.border });
   });
 });
 
