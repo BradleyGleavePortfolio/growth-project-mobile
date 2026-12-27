@@ -1,14 +1,15 @@
 /**
- * COMMUNITY-C-M: the space's name in a member's bar, which holds Back, the space list, the bell and Space info. On a
- * 360 pt phone that leaves 144 pt beside the hash, and "Announcements" at 19 pt is 151, so the word would break in two.
+ * COMMUNITY-C-M: the space's name in the chat's bar, which holds the space list, the bell and Space info (CHAT-LOOK-M: for
+ * a client as for the coach). On a 360 pt phone that leaves 178 pt beside the sign, and "Announcements" at 19 pt is 151, at
+ * the phone's text size of 130 percent 197, so the word would break in two or run under the bell.
  * The name takes the largest size (19 pt before the phone's text size, 15 pt drawn at least) at which its words stay
- * whole on two lines; where that would be under 16 pt drawn, the hash gives up its place first.
+ * whole on two lines; where that would be under 16 pt drawn, the sign gives up its place first.
  */
 const FULL = 19;
 const LEAST = 15;
 const HASH = 24;
-/** The bar's 6 pt sides, its four 44 pt buttons, its two 2 pt gaps and the name's 4 pt start. */
-const SIDES = 12 + 4 * 44 + 4 + 4;
+/** The bar's 6 pt sides, its three 44 pt buttons, its three 2 pt gaps and the name's 4 pt on both sides. */
+const SIDES = 12 + 3 * 44 + 3 * 2 + 8;
 
 /** At least the width of `text` in Inter SemiBold, in em (its letters by class, each at the widest of its class). */
 const em = (text: string): number => Array.from(text).reduce((sum, c) => sum

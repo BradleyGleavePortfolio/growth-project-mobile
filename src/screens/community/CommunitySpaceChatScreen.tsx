@@ -7,9 +7,9 @@
  *     removals); a member's opens a read-only sheet with the space's name, member count, purpose and people
  *     (SpaceInfoSheet: FR-871R6 Opus B1, FR-871R7 Sol B871-1). STRIP-945-M (203-D59 op 1): while in front it owns the app's top strip
  *     (StatusBarBand) in the bar's own deep, light clock and icons, as the DM threads do, and gives it back when it is not.
- *     COMMUNITY-C-M: a member's bar has Back (communityBack) on the left, as every page of the stack: the tab bar steps
- *     aside here, so there was no way out. The space list button stands beside the bell; the name keeps its place.
- *     CHAT-LOOK-M (the owner's goal pictures, 12-27): before the name stands the space's own sign (SpaceSign).
+ *     CHAT-LOOK-M (the owner's goal pictures, 12-27; #ALM-E202): the list button stands alone at the left for a member too.
+ *     The way out is the list's first row, Home (CLIENT-COMMUNITY-HOME-M), Android's Back and the iPhone's swipe; the Back
+ *     of COMMUNITY-C-M is gone with it. Before the name stands the space's own sign (SpaceSign).
  *   - Rows: SpaceChatRow (GOAL 9), a short chat from the top down, day lines (Style B's day format), voice rows when communityVoiceNotes is on, photo rows with their caption.
  *   - Composer: SpaceChatComposer (pill field, slots for SC-M4's "+" and SC-M2's mic), shown only once the server let
  *     this person in on this visit (useServerAnswered: a page restored from the saved cache at a cold start does not
@@ -111,7 +111,6 @@ import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { colors, forestPop as fp, radius, spacing, typography, voiceShades } from '../../theme/tokens';
 import { fitSpaceName } from '../../components/community/space-chat/fitSpaceName';
-import { communityBack } from './communityBack';
 
 type Params = { CommunitySpaceChat: { cohortId: string; messageId?: string } };
 type Item =
@@ -525,8 +524,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   const hideNotice = useCallback(() => setNotice(null), []);
   const barRef = useRef<View>(null);
   const { width, fontScale } = useWindowDimensions();
-  // The coach's bar has one button fewer, so its name keeps its size.
-  const fit = coachStack ? { size: 19, hash: true } : fitSpaceName(cohort?.name ?? '', width, fontScale);
+  const fit = fitSpaceName(cohort?.name ?? '', width, fontScale);
   // D2b (the owner's default: rows on a thread's first message): Mute or Unmute thread, Leave or Follow thread, with the
   // first message's id; none on a reply, a removed row, or in a left or closed space.
   const threadRows = (m: SpaceMessage | undefined) => {
@@ -550,13 +548,9 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
             <TouchableOpacity onPress={() => navigation.dispatch(StackActions.popTo('CoachCommunityHome'))} accessibilityRole="button" accessibilityLabel="Open space list" style={s.icon} testID="space-chat-spaces">
               <MenuGlyph color={fp.onDeep} />
             </TouchableOpacity>
-          ) : (
-            <TouchableOpacity onPress={() => communityBack(navigation)} accessibilityRole="button" accessibilityLabel="Back" style={s.icon} testID="space-chat-header-back">
-              <Ionicons name="chevron-back" size={24} color={fp.onDeep} />
-            </TouchableOpacity>
-          )}
+          ) : <SpaceListButton icon={<MenuGlyph color={fp.onDeep} />} />}
         </View>
-        <View style={[s.titles, coachStack ? null : s.namePlace]} accessible accessibilityRole="header">
+        <View style={s.titles} accessible accessibilityRole="header">
           <View style={s.titleRow}>
             {cohort && fit.hash ? sign(fp.onDeepMuted) : null}
             <Text style={[s.title, { fontSize: fit.size, lineHeight: (fit.size * 24) / 19 }]} numberOfLines={2}>{cohort ? cohort.name : ' '}</Text>
@@ -564,12 +558,10 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
           {/* COMMUNITY-C-M: a name made smaller to fit takes this line down with it, so the count is never the larger one. */}
           {cohort ? <Text style={[s.sub, fit.size < 13 ? { fontSize: fit.size, lineHeight: (fit.size * 18) / 13 } : null]}>{members}</Text> : null}
         </View>
-        <View style={[s.actions, coachStack ? s.apart : null]}>
-        {coachStack ? null : <SpaceListButton icon={<MenuGlyph color={fp.onDeep} />} />}
-        {/* COMMUNITY-C-M: a member's bell has its place before it comes, so the space list button never moves under the finger. */}
+        <View style={s.actions}>
         {cohort && admitted && !left ? (
           <SpaceBell bar={barRef} notify={lm.notify} busy={lm.busy === 'bell' || lm.busy === 'leave'} canLeave={canLeave(cohort)} onAction={lm.bell} onLeave={confirmLeave} />
-        ) : coachStack ? null : <View style={s.icon} />}
+        ) : null}
         <View style={s.icon}>
           {cohort ? (
             <TouchableOpacity
@@ -771,10 +763,7 @@ const s = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 19, lineHeight: 24, color: fp.onDeep, flexShrink: 1 },
   sub: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, color: fp.onDeepMuted },
-  // COMMUNITY-C-M: a member's three buttons touch (each keeps its 44 pt), so the name has the room; the coach's stay 2 apart.
-  namePlace: { paddingRight: 0 },
-  actions: { flexDirection: 'row', alignItems: 'center' },
-  apart: { gap: 2 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl },
   muted: { ...typography.body, color: SMALL_GREY, textAlign: 'center' },
   retry: { minHeight: 44, paddingHorizontal: spacing.lg, justifyContent: 'center', borderRadius: radius.button, borderWidth: 1, borderColor: fp.deep },
