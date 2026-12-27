@@ -12,13 +12,13 @@
  * v2: who can join, three round choices, All my clients picked. All my clients creates from here; Included with a package
  * goes on to v3 and Public on TGP to v4 with Next. A section has no public link on the server, so Public is not offered
  * for one. v3: the coach's live packages (coachPackagesApi.list, isLivePackage) and how many clients the picked ones let
- * in (usePackageReach; no line with none picked or when the count fails). v4 (NewSpacePublic.tsx) makes { visibility:
- * 'public' } and goes back to the Home with the new space's invite sheet open (the Home's `invite` param).
+ * in (usePackageReach; no line with none picked, while they are counted, or when the count fails). v4 (NewSpacePublic.tsx)
+ * makes { visibility: 'public' } and goes back to the Home with the new space's invite sheet open (the Home's `invite` param).
  *
  * Inside a package section Next opens v3 with that section's packages picked (its row's package_ids). Coming again from the
  * same section keeps the coach's own changes. The picks stay in their section (FIX-CSLM-3, FIX-CSLM-4): with the space put
- * anywhere else, or that section gone from the list or no longer a package section, they are none and v1 and v2 are back on
- * All my clients, from the very frame the list says so: `kept` and `whoNow` read it while drawing, the effect only tidies up after.
+ * anywhere else, or that section gone from the list or no longer a package section, they are none and v2 is back on All my
+ * clients. `kept` reads that while drawing, so no frame can send or count an old pick; the effect only tidies up after.
  *
  * One send per tap (useCreateCohort); a failure says why (alertCoachFailure's words; a name already used says "space",
  * D10C-W6; a layout refusal says main's 409 sentence) and keeps every entry. Close on v1 leaves; Back on a later step steps
@@ -144,7 +144,7 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   const [ticksFrom, setTicksFrom] = useState<string | null>(null);
   const sectionGone = ticksFrom !== null && parentId === ticksFrom && parent?.visibility !== 'package';
   const kept = sectionGone ? [] : picks;
-  const whoNow: Who | null = sectionGone || (who === 'public' && kind === 'section') ? 'clients' : who;
+  const whoNow: Who | null = who === 'public' && kind === 'section' ? 'clients' : who;
   const [packages, setPackages] = useState<Packages>({ state: 'idle' });
   const sending = useRef(false);
   const [leaving, setLeaving] = useState(false);
@@ -182,7 +182,7 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
     setStep('packages');
     if (packages.state === 'idle' || packages.state === 'failed') void loadPackages();
   };
-  // Tidies up after `kept` and `whoNow`; on v3 the coach goes on picking packages, so that choice stays.
+  // Tidies up after `kept`; on v3 the coach goes on picking packages, so that choice stays.
   useEffect(() => {
     if (!sectionGone) return;
     setPicks([]);

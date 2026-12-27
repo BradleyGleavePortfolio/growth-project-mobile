@@ -149,19 +149,21 @@ describe('usePackageReach: how many clients a set of packages opens a space to',
     let answerB: () => Promise<unknown> = () => new Promise(() => undefined);
     mockGet.mockImplementation((url: string, config?: { params?: { package_ids?: string } }) =>
       (url === REACH && config?.params?.package_ids === 'pkg-b' ? answerB() : base(url, config)));
-    const seen: unknown[] = [];
-    const { result, rerender } = await renderHook((ids: string[]) => { const q = usePackageReach(ids); seen.push([ids[0], q.data]); return q; }, { wrapper, initialProps: ['pkg-a'] });
-    await waitFor(() => expect(result.current.data).toBe(36));
+    const seen: { id: string; count?: number }[] = [];
+    // As the page does, the render reads the number and whether the read failed (React Query draws again for what is read).
+    const read = (ids: string[]) => { const q = usePackageReach(ids); seen.push({ id: ids[0], count: q.data }); return { count: q.data, failed: q.isError, refetch: q.refetch }; };
+    const { result, rerender } = await renderHook(read, { wrapper, initialProps: ['pkg-a'] });
+    await waitFor(() => expect(result.current.count).toBe(36));
     answerB = async () => { throw Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }); };
     await rerender(['pkg-b']);
-    await waitFor(() => expect(result.current.isError).toBe(true));
+    await waitFor(() => expect(result.current.failed).toBe(true));
     let say: (v: unknown) => void = () => undefined;
     answerB = () => new Promise((resolve) => { say = resolve; });
     await act(async () => { void result.current.refetch(); });
-    expect(result.current.data).toBeUndefined();
+    expect(result.current.count).toBeUndefined();
     await act(async () => { say({ data: { client_count: 2 } }); });
-    await waitFor(() => expect(result.current.data).toBe(2));
-    expect([...new Set(seen.filter(([id]: never) => id === 'pkg-b').map(([, n]: never) => n))]).toEqual([undefined, 2]);
+    await waitFor(() => expect(result.current.count).toBe(2));
+    expect([...new Set(seen.filter((x) => x.id === 'pkg-b').map((x) => x.count))]).toEqual([undefined, 2]);
   });
 
   it('the count is never saved to the phone', async () => {
