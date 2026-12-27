@@ -54,8 +54,10 @@ function Row({ glyph, name, chip, onPress, testID }: { glyph: 'flag' | 'bars'; n
   return (
     <HapticPressable intent="light" onPress={onPress} accessibilityRole="button" accessibilityLabel={chip ? `${name}, ${chip}` : name} style={s.row} testID={testID}>
       <Glyph name={glyph} />
-      <Text style={s.rowName}>{name}</Text>
-      {chip ? <View style={s.chip}><Glyph name="lock" size={13} weight={2} /><Text style={s.chipText}>{chip}</Text></View> : null}
+      <View style={s.words} testID={`${testID}-words`}>
+        <Text style={s.rowName}>{name}</Text>
+        {chip ? <View style={s.chip}><Glyph name="lock" size={13} weight={2} /><Text style={s.chipText}>{chip}</Text></View> : null}
+      </View>
       <Glyph name="right" size={18} color={fp.brand400} />
     </HapticPressable>
   );
@@ -167,7 +169,8 @@ const s = StyleSheet.create({
   problem: { fontFamily: 'Inter_500Medium', fontSize: 15, lineHeight: 22, color: fp.ink, marginTop: 6 },
   rows: { marginTop: 16, paddingVertical: 3 },
   row: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 15 },
-  rowName: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 16.5, lineHeight: 22, color: fp.ink },
+  words: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4 }, // large letters: the chip goes under the name
+  rowName: { flexGrow: 1, fontFamily: 'Inter_400Regular', fontSize: 16.5, lineHeight: 22, color: fp.ink },
   rule: { height: 1, marginLeft: 47, marginRight: 15, backgroundColor: fp.sageLine },
   chip: { minHeight: 26, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, borderRadius: 13, borderWidth: 1, borderColor: fp.sageLine },
   chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, lineHeight: 17, color: fp.forest },
