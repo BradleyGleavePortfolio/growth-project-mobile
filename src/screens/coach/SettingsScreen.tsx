@@ -27,6 +27,7 @@ import { featureFlags } from '../../config/featureFlags';
 import { IMPORT_FROM_OTHER_APPS_READY } from '../../config/importAvailability';
 
 import { mediumTap, warningTap, successTap } from '../../utils/haptics';
+import { setCoachHapticsEnabled } from '../../ui/haptics/haptics.service';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { errorMessage, errorStatus } from '../../types/common';
 import BiometricUnlockSetting from '../../components/BiometricUnlockSetting';
@@ -79,7 +80,7 @@ export default function SettingsScreen() {
   const userId = currentUser?.id || '';
   // The server keeps no bio for a sub-coach.
   const hasBio = currentUser?.role !== 'sub_coach';
-  const bio = useCoachBio(userId, hasBio);
+  const bio = useCoachBio(userId, hasBio, navigation);
   const [bothPillars, setBothPillars] = useState(false);
 
   // Read again on every return. The last answer stands until the next one: a row that left and came back took the page's
@@ -197,6 +198,7 @@ export default function SettingsScreen() {
 
     // Optimistic update — instant UI response.
     setSettings(updated);
+    if (key === 'hapticsEnabled') setCoachHapticsEnabled(updated.hapticsEnabled);
     if (updated.hapticsEnabled) mediumTap();
 
     // Sync notification toggles to backend. On failure, roll back both
@@ -345,7 +347,7 @@ export default function SettingsScreen() {
         <ProfileSection
           name={fullNameFor(currentUser)}
           email={currentUser?.email}
-          bio={hasBio ? bio.saved : null}
+          bio={hasBio ? bio.saved : undefined}
           onOpenBio={bio.edit}
           onOpenPassword={() => setShowPasswordModal(true)}
         />

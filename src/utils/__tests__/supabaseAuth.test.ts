@@ -50,7 +50,8 @@ describe('updateSupabasePassword', () => {
   });
 
   // The supabase-js import is dynamic (kept off the cold start), which Jest
-  // here cannot load, so the provider paths are pinned in the source.
+  // here cannot load, so the provider paths are pinned in the source;
+  // supabaseAuth.limit.test.ts drives them with the library itself.
   it('passes every refusal and thrown failure through the plain copy, never the provider text', () => {
     const src = fs.readFileSync(path.join(__dirname, '../supabaseAuth.ts'), 'utf8');
     expect(src).toContain('return { ok: false, message: passwordChangeFailureCopy(error) };');
