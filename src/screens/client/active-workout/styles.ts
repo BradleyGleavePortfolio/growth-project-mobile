@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
-import { layout, lightTokens as sc, radius } from '../../../theme/tokens';
+import { layout, lightTokens as sc, radius, schemeCardOutline } from '../../../theme/tokens';
 
 // REDO-LIVE-133 (owner 17:07, decision 133-4): every corner comes from the
 // semantic radius tokens; the page margin is layout.gutter (24). The live
@@ -174,8 +174,10 @@ export const makeStyles = (colors: ThemeColors) =>
     borderLeftWidth: 4,
     borderLeftColor: 'transparent',
   },
-  // The next set is lifted: a white row with a forest bar on the left.
-  setLineNext: { backgroundColor: sc.bgSurface, borderLeftColor: colors.primary },
+  // The next set is lifted: a white row with a hairline edge and a forest bar on the left.
+  setLineNext: {
+    backgroundColor: sc.bgSurface, borderWidth: StyleSheet.hairlineWidth, ...schemeCardOutline, borderLeftWidth: 4, borderLeftColor: colors.primary,
+  },
   // At the largest text of a phone the numbers go under "Set 2" and part between them, rather than out of the card.
   setLineMain: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', flexShrink: 1, columnGap: 4 },
   setLineLabel: { fontFamily: 'Inter_500Medium', fontSize: 14, lineHeight: 20, fontWeight: '500', color: sc.textMuted, minWidth: 36, marginRight: 6 },

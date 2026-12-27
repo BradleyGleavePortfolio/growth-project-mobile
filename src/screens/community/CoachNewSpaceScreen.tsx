@@ -13,7 +13,7 @@
  * cannot hold the swipe, ClientNavigator.tsx's m#521 note). A Create leaves once, with nothing held. Nothing is saved
  * to the phone. Every word draws whole at 320 pt and 130% text: the top bar's title wraps at a space between two equal
  * side slots sized to their content, and a card's title column fits "Announcement" (LS-D10C-1 B2 and its class).
- * The page is the app's page colour, Sunlit sand (the Screen wrapper's own bgPrimary, owner #203-E86), so the strip
+ * The page is the app's page colour (the Screen wrapper's own bgPrimary), so the strip
  * and the page are one colour. Left out (R4; each its own v1 row, 203-D62, #203-E124): Section, Inside and the depth line.
  *
  * COACH-SPACE-ACCESS-M: v2 says "You can change this later." under its cards, and v3 gives the total line ("{n} clients

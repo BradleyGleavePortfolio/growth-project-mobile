@@ -136,7 +136,7 @@ describe('the forest top', () => {
     const v = await open('p1');
     const green = v.getByTestId('builder-masthead');
     expect(flat(green)).toMatchObject({ backgroundColor: GREEN, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet });
-    // A pull shows green, not sand.
+    // A pull shows green, not the page.
     expect((green.children[0] as unknown as Node).props.pointerEvents).toBe('none');
     expect(flat(green.children[0])).toMatchObject({ backgroundColor: GREEN });
     expect(flat(green.children[0]).top).toBeLessThanOrEqual(-1000);

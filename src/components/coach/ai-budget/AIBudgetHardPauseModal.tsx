@@ -135,7 +135,7 @@ function makeStyles(colors: ThemeColors) {
     },
     safeArea: { flex: 1, justifyContent: 'center', paddingHorizontal: 20 },
     card: {
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
       borderRadius: 16,
       padding: 24,
       gap: 16,

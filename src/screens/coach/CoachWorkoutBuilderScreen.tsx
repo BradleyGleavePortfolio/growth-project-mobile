@@ -35,7 +35,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { RouteProp, useNavigation, usePreventRemove, useRoute, type ParamListBase } from '@react-navigation/native';
+import { CommonActions, RouteProp, StackActions, useNavigation, usePreventRemove, useRoute, type ParamListBase } from '@react-navigation/native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -99,7 +99,7 @@ import {
   type AutosaveDraftRow,
   type WorkoutBuilderWorkingCopy,
 } from './workoutBuilderAutosaveDiff';
-import { describeAutosaveRefusal } from './workoutBuilderAccess';
+import { describeAutosaveRefusal, isRemoved } from './workoutBuilderAccess';
 import BuilderExercisePage from '../../components/coach/workout-builder/BuilderExercisePage';
 import BuilderRows, { workoutLine } from '../../components/coach/workout-builder/BuilderRows';
 import BuilderMenu, { minutesOf, typeWord, type MenuLine } from '../../components/coach/workout-builder/BuilderMenu';
@@ -954,8 +954,11 @@ export default function CoachWorkoutBuilderScreen() {
       // stands is answered first.
       const stands = !(await askingRef.current) && !pageGoneRef.current && !isOver();
       savedRef.current = stands;
-      if (stands && why === 'save') navigation.goBack();
-      else if (stands) navigation.replace(route.name, why === 'ai' ? { planId: id, openAi: true } : { planId: id, y: room.y });
+      if (stands) {
+        // This page and no other, as "Leave" does: one that lies on top of it stays there, and Ask AI does not open over that.
+        const saves = why === 'ai' && (navigation.isFocused?.() ?? true) ? { planId: id, openAi: true } : { planId: id, y: room.y };
+        navigation.dispatch({ ...(why === 'save' ? CommonActions.goBack() : StackActions.replace(route.name, saves)), target: navigation.getState().key });
+      }
       savedRef.current = false;
     } catch {
       if (isOver()) return;
@@ -1268,8 +1271,10 @@ export default function CoachWorkoutBuilderScreen() {
     void autosave.flush();
   }, [replayRefetch, runReplayRefetch, autosave]);
 
+  // A removed workout keeps nobody from the other days: what was typed on it has no place to go to.
+  const removed = isRemoved(autosave.refusal);
   const onlyOnPage = autosave.mirrorDegraded && autosave.hasPending && (!online || autosave.status === 'offline');
-  stuckRef.current = !!autosave.refusal || pillStatus === 'conflict' || onlyOnPage;
+  stuckRef.current = pillStatus === 'conflict' || (!removed && (!!autosave.refusal || onlyOnPage));
   const goingRef = useRef<string | null>(null);
   const dayTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(dayTimer.current), []);
@@ -1423,7 +1428,7 @@ export default function CoachWorkoutBuilderScreen() {
             nameTypedRef.current = true;
             setName(next);
           }}
-          save={{ word: saveWord, pill: autosaveEnabled && !historyBusy && (!nameless || stuckRef.current) ? { status: pillStatus, lastSavedAt: autosave.lastSavedAt, mirrorDegraded: autosave.mirrorDegraded, refused: !!autosave.refusal } : null, onPress: onPillPress }}
+          save={{ word: saveWord, pill: autosaveEnabled && !historyBusy && (!nameless || removed || stuckRef.current) ? { status: pillStatus, lastSavedAt: autosave.lastSavedAt, mirrorDegraded: autosave.mirrorDegraded, refused: removed ? 'removed' : !!autosave.refusal } : null, onPress: onPillPress }}
           // Without autosave a tap would lose what was typed.
           days={place && planId && autosaveEnabled ? { planId, name: autosave.refusal ? existingPlan?.name ?? '' : name, going, onDay: openDay } : null}>
           {away ? null : answers}
@@ -1534,7 +1539,7 @@ export default function CoachWorkoutBuilderScreen() {
       {/* Inside the view that hears a box close, as the cards were. */}
       <BuilderExercisePage open={openRow} rows={rows} names={names} title={name.trim() || existingPlan?.name || 'New workout'} clientName={(clientId && route.params?.clientName) || null}
         ofProgram={!!existingPlan?.program_id} keepsLoad={featureFlags.mwbAutosave} busy={saving !== 'no' ? 'Saving' : editorLocked ? 'Working' : null} buttonsOff={buttonsOff} boxesOff={boxesOff}
-        paused={editorLocked && !historyBusy} pill={autosaveEnabled ? { status: pillStatus, mirrorDegraded: autosave.mirrorDegraded, refused: !!autosave.refusal } : null} onPill={onPillPress}
+        paused={editorLocked && !historyBusy} pill={autosaveEnabled ? { status: pillStatus, mirrorDegraded: autosave.mirrorDegraded, refused: removed ? 'removed' : !!autosave.refusal } : null} onPill={onPillPress}
         onChange={(ids, patch) => ids.forEach((id) => updateRow(id, patch))} onSwap={swapRow} onRemove={removeRow} onClose={closeExercise} />
       {adding.there ? (
         <ExercisePicker key={adding.opening} visible={adding.visible} onGone={adding.onGone} title={name.trim()} under={place ? placeWords(place) : undefined} rows={rows} ofProgram={!!existingPlan?.program_id} busy={buttonsOff} onAdd={addExercises}

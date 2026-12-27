@@ -256,7 +256,7 @@ The `CoachHomeScreen` (`Dashboard`) is preserved as a sub-screen inside `Clients
 | `at-risk` | At-risk client list | `ClientDetail` via `onSelectClient` |
 | `win-streaks` | Active streak list | `ClientDetail` via `onSelectClient` |
 | `inbox` | Message thread list | `ClientMessages` via `onOpenThread` |
-| `action-queue` | Pending alerts | `ClientDetail` via `onSelectClient` |
+| `action-queue` | Pending alerts | `ClientDetail` via `onSelectClient`; a community safety alert by `openCommunityAlert`: the file, the space or the Community page |
 
 See `src/screens/coach/command-center/README.md` for full documentation.
 

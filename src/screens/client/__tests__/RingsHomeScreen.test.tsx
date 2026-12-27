@@ -426,7 +426,7 @@ describe('the forest top of Style C', () => {
     expect(flat(screen.getByTestId('home-page').children[0] as never)).toMatchObject({ backgroundColor: sc.bgPrimary, borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -24 });
   });
 
-  it('before the signed-in person is read the same green top stands there, so no sand flashes ahead of Home', async () => {
+  it('before the signed-in person is read the same green top stands there, so no page flashes ahead of Home', async () => {
     mockUserRead = false;
     await render(<SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 0, left: 0, right: 0 }}><StatusBarBand /><HomeScreen /></SafeAreaInsetsContext.Provider>);
     const waiting = screen.getByTestId('home-waiting', { includeHiddenElements: true });
