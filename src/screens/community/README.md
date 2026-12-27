@@ -1,11 +1,12 @@
 # Client Community
 
-Every page a client opens from Community home has a way back in every state. The space
-chat, a lesson, a challenge, an event and a post use `communityBack`: one page back, or Community
-home when nothing is beneath it. `CommunityPage` holds the keyboard view of the last four around the bar and the page.
+Every page a client opens from Community home has a way back in every state.
+A lesson, a challenge, an event and a post use `communityBack`: one page back, or Community
+home when nothing is beneath it. A space chat has the space list alone at its top left (CHAT-LOOK-M, the owner's goal
+picture): the list's first row, Home, leads out, and Android's Back and the iPhone's swipe go where they went before. `CommunityPage` holds the keyboard view of the last four around the bar and the page.
 `CommunityStates` holds their wait (three still rows), their "did not load", and the rule that a true "none yet" is read
 again when its page is back in front (`useReadAgainWhenEmpty`).
-In a member's space chat the space list button stands beside the bell, whose place is kept before it comes, and a long
+In a space chat, a member's and the coach's, a long
 space name takes the size at which its words stay whole (`space-chat/fitSpaceName`); the member line is never larger.
 Tests: `COMMUNITYCM.back.test.tsx`, `challengeKeyboard.test.tsx`.
 
@@ -117,22 +118,30 @@ skeleton; a failed read shows the error with Try again (error tick if it fails a
 Tests: `CommunityHomeScreen.test.tsx`.
 
 `CommunitySpaceChatScreen.tsx` (SC-M1, `featureFlags.communitySpaceChat`, default off) is
-the space chat: one stream per space, newest at the bottom, with `# name` and the member
-count in the header. The coach's info button opens the space's page. A member's opens
+the space chat: one stream per space, newest at the bottom (a short one stands at the top), with the name and the member
+count in the header.
+CHAT-LOOK-M (the owner's goal pictures client_3_chat and coach_4_chat, 12-27): before the name stands `SpaceSign`
+(a loudspeaker for Announcements, a globe for a space open to all, else the hash). A message has no dots: a press and
+hold opens `SpaceMessageSheet` with Reply, Copy, Report, Block, Delete (one's own) and the coach's Remove for everyone, and
+the same ways are actions on the message for a screen reader; `SafetyMenu` still runs each of them. Loading is
+`SpaceChatSkeleton`, five still rows. Where a client cannot post stands one sage line, "Only Sam posts here."
+The coach's info button opens the space's page. A member's opens
 `components/community/space-chat/SpaceInfoSheet` (FR-871R7): the name, the member count,
 the purpose the coach wrote (the space's `description` on GET /community/cohorts, shown
 only when it has text; backend#1178 adds the field, so it is read as optional) and the
 people in the space from GET /community/cohorts/:cohortId/members, grouped Coach, Team
-and Members with the viewer first as "You". People load 50 at a time (Show more), stay in
+and Members with the viewer first as "You". A client's own coach reads "Your coach" beside "Message Sam", while that
+chat is open. From 50 people on a search stands over the list, which begins with five and "Show all"; the coach and
+the team are then asked for by role. People load 50 at a time (Show more), stay in
 memory only, and are asked for only after the server has let this person in on this
 visit; a 403 or 404 lists no one. Loading is the shared QuietLoading; a failed read is one
 calm line with Try again (the connection line when offline). When the chat's own read
 failed (not a refusal), the people line says so with Try again, which reloads the chat
 (FR-897). The keyboard goes away before the sheet opens.
-Block, on a row's menu and on the hold sheet, follows one rule, `canBlockInSpace`
+Block, on the hold sheet and as a row's action, follows one rule, `canBlockInSpace`
 (`components/community/space-chat/spaceBlock.ts`, BLOCK-SPACE-M), the server's own: any
 member; the space's coach only for a client whose own coach is known and is someone else.
-Tests: `CommunitySpaceChatScreen.test.tsx`, `src/__tests__/blockSpaceM.test.tsx`.
+Tests: `CommunitySpaceChatScreen.test.tsx`, `CHATLOOKSpace.test.tsx`, `CHATLOOKPeople.test.tsx`, `src/__tests__/blockSpaceM.test.tsx`.
 
 The shell retains Today, Hall, Cohorts, Challenges and Messages behind their
 existing flags, with underlined text segments and real unread counts. Safety and
