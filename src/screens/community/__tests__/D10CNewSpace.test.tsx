@@ -87,7 +87,7 @@ jest.mock('../../../components/community/CommunityTermsGate', () => ({
 
 /* eslint-disable @typescript-eslint/no-var-requires */
 const CoachCommunityNavigator = require('../../../navigation/CoachCommunityNavigator').default;
-const { forestPop: fp, schemeCard } = require('../../../theme/tokens');
+const { forestPop: fp } = require('../../../theme/tokens');
 const { describeCommunityFailure } = require('../../../api/communityErrors');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
@@ -150,7 +150,10 @@ async function openNewSpace(): Promise<View> {
   await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityNewSpace'));
   return view;
 }
-const press = (view: View, id: string) => act(async () => { fireEvent.press(view.getByTestId(id)); });
+/** The page's clock stands still but for the taps: each comes a second after the one before, as a person's does. (The button at the
+ * foot waits 400 ms after a step change, DECISION 8132037401 of mobile#1316; CSLLayers has the cases of that wait.) */
+let clock = 0;
+const press = (view: View, id: string) => act(async () => { clock += 1000; fireEvent.press(view.getByTestId(id)); });
 const type = (view: View, text: string) => act(async () => { fireEvent.changeText(view.getByTestId('new-space-name'), text); });
 const disabled = (view: View, id: string) => view.getByTestId(id).props.accessibilityState?.disabled === true;
 const title = (view: View) => view.getByTestId('new-space-title');
@@ -162,6 +165,7 @@ async function toVisibility(view: View, name = 'Food on the go', kind: 'chat' | 
 }
 async function toPackages(view: View) {
   await press(view, 'new-space-package');
+  await press(view, 'new-space-next');
   await waitFor(() => expect(title(view).props.children).toBe('Included with a package'));
 }
 const postBody = () => {
@@ -175,6 +179,7 @@ beforeEach(() => {
   mockPost.mockReset().mockImplementation(async (_url: string, body: { name: string }) => created(body.name));
   Object.values(mockHaptics).forEach((f) => f.mockReset());
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  jest.spyOn(performance, 'now').mockImplementation(() => clock);
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -195,7 +200,7 @@ describe('N1: v1, the name and the kind', () => {
     expect(view.getByTestId('new-space-name').props.value).toHaveLength(120);
   });
 
-  it('Chat space is picked first; the two kinds are a radio group with their words; no Section card', async () => {
+  it('Chat space is picked first; the kinds are a radio group with their words, Section the third ("goal pics approved", #ALM-E202)', async () => {
     serve();
     const view = await openNewSpace();
     const chat = view.getByTestId('new-space-kind-chat');
@@ -205,14 +210,15 @@ describe('N1: v1, the name and the kind', () => {
     expect(chat.props.accessibilityLabel).toBe('Chat space, Everyone in the space can post.');
     expect(announce.props.accessibilityLabel).toBe('Announcement space, Only you post. Members react and reply in threads.');
     expect(announce.props.accessibilityState).toEqual({ checked: false });
-    expect(view.queryByText('Section')).toBeNull();
-    expect(view.queryByText(/levels deep/)).toBeNull();
+    expect(view.getAllByTestId(/^new-space-kind-/).map((n) => n.props.testID)).toEqual(['new-space-kind-chat', 'new-space-kind-announcement', 'new-space-kind-section']);
+    expect(view.getByTestId('new-space-kind-section').props.accessibilityLabel).toBe('Section, A space that holds spaces. It has no chat of its own.');
+    expect(view.getByText('Spaces can sit up to 3 levels deep.')).toBeTruthy();
     await press(view, 'new-space-kind-announcement');
     expect(view.getByTestId('new-space-kind-announcement').props.accessibilityState).toEqual({ checked: true });
     expect(mockHaptics.selection).toHaveBeenCalledTimes(1);
   });
 
-  it('v2: "Who can join {name}?", All my clients picked, the package card a button; "You can change this later." (COACH-SPACE-ACCESS-M)', async () => {
+  it('v2: "Who can join {name}?", All my clients picked, the package card a round choice ("goal pics approved", #ALM-E202); "You can change this later." (COACH-SPACE-ACCESS-M)', async () => {
     serve();
     const view = await openNewSpace();
     await toVisibility(view);
@@ -223,12 +229,13 @@ describe('N1: v1, the name and the kind', () => {
     expect(clients.props.accessibilityState).toEqual({ checked: true });
     expect(clients.props.accessibilityLabel).toBe('All my clients, Every client you coach now. Access ends when they stop being your client.');
     const pack = view.getByTestId('new-space-package');
-    expect(pack.props.accessibilityRole).toBe('button');
+    expect(pack.props.accessibilityRole).toBe('radio');
+    expect(pack.props.accessibilityState).toEqual({ checked: false });
     expect(pack.props.accessibilityLabel).toBe('Included with a package, Clients with the packages you pick. Access ends when their package ends.');
     expect(view.getByText('You can change this later.')).toBeTruthy();
-    // R5: the selected card is the scheme card.
+    // Coach_6 draws the picked card sage with a 2 px forest edge (#ALM-E202).
     const flat = jest.requireActual('react-native').StyleSheet.flatten(clients.props.style);
-    expect(flat).toEqual(expect.objectContaining({ ...schemeCard }));
+    expect(flat).toEqual(expect.objectContaining({ backgroundColor: fp.sage, borderWidth: 2, borderColor: fp.forest }));
   });
 });
 
@@ -290,7 +297,7 @@ describe('N3: v3, the packages', () => {
     await press(view, 'new-space-pkg-pkg-spring');
     expect(view.getByTestId('new-space-pkg-pkg-spring').props.accessibilityState).toEqual({ checked: true });
     const flat = jest.requireActual('react-native').StyleSheet.flatten(view.getByTestId('new-space-pkg-pkg-spring').props.style);
-    expect(flat).toEqual(expect.objectContaining({ ...schemeCard }));
+    expect(flat).toEqual(expect.objectContaining({ backgroundColor: fp.sage, borderWidth: 2, borderColor: fp.forest }));
     expect(disabled(view, 'new-space-create')).toBe(false);
     expect(view.queryByText(/clients get access now/)).toBeNull();
   });
@@ -353,6 +360,7 @@ describe('N4: the create', () => {
     const view = await openNewSpace();
     await toVisibility(view);
     await act(async () => {
+      clock += 1000;
       fireEvent.press(view.getByTestId('new-space-create'));
       fireEvent.press(view.getByTestId('new-space-create'));
     });
@@ -456,7 +464,7 @@ describe('N5: a duplicate name says "space"', () => {
 });
 
 describe('N6 and N7: the create body after Back, and a failed create\'s rollback', () => {
-  it('N6: picks on v3, then Back, then Create on v2 sends exactly { name, kind, visibility: \'clients\' }', async () => {
+  it('N6: picks on v3, then Back, then All my clients and Create on v2 sends exactly { name, kind, visibility: \'clients\' }', async () => {
     serve();
     const view = await openNewSpace();
     await toVisibility(view, 'Food on the go', 'announcement');
@@ -466,6 +474,7 @@ describe('N6 and N7: the create body after Back, and a failed create\'s rollback
     await press(view, 'new-space-pkg-pkg-strength');
     await press(view, 'new-space-back');
     expect(title(view).props.children).toBe('Visibility');
+    await press(view, 'new-space-clients');
     await press(view, 'new-space-create');
     await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
     expect(postBody()).toStrictEqual({ name: 'Food on the go', kind: 'announcement', visibility: 'clients' });

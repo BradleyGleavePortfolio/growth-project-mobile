@@ -15,7 +15,6 @@ import { NavigationContainer, createNavigationContainerRef, type ParamListBase }
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider, dehydrate, type Query } from '@tanstack/react-query';
-import { schemeCard } from '../../../theme/tokens';
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
@@ -189,7 +188,10 @@ async function mountHome(): Promise<View> {
   await waitFor(() => expect(view.getByTestId('coach-home-new-space')).toBeTruthy());
   return view;
 }
-const press = (view: View, id: string) => act(async () => { fireEvent.press(view.getByTestId(id)); });
+/** The page's clock stands still but for the taps: each comes a second after the one before, as a person's does. (The button at the
+ * foot waits 400 ms after a step change, DECISION 8132037401 of mobile#1316; CSLLayers has the cases of that wait.) */
+let clock = 0;
+const press = (view: View, id: string) => act(async () => { clock += 1000; fireEvent.press(view.getByTestId(id)); });
 const title = (view: View) => view.getByTestId('new-space-title');
 async function toPublic(view: View, kind: 'chat' | 'announcement' = 'chat') {
   await press(view, 'coach-home-new-space');
@@ -199,6 +201,7 @@ async function toPublic(view: View, kind: 'chat' | 'announcement' = 'chat') {
   await press(view, 'new-space-next');
   await waitFor(() => expect(title(view).props.children).toBe('Visibility'));
   await press(view, 'new-space-public');
+  await press(view, 'new-space-next');
   await waitFor(() => expect(title(view).props.children).toBe('Public on TGP'));
 }
 const sheet = (view: View) => view.getByTestId('public-invite-sheet');
@@ -223,22 +226,24 @@ beforeEach(() => {
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
 });
+beforeEach(() => { jest.spyOn(performance, 'now').mockImplementation(() => clock); });
 afterEach(() => jest.restoreAllMocks());
 
 describe('v2: the third card', () => {
-  it('Public on TGP is a button with its drawn line, under the other two', async () => {
+  it('Public on TGP is a round choice with its drawn line, under the other two ("goal pics approved", #ALM-E202)', async () => {
     serve();
     const view = await mountHome();
     await press(view, 'coach-home-new-space');
     await act(async () => { fireEvent.changeText(view.getByTestId('new-space-name'), 'Food on the go'); });
     await press(view, 'new-space-next');
     const card = view.getByTestId('new-space-public');
-    expect(card.props.accessibilityRole).toBe('button');
+    expect(card.props.accessibilityRole).toBe('radio');
+    expect(card.props.accessibilityState).toEqual({ checked: false });
     expect(card.props.accessibilityLabel).toBe('Public on TGP, Anyone on TGP can join from your link. They stay until they leave or you remove them.');
     expect(within(card).getByText('Public on TGP')).toBeTruthy();
-    // Still the radio and the package button, as before (m#1022 R6).
+    // The other two are round choices beside it, All my clients picked.
     expect(view.getByTestId('new-space-clients').props.accessibilityState).toEqual({ checked: true });
-    expect(view.getByTestId('new-space-package').props.accessibilityRole).toBe('button');
+    expect(view.getByTestId('new-space-package').props.accessibilityRole).toBe('radio');
   });
 });
 
@@ -265,9 +270,8 @@ describe('v4: Before {space} goes public', () => {
     expect(mockPost).not.toHaveBeenCalled();
   });
 
-  // The scheme (203-D40 op 1, owner #203-E91 "into the scheme"): every light panel is the one shared cream card, never
-  // a pale green fill. v4 draws its second card on sage ; the app draws the cream card.
-  it("the second card is the scheme's one panel, the cream card with the forest edge: never pale green", async () => {
+  // Coach_6 and v4 draw the second card on sage; the cream scheme card (203-D40 op 1) leaves this page with them.
+  it("the second card is sage, as v4 draws it (\"goal pics approved\", #ALM-E202)", async () => {
     serve();
     const view = await mountHome();
     await toPublic(view);
@@ -278,10 +282,8 @@ describe('v4: Before {space} goes public', () => {
       card = (StyleSheet.flatten(at.props.style as never) ?? {}) as Record<string, unknown>;
       if (typeof card.backgroundColor === 'string') break;
     }
-    expect(card).toMatchObject(schemeCard);
-    for (const value of Object.values(card)) {
-      if (typeof value === 'string') expect(['#E0EBE4', '#C9D8CD', '#D6E4DA']).not.toContain(value.toUpperCase());
-    }
+    expect(card).toMatchObject({ backgroundColor: '#E0EBE4', borderRadius: 16, padding: 16 });
+    expect(card).not.toHaveProperty('borderWidth');
   });
 
   it('Back returns to Visibility with the name kept; the Home is not reached', async () => {
@@ -299,7 +301,7 @@ describe('v4: Before {space} goes public', () => {
     const view = await mountHome();
     await toPublic(view, kind);
     // Two taps before the first answer: one create.
-    await act(async () => { fireEvent.press(view.getByTestId('new-space-create')); fireEvent.press(view.getByTestId('new-space-create')); });
+    await act(async () => { clock += 1000; fireEvent.press(view.getByTestId('new-space-create')); fireEvent.press(view.getByTestId('new-space-create')); });
     const creates = calls(`/community/workspaces/${WS}/cohorts`);
     expect(creates).toHaveLength(1);
     expect(creates[0][1]).toStrictEqual({ name: 'Food on the go', kind, visibility: 'public' });

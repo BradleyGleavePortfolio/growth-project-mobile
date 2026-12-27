@@ -59,11 +59,11 @@ interface TabJump {
   getParent?(): TabJump | undefined;
 }
 
-/** The Messages stack, found from any screen by walking up to the tabs; undefined until Messages has opened. */
-function messagesStack(navigation: TabJump) {
+/** The stack of a tab, found from any screen by walking up to the tabs; undefined until that tab has opened. */
+function stackOf(navigation: TabJump, tab: 'Messages' | 'ClientsStack') {
   for (let n: TabJump | undefined = navigation; n; n = n.getParent?.()) {
-    const messages = n.getState?.()?.routes.find((route) => route.name === 'Messages');
-    if (messages) return messages.state;
+    const found = n.getState?.()?.routes.find((route) => route.name === tab);
+    if (found) return found.state;
   }
   return undefined;
 }
@@ -76,7 +76,7 @@ function messagesStack(navigation: TabJump) {
  */
 export function openTarget(navigation: TabJump, { tab, params }: { tab: string; params?: object }): void {
   const nested = params as { screen?: string; params?: object } | undefined;
-  const stack = tab === 'Messages' && nested?.screen === 'ClientMessages' ? messagesStack(navigation) : undefined;
+  const stack = tab === 'Messages' && nested?.screen === 'ClientMessages' ? stackOf(navigation, 'Messages') : undefined;
   if (!stack?.key || stack.routes.length < 2) {
     navigation.navigate(tab, params);
     return;
@@ -91,9 +91,21 @@ export function openTarget(navigation: TabJump, { tab, params }: { tab: string; 
  * The pop is dispatched, so an unsent broadcast is still asked about; Back is the tab the coach came from, Community.
  */
 export function openClientMessages(navigation: TabJump): void {
-  const stack = messagesStack(navigation);
+  const stack = stackOf(navigation, 'Messages');
   navigation.navigate('Messages');
   if (stack?.key && stack.routes.length > 1) navigation.dispatch?.({ type: 'POP_TO_TOP', target: stack.key }); // StackActions.popToTop
+}
+
+/**
+ * DRAFT-JUMP-M: Clients at its list, never a second list over a client's file (LO-773 N4). The jump goes to that stack
+ * itself, so a page open there with something unsaved (a draft with typed changes) is asked about as at Back. As a
+ * parameter of the tab it skips the question: that is only for a tab that was not opened yet.
+ */
+export function openClientsList(navigation: TabJump, params?: { view: 'needs' }): void {
+  const target = stackOf(navigation, 'ClientsStack')?.key;
+  if (!target) return navigation.navigate('ClientsStack', { screen: 'ClientsList', params, pop: true });
+  navigation.navigate('ClientsStack');
+  navigation.dispatch?.({ type: 'NAVIGATE', payload: { name: 'ClientsList', params, pop: true }, target }); // CommonActions.navigate
 }
 
 export const openInboxChat = (navigation: TabJump, clientId: string, clientName: string, initialDraft?: string): void =>

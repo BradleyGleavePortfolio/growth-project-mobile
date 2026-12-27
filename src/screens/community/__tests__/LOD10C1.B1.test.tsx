@@ -149,7 +149,10 @@ async function openNewSpace(): Promise<View> {
   await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityNewSpace'));
   return view;
 }
-const press = (view: View, id: string) => act(async () => { fireEvent.press(view.getByTestId(id)); });
+/** The page's clock stands still but for the taps: each comes a second after the one before, as a person's does. (The button at the
+ * foot waits 400 ms after a step change, DECISION 8132037401 of mobile#1316; CSLLayers has the cases of that wait.) */
+let clock = 0;
+const press = (view: View, id: string) => act(async () => { clock += 1000; fireEvent.press(view.getByTestId(id)); });
 const type = (view: View, text: string) => act(async () => { fireEvent.changeText(view.getByTestId('new-space-name'), text); });
 const disabled = (view: View, id: string) => view.getByTestId(id).props.accessibilityState?.disabled === true;
 const title = (view: View) => view.getByTestId('new-space-title');
@@ -161,6 +164,7 @@ async function toVisibility(view: View, name = 'Food on the go', kind: 'chat' | 
 }
 async function toPackages(view: View) {
   await press(view, 'new-space-package');
+  await press(view, 'new-space-next');
   await waitFor(() => expect(title(view).props.children).toBe('Included with a package'));
 }
 beforeEach(() => {
@@ -169,6 +173,7 @@ beforeEach(() => {
   mockPost.mockReset().mockImplementation(async (_url: string, body: { name: string }) => created(body.name));
   Object.values(mockHaptics).forEach((f) => f.mockReset());
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  jest.spyOn(performance, 'now').mockImplementation(() => clock);
 });
 afterEach(() => jest.restoreAllMocks());
 
