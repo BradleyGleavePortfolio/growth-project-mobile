@@ -221,8 +221,9 @@ function Board({ client, coachId }: { client: CurrentUser; coachId: string }): R
       contentContainerStyle={[s.top, { paddingBottom: 24 + insets.bottom }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={fp.forest} colors={[fp.forest]} />}
       ListHeaderComponent={!shares ? (
-        <PrivateCard count={data.sharing_count ?? board.filter((e) => !e.isRequester).length} whose={whose} name={own?.displayName ?? nameOthersSee(client)}
-          saving={saving} problem={problem} onShare={() => void share()}
+        // The server's own number when it sends one; a server that does not count sends the rows.
+        <PrivateCard count={data.sharing_count ?? board.filter((e) => !e.isRequester).length} whose={whose}
+          name={own?.displayName ?? nameOthersSee(client)} saving={saving} problem={problem} onShare={() => void share()}
           onHow={() => toSettings({ at: 'what-counts' })} />
       ) : (
         <>
