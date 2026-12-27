@@ -118,7 +118,7 @@ const s = StyleSheet.create({
   grab: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', backgroundColor: fp.sageLine, marginBottom: 10 },
   title: { fontFamily: 'Inter_600SemiBold', fontSize: 18, lineHeight: 22, color: fp.ink, paddingTop: 4, paddingHorizontal: 20, paddingBottom: 8 },
   search: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14, borderRadius: radius.input, borderWidth: 1, borderColor: fp.sageLine, backgroundColor: neutral[0] },
-  input: { flex: 1, minHeight: layout.touchMin, fontFamily: 'Inter_400Regular', fontSize: 16, color: fp.ink },
+  input: { flex: 1, minWidth: 0, minHeight: layout.touchMin, fontFamily: 'Inter_400Regular', fontSize: 16, color: fp.ink },
   list: { flexShrink: 1 },
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingHorizontal: 16 },
   letter: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: fp.sage },
