@@ -106,8 +106,15 @@ stays "Community". The name is read again each time the page is back in front.
 
 Under it stands `components/community/CommunityTabs`: Home and Activity always, Challenges
 once there is one to show this client (#203-E222). Activity carries its number and is the
-coach page's `CoachActivityTab`; with nothing in it, "Nothing new". A tab once seen stays as
-it was left; Android's Back on Activity or Challenges goes to Home.
+coach page's `CoachActivityTab`; with nothing in it, "Nothing new". A tab once seen keeps its
+place, and its list is read again when more is new. Activity, the number and the rows, for the
+coach's Home too (`hooks/useCommunityActivity.ts`, by `useReadAgain` in `coachHomeList.ts`):
+when the unread count of `community/me` moves, up or down, and when the page or the app is
+back in front. Activity and Challenges: when the tab is opened again after more than 30
+seconds; Challenges then also when the app is back. One read for each cause, nothing while
+another page is in front, no timer. A later read that is lost leaves the page and its tabs as
+drawn; only a first one, or the server's own no, shows the error page. Android's Back on
+Activity or Challenges goes to Home.
 
 Home is `components/community/SpaceTree`: Spaces, the coach's own sections and Direct
 messages, then Community safety. A row is 46 high with a drawn icon (`SpaceGlyph`), the name

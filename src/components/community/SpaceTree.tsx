@@ -32,6 +32,7 @@ import { featureFlags } from '../../config/featureFlags';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
 import { communityKeys, useCommunityCohorts, useCommunityMe, useCommunityWorkspace } from '../../hooks/useCommunity';
+import { isRefused } from '../../lib/refusedRead';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { startSpaceOutbox } from './space-chat/spaceChatOutbox';
 import { brand, colors, forestPop as fp, layout, neutral, typography } from '../../theme/tokens';
@@ -234,7 +235,8 @@ export function useSpaceTree() {
     /** Her coach row has its answer (useCoachChatClosed `known`: the saved block list and the thread read; true with no coach). */
     coachKnown: coachChat.known,
     loading: me.isLoading || cohorts.isLoading,
-    failed: me.isError || cohorts.isError,
+    // The first read, or the server's own no (CommunityDmListScreen's rule): a later read that is lost leaves what is drawn.
+    failed: [me, cohorts].some((q) => q.isError && (!q.data || isRefused(q.error))),
     retry,
   };
 }

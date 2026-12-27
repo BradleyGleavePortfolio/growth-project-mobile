@@ -9,9 +9,10 @@
  * "Home, Activity, then Challenges as a third tab" (10-17). Home and Activity always stand; Challenges stands once there is
  * a challenge to show this client (#203-E222), asked again each time the page is back in front.
  *
- * Home opens first at each start. A tab once seen stays as it was left, its place in the list too, and the pages change with
- * a 150 ms fade (at once with Reduce Motion). Android's Back on Activity or Challenges goes to Home. The space list's Home
- * row comes here with `tab: 'home'`.
+ * Home opens first at each start. A tab once seen keeps its place in the list, and the pages change with a 150 ms fade (at
+ * once with Reduce Motion). What a tab lists stays true: opened again after more than 30 seconds it is read again (useOpened),
+ * Activity by its own rule too (useCommunityActivity). Android's Back on Activity or Challenges goes to Home. The space
+ * list's Home row comes here with `tab: 'home'`.
  *
  * Home is the space tree (SpaceTree) and Community safety. Activity is the coach page's own list (CoachActivityTab); with
  * nothing in it, one line. Loading is a still skeleton; a failed read says so with Try again, and an error tick when the
@@ -23,6 +24,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HapticPressable from '../../components/HapticPressable';
 import { useStatusBarBandWhile } from '../../components/StatusBarBand';
@@ -33,11 +35,12 @@ import { FormerCoachEntry, useFormerCoach } from '../../components/community/For
 import TourTip from '../../components/tour/TourTip';
 import CommunityChallengesScreen from './CommunityChallengesScreen';
 import CoachActivityTab, { useActivityCount } from './CoachActivityTab';
+import { useReadAgain } from './coachHomeList';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { fitShare } from '../../ui/text/FitText';
 import { featureFlags } from '../../config/featureFlags';
 import { useCommunityMe } from '../../hooks/useCommunity';
-import { useActivityFeed } from '../../hooks/useCommunityActivity';
+import { activityKeys, useActivityFeed } from '../../hooks/useCommunityActivity';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
@@ -96,6 +99,18 @@ function ActivityPage(): React.ReactElement {
   );
 }
 
+/** The lists of the two tabs beside Home; one older than 30 seconds is read again. */
+const LISTS = { activity: activityKeys.all, challenges: ['community', 'challenges'] } as const;
+const readIfOld = (qc: QueryClient, list: keyof typeof LISTS) => void qc.refetchQueries(
+  { queryKey: LISTS[list], type: 'active', predicate: (q) => Date.now() - q.state.dataUpdatedAt > 30_000 }, { cancelRefetch: false });
+
+/** A page stays mounted once seen, so its list is read again when its tab is opened; Challenges when the app is back too. */
+function useOpened(tab: CommunityTab): void {
+  const qc = useQueryClient();
+  useEffect(() => { if (tab !== 'home') readIfOld(qc, tab); }, [qc, tab]);
+  useReadAgain(undefined, () => undefined, () => readIfOld(qc, 'challenges'));
+}
+
 export default function CommunityHomeScreen(): React.ReactElement {
   const navigation = useNavigation<CommunityNav>();
   const wish = useRoute().params as { tab?: CommunityTab } | undefined;
@@ -114,6 +129,7 @@ export default function CommunityHomeScreen(): React.ReactElement {
   const ready = !tree.loading && !tree.failed;
   const tabs: CommunityTab[] = tree.hasChallenge ? ['home', 'activity', 'challenges'] : ['home', 'activity'];
   const tab = ready && tabs.includes(chosen) ? chosen : 'home';
+  useOpened(tab);
   const seen = useRef(new Set<CommunityTab>());
   seen.current.add(tab);
 

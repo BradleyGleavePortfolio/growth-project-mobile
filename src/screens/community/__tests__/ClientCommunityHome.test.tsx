@@ -128,7 +128,7 @@ let failing: RegExp | null;
 let refused: RegExp | null;
 const answer = async (url: string): Promise<{ data: unknown; headers?: Record<string, string> }> => {
   if (failing?.test(url)) throw new Error('offline');
-  if (refused?.test(url)) throw Object.assign(new Error('refused'), { response: { status: 403, data: { code: 'community.membership.required' } } });
+  if (refused?.test(url)) throw Object.assign(new Error('refused'), { isAxiosError: true, response: { status: 403, data: { code: 'community.membership.required' } } });
   if (url === '/community/me') return { data: { feature_flag_state: 'enabled', workspace_id: WS, membership: null, unread: { cohort_messages: 4, dm_messages: 0, mentions: 0 },
     flags: { community_api: true, community_dm: true, community_realtime: false, community_push: true, community_telemetry: false }, ...me } };
   if (url.startsWith('/community/cohorts')) return { data: { feature_flag_state: 'enabled', cohorts: spaces, locked: [] } };
@@ -377,80 +377,78 @@ describe('the page stays true while it stands open (LS B1, LO B1; the coach\'s H
     }) as never);
     now(4, 3, 'Riley');
   });
+  /** Activity's tab comes to say this, after so many reads in all and no more. */
+  const says = async (view: View, words: string, inAll: number) => {
+    await waitFor(() => expect(tabs(view)[1]).toBe(words));
+    await settle();
+    expect(reads(ACTIVITY)).toBe(inAll);
+  };
   const start = async () => {
     const view = await mount();
-    await waitFor(() => expect(tabs(view)[1]).toBe('Activity, 3 new'));
-    await settle();
+    await says(view, 'Activity, 3 new', 1);
     return view;
   };
 
   it('the community\'s own count moves, up or down (read on another phone): the number beside Activity follows, one read each; the same count again reads nothing', async () => {
     const view = await start();
-    const before = reads(ACTIVITY);
     await askCount();
-    expect(reads(ACTIVITY)).toBe(before);
+    expect(reads(ACTIVITY)).toBe(1);
     now(5, 4, 'Riley', 'Maya');
     await askCount();
-    expect([tabs(view)[1], reads(ACTIVITY)]).toEqual(['Activity, 4 new', before + 1]);
+    await says(view, 'Activity, 4 new', 2);
     now(0, 0, 'Riley', 'Maya');
     await askCount();
-    expect([tabs(view)[1], reads(ACTIVITY)]).toEqual(['Activity', before + 2]);
+    await says(view, 'Activity', 3);
     await askCount();
-    expect(reads(ACTIVITY)).toBe(before + 2);
+    expect(reads(ACTIVITY)).toBe(3);
   });
 
   it('while Activity itself is in front, a new mention comes into its list, one read', async () => {
     const view = await start();
     await press(view, 'community-home-tab-activity');
     expect(await view.findByLabelText(/^Riley mentioned you/)).toBeTruthy();
-    const before = reads(ACTIVITY);
     now(5, 4, 'Riley', 'Maya');
     await askCount();
-    expect(view.getByLabelText(/^Maya mentioned you/)).toBeTruthy();
-    expect(reads(ACTIVITY)).toBe(before + 1);
+    expect(await view.findByLabelText(/^Maya mentioned you/)).toBeTruthy();
+    await says(view, 'Activity, 4 new', 2);
   });
 
   it('nothing is read while another page is in front; back from it, one read', async () => {
     const view = await start();
-    const before = reads(ACTIVITY);
     await press(view, 'community-home-search');
     now(5, 4, 'Riley', 'Maya');
     await askCount();
     await app('background', 'active');
-    expect(reads(ACTIVITY)).toBe(before);
+    expect(reads(ACTIVITY)).toBe(1);
     await act(async () => { ref.goBack(); });
-    await settle();
-    expect([tabs(view)[1], reads(ACTIVITY)]).toEqual(['Activity, 4 new', before + 1]);
+    await says(view, 'Activity, 4 new', 2);
   });
 
   it('the app comes back to the front: one read; a glance at the phone\'s own panels, where the app never left, reads nothing', async () => {
     const view = await start();
-    const before = reads(ACTIVITY);
     now(4, 4, 'Riley', 'Maya');
     await app('inactive', 'active');
-    expect(reads(ACTIVITY)).toBe(before);
+    expect(reads(ACTIVITY)).toBe(1);
     await app('inactive', 'background', 'inactive', 'active');
-    expect([tabs(view)[1], reads(ACTIVITY)]).toEqual(['Activity, 4 new', before + 1]);
+    await says(view, 'Activity, 4 new', 2);
   });
 
   it('Activity opened again: after more than 30 seconds it is read once more, before that it is not', async () => {
     const view = await start();
     await press(view, 'community-home-tab-activity');
     await press(view, 'community-home-tab-home');
-    const before = reads(ACTIVITY);
     now(4, 4, 'Riley', 'Maya');
     await aged(25);
     await press(view, 'community-home-tab-activity');
     await settle();
-    expect(reads(ACTIVITY)).toBe(before);
+    expect(reads(ACTIVITY)).toBe(1);
     await press(view, 'community-home-tab-home');
     await aged(31);
     await settle();
-    expect(reads(ACTIVITY)).toBe(before); // Home chosen reads nothing, and no time passing does
+    expect(reads(ACTIVITY)).toBe(1); // Home chosen reads nothing, and no time passing does
     await press(view, 'community-home-tab-activity');
-    await settle();
-    expect(view.getByLabelText(/^Maya mentioned you/)).toBeTruthy();
-    expect(reads(ACTIVITY)).toBe(before + 1);
+    expect(await view.findByLabelText(/^Maya mentioned you/)).toBeTruthy();
+    await says(view, 'Activity, 4 new', 2);
   });
 
   it('Challenges by the same rule: opened again after more than 30 seconds, and when the app is back; a read that fails keeps the list, in its place', async () => {
@@ -470,18 +468,18 @@ describe('the page stays true while it stands open (LS B1, LO B1; the coach\'s H
     await press(view, 'community-home-tab-home');
     await aged(31);
     await press(view, 'community-home-tab-challenges');
-    await settle();
-    expect(view.getByText('Steps in November')).toBeTruthy();
+    expect(await view.findByText('Steps in November')).toBeTruthy();
     expect(reads(CHALLENGES)).toBe(before + 1);
     challenges = [second];
     await aged(31);
     await app('background', 'active');
-    expect(view.queryByText('12 sessions in October')).toBeNull();
+    await waitFor(() => expect(view.queryByText('12 sessions in October')).toBeNull());
     expect(reads(CHALLENGES)).toBe(before + 2);
     failing = /challenges|community\/me$/;
     await aged(31);
     await app('background', 'active');
     await askCount();
+    await waitFor(() => expect([['me'], ['challenges', WS]].map((k) => client.getQueryCache().find({ queryKey: ['community', ...k], exact: false })?.state.status)).toEqual(['error', 'error']));
     expect(reads(CHALLENGES)).toBe(before + 3);
     expect(view.getByText('Steps in November')).toBeTruthy();
     expect(view.getByTestId('community-challenges-list')).toBe(list);
@@ -497,8 +495,8 @@ describe('the page stays true while it stands open (LS B1, LO B1; the coach\'s H
     await press(view, 'community-home-tab-activity');
     failing = down;
     await act(async () => { await client.invalidateQueries({ queryKey: ['community', key] }); });
+    await waitFor(() => expect(client.getQueryState(['community', key])?.status).toBe('error'));
     await settle();
-    expect(client.getQueryState(['community', key])?.status).toBe('error');
     expect(tabs(view)).toEqual(['Home', 'Activity, 3 new', 'Challenges']);
     expect(chosen(view)).toEqual(['Activity, 3 new']);
     expect(view.getByTestId('community-home-name').props.children).toBe(NAME);
@@ -525,7 +523,7 @@ describe('the page stays true while it stands open (LS B1, LO B1; the coach\'s H
     const again = async () => { await act(async () => { await client.invalidateQueries({ queryKey: ['community', key] }); }); await settle(); };
     refused = no;
     await again();
-    expect(view.getByTestId('community-home-error')).toBeTruthy();
+    expect(await view.findByTestId('community-home-error')).toBeTruthy();
     failing = no;
     await again();
     expect(view.getByTestId('community-home-error')).toBeTruthy();
