@@ -44,6 +44,7 @@ const ALLOWLIST_LEADERBOARD_REFERENCE: Set<string> = new Set([
   // C6-M1S: the same opt-in leaderboard row on Community Home (behind communityHomeV2).
   path.join(ROOT, 'components', 'community', 'SpaceTree.tsx'),
   path.join(ROOT, 'screens', 'community', '__tests__', 'CommunityHomeScreen.test.tsx'),
+  path.join(ROOT, 'screens', 'community', '__tests__', 'ClientCommunityHome.test.tsx'),
 ]);
 
 function walk(dir: string): string[] {
