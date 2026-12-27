@@ -36,6 +36,7 @@ import CoachCommunityHomeScreen from '../screens/community/CoachCommunityHomeScr
 import CoachSpacesHomeScreen from '../screens/community/CoachSpacesHomeScreen';
 import CoachNewSpaceScreen from '../screens/community/CoachNewSpaceScreen';
 import CoachEditLayoutScreen from '../screens/community/CoachEditLayoutScreen';
+import CoachChallengeEditScreen from '../screens/community/CoachChallengeEditScreen';
 import CoachSpaceAccessScreen from '../screens/community/CoachSpaceAccessScreen';
 import CoachCommunityInboxScreen from '../screens/community/CoachCommunityInboxScreen';
 import CoachCommunityCohortsScreen from '../screens/community/CoachCommunityCohortsScreen';
@@ -223,6 +224,10 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
       ) : null}
       {/* COACH-EDIT-LAYOUT-M: Edit layout (l1); the menu behind the community's name opens it. */}
       {spacesHome ? <CoachCommunityStack.Screen name="CoachCommunityEditLayout" component={CoachEditLayoutScreen} options={{ headerShown: false }} /> : null}
+      {/* COACH-CHALLENGE-START-M, part 1: start and change a challenge. No door yet: its row in the menu comes with part 2. */}
+      {spacesHome && featureFlags.communityChallenges ? (
+        <CoachCommunityStack.Screen name="CoachChallengeEdit" component={CoachChallengeEditScreen} options={{ headerShown: false }} />
+      ) : null}
       {/* VOICE-INBOX: a voice row in the inbox opens its note here. FR-865R4 (Sol R3 B7): the page draws its own deep
           Studio bar with Back (frame 05b), so the stack draws none over it. */}
       {featureFlags.communityVoiceNotes ? (
