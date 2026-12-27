@@ -19,6 +19,7 @@ jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'self
 jest.mock('../services/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
 jest.mock('@react-navigation/native', () => ({
   NavigationContext: jest.requireActual('react').createContext(undefined),
+  useNavigation: () => ({}), useFocusEffect: () => {}, StackActions: {},
 }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: jest.requireActual('react-native').View,
