@@ -31,13 +31,13 @@ const http = (status: number, data: unknown = {}) => Object.assign(new Error(Str
 const refusal = () => http(422, { error: 'content_rejected', code: 'community.content.rejected', message: REASON });
 
 /** The server: it keeps a name only for a person who shares, and sends the own score to a private person too. */
-const server = { on: false, name: null as string | null, usual: 'Jordan B.', fails: null as null | (() => Error), hold: null as null | Promise<void>, closed: false, down: false };
+const server = { on: false, name: null as string | null, usual: 'Jordan B.', fails: null as null | (() => Error), hold: null as null | Promise<void>, closed: false, down: false, quiet: false };
 const board = () => ({
   entries: [
     { rank: 1, userId: 'p1', displayName: 'Kim L.', combinedScore: 91, weekDelta: null, isRequester: false },
     ...(server.on ? [{ rank: 2, userId: 'self', displayName: server.name ?? server.usual, combinedScore: 78, weekDelta: null, isRequester: true }] : []),
   ],
-  selfRank: server.on ? 2 : null, viewer: { is_opted_in: server.on, rank: server.on ? 2 : null, score: 78 },
+  selfRank: server.on ? 2 : null, viewer: { is_opted_in: server.on, rank: server.on ? 2 : null, score: server.quiet && !server.on ? null : 78 },
 });
 const sent = () => jest.mocked(api.post).mock.calls.map(([, body]) => body as { enabled: boolean; displayName?: string });
 
@@ -79,7 +79,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   queryClient.clear();
   useBlockedUsersStore.setState({ blocked: [], hydrated: true, userId: 'self' });
-  Object.assign(server, { on: false, name: null, usual: 'Jordan B.', fails: null, hold: null, closed: false, down: false });
+  Object.assign(server, { on: false, name: null, usual: 'Jordan B.', fails: null, hold: null, closed: false, down: false, quiet: false });
   mockUser.current = { id: 'self', name: 'Jordan Blake', email: 'jordan@example.org', coach_id: 'coach' };
   jest.mocked(api.get).mockImplementation(async (url: string) => {
     if (url === '/me/leaderboard') {
@@ -131,6 +131,17 @@ describe('what others see now', () => {
     await answer();
     await waitFor(() => expect(others()).toHaveTextContent('Jordan B.78'));
   });
+
+  it.each([[false, 'Jordan B., score 78 of 100'], [true, 'Jordan B.']])(
+    'a server that sends no score to a private person: the board is read again after the switch (that read fails: %s)', async (fails, row) => {
+      server.quiet = true;
+      await open();
+      server.down = fails;
+      await flip(true);
+      await waitFor(() => expect(others().props.accessibilityLabel).toBe(row));
+      expect(toggle().props.value).toBe(true);
+      expect(screen.getByText('You can stop any time.')).toBeTruthy();
+    });
 
   it('turning it off asks nothing', async () => {
     server.on = true;
@@ -206,6 +217,19 @@ describe('the name on the board', () => {
     expect(screen.queryByTestId('leaderboard-settings-saved')).toBeNull();
   });
 
+  it('no tick for a name that was typed on while the save was under way', async () => {
+    server.on = true;
+    await open();
+    const answer = slowServer();
+    await type('Morning');
+    await leaveField();
+    await type('Morning Lifter');
+    await answer();
+    await waitFor(() => expect(others()).toHaveTextContent('Morning78'));
+    expect(screen.queryByTestId('leaderboard-settings-saved')).toBeNull();
+    expect(field().props.value).toBe('Morning Lifter');
+  });
+
   it('the keyboard put away with the phone\'s own key leaves the field too', async () => {
     const hidden: Array<() => void> = [];
     const listen = jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, run: () => void) => {
@@ -254,6 +278,7 @@ describe('the name on the board', () => {
     await leaveField(); // the save of the name is under way
     await flip(false);
     await leaveField(); // left again, with the switch already off
+    expect(sent()).toHaveLength(1); // the switch goes after the name, never past it
     await answer();
     await waitFor(() => expect(others()).toHaveTextContent(/^Nothing\. You are private\./));
     expect(sent().map((b) => b.enabled)).toEqual([true, false]);

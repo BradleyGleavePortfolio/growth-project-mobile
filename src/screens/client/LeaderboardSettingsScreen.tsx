@@ -137,7 +137,7 @@ function useBoardSettings(usual: string) {
   }), [ask, inLine, put]);
 
   const type = useCallback((typed: string) => {
-    put({ typed, saved: null, problem: now.current.problem?.at === 'name' ? null : now.current.problem });
+    put({ typed, problem: now.current.problem?.at === 'name' ? null : now.current.problem });
   }, [put]);
   return { page, load, turn, type, saveName };
 }
@@ -193,8 +193,8 @@ export default function LeaderboardSettingsScreen({ route }: { route?: { params?
     return () => hidden.remove();
   }, []);
 
+  const view = useFieldInView(90); // the field over the keyboard, with the line or the reason under it
   // "How the score works" on the board opens the page here.
-  const view = useFieldInView();
   const counts = useRef<Text>(null);
   const [countsY, setCountsY] = useState<number | null>(null);
   const atCounts = route?.params?.at === 'what-counts';
@@ -307,7 +307,7 @@ const s = StyleSheet.create({
   card: { marginHorizontal: 16, paddingHorizontal: 20, paddingTop: 20, backgroundColor: neutral[0], borderWidth: 1, borderRadius: CARD, borderColor: fp.sageLine },
   first: { paddingBottom: 8 },
   second: { marginTop: 16, paddingBottom: 20 },
-  plain: { marginHorizontal: 24, marginTop: 24 },
+  plain: { marginHorizontal: 24, marginTop: 20 },
   overline: { fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.1, textTransform: 'uppercase', color: brand[500], marginBottom: 8 },
   body: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 24, color: fp.n700 },
   small: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, color: fp.n700 },
