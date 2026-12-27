@@ -400,6 +400,19 @@ describe('LEADERBOARD-M: the way back from Board settings', () => {
     for (const name of NAMES) expect(words()).not.toContain(name);
   });
 
+  it('swiped back with a finger: the old board is gone as soon as Board settings covers it, so nothing old is uncovered', async () => {
+    board.get.mockResolvedValueOnce(shared(3));
+    await open();
+    await screen.findByTestId('leaderboard-self-hero');
+    await act(async () => { mockListeners.transitionEnd(); }); // its own way in: the board stays
+    expect(screen.getByTestId('leaderboard-self-hero')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('leaderboard-settings-link'));
+    await act(async () => { mockListeners.blur(); mockListeners.transitionEnd(); });
+    expect(screen.getByTestId('leaderboard-loading')).toBeTruthy();
+    nobody();
+    expect(board.get).toHaveBeenCalledTimes(1); // it reads on the way back, not under the page
+  });
+
   it('that read fails: the error page names nobody, and Try again reads', async () => {
     board.get.mockResolvedValueOnce(shared(3));
     await open();
