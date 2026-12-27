@@ -145,6 +145,7 @@ jest.mock('../../ui/haptics/haptics.service', () => ({
     selection: jest.fn(), softImpact: jest.fn(), mediumImpact: jest.fn(),
     heavyImpact: jest.fn(), warning: jest.fn(), success: jest.fn(), error: jest.fn(),
   },
+  followCoachHaptics: jest.fn(),
 }));
 jest.mock('../../theme/ThemeProvider', () => {
   const tokens = jest.requireActual('../../theme/tokens');

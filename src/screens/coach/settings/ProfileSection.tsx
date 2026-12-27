@@ -7,8 +7,8 @@ export function ProfileSection({ name, email, bio, onOpenBio, onOpenPassword }: 
   /** The coach's saved name (utils/userName fullNameFor): null when none, never an address. */
   name: string | null;
   email?: string;
-  /** The saved words; null: no row (a sub-coach has no bio). */
-  bio: string | null;
+  /** The saved words; null: not loaded; undefined: no row (a sub-coach has no bio). */
+  bio?: string | null;
   onOpenBio: () => void;
   onOpenPassword: () => void;
 }) {
@@ -17,7 +17,10 @@ export function ProfileSection({ name, email, bio, onOpenBio, onOpenPassword }: 
       <StyleCGroup>
         <StyleCRow icon="person-outline" label="Name" value={name || 'Not added yet'} />
         <StyleCRow icon="mail-outline" label="Email" detail={email} />
-        {bio === null ? null : <SettingsRow icon="create-outline" label="Bio" detail={bio || 'Add a bio'} oneLine onPress={onOpenBio} />}
+        {bio === undefined ? null : (
+          <SettingsRow icon="create-outline" label="Bio" detail={bio === null ? '—' : bio || 'Add a bio'} oneLine
+            spoken={bio === null ? 'Bio, not loaded' : undefined} onPress={onOpenBio} />
+        )}
         <StyleCRow icon="lock-closed-outline" label="Change password" onPress={onOpenPassword} />
       </StyleCGroup>
     </StyleCSection>
