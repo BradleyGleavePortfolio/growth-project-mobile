@@ -458,6 +458,10 @@ describe('the numbers stay true while the page stands open (a coach leaves it op
         await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityEvents' }); });
         await act(async () => { ref.goBack(); });
       }],
+      ['the coach comes back from another tab', async () => {
+        await act(async () => { ref.dispatch(StackActions.push('Messages')); });
+        await act(async () => { ref.goBack(); });
+      }],
     ])('%s: one read of each, and both numbers rise with no pull', async (_what, happens) => {
       const { view } = await open({ [ACTIVITY_URL]: news(0) });
       expect(words(activityTab(view))).toEqual(['Activity']);

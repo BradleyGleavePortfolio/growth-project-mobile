@@ -162,13 +162,12 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     return () => { onMessagesTap.delete(showSpaces); };
   }, []);
   useFocusEffect(useCallback(() => { readUnreadAgain(); }, []));
-  // Activity asks for itself too on the way back to this page (useCommunityActivity), so the two share one read there.
-  const readNumbers = (cancelRefetch: boolean) => {
+  const readNumbers = () => {
     void cohorts.refetch();
     void inbox.refetch();
-    void qc.invalidateQueries({ queryKey: activityKeys.all }, { cancelRefetch });
+    void qc.invalidateQueries({ queryKey: activityKeys.all });
   };
-  useReadAgain(me.data?.unread?.cohort_messages, () => readNumbers(true), () => { readNumbers(false); void flagged.refetch(); });
+  useReadAgain(me.data?.unread?.cohort_messages, readNumbers, () => { readNumbers(); void flagged.refetch(); });
 
   const menu = useNextWindow<true>();
   const renaming = useNextWindow<NameNow>();
