@@ -21,6 +21,7 @@ const TODAY = '2026-11-25';
 const [WED, MON] = ['0e8dfb2c-5f3e-4a7e-9a55-0c4ad57d0001', '0e8dfb2c-5f3e-4a7e-9a55-0c4ad57d0002'];
 const mockUser = { id: 'line-start-client', role: 'client', coach_id: 'coach', profile: {} };
 const mockList = jest.fn();
+const mockOne = jest.fn();
 const mockDay = { foodLogs: [], dailyTotals: {}, waterOz: 0, isLoading: false, loadError: null, selectedDate: '2026-11-25', hasLoadedDay: true, loadDayData: jest.fn(), loadProfile: jest.fn() };
 jest.mock('../../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: true }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
@@ -51,7 +52,7 @@ jest.mock('../../services/api', () => ({
 }));
 jest.mock('../../api/workoutBuilderApi', () => ({
   workoutBuilderApi: {
-    listMyAssignments: () => mockList(), getMyAssignment: async (id: string) => ({ data: (await mockList()).find((one: { id: string }) => one.id === id) }), completeMyAssignment: jest.fn(), updateMyAssignment: jest.fn(),
+    listMyAssignments: () => mockList(), getMyAssignment: (id: string) => mockOne(id), completeMyAssignment: jest.fn(), updateMyAssignment: jest.fn(),
   },
 }));
 jest.mock('../../db/workoutDb', () => ({ getAllExercises: async () => [] }));
@@ -120,6 +121,7 @@ const begun = async (done: number) => {
 beforeEach(async () => {
   await AsyncStorage.clear();
   mockList.mockReset().mockResolvedValue(WEEK);
+  mockOne.mockReset().mockImplementation(async (id: string) => ({ data: (await mockList()).find((one: { id: string }) => one.id === id) }));
   jest.spyOn(Date, 'now').mockImplementation(() => clock);
 });
 afterEach(async () => { await cleanup(); jest.restoreAllMocks(); });
@@ -208,12 +210,73 @@ it('a missed day goes straight to its first set and is saved on that day', async
   await waitFor(async () => expect(await saved()).toMatchObject({ assignmentId: MON, logDay: '2026-11-23' }), { timeout: 3000 });
 });
 
-it('Train opens the page at once while the coach\'s list is read again', async () => {
-  await open();
-  await train();
-  mockList.mockReturnValue(new Promise(() => undefined));
-  await act(async () => { navigation.navigate('Home'); });
-  await act(async () => { navigation.navigate('WorkoutTab', { screen: 'WorkoutMain' }); });
-  await tap('train-start');
-  expect(routesOf('WorkoutTab')).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail']);
+describe('Train hands the page the workout it shows; the page reads it again by itself', () => {
+  const CHANGED = { ...WEEK[1], exercises: [exercise('bench', 1)] };
+  type Answer = { resolve: (value: unknown) => void; reject: (error: unknown) => void };
+  /** The page's own read answers when the test says so. */
+  const slow = () => {
+    const answer = {} as Answer;
+    mockOne.mockImplementation(() => new Promise((resolve, reject) => { Object.assign(answer, { resolve, reject }); }));
+    return answer;
+  };
+  const later = (ms: number) => act(async () => { await new Promise((done) => { setTimeout(done, ms); }); });
+  const started = async () => JSON.parse((await saved())!.exercisesJson).map((one: { exerciseId: string }) => one.exerciseId);
+
+  it('it stands at once, with Start, while both are read again', async () => {
+    await open();
+    await train();
+    mockList.mockReturnValue(new Promise(() => undefined));
+    await act(async () => { navigation.navigate('Home'); });
+    await act(async () => { navigation.navigate('WorkoutTab', { screen: 'WorkoutMain' }); });
+    await tap('train-start');
+    expect(routesOf('WorkoutTab')).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail']);
+    expect([screen.getByText('Back Squat, 185\u00a0lb, 5\u00a0times'), screen.getByRole('button', { name: 'Start' })]).toHaveLength(2);
+  });
+
+  it('the coach changed it meanwhile: the page shows the change when it comes, and a Start that waited starts it', async () => {
+    const answer = slow();
+    await open();
+    await train();
+    await tap('train-start');
+    expect(screen.getByText('Back Squat, 185\u00a0lb, 5\u00a0times')).toBeTruthy();
+    await tap('line-button');
+    await later(300);
+    expect(routesOf('WorkoutTab')).not.toContain('ActiveWorkout');
+    await act(async () => { answer.resolve({ data: CHANGED }); });
+    expect(await screen.findByTestId('line-now')).toBeTruthy();
+    expect(screen.getByText('Bench Press')).toBeTruthy();
+    await waitFor(async () => expect(await started()).toEqual(['bench']), { timeout: 3000 });
+  });
+
+  it('the coach took it off meanwhile: a Start that waited starts nothing, and Train offers it no more', async () => {
+    mockList.mockResolvedValue([WEEK[1]]);
+    const answer = slow();
+    await open();
+    await train();
+    await tap('train-start');
+    await tap('line-button');
+    mockList.mockRejectedValue(new Error('Network Error'));
+    await act(async () => { answer.reject(Object.assign(new Error('gone'), { response: { status: 404 } })); });
+    expect(await screen.findByTestId('assignment-gone')).toBeTruthy();
+    await later(2300);
+    expect([routesOf('WorkoutTab'), await saved()]).toEqual([['WorkoutMain', 'WorkoutAssignmentDetail'], undefined]);
+    await act(async () => { navigation.goBack(); });
+    expect(screen.queryByTestId('train-start')).toBeNull();
+  }, 15_000);
+
+  it('a newer copy the page has from another door is not put back to what Train still shows', async () => {
+    await open();
+    await train();
+    clock += 60_000;
+    mockOne.mockResolvedValue({ data: CHANGED });
+    await DOORS[4][3]();
+    expect(await screen.findByText('Bench Press, 185\u00a0lb, 5\u00a0times')).toBeTruthy();
+    await tap('line-back');
+    mockList.mockRejectedValue(new Error('Network Error'));
+    mockOne.mockRejectedValue(new Error('Network Error'));
+    await train();
+    await tap('train-start');
+    expect(await screen.findByText('Bench Press, 185\u00a0lb, 5\u00a0times')).toBeTruthy();
+    expect(screen.queryByText(/^Back Squat/)).toBeNull();
+  });
 });

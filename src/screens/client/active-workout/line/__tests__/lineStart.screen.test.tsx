@@ -7,6 +7,7 @@ import React from 'react';
 import { BackHandler, Dimensions, StyleSheet } from 'react-native';
 import { act, cleanup, fireEvent, render } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 let mockLine = true;
 jest.mock('../lineSwitch', () => ({ get LINE_PAGES() { return mockLine; } }));
@@ -133,7 +134,7 @@ describe('the words, from top to bottom', () => {
     ['seconds', only({ weight_lbs: null, unit: 'seconds', reps_or_duration_seconds: 40 }), ['Session A', '2 exercises, about 40 min', NOTE, 'Sam', 'Goblet Squat, 40 sec', 'Start']],
     ['a superset first: its first exercise', day([row(2, { superset_group_id: 'x' }), row(3, { superset_group_id: 'x' })]), ['Session A', '2 exercises, about 40 min', NOTE, 'Sam', 'Goblet Squat, 35 lb, 10 times', 'Start']],
     ['a name from sign-up is the workout\'s own part of it', day(EIGHT, {}, 40, 'Week 1 · Foundations · Session A'), ['Session A', '8 exercises, about 40 min', NOTE, 'Sam', 'Wall Slide, 6 times', 'Start']],
-    ['no exercises yet', day([], {}, null), ['Session A', '0 exercises', NOTE, 'Sam', 'Start']],
+['no exercises yet: nothing of exercises or minutes', day([]), ['Session A', NOTE, 'Sam', 'Start']],
   ])('%s', async (_what, answer, words) => {
     await open(answer);
     expect(lines()).toEqual(words);
@@ -233,12 +234,13 @@ describe('a workout under way', () => {
 
 describe('what the drawing does not have is today\'s page', () => {
   const failed = (status?: number) => async () => { throw Object.assign(new Error('no'), status ? { response: { status } } : {}); };
-  it.each<[string, () => void, string]>([
+  const STATES: Array<[string, () => void, string]> = [
     ['it loads', () => { mockRead.mockReturnValue(new Promise(() => undefined)); }, 'workout-bar'],
     ['the coach took it off', () => { mockRead.mockImplementation(failed(404)); }, 'assignment-gone'],
     ['it did not load', () => { mockRead.mockImplementation(failed()); }, 'assignment-retry'],
     ['it is done', () => { mockRead.mockImplementation(async () => ({ data: day(EIGHT, { completed_at: '2026-11-25T10:00:00.000Z', post_rpe: 6 }) })); }, 'assignment-detail'],
-  ])('%s', async (_what, server, there) => {
+  ];
+  it.each(STATES)('%s', async (_what, server, there) => {
     const drawn: string[] = [];
     for (mockLine of [false, true]) {
       server();
@@ -246,10 +248,28 @@ describe('what the drawing does not have is today\'s page', () => {
       await pass(20_000);
       expect(view.getByTestId(there)).toBeTruthy();
       expect(view.queryByTestId('line-start')).toBeNull();
-      drawn.push(JSON.stringify(view.toJSON(), (key, value) => (key === 'refreshControl' ? undefined : value)));
+      // The foot aside: with no tab bar under it the page keeps clear of the phone's own buttons itself (below).
+      drawn.push(JSON.stringify(view.toJSON(), (key, value) => (key === 'refreshControl' || key === 'paddingBottom' ? undefined : value)));
       await close();
     }
     expect(drawn[1]).toBe(drawn[0]);
+  });
+
+  it.each(STATES)('%s: no tab bar stands under it, so its end is clear of the three buttons of an Android phone', async (_what, server) => {
+    const feet: number[] = [];
+    for (mockLine of [false, true]) {
+      server();
+      view = await render(
+        <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 412, height: 915 }, insets: { top: 24, bottom: 48, left: 0, right: 0 } }}>
+          <QueryClientProvider client={queryClient}><WorkoutAssignmentDetailScreen /></QueryClientProvider>
+        </SafeAreaProvider>,
+      );
+      await pass(20_000);
+      const drawn = JSON.stringify(view.toJSON(), (key, value) => (key === 'refreshControl' ? undefined : value));
+      feet.push(Math.max(...[...drawn.matchAll(/"paddingBottom":([\d.]+)/g)].map((one) => Number(one[1]))));
+      await close();
+    }
+    expect([feet[0] < 48, feet[1] >= 48]).toEqual([true, true]);
   });
 });
 
