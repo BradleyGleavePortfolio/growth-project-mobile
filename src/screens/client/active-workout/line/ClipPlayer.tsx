@@ -35,7 +35,7 @@ function Playing({ player, color, onFirstPicture }: { player: VideoPlayer; color
   return (
     <>
       <VideoView
-        player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} surfaceType="textureView"
+        player={player} style={styles.film} contentFit="cover" nativeControls={false} surfaceType="textureView"
         onFirstFrameRender={() => { setPictured(true); onFirstPicture(); }}
       />
       {pictured ? null : <View testID="clip-cover" style={[StyleSheet.absoluteFill, { backgroundColor: color }]} />}
@@ -64,4 +64,4 @@ export function ClipPlayer({ player, spoken, color, onFirstPicture, onPress }: C
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+const styles = StyleSheet.create({ fill: { flex: 1 }, film: { position: 'absolute', width: '100%', height: '100%' } });

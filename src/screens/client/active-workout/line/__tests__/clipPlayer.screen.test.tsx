@@ -87,6 +87,7 @@ it('has no controls, fills its frame, and is drawn so that it keeps its round co
   await open();
   await players[0].loaded();
   expect(view()).toMatchObject({ nativeControls: false, contentFit: 'cover', surfaceType: 'textureView' });
+  expect(StyleSheet.flatten(view().style)).toMatchObject({ width: '100%', height: '100%' });
 });
 
 it.each([[false, '#E1EAE2'], [true, '#2C4A36']])('until the first picture the frame stands there in its own color, dark %s: %s', async (dark, color) => {
