@@ -23,7 +23,7 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
 import { isEffectivelyOnline, useNetworkStatus } from './useNetworkStatus';
-import { useCommunityMe } from './useCommunity';
+import { communityKeys, useCommunityMe } from './useCommunity';
 import {
   coachCommunityApi,
   CoachCommunityApiError,
@@ -552,3 +552,20 @@ export function useModerateFlagged(): UseMutationResult<
 // endpoint can reintroduce the action in a later PR.
 
 export type { CoachInboxItem };
+
+/**
+ * COACH-COMMUNITY-NAME-M: the coach's own name for the community. One key holds it for the coach's Home and the client's
+ * (useCommunityWorkspace): the answer goes in at once, then it is read again, which also drops a read that was already on
+ * its way with the old name.
+ */
+export function useRenameCommunity(workspaceId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => coachCommunityApi.renameWorkspace(workspaceId as string, name),
+    onSuccess: (saved) => {
+      const key = [...communityKeys.all, 'workspace', workspaceId];
+      qc.setQueryData(key, saved);
+      void qc.invalidateQueries({ queryKey: key });
+    },
+  });
+}

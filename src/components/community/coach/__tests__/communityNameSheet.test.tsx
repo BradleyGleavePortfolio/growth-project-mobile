@@ -82,6 +82,12 @@ const home = async (answer: unknown) => {
   await later(100);
   return view;
 };
+/** The save waits until the test hands over the server's answer, and the server has it from then on. */
+const slowly = () => {
+  let arrive: (value: unknown) => void = () => undefined;
+  mockPatch.mockImplementation(() => new Promise((resolve) => { arrive = resolve; }));
+  return (data: unknown) => say(() => { server = data; arrive({ data }); });
+};
 const menu = async (view: View) => { await tap(view, 'coach-home-name'); await later(600); };
 /** The sheet behind the name goes, then "Community name" comes. */
 const sheet = async (answer: unknown) => {
@@ -214,7 +220,11 @@ describe('the sheet', () => {
     const view = await sheet(community());
     await type(view, "  Sam's   Strength\u00a0 Club ");
     mockTicks.softImpact.mockClear(); // the taps that led here
-    await say(() => { fireEvent.press(at(view, 'community-name-save')); fireEvent.press(at(view, 'community-name-save')); fireEvent(at(view, 'community-name-field'), 'submitEditing'); });
+    const answer = slowly();
+    await tap(view, 'community-name-save');
+    await tap(view, 'community-name-save');
+    await done(view);
+    await answer(named(CLUB));
     await later(1000);
     expect(mockPatch.mock.calls).toEqual([[URL, { name: CLUB }, { headers: { 'Idempotency-Key': expect.any(String) } }]]);
     expect(Object.entries(mockTicks).flatMap(([name, fn]) => fn.mock.calls.map(() => name))).toEqual(['success']);
@@ -237,15 +247,14 @@ describe('the sheet', () => {
 
   it('while the name is on its way nothing closes the sheet, and the button says it is busy', async () => {
     const view = await sheet(community());
-    let answer: (value: unknown) => void = () => undefined;
-    mockPatch.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+    const answer = slowly();
     await tap(view, 'community-name-save');
     await tap(view, 'community-name-scrim');
     await say(() => fireEvent(at(view, 'community-name-window'), 'requestClose'));
     await say(() => fireEvent(at(view, 'community-name-sheet'), 'accessibilityEscape'));
     await later(1000);
     expect([seen(), off(view)]).toEqual(['community-name-window', { disabled: true, busy: true }]);
-    await say(() => answer({ data: named(CLUB) }));
+    await answer(named(CLUB));
     await later(1000);
     expect([seen(), top(view)]).toEqual(['the page', CLUB]);
   });
@@ -313,8 +322,8 @@ describe('a refused name', () => {
   });
 
   it('Android reads the reason by itself, so nothing is announced twice', async () => {
-    const view = await sheet(community());
     as('android');
+    const view = await sheet(community());
     mockPatch.mockRejectedValueOnce(refusal(429, {}));
     await tap(view, 'community-name-save');
     await later(1000);
@@ -325,11 +334,11 @@ describe('a refused name', () => {
 
 describe('a name the crisis check knows (crisis_flag), as every other community text', () => {
   it.each(['ios', 'android'])('%s: a saved one shows the 911 and 988 line once, on an iPhone after the sheet has gone, and it is kept nowhere', async (os) => {
-    const view = await sheet(community());
     as(os);
+    const view = await sheet(community());
     mockPatch.mockImplementation(async (_url: string, { name }: { name: string }) => ({ data: named(name, { crisis_flag: true }) }));
     server = NEVER;
-    await say(() => { fireEvent.press(at(view, 'community-name-save')); });
+    await tap(view, 'community-name-save');
     await later(50);
     expect(Alert.alert).toHaveBeenCalledTimes(Platform.OS === 'ios' ? 0 : 1);
     await later(1000);
