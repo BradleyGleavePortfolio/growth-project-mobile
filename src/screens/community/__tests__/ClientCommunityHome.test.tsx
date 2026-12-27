@@ -451,6 +451,71 @@ describe('the page stays true while it stands open (LS B1, LO B1; the coach\'s H
     await says(view, 'Activity, 4 new', 2);
   });
 
+  /** Every read of Activity from here on waits, with the server's answer of the moment it was asked, until `go`. */
+  const hold = () => {
+    const waiting: Array<{ before?: string; go: () => void }> = [];
+    let held = true;
+    mockGet.mockImplementation(async (url: string, config?: { params?: { before?: string } }) => {
+      const then = await answer(url);
+      if (url !== ACTIVITY || !held) return then;
+      return new Promise((ok, no) => { waiting.push({ before: config?.params?.before, go: () => (failing?.test(url) ? no(new Error('offline')) : ok(then)) }); });
+    });
+    const go = async () => { await act(async () => { waiting.splice(0).forEach((w) => w.go()); }); await settle(); };
+    return { waiting, go, open: async () => { held = false; await go(); } };
+  };
+  const list = (view: View, id: string) => view.getByTestId(id).props as { onEndReached: () => void; refreshControl: { props: { refreshing: boolean; onRefresh: () => void } } };
+  const wheel = (view: View, id: string) => list(view, id).refreshControl.props;
+  const openActivity = async (id: string) => {
+    const view = await mount();
+    await settle();
+    await press(view, 'community-home-tab-activity');
+    await view.findByTestId(id);
+    return view;
+  };
+
+  it.each([['its rows', 'coach-activity-list', ['Riley']], ['"Nothing new"', 'community-home-activity-empty', []]].flatMap(([what, id, people]) => [
+    [what, 'ends', id, people, null], [what, 'fails', id, people, /activity$/],
+  ]) as Array<[string, string, string, string[], RegExp | null]>)('a pull on %s turns the wheel until its read %s; opening Activity again after more than 30 seconds does not turn it', async (_what, _how, id, people, down) => {
+    now(4, people.length, ...people);
+    const view = await openActivity(id);
+    const held = hold();
+    await press(view, 'community-home-tab-home');
+    await aged(31);
+    await press(view, 'community-home-tab-activity');
+    await settle();
+    expect([held.waiting.length, wheel(view, id).refreshing]).toEqual([1, false]);
+    await held.go();
+    await act(async () => { wheel(view, id).onRefresh(); });
+    await settle();
+    expect([held.waiting.length, wheel(view, id).refreshing]).toEqual([1, true]);
+    failing = down;
+    await held.go();
+    await waitFor(() => expect(wheel(view, id).refreshing).toBe(false));
+    expect(held.waiting).toHaveLength(0);
+  });
+
+  it.each<[string, (view: View) => Promise<void>, (view: View) => Promise<void>]>([
+    ['while the next page of the list is on its way', async (view) => { await act(async () => { list(view, 'coach-activity-list').onEndReached(); }); }, async () => undefined],
+    ['and the end of the list is reached before its read has answered', async () => undefined, async (view) => { await act(async () => { list(view, 'coach-activity-list').onEndReached(); }); }],
+    ['while an older one is still being read', async () => { now(5, 4, 'Riley', 'Maya'); await askCount(); }, async () => undefined],
+  ])('a mention is counted, and not only with the next one, when it comes %s (LS C1)', async (_when, first, after) => {
+    Object.assign(activity, { next_before: 'cursor-1' });
+    const view = await openActivity('coach-activity-list');
+    const held = hold();
+    await first(view);
+    await settle();
+    now(6, 5, 'Riley', 'Maya', 'Noah');
+    await askCount();
+    await after(view);
+    await settle();
+    await held.open();
+    await waitFor(() => expect(tabs(view)[1]).toBe('Activity, 5 new'));
+    expect(view.getByLabelText(/^Noah mentioned you/)).toBeTruthy();
+    const inAll = reads(ACTIVITY);
+    await settle();
+    expect([reads(ACTIVITY), client.isFetching({ queryKey: ['community', 'activity'] })]).toEqual([inAll, 0]); // once more, and no further
+  });
+
   it('Challenges by the same rule: opened again after more than 30 seconds, and when the app is back; a read that fails keeps the list, in its place', async () => {
     challenges = [CHALLENGE];
     const view = await start();
