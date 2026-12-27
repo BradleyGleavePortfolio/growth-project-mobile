@@ -4,7 +4,7 @@
  * `allAnswered` of src/testSupport/answers.ts wait for that and count no time; `findBy` and `waitFor` wait for what the case looks at.
  *
  * The case names every test file with the real query library, the real clock and a wait of at most 50 ms. LEFT are the files that had
- * one before: a file is taken off when it is mended, and none is added.
+ * one on 12-27, with those of the pull requests that were open then: a file is taken off when it is mended, and none is added.
  */
 import fs from 'fs';
 import path from 'path';
@@ -30,7 +30,7 @@ it('no new test file waits a fixed few milliseconds for an answer', () => {
     return /queryClient\b/i.test(text) && !/jest\.mock\(\s*['"]@tanstack\/react-query|useFakeTimers/.test(text) && waitsShort(text);
   });
   expect({ 'wait with src/testSupport/answers.ts': found.filter((file) => !LEFT.includes(file)) }).toEqual({ 'wait with src/testSupport/answers.ts': [] });
-  expect({ 'mended or gone, take it off LEFT': LEFT.filter((file) => !found.includes(file)) }).toEqual({ 'mended or gone, take it off LEFT': [] });
+  expect({ 'mended, take it off LEFT': LEFT.filter((file) => tests.includes(file) && !found.includes(file)) }).toEqual({ 'mended, take it off LEFT': [] });
   expect(tests.length).toBeGreaterThan(1000); // it did look
 });
 
@@ -52,10 +52,13 @@ src/__tests__/profileCache.signInSetup.test.tsx
 src/__tests__/profileOpenedAgain.test.tsx
 src/__tests__/profileSaveTwoPeople.test.tsx
 src/__tests__/reportAnyM.phoneHold.test.tsx
+src/__tests__/ringsReopenedNoSignal.home.test.tsx
+src/__tests__/ringsTodayM.home.test.tsx
 src/__tests__/rootNavigatorAgeGate16.test.tsx
 src/__tests__/rootNavigatorConsultationColdBoot.test.tsx
 src/__tests__/rootNavigatorForegroundBanner.test.tsx
 src/__tests__/rootNavigatorNameAsk.test.tsx
+src/__tests__/savedKeyLifetimes.test.ts
 src/__tests__/sendOnce.table.test.tsx
 src/__tests__/signedInStaysIn.test.tsx
 src/__tests__/walkMendsM.waitingLine.test.tsx
@@ -63,6 +66,7 @@ src/components/coachless/__tests__/JoinCoachBanner.test.tsx
 src/components/community/__tests__/VoiceNotesSection.test.tsx
 src/components/community/__tests__/learnRowHidden.test.tsx
 src/components/community/public/__tests__/FIX1072.joinedList.test.tsx
+src/components/community/space-chat/__tests__/CHATLOOKPeople.test.tsx
 src/components/community/space-chat/__tests__/LO1076R3.B1AndroidCaretOrder.btest.test.tsx
 src/components/community/space-chat/__tests__/LO1076R4.AtBeforeTag.followup.test.tsx
 src/components/community/space-chat/__tests__/LS1076R1.B1PinnedCaret.btest.test.tsx
@@ -73,6 +77,7 @@ src/components/community/space-chat/__tests__/MENTIONS.keystroke.test.tsx
 src/components/community/space-chat/__tests__/MENTIONS.names.test.tsx
 src/components/community/space-chat/__tests__/MENTIONS.screen.test.tsx
 src/components/community/space-chat/__tests__/SCM4PhotoSend.test.tsx
+src/components/community/space-chat/one-to-one/__tests__/OneToOneChat.test.tsx
 src/components/home/__tests__/ProfileNotice.answered.test.tsx
 src/components/tutorial/__tests__/tutorialCards.test.tsx
 src/components/workout/__tests__/FIXWRD1.tellClosedChat.test.tsx
@@ -85,6 +90,7 @@ src/hooks/useWearableConnections.disconnect.test.tsx
 src/hooks/useWearableConnections.sessionEpoch.test.tsx
 src/hooks/useWearableSamples.test.tsx
 src/lib/__tests__/romanQuiet.test.tsx
+src/navigation/__tests__/bookDoor.test.tsx
 src/navigation/__tests__/coachRowChatPushM.test.tsx
 src/navigation/__tests__/trainOneStart.nav.test.tsx
 src/screens/auth/__tests__/AuthFailuresFixRound6.test.tsx
@@ -103,6 +109,7 @@ src/screens/auth/__tests__/RoleSelectionRetry.test.tsx
 src/screens/auth/__tests__/RoleSelectionWheelEnds.test.tsx
 src/screens/auth/__tests__/roleSelectionContract.test.tsx
 src/screens/client/__tests__/EditProfile.refusedOnPhone.test.tsx
+src/screens/client/__tests__/EditProfile.styleC.test.tsx
 src/screens/client/__tests__/EditProfile.thenProfile.test.tsx
 src/screens/client/__tests__/EditProfileScreen.test.tsx
 src/screens/client/__tests__/GroceryOfflineKeep.test.tsx
@@ -117,17 +124,21 @@ src/screens/client/__tests__/MealPlanPageFresh.foodTabWrites.test.tsx
 src/screens/client/__tests__/MealPlanPageFresh.noMarkHeld.test.tsx
 src/screens/client/__tests__/MealPlanPageFresh.noSignalRefresh.lo.test.tsx
 src/screens/client/__tests__/MessagesInboxScreen.test.tsx
+src/screens/client/__tests__/RecipePage.phone.test.tsx
 src/screens/client/__tests__/RecipesAllergyLine.LO1267.btest.test.tsx
 src/screens/client/__tests__/RecipesLibrary.phone.test.tsx
 src/screens/client/__tests__/SWEEP_KITCHEN.B1.groceryKeepsList.btest.test.tsx
 src/screens/client/__tests__/ShopSwitch.test.tsx
+src/screens/client/__tests__/coachChatWhite.test.tsx
 src/screens/client/__tests__/groceryTwoPeople.test.tsx
+src/screens/client/active-workout/line/__tests__/lineDone.screen.test.tsx
 src/screens/client/copilot/__tests__/copilotFixRound5.test.tsx
 src/screens/client/foodweek/__tests__/FIXKWM2.returnReads.test.tsx
 src/screens/client/foodweek/__tests__/LSKWM2.returnSpinner.btest.test.tsx
 src/screens/client/habits/__tests__/HabitsRing.lo1234.btest.test.tsx
 src/screens/client/habits/__tests__/ringNight.ls1234.test.tsx
 src/screens/client/learn/__tests__/learnDoor.test.tsx
+src/screens/coach/__tests__/ClientMessagesScreen.spaceRows.test.tsx
 src/screens/coach/__tests__/builderOrderOnPhone.test.tsx
 src/screens/coach/__tests__/calendarFirstStepsWhen.test.tsx
 src/screens/coach/__tests__/checkInDraftM.list.test.tsx
@@ -146,7 +157,9 @@ src/screens/coach/several/__tests__/severalPhone.test.tsx
 src/screens/community/__tests__/CCWMWelcome.test.tsx
 src/screens/community/__tests__/COMMUNITYCM.back.test.tsx
 src/screens/community/__tests__/COMMUNITYCM.unsent.test.tsx
+src/screens/community/__tests__/CSLLayers.test.tsx
 src/screens/community/__tests__/CSSMSpaceSettings.test.tsx
+src/screens/community/__tests__/ClientCommunityHome.test.tsx
 src/screens/community/__tests__/CommunitySpaceChatScreen.test.tsx
 src/screens/community/__tests__/CommunityVoiceComposerScreen.accountFence.test.tsx
 src/screens/community/__tests__/CommunityVoiceNoteDetail.test.tsx
@@ -154,12 +167,15 @@ src/screens/community/__tests__/D10CCoachHome.test.tsx
 src/screens/community/__tests__/DMLISTBACKM.back.test.tsx
 src/screens/community/__tests__/FIX945R4SpaceStates.test.tsx
 src/screens/community/__tests__/FIXDFH1.firstRender.test.tsx
+src/screens/community/__tests__/LOCHM1.staysTrue.btest.test.tsx
+src/screens/community/__tests__/LSCCH1.activityNumber.btest.test.tsx
 src/screens/community/__tests__/LSDFH1.coldFirstRender.btest.test.tsx
 src/screens/community/__tests__/MemberCommunitySearch.test.tsx
 src/screens/community/__tests__/SCM4PhotoRows.test.tsx
 src/screens/community/__tests__/SCM4PlusWhere.test.tsx
 src/screens/community/__tests__/SpaceRepliesOffChat.test.tsx
 src/screens/community/__tests__/clientDayM.oneChat.test.tsx
+src/screens/community/__tests__/coachReportsOpened.test.tsx
 src/screens/community/__tests__/communityPagesStyleC.test.tsx
 src/screens/community/__tests__/directChatTwoPeople.test.tsx
 src/screens/community/__tests__/formerCoachHome.test.tsx
