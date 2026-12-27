@@ -101,7 +101,7 @@ export default function ChallengeCard({
 
       {joined && fraction !== null ? (
         <View
-          style={[styles.track, { backgroundColor: semanticColors.bgPrimary }]}
+          style={[styles.track, { backgroundColor: semanticColors.data.trackLight }]}
           accessibilityRole="progressbar"
           accessibilityLabel={`Your progress: ${Math.round(fraction * 100)} percent`}
         >

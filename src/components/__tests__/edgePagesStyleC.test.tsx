@@ -111,7 +111,7 @@ describe('the app did not start', () => {
     expect(band(v)).toBe(FOREST);
   });
 
-  it('opening still waits on the sand of the opening screen, and the band goes back to it', async () => {
+  it('opening still waits on the white of the opening screen, and the band goes back to it', async () => {
     const v = await render(page(<StartupErrorScreen onRetry={jest.fn()} />));
     await v.rerender(page(<StartupPending onRetry={jest.fn()} />));
     expect(css(v.getByTestId('startup-pending')).backgroundColor).toBe(lightTokens.bgPrimary);
@@ -173,7 +173,7 @@ describe('the app lock', () => {
     expect(band(v)).toBe(FOREST);
   });
 
-  it('while it checks: still the plain sand of the opening screen', async () => {
+  it('while it checks: still the plain white of the opening screen', async () => {
     mockGate = 'checking';
     const v = await render(page(<BiometricUnlockGate><Text>app</Text></BiometricUnlockGate>));
     expect(css(v.getByTestId('biometric-gate-checking')).backgroundColor).toBe(lightTokens.bgPrimary);
@@ -265,7 +265,7 @@ describe('plan needed, the full page', () => {
 describe('plan needed, the sheet', () => {
   const sheet = (v: View, id: string) => v.getByTestId(id);
 
-  it('iPhone: a sand sheet with the gold top rule, a serif title, one forest button and a quiet link', async () => {
+  it('iPhone: a white sheet with the gold top rule, a serif title, one forest button and a quiet link', async () => {
     jest.replaceProperty(featureFlags, 'iosHideNonP2PPurchases', true);
     const v = await render(page(<PaywallSheet visible onClose={jest.fn()} onSubscribe={jest.fn()} onMessageCoach={jest.fn()} />));
     expect(css(sheet(v, 'paywall-coach-managed'))).toMatchObject({
