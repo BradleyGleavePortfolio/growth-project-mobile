@@ -155,7 +155,7 @@ const dismissOf = (r: R, testID: string) => {
   return node.props.onDismiss as () => void;
 };
 /** A sheet row; on iOS its action runs only on the hold sheet's onDismiss. */
-const pick = async (r: R, id: 'reply' | 'copy' | 'report' | 'block' | 'cancel') => {
+const pick = async (r: R, id: 'reply' | 'copy' | 'report' | 'block' | 'cancel' | 'remove') => {
   const dismiss = Platform.OS === 'ios' ? dismissOf(r, 'space-chat-sheet') : null;
   await fireEvent.press(r.getByTestId(`space-chat-sheet-${id}`));
   if (dismiss) await act(async () => { dismiss(); });
