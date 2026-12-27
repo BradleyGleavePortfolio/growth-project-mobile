@@ -182,14 +182,16 @@ describe('what a page may ask of the frame', () => {
 
   it('the button: full, an outline, filled again, waiting, off', async () => {
     const press = jest.fn();
-    const look = () => StyleSheet.flatten(screen.getByTestId('line-button').props.style);
+    const fill = () => StyleSheet.flatten(screen.getByTestId('line-fill').props.style);
     await open('MEDIUM', 'now', { button: { label: 'Done', onPress: press } });
     await act(async () => { fireEvent.press(screen.getByTestId('line-button')); });
     expect(press).toHaveBeenCalledTimes(1);
-    expect(look()).toMatchObject({ borderColor: lineColors.light.button, borderRadius: 999 });
+    expect(fill()).toMatchObject({ backgroundColor: lineColors.light.button, opacity: 1 });
+    expect(screen.queryByTestId('line-edge')).toBeNull();
     await screen.unmount();
     await open('MEDIUM', 'now', { button: { label: 'Done', look: 'outline', onPress: press } });
-    expect(look()).toMatchObject({ borderColor: lineColors.light.edge });
+    expect(StyleSheet.flatten(screen.getByTestId('line-edge').props.style)).toMatchObject({ borderColor: lineColors.light.edge, borderWidth: 1 });
+    expect(fill()).toMatchObject({ opacity: 0 });
     expect(StyleSheet.flatten(screen.getByText('Done').props.style)).toMatchObject({ color: lineColors.light.ink });
     await screen.unmount();
     await open('MEDIUM', 'now', { button: { label: 'Send to Sam', busy: true, onPress: press } });

@@ -177,9 +177,10 @@ function BigButton({ label, look = 'full', onPress, busy = false, off = false, s
       accessibilityLabel={spoken ?? label}
       accessibilityState={{ disabled: inert, busy }}
       testID="line-button"
-      style={(state) => [styles.button, { borderColor: outline ? colors.edge : off ? colors.track : colors.button }, pressed(state)]}
+      style={(state) => [styles.button, pressed(state)]}
     >
-      <Animated.View style={[styles.filled, { backgroundColor: off ? colors.track : colors.button, opacity: full }]} />
+      {look === 'full' ? null : <View testID="line-edge" style={[styles.filled, styles.edge, { borderColor: colors.edge }]} />}
+      <Animated.View testID="line-fill" style={[styles.filled, { backgroundColor: off ? colors.track : colors.button, opacity: full }]} />
       {busy ? <ActivityIndicator color={colors.onButton} /> : (
         <Text
           allowFontScaling={false}
@@ -326,6 +327,7 @@ const styles = StyleSheet.create({
   figureText: { fontFamily: SERIF },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: FADE },
   foot: { paddingHorizontal: GUTTER },
-  button: { height: BUTTON, paddingHorizontal: 20, borderRadius: radius.chip, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  button: { height: BUTTON, paddingHorizontal: 20, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   filled: { ...StyleSheet.absoluteFill },
+  edge: { borderWidth: 1, borderRadius: radius.chip },
 });
