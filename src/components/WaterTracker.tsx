@@ -16,6 +16,8 @@ export interface WaterTrackerProps {
   entries?: ShownWaterEntry[];
   onRemove?: (entry: ShownWaterEntry) => void;
   removingId?: string | null;
+  /** FOOD-C2-MATCH-M: on a sheet of its own (log/day/WaterRow) the card has no line over it. */
+  onSheet?: boolean;
 }
 
 const WATER_AMOUNTS = [8, 12, 16];
@@ -54,6 +56,7 @@ export default function WaterTracker({
   entries = [],
   onRemove,
   removingId = null,
+  onSheet = false,
 }: WaterTrackerProps) {
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
@@ -65,7 +68,7 @@ export default function WaterTracker({
   const progressText = `${metric ? 'About ' : ''}${current} of ${target} ${spokenUnit}${isStarterGoal ? ', starter goal' : ''}`;
 
   return (
-    <View style={styles.card} testID="water-section">
+    <View style={[styles.card, onSheet && styles.onSheet]} testID="water-section">
       <View style={styles.header}>
         <Text style={styles.title} accessibilityRole="header">Water</Text>
         <Text style={styles.total}>
@@ -148,6 +151,7 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
     paddingTop: layout.sectionPadY,
     gap: 14,
   },
+  onSheet: { borderTopWidth: 0, paddingTop: 12 },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',

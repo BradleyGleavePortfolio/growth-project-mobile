@@ -44,6 +44,8 @@ it('the words open the whole water card: 12 oz, the starter goal, and Remove for
   const sheet = screen.getByTestId('water-sheet');
   expect(within(sheet).getByText('67 / 100 oz')).toBeTruthy();
   expect(within(sheet).getByText('Starter goal')).toBeTruthy();
+  // Under the sheet's grip the card has no line of its own.
+  expect(flat(within(sheet).getByTestId('water-section')).borderTopWidth).toBe(0);
   await fireEvent.press(within(sheet).getByLabelText('Add 12 ounces of water'));
   expect(onAdd.mock.calls).toEqual([[12]]);
   await fireEvent.press(within(sheet).getByTestId('remove-water-w-0'));

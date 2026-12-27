@@ -132,6 +132,12 @@ it.each([[360, 1], [412, 1], [360, 1.3]])('%s wide at %sx text: one tool is as w
     const frames = framesOf(tools);
     return within(tools).getAllByRole('button').map((b) => frames.get(b)!);
   };
+  // The words of one may take a second line at large text: the two still start at one height, 10.5 from the top edge.
+  const glyphs = () => {
+    const tools = screen.getByTestId('food-day-first-tools');
+    const frames = framesOf(tools);
+    return within(tools).getAllByRole('button').map((b) => frames.get((b as unknown as Part).children[0] as Part)!.y);
+  };
   expect(wide().map((f) => [f.x, f.width])).toEqual([[0, roomOf()]]);
   await screen.unmount();
   await show('first', { onPhotoOfMeal: jest.fn() });
@@ -141,4 +147,5 @@ it.each([[360, 1], [412, 1], [360, 1.3]])('%s wide at %sx text: one tool is as w
   expect(manual.x - photo.width).toBeCloseTo(8, 0);
   expect(photo.height).toBe(manual.height);
   expect(photo.height).toBeGreaterThanOrEqual(72);
+  expect(glyphs()).toEqual([11.5, 11.5]);
 });

@@ -42,7 +42,7 @@ export default function WaterRow({ today, ...water }: WaterTrackerProps & { toda
       </View>
       {open ? (
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-          <WaterSheet onClose={() => setOpen(false)}><WaterTracker {...water} /></WaterSheet>
+          <WaterSheet onClose={() => setOpen(false)}><WaterTracker {...water} onSheet /></WaterSheet>
         </Modal>
       ) : null}
     </View>
@@ -66,7 +66,7 @@ function WaterSheet({ onClose, children }: { onClose: () => void; children: Reac
 
 const s = StyleSheet.create({
   // 64 under its line. At large text the adds take a line of their own under the words.
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, minHeight: 65, paddingVertical: 10, borderTopWidth: 1 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 8, minHeight: 65, paddingVertical: 10, borderTopWidth: 1 },
   wide: { flex: 1 },
   words: { minHeight: layout.touchMin, justifyContent: 'center' },
   title: { ...typography.bodyMd, fontSize: 15, lineHeight: 21, letterSpacing: 0 },
