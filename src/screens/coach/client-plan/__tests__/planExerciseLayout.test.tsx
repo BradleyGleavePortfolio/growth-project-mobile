@@ -174,6 +174,22 @@ describe('on the phone', () => {
       expect(buttons.filter((b) => b.width < 44 || b.height < 44 || b.x < 0 || b.x + b.width > width).map(nameOfPart)).toEqual([]);
     });
 
+  it.each([1, 1.3, 2])('the empty box is as high without the example as with it, and nothing below it moves: text times %d', async (fontScale) => {
+    const places = async (id: string) => {
+      const { all, named } = await laid(dayOf({ ...ROW, exercise_external_id: id }, BENCH), [390, 844, 47, 34], fontScale);
+      const box = named('Note for your client') && all.find((p) => p.part.props.testID === 'plan-exercise-note')!;
+      const { y, height } = box!;
+      const example = box!.part.props.placeholder;
+      const under = named('Swap exercise').y;
+      await screen.unmount();
+      return { example, y, height, under };
+    };
+    const [run, squat] = [await places('seed:cardio-008'), await places('squat')];
+    expect([run.example, squat.example]).toEqual(['1 mile, easy pace', undefined]);
+    expect({ ...squat, example: null }).toEqual({ ...run, example: null });
+    expect(squat.height).toBeGreaterThanOrEqual(26 * fontScale + 26);
+  });
+
   it('the plus and minus line stands closer only where it is asked to: the workout builder keeps its 60 points a line', async () => {
     const high = async (more: object) => {
       const view = await render(<StepperField label="Sets" spoken="sets" value={3} step={1} sc={lightTokens} onChange={jest.fn()} {...more} />);
