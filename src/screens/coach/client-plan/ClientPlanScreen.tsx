@@ -32,7 +32,7 @@ import { addRow, blocksIn, canStepBack, openDraft, saveBody, stepBack, takenOut,
 import PlanExercisePage from './PlanExercisePage';
 import { laterChoices, tooManyAhead, type LaterChoice } from './planLater';
 import PlanNotePage from './PlanNotePage';
-import { AGAIN, DID_NOT_SAVE, keyFor, reachedWords, refusalLine, refusedAs, sameChange, sentWords, stateLine, takenBackWords, unanswered, withDay, type OpenKeys } from './planSend';
+import { DID_NOT_SAVE, firstSavedWords, keyFor, refusalLine, refusedAs, sameChange, sentWords, stateLine, takenBackWords, unanswered, withDay, type OpenKeys } from './planSend';
 import { PlanTop } from './PlanTop';
 import type { PlanWeek, SaveAnswer, SaveBody, SentChange } from './planTypes';
 import { isDay, lastWeekOf, letterAt, mondayOf, placeAfterArrow, placeFor, plusDays, workoutName, workoutsOn, type Place } from './planWeek';
@@ -215,7 +215,7 @@ function ClientPlan({ clientId, clientName, day, workoutId, programId }: Params)
       { text: 'Discard changes', style: 'destructive', onPress: () => { asked.current = 0; if (lost.current) readBehind(); then(); } },
     ]);
   };
-  usePreventRemove(!!body, ({ data: held }) => leave(() => navigation.dispatch(held.action)));
+  usePreventRemove(!!body || sending, ({ data: held }) => leave(() => navigation.dispatch(held.action)));
 
   /** The week from the server, now: not from a read that began before the answer. */
   const readNow = async (weekStart: string): Promise<'read' | 'refused' | 'failed'> => {
@@ -288,7 +288,7 @@ function ClientPlan({ clientId, clientName, day, workoutId, programId }: Params)
       if (answer.changed.length) remember(draft.day.id, answer);
       if (answer.changed.length && answer.day.can_change) { // done or left out meanwhile: the day says that itself
         const sent = { later: answer.changed.filter((id) => id !== draft.day.id).length, stayed: answer.stayed.length };
-        if (!sameChange(did, all)) { const line = `${reachedWords(sent)} ${AGAIN}`; say({ line }, line); return; }
+        if (!sameChange(did, all)) { const line = firstSavedWords(sent); say({ line }, line); return; }
         const [title, ...lines] = sentWords(first, sent);
         say({ sent }, `${title}. ${lines.join(' ')}`);
         void HapticService.success();
