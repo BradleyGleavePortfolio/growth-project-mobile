@@ -94,27 +94,40 @@ and count, pinned title, event start and challenge end; no author name, post bod
 post timestamp or engagement count is invented. “Pinned post” does not imply its
 author is the client's coach.
 
-`CommunityHomeScreen.tsx` (C6-M1S, `featureFlags.communityHomeV2`, default off; off,
-the tab opens on the shell below) is the Forest Pop Community Home (C6CHAT-S-V2 c01,
-MOCK-COMMX2). A deep masthead holds the community's gold monogram and name (GET
-/community/workspaces/:id, "Community" until it loads) and Search with `communitySearch`.
-The segment on a forest track is Home, then Challenges with `communityChallenges` once
-there is one to show this client (owner #203-E222, COACH-FIRST-DAY-M; the embedded list); Activity takes its place between them when its feed ships,
-and one segment draws no control. The leaf pill slides 180 ms with a selection tick;
-Reduce Motion moves it at once. Home is `components/community/SpaceTree`: a Spaces
-section (the server's spaces in its order, announcement spaces with a megaphone, the
-rest with #; Leaderboard with a Private chip for coached clients; Classroom only with both
-`communityClassroom` and `learnHub`, so version 1 has no such row, LEARN-SOON-M)
-and Direct messages (the coach's first name and "Your coach",
-opening the C3 coach thread, with its `/messages/unread-count` in a leaf badge capped at
-99+), then Community safety. Sections fold. Spaces render flat and carry no count until
-B-LAYERS (layers) and B3 (per-space unread) ship; section spaces wait for layers. A space
-row opens `CommunitySpace` with its id; with the flag on that page draws Back and "Open
-space list" (`SpaceDrawer`): a deep drawer with the same tree, the open space on a leaf
-edge, "Jump to a space or person" filtering by name, 250 ms slide (Reduce Motion: fade);
-a space picked there replaces the open one, so Back returns Home. Loading is a still
-skeleton; a failed read shows the error with Try again (error tick if it fails again).
-Tests: `CommunityHomeScreen.test.tsx`.
+`CommunityHomeScreen.tsx` (C6-M1S, `featureFlags.communityHomeV2`; off, the tab opens on
+the shell below) is the client's Community Home, built to the goal pictures client_1_home,
+client_2_activity and client_5_drawer (CLIENT-COMMUNITY-HOME-M, #DYN-E90). A deep masthead
+holds the community's gold letter and its name, whole at every text size (one line from 28
+down to 22, then more lines, never dots), and Search with `communitySearch`. The name is the
+coach's own; while it is still the one from set-up (`named` false on the workspace answer,
+or the word "Community" from an older server) it is "{Coach}'s community". A server that sends
+`coach` has the whole answer: null there, an address or "Member" is no name, and the title
+stays "Community". The name is read again each time the page is back in front.
+
+Under it stands `components/community/CommunityTabs`: Home and Activity always, Challenges
+once there is one to show this client (#203-E222). Activity carries its number and is the
+coach page's `CoachActivityTab`; with nothing in it, "Nothing new". A tab once seen stays as
+it was left; Android's Back on Activity or Challenges goes to Home.
+
+Home is `components/community/SpaceTree`: Spaces, the coach's own sections and Direct
+messages, then Community safety. A row is 46 high with a drawn icon (`SpaceGlyph`), the name
+and at most one thing at the right: the unread number (99+ from 99), "Private" on Leaderboard
+while `GET /me/leaderboard` says the client does not share, or "7 of 12" on Challenges when
+the challenge list carries the client's own progress. Challenges stands under the space its
+challenge belongs to, else under Leaderboard. A public space has a globe, an announcement
+space a speaker; a space on Mute all (`notify_mode`) is grey with a crossed bell. What the
+server does not send draws nothing. Direct messages holds the coach's row, the former coach's
+card and, with `communityDm`, "All messages" (the message list). Sections fold and say what is
+new under them. Classroom comes only with both `communityClassroom` and `learnHub`
+(LEARN-SOON-M).
+
+A space page's "Open space list" (`SpaceDrawer`) is a deep drawer: Home first (it leads to
+this page's Home tab, also from a space a push opened), then the same tree with the open
+space on a leaf edge. "Jump to a space or person" filters by name; it slides 250 ms (Reduce
+Motion: fade), and a space picked there replaces the open one, so Back returns Home. Loading
+is a still skeleton; a failed read shows the error with Try again (error tick if it fails
+again). Tests: `ClientCommunityHome.test.tsx`, `CommunityHomeMessagesDoor.test.tsx`,
+`CommunityHomeScreen.test.tsx`.
 
 `CommunitySpaceChatScreen.tsx` (SC-M1, `featureFlags.communitySpaceChat`, default off) is
 the space chat: one stream per space, newest at the bottom, with `# name` and the member
