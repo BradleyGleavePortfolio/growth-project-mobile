@@ -12,6 +12,8 @@
  * Five files under docs/ held the old tan before it was the page, as records of what earlier renders measured (one of
  * them as a text colour, not the page). They are named below and keep it; nothing else may. The other three have no
  * such record: they are banned everywhere.
+ * One use of the old tan is wanted, and it is no page (FOOD-C2-MATCH-M; the owner approved the goal pictures of 12-27 with
+ * it): the ground of the Food day's up-next card. It stands once, as colors.nextCard in theme/tokens.ts, and one style reads it.
  * The guard also pins every place that paints the page, the status-bar band, the tab bar and text on forest fills to
  * the page white, so the page tokens can never drift apart; it holds the theme's body text colours to WCAG AA on it;
  * it lets no sheet, dialog, top or foot take the cream of the cards as its own ground; and it keeps the outlines of
@@ -51,6 +53,9 @@ const OLD_TAN_RECORDS = new Set([
   'docs/ui-evidence/C4LOCKM/README.md',
   'docs/ui-evidence/K1-OVERVIEW/measurements.json',
 ]);
+
+// The one line that may hold it: the token of the Food day's up-next card.
+const NEXT_CARD = new RegExp(`^  nextCard:\\s+'#${BANNED[1][1]}',`, 'i');
 
 const TEXT_EXTENSIONS = new Set([
   '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json', '.md', '.snap',
@@ -135,12 +140,23 @@ describe('page colour guard (WHITE-PAGE-M)', () => {
     const offenders: string[] = [];
     for (const file of files) {
       const relative = path.relative(REPO_ROOT, file).split(path.sep).join('/');
-      const hits = findBanned(fs.readFileSync(file, 'utf8'), OLD_TAN_RECORDS.has(relative) ? [OLD_TAN] : []);
+      const text = fs.readFileSync(file, 'utf8');
+      const own = relative === 'src/theme/tokens.ts' ? text.split('\n').filter((line) => !NEXT_CARD.test(line)).join('\n') : text;
+      const hits = findBanned(own, OLD_TAN_RECORDS.has(relative) ? [OLD_TAN] : []);
       if (hits.length > 0) {
         offenders.push(`${relative} (${hits.join(', ')})`);
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  it('the old tan is the ground of the up-next card, and of nothing else', () => {
+    const readers = walk(path.join(REPO_ROOT, 'src'), [])
+      .filter((file) => /\.tsx?$/.test(file) && !file.includes('__tests__'))
+      .flatMap((file) => fs.readFileSync(file, 'utf8').split('\n').filter((line) => /\b(colors|palette|tokenColors)\.nextCard\b/.test(line))
+        .map((line) => `${path.relative(REPO_ROOT, file).split(path.sep).join('/')}: ${line.trim().split(/:|\s/)[0]}`));
+    expect(readers).toEqual(['src/components/log/FoodDayView.tsx: card']);
+    expect(fs.readFileSync(path.join(REPO_ROOT, 'src/theme/tokens.ts'), 'utf8').split('\n').filter((line) => NEXT_CARD.test(line))).toHaveLength(1);
   });
 
   it('every named record of the old tan still exists', () => {

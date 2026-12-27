@@ -11,7 +11,7 @@
  *   POST /community/me/activity/read                                       marks everything read (one marker per
  *        person and community; with no workspace_id, every community the person reads).
  * A row of a kind this build does not know, or without its space, message or person, is left out; the page never
- * fails for it. The row's id is its message's id.
+ * fails for it. The row's id is its message's id; `thread_message_id` is the message whose thread it is in, or null.
  */
 import { z } from 'zod';
 import api from '../services/api';
@@ -29,6 +29,7 @@ const WireRowSchema = z
     kind: z.enum(ACTIVITY_KINDS),
     created_at: z.string(),
     unread: z.boolean(),
+    thread_message_id: z.string().nullish(),
     space: z.object({ id: z.string(), name: z.string() }).passthrough(),
     message: z.object({ excerpt: z.string().nullish() }).passthrough(),
     actor: z.object({ id: z.string(), name: z.string(), is_coach: z.boolean().optional() }).passthrough(),
@@ -44,6 +45,7 @@ export type ActivityRow = {
   cohort_id: string;
   cohort_name: string;
   message_id: string;
+  thread_message_id: string | null;
   actor: { id: string; name: string; is_coach?: boolean };
   excerpt: string | null;
 };
@@ -64,10 +66,10 @@ function toRows(items: unknown[]): ActivityRow[] {
   for (const item of items) {
     const read = WireRowSchema.safeParse(item);
     if (!read.success || !read.data.actor.name.trim()) continue;
-    const { id, kind, created_at, unread, space, message, actor } = read.data;
+    const { id, kind, created_at, unread, thread_message_id, space, message, actor } = read.data;
     rows.push({
       id, kind, created_at, unread,
-      cohort_id: space.id, cohort_name: space.name, message_id: id,
+      cohort_id: space.id, cohort_name: space.name, message_id: id, thread_message_id: thread_message_id ?? null,
       actor: { id: actor.id, name: actor.name, is_coach: actor.is_coach },
       excerpt: message.excerpt ?? null,
     });
