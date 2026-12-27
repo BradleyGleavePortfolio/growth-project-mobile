@@ -34,7 +34,7 @@ function useRefusedGlass(entries: ShownWaterEntry[]): boolean {
 
 export default function WaterRow({ today, ...water }: WaterTrackerProps & { today: boolean }) {
   const { semanticColors: sc } = useTheme();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const { metric, unit, spokenUnit, current, target, amounts, toOz } = useWaterNumbers(water.currentOz, water.targetOz);
   const entries = water.entries ?? [];
@@ -46,7 +46,7 @@ export default function WaterRow({ today, ...water }: WaterTrackerProps & { toda
   return (
     <View style={[s.row, { borderTopColor: sc.border }]} testID="water-row">
       <HapticPressable intent="light" disableAnimation onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={spoken}
-        containerStyle={[s.wide, { minWidth: 96 * fontScale }]} style={s.words}>
+        containerStyle={[s.wide, { minWidth: Math.min(96 * fontScale, width - 2 * layout.gutter) }]} style={s.words}>
         <Text style={[s.title, { color: sc.textPrimary }]}>Water</Text>
         <Text style={[s.line, { color: sc.textMuted }]}>{offline ?? `${metric ? '\u2248 ' : ''}${current} of ${target} ${unit}`}</Text>
       </HapticPressable>

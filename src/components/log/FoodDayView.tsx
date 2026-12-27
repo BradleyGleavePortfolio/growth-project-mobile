@@ -578,8 +578,8 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   linkOfTwo: { paddingHorizontal: 0 },
   linkTextOfTwo: { fontSize: 15 },
   // FOOD-DAY-ONE-M: the carbs and fat in line with the names, and another day's "Add" where the now line has today's.
-  end: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', minHeight: layout.touchMin, marginTop: -9 },
-  endLine: { ...typography.bodyMd, fontSize: 13, lineHeight: 18, letterSpacing: 0, color: sc.textMuted, marginLeft: gutter + 8 + RAIL,
+  end: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'flex-end', minHeight: layout.touchMin, marginTop: -9 },
+  endLine: { ...typography.bodySmall, fontSize: 13, lineHeight: 18, color: sc.textMuted, marginLeft: gutter + 8 + RAIL,
     flexGrow: 1, flexShrink: 1 },
   // PLAN-SWAPS-M: C_day's "Recipe and grocery list" (style_c.py :157, flex-start under the meal's lines) and C_changed's
   // pill (.c-tag: Inter 600 10/1.4, tracked 1, ink on gold, radius 999, padding 1 7, 6 after the label).

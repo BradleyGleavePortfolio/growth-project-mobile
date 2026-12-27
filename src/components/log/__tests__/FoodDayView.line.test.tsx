@@ -196,8 +196,13 @@ it.each([[412, 1], [360, 1], [360, 1.3], [320, 2]])('%s wide at %sx text: the ca
   expect(add.height).toBeGreaterThanOrEqual(44);
   // Beside the line while it has the room, else under it: they never lie over each other.
   expect(add.x >= line.x + line.width || add.y >= line.y + line.height - 0.5).toBe(true);
-  // On today the now line has the "Add": here stands the line alone.
+  // On today the now line has the "Add": here stands the line alone, in the middle of a row as high as with it.
   await screen.unmount();
   await show('first', { totals: { carbs: 140, fat: 110, targets: null, mode: 'full' } });
-  expect(within(screen.getByTestId('food-day-end')).queryByRole('button')).toBeNull();
+  const alone = screen.getByTestId('food-day-end');
+  expect(within(alone).queryByRole('button')).toBeNull();
+  const own = framesOf(alone);
+  const [row, words] = [own.get(alone)!, own.get(within(alone).getByText('Carbs 140 g. Fat 110 g.'))!];
+  expect(row.height).toBeGreaterThanOrEqual(44);
+  expect(words.y + words.height / 2).toBeCloseTo(row.y + row.height / 2, 0);
 });
