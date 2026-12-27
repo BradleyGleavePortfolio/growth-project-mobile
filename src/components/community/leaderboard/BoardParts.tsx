@@ -7,6 +7,7 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Path } from 'react-native-svg';
 import HapticPressable from '../../HapticPressable';
 import { useTheme } from '../../../theme/useTheme';
 import { brand, forestPop as fp, neutral, radius } from '../../../theme/tokens';
@@ -25,6 +26,17 @@ export function placeWords(rank: number): string {
   const teen = rank % 100 >= 11 && rank % 100 <= 13;
   return `${rank}${teen ? 'th' : (['th', 'st', 'nd', 'rd'][rank % 10] ?? 'th')}`;
 }
+
+/** The drawing's own two small pictures; Ionicons has three sliders, and a thinner lock. */
+function Glyph({ d, color }: { d: string; color: string }): React.ReactElement {
+  return (
+    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Path d={d} />
+    </Svg>
+  );
+}
+/** The bar's way to Board settings. */
+export const SlidersGlyph = (): React.ReactElement => <Glyph d="M4.5 7.4h15M4.5 16.6h15M14.4 5.4v4M9 14.6v4" color={fp.onDeep} />;
 
 /** The bar under a name; empty where the row stands for a score nobody has yet. The words beside it say the number. */
 function ScoreBar({ score }: { score?: number }): React.ReactElement {
@@ -61,7 +73,7 @@ export function PrivateCard({ count, whose, name, saving, problem, onShare, onHo
   return (
     <>
       <View style={[s.card, s.inner]} testID="leaderboard-opt-in-card">
-        <View style={s.tile}><Ionicons name="lock-closed-outline" size={24} color={fp.forest} /></View>
+        <View style={s.tile}><Glyph d="M5.6 10.6h12.8v9.1H5.6zM8.3 10.6V7.9a3.7 3.7 0 0 1 7.4 0v2.7" color={fp.forest} /></View>
         <Text accessibilityRole="header" style={s.heading}>See where you stand</Text>
         <Text style={s.body}>{sharingWords(count, whose)}</Text>
         <Overline style={s.preview}>Others would see</Overline>
@@ -170,8 +182,8 @@ const CARD = 20; // GOAL 12: a card of the community's pages, with a line and no
 const s = StyleSheet.create({
   card: { marginHorizontal: 16, backgroundColor: neutral[0], borderWidth: 1, borderRadius: CARD, borderColor: fp.sageLine },
   inner: { padding: 20 },
-  tile: { width: 52, height: 52, borderRadius: radius.card, backgroundColor: fp.sage, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  heading: { fontFamily: 'CormorantGaramond_500Medium', fontSize: 30, lineHeight: 36, color: fp.ink, marginBottom: 4 },
+  tile: { width: 52, height: 52, borderRadius: radius.card, backgroundColor: fp.sage, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  heading: { fontFamily: 'CormorantGaramond_500Medium', fontSize: 30, lineHeight: 36, color: fp.ink, marginBottom: 6 },
   body: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 24, color: fp.n700 },
   noCoach: { marginTop: 4 },
   overline: { fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.1, textTransform: 'uppercase', color: brand[500] },

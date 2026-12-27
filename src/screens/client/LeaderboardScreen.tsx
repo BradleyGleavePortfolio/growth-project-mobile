@@ -13,13 +13,12 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import CommunityPage from '../../components/community/CommunityPage';
 import { CommunityDidNotLoad, CommunityWait } from '../../components/community/CommunityStates';
 import SafetyMenu, { type SafetyMenuHandle } from '../../components/community/SafetyMenu';
 import {
-  BoardLink, BoardRow, NobodyElse, NoCoachCard, Overline, PlaceCard, PrivateCard,
+  BoardLink, BoardRow, NobodyElse, NoCoachCard, Overline, PlaceCard, PrivateCard, SlidersGlyph,
 } from '../../components/community/leaderboard/BoardParts';
 import { useBlockedUsersHydration } from '../../hooks/useBlockedUsersHydration';
 import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
@@ -160,7 +159,7 @@ function Board({ client, coachId }: { client: CurrentUser; coachId: string }): R
   const settings = (
     <Pressable onPress={() => navigation?.navigate('LeaderboardSettings')} accessibilityRole="button" accessibilityLabel="Board settings"
       style={({ pressed }) => [s.sliders, pressed && s.pressed]} testID="leaderboard-settings-link">
-      <Ionicons name="options-outline" size={24} color={fp.onDeep} />
+      <SlidersGlyph />
     </Pressable>
   );
   const page = (body: React.ReactNode) => (
