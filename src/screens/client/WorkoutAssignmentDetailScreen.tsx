@@ -12,6 +12,9 @@
  * downstream write is not corrupted with empty ids.
  *
  * CLIENT-SEES-CHANGE-M: what the coach changed on the day reads here as on Train; each exercise of a superset has its own mark.
+ *
+ * LINE-START-M: with the "Line by line" pages on (LINE_PAGES), a workout that is open and loaded is LineStart, from the same
+ * read and the same prescription. Every other state stays as it is here.
  */
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -46,6 +49,8 @@ import { clientStartedLine, clientTakenOutLine, restWords } from '../../utils/wo
 import { countWord } from '../../utils/workout/exerciseUnit';
 import { CoachNoteCard } from './train/CoachNoteCard';
 import { blocksOf, coachFirstName, dayTitle, roundsOf, rowChange, TRAIN_COPY, type StartParams } from './train/TrainToday';
+import { LineStart } from './active-workout/line/LineStart';
+import { LINE_PAGES } from './active-workout/line/lineSwitch';
 import { longestRest } from './active-workout/supersetRounds';
 import { firstTry, useWorkoutStart } from './train/useWorkoutStart';
 import { WorkoutBar, WorkoutMasthead, mast, sectionHead, useCoachItalic, workoutContent, wsc } from './workouts/workoutStyleC';
@@ -171,6 +176,18 @@ export default function WorkoutAssignmentDetailScreen() {
   const takenOut = clientTakenOutLine(changes.removed, by, known, plan.exercises.map((e) => e.exercise_external_id));
   const isCompleted = !!workout.completed_at;
   const actionLabel = resume ? 'Resume workout' : 'Start workout';
+  const pull = <RefreshControl refreshing={pulled} onRefresh={onRefresh} tintColor={mast.ink} />;
+
+  if (LINE_PAGES && !isCompleted) {
+    return (
+      <LineStart
+        key={workout.id} plan={plan} nameOf={nameFor} knownName={known} note={note} author={coach(changes.noteBy)}
+        by={by} since={changedSince ? clientStartedLine(by) : null} takenOut={takenOut}
+        resume={resume} loading={namesLoading} waiting={waiting} onStart={() => { start(); }}
+        onBack={back} refreshControl={pull} tour={{ pointsHere, backAlone }}
+      />
+    );
+  }
 
   // REDO-LIVE-133, restyled to C1 Style C v2 (STYLE-WORKOUTS-M, C2_today and C2_adjusted): overline, serif title,
   // lettered hairline rows, a coach-changed row on the scheme's cream card, and the one forest action pinned at the bottom.
@@ -181,13 +198,7 @@ export default function WorkoutAssignmentDetailScreen() {
       testID="assignment-detail"
       header={<WorkoutBar onBack={back} foot={backAlone} />}
       contentStyle={workoutContent(sc)}
-      refreshControl={
-        <RefreshControl
-          refreshing={pulled}
-          onRefresh={onRefresh}
-          tintColor={mast.ink}
-        />
-      }
+      refreshControl={pull}
       footer={
         isCompleted ? undefined : (
           <PrimaryButton
