@@ -170,7 +170,7 @@ Required Supabase config: redirect URI `tgp://auth/callback` must be allowlisted
 
 ### 4.7 Password reset
 
-`utils/supabaseAuth.ts → updateSupabasePassword(newPassword)` is used by Settings. It dynamically imports `@supabase/supabase-js`, hydrates a session from the stored access + refresh tokens, then calls `supabase.auth.updateUser({ password })`. The dynamic import keeps the supabase-js bundle out of the cold-start path for users who never change their password.
+`utils/supabaseAuth.ts → updateSupabasePassword(newPassword)` is used by Settings. It dynamically imports `@supabase/supabase-js`, hydrates a session from the stored access + refresh tokens, then calls `supabase.auth.updateUser({ password })`, for 15 seconds at most. The dynamic import keeps the supabase-js bundle out of the cold-start path for users who never change their password.
 
 `POST /auth/forgot-password` (the magic-link path) is what `ForgotPasswordScreen` uses for the unauthenticated reset flow.
 

@@ -13,7 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import * as Haptics from 'expo-haptics';
+import { HapticService } from '../../ui/haptics/haptics.service';
 import { prepGuideApi, listsApi } from '../../services/api';
 
 import FadeInView from '../../components/FadeInView';
@@ -125,7 +125,7 @@ export default function PrepGuideScreen() {
         )
         .then((r) => r.data?.added ?? ingredients.length),
     onSuccess: (added) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void HapticService.success();
       // Invalidate grocery list so it's fresh when user navigates to it
       void queryClient.invalidateQueries({ queryKey: ['lists', 'grocery'] });
       setAdded(added);
