@@ -235,16 +235,15 @@ describe('who is here, counted and found', () => {
     size = 40;
     people = [SAM, CASEY, who('me-1', 'Jordan'), ...crowd(97)];
     const { r } = await sheet();
-    const all = await r.findByText('Show all 98');
+    await r.findByText('Show all 98');
     failRead = 'people';
     await act(async () => { await client.invalidateQueries({ queryKey: ['community', 'space-members'] }); });
     if (how === 'a search') await fireEvent.changeText(r.getByTestId('space-info-search'), 'Kim 9');
-    else if (r.queryByText('Show all 98')) await fireEvent.press(all);
     const again = await r.findByTestId('space-info-more-error-retry');
     expect(r.queryByTestId('space-info-reading')).toBeNull();
     failRead = null;
     await fireEvent.press(again);
-    if (how !== 'a search') await fireEvent.press(await r.findByText('Show all 98'));
+    if (how !== 'a search') await fireEvent.press(await r.findByText('Show all 98')); // the button stands there again
     await waitFor(() => expect(names(r)).toHaveLength(how === 'a search' ? 8 : 100)); // Kim 9 and Kim 90 to 96
     expect(r.queryByTestId('space-info-more-error')).toBeNull();
   });

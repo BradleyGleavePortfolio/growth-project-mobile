@@ -349,8 +349,10 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   const waysOf = useCallback((m: SpaceMessage) => {
     const to = (way: SafetyWay) => () => setSafety((was) => ({ id: m.id, to: way, n: (was?.n ?? 0) + 1 }));
     if (m.sender_user_id === client?.id) return { onDelete: to('delete') };
+    const reported = reportedIds.has(reportIdOf(m));
     return {
-      onReport: reportedIds.has(reportIdOf(m)) ? undefined : to('reasons'),
+      reported,
+      onReport: reported ? undefined : to('reasons'),
       onBlock: canBlockInSpace(client, m) ? to('block') : undefined,
       onRemove: isCoachViewer ? to('remove') : undefined,
     };

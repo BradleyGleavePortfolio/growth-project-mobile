@@ -122,7 +122,8 @@ the space chat: one stream per space, newest at the bottom (a short one stands a
 count in the header.
 CHAT-LOOK-M (the owner's goal pictures client_3_chat and coach_4_chat, 12-27): before the name stands `SpaceSign`
 (a loudspeaker for Announcements, a globe for a space open to all, else the hash). A message has no dots: a press and
-hold opens `SpaceMessageSheet` with Reply, Copy, Report, Block, Delete (one's own) and the coach's Remove for everyone, and
+hold anywhere on it, a voice note's player and a reply's quote too, opens `SpaceMessageSheet` with Reply, Copy, Report
+("Reported" once it is), Block, Delete (one's own) and the coach's Remove for everyone, and
 the same ways are actions on the message for a screen reader; `SafetyMenu` still runs each of them. Loading is
 `SpaceChatSkeleton`, five still rows. Where a client cannot post stands one sage line, "Only Sam posts here."
 The coach's info button opens the space's page. A member's opens

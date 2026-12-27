@@ -156,17 +156,18 @@ interface PeopleProps {
   onMessageCoach?: () => void;
   /** A big space's coach and team, read by role (BigPeople): the people, 'wait', or 'failed'. */
   staff?: SpaceMember[] | 'wait' | 'failed';
+  onStaff?: () => void;
 }
 
 function BigPeople(p: PeopleProps): React.ReactElement {
   const more = !!useSpaceMembers(p.cohortId, true).hasNextPage; // one page holds everyone: nobody else to ask for
   const staff = useSpaceStaff(p.cohortId, more);
   return (
-    <People {...p} staff={staff.data ?? (!more ? [] : staff.isLoading ? 'wait' : 'failed')} />
+    <People {...p} staff={staff.data ?? (!more ? [] : staff.isLoading ? 'wait' : 'failed')} onStaff={() => void staff.refetch()} />
   );
 }
 
-function People({ cohortId, name, count = 0, viewerId, offline, coachId, onMessageCoach, staff }: PeopleProps): React.ReactElement | null {
+function People({ cohortId, name, count = 0, viewerId, offline, coachId, onMessageCoach, staff, onStaff }: PeopleProps): React.ReactElement | null {
   const q = useSpaceMembers(cohortId, true);
   const big = !!staff;
   const [typed, setTyped] = React.useState('');
@@ -202,13 +203,14 @@ function People({ cohortId, name, count = 0, viewerId, offline, coachId, onMessa
   const rest = found.filter((m) => m.role !== 'coach' && m.role !== 'co_coach');
   const members = [...rest.filter((m) => m.user_id === viewerId), ...rest.filter((m) => m.user_id !== viewerId)];
   const folded = big && !all && !query;
-  // The space's number without the coach and the team; not known while a later page may still hold one of them.
-  const staffKnown = !q.hasNextPage || Array.isArray(staff);
-  const total = staffKnown ? Math.max(rest.length, count - coach.length - team.length) : null;
+  // Every page in: the names there are (a person this viewer blocked is left out of them, not of the space's number). Before
+  // that the space's number without the coach and the team, once both are known.
+  const total = !q.hasNextPage ? rest.length : Array.isArray(staff) ? Math.max(rest.length, count - coach.length - team.length) : null;
   const drawn = folded ? members.slice(0, FIRST) : members;
   const alone = !q.hasNextPage && !people.some((m) => m.user_id !== viewerId);
   const row = (m: SpaceMember) => <Person key={m.user_id} m={m} you={m.user_id === viewerId} yours={!!coachId && m.user_id === coachId} onMessage={onMessageCoach} />;
-  const failed = !!q.hasNextPage && q.isFetchNextPageError;
+  // With people still to come, whichever read failed says so: the next page, all of them read again, or the coach and team.
+  const failed = !!q.hasNextPage && (q.isError || (folded && staff === 'failed'));
   return (
     <View testID="space-info-people">
       {big ? (
@@ -229,7 +231,7 @@ function People({ cohortId, name, count = 0, viewerId, offline, coachId, onMessa
       )}
       {alone && !query ? <Text style={s.alone} testID="space-info-alone">No one else is here yet.</Text> : null}
       {failed ? (
-        <QuietError message={loadFailureMessage(shown(q.error, offline), 'People')} onRetry={() => void q.fetchNextPage()} retrying={q.isFetchingNextPage}
+        <QuietError message={loadFailureMessage(shown(q.error, offline), 'People')} onRetry={() => { if (staff === 'failed') onStaff?.(); if (q.isError) void q.fetchNextPage(); }} retrying={q.isFetchingNextPage}
           layout="inline" testID="space-info-more-error" />
       ) : big && (query || all) ? (q.hasNextPage ? <ActivityIndicator style={s.reading} color={fp.deep} testID="space-info-reading" /> : null)
         : q.hasNextPage || members.length > drawn.length ? (

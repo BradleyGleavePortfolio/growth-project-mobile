@@ -67,7 +67,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the coach text r
           "overflow": "hidden",
           "width": 40,
         },
-        null,
         {
           "backgroundColor": "#2C4A36",
         },
@@ -87,7 +86,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the coach text r
             "fontSize": 23,
             "lineHeight": 28,
           },
-          null,
           {
             "color": "#D4B96B",
           },
@@ -118,7 +116,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the coach text r
             "flexWrap": "wrap",
             "minHeight": 20,
           },
-          null,
           null,
         ]
       }
@@ -230,7 +227,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the my own text 
           "overflow": "hidden",
           "width": 40,
         },
-        null,
         {
           "backgroundColor": "#4E7A3F",
         },
@@ -249,7 +245,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the my own text 
             "letterSpacing": -0.16,
             "lineHeight": 26,
           },
-          null,
           {
             "color": "#FBF7F0",
           },
@@ -288,7 +283,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the my own text 
             "flexWrap": "wrap",
             "minHeight": 20,
           },
-          null,
           null,
         ]
       }
@@ -410,7 +404,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the pending, Not
           "overflow": "hidden",
           "width": 40,
         },
-        null,
         {
           "backgroundColor": "#4E7A3F",
         },
@@ -429,7 +422,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the pending, Not
             "letterSpacing": -0.16,
             "lineHeight": 26,
           },
-          null,
           {
             "color": "#FBF7F0",
           },
@@ -468,7 +460,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the pending, Not
             "flexWrap": "wrap",
             "minHeight": 20,
           },
-          null,
           null,
         ]
       }
@@ -711,7 +702,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the pending, wai
           "overflow": "hidden",
           "width": 40,
         },
-        null,
         {
           "backgroundColor": "#4E7A3F",
         },
@@ -730,7 +720,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the pending, wai
             "letterSpacing": -0.16,
             "lineHeight": 26,
           },
-          null,
           {
             "color": "#FBF7F0",
           },
@@ -761,7 +750,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the pending, wai
             "flexWrap": "wrap",
             "minHeight": 20,
           },
-          null,
           null,
         ]
       }
@@ -908,7 +896,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the photo row 1`
           "overflow": "hidden",
           "width": 40,
         },
-        null,
         {
           "backgroundColor": "#4E7A3F",
         },
@@ -927,7 +914,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the photo row 1`
             "letterSpacing": -0.16,
             "lineHeight": 26,
           },
-          null,
           {
             "color": "#FBF7F0",
           },
@@ -958,7 +944,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the photo row 1`
             "flexWrap": "wrap",
             "minHeight": 20,
           },
-          null,
           null,
         ]
       }
@@ -1094,7 +1079,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the text row 1`]
           "overflow": "hidden",
           "width": 40,
         },
-        null,
         {
           "backgroundColor": "#4E7A3F",
         },
@@ -1113,7 +1097,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the text row 1`]
             "letterSpacing": -0.16,
             "lineHeight": 26,
           },
-          null,
           {
             "color": "#FBF7F0",
           },
@@ -1144,7 +1127,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the text row 1`]
             "flexWrap": "wrap",
             "minHeight": 20,
           },
-          null,
           null,
         ]
       }
@@ -1238,11 +1220,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the voice row 1`
           "width": 40,
         },
         {
-          "borderRadius": 10,
-          "height": 32,
-          "width": 32,
-        },
-        {
           "backgroundColor": "#4E7A3F",
         },
         null,
@@ -1260,7 +1237,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the voice row 1`
             "letterSpacing": -0.16,
             "lineHeight": 26,
           },
-          null,
           {
             "color": "#FBF7F0",
           },
@@ -1290,9 +1266,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the voice row 1`
             "flexDirection": "row",
             "flexWrap": "wrap",
             "minHeight": 20,
-          },
-          {
-            "minHeight": 32,
           },
           null,
         ]
@@ -1334,7 +1307,6 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the voice row 1`
             "marginTop": 2,
           },
           {
-            "marginLeft": 4,
             "marginTop": 6,
           },
         ]
