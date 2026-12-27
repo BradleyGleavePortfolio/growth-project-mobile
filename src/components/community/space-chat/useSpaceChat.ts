@@ -16,13 +16,17 @@
  * FR-909R2 (LS-909R2B B2, LO-909R2 C1, C2): a Block finds its member's messages by id, from every row of this person's
  * spaces the phone has held this visit (SafetyMenu reads the spaces again before it tells the screen). A quote of a
  * message the phone never held carries no author id: only there it goes by the name it carries.
+ * CHAT-REACTIONS-M: a tap on a sign shows at once (`asked` laid over the list), the server's answer replaces it, a refusal
+ * takes it back. One message's taps go one after the other, and only what still differs is sent.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { communityKeys, useCommunityMe } from '../../../hooks/useCommunity';
 import { coachCommunityKeys } from '../../../hooks/useCoachCommunity';
 import { communityVoiceApi } from '../../../api/communityVoiceApi';
-import { isNoAccess, spaceChatApi, type SpaceMessage, type SpaceMessagePage } from './spaceChatApi';
+import { sessionGeneration } from '../../../services/sessionFence';
+import { HapticService } from '../../../ui/haptics/haptics.service';
+import { isNoAccess, spaceChatApi, type SpaceMessage, type SpaceMessagePage, type SpaceReaction } from './spaceChatApi';
 import {
   setSpaceOutboxOnline, spaceOutbox, startSpaceOutbox, useSpaceOutbox, type PendingRow, type SpaceReplyTarget,
 } from './spaceChatOutbox';
@@ -32,6 +36,26 @@ export type { PendingRow, PendingState } from './spaceChatOutbox';
 
 export const spaceChatKey = (userId: string, cohortId: string) => ['community', 'space-chat', userId, cohortId] as const;
 
+/** CHAT-REACTIONS-M: `asking` is when a page's read began, on the clock below: a page asked for before a tap was answered may
+ *  still hold the count from before it. One clock for the visit, for the pages outlive a closed space. */
+type Page = SpaceMessagePage & { asking: number };
+type Pages = InfiniteData<Page>;
+let clock = 0;
+/** CHAT-REACTIONS-M: for one message, each sign tapped and whether this person wants it there. */
+type Asked = ReadonlyMap<string, boolean>;
+const isMine = (rows: readonly SpaceReaction[], emoji: string) => rows.some((r) => r.emoji === emoji && r.reacted_by_me);
+/** What stands under a message once `asked` is done: one more or one fewer of each sign that differs, none at zero. */
+function withAsked(rows: readonly SpaceReaction[], asked: Asked): SpaceReaction[] {
+  const out = [...rows];
+  for (const [emoji, on] of asked) {
+    if (isMine(rows, emoji) === on) continue;
+    const i = out.findIndex((r) => r.emoji === emoji);
+    if (i < 0) out.push({ emoji, count: 1, reacted_by_me: true });
+    else out[i] = { emoji, count: out[i].count + (on ? 1 : -1), reacted_by_me: on };
+  }
+  return out.filter((r) => r.count > 0);
+}
+
 export function useSpaceChat(cohortId: string, userId: string | null, isOnline: boolean, focused = true) {
   const qc = useQueryClient();
   const uid = userId ?? '';
@@ -40,8 +64,11 @@ export function useSpaceChat(cohortId: string, userId: string | null, isOnline: 
     queryKey: key,
     enabled: !!userId && !!cohortId,
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => spaceChatApi.list(cohortId, pageParam),
-    getNextPageParam: (last: SpaceMessagePage) => last.next_before ?? undefined,
+    queryFn: async ({ pageParam }): Promise<Page> => {
+      const asking = (clock += 1);
+      return { ...await spaceChatApi.list(cohortId, pageParam), asking };
+    },
+    getNextPageParam: (last: Page) => last.next_before ?? undefined,
     refetchInterval: focused ? 10_000 : false,
     retry: (n, err) => !isNoAccess(err) && n < 2,
   });
@@ -102,14 +129,77 @@ export function useSpaceChat(cohortId: string, userId: string | null, isOnline: 
   // COMMUNITY-MENTIONS-M: a text's tags (only with communitySpaceMentions on) ride the outbox with it.
   const send = useCallback((body: string, reply?: SpaceReplyTarget, mentions?: readonly SentMention[]) => spaceOutbox.add(cohortId, body, reply, mentions), [cohortId]);
 
+  // CHAT-REACTIONS-M: the taps the server has not answered, by message. The ref is what the sender reads (a second tap may come
+  // before the page draws the first); the state is its copy for the page.
+  const taps = useRef(new Map<string, Map<string, boolean>>());
+  const answers = useRef(new Map<string, { at: number; reactions: SpaceReaction[] }>());
+  const standing = useCallback((page: Page, m: SpaceMessage) => {
+    const a = answers.current.get(m.id);
+    return a && m.reactions && a.at > page.asking ? a.reactions : m.reactions;
+  }, []);
+  const [asked, setAsked] = useState<ReadonlyMap<string, Asked>>(() => new Map());
+  const react = useCallback((id: string, emoji: string) => {
+    const rowsOf = () => {
+      if (!now.current(id)) return undefined; // gone, removed, or the space closed: nothing more is sent
+      for (const page of qc.getQueryData<Pages>(key)?.pages ?? []) {
+        const m = page.messages.find((x) => x.id === id);
+        if (m) return standing(page, m);
+      }
+      return undefined;
+    };
+    const draw = () => setAsked(new Map([...taps.current].map(([m, signs]) => [m, new Map(signs)])));
+    const rows = rowsOf();
+    if (!rows) return;
+    const waiting = taps.current.get(id);
+    const signs = waiting ?? new Map<string, boolean>();
+    signs.set(emoji, !isMine(withAsked(rows, signs), emoji));
+    taps.current.set(id, signs);
+    draw();
+    if (waiting) return; // the one on its way sends the rest
+    const session = sessionGeneration();
+    void (async () => {
+      for (;;) {
+        const [sign, on] = signs.entries().next().value ?? [];
+        const held = rowsOf();
+        if (sign === undefined || on === undefined || !held || session !== sessionGeneration()) break;
+        if (isMine(held, sign) !== on) {
+          try {
+            const reactions = await spaceChatApi.react(id, sign, on, session) ?? withAsked(held, new Map([[sign, on]]));
+            if (!now.current(id)) break; // an answer never opens a space that closed meanwhile
+            answers.current.set(id, { at: (clock += 1), reactions });
+            qc.setQueryData<Pages>(key, (data) => data && {
+              ...data, pages: data.pages.map((p) => ({ ...p, messages: p.messages.map((m) => (m.id === id && m.reactions ? { ...m, reactions } : m)) })),
+            });
+          } catch {
+            if (session !== sessionGeneration()) break;
+            // Refused, or no answer: as the server had it, one error tick, and the space is read again for what stands.
+            if (signs.get(sign) === on) void HapticService.error();
+            signs.delete(sign);
+            void qc.invalidateQueries({ queryKey: key });
+          }
+        }
+        if (signs.get(sign) === on) signs.delete(sign);
+        draw();
+      }
+      taps.current.delete(id);
+      draw();
+    })();
+  }, [qc, key, standing]);
+
   const messages: SpaceMessage[] = useMemo(() => {
     const seen = new Set<string>();
     const out: SpaceMessage[] = [];
     for (const page of list.data?.pages ?? []) {
-      for (const m of page.messages) if (!seen.has(m.id)) { seen.add(m.id); out.push(m); }
+      for (const m of page.messages) {
+        if (seen.has(m.id)) continue;
+        seen.add(m.id);
+        const rows = standing(page, m);
+        const mine = asked.get(m.id);
+        out.push(rows && (mine || rows !== m.reactions) ? { ...m, reactions: withAsked(rows, mine ?? new Map()) } : m);
+      }
     }
     return out;
-  }, [list.data]);
+  }, [list.data, asked, standing]);
 
   // A sent row leaves the outbox once the server list carries it.
   useEffect(() => spaceOutbox.settle(new Set(messages.map((m) => m.id))), [messages]);
@@ -234,6 +324,7 @@ export function useSpaceChat(cohortId: string, userId: string | null, isOnline: 
     held,
     setHeld,
     readable,
+    react,
     // Hidden whenever the server has no read route (404) or the read failed.
     readCursor: read.isSuccess ? read.data : null,
     /** The read cursor answered or failed: the opening position and read marks wait for it. */

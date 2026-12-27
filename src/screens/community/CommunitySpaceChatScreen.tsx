@@ -340,7 +340,10 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
       : m.kind === 'image' ? photoLine(m.body) : firstLine(m.body);
     return { id: m.id, authorLabel: m.sender?.name ?? '', body, authorId: m.sender_user_id, at: m.created_at };
   }, [admitted, left, repliesOn, coachOnly, isCoachViewer, chat.messages]);
-  const { readable } = chat;
+  const { readable, react } = chat;
+  // CHAT-REACTIONS-M: whoever is in the space may react, also where only the coach posts; nobody while the server sends no
+  // reactions, for a tap would be gone at the next opening.
+  const mayReact = useCallback((m: SpaceMessage) => admitted && !left && !!m.reactions, [admitted, left]);
   // CHAT-LOOK-M: what the held row's sheet and a screen reader's actions on the row offer, each run by SafetyMenu's own flow
   // (the one below): Report until it is done, Block where this person may be blocked, Delete on one's own message, and
   // the coach's Remove for everyone on another person's.
@@ -421,9 +424,10 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
     const answer = replyTo(m);
     const copy = copyOf(m);
     const ways = waysOf(m);
+    const canReact = mayReact(m);
     // A hold opens where its sheet has something to offer (a voice note folded for its reporter offers only the ways).
     const offers = Object.values(ways).some(Boolean)
-      || (!(m.voice_note && reportedIds.has(m.voice_note.id)) && (!!answer || !!copy || (admitted && !left && !isReply(m))));
+      || (!(m.voice_note && reportedIds.has(m.voice_note.id)) && (canReact || !!answer || !!copy || (admitted && !left && !isReply(m))));
     const parentId = m.parent && !m.parent.gone && loaded.has(m.parent.id) ? m.parent.id : null;
     return (
       <SpaceChatRow
@@ -436,9 +440,10 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
         onHold={offers ? () => { Keyboard.dismiss(); setHeld(m.id); } : undefined}
         onReply={answer ? () => setReply(answer) : undefined} onCopy={copy} held={held?.id === m.id || lit === m.id}
         mentions={featureFlags.communitySpaceMentions ? m.mentions : undefined}
+        reactions={m.reactions} onReaction={canReact ? (sign) => { void HapticService.selection(); react(m.id, sign); } : undefined}
       />
     );
-  }, [chat, client, isCoachViewer, isOnline, myName, voice, navigation, safetyRoute, replyTo, copyOf, loaded, jump, held, lit, setHeld, setReply, lm, waysOf, reportedIds, admitted, left]);
+  }, [chat, client, isCoachViewer, isOnline, myName, voice, navigation, safetyRoute, replyTo, copyOf, loaded, jump, held, lit, setHeld, setReply, lm, waysOf, mayReact, react, reportedIds, admitted, left]);
 
   const loading = chat.list.isLoading || cohorts.isLoading;
   // Offline with nothing kept: say so at once rather than spin through the retries.
@@ -675,7 +680,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
           />
         ) : admitted ? (
           // A space open to all can be another coach's: there the client's own is named once a message of theirs is read here.
-          <CoachOnlyBand inset={dockInset} coachId={visibility !== 'public' || chat.messages.some((m) => m.sender?.is_coach && m.sender_user_id === client?.coach_id) ? client?.coach_id : null} />
+          <CoachOnlyBand inset={dockInset} more={repliesOn && chat.messages.some(mayReact) ? REACT_OR_REPLY : ''} coachId={visibility !== 'public' || chat.messages.some((m) => m.sender?.is_coach && m.sender_user_id === client?.coach_id) ? client?.coach_id : null} />
         ) : null}
       </View>
       </KeyboardAvoidingView>
@@ -688,6 +693,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
       {heldNow ? (
         <SpaceMessageSheet onClose={() => setHeld(null)} onCopy={copyOf(heldNow)}
           onReply={heldReply ? () => setReply(heldReply) : undefined} {...waysOf(heldNow)}
+          reactions={heldNow.reactions} onReact={!heldFolded && mayReact(heldNow) ? (sign) => react(heldNow.id, sign) : undefined}
           blockName={heldNow.sender?.name?.trim() || 'this member'} noun={heldNow.voice_note ? 'voice note' : 'message'}
           {...(heldFolded ? {} : threadRows(heldNow))} />
       ) : null}
@@ -714,6 +720,9 @@ const BACK_TO_SPACES = 'Back to spaces';
 const HIDDEN_LINE = 'Messages in this space are hidden.';
 const COACH_ONLY_LINE = 'Only your coach posts here.';
 const onlyPostsHere = (coach: string) => `Only ${coach} posts here.`;
+// CHAT-REACTIONS-M (d2_announce): what a client can do there, once the server sends reactions and while replies are on.
+const REACT_OR_REPLY = ' React, or reply in a thread.';
+type BandProps = { coachId: string | null | undefined; inset: number; more: string };
 const startLine = (space: string) => `This is the start of ${space}.`;
 const welcomeLine = (space: string) => `Welcome to ${space}.`;
 // LEAVE-MUTE-M words: LM-09, LM-10, LM-11, LM-14, LM-15, LM-07 (owner 10-25 21:21, "approve all wording").
@@ -733,14 +742,14 @@ const reportIdOf = (m: SpaceMessage) => (m.voice_note ? m.voice_note.id : m.id);
  * coach from Community Home's read when the phone has it (nothing is asked for here), and only while that coach's chat is
  * open: a coach this client blocked, or who blocked them, is named nowhere (FR-880R2).
  */
-function CoachOnlyBand({ coachId, inset }: { coachId: string | null | undefined; inset: number }): React.ReactElement {
+function CoachOnlyBand({ coachId, inset, more }: BandProps): React.ReactElement {
   const read = useQueryClient().getQueryData<unknown>(['community', 'home', 'coach-name', coachId]);
   const first = coachId && typeof read === 'string' ? firstNameOrNull(read) : null;
-  return first ? <NamedBand coachId={coachId} first={first} inset={inset} /> : <Band line={COACH_ONLY_LINE} inset={inset} />;
+  return first ? <NamedBand coachId={coachId} first={first} inset={inset} more={more} /> : <Band line={COACH_ONLY_LINE + more} inset={inset} />;
 }
-function NamedBand({ coachId, first, inset }: { coachId: string | null | undefined; first: string; inset: number }): React.ReactElement {
+function NamedBand({ coachId, first, inset, more }: BandProps & { first: string }): React.ReactElement {
   const chat = useCoachChatClosed(coachId);
-  return <Band line={chat.known && !chat.closed ? onlyPostsHere(first) : COACH_ONLY_LINE} inset={inset} />;
+  return <Band line={(chat.known && !chat.closed ? onlyPostsHere(first) : COACH_ONLY_LINE) + more} inset={inset} />;
 }
 const Band = ({ line, inset }: { line: string; inset: number }): React.ReactElement => (
   <View style={[s.band, inset ? { paddingBottom: BAND_FOOT + inset } : null]} testID="space-chat-hint" accessible accessibilityRole="text" accessibilityLabel={line}>

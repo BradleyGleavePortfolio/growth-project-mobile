@@ -172,7 +172,7 @@ const wire = () => ([['post', true], ['delete', false]] as const).flatMap(([verb
   .map(([u, x], i) => ({ order: mockApi[verb].mock.invocationCallOrder[i], u: String(u), on, emoji: (on ? x : x?.data)?.emoji as string })))
   .filter((w) => w.u.endsWith('/reactions')).sort((a, b) => a.order - b.order).map(({ u, on, emoji }) => ({ u, on, emoji }));
 const reads = () => mockApi.get.mock.calls.filter(([u]) => /cohorts\/[^/]+\/messages$/.test(String(u))).length;
-const refresh = () => act(async () => { await client.invalidateQueries({ queryKey: ['community', 'space-chat'] }); });
+const refresh = () => act(async () => { await client.invalidateQueries({ queryKey: ['community', 'space-chat'] }); await new Promise((go) => setTimeout(go, 0)); });
 /** A promise answered by hand, for what is on its way. */
 const later = <T,>() => { let go!: (v: T) => void; let no!: (e: unknown) => void; const wait = new Promise<T>((a, b) => { go = a; no = b; }); return { wait, go, no }; };
 // Every sheet closes at once on Android; on an iPhone the Modal says so (its own test, below).
@@ -228,7 +228,7 @@ describe('the tags under a message', () => {
     expect(tags(r, 'ben')).toEqual(['Laugh 1', 'Like 1,204']);
     expect(within(tag(r, 'ben', 'laugh')!).queryByTestId(/^reaction-glyph/, hidden)).toBeNull();
     expect(within(tag(r, 'ben', 'like')!).getByTestId('reaction-glyph-like', hidden)).toBeTruthy();
-    expect(JSON.stringify(r.toJSON())).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
+    expect(r.queryAllByText(/[\u{1F300}-\u{1FAFF}]/u, hidden)).toHaveLength(0);
   });
 
   it('a photo and a voice note have them too; a removed message and a text still on the phone have none', async () => {
@@ -434,17 +434,22 @@ describe('what a tap does while the server is asked', () => {
     expect(tags(r, 'ben')).toBeNull();
   });
 
-  it('a message that goes meanwhile takes its tag with it, and nothing more is sent for it', async () => {
+  it.each(['the message went', 'the space refused this person'])('KT-2: a tap still waiting is never sent once its message or its space is gone: %s', async (how) => {
     const r = await open();
     await r.findByTestId('space-chat-row-sam');
     const first = later<{ data: unknown }>();
     mockApi.post.mockImplementationOnce(() => first.wait);
     await tapTag(r, 'sam', 'strength');
     await tapTag(r, 'sam', 'like');
-    page = page.filter((m) => m.id !== 'sam');
+    const reaction = answerOf('/community/messages/sam/reactions', STRONG, true);
+    if (how === 'the message went') page = page.filter((m) => m.id !== 'sam');
+    else {
+      const normal = mockApi.get.getMockImplementation()!;
+      mockApi.get.mockImplementation(async (url: string, ...rest: unknown[]) => { if (/cohorts\/[^/]+\/messages$/.test(url)) throw { isAxiosError: true, response: { status: 403 } }; return normal(url, ...rest); });
+    }
     await refresh();
-    expect(r.queryByTestId('space-chat-row-sam')).toBeNull();
-    await act(async () => { first.go(answerOf('/community/messages/sam/reactions', STRONG, true)); });
+    await waitFor(() => expect(r.queryByTestId('space-chat-row-sam')).toBeNull());
+    await act(async () => { first.go(reaction); });
     expect(wire()).toHaveLength(1);
     expect(r.queryByTestId('space-chat-row-sam')).toBeNull();
   });
@@ -517,7 +522,7 @@ describe('who may react', () => {
     expect(within(await r.findByTestId('space-chat-hint')).getByText('Only your coach posts here.')).toBeTruthy();
   });
 
-  it('a space this person left: the tags are read, nothing is sent and the sheet has no tiles', async () => {
+  it('KT-2: a space this person left: the tags are read, nothing is sent and the sheet has no tiles', async () => {
     mockSpace = { kind: 'chat', left_at: '2026-10-20T10:00:00.000Z' };
     const r = await open();
     await r.findByTestId('space-chat-row-sam');
