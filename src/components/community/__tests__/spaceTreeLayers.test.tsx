@@ -104,18 +104,18 @@ describe('COMMUNITY-TREE-LAYERS-M Home (c01): the coach\'s sections and nesting'
     expect(screen.getByLabelText('Week 2, 2 new')).toBeTruthy();
   });
 
-  it('c01: rows inside a section sit one step in (18 pt a level); an inner section\'s header too; Spaces\' rows do not move', async () => {
+  it('goal client_1_home, "A section inside a section, and its rows, move 18 to the right": 20 at the sides, a coach\'s own section and its rows in line with Spaces', async () => {
     await mount(<CommunityHomeScreen />);
     await screen.findByText('Spring 8-week program');
-    expect(padLeft('space-row-c-ann')).toBe(16);
-    expect(padLeft('space-section-spaces')).toBe(16);
-    expect(padLeft('space-section-s-spring')).toBe(16);
-    expect(padLeft('space-row-c-program')).toBe(34);
-    expect(padLeft('space-section-s-weekly')).toBe(34);
-    expect(padLeft('space-row-c-week1')).toBe(52);
-    expect(padLeft('space-row-c-food')).toBe(34);
-    expect(padLeft('space-row-c-morning')).toBe(34);
-    expect(padLeft('space-row-coach')).toBe(16);
+    expect(padLeft('space-row-c-ann')).toBe(20);
+    expect(padLeft('space-section-spaces')).toBe(20);
+    expect(padLeft('space-section-s-spring')).toBe(20);
+    expect(padLeft('space-row-c-program')).toBe(20);
+    expect(padLeft('space-section-s-weekly')).toBe(38);
+    expect(padLeft('space-row-c-week1')).toBe(38);
+    expect(padLeft('space-row-c-food')).toBe(20);
+    expect(padLeft('space-row-c-morning')).toBe(20);
+    expect(padLeft('space-row-coach')).toBe(20);
   });
 
   it('c01: a folded section shows and says "{n} new" for the spaces under it, and opens again to its rows', async () => {
@@ -157,7 +157,7 @@ describe('COMMUNITY-TREE-LAYERS-M Home (c01): the coach\'s sections and nesting'
     await mount(<CommunityHomeScreen />);
     await screen.findByText('Live Q&A');
     expect(rowKeys().slice(0, 5)).toEqual(['space-row-c-ann', 'space-row-c-every', 'space-row-c-qa', 'space-row-c-week3', 'space-row-leaderboard']);
-    expect(padLeft('space-row-c-qa')).toBe(16);
+    expect(padLeft('space-row-c-qa')).toBe(20);
     expect(screen.getByLabelText('Live Q&A, 1 new')).toBeTruthy();
   });
 
@@ -172,7 +172,7 @@ describe('COMMUNITY-TREE-LAYERS-M Home (c01): the coach\'s sections and nesting'
     expect(screen.queryByText('Open to all')).toBeNull();
     expect(screen.queryByText('Coming soon')).toBeNull();
     expect(screen.getByTestId('space-row-c-morning-join')).toBeTruthy();
-    expect(padLeft('space-row-c-morning')).toBe(16);
+    expect(padLeft('space-row-c-morning')).toBe(20);
   });
 
   it('an older server (no parent_id or sort_order) keeps today\'s flat Spaces in the server\'s order and draws no section header', async () => {
@@ -203,7 +203,7 @@ describe('COMMUNITY-TREE-LAYERS-M drawer (x1): the same tree, and Jump finds spa
   it('x1: the drawer draws the coach\'s sections and nesting from the same read, the open space marked', async () => {
     await openDrawer();
     expect(sectionKeys()).toEqual(['space-section-spaces', 'space-section-s-spring', 'space-section-s-weekly', 'space-section-s-open', 'space-section-dms']);
-    expect(padLeft('space-row-c-week1')).toBe(52);
+    expect(padLeft('space-row-c-week1')).toBe(34); // the drawer's sides are 16 (client_5_drawer)
     expect(screen.getByTestId('space-row-c-every').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
     expect(client.getQueryCache().findAll({ queryKey: ['community', 'cohorts'] })).toHaveLength(1);
     await fireEvent.press(screen.getByTestId('space-row-c-week1'));

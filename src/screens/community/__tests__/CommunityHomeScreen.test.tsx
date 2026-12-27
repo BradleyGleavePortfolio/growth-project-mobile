@@ -1,7 +1,7 @@
 /**
  * C6-M1S Community Home (C6CHAT-S-V2 c01, x1; MOCK-COMMX2): every row and
- * control lands on a real route, flags hide what has no page, the segment only
- * draws tabs that exist, the spaces stay flat (no invented layers or counts),
+ * control lands on a real route, flags hide what has no page, Home and Activity
+ * stand and Challenges joins them, the spaces stay flat (no invented layers or counts),
  * the coach row carries the real C3 unread count, and the drawer switches
  * space in place.
  */
@@ -14,6 +14,7 @@ const mockReplace = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, replace: mockReplace, goBack: jest.fn() }),
   useRoute: () => ({ params: { space: 'cohort', cohortId: 'c-everyone' } }),
+  useFocusEffect: () => undefined, // the Activity tab's number reads again on a later focus
   useIsFocused: () => true, // useSpaceTree reads the list again when its screen is back in front (FIX-LSM-1)
 }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -56,6 +57,8 @@ jest.mock('../../../services/api', () => ({
       if (url === '/messages?limit=1' && mockCoachReadFails) throw new Error('offline');
       if (url === '/messages?limit=1') return { data: [], headers: mockCoachClosed ? { 'x-conversation-closed': 'blocked_by_them' } : {} };
       if (url === '/community/workspaces/ws-1/challenges') return { data: { challenges: [mockChallenge], next_cursor: null } };
+      if (url === '/me/leaderboard') return { data: { entries: [], selfRank: null, viewer: { is_opted_in: false, rank: null, score: null } } };
+      if (url === '/community/me/activity') return { data: { items: [], next_before: null, unread_count: 0 } };
       if (mockCoach instanceof Error) throw mockCoach;
       return { data: mockCoach };
     }),
@@ -115,11 +118,11 @@ describe('Community Home', () => {
     expect(screen.queryByText('Spring program')).toBeNull();
     // No invented per-space counts: the server's cohort total is not shown.
     expect(screen.queryByText(/new$/)).toBeNull();
-    expect(screen.getByLabelText('Leaderboard, Private')).toBeTruthy();
+    expect(await screen.findByLabelText('Leaderboard, Private')).toBeTruthy();
     expect(await screen.findByLabelText('Sam, Your coach, 3 new')).toBeTruthy();
     expect(screen.getByTestId('space-row-coach-badge')).toBeTruthy();
-    // One segment has no page to switch to, so no control is drawn.
-    expect(screen.queryByRole('tab')).toBeNull();
+    // Home and Activity always stand ("lets have Home, Activity, then Challenges as a third tab", 10-17).
+    expect(screen.getAllByRole('tab').map((t) => t.props.accessibilityLabel)).toEqual(['Home', 'Activity']);
     expect(screen.queryByLabelText('Search messages and spaces')).toBeNull();
     expect(screen.queryByLabelText('Classroom')).toBeNull();
   });
@@ -144,8 +147,8 @@ describe('Community Home', () => {
   it('Home then Challenges: a selection tick, the Challenges list, and back to Home', async () => {
     mockFlags.communityChallenges = true;
     await mount(<CommunityHomeScreen />);
-    const tabs = await screen.findAllByRole('tab');
-    expect(tabs.map((t) => t.props.accessibilityState.selected)).toEqual([true, false]);
+    await screen.findByTestId('community-home-tab-challenges');
+    expect(screen.getAllByRole('tab').map((t) => t.props.accessibilityState.selected)).toEqual([true, false, false]);
     await fireEvent.press(screen.getByTestId('community-home-tab-challenges'));
     expect(mockHaptics.selection).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('challenges-list')).toBeTruthy();
