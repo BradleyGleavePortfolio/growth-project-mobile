@@ -6,6 +6,7 @@
  *   2. All methods become no-ops when HAPTICS_ENABLED is false.
  *   3. refreshEnabled() re-reads AsyncStorage.
  *   4. setHapticsEnabled() synchronously overrides the flag.
+ *   5. followCoachHaptics() puts a coach's pages under the coach's own switch (COACH-SETTINGS-2-M).
  */
 
 // async-storage v3's bundled jest mock is a real in-memory impl, not jest.fn()
@@ -50,6 +51,8 @@ jest.mock('expo-haptics', () => ({
 import {
   HapticService,
   setHapticsEnabled,
+  setCoachHapticsEnabled,
+  followCoachHaptics,
   refreshEnabled,
 } from '../haptics.service';
 
@@ -193,5 +196,72 @@ describe('HapticService — refreshEnabled', () => {
 
     await HapticService.selection();
     expect(mockSelectionAsync).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('HapticService \u2014 a coach\'s pages (COACH-SETTINGS-2-M)', () => {
+  const keeps = (store: Record<string, unknown>) =>
+    (AsyncStorage.getItem as jest.Mock).mockImplementation(async (key: string) => (key in store ? JSON.stringify(store[key]) : null));
+  const plays = async () => {
+    mockSelectionAsync.mockClear();
+    await HapticService.selection();
+    return mockSelectionAsync.mock.calls.length === 1;
+  };
+  beforeEach(() => { setHapticsEnabled(true); keeps({}); });
+  afterEach(async () => { await followCoachHaptics(null); setHapticsEnabled(true); });
+
+  it('reads the switch the coach\'s Settings keeps, by the coach\'s id; back on a client\'s pages the client\'s counts', async () => {
+    keeps({ gp_coach_settings_c1: { hapticsEnabled: false } });
+    await followCoachHaptics('c1');
+    expect(await plays()).toBe(false);
+    await followCoachHaptics('c2');
+    expect(await plays()).toBe(true);
+    setHapticsEnabled(false);
+    expect(await plays()).toBe(true);
+    await followCoachHaptics(null);
+    expect(await plays()).toBe(false);
+  });
+
+  it('setCoachHapticsEnabled() counts at once and leaves the client\'s switch alone', async () => {
+    await followCoachHaptics('c1');
+    setCoachHapticsEnabled(false);
+    expect(await plays()).toBe(false);
+    setCoachHapticsEnabled(true);
+    expect(await plays()).toBe(true);
+    setCoachHapticsEnabled(false);
+    await followCoachHaptics(null);
+    expect(await plays()).toBe(true);
+    setCoachHapticsEnabled(false); // no coach's pages are open: nothing to switch
+    expect(await plays()).toBe(true);
+  });
+
+  it('a read that comes late changes neither the next coach\'s switch nor a newer choice', async () => {
+    const late: ((v: string) => void)[] = [];
+    (AsyncStorage.getItem as jest.Mock).mockImplementation(() => new Promise((done) => { late.push(done); }));
+    const first = followCoachHaptics('c1');
+    const second = followCoachHaptics('c2');
+    setCoachHapticsEnabled(true);
+    late.forEach((done) => done(JSON.stringify({ hapticsEnabled: false })));
+    await Promise.all([first, second]);
+    expect(await plays()).toBe(true);
+  });
+
+  it('a kept switch that cannot be read leaves haptics on', async () => {
+    (AsyncStorage.getItem as jest.Mock).mockResolvedValue('{not json');
+    await followCoachHaptics('c1');
+    expect(await plays()).toBe(true);
+  });
+
+  it('a page that notes what the phone refused hears of it; nothing is thrown', async () => {
+    const refused = new Error('no motor');
+    const heard = jest.fn();
+    mockSelectionAsync.mockRejectedValueOnce(refused);
+    mockNotificationAsync.mockRejectedValueOnce(refused);
+    await HapticService.selection(heard);
+    await HapticService.success(heard);
+    expect(heard.mock.calls).toEqual([[refused], [refused]]);
+    setHapticsEnabled(false);
+    await HapticService.selection(heard);
+    expect(heard).toHaveBeenCalledTimes(2);
   });
 });
