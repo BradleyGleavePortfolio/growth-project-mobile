@@ -15,7 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import StepperField from '../../../components/coach/workout-builder/StepperField';
 import HapticPressable from '../../../components/HapticPressable';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { layout, radius, schemeCard, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
+import { layout, radius, schemeCard, schemeCardOutline, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
 import { PrimaryButton, Screen, useWindowInsets } from '../../../ui';
 import { noteExample, noteRoom, noteToSave, readRowNote, type RowNote } from '../../../utils/coach/exerciseNote';
 import { clientLine, restSpoken, restTrained, restWords, setsWords, weightWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
@@ -344,7 +344,8 @@ const makeStyles = (sc: SemanticTokens) => {
     noteLabel: { marginTop: spacing.xs },
     box: { ...typography.body, ...hairline, backgroundColor: sc.bgSurface, borderRadius: radius.input, padding: spacing.md, textAlignVertical: 'top' },
     voice: { fontSize: 19 }, // on the line of the body text, so the box stays as high
-    sees: { ...schemeCard, backgroundColor: sc.bgSurface, borderTopRightRadius: radius.card, borderBottomRightRadius: radius.card, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, marginTop: spacing.sm },
+    sees: { borderWidth: StyleSheet.hairlineWidth, ...schemeCardOutline, ...schemeCard, backgroundColor: sc.bgSurface,
+      borderTopRightRadius: radius.card, borderBottomRightRadius: radius.card, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, marginTop: spacing.sm },
     seen: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs },
     actions: { flexWrap: 'wrap', marginVertical: spacing.sm },
     outlined: { ...middle, minHeight: layout.touchMin, borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button },

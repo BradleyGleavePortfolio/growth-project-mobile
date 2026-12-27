@@ -28,7 +28,7 @@ import { addDays, bucketDateLocal, getLocalWeekStart, getTodayString } from '../
 import { assignmentDay, instantDay, workoutDay } from '../../../utils/workout/workoutDay';
 import type { CalendarStackParamList } from '../../../navigation/calendarRoutes';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { colors, layout, radius, spacing, typography } from '../../../theme/tokens';
+import { colors, layout, radius, schemeCardOutline, spacing, typography } from '../../../theme/tokens';
 import { PrimaryButton, Screen, TextLink } from '../../../ui';
 import { QuietLoading } from '../../../ui/states/QuietStates';
 import { HapticService } from '../../../ui/haptics/haptics.service';
@@ -449,7 +449,7 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
           ))}
         </ScrollView>}
       </View>
-      {/* Solid tan page to the footer; only its content inks in (LO-769R B1). */}
+      {/* Solid page to the footer; only its content inks in (LO-769R B1). */}
       <View style={[styles.page, { backgroundColor: sc.bgPrimary }]} testID="week-page">
         <TourTip id="calendar" page={pageArea} style={{ marginBottom: 20 }} />
         <Animated.View style={{ opacity: fade }}>
@@ -491,7 +491,8 @@ const styles = StyleSheet.create({
   bodyStrong: { ...typography.body, fontFamily: 'Inter_500Medium', fontSize: 15, lineHeight: 23 },
   small: { ...typography.caption, letterSpacing: 0, flexShrink: 1 },
   overline: { ...typography.eyebrow, lineHeight: 18, marginBottom: spacing.md },
-  session: { borderRadius: radius.card, borderLeftWidth: 3, borderLeftColor: colors.camel, padding: spacing.lg, marginBottom: spacing.lg, minHeight: 44 },
+  session: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, ...schemeCardOutline, borderLeftWidth: 3, borderLeftColor: colors.camel,
+    padding: spacing.lg, marginBottom: spacing.lg, minHeight: 44 },
   sessionTitle: { ...typography.h2 },
   coachWords: { ...typography.h3, fontStyle: 'italic', marginTop: spacing.md },
   daySection: { marginTop: spacing.lg },

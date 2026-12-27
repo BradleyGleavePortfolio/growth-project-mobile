@@ -152,7 +152,7 @@ export default function ProgramsLibraryScreen() {
 
   const header = (
     <View style={styles.header}>
-      {/* iOS overscroll above the green stays green, never a sand strip. */}
+      {/* iOS overscroll above the green stays green, never a strip of the page. */}
       <View
         style={styles.overscroll}
         pointerEvents="none"

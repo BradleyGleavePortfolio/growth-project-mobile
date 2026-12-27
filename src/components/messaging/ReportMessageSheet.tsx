@@ -303,7 +303,7 @@ const makeStyles = (colors: ThemeColors) =>
       padding: 16,
       borderTopWidth: 1,
       borderTopColor: colors.border,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
     },
     submitBtn: {
       backgroundColor: colors.primary,

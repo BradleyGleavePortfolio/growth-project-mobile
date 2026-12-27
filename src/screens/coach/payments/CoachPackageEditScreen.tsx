@@ -1193,7 +1193,7 @@ function partWidth(windowWidth: number, fontScale: number, parts: number, widest
   return each(parts) >= widest * fontScale + 2 * PART_SIDE ? each(parts) : each(2);
 }
 
-/** What else can be done with the package (K4V3-A-06): a row on the sand, its arrow or its busy sign at the right. */
+/** What else can be done with the package (K4V3-A-06): a row on the page, its arrow or its busy sign at the right. */
 function ActionRow({ styles, label, text = label, line, lineTestID, busy = false, off = false, onPress }: {
   styles: ReturnType<typeof makeStyles>;
   /** What a screen reader says. */

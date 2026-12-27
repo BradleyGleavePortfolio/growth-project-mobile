@@ -265,7 +265,7 @@ describe('v4: Before {space} goes public', () => {
   });
 
   // The scheme (203-D40 op 1, owner #203-E91 "into the scheme"): every light panel is the one shared cream card, never
-  // a pale green fill. v4 draws its second card on sage (drawn before the Sunlit sand page); the app draws the cream card.
+  // a pale green fill. v4 draws its second card on sage ; the app draws the cream card.
   it("the second card is the scheme's one panel, the cream card with the forest edge: never pale green", async () => {
     serve();
     const view = await mountHome();
