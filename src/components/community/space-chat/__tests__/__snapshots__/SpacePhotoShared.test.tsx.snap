@@ -29,7 +29,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 a photo the ser
           "overflow": "hidden",
           "width": 40,
         },
-        null,
         {
           "backgroundColor": "#4E7A3F",
         },
@@ -48,7 +47,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 a photo the ser
             "letterSpacing": -0.16,
             "lineHeight": 26,
           },
-          null,
           {
             "color": "#FBF7F0",
           },
@@ -79,7 +77,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 a photo the ser
             "flexWrap": "wrap",
             "minHeight": 20,
           },
-          null,
           null,
         ]
       }
@@ -219,7 +216,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 a signed very t
           "overflow": "hidden",
           "width": 40,
         },
-        null,
         {
           "backgroundColor": "#4E7A3F",
         },
@@ -238,7 +234,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 a signed very t
             "letterSpacing": -0.16,
             "lineHeight": 26,
           },
-          null,
           {
             "color": "#FBF7F0",
           },
@@ -269,7 +264,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 a signed very t
             "flexWrap": "wrap",
             "minHeight": 20,
           },
-          null,
           null,
         ]
       }
@@ -393,7 +387,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 a signed wide p
           "overflow": "hidden",
           "width": 40,
         },
-        null,
         {
           "backgroundColor": "#4E7A3F",
         },
@@ -412,7 +405,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 a signed wide p
             "letterSpacing": -0.16,
             "lineHeight": 26,
           },
-          null,
           {
             "color": "#FBF7F0",
           },
@@ -443,7 +435,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 a signed wide p
             "flexWrap": "wrap",
             "minHeight": 20,
           },
-          null,
           null,
         ]
       }
@@ -581,7 +572,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 a text row 1`] 
           "overflow": "hidden",
           "width": 40,
         },
-        null,
         {
           "backgroundColor": "#4E7A3F",
         },
@@ -600,7 +590,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 a text row 1`] 
             "letterSpacing": -0.16,
             "lineHeight": 26,
           },
-          null,
           {
             "color": "#FBF7F0",
           },
@@ -631,7 +620,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 a text row 1`] 
             "flexWrap": "wrap",
             "minHeight": 20,
           },
-          null,
           null,
         ]
       }
@@ -755,7 +743,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 her text not se
           "overflow": "hidden",
           "width": 40,
         },
-        null,
         {
           "backgroundColor": "#4E7A3F",
         },
@@ -774,7 +761,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 her text not se
             "letterSpacing": -0.16,
             "lineHeight": 26,
           },
-          null,
           {
             "color": "#FBF7F0",
           },
@@ -813,7 +799,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 her text not se
             "flexWrap": "wrap",
             "minHeight": 20,
           },
-          null,
           null,
         ]
       }
@@ -1056,7 +1041,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 her text waitin
           "overflow": "hidden",
           "width": 40,
         },
-        null,
         {
           "backgroundColor": "#4E7A3F",
         },
@@ -1075,7 +1059,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 her text waitin
             "letterSpacing": -0.16,
             "lineHeight": 26,
           },
-          null,
           {
             "color": "#FBF7F0",
           },
@@ -1106,7 +1089,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 her text waitin
             "flexWrap": "wrap",
             "minHeight": 20,
           },
-          null,
           null,
         ]
       }
@@ -1254,11 +1236,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 her voice note 
           "width": 40,
         },
         {
-          "borderRadius": 10,
-          "height": 32,
-          "width": 32,
-        },
-        {
           "backgroundColor": "#4E7A3F",
         },
         null,
@@ -1276,7 +1253,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 her voice note 
             "letterSpacing": -0.16,
             "lineHeight": 26,
           },
-          null,
           {
             "color": "#FBF7F0",
           },
@@ -1306,9 +1282,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 her voice note 
             "flexDirection": "row",
             "flexWrap": "wrap",
             "minHeight": 20,
-          },
-          {
-            "minHeight": 32,
           },
           null,
         ]
@@ -1353,7 +1326,6 @@ exports[`space unchanged: SpaceChatRow draws as on main 990e3cc1 her voice note 
             "marginTop": 2,
           },
           {
-            "marginLeft": 4,
             "marginTop": 6,
           },
         ]

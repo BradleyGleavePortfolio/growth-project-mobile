@@ -1157,7 +1157,7 @@ describe('FR-871R7 (m#871 Sol B871-1 / Opus B1): a member\'s Space info: what th
     expect(within(people).getAllByTestId(/^space-info-person-/).map((n) => n.props.testID)).toEqual([
       'space-info-person-coach-1', 'space-info-person-u-3', 'space-info-person-me-1', 'space-info-person-u-2', 'space-info-person-u-4',
     ]);
-    expect(within(people).getAllByRole('header').map((h) => h.props.children)).toEqual(['Coach', 'Team', '998 members']); // CHAT-LOOK-M (c07): the space's 1,000 without the coach and the team
+    expect(within(people).getAllByRole('header').map((h) => h.props.children)).toEqual(['Coach', 'Team', '3 members']); // CHAT-LOOK-M (c07; LO C2, LS C3): every page is in, so the names there are
     expect(within(people).getByLabelText('Dana, you')).toBeTruthy();
     expect(StyleSheet.flatten(within(people).getByText('You').props.style)).toMatchObject({ color: fp.brand400 }); // CHAT-LOOK-M (c07's own green)
     // The coach on the space chat's coach tile: forest with a thin edge and a gold initial.

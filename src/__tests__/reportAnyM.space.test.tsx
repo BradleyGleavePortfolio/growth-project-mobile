@@ -59,9 +59,10 @@ jest.mock('../hooks/useNetworkStatus', () => ({
   isEffectivelyOnline: jest.requireActual('../hooks/useNetworkStatus').isEffectivelyOnline,
 }));
 let mockRole = 'client';
+const mockCohort: { current: Record<string, unknown> } = { current: {} };
 jest.mock('../hooks/useCommunity', () => ({
   useCommunityCohorts: () => ({ data: { feature_flag_state: 'on', cohorts: [
-    { id: 'c-every', workspace_id: 'ws', name: 'Everyone', is_default: true, kind: 'default', member_count: 1000, my_role: mockRole },
+    { id: 'c-every', workspace_id: 'ws', name: 'Everyone', is_default: true, kind: 'default', member_count: 1000, my_role: mockRole, ...mockCohort.current },
   ] }, isLoading: false, isError: false, refetch: jest.fn() }),
   useCommunityMe: () => ({ dataUpdatedAt: 0 }),
   communityKeys: { cohorts: () => ['community', 'cohorts'], me: () => ['community', 'me'] },
@@ -107,6 +108,7 @@ beforeEach(() => {
   (jest.requireMock('expo-secure-store') as { __store: Map<string, string> }).__store.set('supabase_token', 'tok-me-1');
   resetReportedVoiceNotes();
   mockRole = 'client';
+  mockCohort.current = {};
   mockUser = { id: 'me-1', name: 'Dana Reyes', coach_id: 'coach-1' };
   mockParams.current = { cohortId: 'c-every' };
   page = [
@@ -258,7 +260,7 @@ describe('H8 SC7-SC8: Report and Block run the row\'s own SafetyMenu once the ho
     expect(alert).toHaveBeenCalledWith('Report sent', expect.any(String));
   });
 
-  it('SC7 iOS: a voice note\'s reasons carry its card and the owner\'s line; once reported its row folds', async () => {
+  it('SC7 iOS: a voice note\'s reasons carry its card and the owner\'s line; once reported its row folds and its sheet says "Reported"', async () => {
     setOS('ios');
     const r = await open();
     await hold(r, 'm4');
@@ -273,6 +275,7 @@ describe('H8 SC7-SC8: Report and Block run the row\'s own SafetyMenu once the ho
     expect(await r.findByTestId('space-chat-reported-m4')).toBeTruthy();
     await hold(r, 'm4');
     expect(sheetRows(r)).toEqual(['Block jo b.', 'Cancel']); // SC9: a folded reported note has nothing to answer; Block stays
+    expect(within(r.getByTestId('space-chat-sheet')).getByLabelText('Reported')).toBeTruthy();
   });
 
   it('SC7 Android: the same report from the sheet, at once', async () => {
@@ -285,7 +288,7 @@ describe('H8 SC7-SC8: Report and Block run the row\'s own SafetyMenu once the ho
     expect(alert).toHaveBeenCalledWith('Report sent', expect.any(String));
   });
 
-  it('SC7: the sheet\'s Report sends exactly the body the row\'s screen reader action sends; once sent, neither offers it again', async () => {
+  it('SC7: the sheet\'s Report sends exactly the body the row\'s screen reader action sends; once sent, neither offers it again and the sheet shows it done', async () => {
     let r = await open();
     await fireEvent(r.getByLabelText(/body m3$/), 'accessibilityAction', { nativeEvent: { actionName: 'report' } });
     await fireEvent.press(within(r.getByTestId('space-chat-report-m3-sheet')).getByLabelText(SPAM));
@@ -305,6 +308,28 @@ describe('H8 SC7-SC8: Report and Block run the row\'s own SafetyMenu once the ho
     expect(r.getByLabelText(/body m3$/).props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual(['reply', 'copy', 'block']);
     await hold(r, 'm3');
     expect(sheetRows(r)).toEqual(['Reply in thread', 'Copy text', 'Mute thread', 'Leave thread', 'Block jo b.', 'Cancel']);
+    // SafetyMenu's own line where Report stood: said and seen, and not a button (LO C1, round 1).
+    const done = within(r.getByTestId('space-chat-sheet')).getByTestId('space-chat-sheet-reported');
+    expect(done.props).toMatchObject({ accessible: true, accessibilityLabel: 'Reported', accessibilityState: { disabled: true } });
+    expect(within(done).getByText('Reported')).toBeTruthy();
+    expect(done.props.onPress).toBeUndefined();
+    await pick(r, 'cancel');
+    await hold(r, 'm1');
+    expect(r.queryByTestId('space-chat-sheet-reported')).toBeNull(); // only on the message that was reported
+  });
+
+  it('SC7: the coach\'s message with nothing left to do on it still opens, to say "Reported"', async () => {
+    mockCohort.current = { left_at: '2026-10-21T10:00:00.000Z', kind: 'chat' };
+    page = [msg('m3', '2026-10-22T10:05:00.000Z', COACH, voiceOf('v3', 9000))];
+    const r = await open();
+    await hold(r, 'm3');
+    expect(sheetRows(r)).toEqual(['Report this content', 'Cancel']);
+    await pick(r, 'report');
+    await fireEvent.press(within(r.getByTestId('space-chat-report-m3-sheet')).getByLabelText(SPAM));
+    await waitFor(() => expect(reportsSent()).toHaveLength(1));
+    await hold(r, 'm3');
+    expect(sheetRows(r)).toEqual(['Cancel']);
+    expect(within(r.getByTestId('space-chat-sheet')).getByText('Reported')).toBeTruthy();
   });
 
   it('SC8 iOS: Block asks "Block jo b.?" only after the hold sheet has gone; Block posts and the rows go', async () => {

@@ -40,18 +40,20 @@ let people: Person[] = [];
 let size = 50;
 let chatClosed = false;
 let failPage: string | null = null;
+let failRead: 'people' | 'staff' | null = null;
 
 beforeEach(() => {
   people = [SAM, CASEY, who('me-1', 'Jordan'), ...crowd(21)];
   size = 50;
   chatClosed = false;
   failPage = null;
+  failRead = null;
   appClient.clear();
   useBlockedUsersStore.setState({ blocked: [], userId: 'me-1', hydrated: true } as never);
   mockApi.get.mockReset().mockImplementation(async (url: string, cfg?: { params?: { cursor?: string; role?: string } }) => {
     if (url.startsWith('/messages')) return { data: [], headers: chatClosed ? { 'x-conversation-closed': 'true' } : {} };
     const { cursor, role } = cfg?.params ?? {};
-    if (cursor && cursor === failPage) throw Object.assign(new Error('HTTP 500'), { isAxiosError: true, response: { status: 500, data: {} } });
+    if ((cursor && cursor === failPage) || failRead === (role ? 'staff' : 'people')) throw Object.assign(new Error('HTTP 500'), { isAxiosError: true, response: { status: 500, data: {} } });
     const start = cursor ? Number(cursor) : 0;
     const all = people.filter((p) => !role || p.role === role);
     return { data: { members: all.slice(start, start + size), next_cursor: start + size < all.length ? String(start + size) : null } };
@@ -150,6 +152,21 @@ describe('who is here, counted and found', () => {
     expect(r.queryByTestId('space-info-more')).toBeNull();
   });
 
+  // LO C2, LS C3 (round 1): the server leaves out a person this viewer blocked, the space's own number does not.
+  it('someone left out by a block: the number over the members is the number of names under it', async () => {
+    people = people.filter((p) => p.user_id !== 'u-004');
+    const { r } = await sheet({ count: 24, members: '24 members' });
+    expect(await r.findByText('21 members')).toBeTruthy();
+    expect(names(r)).toHaveLength(23);
+    await r.unmount();
+    size = 40;
+    people = [who('me-1', 'Jordan'), ...crowd(96), CASEY, SAM];
+    const big = await sheet({ count: 100, members: '100 members' });
+    await fireEvent.press(await big.r.findByText('Show all 98'));
+    await waitFor(() => expect(names(big.r)).toHaveLength(99));
+    expect(big.r.getByText('97 members')).toBeTruthy();
+  });
+
   it('one member reads "1 member"', async () => {
     people = [SAM, who('me-1', 'Jordan')];
     const { r } = await sheet();
@@ -212,9 +229,52 @@ describe('who is here, counted and found', () => {
     await fireEvent.press(again);
     await waitFor(() => expect(names(r)).toEqual(['z-1']));
   });
+
+  // LS C2 (round 1): the circle never ended there, and nothing said why.
+  it.each(['a search', '"Show all"'])('people kept from before, and reading them again fails: %s says so with Try again, which reads on', async (how) => {
+    size = 40;
+    people = [SAM, CASEY, who('me-1', 'Jordan'), ...crowd(97)];
+    const { r } = await sheet();
+    await r.findByText('Show all 98');
+    failRead = 'people';
+    await act(async () => { await client.invalidateQueries({ queryKey: ['community', 'space-members'] }); });
+    if (how === 'a search') await fireEvent.changeText(r.getByTestId('space-info-search'), 'Kim 9');
+    const again = await r.findByTestId('space-info-more-error-retry');
+    expect(r.queryByTestId('space-info-reading')).toBeNull();
+    failRead = null;
+    await fireEvent.press(again);
+    if (how !== 'a search') await fireEvent.press(await r.findByText('Show all 98')); // the button stands there again
+    await waitFor(() => expect(names(r)).toHaveLength(how === 'a search' ? 8 : 100)); // Kim 9 and Kim 90 to 96
+    expect(r.queryByTestId('space-info-more-error')).toBeNull();
+  });
+
+  it('the coach and the team cannot be asked for: the line says so with Try again, which brings them to the top', async () => {
+    size = 40;
+    people = [who('me-1', 'Jordan'), ...crowd(97), CASEY, SAM];
+    failRead = 'staff';
+    const { r } = await sheet();
+    const again = await r.findByTestId('space-info-more-error-retry');
+    expect(names(r)).toEqual(['me-1', 'u-000', 'u-001', 'u-002', 'u-003']);
+    failRead = null;
+    await fireEvent.press(again);
+    expect(await r.findByText('Show all 98')).toBeTruthy();
+    expect(names(r).slice(0, 2)).toEqual(['coach-1', 'team-1']);
+  });
 });
 
 describe('the sheets of the chat are the page\'s white', () => {
+  // LO C3 (round 1): at the largest letters the coach's rows were taller than the phone and nothing scrolled.
+  it('the hold sheet never passes the top of the phone: its rows scroll, Cancel stays under them', async () => {
+    const rows = { onReply: jest.fn(), onCopy: jest.fn(), onMuteThread: jest.fn(), onLeaveThread: jest.fn(), onReport: jest.fn(), onBlock: jest.fn(), blockName: 'Ana', onRemove: jest.fn() };
+    const r = await render(<SpaceMessageSheet {...rows} onClose={jest.fn()} />);
+    const box = r.getByTestId('space-chat-sheet');
+    expect(css(box).maxHeight).toBe('92%');
+    const list = r.getByTestId('space-chat-sheet-rows');
+    expect(within(list).getAllByRole('button')).toHaveLength(7);
+    expect(within(list).queryByLabelText('Cancel')).toBeNull();
+    expect(within(box).getByLabelText('Cancel')).toBeTruthy();
+  });
+
   it('who is here, the hold sheet and the plus sheet: #FFFDF8 with 24 corners, none #FFFFFF', async () => {
     const { r } = await sheet();
     expect(css(r.getByTestId('space-info-sheet'))).toMatchObject({ backgroundColor: fp.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24 });

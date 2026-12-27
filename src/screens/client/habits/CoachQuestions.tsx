@@ -28,7 +28,8 @@ interface QuestionProps {
   styles: HabitsStyles;
 }
 
-function Question({ question: { kind, text }, value, onChange, insisted, sc, styles }: QuestionProps) {
+/** One question with the field it is answered in; the coach sees it too, as a still picture (coach/payments/contents/QuestionSheet.tsx). */
+export function Question({ question: { kind, text }, value, onChange, insisted, sc, styles }: QuestionProps) {
   const [part, box] = [useRef<View>(null), useRef<TextInput>(null)];
   const inPage = usePageBox(box, part);
   const { show } = useCheckInPage();

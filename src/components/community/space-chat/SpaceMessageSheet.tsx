@@ -43,10 +43,12 @@ export interface SpaceMessageSheetProps {
   /** CHAT-LOOK-M: SafetyMenu's Delete, on the viewer's own message; `noun` is what it is ("message", "voice note"). */
   onDelete?: () => void;
   noun?: string;
+  /** This viewer already reported it: SafetyMenu's own line, "Reported", stands where Report stood. */
+  reported?: boolean;
   onClose: () => void;
 }
 
-export default function SpaceMessageSheet({ reactions, onReact, onReply, onCopy, onReport, onBlock, blockName, onRemove, onDelete, noun = 'message', onClose, thread, onMuteThread, onLeaveThread }: SpaceMessageSheetProps): React.ReactElement {
+export default function SpaceMessageSheet({ reactions, onReact, onReply, onCopy, onReport, onBlock, blockName, onRemove, onDelete, noun = 'message', reported, onClose, thread, onMuteThread, onLeaveThread }: SpaceMessageSheetProps): React.ReactElement {
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(true);
   const after = useRef<(() => void) | null>(null);
@@ -89,8 +91,14 @@ export default function SpaceMessageSheet({ reactions, onReact, onReply, onCopy,
               : row('notifications-off-outline', 'Mute thread', onMuteThread, 'mute-thread')) : null}
             {onLeaveThread ? (thread === 'left' ? row('enter-outline', 'Follow thread', onLeaveThread, 'follow-thread')
               : row('exit-outline', 'Leave thread', onLeaveThread, 'leave-thread')) : null}
-            {threadRows && (onReport || (onBlock && blockName) || onRemove || onDelete) ? <SheetHairline /> : null}
+            {threadRows && (onReport || reported || (onBlock && blockName) || onRemove || onDelete) ? <SheetHairline /> : null}
             {onReport ? row('flag-outline', 'Report this content', onReport, 'report') : null}
+            {reported ? (
+              <View accessible accessibilityLabel="Reported" accessibilityState={{ disabled: true }} style={s.row} testID="space-chat-sheet-reported">
+                <Ionicons name="checkmark" size={22} color={fp.n700} />
+                <Text style={[s.rowText, { color: fp.n700 }]}>Reported</Text>
+              </View>
+            ) : null}
             {onBlock && blockName ? row('remove-circle-outline', `Block ${blockName}`, onBlock, 'block', undefined, semantic.danger.fg) : null}
             {onRemove ? row('trash-outline', 'Remove for everyone', onRemove, 'remove', undefined, semantic.danger.fg) : null}
             {onDelete ? row('trash-outline', `Delete ${noun}`, onDelete, 'delete', `Delete this ${noun}`, semantic.danger.fg) : null}
@@ -106,6 +114,7 @@ export default function SpaceMessageSheet({ reactions, onReact, onReply, onCopy,
 
 const s = StyleSheet.create({
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: withAlpha(colors.ink, 0.4) },
+  // As tall as its rows; on a short phone or with large letters they scroll and Cancel stays under them.
   sheet: { maxHeight: '92%', backgroundColor: fp.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: 20, paddingTop: 8 },
   rows: { flexGrow: 0 },
   // c04 .grid and .hr: 16 from the edge, 6 above and 10 below, then the sage line with 6 around it.

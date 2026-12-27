@@ -30,6 +30,7 @@ import React from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, TouchableOpacity, View, type AccessibilityActionEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import VoiceReportedFold, { markVoiceNoteReported, useReportedVoiceNotes } from '../VoiceReportedFold';
+import type { SafetyHoldBinding } from '../SafetyHold';
 import { formatDuration } from '../voiceFormat';
 import SpaceVoiceNote from './SpaceVoiceNote';
 import SpaceRemovedPlaceholder, { type SpaceRemovedLine } from './removed/SpaceRemovedPlaceholder';
@@ -131,7 +132,7 @@ export interface SpaceChatRowProps {
 }
 
 /** One place per message kind: voice, then text, and a photo with its caption (LS-938R2 B2). */
-function MessageBody(p: SpaceChatRowProps & { folded: boolean; pieces: MentionPiece[] | null }): React.ReactElement | null {
+function MessageBody(p: SpaceChatRowProps & { folded: boolean; pieces: MentionPiece[] | null; hold?: SafetyHoldBinding }): React.ReactElement | null {
   // GOAL B-06b / VN-07: a voice note this viewer reported folds to one line; the player goes.
   if (p.voice && p.folded) return <VoiceReportedFold testID={`space-chat-reported-${p.id}`} />;
   if (p.voice) {
@@ -139,7 +140,7 @@ function MessageBody(p: SpaceChatRowProps & { folded: boolean; pieces: MentionPi
     const send = p.state === 'waiting' && !p.offline ? 'sending' : p.state === 'sent' ? undefined : p.state;
     return (
       <SpaceVoiceNote voice={p.voice} coach={p.isCoach} mine={mine} offline={p.offline} localUri={p.localUri}
-        send={send} progress={p.progress} onRetry={p.onRetry} onDiscard={p.onDiscard} />
+        send={send} progress={p.progress} onRetry={p.onRetry} onDiscard={p.onDiscard} hold={p.hold} />
     );
   }
   const text = p.body ? <Text style={s.body} importantForAccessibility="no" accessibilityElementsHidden>{p.pieces ? <TagPieces id={p.id} pieces={p.pieces} /> : p.body}</Text> : null;
@@ -242,19 +243,19 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
   const actions = Object.keys(acts).filter((n) => acts[n][1]).map((n) => ({ name: n, label: acts[n][0] }));
   const act = (e: AccessibilityActionEvent) => acts[e.nativeEvent.actionName]?.[1]?.();
   const onHold = mine ?? (live ? p.onHold : undefined);
-  const hold = onHold ? () => { void HapticService.mediumImpact(); onHold(); } : undefined;
+  const hold = onHold ? { onLongPress: () => { void HapticService.mediumImpact(); onHold(); }, delayLongPress: 350 } : undefined;
   const Root = hold ? Pressable : View;
   return (
-    <Root style={[s.row, p.held ? s.held : null]} testID={`space-chat-row-${p.id}`} {...(hold ? { onLongPress: hold, delayLongPress: 350, accessible: false } : {})}>
+    <Root style={[s.row, p.held ? s.held : null]} testID={`space-chat-row-${p.id}`} {...(hold ? { ...hold, accessible: false } : {})}>
       {p.avatarUrl ? (
-        <Image source={{ uri: p.avatarUrl }} style={[s.avatar, p.voice ? s.avatarSm : null]} accessibilityIgnoresInvertColors />
+        <Image source={{ uri: p.avatarUrl }} style={s.avatar} accessibilityIgnoresInvertColors />
       ) : (
-        <View style={[s.avatar, p.voice ? s.avatarSm : null, { backgroundColor: tile.bg }, tile.edge ? { borderWidth: 1, borderColor: tile.edge } : null]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="space-chat-tile">
-          <Text style={[p.isCoach ? s.coachInitial : s.initial, p.isCoach && p.voice ? s.coachInitialSm : null, { color: tile.fg }]}>{initial}</Text>
+        <View style={[s.avatar, { backgroundColor: tile.bg }, tile.edge ? { borderWidth: 1, borderColor: tile.edge } : null]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="space-chat-tile">
+          <Text style={[p.isCoach ? s.coachInitial : s.initial, { color: tile.fg }]}>{initial}</Text>
         </View>
       )}
       <View style={s.main}>
-        <View style={[s.who, p.voice ? s.whoVoice : null, p.menu && !local && !p.removed ? s.whoMenu : null]} accessible accessibilityLabel={label}
+        <View style={[s.who, p.menu && !local && !p.removed ? s.whoMenu : null]} accessible accessibilityLabel={label}
           accessibilityActions={actions.length ? actions : undefined} onAccessibilityAction={act}>
           <Text style={s.name}>{p.name}</Text>
           {p.isCoach ? <Text style={s.mark}>Coach</Text> : null}
@@ -279,8 +280,8 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
           </View>
         ) : (
           <View style={[s.content, p.voice ? s.voiceCard : null]} testID={`space-chat-content-${p.id}`}>
-            {p.quote ? <SpaceReplyQuote id={p.id} quote={p.quote} onPress={p.onQuote} /> : null}
-            <MessageBody {...p} folded={reported && !local} pieces={pieces} />
+            {p.quote ? <SpaceReplyQuote id={p.id} quote={p.quote} onPress={p.onQuote} hold={hold} /> : null}
+            <MessageBody {...p} folded={reported && !local} pieces={pieces} hold={hold} />
             {p.card?.node ?? null}
             {p.drafted?.node ?? null}
             {open ? <ReactionTags id={p.id} reactions={p.reactions} onPress={p.onReaction} onHold={hold} /> : null}
@@ -341,7 +342,7 @@ export function NewMessagesLine(): React.ReactElement {
 }
 
 // GOAL 9 .msg / .av: 8 and 16 around, a 40 pt tile, 10 to the words, the name line (20) level with the tile's top, the
-// words 2 under it. A voice row keeps 05b's .bcard: a 32 pt tile beside its name, the card 62 pt from the edge.
+// words 2 under it. A voice note stands on the same edges, its card 6 under the name.
 const AVATAR = 40;
 const GAP = 10;
 const s = StyleSheet.create({
@@ -350,12 +351,9 @@ const s = StyleSheet.create({
   held: { backgroundColor: voiceShades.leafWash },
   main: { flex: 1, minWidth: 0 },
   avatar: { width: AVATAR, height: AVATAR, borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  avatarSm: { width: 32, height: 32, borderRadius: 10 },
   initial: { ...typography.bodyMd, fontFamily: 'Inter_600SemiBold', fontWeight: '600' },
   coachInitial: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 23, lineHeight: 28 },
-  coachInitialSm: { fontSize: 18, lineHeight: 22 },
   who: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, minHeight: 20 },
-  whoVoice: { minHeight: 32 },
   // DM-PARITY-KIT-PROPS-M: a 1:1 chat's own 44 pt menu, its mark level with the name.
   whoMenu: { paddingRight: 32 },
   menu: { position: 'absolute', right: spacing.xs, top: -spacing.xs },
@@ -367,7 +365,7 @@ const s = StyleSheet.create({
   wifiOff: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
   strike: { position: 'absolute', width: 22, height: 2, borderRadius: 1, transform: [{ rotate: '-45deg' }], backgroundColor: SMALL_GREY },
   content: { marginTop: 2, gap: spacing.xs },
-  voiceCard: { marginLeft: 4, marginTop: 6 },
+  voiceCard: { marginTop: 6 },
   body: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, color: fp.ink },
   // COMMUNITY-MENTIONS-M, ctx#678 style C (TC_F2, TC_F3): a full forest pill, 1 pt edge, 0 7 pt padding, 600 words.
   tag: {

@@ -263,6 +263,21 @@ describe('a message, as GOAL 9 draws it', () => {
     expect(css(within(sam).getByTestId('space-chat-content-sam'))).toMatchObject({ marginTop: 2 });
   });
 
+  // LO N1 (round 1): the older 32 tile put a voice note's name and card left of every other name and word.
+  it('a voice note\'s row stands on the same edges: the 40 tile, the name level with its top, the card under the name', async () => {
+    const voice = { kind: 'voice', body: null, voice_note: { id: 'vn-1', duration_ms: 9000, waveform_peaks: [0.2, 0.7], heard_at: null } };
+    page = [row('own', ME, '2026-10-22T10:25:00.000Z', voice), row('sam', SAM, '2026-10-22T10:20:00.000Z', voice), row('ben', BEN)];
+    const r = await open();
+    const text = within(await r.findByTestId('space-chat-row-ben'));
+    for (const id of ['own', 'sam']) {
+      const note = within(r.getByTestId(`space-chat-row-${id}`));
+      expect(css(note.getByTestId('space-chat-tile', hidden))).toMatchObject({ width: 40, height: 40, borderRadius: 12 });
+      expect(css(note.getByLabelText(id === 'own' ? /^Jordan Lee, / : /^Sam Rivera, Coach, /))).toEqual(css(text.getByLabelText(/^Ben Hall, /)));
+      expect(css(note.getByTestId(`space-chat-content-${id}`)).marginLeft ?? 0).toBe(0);
+    }
+    expect(css(within(r.getByTestId('space-chat-row-sam')).getByText('S', hidden))).toMatchObject({ fontSize: 23 });
+  });
+
   it('a short chat starts under the bar (the list is upside down, so its end)', async () => {
     const r = await open();
     const list = await r.findByTestId('space-chat-list');

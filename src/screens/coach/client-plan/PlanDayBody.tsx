@@ -20,7 +20,7 @@ import { JUST_THIS_DAY, KEEPS_ITS_OWN, laterWords, leftOutWords, sentWords, TOO_
 import { getsOnDay } from './planWords';
 import { WhichDaysCard } from './WhichDaysCard';
 
-/** At the top of the day: there is something to send; it was sent; or the line of a request that did not save. */
+/** At the top of the day: there is something to send; it was sent; or the line of a request that did not save or took a change back. */
 export type DayCard = 'unsent' | { sent: Reached } | { line: string } | null;
 /** The later days the unsent change can go to as well. `set` null: just this day. `tooMany`: they could not all be named. */
 export interface DayLater { choices: LaterChoice[]; set: LaterChoice | null; tooMany: boolean; onPick: (choice: LaterChoice | null) => void }
