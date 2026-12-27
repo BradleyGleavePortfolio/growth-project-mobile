@@ -119,8 +119,8 @@ afterEach(() => { client.clear(); jest.restoreAllMocks(); });
 const page = (ask?: string) => <QueryClientProvider client={client}><HabitsScreen initialTab="checkin" opening={{}} {...(ask ? { ask } : {})} /></QueryClientProvider>;
 async function open(ask?: string) {
   const view = await render(page(ask));
-  await waitFor(() => expect(view.getByTestId('checkin-save')).toBeTruthy());
   await still();
+  expect(view.getByTestId('checkin-save')).toBeTruthy();
   return view;
 }
 type View_ = Awaited<ReturnType<typeof open>>;
@@ -139,17 +139,15 @@ async function moment() {
 }
 /** Every request is answered and drawn, also one that is only asked once another is answered. */
 async function still() {
-  do {
-    await waitFor(() => expect(client.isFetching()).toBe(0));
-    await moment();
-  } while (client.isFetching());
+  do await moment();
+  while (client.isFetching());
 }
 async function reopen(view: View_, ask?: string) { await view.unmount(); client.clear(); return open(ask); }
 /** "Open today's check-in", from the calendar or tgp://checkin/today, over the page that is open: it names no message. */
 async function link(view: View_) {
   await view.rerender(page());
-  await waitFor(() => expect(view.getByTestId('checkin-save')).toBeTruthy());
   await still();
+  expect(view.getByTestId('checkin-save')).toBeTruthy();
 }
 const wait = async () => { await act(async () => { await client.invalidateQueries({ queryKey: ['check-ins'] }); }); await still(); };
 async function on(day: string) {
@@ -835,7 +833,8 @@ describe('fix 3 and 4: a read that failed', () => {
     const view = await open();
     expect(paper(view)).toEqual([SAVED, FAILED, 'Try again', ...TODAYS]);
     await tap(view, 'Try again');
-    await waitFor(() => expect(paper(view).slice(0, 2)).toEqual(['Kim asks', Q.yes.text])); // two reads: the newer one, then the one it is held against
+    await still(); // two reads: the newer one, then the one it is held against
+    expect(paper(view).slice(0, 2)).toEqual(['Kim asks', Q.yes.text]);
   });
 
   it.each([['from the chat', 'm1'], ['from Home', undefined]])('fix 4: %s, the row of the new day did not load: an own answer that is not saved stays in sight', async (_name, ask) => {
