@@ -1,0 +1,2 @@
+src/screens/coach/client-plan/__tests__/clientPlanUndoStays.test.tsx
+src/screens/coach/lsmend/__tests__/stays.test.tsx
