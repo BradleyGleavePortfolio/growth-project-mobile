@@ -1,6 +1,6 @@
 /**
  * COACH-SPACE-SETTINGS-M: Space settings (the CoachCommunityCohortDetail route with the S v2 Home on), Posting
- * (CoachSpacePosting) and the roster page (CoachSpaceMembers) are drawn light (the Sunlit sand page, ink words). On a
+ * (CoachSpacePosting) and the roster page (CoachSpaceMembers) are drawn light (the white page, ink words). On a
  * dark phone every themed part inside them (the page, the pinned Save changes, Try again) keeps the light tokens, as
  * FIN-868R5 B3 does for the K2 pages (coachCommunityK2Light.test.tsx): never ink words on a dark page.
  */
@@ -38,7 +38,7 @@ async function darkPhone(): Promise<Theme> {
 }
 
 it.each(['CoachCommunityCohortDetail', 'CoachSpacePosting', 'CoachSpaceMembers'])(
-  '%s keeps the Sunlit sand page and the light tokens when the phone theme is dark',
+  '%s keeps the white page and the light tokens when the phone theme is dark',
   async (name) => {
     const dark = await darkPhone();
     await render(

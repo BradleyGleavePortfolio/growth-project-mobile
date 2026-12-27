@@ -461,7 +461,7 @@ const makeStyles = (colors: ThemeColors) =>
   actionBtnDanger: { backgroundColor: colors.error + '18' },
   actionBtnText: { fontSize: 13, fontWeight: '600', color: colors.primary },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', alignItems: 'center' },
-  modalContent: { width: '85%', backgroundColor: colors.surface, borderRadius: radius.card, padding: 24 },
+  modalContent: { width: '85%', backgroundColor: colors.background, borderRadius: radius.card, padding: 24 },
   modalTitle: { fontSize: 18, fontWeight: '500', color: colors.textPrimary, textAlign: 'center', marginBottom: 8 },
   modalDesc: { fontSize: 13, color: colors.textSecondary, textAlign: 'center', marginBottom: 16, lineHeight: 18 },
   inputLabel: { fontSize: 12, fontWeight: '500', color: colors.textSecondary, textTransform: 'uppercase', marginBottom: 6, marginTop: 10 },

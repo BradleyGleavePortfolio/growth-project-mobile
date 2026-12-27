@@ -241,7 +241,7 @@ export interface FrameProps {
   footer?: React.ReactNode;
   /** LS-913R3 B1 (C7 Style B consent): the title fixed in the bar beside Back, outside the scroll. */
   title?: string;
-  /** C7 Style B: 'tiles' is the sand page with the round Back and the step bars, 'forest' the page that is green to its edges. */
+  /** C7 Style B: 'tiles' is the light page with the round Back and the step bars, 'forest' the page that is green to its edges. */
   look?: 'plain' | 'tiles' | 'forest';
   testID?: string;
 }
@@ -973,7 +973,7 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   tile: {
     minHeight: 64,
     paddingHorizontal: spacing.lg,
-    // The hairline keeps a cream tile apart from the sand page (1.05:1), as far as the drawing's was from its own page.
+    // The hairline keeps a cream tile apart from the white page (1.20:1), as far as the drawing's was from its own page.
     borderBottomWidth: 1,
     borderWidth: 1,
     borderRadius: radius.card,

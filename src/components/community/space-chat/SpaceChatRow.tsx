@@ -39,7 +39,7 @@ import { REJECTED_WORDS, REPLIES_OFF_LINE, type PendingState } from './spaceChat
 import { mentionPieces, spokenMentions, type MentionPiece, type ReadMention } from './mentions';
 import { MENTION_TAG, MENTION_TAG_YOU } from '../../../theme/mentionTag';
 
-/** Owner #168-13 GREY-TEXT op 1: every small grey text on this page is #2C2C2C (12.1:1 on bone #F7EED9). */
+/** Owner #168-13 GREY-TEXT op 1: every small grey text on this page is #2C2C2C (13.7:1 on bone #FFFDF8). */
 export const SMALL_GREY = colors.graphite;
 /** Member tiles on the Studio greens (mockup 05b), picked per person; light initials, except ink on leaf with a moss edge. */
 type Tile = { bg: string; fg: string; edge?: string };

@@ -274,7 +274,7 @@ export default function ChallengeProgressSheet({
 
           {nextFraction !== null ? (
             <View
-              style={[styles.track, { backgroundColor: semanticColors.bgPrimary }]}
+              style={[styles.track, { backgroundColor: semanticColors.data.trackLight }]}
               accessibilityRole="progressbar"
               accessibilityLabel={`Your progress: ${percentLabel} toward your goal`}
             >

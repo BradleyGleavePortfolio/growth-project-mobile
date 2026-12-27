@@ -1,6 +1,6 @@
 /**
  * CoachSpaceSettingsScreen (COACH-SPACE-SETTINGS-M; C6CHAT-S-V2 k03, S2_k03_rename): a space's settings for its coach,
- * in the shared Screen wrapper (its top bar the header, Save changes the pinned footer), on the app's Sunlit sand page.
+ * in the shared Screen wrapper (its top bar the header, Save changes the pinned footer), on the app's white page.
  * Space name (2 to 120 characters once trimmed, as UpdateCohortDto) and Description (to 2,000); a default space (the
  * two made at setup, COACH-SPACE-SETTINGS-BE's flag) carries the Default space tag and its line. Then the rows:
  * Visibility (who can join; it opens Who has access only when that page is registered, COACH-SPACE-ACCESS-M, else it

@@ -268,6 +268,7 @@ describe('white on white keeps an edge', () => {
     ["the cards of a client's week", 'screens/coach/client-detail/StyleCFile.tsx', 'card', '[s.card, s.row, { backgroundColor: sc.bgSurface, borderColor: sc.border }]'],
     ['their still cards', 'screens/coach/client-detail/StyleCFile.tsx', 'card', 'const bg = { backgroundColor: sc.bgSurface, borderColor: sc.border }'],
     ["a day plan's meal tile", 'screens/coach/meals/DayPlanBuilderScreen.tsx', 'tile', '[styles.tile, { backgroundColor: sc.bgPrimary, borderColor: sc.border }]'],
+    ['the open day of a program', 'screens/coach/programs/ProgramEditorScreen.tsx', 'panel', '[styles.panel, { backgroundColor: sc.bgPrimary, borderColor: sc.border }]'],
     ["the counts on the coach Home's Roman card", 'screens/coach/home-v11/CoachHomeV11.tsx', 'chip', '[s.chip, { backgroundColor: sc.bgPrimary, borderColor: sc.border }]'],
     ['Cancel in the menu of a photo', 'components/messaging/ActionMenu.tsx', 'cancelRow', 'borderColor: colors.border'],
     ['Cancel in the menu of a message', 'components/messaging/MessageActionSheet.tsx', 'cancelRow', 'borderColor: colors.border'],
