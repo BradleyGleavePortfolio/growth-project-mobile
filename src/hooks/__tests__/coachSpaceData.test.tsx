@@ -112,8 +112,9 @@ describe('a space the coach just made', () => {
     expect(tree(result.current.list.data)).toEqual(placed);
   });
 
-  it('leaves its section again when the server refuses it', async () => {
+  it('leaves its section again when the server refuses it, before the list is read again', async () => {
     const { result, answer } = await make();
+    mockGet.mockReturnValue(new Promise(() => undefined)); // the list never answers: only the rollback takes the row out
     await act(async () => answer.fail());
     await waitFor(() => expect(result.current.create.isError).toBe(true));
     expect(result.current.list.data?.map((c) => c.id)).toEqual([PROGRAM, SPRING, EVERYONE]);
