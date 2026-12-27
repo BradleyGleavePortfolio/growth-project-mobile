@@ -151,8 +151,8 @@ describe('usePackageReach: how many clients a set of packages opens a space to',
       (url === REACH && config?.params?.package_ids === 'pkg-b' ? answerB() : base(url, config)));
     const seen: { id: string; count?: number }[] = [];
     // As the page does, the render reads the number and whether the read failed (React Query draws again for what is read).
-    const read = (ids: string[]) => { const q = usePackageReach(ids); seen.push({ id: ids[0], count: q.data }); return { count: q.data, failed: q.isError, refetch: q.refetch }; };
-    const { result, rerender } = await renderHook(read, { wrapper, initialProps: ['pkg-a'] });
+    const useRead = (ids: string[]) => { const q = usePackageReach(ids); seen.push({ id: ids[0], count: q.data }); return { count: q.data, failed: q.isError, refetch: q.refetch }; };
+    const { result, rerender } = await renderHook(useRead, { wrapper, initialProps: ['pkg-a'] });
     await waitFor(() => expect(result.current.count).toBe(36));
     answerB = async () => { throw Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }); };
     await rerender(['pkg-b']);
