@@ -52,7 +52,7 @@ Client screens build from the shared primitives in `src/ui` (DS-PRIMITIVES-133):
 | `OfflineBanner.tsx` | Hairline banner shown when `useNetworkStatus` reports offline. Mounted by `RootNavigator`. |
 | `OptionCard.tsx`, `MultiSelectChip.tsx` | Onboarding selection primitives. |
 | `OnboardingLayout.tsx` | Header + progress + continue button frame for the legacy 10-step flow. |
-| `AppSplash.tsx` | Branded splash, keyed to bone (`#F7EED9`). Single mark + serif title fade — the duplicate `SplashScreen.tsx` was removed in #63. |
+| `AppSplash.tsx` | Branded splash, keyed to bone (`#FFFDF8`). Single mark + serif title fade — the duplicate `SplashScreen.tsx` was removed in #63. |
 
 ### Anticipation, community, trust
 
@@ -149,7 +149,7 @@ Components are mostly presentational. The one component that owns data is `Offli
 
 ## App-store / deep-link dependencies
 
-- The splash background colour (`#F7EED9`) declared in `app.json → expo.splash.backgroundColor` and `expo.android.adaptiveIcon.backgroundColor` must match `bone` from the theme. `AppSplash` uses the same value.
+- `AppSplash` is painted in `bone` from the theme (`#FFFDF8`). The phone's own splash and the Android icon fill are declared in `app.json` (the `expo-splash-screen` plugin and `expo.android.adaptiveIcon.backgroundColor`) and keep the page colour before this one until the next app build; `boneSwapGuard.test.ts` pins them there.
 - `TrustCueRow` and `TrustExplainerSheet` provide the in-app surface that mirrors the privacy policy. Whatever copy lives in the explainer must match what the policy says — they are a sync pair.
 
 ## Security and tenancy
@@ -189,7 +189,7 @@ Tests for the log primitives live alongside the screen-level helpers (`utils/__t
 | File | What it does |
 | --- | --- |
 | `AppleSignInButton.tsx` | Thin wrapper around `<AppleAuthentication.AppleAuthenticationButton/>` (mandatory by Apple HIG). Renders nothing on Android or unsupported iOS configurations so call sites can drop it in unconditionally. |
-| `BiometricUnlockGate.tsx` | Wraps the app shell. When the user has opted in, blocks render until `useBiometricGate` reports `unlocked`; "Locked" is `ForestEdgePage`, the first check stays on the splash sand, and a check asked for on that page keeps the page. Pass-through otherwise. |
+| `BiometricUnlockGate.tsx` | Wraps the app shell. When the user has opted in, blocks render until `useBiometricGate` reports `unlocked`; "Locked" is `ForestEdgePage`, the first check stays on the opening screen's page colour, and a check asked for on that page keeps the page. Pass-through otherwise. |
 | `BiometricUnlockSetting.tsx` | Settings row that toggles the SecureStore opt-in flag (`biometric_unlock_enabled`). Hides itself when the device has no biometrics. |
 | `ai/AiConsentSheet.tsx` | The AI help consent sheet. Presentation (ROMAN-ROOM-133): `radius.sheet` top corners, the shared `PrimaryButton` / `TextLink`, a serif `Headline` title and a bottom padding from real insets. Copy and consent logic are unchanged. `variant="beforeAnswer"` (B32, prototype 68) titles it "Before Roman answers" with "Allow and continue" and Not now stacked at the same full width (never truncated) and a Privacy Policy link; the server wording and ledger are the same. The "Your coach still sees" note shows only when the signed-in user has a coach (cache `coach_id`). STORE-E4 (owner #184-E5 / #184-E6 op 1): "Before Roman answers" opens with PERM-W3 (`AI_CONSENT_SHEET_COPY.beforeAnswerLead`, a phone-only line above the server paragraph, so the recorded `copy.sha256` and client-ai version are unchanged); it is now the one place a client is asked about Roman's AI. The `afterJoin` variant and `RomanJoinOfferHost` are retired. |
 | `roman/RomanConsentGate.tsx` | B32: the client Roman room reads the consent status once; without a live Roman grant the `beforeAnswer` sheet opens before anything can be sent. Allow records consent and keeps the room; Not now closes Roman. Unreadable statuses never see it (the server's 403 stays the safety net). Coaches (COACH-AI-CONSENT): it wraps the coach room, reads `GET /me/ai-consent/coach` once and, unless granted, shows CAC-5 (`JoinCoachState` with its `action`), whose button opens `CoachAiConsentSheet`. An open room is never taken away: the typed 403 `coach_ai_consent_required` on a send shows CAC-5 in the room's `AiRefusalNotice`, with the draft. |
@@ -231,7 +231,7 @@ Components are mostly presentational. The one component that owns data is `Offli
 
 ## App-store / deep-link dependencies
 
-- The splash background colour (`#F7EED9`) declared in `app.json → expo.splash.backgroundColor` and `expo.android.adaptiveIcon.backgroundColor` must match `bone` from the theme. `AppSplash` uses the same value.
+- `AppSplash` is painted in `bone` from the theme (`#FFFDF8`). The phone's own splash and the Android icon fill are declared in `app.json` (the `expo-splash-screen` plugin and `expo.android.adaptiveIcon.backgroundColor`) and keep the page colour before this one until the next app build; `boneSwapGuard.test.ts` pins them there.
 - `TrustCueRow` and `TrustExplainerSheet` provide the in-app surface that mirrors the privacy policy. Whatever copy lives in the explainer must match what the policy says — they are a sync pair.
 
 ## Security and tenancy

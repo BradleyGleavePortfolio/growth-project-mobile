@@ -57,7 +57,7 @@ import {
 import { ProgramPlain, ProgramTop, TopLine, TopName } from "./ProgramFormScreen";
 import type { ProgramsScreenProps } from "./types";
 import { PrimaryButton } from "../../../ui/buttons/PrimaryButton";
-import { colors as palette, gold, layout, radius, spacing, typography, voiceFaces } from "../../../theme/tokens";
+import { colors as palette, gold, layout, radius, schemeCardOutline, spacing, typography, voiceFaces } from "../../../theme/tokens";
 import { mast, sectionHead, useCoachItalic } from "../../client/workouts/workoutStyleC";
 import { mealStyles } from "../meals/mealUi";
 import { HapticService } from "../../../ui/haptics/haptics.service";
@@ -360,7 +360,7 @@ export default function ProgramEditorScreen({
     );
   };
 
-  // The open day (C_week): its buttons right under the row that was pressed, on the sand.
+  // The open day (C_week): its buttons right under the row that was pressed, on the page.
   const panel = selected ? (
     <View
       ref={openDayRef}
@@ -935,6 +935,8 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     padding: spacing.lg,
     borderRadius: radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    ...schemeCardOutline,
     borderLeftWidth: 3,
     borderLeftColor: gold[500],
   },

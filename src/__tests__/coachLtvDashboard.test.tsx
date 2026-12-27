@@ -265,7 +265,7 @@ describe('CoachLtvDashboard', () => {
       expect(ratio(colors.mutedGold, lightTokens.bgPrimary)).toBeLessThan(4.5);
     });
 
-    // Owner 10-26 13:5x: "2.) Darker gold" -> gold[800] #6B4F1A, 6.59:1 on bone (Sunlit sand; 7.24:1 on main's page; warningInk #8A6A2A is 4.36:1).
+    // Owner 10-26 13:5x: "2.) Darker gold" -> gold[800] #6B4F1A, 7.48:1 on bone (the white page; warningInk #8A6A2A is 4.94:1).
     it('draws the flat chip in the darker gold, at 6.5:1 or more on the bone screen', async () => {
       await renderDashboard(makeApiGet({ ...MOCK_METRICS, mrr_trend: 'flat' }));
       await waitFor(() => expect(screen.getByTestId('ltv-trend-chip')).toBeTruthy());

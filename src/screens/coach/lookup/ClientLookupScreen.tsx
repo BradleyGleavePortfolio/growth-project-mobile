@@ -5,7 +5,7 @@
  * and side index under "Opened recently". Mockups and HTML:
  * tgp-agent-context planning/v1_1_ui/ui-4-client-lookup/.
  * COACH-CLIENTS-C-M (K1 Style C, C_list): the date, title, count, buttons and the search box are on the forest top
- * (meals/mealUi Masthead); clients are white cards on sand, and A to Z rows under serif letters. What stands where is UI-4's.
+ * (meals/mealUi Masthead); clients are outlined white cards on the page, and A to Z rows under serif letters. What stands where is UI-4's.
  */
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
@@ -363,7 +363,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const listing = !loading && !failed && searchFirst;
   const header = (
     <>
-      {/* iOS overscroll above the green stays forest, never a sand strip. */}
+      {/* iOS overscroll above the green stays forest, never a strip of the page. */}
       <View style={s.pull} importantForAccessibility="no" accessibilityElementsHidden pointerEvents="none" testID="lookup-pull" />
       <View onLayout={(e) => setGreenH(e.nativeEvent.layout.height)} testID="lookup-masthead">
         <Masthead
