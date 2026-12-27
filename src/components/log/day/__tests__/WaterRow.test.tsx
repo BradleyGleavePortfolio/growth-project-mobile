@@ -18,11 +18,11 @@ const flat = (node: { props: { style?: unknown } }) => (StyleSheet.flatten(node.
 
 beforeEach(async () => { jest.clearAllMocks(); await AsyncStorage.clear(); });
 
-it('one row, 64 high: Water, what is drunk of the goal, and two adds of 44', async () => {
+it('one row, 64 high under its line: Water, what is drunk of the goal, and two adds of 44', async () => {
   await show();
   expect(within(row()).getByText('Water')).toBeTruthy();
   expect(within(row()).getByText('67 of 100 oz')).toBeTruthy();
-  expect(flat(row())).toMatchObject({ flexDirection: 'row', minHeight: 64, borderTopWidth: 1 });
+  expect(flat(row())).toMatchObject({ flexDirection: 'row', minHeight: 65, borderTopWidth: 1 });
   expect(within(row()).getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(
     ["Water, 67 of 100 ounces. Show today's water", 'Add 8 ounces of water', 'Add 16 ounces of water']);
   for (const add of ['+ 8 oz', '+ 16 oz']) expect(flat(within(row()).getByText(add).parent as never).minHeight).toBe(44);

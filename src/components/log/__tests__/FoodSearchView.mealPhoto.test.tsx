@@ -1,8 +1,9 @@
 /**
- * MEAL-PHOTO-M (cases 1, 2 and 10's sheet half): "Photo of a meal" in the Add sheet's column 2, as C2 Style C C_add draws
+ * MEAL-PHOTO-M (cases 1, 2 and 10's sheet half): "Photo of a meal" in the Add sheet's tools, as C2 Style C C_add draws
  * it (context a9434a53 planning/MOCKUP3/C2/style-c/C_add_ios390_100.png; markup C_add.html :121-122 .c-big2 and its first
  * tile's camera, path "M4 8h3l2-2.5h6L17 8h3v11H4z" with a circle at 12,13.5 r 3.5), the chooser on the app's ActionMenu
- * (iOS draws its own action sheet), and the kept photo let go when the sheet closes. Android keeps base's row: its
+ * (iOS draws its own action sheet), and the kept photo let go when the sheet closes. FOOD-C2-MATCH-M: Photo first and
+ * Quick add last, as drawn, in two halves; no empty place. Android has no photo tile: its
  * picker copies EXIF location into the re-encoded file (expo-image-picker 56.0.25 CompressionImageExporter.kt:38), so the
  * Android part is stopped (R3). Made-up files only.
  */
@@ -111,18 +112,14 @@ afterEach(() => {
   Object.defineProperty(Platform, 'OS', { configurable: true, get: () => realOS });
 });
 
-describe('case 1: the tile in column 2', () => {
-  it.each([[1], [1.3]])('at %sx text: Quick add in column 1, Photo of a meal in column 2, column 3 empty, three equal columns', async (scale) => {
+describe('case 1: the tile beside Quick add', () => {
+  it.each([[1], [1.3]])('at %sx text: Photo of a meal first, Quick add last, two halves and no empty place', async (scale) => {
     size(scale);
     await show();
     const cells = kids(screen.getByTestId('food-tools'));
-    expect(cells).toHaveLength(3);
-    // R1: past 100% the 2:1:1 rule would leave "Photo" 40 pt at 320 pt, so the row keeps the drawing's own columns.
-    expect(cells.map((c) => flat(c).flex)).toEqual([1, 1, 1]);
-    expect(screen.getByRole('button', { name: 'Quick add, enter a food manually' }).parent).toBe(cells[0]);
-    const tile = screen.getByRole('button', { name: 'Photo of a meal' });
-    expect(tile.parent).toBe(cells[1]);
-    expect(cells[2].children).toHaveLength(0);
+    expect(cells.map((c) => flat(c).flex)).toEqual([1, 1]);
+    expect(screen.getByRole('button', { name: 'Photo of a meal' }).parent).toBe(cells[0]);
+    expect(screen.getByRole('button', { name: 'Quick add, enter a food manually' }).parent).toBe(cells[1]);
   });
 
   it('the tile copies Quick add\'s exactly, with the drawn camera at 24 above the words', async () => {
@@ -145,13 +142,13 @@ describe('case 1: the tile in column 2', () => {
     expect(screen.queryByRole('button', { name: 'Photo of a meal' })).toBeNull();
   });
 
-  it.each([[1], [1.3]])('Android at %sx keeps base\'s row: no photo tile, the R3 stop', async (scale) => {
+  it.each([[1], [1.3]])('Android at %sx: Quick add alone has the whole row, no photo tile (the R3 stop)', async (scale) => {
     setOS('android');
     size(scale, 360);
     await show();
     const cells = kids(screen.getByTestId('food-tools'));
-    expect(cells.map((c) => flat(c).flex)).toEqual(scale > 1 ? [2, 1, 1] : [1, 1, 1]);
-    expect(cells.slice(1).map((c) => c.children.length)).toEqual([0, 0]);
+    expect(cells.map((c) => flat(c).flex)).toEqual([1]);
+    expect(screen.getByRole('button', { name: 'Quick add, enter a food manually' }).parent).toBe(cells[0]);
     expect(screen.queryByRole('button', { name: 'Photo of a meal' })).toBeNull();
   });
 });

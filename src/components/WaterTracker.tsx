@@ -8,7 +8,7 @@ import { QuietText as Text } from '../ui/progress/QuietBar';
 import HapticPressable from './HapticPressable';
 import type { ShownWaterEntry } from '../utils/log/queuedDay';
 
-interface WaterTrackerProps {
+export interface WaterTrackerProps {
   currentOz: number;
   targetOz?: number;
   onAdd: (oz: number) => void;
@@ -22,25 +22,42 @@ const WATER_AMOUNTS = [8, 12, 16];
 const METRIC_WATER_AMOUNTS = [250, 350, 500];
 const ML_PER_OZ = 29.5735;
 
+/** The day's water in the client's own unit, for this card and the Food day's one row of it (log/day/WaterRow). */
+export function useWaterNumbers(currentOz: number, targetOzProp?: number) {
+  const { settings } = useSettings();
+  const targetOz = targetOzProp ?? settings.waterGoalOz;
+  const metric = settings.unit === 'kg';
+  return {
+    metric,
+    targetOz,
+    isStarterGoal: targetOzProp == null && targetOz === DEFAULT_SETTINGS.waterGoalOz,
+    unit: metric ? 'ml' : 'oz',
+    spokenUnit: metric ? 'milliliters' : 'ounces',
+    current: metric ? Math.round(currentOz * ML_PER_OZ) : currentOz,
+    target: metric ? Math.round(targetOz * ML_PER_OZ) : targetOz,
+    amounts: metric ? METRIC_WATER_AMOUNTS : WATER_AMOUNTS,
+    toOz: (amount: number) => (metric ? amount / ML_PER_OZ : amount),
+  };
+}
+
+/** OFFLINE-WATER-WEIGHT-M: the line a glass that is not on the server carries (MealSectionCard's), in the client's unit. */
+export function waterOfflineLine(offline: ShownWaterEntry['offline'], ml: number, metric: boolean): string | null {
+  if (!offline) return null;
+  if (offline === 'refused') return "Couldn't log water";
+  return `Saved offline. ${metric ? `${ml} ml` : `${Math.round(ml / ML_PER_OZ)} oz`} of water will sync when you reconnect.`;
+}
+
 export default function WaterTracker({
   currentOz,
-  targetOz: targetOzProp,
+  targetOz: goal,
   onAdd,
   entries = [],
   onRemove,
   removingId = null,
 }: WaterTrackerProps) {
-  const { settings } = useSettings();
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
-  const targetOz = targetOzProp ?? settings.waterGoalOz;
-  const isStarterGoal = targetOzProp == null && targetOz === DEFAULT_SETTINGS.waterGoalOz;
-  const metric = settings.unit === 'kg';
-  const unit = metric ? 'ml' : 'oz';
-  const spokenUnit = metric ? 'milliliters' : 'ounces';
-  const current = metric ? Math.round(currentOz * ML_PER_OZ) : currentOz;
-  const target = metric ? Math.round(targetOz * ML_PER_OZ) : targetOz;
-  const amounts = metric ? METRIC_WATER_AMOUNTS : WATER_AMOUNTS;
+  const { metric, targetOz, isStarterGoal, unit, spokenUnit, current, target, amounts, toOz } = useWaterNumbers(currentOz, goal);
   const progress = Math.min(currentOz / targetOz, 1);
   const glasses = Math.floor(currentOz / 8);
   const glassSize = metric ? `about ${Math.round(8 * ML_PER_OZ)} ml` : '8 oz';
@@ -77,7 +94,7 @@ export default function WaterTracker({
             <HapticPressable
               intent="light"
               style={styles.addButton}
-              onPress={() => onAdd(metric ? amount / ML_PER_OZ : amount)}
+              onPress={() => onAdd(toOz(amount))}
               disabled={removingId !== null}
               accessibilityRole="button"
               accessibilityLabel={`Add ${amount} ${spokenUnit} of water`}
@@ -96,10 +113,7 @@ export default function WaterTracker({
           <QuietOverline>Logged water</QuietOverline>
           {entries.map((entry, index) => {
             const amount = metric ? `${entry.amount_ml} ml` : `≈ ${Math.round(entry.amount_ml / ML_PER_OZ * 10) / 10} oz`;
-            // OFFLINE-WATER-WEIGHT-M: the line a food saved offline carries (MealSectionCard), in this card's unit.
-            const glass = metric ? `${entry.amount_ml} ml` : `${Math.round(entry.amount_ml / ML_PER_OZ)} oz`;
-            const offlineMark = entry.offline === 'refused' ? "Couldn't log water"
-              : entry.offline ? `Saved offline. ${glass} of water will sync when you reconnect.` : null;
+            const offlineMark = waterOfflineLine(entry.offline, entry.amount_ml, metric);
             return (
               <View key={entry.id} style={styles.entryRow}>
                 <View style={[styles.entryText, offlineMark ? styles.entryTextOffline : null]}>
