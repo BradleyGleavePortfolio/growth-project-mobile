@@ -1,0 +1,206 @@
+/**
+ * LINE-DONE-M: the last page laid out by the phone's own engine with the app's own letters, on the five phones of the drawing:
+ * the contents its measure.js checks for "done", at normal text and at 130 percent, and what the drawing does not show: a
+ * workout that is not sent yet and one of the client's own.
+ */
+import React from 'react';
+import { Dimensions, Platform, StyleSheet, type TextStyle } from 'react-native';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { PHONES, type LinePhone } from '../../../../../testSupport/linePages';
+import { onPhone, type Part, type Placed } from '../../../../../testSupport/phoneScreen';
+import type { LoggedWorkout } from '../../sessionQuality';
+import type { SessionExercise } from '../../types';
+import { LineDone } from '../LineDone';
+import type { LineEngine } from '../lineModel';
+import { lineColors } from '../lineRules';
+
+jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_500Medium_Italic: 1, useFonts: () => [true] }));
+jest.mock('../../../../../components/share/ShareSheet', () => ({ __esModule: true, default: () => null }));
+
+const nothing = () => undefined;
+const SQUAT = 'Goblet Squat';
+const BENCH = 'Smith Machine Incline Bench Press';
+const OWN = 'My left shoulder felt a little tight on the last two rounds, so I went lighter on the push-ups and skipped the last one. Everything else felt good.';
+const exercise = (exerciseName: string, weight: number, sets: number, left = 0): SessionExercise => ({
+  exerciseId: exerciseName, exerciseName, sets: Array.from({ length: sets }, (_, i) => ({ weight, reps: 10, completed: i < sets - left })),
+});
+const before = (exercise_name: string, weight: number): LoggedWorkout => ({
+  id: 'last', exercises: [{ exercise_name, muscle_group: 'legs', sets_completed: 1, weight_per_set: [weight], reps_per_set: [10] }],
+});
+interface Content { up?: [name: string, weight: number]; left?: number; parts?: number; coach?: string; own?: string; effort?: number; status?: LineEngine['finished']['status']; alone?: boolean }
+/** A finished workout of 19 sets, or of one for each exercise: what the page is given. */
+function engineOf({ up, left = 0, parts = 8, own = '', effort = null as never, status = 'open', alone = false }: Content): LineEngine {
+  const sets = Math.max(19, parts);
+  const rest = sets - (parts - 1);
+  const [name, weight] = up ?? [SQUAT, 35];
+  const exercises = [exercise(name, weight, rest, left), ...Array.from({ length: parts - 1 }, (_, i) => exercise(`Move ${i}`, 0, 1))];
+  return {
+    ready: true, name: 'Session A', assignmentId: alone ? undefined : 'a', exercises, blocks: exercises.map((_, i) => [i]),
+    history: up ? [before(name, weight - 5)] : [], historyState: 'loaded', bodyWeight: {}, totals: { done: sets - left, sets }, clock: '40:00', minutes: 40,
+    rest: { on: false, seconds: 0, total: 0, add: nothing, end: nothing },
+    finished: { open: true, status, records: [], effort, note: alone ? '' : own, setEffort: nothing, setNote: nothing, close: nothing },
+    notes: alone ? own : '', setNotes: nothing, needsWeight: () => false, enter: nothing, toggle: nothing, addSet: nothing, removeSet: nothing, remove: nothing,
+    move: nothing, swap: nothing, add: nothing, setNote: nothing, setRest: nothing, howTo: nothing, finish: nothing, send: nothing, again: nothing,
+    leave: nothing, saveForLater: nothing, inFront: () => true,
+  };
+}
+function placed(phone: LinePhone, scale: number): Placed[] {
+  const [width, height, top, bottom] = PHONES[phone];
+  const json = screen.toJSON() as unknown as Part | Part[];
+  return onPhone(Array.isArray(json) ? json : [json], { width, height, fontScale: scale, insets: { top, bottom, left: 0, right: 0 } });
+}
+/** Draws the page and tells it what the phone laid out, as the phone does, until nothing changes any more. */
+async function open(phone: LinePhone, scale: number, content: Content): Promise<Placed[]> {
+  const [width, height, top, bottom] = PHONES[phone];
+  const window = { width, height, scale: 3, fontScale: scale };
+  Dimensions.set({ window, screen: window });
+  await render(
+    <SafeAreaProvider initialMetrics={{ insets: { top, bottom, left: 0, right: 0 }, frame: { x: 0, y: 0, width, height } }}>
+      <LineDone engine={engineOf(content)} coach={content.coach ?? 'Sam'} />
+    </SafeAreaProvider>,
+  );
+  let all = placed(phone, scale);
+  const own = by(all, 'line-own');
+  await act(async () => { fireEvent(screen.getByTestId('line-own'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: own.width, height: own.height } } }); });
+  all = placed(phone, scale);
+  return all;
+}
+const by = (all: Placed[], testID: string): Placed => {
+  const found = all.find((one) => one.part.props.testID === testID);
+  if (!found) throw new Error(`not on the page: ${testID}`);
+  return found;
+};
+const words = (part: Part | string): string => (typeof part === 'string' ? part : (part.children ?? []).map(words).join(''));
+const texts = (all: Placed[]) => all.filter(({ part }) => part.type === 'Text');
+const text = (all: Placed[], said: string): Placed => {
+  const found = texts(all).find(({ part }) => words(part) === said);
+  if (!found) throw new Error(`not on the page: "${said}"; it has ${texts(all).map(({ part }) => `"${words(part)}"`).join(', ')}`);
+  return found;
+};
+const foot = (one: Placed) => one.y + one.height;
+
+/** What stands on every one of these pages, whatever it says. */
+function stands(all: Placed[], phone: LinePhone, scale: number, chips = true) {
+  const [W, H, , bottom] = PHONES[phone];
+  const button = by(all, 'line-button');
+  expect(button).toMatchObject({ x: 24, width: W - 48, height: 60 });
+  expect(H - foot(button)).toBeCloseTo(Math.max(16, bottom + 8), 0);
+  const field = by(all, 'line-own');
+  const [size, line] = [Math.round(16 * Math.min(scale, 1.5)), Math.round(16 * Math.min(scale, 1.5) * 1.5)];
+  expect([field.x, field.width]).toEqual([24, W - 48]);
+  const lines = (field.height - 32) / line;
+  expect(Math.abs(lines - Math.round(lines))).toBeLessThan(0.1);
+  expect(Math.round(lines)).toBeGreaterThanOrEqual(1);
+  expect(Math.round(lines)).toBeLessThanOrEqual(4);
+  const input = all.find(({ part }) => /TextInput/.test(part.type))!;
+  expect(StyleSheet.flatten(input.part.props.style as TextStyle)).toMatchObject({ fontFamily: 'Inter_400Regular', fontSize: size, lineHeight: line });
+  const row = all.filter(({ part }) => part.props.accessibilityRole === 'radio');
+  expect(row).toHaveLength(chips ? 3 : 0);
+  row.forEach((chip, i) => {
+    expect(chip.height).toBe(48);
+    expect(chip.y).toBe(row[0].y);
+    if (i) expect(chip.x - row[i - 1].x - row[i - 1].width).toBeCloseTo(8, 0);
+    const label = all[all.indexOf(chip) + 1];
+    expect(label.height).toBeLessThan(2 * line); // on one line, with 10 at least beside it
+    expect(label.x - chip.x).toBeGreaterThanOrEqual(10);
+    expect(chip.x + chip.width - label.x - label.width).toBeGreaterThanOrEqual(10);
+  });
+  if (chips) {
+    expect([row[0].x, Math.round(row[2].x + row[2].width)]).toEqual([24, W - 24]);
+    expect(row[0].width).toBeCloseTo(row[2].width, 0);
+    expect(field.y - foot(row[0])).toBeCloseTo(12, 0);
+  }
+  const middle = by(all, 'line-middle');
+  const content = all[all.indexOf(middle) + 1];
+  expect(content.height).toBeLessThanOrEqual(middle.height + 1);
+  expect(all.some((one) => one.part.props.testID === 'line-fade')).toBe(false);
+  // What it says stands over the chips, each line under the one before it, none at the top row or outside the margins.
+  const top = by(all, 'line-top');
+  const said = texts(all).filter((one) => one.y >= middle.y - 40 && one.y < (chips ? row[0].y : field.y) - 1);
+  expect(said.length).toBeGreaterThan(1);
+  for (const one of said) {
+    expect(one.x + one.width).toBeLessThanOrEqual(W - 12);
+    const style = StyleSheet.flatten(one.part.props.style as TextStyle);
+    expect(one.y + Number(style.paddingVertical ?? 0)).toBeGreaterThan(foot(top) - 1);
+  }
+  expect(foot(button) - 60 - foot(field)).toBeGreaterThanOrEqual(64 * 0.7 - 1);
+  expect(foot(button) - 60 - foot(field)).toBeLessThanOrEqual(65);
+  return { field, lines: Math.round(lines), chips: row, said };
+}
+beforeEach(() => jest.replaceProperty(Platform, 'OS', 'ios'));
+afterEach(async () => { await cleanup(); jest.restoreAllMocks(); });
+
+const SHOULDER = 'My left shoulder felt tight.';
+/** measure.js, X, page "done", without the keyboard: what it shows in large, and what it is made of. */
+const CONTENTS: Array<[string, string[], Content]> = [
+  ['a long name with a large weight', [`${BENCH}, up\u00a0to`, '225\u00a0lb'], { up: [BENCH, 225] }],
+  ['nothing went up', ['19\u00a0sets'], {}],
+  ['two sets left out', ['17\u00a0of\u00a019\u00a0sets'], { left: 2 }],
+  ['a workout of twenty exercises', ['20\u00a0sets'], { parts: 20 }],
+  ['a coach with a long name', [`${SQUAT}, up\u00a0to`, '35\u00a0lb'], { up: [SQUAT, 35], coach: 'Maximilian' }],
+  ['own words on one line', [`${SQUAT}, up\u00a0to`, '35\u00a0lb'], { up: [SQUAT, 35], own: SHOULDER }],
+  ['own words on four lines', [`${SQUAT}, up\u00a0to`, '35\u00a0lb'], { up: [SQUAT, 35], own: OWN }],
+  ['own words on eight lines', [`${SQUAT}, up\u00a0to`, '35\u00a0lb'], { up: [SQUAT, 35], own: `${OWN} ${OWN}` }],
+  ['the longest of all', [`${BENCH}, up\u00a0to`, '225\u00a0lb'], { up: [BENCH, 225], own: `${OWN} ${OWN}` }],
+];
+
+describe.each(Object.keys(PHONES) as LinePhone[])('%s', (phone) => {
+  it.each(CONTENTS)('%s: every line is whole and in its place, also at 130 percent text', async (_case, said, content) => {
+    for (const scale of [1, 1.3]) {
+      const all = await open(phone, scale, content);
+      const page = stands(all, phone, scale);
+      expect(page.said.map(({ part }) => words(part))).toEqual(['All done', ...said]);
+      expect(text(all, `Send to ${content.coach ?? 'Sam'}`)).toBeTruthy();
+      if (scale === 1) expect(page.lines).toBe(content.own === undefined ? 1 : content.own === SHOULDER ? 1 : 4);
+      if (scale === 1 && phone !== '360x780') expect(new Set(page.chips.map((chip) => Math.round(chip.width))).size).toBe(1); // three equal
+      await cleanup();
+    }
+  });
+
+  it('not sent: the title stays, under it what happened, and the button tries again', async () => {
+    for (const scale of [1, 1.3]) {
+      const all = await open(phone, scale, { up: [SQUAT, 35], status: 'notSent', effort: 9, own: OWN, coach: 'Maximilian' });
+      const page = stands(all, phone, scale);
+      expect(page.said.map(({ part }) => words(part))).toEqual([
+        'All done', 'Not sent to Maximilian yet', 'Your sets are safe on this phone. They go to Maximilian when the connection is back, or you can try now.',
+      ]);
+      expect(text(all, 'Try again')).toBeTruthy();
+      await cleanup();
+    }
+  });
+
+  it('a workout of the client\'s own: no chips, its own button', async () => {
+    const all = await open(phone, 1, { alone: true, own: SHOULDER });
+    const page = stands(all, phone, 1, false);
+    expect(page.said.map(({ part }) => words(part))).toEqual(['All done', '19\u00a0sets']);
+    expect(text(all, 'Finish workout')).toBeTruthy();
+  });
+});
+
+it('an answer and words that come in are drawn: the chip is filled, the words stand in the field', async () => {
+  const all = await open('MEDIUM', 1, { up: [SQUAT, 35], effort: 6, own: SHOULDER });
+  const chips = all.filter(({ part }) => part.props.accessibilityRole === 'radio');
+  const look = chips.map(({ part }) => { const { backgroundColor, borderColor, borderWidth } = StyleSheet.flatten(part.props.style as TextStyle); return [backgroundColor, borderColor, borderWidth]; });
+  const { light } = lineColors;
+  expect(look).toEqual([[undefined, light.edge, 1], [light.panel, light.fill, 1], [undefined, light.edge, 1]]);
+  expect(chips.map(({ part }) => (part.props.accessibilityState as { checked: boolean }).checked)).toEqual([false, true, false]);
+  expect(all.find(({ part }) => /TextInput/.test(part.type))!.part.props.value).toBe(SHOULDER);
+});
+
+it('at the largest text the chips still hold their words, and the page scrolls to its end', async () => {
+  for (const phone of Object.keys(PHONES) as LinePhone[]) {
+    const all = await open(phone, 2, { up: [BENCH, 225], own: OWN });
+    const chips = all.filter(({ part }) => part.props.accessibilityRole === 'radio');
+    chips.forEach((chip) => {
+      const label = all[all.indexOf(chip) + 1];
+      expect(label.x - chip.x).toBeGreaterThanOrEqual(10);
+      expect(chip.x + chip.width).toBeLessThanOrEqual(PHONES[phone][0] - 23);
+    });
+    const [middle, field] = [by(all, 'line-middle'), by(all, 'line-own')];
+    const content = all[all.indexOf(middle) + 1];
+    if (content.height > middle.height + 1) expect(by(all, 'line-fade')).toBeTruthy();
+    expect(foot(field)).toBeLessThanOrEqual(foot(content) - 40);
+    await cleanup();
+  }
+});
