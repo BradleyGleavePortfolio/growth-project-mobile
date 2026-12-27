@@ -65,6 +65,8 @@ The engine runs a push-then-pull cycle:
 
 2. **Pull**: fetch the last 20 workouts from `/workouts` and insert any that are not already in the local DB (by `server_id`). Records currently `pending` are not overwritten.
 
+**Read by Home**: `listUnsentCompletions(userId)` lists the finished workouts the server has not wholly answered for (not sent, refused, or stored with the finish of the coach's day still waiting). It only reads; Home's Movements ring counts today's exercises from it.
+
 **Conflict policy**: server wins. The local `conflict` record is surfaced as a non-blocking toast so the user is aware, but the server copy is the authoritative version.
 
 **Trigger points**:
