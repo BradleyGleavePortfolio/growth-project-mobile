@@ -101,32 +101,58 @@ function Board({ client, coachId }: { client: CurrentUser; coachId: string }): R
   const [full, setFull] = useState(false);
 
   const asked = useRef(0);
-  const load = useCallback(async (silent = false) => {
+  /** One read of the board. Undefined: it was asked again since, and that answer counts. */
+  const read = useCallback(async () => {
     asked.current += 1;
     const mine = asked.current;
-    setFailed(false);
-    if (!silent) setLoading(true);
     const answer = await getLeaderboard().catch(() => null);
-    if (mine !== asked.current) return; // asked again since: that answer counts
+    if (mine !== asked.current) return undefined;
     if (answer) setData(answer);
+    if (answer && !answer.viewer.is_opted_in) setFull(false); // who shares again starts with the two beside them
+    return answer;
+  }, []);
+  const load = useCallback(async (silent = false) => {
+    setFailed(false);
+    setProblem(null);
+    if (!silent) setLoading(true);
+    const answer = await read();
+    if (answer === undefined) return;
     setFailed(!answer);
     setLoading(false);
-  }, []);
+  }, [read]);
   useEffect(() => {
     void load();
     return () => { asked.current += 1; };
   }, [load]);
 
-  // Back from the settings page (shared, stopped, another name) shows the new state.
+  // Back from the settings page (shared, stopped, another name) shows the new state. The board that stood here may be the
+  // one the person has just left, so it goes: once that page covers it (a swipe back uncovers what lies under it), or at the
+  // latest on the way back. The three still rows wait for the answer. A change of tab stays silent.
   const away = useRef(false);
+  const inSettings = useRef(false);
+  const toSettings = (...at: Array<{ at: 'what-counts' }>) => {
+    inSettings.current = true;
+    navigation?.navigate('LeaderboardSettings', ...at);
+  };
   useEffect(() => {
     if (!navigation) return undefined;
-    const offBlur = navigation.addListener('blur', () => { away.current = true; });
-    const offFocus = navigation.addListener('focus', () => {
-      if (away.current) void load(true);
-      away.current = false;
-    });
-    return () => { offBlur(); offFocus(); };
+    const dropOld = () => {
+      if (!inSettings.current) return;
+      setData((old) => (old?.viewer.is_opted_in ? null : old));
+      setFull(false);
+    };
+    const offs = [
+      navigation.addListener('blur', () => { away.current = true; }),
+      navigation.addListener('transitionEnd' as 'blur', dropOld), // the native stack's own word
+      navigation.addListener('focus', () => {
+        if (!away.current) return;
+        dropOld();
+        away.current = false;
+        inSettings.current = false;
+        void load(true);
+      }),
+    ];
+    return () => offs.forEach((off) => off());
   }, [navigation, load]);
 
   const refresh = async () => {
@@ -143,7 +169,11 @@ function Board({ client, coachId }: { client: CurrentUser; coachId: string }): R
       await load(true);
     } catch (err) {
       // A name the server's word check refuses: its own reason, not "try again".
-      setProblem(contentRejectedMessage(err) ?? 'Could not save your preference. Try again.');
+      const refused = contentRejectedMessage(err);
+      setProblem(refused ?? 'Could not save your preference. Try again.');
+      // Any other failure may be a lost answer to a save the server took: one more silent look. Shared takes the card away
+      // with its words; private, or no answer, leaves them.
+      if (!refused) void read();
     } finally {
       setSaving(false);
     }
@@ -154,7 +184,7 @@ function Board({ client, coachId }: { client: CurrentUser; coachId: string }): R
 
   const whose = `${coach}'s`;
   const settings = (
-    <Pressable onPress={() => navigation?.navigate('LeaderboardSettings')} accessibilityRole="button" accessibilityLabel="Board settings"
+    <Pressable onPress={() => toSettings()} accessibilityRole="button" accessibilityLabel="Board settings"
       style={({ pressed }) => [s.sliders, pressed && s.pressed]} testID="leaderboard-settings-link">
       <SlidersGlyph />
     </Pressable>
@@ -191,9 +221,9 @@ function Board({ client, coachId }: { client: CurrentUser; coachId: string }): R
       contentContainerStyle={[s.top, { paddingBottom: 24 + insets.bottom }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={fp.forest} colors={[fp.forest]} />}
       ListHeaderComponent={!shares ? (
-        <PrivateCard count={board.filter((e) => !e.isRequester).length} whose={whose} name={own?.displayName ?? nameOthersSee(client)}
+        <PrivateCard count={data.sharing_count ?? board.filter((e) => !e.isRequester).length} whose={whose} name={own?.displayName ?? nameOthersSee(client)}
           saving={saving} problem={problem} onShare={() => void share()}
-          onHow={() => navigation?.navigate('LeaderboardSettings', { at: 'what-counts' })} />
+          onHow={() => toSettings({ at: 'what-counts' })} />
       ) : (
         <>
           {own ? <PlaceCard rank={own.rank} count={board.length} score={own.combinedScore} change={own.weekDelta} />

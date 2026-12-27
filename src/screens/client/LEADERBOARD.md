@@ -26,6 +26,13 @@ The board of one coach's clients who share a score. Drawn in `CommunityPage` (th
 
 A refused or failed "Share my place" is said on the card, over the button: the word check's own reason
 (422 `community.content.rejected`), or "Could not save your preference. Try again."
+After any failure but a refused name the page reads the board once more by itself, because the server may have saved
+it and only the answer was lost: "shared" shows the place, private or no answer leaves the card with its words. The
+next read of the page takes an old "Could not save" away.
+
+**Back from Board settings:** the board that stood there goes as soon as that page covers it, and the three still rows
+wait for the new answer, so a person who has just stopped never sees it again, by Back or by a swipe. It starts anew
+with the place and the two beside it. A change of tab reads in silence.
 
 **Who is on it:** a person the viewer blocked leaves the rows, the count and the places at once, also when
 the server's answer still holds them. Press and hold a row (or its "Block" action for a screen reader) to
@@ -69,7 +76,7 @@ navigation.navigate('LeaderboardSettings');
 
 | Function | Endpoint | Description |
 |----------|----------|-------------|
-| `getLeaderboard()` | `GET /me/leaderboard` | Fetch ranked roster leaderboard. |
+| `getLeaderboard()` | `GET /me/leaderboard`, header `x-client-challenge-view: 2` | Fetch ranked roster leaderboard, and `sharing_count` from a server that counts. Without it the page counts the rows. |
 | `setLeaderboardOptIn(payload)` | `POST /me/leaderboard/opt-in` | Toggle opt-in, set display name. |
 
 ---
