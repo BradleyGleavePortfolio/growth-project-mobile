@@ -34,7 +34,7 @@ jest.mock('../../lib/userCache', () => ({ ...jest.requireActual('../../lib/userC
 jest.mock('../../hooks/useAiWithdrawalDrain', () => ({ useAiWithdrawalDrain: () => {} }));
 jest.mock('../../hooks/useCommunity', () => ({ useCommunityBadge: () => ({ total: 0 }) }));
 jest.mock('../../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
-jest.mock('../../hooks/useNetworkStatus', () => ({ useNetworkStatus: () => ({ isOnline: true, isInternetReachable: true }) }));
+jest.mock('../../hooks/useNetworkStatus', () => ({ ...jest.requireActual('../../hooks/useNetworkStatus'), useNetworkStatus: () => ({ isOnline: true, isInternetReachable: true }) }));
 jest.mock('../../hooks/useCalendar', () => ({
   useMyCoaches: () => ({ data: [{ coach_id: 'coach', name: 'Sam Rivera' }], isFetched: true }), useMySessions: () => ({ data: [] }), usePastSessions: () => ({ data: [] }), useBookableTypes: () => [],
 }));
