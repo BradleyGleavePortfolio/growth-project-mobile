@@ -35,15 +35,22 @@ their actual rank.
 
 ### `LeaderboardSettingsScreen.tsx`
 
-Full opt-in management screen, accessible from the MoreStack.
+"Board settings", behind the sliders of the board (LEADERBOARD-SETTINGS-M, Style B of the picked drawings), in `CommunityPage`.
 
 **Sections:**
 
-1. **Toggle** — opt in / out with a single Switch. Optimistic update; reverts on error.
-2. **Display name** — text input (max 40 chars), shown only when opted in. Save button
-   appears only when the name has changed. A refused name shows the server's reason (toggle and Save).
-3. **Explainer** — plain-English breakdown of what is measured, what is never shared,
-   and who can see the user.
+1. **What others see now**: the own row as the board draws it, or "Nothing. You are private.", and the switch "Share my
+   place". The row is what the server has said yes to; the switch moves at once and goes back with the reason on a refusal.
+   Turning it off asks nothing. While private the own score is not drawn, though the server sends it.
+2. **Name on the board**: up to 40 characters. Blank sends no name and the server derives one. There is no save button: a name
+   is saved when the field is left (a tick), when another page comes in front, and by Back, which waits for the answer; a
+   second Back waits for nothing. A refused name stays in the field with the server's reason, and the old one stays on the
+   board. The server keeps a name only for a person who shares, so one typed in private goes with the switch.
+3. **What counts, last 30 days**: one line from `SCORE_PARTS`, the server's own shares. The param `{ at: 'what-counts' }`
+   opens the page there, with the screen reader's focus.
+4. **Never shown**: one line.
+
+A read that fails says so, with Try again; it never draws the person as private.
 
 ---
 
