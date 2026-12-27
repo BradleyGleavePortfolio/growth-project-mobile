@@ -191,6 +191,17 @@ is unchanged. Search, Activity, layers, public spaces and the welcome card are
 left out here (each its own v1 row, 203-D62). Tests: `D10CCoachHome.test.tsx`, `D10CNewSpace.test.tsx`,
 `navigation/__tests__/D10CCoachHomeSwitch.test.tsx`, `api/__tests__/D10CCreateBody.test.ts`.
 
+## What the coach's list knows of each space (COACH-SPACE-DATA-M)
+
+`useCoachCohorts()` gives each row the server's `unread_count` (the coach's new messages in it, 0 to 99, where 99 is 99 or
+more; 0 from a server that sends none), the section it sits in (`parent_id`, null at the top level), its place there
+(`sort_order`) and its packages (`package_ids`). One odd field never fails the list. A read in the space reads the list
+again, so the number falls. `coachSpaceTree.ts` puts the rows in the order and the layers the coach made (at most 3; a row
+whose section is missing, is no section or loops back sits at the top level, so no space is ever lost), and gives the folded
+view and the sections a new space can go in. `coachCommunityApi.saveLayout` saves places in one call. The Home and its
+pages draw none of this yet; the K2 Cohorts page, which opens only with both switches off, says "{n} unread" from the
+number. Tests: `coachSpaceTree.test.ts`, `api/coachCommunityApi.test.ts`, `hooks/__tests__/coachSpaceData.test.tsx`.
+
 ## Who has access and Change visibility (COACH-SPACE-ACCESS-M)
 
 `CoachSpaceAccessScreen.tsx` (C6CHAT-S-V2 k04, route `CoachSpaceAccess { cohortId,
