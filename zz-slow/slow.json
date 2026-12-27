@@ -1,0 +1,74 @@
+{
+ "rootDir": "..",
+ "projects": [
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/a.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "a",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/hooks/__tests__/zzb.voiceFindCatchUp.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.workoutListsReadAgain.test.tsx",
+    "<rootDir>/src/services/__tests__/zzb.sweepMealPlans.B2.resumeRereadsPlan.test.tsx",
+    "<rootDir>/src/__tests__/zzb.whatClientsRead.test.tsx",
+    "<rootDir>/src/screens/coach/programs/__tests__/zzb.programsLibraryStyleC.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.lo1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.ls1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.ls1268.btest.test.tsx",
+    "<rootDir>/src/__tests__/zzb.newMessageLateAnswer.test.tsx",
+    "<rootDir>/src/hooks/__tests__/zzb.useWearableInsight.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/b.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "b",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/hooks/__tests__/zzb.voiceFindCatchUp.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.workoutListsReadAgain.test.tsx",
+    "<rootDir>/src/services/__tests__/zzb.sweepMealPlans.B2.resumeRereadsPlan.test.tsx",
+    "<rootDir>/src/__tests__/zzb.whatClientsRead.test.tsx",
+    "<rootDir>/src/screens/coach/programs/__tests__/zzb.programsLibraryStyleC.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.lo1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.ls1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.ls1268.btest.test.tsx",
+    "<rootDir>/src/__tests__/zzb.newMessageLateAnswer.test.tsx",
+    "<rootDir>/src/hooks/__tests__/zzb.useWearableInsight.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/p.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "p",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/hooks/__tests__/zzb.useWearableInsight.test.tsx"
+   ]
+  }
+ ]
+}
