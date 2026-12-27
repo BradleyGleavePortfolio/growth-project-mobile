@@ -269,13 +269,17 @@ describe('which exercise of the coach a swap replaced', () => {
   it.each<[string, Extra, unknown[], unknown[]]>([
     ['an added exercise beside a swapped one', { swapped: [swap('seed:legs-009')] }, [press, row], []],
     ['one name in place of two of the coach\'s', { swapped: [swap(), swap(PRESS, 'seed:legs-002', 3)] }, [press, row], []],
-    ['the coach\'s own exercise of the same name', { swapped: [swap()] }, [lift('Leg Press', 1, 3), row], []],
     ['the replaced one has no name in the saved finish', {}, [press, row], [day([inSave(), rowSaved])]],
     ['a finish without the mark', {}, [press, row], [day([saved('Back Squat', some(0, 3), { plan_order: 1, asked_sets: 3 }), saved('Leg Press', some(3, 3)), rowSaved])]],
     ['broken rows', { swapped: [null, 7, 'x', { ...swap(), plan_order: '1' }, { ...swap(), exercise_external_id: null }] }, [press, row], []],
     ['a list that is text', { swapped: 'Leg Press' }, [press, row], []],
   ])('no line where it is not known: %s', async (_case, extra, exercises, days) => {
     expect((await lines({ not_done: [], ...extra }, exercises, days)).slice(0, 4)).toEqual(plain);
+  });
+
+  it('the coach\'s own exercise of the same name does not say it, the swapped one does', async () => {
+    const own = lift('Leg Press', 3, 3);
+    expect(await lines({ not_done: [], swapped: [swap()] }, [own, row, { ...press, id: 'again' }])).toEqual([...plain, ...told('Back Squat').slice(0, 3)]);
   });
 
   it('two exercises of one name on that day, one swapped in and one added: neither says it', async () => {
