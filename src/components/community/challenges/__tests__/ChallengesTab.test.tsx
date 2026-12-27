@@ -224,6 +224,15 @@ describe('which one, and what stands under it', () => {
     expect((await screen.findByTestId('community-challenges-leaderboard')).props.accessibilityLabel).toBe('Leaderboard');
     expect(screen.queryByText('Private')).toBeNull();
   });
+  it('large letters on a small phone: "Private" goes under "Leaderboard", no word breaks and no sign shrinks', async () => {
+    answers(challenge({ my_participation: mine(7) }));
+    await openTab();
+    await screen.findByText('Private');
+    const words = StyleSheet.flatten(screen.getByTestId('community-challenges-leaderboard-words').props.style);
+    expect(words).toMatchObject({ flex: 1, flexDirection: 'row', flexWrap: 'wrap' });
+    expect(StyleSheet.flatten(screen.getByText('Leaderboard').props.style)).toMatchObject({ flexGrow: 1 });
+    expect(StyleSheet.flatten(screen.getByText('Leaderboard').props.style).flex).toBeUndefined(); // its own width counts
+  });
   it('draws no lesson and no Classroom: they are v1.1', async () => {
     answers(challenge({ my_participation: mine(7) }));
     await openTab();
