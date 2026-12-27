@@ -129,6 +129,17 @@ describe('joined: "7 of 12, 14 days left"', () => {
     expect(api.updateProgress).toHaveBeenCalledTimes(1);
     expect(api.updateProgress).toHaveBeenCalledWith('ch-1', 8);
   });
+  it('the box lets no words out: with letters in it there is nothing to save', async () => {
+    answers(challenge({ my_participation: mine(7) }));
+    await openTab();
+    await fireEvent.press(await screen.findByTestId('community-challenge-log'));
+    for (const words of ['great job', '8 sessions', '  ']) {
+      await fireEvent.changeText(screen.getByTestId('community-challenge-progress-input'), words);
+      expect(screen.getByTestId('community-challenge-progress-submit').props.accessibilityState).toMatchObject({ disabled: true });
+      await fireEvent.press(screen.getByTestId('community-challenge-progress-submit'));
+    }
+    expect(api.updateProgress).not.toHaveBeenCalled();
+  });
   it('is read again when the page is back in front: a session logged on the challenge\'s page shows', async () => {
     answers(challenge({ my_participation: mine(7) }));
     await openTab();
