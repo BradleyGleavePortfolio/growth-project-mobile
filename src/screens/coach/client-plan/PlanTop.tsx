@@ -1,6 +1,6 @@
 /**
  * PLAN-DAY-PAGE-M: the green top of the coach's page of one client's days: whose they are, the ring and the week, the way
- * to other weeks, the strip whose days open, and beside the name the step back of an unsent change (PLAN-DAY-SEND-M).
+ * to other weeks, the strip whose days open, and beside the name the arrow that takes the last change back.
  */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -26,7 +26,7 @@ interface PlanTopProps {
   /** The Monday of the last week with a planned day; null: no end is known. */
   last: string | null;
   onBack: () => void; onDay: (day: string) => void; onWeek: (days: 7 | -7) => void;
-  /** Null: there is no step to take back. */
+  /** Null: there is nothing to take back. */
   onUndo: (() => void) | null;
   sending: boolean;
 }

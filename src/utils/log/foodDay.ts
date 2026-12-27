@@ -238,6 +238,6 @@ export const weekday = (date: string) => new Date(`${date}T00:00:00`).toLocaleDa
 /** "yesterday" for `yesterday` (passed only while today is shown, as in the search sheet), else the weekday. */
 export const dayWord = (date: string, yesterday: string | null) => (date === yesterday ? 'yesterday' : weekday(date));
 
-/** "Logged yesterday and on Tuesday", "Logged on Monday and on Friday". */
+/** "Logged yesterday and on Tuesday", "Logged on Monday and on Friday": the two newest of `days`, which come newest first. */
 export const loggedOn = (days: string[], yesterday: string | null) =>
-  `Logged ${joinNames(days.map((d) => (d === yesterday ? 'yesterday' : `on ${weekday(d)}`)))}`;
+  `Logged ${joinNames(days.slice(0, 2).map((d) => (d === yesterday ? 'yesterday' : `on ${weekday(d)}`)))}`;

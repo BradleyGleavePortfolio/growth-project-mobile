@@ -154,12 +154,16 @@ it('retains verified foods while refreshing the same day', async () => {
   expect(screen.getByText('Rolled oats')).toBeTruthy();
 });
 
+/** The day has water as one row (FOOD-C2-MATCH-M); the glasses with Remove stand on the card behind its words. */
+const openWater = async () => fireEvent.press(await screen.findByLabelText(/^Water, .* Show today's water$/));
+
 it('confirms water removal, keeps the entry while pending, and updates only water on success', async () => {
   jest.mocked(waterApi.getDaily).mockResolvedValue({ ...ok, data: { total_ml: 710, logs: waterEntries } });
   let resolveDelete: ((value: AxiosResponse) => void) | undefined;
   jest.mocked(waterApi.deleteEntry).mockReturnValue(new Promise((resolve) => { resolveDelete = resolve; }));
   await show();
   await screen.findByTestId('food-day-masthead');
+  await openWater();
   await fireEvent.press(await screen.findByTestId('remove-water-water-2'));
   expect(Alert.alert).toHaveBeenLastCalledWith(
     'Remove water entry?', expect.any(String),
@@ -187,6 +191,7 @@ it('keeps saved water and its total after a failed removal, and permits another 
   jest.mocked(waterApi.deleteEntry).mockRejectedValueOnce(new Error('Offline'));
   await show();
   await screen.findByTestId('food-day-masthead');
+  await openWater();
   await fireEvent.press(await screen.findByTestId('remove-water-water-1'));
   const remove = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2]?.find((button) => button.text === 'Remove');
   await act(async () => { await remove?.onPress?.(); });
@@ -203,6 +208,7 @@ it('makes a newly saved quick add removable without another day read, and clears
   await show();
   await screen.findByText('Rolled oats');
   await fireEvent.press(screen.getByLabelText('Add 8 ounces of water'));
+  await openWater();
   await screen.findByTestId('remove-water-water-new');
   expect(waterApi.log).toHaveBeenCalledWith({ date, amount_ml: 237 }, expect.stringMatching(/^pfl_/));
   await act(async () => useClientStore.getState().setSelectedDate(addDays(date, -1)));
