@@ -87,7 +87,7 @@ const later = () => { const it: { come: (a: unknown) => Promise<void> } = {} as 
 const tick = (ms = 100) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
 
 const BACK = 'Your change is taken back.';
-const ELSEWHERE = 'This day was changed somewhere else a moment ago. Here it is now.';
+const ELSEWHERE = 'This day was changed somewhere else. Here it is now.';
 const NOT_SAVED = 'That did not save. Check your connection, then try again.';
 
 beforeEach(() => {
@@ -407,7 +407,7 @@ describe('a first tap for later days whose answer was lost, then another tap', (
     put.mockRejectedValueOnce(refusal(409, 'day_changed')).mockResolvedValueOnce(answer(at(TUE), ['tue', ...TUESDAYS]));
     await send();
     await tick();
-    expect(card()).toHaveTextContent('This day and 3 later ones are changed. Make your change again.');
+    expect(card()).toHaveTextContent('Your first change was saved on this day and 3 later ones. Now make the new change again.');
     expect([reps(11), screen.queryByTestId('plan-send')]).toEqual([1, null]);
   });
   it('the second tap was for more days: the page also says that this is still to do', async () => {
@@ -417,7 +417,7 @@ describe('a first tap for later days whose answer was lost, then another tap', (
     await send();
     await tick();
     expect(puts().map((p) => p.also)).toEqual([TUESDAYS, ['thu', ...TUESDAYS], TUESDAYS]);
-    expect(card()).toHaveTextContent('This day and 3 later ones are changed. Make your change again.');
+    expect(card()).toHaveTextContent('Your first change was saved on this day and 3 later ones. Now make the new change again.');
     expect(HapticService.success).not.toHaveBeenCalled();
   });
   it('no answer to a tap is one request: only a refusal as changed is followed by the question', async () => {
@@ -437,7 +437,7 @@ describe('a first tap for later days whose answer was lost, then another tap', (
     put.mockRejectedValue(refusal(409, 'day_changed'));
     await send();
     expect([put.mock.calls.length, arrow()]).toEqual([3, null]);
-    expect(card()).toHaveTextContent(`${ELSEWHERE} Make your change again.`);
+    expect(card()).toHaveTextContent('This day was changed somewhere else a moment ago. Here it is now. Make your change again.');
   });
   it('no answer to the question: the change stays, and the next tap asks again', async () => {
     await first();
@@ -479,5 +479,16 @@ it.each(['Jordan Reyes', 'Christopher Reyes'])('on every phone and with every si
     await tick();
     look();
   }
-  expect(lines).toEqual(expect.arrayContaining([`${BACK} 2 stay as they were.`, ELSEWHERE]));
+  // The longest line of all: a lost first tap for later days, then a tap with more in it.
+  put.mockRejectedValueOnce(LOST).mockRejectedValueOnce(refusal(409, 'day_changed')).mockResolvedValueOnce(answer(at(TUE), ['tue', 'tue2', 'tue3'], ['tue4']));
+  await more();
+  await fireEvent.press(screen.getByTestId('plan-days-program'));
+  await send();
+  await tick();
+  await more();
+  await send();
+  await tick();
+  look();
+  const longest = 'Your first change was saved on this day and 2 later ones. 1 stays as it was. Now make the new change again.';
+  expect(lines).toEqual(expect.arrayContaining([`${BACK} 2 stay as they were.`, ELSEWHERE, longest]));
 }, 240_000);
