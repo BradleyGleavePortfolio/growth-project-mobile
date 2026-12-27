@@ -89,25 +89,33 @@ function OneLine({ row, parts, spoken, onOpen, field }: {
   );
 }
 
+/**
+ * The 0s the client typed, set by set: each is a number and no blank for last time's to fill. LineWorkout keeps them while the
+ * workout is open, so they are there after a rest and behind the dots.
+ */
+export interface Zeros { of: (at: Cursor) => readonly NumberField[]; keep: (at: Cursor, fields: readonly NumberField[]) => void }
+
 /** What was opened, asked for and typed in one set. */
-interface Typing { here: string; open: NumberField | null; asked: boolean; text: Partial<Record<NumberField, string>>; zero: NumberField[] }
+interface Typing { here: string; open: NumberField | null; asked: boolean; text: Partial<Record<NumberField, string>> }
 
 /** The numbers of the set in front as lines for a page, whether the keyboard is up for them, and what the page's button does. */
-export function useLitNumbers({ engine, at, large, onDone }: {
+export function useLitNumbers({ engine, at, large, onDone, zeros }: {
   engine: LineEngine;
   at: Cursor;
   /** No clip: the numbers take its place. */
   large: boolean;
   onDone: (typed?: ReadonlyArray<NumberField>) => void;
+  zeros: Zeros;
 }): { pieces: LineDraw[]; typing: boolean; button: LineButton } {
   const exercise = engine.exercises[at.exercise];
   const set = exercise.sets[at.set];
   // One page goes from set to set: nothing of the last one stays.
-  const fresh: Typing = { here: `${at.exercise}-${at.set}`, open: null, asked: false, text: {}, zero: [] };
+  const fresh: Typing = { here: `${at.exercise}-${at.set}`, open: null, asked: false, text: {} };
   const [state, setState] = useState(fresh);
   const current = (was: Typing) => (was.here === fresh.here ? was : fresh);
   const change = (next: (was: Typing) => Partial<Typing>) => setState((was) => ({ ...current(was), ...next(current(was)) }));
-  const { here, open, asked, text, zero } = current(state);
+  const { here, open, asked, text } = current(state);
+  const zero = zeros.of(at);
   const { numbers, last, asks } = numbersAt(engine, at, zero);
 
   const [since] = useState(Date.now);
@@ -137,7 +145,8 @@ export function useLitNumbers({ engine, at, large, onDone }: {
   const type = (field: NumberField, raw: string) => {
     const words = field === 'weight' ? sanitizeWeightText(raw) : sanitizeRepsText(raw);
     const value = field === 'weight' ? parseWeightText(words) : parseRepsText(words);
-    change((was) => ({ text: { ...was.text, [field]: words }, zero: [...was.zero.filter((one) => one !== field), ...(words && !value ? [field] : [])] }));
+    change((was) => ({ text: { ...was.text, [field]: words } }));
+    zeros.keep(at, [...zero.filter((one) => one !== field), ...(words && !value ? [field] : [])]);
     engine.enter(at.exercise, at.set, field, value);
   };
   /** The client's own text while it is typed; before that the number the set shows. */
@@ -201,7 +210,8 @@ export function useLitNumbers({ engine, at, large, onDone }: {
       void HapticService.softImpact();
       stay();
       Keyboard.dismiss();
-      change(() => ({ open: null, text: {}, zero: [] }));
+      close();
+      zeros.keep(at, []);
       engine.enter(at.exercise, at.set, 'weight', last.weight);
       engine.enter(at.exercise, at.set, 'reps', last.reps);
     };

@@ -7,13 +7,12 @@ import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import HapticPressable from '../../../../components/HapticPressable';
 import { radius } from '../../../../theme/tokens';
 import { roundOf } from '../supersetRounds';
-import { useClipSlot } from './clipSlot';
 import { LinePage, type LineDraw } from './LinePage';
 import { barParts, type Cursor, type LineEngine } from './lineModel';
 import { lineNowWords } from './lineNowWords';
 import { ems, interLine, lineColors, sizes } from './lineRules';
 import { lineWords, numbersLine } from './lineWords';
-import { numbersAt } from './LitNumbers';
+import { numbersAt, type Zeros } from './LitNumbers';
 
 export interface LineRestProps {
   engine: LineEngine;
@@ -24,6 +23,9 @@ export interface LineRestProps {
   /** Opens a set over the running rest. */
   onPick: (at: Cursor) => void;
   onMore: () => void;
+  zeros: Zeros;
+  /** The clip of what comes next. None: its line stands alone. LINE-CLIPS-M hands it over; until then there is none. */
+  clip?: Pick<LineDraw, 'shape' | 'sidesMayGo' | 'draw'> | null;
 }
 
 const CHIP = 48;
@@ -31,7 +33,7 @@ const BETWEEN = 12;
 const INSIDE = 20;
 const colors = lineColors.dark;
 
-export function LineRest({ engine, at, last, onPick, onMore }: LineRestProps): React.ReactElement {
+export function LineRest({ engine, at, last, onPick, onMore, zeros, clip }: LineRestProps): React.ReactElement {
   const { exercises, rest } = engine;
   const { width: W, height: H, fontScale } = useWindowDimensions();
   const { label, col } = sizes(W, H, fontScale || 1);
@@ -57,13 +59,12 @@ export function LineRest({ engine, at, last, onPick, onMore }: LineRestProps): R
     ),
   };
   const next = exercises[at.exercise];
-  const clip = useClipSlot(next);
-  const line: LineDraw = { kind: 'line', text: `${next.exerciseName}, ${numbersLine(numbersAt(engine, at).numbers)}` };
+  const line: LineDraw = { kind: 'line', text: `${next.exerciseName}, ${numbersLine(numbersAt(engine, at, zeros.of(at)).numbers)}` };
   const time = `${Math.floor(rest.seconds / 60)}:${String(rest.seconds % 60).padStart(2, '0')}`;
   return (
     <LinePage
       page="rest" dark top="dots" onTop={onMore} bar={barParts(exercises)} testID="line-rest"
-      groups={[[{ kind: 'time', text: time }], [box], clip ? [clip, line] : [line]]}
+      groups={[[{ kind: 'time', text: time }], [box], clip ? [{ ...clip, kind: 'clip' }, line] : [line]]}
       button={{ label: lineWords.startSet(numberOf(at)), onPress: rest.end }}
     />
   );

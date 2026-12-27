@@ -17,8 +17,6 @@ import { LineNow } from '../LineNow';
 import { LineRest } from '../LineRest';
 
 jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_500Medium_Italic: 1, useFonts: () => [true] }));
-let mockClip: LineDraw | null = null;
-jest.mock('../clipSlot', () => ({ useClipSlot: () => mockClip }));
 let mockLead: string | undefined;
 jest.mock('../lineWords', () => {
   const real = jest.requireActual('../lineWords');
@@ -51,6 +49,7 @@ const REST: Rest[] = [
 ];
 
 const nothing = () => undefined;
+const NONE = { of: () => [], keep: nothing };
 const clipOf = (frame: Frame | undefined): LineDraw | null => (frame === null ? null
   : { kind: 'clip', shape: frame === 'square' ? 'square' : 'wide', sidesMayGo: frame !== 'wide' && frame !== 'square', draw: () => null });
 const exercise = (name: string, weight: number, reps: number, done: number, sets: number, note?: string): SessionExercise => ({
@@ -76,16 +75,14 @@ function placed(phone: LinePhone, scale: number): Placed[] {
   return onPhone(Array.isArray(json) ? json : [json], { width, height, fontScale: scale, insets: { top, bottom, left: 0, right: 0 } });
 }
 const now = (phone: LinePhone, scale: number, { name = 'Goblet Squat', weight = 35, reps = 10, lead, last, note, clip, sets = 3, exercises = 8 }: Now) => {
-  mockClip = clipOf(clip);
   mockLead = lead;
   const list = [exercise(name, weight, reps, sets > 1 ? 1 : 0, sets, note), ...Array.from({ length: exercises - 1 }, (_, i) => exercise(`Exercise ${i}`, 20, 10, 0, 3))];
-  return show(phone, scale, <LineNow engine={engineOf(list, last ? (weight ? 30 : 0) : null)} at={{ exercise: 0, set: sets > 1 ? 1 : 0 }} onDone={nothing} onMore={nothing} />);
+  return show(phone, scale, <LineNow engine={engineOf(list, last ? (weight ? 30 : 0) : null)} at={{ exercise: 0, set: sets > 1 ? 1 : 0 }} onDone={nothing} onMore={nothing} zeros={NONE} clip={clipOf(clip)} />);
 };
 const rest = (phone: LinePhone, scale: number, { seconds = 41, name = 'Goblet Squat', weight = 35, reps = 10, clip, done = 2 }: Rest) => {
-  mockClip = clipOf(clip);
   mockLead = undefined;
   const list = [exercise(name, weight, reps, done, done + 1), ...Array.from({ length: 7 }, (_, i) => exercise(`Exercise ${i}`, 20, 10, 0, 3))];
-  return show(phone, scale, <LineRest engine={engineOf(list, null, seconds)} at={{ exercise: 0, set: done }} last={{ exercise: 0, set: done - 1 }} onPick={nothing} onMore={nothing} />);
+  return show(phone, scale, <LineRest engine={engineOf(list, null, seconds)} at={{ exercise: 0, set: done }} last={{ exercise: 0, set: done - 1 }} onPick={nothing} onMore={nothing} zeros={NONE} clip={clipOf(clip)} />);
 };
 
 const named = (page: Placed[], testID: string) => page.filter((one) => one.part.props.testID === testID);
