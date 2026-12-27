@@ -1,9 +1,12 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { darkTokens, lightTokens } from '../theme/tokens';
 import { getLeaderboard, setLeaderboardOptIn, type LeaderboardResponse } from '../services/leaderboardApi';
+import { queryClient } from '../services/queryClient';
 import LeaderboardScreen from '../screens/client/LeaderboardScreen';
 import LeaderboardSettingsScreen from '../screens/client/LeaderboardSettingsScreen';
+import { forestPop } from '../theme/tokens';
 
 const mockNavigate = jest.fn();
 const mockBack = jest.fn();
@@ -11,12 +14,15 @@ const mockTheme = { semanticColors: lightTokens };
 jest.mock('../theme/ThemeProvider', () => ({ useTheme: () => mockTheme }));
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'self', coach_id: 'coach' }) }));
 jest.mock('../services/leaderboardApi', () => ({ getLeaderboard: jest.fn(), setLeaderboardOptIn: jest.fn() }));
-jest.mock('@react-navigation/native', () => ({
-  NavigationContext: jest.requireActual('react').createContext({
-    navigate: (...args: string[]) => mockNavigate(...args), goBack: () => mockBack(),
+jest.mock('@react-navigation/native', () => {
+  const nav = {
+    navigate: (...args: string[]) => mockNavigate(...args), goBack: () => mockBack(), isFocused: () => true, getState: () => ({ index: 1 }),
     canGoBack: () => true, addListener: () => () => {},
-  }),
-}));
+  };
+  return { NavigationContext: jest.requireActual('react').createContext(nav), useNavigation: () => nav, useFocusEffect: () => {}, StackActions: {} };
+});
+// LEADERBOARD-M: the page also reads the coach's name, the coaching chat and the list of blocked people.
+jest.mock('../services/api', () => ({ __esModule: true, default: { get: jest.fn(async () => ({ data: [], headers: {} })), post: jest.fn() } }));
 // Screen (src/ui) reads SafeAreaInsetsContext; null = no provider = zero insets.
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: jest.requireActual('react-native').View,
@@ -69,20 +75,23 @@ it('keeps retry reachable after a leaderboard load failure', async () => {
   expect(await screen.findByTestId('leaderboard-self-hero')).toBeTruthy();
   expect(api.get).toHaveBeenCalledTimes(2);
 });
-it.each([lightTokens, darkTokens])('uses the active settings palette and preserves name saving and opt-out', async (palette) => {
+// LEADERBOARD-SETTINGS-M, "I picked mockups for leaderboards/challenges" (#DYN-E103): the picked page has no "Save name" button, a name is saved when
+// the field is left; it says "private" where it said "Hidden", and its greens are the community's own in either palette.
+it.each([lightTokens, darkTokens])('"I picked mockups for leaderboards/challenges": Board settings keeps its greens in either palette, and preserves name saving and opt-out', async (palette) => {
   mockTheme.semanticColors = palette;
-  await render(<LeaderboardSettingsScreen />);
+  Object.assign(jest.requireMock('@react-navigation/native'), { usePreventRemove: () => {} });
+  await render(<QueryClientProvider client={queryClient}><LeaderboardSettingsScreen /></QueryClientProvider>);
   const toggle = await screen.findByTestId('leaderboard-opt-in-switch');
-  expect(toggle.props.onTintColor).toBe(palette.accent);
-  expect(toggle.props.tintColor).toBe(palette.border);
-  expect(screen.queryByText('Hidden from this leaderboard.')).toBeNull();
+  expect(toggle.props.onTintColor).toBe(forestPop.forest);
+  expect(toggle.props.tintColor).toBe(forestPop.sageLine);
+  expect(screen.queryByText('Nothing. You are private.')).toBeNull();
   await fireEvent.changeText(screen.getByTestId('leaderboard-settings-name-input'), 'Dana T.');
-  await fireEvent.press(screen.getByTestId('leaderboard-settings-save-name'));
+  await fireEvent(screen.getByTestId('leaderboard-settings-name-input'), 'blur');
   await waitFor(() => expect(api.save).toHaveBeenCalledWith({ enabled: true, displayName: 'Dana T.' }));
   await waitFor(() => expect(screen.getByTestId('leaderboard-opt-in-switch').props.disabled).toBe(false));
   await fireEvent(screen.getByTestId('leaderboard-opt-in-switch'), 'change', { nativeEvent: { value: false } });
   await waitFor(() => expect(api.save).toHaveBeenLastCalledWith({ enabled: false, displayName: undefined }));
-  expect(screen.getByText('Hidden from this leaderboard.')).toBeTruthy();
+  expect(await screen.findByText('Nothing. You are private.')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('leaderboard-settings-back'));
   expect(mockBack).toHaveBeenCalled();
 });

@@ -80,18 +80,21 @@ describe('LeaderboardSettingsScreen — source guards', () => {
     expect(SETTINGS_SRC).toMatch(/testID="leaderboard-opt-in-switch"/);
   });
 
-  it('explains what is measured in plain English (four habit signals)', () => {
-    expect(SETTINGS_SRC).toMatch(/Check-in consistency/);
-    expect(SETTINGS_SRC).toMatch(/Workouts logged/);
-    expect(SETTINGS_SRC).toMatch(/Meals logged/);
-    expect(SETTINGS_SRC).toMatch(/Coach engagement/);
+  // LEADERBOARD-SETTINGS-M (#DYN-E103): the same parts in the one line of the picked page.
+  it('"I picked mockups for leaderboards/challenges": says what counts in plain English', () => {
+    expect(SETTINGS_SRC).toMatch(/Check-ins/);
+    expect(SETTINGS_SRC).toMatch(/workouts logged/);
+    expect(SETTINGS_SRC).toMatch(/meals logged/);
+    expect(SETTINGS_SRC).toMatch(/messages with/);
+    expect(SETTINGS_SRC).toMatch(/check-in streak/);
   });
 
-  it('explicitly states what is never shared', () => {
-    expect(SETTINGS_SRC).toMatch(/never surfaced/i);
+  it('"I picked mockups for leaderboards/challenges": explicitly states what is never shown', () => {
+    expect(SETTINGS_SRC).toMatch(/Never shown/);
     // Must mention weight and finance as excluded categories
     expect(SETTINGS_SRC).toMatch(/body weight/i);
-    expect(SETTINGS_SRC).toMatch(/financial/i);
+    expect(SETTINGS_SRC).toMatch(/money/i);
+    expect(SETTINGS_SRC).toMatch(/health data you have not shared/);
   });
 
   it('caps display name at 40 chars', () => {

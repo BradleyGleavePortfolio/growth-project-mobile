@@ -8,8 +8,10 @@
  */
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { lightTokens } from '../theme/tokens';
 import api from '../services/api';
+import { queryClient } from '../services/queryClient';
 import LeaderboardScreen from '../screens/client/LeaderboardScreen';
 import LeaderboardSettingsScreen from '../screens/client/LeaderboardSettingsScreen';
 
@@ -19,6 +21,7 @@ jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'self
 jest.mock('../services/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
 jest.mock('@react-navigation/native', () => ({
   NavigationContext: jest.requireActual('react').createContext(undefined),
+  useNavigation: () => ({}), useFocusEffect: () => {}, StackActions: {},
 }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: jest.requireActual('react-native').View,
@@ -70,10 +73,13 @@ describe('the board', () => {
 });
 
 describe('the settings page', () => {
+  // LEADERBOARD-SETTINGS-M, "I picked mockups for leaderboards/challenges" (#DYN-E103): the picked page saves a name when the field is left, with no button.
+  beforeEach(() => { Object.assign(jest.requireMock('@react-navigation/native'), { usePreventRemove: () => {} }); });
+  const leaveBox = () => fireEvent(nameBox(), 'blur');
   const nameBox = () => screen.getByTestId('leaderboard-settings-name-input');
   const open = async (mine: string) => {
     jest.mocked(api.get).mockResolvedValue({ data: board('Kim L.', mine) });
-    await render(<LeaderboardSettingsScreen />);
+    await render(<QueryClientProvider client={queryClient}><LeaderboardSettingsScreen /></QueryClientProvider>);
     await screen.findByTestId('leaderboard-settings-name-input');
   };
   const turn = async (on: boolean, saves: number) => {
@@ -85,7 +91,8 @@ describe('the settings page', () => {
   it.each([ADDRESS, RELAY, 'Member', '', '   '])('own name "%s": the box is empty, and the switch off and on sends no name', async (mine) => {
     await open(mine);
     expect(nameBox().props.value).toBe('');
-    expect(screen.queryByTestId('leaderboard-settings-save-name')).toBeNull(); // nothing to save, as for a new person
+    await leaveBox();
+    expect(saved()).toEqual([]); // nothing to save, as for a new person
     await turn(false, 1);
     await turn(true, 2);
     expect(saved()).toEqual([{ enabled: false, displayName: undefined }, { enabled: true, displayName: undefined }]);
@@ -95,7 +102,7 @@ describe('the settings page', () => {
   it('a person with no real name can still type one and save it', async () => {
     await open(ADDRESS);
     await fireEvent.changeText(nameBox(), ' Kim L. ');
-    await fireEvent.press(screen.getByTestId('leaderboard-settings-save-name'));
+    await leaveBox();
     await waitFor(() => expect(saved()).toEqual([{ enabled: true, displayName: 'Kim L.' }]));
   });
 
@@ -107,11 +114,12 @@ describe('the settings page', () => {
     expect(saved()).toEqual([{ enabled: false, displayName: undefined }, { enabled: true, displayName: 'Dana T.' }]);
   });
 
-  it('t3: a real name cleared from the box: Save name sends no name, as today', async () => {
+  it('t3: a real name cleared from the box: leaving it sends no name, as today', async () => {
     await open('Dana T.');
     await fireEvent.changeText(nameBox(), '');
-    await fireEvent.press(screen.getByTestId('leaderboard-settings-save-name'));
+    await leaveBox();
     await waitFor(() => expect(saved()).toEqual([{ enabled: true, displayName: undefined }]));
-    await waitFor(() => expect(screen.queryByTestId('leaderboard-settings-save-name')).toBeNull());
+    await leaveBox();
+    expect(saved()).toHaveLength(1); // saved once: left again, there is nothing to save
   });
 });

@@ -9,6 +9,9 @@ import { layout } from '../theme/tokens';
 import { getLeaderboard, type LeaderboardResponse } from '../services/leaderboardApi';
 import LeaderboardScreen from '../screens/client/LeaderboardScreen';
 import LeaderboardSettingsScreen from '../screens/client/LeaderboardSettingsScreen';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from '../services/queryClient';
+import { forestPop as fp } from '../theme/tokens';
 
 jest.mock('../theme/ThemeProvider', () => ({
   useTheme: () => ({ semanticColors: jest.requireActual('../theme/tokens').lightTokens }),
@@ -16,11 +19,13 @@ jest.mock('../theme/ThemeProvider', () => ({
 const mockUser: { current: { id: string; coach_id?: string } } = { current: { id: 'self', coach_id: 'coach' } };
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser.current }));
 jest.mock('../services/leaderboardApi', () => ({ getLeaderboard: jest.fn(), setLeaderboardOptIn: jest.fn() }));
-jest.mock('@react-navigation/native', () => ({
-  NavigationContext: jest.requireActual('react').createContext({
-    navigate: jest.fn(), goBack: jest.fn(), canGoBack: () => true, addListener: () => () => {},
-  }),
-}));
+jest.mock('@react-navigation/native', () => {
+  const nav = {
+    navigate: jest.fn(), goBack: jest.fn(), isFocused: () => true, getState: () => ({ index: 1 }), canGoBack: () => true, addListener: () => () => {},
+  };
+  return { NavigationContext: jest.requireActual('react').createContext(nav), useNavigation: () => nav, useFocusEffect: () => {}, StackActions: {} };
+});
+jest.mock('../services/api', () => ({ __esModule: true, default: { get: jest.fn(async () => ({ data: [], headers: {} })), post: jest.fn() } }));
 
 const DEVICES = [
   { name: 'Android 360x800', frame: { x: 0, y: 0, width: 360, height: 800 }, insets: { top: 24, bottom: 16, left: 0, right: 0 } },
@@ -62,10 +67,15 @@ describe.each(DEVICES)('leaderboard insets on $name', (device) => {
     expect(topOf('leaderboard-screen')).toBe(device.insets.top + layout.statusBarGap);
   });
 
-  it('Leaderboard settings sits insets.top + 12 under the status bar with Back', async () => {
-    await mount(<LeaderboardSettingsScreen />, device);
+  // LEADERBOARD-SETTINGS-M (#DYN-E103): the page stands in CommunityPage, so its safe area owns the top.
+  it('"I picked mockups for leaderboards/challenges": Board settings, the deep bar starts under the status bar, with Back', async () => {
+    await mount(<QueryClientProvider client={queryClient}><LeaderboardSettingsScreen /></QueryClientProvider>, device);
     expect(await screen.findByTestId('leaderboard-opt-in-switch')).toBeTruthy();
-    expect(topOf('leaderboard-settings-screen')).toBe(device.insets.top + layout.statusBarGap);
+    const page = screen.getByTestId('leaderboard-settings-screen');
+    expect(StyleSheet.flatten(page.props.style).backgroundColor).toBe(fp.deep);
+    expect(page.props.edges).toMatchObject({ bottom: 'off' });
+    expect(page.props.edges.top).not.toBe('off');
+    expect(topOf('leaderboard-settings-screen')).toBeUndefined(); // the strip of the clock alone, no gap added to it
     expect(screen.getByTestId('leaderboard-settings-back')).toBeTruthy();
   });
 });

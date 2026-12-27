@@ -114,6 +114,9 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/community/CoachCommunityEventsScreen.tsx': ['MODAL', 2, '<Modal> :437 and :711'],
   'screens/settings/RomanChatsConfirmSheet.tsx': ['MODAL', 1, '<Modal> :48'],
 };
+// LEADERBOARD-SETTINGS-M: Board settings stands in CommunityPage, whose row above is its keyboard view now. Taken out down here
+// because LEADERBOARD-M takes out the row next to it, and the two merge in either order; both lines can go after that.
+delete KEYBOARD['screens/client/LeaderboardSettingsScreen.tsx'];
 
 const CENSUS = 'src/__tests__/screenAreaCensus.test.ts';
 const kindsOf = ([kind, n]: KeyboardRow): Kind[] => (Array.isArray(kind) ? kind : Array<Kind>(n).fill(kind));
