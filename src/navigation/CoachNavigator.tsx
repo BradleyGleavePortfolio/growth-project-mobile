@@ -145,7 +145,6 @@ import { fetchUnreadCount } from '../services/notificationsApi';
 // The legacy CoachHomeScreen is preserved in the Clients stack as a sub-screen
 // so existing deep links and navigation.navigate() calls keep working.
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
-import { chatHidesTabBar } from './chatTabBar';
 import { chatOpensSpaces, CoachUnread, onMessagesTap } from './coachInbox';
 import { coachLandingTab } from './coachLanding';
 // Phase 10 — GDPR Article 20 data portability
@@ -167,6 +166,7 @@ import { rememberUnreadCounts } from '../store/closedClientsStore';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { CoachTeamEntryContext } from './coachTeamEntry';
 import { forestBar, forestBarLayout } from './forestBar';
+import { chatHidesTabBar } from './chatTabBar';
 
 // Match ClientNavigator: reclaim the tab button's 5 pt inset for one-line labels.
 const TAB_BUTTON_PADDING = 5;
