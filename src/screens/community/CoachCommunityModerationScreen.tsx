@@ -504,7 +504,7 @@ const s = StyleSheet.create({
   player: { gap: 8, marginTop: 4 },
   open: { minHeight: layout.touchMin, alignItems: 'center', justifyContent: 'center', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 9 },
   openDark: { backgroundColor: fp.forest },
-  openLine: { backgroundColor: fp.surface, borderWidth: 1.5, borderColor: fp.forest },
+  openLine: { backgroundColor: fp.surface, borderWidth: 1.5, borderColor: fp.forest, paddingVertical: 7.5 },
   openText: { fontFamily: SEMIBOLD, fontSize: 16, lineHeight: 21, textAlign: 'center' },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: { minHeight: layout.touchMin, justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: fp.sageLine, backgroundColor: neutral[0], paddingHorizontal: 11, paddingVertical: 8 },
