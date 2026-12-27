@@ -212,6 +212,11 @@ function linkOf(item: CoachFlaggedItem): string | null {
   if (photo.kind === 'photo') return photo.image.url;
   return item.target_type === 'voice_note' && !item.removed ? (item.media?.url ?? null) : null;
 }
+/** The end the server wrote on a photo's link is less than five minutes off, or past. */
+function endsSoon(item: CoachFlaggedItem): boolean {
+  const photo = readFlaggedPhoto(item);
+  return photo.kind === 'photo' && Date.parse(photo.image.expires_at ?? '') - Date.now() < 5 * 60_000;
+}
 /** An old link while the queue is read again for a new one, or after that read failed. */
 type OldLink = 'waits' | 'failed' | null;
 
@@ -426,7 +431,8 @@ export default function CoachCommunityModerationScreen(): React.ReactElement {
     if (openId === item.id) return setOpenId(null);
     setOpenId(item.id);
     const link = linkOf(item);
-    if (!link || Date.now() - (cameAt.current.get(link) ?? Date.now()) <= LINK_GOOD_MS) return undefined;
+    const old = Date.now() - (cameAt.current.get(link ?? '') ?? Date.now()) > LINK_GOOD_MS || endsSoon(item);
+    if (!link || !old) return undefined;
     setOldUrl(link);
     return void refetchFlagged({ cancelRefetch: false });
   };

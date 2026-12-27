@@ -240,6 +240,17 @@ describe('a link lives 15 minutes', () => {
     expect(reads()).toBe(2);
   });
 
+  it('a photo whose link the server lets end in four minutes the same, though it came just now', async () => {
+    const soon = photo('https://img.example/old.jpg');
+    queue(report(1, { ...soon, image: { ...soon.image, expires_at: new Date(Date.now() + 4 * MINUTE).toISOString() } }));
+    await open();
+    const read = waiting();
+    await tap(1);
+    expect([reads(), pictures()]).toEqual([2, []]);
+    await read.go(report(1, photo('https://img.example/new.jpg')));
+    expect([reads(), pictures()]).toEqual([2, ['https://img.example/new.jpg']]);
+  });
+
   it('a voice note the same: Play is off until the new link is there', async () => {
     queue(report(1, voice('https://audio.example/old.m4a')));
     const view = await open();
