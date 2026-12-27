@@ -16,6 +16,9 @@
  *      another page, a ClientDetail of its own in this one's place.
  *   5. "Reject" → reason modal → POST /coach/ai/drafts/:draftId/reject.
  *
+ * Each draft has a page of its own (getId, CoachNavigator): `draftId` never changes under what is typed here, and another
+ * draft or a push message may open over this page while one of its boxes is up.
+ *
  * Doctrine-clean: theme tokens, no emoji, no hex literals.
  */
 
@@ -83,19 +86,23 @@ export default function AIWorkoutDraftScreen() {
   const storedRef = useRef<unknown>(null);
   const daysRef = useRef<ServerDay[] | null>(null);
   const pendingRef = useRef<DraftPatch | null>(null);
+  const typedRef = useRef(payload); // what the boxes hold now
+  typedRef.current = payload;
 
-  const showStored = useCallback((stored: unknown) => {
+  const showStored = useCallback((stored: unknown, keepTyped = false) => {
     const model = draftModel(stored);
     storedRef.current = stored;
     daysRef.current = model.days;
     pendingRef.current = model.pending;
-    setPayload(model.view);
+    if (!keepTyped) setPayload(model.view);
   }, []);
 
-  usePreventRemove(dirty, ({ data }) => {
+  usePreventRemove(dirty, ({ data: { action } }) => {
+    // Back names no stack, and would then take away whatever came over this page while the question was up.
+    const leave = () => navigation.dispatch(action.type === 'GO_BACK' ? { ...action, source: route.key, target: navigation.getState().key } : action);
     Alert.alert('Discard edits?', 'Changes that have not been saved will be removed.', [
       { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+      { text: 'Discard', style: 'destructive', onPress: leave },
     ]);
   });
 
@@ -178,14 +185,17 @@ export default function AIWorkoutDraftScreen() {
   // fails sees "Save failed" immediately followed by "Approved" — and
   // the pre-edit server draft is what gets assigned. Surfaces look
   // green; the wrong plan ships.
+  // DRAFT-JUMP-M: words typed while the save was on its way are not in it. They stay in the boxes, still unsaved, and the
+  // answer is false, so nothing is approved without them.
   const handleSave = async (): Promise<boolean> => {
     if (!draft) return false;
+    const sent = typedRef.current;
     setSaving(true);
     try {
       // The server's own days with the edits in them (approve reads days); a
       // draft without days is saved as weeks, as before.
       const days = daysRef.current;
-      const patch = days ? draftPatch(payload, days, storedRef.current) : payload;
+      const patch = days ? draftPatch(sent, days, storedRef.current) : sent;
       // The edit route merges any top-level keys (EditDraftDto: a free-shape
       // patch); WorkoutPayload names only the screen's own view of the draft.
       const res = await coachAiApi.editDraft<WorkoutPayload>(draftId, patch as unknown as Partial<WorkoutPayload>);
@@ -193,10 +203,11 @@ export default function AIWorkoutDraftScreen() {
       // patch on the stored draft). The patch replaced any list today's app
       // left in `weeks`, so nothing is left pending for approve.
       const stored = res?.data?.generatedPayload;
-      showStored(stored && typeof stored === 'object' ? stored : { ...(storedRef.current as object), ...patch });
-      setDirty(false);
+      const typedSince = typedRef.current !== sent;
+      showStored(stored && typeof stored === 'object' ? stored : { ...(storedRef.current as object), ...patch }, typedSince);
+      setDirty(typedSince);
       Alert.alert('Saved', 'Edits saved to the draft.');
-      return true;
+      return !typedSince;
     } catch (err) {
       Alert.alert('Save failed', errorMessage(err, 'Try again.'));
       return false;
@@ -224,7 +235,8 @@ export default function AIWorkoutDraftScreen() {
               const ok = await handleSave();
               if (ok) performApprove();
               // else: stay on the screen with the edits in place; the
-              // 'Save failed' alert from handleSave is already on screen.
+              // 'Save failed' alert from handleSave is already on screen,
+              // or 'Saved' over words typed since, which Approve asks about.
             },
           },
         ],
@@ -287,7 +299,8 @@ export default function AIWorkoutDraftScreen() {
       fireAiHaptic('warning');
       setShowRejectModal(false);
       Alert.alert('Rejected', 'Draft rejected.', [
-        { text: 'OK', onPress: () => navigation.goBack() },
+        // This very page goes, as after Approve; goBack would take whatever lies over it.
+        { text: 'OK', onPress: () => navigation.dispatch({ ...StackActions.pop(), target: navigation.getState().key }) },
       ]);
     } catch (err) {
       fireAiHaptic('error');
@@ -474,7 +487,7 @@ export default function AIWorkoutDraftScreen() {
           <TouchableOpacity
             style={[styles.btnApprove, approving && { opacity: 0.6 }]}
             onPress={handleApprove}
-            disabled={approving}
+            disabled={approving || saving} // a second save over the first one would take its answer for words typed since
             accessibilityRole="button"
             accessibilityLabel="Approve draft"
           >
