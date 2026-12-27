@@ -46,6 +46,8 @@ export type CoachCommunityStackParamList = {
    * Registered only behind `featureFlags.communityVoiceNotes`.
    */
   CommunityVoiceNoteDetail: { voiceNoteId: string; excerpt?: string };
+  /** COACH-EDIT-LAYOUT-M: Edit layout (C6CHAT-S-V2 l1); registered with the S v2 Home, by the change that brings the page. */
+  CoachCommunityEditLayout: undefined;
   /** COACH-DM-M: the coach's community DM list (behind featureFlags.communityDm). */
   CoachCommunityDmList: undefined;
   /** One client's DM thread; `name` is the roster name for a first paint (the screen reads the roster too). */
@@ -55,8 +57,10 @@ export type CoachCommunityStackParamList = {
   /**
    * D10-BUILD-COMMUNITY: New space (name and kind, then who can join); registered with the S v2 Home only.
    * COACH-SPACE-ACCESS-M: with `edit`, Change visibility for that space (steps 2 and 3 with its current choice).
+   * COACH-EDIT-LAYOUT-M: from Edit layout, `kind: 'section'` for New section, and `levels`, each section's level in the
+   * coach's draft.
    */
-  CoachCommunityNewSpace: { edit?: SpaceAccessEdit } | undefined;
+  CoachCommunityNewSpace: { edit?: SpaceAccessEdit; kind?: 'section'; levels?: Record<string, number> } | undefined;
   /** COACH-SPACE-ACCESS-M: Who has access (k04) for one space; registered with the S v2 Home only. */
   CoachSpaceAccess: { cohortId: string; cohortName?: string };
 };
