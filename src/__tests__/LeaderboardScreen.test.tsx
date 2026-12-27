@@ -109,8 +109,8 @@ beforeEach(() => {
   coach = async () => ({ data: { name: 'Sam Carter' } });
   jest.mocked(api.get).mockImplementation(async (url: string) => (url === '/v1/clients/me/coach' ? coach() : { data: [], headers: {} }) as never);
   jest.mocked(api.post).mockResolvedValue({ data: { blocked: true, blocked_user_id: 'p1' } } as never);
-  board.get.mockResolvedValue(priv());
-  board.save.mockResolvedValue({ success: true, enabled: true });
+  board.get.mockReset().mockResolvedValue(priv()); // an answer a case left over never reaches the next one
+  board.save.mockReset().mockResolvedValue({ success: true, enabled: true });
 });
 afterEach(() => { queryClient.clear(); });
 
@@ -300,6 +300,184 @@ describe('LEADERBOARD-M: private', () => {
       const s = StyleSheet.flatten(screen.getByTestId(id).props.style);
       expect(Number(s.minHeight ?? s.height)).toBeGreaterThanOrEqual(44);
     }
+  });
+});
+
+describe('LEADERBOARD-M: a share whose answer is lost', () => {
+  const FAILED = 'Could not save your preference. Try again.';
+  const press = async () => {
+    await open();
+    await screen.findByTestId('leaderboard-opt-in-card');
+    await fireEvent.press(screen.getByTestId('leaderboard-opt-in-button'));
+  };
+
+  it('the server did save it: the page looks once more by itself and shows the place, not "Could not save"', async () => {
+    board.save.mockRejectedValueOnce(new Error('timeout'));
+    board.get.mockResolvedValueOnce(priv()).mockResolvedValue(shared(3));
+    await press();
+    expect(await screen.findByTestId('leaderboard-self-hero')).toBeTruthy();
+    expect(words()).not.toContain(FAILED);
+    expect(board.get).toHaveBeenCalledTimes(2);
+    expect(board.save).toHaveBeenCalledTimes(1);
+  });
+
+  it('the server still says private: the words are there before that look, stay after it, and it is one look', async () => {
+    let answer: (r: LeaderboardResponse) => void = () => {};
+    board.save.mockRejectedValueOnce(new Error('timeout'));
+    board.get.mockResolvedValueOnce(priv()).mockReturnValueOnce(new Promise((r) => { answer = r; }));
+    await press();
+    expect(await screen.findByText(FAILED)).toBeTruthy();
+    expect(screen.getByTestId('leaderboard-opt-in-button').props.accessibilityState).toMatchObject({ busy: false, disabled: false });
+    expect(screen.queryByTestId('leaderboard-loading')).toBeNull(); // silent: the card stays
+    expect(board.get).toHaveBeenCalledTimes(2);
+    await act(async () => { answer(priv(4)); });
+    expect(screen.getByText(FAILED)).toBeTruthy();
+    expect(screen.getByText(/^4 of Sam's clients share a score\./)).toBeTruthy();
+    expect(board.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('that look fails too: the card and its words stay, no error page', async () => {
+    board.save.mockRejectedValueOnce(new Error('offline'));
+    board.get.mockResolvedValueOnce(priv()).mockRejectedValue(new Error('offline'));
+    await press();
+    expect(await screen.findByText(FAILED)).toBeTruthy();
+    await waitFor(() => expect(board.get).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('leaderboard-opt-in-card')).toBeTruthy();
+    expect(screen.getByText(FAILED)).toBeTruthy();
+    expect(screen.queryByTestId('leaderboard-error')).toBeNull();
+  });
+
+  it('a refused name is an answer: no second look', async () => {
+    board.save.mockRejectedValueOnce(Object.assign(new Error('422'), {
+      isAxiosError: true, response: { status: 422, data: { code: 'community.content.rejected', message: 'Choose another name.' } },
+    }));
+    await press();
+    expect(await screen.findByText('Choose another name.')).toBeTruthy();
+    expect(board.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('an old "Could not save" goes when the page reads again: a pull down, and the way back from Board settings', async () => {
+    board.save.mockRejectedValue(new Error('offline'));
+    await press();
+    await screen.findByText(FAILED);
+    await act(async () => { await screen.getByTestId('leaderboard-list').props.refreshControl.props.onRefresh(); });
+    expect(screen.getByTestId('leaderboard-opt-in-card')).toBeTruthy();
+    expect(screen.queryByText(FAILED)).toBeNull();
+
+    // Failed here, shared on the settings page, stopped there later: the card says nothing old.
+    await fireEvent.press(screen.getByTestId('leaderboard-opt-in-button'));
+    await screen.findByText(FAILED);
+    await fireEvent.press(screen.getByTestId('leaderboard-settings-link'));
+    await act(async () => { mockListeners.blur(); mockListeners.focus(); });
+    expect(screen.getByTestId('leaderboard-opt-in-card')).toBeTruthy();
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+});
+
+describe('LEADERBOARD-M: the way back from Board settings', () => {
+  /** The shared board stands, Board settings opened over it, and the read of the way back has no answer yet. */
+  async function back(): Promise<(r: LeaderboardResponse | Error) => Promise<void>> {
+    await fireEvent.press(screen.getByTestId('leaderboard-settings-link'));
+    let settle: (r: LeaderboardResponse | Error) => void = () => {};
+    board.get.mockReturnValueOnce(new Promise((yes, no) => { settle = (r) => (r instanceof Error ? no(r) : yes(r)); }));
+    await act(async () => { mockListeners.blur(); mockListeners.focus(); });
+    return async (r) => { await act(async () => { settle(r); }); };
+  }
+  const nobody = () => { for (const name of [...NAMES, 'Jordan B.']) expect(words()).not.toContain(name); };
+
+  it('the three still rows stand there, never the old board, until the new answer: stopped is private at once', async () => {
+    board.get.mockResolvedValueOnce(shared(3));
+    await open();
+    await screen.findByTestId('leaderboard-self-hero');
+    const answer = await back();
+    expect(screen.getByTestId('leaderboard-loading')).toBeTruthy();
+    expect(screen.queryByTestId('leaderboard-self-hero')).toBeNull();
+    expect(words()).not.toMatch(/sharing/);
+    nobody();
+    await answer(priv());
+    expect(screen.getByTestId('leaderboard-opt-in-card')).toBeTruthy();
+    expect(screen.queryByTestId('leaderboard-self-hero')).toBeNull();
+    for (const name of NAMES) expect(words()).not.toContain(name);
+  });
+
+  it('that read fails: the error page names nobody, and Try again reads', async () => {
+    board.get.mockResolvedValueOnce(shared(3));
+    await open();
+    await screen.findByTestId('leaderboard-self-hero');
+    const answer = await back();
+    await answer(new Error('offline'));
+    expect(screen.getByTestId('leaderboard-error')).toBeTruthy();
+    nobody();
+    await fireEvent.press(screen.getByLabelText('Retry loading leaderboard'));
+    expect(await screen.findByTestId('leaderboard-opt-in-card')).toBeTruthy();
+  });
+
+  it('stopped and shared again there: the page starts with the place and the two beside it, not with the full board', async () => {
+    board.get.mockResolvedValueOnce(shared(3));
+    await open();
+    await fireEvent.press(await screen.findByTestId('leaderboard-full-link'));
+    expect(rowNames()).toHaveLength(7);
+    const answer = await back();
+    await answer(shared(3));
+    expect(rowNames()).toHaveLength(3);
+    expect(screen.getByText('Beside you')).toBeTruthy();
+  });
+
+  it('stopped on another phone, then shared again here: the place and the two beside it', async () => {
+    board.get.mockResolvedValueOnce(shared(3));
+    await open();
+    await fireEvent.press(await screen.findByTestId('leaderboard-full-link'));
+    await act(async () => { await screen.getByTestId('leaderboard-list').props.refreshControl.props.onRefresh(); });
+    board.get.mockResolvedValue(shared(3));
+    await fireEvent.press(await screen.findByTestId('leaderboard-opt-in-button'));
+    await screen.findByTestId('leaderboard-self-hero');
+    expect(rowNames()).toHaveLength(3);
+  });
+
+  it('nothing blinks where nothing can be old: another tab and back keeps the board, and a private card stands', async () => {
+    board.get.mockResolvedValueOnce(shared(3));
+    await open();
+    await fireEvent.press(await screen.findByTestId('leaderboard-full-link'));
+    board.get.mockReturnValueOnce(new Promise(() => {}));
+    await act(async () => { mockListeners.blur(); mockListeners.focus(); });
+    expect(screen.queryByTestId('leaderboard-loading')).toBeNull();
+    expect(rowNames()).toHaveLength(7);
+    await screen.unmount();
+
+    board.get.mockResolvedValueOnce(priv());
+    await open();
+    await screen.findByTestId('leaderboard-opt-in-card');
+    await back();
+    expect(screen.queryByTestId('leaderboard-loading')).toBeNull();
+    expect(screen.getByTestId('leaderboard-opt-in-card')).toBeTruthy();
+  });
+});
+
+describe('LEADERBOARD-M: how many share, when the server counts them', () => {
+  it.each([
+    [7, "7 of Sam's clients share a score. Share yours to see the board. You can stop any time."],
+    [1, "1 of Sam's clients shares a score. Share yours to see the board. You can stop any time."],
+    [0, 'Share yours to see the board. You can stop any time.'],
+  ])('sharing_count %s and no row: "%s"', async (sharing_count, sentence) => {
+    board.get.mockResolvedValue({ ...priv(0), sharing_count });
+    await open();
+    expect(await screen.findByText(sentence)).toBeTruthy();
+    expect(within(screen.getByTestId('leaderboard-preview-row')).getByText('Jordan B.')).toBeTruthy();
+  });
+
+  it('the number of the server goes before the rows of the answer', async () => {
+    board.get.mockResolvedValue({ ...priv(7), sharing_count: 6 });
+    await open();
+    expect(await screen.findByText(/^6 of Sam's clients share a score\./)).toBeTruthy();
+  });
+
+  it('the read asks for it with x-client-challenge-view: 2 and hands the number on; an answer without it stays as it is', async () => {
+    const real = jest.requireActual('../services/leaderboardApi') as { getLeaderboard: typeof getLeaderboard };
+    jest.mocked(api.get).mockResolvedValueOnce({ data: { ...priv(0), sharing_count: 7 } } as never);
+    expect(await real.getLeaderboard()).toMatchObject({ entries: [], sharing_count: 7 });
+    expect(jest.mocked(api.get).mock.calls).toEqual([['/me/leaderboard', { headers: { 'x-client-challenge-view': '2' } }]]);
+    jest.mocked(api.get).mockResolvedValueOnce({ data: priv(2) } as never);
+    expect(await real.getLeaderboard()).toEqual(priv(2));
   });
 });
 
