@@ -198,16 +198,10 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['the card of a workout with no exercise', 'screens/coach/CoachWorkoutBuilderScreen.tsx', '[styles.card, schemeCardOutline, schemeCard]', 'PANEL'],
   // D10-BUILD-COMMUNITY (R5): a selected kind or visibility card and a picked package row. The Direct messages row and its band
   // are plain rows since COACH-COMMUNITY-HOME-M (goal approval #ALM-E202).
-  ['a selected kind or visibility card in New space', 'screens/community/CoachNewSpaceScreen.tsx', 'style={[s.card, on && s.cardOn, on && schemeCard]}', 'PANEL'],
-  ['a picked package row in New space', 'screens/community/CoachNewSpaceScreen.tsx', 'style={[s.pkg, on && s.cardOn, on && schemeCard]}', 'PANEL'],
   // COACH-SPACE-ACCESS-M: the total line on Pick packages. (A space's current choice on Who has access is k04's sage
   // card since COACH-SPACE-SETTINGS-M, a row of the census below.)
-  ['the total line on Pick packages', 'screens/community/CoachNewSpaceScreen.tsx', 'style={[s.total, schemeCard]}', 'PANEL'],
-  ['the Direct messages entry row', 'screens/community/coach-dm/CoachDmEntryRow.tsx', 'borderRadius: radius.lg, ...schemeCard }', 'PANEL'],
   // D10-BUILD-COMMUNITY (R5): the Studio band behind Direct messages, a selected kind or visibility card and a picked package row.
-  ['the Direct messages band on the S v2 Home', 'screens/community/coach-dm/CoachDmEntryRow.tsx', 'style={band ? [styles.card, styles.band] : styles.card}', 'PANEL'],
   // COACH-SPACE-ACCESS-M: the total line on Pick packages and a space's current choice on Who has access.
-  ['the current choice on Who has access', 'screens/community/CoachSpaceAccessScreen.tsx', 'style={[s.choice, schemeCard]}', 'PANEL'],
   ['the card of the exercise in progress', 'screens/client/active-workout/ExerciseCard.tsx', 'borderWidth: 1,\n    ...schemeCardOutline,\n    ...schemeCard,', 'PANEL'],
   // MERGEUP-994 (operator ruling, Almalfi): the two panels main added after this PR's base (m#986, m#989).
   ['the Since week 1 tile on an exercise\'s history', 'screens/client/workouts/exerciseHistoryStyleC.tsx', '[s.tile, schemeCard]} testID="exercise-history-since"', 'PANEL'],
@@ -341,7 +335,6 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/several/SelectClientsScreen.tsx', 1, 'hairline (the edge of a white initials round)'],
   ['screens/community/CoachEditLayoutScreen.tsx', 5, 'hairline (over the foot), sheet grab, skeleton, icon tile (the failed read)'],
   ['screens/community/CoachMoveSheet.tsx', 3, 'sheet grab, the one line on visibility as drawn (l3, order of 12-27), comment'],
-  ['screens/community/CoachNewSpaceScreen.tsx', 4, 'hairline on a white card (an unpicked kind, visibility or package card), icon tile, skeleton'],
   // COACH-REPORTS-M (C6CHAT-S-V2 k06): the held words and what an open report says stand on sage as drawn; no scheme panel.
   ['screens/community/CoachCommunityModerationScreen.tsx', 4, 'chip (how long there is), the drawn box of a report, hairline on a white card, hairline on a white button'],
   // COACH-NEW-SPACE-M: New space's picked cards and boxes are sage as coach_5, coach_6, v3 and v4 draw them (#ALM-E202 "goal
@@ -349,11 +342,9 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/community/CoachInsideSheet.tsx', 1, 'sheet grab'],
   ['screens/community/CoachNewSpaceScreen.tsx', 7, 'hairline on a white field, comment, hairline on a white card (an unpicked kind, visibility or package card), the drawn picked card, icon tile, skeleton, the drawn total box'],
   ['screens/community/NewSpacePublic.tsx', 2, 'comment, the drawn second card of Public on TGP'],
-  ['screens/community/CoachSpaceAccessScreen.tsx', 4, 'icon tile (a member\'s letter, the failed state\'s cloud), skeleton'],
   ['screens/community/CoachSpacesHomeScreen.tsx', 3, 'icon tile (the failed read), skeleton'],
   ['screens/community/CoachSpaceAccessScreen.tsx', 6, 'the current choice as k04 draws it (the owner\'s pick, in place of the cream card), icon tile (a member\'s letter, the failed state\'s cloud), skeleton, comment'],
   ['screens/community/CoachSpaceTag.tsx', 2, 'chip (the Clients and Package tags, l1)'],
-  ['screens/community/CoachSpacesHomeScreen.tsx', 5, 'chip (the Clients and Package tags), icon tile, skeleton'],
   ['screens/community/CoachActivityTab.tsx', 5, 'chip (an unpicked filter chip\'s outline), icon tile (a person\'s letter, the failed read), skeleton'],
   ['screens/community/CommunityClassroomScreen.tsx', 1, 'hairline on a white card'],
   ['screens/community/CommunityComposerScreen.tsx', 3, 'hairline on a white field, on a white card and over the white foot'],
@@ -367,9 +358,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/community/coach-dm/CoachDmNewScreen.tsx', 1, 'avatar tile'],
   ['screens/community/coach-dm/coachDm.tsx', 1, 'hairline'],
   ['screens/community/CoachSpacePostingScreen.tsx', 1, 'track (a switch that is off)'],
-  ['screens/community/CoachSpaceSettingsScreen.tsx', 3, 'chip (the Default space tag), hairline on a white field, hairline (the rule above the rows)'],
   ['screens/community/CoachSpaceSettingsScreen.tsx', 2, 'hairline on a white field, hairline (the rule above the rows)'],
-  ['screens/community/CoachWelcomeHome.tsx', 1, 'chip (the Default space tag)'],
   ['screens/day-one/NotificationsScreen.tsx', 1, 'icon circle'],
   ['theme/ThemeProvider.tsx', 1, 'token type'],
   ['theme/index.ts', 3, 'token alias'],

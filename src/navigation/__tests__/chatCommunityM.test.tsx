@@ -452,7 +452,6 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
     beforeEach(() => Object.assign(mockFlags, { communityDm: true, communityEvents: true, communitySearch: true }));
     const PAGES: [string, object][] = [
       ['CommunityDmThread', { recipientId: DANA.id }], ['CoachCommunityDmList', {}], ['CoachCommunityInbox', {}],
-      ['CoachCommunityModeration', {}], ['CoachCommunityEvents', {}], ['CoachCommunitySearch', {}],
       ['CoachCommunityEvents', {}],
     ];
 
@@ -466,19 +465,6 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       expect(stackOf('Messages')).toBeUndefined(); // still never the Messages list
     });
 
-    // COACH-SPACE-SETTINGS-M (owner #ALM-E202, the goal pictures): a space's three form pages are full screen like the
-    // chat, so there is no tab to tap on them. Back brings the bar, and the tap lands on the spaces home as before.
-    it.each(['CoachCommunityCohortDetail', 'CoachSpacePosting', 'CoachSpaceAccess'])('on %s: no bar; Back brings it, then a tap', async (page) => {
-      const view = await mount();
-      await openIn('CommunityStack', page, { cohortId: DANA.id });
-      expect(view.queryAllByRole('tab', { name: /, tab, \d of 6$/ })).toHaveLength(0);
-      await act(async () => ref.goBack());
-      await settle();
-      expect(view.getAllByRole('tab', { name: /, tab, \d of 6$/ })).toHaveLength(6);
-      await tapChatTab(view);
-      expect(community()).toEqual(SPACES_HOME);
-      expect(view.getByTestId('coach-home')).toBeTruthy();
-    });
     // The approved goal of 12-27 (#ALM-E202, "goal pics approved"): the bar is "hidden in a chat, a thread and on forms". Search,
     // reports and a space's own pages had a tab to tap until then; now Back brings the bar, and the tap lands as before.
     it.each(['CoachCommunityCohortDetail', 'CoachSpacePosting', 'CoachSpaceAccess', 'CoachCommunityModeration', 'CoachCommunitySearch', 'CoachCommunityEditLayout'])(
