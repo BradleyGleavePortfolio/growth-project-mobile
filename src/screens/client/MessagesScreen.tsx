@@ -1280,6 +1280,6 @@ const makeStyles = (colors: ThreadColors) => {
   },
   sendBtnDisabled: { backgroundColor: colors.disabledBg },
   // Style B (C3B-THREAD); its box is boxB in StyleBThread.tsx, the coach's too.
-  bChatList: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 16 },
+  bChatList: { flexGrow: 1, paddingHorizontal: 16 },
   });
 };
