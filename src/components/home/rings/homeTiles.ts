@@ -1,8 +1,7 @@
 /**
  * homeTiles — the numbers inside the Home tiles (UI-1 rings and tiles). Pure, so
  * every rule is unit tested: real data only, "—" while a read is pending, failed
- * or empty (today's Home placeholder), and Sleep and Steps say "Connect" without
- * Health: only once the client's connections list none connected.
+ * or empty (today's Home placeholder), and Steps says "Connect" without Health.
  */
 import { formatCount, formatHm } from './homeRings';
 import { clockOf } from '../../../utils/log/foodTimeline';
@@ -18,42 +17,16 @@ const KG_PER_LB = 0.45359237;
 const one = (n: number): string => String(Math.round(n * 10) / 10);
 const frac = (n: number, of: number): number => (of > 0 ? Math.max(0, Math.min(1, n / of)) : 0);
 
-/** Carbs against the target, with the fat under it (RINGS-TODAY-M; Protein has its ring). The lighter start (simple macro mode) has no such tile. */
-export function carbsTile(i: { ready: boolean; carbs?: number; fat?: number; target?: number; fatTarget?: number }): TileView {
+export function proteinTile(i: {
+  ready: boolean; protein?: number; carbs?: number; fat?: number; target?: number; simple: boolean;
+}): TileView {
   const target = i.target && i.target > 0 ? Math.round(i.target) : 0;
   const small = target ? `of ${formatCount(target)}` : '';
   if (!i.ready) return { ...DASH, small };
-  const carbs = Math.max(0, Math.round(i.carbs ?? 0));
-  const fatOf = i.fatTarget && i.fatTarget > 0 ? ` of ${formatCount(i.fatTarget)}` : '';
-  return { value: `${carbs} g`, small, sub: `Fat ${Math.max(0, Math.round(i.fat ?? 0))} g${fatOf}`, progress: target ? frac(carbs, target) : null };
-}
-
-/** 'unknown': a read is still pending or failed, so the tile shows "—", never "Connect". */
-export type SleepSource = 'health' | 'checkin' | 'none' | 'unknown';
-export type ReadState = 'pending' | 'failed' | 'ok';
-
-/** Last night: the recovery with the sleep under it, else the hours, from Health or from today's check-in. */
-export function sleepTile(input: {
-  recovery: number | null;
-  asleepMin: number | null;
-  checkInHours: number | null | undefined;
-  reads: { health: ReadState; checkIn: ReadState };
-  /** noHealthSource: the one state that may say "Connect" (and opens Connections). */
-  noSource: boolean;
-}): TileView & { source: SleepSource } {
-  if (input.recovery !== null) {
-    const sub = input.asleepMin !== null ? `${formatHm(input.asleepMin)} asleep` : '';
-    return { value: `${Math.round(input.recovery)}%`, small: 'recovered', sub, progress: null, source: 'health' };
-  }
-  const asleep = (hours: number, source: SleepSource) => ({ value: `${one(hours)} h`, small: 'asleep', sub: '', progress: null, source });
-  if (input.asleepMin !== null) return asleep(input.asleepMin / 60, 'health');
-  if (input.reads.health === 'pending') return { ...DASH, source: 'unknown' };
-  // Health answered with no sleep, or failed: the check-in's verified hours still count.
-  const hours = typeof input.checkInHours === 'number' && input.checkInHours > 0 ? input.checkInHours : null;
-  if (hours !== null) return asleep(hours, 'checkin');
-  // A connected client with nothing for last night keeps the dash, never "Connect".
-  if (input.reads.health !== 'ok' || input.reads.checkIn !== 'ok' || !input.noSource) return { ...DASH, source: 'unknown' };
-  return { ...DASH, value: 'Connect', source: 'none' };
+  const protein = Math.max(0, Math.round(i.protein ?? 0));
+  // The lighter start (simple macro mode) shows calories and protein only.
+  const sub = i.simple ? '' : `Carbs ${Math.round(i.carbs ?? 0)} g\nFat ${Math.round(i.fat ?? 0)} g`;
+  return { value: `${protein} g`, small, sub, progress: target ? frac(protein, target) : null };
 }
 
 /** Water against the Food log's goal (Settings, starter goal by default), in the client's units. */

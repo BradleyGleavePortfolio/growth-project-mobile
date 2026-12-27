@@ -21,8 +21,6 @@ export const WORDS_ALPHA = 0.86;
 /** The ring is a fixed 92 pt, so the number and unit inside it grow to 115% at most: at 130% text they
  *  would run into the ring. The label and the line under the dial grow with the phone's text size. */
 export const RING_TEXT_MAX = 1.15;
-/** The width of the ring's clear middle where the number stands: "8 of 12" and "2,200" keep off the stroke (RINGS-TODAY-M). */
-const RING_ROOM = DIAL_SIZE - 30;
 
 export interface HomeDialProps {
   label: string;
@@ -30,9 +28,11 @@ export interface HomeDialProps {
   onPress: () => void;
   accessibilityLabel: string;
   testID: string;
+  /** The centre is a prompt ("Connect"), not a number. */
+  prompt?: boolean;
 }
 
-export default function HomeDial({ label, view, onPress, accessibilityLabel, testID }: HomeDialProps) {
+export default function HomeDial({ label, view, onPress, accessibilityLabel, testID, prompt }: HomeDialProps) {
   const { semanticColors: sc } = useTheme();
   const words = { color: withAlpha(sc.textOnAccent, WORDS_ALPHA) };
   const fill = clamp01(view.progress) * C;
@@ -56,9 +56,9 @@ export default function HomeDial({ label, view, onPress, accessibilityLabel, tes
           ) : null}
         </Svg>
         <View style={styles.centre} pointerEvents="none">
-          <FitText style={[styles.number, { color: sc.textOnAccent }]} room={RING_ROOM} maxFontSizeMultiplier={RING_TEXT_MAX}>{view.value}</FitText>
+          <FitText style={[prompt ? styles.prompt : styles.number, { color: sc.textOnAccent }]} room={DIAL_SIZE - 20} maxFontSizeMultiplier={RING_TEXT_MAX}>{view.value}</FitText>
           {view.unit ? (
-            <FitText style={[styles.unit, words]} room={RING_ROOM} maxFontSizeMultiplier={RING_TEXT_MAX}>{view.unit}</FitText>
+            <FitText style={[styles.unit, words]} room={DIAL_SIZE - 20} maxFontSizeMultiplier={RING_TEXT_MAX}>{view.unit}</FitText>
           ) : null}
         </View>
       </View>
@@ -69,11 +69,12 @@ export default function HomeDial({ label, view, onPress, accessibilityLabel, tes
 }
 
 const styles = StyleSheet.create({
-  // A third of the row each, so "1,030 of 2,200" fits on one line at 360 pt; larger text wraps, never clips.
+  // A third of the row each, so "7 h 20 m asleep" fits on one line at 360 pt; larger text wraps, never clips.
   dial: { width: '33%', alignItems: 'center', minHeight: 44 },
   ring: { width: DIAL_SIZE, height: DIAL_SIZE },
   centre: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
-  number: { ...typography.h2, fontSize: 25, lineHeight: 32, letterSpacing: 0.3, fontVariant: ['lining-nums', 'tabular-nums'] },
+  number: { ...typography.h2, fontSize: 25, lineHeight: 32, letterSpacing: 0.3, fontVariant: ['tabular-nums'] },
+  prompt: { ...typography.bodyMd, fontSize: 14, lineHeight: 20 },
   unit: { ...typography.eyebrow, letterSpacing: 0, textTransform: 'none' },
   label: { ...typography.eyebrow, marginTop: 10 },
   sub: { ...typography.bodySmall, fontSize: 13, lineHeight: 18, marginTop: 4, textAlign: 'center', fontVariant: ['tabular-nums'] },

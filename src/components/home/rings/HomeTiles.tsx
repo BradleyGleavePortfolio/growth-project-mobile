@@ -3,7 +3,7 @@
  * tile opens the screen that already exists for it; the water chip adds one
  * glass (8 oz, or 250 ml in metric, the Food log's first amount) with a haptic
  * for saved or not saved. Every tile read refreshes on pull and on open (focus,
- * foreground). Carbs first, Sleep after Water (RINGS-TODAY-M; protein has its ring); the next session or
+ * foreground). Fasting sits 4th, as drawn (FASTING-TILE-M); the next session or
  * logging run and Edit tiles follow in the first update.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -28,13 +28,11 @@ import { parseWeightLogRow, weightHistoryRows } from '../../../screens/client/pr
 import { settleWeighInsHeld, useSentWeighInKeys, useWeighInsOnPhone } from '../../../screens/client/progress/offlineWeighIn';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
 import HomeTile from './HomeTile';
-import { carbsTile, checkInTile, fastingTile, habitsTile, sleepTile, stepsTile, waterTile, weightTile } from './homeTiles';
+import { checkInTile, fastingTile, habitsTile, proteinTile, stepsTile, waterTile, weightTile } from './homeTiles';
 import { useLatestFast } from './useLatestFast';
 
 export interface HomeTilesProps {
-  day: { ready: boolean; carbs?: number; fat?: number; carbsTarget?: number; fatTarget?: number; simple: boolean; waterOz: number };
-  /** Last night, read on Home (Health and today's check-in). */
-  sleep: ReturnType<typeof sleepTile>;
+  day: { ready: boolean; protein?: number; carbs?: number; fat?: number; proteinTarget?: number; simple: boolean; waterOz: number };
   checkIn: unknown;
   refreshing: boolean;
   /** #RINGS-CONNECT: the client's connections list none connected (noHealthSource, read once on Home). */
@@ -43,7 +41,7 @@ export interface HomeTilesProps {
 
 const WATER_NOT_SAVED = ' oz of water was not saved. Check the connection, then add it again.';
 
-export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }: HomeTilesProps) {
+export default function HomeTiles({ day, checkIn, refreshing, noSource }: HomeTilesProps) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -55,7 +53,7 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
   const weight = useWeightHistory(30);
   const habits = useHabits();
   const habitLogs = useHabitLogs(today);
-  // One window per local day (as the Sleep tile's), so the query key is stable and refresh refetches it.
+  // One window per local day (as the Sleep dial's), so the query key is stable and refresh refetches it.
   const range = useMemo(() => {
     const [y, m, d] = today.split('-').map(Number) as [number, number, number];
     return { from: new Date(y, m - 1, d - 7).toISOString(), to: new Date(y, m - 1, d + 1).toISOString() };
@@ -83,7 +81,7 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
   useRefreshOnOpen(refetchAll);
 
   const metric = settings.unit === 'kg';
-  const carbs = carbsTile({ ready: day.ready, carbs: day.carbs, fat: day.fat, target: day.carbsTarget, fatTarget: day.fatTarget });
+  const protein = proteinTile({ ready: day.ready, protein: day.protein, carbs: day.carbs, fat: day.fat, target: day.proteinTarget, simple: day.simple });
   const water = waterTile({ ready: day.ready && loaded, oz: day.waterOz, goalOz: settings.waterGoalOz, metric });
   const read = useMemo(() => (weight.isSuccess
     ? weightHistoryRows(weight.data).map((r) => parseWeightLogRow(r, currentUser?.id ?? '')).filter((r): r is NonNullable<typeof r> => r !== null)
@@ -104,7 +102,7 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
   const todaySteps = seriesPoints(stepsSeries).filter((p) => new Date(p.x).toISOString().slice(0, 10) === today).pop();
   const steps = stepsTile({
     today: todaySteps ? Math.round(todaySteps.y) : null,
-    // The Sleep tile's rule: "Connect" only once Health answered with no steps today and no source is connected.
+    // The Sleep dial's rule: "Connect" only once Health answered with no steps today and no source is connected.
     connected: !noSource || !fitness.isSuccess,
     goal: STARTER_GOALS.STEPS,
     source: stepsSeries?.provider_used ? PROVIDER_CONFIG[stepsSeries.provider_used]?.displayName ?? null : null,
@@ -132,8 +130,7 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
   };
 
   const tiles = [
-    // The lighter start (simple macro mode) shows calories and protein only, in their rings.
-    ...(day.simple ? [] : [<HomeTile key="carbs" label="Carbs" view={carbs} testID="home-tile-carbs" onPress={() => navigation.navigate('Log')} />]),
+    <HomeTile key="protein" label="Protein" view={protein} testID="home-tile-protein" onPress={() => navigation.navigate('Log')} />,
     <HomeTile key="water" label="Water" view={water} testID="home-tile-water" onPress={() => navigation.navigate('Log')}
       accessory={
         <Pressable testID="home-tile-water-add" onPress={() => void addWater()} disabled={!waterReady}
@@ -143,10 +140,6 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
           <Text style={[styles.chipText, { color: sc.textPrimary }]}>{metric ? `${glass} ml` : `${glass} oz`}</Text>
         </Pressable>
       } />,
-    // #RINGS-CONNECT: Connections only when the client's connections list none connected and Health has no number for last
-    // night; every other state opens Recovery. Both sit in the Home stack, so Back lands on Home.
-    <HomeTile key="sleep" label="Sleep" view={sleep} testID="home-tile-sleep" prompt={sleep.source === 'none'}
-      onPress={() => (noSource && sleep.source !== 'health' ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'recovery' }))} />,
     <HomeTile key="weight" label="Weight" view={body} testID="home-tile-weight" onPress={() => navigation.navigate('Progress')}>
       {body.points.length > 1 ? <Sparkline points={body.points} color={sc.accent} /> : null}
     </HomeTile>,
@@ -164,7 +157,7 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
         </Pressable>
       ) : undefined} />,
     <HomeTile key="habits" label="Habits" view={habitView} testID="home-tile-habits" onPress={() => navigation.navigate('Habits')} />,
-    // #RINGS-CONNECT (the Sleep tile's rule): Connections only when the client's connections list none connected and
+    // #RINGS-CONNECT (the Sleep dial's rule): Connections only when the client's connections list none connected and
     // Health has no steps today; every other state opens Health and fitness. Both sit in the Home stack.
     <HomeTile key="steps" label="Steps" view={steps} testID="home-tile-steps" prompt={steps.value === 'Connect'}
       onPress={() => (noSource && !todaySteps ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'fitness' }))} />,

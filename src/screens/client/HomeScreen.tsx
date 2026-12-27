@@ -55,19 +55,17 @@ import {
 } from '../../storage/activeWorkoutSession';
 import ProfileNudge from '../../components/home/ProfileNudge';
 import { useRefreshOnOpen } from '../../hooks/useRefreshOnOpen';
-import { useToday } from '../../hooks/useToday';
-import { bucketDateLocal, getTodayString } from '../../utils/date';
+import { getTodayString } from '../../utils/date';
 import { homeDateLine } from './homeDate';
 import { isWorkoutDoneToday, type WorkoutRowLike } from '../../utils/workout/workoutDoneToday';
 import { assignmentPlanName } from '../../utils/workout/assignmentPrescription';
 import { isInProgress } from '../../utils/workout/startedWorkout';
-import { drawnPlanName } from '../../utils/workout/planDisplayName';
+import { dayAssignment, drawnPlanName, homeBuilt } from '../../utils/workout/planDisplayName';
 import CoachErrorState from '../../components/community/coach/CoachErrorState';
 import { featureFlags } from '../../config/featureFlags';
 import { countsInDay } from '../../utils/log/queuedDay';
 // UI-1 rings and tiles layout, behind featureFlags.clientHomeRings (on in the store build).
-import RingsHomeScreen, { RingsHomeWaiting } from './home/RingsHomeScreen';
-import { useWorkoutsToday, workoutOffer, type WorkoutOffer } from '../../components/home/rings/useWorkoutsToday';
+import RingsHomeScreen, { RingsHomeWaiting, type RingsWorkoutReads } from './home/RingsHomeScreen';
 
 // ─── Progress line ────────────────────────────────────────────────────────────
 
@@ -155,12 +153,6 @@ export default function HomeScreen() {
 
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const [refreshing, setRefreshing] = useState(false);
-  // UI-1 rings Home. A Home left open is drawn again when the day turns (RINGS-TODAY-M); the older Home stays as it was.
-  const rings = featureFlags.clientHomeRings;
-  const day = bucketDateLocal(useToday(rings));
-  // A return to the foreground re-reads the workouts too (useRefreshOnOpen below).
-  const [foregrounds, setForegrounds] = useState(0);
-  const trained = useWorkoutsToday(rings ? currentUser?.id : undefined, day, `${refreshing} ${foregrounds}`);
   // B1 (owner ruling 10-08 23:5x): food, water and workouts are the client's
   // own basic functions, open to every client with or without a package, so
   // Home never waits on the entitlement check or shows an access line.
@@ -189,14 +181,18 @@ export default function HomeScreen() {
   // History or a pending coach assignment makes Continue useful. Only show
   // Explore once both reads confirm empty; a failed read keeps workouts reachable.
   const [workoutExists, setWorkoutExists] = useState<boolean | 'loading'>('loading');
+  const [workoutReads, setWorkoutReads] = useState<RingsWorkoutReads>({ history: null, assignments: null });
+  // UI-1 rings Home: a return to the foreground re-reads the workouts too (useRefreshOnOpen below).
+  const [foregrounds, setForegrounds] = useState(0);
   useFocusEffect(useCallback(() => {
     let cancelled = false;
-    if (!currentUser || rings) return; // the rings Home reads its workouts in useWorkoutsToday
-    setWorkoutExists('loading');
+    if (!currentUser) return;
+    // The rings Home keeps the verified Train dial and button while it re-reads (no flash on each open).
+    if (!featureFlags.clientHomeRings) setWorkoutExists('loading');
     (async () => {
       try {
         const [history, assignments, active] = await Promise.allSettled([
-          workoutApi.getAll(5),
+          workoutApi.getAll(featureFlags.clientHomeRings ? 20 : 5), // rings: a week of the client's own workouts
           workoutBuilderApi.listMyAssignments(),
           loadActiveWorkoutSession(currentUser.id),
         ]);
@@ -204,7 +200,9 @@ export default function HomeScreen() {
           ? (history.value.data as WorkoutRowLike[] | undefined) || []
           : [];
         const done = isWorkoutDoneToday(rows, getTodayString());
-        const pending = assignments.status !== 'fulfilled' ? undefined : assignments.value.find((assignment) => !assignment.completed_at);
+        // CLIENT-DAY-FIXES-M: the rings Home offers Train's workout for the day; the classic Home its first open row.
+        const pending = assignments.status !== 'fulfilled' ? undefined : homeBuilt() ? dayAssignment(assignments.value)
+          : assignments.value.find((assignment) => !assignment.completed_at);
         const saved = active.status === 'fulfilled' ? active.value?.session ?? null : null;
         // CLIENT-FRESH-READ-M: opened with nothing entered, and the coach changed its exercises since: nothing to resume.
         const savedWorkout = saved && isInProgress(saved, assignments.status === 'fulfilled' ? assignments.value : null) ? saved : null;
@@ -214,6 +212,10 @@ export default function HomeScreen() {
           setPendingAssignmentId(pending?.id ?? null);
           setHasCoachPlan(assignments.status === 'fulfilled' && assignments.value.some((assignment) => !!assignment.workout_plan));
           setActiveWorkout(savedWorkout);
+          setWorkoutReads({
+            history: history.status === 'fulfilled' ? rows : null,
+            assignments: assignments.status === 'fulfilled' ? assignments.value : null,
+          });
           setWorkoutExists(
             rows.length > 0 || !!pending || !!savedWorkout
             || history.status === 'rejected' || assignments.status === 'rejected',
@@ -230,16 +232,15 @@ export default function HomeScreen() {
     return () => {
       cancelled = true;
     };
-  }, [currentUser?.id, refreshing, rings]));
+  }, [currentUser?.id, refreshing, foregrounds]));
 
-  const offer: WorkoutOffer = rings ? workoutOffer(trained, day) : {
-    exists: workoutExists, active: activeWorkout, hasCoachPlan,
-    next: !workoutDone && pendingPlanName && pendingAssignmentId ? { id: pendingAssignmentId, name: pendingPlanName } : null,
-  };
+  const workoutInProgress = !!activeWorkout;
   const dateLine = homeDateLine(today); // B34: "Thursday, 8 October", locale order
-  const progressLine = buildProgressLine(mealsLogged, workoutDone, pendingPlanName, !!activeWorkout);
-  const workoutLabel = offer.active ? 'Resume workout' : offer.next ? `Start ${offer.next.name}` : 'Open Train';
-  const workoutHint = offer.active ? 'Opens your saved workout' : offer.next ? 'Opens the assigned workout' : 'Opens Train';
+  const progressLine = buildProgressLine(mealsLogged, workoutDone, pendingPlanName, workoutInProgress);
+  const workoutLabel = workoutInProgress ? 'Resume workout' : !workoutDone && pendingPlanName ? `Start ${pendingPlanName}` : 'Open Train';
+  const workoutHint = workoutInProgress
+    ? 'Opens your saved workout'
+    : !workoutDone && pendingPlanName ? 'Opens the assigned workout' : 'Opens Train';
 
   // The Food Log uses approximate ml because day reads round to ounces.
   const waterValue = !dayReady || !settingsLoaded || loadError ? '—' : settings.unit === 'kg'
@@ -318,12 +319,12 @@ export default function HomeScreen() {
       if (currentUser && selectedDate && selectedDate !== getTodayString()) {
         void loadDayData(currentUser.id, getTodayString());
       }
-    }, [currentUser?.id, selectedDate, rings && day]),
+    }, [currentUser?.id, selectedDate]),
   );
   // UI-1 rings Home: the day re-reads on every open, quietly (no pull spinner). On focus the effect above
   // already re-reads a day the Food Log moved; a return to the foreground re-reads today and the workouts.
   useRefreshOnOpen((why) => {
-    if (!rings || !currentUser) return;
+    if (!featureFlags.clientHomeRings || !currentUser) return;
     if (why === 'foreground') setForegrounds((n) => n + 1);
     if (why === 'foreground' || selectedDate === getTodayString()) void loadDayData(currentUser.id, getTodayString());
   });
@@ -343,20 +344,20 @@ export default function HomeScreen() {
 
   const onContinue = () => {
     track('home_continue_tapped', { surface: 'home_hero' });
-    if (offer.active) {
+    if (activeWorkout) {
       navigation.navigate('WorkoutTab', {
         screen: 'ActiveWorkout',
         initial: false,
         pop: true, // back to the logger that is open, never a second one over an exercise page
         params: {
-          routineName: offer.active.routineName,
-          exercises: offer.active.exercisesJson,
-          assignmentId: offer.active.assignmentId,
+          routineName: activeWorkout.routineName,
+          exercises: activeWorkout.exercisesJson,
+          assignmentId: activeWorkout.assignmentId,
           resume: true,
         },
       });
-    } else if (offer.next) {
-      navigation.navigate('WorkoutAssignmentDetail', { assignmentId: offer.next.id });
+    } else if (!workoutDone && pendingPlanName && pendingAssignmentId) {
+      navigation.navigate('WorkoutAssignmentDetail', { assignmentId: pendingAssignmentId });
     } else {
       openTrain(navigation);
     }
@@ -368,15 +369,15 @@ export default function HomeScreen() {
   };
 
   if (!currentUser) {
-    return rings ? <RingsHomeWaiting /> : <SkeletonScreen />;
+    return featureFlags.clientHomeRings ? <RingsHomeWaiting /> : <SkeletonScreen />;
   }
-  if (rings) {
+  if (featureFlags.clientHomeRings) {
     return (
       <RingsHomeScreen
         day={{ ready: dayReady, error: loadError, retrying: isLoading || refreshing, calories: dailyTotals?.calories, calorieTarget,
           protein: dailyTotals?.protein, carbs: dailyTotals?.carbs, fat: dailyTotals?.fat, proteinTarget, carbsTarget, fatTarget,
           simple: macroMode === 'simple', waterOz }}
-        workout={{ ...trained, exists: offer.exists, hasCoachPlan: offer.hasCoachPlan, label: workoutLabel, hint: workoutHint, onContinue }}
+        workout={{ exists: workoutExists, label: workoutLabel, hint: workoutHint, onContinue, hasCoachPlan, ...workoutReads }}
         refreshing={refreshing}
         onRefresh={onRefresh}
       />
