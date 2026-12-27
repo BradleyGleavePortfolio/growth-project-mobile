@@ -1,5 +1,5 @@
 /**
- * COACH-EDIT-LAYOUT-M E1 to E24: Edit layout (C6CHAT-S-V2 l1 and l3), drawn by the real coach
+ * COACH-EDIT-LAYOUT-M E1 to E25: Edit layout (C6CHAT-S-V2 l1 and l3), drawn by the real coach
  * Community stack with every switch on ([R27]); the server is mocked at b#1272's CONTRACT (7325950774): GET
  * /community/cohorts rows carry parent_id and sort_order, and PATCH /community/workspaces/:id/layout takes { spaces: [{ id,
  * parent_id, sort_order }] } and answers every live space. Done goes through the real coachCommunityApi.saveLayout, so
@@ -15,7 +15,7 @@
  *
  * 12-27, brought over from growth-project-mobile#1058 (35a7d569) onto the white pages: the page is opened by its route (the
  * row that opens it is the Home's), the saved order is read from the list every coach page reads, and E8 is rewritten:
- * the order of 12-27 says "leaving with changes asks first", where #1058 dropped the moves without a word. New: E16 to E24.
+ * the order of 12-27 says "leaving with changes asks first", where #1058 dropped the moves without a word. New: E16 to E25.
  */
 import React from 'react';
 import { Alert, StyleSheet } from 'react-native';
@@ -23,7 +23,6 @@ import { NavigationContainer, createNavigationContainerRef, type ParamListBase }
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { coachCommunityKeys } from '../../../hooks/useCoachCommunity';
 import { coachSpaceTree } from '../coachSpaceTree';
 import { forestPop as fp } from '../../../theme/tokens';
 import type { CoachCohort } from '../../../api/coachCommunityApi';
@@ -112,6 +111,7 @@ jest.mock('../../../components/community/CommunityTermsGate', () => ({
 
 /* eslint-disable @typescript-eslint/no-var-requires */
 const CoachCommunityNavigator = require('../../../navigation/CoachCommunityNavigator').default;
+const { coachCommunityKeys } = require('../../../hooks/useCoachCommunity') as typeof import('../../../hooks/useCoachCommunity');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
 const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
@@ -305,10 +305,11 @@ describe('Edit layout (l1)', () => {
     expect([disabled(view, 'edit-layout-menu-up'), disabled(view, 'edit-layout-menu-down')]).toEqual([true, false]);
     await press(view, 'edit-layout-menu-up');
     expect(rows(view).slice(0, 2)).toEqual([uuid(12), uuid(11)]);
-    await act(async () => { fireEvent.press(view.getByTestId('edit-layout-menu-scrim')); });
+    await tap(view, 'edit-layout-menu-scrim', true);
     await menuFor(view, 20);
     expect([disabled(view, 'edit-layout-menu-up'), disabled(view, 'edit-layout-menu-down')]).toEqual([false, true]);
-    await press(view, 'edit-layout-menu-scrim');
+    await tap(view, 'edit-layout-menu-scrim', true);
+    await uikit(view);
     // A section moves with what it holds.
     await menuFor(view, 13);
     await press(view, 'edit-layout-menu-down');
@@ -769,6 +770,21 @@ describe('leaving with moves asks first (order of 12-27; #1058 dropped them with
     await back();
     expect(asked().map((a) => a[0])[1]).toBe('Discard edits?');
     expect(page()).toBe('CoachCommunityEditLayout');
+  });
+
+  it("E25: the page draws no Back, so a screen reader's escape is its Back: it leaves, and asks first when something moved", async () => {
+    serve();
+    const view = await openEdit();
+    const escape = () => act(async () => { fireEvent(view.getByTestId('edit-layout-page'), 'accessibilityEscape'); });
+    await moveUp(view, 12);
+    await escape();
+    expect([page(), asked().length]).toEqual(['CoachCommunityEditLayout', 1]);
+    await answer('Discard');
+    await waitFor(() => expect(page()).toBe('CoachCommunityHome'));
+    await openEdit(view);
+    await escape();
+    await waitFor(() => expect(page()).toBe('CoachCommunityHome'));
+    expect(asked()).toHaveLength(1);
   });
 
   it('E19: Back pressed while Done saves is not remembered: the saved page leaves once, to the page under it', async () => {

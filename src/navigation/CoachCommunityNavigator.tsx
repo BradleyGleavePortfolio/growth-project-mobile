@@ -21,19 +21,21 @@
  * screen self-renders its header, so it is mounted with `headerShown: false`.
  */
 import React from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import CommunityTermsGate from '../components/community/CommunityTermsGate';
 import { Colors } from '../theme';
-import { colors as tokenColors } from '../theme/tokens';
+import { colors as tokenColors, forestPop as fp } from '../theme/tokens';
+import { useScreenInsets } from '../ui/layout/Screen';
 import { featureFlags } from '../config/featureFlags';
 import { LightTheme } from '../theme/ThemeProvider';
 import { forestBar, forestBarLayout } from './forestBar';
 import CoachCommunityHomeScreen from '../screens/community/CoachCommunityHomeScreen';
 import CoachSpacesHomeScreen from '../screens/community/CoachSpacesHomeScreen';
 import CoachNewSpaceScreen from '../screens/community/CoachNewSpaceScreen';
+import CoachEditLayoutScreen from '../screens/community/CoachEditLayoutScreen';
 import CoachSpaceAccessScreen from '../screens/community/CoachSpaceAccessScreen';
 import CoachCommunityInboxScreen from '../screens/community/CoachCommunityInboxScreen';
 import CoachCommunityCohortsScreen from '../screens/community/CoachCommunityCohortsScreen';
@@ -74,6 +76,16 @@ const FOREST_BAR_ROUTES: ReadonlySet<string> = new Set([
   'CoachCommunityEvents',
 ]);
 
+/**
+ * Two pages whose list ran down to the coach's tab bar, which cleared the phone's own bar for them. The tab bar steps aside on
+ * them now (CoachNavigator, COACH-EDIT-LAYOUT-M), so here they end above the phone's three buttons or its line.
+ */
+const LIST_TO_THE_EDGE: ReadonlySet<string> = new Set(['CoachCommunityModeration', 'CoachCommunitySearch']);
+function AboveTheEdge({ children }: { children: React.ReactElement }): React.ReactElement {
+  const { bottom } = useScreenInsets();
+  return <View style={{ flex: 1, paddingBottom: bottom, backgroundColor: fp.surface }}>{children}</View>;
+}
+
 export function coachCommunityScreenLayout({
   route,
   children,
@@ -81,7 +93,8 @@ export function coachCommunityScreenLayout({
   route: { name: string };
   children: React.ReactElement;
 }): React.ReactElement {
-  const page = K2_ROUTES.has(route.name) ? <LightTheme>{children}</LightTheme> : children;
+  const page = K2_ROUTES.has(route.name) ? <LightTheme>{children}</LightTheme>
+    : LIST_TO_THE_EDGE.has(route.name) ? <AboveTheEdge>{children}</AboveTheEdge> : children;
   return FOREST_BAR_ROUTES.has(route.name) ? forestBarLayout({ children: page }) : page;
 }
 
@@ -208,6 +221,8 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
           options={{ headerShown: false }}
         />
       ) : null}
+      {/* COACH-EDIT-LAYOUT-M: Edit layout (l1); the menu behind the community's name opens it. */}
+      {spacesHome ? <CoachCommunityStack.Screen name="CoachCommunityEditLayout" component={CoachEditLayoutScreen} options={{ headerShown: false }} /> : null}
       {/* VOICE-INBOX: a voice row in the inbox opens its note here. FR-865R4 (Sol R3 B7): the page draws its own deep
           Studio bar with Back (frame 05b), so the stack draws none over it. */}
       {featureFlags.communityVoiceNotes ? (
