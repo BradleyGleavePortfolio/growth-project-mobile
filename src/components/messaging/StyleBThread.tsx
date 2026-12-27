@@ -146,7 +146,8 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
   const photosSaid = !photos ? '' : photos.items.length > 1 ? `${photos.items.length} photos.` : 'Photo.';
   const marks = `${message.edited ? ' Edited.' : ''}${message.pinned ? ' Pinned.' : ''} Long press for actions.`;
   const quoted = message.deleted ? undefined : message.parent?.body;
-  const meta = failed || waiting ? '' : `${message.pinned ? 'Pinned  ' : ''}${message.edited ? 'Edited  ' : ''}${groupEnd ? timeB(message.created_at) : ''}`.trim();
+  const time = groupEnd ? timeB(message.created_at) : '';
+  const meta = failed || waiting ? '' : `${message.pinned ? 'Pinned  ' : ''}${message.edited ? 'Edited  ' : ''}${time}`.trim();
   const metaInside = !!meta && !photos && !card && !checkIn;
   const shape = isMe ? s.mine : s.theirs;
 
@@ -163,7 +164,7 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
         ? 'Message deleted.'
         : `${photosSaid && `${photosSaid} `}${card ? sharedCardLabel(card) : `Message: ${message.body}.`}${marks}`}
       accessibilityHint="Long press for message actions."
-      accessibilityValue={metaInside ? { text: meta } : undefined}
+      accessibilityValue={metaInside && time ? { text: time } : undefined} // the label says the rest
       style={({ pressed }) => [
         s.bubble,
         shape,
