@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { ActionSheetIOS, DeviceEventEmitter, StyleSheet, Text } from 'react-native';
-import { act, cleanup, fireEvent, render, waitFor, within, type RenderResult } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, within, type RenderResult } from '@testing-library/react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -57,7 +57,7 @@ const Pale = () => <Text>a page with a top of its own</Text>;
 const mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
 const chat = (clientName = 'Alice Smith', under = [{ name: 'MessagesInbox' }]) => render(
-  <SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 34, left: 0, right: 0 }}>
+  <SafeAreaInsetsContext.Provider value={{ ...(mockWindow.height < 700 ? { top: 20, bottom: 0 } /* an iPhone with no notch */ : { top: 47, bottom: 34 }), left: 0, right: 0 }}>
     <NavigationContainer ref={nav} initialState={{ index: under.length, routes: [...under, { name: 'ClientMessages', params: { clientId: 'client-1', clientName } }] }}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="MessagesInbox" component={Pale} />
@@ -86,6 +86,12 @@ const CHECK_IN = { card_type: 'check_in', ref_id: null, snapshot: { title: 'Chec
 const LINE = 'Client \u00b7 Tap for details';
 const ERROR = 'Could not load messages. Pull to retry.';
 const settle = () => act(async () => { for (let i = 0; i < 6; i += 1) await new Promise((resolve) => { setTimeout(resolve, 0); }); });
+/** Hold a message and choose Reply in the iPhone's own menu. */
+const answer = async (u: RenderResult, words: RegExp) => {
+  jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((asked, press) => press(asked.options.indexOf('Reply')));
+  await fireEvent(u.getByLabelText(words), 'longPress');
+  await settle();
+};
 
 const end = (p: Placed) => p.y + p.height;
 const right = (p: Placed) => p.x + p.width;
@@ -108,7 +114,7 @@ function laid(u: RenderResult, phone: { width: number; height: number }, text: n
 }
 
 beforeEach(() => {
-  mockWindow.fontScale = 1;
+  Object.assign(mockWindow, { width: 390, height: 844, fontScale: 1 });
   Object.assign(mockServer, { v2: true, rows: [row('m1', 'client'), row('m2', 'coach')], blocked: [], headers: {}, read: async () => undefined, blocks: async () => undefined });
   (api.get as unknown as jest.Mock).mockImplementation(async (url: string) => {
     if (url === '/users/blocks') { await mockServer.blocks(); return { data: { blocked: mockServer.blocked } }; }
@@ -226,6 +232,23 @@ describe('the messages', () => {
       ['Wed, Dec 23', 'Inter_600SemiBold'], ['Fri, Dec 25', 'Inter_600SemiBold']]);
   });
 
+  it('left open over midnight with no signal, "Today" turns to "Yesterday" by itself', async () => {
+    const late = new Date(); late.setHours(23, 50, 0, 0);
+    jest.useFakeTimers({ now: late });
+    const pass = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+    try {
+      mockServer.rows = [row('a', 'client', { created_at: new Date(late.getTime() - 3_600_000).toISOString() })];
+      const u = await chat();
+      await pass(2_000);
+      mockServer.read = async () => { throw new Error('Network Error'); };
+      await pass(9 * 60_000); // the page has said that it cannot read, long before the day turns
+      expect(u.getByText('Today')).toBeTruthy();
+      await pass(60_000);
+      expect([!!u.queryByText('Yesterday'), !!u.queryByText('Today')]).toEqual([true, false]);
+      await cleanup();
+    } finally { jest.useRealTimers(); }
+  });
+
   it('Load older: forest, 44 high, the same words', async () => {
     mockServer.rows = Array.from({ length: THREAD_PAGE }, (_, i) => row(`m${i}`, 'client'));
     const u = await chat();
@@ -311,8 +334,7 @@ describe('the quiet states', () => {
     mockServer.rows = [row('m1', 'client')];
     const u = await chat();
     await settle();
-    await fireEvent(u.getByLabelText(/^Message: words of m1/), 'longPress');
-    await fireEvent.press(await waitFor(() => u.getByLabelText('Reply')));
+    await answer(u, /^Message: words of m1/);
     expect(flat(u.getByLabelText(/^Replying to /))).toMatchObject({ backgroundColor: colors.bone, borderTopWidth: 1, borderTopColor: fp.sageLine });
     const fills = [u.toJSON()].flat().flatMap((p) => partsOf(p as unknown as Part)).map((p) => flat(p as never)?.backgroundColor);
     expect(fills).not.toContain(colors.cream);
@@ -372,11 +394,22 @@ describe('as the phone lays it out', () => {
     for (const words of [name, line]) expect([words.x > letters.x + 38, right(words) <= right(who), words.y >= 59, end(words) <= end(bar) - 12]).toEqual([true, true, true, true]);
     if (text === 1) expect([line.height, bar.height]).toEqual([18, 59 + 44 + 12]);
     expect([box.x, right(send), send.width, send.height, right(box) < send.x]).toEqual([16, width - 10, 44, 44, true]);
-    expect([Math.round(box.height - (5 * 22 * text + 22)), Math.round(end(box) - end(send)), Math.round(844 - end(box))]).toEqual([0, 0, 8 + 34]); // five of six lines, over the home line
+    expect([Math.round(box.height - Math.min(5 * 22 * text + 22, 844 / 4)), Math.round(end(box) - end(send)), Math.round(844 - end(box))]).toEqual([0, 0, 8 + 34]); // five of six lines, at most a quarter of the phone, over the home line
     // One more round button at its left: the box alone gives the room.
     const plus = { type: 'View', props: { testID: 'plus', style: { width: 44, height: 44 } }, children: null } as Part;
     const wider = laid(u, phone, text, plus).at;
     expect([wider('plus').width, wider('Send message').x, wider('Send message').width, box.width - wider('Message text').width]).toEqual([44, send.x, 44, 52]);
+  });
+
+  it('a small iPhone, text times 2, six lines in an answer: Send stays over the keyboard', async () => {
+    Object.assign(mockWindow, { width: 375, height: 667, fontScale: 2 });
+    const u = await chat();
+    await settle();
+    await answer(u, /^Message: words of m1/);
+    await fireEvent.changeText(u.getByLabelText('Message text'), 'one\ntwo\nthree\nfour\nfive\nsix');
+    await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: 407, width: 375, height: 260 } }); });
+    const left = 667 - 260; // the room over its keyboard
+    expect(end(laid(u, { width: 375, height: left }, 2).at('Send message'))).toBeLessThanOrEqual(left);
   });
 
   it('the place of the bell stays free where there is none: the name stands as it does beside one', async () => {

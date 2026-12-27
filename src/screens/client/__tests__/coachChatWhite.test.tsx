@@ -4,8 +4,8 @@
  * strip behind the clock beside it; only the server is stood in. Places are laid out by the phone's own engine (phoneScreen).
  */
 import React from 'react';
-import { DeviceEventEmitter, Platform, StyleSheet, Text } from 'react-native';
-import { act, cleanup, fireEvent, render, waitFor, within, type RenderResult } from '@testing-library/react-native';
+import { ActionSheetIOS, DeviceEventEmitter, Platform, StyleSheet, Text } from 'react-native';
+import { act, cleanup, fireEvent, render, within, type RenderResult } from '@testing-library/react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -74,6 +74,12 @@ const flat = (node: Host) => StyleSheet.flatten(node.props.style as never) as Re
 const inkOf = (part: Host, icon: string) => flat(within(part as never).getByTestId(`icon-${icon}`)).color;
 const band = (u: RenderResult) => [flat(u.getByTestId('status-bar-band')).backgroundColor, !!u.queryByText('clock-light')];
 const settle = () => act(async () => { for (let i = 0; i < 6; i += 1) await new Promise((resolve) => { setTimeout(resolve, 0); }); });
+/** Hold a message and choose Reply in the iPhone's own menu. */
+const answer = async (u: RenderResult, words: RegExp) => {
+  jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((asked, press) => press(asked.options.indexOf('Reply')));
+  await fireEvent(u.getByLabelText(words), 'longPress');
+  await settle();
+};
 const corners = (node: Host) => {
   const f = flat(node);
   return ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((c) => f[`border${c}Radius`] ?? f.borderRadius);
@@ -107,7 +113,7 @@ const os = Platform.OS;
 const onA = (phone: 'ios' | 'android') => Object.defineProperty(Platform, 'OS', { configurable: true, get: () => phone });
 beforeEach(() => {
   onA('ios');
-  Object.assign(mockWindow, { width: 390, fontScale: 1 });
+  Object.assign(mockWindow, { width: 390, height: 844, fontScale: 1 });
   Object.assign(mockServer, { rows: [row('a', 'coach'), row('b', 'client')], headers: {}, read: async () => undefined });
   (api.get as unknown as jest.Mock).mockImplementation(async (url: string) => (url === '/v1/clients/me/coach'
     ? { data: { id: 'coach-9', name: 'Sam Carter', avatar_url: null } } : { data: { items: [], next_cursor: null, total_unread: 0 } }));
@@ -133,8 +139,7 @@ describe('"every page white" (#DYN-E101): no cream in the chat', () => {
   it('writing an answer: the strip over the box is the page\'s white with a sage line', async () => {
     const u = await chat();
     await settle();
-    await fireEvent(u.getByLabelText(/^Message: words of a/), 'longPress');
-    await fireEvent.press(await waitFor(() => u.getByLabelText('Reply')));
+    await answer(u, /^Message: words of a/);
     expect(flat(u.getByLabelText(/^Replying to /))).toMatchObject({ backgroundColor: colors.bone, borderTopWidth: 1, borderTopColor: fp.sageLine });
     expect(coloursOf(u)).not.toContain(CREAM);
   });
@@ -316,6 +321,23 @@ describe('the days', () => {
     expect(day.y - end(bar)).toBeLessThan(48);
   });
 
+  it('left open over midnight with no signal, "Today" turns to "Yesterday" by itself', async () => {
+    const late = new Date(); late.setHours(23, 50, 0, 0);
+    jest.useFakeTimers({ now: late });
+    const pass = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+    try {
+      mockServer.rows = [row('a', 'coach', { created_at: new Date(late.getTime() - 3_600_000).toISOString() })];
+      const u = await chat();
+      await pass(2_000);
+      mockServer.read = async () => { throw new Error('Network Error'); };
+      await pass(9 * 60_000); // the page has said that it cannot read, long before the day turns
+      expect(u.getByText('Today')).toBeTruthy();
+      await pass(60_000);
+      expect([!!u.queryByText('Yesterday'), !!u.queryByText('Today')]).toEqual([true, false]);
+      await cleanup();
+    } finally { jest.useRealTimers(); }
+  });
+
   it('with no message yet the first card still fills the page, its words in the middle', async () => {
     mockServer.rows = [];
     const u = await chat(24);
@@ -393,7 +415,20 @@ describe('the box and its button', () => {
     const line = 22 * text;
     const edges = 22; // 10 over and under the words, and the line around them
     const heights = [await lay(1), await lay(5), await lay(6)];
-    [line + edges, 5 * line + edges, 5 * line + edges].forEach((want, i) => expect(Math.abs(heights[i] - want)).toBeLessThan(1));
+    const five = Math.min(5 * line + edges, 844 / 4); // but never more than a quarter of the phone
+    [line + edges, five, five].forEach((want, i) => expect(Math.abs(heights[i] - want)).toBeLessThan(1));
     expect(Math.round(heights[0])).toBeGreaterThanOrEqual(44);
+  });
+
+  it('a small iPhone, text times 2, six lines in an answer: Send stays over the keyboard', async () => {
+    Object.assign(mockWindow, { width: 375, height: 667, fontScale: 2 });
+    const u = await chat(20);
+    await settle();
+    await answer(u, /^Message: words of a/);
+    await fireEvent.changeText(u.getByLabelText('Message text'), 'one\ntwo\nthree\nfour\nfive\nsix');
+    await keys('Show');
+    const left = 667 - 260; // the room over its keyboard
+    const send = onPhone(page(u), { width: 375, height: left, fontScale: 2 }).find(({ part }) => part.props?.accessibilityLabel === 'Send message') as Placed;
+    expect(end(send)).toBeLessThanOrEqual(left);
   });
 });
