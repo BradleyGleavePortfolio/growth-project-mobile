@@ -81,7 +81,7 @@ export function PastQuestionsList({ items, onOpen, more, loadingMore, onMore }: 
               return (
                 <Pressable key={q.messageId} onPress={() => onOpen(q)} accessibilityRole="button" testID={`copilot-past-${q.messageId}`}
                   accessibilityLabel={[q.question, day, out?.text].filter(Boolean).join('. ')}
-                  style={({ pressed }) => [s.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: ledger.line }, pressed && { backgroundColor: sc.bgPrimary }]}>
+                  style={({ pressed }) => [s.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: ledger.line }, pressed && { backgroundColor: pathTint.leaf }]}>
                   <View style={s.grow}>
                     <Text style={[ledgerType.row, { color: sc.textPrimary }]}>{q.question}</Text>
                     <View style={s.meta}>

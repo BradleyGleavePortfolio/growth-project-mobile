@@ -85,7 +85,7 @@ function HomeMasthead({ children, testID }: { children: React.ReactNode; testID:
 }
 
 /** Before the signed-in person is read: Home's own green top with quiet marks where the actions, the date and the dials
- *  come, and the grey bars on the page, so no sand page flashes ahead of Home. No words; hidden from a screen reader, as the bars were. */
+ *  come, and the grey bars on the page, so no light page flashes ahead of Home. No words; hidden from a screen reader, as the bars were. */
 export function RingsHomeWaiting() {
   const { semanticColors: sc } = useTheme();
   const quiet = withAlpha(sc.textOnAccent, 0.16);

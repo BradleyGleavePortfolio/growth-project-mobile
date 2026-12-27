@@ -245,7 +245,7 @@ const makeStyles = (colors: ThemeColors) =>
       paddingHorizontal: 16,
       paddingTop: 56,
       paddingBottom: 12,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
     },
