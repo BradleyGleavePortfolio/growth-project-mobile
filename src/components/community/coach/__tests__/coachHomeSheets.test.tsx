@@ -17,6 +17,7 @@ jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ navigate: mockGo, goBack: jest.fn(), setParams: jest.fn(), getState: () => ({ routeNames: ['CoachCommunityInbox', 'CoachCommunityModeration'] }) }),
   useRoute: () => ({ params: {} }),
+  useIsFocused: () => true,
   useFocusEffect: (run: () => void) => jest.requireActual('react').useEffect(run, [run]),
 }));
 jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1', name: 'Sam Rivera' }) }));
