@@ -727,14 +727,14 @@ describe('DeleteAccountScreen', () => {
     it('goes back from the header back button', async () => {
       const utils = await renderScreen();
       await waitFor(() => utils.getByLabelText('Go back'));
-      fireEvent.press(utils.getByLabelText('Go back'));
+      await fireEvent.press(utils.getByLabelText('Go back'));
       expect(mockNavigation.goBack).toHaveBeenCalled();
     });
 
     it('goes back from "Cancel — keep my account"', async () => {
       const utils = await renderScreen();
       await waitFor(() => utils.getByLabelText('Cancel, go back to Settings'));
-      fireEvent.press(utils.getByLabelText('Cancel, go back to Settings'));
+      await fireEvent.press(utils.getByLabelText('Cancel, go back to Settings'));
       expect(mockNavigation.goBack).toHaveBeenCalled();
     });
   });

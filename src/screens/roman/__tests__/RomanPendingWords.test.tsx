@@ -260,7 +260,7 @@ it('case 8: each line is announced once when it appears, not again on a re-rende
   const pending = rowLine(r);
   expect(since(mark)).toEqual([pending]);
   mark = say.mock.calls.length;
-  await act(async () => { r.rerender(<RomanChatScreen surface="client" />); });
+  await act(async () => { await r.rerender(<RomanChatScreen surface="client" />); });
   expect(since(mark)).toEqual([]);
   await sendAgain(r); // the exact frame again
   await waitFor(() => expect(since(mark)).toHaveLength(1));

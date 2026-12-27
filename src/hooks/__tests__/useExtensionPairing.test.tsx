@@ -879,7 +879,7 @@ describe('useExtensionPairing — durable pairing session (M5-C)', () => {
 
     mockCurrentUserId = 'coach-1';
     await act(async () => {
-      rerender({});
+      await rerender({});
     });
     await act(async () => {
       await jest.advanceTimersByTimeAsync(0);
@@ -929,7 +929,7 @@ describe('useExtensionPairing — durable pairing session (M5-C)', () => {
 
     mockCurrentUserId = 'coach-1';
     await act(async () => {
-      rerender({});
+      await rerender({});
     });
     await act(async () => {
       await jest.advanceTimersByTimeAsync(0);
@@ -1141,7 +1141,7 @@ describe('useExtensionPairing — session ownership across identity changes', ()
 
     mockCurrentUserId = null;
     await act(async () => {
-      rerender({});
+      await rerender({});
     });
     await act(async () => {
       // > 3 × POLL_MAX_MS: any surviving poll timer would have fired by now.
@@ -1167,7 +1167,7 @@ describe('useExtensionPairing — session ownership across identity changes', ()
 
     mockCurrentUserId = 'coach-2';
     await act(async () => {
-      rerender({});
+      await rerender({});
     });
     await act(async () => {
       await jest.advanceTimersByTimeAsync(0);
@@ -1192,7 +1192,7 @@ describe('useExtensionPairing — session ownership across identity changes', ()
 
     mockCurrentUserId = 'coach-2';
     await act(async () => {
-      rerender({});
+      await rerender({});
     });
     await act(async () => {
       await jest.advanceTimersByTimeAsync(0);
@@ -1228,7 +1228,7 @@ describe('useExtensionPairing — session ownership across identity changes', ()
     mockInit.mockResolvedValueOnce({ data: { pairing_code: '222222', expires_at: 'x' } });
     mockCurrentUserId = 'coach-2';
     await act(async () => {
-      rerender({});
+      await rerender({});
     });
     await act(async () => {
       await jest.advanceTimersByTimeAsync(0);
@@ -1267,7 +1267,7 @@ describe('useExtensionPairing — session ownership across identity changes', ()
     await seedMirror('coach-2', { code: '999999', idempotencyKey: 'b-old', platformId: 'trainerize' });
     mockCurrentUserId = 'coach-2';
     await act(async () => {
-      rerender({});
+      await rerender({});
     });
     await act(async () => {
       await jest.advanceTimersByTimeAsync(0);
@@ -1372,7 +1372,7 @@ describe('useExtensionPairing — session ownership across identity changes', ()
     // signOut(): identity → null, and the sweep removes A's (not yet written) key.
     mockCurrentUserId = null;
     await act(async () => {
-      rerender({});
+      await rerender({});
     });
     await AsyncStorage.removeItem('import_pairing_session:coach-1');
 

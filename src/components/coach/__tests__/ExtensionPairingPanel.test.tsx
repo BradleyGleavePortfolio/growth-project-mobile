@@ -94,8 +94,8 @@ beforeEach(() => {
   mockCurrentUser = { id: 'coach-1', email: 'coach@example.com', name: 'Jordan Coach' };
 });
 
-afterEach(() => {
-  cleanup();
+afterEach(async () => {
+  await cleanup();
 });
 
 describe('ExtensionPairingPanel — mount', () => {
@@ -138,7 +138,7 @@ describe('ExtensionPairingPanel — lifecycle rendering', () => {
   it('wires cancel to the hook', async () => {
     mockHookState = { status: 'waiting', code: '482913' };
     const { getByTestId } = await render(<ExtensionPairingPanel platformId="truecoach" />);
-    fireEvent.press(getByTestId('pairing-cancel'));
+    await fireEvent.press(getByTestId('pairing-cancel'));
     expect(mockCancel).toHaveBeenCalledTimes(1);
   });
 
@@ -184,7 +184,7 @@ describe('ExtensionPairingPanel — lifecycle rendering', () => {
   it('exposes a typed, reachable "Review clients" link with no count or progress claim, and fires review analytics', async () => {
     mockHookState = { status: 'paired', code: null };
     const { getByTestId, toJSON } = await render(<ExtensionPairingPanel platformId="truecoach" />);
-    fireEvent.press(getByTestId('pairing-review-cta'));
+    await fireEvent.press(getByTestId('pairing-review-cta'));
     expect(mockNavigate).toHaveBeenCalledWith('ClientsStack', { screen: 'ClientsList', pop: true });
     expect(mockTrack).toHaveBeenCalledWith(AnalyticsEvents.IMPORT_REVIEW_OPENED, {
       platform: 'truecoach',
@@ -196,7 +196,7 @@ describe('ExtensionPairingPanel — lifecycle rendering', () => {
   it('review analytics payload carries ONLY the platform slug — no counts, IDs, or PII', async () => {
     mockHookState = { status: 'paired', code: null };
     const { getByTestId } = await render(<ExtensionPairingPanel platformId="trainerize" />);
-    fireEvent.press(getByTestId('pairing-review-cta'));
+    await fireEvent.press(getByTestId('pairing-review-cta'));
     const [, props] = mockTrack.mock.calls.find(
       ([name]) => name === AnalyticsEvents.IMPORT_REVIEW_OPENED,
     )!;
@@ -212,7 +212,7 @@ describe('ExtensionPairingPanel — lifecycle rendering', () => {
     mockHookState = { status, code: null };
     const { getByTestId } = await render(<ExtensionPairingPanel platformId="truecoach" />);
     expect(getByTestId(`pairing-${status}`)).toBeTruthy();
-    fireEvent.press(getByTestId(cta));
+    await fireEvent.press(getByTestId(cta));
     expect(mockRetry).toHaveBeenCalledTimes(1);
   });
 
@@ -638,7 +638,7 @@ describe('ExtensionPairingPanel — S11-C readiness row', () => {
       // the C7 fix this closes).
       expectNoBannedWords(collectText(row));
       await act(async () => {
-        unmount();
+        await unmount();
         await Promise.resolve();
       });
     }
@@ -656,7 +656,7 @@ describe('ExtensionPairingPanel — S11-C readiness row', () => {
       mockHookState = { status: 'paired', code: null, readiness };
       const { toJSON, unmount } = await render(<ExtensionPairingPanel platformId="truecoach" />);
       expectNoBannedSourceClaims(collectText(toJSON()));
-      unmount();
+      await unmount();
     }
   });
 });

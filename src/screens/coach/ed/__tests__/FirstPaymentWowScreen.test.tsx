@@ -53,7 +53,7 @@ describe('FirstPaymentWowScreen — ED.3', () => {
     );
     const button = getByTestId('first-payment-dismiss');
     expect(button.props.accessibilityLabel).toBe(FIRST_PAYMENT_DISMISS_LABEL);
-    fireEvent.press(button);
+    await fireEvent.press(button);
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 

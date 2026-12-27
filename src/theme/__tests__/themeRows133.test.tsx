@@ -57,7 +57,7 @@ describe('rounded corners everywhere (owner 17:07)', () => {
 describe('the Haptics switch', () => {
   it('HapticPressable and utils/haptics buzz when it is on', async () => {
     const r = await render(<HapticPressable onPress={jest.fn()} testID="p"><Text>Go</Text></HapticPressable>);
-    fireEvent.press(r.getByTestId('p'));
+    await fireEvent.press(r.getByTestId('p'));
     lightTap();
     mediumTap();
     successTap();
@@ -69,7 +69,7 @@ describe('the Haptics switch', () => {
   it('nothing buzzes when it is off', async () => {
     setHapticsEnabled(false);
     const r = await render(<HapticPressable intent="heavy" onPress={jest.fn()} testID="p"><Text>Go</Text></HapticPressable>);
-    fireEvent.press(r.getByTestId('p'));
+    await fireEvent.press(r.getByTestId('p'));
     lightTap();
     successTap();
     expect(mockImpact).not.toHaveBeenCalled();

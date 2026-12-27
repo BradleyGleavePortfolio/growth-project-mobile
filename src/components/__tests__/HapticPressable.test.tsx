@@ -78,7 +78,7 @@ describe('HapticPressable — reduce motion (P2-3)', () => {
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
       .mockResolvedValue(false);
 
-    renderButton();
+    await renderButton();
     await waitFor(() => expect(isReduceMotionSpy).toHaveBeenCalled());
     // Subscribed to live changes so a mid-session toggle takes effect.
     expect(addListenerSpy).toHaveBeenCalledWith(
@@ -106,7 +106,7 @@ describe('HapticPressable — reduce motion (P2-3)', () => {
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
       .mockResolvedValue(true);
 
-    renderButton();
+    await renderButton();
     await waitFor(() => expect(isReduceMotionSpy).toHaveBeenCalled());
     // Flush the async reduce-motion resolution so shouldAnimate settles to false.
     await act(async () => {
@@ -132,7 +132,7 @@ describe('HapticPressable — reduce motion (P2-3)', () => {
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
       .mockResolvedValue(false);
 
-    renderButton({ disableAnimation: true });
+    await renderButton({ disableAnimation: true });
     await waitFor(() => expect(isReduceMotionSpy).toHaveBeenCalled());
     await act(async () => {
       await Promise.resolve();

@@ -74,7 +74,7 @@ describe('B-TEST LO-NOTIFY4 m#898', () => {
 
     // App closed, then opened again: the coach shell mounts fresh and the
     // hook hands the same backend row over again.
-    first.unmount();
+    await first.unmount();
     capturedOnFirstPayment = undefined;
     const second = await render(<FirstPaymentWowHost>{null}</FirstPaymentWowHost>);
     await deliverRow();

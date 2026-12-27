@@ -133,7 +133,7 @@ async function nameStyle(width: number, fontScale: number) {
   const name = nodes(u.toJSON()).find((n) => n.type === 'Text' && textOf(n) === NAME);
   expect(name).toBeDefined();
   const st = style(name!);
-  u.unmount();
+  await u.unmount();
   return st;
 }
 

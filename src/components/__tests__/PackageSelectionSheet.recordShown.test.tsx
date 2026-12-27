@@ -80,7 +80,7 @@ it.each(['closing the app', 'Skip'])('%s after it was shown: no second offer ins
   await first.findByTestId('package-card-p-1');
   expect(await AsyncStorage.getItem(KEY)).toBe(new Date(NOW).toISOString());
   if (how === 'Skip') await fireEvent.press(first.getByTestId('skip-package-btn'));
-  first.unmount();
+  await first.unmount();
 
   // Next cold start inside 24 h: the start gate says no, without a read.
   expect(await packagePromptDueAtStart('client-1', NOW + 23 * HOUR)).toBe(false);
@@ -91,7 +91,7 @@ it.each(['closing the app', 'Skip'])('%s after it was shown: no second offer ins
   const again = await mount(onDismiss, true);
   await waitFor(() => expect(onDismiss).toHaveBeenCalledTimes(1));
   expect(again.queryByTestId('package-card-p-1')).toBeNull();
-  again.unmount();
+  await again.unmount();
 
   // A day after it was shown: not offered again (RENEWAL-M: once, not daily), after one read.
   expect(await packagePromptDueAtStart('client-1', NOW + 25 * HOUR)).toBe(false);
@@ -128,7 +128,7 @@ it.each([false, true])('house coach (H3, clientBillingV2 %s): paid → the deep 
     expect(r.getByTestId('house-joined-check', { includeHiddenElements: true })).toBeTruthy(); // decorative: hidden from screen readers
     expect(r.queryByTestId('coach-mark')).toBeNull(); // not the light purchase moment
     expect(r.queryByTestId('package-card-h-1')).toBeNull();
-    fireEvent.press(r.getByTestId('payment-continue'));
+    await fireEvent.press(r.getByTestId('payment-continue'));
     expect(onPaymentSuccess).toHaveBeenCalledWith(true);
   } finally {
     ff.clientBillingV2 = was;
@@ -142,7 +142,7 @@ it('house coach, confirmation slow: the usual sheet (no "now your coach" yet); C
   const r = await render(<Sheet visible skipSnoozeCheck house={{ id: 'house-1', name: 'Bradley' }} onDismiss={jest.fn()} onPaymentSuccess={onPaymentSuccess} />);
   await r.findByTestId('payment-confirm-slow');
   expect(r.queryByTestId('payment-new-coach')).toBeNull();
-  fireEvent.press(r.getByTestId('payment-continue'));
+  await fireEvent.press(r.getByTestId('payment-continue'));
   expect(onPaymentSuccess).toHaveBeenCalledWith(false);
 });
 
@@ -152,7 +152,7 @@ it('empty list on first load: closes itself and still counts as shown (#836 C2)'
   const r = await mount(onDismiss, true);
   await waitFor(() => expect(onDismiss).toHaveBeenCalledTimes(1));
   expect(await AsyncStorage.getItem(KEY)).toBe(new Date(NOW).toISOString());
-  r.unmount();
+  await r.unmount();
   expect(await packagePromptDueAtStart('client-1', NOW + HOUR)).toBe(false);
   expect(mockGetEntitlement).not.toHaveBeenCalled();
 });

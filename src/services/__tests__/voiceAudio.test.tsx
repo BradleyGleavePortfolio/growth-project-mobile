@@ -181,7 +181,7 @@ describe('voice recording: native expo-audio recorder by default', () => {
       await result.current.start();
     });
     const recorder = mock.state.recorders[mock.state.recorders.length - 1];
-    unmount();
+    await unmount();
     await waitFor(() => expect(recorder.calls).toContain('stop'));
     expect(recorder.isRecording).toBe(false);
   });

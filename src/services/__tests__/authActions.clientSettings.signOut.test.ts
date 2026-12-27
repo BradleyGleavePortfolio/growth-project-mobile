@@ -122,7 +122,7 @@ async function clientAUsesThePhoneThenSignsOut(signOutNow: () => Promise<void> =
     a.result.current.updateSetting('hapticsEnabled', false);
   });
   await waitFor(() => expect(a.result.current.settings).toEqual(A_CHOICES));
-  a.unmount();
+  await a.unmount();
   await signOutNow();
 }
 
@@ -152,7 +152,7 @@ it('SETTINGS-SIGNOUT-M: a profile read for client A that answers after she signe
   jest.mocked(profileApi.get).mockImplementationOnce((() => new Promise((resolve) => { answerA = resolve; })) as never);
   const a = await renderHook(() => useSettings());
   await waitFor(() => expect(profileApi.get).toHaveBeenCalledTimes(1));
-  a.unmount();
+  await a.unmount();
   await signOut();
   // A's answer lands late, after the sign-out removed the key.
   await act(async () => {
@@ -213,7 +213,7 @@ it('SETTINGS-SIGNOUT-M: a goal client B saved on the phone keeps winning over he
   await act(async () => {
     b.result.current.updateSetting('waterGoalOz', 80);
   });
-  b.unmount();
+  await b.unmount();
   const reads = jest.mocked(profileApi.get).mock.calls.length;
   // B opens the Food tab again: her phone goal, no new profile read.
   const again = await renderHook(() => useSettings());

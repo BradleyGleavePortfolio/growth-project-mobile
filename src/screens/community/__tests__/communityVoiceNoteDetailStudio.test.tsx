@@ -119,7 +119,7 @@ describe('one header: the deep Studio bar with Back (Sol R3 #865 B7, Opus R3 #86
       expect(page.getAllByText('Voice note')).toHaveLength(1);
       const back = page.getByTestId('community-voice-detail-header-back');
       expect(back.props.accessibilityLabel).toBe('Back');
-      fireEvent.press(back);
+      await fireEvent.press(back);
       expect(mockGoBack).toHaveBeenCalledTimes(1);
       expect(page.band()).toBe(forestPop.deep);
       expect(page.getByText('icons-light')).toBeTruthy();

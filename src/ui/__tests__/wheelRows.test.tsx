@@ -68,7 +68,7 @@ describe('QuietRow and QuietSection', () => {
     expect(r.getByText('Account').props.accessibilityRole).toBe('header');
     expect(flat(r.getByTestId('row'))).toMatchObject({ minHeight: layout.rowMinHeight, borderBottomColor: lightTokens.border });
     expect(r.getByTestId('row').props.accessibilityLabel).toBe('Membership, Active');
-    fireEvent.press(r.getByTestId('row'));
+    await fireEvent.press(r.getByTestId('row'));
     expect(onPress).toHaveBeenCalled();
     expect(mockSelection).toHaveBeenCalled();
   });

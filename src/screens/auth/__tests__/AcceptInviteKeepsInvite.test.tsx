@@ -59,7 +59,7 @@ describe('invite survives the Sign in handoff', () => {
     await fireEvent.press(await view.findByLabelText('Sign in'));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('Login', { email: 'member@example.test' }));
     expect(await readPendingInviteCode()).toBe('GP-TEST1');
-    view.unmount();
+    await view.unmount();
 
     // After sign-in the client lands on Home, which mounts the banner.
     const home = await render(<PendingInviteBanner />);

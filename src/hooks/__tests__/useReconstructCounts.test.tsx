@@ -234,7 +234,7 @@ describe('useReconstructCounts — user isolation (Rule 15)', () => {
         : Promise.resolve(page('client_history', [])),
     );
     mockUser = { id: 'coach-2' };
-    rerender({});
+    await rerender({});
     await waitFor(() => expect(workoutsOf(result).count).toBe(1));
   });
 
@@ -261,7 +261,7 @@ describe('useReconstructCounts — user isolation (Rule 15)', () => {
         : Promise.resolve(page('client_history', [])),
     );
     mockUser = { id: 'coach-2' };
-    rerender({});
+    await rerender({});
     await waitFor(() => expect(workoutsOf(result).isLoading).toBe(true));
     expect(workoutsOf(result).count).toBe(0);
     expect(workoutsOf(result).hasData).toBe(false);
@@ -413,7 +413,7 @@ describe('useReconstructCounts — foreground refresh listener', () => {
     expect(AppState.addEventListener).toHaveBeenCalled();
     const before = appStateRemove.mock.calls.length;
     await act(async () => {
-      unmount();
+      await unmount();
     });
     expect(appStateRemove.mock.calls.length).toBe(before + 1);
   });

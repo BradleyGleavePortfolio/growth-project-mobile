@@ -80,7 +80,7 @@ it('B1: a barbell exercise logged at 0 lb never reads "BW" or "body weight" in B
   expect(within(best).queryAllByText(/BW/)).toHaveLength(0);
   expect(within(weighted.getByTestId('exercise-history-row-0')).queryAllByText(/BW/)).toHaveLength(0);
   expect(weighted.queryAllByLabelText(/body weight/i)).toHaveLength(0);
-  weighted.unmount();
+  await weighted.unmount();
 
   serve('Push-up', ['body weight']);
   const bodyWeight = await screen();

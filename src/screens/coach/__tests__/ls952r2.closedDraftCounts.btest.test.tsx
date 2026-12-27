@@ -95,7 +95,7 @@ it.each(['closed_client_ids', 'closed_thread', 'later_page'] as const)(
       await waitFor(() => expect(view.queryByText('Roman has 2 drafts ready')).toBeNull());
       expect(view.getByText('Roman has 1 draft ready')).toBeTruthy();
     } finally {
-      view.unmount();
+      await view.unmount();
       qc.clear();
       useBlockedUsersStore.setState({ userId: null, hydrated: false, blocked: [] });
     }

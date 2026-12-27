@@ -89,7 +89,7 @@ describe('ImportDataScreen — J3 source-selection presentation', () => {
   afterEach(async () => {
     // Unmount first, then drain in-flight openLogin microtasks, so a prior
     // test's async Linking chain can't resolve into the next test's fresh spies.
-    cleanup();
+    await cleanup();
     await new Promise((resolve) => setImmediate(resolve));
     jest.restoreAllMocks();
   });

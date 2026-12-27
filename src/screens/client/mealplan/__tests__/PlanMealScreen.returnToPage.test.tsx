@@ -169,7 +169,7 @@ describe('FIX-PSM-2: a return to the plan meal page', () => {
     await reads();
     const save = deferred<{ data: { id: string } }>();
     mockLogFood.mockReturnValueOnce(save.promise);
-    fireEvent.press(await screen.findByText('Ate it as planned'));
+    await fireEvent.press(await screen.findByText('Ate it as planned'));
     expect(await screen.findByText('Saving…')).toBeTruthy();
 
     // The return's read answers before the save lands: Dinner is not on the server yet.
@@ -199,7 +199,7 @@ describe('FIX-PSM-2: a return to the plan meal page', () => {
     await comeBack();
     const held = screen.getByText('Ate it as planned', { includeHiddenElements: true });
     expect(screen.getByTestId('plan-meal-log', { includeHiddenElements: true }).props.pointerEvents).toBe('none');
-    fireEvent.press(held);
+    await fireEvent.press(held);
     await settle();
     expect(mockCreate).not.toHaveBeenCalled();
 
@@ -207,7 +207,7 @@ describe('FIX-PSM-2: a return to the plan meal page', () => {
       read.resolve({ data: { entries: [] } });
     });
     await waitFor(() => expect(screen.getByTestId('plan-meal-log').props.pointerEvents).toBe('auto'), { timeout: 5000 });
-    fireEvent.press(screen.getByText('Ate it as planned'));
+    await fireEvent.press(screen.getByText('Ate it as planned'));
     expect(await screen.findByText("Added to today's dinner.")).toBeTruthy();
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });

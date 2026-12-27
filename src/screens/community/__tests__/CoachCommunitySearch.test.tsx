@@ -532,7 +532,7 @@ describe('S6: fix round 1 (OPERATOR RULING 7361035778)', () => {
     expect(loading.queryByTestId('coach-home-new-space')).toBeNull();
     expect(heldRight(button)).toBe(true);
     expect(fitsRow(button, 320)).toBe(true); // the loading name bar gives way, so the button stays on screen at 320 pt
-    loading.unmount();
+    await loading.unmount();
     serve(base());
     const loaded = await mount();
     await waitFor(() => expect(loaded.getByTestId('coach-home-new-space')).toBeTruthy());

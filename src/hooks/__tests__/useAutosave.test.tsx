@@ -202,7 +202,7 @@ afterEach(async () => {
   // resolve after the test ("Cannot log after tests are done"), keeping a
   // handle open and making Jest exit 1.
   await act(async () => {
-    cleanup();
+    await cleanup();
     // Let the unmount flush + any armed debounce/backoff/saved-settle timers
     // run and settle their promise chains on the fake clock.
     jest.runOnlyPendingTimers();

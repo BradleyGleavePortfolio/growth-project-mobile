@@ -25,7 +25,7 @@ describe('portion preview matches the saved quantity parser', () => {
   it('cannot log an empty quantity as an unseen one-serving default', async () => {
     await render(<QuantityPickerModal {...props} quantityInput="" />);
     expect(screen.getByText(/Enter a quantity greater than zero/)).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Log food' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Log food' }));
     expect(props.onConfirm).not.toHaveBeenCalled();
   });
 
@@ -45,7 +45,7 @@ describe('portion preview matches the saved quantity parser', () => {
     const button = screen.getByRole('button', { name: 'Log food' });
     expect(button.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
     expect(screen.getByTestId('quantity-log-food-spinner')).toBeTruthy();
-    fireEvent.press(button);
+    await fireEvent.press(button);
     expect(props.onConfirm).not.toHaveBeenCalled();
   });
 });
