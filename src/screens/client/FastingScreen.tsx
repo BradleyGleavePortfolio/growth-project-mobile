@@ -9,13 +9,13 @@ import {
   RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { fastingApi } from '../../services/api';
 import { logger } from '../../utils/logger';
 
 import FadeInView from '../../components/FadeInView';
 import HapticPressable from '../../components/HapticPressable';
+import { HapticService } from '../../ui/haptics/haptics.service';
 import Svg, { Circle } from 'react-native-svg';
 import { scheduleFastEndAlert, cancelFastEndAlert } from '../../utils/fastingAlert';
 import { bucketDateLocal } from '../../utils/date';
@@ -193,7 +193,7 @@ export default function FastingScreen() {
     // so the client is the only thing standing between a slow network and a
     // duplicate fast row.
     setSubmitting(true);
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    await HapticService.mediumImpact();
     try {
       await fastingApi.start({ protocol: `${selectedProtocol}:${24 - selectedProtocol}` });
       // Scheduled only while Settings > Fasting alerts is on (scheduleFastingAlert
@@ -251,7 +251,7 @@ export default function FastingScreen() {
             text: 'End anyway',
             style: 'destructive',
             onPress: async () => {
-              await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+              await HapticService.warning();
               await doEndFast();
             },
           },
@@ -259,7 +259,7 @@ export default function FastingScreen() {
       );
       return;
     }
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    await HapticService.success();
     await doEndFast();
   };
 
