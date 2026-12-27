@@ -196,8 +196,147 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['the meal plan note card', 'screens/coach/meals/DayPlanBuilderScreen.tsx', '[ms.card, styles.noteCard, schemeCard]', 'PANEL'],
   ['the history edit exercise card', 'screens/client/WorkoutHistoryEditScreen.tsx', 'borderWidth: 1, borderBottomWidth: 1, ...schemeCardOutline, ...schemeCard,', 'PANEL'],
   ['the card of a workout with no exercise', 'screens/coach/CoachWorkoutBuilderScreen.tsx', '[styles.card, schemeCardOutline, schemeCard]', 'PANEL'],
-  ['screens/community/CoachNewSpaceScreen.tsx', 4, 'hairline on a white card (an unpicked kind, visibility or package card), icon tile, skeleton'],
+  // D10-BUILD-COMMUNITY (R5): the Studio band behind Direct messages, a selected kind or visibility card and a picked package row.
+  // COACH-SPACE-ACCESS-M: the total line on Pick packages and a space's current choice on Who has access.
+  ['the current choice on Who has access', 'screens/community/CoachSpaceAccessScreen.tsx', 'style={[s.choice, schemeCard]}', 'PANEL'],
+  ['the card of the exercise in progress', 'screens/client/active-workout/ExerciseCard.tsx', 'borderWidth: 1,\n    ...schemeCardOutline,\n    ...schemeCard,', 'PANEL'],
+  // MERGEUP-994 (operator ruling, Almalfi): the two panels main added after this PR's base (m#986, m#989).
+  ['the Since week 1 tile on an exercise\'s history', 'screens/client/workouts/exerciseHistoryStyleC.tsx', '[s.tile, schemeCard]} testID="exercise-history-since"', 'PANEL'],
+  ["the client's check-in box on Roman's draft sheet", 'screens/coach/client-detail/CheckInDraftSheet.tsx', '...(light ? schemeCard : { backgroundColor: sem.bgSurface })', 'PANEL'],
+  // MERGEUP-945 (operator ruling, Almalfi): part 4's coach-only band ("Only your coach posts here.") is a panel.
+  ['the coach-only band in a space chat', 'screens/community/CommunitySpaceChatScreen.tsx', 'borderTopWidth: 1, ...schemeCardOutline, ...schemeCard,', 'PANEL'],
+  // COACH-PUBLIC-SPACE-M: v4's second card ("Members see first names only.") is a panel (C6CHAT-S-V2 drew it on sage).
+  ['the completion toast', 'components/community/CompletionToast.tsx', 'backgroundColor: schemeBar.fill,', 'SUCCESS MESSAGE'],
+  ['the completion toast words', 'components/community/CompletionToast.tsx', '{ color: schemeBar.text }', 'SUCCESS MESSAGE'],
+  ['the saved state of the autosave pill', 'components/workout/AutosaveStatusPill.tsx', "icon: 'checkmark-circle-outline',\n          fg: schemeBar.text,\n          bg: schemeBar.fill,\n          border: schemeBar.border,", 'SUCCESS MESSAGE'],
+];
+
+// The six screens that mount the toast, and the one that mounts the pill: none passes a colour of its own.
+const TOAST_MOUNTS = [
+  'screens/community/CoachCommunityCohortDetailScreen.tsx',
+  'screens/community/CoachCommunityCohortsScreen.tsx',
+  'screens/community/CoachCommunityEventsScreen.tsx',
+  'screens/community/CoachCommunityInboxScreen.tsx',
+  'screens/community/CoachCommunityModerationScreen.tsx',
+  'screens/community/CommunityEventDetailScreen.tsx',
+];
+
+describe('every member reads the shared definition', () => {
+  it.each(MEMBERS)('%s (%s)', (_what, file, holds) => {
+    expect(read(file)).toContain(holds);
+  });
+
+  it.each(TOAST_MOUNTS)('%s mounts the toast with no colour of its own', (file) => {
+    const mounts = read(file).match(/<CompletionToast[^>]*>/g) ?? [];
+    expect(mounts.length).toBe(1);
+    expect(mounts[0]).not.toMatch(/style|color|Color/);
+  });
+
+  it('the workout builder mounts the pill with no colour of its own', () => {
+    const mounts = read('components/coach/workout-builder/BuilderTop.tsx').match(/<AutosaveStatusPill\b[^>]*>/g) ?? [];
+    expect(mounts.length).toBe(1);
+    expect(mounts[0]).not.toMatch(/style|color|Color/);
+  });
+
+  it('no member carries its own edge width or the family in its own line', () => {
+    for (const [, file, holds] of MEMBERS) {
+      expect(holds).not.toMatch(/sage|success\.bg|primaryPale|borderLeftWidth: 3/);
+      expect(read(file)).not.toMatch(/borderLeftColor: (sc|t)\.data\.forest/);
+    }
+  });
+});
+
+// ─── The census ──────────────────────────────────────────────────────────────
+// Every line under src/ outside tests that names the family, by token, alias or value. [file, lines, role].
+// A member has no line here: it reads the shared definition. Roles left pale green are not panels (v1.1, #203-E56).
+const FAMILY = new RegExp(
+  [
+    'success\\.bg', 'successBg', 'feedbackSuccessBg', '(^|[^A-Za-z])sage([^A-Za-z]|$)',
+    '(^|[^A-Za-z])sageLine([^A-Za-z]|$)', 'brand\\[50\\]', 'primaryPale',
+    ['e0', 'eb', 'e4'].join(''), ['c9', 'd8', 'cd'].join(''), ['d6', 'e4', 'da'].join(''),
+    'rgba?\\(\\s*224[,\\s]+235[,\\s]+228', 'rgba?\\(\\s*201[,\\s]+216[,\\s]+205', 'rgba?\\(\\s*214[,\\s]+228[,\\s]+218',
+  ].join('|'),
+  'i',
+);
+
+const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
+  ['components/FoodImage.tsx', 1, 'image placeholder'],
+  ['components/NotificationRow.tsx', 1, 'icon circle'],
+  ['components/anticipation/CountdownTile.tsx', 1, 'not mounted by any screen'],
+  ['components/coach/CoachAiSection.tsx', 3, 'button, button, and the "draft is ready" banner (could not place: the operator rules)'],
+  ['components/coach/ai-budget/AIBudgetTutorialModal.tsx', 1, 'icon circle'],
+  ['components/coach/workout-builder/StepperField.tsx', 1, 'hairline between the stepper lines'],
+  ['components/coach/workout-builder/drawnPanel.ts', 2, '#203-E194, D104: the builder as drawn'],
+  ['components/community/ComposerInput.tsx', 7, 'hairline on a white field, the Send disc (a control), comment'],
+  ['components/community/DmCoachCard.tsx', 2, 'avatar tile letter (on the forest tile), comment'],
+  ['components/community/DmRow.tsx', 4, 'hairline, avatar tile, comment'],
+  ['components/community/MessageBubble.tsx', 4, 'hairline on a white bubble, comment'],
+  ['components/community/SpaceTree.tsx', 1, 'chip'],
+  ['components/community/ClassroomEmptyState.tsx', 2, 'icon tile, hairline on a white card'],
+  ['components/community/LessonCard.tsx', 2, 'icon tile, hairline on a white card'],
+  ['components/community/LessonReleaseLockBadge.tsx', 1, 'chip (a lesson that opens later)'],
+  ['components/community/CommunityStates.tsx', 3, 'skeleton (the three still rows), hairline on a white card, icon tile (what did not load)'],
+  ['components/community/ThreadHeader.tsx', 2, 'avatar tile, comment'],
+  ['components/community/coach/CoachHomeSheets.tsx', 1, 'sheet grab'],
+  ['components/community/coach/PublicInviteSheet.tsx', 4, 'sheet grab, hairline on a white field (the link), skeleton, hairline (the rule above Reset link)'],
+  ['components/community/space-chat/SpaceInfoSheet.tsx', 1, 'sheet grab (m#944, Space info)'],
+  ['components/community/space-chat/SpaceMessageSheet.tsx', 1, 'sheet grab'],
+  ['components/community/space-chat/SpaceChatPlus.tsx', 1, 'sheet grab (SC-M4, Add to your message)'],
+  ['components/log/FoodDayView.tsx', 1, 'icon circle'],
+  ['components/messaging/ConversationClosed.tsx', 2, 'hairline, comment'],
+  ['components/messaging/MessageActionSheet.tsx', 2, 'sheet grab, comment'],
+  ['components/renewal/HouseMasthead.tsx', 2, 'hairline on a white card'],
+  ['components/roman/CompetencePill.tsx', 1, 'comment'],
+  ['components/trust/SignoffStatusChip.tsx', 2, 'chip'],
+  ['components/trust/TrustCueRow.tsx', 1, 'chip'],
+  ['constants/colors.ts', 2, 'token'],
+  ['constants/theme.ts', 1, 'secondary button'],
+  ['screens/client/BrandedCheckoutWebViewScreen.tsx', 3, 'skeleton'],
+  ['screens/client/CoachGuidelinesScreen.tsx', 2, 'remapped to the page colour: not a pale green on screen'],
+  ['screens/client/HouseCoachConfirmScreen.tsx', 2, 'hairline, step dot'],
+  ['screens/client/HouseCoachScreen.tsx', 4, 'hairline on a white card, step dot'],
+  ['screens/client/HousePackageScreen.tsx', 1, 'hairline'],
+  ['screens/client/PrepGuideScreen.tsx', 2, 'remapped to the page colour: not a pale green on screen'],
+  ['screens/client/WorkoutHistoryEditScreen.tsx', 4, 'hairline on a white field'],
+  ['screens/client/YouScreen.tsx', 2, 'hairline on a white card'],
+  ['screens/client/active-workout/WorkoutSummaryC5.tsx', 1, 'icon tile'],
+  ['screens/client/active-workout/styles.ts', 1, 'state tint (a completed set row)'],
+  ['screens/client/habits/ring/HabitsRing.tsx', 5, 'hairline on a white card, state tint (a done habit tile)'],
+  ['screens/client/wearables/components/FreshnessChip.tsx', 1, 'chip'],
+  ['screens/client/wearables/healthStyleC.tsx', 1, 'icon tile (a device\'s letter)'],
+  ['screens/client/wearables/recoveryTestColors.ts', 1, 'test colours, not drawn by the app'],
+  ['screens/coach/CoachBillingScreen.tsx', 1, 'chip'],
+  ['screens/coach/CoachHomeScreen.tsx', 5, 'icon circle, button'],
+  ['screens/coach/CoachInvitesScreen.tsx', 1, 'icon circle (the send again, link and revoke signs of a row)'],
+  ['screens/coach/InviteCodeRedeemersScreen.tsx', 1, "icon circle (a client's letters)"],
+  ['screens/coach/InviteCodesScreen.tsx', 1, 'button'],
+  ['screens/coach/brief/CoachBriefListScreen.tsx', 1, 'hairline'],
+  ['screens/coach/calendar/DayPage.tsx', 1, 'hairline (the outline of an open field, no fill)'],
+  ['screens/coach/calendar/MonthPage.tsx', 1, 'chip (the pill of a day with one or two sessions, sheet 42)'],
+  ['screens/coach/calendar/RequestCard.tsx', 1, "icon circle (the round with the client's first letter)"],
+  ['screens/coach/client-detail/WeeklySummaryTab.tsx', 1, 'chip'],
+  ['screens/coach/client-detail/styles.ts', 4, 'button, progress track'],
+  ['screens/coach/cross-pillar/CrossPillarClientDetailScreen.tsx', 1, 'state tint (the selected tab)'],
+  ['screens/coach/cross-pillar/CrossPillarClientsListScreen.tsx', 1, 'state tint (the selected filter chip)'],
+  ['screens/coach/lookup/ClientLookupScreen.tsx', 1, 'hairline (the edge of a white initials round)'],
+  ['screens/coach/lookup/ClientPeekSheet.tsx', 4, 'hairline, comment'],
+  ['screens/coach/payments/CoachPackageSubscribersScreen.tsx', 1, 'chip'],
+  ['screens/coach/payments/CoachPackagesListScreen.tsx', 1, 'chip'],
+  ['screens/coach/programs/CopyWeekSheet.tsx', 1, 'state tint (the chosen answer), as drawn on sheet 43'],
+  ['screens/coach/programs/ProgramAssignScreen.tsx', 3, 'avatar tile, comment'],
+  ['screens/coach/programs/ProgramEditorScreen.tsx', 1, 'the quiet line after a copy, as drawn on sheet 43 (approved 12-24)'],
+  ['screens/coach/programs/ProgramsLibraryScreen.tsx', 1, 'icon tile (the disc of a saved workout)'],
+  ['screens/coach/several/PeopleRows.tsx', 1, 'hairline (the edge of a white initials round)'],
+  ['screens/coach/several/SelectClientsScreen.tsx', 1, 'hairline (the edge of a white initials round)'],
+  // COACH-NEW-SPACE-M: New space's picked cards and boxes are sage as coach_5, coach_6, v3 and v4 draw them (#ALM-E202 "goal
+  // pics approved"), in place of the cream card.
+  ['screens/community/CoachInsideSheet.tsx', 1, 'sheet grab'],
+  ['screens/community/CoachNewSpaceScreen.tsx', 7, 'hairline on a white field, comment, hairline on a white card (an unpicked kind, visibility or package card), the drawn picked card, icon tile, skeleton, the drawn total box'],
+  ['screens/community/NewSpacePublic.tsx', 2, 'comment, the drawn second card of Public on TGP'],
+  ['screens/community/CoachEditLayoutScreen.tsx', 5, 'as its own pull request counts it'],
+  ['screens/community/CoachMoveSheet.tsx', 3, 'as its own pull request counts it'],
   ['screens/community/CoachSpaceAccessScreen.tsx', 4, 'icon tile (a member\'s letter, the failed state\'s cloud), skeleton'],
+  ['screens/community/CoachSpaceTag.tsx', 2, 'as its own pull request counts it'],
   ['screens/community/CoachSpacesHomeScreen.tsx', 3, 'icon tile (the failed read), skeleton'],
   ['screens/community/CoachActivityTab.tsx', 5, 'chip (an unpicked filter chip\'s outline), icon tile (a person\'s letter, the failed read), skeleton'],
   ['screens/community/CommunityClassroomScreen.tsx', 1, 'hairline on a white card'],
@@ -273,7 +412,7 @@ describe('census of the pale green family under src/', () => {
     'screens/coach/meals/DayPlanBuilderScreen.tsx', 'screens/community/coach-dm/CoachDmEntryRow.tsx',
     'screens/client/active-workout/ExerciseCard.tsx', 'components/community/CompletionToast.tsx',
     'components/workout/AutosaveStatusPill.tsx', 'screens/client/workouts/exerciseHistoryStyleC.tsx',
-    'screens/coach/client-detail/CheckInDraftSheet.tsx', 'screens/community/NewSpacePublic.tsx',
+    'screens/coach/client-detail/CheckInDraftSheet.tsx',
   ])('%s holds no family name at all', (file) => {
     expect(found.has(file)).toBe(false);
   });
