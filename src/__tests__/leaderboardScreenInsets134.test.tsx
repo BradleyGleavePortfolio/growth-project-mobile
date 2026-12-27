@@ -1,11 +1,11 @@
-// CLIENT-POLISH-134 (agent 134, B13 B28): Leaderboard and Leaderboard settings
-// take their top from the shared Screen (react-native-safe-area-context
-// insets + 12 pt), not their own inset hook, on both phones the Q5 bar names.
+// CLIENT-POLISH-134 (agent 134, B13 B28): Leaderboard settings takes its top from the shared Screen
+// (react-native-safe-area-context insets + 12 pt), not its own inset hook, on both phones the Q5 bar names.
+// LEADERBOARD-M: the board stands in CommunityPage, whose safe area owns the top and is as deep as its bar.
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { layout } from '../theme/tokens';
+import { forestPop, layout } from '../theme/tokens';
 import { getLeaderboard, type LeaderboardResponse } from '../services/leaderboardApi';
 import LeaderboardScreen from '../screens/client/LeaderboardScreen';
 import LeaderboardSettingsScreen from '../screens/client/LeaderboardSettingsScreen';
@@ -45,6 +45,13 @@ function mount(node: React.ReactElement, device: (typeof DEVICES)[number]) {
 }
 
 const topOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).paddingTop;
+/** The page's safe area pads the clock's strip in the bar's own green, and only there: the tab bar owns the bottom. */
+const deepTop = () => {
+  const page = screen.getByTestId('leaderboard-screen');
+  expect(StyleSheet.flatten(page.props.style).backgroundColor).toBe(forestPop.deep);
+  const { top, bottom } = page.props.edges as Record<string, string>;
+  return { top: top !== 'off', bottom: bottom !== 'off' };
+};
 
 describe.each(DEVICES)('leaderboard insets on $name', (device) => {
   beforeEach(() => {
@@ -52,19 +59,19 @@ describe.each(DEVICES)('leaderboard insets on $name', (device) => {
     jest.mocked(getLeaderboard).mockResolvedValue(board());
   });
 
-  it('the board sits insets.top + 12 under the status bar, Back and Settings kept', async () => {
+  it('"I picked mockups for leaderboards/challenges": the deep bar starts under the status bar, Back and Settings kept', async () => {
     await mount(<LeaderboardScreen />, device);
     expect(await screen.findByTestId('leaderboard-self-hero')).toBeTruthy();
-    expect(topOf('leaderboard-screen')).toBe(device.insets.top + layout.statusBarGap);
+    expect(deepTop()).toEqual({ top: true, bottom: false });
     expect(screen.getByTestId('leaderboard-back')).toBeTruthy();
     expect(screen.getByTestId('leaderboard-settings-link')).toBeTruthy();
   });
 
-  it('the coachless shell uses the same Screen top', async () => {
+  it('the page without a coach uses the same top', async () => {
     mockUser.current = { id: 'self' };
     await mount(<LeaderboardScreen />, device);
     expect(screen.getByTestId('leaderboard-no-coach')).toBeTruthy();
-    expect(topOf('leaderboard-screen')).toBe(device.insets.top + layout.statusBarGap);
+    expect(deepTop()).toEqual({ top: true, bottom: false });
   });
 
   // LEADERBOARD-SETTINGS-M (#DYN-E103): the page stands in CommunityPage, so its safe area owns the top.
