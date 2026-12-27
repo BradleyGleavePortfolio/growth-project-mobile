@@ -276,6 +276,18 @@ describe('a server without the new keys', () => {
     expect(screen.queryByTestId('community-challenge-join')).toBeNull();
     expect(screen.queryByTestId('community-challenge-log')).toBeNull();
   });
+  it('a new challenge in the list does not send the open page back to waiting: it keeps its place', async () => {
+    answers(challenge());
+    api.getChallenge.mockResolvedValue({ challenge: challenge(), participation: mine(7) });
+    await openTab();
+    await screen.findByLabelText('7 of 12 sessions');
+    answers(challenge(), challenge({ id: 'ch-2', title: 'Steps in November' }));
+    api.getChallenge.mockImplementation((id: string) => (id === 'ch-2' ? new Promise(() => undefined) : Promise.resolve({ challenge: challenge(), participation: mine(7) })) as never);
+    await act(async () => { mockFocus?.(); });
+    await waitFor(() => expect(api.getChallenge).toHaveBeenCalledWith('ch-2'));
+    expect(screen.queryByTestId('community-challenges-asking')).toBeNull();
+    expect(screen.getByLabelText('7 of 12 sessions')).toBeTruthy();
+  });
   it('a challenge for everybody has no space: "Challenges"', async () => {
     answers(challenge({ cohort_id: null, my_participation: mine(7) }));
     await openTab();
