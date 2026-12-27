@@ -281,7 +281,7 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
   const onMast = !!pkg && !loading && !error;
   const barInk = onMast ? semanticColors.textOnAccent : semanticColors.textPrimary;
   // Where the page takes the top inset (MODAL_EDGES), the green bar reaches up to the strip behind the clock, green too.
-  const underClock = onMast && Platform.OS !== 'ios';
+  const underClock = onMast;
   return (
     <Screen edges={MODAL_EDGES} scroll={false} contentStyle={styles.bare}>
       {underClock ? <ForestStatusBar /> : null}

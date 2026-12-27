@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     flex: 1,
-    borderWidth: 1,
+    
     borderRadius: radius.button,
     paddingVertical: spacing.sm,
     alignItems: 'center',
