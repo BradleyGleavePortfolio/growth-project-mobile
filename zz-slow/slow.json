@@ -1,0 +1,431 @@
+{
+ "rootDir": "..",
+ "projects": [
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "L1",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/ProgramsLibraryScreen$": "<rootDir>/src/screens/coach/programs/ProgramsLibraryScreen.zzmutL1.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/screens/coach/programs/__tests__/programsLibraryStyleC.test.tsx",
+    "<rootDir>/src/screens/coach/programs/__tests__/zzb.programsLibraryStyleC.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "R1",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/bookingRules$": "<rootDir>/src/calendar/bookingRules.zzmutR1.ts"
+   },
+   "testMatch": [
+    "<rootDir>/src/__tests__/whatClientsRead.test.tsx",
+    "<rootDir>/src/__tests__/zzb.whatClientsRead.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "R2",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/CalendarSessionScreen$": "<rootDir>/src/screens/client/calendar/CalendarSessionScreen.zzmutR2.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/__tests__/whatClientsRead.test.tsx",
+    "<rootDir>/src/__tests__/zzb.whatClientsRead.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "R3",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/CalendarSessionScreen$": "<rootDir>/src/screens/client/calendar/CalendarSessionScreen.zzmutR3.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/__tests__/whatClientsRead.test.tsx",
+    "<rootDir>/src/__tests__/zzb.whatClientsRead.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "O4",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/CoachBookingOptionsScreen$": "<rootDir>/src/screens/coach/CoachBookingOptionsScreen.zzmutO4.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/__tests__/whatClientsRead.test.tsx",
+    "<rootDir>/src/__tests__/zzb.whatClientsRead.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "O5",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/CoachBookingOptionsScreen$": "<rootDir>/src/screens/coach/CoachBookingOptionsScreen.zzmutO5.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/__tests__/whatClientsRead.test.tsx",
+    "<rootDir>/src/__tests__/zzb.whatClientsRead.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "H5",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/CoachHoursScreen$": "<rootDir>/src/screens/coach/CoachHoursScreen.zzmutH5.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/__tests__/whatClientsRead.test.tsx",
+    "<rootDir>/src/__tests__/zzb.whatClientsRead.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "Y1",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/CalendarBookScreen$": "<rootDir>/src/screens/client/calendar/CalendarBookScreen.zzmutY1.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/__tests__/whatClientsRead.test.tsx",
+    "<rootDir>/src/__tests__/zzb.whatClientsRead.test.tsx",
+    "<rootDir>/src/navigation/__tests__/bookPickFromCalendar.test.tsx",
+    "<rootDir>/src/navigation/__tests__/zzb.bookPickFromCalendar.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "Y2",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/CoachHoursScreen$": "<rootDir>/src/screens/coach/CoachHoursScreen.zzmutY2.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/__tests__/whatClientsRead.test.tsx",
+    "<rootDir>/src/__tests__/zzb.whatClientsRead.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "Y3",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/ProgramEditorScreen$": "<rootDir>/src/screens/coach/programs/ProgramEditorScreen.zzmutY3.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/screens/coach/programs/__tests__/programPageStyleC.test.tsx",
+    "<rootDir>/src/screens/coach/programs/__tests__/zzb.programPageStyleC.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "Y4",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/ProgramsLibraryScreen$": "<rootDir>/src/screens/coach/programs/ProgramsLibraryScreen.zzmutY4.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/screens/coach/programs/__tests__/programsLibraryStyleC.test.tsx",
+    "<rootDir>/src/screens/coach/programs/__tests__/zzb.programsLibraryStyleC.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "Y5",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/ProgramsLibraryScreen$": "<rootDir>/src/screens/coach/programs/ProgramsLibraryScreen.zzmutY5.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/screens/coach/programs/__tests__/programsLibraryStyleC.test.tsx",
+    "<rootDir>/src/screens/coach/programs/__tests__/zzb.programsLibraryStyleC.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "G1",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/ProgramFormScreen$": "<rootDir>/src/screens/coach/programs/ProgramFormScreen.zzmutG1.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/screens/coach/programs/__tests__/programPageStyleC.test.tsx",
+    "<rootDir>/src/screens/coach/programs/__tests__/zzb.programPageStyleC.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "G2",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/ProgramFormScreen$": "<rootDir>/src/screens/coach/programs/ProgramFormScreen.zzmutG2.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/screens/coach/programs/__tests__/programPageStyleC.test.tsx",
+    "<rootDir>/src/screens/coach/programs/__tests__/zzb.programPageStyleC.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "W8",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/workoutWeeks$": "<rootDir>/src/screens/client/workouts/workoutWeeks.zzmutW8.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/screens/client/__tests__/workoutListsReadAgain.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.workoutListsReadAgain.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "V12",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/useVoiceFeed$": "<rootDir>/src/hooks/useVoiceFeed.zzmutV12.ts"
+   },
+   "testMatch": [
+    "<rootDir>/src/hooks/__tests__/voiceFindCatchUp.test.tsx",
+    "<rootDir>/src/hooks/__tests__/zzb.voiceFindCatchUp.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "P5",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/HabitsScreen$": "<rootDir>/src/screens/client/HabitsScreen.zzmutP5.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/screens/client/__tests__/checkInKept.lo1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.lo1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.lo1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.lo1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.ls1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.ls1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.ls1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.ls1268r2.btest.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "P6",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/HabitsScreen$": "<rootDir>/src/screens/client/HabitsScreen.zzmutP6.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/screens/client/__tests__/checkInKept.lo1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.lo1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.lo1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.lo1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.ls1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.ls1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.ls1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.ls1268r2.btest.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "P7",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/HabitsScreen$": "<rootDir>/src/screens/client/HabitsScreen.zzmutP7.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/screens/client/__tests__/checkInKept.lo1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.lo1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.lo1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.lo1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.ls1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.ls1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.ls1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.ls1268r2.btest.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "P8",
+   "rootDir": "./",
+   "moduleNameMapper": {
+    "/HabitsScreen$": "<rootDir>/src/screens/client/HabitsScreen.zzmutP8.tsx"
+   },
+   "testMatch": [
+    "<rootDir>/src/screens/client/__tests__/checkInKept.lo1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.lo1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.lo1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.lo1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.ls1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.ls1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.ls1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/zzb.checkInKept.ls1268r2.btest.test.tsx"
+   ]
+  }
+ ]
+}
