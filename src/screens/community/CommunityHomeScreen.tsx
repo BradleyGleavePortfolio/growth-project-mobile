@@ -105,7 +105,8 @@ export default function CommunityHomeScreen(): React.ReactElement {
   const tree = useSpaceTree();
   const openTarget = useOpenSpaceTarget();
   const me = useCommunityMe();
-  const coachId = useCurrentUser()?.coach_id ?? null;
+  const user = useCurrentUser();
+  const coachId = user?.coach_id ?? null;
   const former = useFormerCoach(featureFlags.communityDm ? me.data : undefined, coachId);
   const { count } = useActivityCount();
   const [chosen, setTab] = useState<CommunityTab>('home');
@@ -160,7 +161,7 @@ export default function CommunityHomeScreen(): React.ReactElement {
           dmsEnd={former && coachId && tree.coachKnown ? (
             <FormerCoachEntry former={former} onPress={() => navigation.navigate('CommunityDmThread', { recipientId: former.coachId })} testID="community-home-former-coach" />
           ) : undefined}
-          allMessages={featureFlags.communityDm}
+          allMessages={featureFlags.communityDm && !!user && tree.coachKnown} // with the coach's row, never before it
         />
         {/* Apple 1.2: guidelines, report/block help, contact and block list. */}
         <HapticPressable
