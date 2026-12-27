@@ -68,6 +68,16 @@ describe('buildTimeline', () => {
     expect(items[0].min).toBe(485);
   });
 
+  it('shows no time for a food written down on another day than its own: the coach time, or the meal\'s place (FOOD-DAY-ONE-M)', () => {
+    const nextMorning = '2026-10-14T07:30:00.000';
+    const b = slot('b', 'Breakfast', [log('1', 'breakfast', 'Breakfast meal', at('08:05'))]);
+    const l = slot('l', 'Lunch', [log('2', 'lunch', 'Lunch meal', nextMorning)], '12:30');
+    const d = slot('d', 'Dinner', [log('3', 'dinner', 'Dinner meal', nextMorning)]);
+    const items = buildTimeline({ day: day([b, l, d], [log('x', 'snack', 'Flat white', nextMorning)]), nowMin: null });
+    expect(order(items)).toEqual(['b', 'l', 'd', 'x:x']);
+    expect(items.map((x) => x.min)).toEqual([485, 750, null, null]);
+  });
+
   it('draws no now line on another day', () => {
     expect(order(buildTimeline({ day: day([slot('b', 'Breakfast', [], '07:30')]), nowMin: null }))).toEqual(['b']);
   });

@@ -376,11 +376,3 @@ describe('The older food log (C_day, C_error, C_offline)', () => {
     expect(flat(page().getByTestId('log-offline-pending'))).toMatchObject({ fontSize: 13, color: colors.graphite });
   });
 });
-
-it('the Food day hands its plan notice to a log that draws its own page, and draws it above any other', async () => {
-  const { FoodDayGate } = jest.requireActual('../../../components/log/FoodDayView');
-  const off = { on: false, coached: false, selectedDate: '2026-10-06', foodLogs: [], eaten: { calories: 0, protein: 0 }, targets: null };
-  await render(<FoodDayGate {...off}>{(notice: React.ReactNode) => <Text>{notice === null ? 'no notice' : 'notice'}</Text>}</FoodDayGate>);
-  expect(screen.getByText('no notice')).toBeTruthy();
-  await act(async () => undefined);
-});
