@@ -1,0 +1,5 @@
+src/api/coachCommunityApi.test.ts
+src/hooks/__tests__/coachReconnect.test.tsx
+src/hooks/__tests__/coachSpaceData.test.tsx
+src/screens/community/__tests__/coachSpaceTree.test.ts
+--verbose
