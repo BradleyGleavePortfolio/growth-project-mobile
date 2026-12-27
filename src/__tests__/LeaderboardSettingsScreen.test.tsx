@@ -120,6 +120,7 @@ describe('what others see now', () => {
     expect(screen.getByText('You can stop any time.')).toBeTruthy();
     expect(screen.queryByText('Nothing. You are private.')).toBeNull();
     expect(sent()).toEqual([{ enabled: true, displayName: undefined }]);
+    expect(screen.queryByTestId('leaderboard-settings-saved')).toBeNull(); // the tick is for a name, and none was saved
   });
 
   it('the switch moves at once; the row says it only when the server has said yes', async () => {
