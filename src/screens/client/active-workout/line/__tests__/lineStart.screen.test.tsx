@@ -196,6 +196,8 @@ describe('all exercises', () => {
       'A', 'Wall Slide', '1 set × 6 reps · rest 1:00', 'B', 'Goblet Squat + Dumbbell Row', 'Superset · 4 rounds · rest 1:30', '3 sets × 10 reps · 35 lb', 'Heels down.',
       'Changed by Sam · 4 sets, was 3', 'Changed by Sam · was Calf Raise', '3 sets × 10 reps · 12.5 lb · no rest', '3 sets × 40 sec · rest 2:00', 'Added by Sam', 'Sam took out Walking Lunge.',
     ]));
+    // A dot never begins a line: a hard space stands before it.
+    expect(texts(view.toJSON() as unknown as Node).filter((line) => /^(\d+ sets? ×|Superset).* ·/.test(line))).toEqual([]);
     expect(list.filter((line) => /^[A-Z]$/.test(line))).toEqual(['A', 'B', 'C', 'D', 'E', 'F']); // a superset is one entry
     expect(said).toHaveLength(4);
     for (const words of said) expect(view.getByLabelText(String(words))).toBeTruthy();

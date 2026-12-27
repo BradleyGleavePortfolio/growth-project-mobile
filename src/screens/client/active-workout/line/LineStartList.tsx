@@ -33,6 +33,8 @@ export interface LineStartListProps {
 }
 
 const c = lineColors.light;
+/** Today's dot. It stays at the end of a line, never at the start of the next. */
+const DOT = '\u00a0· ';
 const serif = (size: number, ratio?: number): TextStyle =>
   ({ fontFamily: 'CormorantGaramond_500Medium', fontVariant: ['lining-nums'], fontSize: size, lineHeight: serifLine(size, ratio), color: c.ink });
 const inter = (size: number, color: string, fontFamily = 'Inter_500Medium'): TextStyle => ({ fontFamily, fontSize: size, lineHeight: interLine(size, 1.4), color });
@@ -53,7 +55,7 @@ export function LineStartList({ plan, nameOf, knownName, by, since, takenOut, on
       lineWords.sets(ex.sets, ex.reps_or_duration_seconds, isTimedRow(ex)),
       ex.weight_lbs ? lineWords.weight(ex.weight_lbs) : null,
       (ex.rest_seconds && !superset) || restChanged ? restWords(ex.rest_seconds) : null,
-    ].filter(Boolean).join(' · ');
+    ].filter(Boolean).join(DOT);
     return (
       <View key={`${ex.order}-${at}`} style={superset ? styles.inner : null} testID={`line-start-row-${ex.order}`}>
         <Text allowFontScaling={false} style={superset ? inter(s.label, c.ink, strong) : serif(s.line)}>{nameOf(ex.exercise_external_id)}</Text>
@@ -78,7 +80,7 @@ export function LineStartList({ plan, nameOf, knownName, by, since, takenOut, on
             <View>
               <Text allowFontScaling={false} style={serif(s.line)}>{rows.map((ex) => nameOf(ex.exercise_external_id)).join(' + ')}</Text>
               <Text allowFontScaling={false} style={inter(s.label, c.soft)}>
-                {[TRAIN_COPY.superset, TRAIN_COPY.rounds(roundsOf(rows)), rest ? restWords(rest) : null].filter(Boolean).join(' · ')}
+                {[TRAIN_COPY.superset, TRAIN_COPY.rounds(roundsOf(rows)), rest ? restWords(rest) : null].filter(Boolean).join(DOT)}
               </Text>
             </View>
           ) : null}

@@ -1,5 +1,5 @@
 /**
- * LINE-START-M: every door to today's workout leads to the one page before it (Train, Home, the calendar, a link), Start opens
+ * LINE-START-M: every door to today's workout leads to the one page before it (Train, Home, the calendar, the list of workouts, a link), Start opens
  * its first set once, a workout under way goes on where it stopped, a missed day is logged on that day, and Back leads where
  * the client came from. The real ClientNavigator, those pages, the logger and its storage with the "Line by line" pages on; the
  * other pages are stubs (trainOneStart.nav.test.tsx's harness). Today is Wednesday 2026-11-25.
@@ -78,7 +78,7 @@ jest.mock('../../ui/haptics/haptics.service', () => ({
   HapticService: { selection: jest.fn(), softImpact: jest.fn(), lightImpact: jest.fn(), mediumImpact: jest.fn(), heavyImpact: jest.fn(), warning: jest.fn(), success: jest.fn(), error: jest.fn() },
 }));
 
-const REAL = ['/WorkoutScreen', '/ActiveWorkoutScreen', '/WorkoutAssignmentDetailScreen', '/HomeScreen', '/CalendarWeekScreen'];
+const REAL = ['/WorkoutScreen', '/ActiveWorkoutScreen', '/WorkoutAssignmentDetailScreen', '/HomeScreen', '/CalendarWeekScreen', '/ClientWorkoutViewerScreen'];
 for (const match of fs.readFileSync(path.join(__dirname, '..', 'ClientNavigator.tsx'), 'utf8').matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
   const modulePath = match[1];
   if (REAL.some((one) => modulePath.endsWith(one))) continue;
@@ -124,28 +124,33 @@ beforeEach(async () => {
 });
 afterEach(async () => { await cleanup(); jest.restoreAllMocks(); });
 
-type Door = [name: string, tab: string, first: string, go: () => Promise<void>];
+type Door = [name: string, tab: string, before: string[], go: () => Promise<void>];
 const train = async () => { await fireEvent.press(screen.getByLabelText('Train')); await screen.findByTestId('train-start'); };
 const DOORS: Door[] = [
-  ['Train', 'WorkoutTab', 'WorkoutMain', async () => { await train(); await tap('train-start'); }],
-  ['Home', 'Home', 'HomeMain', async () => { await fireEvent.press(await screen.findByLabelText('Start Full body A')); }],
-  ['the calendar', 'CalendarTab', 'CalendarHome', async () => { await fireEvent.press(screen.getByLabelText('Calendar')); await fireEvent.press(await screen.findByTestId(`week-workout-${WED}`)); }],
-  ['a link', 'MoreTab', 'MoreIndex', async () => {
+  ['Train', 'WorkoutTab', ['WorkoutMain'], async () => { await train(); await tap('train-start'); }],
+  ['Home', 'Home', ['HomeMain'], async () => { await fireEvent.press(await screen.findByLabelText('Start Full body A')); }],
+  ['the calendar', 'CalendarTab', ['CalendarHome'], async () => { await fireEvent.press(screen.getByLabelText('Calendar')); await fireEvent.press(await screen.findByTestId(`week-workout-${WED}`)); }],
+  ['the list of workouts', 'WorkoutTab', ['WorkoutMain', 'ClientWorkoutViewer'], async () => {
+    await train();
+    await act(async () => { navigation.navigate('WorkoutTab', { screen: 'ClientWorkoutViewer' }); });
+    await fireEvent.press(await screen.findByLabelText('Open workout Full body A'));
+  }],
+  ['a link', 'MoreTab', ['MoreIndex'], async () => {
     const target = resolveAppLink(`workouts/${WED}`, 'student')!;
     await act(async () => { navigation.navigate(target.root, { screen: target.screen, params: target.params, initial: false }); });
   }],
 ];
 
-describe.each(DOORS)('%s', (_name, tab, first, go) => {
+describe.each(DOORS)('%s', (_name, tab, before, go) => {
   beforeEach(() => mockList.mockResolvedValue([WEEK[1]])); // Home leads with a missed day while there is one
   it('opens the page before the workout; Back leads where the client was', async () => {
     await open();
     await go();
     expect(await screen.findByTestId('line-start')).toBeTruthy();
     expect([screen.getByText('Full body A'), screen.getByText('2 exercises, about 50\u00a0min'), screen.getByText('Back Squat, 185\u00a0lb, 5\u00a0times')]).toHaveLength(3);
-    expect([tabNow(), routesOf(tab)]).toEqual([tab, [first, 'WorkoutAssignmentDetail']]);
+    expect([tabNow(), routesOf(tab)]).toEqual([tab, [...before, 'WorkoutAssignmentDetail']]);
     await tap('line-back');
-    expect([tabNow(), routesOf(tab)]).toEqual([tab, [first]]);
+    expect([tabNow(), routesOf(tab)]).toEqual([tab, before]);
     expect(await saved()).toBeUndefined();
   });
 
@@ -157,8 +162,8 @@ describe.each(DOORS)('%s', (_name, tab, first, go) => {
     await act(async () => { fireEvent.press(button); clock += 120; fireEvent.press(button); });
     expect(await screen.findByTestId('line-now')).toBeTruthy();
     expect([screen.getByText('Set 1 of 3'), screen.getByText('Back Squat')]).toHaveLength(2);
-    expect([tabNow(), routesOf('WorkoutTab')]).toEqual(['WorkoutTab', ['WorkoutMain', ...(tab === 'WorkoutTab' ? ['WorkoutAssignmentDetail'] : []), 'ActiveWorkout']]);
-    if (tab !== 'WorkoutTab') expect(routesOf(tab)).toEqual([first]);
+    expect([tabNow(), routesOf('WorkoutTab')]).toEqual(['WorkoutTab', [...(tab === 'WorkoutTab' ? [...before, 'WorkoutAssignmentDetail'] : ['WorkoutMain']), 'ActiveWorkout']]);
+    if (tab !== 'WorkoutTab') expect(routesOf(tab)).toEqual(before);
     await waitFor(async () => expect((await saved())?.assignmentId).toBe(WED), { timeout: 3000 });
   });
 });
