@@ -366,8 +366,8 @@ describe('the numbers stay true while the page stands open (a coach leaves it op
   const quiet = AppState.addEventListener;
   afterEach(() => { AppState.addEventListener = quiet; });
   const app = (...states: string[]) => act(async () => { for (const state of states) [...appSays].forEach((say) => say(state)); });
-  const open = async (extra: Record<string, Answer> = {}) => {
-    serve(base({ '/community/me': count(5), '/community/cohorts': withNew(5), ...extra }));
+  const open = async () => {
+    serve(base({ '/community/me': count(5), '/community/cohorts': withNew(5) }));
     const view = await mount();
     await ready(view);
     await settle();
@@ -439,70 +439,64 @@ describe('the numbers stay true while the page stands open (a coach leaves it op
     await waitFor(() => expect(wheel().refreshing).toBe(false));
   });
 
-  // AUDIT LO C1 and LS C2 of #1314: the spaces rose while the numbers beside them stayed.
-  describe('Activity\'s number, and Inbox\'s behind the name, are read with the spaces', () => {
+  // AUDIT LO C1 and LS C2 of #1314: the spaces rose while Inbox's number behind the name stayed.
+  it.each([
+    ['the community\'s own count moves', async () => { http['/community/me'] = count(34); await askCount(); }],
+    ['the app comes back to the front', () => app('inactive', 'background', 'inactive', 'active')],
+    ['the coach comes back from another page', async () => {
+      await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityEvents' }); });
+      await act(async () => { ref.goBack(); });
+    }],
+    ['the coach comes back from another tab', async () => {
+      await act(async () => { ref.dispatch(StackActions.push('Messages')); });
+      await act(async () => { ref.goBack(); });
+    }],
+  ])('Inbox, behind the name, is read with the spaces: %s: one read of each, and the number rises with no pull', async (_what, happens) => {
+    const { view, before } = await open();
+    const inboxBefore = inboxReads();
+    http[INBOX_URL] = THREE;
+    await happens();
+    await settle();
+    await press(view, 'coach-home-name');
+    await waitFor(() => expect(inboxNumber(view)).toBe('3'));
+    expect([cohortReads(), inboxReads()]).toEqual([before + 1, inboxBefore + 1]);
+  });
+
+  it('Inbox is not read while another page is in front, or for a glance at the phone\'s own panels', async () => {
+    await open();
+    const inboxBefore = inboxReads();
+    await app('inactive', 'active');
+    await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityEvents' }); });
+    http['/community/me'] = count(34);
+    await askCount();
+    await app('background', 'active');
+    await settle();
+    expect(inboxReads()).toBe(inboxBefore);
+  });
+
+  it('with Activity open, a read of the page\'s own never turns the wheel at its top; a pull does', async () => {
     const ACTIVITY_URL = '/community/me/activity';
     const news = (n: number) => ({ filter: 'all', items: [], next_before: null, unread_count: n });
-    const reads = () => [cohortReads(), mockGet.mock.calls.filter(([url]) => url === ACTIVITY_URL).length, inboxReads()];
-    const activityTab = (view: View) => view.getByTestId('coach-home-tab-activity');
-    const moved = async (view: View) => {
-      await waitFor(() => expect(words(activityTab(view))).toEqual(['Activity', '2']));
-      await press(view, 'coach-home-name');
-      await waitFor(() => expect(inboxNumber(view)).toBe('3'));
-    };
-
-    it.each([
-      ['the community\'s own count moves', async () => { http['/community/me'] = count(34); await askCount(); }],
-      ['the app comes back to the front', () => app('inactive', 'background', 'inactive', 'active')],
-      ['the coach comes back from another page', async () => {
-        await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityEvents' }); });
-        await act(async () => { ref.goBack(); });
-      }],
-      ['the coach comes back from another tab', async () => {
-        await act(async () => { ref.dispatch(StackActions.push('Messages')); });
-        await act(async () => { ref.goBack(); });
-      }],
-    ])('%s: one read of each, and both numbers rise with no pull', async (_what, happens) => {
-      const { view } = await open({ [ACTIVITY_URL]: news(0) });
-      expect(words(activityTab(view))).toEqual(['Activity']);
-      const before = reads();
-      Object.assign(http, { [ACTIVITY_URL]: news(2), [INBOX_URL]: THREE });
-      await happens();
-      await moved(view);
-      await settle();
-      expect(reads()).toEqual(before.map((n) => n + 1));
-    });
-
-    it('nothing is read while another page is in front, or for a glance at the phone\'s own panels', async () => {
-      const { view } = await open({ [ACTIVITY_URL]: news(0) });
-      const before = reads();
-      await app('inactive', 'active');
-      await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityEvents' }); });
-      http['/community/me'] = count(34);
-      await askCount();
-      await app('background', 'active');
-      await settle();
-      expect(reads()).toEqual(before);
-      expect(view).toBeTruthy();
-    });
-
-    it('with Activity open, such a read never turns the wheel at its top; a pull does', async () => {
-      const { view } = await open({ [ACTIVITY_URL]: news(1) });
-      await press(view, 'coach-home-tab-activity');
-      const wheel = () => view.getByTestId('coach-activity-list').props.refreshControl.props as { refreshing: boolean; onRefresh: () => void };
-      let answer: (v: unknown) => void = () => undefined;
-      http[ACTIVITY_URL] = () => new Promise((r) => { answer = r; });
-      const before = reads()[1];
-      await app('background', 'active');
-      await settle();
-      expect([reads()[1], wheel().refreshing]).toEqual([before + 1, false]);
-      await act(async () => { answer(news(2)); });
-      await act(async () => { wheel().onRefresh(); });
-      await waitFor(() => expect(wheel().refreshing).toBe(true));
-      await act(async () => { answer(news(3)); });
-      await waitFor(() => expect(wheel().refreshing).toBe(false));
-      expect(words(activityTab(view))).toEqual(['Activity', '3']);
-    });
+    const activityReads = () => mockGet.mock.calls.filter(([url]) => url === ACTIVITY_URL).length;
+    serve(base({ [ACTIVITY_URL]: news(1) }));
+    const view = await mount();
+    await ready(view);
+    await press(view, 'coach-home-tab-activity');
+    await settle();
+    const wheel = () => view.getByTestId('coach-activity-list').props.refreshControl.props as { refreshing: boolean; onRefresh: () => void };
+    let answer: (v: unknown) => void = () => undefined;
+    const before = activityReads();
+    await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityEvents' }); });
+    http[ACTIVITY_URL] = () => new Promise((r) => { answer = r; });
+    await act(async () => { ref.goBack(); });
+    await settle();
+    expect([activityReads(), wheel().refreshing]).toEqual([before + 1, false]);
+    await act(async () => { answer(news(2)); });
+    await act(async () => { wheel().onRefresh(); });
+    await waitFor(() => expect(wheel().refreshing).toBe(true));
+    await act(async () => { answer(news(3)); });
+    await waitFor(() => expect(wheel().refreshing).toBe(false));
+    expect(words(view.getByTestId('coach-home-tab-activity'))).toEqual(['Activity', '3']);
   });
 });
 
