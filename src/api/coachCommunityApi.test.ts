@@ -471,6 +471,14 @@ describe('coachCommunityApi — mutations carry Idempotency-Key + no coachId', (
     }
   });
 
+  it('COACH-SPACE-DATA-M: the answer of a create is read as a list row is: one odd field never fails it', async () => {
+    serveGets({ '/community/me': { workspace_id: WORKSPACE_ID } });
+    api.post.mockResolvedValueOnce({
+      data: { cohort: { ...serverCohortSummary, created_at: '2026-12-27T00:00:00.000Z', unread_count: 'none', parent_id: 12, package_ids: 'pkg-a' } },
+    });
+    await expect(coachCommunityApi.createCohort({ name: 'Winter' })).resolves.toMatchObject({ unread_count: 0, parent_id: null, package_ids: null });
+  });
+
   describe('COACH-SPACE-DATA-M: saveLayout, PATCH /community/workspaces/:id/layout (community-cohort-write.controller.ts:46)', () => {
     const url = `/community/workspaces/${WORKSPACE_ID}/layout`;
     const rows: LayoutRow[] = [
