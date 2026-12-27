@@ -566,14 +566,17 @@ function ClientsStackNavigator() {
         options={{ ...forestBar, headerShown: true, title: 'Reported post', headerBackTitle: 'Back' }}
         layout={forestBarLayout}
       />
-      {/* Coach AI v1 — companion routes for the per-client generate/edit/approve flow. */}
+      {/* Coach AI v1 — companion routes for the per-client generate/edit/approve flow. One page per draft (getId): the
+          answer to an ask opens over a draft that is open and never takes its place, with what was typed there. */}
       <ClientsStack.Screen
         name="AIWorkoutDraft"
         component={AIWorkoutDraftScreen}
+        getId={({ params }) => params?.draftId}
       />
       <ClientsStack.Screen
         name="ClientInsight"
         component={ClientInsightScreen}
+        getId={({ params }) => params?.draftId}
       />
       {/* Stream 2 — pending AI execution drafts inbox. */}
       <ClientsStack.Screen
