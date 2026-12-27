@@ -308,7 +308,6 @@ describe('white on white keeps an edge', () => {
     ['a score in the leaderboard', 'screens/client/LeaderboardScreen.tsx', 'backgroundColor: sc.data.trackLight'],
     ['a challenge card', 'components/community/ChallengeCard.tsx', '[styles.track, { backgroundColor: semanticColors.data.trackLight }]'],
     ['the progress sheet of a challenge', 'components/community/ChallengeProgressSheet.tsx', '[styles.track, { backgroundColor: semanticColors.data.trackLight }]'],
-    ['a challenge', 'screens/community/CommunityChallengeDetailScreen.tsx', '[styles.track, { backgroundColor: semanticColors.data.trackLight }]'],
   ])('the track of %s shows', (_what, file, holds) => {
     expect(source(file)).toContain(holds);
   });

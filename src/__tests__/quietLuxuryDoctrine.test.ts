@@ -47,6 +47,8 @@ const ALLOWLIST_LEADERBOARD_REFERENCE: Set<string> = new Set([
   // CHALLENGES-TAB-M: the same row on the Challenges tab, as the goal picture draws it.
   path.join(ROOT, 'components', 'community', 'challenges', 'ChallengesTab.tsx'),
   path.join(ROOT, 'components', 'community', 'challenges', '__tests__', 'ChallengesTab.test.tsx'),
+  // CHALLENGE-PAGE-M: the opt-in board of one challenge, taken out of CommunityChallengeDetailScreen; the same spoken words.
+  path.join(ROOT, 'components', 'community', 'challenges', 'ChallengeBoard.tsx'),
 ]);
 
 function walk(dir: string): string[] {

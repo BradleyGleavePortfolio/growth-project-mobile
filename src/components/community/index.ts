@@ -46,8 +46,6 @@ export type { RomanCommunityStem, RomanLine } from './romanVoice';
 // ─── Community v3-1 challenges (flag-gated host vocabulary) ───────────────
 export { default as ChallengeCard } from './ChallengeCard';
 export type { ChallengeCardProps } from './ChallengeCard';
-export { default as ChallengeCommentsEmptyState } from './ChallengeCommentsEmptyState';
-export type { ChallengeCommentsEmptyStateProps } from './ChallengeCommentsEmptyState';
 // ─── Community v3-2 classroom posts (flag-gated read-only student surface) ─
 export { default as LessonCard, primaryMediaKind, mediaSummary } from './LessonCard';
 export type { LessonCardProps } from './LessonCard';

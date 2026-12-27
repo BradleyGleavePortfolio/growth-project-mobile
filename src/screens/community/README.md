@@ -155,11 +155,17 @@ closed community) shows nothing that was saved. The challenge reads send
 `x-client-challenge-view: 2`; the progress, the names and the space's days (`starts_at`,
 `ends_at` on the cohorts) are optional keys, and one that is not there draws nothing.
 Tests: `components/community/challenges/__tests__`.
-`CommunityChallengeDetailScreen.tsx` keeps Join/Log progress, sharing choices,
-progress sheet, encouragement composer, paging and safety controls. Own rank
-appears only from a returned self row; empty/error copy never invents standings
-or successful sends. The current challenge contract has no participant total,
-so no participant count is fabricated. Tests: `CommunityChallengesScreen.test.tsx`,
+`CommunityChallengeDetailScreen.tsx` is the page of one challenge as the owner's picked
+board draws it (CHALLENGE-PAGE-M): the own number on a deep card, one main button (Join,
+then Log progress), the coach's words, the board (`ChallengeBoard.tsx`), the notes
+(`ChallengeNotes.tsx`), and behind the i the days, the goal and Stop sharing. The screen
+keeps the reads, the writes and the states. The board is asked for only while the client
+shares; the own place leads it and a hold on another row asks to block. Who set the
+challenge, how many share and the names of the board come from the newer view; an older
+server's answer draws none of them ("Member" for a name). On such a server a challenge
+for the whole community has no board, since sharing there is refused. The names beside
+the notes are those of the space's people (`spaceMembers.ts`).
+Tests: `CommunityChallengesScreen.test.tsx`,
 `CommunityChallengeDetailScreen.test.tsx`.
 
 Tests: `CommunityTodayScreen.test.tsx`, `communityLeaderboardEntry.test.tsx`,

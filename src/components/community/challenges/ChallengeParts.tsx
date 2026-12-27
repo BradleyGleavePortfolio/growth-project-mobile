@@ -91,7 +91,7 @@ export const goalWords = (c: Goal): string | null => (goalOf(c.target_value) ===
 
 /** The person's own number, large, and under it one piece for each unit, or one bar. Read aloud once: "7 of 12 sessions".
  *  `deep`: on a deep card, where what is still open is an outline, and the card itself says the number aloud. */
-export function ChallengeProgress({ value, target, unit, deep = false }: { value: number; target: number | null; unit: string | null; deep?: boolean }): React.ReactElement {
+export function ChallengeProgress({ value, target, unit, deep = false, numberSize = 58 }: { value: number; target: number | null; unit: string | null; deep?: boolean; numberSize?: number }): React.ReactElement {
   const goal = goalOf(target);
   const rest = restOf({ target_value: target, unit });
   const [open, done] = deep ? [s.openDeep, s.doneDeep] : [null, s.done];
@@ -99,7 +99,7 @@ export function ChallengeProgress({ value, target, unit, deep = false }: { value
   return (
     <View accessible={!deep} accessibilityLabel={amountWords(value, { target_value: target, unit })} accessibilityLiveRegion="polite">
       <View style={s.numbers}>
-        <Text style={[s.number, deep ? s.onDeep : null]} maxFontSizeMultiplier={1}>{count(value)}</Text>
+        <Text style={[s.number, { fontSize: numberSize, lineHeight: numberSize }, deep ? s.onDeep : null]} maxFontSizeMultiplier={1}>{count(value)}</Text>
         {rest ? <Text style={[s.rest, deep ? s.mutedDeep : null]}>{rest}</Text> : null}
       </View>
       {goal === null ? null : (
@@ -139,7 +139,7 @@ export const TITLE = { fontFamily: 'CormorantGaramond_500Medium', color: fp.ink,
 
 const s = StyleSheet.create({
   numbers: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12, marginTop: 14, marginBottom: 16 },
-  number: { ...TITLE, fontSize: 58, lineHeight: 58 },
+  number: TITLE,
   rest: { flexShrink: 1, fontFamily: 'Inter_400Regular', fontSize: 16.5, lineHeight: 22, color: fp.n700 },
   bar: { flexDirection: 'row', columnGap: 3 },
   piece: { flex: 1, height: 10, borderRadius: 3, backgroundColor: fp.sageLine, overflow: 'hidden' },

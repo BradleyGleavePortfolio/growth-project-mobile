@@ -904,8 +904,8 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
     await screen.findByText(c.title);
   };
   const board = (rows: ReturnType<typeof person>[], next_cursor: string | null = null) => api.getLeaderboard.mockResolvedValue({ available: true, opted_in: true, rows, next_cursor });
-  const onBoard = () => screen.queryAllByTestId(/^community-challenge-lb-(?!loading)/).map((r) => String(r.props.testID).replace('community-challenge-lb-', ''));
-  const css = (node: { props: Record<string, unknown> }) => StyleSheet.flatten(node.props.style as never) as Record<string, number | string>;
+  const onBoard = () => screen.queryAllByTestId(/^community-challenge-lb-(?!loading|retry)/).map((r) => String(r.props.testID).replace('community-challenge-lb-', ''));
+  const css = (node: { props: Record<string, unknown> }) => (StyleSheet.flatten(node.props.style as never) ?? {}) as Record<string, number | string>;
   const press = async (target: Parameters<typeof fireEvent.press>[0]) => { await fireEvent.press(target); };
 
   beforeEach(() => {
@@ -929,10 +929,8 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
     });
     it('then the button, the coach\'s words, the board and the notes, in the order of the drawing', async () => {
       await open(october(), seven());
-      const drawn = JSON.stringify(screen.toJSON());
-      const at = ['12 sessions in October', 'Log progress', 'Train 12 times before Halloween.', 'Sharing is off', 'Notes from the group'].map((words) => drawn.lastIndexOf(words));
-      expect(at.every((i) => i >= 0)).toBe(true);
-      expect([...at].sort((a, b) => a - b)).toEqual(at);
+      const order = ['12 sessions in October', 'Log progress', 'Train 12 times before Halloween. Any session from your plan counts.', 'Sharing is off', 'Notes from the group'];
+      expect(screen.getAllByText(/./).map((n) => n.props.children).filter((words) => order.includes(words))).toEqual(order);
       expect(css(screen.getByTestId('community-challenge-primary-action'))).toMatchObject({ minHeight: 52, backgroundColor: fp.forest });
     });
     it('the goal reached: it says so, and no number is left to go', async () => {
@@ -1146,8 +1144,8 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
       expect(row).toHaveTextContent(/Sam/);
       expect(row).toHaveTextContent(/Coach/);
       expect(row).toHaveTextContent(/Thu/);
-      expect(css(screen.getByTestId('community-challenge-comment-cm-1-tile'))).toMatchObject({ width: 40, height: 40, backgroundColor: fp.deep });
-      expect(css(screen.getByText('S')).color).toBe(fp.gold);
+      expect(css(screen.getByTestId('community-challenge-comment-cm-1-tile', { includeHiddenElements: true }))).toMatchObject({ width: 40, height: 40, backgroundColor: fp.deep });
+      expect(css(screen.getByText('S', { includeHiddenElements: true })).color).toBe(fp.gold);
     });
     it('another person has the name the space\'s people see and no mark; no name known, "Member"', async () => {
       get.mockImplementation(async (url: string) => ({ data: url === '/community/cohorts/co-1/members' ? { members: [{ user_id: 'kim', display_name: 'Kim R.', role: 'student' }], next_cursor: null } : {} }));
