@@ -5,7 +5,7 @@
  * 1. Behaviour: the coach insight review sheet and the Ask AI sheet put the
  *    field AND the send button inside a KeyboardAvoidingView, so on iOS the
  *    sheet rises with the keyboard (the app's pattern since NudgeModal and
- *    LogPlannedMealButton). Ask AI's two fields scroll and "Send to AI" is
+ *    LogPlannedMealButton). Ask AI's two fields scroll and "Send to Roman" is
  *    pinned under them, so it can never sit off screen or under the keyboard;
  *    a failed send is pinned with it, outside the scroll; a refusal puts the
  *    keyboard down so the whole sheet shows it.
@@ -114,7 +114,7 @@ describe('coach insight review sheet rides above the keyboard', () => {
 });
 
 describe('Ask AI sheet rides above the keyboard', () => {
-  it('both fields scroll inside the keyboard avoider and Send to AI stays pinned under them, outside the scroll', async () => {
+  it('both fields scroll inside the keyboard avoider and Send to Roman stays pinned under them, outside the scroll', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const r = await render(
       <QueryClientProvider client={qc}>
@@ -144,7 +144,7 @@ describe('Ask AI sheet rides above the keyboard', () => {
     return r;
   }
 
-  it('a failed send stays in view: the error sits pinned with Send to AI, outside the scroll, and is read out (round 2, LO-845 B1)', async () => {
+  it('a failed send stays in view: the error sits pinned with Send to Roman, outside the scroll, and is read out (round 2, LO-845 B1)', async () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
     const r = await openNotification();
     await fireEvent.press(r.getByTestId('ask-ai-submit'));

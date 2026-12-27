@@ -1,6 +1,6 @@
 /** AIB-FINISH-127 job 6 "Template to client": the client's copy, Ask AI with client_id, and Assign after the adjustment. */
 import React from 'react';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { lightTokens } from '../../../../theme/tokens';
 import { WorkoutsTab } from '../../../../screens/coach/client-detail/WorkoutsTab';
 import { copyWorkoutForClient } from '../AdjustForClient';
@@ -75,7 +75,11 @@ describe('Adjust a saved workout for <first name>', () => {
     const onOpen = jest.fn();
     const s = await renderTab(onOpen);
     await waitFor(() => expect(s.getByText('Adjust a saved workout for Sam')).toBeTruthy());
+    const entry = s.getByTestId('workouts-adjust-with-ai');
+    expect(within(entry).getByTestId('roman-face', { includeHiddenElements: true })).toBeTruthy();
+    expect(entry.props.accessibilityHint).toBe('Copies the workout for this client and opens Ask Roman. Nothing reaches the client until you assign it.');
     await press(s, 'workouts-adjust-with-ai');
+    expect(s.getByText('Pick a saved workout. Sam gets a copy to adjust with Roman; the saved workout stays as it is.')).toBeTruthy();
     expect(s.getByLabelText('Adjust Push day for Sam')).toBeTruthy();
     await press(s, 'adjust-for-client-w1');
     await waitFor(() => expect(onOpen).toHaveBeenCalledWith('copy-1'));

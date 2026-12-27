@@ -828,7 +828,7 @@ describe("CoachWorkoutBuilderScreen — Ask AI (AIB-5)", () => {
   });
 
   it.each([
-    ["paused", STATUS("paused"), /^Ask AI is paused for maintenance\. Your workouts are unchanged\.$/], ["not_configured", STATUS("not_configured"), /^Ask AI is paused/],
+    ["paused", STATUS("paused"), /^Roman is paused for maintenance\. Your workouts are unchanged\.$/], ["not_configured", STATUS("not_configured"), /^Roman is paused/],
     ["unreadable (network), with a retry", new Error("socket"), /^No connection\./],
   ])("status %s: the entry stays visible; a tap shows its copy and proposes nothing", async (_label, status, copy) => {
     const screen = await mount(status);
@@ -871,7 +871,7 @@ describe("CoachWorkoutBuilderScreen — Ask AI (AIB-5)", () => {
   it("apply with a head token adopts the server rows, and the toast Undo calls the undo route for the AI change", async () => {
     const screen = await applyOnce({ plan_id: "plan-1", revision_index: 1, lock_token: "abcdefabcdefabcd" }, Promise.resolve({ data: { ...EXISTING_PLAN, name: "AI push day" }, isError: false }));
     await waitFor(() => expect(screen.getByText("Applied 1 change.")).toBeTruthy());
-    expect(screen.getByTestId("ai-momentum-line").props.children).toBe("1 change applied with Ask AI this session.");
+    expect(screen.getByTestId("ai-momentum-line").props.children).toBe("1 change applied with Roman this session.");
     expect(screen.getByLabelText("Plan name").props.value).toBe("AI push day");
 
     mockUndoCall.mockResolvedValueOnce({ head_revision_index: 2, lock_token: "abababababababab" });
@@ -914,7 +914,7 @@ describe("CoachWorkoutBuilderScreen — Ask AI on a new workout (AIB-FINISH-127 
     const alert = jest.spyOn(Alert, "alert");
     const screen = await mountNew({});
     await waitFor(() => expect(screen.getByTestId("ai-prompt-bar")).toBeTruthy());
-    [expect(screen.getByText("Ask AI to build this workout")).toBeTruthy(), expect(screen.queryByText(/Save this workout first/)).toBeNull()];
+    [expect(screen.getByText("Ask Roman to build this workout")).toBeTruthy(), expect(screen.queryByText(/Save this workout first/)).toBeNull()];
     await press(screen, "ai-prompt-bar");
     expect(mockCreateMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ name: "New workout", type: "strength" }));
     expect(mockSetExercisesMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ planId: "new-1", rows: [] }));
@@ -927,7 +927,7 @@ describe("CoachWorkoutBuilderScreen — Ask AI on a new workout (AIB-FINISH-127 
     mockCreateMutateAsync.mockRejectedValueOnce(new Error("offline"));
     await waitFor(() => expect(screen.getByTestId("ai-prompt-bar")).toBeTruthy());
     await press(screen, "ai-prompt-bar");
-    expect(screen.getByTestId("ai-save-error").props.children).toMatch(/^The workout could not be saved, so Ask AI did not open\./);
+    expect(screen.getByTestId("ai-save-error").props.children).toMatch(/^The workout could not be saved, so Ask Roman did not open\./);
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
@@ -935,7 +935,7 @@ describe("CoachWorkoutBuilderScreen — Ask AI on a new workout (AIB-FINISH-127 
     const screen = await mountNew({}, { ...ON, state: "paused" });
     await waitFor(() => expect(screen.getByTestId("ai-prompt-bar")).toBeTruthy());
     await press(screen, "ai-prompt-bar");
-    expect(screen.getByTestId("ai-builder-blocked").props.children).toMatch(/^Ask AI is paused/);
+    expect(screen.getByTestId("ai-builder-blocked").props.children).toMatch(/^Roman is paused/);
     expect(mockCreateMutateAsync).not.toHaveBeenCalled();
   });
 

@@ -76,7 +76,7 @@ describe('WeekAiSheet', () => {
 
   it('paused: stays open with the paused copy and asks nothing', async () => {
     const s = await render(<WeekAiSheet action="deload" week={1} days={[day(0, 'Push')]} status={status('paused')} onClose={jest.fn()} onApplied={jest.fn()} />);
-    expect(s.getByTestId('week-ai-blocked')).toHaveTextContent('Ask AI is paused for maintenance. Your workouts are unchanged.');
+    expect(s.getByTestId('week-ai-blocked')).toHaveTextContent('Roman is paused for maintenance. Your workouts are unchanged.');
     expect(mockApi.post).not.toHaveBeenCalled();
   });
 
@@ -125,7 +125,7 @@ describe('entry points', () => {
     await waitFor(() => expect(paused.getByTestId('probe')).toHaveTextContent('shown'));
   });
 
-  it('client Workouts tab offers a program built with AI for the client by first name', async () => {
+  it('client Workouts tab offers a program built with Roman for the client by first name', async () => {
     const onBuild = jest.fn();
     type TabProps = Parameters<typeof WorkoutsTab>[0];
     const fake = <T,>(v: unknown): T => v as T; // test seam: proxies stand in for theme colors and styles
@@ -133,7 +133,7 @@ describe('entry points', () => {
       <WorkoutsTab workoutSessions={[]} clientName="Sam Lee" onBuildWithAi={onBuild}
         colors={fake<TabProps['colors']>(new Proxy({}, { get: () => '#123456' }))} styles={fake<TabProps['styles']>(new Proxy({}, { get: () => ({}) }))} />,
     );
-    expect(s.getByText('Build a program for Sam with AI')).toBeTruthy();
+    expect(s.getByText('Build a program for Sam with Roman')).toBeTruthy();
     await press(s, 'workouts-build-with-ai');
     expect(onBuild).toHaveBeenCalledTimes(1);
   });

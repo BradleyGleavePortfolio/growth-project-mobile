@@ -1,13 +1,14 @@
 /** AIB-5 Ask AI: API client, copy, sheet + hook (plan section 6). Screen entry + undo: coachWorkoutBuilderUndo.test.tsx. */
 import React from 'react';
-import { Animated } from 'react-native';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { Animated, StyleSheet } from 'react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { aiBuilderApi, toAiBuilderError } from '../../../../api/aiBuilderApi';
 import { lightTokens } from '../../../../theme/tokens';
 import AiBuilderSheet from '../AiBuilderSheet';
 import { useAiBuilder } from '../useAiBuilder';
 import { describeAiBuilderError } from '../aiBuilderCopy';
+import { COACH_AI_CONSENT_COPY } from '../../../../lib/ai/coachAiConsentCopy';
 
 const mockApi = { get: jest.fn(), post: jest.fn(), patch: jest.fn() };
 jest.mock('../../../../services/api', () => ({
@@ -66,6 +67,29 @@ describe('aiBuilderApi + copy', () => {
     for (const c of ['no_credits', 'consent_required', 'stale', 'no_safe_proposal', 'over_limits', 'paused', 'rate_limited', 'forbidden', 'network', 'contract', 'server'] as const) {
       expect(describeAiBuilderError(c, null)).not.toMatch(/!|\b(I|we|We|my|our)\b|Something went wrong|top up|buy|purchase/);
     }
+  });
+});
+
+describe('each refusal, word for word (ASK-ROMAN-WORDS-M)', () => {
+  it.each([
+    ['paused', 'Roman is paused for maintenance. Your workouts are unchanged.'],
+    ['not_available', 'Roman is paused for maintenance. Your workouts are unchanged.'],
+    ['forbidden', 'This account cannot use Ask Roman on this workout.'],
+    ['contract', "Roman's answer arrived in a format this app version cannot read. Your workout is unchanged."],
+    ['server', 'Roman did not answer. Your workout is unchanged. Ask again in a minute.'],
+    // As before, byte for byte: the consent, the credits and what named no AI.
+    ['consent_required', 'This client has not allowed AI to use their data. Edit by hand, or build from a template without client data.'],
+    ['coach_consent_required', COACH_AI_CONSENT_COPY.off.body],
+    ['no_credits', 'AI credits for this month are used up. They reset at the start of the next billing period.'],
+    ['stale', 'This workout changed on another screen. Reload it and ask again.'],
+    ['no_safe_proposal', 'No safe change found for that request. Try: swap squats for a knee-friendly option.'],
+    ['over_limits', 'Those changes together go past a training limit for this workout. Keep the matching removal too, or untick an addition.'],
+    ['rate_limited', 'That is a lot of requests in an hour. Try again in a few minutes.'],
+    ['timeout', 'This is taking longer than usual. Ask again in a minute.'],
+    ['network', 'No connection. Your workout is unchanged. Check your connection and ask again.'],
+  ] as const)('%s', (code, words) => expect(describeAiBuilderError(code)).toBe(words));
+  it('the credits name the day they reset', () => {
+    expect(describeAiBuilderError('no_credits', '2026-11-01T12:00:00Z')).toBe('AI credits for this month are used up. They reset on November 1.');
   });
 });
 
@@ -165,9 +189,21 @@ describe('AiBuilderSheet + useAiBuilder', () => {
   it.each(['paused', 'not_configured'])('status %s: paused copy, no prompt or chips, nothing proposed', async (state) => {
     mockApi.get.mockResolvedValueOnce({ data: { ...STATUS_ON, state } });
     const s = await render(<Harness />);
-    await waitFor(() => expect(s.getByTestId('ai-builder-blocked').props.children).toBe('Ask AI is paused for maintenance. Your workouts are unchanged.'));
+    await waitFor(() => expect(s.getByTestId('ai-builder-blocked').props.children).toBe('Roman is paused for maintenance. Your workouts are unchanged.'));
     expect(s.queryByTestId('ai-builder-input') ?? s.queryByTestId('ai-chip-deload') ?? s.queryByTestId('ai-builder-retry')).toBeNull();
     expect(mockApi.post).not.toHaveBeenCalled();
+  });
+
+  it('the head is Roman: the face, "Ask Roman", "AI assistant" under it, and the same name on every button', async () => {
+    const s = await render(<Harness />);
+    await waitFor(() => expect(s.getByTestId('ai-builder-input')).toBeTruthy());
+    const head = within(s.getByTestId('ai-builder-head'));
+    const face = head.getByTestId('roman-face', { includeHiddenElements: true });
+    expect([face.props.accessibilityElementsHidden, face.props.importantForAccessibility]).toEqual([true, 'no-hide-descendants']);
+    expect(StyleSheet.flatten(within(face).getByLabelText('Roman', { includeHiddenElements: true }).props.style)).toMatchObject({ width: 40, height: 40, borderWidth: 0 });
+    expect([head.getByRole('header').props.children, !!head.getByText('AI assistant')]).toEqual(['Ask Roman', true]);
+    expect(s.getByTestId('ai-builder-input').props.placeholder).toBe('Ask Roman to change this workout');
+    expect([!!s.getByLabelText('Close Ask Roman'), s.getByTestId('ai-builder-send').props.accessibilityLabel]).toEqual([true, 'Send to Roman']);
   });
 
   it('status unreadable (network): specific copy and a retry; the prompt returns once status loads', async () => {
@@ -175,6 +211,7 @@ describe('AiBuilderSheet + useAiBuilder', () => {
     const s = await render(<Harness />);
     await waitFor(() => expect(s.getByTestId('ai-builder-blocked').props.children).toMatch(/^No connection\./));
     expect(s.queryByTestId('ai-builder-input')).toBeNull();
+    expect(s.getByTestId('ai-builder-retry').props.accessibilityLabel).toBe('Check again');
     await press(s, 'ai-builder-retry');
     await waitFor(() => expect(s.getByTestId('ai-builder-input')).toBeTruthy());
     expect(mockApi.get).toHaveBeenCalledTimes(2);
