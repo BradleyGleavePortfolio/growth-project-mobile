@@ -4,7 +4,7 @@
  *
  * Filters `useMyUpcomingSessions` to `status === 'scheduled'`.
  * Quiet layout: semantic bone canvas, hairline rows, the first available
- * Join as the single forest primary; every other button is an outline. Join,
+ * Join as the single forest primary, and text-only move/cancel. Join,
  * RescheduleSheet, cancellation confirmation and retry retain their effects.
  * Server lockout and cancellation errors use factual copy.
  */
@@ -190,7 +190,7 @@ export default function ClientUpcomingSessionsScreen() {
                 }}
                 style={[
                   styles.joinBtn,
-                  { backgroundColor: s.id === primaryJoinId ? sc.accent : sc.bgPrimary, borderColor: sc.accent, marginTop: spacing.sm },
+                  { backgroundColor: s.id === primaryJoinId ? sc.accent : sc.bgPrimary, marginTop: spacing.sm },
                 ]}
               >
                 <Text
@@ -212,7 +212,6 @@ export default function ClientUpcomingSessionsScreen() {
                 style={[
                   styles.rescheduleBtn,
                   {
-                    borderColor: sc.border,
                     opacity: locked || busy ? 0.5 : 1,
                   },
                 ]}
@@ -238,7 +237,6 @@ export default function ClientUpcomingSessionsScreen() {
                 style={[
                   styles.cancelBtn,
                   {
-                    borderColor: sc.border,
                     opacity: locked || busy ? 0.4 : 1,
                   },
                 ]}
@@ -285,8 +283,6 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', marginTop: spacing.md },
   rescheduleBtn: {
     flex: 1,
-    borderWidth: 1,
-    borderRadius: radius.button,
     paddingVertical: spacing.sm,
     alignItems: 'center',
     marginRight: spacing.xs,
@@ -295,8 +291,6 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     flex: 1,
-    borderWidth: 1,
-    borderRadius: radius.button,
     paddingVertical: spacing.sm,
     alignItems: 'center',
     marginLeft: spacing.xs,
@@ -313,7 +307,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   joinBtn: {
-    borderWidth: 1,
     borderRadius: radius.lg,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,

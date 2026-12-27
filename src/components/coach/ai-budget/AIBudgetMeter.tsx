@@ -59,7 +59,7 @@ export function AIBudgetMeter({
           : `AI usage ${pct.toFixed(0)} percent of monthly allowance.`
       }
       accessibilityHint={interactive ? 'Opens the credit pack checkout.' : undefined}
-      style={[styles.chip, style]}
+      style={[styles.container, style]}
       testID={testID ?? 'ai-budget-meter'}
     >
       <View style={styles.row}>
@@ -85,7 +85,7 @@ export default AIBudgetMeter;
 
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    chip: {
+    container: {
       paddingHorizontal: 12,
       paddingVertical: 8,
       borderRadius: 10,

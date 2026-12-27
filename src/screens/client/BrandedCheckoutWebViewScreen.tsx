@@ -62,7 +62,6 @@ import {
   type RouteProp,
 } from '@react-navigation/native';
 
-import { ForestStatusBar } from '../../components/StatusBarBand';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { SemanticTokens, Tokens } from '../../theme/tokens';
 
@@ -355,8 +354,6 @@ export default function BrandedCheckoutWebViewScreen() {
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
       <StatusBar barStyle="light-content" backgroundColor={tokens.brand[800]} />
-      {/* The app's strip behind the clock takes the header's green. An iPhone draws this page over the strip. */}
-      {Platform.OS === 'ios' ? null : <ForestStatusBar />}
       <View style={styles.header} testID="branded-checkout-header">
         <View style={styles.headerLogoSlot}>
           <View
