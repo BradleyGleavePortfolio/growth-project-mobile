@@ -4,7 +4,7 @@
  * and sends the same again on "Try again". A workout of the client's own has no chips, and its words are its note.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, BackHandler, Keyboard, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, BackHandler, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import ShareSheet, { type ShareCardContent } from '../../../../components/share/ShareSheet';
 import { bestCard } from '../../../../components/share/shareCards';
 import { featureFlags } from '../../../../config/featureFlags';
@@ -42,6 +42,8 @@ export function LineDone({ engine, coach }: LineDoneProps): React.ReactElement {
   const { col, label: size } = sizes(width, height, fontScale || 1);
   const [card, setCard] = useState<ShareCardContent | null>(null);
   const [ownHeight, setOwnHeight] = useState<number | null>(null);
+  const [writes, setWrites] = useState(false);
+  const typing = useKeyboardUp() && writes;
 
   const [title, safe] = lineWords.notSent(assignmentId ? coach : null);
   // Said once each time a send did not go out; the coach's name that arrives later does not say it again.
@@ -79,13 +81,13 @@ export function LineDone({ engine, coach }: LineDoneProps): React.ReactElement {
   };
   const own: LineDraw = {
     kind: 'box', height: ownHeight ?? OWN_AIR + interLine(size, 1.5),
-    draw: (_row, colors) => <OwnWords value={words} onChange={setWords} most={most} shut={shut} size={size} colors={colors} onHeight={setOwnHeight} />,
+    draw: (_row, colors) => <OwnWords value={words} onChange={setWords} most={most} shut={shut} size={size} colors={colors} onHeight={setOwnHeight} typing={typing} onWrites={setWrites} />,
   };
 
   return (
     <>
       <LinePage
-        page="done" top="cross" onTop={leave} bar={barParts(exercises)} testID="line-done"
+        page="done" top="cross" onTop={leave} bar={barParts(exercises)} typing={typing} testID="line-done"
         // Nothing was written and nothing can be any more: no field that asks for words.
         groups={[[{ kind: 'end', text: lineWords.allDone }, ...lines()], [...(assignmentId ? [chips] : []), ...(notSent && !words ? [] : [own])]]}
         button={{
@@ -97,6 +99,18 @@ export function LineDone({ engine, coach }: LineDoneProps): React.ReactElement {
       {featureFlags.shareSheetV2 ? <ShareSheet card={card} onClose={() => setCard(null)} /> : null}
     </>
   );
+}
+
+/** The keyboard covers a part of the page. Android can close it and leave the field in use, so a focus alone does not say it. */
+function useKeyboardUp(): boolean {
+  const [up, setUp] = useState(false);
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const shown = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => setUp(true));
+    const hidden = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setUp(false));
+    return () => { shown.remove(); hidden.remove(); };
+  }, []);
+  return up;
 }
 
 /** How it felt: one of three, none until a tap; a second tap takes it back. */
@@ -133,8 +147,9 @@ function Chips({ chosen, onChoose, shut, pale, size, col, colors }: {
 }
 
 /** The client's own words on a line that grows upward; a tap anywhere on it writes. */
-function OwnWords({ value, onChange, most, shut, size, colors, onHeight }: {
+function OwnWords({ value, onChange, most, shut, size, colors, onHeight, typing, onWrites }: {
   value: string; onChange: (words: string) => void; most: number; shut: boolean; size: number; colors: LineColors; onHeight: (height: number) => void;
+  typing: boolean; onWrites: (writes: boolean) => void;
 }) {
   const field = useRef<TextInput>(null);
   const line = interLine(size, 1.5);
@@ -142,10 +157,10 @@ function OwnWords({ value, onChange, most, shut, size, colors, onHeight }: {
     <Pressable
       onPress={() => field.current?.focus()} disabled={shut} accessible={false} testID="line-own"
       onLayout={(e) => onHeight(e.nativeEvent.layout.height)}
-      style={[styles.own, { borderColor: colors.edge }]}
+      style={[styles.own, { borderColor: typing ? colors.fill : colors.edge }]}
     >
       <TextInput
-        ref={field} value={value} onChangeText={onChange} maxLength={most} editable={!shut} multiline allowFontScaling={false}
+        ref={field} value={value} onChangeText={onChange} onFocus={() => onWrites(true)} onBlur={() => onWrites(false)} maxLength={most} editable={!shut} multiline allowFontScaling={false}
         placeholder={lineWords.ownWords} placeholderTextColor={colors.soft} accessibilityLabel={lineWords.ownWords} textAlignVertical="top"
         style={{ padding: 0, fontFamily: 'Inter_400Regular', fontSize: size, lineHeight: line, maxHeight: OWN_LINES * line, color: colors.ink }}
       />

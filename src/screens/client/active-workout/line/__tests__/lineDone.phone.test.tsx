@@ -257,7 +257,7 @@ describe('writing the own words', () => {
       expect(placed(phone, scale).map(({ y }) => y)).toEqual(before.map(({ y }) => y)); // a keyboard of its own on the table: nothing moves
       await keyboard(phone, true);
       const all = await laidOut(phone, scale);
-      expect(field()).toBe(mine); // the field in use is never another one, so the keyboard stays
+      expect(field() === mine).toBe(true); // the field in use is never another one, so the keyboard stays
 
       const [button, own, middle] = [by(all, 'line-button'), by(all, 'line-own'), by(all, 'line-middle')];
       expect(H - keys - foot(button)).toBeCloseTo(12, 0);
@@ -279,7 +279,7 @@ describe('writing the own words', () => {
       const after = await laidOut(phone, scale);
       expect(after.map(({ y }) => Math.round(y))).toEqual(before.map(({ y }) => Math.round(y)));
       expect(edge(after)).toBe(lineColors.light.edge);
-      expect(field()).toBe(mine);
+      expect(field() === mine).toBe(true);
       await cleanup();
     }
   });
@@ -293,7 +293,7 @@ describe('writing the own words', () => {
     await screen.rerender(page('MEDIUM', TYPED[1]));
     await laidOut('MEDIUM', 1);
     expect(screen.queryByText('35\u00a0lb')).toBeNull();
-    expect(field()).toBe(mine);
+    expect(field() === mine).toBe(true);
   });
 
   it('Android closes the keyboard and leaves the field in use: the page comes back all the same', async () => {
