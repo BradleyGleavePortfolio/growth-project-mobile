@@ -7,6 +7,8 @@
  * message on an older page, no access (404 / 403), a failed space list, block, own delete, and a label on every control.
  * Text scales (no maxFontSizeMultiplier / allowFontScaling off anywhere on the page).
  * SC-M3 (agent 184): press and hold for Reply and Copy, reply mode, a reply's parent_message_id and its quote.
+ * CHAT-LOOK-M (the owner, 12-27, on the goal pictures: a message has no dots): Report, Block, Delete and Remove for
+ * everyone are reached by a press and hold (viaHold), or on the row itself with a screen reader (waysOn).
  */
 import React from 'react';
 import { Alert, FlatList, Keyboard, Platform, StyleSheet, TextInput } from 'react-native';
@@ -14,12 +16,14 @@ import { act, fireEvent, render, waitFor, within } from '@testing-library/react-
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import NetInfo from '@react-native-community/netinfo';
 import { authEvents } from '../../../utils/authEvents';
-import { colors, forestPop as fp, schemeCard, schemeCardOutline, spacing, voiceShades } from '../../../theme/tokens';
+import { brand, colors, forestPop as fp, spacing, voiceShades } from '../../../theme/tokens';
 import * as Clipboard from 'expo-clipboard';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 
 const mockDisk = new Map<string, string>();
 jest.mock('../../../storage/mmkv', () => ({
+  // CHAT-LOOK-M: who is signed in, as useCoachChatClosed reads it ("Message Sam" in Space info); nobody here.
+  prefsStorage: { getString: () => undefined, set: () => undefined, delete: () => undefined },
   cacheStorage: {
     getString: () => undefined,
     getStringAsync: async (k: string) => mockDisk.get(k),
@@ -105,23 +109,24 @@ jest.mock('../../../components/community/VoiceRecordSheet', () => {
 });
 jest.mock('../../../components/community/SafetyMenu', () => {
   const { Text } = jest.requireActual('react-native');
+  const { createElement, forwardRef, useImperativeHandle } = require('react');
   type MockMenuProps = {
     testID: string; authorUserId: string; onBlocked?: (id: string) => void; onDelete?: () => Promise<void>;
-    context?: { name: string; detail: string }; reported?: boolean; onReported?: () => void; onRemove?: () => Promise<void>;
+    context?: { name: string; detail: string }; onReported?: () => void; onRemove?: () => Promise<void>;
   };
-  return (p: MockMenuProps) => (
-    mockRealSafety
-      ? require('react').createElement(jest.requireActual('../../../components/community/SafetyMenu').default, p)
-      : <>
-      <Text testID={p.testID} accessibilityLabel="Report or block" onPress={() => p.onBlocked?.(p.authorUserId)}>menu</Text>
-      {p.onDelete ? <Text testID={`${p.testID}-delete`} onPress={() => { p.onDelete?.().catch(() => undefined); }}>delete</Text> : null}
-      {/* FR-871R6 (m#879 B4): the card the report sheet draws above the reasons, and Report, done once sent. */}
-      {p.context ? <Text testID={`${p.testID}-context`}>{`${p.context.name} | ${p.context.detail}`}</Text> : null}
-      {p.onReported ? <Text testID={`${p.testID}-report`} onPress={p.onReported}>{p.reported ? 'Reported' : 'Report'}</Text> : null}
-      {/* FR-871R6 (m#887 B1): Remove for everyone (the real menu confirms first; the confirm is the menu's own test). */}
-      {p.onRemove ? <Text testID={`${p.testID}-remove`} onPress={() => { p.onRemove?.().catch(() => undefined); }}>remove</Text> : null}
-    </>
-  );
+  // CHAT-LOOK-M: the page's one menu has no ••• of its own; it runs what the hold sheet chose, through its handle. Here each
+  // way does its work at once (the reasons and the confirms are the real menu's own tests).
+  const Stand = forwardRef((p: MockMenuProps, ref: unknown) => {
+    useImperativeHandle(ref, () => ({
+      open: () => { p.onReported?.(); return true; },
+      block: () => { p.onBlocked?.(p.authorUserId); return true; },
+      delete: () => { p.onDelete?.().catch(() => undefined); return true; },
+      remove: () => { p.onRemove?.().catch(() => undefined); return true; },
+    }));
+    // FR-871R6 (m#879 B4): the card the report sheet draws above the reasons.
+    return p.context ? <Text testID={`${p.testID}-context`}>{`${p.context.name} | ${p.context.detail}`}</Text> : null;
+  });
+  return forwardRef((p: MockMenuProps, ref: unknown) => createElement(mockRealSafety ? jest.requireActual('../../../components/community/SafetyMenu').default : Stand, { ...p, ref }));
 });
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 const mockApi = { get: jest.fn(), post: jest.fn(), delete: jest.fn() };
@@ -148,6 +153,22 @@ let readAnswer: unknown = { last_read_at: '2026-10-22T09:00:00.000Z', last_read_
 // FR-871R7: GET community/cohorts/:id/members (the member view: name and role, nothing else drawn).
 const person = (user_id: string, display_name: string, role = 'student') => ({ id: null, user_id, display_name, role, status: null, email: null, joined_at: null, access: null });
 let membersAnswer: unknown = { members: [], next_cursor: null };
+
+type Shown = Awaited<ReturnType<typeof open>>;
+/** Press and hold a message, then one row of its sheet; an iPhone runs it once the sheet has gone (the Modal's onDismiss). */
+const viaHold = async (r: Shown, id: string, way: 'report' | 'block' | 'delete' | 'remove') => {
+  await fireEvent(r.getByTestId(`space-chat-row-${id}`), 'longPress');
+  let node = r.getByTestId('space-chat-sheet') as unknown as { props: Record<string, unknown>; parent: unknown } | null;
+  while (node && typeof node.props.onDismiss !== 'function') node = node.parent as typeof node;
+  const gone = node?.props.onDismiss as () => void;
+  await fireEvent.press(r.getByTestId(`space-chat-sheet-${way}`));
+  await act(async () => { gone(); });
+};
+/** What a screen reader can do on a message, by the words it hears. */
+const waysOn = (r: Shown, id: string): string[] => {
+  const row = within(r.getByTestId(`space-chat-row-${id}`));
+  return row.getAllByLabelText(/./).flatMap((n) => (n.props.accessibilityActions ?? []) as Array<{ label: string }>).map((a) => a.label);
+};
 
 const sends = () => mockApi.post.mock.calls.filter(([u]) => String(u).endsWith('/messages'));
 
@@ -392,10 +413,11 @@ it('Sol B4: a row being sent keeps its text at 4.5:1 or better on bone (every op
 it('own text message: Delete removes it', async () => {
   page = [msg('m-own', '2026-10-22T10:10:00.000Z', ME), ...page];
   const r = await open();
-  await fireEvent.press(await r.findByTestId('space-chat-menu-m-own-delete'));
+  await r.findByTestId('space-chat-row-m-own');
+  await viaHold(r, 'm-own', 'delete');
   await waitFor(() => expect(r.queryByTestId('space-chat-row-m-own')).toBeNull());
   expect(mockApi.delete).toHaveBeenCalledWith('/community/messages/m-own');
-  expect(r.queryByTestId('space-chat-menu-m3-delete')).toBeNull();
+  expect(waysOn(r, 'm3')).toEqual(['Reply', 'Copy', 'Report this content', 'Block jo b.']);
 });
 
 it('empty space (SPACE-STATES-M, style 2): the start-of-space row and the composer; SC-W05 is gone', async () => {
@@ -566,7 +588,7 @@ it('the half-typed text stays with this space across navigation; another space s
 it('block: the blocked person\'s rows leave the stream at once', async () => {
   const r = await open();
   await r.findByTestId('space-chat-row-m3');
-  await fireEvent.press(r.getByTestId('space-chat-menu-m3'));
+  await viaHold(r, 'm3', 'block');
   await waitFor(() => expect(r.queryByTestId('space-chat-row-m3')).toBeNull());
   expect(r.getByTestId('space-chat-row-m1')).toBeTruthy();
 });
@@ -637,7 +659,7 @@ it('FR-871R5 (m#879 Opus B1, owner 10-20 12:25): offline with a voice note waiti
   expect(r.getByTestId('space-chat-voice-waiting-vo-1').props.accessibilityLabel).toBe('Waiting to send');
   expect(r.getByTestId('space-chat-voice-wifi-off-vo-1')).toBeTruthy();
   expect(r.getByTestId('space-chat-waiting-vo-1').props.children).toBe('');
-  expect(r.getByTestId('space-chat-local-menu-vo-1').props.accessibilityLabel).toBe('Delete this voice note');
+  expect(waysOn(r, 'vo-1')).toEqual(['Delete this voice note']);
 });
 
 it('FR-871R5 (m#871 Opus B1 / Sol B1): opening at the first unread row tries the row again while it fails, a few times at most, and reads nothing until placed', async () => {
@@ -677,11 +699,12 @@ it('FR-871 (m#879 Opus B1 / Sol B2): your own voice note has Delete, through the
   voiceApi.remove.mockRejectedValueOnce(new Error('HTTP 500'));
   const r = await open();
   await r.findByTestId('space-chat-row-m5');
-  expect(r.queryByTestId('space-chat-menu-m3-delete')).toBeNull();
-  await fireEvent.press(r.getByTestId('space-chat-menu-m5-delete'));
+  expect(waysOn(r, 'm3')).not.toContain('Delete this message');
+  expect(waysOn(r, 'm5')).toEqual(['Reply', 'Delete this voice note']);
+  await viaHold(r, 'm5', 'delete');
   await waitFor(() => expect(voiceApi.remove).toHaveBeenCalledWith('v5'));
   expect(r.getByTestId('space-chat-row-m5')).toBeTruthy();
-  await fireEvent.press(r.getByTestId('space-chat-menu-m5-delete'));
+  await viaHold(r, 'm5', 'delete');
   await waitFor(() => expect(r.queryByTestId('space-chat-row-m5')).toBeNull());
   expect(voiceApi.remove).toHaveBeenCalledTimes(2);
   expect(mockApi.delete).not.toHaveBeenCalled();
@@ -719,10 +742,10 @@ it('REMOVED-BY-M2: a removed text row and voice row stay in place for everyone e
   expect(line(r, 'Removed by Coach Sam Okafor')).toHaveLength(2);
   expect(r.getByTestId('space-chat-removed-rv')).toBeTruthy();
   for (const id of ['rt', 'rv']) {
-    expect(r.queryByTestId(`space-chat-menu-${id}`)).toBeNull();
+    expect(waysOn(r, id)).toEqual([]);
     expect(r.queryByTestId(`space-chat-removed-safety-${id}`)).toBeNull();
   }
-  expect(r.getByTestId('space-chat-menu-m3')).toBeTruthy();
+  expect(waysOn(r, 'm3')).toContain('Report this content');
   expect(r.getAllByText(/^player /)).toHaveLength(1);
   expect(r.getAllByLabelText(/^jo b\., .+\. Removed by Coach Sam Okafor$/)).toHaveLength(2);
 });
@@ -738,8 +761,8 @@ it('REMOVED-BY-M2: the coach who removed them reads "You removed this message" /
   expect(line(r, 'You removed this voice note')).toHaveLength(1);
   expect(r.getByLabelText(/^jo b\., .+\. You removed this message$/)).toBeTruthy();
   expect(r.queryByText(/Removed by Coach/, { includeHiddenElements: true })).toBeNull();
-  expect(r.queryByTestId('space-chat-menu-rt')).toBeNull();
-  expect(r.queryByTestId('space-chat-menu-rv')).toBeNull();
+  expect(waysOn(r, 'rt')).toEqual([]);
+  expect(waysOn(r, 'rv')).toEqual([]);
 });
 
 it('REMOVED-BY-M2: the author reads "Your coach removed your message" with a link to Community safety', async () => {
@@ -751,7 +774,7 @@ it('REMOVED-BY-M2: the author reads "Your coach removed your message" with a lin
   expect(line(r, 'Your coach removed your voice note')).toHaveLength(1);
   expect(r.getAllByLabelText(/^Dana Reyes, .+\. Your coach removed your (message|voice note)$/)).toHaveLength(2);
   expect(r.getByTestId('space-chat-removed-safety-rv')).toBeTruthy();
-  expect(r.queryByTestId('space-chat-menu-rt-delete')).toBeNull();
+  expect(waysOn(r, 'rt')).toEqual([]);
   await fireEvent.press(r.getByTestId('space-chat-removed-safety-rt'));
   expect(mockNavigate).toHaveBeenCalledWith('CommunitySafety');
 });
@@ -971,7 +994,7 @@ describe('FR-871R6 (m#879): the bottom inset, rows on their way, the report card
     mockParams.current = { cohortId: 'c-ann' };
     const a = await open();
     await a.findByTestId('space-chat-hint');
-    expect(pad(a, 'space-chat-hint')).toBe(spacing.lg + 34);
+    expect(pad(a, 'space-chat-hint')).toBe(14 + 34); // CHAT-LOOK-M: d2_announce's own 14 under the words
     await a.unmount();
     mockRole = 'owner';
     mockUser = { id: 'coach-1', name: 'Sam Okafor', coach_id: '' };
@@ -986,14 +1009,12 @@ describe('FR-871R6 (m#879): the bottom inset, rows on their way, the report card
     mockVoice.items = [{ id: 'vo-3', authorId: 'me-1', workspaceId: 'ws', peaks: [0.4], status: 'sending', input: { uri: 'file:///vo-3.m4a', durationMs: 8000, cohortId: 'c-every' } }];
     const a = await open();
     await a.findByTestId('space-chat-row-vo-3');
-    expect(a.getByTestId('space-chat-local-busy-vo-3')).toBeTruthy();
-    expect(a.queryByTestId('space-chat-local-menu-vo-3')).toBeNull();
+    expect(waysOn(a, 'vo-3')).toEqual([]);
     // The phone's own row draws before the server answers; the composer waits for that answer (m#871 Opus B3).
     await fireEvent.changeText(await a.findByTestId('space-chat-composer-field'), 'Nice work');
     await fireEvent.press(a.getByTestId('space-chat-composer-send'));
     await waitFor(() => expect(a.getAllByText('Sending…')).toHaveLength(2));
-    expect(a.getAllByTestId(/^space-chat-local-busy-/)).toHaveLength(2);
-    expect(a.queryAllByTestId(/^space-chat-local-menu-/)).toHaveLength(0);
+    expect(a.getByLabelText('Dana Reyes, Sending…. Nice work').props.accessibilityActions).toBeUndefined();
     await a.unmount();
     mockVoice.items = [];
     mockNet.isOnline = false;
@@ -1001,36 +1022,36 @@ describe('FR-871R6 (m#879): the bottom inset, rows on their way, the report card
     await b.findByTestId('space-chat-row-m3');
     await fireEvent.changeText(b.getByTestId('space-chat-composer-field'), 'On the train');
     await fireEvent.press(b.getByTestId('space-chat-composer-send'));
-    expect(await b.findByLabelText(/, Waiting to send\. On the train$/)).toBeTruthy(); expect(b.queryByText('Waiting to send', { includeHiddenElements: true })).toBeNull();
-    expect(b.getAllByTestId(/^space-chat-local-menu-/).map((x) => x.props.accessibilityLabel)).toEqual(['Delete this message']);
+    const kept = await b.findByLabelText(/, Waiting to send\. On the train$/); expect(b.queryByText('Waiting to send', { includeHiddenElements: true })).toBeNull();
+    expect(kept.props.accessibilityActions).toEqual([{ name: 'delete', label: 'Delete this message' }]);
   });
 
   it('Opus B4 / Sol B879-4: the report sheet gets the card; a reported voice note folds (its player goes) and stays folded; a text keeps its place, Reported', async () => {
     const r = await open();
     await r.findByTestId('space-chat-row-m3');
-    expect(r.getByTestId('space-chat-menu-m2-context').props.children).toBe('Sam Okafor | voice note · 0:42');
-    expect(r.getByTestId('space-chat-menu-m3-context').props.children).toBe('jo b. | body m3');
-    await fireEvent.press(r.getByTestId('space-chat-menu-m2-report'));
+    await viaHold(r, 'm2', 'report');
+    expect(r.getByTestId('space-chat-report-m2-context').props.children).toBe('Sam Okafor | voice note · 0:42');
     expect(r.getByText('You reported this voice note. It is hidden for you.')).toBeTruthy();
     expect(r.getByTestId('space-chat-reported-m2')).toBeTruthy();
     expect(r.queryByTestId('space-chat-voice-v1')).toBeNull();
-    expect(r.getByTestId('space-chat-menu-m2-report').props.children).toBe('Reported');
-    await fireEvent.press(r.getByTestId('space-chat-menu-m3-report'));
-    expect(r.getByTestId('space-chat-menu-m3-report').props.children).toBe('Reported');
+    expect(waysOn(r, 'm2')).toEqual([]);
+    await viaHold(r, 'm3', 'report');
+    expect(r.getByTestId('space-chat-report-m3-context').props.children).toBe('jo b. | body m3');
+    expect(waysOn(r, 'm3')).toEqual(['Reply', 'Copy', 'Block jo b.']);
     expect(r.getByLabelText(/^jo b\., .*\. body m3$/)).toBeTruthy();
-    expect(r.getByTestId('space-chat-menu-m1-report').props.children).toBe('Report');
+    expect(waysOn(r, 'm1')).toContain('Report this content');
     await r.unmount();
     const again = await open();
     await again.findByTestId('space-chat-row-m3');
     expect(again.getByTestId('space-chat-reported-m2')).toBeTruthy();
     expect(again.queryByTestId('space-chat-voice-v1')).toBeNull();
-    expect(again.getByTestId('space-chat-menu-m3-report').props.children).toBe('Reported');
+    expect(waysOn(again, 'm3')).not.toContain('Report this content');
     await again.unmount();
     authEvents.emit('logout');
     const next = await open();
     await next.findByTestId('space-chat-row-m3');
     expect(next.getByTestId('space-chat-voice-v1')).toBeTruthy();
-    expect(next.getByTestId('space-chat-menu-m3-report').props.children).toBe('Report');
+    expect(waysOn(next, 'm3')).toContain('Report this content');
   });
 
   it('Sol B879-6: a read mark that lands refreshes the coach\'s space list too', async () => {
@@ -1057,14 +1078,14 @@ describe('FR-871R6 (m#887): the space\'s coach removes someone else\'s message o
   it('Opus B1 / Sol B887-1: the coach gets Remove for everyone on members\' rows, not on their own; a member never gets it', async () => {
     const m = await open();
     await m.findByTestId('space-chat-row-m3');
-    expect(m.queryAllByTestId(/^space-chat-menu-.*-remove$/)).toHaveLength(0);
+    for (const id of ['m1', 'm2', 'm3']) expect(waysOn(m, id)).not.toContain('Remove for everyone');
     await m.unmount();
     asCoach();
     const c = await open();
     await c.findByTestId('space-chat-row-m3');
-    expect(c.getByTestId('space-chat-menu-m3-remove')).toBeTruthy();
-    expect(c.queryByTestId('space-chat-menu-m1-remove')).toBeNull();
-    expect(c.queryByTestId('space-chat-menu-m2-remove')).toBeNull();
+    expect(waysOn(c, 'm3')).toContain('Remove for everyone');
+    expect(waysOn(c, 'm1')).not.toContain('Remove for everyone');
+    expect(waysOn(c, 'm2')).not.toContain('Remove for everyone');
   });
 
   it('Opus B1 / Sol B887-1: a text goes through one DELETE on its route and keeps its place as "You removed this message"', async () => {
@@ -1072,7 +1093,7 @@ describe('FR-871R6 (m#887): the space\'s coach removes someone else\'s message o
     mockApi.delete.mockImplementation(async () => { serverRemoves('m3'); return { data: { ok: true } }; });
     const r = await open();
     await r.findByTestId('space-chat-row-m3');
-    await fireEvent.press(r.getByTestId('space-chat-menu-m3-remove'));
+    await viaHold(r, 'm3', 'remove');
     await waitFor(() => expect(r.getByTestId('space-chat-removed-m3')).toBeTruthy());
     expect(mockApi.delete).toHaveBeenCalledTimes(1);
     expect(String(mockApi.delete.mock.calls[0][0])).toContain('m3');
@@ -1088,7 +1109,7 @@ describe('FR-871R6 (m#887): the space\'s coach removes someone else\'s message o
     voiceApi().remove.mockImplementationOnce(async () => { serverRemoves('m5'); return { deleted: true }; });
     const r = await open();
     await r.findByTestId('space-chat-voice-v5');
-    await fireEvent.press(r.getByTestId('space-chat-menu-m5-remove'));
+    await viaHold(r, 'm5', 'remove');
     await waitFor(() => expect(r.getByTestId('space-chat-removed-m5')).toBeTruthy());
     expect(voiceApi().remove).toHaveBeenCalledWith('v5');
     expect(mockApi.delete).not.toHaveBeenCalled();
@@ -1101,7 +1122,7 @@ describe('FR-871R6 (m#887): the space\'s coach removes someone else\'s message o
     mockApi.delete.mockRejectedValue(Object.assign(new Error('HTTP 403'), { isAxiosError: true, response: { status: 403, data: {} } }));
     const r = await open();
     await r.findByTestId('space-chat-row-m3');
-    await fireEvent.press(r.getByTestId('space-chat-menu-m3-remove'));
+    await viaHold(r, 'm3', 'remove');
     await waitFor(() => expect(mockApi.delete).toHaveBeenCalledTimes(1));
     expect(r.queryByTestId('space-chat-removed-m3')).toBeNull();
     expect(r.getByLabelText(/body m3$/)).toBeTruthy();
@@ -1135,13 +1156,13 @@ describe('FR-871R7 (m#871 Sol B871-1 / Opus B1): a member\'s Space info: what th
     expect(within(people).getAllByTestId(/^space-info-person-/).map((n) => n.props.testID)).toEqual([
       'space-info-person-coach-1', 'space-info-person-u-3', 'space-info-person-me-1', 'space-info-person-u-2', 'space-info-person-u-4',
     ]);
-    expect(within(people).getAllByRole('header').map((h) => h.props.children)).toEqual(['Coach', 'Team', 'Members']);
+    expect(within(people).getAllByRole('header').map((h) => h.props.children)).toEqual(['Coach', 'Team', '998 members']); // CHAT-LOOK-M (c07): the space's 1,000 without the coach and the team
     expect(within(people).getByLabelText('Dana, you')).toBeTruthy();
-    expect(StyleSheet.flatten(within(people).getByText('You').props.style)).toMatchObject({ color: '#2C2C2C' }); // graphite, owner #168-13
-    // The coach on the space chat's coach tile: deep, with a gold initial.
+    expect(StyleSheet.flatten(within(people).getByText('You').props.style)).toMatchObject({ color: fp.brand400 }); // CHAT-LOOK-M (c07's own green)
+    // The coach on the space chat's coach tile: forest with a thin edge and a gold initial.
     const coachTile = within(people).getByTestId('space-info-person-coach-1').children[0] as unknown as { props: { style: unknown } };
-    expect(StyleSheet.flatten(coachTile.props.style)).toMatchObject({ backgroundColor: fp.deep, borderRadius: 12 });
-    expect(within(sheet).getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Close']); // no coach controls, nothing to change but the visible Close (181-W2 op 1)
+    expect(StyleSheet.flatten(coachTile.props.style)).toMatchObject({ backgroundColor: fp.forest, borderWidth: 1, borderColor: brand[500], borderRadius: 12 });
+    expect(within(sheet).getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Close', 'Message Sam']); // no coach controls; CHAT-LOOK-M (c07): the way to the client's own coach
     expect(within(sheet).queryByTestId('space-info-alone')).toBeNull();
     expect(StyleSheet.flatten(sheet.props.style)).toMatchObject({ borderTopLeftRadius: 24, borderTopRightRadius: 24 });
   });
@@ -1265,22 +1286,25 @@ describe('FR-871R7 (m#871 Sol B871-1 / Opus B1): a member\'s Space info: what th
     expect(memberCalls()).toHaveLength(0);
   });
 
-  it('Show more asks for the next 50 with the cursor and adds them once; at the end it goes away', async () => {
+  it('Show all (CHAT-LOOK-M, s05_big, for Show more) asks for the next 50 with the cursor and adds them once; at the end it goes away', async () => {
     const first = [person('me-1', 'Dana'), ...Array.from({ length: 49 }, (_, i) => person(`u-${100 + i}`, `Member ${i}`))];
     const second = [person('u-148', 'Member 48'), person('u-200', 'Riley')];
     const answer = mockApi.get.getMockImplementation() as (url: string) => Promise<unknown>;
     mockApi.get.mockImplementation(async (url: string, cfg?: { params?: { cursor?: string } }) => {
       if (!String(url).endsWith('/members')) return answer(url);
+      if ((cfg?.params as { role?: string } | undefined)?.role) return { data: { members: [], next_cursor: null } };
       return { data: cfg?.params?.cursor === 'u-148' ? { members: second, next_cursor: null } : { members: first, next_cursor: 'u-148' } };
     });
     const r = await sheetOpen();
     const more = await r.findByTestId('space-info-more');
-    expect(within(more).getByText('Show more')).toBeTruthy();
-    expect(more.props.accessibilityLabel).toBe('Show more people');
+    expect(within(more).getByText('Show all 1,000')).toBeTruthy();
+    expect(more.props.accessibilityLabel).toBe('Show all 1,000');
     expect(StyleSheet.flatten(more.props.style)).toMatchObject({ minHeight: 44, borderRadius: 12 });
     await fireEvent.press(more);
     expect(await r.findByTestId('space-info-person-u-200')).toBeTruthy();
-    expect(memberCalls()[1]).toEqual(['/community/cohorts/c-every/members', { params: { limit: 50, cursor: 'u-148' } }]);
+    expect(memberCalls().slice(1).map(([, c]) => c)).toEqual([
+      { params: { limit: 50, role: 'coach' } }, { params: { limit: 50, role: 'co_coach' } }, { params: { limit: 50, cursor: 'u-148' } },
+    ]);
     expect(r.getAllByTestId('space-info-person-u-148')).toHaveLength(1);
     expect(r.queryByTestId('space-info-more')).toBeNull();
   });
@@ -1320,9 +1344,8 @@ describe('FR-871R7 (m#879 Sol B879-3): a text the server accepted, before the li
     await waitFor(() => expect(held.length).toBeGreaterThan(0));
     const localId = String(sent.props.testID).replace('space-chat-sent-', '');
     expect(r.getAllByLabelText(/^Dana Reyes, .*\. Accepted text$/)).toHaveLength(1);
-    // The receipt is in, the list is not: no phone-only Delete (the ••• keeps its place, with nothing to press) ...
-    expect(r.queryByTestId(`space-chat-local-menu-${localId}`)).toBeNull();
-    expect(r.getByTestId(`space-chat-local-busy-${localId}`)).toBeTruthy();
+    // The receipt is in, the list is not: no phone-only Delete ...
+    expect(waysOn(r, localId)).toEqual([]);
     // ... and the outbox keeps the row if anything asks it to drop it (the text is on the server for everyone).
     await act(async () => { spaceOutbox.discard(localId); });
     expect(r.getByTestId(`space-chat-sent-${localId}`)).toBeTruthy();
@@ -1332,7 +1355,7 @@ describe('FR-871R7 (m#879 Sol B879-3): a text the server accepted, before the li
     await r.findByTestId('space-chat-row-m9');
     expect(r.queryByTestId(`space-chat-row-${localId}`)).toBeNull();
     expect(r.getAllByLabelText(/^Dana Reyes, .*\. Accepted text$/)).toHaveLength(1);
-    await fireEvent.press(r.getByTestId('space-chat-menu-m9-delete'));
+    await viaHold(r, 'm9', 'delete');
     await waitFor(() => expect(mockApi.delete).toHaveBeenCalledWith('/community/messages/m9'));
     await waitFor(() => expect(r.queryAllByLabelText(/^Dana Reyes, .*\. Accepted text$/)).toHaveLength(0));
   });
@@ -1430,7 +1453,7 @@ describe('FR-897 (m#897 LO-897 B1, C1, C8): Space info when the chat could not l
     expect(r.queryByTestId('space-info-people')).toBeNull();
   });
 
-  it('C8: Show more fails: the people so far stay, one could-not-load line with Try again, which adds the next page', async () => {
+  it('C8: the next page fails (Show all, CHAT-LOOK-M): the people so far stay, one could-not-load line with Try again, which adds the next page', async () => {
     const first = [person('me-1', 'Dana'), ...Array.from({ length: 49 }, (_, i) => person(`u-${100 + i}`, `Member ${i}`))];
     const second = [person('u-200', 'Riley')];
     const answer = mockApi.get.getMockImplementation() as (url: string) => Promise<unknown>;
@@ -1510,8 +1533,9 @@ describe('SC-M3 (agent 184): press and hold for Reply and Copy, reply mode, a re
       expect(keyboard).toHaveBeenCalledTimes(1);
       expect(tap).toHaveBeenCalledTimes(1);
       expect(bg(r, 'm3')).toBe(voiceShades.leafWash);
-      // Report, Block and Delete stay on the row's own ••• (SafetyMenu, unchanged), sheet open or not.
-      expect(r.getByTestId('space-chat-menu-m3')).toBeTruthy();
+      // CHAT-LOOK-M (the owner, 12-27: no dots on a message): Report and Block are here.
+      expect(within(sheet).getByRole('button', { name: 'Report this content' })).toBeTruthy();
+      expect(within(sheet).getByRole('button', { name: 'Block jo b.' })).toBeTruthy();
       await pick(r, 'cancel');
       expect(r.queryByTestId('space-chat-sheet')).toBeNull();
       expect(bg(r, 'm3')).toBeUndefined();
@@ -1693,14 +1717,15 @@ describe('SC-M3 (agent 184): press and hold for Reply and Copy, reply mode, a re
       const who = r.getByLabelText(/^Replying to Sam Okafor: body m1\. jo b\., .+\. Count me in$/);
       expect(who.props.accessibilityActions).toEqual([
         { name: 'reply', label: 'Reply' }, { name: 'copy', label: 'Copy' }, { name: 'quote', label: 'Go to message' },
+        { name: 'report', label: 'Report this content' }, { name: 'block', label: 'Block jo b.' },
       ]);
       expect(r.getByLabelText(/^Replying to Sam Okafor: voice note, 0:42\. Sam Okafor, Coach, .+\. Nice one$/)).toBeTruthy();
       expect(r.getByLabelText(/^Replying to: Message removed\. jo b\., .+\. Still keen$/)).toBeTruthy();
       // Not loaded here: no Go to message; gone: no Reply either.
-      expect(r.getByLabelText(/^Replying to Sam Okafor: An older post\. /).props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual(['reply', 'copy']);
-      expect(r.getByLabelText(/^Replying to: Message removed\. /).props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual(['copy']);
+      expect(r.getByLabelText(/^Replying to Sam Okafor: An older post\. /).props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual(['reply', 'copy', 'report', 'block']);
+      expect(r.getByLabelText(/^Replying to: Message removed\. /).props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual(['copy', 'report', 'block']);
       // Rows that answer nothing keep their label as before.
-      expect(r.getByLabelText(/^jo b\., .*\. body m3$/).props.accessibilityActions).toEqual([{ name: 'reply', label: 'Reply' }, { name: 'copy', label: 'Copy' }]);
+      expect(r.getByLabelText(/^jo b\., .*\. body m3$/).props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual(['reply', 'copy', 'report', 'block']);
       toIndex.mockClear();
       await fireEvent(who, 'accessibilityAction', { nativeEvent: { actionName: 'quote' } });
       expect(toIndex).toHaveBeenCalledWith(expect.objectContaining({ animated: true }));
@@ -1794,7 +1819,7 @@ describe('LS-909 B-TEST quote access and reply recovery', () => {
     await r.findByTestId('space-chat-row-reply1');
     await select(r, 'm3');
     expect(r.getByLabelText(`Replying to ${JO.name}`)).toBeTruthy();
-    await fireEvent.press(r.getByTestId('space-chat-menu-m3'));
+    await viaHold(r, 'm3', 'block');
     // Successful server block is confirmed. Its read already hides all direct rows and quote words.
     page = page.filter((m) => (m as { sender_user_id: string }).sender_user_id !== JO.id)
       .map((m) => (m as { id: string }).id === 'reply1'
@@ -1810,7 +1835,7 @@ describe('LS-909 B-TEST quote access and reply recovery', () => {
     }), msg('mine', '2026-10-22T10:00:00.000Z', ME, { body: 'Deleted original' }), ...page];
     const r = await open();
     await r.findByTestId('space-chat-row-mine');
-    await fireEvent.press(r.getByTestId('space-chat-menu-mine-delete'));
+    await viaHold(r, 'mine', 'delete');
     await waitFor(() => expect(r.queryByTestId('space-chat-row-mine')).toBeNull());
     expect(within(r.getByTestId('space-chat-quote-reply1', { includeHiddenElements: true }))
       .queryByText('Deleted original', { includeHiddenElements: true })).toBeNull();
@@ -1913,7 +1938,7 @@ describe('LS-909 B-TEST quote access and reply recovery', () => {
     const answer = mockApi.get.getMockImplementation()!;
     mockApi.get.mockImplementation((url: string, ...rest: unknown[]) => url.endsWith('/messages')
       ? new Promise(() => undefined) : answer(url, ...rest));
-    await fireEvent.press(r.getByTestId('space-chat-menu-m3'));
+    await viaHold(r, 'm3', 'block');
     await waitFor(() => expect(r.queryByTestId('space-chat-row-m3')).toBeNull());
     expect(within(r.getByTestId('space-chat-quote-reply1', { includeHiddenElements: true }))
       .queryByText('Blocked original', { includeHiddenElements: true })).toBeNull();
@@ -1937,8 +1962,8 @@ describe('LO-909 B1 (m#909 round 1, Claude Opus lens): reply mode outlives the m
     await r.findByTestId('space-chat-row-m3');
     await reply(r, 'm3');
     expect(r.getByLabelText('Replying to jo b.')).toBeTruthy();
-    // Block jo b. from the row's own ••• (SafetyMenu's onBlocked): the rows leave at once.
-    await fireEvent.press(r.getByTestId('space-chat-menu-m3'));
+    // Block jo b. from the row's own sheet (SafetyMenu's onBlocked): the rows leave at once.
+    await viaHold(r, 'm3', 'block');
     await waitFor(() => expect(r.queryByTestId('space-chat-row-m3')).toBeNull());
     expect(r.queryByLabelText('Replying to jo b.')).toBeNull();
     expect(r.queryByText('body m3', { includeHiddenElements: true })).toBeNull();
@@ -1957,7 +1982,7 @@ describe('LO-909 B1 (m#909 round 1, Claude Opus lens): reply mode outlives the m
     await r.findByTestId('space-chat-row-m3');
     await reply(r, 'm3');
     expect(r.getByLabelText('Replying to jo b.')).toBeTruthy();
-    await fireEvent.press(r.getByTestId('space-chat-menu-m3-remove'));
+    await viaHold(r, 'm3', 'remove');
     await waitFor(() => expect(r.getByTestId('space-chat-removed-m3')).toBeTruthy());
     expect(r.queryByLabelText('Replying to jo b.')).toBeNull();
     expect(r.queryByText('body m3', { includeHiddenElements: true })).toBeNull();
@@ -2042,8 +2067,8 @@ describe('FR-909 (agent 189): words that leave stay gone; a refused reply never 
     await fireEvent.changeText(r.getByTestId('space-chat-composer-field'), 'Queued reply');
     await fireEvent.press(r.getByTestId('space-chat-composer-send'));
     await waitFor(() => expect(disk()).toContain('body m3'));
-    // Block jo b. from the row's own ••• (SafetyMenu's onBlocked).
-    await fireEvent.press(r.getByTestId('space-chat-menu-m3'));
+    // Block jo b. from the row's own sheet (SafetyMenu's onBlocked).
+    await viaHold(r, 'm3', 'block');
     await waitFor(() => expect(r.queryByTestId('space-chat-row-m3')).toBeNull());
     await waitFor(() => expect(disk()).not.toContain('body m3'));
     expect(disk()).toContain('Queued reply');
@@ -2060,7 +2085,7 @@ describe('FR-909 (agent 189): words that leave stay gone; a refused reply never 
     const r = await open();
     await r.findByTestId('space-chat-row-m5');
     expect(within(r.getByTestId('space-chat-quote-m5', { includeHiddenElements: true })).getByText('Older words', { includeHiddenElements: true })).toBeTruthy();
-    await fireEvent.press(r.getByTestId('space-chat-menu-m3'));
+    await viaHold(r, 'm3', 'block');
     await waitFor(() => expect(r.queryByTestId('space-chat-row-m3')).toBeNull());
     const quote = within(r.getByTestId('space-chat-quote-m5', { includeHiddenElements: true }));
     expect(quote.queryByText('Older words', { includeHiddenElements: true })).toBeNull();
@@ -2176,8 +2201,7 @@ describe('LS-909R2B independent B-TESTS', () => {
       if (confirm) blockDone = Promise.resolve(confirm.onPress?.());
     });
     try {
-      await fireEvent.press(r.getByTestId('space-chat-menu-m3'));
-      await fireEvent.press(r.getByText('Block jo b.'));
+      await viaHold(r, 'm3', 'block');
       expect(blockDone).toBeDefined();
       await act(async () => { await blockDone; });
       await waitFor(() => expect(r.queryByTestId('space-chat-row-m3')).toBeNull());
@@ -2265,8 +2289,8 @@ describe('FR-909R2 a whole read and a Block, the other paths', () => {
       if (confirm) done = Promise.resolve(confirm.onPress?.());
     });
     try {
-      await fireEvent.press(r.getByTestId(`space-chat-menu-${rowId}`));
-      await fireEvent.press(r.getAllByText(`Block ${name}`)[0]);
+      expect(waysOn(r, rowId)).toContain(`Block ${name}`);
+      await viaHold(r, rowId, 'block');
       expect(done).toBeDefined();
       await act(async () => { await done; });
     } finally {
@@ -2512,11 +2536,8 @@ describe('SPACE-STATES-M: style 2, the Slot band', () => {
     if (!composer) {
       const band = r.getByTestId('space-chat-hint');
       expect(within(band).getByText('Only your coach posts here.')).toBeTruthy();
-      // MERGEUP-945 (203-D40 op 1): the band is a panel, so the scheme's cream card with its 1 pt top line in the border
-      // colour (schemeCardOutline), as m#994's members read it.
-      expect(StyleSheet.flatten(band.props.style)).toMatchObject({
-        ...schemeCard, borderTopWidth: 1, borderTopColor: schemeCardOutline.borderTopColor,
-      });
+      // CHAT-LOOK-M (the owner's goal pictures, 12-27, over MERGEUP-945's cream card): sage under a 1 pt sage line.
+      expect(StyleSheet.flatten(band.props.style)).toMatchObject({ backgroundColor: fp.sage, borderTopWidth: 1, borderTopColor: fp.sageLine });
     }
   });
 

@@ -8,7 +8,7 @@
  * The real screen, rows, sheets, SafetyMenu and hooks. Stood in: HTTP, the theme, the drawer, storage, the player.
  */
 import React from 'react';
-import { ActivityIndicator, Alert, Platform, StyleSheet } from 'react-native';
+import { Alert, Platform, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -234,8 +234,8 @@ it('loading is the shape of messages: five still rows of a 40 tile and two bars 
     expect(parts[0]).toMatchObject({ width: 40, height: 40, borderRadius: 12, backgroundColor: fp.sage });
     parts.slice(1).forEach((bar) => expect(bar.backgroundColor).toBe(fp.sage));
   }
-  expect(r.queryAllByTestId('activity', hidden)).toHaveLength(0);
-  expect(r.root.queryAll((n) => n.type === (ActivityIndicator as unknown as { displayName?: string }).displayName || n.type === 'ActivityIndicator')).toHaveLength(0);
+  // The real ActivityIndicator, as the page draws it anywhere at all.
+  expect(JSON.stringify(r.toJSON())).not.toContain('ActivityIndicator');
 });
 
 describe('a message, as GOAL 9 draws it', () => {
