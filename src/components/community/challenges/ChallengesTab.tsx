@@ -7,7 +7,7 @@
  * On top is the week of the challenge's space, once the server says when that space starts and ends; else its name, and
  * "Challenges" for a challenge of the whole community. No lesson and no Classroom here before v1.1.
  */
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
@@ -84,9 +84,11 @@ export default function ChallengesTab({ challenges, onRead, saved }: {
   const read = () => Promise.all([onRead(), askAgain()]);
   useRefreshOnOpen(() => { void read(); if (coachId) void sharing.refetch(); });
 
-  if (!lead || asking || cohorts.isLoading) {
+  const drawn = useRef(false); // a page that stands never goes back to waiting, so it keeps its place
+  if (!lead || (!drawn.current && (asking || cohorts.isLoading))) {
     return <View style={s.page}><CommunityWait label="Loading challenges" testID="community-challenges-asking" /></View>;
   }
+  drawn.current = true;
   const { challenge: c, mine } = lead;
   const phase = phaseOf(c, now);
   const when = phase === 'over' ? 'Finished' : phase === 'soon' && c.starts_at ? `Starts ${dateText(Date.parse(c.starts_at), 'short')}` : c.ends_at ? daysLeftWords(c.ends_at, now) : null;
