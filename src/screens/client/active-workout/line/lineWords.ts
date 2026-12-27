@@ -43,6 +43,6 @@ export function numbersLine({ weight, reps, bw, timed }: SetNumbers): string {
 }
 /** The same as one sentence for a screen reader. */
 export function numbersSpoken({ weight, reps, bw, timed }: SetNumbers): string {
-  const count = timed ? `${reps} seconds` : `${reps} ${reps === 1 ? 'time' : 'times'}`;
+  const count = timed ? `${reps} ${reps === 1 ? 'second' : 'seconds'}` : `${reps} ${reps === 1 ? 'time' : 'times'}`;
   return bw || (timed && !weight) ? count : `${weight} ${weight === 1 ? 'pound' : 'pounds'}, ${count}`;
 }

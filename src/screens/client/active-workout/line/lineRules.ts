@@ -18,7 +18,7 @@ export type LineColors = typeof LIGHT;
 export const lineColors: Record<'light' | 'dark', LineColors> = {
   light: LIGHT,
   dark: {
-    ...LIGHT, page: '#1E2F25', ink: '#FFFDF8', soft: '#B4C4B8', track: '#3B5445', fill: '#A6C36F', panel: '#2C4A36',
+    ...LIGHT, page: '#1E2F25', ink: '#FFFDF8', soft: '#B4C4B8', pale: '#8CA092', track: '#3B5445', fill: '#A6C36F', panel: '#2C4A36',
     button: '#A6C36F', onButton: '#1E2F25', edge: '#6F8877',
   },
 };
@@ -122,8 +122,9 @@ export function ems(text: string, letters: Letters, spacing = 0): number {
   return all.reduce((sum, ch) => sum + (letters === 'figures' && /\d/.test(ch) ? EQUAL : (table[CHARS.indexOf(ch)] ?? 1000) / 1000) + spacing, 0);
 }
 
-/** How many lines a text takes in this room; it turns between its words. */
+/** How many lines a text takes in this room; it turns between its words, and where it has a line break of its own. */
 export function linesOf(text: string, letters: Letters, size: number, room: number, spacing = 0): number {
+  if (text.includes('\n')) return text.split(/\r?\n/).reduce((sum, part) => sum + linesOf(part, letters, size, room, spacing), 0);
   const space = ems(' ', letters, spacing) * size;
   let lines = 1;
   let used = 0;
@@ -146,16 +147,20 @@ export const fitFigure = (text: string, size: number, room: number): number => f
 export const fitButton = (text: string, size: number, col: number): number => Math.max(16, fit(ems(text, 'inter'), size, col - 40));
 /** "12.5 lb" as its figure and its unit: they are drawn side by side in two sizes. */
 export const figureOf = (text: string): [figure: string, unit: string] => {
-  const [, figure = text, unit = ''] = /^([\d.:]+(?:\sto\s[\d.]+)?)\s*(.*)$/.exec(text) ?? [];
+  const [, figure = text, unit = ''] = /^([\d.,:]+(?:\sto\s[\d.,]+)?)\s*(.*)$/.exec(text) ?? [];
   return [figure, unit];
 };
-/** Whole words, then three dots, in at most `most` lines. */
+/** Whole words, then three dots, in at most `most` lines: as many words as fit, found by halving. */
 export function cut(text: string, most: number, lines: (words: string) => number): string {
   if (lines(text) <= most) return text;
-  const words = text.split(' ');
-  let short = text;
-  while (words.length > 1 && lines(short) > most) { words.pop(); short = `${words.join(' ').replace(/[,.;]$/, '')}…`; }
-  return short;
+  const ends = [...text.matchAll(/[ \r\n\t]+/g)].map((gap) => gap.index);
+  const short = (words: number) => `${text.slice(0, ends[words]).replace(/[,.;]$/, '')}…`;
+  let [fits, over] = [0, ends.length];
+  while (over - fits > 1) {
+    const half = Math.floor((fits + over) / 2);
+    if (lines(short(half)) <= most) fits = half; else over = half;
+  }
+  return ends.length ? short(fits) : text;
 }
 
 // ---- A page as groups of pieces, and what gives way when space is short ----
@@ -262,8 +267,9 @@ export function steps<P extends LinePiece>({ page, groups, typing = false, W, H,
   const { col } = s;
   const G = gap(W);
   const aside = (piece: P) => typing && ['clip', 'coach', 'end'].includes(piece.kind);
-  let shown = groups.map((group) => group.filter((piece) => !aside(piece))).filter((group) => group.length);
-  const all = shown.flat();
+  // A piece is named by its place before anything steps aside: a field in use stays the same field when the keyboard comes.
+  let shown = groups.map((group, g) => group.map((piece, i) => ({ piece, key: `${g}-${i}-${piece.kind}` })).filter(({ piece }) => !aside(piece))).filter((group) => group.length);
+  const all = shown.flat().map(({ piece }) => piece);
   const hasClip = all.some((piece) => piece.kind === 'clip');
   const numbers = all.find((piece) => piece.kind === 'lead' || piece.kind === 'result');
   const lead = numbers ? fitNumbers(numbers.text ?? '', s.lead, col) : 0;
@@ -280,7 +286,7 @@ export function steps<P extends LinePiece>({ page, groups, typing = false, W, H,
     let ratio = 1.25;
     let size: number;
     if (kind === 'title' || kind === 'end') {
-      size = Math.min(kind === 'title' ? fitTitle(text, s.title, col) : s.end, short.title);
+      size = Math.min(kind === 'title' ? fitTitle(text, s.title, col) : fit(ems(text, letters, spacing), s.end, col), short.title);
       ratio = 1.05;
     } else if (kind === 'time') size = fitFigure(text, s.time, col);
     else if (kind === 'lead' || kind === 'result') size = lead;
@@ -311,14 +317,15 @@ export function steps<P extends LinePiece>({ page, groups, typing = false, W, H,
       if (page === 'rest' && over === 'time') return [40, 0.7, 0];
       if (page === 'pair' && under === 'then') return [G * 0.8, 0.8, 0];
       if (page === 'pair' || page === 'now') return [G, 0.7, over !== 'clip' && hasClip ? 1 : 0];
-      return [G, 0.7, 1];
+      // Without a clip the words close up, and the one pause is over the button.
+      return [G, 0.7, hasClip || page === 'done' ? 1 : 0];
     };
     space(0, first);
     shown.forEach((pieces, group) => {
-      if (group) space(group, betweenGroups(shown[group - 1][0].kind, pieces[0].kind));
-      pieces.filter((piece) => short.last || piece.kind !== 'last').forEach((piece, at, kept) => {
-        if (at) space(group, inside(kept[at - 1].kind, piece.kind));
-        const base = { key: `${group}-${at}-${piece.kind}`, piece, group, y: 0, grow: 0 };
+      if (group) space(group, betweenGroups(shown[group - 1][0].piece.kind, pieces[0].piece.kind));
+      pieces.filter(({ piece }) => short.last || piece.kind !== 'last').forEach(({ piece, key }, at, kept) => {
+        if (at) space(group, inside(kept[at - 1].piece.kind, piece.kind));
+        const base = { key, piece, group, y: 0, grow: 0 };
         if (piece.kind === 'clip') {
           const { min, max } = clipLimits(piece.shape ?? 'wide', !!piece.sidesMayGo, col);
           rows.push({ ...base, height: col * 0.75, min, max, grow: 1000 });
@@ -354,7 +361,7 @@ export function steps<P extends LinePiece>({ page, groups, typing = false, W, H,
 
   const whole: Short = { last: true, title: Infinity, two: Infinity, note: 4 };
   // The result with no room over the keyboard goes whole, with the gap under it.
-  if (typing && shown.length > 1 && over(lay(whole)) > 0.01) shown = shown.filter((group) => !group.some((piece) => piece.kind === 'result'));
+  if (typing && shown.length > 1 && over(lay(whole)) > 0.01) shown = shown.filter((group) => !group.some(({ piece }) => piece.kind === 'result'));
   let short = whole;
   let now = attempt(short);
   const untouched = lay(short);

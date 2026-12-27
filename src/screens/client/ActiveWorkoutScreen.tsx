@@ -125,6 +125,8 @@ import { useClientNeedsCoach } from '../../components/coachless/JoinCoachState';
 // write keeps the storage layer cheap while never losing more than
 // ~500ms of state if the process is killed mid-set.
 const PERSIST_DEBOUNCE_MS = 500;
+/** The last page's answers as they are saved with the workout under way: nothing is written for one that was not given. */
+const lastPage = (effort: number | null, coachNote: string) => ({ ...(effort === null ? {} : { effort }), ...(coachNote ? { coachNote } : {}) });
 
 // The app always mounts a QueryClientProvider; a few host-wiring tests
 // render this screen without one. useContext runs on every render either
@@ -406,6 +408,8 @@ export default function ActiveWorkoutScreen() {
       });
       setSessionExercises(session.sessionExercises);
       setWorkoutNotes(session.workoutNotes ?? '');
+      setEffort(typeof session.effort === 'number' ? session.effort : null);
+      setCoachNote(typeof session.coachNote === 'string' ? session.coachNote : '');
       const elapsedMs = Math.max(0, now - session.startedAtMs - pausedMsRef.current);
       lastKnownElapsedMsRef.current = elapsedMs;
       setTimer(Math.floor(elapsedMs / 1000));
@@ -424,6 +428,8 @@ export default function ActiveWorkoutScreen() {
     askedForRef.current = workout.assignmentId;
     setOwn(workout);
     setSessionExercises(routineSessionExercises(workout.exercisesJson));
+    setEffort(null);
+    setCoachNote('');
     recomputeElapsed();
   };
 
@@ -605,6 +611,7 @@ export default function ActiveWorkoutScreen() {
       idempotencyKey: idempotencyKeyRef.current,
       sessionExercises,
       workoutNotes,
+      ...lastPage(effort, coachNote),
     };
     pendingPersistPayloadRef.current = payload;
     if (persistDebounceRef.current) clearTimeout(persistDebounceRef.current);
@@ -619,7 +626,7 @@ export default function ActiveWorkoutScreen() {
         persistDebounceRef.current = null;
       }
     };
-  }, [hydrated, sessionExercises, workoutNotes, routineName, exercisesJson, assignmentId, logDay, userId]);
+  }, [hydrated, sessionExercises, workoutNotes, effort, coachNote, routineName, exercisesJson, assignmentId, logDay, userId]);
 
   // DES-R-127: one local rest-end alert, set when the app goes to the background during a rest and only
   // if notification permission is already granted (never prompts). Cancelled on return to the app, Skip,
@@ -1300,6 +1307,7 @@ export default function ActiveWorkoutScreen() {
                     idempotencyKey: idempotencyKeyRef.current,
                     sessionExercises,
                     workoutNotes,
+                    ...lastPage(effort, coachNote),
                   }).catch((error: unknown) => {
                     // Best-effort re-save so the session stays recoverable after
                     // a failed server save. Surfaced for diagnosis.
