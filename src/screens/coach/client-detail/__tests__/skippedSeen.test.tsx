@@ -1,0 +1,312 @@
+/**
+ * SKIPPED-SEEN-M: "skip, so a coach can tell something was assigned and not done". A finished workout in the client's file
+ * says what the coach assigned and the client did not do. The real tab and the real Timeline line over the file's real
+ * reads, with the server's answer in its shapes: `not_done` on the workout, else the planned day's saved finish
+ * (`completion_payload` with each row's number), else only the sets the server kept as asked beside each logged exercise.
+ */
+import React, { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, waitFor, within } from '@testing-library/react-native';
+import { exerciseLibraryApi } from '../../../../api/exerciseLibraryApi';
+import { coachApi } from '../../../../services/api';
+import { onPhone, type Part } from '../../../../testSupport/phoneScreen';
+import { testColors } from '../../../client/wearables/recoveryTestColors';
+import { WorkoutsTab } from '../WorkoutsTab';
+import { makeStyles } from '../styles';
+import { useClientDetailData } from '../useClientDetailData';
+
+jest.mock('../../../../theme/ThemeProvider', () => ({ useTheme: () => ({
+  colors: jest.requireActual('../../../client/wearables/recoveryTestColors').testColors,
+  semanticColors: jest.requireActual('../../../../theme/tokens').lightTokens,
+}) }));
+jest.mock('../../../../services/api', () => ({ coachApi: { getClientSummary: jest.fn(), getClientTimeline: jest.fn() } }));
+jest.mock('../../../../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: { getById: jest.fn() } }));
+jest.mock('../../../../services/commandCenterApi', () => ({ commandCenterApi: {} }));
+jest.mock('../../../../store/coachStore', () => ({
+  useCoachStore: { getState: () => ({ clients: [{ id: 'client-a', status: 'active' }], loadError: null, loadClients: jest.fn() }) },
+}));
+let mockWindow = { width: 412, height: 915, scale: 2, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
+
+type Extra = Record<string, unknown>;
+type Set = 'completed' | 'skipped';
+/** What the client did of the coach's day of 8 exercises, 3 sets each: 6 of them, the squat 2 of 3. Plank and Calf Raise not. */
+const NAMES = ['Back Squat', 'Bench Press', 'Cable Row', 'Leg Curl', 'Plank', 'Lunge', 'Overhead Press', 'Calf Raise'];
+const DONE = [2, 3, 3, 3, 0, 3, 3, 0];
+
+/** One logged exercise. `order` null: one the client added or swapped in. */
+const lift = (name: string, order: number | null, sets: number, extra: Extra = {}) => ({
+  id: `set-${name}`, exercise_name: name, sets_completed: sets, weight_per_set: Array(sets).fill(35), reps_per_set: Array(sets).fill(10),
+  notes: '', plan_assignment_id: order === null ? null : 'd', plan_order: order, asked_sets: null, ...extra,
+});
+/** One exercise as the phone saves it at Finish. */
+const saved = (exerciseName: string, sets: Set[], extra: Extra = {}) => ({
+  exerciseName, workoutPlanExerciseId: null,
+  sets: sets.map((status, i) => ({ set_index: i + 1, status, actual_reps: 10, actual_weight_lbs: 35 })), ...extra,
+});
+const some = (done: number, all: number): Set[] => Array.from({ length: all }, (_, i) => (i < done ? 'completed' : 'skipped'));
+const workout = (id: string, exercises: unknown[], extra: Extra = {}) => ({
+  id, workout_name: 'Lower A', date: '2026-12-21T00:00:00.000Z', created_at: '2026-12-21T18:00:00.000Z', duration_minutes: 43,
+  notes: '', post_rpe: null, post_notes: null, exercises, ...extra,
+});
+const day = (exercises: unknown, extra: Extra = {}) => ({ id: 'd', workout_plan_id: 'plan', completion_payload: { exercises }, ...extra });
+const missing = (plan_order: number, done_sets: number, exercise_external_id: string, asked_sets = 3) => (
+  { plan_order, exercise_external_id, asked_sets, done_sets });
+
+const LOGGED = NAMES.flatMap((name, i) => (DONE[i] ? [lift(name, i + 1, DONE[i])] : []));
+const PAYLOAD = NAMES.map((name, i) => saved(name, some(DONE[i], 3), { plan_order: i + 1, asked_sets: 3 }));
+const FROM_SERVER = [missing(1, 2, 'seed:legs-001'), missing(5, 0, 'seed:core-001'), missing(8, 0, 'seed:bw-087')];
+
+const read = coachApi.getClientSummary as jest.Mock;
+const timeline = coachApi.getClientTimeline as jest.Mock;
+const getById = exerciseLibraryApi.getById as jest.Mock;
+function ClientFile() {
+  const { workoutSessions, loadData } = useClientDetailData('client-a', testColors, 'coach-a');
+  useEffect(() => { void loadData(); }, [loadData]);
+  return (
+    <View style={{ flex: 1, paddingHorizontal: 16 }}>
+      <WorkoutsTab colors={testColors} styles={makeStyles(testColors)} clientName="Jordan Reyes" workoutSessions={workoutSessions} />
+    </View>
+  );
+}
+const clients: QueryClient[] = [];
+/** `names`: the page has the app's query client, as it has in the app. Without it a name must stand in the answer itself. */
+const openFile = async (recent_workouts: unknown[], recent_assignments: unknown[] = [], names = false) => {
+  read.mockResolvedValue({ data: { client_name: 'Jordan Reyes', recent_workouts, recent_assignments } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  clients.push(client);
+  const v = await render(names ? <QueryClientProvider client={client}><ClientFile /></QueryClientProvider> : <ClientFile />);
+  await waitFor(() => expect(v.queryAllByText('Volume (lb)')).toHaveLength(recent_workouts.length));
+  return v;
+};
+type Opened = Awaited<ReturnType<typeof openFile>>;
+const say = (node: { children: unknown[] }): string => node.children.map((c) => (typeof c === 'string' ? c : say(c as never))).join('');
+/** Every word of one workout's card, in its order, from the numbers on. */
+const card = (v: Opened, id = 'w') => within(v.getByTestId(`coach-session-${id}`)).getAllByText(/[\s\S]/).map((t) => say(t as never)).slice(3);
+const line = (sets: number) => Array(sets).fill('35 lb x 10').join(', ');
+const EIGHT = [
+  '6 of 8', 'Exercises', '17 of 24', 'Sets', '5950', 'Volume (lb)',
+  'Back Squat', `2 of 3 sets · ${line(2)}`,
+  ...['Bench Press', 'Cable Row', 'Leg Curl', 'Lunge', 'Overhead Press'].flatMap((name) => [name, `3 sets · ${line(3)}`]),
+];
+const SKIPPED = ['Plank', '3 sets', 'Skipped', 'Calf Raise', '3 sets', 'Skipped'];
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockWindow = { width: 412, height: 915, scale: 2, fontScale: 1 };
+  getById.mockImplementation((id: string) => Promise.reject(Object.assign(new Error(id), { response: { status: 404 } })));
+});
+afterEach(() => { clients.splice(0).forEach((c) => c.clear()); });
+
+describe('6 of 8 exercises done, one of them 2 of 3', () => {
+  it('from the saved finish of the planned day: the two skipped ones after the done ones, in the plan\'s order', async () => {
+    const v = await openFile([workout('w', LOGGED)], [day([...PAYLOAD].reverse())]);
+    expect(card(v)).toEqual([...EIGHT, ...SKIPPED]);
+    expect(getById).not.toHaveBeenCalled();
+  });
+
+  it('from the server\'s own list: the same card, with the names the app has for the ids', async () => {
+    const v = await openFile([workout('w', LOGGED, { not_done: [...FROM_SERVER].reverse() })], [], true);
+    await waitFor(() => expect(card(v)).toEqual([...EIGHT, 'Plank', '3 sets', 'Skipped', 'Bodyweight Calf Raise', '3 sets', 'Skipped']));
+  });
+
+  it('the server\'s list beside a saved finish: the name the client saw, and nothing is asked for', async () => {
+    const v = await openFile([workout('w', LOGGED, { not_done: FROM_SERVER })], [day(PAYLOAD)]);
+    expect(card(v)).toEqual([...EIGHT, ...SKIPPED]);
+  });
+
+  it('a skipped exercise is read as one sentence', async () => {
+    const v = await openFile([workout('w', LOGGED)], [day(PAYLOAD)]);
+    expect(v.getByLabelText('Plank, skipped, 3 sets').props.accessible).toBe(true);
+    expect(v.getByLabelText('Calf Raise, skipped, 3 sets')).toBeTruthy();
+  });
+
+  it('one set asked reads "1 set"', async () => {
+    const v = await openFile([workout('w', [lift('Row', 1, 3)], { not_done: [missing(2, 0, 'seed:core-001', 1)] })], [], true);
+    await waitFor(() => expect(card(v).slice(-3)).toEqual(['Plank', '1 set', 'Skipped']));
+    expect(card(v).slice(0, 4)).toEqual(['1 of 2', 'Exercises', '3 of 4', 'Sets']);
+  });
+});
+
+describe('who is asked first', () => {
+  const ALL_DONE = NAMES.map((name, i) => lift(name, i + 1, 3));
+  const plain = ['8', 'Exercises', '24', 'Sets', '8400', 'Volume (lb)', ...NAMES.flatMap((name) => [name, `3 sets · ${line(3)}`])];
+
+  it('all done: the numbers stand alone, from the server\'s empty list as from the saved finish', async () => {
+    const full = NAMES.map((name, i) => saved(name, some(3, 3), { plan_order: i + 1, asked_sets: 3 }));
+    const v = await openFile([workout('w', ALL_DONE, { not_done: [] }), workout('x', ALL_DONE)], [day(full)]);
+    expect(card(v, 'w')).toEqual(plain);
+    expect(card(v, 'x')).toEqual(plain);
+  });
+
+  it('the server\'s empty list wins over a saved finish that says otherwise, and over the asked sets', async () => {
+    const v = await openFile([workout('w', LOGGED.map((e) => ({ ...e, asked_sets: 5 })), { not_done: [] })], [day(PAYLOAD)]);
+    expect(card(v)).toEqual(['6', 'Exercises', '17', 'Sets', '5950', 'Volume (lb)', 'Back Squat', `2 sets · ${line(2)}`, ...EIGHT.slice(8)]);
+  });
+
+  it('the server\'s "not known" ends the search too', async () => {
+    const v = await openFile([workout('w', LOGGED.map((e) => ({ ...e, asked_sets: 5 })), { not_done: null })], [day(PAYLOAD)]);
+    expect(card(v)).toEqual(['6', 'Exercises', '17', 'Sets', '5950', 'Volume (lb)', 'Back Squat', `2 sets · ${line(2)}`, ...EIGHT.slice(8)]);
+  });
+});
+
+describe('a part of an exercise', () => {
+  const squat = (extra: Extra = {}) => lift('Back Squat', 1, 2, extra);
+  const OLD = [saved('Back Squat', some(2, 3))]; // the finish as phones save it today: no number of the row
+
+  it('one set removed: "2 of 3 sets", and the number above says it', async () => {
+    const v = await openFile([workout('w', [squat()])], [day([saved('Back Squat', some(2, 3), { plan_order: 1, asked_sets: 3 })])]);
+    expect(card(v)).toEqual(['1', 'Exercises', '2 of 3', 'Sets', '700', 'Volume (lb)', 'Back Squat', `2 of 3 sets · ${line(2)}`]);
+  });
+
+  it('from the asked sets of the live server alone: the line says it, the numbers claim nothing about the rest of the day', async () => {
+    const v = await openFile([workout('w', [squat({ asked_sets: 3 }), lift('Row', 2, 3, { asked_sets: 3 })])], [day(OLD)]);
+    expect(card(v)).toEqual(['2', 'Exercises', '5', 'Sets', '1750', 'Volume (lb)', 'Back Squat', `2 of 3 sets · ${line(2)}`, 'Row', `3 sets · ${line(3)}`]);
+  });
+
+  it('from the asked sets alone, with an exercise that has no plan row (it may be a swap): as today', async () => {
+    const v = await openFile([workout('w', [squat({ asked_sets: 3 }), lift('Leg Press', null, 1)])], [day(OLD)]);
+    expect(card(v)).toEqual(['2', 'Exercises', '3', 'Sets', '1050', 'Volume (lb)', 'Back Squat', `2 sets · ${line(2)}`, 'Leg Press', `1 set · ${line(1)}`]);
+  });
+
+  it('a set the client added and left open: never more than the coach asked for', async () => {
+    const v = await openFile([workout('w', [lift('Back Squat', 1, 3)])], [day([saved('Back Squat', some(3, 4), { plan_order: 1, asked_sets: 3 })])]);
+    expect(card(v)).toEqual(['1', 'Exercises', '3', 'Sets', '1050', 'Volume (lb)', 'Back Squat', `3 sets · ${line(3)}`]);
+  });
+
+  it('more sets than the coach asked for: as today', async () => {
+    const v = await openFile([workout('w', [lift('Back Squat', 1, 4, { asked_sets: 3 })])], [day([saved('Back Squat', some(4, 4), { plan_order: 1, asked_sets: 3 })])]);
+    expect(card(v)).toEqual(['1', 'Exercises', '4', 'Sets', '1400', 'Volume (lb)', 'Back Squat', `4 sets · ${line(4)}`]);
+  });
+
+  it('two workouts of one planned day: neither calls skipped what the other one holds', async () => {
+    const rows = [saved('Back Squat', some(1, 3), { plan_order: 1, asked_sets: 3 }), saved('Row', some(0, 3), { plan_order: 2, asked_sets: 3 }),
+      saved('Plank', some(0, 3), { plan_order: 3, asked_sets: 3 })];
+    const v = await openFile([workout('am', [lift('Back Squat', 1, 1)]), workout('pm', [lift('Back Squat', 1, 1), lift('Row', 2, 3)])], [day(rows)]);
+    expect(card(v, 'am')).toEqual(['1 of 2', 'Exercises', '1 of 5', 'Sets', '350', 'Volume (lb)', 'Back Squat', `1 set · ${line(1)}`, 'Plank', '3 sets', 'Skipped']);
+    expect(card(v, 'pm').slice(6)).toEqual(['Back Squat', `1 set · ${line(1)}`, 'Row', `3 sets · ${line(3)}`, 'Plank', '3 sets', 'Skipped']);
+  });
+
+  it('two workouts of one planned day, from the asked sets alone: each line reads as today', async () => {
+    const v = await openFile([workout('am', [lift('Back Squat', 1, 1, { asked_sets: 3 })]), workout('pm', [squat({ asked_sets: 3 })])]);
+    expect([card(v, 'am').pop(), card(v, 'pm').pop()]).toEqual([`1 set · ${line(1)}`, `2 sets · ${line(2)}`]);
+  });
+});
+
+describe('swapped and added', () => {
+  it('swapped after one set, one left: the old line reads as today, the number says one set is missing', async () => {
+    const v = await openFile([workout('w', [lift('Back Squat', 1, 1), lift('Leg Press', null, 1)])], [day([
+      saved('Back Squat', some(1, 1), { plan_order: 1, asked_sets: 3 }), saved('Leg Press', some(1, 2), { instead_of: 1 }),
+    ])]);
+    expect(card(v)).toEqual(['2', 'Exercises', '2 of 3', 'Sets', '700', 'Volume (lb)', 'Back Squat', `1 set · ${line(1)}`, 'Leg Press', `1 set · ${line(1)}`]);
+  });
+
+  it.each<[string, Extra]>([['with the asked sets', { asked_sets: 3 }], ['without them', {}]])(
+    'swapped before a set and done, %s: the old one is not called skipped', async (_case, extra) => {
+      const v = await openFile([workout('w', [lift('Leg Press', null, 3), lift('Row', 2, 3)])], [day([
+        saved('Leg Press', some(3, 3), { instead_of: 1, ...extra }), saved('Row', some(3, 3), { plan_order: 2, asked_sets: 3 }),
+      ])]);
+      expect(card(v)).toEqual(['2', 'Exercises', '6', 'Sets', '2100', 'Volume (lb)', 'Leg Press', `3 sets · ${line(3)}`, 'Row', `3 sets · ${line(3)}`]);
+    });
+
+  it('swapped, and it can not be told how many sets the coach asked for: as today', async () => {
+    const v = await openFile([workout('w', [lift('Leg Press', null, 2), lift('Row', 2, 3)])], [day([
+      saved('Leg Press', some(2, 4), { instead_of: 1 }), saved('Row', some(3, 3), { plan_order: 2, asked_sets: 3 }), saved('Plank', some(0, 3), { plan_order: 3, asked_sets: 3 }),
+    ])]);
+    expect(card(v)).toEqual(['2', 'Exercises', '5', 'Sets', '1750', 'Volume (lb)', 'Leg Press', `2 sets · ${line(2)}`, 'Row', `3 sets · ${line(3)}`]);
+  });
+
+  it('an added exercise is not skipped, done or not, and a done one raises both numbers by one', async () => {
+    const v = await openFile([workout('w', [...LOGGED, lift('Farmer Carry', null, 1)])], [day([...PAYLOAD, saved('Farmer Carry', some(1, 1)), saved('Sit Up', some(0, 3))])]);
+    expect(card(v)).toEqual(['7 of 9', 'Exercises', '18 of 25', 'Sets', '6300', 'Volume (lb)', ...EIGHT.slice(6), 'Farmer Carry', `1 set · ${line(1)}`, ...SKIPPED]);
+  });
+});
+
+describe('not known: today\'s card, word for word', () => {
+  const TODAY = ['6', 'Exercises', '17', 'Sets', '5950', 'Volume (lb)', 'Back Squat', `2 sets · ${line(2)}`, ...EIGHT.slice(8)];
+  it.each<[string, unknown[], unknown[]]>([
+    ['a finish without the rows\' numbers', LOGGED, [day(PAYLOAD.map(({ plan_order: _o, asked_sets: _a, ...rest }) => rest))]],
+    ['exercises of two planned days', LOGGED.map((e, i) => (i ? e : { ...e, plan_assignment_id: 'e', asked_sets: 3 })), [day(PAYLOAD), { ...day(PAYLOAD), id: 'e' }]],
+    ['a planned day that is not in the answer', LOGGED, [{ ...day(PAYLOAD), id: 'other' }]],
+    ['a workout that names no day', LOGGED.map((e) => ({ ...e, plan_assignment_id: null, plan_order: null })), [day(PAYLOAD)]],
+    ['a finish of another version of the day', LOGGED, [day(PAYLOAD.slice(1))]],
+    ['no finish', LOGGED, [day(PAYLOAD, { completion_payload: null })]],
+    ['a finish that holds text', LOGGED, [day('Plank')]],
+    ['a finish with broken rows', LOGGED, [day([null, 7, 'x', { plan_order: '5' }, { plan_order: -1, sets: [] }, { plan_order: 1.5 }])]],
+  ])('%s', async (_case, exercises, days) => {
+    expect(card(await openFile([workout('w', exercises)], days))).toEqual(TODAY);
+  });
+
+  it.each<[string, unknown]>([
+    ['text', 'Plank'], ['a row without numbers', [{ exercise_external_id: 'seed:core-001' }]], ['nothing asked', [missing(5, 0, 'seed:core-001', 0)]],
+    ['a row without an exercise', [{ ...missing(5, 0, ''), exercise_external_id: null }]], ['a row of nothing', [null]], ['a number under 0', [missing(5, -1, 'seed:core-001')]],
+  ])('the server\'s list holds %s', async (_case, not_done) => {
+    expect(card(await openFile([workout('w', LOGGED, { not_done })], [day(PAYLOAD)]))).toEqual(TODAY);
+  });
+});
+
+describe('the name of a skipped exercise that only has an id', () => {
+  const UUID = '3f0a73fa-3d3a-4f6d-bf30-532511b0fb75';
+  const open = (id = UUID) => openFile([workout('w', [lift('Row', 1, 3)], { not_done: [missing(2, 0, id)] })], [], true);
+
+  it('waits for its name, the numbers do not', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    getById.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const v = await open();
+    expect(card(v)).toEqual(['1 of 2', 'Exercises', '3 of 6', 'Sets', '1050', 'Volume (lb)', 'Row', `3 sets · ${line(3)}`]);
+    await act(async () => { answer({ data: { id: UUID, name: 'sled push' } }); });
+    await waitFor(() => expect(card(v).slice(-3)).toEqual(['Sled Push', '3 sets', 'Skipped']));
+  });
+
+  it.each([[UUID, 'Exercise'], ['exr_41n2hxnFMotsXTj3', 'Exercise'], ['0025', 'Exercise'], ['sled-push', 'Sled Push']])(
+    'a name that does not come: never the id (%s)', async (id, name) => {
+      const v = await open(id);
+      await waitFor(() => expect(card(v).slice(-3)).toEqual([name, '3 sets', 'Skipped']));
+    });
+});
+
+describe('the Timeline', () => {
+  function Timeline({ onRead }: { onRead: (lines: string[]) => void }) {
+    const { timeline: events, loadTimeline } = useClientDetailData('client-a', testColors, 'coach-a');
+    useEffect(() => { void loadTimeline(90); }, [loadTimeline]);
+    onRead(events.map((e) => e.subtitle));
+    return null;
+  }
+  it.each<[string, Extra, string]>([
+    ['two skipped', { not_done: FROM_SERVER }, '6 of 8 exercises · 43 min'],
+    ['only a set left out', { not_done: FROM_SERVER.slice(0, 1) }, '6 exercises · 43 min'],
+    ['all done', { not_done: [] }, '6 exercises · 43 min'],
+    ['not known', { not_done: null }, '6 exercises · 43 min'],
+    ['a server without the list', {}, '6 exercises · 43 min'],
+    ['one of three', { not_done: FROM_SERVER.slice(1), exercises: LOGGED.slice(0, 1) }, '1 of 3 exercises · 43 min'],
+  ])('%s', async (_case, extra, words) => {
+    timeline.mockResolvedValue({ data: { workouts: [workout('w', LOGGED, extra)] } });
+    let lines: string[] = [];
+    await render(<Timeline onRead={(l) => { lines = l; }} />);
+    await waitFor(() => expect(lines).toEqual([words]));
+  });
+});
+
+// The four phones of the coach's pages, and the narrowest one.
+it.each([[412, 915], [360, 780], [393, 852], [440, 956], [320, 693]].flatMap(([width, height]) => [1, 1.3, 2].map((fontScale) => [width, height, fontScale])))(
+  'on a phone %s x %s with text at %s "Skipped" is whole, beside a long name, and "17 of 24" stands on one line in its third', async (width, height, fontScale) => {
+    mockWindow = { width, height, scale: 2, fontScale };
+    const long = 'Single Leg Romanian Deadlift With Dumbbells And A Slow Way Down';
+    const rows = PAYLOAD.map((e) => (e.exerciseName === 'Plank' ? { ...e, exerciseName: long } : e));
+    const v = await openFile([workout('w', LOGGED)], [day(rows)]);
+    const placed = onPhone(v.container.children as unknown as Part[], { width, height, fontScale });
+    const texts = placed.filter(({ part }) => part.type === 'Text');
+    const at = (word: string) => {
+      const found = texts.find(({ part }) => say(part as never) === word);
+      if (!found) throw new Error(`"${word}" is not on the card`);
+      return found;
+    };
+    const [name, skipped, sets] = [at(long), at('Skipped'), at('17 of 24')];
+    const lines = ({ part, height: h }: typeof name) => Math.round(h / ((StyleSheet.flatten(part.props.style as object) as { lineHeight: number }).lineHeight * fontScale));
+    expect(lines(skipped)).toBe(1);
+    expect(name.x + name.width).toBeLessThan(skipped.x);
+    expect(skipped.x + skipped.width).toBeLessThanOrEqual(width - 16);
+    expect(lines(sets)).toBe(1);
+    expect(sets.width).toBeLessThanOrEqual((width - 32 - 16) / 3 - 20);
+  });
