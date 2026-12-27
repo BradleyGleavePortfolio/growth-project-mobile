@@ -39,7 +39,7 @@ export function Sign({ name, size = 20, color = fp.forest, weight = 1.75 }: { na
 
 type Tag = { label: string; sign: SignName; ground: object; ink: string; signInk: string };
 const TAGS: Record<string, Tag> = {
-  clients: { label: 'Clients', sign: 'people', ground: { backgroundColor: fp.surface, borderWidth: 1, borderColor: fp.sageLine }, ink: brand[500], signInk: brand[500] },
+  clients: { label: 'Clients', sign: 'people', ground: { backgroundColor: fp.surface, borderWidth: 1, paddingVertical: 2, borderColor: fp.sageLine }, ink: brand[500], signInk: brand[500] },
   package: { label: 'Package', sign: 'box', ground: { backgroundColor: fp.sage }, ink: fp.forest, signInk: fp.forest },
   public: { label: 'Public', sign: 'globe', ground: { backgroundColor: fp.deep }, ink: fp.onDeep, signInk: fp.leaf },
 };
@@ -57,6 +57,6 @@ export function SpaceTag({ tag }: { tag: Tag }): React.ReactElement {
 }
 
 const s = StyleSheet.create({
-  tag: { minHeight: 22, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8 },
+  tag: { minHeight: 22, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3 },
   text: { fontFamily: 'Inter_600SemiBold', fontSize: 11.5, lineHeight: 16 },
 });

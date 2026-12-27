@@ -1,5 +1,5 @@
 /**
- * COACH-EDIT-LAYOUT-M E1 to E25: Edit layout (C6CHAT-S-V2 l1 and l3), drawn by the real coach
+ * COACH-EDIT-LAYOUT-M E1 to E26: Edit layout (C6CHAT-S-V2 l1 and l3), drawn by the real coach
  * Community stack with every switch on ([R27]); the server is mocked at b#1272's CONTRACT (7325950774): GET
  * /community/cohorts rows carry parent_id and sort_order, and PATCH /community/workspaces/:id/layout takes { spaces: [{ id,
  * parent_id, sort_order }] } and answers every live space. Done goes through the real coachCommunityApi.saveLayout, so
@@ -15,7 +15,7 @@
  *
  * 12-27, brought over from growth-project-mobile#1058 (35a7d569) onto the white pages: the page is opened by its route (the
  * row that opens it is the Home's), the saved order is read from the list every coach page reads, and E8 is rewritten:
- * the order of 12-27 says "leaving with changes asks first", where #1058 dropped the moves without a word. New: E16 to E25.
+ * the order of 12-27 says "leaving with changes asks first", where #1058 dropped the moves without a word. New: E16 to E26.
  */
 import React from 'react';
 import { Alert, StyleSheet } from 'react-native';
@@ -770,6 +770,20 @@ describe('leaving with moves asks first (order of 12-27; #1058 dropped them with
     await back();
     expect(asked().map((a) => a[0])[1]).toBe('Discard edits?');
     expect(page()).toBe('CoachCommunityEditLayout');
+  });
+
+  it('E26: two fingers at once: a row menu opened as Done was pressed moves nothing while Done saves', async () => {
+    serve();
+    mockPatch.mockReset().mockImplementation(() => new Promise(() => undefined));
+    const view = await openEdit();
+    await moveUp(view, 12);
+    const moved = rows(view);
+    await menuFor(view, 17);
+    await tap(view, 'edit-layout-done', true);
+    await waitFor(() => expect(mockPatch).toHaveBeenCalledTimes(1));
+    await press(view, 'edit-layout-menu-up');
+    expect(rows(view)).toEqual(moved);
+    expect(mockPatch).toHaveBeenCalledTimes(1);
   });
 
   it("E25: the page draws no Back, so a screen reader's escape is its Back: it leaves, and asks first when something moved", async () => {

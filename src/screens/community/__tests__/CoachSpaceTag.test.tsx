@@ -23,6 +23,9 @@ it.each([
   const pill = view.getByTestId('space-tag', { includeHiddenElements: true });
   expect(StyleSheet.flatten(pill.props.style)).toMatchObject({ backgroundColor: ground, minHeight: 22 });
   expect(StyleSheet.flatten(pill.props.style).height).toBeUndefined();
+  // 22 high at 100 percent for every tag, edge or not: the 16 of the words and 3 over and under them, kept as the words grow.
+  const { paddingVertical, borderWidth = 0 } = StyleSheet.flatten(pill.props.style) as { paddingVertical: number; borderWidth?: number };
+  expect(paddingVertical + borderWidth).toBe(3);
   const text = within(pill).getByText(words, { includeHiddenElements: true });
   expect(StyleSheet.flatten(text.props.style)).toMatchObject({ color: ink, fontSize: 11.5, fontFamily: 'Inter_600SemiBold' });
   // The row says it with the name; the pill itself is never read out a second time.
