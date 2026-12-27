@@ -254,8 +254,7 @@ describe('the drawn parts (C_add.html)', () => {
     expect(flat(grid)).toMatchObject({ flexDirection: 'row', gap: 8, marginTop: 12, marginBottom: 12 });
     const cells = kids(grid);
     expect(cells.map((c) => flat(c).flex)).toEqual([1, 1]);
-    expect(screen.getByRole('button', { name: 'Photo of a meal' }).parent).toBe(cells[0]);
-    expect(screen.getByRole('button', { name: 'Quick add, enter a food manually' }).parent).toBe(cells[1]);
+    expect(cells.map((c) => within(c).getByRole('button').props.accessibilityLabel)).toEqual(['Photo of a meal', 'Quick add, enter a food manually']);
   });
 
   it('main\'s manual tile in the drawn shape: .c-big2 a :122 1 pt forest border, corner 16, 72 tall, glyph 24 above the label, Inter 500 15/19 forest', async () => {

@@ -112,14 +112,16 @@ afterEach(() => {
   Object.defineProperty(Platform, 'OS', { configurable: true, get: () => realOS });
 });
 
+// The words, not the elements: a red comparison of elements prints a tree so large that the runner dies before it says why.
+const said = (cells: ReturnType<typeof kids>) => cells.map((c) => within(c).getByRole('button').props.accessibilityLabel);
+
 describe('case 1: the tile beside Quick add', () => {
   it.each([[1], [1.3]])('at %sx text: Photo of a meal first, Quick add last, two halves and no empty place', async (scale) => {
     size(scale);
     await show();
     const cells = kids(screen.getByTestId('food-tools'));
     expect(cells.map((c) => flat(c).flex)).toEqual([1, 1]);
-    expect(screen.getByRole('button', { name: 'Photo of a meal' }).parent).toBe(cells[0]);
-    expect(screen.getByRole('button', { name: 'Quick add, enter a food manually' }).parent).toBe(cells[1]);
+    expect(said(cells)).toEqual(['Photo of a meal', 'Quick add, enter a food manually']);
   });
 
   it('the tile copies Quick add\'s exactly, with the drawn camera at 24 above the words', async () => {
@@ -148,7 +150,7 @@ describe('case 1: the tile beside Quick add', () => {
     await show();
     const cells = kids(screen.getByTestId('food-tools'));
     expect(cells.map((c) => flat(c).flex)).toEqual([1]);
-    expect(screen.getByRole('button', { name: 'Quick add, enter a food manually' }).parent).toBe(cells[0]);
+    expect(said(cells)).toEqual(['Quick add, enter a food manually']);
     expect(screen.queryByRole('button', { name: 'Photo of a meal' })).toBeNull();
   });
 });
