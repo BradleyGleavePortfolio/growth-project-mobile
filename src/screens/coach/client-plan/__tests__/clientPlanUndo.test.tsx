@@ -279,7 +279,7 @@ describe('while it runs', () => {
   });
   it.each<[string, () => Promise<unknown>]>([
     ['opened another client', async () => { await act(async () => nav.setParams({ clientId: 'c2', clientName: 'Riley Stone' } as never)); await titled('Legs'); }],
-    ['left the page', () => act(async () => { nav.dispatch(StackActions.popToTop()); })],
+    ['lost the page with the whole app behind it', async () => { await screen.unmount(); }], // Back waits (clientPlanUndoStays.test.tsx)
   ])('an answer after the coach has %s says nothing there, and no old week is left', async (_, go) => {
     const it = later();
     await sent();
@@ -290,6 +290,18 @@ describe('while it runs', () => {
     const reads = get.mock.calls.length;
     await it.come(back(['tue']));
     expect([card(), arrow(), spoken().includes(BACK), kept(), get.mock.calls.length]).toEqual([null, null, false, [], reads]);
+  });
+  it('another client opens while the week is read after the answer: nothing is said there', async () => {
+    const it = later();
+    await sent();
+    post.mockResolvedValue(back(['tue']));
+    read = (_week, who) => (who === 'c2' ? week([{ ...TUE, name: 'Legs' }]) : it.p);
+    await undo();
+    await act(async () => nav.setParams({ clientId: 'c2', clientName: 'Riley Stone' } as never));
+    await titled('Legs');
+    await it.come(week());
+    await tick();
+    expect([card(), arrow(), spoken().includes(BACK)]).toEqual([null, null, false]);
   });
 });
 
@@ -332,6 +344,24 @@ describe('what can be taken back', () => {
     await change([at(TUE, 12), THU], answer(at(TUE, 12), ['tue'], [], 'second'));
     await undo();
     expect(asked()[1].body.change_id).toBe('second');
+  });
+  it('a change of another workout keeps its own arrow: before, during and after the undo of this one', async () => {
+    await show();
+    await tap('Thursday 15, planned, Lower body');
+    await titled('Lower body');
+    await change([TUE, at(THU)], answer(at(THU), ['thu'], [], 'thursday'));
+    await tap('Tuesday 13, today, Full body A');
+    await change([at(TUE), at(THU)], answer(at(TUE), ['tue'], [], 'tuesday')); // reaches Tuesday alone
+    post.mockResolvedValueOnce(back(['tue'])).mockResolvedValueOnce(back(['thu']));
+    read = () => week([TUE, at(THU)]);
+    await undo();
+    await tick();
+    expect([asked()[0].body, arrow()]).toEqual([{ change_id: 'tuesday', ids: ['tue'] }, null]);
+    await tap('Thursday 15, planned, Lower body');
+    expect(arrow()).not.toBeNull(); // that change can still go back
+    await undo();
+    await tick();
+    expect(asked()[1].body).toEqual({ change_id: 'thursday', ids: ['thu'] });
   });
   it('signed in as somebody else: it is gone', async () => {
     await sent();
@@ -379,6 +409,27 @@ describe('a first tap for later days whose answer was lost, then another tap', (
     await tick();
     expect(card()).toHaveTextContent('This day and 3 later ones are changed. Make your change again.');
     expect([reps(11), screen.queryByTestId('plan-send')]).toEqual([1, null]);
+  });
+  it('the second tap was for more days: the page also says that this is still to do', async () => {
+    await first();
+    await fireEvent.press(screen.getByTestId('plan-days-exercise'));
+    put.mockRejectedValueOnce(refusal(409, 'day_changed')).mockResolvedValueOnce(answer(at(TUE), ['tue', ...TUESDAYS]));
+    await send();
+    await tick();
+    expect(puts().map((p) => p.also)).toEqual([TUESDAYS, ['thu', ...TUESDAYS], TUESDAYS]);
+    expect(card()).toHaveTextContent('This day and 3 later ones are changed. Make your change again.');
+    expect(HapticService.success).not.toHaveBeenCalled();
+  });
+  it('no answer to a tap is one request: only a refusal as changed is followed by the question', async () => {
+    await first();
+    await fireEvent.press(screen.getByTestId('plan-days-day'));
+    put.mockRejectedValueOnce(LOST);
+    await send();
+    await tick();
+    expect(puts().map((p) => p.also)).toEqual([TUESDAYS, undefined]);
+    put.mockResolvedValueOnce(answer());
+    await send();
+    expect(puts().map((p) => p.also)).toEqual([TUESDAYS, undefined, undefined]);
   });
   it('it had not: somebody else changed the day', async () => {
     await first();
