@@ -738,7 +738,7 @@ describe('H6 name: the community\'s name in the masthead', () => {
     const at = async (width: number, fontScale: number, name: string) => {
       const size = { width, height: 800, scale: 2, fontScale };
       Dimensions.set({ window: size, screen: size });
-      serve(base({ [WS_URL]: { name }, '/me/feature-flags': { flags: { community_search: true } } }));
+      serve(base({ [WS_URL]: { name }, '/me/feature-flags': { flags: { community_search: true }, evaluated_at: '2026-12-01T12:00:00.000Z' } }));
       const view = await mount();
       await ready(view);
       const text = await waitFor(() => drawn(view));
@@ -755,7 +755,7 @@ describe('H6 name: the community\'s name in the masthead', () => {
       expect(name).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', color: fp.onDeep });
       const { fitShare } = jest.requireActual('../../../ui/text/FitText');
       // Sides 20, tile 44 and 12, chevron 6 and 16, search 12 and 44.
-      expect(fitShare(width - 154, 1, [[NAME, { fontFamily: name.fontFamily, fontSize: name.points }]])).toBeGreaterThan(0.999);
+      expect(fitShare(width - 174, 1, [[NAME, { fontFamily: name.fontFamily, fontSize: name.points }]])).toBeGreaterThan(0.999);
     });
     it('with room it has the drawn size, 28 on 36', async () => {
       expect(await at(440, 1, 'Strength Club')).toMatchObject({ fontSize: 28, lineHeight: 36, lines: 1 });

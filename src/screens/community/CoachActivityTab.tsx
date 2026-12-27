@@ -3,13 +3,14 @@
  * uses the same layout; s01 for the skeleton): the coach Home's Activity tab, under the Home and Activity switch.
  *
  * Top to bottom: the chips (All activity, Mentions once the server serves it, Replies: the row, "The Mentions chip
- * stays hidden until COMMUNITY-MENTIONS ships"); the rows in the server's order (a leaf dot with a moss edge while
- * unread, the person's letter (the coach's own tile for a coach), what happened where, a two-line excerpt and the
- * time); "Mark all as read" while the count is above 0 or any loaded row is unread (FIX-CCAM-1, LO C2: a space on Mute
- * all keeps its rows unread but out of the server's count, and the count's own read can fail while a filter's rows
- * show). A tap opens the space chat at that message (the space's page
- * with the chat off). The count on the Activity segment is useActivityCount: the server's unread count of the first
- * page of All activity.
+ * stays hidden until COMMUNITY-MENTIONS ships"); the rows in the server's order (a leaf dot with a moss edge and bold
+ * words while unread, the person's letter (the coach's own tile for a coach), what happened where, a two-line excerpt, a
+ * mention's in quotes, and the time under it); "Mark all as read" while the count is above 0 or any loaded row is unread
+ * (FIX-CCAM-1, LO C2: a space on Mute all keeps its rows unread but out of the server's count, and the count's own read can
+ * fail while a filter's rows show); "Nothing new" while there is no row. A tap on a reply opens its thread (point 6 of
+ * COACH-COMMUNITY-HOME-M) once the stack has a page for it, CommunitySpaceThread; every other row, and until then a reply
+ * too, opens the space chat at that message (the space's page with the chat off). The count on the Activity segment is
+ * useActivityCount: the server's unread count of the first page of All activity. Sizes: goal picture coach_3_activity.
  *
  * KT-2 (its REGISTRY row in memberContentAccess.test.tsx): a person in my block store leaves the rows and the count at
  * once, with no new read; the server leaves out blocks, bans, removed and departed people and spaces I left
@@ -31,7 +32,7 @@ import { featureFlags } from '../../config/featureFlags';
 import { useActivityFeed, useMarkActivityRead } from '../../hooks/useCommunityActivity';
 import type { ActivityFilter, ActivityRow } from '../../api/communityActivityApi';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
-import { forestPop as fp, layout, typography } from '../../theme/tokens';
+import { forestPop as fp, layout, neutral, typography } from '../../theme/tokens';
 import type { CoachCommunityNav } from './coachCommunityNavTypes';
 import { inboxRowTime } from './CoachCommunityInboxScreen';
 
@@ -79,10 +80,10 @@ function ActivityItem({ row, onOpen }: { row: ActivityRow; onOpen: (r: ActivityR
         </View>
       )}
       <View style={s.text}>
-        <Text style={s.title}>{title}</Text>
-        {excerpt ? <Text style={s.excerpt} numberOfLines={2}>{excerpt}</Text> : null}
+        <Text style={[s.title, row.unread && s.new]}>{title}</Text>
+        {excerpt ? <Text style={s.excerpt} numberOfLines={2}>{row.kind === 'mention' ? `\u201c${excerpt}\u201d` : excerpt}</Text> : null}
+        <Text style={s.time}>{inboxRowTime(row.created_at)}</Text>
       </View>
-      <Text style={s.time} maxFontSizeMultiplier={1.3}>{inboxRowTime(row.created_at)}</Text>
     </HapticPressable>
   );
 }
@@ -107,7 +108,10 @@ export default function CoachActivityTab(): React.ReactElement {
   }, [feed.data, blockedIds]);
 
   const open = (r: ActivityRow) => {
-    if (featureFlags.communitySpaceChat) navigation.navigate('CommunitySpaceChat', { cohortId: r.cohort_id, messageId: r.message_id });
+    const thread = featureFlags.communitySpaceChat && r.thread_message_id;
+    if (thread && navigation.getState()?.routeNames.includes('CommunitySpaceThread')) {
+      navigation.navigate('CommunitySpaceThread', { cohortId: r.cohort_id, threadId: thread, messageId: r.message_id });
+    } else if (featureFlags.communitySpaceChat) navigation.navigate('CommunitySpaceChat', { cohortId: r.cohort_id, messageId: r.message_id });
     else navigation.navigate('CoachCommunityCohortDetail', { cohortId: r.cohort_id, cohortName: r.cohort_name });
   };
   const pick = (f: ActivityFilter) => {
@@ -180,6 +184,7 @@ export default function CoachActivityTab(): React.ReactElement {
       keyExtractor={(r) => r.id}
       renderItem={({ item }) => <ActivityItem row={item} onOpen={open} />}
       ListHeaderComponent={chips}
+      ListEmptyComponent={feed.hasNextPage ? null : <Text style={s.nothing}>Nothing new</Text>}
       ListFooterComponent={count || rows.some((r) => r.unread) ? (
         <HapticPressable intent="light" onPress={markAll} accessibilityRole="button" accessibilityLabel="Mark all as read" style={s.markAll}
           testID="coach-activity-mark-all">
@@ -197,29 +202,31 @@ export default function CoachActivityTab(): React.ReactElement {
 
 const s = StyleSheet.create({
   page: { flex: 1 },
-  list: { paddingBottom: 32 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4 },
+  list: { paddingBottom: 24 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, paddingHorizontal: 20, paddingTop: 6, paddingBottom: 2 },
   chip: { minHeight: layout.touchMin, justifyContent: 'center' },
-  chipPill: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5 },
+  chipPill: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, borderWidth: 1 },
   chipOn: { backgroundColor: fp.forest, borderColor: fp.forest },
-  chipOff: { borderColor: fp.sageLine },
-  chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 20 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 12, paddingRight: 16, paddingLeft: 12, minHeight: layout.touchMin },
-  dotSlot: { width: 14, height: 36, justifyContent: 'center', alignItems: 'center' },
-  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: fp.leaf, borderWidth: 1.5, borderColor: fp.moss },
-  tile: { width: 36, height: 36, borderRadius: 12, backgroundColor: fp.sage, alignItems: 'center', justifyContent: 'center' },
-  letter: { fontFamily: 'Inter_600SemiBold', fontSize: 17, lineHeight: 22, color: fp.forest },
+  chipOff: { borderColor: fp.sageLine, backgroundColor: neutral[0] },
+  chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 14, lineHeight: 19 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 10, paddingHorizontal: 20 },
+  dotSlot: { width: 10, height: 36, justifyContent: 'center' },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: fp.leaf, borderWidth: 1, borderColor: fp.moss },
+  tile: { width: 36, height: 36, borderRadius: 10, backgroundColor: fp.sage, alignItems: 'center', justifyContent: 'center' },
+  letter: { fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 20, color: fp.forest },
   text: { flex: 1, gap: 2 },
-  title: { fontFamily: 'Inter_600SemiBold', fontSize: 16.5, lineHeight: 22, color: fp.ink },
-  excerpt: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 20, color: fp.n700 },
-  time: { fontFamily: 'Inter_400Regular', fontSize: 13.5, lineHeight: 18, color: fp.n700, paddingTop: 2 },
-  markAll: { minHeight: layout.touchMin, justifyContent: 'center', paddingHorizontal: 28, marginTop: 12, alignSelf: 'flex-start' },
-  markAllText: { fontFamily: 'Inter_600SemiBold', fontSize: 17, color: fp.forest },
+  title: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 20, color: fp.ink },
+  new: { fontFamily: 'Inter_600SemiBold' },
+  excerpt: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, color: fp.n700 },
+  time: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, color: fp.n700 },
+  nothing: { paddingTop: 32, paddingHorizontal: 20, textAlign: 'center', fontFamily: 'Inter_400Regular', fontSize: 16.5, lineHeight: 22, color: fp.n700 },
+  markAll: { minHeight: layout.touchMin, justifyContent: 'center', paddingHorizontal: 20, marginTop: 4, alignSelf: 'flex-start' },
+  markAllText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 20, color: fp.forest },
   error: { alignItems: 'center', paddingHorizontal: 24, paddingTop: 40, gap: 16 },
   errorTile: { width: 64, height: 64, borderRadius: 16, backgroundColor: fp.sage, alignItems: 'center', justifyContent: 'center' },
   errorText: { ...typography.body, color: fp.ink, textAlign: 'center' },
   retry: { alignSelf: 'stretch' },
-  skRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingHorizontal: 16 },
+  skRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingHorizontal: 20 },
   skIcon: { width: 22, height: 22, borderRadius: 6, backgroundColor: fp.sage },
   skBar: { height: 14, borderRadius: 7, backgroundColor: fp.sage },
 });

@@ -4,7 +4,6 @@
  * what a row opens waits until its sheet has gone. Android opens it at once.
  */
 import React from 'react';
-import { Modal, Text } from 'react-native';
 import { fireEvent, render, type RenderResult } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { as, freshPhone, later, phone, say } from '../../../../testSupport/phoneWindows';
@@ -36,7 +35,10 @@ jest.mock('../../../../hooks/useCommunity', () => ({
 }));
 jest.mock('../../../../screens/community/CoachActivityTab', () => ({ __esModule: true, default: () => null, useActivityCount: () => ({ count: 0, refetch: jest.fn() }) }));
 const INVITE = 'the invite';
-jest.mock('../PublicInviteSheet', () => ({ __esModule: true, default: () => <Modal transparent visible testID="the invite"><Text>Invite</Text></Modal> }));
+jest.mock('../PublicInviteSheet', () => ({
+  __esModule: true,
+  default: function Invite() { const { Modal, Text } = jest.requireActual('react-native'); return <Modal transparent visible testID="the invite"><Text>Invite</Text></Modal>; },
+}));
 
 import CoachSpacesHomeScreen from '../../../../screens/community/CoachSpacesHomeScreen';
 
