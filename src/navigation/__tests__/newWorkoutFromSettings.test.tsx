@@ -1,7 +1,8 @@
 /**
  * BUILDER-ASKS-M, fix round 1. Settings, "Workout builder" opens a new workout in the Programs tab, where new workouts live. In
- * the Clients tab Home's rows "All N clients" and "Needs you" took it away with everything in it: they go to that tab's list by
- * a nested navigate with `pop`, which the library applies while it draws, so no page under it hears that it goes.
+ * the Clients tab Home's rows "All N clients" and "Needs you" took it away with everything in it: they went to that tab's list
+ * by a nested navigate with `pop`, which the library applies while it draws, so no page under it heard that it goes. Since
+ * DRAFT-JUMP-M a page with something unsaved is asked there too (openClientsList).
  *
  * Real: the coach tab bar (CoachNavigator) with its stacks, the Settings page with its row, the builder, and Home's own two calls
  * (CommandCenterScreen). Stand-ins: the network, the phone's question window, the look of Home (two rows with the calls it is
