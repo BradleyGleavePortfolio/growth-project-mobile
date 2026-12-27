@@ -228,7 +228,7 @@ describe('SCM4 T10: her photo on the screen', () => {
     expect(StyleSheet.flatten(r.getByTestId(`space-chat-photo-${id}`, { includeHiddenElements: true }).props.style).aspectRatio).toBeCloseTo(1200 / 900);
     expect(r.getByTestId(`space-chat-photo-image-${id}`, { includeHiddenElements: true }).props.source).toEqual({ uri: FILE });
     expect(r.getByTestId(`space-chat-local-busy-${id}`)).toBeTruthy();
-    expect(r.queryByTestId(`space-chat-local-menu-${id}`)).toBeNull();
+    expect(within(r.getByTestId(`space-chat-row-${id}`)).getAllByLabelText(/./).flatMap((n) => n.props.accessibilityActions ?? [])).toEqual([]);
     expect(r.queryByTestId(`space-chat-retry-${id}`)).toBeNull();
     expect(label(r, id)).toBe('Dana Reyes, Sending…. Photo');
     await act(async () => { send.release({ status: 201, data: { message: photoMsg('srv-p1', ME) } }); });

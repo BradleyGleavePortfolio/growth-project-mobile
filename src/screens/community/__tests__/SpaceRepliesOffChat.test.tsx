@@ -226,7 +226,7 @@ describe('SPACE-REPLIES-OFF-CHAT-M rule 2 (b#1275 item 3): no Reply anywhere whi
   it.each([['absent (b#1275 not deployed)', {}], ['true', { replies_enabled: true }]])('replies_enabled %s reads as on: Reply on the row, in the sheet and reply mode, as today', async (_, extra) => {
     mockSpace = { kind: 'chat', posting_policy: 'all', ...extra };
     const r = await open();
-    expect(actionsOf(r, /^Sam Okafor, Coach, .*\. body m1$/)).toEqual(['reply', 'copy']);
+    expect(actionsOf(r, /^Sam Okafor, Coach, .*\. body m1$/)).toEqual(['reply', 'copy', 'report']);
     await hold(r, 'm1');
     expect(r.getByTestId('space-chat-sheet-reply')).toBeTruthy();
     await pick(r, 'reply');
@@ -236,12 +236,12 @@ describe('SPACE-REPLIES-OFF-CHAT-M rule 2 (b#1275 item 3): no Reply anywhere whi
   it('a member in an open space: no Reply on any row or in its sheet; Copy stays; a reply already there stays readable', async () => {
     mockSpace = { kind: 'chat', posting_policy: 'all', replies_enabled: false };
     const r = await open();
-    expect(actionsOf(r, /^Sam Okafor, Coach, .*\. body m1$/)).toEqual(['copy']);
-    expect(actionsOf(r, /^jo b\., .*\. body m3$/)).toEqual(['copy']);
-    expect(actionsOf(r, /^Dana Reyes, .*\. body m5$/)).toEqual(['copy']);
+    expect(actionsOf(r, /^Sam Okafor, Coach, .*\. body m1$/)).toEqual(['copy', 'report']);
+    expect(actionsOf(r, /^jo b\., .*\. body m3$/)).toEqual(['copy', 'report', 'block']);
+    expect(actionsOf(r, /^Dana Reyes, .*\. body m5$/)).toEqual(['copy', 'delete']);
     // The reply already there: drawn with its quote, its words and Go to message; no Reply on it either.
     expect(r.getByText('Count me in', { includeHiddenElements: true })).toBeTruthy(); // the words; the row's label says them
-    expect(actionsOf(r, /^Replying to Sam Okafor: body m1\. jo b\., .*\. Count me in$/)).toEqual(['copy', 'quote']);
+    expect(actionsOf(r, /^Replying to Sam Okafor: body m1\. jo b\., .*\. Count me in$/)).toEqual(['copy', 'quote', 'report', 'block']);
     await hold(r, 'm1');
     expect(r.queryByTestId('space-chat-sheet-reply')).toBeNull();
     expect(r.getByTestId('space-chat-sheet-copy')).toBeTruthy();
@@ -260,7 +260,7 @@ describe('SPACE-REPLIES-OFF-CHAT-M rule 2 (b#1275 item 3): no Reply anywhere whi
     mockSpace = { kind: 'announcement', posting_policy: 'coach', replies_enabled: false };
     const r = await open();
     expect(r.getByTestId('space-chat-hint')).toBeTruthy();
-    expect(actionsOf(r, /^Sam Okafor, Coach, .*\. body m1$/)).toEqual(['copy']);
+    expect(actionsOf(r, /^Sam Okafor, Coach, .*\. body m1$/)).toEqual(['copy', 'report']);
     await hold(r, 'm1');
     expect(r.queryByTestId('space-chat-sheet-reply')).toBeNull();
     await pick(r, 'cancel');
@@ -273,7 +273,7 @@ describe('SPACE-REPLIES-OFF-CHAT-M rule 2 (b#1275 item 3): no Reply anywhere whi
     mockSpace = { kind: 'announcement', posting_policy: 'coach', replies_enabled: false };
     const r = await open();
     expect(r.getByTestId('space-chat-composer-field')).toBeTruthy();
-    expect(actionsOf(r, /^jo b\., .*\. body m3$/)).toEqual(['copy']);
+    expect(actionsOf(r, /^jo b\., .*\. body m3$/)).toEqual(['copy', 'report', 'block']);
     await hold(r, 'm3');
     expect(r.queryByTestId('space-chat-sheet-reply')).toBeNull();
   });
@@ -341,7 +341,7 @@ describe('SPACE-REPLIES-OFF-CHAT-M rule 3: a reply refused with 403 community.sp
     expect(alert).not.toHaveBeenCalled();
     // Read again, so Reply goes.
     await waitFor(() => expect(mockCohorts.refetch).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(actionsOf(r, /^Sam Okafor, Coach, .*\. body m1$/)).toEqual(['copy']));
+    await waitFor(() => expect(actionsOf(r, /^Sam Okafor, Coach, .*\. body m1$/)).toEqual(['copy', 'report']));
     // Never sent again: not by the queue, not back online, not at the next start.
     await act(async () => { mockNet.isOnline = false; r.rerender(tree()); });
     await act(async () => { mockNet.isOnline = true; r.rerender(tree()); });

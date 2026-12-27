@@ -208,8 +208,6 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   // MERGEUP-994 (operator ruling, Almalfi): the two panels main added after this PR's base (m#986, m#989).
   ['the Since week 1 tile on an exercise\'s history', 'screens/client/workouts/exerciseHistoryStyleC.tsx', '[s.tile, schemeCard]} testID="exercise-history-since"', 'PANEL'],
   ["the client's check-in box on Roman's draft sheet", 'screens/coach/client-detail/CheckInDraftSheet.tsx', '...(light ? schemeCard : { backgroundColor: sem.bgSurface })', 'PANEL'],
-  // MERGEUP-945 (operator ruling, Almalfi): part 4's coach-only band ("Only your coach posts here.") is a panel.
-  ['the coach-only band in a space chat', 'screens/community/CommunitySpaceChatScreen.tsx', 'borderTopWidth: 1, ...schemeCardOutline, ...schemeCard,', 'PANEL'],
   // COACH-PUBLIC-SPACE-M: v4's second card ("Members see first names only.") is a panel (C6CHAT-S-V2 drew it on sage).
   ['the first names card on Before {space} goes public', 'screens/community/NewSpacePublic.tsx', 'card: { ...schemeCard, borderRadius: 24,', 'PANEL'],
   ['the completion toast', 'components/community/CompletionToast.tsx', 'backgroundColor: schemeBar.fill,', 'SUCCESS MESSAGE'],
@@ -284,7 +282,9 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/community/CommunityStates.tsx', 3, 'skeleton (the three still rows), hairline on a white card, icon tile (what did not load)'],
   ['components/community/ThreadHeader.tsx', 2, 'avatar tile, comment'],
   ['components/community/coach/PublicInviteSheet.tsx', 4, 'sheet grab, hairline on a white field (the link), skeleton, hairline (the rule above Reset link)'],
-  ['components/community/space-chat/SpaceInfoSheet.tsx', 1, 'sheet grab (m#944, Space info)'],
+  ['components/community/space-chat/SpaceInfoSheet.tsx', 3, 'sheet grab (m#944, Space info), hairline on a white field (CHAT-LOOK-M, the search), comment'],
+  ['components/community/space-chat/SpaceChatComposer.tsx', 3, "hairline (CHAT-LOOK-M, the owner's goal pictures: the bar's top line, the white field's edge)"],
+  ['components/community/space-chat/SpaceChatSkeleton.tsx', 3, 'skeleton (CHAT-LOOK-M: the still rows), comment'],
   ['components/community/space-chat/SpaceMessageSheet.tsx', 1, 'sheet grab'],
   ['components/community/space-chat/SpaceChatPlus.tsx', 1, 'sheet grab (SC-M4, Add to your message)'],
   ['components/log/FoodDayView.tsx', 1, 'icon circle'],
@@ -341,7 +341,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/community/CommunityLessonDetailScreen.tsx', 3, 'icon tile (a video, a file), hairline on a white card, hairline between its rows'],
   ['screens/community/CommunityHomeScreen.tsx', 3, 'icon tile, skeleton'],
   ['screens/community/CommunityThreadScreen.tsx', 2, 'letter tile, hairline on a white card (the post, its replies)'],
-  ['screens/community/CommunitySpaceChatScreen.tsx', 2, "icon circle (the closed note's ring), hairline (the closed bar's top line)"],
+  ['screens/community/CommunitySpaceChatScreen.tsx', 6, "icon circle (the closed note's ring), hairline (the closed bar's top line), the coach-only band as drawn (CHAT-LOOK-M, the owner's goal pictures of 12-27 over the cream card), comments"],
   ['screens/community/CoachCommunitySearchScreen.tsx', 4, 'avatar tile, the marked word, skeleton, icon tile'],
   ['screens/community/coach-dm/CoachDmListScreen.tsx', 4, 'skeleton, comment'],
   ['screens/community/coach-dm/CoachDmNewScreen.tsx', 1, 'avatar tile'],
