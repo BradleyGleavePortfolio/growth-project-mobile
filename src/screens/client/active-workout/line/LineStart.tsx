@@ -49,8 +49,7 @@ export function LineStart({ plan, nameOf, note, author, resume, loading, waiting
     ...(name ? [{ kind: 'title', text: name } as const] : []),
     { kind: 'label', soft: true, text: lineWords.facts(plan.exercises.length, plan.durationMinutes), onPress: openList },
   ];
-  const words = note?.trim();
-  const day: LineDraw[] = words ? [{ kind: 'coach', text: words }, ...(author ? [{ kind: 'label', soft: true, text: author } as const] : [])] : [];
+  const day: LineDraw[] = note ? [{ kind: 'coach', text: note }, ...(author ? [{ kind: 'label', soft: true, text: author } as const] : [])] : [];
   const [first] = plan.exercises;
   // What the coach set for it; without a weight only how often: "Wall Slide, 6 times".
   const numbers = first && { weight: first.weight_lbs ?? 0, reps: first.reps_or_duration_seconds, bw: !first.weight_lbs, timed: isTimedRow(first), quiet: false };
