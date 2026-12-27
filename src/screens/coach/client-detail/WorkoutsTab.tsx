@@ -11,6 +11,7 @@ import { exerciseNameKey } from '../../../utils/workout/exerciseSearch';
 import { setVolume } from '../../../utils/workout/exerciseUnit';
 import { AdjustForClientEntry } from '../../../components/coach/ai-entry/AdjustForClient';
 import { spacing, typography } from '../../../theme/tokens';
+import { lineWords } from '../../client/active-workout/line/lineWords';
 
 export function WorkoutsTab({
   workoutSessions,
@@ -130,7 +131,7 @@ export function WorkoutsTab({
               {/* COACH-SEES-NOTE-M: what the client said about the whole workout when it ended. */}
               {session.howHard || session.coachNote ? (
                 <View style={{ gap: spacing.xs, marginBottom: spacing.md }}>
-                  {session.howHard ? <Text style={meta}>{`How hard: ${session.howHard} of 10`}</Text> : null}
+                  {session.howHard ? <Text style={meta}>{`How hard: ${lineWords.feltAs(session.howHard) ?? `${session.howHard} of 10`}`}</Text> : null}
                   {session.coachNote ? (
                     <Text style={[body, { color: sc.textPrimary }]}>{`Note for the coach: ${session.coachNote}`}</Text>
                   ) : null}

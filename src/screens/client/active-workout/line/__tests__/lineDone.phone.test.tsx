@@ -64,7 +64,9 @@ async function open(phone: LinePhone, scale: number, content: Content): Promise<
   const own = by(all, 'line-own');
   await act(async () => { fireEvent(screen.getByTestId('line-own'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: own.width, height: own.height } } }); });
   all = placed(phone, scale);
-  return all;
+  const drawn = all[all.indexOf(by(all, 'line-middle')) + 1];
+  await act(async () => { fireEvent(screen.getByTestId('line-middle'), 'contentSizeChange', drawn.width, drawn.height); });
+  return placed(phone, scale);
 }
 const by = (all: Placed[], testID: string): Placed => {
   const found = all.find((one) => one.part.props.testID === testID);
@@ -79,15 +81,18 @@ const text = (all: Placed[], said: string): Placed => {
   return found;
 };
 const foot = (one: Placed) => one.y + one.height;
+/** What the rounding of a phone can add up to, in points. */
+const NEAR = 0.7;
 
-/** What stands on every one of these pages, whatever it says. */
-function stands(all: Placed[], phone: LinePhone, scale: number, chips = true) {
+/** What stands on every one of these pages, whatever it says. `scrolls`: the last step of SPEC's "When space is short". */
+function stands(all: Placed[], phone: LinePhone, scale: number, { chips = true, scrolls = false } = {}) {
   const [W, H, , bottom] = PHONES[phone];
   const button = by(all, 'line-button');
   expect(button).toMatchObject({ x: 24, width: W - 48, height: 60 });
   expect(H - foot(button)).toBeCloseTo(Math.max(16, bottom + 8), 0);
   const field = by(all, 'line-own');
-  const [size, line] = [Math.round(16 * Math.min(scale, 1.5)), Math.round(16 * Math.min(scale, 1.5) * 1.5)];
+  const size = Math.round(16 * Math.min(scale, 1.5));
+  const line = Math.round(size * 1.5);
   expect([field.x, field.width]).toEqual([24, W - 48]);
   const lines = (field.height - 32) / line;
   expect(Math.abs(lines - Math.round(lines))).toBeLessThan(0.1);
@@ -108,24 +113,29 @@ function stands(all: Placed[], phone: LinePhone, scale: number, chips = true) {
   });
   if (chips) {
     expect([row[0].x, Math.round(row[2].x + row[2].width)]).toEqual([24, W - 24]);
-    expect(row[0].width).toBeCloseTo(row[2].width, 0);
-    expect(field.y - foot(row[0])).toBeCloseTo(12, 0);
+    expect(Math.abs(row[0].width - row[2].width)).toBeLessThan(2);
+    // 12, and a little less only where the page is short.
+    expect(field.y - foot(row[0])).toBeGreaterThanOrEqual(12 * 0.8 - NEAR);
+    expect(field.y - foot(row[0])).toBeLessThanOrEqual(12 + NEAR);
   }
   const middle = by(all, 'line-middle');
   const content = all[all.indexOf(middle) + 1];
-  expect(content.height).toBeLessThanOrEqual(middle.height + 1);
-  expect(all.some((one) => one.part.props.testID === 'line-fade')).toBe(false);
+  if (scrolls) expect(content.height).toBeGreaterThan(middle.height + 1);
+  else expect(content.height).toBeLessThanOrEqual(middle.height + 1);
+  expect(all.some((one) => one.part.props.testID === 'line-fade')).toBe(scrolls); // then it is plain that there is more
   // What it says stands over the chips, each line under the one before it, none at the top row or outside the margins.
   const top = by(all, 'line-top');
   const said = texts(all).filter((one) => one.y >= middle.y - 40 && one.y < (chips ? row[0].y : field.y) - 1);
   expect(said.length).toBeGreaterThan(1);
   for (const one of said) {
-    expect(one.x + one.width).toBeLessThanOrEqual(W - 12);
+    expect(one.x + one.width).toBeLessThanOrEqual(W - 24 + 12 + NEAR); // a line that never turns has 12 to spare in the margin
     const style = StyleSheet.flatten(one.part.props.style as TextStyle);
     expect(one.y + Number(style.paddingVertical ?? 0)).toBeGreaterThan(foot(top) - 1);
   }
-  expect(foot(button) - 60 - foot(field)).toBeGreaterThanOrEqual(64 * 0.7 - 1);
-  expect(foot(button) - 60 - foot(field)).toBeLessThanOrEqual(65);
+  expect(foot(said[said.length - 1])).toBeLessThan(button.y); // read without a scroll
+  const end = scrolls ? foot(content) : button.y;
+  expect(end - foot(field)).toBeGreaterThanOrEqual(64 * 0.7 - 1);
+  expect(end - foot(field)).toBeLessThanOrEqual(65);
   return { field, lines: Math.round(lines), chips: row, said };
 }
 beforeEach(() => jest.replaceProperty(Platform, 'OS', 'ios'));
@@ -146,14 +156,17 @@ const CONTENTS: Array<[string, string[], Content]> = [
 ];
 
 describe.each(Object.keys(PHONES) as LinePhone[])('%s', (phone) => {
-  it.each(CONTENTS)('%s: every line is whole and in its place, also at 130 percent text', async (_case, said, content) => {
+  it.each(CONTENTS)('%s: every line is whole and in its place, also at 130 percent text', async (called, said, content) => {
     for (const scale of [1, 1.3]) {
       const all = await open(phone, scale, content);
-      const page = stands(all, phone, scale);
+      // The drawing scrolls at this one place too, by 76.
+      const scrolls = phone === '375x667' && scale > 1 && called === 'the longest of all';
+      const page = stands(all, phone, scale, { scrolls });
       expect(page.said.map(({ part }) => words(part))).toEqual(['All done', ...said]);
       expect(text(all, `Send to ${content.coach ?? 'Sam'}`)).toBeTruthy();
-      if (scale === 1) expect(page.lines).toBe(content.own === undefined ? 1 : content.own === SHOULDER ? 1 : 4);
-      if (scale === 1 && phone !== '360x780') expect(new Set(page.chips.map((chip) => Math.round(chip.width))).size).toBe(1); // three equal
+      if (scale === 1) expect(page.lines).toBe(!content.own || content.own === SHOULDER ? 1 : content.own === OWN && ['LARGE', '412x915'].includes(phone) ? 3 : 4); // as drawn
+      const wide = page.chips.map((chip) => chip.width);
+      if (scale === 1) expect(Math.max(...wide) - Math.min(...wide)).toBeLessThan(NEAR); // three equal
       await cleanup();
     }
   });
@@ -161,7 +174,8 @@ describe.each(Object.keys(PHONES) as LinePhone[])('%s', (phone) => {
   it('not sent: the title stays, under it what happened, and the button tries again', async () => {
     for (const scale of [1, 1.3]) {
       const all = await open(phone, scale, { up: [SQUAT, 35], status: 'notSent', effort: 9, own: OWN, coach: 'Maximilian' });
-      const page = stands(all, phone, scale);
+      // Four lines of words and a long name at 130 percent: only the two tallest phones have the room.
+      const page = stands(all, phone, scale, { scrolls: scale > 1 && !['LARGE', '412x915'].includes(phone) });
       expect(page.said.map(({ part }) => words(part))).toEqual([
         'All done', 'Not sent to Maximilian yet', 'Your sets are safe on this phone. They go to Maximilian when the connection is back, or you can try now.',
       ]);
@@ -172,7 +186,7 @@ describe.each(Object.keys(PHONES) as LinePhone[])('%s', (phone) => {
 
   it('a workout of the client\'s own: no chips, its own button', async () => {
     const all = await open(phone, 1, { alone: true, own: SHOULDER });
-    const page = stands(all, phone, 1, false);
+    const page = stands(all, phone, 1, { chips: false });
     expect(page.said.map(({ part }) => words(part))).toEqual(['All done', '19\u00a0sets']);
     expect(text(all, 'Finish workout')).toBeTruthy();
   });

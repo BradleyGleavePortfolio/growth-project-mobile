@@ -1,8 +1,22 @@
-/** LINE-FRAME-M: the last page. A stand-in with the title and the button; LINE-DONE-M draws the page. */
-import React from 'react';
-import { LinePage } from './LinePage';
+/**
+ * LINE-DONE-M: the last page. What went up (lineResult), how it felt in one tap, the client's own words, and the button that
+ * sends it to the coach. Nothing is kept here: the answer and the words are the engine's, which fixes them at the first Send
+ * and sends the same again on "Try again". A workout of the client's own has no chips, and its words are its note.
+ */
+import React, { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, BackHandler, Keyboard, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import ShareSheet, { type ShareCardContent } from '../../../../components/share/ShareSheet';
+import { bestCard } from '../../../../components/share/shareCards';
+import { featureFlags } from '../../../../config/featureFlags';
+import { radius } from '../../../../theme/tokens';
+import { HapticService } from '../../../../ui/haptics/haptics.service';
+import { getTodayString } from '../../../../utils/date';
+import { NOTE_MAX } from '../summaryC5';
+import { LinePage, type LineDraw } from './LinePage';
 import { barParts, type LineEngine } from './lineModel';
-import { lineWords } from './lineWords';
+import { lineResult } from './lineResult';
+import { ems, interLine, sizes, type LineColors } from './lineRules';
+import { FELT, lineWords } from './lineWords';
 
 export interface LineDoneProps {
   engine: LineEngine;
@@ -10,18 +24,138 @@ export interface LineDoneProps {
   coach: string;
 }
 
+const CHIP = 48;
+const BESIDE = 8;
+/** The words grow to this many lines, then they scroll inside. */
+const OWN_LINES = 4;
+/** Over the words, and under them with the line they stand on. */
+const OWN_AIR = 32;
+/** The note of a workout of the client's own, as today's page takes it. */
+const OWN_NOTE_MAX = 2000;
+
 export function LineDone({ engine, coach }: LineDoneProps): React.ReactElement {
   const { exercises, assignmentId, finished, send, again, leave } = engine;
-  const notSent = finished.status === 'notSent';
+  const { status, effort, setEffort, records } = finished;
+  const notSent = status === 'notSent';
+  const shut = status !== 'open';
+  const { width, height, fontScale } = useWindowDimensions();
+  const { col, label: size } = sizes(width, height, fontScale || 1);
+  const [card, setCard] = useState<ShareCardContent | null>(null);
+  const [ownHeight, setOwnHeight] = useState<number | null>(null);
+
+  const [title, safe] = lineWords.notSent(assignmentId ? coach : null);
+  // Said once each time a send did not go out; the coach's name that arrives later does not say it again.
+  useEffect(() => {
+    if (notSent) AccessibilityInfo.announceForAccessibility(`${title}. ${safe}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notSent]);
+  // Not sent: Android's Back goes where the cross goes, not to a page that still offers to start this workout.
+  useEffect(() => {
+    if (!notSent) return undefined;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!engine.inFront()) return false;
+      engine.leave();
+      return true;
+    });
+    return () => back.remove();
+  }, [notSent, engine]);
+
+  const result = lineResult({ ...engine, records });
+  const lines = (): LineDraw[] => {
+    if (notSent) return [{ kind: 'name', text: title }, { kind: 'label', text: safe }];
+    if (!('name' in result)) return [{ kind: 'result', text: lineWords.setsDone(result.done, result.of) }];
+    const { name, weight, best } = result;
+    const share = best && featureFlags.shareSheetV2 ? {
+      spoken: lineWords.share(name, weight),
+      onPress: () => { void HapticService.softImpact(); setCard(bestCard(name, weight, getTodayString())); },
+    } : null;
+    return [{ kind: 'name', text: lineWords.upTo(name) }, { kind: 'result', text: lineWords.pounds(weight), ...share }];
+  };
+
+  const [words, setWords, most] = assignmentId ? [finished.note, finished.setNote, NOTE_MAX] : [engine.notes, engine.setNotes, OWN_NOTE_MAX];
+  const chips: LineDraw = {
+    kind: 'box', height: CHIP,
+    draw: (_row, colors) => <Chips chosen={effort} onChoose={setEffort} shut={shut} pale={notSent} size={size} col={col} colors={colors} />,
+  };
+  const own: LineDraw = {
+    kind: 'box', height: ownHeight ?? OWN_AIR + interLine(size, 1.5),
+    draw: (_row, colors) => <OwnWords value={words} onChange={setWords} most={most} shut={shut} size={size} colors={colors} onHeight={setOwnHeight} />,
+  };
+
   return (
-    <LinePage
-      page="done" top="cross" onTop={leave} bar={barParts(exercises)} testID="line-done"
-      groups={[[{ kind: 'end', text: lineWords.allDone }]]}
-      button={{
-        label: notSent ? lineWords.again : assignmentId ? lineWords.sendTo(coach) : lineWords.finish,
-        onPress: notSent ? again : send,
-        busy: finished.status === 'sending',
-      }}
-    />
+    <>
+      <LinePage
+        page="done" top="cross" onTop={leave} bar={barParts(exercises)} testID="line-done"
+        // Nothing was written and nothing can be any more: no field that asks for words.
+        groups={[[{ kind: 'end', text: lineWords.allDone }, ...lines()], [...(assignmentId ? [chips] : []), ...(notSent && !words ? [] : [own])]]}
+        button={{
+          label: notSent ? lineWords.again : assignmentId ? lineWords.sendTo(coach) : lineWords.finish,
+          onPress: () => { Keyboard.dismiss(); (notSent ? again : send)(); },
+          busy: status === 'sending',
+        }}
+      />
+      {featureFlags.shareSheetV2 ? <ShareSheet card={card} onClose={() => setCard(null)} /> : null}
+    </>
   );
 }
+
+/** How it felt: one of three, none until a tap; a second tap takes it back. */
+function Chips({ chosen, onChoose, shut, pale, size, col, colors }: {
+  chosen: number | null; onChoose: (rpe: number | null) => void; shut: boolean; pale: boolean; size: number; col: number; colors: LineColors;
+}) {
+  const third = (col - (FELT.length - 1) * BESIDE) / FELT.length;
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={lineWords.howHard} style={styles.chips}>
+      {FELT.map(([rpe, word]) => {
+        const checked = chosen === rpe;
+        const least = Math.ceil(ems(word, 'inter') * size) + 22; // 10 beside the word, and the outline
+        return (
+          <Pressable
+            key={rpe}
+            onPress={() => { HapticService.selection(); onChoose(checked ? null : rpe); }}
+            disabled={shut}
+            accessibilityRole="radio"
+            accessibilityLabel={word}
+            accessibilityState={{ checked, disabled: shut }}
+            // Each grows from its word to a third; a word that needs more at a large text size takes it from the others. (Not by
+            // flexBasis: a phone passes over it in what scrolls.)
+            style={({ pressed }) => [
+              styles.chip, { width: least, flexGrow: Math.max(0, third - least), borderColor: checked ? colors.fill : pale ? colors.track : colors.edge },
+              checked && { backgroundColor: colors.panel }, pressed && styles.pressed,
+            ]}
+          >
+            <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: 'Inter_500Medium', fontSize: size, lineHeight: interLine(size), color: pale && !checked ? colors.pale : colors.ink }}>{word}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** The client's own words on a line that grows upward; a tap anywhere on it writes. */
+function OwnWords({ value, onChange, most, shut, size, colors, onHeight }: {
+  value: string; onChange: (words: string) => void; most: number; shut: boolean; size: number; colors: LineColors; onHeight: (height: number) => void;
+}) {
+  const field = useRef<TextInput>(null);
+  const line = interLine(size, 1.5);
+  return (
+    <Pressable
+      onPress={() => field.current?.focus()} disabled={shut} accessible={false} testID="line-own"
+      onLayout={(e) => onHeight(e.nativeEvent.layout.height)}
+      style={[styles.own, { borderColor: colors.edge }]}
+    >
+      <TextInput
+        ref={field} value={value} onChangeText={onChange} maxLength={most} editable={!shut} multiline allowFontScaling={false}
+        placeholder={lineWords.ownWords} placeholderTextColor={colors.soft} accessibilityLabel={lineWords.ownWords} textAlignVertical="top"
+        style={{ padding: 0, fontFamily: 'Inter_400Regular', fontSize: size, lineHeight: line, maxHeight: OWN_LINES * line, color: colors.ink }}
+      />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  chips: { flexDirection: 'row', gap: BESIDE },
+  chip: { height: CHIP, borderWidth: 1, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.6 },
+  own: { paddingTop: OWN_AIR / 2, paddingBottom: OWN_AIR / 2 - 1, borderBottomWidth: 1 },
+});

@@ -201,7 +201,7 @@ describe('how it felt', () => {
 
   it('is one group for a screen reader, and the note holds what the server takes', async () => {
     await done();
-    expect(screen.getByRole('radiogroup')).toBeTruthy();
+    expect(screen.getByLabelText('How hard').props.accessibilityRole).toBe('radiogroup');
     expect(field().props.maxLength).toBe(1000);
   });
 });
@@ -272,7 +272,7 @@ describe('never twice', () => {
     expect(asked().at(-1)![0]).toBe('Log this workout?');
     expect(asked().at(-1)![2].map((b) => b.text)).toEqual(['Keep training', 'Save for later', 'Finish and log']);
     await answer('Finish and log');
-    await tap('line-button').catch(() => undefined); // it is gone already, or it waits
+    if (screen.queryByTestId('line-button')) await tap('line-button'); // still here: a second send at once
     await onTrain();
     await settled();
     expect([posts().length, ticked.map((t) => t.post_rpe)]).toEqual([1, [9]]);
@@ -378,16 +378,22 @@ describe('never lost', () => {
     expect(await screen.findByTestId('line-done')).toBeTruthy();
   });
 
-  it('Android\'s Back and "Keep training" are back at the sets, and nothing is sent', async () => {
+  it.each([
+    ['Android\'s Back', async () => { await goBack(); expect(asked()).toEqual([]); }],
+    ['"Keep training"', async () => { await tap('line-cross'); await answer('Keep training'); }],
+  ])('%s is back at the sets with the answer and the words kept, and nothing is sent', async (_way, leave) => {
     await done();
-    await tap('line-cross');
-    await answer('Keep training');
+    await choose('Easy');
+    await write(words);
+    await leave();
     expect([screen.queryByTestId('line-done'), left]).toEqual([null, []]);
     expect(screen.getByText(BENCH)).toBeTruthy();
+    await act(async () => { mockEngine.finish(); });
+    expect([chosen(), field().props.value]).toEqual([['Easy'], words]);
   });
 
   it('refused by the server: today\'s words, back at the sets, and the cross then has "Leave"', async () => {
-    way = () => ({ status: 422, data: { code: 'WORKOUT_INVALID', message: 'no' } });
+    way = () => ({ status: 400, data: { code: 'WORKOUT_INVALID', message: 'no', next_step: 'Check the sets, then send it again.' } });
     await done();
     await choose('Hard');
     await tap('line-button');
@@ -406,7 +412,8 @@ describe('never lost', () => {
 describe('a workout of the client\'s own', () => {
   it('no chips, the words go into its note, "Finish workout" sends at once and nobody is told', async () => {
     await done(ONE, null);
-    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(screen.queryByLabelText('How hard')).toBeNull();
+    expect(screen.queryAllByRole('radio')).toEqual([]);
     expect(button()).toBe('Finish workout');
     expect(field().props.maxLength).toBe(2000);
     await write(words);
