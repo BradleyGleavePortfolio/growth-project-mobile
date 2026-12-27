@@ -178,7 +178,10 @@ async function mount(): Promise<View> {
   await waitFor(() => expect(view.getByTestId('coach-home-new-space')).toBeTruthy());
   return view;
 }
-const press = (view: View, id: string) => act(async () => { fireEvent.press(view.getByTestId(id)); });
+/** The page's clock stands still but for the taps: each comes a second after the one before, as a person's does. (The button at the
+ * foot waits 400 ms after a step change, DECISION 8132037401 of mobile#1316; CSLLayers has the cases of that wait.) */
+let clock = 0;
+const press = (view: View, id: string) => act(async () => { clock += 1000; fireEvent.press(view.getByTestId(id)); });
 const disabled = (view: View, id: string) => view.getByTestId(id).props.accessibilityState?.disabled === true;
 const title = (view: View) => view.getByTestId('new-space-title');
 /** Who has access for SPACE, then Change visibility: step 2 of New space for it. */
@@ -215,6 +218,7 @@ beforeEach(() => {
   mockDelete.mockReset();
   Object.values(mockHaptics).forEach((f) => f.mockReset());
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  jest.spyOn(performance, 'now').mockImplementation(() => clock);
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -242,6 +246,7 @@ describe('V1 to V3: step 2 for a space opens on its current choice', () => {
     await press(view, 'new-space-clients');
     http[COHORT_URL] = cohort('clients');
     await act(async () => {
+      clock += 1000;
       fireEvent.press(view.getByTestId('new-space-save'));
       fireEvent.press(view.getByTestId('new-space-save'));
     });

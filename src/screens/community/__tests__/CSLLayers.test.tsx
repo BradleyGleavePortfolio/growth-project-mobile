@@ -15,7 +15,7 @@
  * the terms gate and the stack's other pages. Names, ids and counts are made up.
  */
 import React from 'react';
-import { Alert, Platform, StyleSheet } from 'react-native';
+import { Alert, Platform, ScrollView, StyleSheet } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
@@ -184,7 +184,10 @@ async function openNewSpace(): Promise<View> {
   await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityNewSpace'));
   return view;
 }
-const press = (view: View, id: string) => act(async () => { fireEvent.press(view.getByTestId(id)); });
+/** The page's clock stands still but for the taps: each comes a second after the one before, as a person's does. (The button at the
+ * foot waits 400 ms after a step change, DECISION 8132037401 of mobile#1316; CSLLayers has the cases of that wait.) */
+let clock = 0;
+const press = (view: View, id: string) => act(async () => { clock += 1000; fireEvent.press(view.getByTestId(id)); });
 const flat = (node: { props: { style?: unknown } }) => (StyleSheet.flatten(node.props.style as never) ?? {}) as Record<string, unknown>;
 const sign = (scope: Parameters<typeof within>[0], name: string) => within(scope).queryByTestId(`glyph-${name}`, { includeHiddenElements: true });
 const title = (view: View) => view.getByTestId('new-space-title').props.children;
@@ -210,6 +213,7 @@ beforeEach(() => {
   mockPost.mockReset().mockImplementation(async (_url: string, body: { name: string }) => created(body.name));
   Object.values(mockHaptics).forEach((f) => f.mockReset());
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  jest.spyOn(performance, 'now').mockImplementation(() => clock);
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -736,6 +740,7 @@ describe('FIX-CSLM-2: inside a package section the package pick comes ticked, an
       } finally {
         notifyManager.setScheduler(defaultScheduler);
       }
+      clock += 1000;
       await fireEvent.press(view.getByTestId(tap));
     });
     expect(mockPost.mock.calls.map(([, body]) => body)).toEqual([]);
@@ -772,6 +777,7 @@ describe('FIX-CSLM-2: inside a package section the package pick comes ticked, an
       mockCreateCommit = () => undefined;
     }
     await waitFor(() => expect(ticked(view)).toEqual([]));
+    clock += 1000;
     for (const tap of reachable) await act(async () => { tap(); });
     expect(mockPost.mock.calls.map(([, body]) => body)).toEqual([]);
   });
@@ -952,5 +958,119 @@ describe('COACH-NEW-SPACE-M: the page as drawn (coach_5, coach_6)', () => {
     } finally {
       Platform.OS = os;
     }
+  });
+});
+
+// Round 1 of mobile#1316 (LO C1 to C3, LS C1 and C2, DECISION 8132037401). T1 to T3 are LS's A1 to A3.
+describe('COACH-NEW-SPACE-M, fix round 1: one tap, one step', () => {
+  /** The one button at the foot, whatever step is open: the place under the coach's thumb, not a name. */
+  const foot = (view: View) => within(view.getByTestId('coach-new-space-footer')).getByRole('button');
+  const tapFoot = (view: View) => act(async () => { fireEvent.press(foot(view)); });
+  /** Two taps on the same spot, the second `after` ms after the first one's page is drawn. */
+  async function twoTaps(view: View, after = 150) {
+    clock += 1000;
+    await tapFoot(view);
+    clock += after;
+    await tapFoot(view);
+  }
+  const name = (view: View, to = 'Food on the go') => act(async () => { fireEvent.changeText(view.getByTestId('new-space-name'), to); });
+  const bodies = () => mockPost.mock.calls.map(([, body]) => body);
+
+  it('T1: Public picked, two quick taps on Next: the page that says what people see opens, no public space is made; a later tap makes it', async () => {
+    serve();
+    const view = await openNewSpace();
+    await name(view, 'Morning Mobility two');
+    await press(view, 'new-space-next');
+    await press(view, 'new-space-public');
+    await twoTaps(view);
+    expect(bodies()).toEqual([]);
+    expect(view.getByText('Before Morning Mobility two goes public')).toBeTruthy();
+    clock += 1000;
+    await tapFoot(view);
+    expect(bodies()).toEqual([{ name: 'Morning Mobility two', kind: 'chat', visibility: 'public' }]);
+  });
+
+  it('T2: two quick taps on "Next: visibility": the question opens, no space for all clients is made; a later tap makes it', async () => {
+    serve();
+    const view = await openNewSpace();
+    await name(view);
+    await twoTaps(view);
+    expect(bodies()).toEqual([]);
+    expect(view.getByText('Who can join Food on the go?')).toBeTruthy();
+    clock += 1000;
+    await tapFoot(view);
+    expect(bodies()).toEqual([{ name: 'Food on the go', kind: 'chat', visibility: 'clients' }]);
+  });
+
+  it("T3: two quick taps inside a package section: its packages open, nothing is made; a later tap sends the section's own", async () => {
+    serve(LAYERS.map((r) => (r.id === uuid(13) ? { ...r, package_ids: ['pkg-spring'] } : r)));
+    const view = await openNewSpace();
+    await name(view);
+    await pickInside(view, 13);
+    await twoTaps(view);
+    expect(bodies()).toEqual([]);
+    expect(title(view)).toBe('Included with a package');
+    clock += 1000;
+    await tapFoot(view);
+    expect(bodies()).toEqual([{ name: 'Food on the go', kind: 'chat', visibility: 'package', package_ids: ['pkg-spring'], parent_id: uuid(13) }]);
+  });
+
+  it('T4: the button waits 400 ms after every step change, on the way back too, and not after a card is picked', async () => {
+    serve();
+    const view = await openNewSpace();
+    await name(view);
+    await twoTaps(view, 399);
+    expect([title(view), bodies()]).toEqual(['Visibility', []]);
+    await press(view, 'new-space-public');
+    await tapFoot(view); // straight after the card: no step has changed, so Next goes on
+    expect(title(view)).toBe('Public on TGP');
+    await press(view, 'new-space-back');
+    clock += 399;
+    await tapFoot(view);
+    expect(title(view)).toBe('Visibility');
+    await press(view, 'new-space-back');
+    clock += 399;
+    await tapFoot(view);
+    expect(title(view)).toBe('New space');
+    clock += 1;
+    await tapFoot(view);
+    expect(title(view)).toBe('Visibility');
+    expect(bodies()).toEqual([]);
+  });
+
+  it('T5: "You can change this later." is not said while Public is picked: a public space cannot be changed in the app', async () => {
+    serve();
+    const view = await openNewSpace();
+    await toWho(view);
+    const later = () => view.queryByText('You can change this later.') !== null;
+    expect(later()).toBe(true);
+    await press(view, 'new-space-public');
+    expect(later()).toBe(false);
+    await press(view, 'new-space-package');
+    expect(later()).toBe(true);
+    // A Section cannot be public: the picked Public falls back to All my clients, and the line is true again.
+    await press(view, 'new-space-public');
+    await press(view, 'new-space-back');
+    await press(view, 'new-space-kind-section');
+    await press(view, 'new-space-next');
+    expect(later()).toBe(true);
+  });
+
+  it('T6: every step opens at its top, on the way back too; a picked card leaves the page where it is', async () => {
+    serve();
+    const view = await openNewSpace();
+    let offset = 0;
+    jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation((to) => { offset = (to as { y: number }).y; });
+    const from = async (id: string) => { offset = 144; await press(view, id); return offset; };
+    await name(view);
+    expect(await from('new-space-next')).toBe(0);
+    expect(await from('new-space-package')).toBe(144);
+    expect(await from('new-space-next')).toBe(0);
+    expect(await from('new-space-back')).toBe(0);
+    expect(await from('new-space-public')).toBe(144);
+    expect(await from('new-space-next')).toBe(0);
+    expect(await from('new-space-back')).toBe(0);
+    expect(await from('new-space-back')).toBe(0);
+    expect(title(view)).toBe('New space');
   });
 });
