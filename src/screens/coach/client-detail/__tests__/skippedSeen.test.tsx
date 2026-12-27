@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, waitFor, within } from '@testing-library/react-native';
 import { exerciseLibraryApi } from '../../../../api/exerciseLibraryApi';
 import { coachApi } from '../../../../services/api';
-import { onPhone, type Part } from '../../../../testSupport/phoneScreen';
+import { onPhone, type Part, type Placed } from '../../../../testSupport/phoneScreen';
 import { layout } from '../../../../theme/tokens';
 import { testColors } from '../../../client/wearables/recoveryTestColors';
 import { WorkoutsTab } from '../WorkoutsTab';
@@ -196,11 +196,11 @@ describe('a part of an exercise', () => {
 });
 
 describe('swapped and added', () => {
-  it('swapped after one set, one left: the old line reads as today, the number says one set is missing', async () => {
+  it('swapped after one set, one left: the old line reads as today, the number says one set is missing, the new one says what it replaced', async () => {
     const v = await openFile([workout('w', [lift('Back Squat', 1, 1), lift('Leg Press', null, 1)])], [day([
       saved('Back Squat', some(1, 1), { plan_order: 1, asked_sets: 3 }), saved('Leg Press', some(1, 2), { instead_of: 1 }),
     ])]);
-    expect(card(v)).toEqual(['2', 'Exercises', '2 of 3', 'Sets', '700', 'Volume (lb)', 'Back Squat', `1 set · ${line(1)}`, 'Leg Press', `1 set · ${line(1)}`]);
+    expect(card(v)).toEqual(['2', 'Exercises', '2 of 3', 'Sets', '700', 'Volume (lb)', 'Back Squat', `1 set · ${line(1)}`, 'Leg Press', 'In place of Back Squat', `1 set · ${line(1)}`]);
   });
 
   it.each<[string, Extra]>([['with the asked sets', { asked_sets: 3 }], ['without them', {}]])(
@@ -224,6 +224,82 @@ describe('swapped and added', () => {
   });
 });
 
+describe('which exercise of the coach a swap replaced', () => {
+  const SQUAT = 'seed:legs-001';
+  const PRESS = 'seed:legs-004';
+  const swap = (done_exercise_external_id: string | null = PRESS, exercise_external_id = SQUAT, plan_order = 1) => ({ plan_order, exercise_external_id, done_exercise_external_id });
+  const row = lift('Row', 2, 3);
+  const press = lift('Leg Press', null, 3);
+  const plain = ['Leg Press', `3 sets · ${line(3)}`, 'Row', `3 sets · ${line(3)}`];
+  const told = (old: string) => ['Leg Press', `In place of ${old}`, ...plain.slice(1)];
+  const inSave = (name = 'Leg Press', extra: Extra = {}) => saved(name, some(3, 3), { instead_of: 1, ...extra });
+  const rowSaved = saved('Row', some(3, 3), { plan_order: 2, asked_sets: 3 });
+  const lines = async (extra: Extra, exercises: unknown[] = [press, row], days: unknown[] = []) => {
+    const v = await openFile([workout('w', exercises, extra)], days, true);
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+    return card(v).slice(6);
+  };
+
+  it('from the server\'s own list, swapped before a set: one line, and it is not called skipped', async () => {
+    expect(await lines({ not_done: [], swapped: [swap()] })).toEqual(told('Back Squat'));
+  });
+
+  it('is read as one sentence', async () => {
+    const v = await openFile([workout('w', [press, row], { not_done: [], swapped: [swap()] })], [], true);
+    await waitFor(() => expect(v.getByLabelText(`Leg Press, in place of Back Squat, 3 sets · ${line(3)}`).props.accessible).toBe(true));
+  });
+
+  it('an exercise our list does not hold: its name is in the saved finish', async () => {
+    const mine = lift('Sandbag March', null, 3);
+    expect(await lines({ not_done: [], swapped: [swap(null)] }, [mine, row], [day([inSave('Sandbag March'), rowSaved])])).toEqual(['Sandbag March', ...told('Back Squat').slice(1)]);
+  });
+
+  it('one exercise of the coach, two in its place: each says so', async () => {
+    const curl = lift('Leg Curl', null, 1);
+    expect(await lines({ not_done: [], swapped: [swap(), swap('seed:legs-009')] }, [press, lift('Leg Extension', null, 1), curl, row]))
+      .toEqual([...told('Back Squat').slice(0, 3), 'Leg Extension', 'In place of Back Squat', `1 set · ${line(1)}`, 'Leg Curl', `1 set · ${line(1)}`, ...plain.slice(2)]);
+  });
+
+  it.each<[string, Extra]>([['its empty list', { not_done: [], swapped: [] }], ['its "not known"', { not_done: null, swapped: null }]])(
+    'the server\'s word wins over the saved finish: %s', async (_case, extra) => {
+      const days = [day([saved('Back Squat', some(0, 3), { plan_order: 1, asked_sets: 3 }), inSave(), rowSaved])];
+      expect(await lines(extra, [press, row], days)).toEqual(plain);
+    });
+
+  it.each<[string, Extra, unknown[], unknown[]]>([
+    ['an added exercise beside a swapped one', { swapped: [swap('seed:legs-009')] }, [press, row], []],
+    ['one name in place of two of the coach\'s', { swapped: [swap(), swap(PRESS, 'seed:legs-002', 3)] }, [press, row], []],
+    ['the coach\'s own exercise of the same name', { swapped: [swap()] }, [lift('Leg Press', 1, 3), row], []],
+    ['the replaced one has no name in the saved finish', {}, [press, row], [day([inSave(), rowSaved])]],
+    ['a finish without the mark', {}, [press, row], [day([saved('Back Squat', some(0, 3), { plan_order: 1, asked_sets: 3 }), saved('Leg Press', some(3, 3)), rowSaved])]],
+    ['broken rows', { swapped: [null, 7, 'x', { ...swap(), plan_order: '1' }, { ...swap(), exercise_external_id: null }] }, [press, row], []],
+    ['a list that is text', { swapped: 'Leg Press' }, [press, row], []],
+  ])('no line where it is not known: %s', async (_case, extra, exercises, days) => {
+    expect((await lines({ not_done: [], ...extra }, exercises, days)).slice(0, 4)).toEqual(plain);
+  });
+
+  it('two exercises of one name on that day, one swapped in and one added: neither says it', async () => {
+    const twice = { not_done: [], swapped: [swap()] };
+    const v = await openFile([workout('am', [press, row], twice), workout('pm', [press, row], twice)], [], true);
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+    expect([card(v, 'am').slice(6), card(v, 'pm').slice(6)]).toEqual([plain, plain]);
+  });
+
+  const UUID = '3f0a73fa-3d3a-4f6d-bf30-532511b0fb75';
+  it('the exercise the client did does not wait for the name of the other one', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    getById.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const v = await openFile([workout('w', [press, row], { not_done: [], swapped: [swap(PRESS, UUID)] })], [], true);
+    expect(card(v).slice(6)).toEqual(plain);
+    await act(async () => { answer({ data: { id: UUID, name: 'sled push' } }); });
+    await waitFor(() => expect(card(v).slice(6)).toEqual(told('Sled Push')));
+  });
+
+  it('a name that does not come: no line, never the id', async () => {
+    expect(await lines({ not_done: [], swapped: [swap(PRESS, UUID)] })).toEqual(plain);
+  });
+});
+
 describe('not known: today\'s card, word for word', () => {
   const TODAY = ['6', 'Exercises', '17', 'Sets', '5950', 'Volume (lb)', 'Back Squat', `2 sets · ${line(2)}`, ...EIGHT.slice(8)];
   it.each<[string, unknown[], unknown[]]>([
@@ -241,7 +317,7 @@ describe('not known: today\'s card, word for word', () => {
 
   it.each<[string, unknown]>([
     ['text', 'Plank'], ['a row without numbers', [{ exercise_external_id: 'seed:core-001' }]], ['nothing asked', [missing(5, 0, 'seed:core-001', 0)]],
-    ['a row without an exercise', [{ ...missing(5, 0, ''), exercise_external_id: null }]], ['a row of nothing', [null]], ['a number under 0', [missing(5, -1, 'seed:core-001')]],
+    ['a row without an exercise', [{ ...missing(5, 0, ''), exercise_external_id: null }]], ['a row of nothing', [null]], ['a good row beside a broken one', [missing(5, 0, 'seed:core-001'), null]], ['a number under 0', [missing(5, -1, 'seed:core-001')]],
   ])('the server\'s list holds %s', async (_case, not_done) => {
     expect(card(await openFile([workout('w', LOGGED, { not_done })], [day(PAYLOAD)]))).toEqual(TODAY);
   });
@@ -296,18 +372,20 @@ it.each([[412, 915], [360, 780], [393, 852], [440, 956], [320, 693]].flatMap(([w
     const long = 'Single Leg Romanian Deadlift With Dumbbells And A Slow Way Down';
     const rows = PAYLOAD.map((e) => (e.exerciseName === 'Plank' ? { ...e, exerciseName: long } : e));
     const v = await openFile([workout('w', LOGGED)], [day(rows)]);
-    const placed = onPhone(v.container.children as unknown as Part[], { width, height, fontScale });
+    // Without the limit of one line: a number that does not fit turns, and is not cut in silence.
+    const free = (part: Part): Part => ({ type: part.type, props: { ...part.props, numberOfLines: undefined }, children: part.children?.map((c) => (typeof c === 'string' ? c : free(c))) ?? null });
+    const placed = onPhone((v.container.children as unknown as Part[]).map(free), { width, height, fontScale });
     const texts = placed.filter(({ part }) => part.type === 'Text');
     const at = (word: string) => {
       const found = texts.find(({ part }) => say(part as never) === word);
       if (!found) throw new Error(`"${word}" is not on the card`);
       return found;
     };
-    const [name, skipped, sets] = [at(long), at('Skipped'), at('17 of 24')];
-    const lines = ({ part, height: h }: typeof name) => Math.round(h / ((StyleSheet.flatten(part.props.style as object) as { lineHeight: number }).lineHeight * fontScale));
+    const [name, skipped, ...numbers] = [at(long), at('Skipped'), at('6 of 8'), at('17 of 24'), at('5950')];
+    const lines = ({ part, height: h }: Placed) => Math.round(h / ((StyleSheet.flatten(part.props.style as object) as { lineHeight: number }).lineHeight * fontScale));
     expect(lines(skipped)).toBe(1);
     expect(name.x + name.width).toBeLessThan(skipped.x);
     expect(skipped.x + skipped.width).toBeLessThanOrEqual(width - layout.gutter);
-    expect(lines(sets)).toBe(1);
-    expect(sets.width).toBeLessThanOrEqual((width - 2 * layout.gutter - 16) / 3 - 20);
+    expect(numbers.map(lines)).toEqual([1, 1, 1]);
+    expect(new Set(numbers.map(({ part }) => (StyleSheet.flatten(part.props.style as object) as { fontSize: number }).fontSize)).size).toBe(1);
   });
