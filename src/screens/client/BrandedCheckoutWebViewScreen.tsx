@@ -356,7 +356,7 @@ export default function BrandedCheckoutWebViewScreen() {
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
       <StatusBar barStyle="light-content" backgroundColor={tokens.brand[800]} />
       {/* The app's strip behind the clock takes the header's green. An iPhone draws this page over the strip. */}
-      {Platform.OS === 'ios' ? null : <ForestStatusBar />}
+      {Platform.OS === 'ios' ? <ForestStatusBar /> : null}
       <View style={styles.header} testID="branded-checkout-header">
         <View style={styles.headerLogoSlot}>
           <View

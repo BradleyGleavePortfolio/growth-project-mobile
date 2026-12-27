@@ -281,7 +281,7 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
   const onMast = !!pkg && !loading && !error;
   const barInk = onMast ? semanticColors.textOnAccent : semanticColors.textPrimary;
   // Where the page takes the top inset (MODAL_EDGES), the green bar reaches up to the strip behind the clock, green too.
-  const underClock = onMast && Platform.OS !== 'ios';
+  const underClock = Platform.OS !== 'ios';
   return (
     <Screen edges={MODAL_EDGES} scroll={false} contentStyle={styles.bare}>
       {underClock ? <ForestStatusBar /> : null}
@@ -373,7 +373,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       paddingTop: Platform.OS === 'ios' ? 12 : 0,
       paddingBottom: 12,
     },
-    underClock: { marginTop: -layout.statusBarGap, paddingTop: layout.statusBarGap }, // over Screen's own gap
+    underClock: { paddingTop: layout.statusBarGap }, // over Screen's own gap
     backBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
     topTitle: {
       fontFamily: tokens.typography.eyebrow.fontFamily,

@@ -1,0 +1,6 @@
+src/__tests__/boneSwapGuard.test.ts
+src/__tests__/coachPlanEnded.test.tsx
+src/__tests__/greenTopsBand.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/screens/client/__tests__/ClientUpcomingSessionsScreen.parity.test.tsx
+src/screens/client/mealplan/__tests__/PlanMealScreen.test.tsx

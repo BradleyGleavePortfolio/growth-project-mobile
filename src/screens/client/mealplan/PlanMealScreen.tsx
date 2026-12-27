@@ -151,7 +151,7 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
 
   // No meal to name (the plan failed, or the meal left the plan): the masthead without its title, so the strip behind the
   // clock is green in every state and a screen reader meets no empty heading.
-  const band = <PlanMasthead title="" titleStyle={styles.untitled} testID="plan-meal-masthead" />;
+  const band = <View style={{ backgroundColor: mast.ground, height: 49 }} />;
   if (plan.isLoading) {
     return (
       <View style={styles.screen}>
