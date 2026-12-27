@@ -1,0 +1,9 @@
+src/__tests__/seatLoChatReply.test.tsx
+src/__tests__/seatKeepsNew0.test.tsx
+src/__tests__/seatKeepsNew1.test.tsx
+src/__tests__/seatKeepsNew2.test.tsx
+src/__tests__/seatKeepsNew3.test.tsx
+src/__tests__/seatKeepsOld0.test.tsx
+src/__tests__/seatKeepsOld1.test.tsx
+src/__tests__/seatKeepsOld2.test.tsx
+src/__tests__/seatKeepsOld3.test.tsx
