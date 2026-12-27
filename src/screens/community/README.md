@@ -197,13 +197,17 @@ number. Tests: `coachSpaceTree.test.ts`, `api/coachCommunityApi.test.ts`, `hooks
 
 `CoachEditLayoutScreen.tsx` (C6CHAT-S-V2 l1, route `CoachCommunityEditLayout`, registered with the S v2 Home; the menu behind the
 community's name opens it) draws the coach's tree with who sees each space (`CoachSpaceTag.tsx`: the tags stand on this page
-only). The three dots of a row give Move to, Move up and Move down; Move to opens `CoachMoveSheet.tsx` (l3), so everything
-works without a drag. Moves change a draft on the phone (`coachLayout.ts`). Done sends one PATCH
-/community/workspaces/:id/layout with only the rows that changed, then every page that reads `useCoachCohorts()` has the new
-order. Leaving with moves that are not saved asks first; while Done saves, Back waits. A layout that changed on another phone
-is shown as it is now, and the page says so. At most 3 levels, and a section never goes inside itself. New section and New
-space open New space with each section's level in the draft. Tests: `CELLayout.test.tsx`, `CELLayout.btestLO1.test.tsx`,
-`coachLayout.test.ts`, `CoachSpaceTag.test.tsx`.
+only). The top level is its spaces first and its sections after them, each moved among its own kind, because the Home and the
+client's list (`components/community/spaceLayers.ts`) draw it so; `coachLayout.test.ts` U11 holds the two together. The three
+dots of a row give Move to, Move up and Move down; Move to opens `CoachMoveSheet.tsx` (l3), so everything works without a
+drag, and each move is told to a screen reader with the space's new place. Moves change a draft on the phone
+(`coachLayout.ts`). Done sends one PATCH /community/workspaces/:id/layout with only the rows that changed, then every page
+that reads `useCoachCohorts()` has the new order. Leaving with moves that are not saved asks first; while Done saves, Back
+waits. When the server refuses a layout because a space or its section is gone, the page shows the latest one and says so. At
+most 3 levels, and a section never goes inside itself. New section and New space open New space with each section's level in
+the draft; a public space made there comes back to this page while moves are not saved (its invite waits on the Home). Tests:
+`CELLayout.test.tsx`, the seats' `CELLayout.btestLO1`, `btestLO1318` and `btestLS1`, `coachLayout.test.ts`,
+`CoachSpaceTag.test.tsx`.
 
 ## Who has access and Change visibility (COACH-SPACE-ACCESS-M)
 

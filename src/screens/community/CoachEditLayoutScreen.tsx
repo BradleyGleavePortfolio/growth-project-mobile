@@ -3,22 +3,25 @@
  * community's name. Every space and section in the coach's own tree (coachSpaceTree: each level steps in 18, a section
  * its name in capitals and its chevron, who sees it in a tag under the name); each row has "Options for {name}": Move to,
  * Move up and Move down. Move up and Move down act at once among the row's siblings; Move to opens the Move sheet
- * (CoachMoveSheet, l3), so nothing here needs a drag. New section and New space stand at the foot and open New space.
+ * (CoachMoveSheet, l3), so nothing here needs a drag. A move is told aloud, and one into a folded section opens it. The top
+ * level is spaces first, then sections, as the Home and the client's list draw it (coachLayout.ts). New section and New space
+ * stand at the foot and open New space.
  *
  * Moves change a draft only (coachLayout.ts). Done saves the whole layout in one PATCH
  * /community/workspaces/:id/layout (b#1272 CONTRACT 7325950774) with only the rows that changed, puts the saved
  * order in the list every coach page reads and goes back; with nothing moved it goes back with no call. A refusal because
  * the layout changed elsewhere reads the spaces again and shows the server's layout; too_deep keeps the draft and says the
- * depth line; any other failure keeps the draft and says why. The server keeps each space's visibility.
+ * depth line; any other failure keeps the draft, says why and reads the list again. The server keeps each space's visibility.
  *
  * Leaving another way (the iPhone's swipe, Android's Back) asks first while something moved is not saved, and waits while
- * Done saves; then the row options and the foot are off too (FIX-CELM-1). Dragging, its grips and its hint line are
+ * Done saves; then the row options and the foot are off too (FIX-CELM-1). A page over this one that leaves past it (New space
+ * goes to the Home once a public space is made) comes back here instead, with every move kept. Dragging, its grips and its hint line are
  * COACH-LAYOUT-DRAG-M's. The first read with nothing cached is a still skeleton; a failed read says so with Try again.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Alert, Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, usePreventRemove } from '@react-navigation/native';
+import { StackActions, useNavigation, usePreventRemove } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HapticPressable from '../../components/HapticPressable';
@@ -37,7 +40,7 @@ import { Sign, SpaceTag, tagOf, type SignName } from './CoachSpaceTag';
 import CoachMoveSheet from './CoachMoveSheet';
 import { INDENT, MAX_LEVEL, isSection, showsTag, visibleRows } from './coachSpaceTree';
 import {
-  canMoveBy, draftOf, draftRows, layoutChanges, moveBy, moveInto, moveTargets, parentOf, reconcile, type LayoutDraft,
+  canMoveBy, draftOf, draftRows, layoutChanges, moveBy, moveInto, moveTargets, parentOf, placeWords, reconcile, type LayoutDraft,
 } from './coachLayout';
 
 /**
@@ -59,14 +62,17 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
   const cohorts = useCoachCohorts();
   const list = cohorts.data;
   const [draft, setDraft] = useState<LayoutDraft | null>(() => (list ? draftOf(list) : null));
+  const latest = useRef(draft); // two quick taps: the second moves what the first left
+  const put = useCallback((d: LayoutDraft) => { latest.current = d; setDraft(d); }, []);
   // A newer list (a space made from here, one deleted elsewhere) keeps every move made so far. With nothing moved here it
   // stands as the server sent it: an order made on another phone is not this coach's change, to be asked about or sent back.
   const seen = useRef(list);
   useEffect(() => {
     const was = seen.current;
     seen.current = list;
-    if (list) setDraft((d) => (d && was && layoutChanges(was, d).length > 0 ? reconcile(d, list) : draftOf(list)));
-  }, [list]);
+    const d = latest.current;
+    if (list) put(d && was && layoutChanges(was, d).length > 0 ? reconcile(d, list) : draftOf(list));
+  }, [list, put]);
   const rows = useMemo(() => (list && draft ? draftRows(list, draft) : []), [list, draft]);
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [saving, setSaving] = useState(false);
@@ -80,14 +86,39 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
     if (menu.there && !menu.visible) menu.close(next);
     else sheet.close(next);
   };
-  const change = (next: (d: LayoutDraft) => LayoutDraft) => { if (!sending.current) setDraft((d) => (d ? next(d) : d)); };
-  const step = (id: string, by: -1 | 1) => change((d) => moveBy(d, id, by));
+  // A move is told once, with its new place: in the open Move sheet at once, else when the window has gone, because a screen
+  // reader drops words said while one slides away.
+  const toSay = useRef<string | null>(null);
+  const say = useCallback(() => {
+    if (toSay.current) AccessibilityInfo.announceForAccessibility(toSay.current);
+    toSay.current = null;
+  }, []);
+  useEffect(say, [say, menu.there, sheet.there]);
+  const move = (id: string, next: (d: LayoutDraft) => LayoutDraft) => {
+    const was = latest.current;
+    if (sending.current || !was || !list) return;
+    const d = next(was);
+    if (d === was) return;
+    put(d);
+    toSay.current = placeWords(list, d, id);
+  };
+  const step = (id: string, by: -1 | 1) => move(id, (d) => moveBy(d, id, by));
+  const into = (id: string, parent: string | null) => {
+    move(id, (d) => moveInto(d, id, parent));
+    // The section it went to opens, with those above it, so the coach sees where it is.
+    const open = [parent, ...(rows.find((r) => r.cohort.id === parent)?.ancestors ?? [])];
+    setFolded((f) => new Set([...f].filter((x) => !open.includes(x))));
+  };
 
   // Leaving with moves that are not saved asks first, in the words the app's other drafts have; while Done saves, Back waits
   // for its answer. A good save lets go of the hold first (leaving), then the page goes back once, so nothing asks.
   const dirty = !!list && !!draft && layoutChanges(list, draft).length > 0;
   const [leaving, setLeaving] = useState(false);
   usePreventRemove((dirty || saving) && !leaving, ({ data }) => {
+    if (navigation.getState().routes.at(-1)?.name !== 'CoachCommunityEditLayout') {
+      navigation.dispatch(StackActions.popTo('CoachCommunityEditLayout'));
+      return;
+    }
     if (sending.current) return;
     Alert.alert('Discard edits?', 'Changes that have not been saved will be removed.', [
       { text: 'Keep editing', style: 'cancel' },
@@ -138,14 +169,18 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
         try {
           await qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() }, { throwOnError: true });
           const fresh = qc.getQueryData<CoachCohort[]>(coachCommunityKeys.cohorts());
-          if (fresh) setDraft(draftOf(fresh));
+          if (fresh) put(draftOf(fresh));
           Alert.alert(f.title, LAYOUT_SHOWN);
         } catch (readErr) {
           // The re-read failed too: the draft stays and the alert says why the read failed.
           const r = describeCommunityFailure(readErr, 'moderate');
           Alert.alert(r.title, r.message);
         }
-      } else Alert.alert(f.title, f.message);
+      } else {
+        // The save may have landed and only its answer was lost: what the server has now, under the moves kept here.
+        void qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() });
+        Alert.alert(f.title, f.message);
+      }
     } finally {
       // LS C3 (FIX-CELM-1): however the save ends (back, refused, failed, or ended off this page), Done is ready again.
       sending.current = false;
@@ -275,8 +310,8 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
       </Modal>
       {sheet.there && moving && draft ? (
         <CoachMoveSheet key={`sheet-${sheet.opening}`} open={sheet.visible} space={moving} now={parentOf(draft, moving.id)} targets={moveTargets(rows, moving.id)}
-          canUp={canMoveBy(draft, moving.id, -1)} canDown={canMoveBy(draft, moving.id, 1)} onUp={() => step(moving.id, -1)} onDown={() => step(moving.id, 1)}
-          onMove={(parent) => { change((d) => moveInto(d, moving.id, parent)); sheet.close(); }} onClose={() => sheet.close()} onGone={sheet.onGone} />
+          canUp={canMoveBy(draft, moving.id, -1)} canDown={canMoveBy(draft, moving.id, 1)} onUp={() => { step(moving.id, -1); say(); }}
+          onDown={() => { step(moving.id, 1); say(); }} onMove={(parent) => { into(moving.id, parent); sheet.close(); }} onClose={() => sheet.close()} onGone={sheet.onGone} />
       ) : null}
     </View>
   );

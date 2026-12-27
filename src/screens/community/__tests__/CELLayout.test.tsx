@@ -907,6 +907,7 @@ describe('fix round 1 (DECISION 8132031686)', () => {
 
   it('E29: a move is told aloud, once, with the name and its new place; on an iPhone once the window has gone', async () => {
     const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    say.mockClear(); // the preset's stand-in keeps the calls of the cases before
     const said = () => say.mock.calls.map((c) => c[0]);
     serve();
     const view = await openEdit();
@@ -937,6 +938,7 @@ describe('fix round 1 (DECISION 8132031686)', () => {
   it('E30: on Android, where a window goes at once, the move is told once too', async () => {
     jest.replaceProperty(RN.Platform, 'OS', 'android');
     const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    say.mockClear(); // the preset's stand-in keeps the calls of the cases before
     serve();
     const view = await openEdit();
     await menuFor(view, 12);
