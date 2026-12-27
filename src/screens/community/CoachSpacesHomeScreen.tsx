@@ -22,7 +22,8 @@
  * Counts (D10C-OP1, KT-2, its REGISTRY row in memberContentAccess.test.tsx): Reports is the report queue's length; Inbox the
  * rows of the inbox's first server page less the people the coach blocks, at once by the Inbox page's own rule, and
  * dropAuthorFromCoachInbox drops a banned author's rows with no new read. A failed count leaves only its number out. The
- * numbers of the spaces rise while the page stands open (useReadAgain); only a pull turns the wheel at the top.
+ * numbers of the spaces, of Activity and of Inbox rise while the page stands open (useReadAgain); only a pull turns the
+ * wheel at the top.
  *
  * States: the first read is the still skeleton alone; a failed one keeps Client messages and says so with Try again, and an
  * error tick when that fails too; a failed refresh keeps the rows. A space the Home has not drawn before carries a leaf left
@@ -51,6 +52,7 @@ import { fitShare } from '../../ui/text/FitText';
 import { featureFlags } from '../../config/featureFlags';
 import { coachCommunityKeys, useCoachCohorts, useCoachFlagged, useCoachInbox } from '../../hooks/useCoachCommunity';
 import { communityKeys, useCommunityMe, useCommunityWorkspace } from '../../hooks/useCommunity';
+import { activityKeys } from '../../hooks/useCommunityActivity';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import CoachActivityTab, { useActivityCount } from './CoachActivityTab';
@@ -160,7 +162,13 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     return () => { onMessagesTap.delete(showSpaces); };
   }, []);
   useFocusEffect(useCallback(() => { readUnreadAgain(); }, []));
-  useReadAgain(me.data?.unread?.cohort_messages, () => void cohorts.refetch(), () => { void cohorts.refetch(); void flagged.refetch(); });
+  // Activity asks for itself too on the way back to this page (useCommunityActivity), so the two share one read there.
+  const readNumbers = (cancelRefetch: boolean) => {
+    void cohorts.refetch();
+    void inbox.refetch();
+    void qc.invalidateQueries({ queryKey: activityKeys.all }, { cancelRefetch });
+  };
+  useReadAgain(me.data?.unread?.cohort_messages, () => readNumbers(true), () => { readNumbers(false); void flagged.refetch(); });
 
   const menu = useNextWindow<true>();
   const renaming = useNextWindow<NameNow>();

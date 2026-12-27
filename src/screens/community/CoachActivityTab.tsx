@@ -131,8 +131,11 @@ export default function CoachActivityTab(): React.ReactElement {
     const r = await feed.refetch();
     if (r.isError) void HapticService.error();
   };
+  // Only a pull turns the wheel: a read of the page's own never pushes the list down.
+  const [pulled, setPulled] = useState(false);
   const refresh = () => {
-    void feed.refetch();
+    setPulled(true);
+    void feed.refetch().finally(() => setPulled(false));
     if (filter !== 'all') refetchCount();
   };
 
@@ -196,7 +199,7 @@ export default function CoachActivityTab(): React.ReactElement {
       ) : null}
       onEndReached={() => { if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage(); }}
       onEndReachedThreshold={0.5}
-      refreshControl={<RefreshControl refreshing={feed.isRefetching && !feed.isFetchingNextPage} onRefresh={refresh} tintColor={fp.forest} />}
+      refreshControl={<RefreshControl refreshing={pulled} onRefresh={refresh} tintColor={fp.forest} />}
       contentContainerStyle={s.list}
       testID="coach-activity-list"
     />

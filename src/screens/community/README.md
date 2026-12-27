@@ -171,9 +171,9 @@ Home is one plain list, on the coach's first day too. A row is 46 high: a drawn 
 Client messages; Reports, only while one waits or their number could not be read; Spaces, with
 the plus that opens New space; then the coach's own sections (`coachSpaceTree.ts`), each
 folding, "{n} new" while folded, 18 pt further in per level. The page stays mounted, so
-`useReadAgain` (`coachHomeList.ts`) reads the list again when the community's own unread count
-moves, and the list and the reports when the page or the app is back in front: once for each,
-nothing while another page is in front. The platform owner sees several communities:
+`useReadAgain` (`coachHomeList.ts`) reads the list, Activity and Inbox again when the community's
+own unread count moves, and those and the reports when the page or the app is back in front: once
+for each, nothing while another page is in front. The platform owner sees several communities:
 `homeTree` keeps one community's rows together. A public space has a globe, an
 announcement space a speaker. The parts are `components/community/coach/CoachSpaceRow.tsx`.
 
