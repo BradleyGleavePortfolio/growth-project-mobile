@@ -4,10 +4,10 @@
  */
 import React, { useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
-import { useIsFocused } from '@react-navigation/native';
 import type { VideoPlayer } from 'expo-video';
 import { useReducedMotion } from '../../../../hooks/useReducedMotion';
 import { videoPart } from './clipFilms';
+import { usePageInFront } from './useClips';
 
 function useAppInFront(): boolean {
   const [front, setFront] = useState(AppState.currentState !== 'background');
@@ -22,7 +22,7 @@ function useAppInFront(): boolean {
 function Playing({ player, color, onFirstPicture }: { player: VideoPlayer; color: string; onFirstPicture: () => void }) {
   const [pictured, setPictured] = useState(false);
   const still = useReducedMotion();
-  const pageInFront = useIsFocused();
+  const pageInFront = usePageInFront();
   const appInFront = useAppInFront();
   const plays = pictured && pageInFront && appInFront && !still;
   useEffect(() => {

@@ -19,12 +19,14 @@ let mockStill = false;
 jest.mock('../../../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => mockStill }));
 let mockFront = true;
 let mockHere: string[] = [];
-const mockNavigate = jest.fn();
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => mockFront,
-  useNavigation: () => ({ navigate: mockNavigate, getState: () => ({ routeNames: mockHere }) }),
-}));
+const mockHeard: Record<string, Set<() => void>> = { focus: new Set(), blur: new Set() };
+const mockNavigation = {
+  navigate: jest.fn(), getState: () => ({ routeNames: mockHere }), isFocused: () => mockFront,
+  addListener: (name: string, fn: () => void) => { mockHeard[name].add(fn); return () => { mockHeard[name].delete(fn); }; },
+};
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => mockNavigation }));
+/** Another page comes over this one, or goes away again. */
+const front = (yes: boolean) => act(async () => { mockFront = yes; mockHeard[yes ? 'focus' : 'blur'].forEach((fn) => fn()); });
 
 const GOBLET = 'seed:legs-027';
 const link = 'https://files.example/legs-027.mp4?token=1';
@@ -43,9 +45,8 @@ const tree = (dark = false) => (
 );
 /** The page, with the clip in hand but its first picture not yet there. */
 const open = async (dark = false) => {
-  const page = await render(tree(dark));
+  await render(tree(dark));
   await act(async () => { await jest.advanceTimersByTimeAsync(0); });
-  return { again: () => page.rerender(tree(dark)) };
 };
 const has = (url: string | null) => client.setQueryData(['exercises', 'by-id', GOBLET], { id: GOBLET, video_url: url } as unknown as Exercise);
 const hidden = { includeHiddenElements: true };
@@ -55,7 +56,7 @@ const cover = () => screen.queryByTestId('clip-cover', hidden);
 beforeEach(() => {
   jest.useFakeTimers();
   [mockStill, mockFront, mockHere] = [false, true, ['WorkoutMain', 'ActiveWorkout', 'ExerciseDetail']];
-  mockNavigate.mockClear();
+  mockNavigation.navigate.mockClear();
   forgetPlayers();
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   has(link);
@@ -109,14 +110,12 @@ it('stops when the app goes away and goes on when it is back', async () => {
 });
 
 it('stops when another page comes over it', async () => {
-  const page = await open();
+  await open();
   await players[0].loaded();
   await firstPicture();
-  mockFront = false;
-  await page.again();
+  await front(false);
   expect(players[0].playing).toBe(false);
-  mockFront = true;
-  await page.again();
+  await front(true);
   expect(players[0].playing).toBe(true);
 });
 
@@ -133,7 +132,7 @@ it('is one thing for a screen reader, and a tap opens "How to do it"', async () 
   await open();
   const clip = screen.getByRole('button', { name: 'Goblet Squat, how it goes' });
   fireEvent.press(clip);
-  expect(mockNavigate).toHaveBeenCalledWith('ExerciseDetail', { idOrSlug: GOBLET });
+  expect(mockNavigation.navigate).toHaveBeenCalledWith('ExerciseDetail', { idOrSlug: GOBLET });
   expect(screen.getByText('35 lb, 10 times')).toBeTruthy();
 });
 

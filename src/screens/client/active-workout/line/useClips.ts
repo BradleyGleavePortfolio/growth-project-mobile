@@ -2,8 +2,8 @@
  * LINE-CLIPS-M: the clip of the exercise in front, or none. Without one every page stands as it is drawn without, so a page
  * only waits for a clip when there is reason to think there is one, and never longer than a second and a half.
  */
-import { useEffect, useRef, useState } from 'react';
-import { useIsFocused } from '@react-navigation/native';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { VideoPlayer } from 'expo-video';
 import type { Exercise } from '../../../../api/exerciseLibraryApi';
@@ -49,12 +49,22 @@ export interface Clip {
   onFirstPicture: () => void;
 }
 
+/** The page this stands on is in front, as its own navigation has it. */
+export function usePageInFront(): boolean {
+  const navigation = useNavigation();
+  const listen = useCallback((look: () => void) => {
+    const ends = [navigation.addListener('focus', look), navigation.addListener('blur', look)];
+    return () => ends.forEach((end) => end());
+  }, [navigation]);
+  return useSyncExternalStore(listen, navigation.isFocused);
+}
+
 const WAIT_MS = 1500;
 
 /** The clip for the page, or null: the page without one. What it said for a set it does not take back during that set. */
 export function useClip(exercise: ClipOf | null | undefined): Clip | null {
   const client = useQueryClient();
-  const front = useIsFocused();
+  const front = usePageInFront();
   const id = exercise && videoPart() ? listIdOf(exercise) : null;
   const set = `${id} ${exercise?.sets?.filter((one) => one.completed).length ?? 0}`;
   const begin = () => ({ id, set, drawn: awaited(client, id), pictured: false, player: null as VideoPlayer | null });
