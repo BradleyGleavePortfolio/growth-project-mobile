@@ -1,8 +1,8 @@
 /**
  * REPORT-ANY-M (agent 203; owner #200-S4, #201-E6 item 7): the space chat's press and hold (H8). The hold sheet gains
  * C6CHAT-S-V2 c04's Report and Block {name} rows after Reply and Copy; each runs the held row's own SafetyMenu flow (its
- * reasons with the row's card, its Block confirm) once the hold sheet has gone, so it sends exactly what the row's •••
- * sends. The real screen, rows, sheet and SafetyMenu, with CommunitySpaceChatScreen.test.tsx's stand-ins for the wire,
+ * reasons with the row's card, its Block confirm) once the hold sheet has gone, so it sends exactly what the row's
+ * screen reader action sends (CHAT-LOOK-M, the owner 12-27: a message has no dots; Delete and Remove are in the sheet too). The real screen, rows, sheet and SafetyMenu, with CommunitySpaceChatScreen.test.tsx's stand-ins for the wire,
  * the device store, the space list, the voice outbox and the player; every switch on ([R27]). Names are made up.
  */
 import React from 'react';
@@ -155,7 +155,7 @@ const dismissOf = (r: R, testID: string) => {
   return node.props.onDismiss as () => void;
 };
 /** A sheet row; on iOS its action runs only on the hold sheet's onDismiss. */
-const pick = async (r: R, id: 'reply' | 'copy' | 'report' | 'block' | 'cancel') => {
+const pick = async (r: R, id: 'reply' | 'copy' | 'report' | 'block' | 'cancel' | 'remove') => {
   const dismiss = Platform.OS === 'ios' ? dismissOf(r, 'space-chat-sheet') : null;
   await fireEvent.press(r.getByTestId(`space-chat-sheet-${id}`));
   if (dismiss) await act(async () => { dismiss(); });
@@ -198,21 +198,21 @@ describe('H8 SC1-SC6: the hold sheet draws c04\'s rows (Reply, Copy, Report, Blo
     expect(sheetRows(r)).toEqual(['Reply', 'Mute thread', 'Leave thread', 'Report this content', 'Block jo b.', 'Cancel']);
   });
 
-  it('SC5: her own text keeps today\'s sheet: Reply, Copy, Cancel', async () => {
+  it('SC5: her own text: Reply, Copy, Delete message, Cancel', async () => {
     const r = await open();
     await hold(r, 'm6');
-    expect(sheetRows(r)).toEqual(['Reply', 'Copy', 'Mute thread', 'Leave thread', 'Cancel']);
+    expect(sheetRows(r)).toEqual(['Reply', 'Copy', 'Mute thread', 'Leave thread', 'Delete this message', 'Cancel']);
   });
 
-  it('SC6: the coach holds a member\'s text: Reply, Copy, Report, Block jo b., Cancel; Remove stays on the row\'s •••', async () => {
+  it('SC6: the coach holds a member\'s text: Reply, Copy, Report, Block jo b., Remove for everyone (asked first), Cancel', async () => {
     mockRole = 'owner';
     mockUser = { id: 'coach-1', name: 'Sam Okafor', coach_id: '' };
     const r = await open();
     await hold(r, 'm3');
-    expect(sheetRows(r)).toEqual(['Reply', 'Copy', 'Mute thread', 'Leave thread', 'Report this content', 'Block jo b.', 'Cancel']);
-    await pick(r, 'cancel');
-    await fireEvent.press(r.getByTestId('space-chat-menu-m3'));
-    expect(r.getByTestId('space-chat-menu-m3-remove')).toBeTruthy();
+    expect(sheetRows(r)).toEqual(['Reply', 'Copy', 'Mute thread', 'Leave thread', 'Report this content', 'Block jo b.', 'Remove for everyone', 'Cancel']);
+    await pick(r, 'remove');
+    expect(r.getByTestId('space-chat-report-m3-confirm-remove')).toBeTruthy();
+    expect(mockApi.delete).not.toHaveBeenCalled();
   });
 
   it('SC1: the rows hold c04\'s look by tokens (forest Report, red Block) and the hold is one medium tap', async () => {
@@ -258,7 +258,7 @@ describe('H8 SC7-SC8: Report and Block run the row\'s own SafetyMenu once the ho
     expect(alert).toHaveBeenCalledWith('Report sent', expect.any(String));
   });
 
-  it('SC7 iOS: a voice note\'s reasons carry its card and the owner\'s line; once reported its row folds, as the ••• folds it', async () => {
+  it('SC7 iOS: a voice note\'s reasons carry its card and the owner\'s line; once reported its row folds', async () => {
     setOS('ios');
     const r = await open();
     await hold(r, 'm4');
@@ -272,7 +272,7 @@ describe('H8 SC7-SC8: Report and Block run the row\'s own SafetyMenu once the ho
     await act(async () => { menuGone(); });
     expect(await r.findByTestId('space-chat-reported-m4')).toBeTruthy();
     await hold(r, 'm4');
-    expect(r.queryByTestId('space-chat-sheet')).toBeNull(); // SC9: a folded reported note holds nothing
+    expect(sheetRows(r)).toEqual(['Block jo b.', 'Cancel']); // SC9: a folded reported note has nothing to answer; Block stays
   });
 
   it('SC7 Android: the same report from the sheet, at once', async () => {
@@ -285,13 +285,12 @@ describe('H8 SC7-SC8: Report and Block run the row\'s own SafetyMenu once the ho
     expect(alert).toHaveBeenCalledWith('Report sent', expect.any(String));
   });
 
-  it('SC7: the sheet\'s Report sends exactly the body the row\'s ••• sends; once sent, both doors show it done', async () => {
+  it('SC7: the sheet\'s Report sends exactly the body the row\'s screen reader action sends; once sent, neither offers it again', async () => {
     let r = await open();
-    await fireEvent.press(r.getByTestId('space-chat-menu-m3'));
-    await fireEvent.press(r.getByTestId('space-chat-menu-m3-report'));
-    await fireEvent.press(within(r.getByTestId('space-chat-menu-m3-sheet')).getByLabelText(SPAM));
+    await fireEvent(r.getByLabelText(/body m3$/), 'accessibilityAction', { nativeEvent: { actionName: 'report' } });
+    await fireEvent.press(within(r.getByTestId('space-chat-report-m3-sheet')).getByLabelText(SPAM));
     await waitFor(() => expect(reportsSent()).toHaveLength(1));
-    const byDots = reportsSent();
+    const byReader = reportsSent();
     await r.unmount();
     client.clear();
     resetReportedVoiceNotes();
@@ -301,11 +300,9 @@ describe('H8 SC7-SC8: Report and Block run the row\'s own SafetyMenu once the ho
     await pick(r, 'report');
     await fireEvent.press(within(r.getByTestId('space-chat-report-m3-sheet')).getByLabelText(SPAM));
     await waitFor(() => expect(reportsSent()).toHaveLength(1));
-    expect(reportsSent()).toEqual(byDots);
-    // One rule: the row's ••• now shows "Reported", and the hold sheet offers no second Report.
-    await fireEvent.press(r.getByTestId('space-chat-menu-m3'));
-    expect(r.getByTestId('space-chat-menu-m3-reported')).toBeTruthy();
-    await fireEvent.press(r.getByTestId('space-chat-menu-m3-close'));
+    expect(reportsSent()).toEqual(byReader);
+    // One rule: neither the row nor its hold sheet offers a second Report.
+    expect(r.getByLabelText(/body m3$/).props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual(['reply', 'copy', 'block']);
     await hold(r, 'm3');
     expect(sheetRows(r)).toEqual(['Reply', 'Copy', 'Mute thread', 'Leave thread', 'Block jo b.', 'Cancel']);
   });
@@ -375,26 +372,25 @@ describe('H8 SC9-SC10: no hold where the row has nothing to report, and a messag
 
 // ─── FIX-RAM-1 VN-LINE2 (fix 4): the owner's voice note line reads to a client viewer only ─────────────────────────
 describe('VN-LINE2 (FIX-RAM-1): in the space chat the voice note line reads to a client viewer only', () => {
-  /** The reasons step for jo b.'s voice note (m4), from the hold sheet's Report or from the row's own •••. */
-  const readsLine = async (r: R, door: 'hold' | 'dots') => {
+  /** The reasons step for jo b.'s voice note (m4), from the hold sheet's Report or from the row's screen reader action. */
+  const readsLine = async (r: R, door: 'hold' | 'screen reader') => {
     if (door === 'hold') {
       await hold(r, 'm4');
       await pick(r, 'report');
     } else {
-      await fireEvent.press(r.getByTestId('space-chat-menu-m4'));
-      await fireEvent.press(r.getByTestId('space-chat-menu-m4-report'));
+      const row = within(r.getByTestId('space-chat-row-m4')).getAllByLabelText(/./).find((n) => n.props.accessibilityActions);
+      await fireEvent(row as never, 'accessibilityAction', { nativeEvent: { actionName: 'report' } });
     }
-    const tid = door === 'hold' ? 'space-chat-report-m4' : 'space-chat-menu-m4';
-    return within(r.getByTestId(`${tid}-sheet`)).queryByText(VOICE_NOTE_HEARD_LINE) !== null;
+    return within(r.getByTestId('space-chat-report-m4-sheet')).queryByText(VOICE_NOTE_HEARD_LINE) !== null;
   };
 
-  it.each(['hold', 'dots'] as const)('VN-LINE2 space chat: a client reads the line word for word (by the %s)', async (door) => {
+  it.each(['hold', 'screen reader'] as const)('VN-LINE2 space chat: a client reads the line word for word (by the %s)', async (door) => {
     const r = await open();
     expect(await readsLine(r, door)).toBe(true);
   });
 
   it.each([
-    ['coach', 'hold'], ['coach', 'dots'], ['owner', 'hold'], ['owner', 'dots'],
+    ['coach', 'hold'], ['coach', 'screen reader'], ['owner', 'hold'], ['owner', 'screen reader'],
   ] as const)('VN-LINE2 space chat: a viewer whose my_role is %s reads no line (by the %s)', async (role, door) => {
     mockRole = role;
     mockUser = { id: 'coach-1', name: 'Sam Okafor', coach_id: '' };
