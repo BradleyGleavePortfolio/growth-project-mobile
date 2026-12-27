@@ -48,9 +48,10 @@ export interface MyChallenge { challenge: CommunityChallenge; mine: CommunityCha
 const ASK_AT_MOST = 5;
 
 /** The list says each one's progress; an older server does not, and then the first five are asked. `asking`: on their way;
- *  `askAgain`: once more, with the list. */
-export function useMyChallenges(list: readonly CommunityChallenge[]): { rows: MyChallenge[]; asking: boolean; askAgain: () => Promise<unknown> } {
-  const unknown = list.filter((c) => c.my_participation === undefined).slice(0, ASK_AT_MOST);
+ *  `askAgain`: once more, with the list. `allOrNone`: with more than five nobody is asked, so no card says less than another. */
+export function useMyChallenges(list: readonly CommunityChallenge[], allOrNone = false): { rows: MyChallenge[]; asking: boolean; askAgain: () => Promise<unknown> } {
+  const unsaid = list.filter((c) => c.my_participation === undefined);
+  const unknown = allOrNone && unsaid.length > ASK_AT_MOST ? [] : unsaid.slice(0, ASK_AT_MOST);
   const asked = useQueries({
     queries: unknown.map((c) => ({ queryKey: one(c.id), queryFn: () => communityChallengesApi.getChallenge(c.id) })),
   });

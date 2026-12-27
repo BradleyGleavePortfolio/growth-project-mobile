@@ -148,10 +148,13 @@ tab (CHALLENGES-TAB-M, `components/community/challenges/ChallengesTab.tsx`): the
 the challenge's space, one card with the joined challenge that runs and ends first
 (number, one piece for each session up to 31, else one bar; days left by the phone's own
 day), its Log button and sheet, or Join while none is joined, then All challenges and
-Leaderboard. Pushed, it is the list of all of them: unfilled hairline rows with real
-start/end dates, status, title and description; each opens the challenge detail. Waiting,
-none yet, a failed read and "showing what was saved" are one for both; a refused read (a
-closed community) shows nothing that was saved. The challenge reads send
+Leaderboard. Pushed, it is "All challenges" in Style B (`challenges/ChallengeRow.tsx`): the
+deep bar with the space's name when all belong to one space, then "You are in" on deep
+cards, "Open to join" with one Join on each, and "Finished"; an empty group is not drawn and
+a card opens the challenge detail. An older server is asked for each one's progress, but only
+while there are no more than five; one of which nothing is known has its days and no Join.
+Waiting, none yet, a failed read and "showing what was saved" are one for both; a refused
+read (a closed community) shows nothing that was saved. The challenge reads send
 `x-client-challenge-view: 2`; the progress, the names and the space's days (`starts_at`,
 `ends_at` on the cohorts) are optional keys, and one that is not there draws nothing.
 Tests: `components/community/challenges/__tests__`.

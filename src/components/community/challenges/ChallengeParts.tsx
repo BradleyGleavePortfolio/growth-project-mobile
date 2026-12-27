@@ -9,6 +9,7 @@ import Svg, { Path } from 'react-native-svg';
 import HapticPressable from '../../HapticPressable';
 import type { CommunityChallenge } from '../../../api/communityChallengesApi';
 import { brand, forestPop as fp, neutral, radius } from '../../../theme/tokens';
+import { dateText } from '../../../utils/date';
 
 /** The line icons of the drawing, on a grid of 24. A reader never hears one; the row says it. */
 const GLYPHS = {
@@ -17,6 +18,7 @@ const GLYPHS = {
   lock: 'M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2zM8 11V8a4 4 0 0 1 8 0v3',
   plus: 'M12 5v14M5 12h14',
   right: 'M9 5l7 7-7 7',
+  check: 'M5.5 12.5l4.2 4.2L18.5 7.5',
 } as const;
 export function Glyph({ name, size = 20, color = fp.forest, weight = 1.75 }: { name: keyof typeof GLYPHS; size?: number; color?: string; weight?: number }): React.ReactElement {
   return (
@@ -56,6 +58,17 @@ export function weekWords(startsAt: unknown, endsAt: unknown, now: number): stri
   return `Week ${Math.min(weeks, Math.floor((today - first) / 7) + 1)} of ${weeks}`;
 }
 
+type Challenge = CommunityChallenge;
+/** "Oct 31": the last day of something that ends then. */
+export const lastDayWords = (endsAt: string): string => dateText(lastMoment(endsAt), 'short');
+/** "Starts Nov 1" before it runs, else "Oct 10 to Nov 9". */
+export function spanWords(c: Pick<Challenge, 'status' | 'starts_at' | 'ends_at'>, now: number): string | null {
+  const first = c.starts_at && dateText(Date.parse(c.starts_at), 'short');
+  if (phaseOf(c, now) === 'soon') return `Starts ${first}`;
+  const last = c.ends_at && lastDayWords(c.ends_at);
+  return first && last ? `${first} to ${last}` : last ? `Ends ${last}` : null;
+}
+
 // ─── The number and its pieces ───────────────────────────────────────────────
 const count = (n: number): string => n.toLocaleString('en-US', { maximumFractionDigits: 1 });
 const isSessions = (unit: string | null): boolean => /^sessions?$/i.test(unit ?? '');
@@ -66,24 +79,36 @@ const MOST_PIECES = 31;
 /** The button's words follow the unit. */
 export const logWords = (unit: string | null): string => (isSessions(unit) ? 'Log a session' : 'Log progress');
 
-/** The person's own number, large, and under it one piece for each unit, or one bar. Read aloud once: "7 of 12 sessions". */
-export function ChallengeProgress({ value, target, unit }: { value: number; target: number | null; unit: string | null }): React.ReactElement {
-  const goal = target !== null && target > 0 ? target : null;
-  const rest = [goal === null ? null : `of ${count(goal)}`, unit].filter(Boolean).join(' ');
+type Goal = Pick<Challenge, 'target_value' | 'unit'>;
+const goalOf = (target: number | null): number | null => (target !== null && target > 0 ? target : null);
+const restOf = ({ target_value: target, unit }: Goal): string => [goalOf(target) === null ? null : `of ${count(target as number)}`, unit].filter(Boolean).join(' ');
+/** "7 of 12 sessions" */
+export const amountWords = (value: number, c: Goal): string => `${count(value)} ${restOf(c)}`.trim();
+/** "5 to go"; null without a goal and once it is reached. */
+export const toGoWords = (value: number, c: Goal): string | null => (goalOf(c.target_value) !== null && value < (c.target_value as number) ? `${count((c.target_value as number) - value)} to go` : null);
+/** "20 sessions goal" */
+export const goalWords = (c: Goal): string | null => (goalOf(c.target_value) === null ? null : `${[count(c.target_value as number), c.unit].filter(Boolean).join(' ')} goal`);
+
+/** The person's own number, large, and under it one piece for each unit, or one bar. Read aloud once: "7 of 12 sessions".
+ *  `deep`: on a deep card, where what is still open is an outline, and the card itself says the number aloud. */
+export function ChallengeProgress({ value, target, unit, deep = false }: { value: number; target: number | null; unit: string | null; deep?: boolean }): React.ReactElement {
+  const goal = goalOf(target);
+  const rest = restOf({ target_value: target, unit });
+  const [open, done] = deep ? [s.openDeep, s.doneDeep] : [null, s.done];
   const pieces = goal !== null && Number.isInteger(goal) && goal <= MOST_PIECES && !MEASURED.test(unit ?? '');
   return (
-    <View accessible accessibilityLabel={`${count(value)} ${rest}`.trim()} accessibilityLiveRegion="polite">
+    <View accessible={!deep} accessibilityLabel={amountWords(value, { target_value: target, unit })} accessibilityLiveRegion="polite">
       <View style={s.numbers}>
-        <Text style={s.number} maxFontSizeMultiplier={1}>{count(value)}</Text>
-        {rest ? <Text style={s.rest}>{rest}</Text> : null}
+        <Text style={[s.number, deep ? s.onDeep : null]} maxFontSizeMultiplier={1}>{count(value)}</Text>
+        {rest ? <Text style={[s.rest, deep ? s.mutedDeep : null]}>{rest}</Text> : null}
       </View>
       {goal === null ? null : (
         <View style={s.bar}>
           {pieces
             ? Array.from({ length: goal }, (_, i) => (
-              <View key={i} style={[s.piece, i < Math.floor(value) ? s.done : null]} testID={i < Math.floor(value) ? 'challenge-piece-done' : 'challenge-piece-open'} />
+              <View key={i} style={[s.piece, i < Math.floor(value) ? done : open]} testID={i < Math.floor(value) ? 'challenge-piece-done' : 'challenge-piece-open'} />
             ))
-            : <View style={s.piece}><View style={[s.fill, s.done, { width: `${Math.min(100, Math.max(0, (value / goal) * 100))}%` }]} testID="challenge-bar-fill" /></View>}
+            : <View style={[s.piece, open]}><View style={[s.fill, done, { width: `${Math.min(100, Math.max(0, (value / goal) * 100))}%` }]} testID="challenge-bar-fill" /></View>}
         </View>
       )}
     </View>
@@ -91,8 +116,8 @@ export function ChallengeProgress({ value, target, unit }: { value: number; targ
 }
 
 // ─── Small things ────────────────────────────────────────────────────────────
-export function Overline({ children, style }: { children: string; style?: StyleProp<TextStyle> }): React.ReactElement {
-  return <Text style={[s.overline, style]}>{children}</Text>;
+export function Overline({ children, style, header = false }: { children: string; style?: StyleProp<TextStyle>; header?: boolean }): React.ReactElement {
+  return <Text style={[s.overline, style]} accessibilityRole={header ? 'header' : undefined}>{children}</Text>;
 }
 
 /** The one main button of a challenge page: forest, 52 high; its words go on a second line before they are cut. */
@@ -119,6 +144,10 @@ const s = StyleSheet.create({
   bar: { flexDirection: 'row', columnGap: 3 },
   piece: { flex: 1, height: 10, borderRadius: 3, backgroundColor: fp.sageLine, overflow: 'hidden' },
   done: { backgroundColor: fp.forest },
+  doneDeep: { backgroundColor: fp.leaf },
+  openDeep: { backgroundColor: 'transparent', borderWidth: 1, borderColor: brand[400] },
+  onDeep: { color: fp.onDeep },
+  mutedDeep: { color: fp.onDeepMuted },
   fill: { height: 10, borderRadius: 3 },
   overline: { fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.1, textTransform: 'uppercase', color: brand[500] },
   button: { marginTop: 10, minHeight: 52, borderRadius: radius.button, backgroundColor: fp.forest, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
