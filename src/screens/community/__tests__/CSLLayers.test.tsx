@@ -6,7 +6,7 @@
  * coachCommunityApi.createCohort, so each case reads the exact POST body the server gets.
  *
  * From mobile#1053 (da87a829), with "pick, then Next" on step 2: S1 to S7 (Section, Inside, the exact bodies), S8 and S9
- * (FIX-CSLM-1), P1 to P7 (FIX-CSLM-2, a package section's packages come ticked), LO-1053R3 and X1 to X3 (FIX-CSLM-3, the
+ * (FIX-CSLM-1), P1 to P7 (FIX-CSLM-2, a package section's packages come ticked), P8 and P9 (the line never says another choice's number), LO-1053R3 and X1 to X3 (FIX-CSLM-3, the
  * ticks stay in their section). From its two reviewers' branches: LS-1053R4 and LO-1053R4 (FIX-CSLM-4, the one frame between
  * the new list and the clear). From mobile#1058 (35a7d569): L1 and L2, `kind` and `levels` from Edit layout. C1 to C7 are
  * this page's own look and round choices. The Home's own rows of #1053 are COACH-COMMUNITY-HOME-M's.
@@ -525,6 +525,46 @@ describe('FIX-CSLM-2: inside a package section the package pick comes ticked, an
     await press(view, 'new-space-pkg-pkg-strength');
     await waitFor(() => expect(within(view.getByTestId('new-space-reach')).getByText(PANEL(31))).toBeTruthy());
   });
+
+  // COACH-NEW-SPACE-M (review of mobile#1305, C2): the line speaks of the packages picked now, so until their own count is
+  // there it says nothing: not the last choice's number, on a slow answer or on the first read after a lost connection.
+  it('P8: until the count of the picked packages is there the page shows no number, never the last choice\'s', async () => {
+    let say: (v: unknown) => void = () => undefined;
+    serveTicks(withIds({ [SPRING]: ['pkg-spring'] }), (ids) => (ids === 'pkg-spring' ? Promise.resolve({ client_count: 24 }) : new Promise((resolve) => { say = resolve; })));
+    const view = await openNewSpace();
+    await toPicks(view, 13);
+    await waitFor(() => expect(within(view.getByTestId('new-space-reach')).getByText(PANEL(24))).toBeTruthy());
+    await press(view, 'new-space-pkg-pkg-checkin');
+    expect(ticked(view)).toEqual(['pkg-spring', 'pkg-checkin']);
+    expect(view.queryByText(/get access now/)).toBeNull();
+    await act(async () => { say({ client_count: 36 }); });
+    await waitFor(() => expect(within(view.getByTestId('new-space-reach')).getByText(PANEL(36))).toBeTruthy());
+  });
+
+  it('P9: the connection is lost, the coach picks other packages, and it comes back: no number until theirs is read', async () => {
+    let answer: (ids: string) => Promise<unknown> = async () => ({ client_count: 24 });
+    serveTicks(withIds({ [SPRING]: ['pkg-spring'] }), (ids) => answer(ids));
+    const view = await openNewSpace();
+    await toPicks(view, 13);
+    await waitFor(() => expect(within(view.getByTestId('new-space-reach')).getByText(PANEL(24))).toBeTruthy());
+    answer = async () => { throw Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }); };
+    await act(async () => net.__setState({ isConnected: false }));
+    await press(view, 'new-space-pkg-pkg-spring');
+    await press(view, 'new-space-pkg-pkg-strength');
+    await waitFor(() => expect(reachReads()).toContain('pkg-strength'));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(view.queryByText(/get access now/)).toBeNull();
+    const reads = reachReads().length;
+    let say: (v: unknown) => void = () => undefined;
+    answer = () => new Promise((resolve) => { say = resolve; });
+    await act(async () => net.__setState({ isConnected: true }));
+    await waitFor(() => expect(reachReads().length).toBeGreaterThan(reads));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(view.queryByText(/get access now/)).toBeNull();
+    await act(async () => { say({ client_count: 2 }); });
+    await waitFor(() => expect(within(view.getByTestId('new-space-reach')).getByText(PANEL(2))).toBeTruthy());
+  });
+
   // LO-1053R3 B1: the ticks are the section's (owner #ALM-E59: "inside a package section"), so they stay in it. Visiting a
   // package section's pick and then putting the space at the top level, or in a section that is not a package section,
   // must not carry that section's packages, ticked and counted, into the new place's package pick.
