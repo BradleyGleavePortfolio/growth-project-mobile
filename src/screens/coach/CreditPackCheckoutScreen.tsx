@@ -79,10 +79,10 @@ import {
   type RouteProp,
 } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
-import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import HapticPressable from '../../components/HapticPressable';
+import { HapticService } from '../../ui/haptics/haptics.service';
 import { useTheme, type ThemeColors } from '../../theme/ThemeProvider';
 import { layout, motion, radius, typography } from '../../theme/tokens';
 import { PackOptionsRow } from '../../components/coach/ai-budget/PackOptionsRow';
@@ -321,12 +321,10 @@ export default function CreditPackCheckoutScreen({
 
   const handleSuccess = useCallback(
     (amountCents: number) => {
-      // Quiet success haptic — `Haptics.notificationAsync` Success is the
-      // single tactile cue for the purchase-confirm moment. Doctrine §5
-      // caps motion at one decel fade; this haptic is the only beat.
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
-        () => undefined,
-      );
+      // Quiet success haptic — the single tactile cue for the purchase-confirm
+      // moment. Doctrine §5 caps motion at one decel fade; this haptic is the
+      // only beat.
+      void HapticService.success();
       // Round-3: snapshot the projected new balance BEFORE invalidating the
       // budget query. `budget` is the hook's data at the moment the
       // user completed checkout; once we invalidate, the cache may show

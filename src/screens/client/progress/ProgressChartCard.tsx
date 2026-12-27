@@ -16,7 +16,7 @@
  *   - Draw-in animation: the line path draws left→right over ~1.5s on mount via
  *     an animated `strokeDashoffset` (the ThreeRingHero pattern, applied to a
  *     <Path>). Instant when reduce-motion is on.
- *   - Haptic scrubber: dragging the tracking dot fires Haptics.selectionAsync()
+ *   - Haptic scrubber: dragging the tracking dot fires HapticService.selection()
  *     on each data-point crossover (the RevolutGlowChart pattern — gated so it
  *     never throws on web; one JS call per column crossed, not per frame).
  *   - Auto-PR flag detection: the PR point (detectPersonalRecord) gets a star.
@@ -44,7 +44,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import * as Haptics from 'expo-haptics';
+import { HapticService } from '../../../ui/haptics/haptics.service';
 import RomanAvatar from '../../../components/roman/RomanAvatar';
 import { romanPRDetected } from '../../../lib/roman/copy';
 import { useReduceMotion } from '../wearables/components/useReduceMotion';
@@ -83,13 +83,11 @@ const PAD_X = 16;
 const PAD_Y = 18;
 const FLAG_SIZE = 12;
 
-/** Fire selection haptic, gated so it never throws on web/unsupported. */
 function selectionHaptic(): void {
-  // expo-haptics' selectionAsync rejects (not throws) on web. A missing haptic
-  // motor is non-fatal (the chart still scrubs), but we never silently swallow
-  // the rejection (Bradley Law #36) — we record WHY the haptic degraded so an
-  // unexpected failure on a supported device is diagnosable.
-  Haptics.selectionAsync().catch((err) => {
+  // A missing haptic motor is non-fatal (the chart still scrubs), but we never
+  // silently swallow the rejection (Bradley Law #36) — we record WHY the haptic
+  // degraded so an unexpected failure on a supported device is diagnosable.
+  void HapticService.selection((err) => {
     logger.warn('ProgressChartCard', 'haptic failed', err);
   });
 }
