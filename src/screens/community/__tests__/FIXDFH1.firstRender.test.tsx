@@ -94,6 +94,7 @@ const LEE = uuid(20); // her coach now
 const MAYA = uuid(30); // her former coach
 const EVERYONE = uuid(60);
 const CARD = 'community-home-former-coach';
+const ALL = 'space-row-all-messages'; // the door to the list ends the section on Home (CLIENT-COMMUNITY-HOME-M)
 const COACH_CHAT = ['messaging', 'coach-chat-closed'];
 const DANA = { id: CLIENT, email: '', role: 'student', name: 'Dana Cruz', firstName: 'Dana', coach_id: LEE };
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
@@ -250,7 +251,7 @@ describe('FIX-DFH-1: Community Home waits for the person, her coach id, her save
       expect(screen.getByTestId('space-row-coach')).toBeTruthy(); // her coach row's answer is in
       const card = await screen.findByTestId(CARD);
       expect(within(card).getByText('Maya Brooks')).toBeTruthy();
-      expect(sectionIds('dms')).toEqual(['space-section-dms', 'space-row-coach', CARD]);
+      expect(sectionIds('dms')).toEqual(['space-section-dms', 'space-row-coach', CARD, ALL]);
     } finally {
       await view.unmount();
     }
@@ -290,7 +291,7 @@ describe('FIX-DFH-1: Community Home waits for the person, her coach id, her save
       await release();
       expect(await screen.findByTestId(CARD)).toBeTruthy();
       expect(screen.queryByTestId('space-row-coach')).toBeNull();
-      expect(sectionIds('dms')).toEqual(['space-section-dms', CARD]);
+      expect(sectionIds('dms')).toEqual(['space-section-dms', CARD, ALL]);
     } finally {
       await view.unmount();
     }
@@ -350,7 +351,7 @@ describe('FIX-DFH-1: Community Home waits for the person, her coach id, her save
     const view = await home();
     try {
       expect(await screen.findByTestId(CARD)).toBeTruthy();
-      expect(sectionIds('dms')).toEqual(['space-section-dms', 'space-row-coach', CARD]);
+      expect(sectionIds('dms')).toEqual(['space-section-dms', 'space-row-coach', CARD, ALL]);
       await act(async () => { authEvents.emit('logout'); });
       noCard();
       expect(screen.queryByTestId('space-row-coach')).toBeNull();
@@ -371,7 +372,7 @@ describe('FIX-DFH-1 guards (as at the build once the person is known)', () => {
       expect(within(card).getByText('Former coach')).toBeTruthy();
       expect(card.props.accessibilityLabel).toBe('Open conversation with Maya Brooks, former coach');
       expect(screen.getByLabelText('Lee, Your coach, 2 new')).toBeTruthy();
-      expect(sectionIds('dms')).toEqual(['space-section-dms', 'space-row-coach', CARD]);
+      expect(sectionIds('dms')).toEqual(['space-section-dms', 'space-row-coach', CARD, ALL]);
       await fireEvent.press(card);
       expect(mockNav.navigate).toHaveBeenCalledWith('CommunityDmThread', { recipientId: MAYA });
     } finally {

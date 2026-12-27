@@ -766,6 +766,10 @@ ROWS.push(
   homeRow('F2', 'SpaceTree coach row', 'coach', opens('Messages')),
   homeRow('F3', 'SpaceTree Leaderboard row', 'leaderboard', opens('Leaderboard')),
   homeRow('F4', 'SpaceTree Classroom row', 'classroom', opens('CommunityClassroom')),
+  // CLIENT-COMMUNITY-HOME-M: the way to every direct message, and the challenge a client can see.
+  homeRow('F22', 'SpaceTree All messages row', 'all-messages', opens('CommunityDmList')),
+  { ...homeRow('F23', 'SpaceTree Challenges row', 'challenges', opens('CommunityChallenges')),
+    http: { ...HOME_HTTP, [`/community/workspaces/${WS}/challenges`]: { challenges: [challengeRow(uuid(90))], next_cursor: null } } },
   // LOCKED-SECTIONS-M: a locked row opens a card in place (no read, no navigate); its way-in button is the row that
   // navigates. The stubs are the b#1282 CONTRACT shape: a top-level `locked` list beside `cohorts`.
   lockedWayRow('F20', 'SpaceTree locked row, package way in', uuid(310), { kind: 'package', packages: [{ id: uuid(311), name: 'Strength plan' }] },
@@ -1473,7 +1477,7 @@ describe('completeness guards', () => {
     const kinds = [...union.matchAll(/kind: '(\w+)'/g)].map((m) => m[1]);
     // Every quoted name in each name: union, wherever it sits (a repeated capture group keeps only its last match).
     const routeNames = [...union.matchAll(/name: ([^;}]+)/g)].flatMap((m) => [...m[1].matchAll(/'(\w+)'/g)].map((q) => q[1]));
-    const targetRow: Record<string, string> = { space: 'F1', coach: 'F2', packages: 'F20', Leaderboard: 'F3', CommunityClassroom: 'F4' };
+    const targetRow: Record<string, string> = { space: 'F1', coach: 'F2', packages: 'F20', Leaderboard: 'F3', CommunityClassroom: 'F4', CommunityDmList: 'F22', CommunityChallenges: 'F23' };
     notInTable([...kinds.filter((k) => k !== 'route'), ...routeNames].filter((k) => !(k in targetRow) || !rowIds.has(targetRow[k])));
   });
 
