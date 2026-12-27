@@ -290,7 +290,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
             {failed ? null : <View style={s.tile}><Monogram name={read && !naming ? name : ''} size={TILE} /></View>}
             {naming ? <View style={s.skName} testID="coach-home-name-loading" />
               : <CommunityName beside={(failed ? 0 : TILE + GAP) + MORE_GAP + MORE + (canSearch ? GAP + TILE : 0)}>{name}</CommunityName>}
-            <CoachGlyph name="down" size={MORE} weight={2} color={fp.onDeepMuted} />
+            <View><CoachGlyph name="down" size={MORE} weight={2} color={fp.onDeepMuted} /></View>
           </HapticPressable>
           <CoachSearchButton />
         </View>

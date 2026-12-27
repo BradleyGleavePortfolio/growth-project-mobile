@@ -5,7 +5,7 @@
  * Top to bottom: the chips (All activity, Mentions once the server serves it, Replies: the row, "The Mentions chip
  * stays hidden until COMMUNITY-MENTIONS ships"); the rows in the server's order (a leaf dot with a moss edge and bold
  * words while unread, the person's letter (the coach's own tile for a coach), what happened where, a two-line excerpt, a
- * mention's in quotes, and the time under it); "Mark all as read" while the count is above 0 or any loaded row is unread
+ * mention's in quotes, and the time at the right); "Mark all as read" while the count is above 0 or any loaded row is unread
  * (FIX-CCAM-1, LO C2: a space on Mute all keeps its rows unread but out of the server's count, and the count's own read can
  * fail while a filter's rows show); "Nothing new" while there is no row. A tap on a reply opens its thread (point 6 of
  * COACH-COMMUNITY-HOME-M) once the stack has a page for it, CommunitySpaceThread; every other row, and until then a reply
@@ -82,8 +82,8 @@ function ActivityItem({ row, onOpen }: { row: ActivityRow; onOpen: (r: ActivityR
       <View style={s.text}>
         <Text style={[s.title, row.unread && s.new]}>{title}</Text>
         {excerpt ? <Text style={s.excerpt} numberOfLines={2}>{row.kind === 'mention' ? `\u201c${excerpt}\u201d` : excerpt}</Text> : null}
-        <Text style={s.time}>{inboxRowTime(row.created_at)}</Text>
       </View>
+      <Text style={s.time} maxFontSizeMultiplier={1.3}>{inboxRowTime(row.created_at)}</Text>
     </HapticPressable>
   );
 }
@@ -205,20 +205,20 @@ const s = StyleSheet.create({
   list: { paddingBottom: 24 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, paddingHorizontal: 20, paddingTop: 6, paddingBottom: 2 },
   chip: { minHeight: layout.touchMin, justifyContent: 'center' },
-  chipPill: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, borderWidth: 1 },
+  chipPill: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 12, borderWidth: 1 },
   chipOn: { backgroundColor: fp.forest, borderColor: fp.forest },
   chipOff: { borderColor: fp.sageLine, backgroundColor: neutral[0] },
   chipText: { fontFamily: 'Inter_600SemiBold', fontSize: 14, lineHeight: 19 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 10, paddingHorizontal: 20 },
-  dotSlot: { width: 10, height: 36, justifyContent: 'center' },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: fp.leaf, borderWidth: 1, borderColor: fp.moss },
+  dotSlot: { width: 10, height: 36, justifyContent: 'center', alignItems: 'center' },
+  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: fp.leaf, borderWidth: 1, borderColor: fp.moss },
   tile: { width: 36, height: 36, borderRadius: 10, backgroundColor: fp.sage, alignItems: 'center', justifyContent: 'center' },
   letter: { fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 20, color: fp.forest },
   text: { flex: 1, gap: 2 },
   title: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 20, color: fp.ink },
   new: { fontFamily: 'Inter_600SemiBold' },
   excerpt: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, color: fp.n700 },
-  time: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, color: fp.n700 },
+  time: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, color: fp.n700, paddingTop: 2 },
   nothing: { paddingTop: 32, paddingHorizontal: 20, textAlign: 'center', fontFamily: 'Inter_400Regular', fontSize: 16.5, lineHeight: 22, color: fp.n700 },
   markAll: { minHeight: layout.touchMin, justifyContent: 'center', paddingHorizontal: 20, marginTop: 4, alignSelf: 'flex-start' },
   markAllText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 20, color: fp.forest },

@@ -342,7 +342,7 @@ describe('A3: the rows (c11)', () => {
 });
 
 describe('A3b: as the goal picture coach_3_activity draws them (COMMUNITY-GOAL, Settled 11; today a read row is as heavy as a new one)', () => {
-  it('a new row is bold and a read one is not; line 15 on 20, excerpt 14 on 20, time 13 on 18, tile 36, dot 10', async () => {
+  it('a new row is bold and a read one is not; line 15 on 20, excerpt 14 on 20, time 13 on 18, tile 36, dot 10 in its edge, the time at the right', async () => {
     serve(base(page([MENTION_RILEY, REPLY_NOAH])));
     const view = await mount();
     await openActivity(view);
@@ -356,8 +356,11 @@ describe('A3b: as the goal picture coach_3_activity draws them (COMMUNITY-GOAL, 
     expect(title(REPLY_NOAH, inboxRowTime(REPLY_NOAH.created_at))).toEqual(expect.objectContaining({ fontSize: 13, lineHeight: 18 }));
     const row = view.getByTestId(`coach-activity-row-${MENTION_RILEY.id}`);
     expect(flat(row)).toEqual(expect.objectContaining({ paddingVertical: 10, paddingHorizontal: 20, gap: 10 }));
-    expect(flat(within(row).getByTestId(`coach-activity-dot-${MENTION_RILEY.id}`, { includeHiddenElements: true }))).toEqual(expect.objectContaining({ width: 10, height: 10 }));
+    expect(flat(within(row).getByTestId(`coach-activity-dot-${MENTION_RILEY.id}`, { includeHiddenElements: true }))).toEqual(expect.objectContaining({ width: 12, height: 12, borderWidth: 1 })); // 10 inside the edge, as drawn
     expect(flat(within(row).getByText('R', { includeHiddenElements: true })).fontSize).toBe(15);
+    // The time closes the row; it is no line of the words beside it.
+    const parts = row.children as { props: { children?: unknown } }[];
+    expect(parts[parts.length - 1].props.children).toBe(inboxRowTime(MENTION_RILEY.created_at));
   });
 
   it('the chips are 34 high in a target of 44, 14 at 600, white with a thin line until picked', async () => {
@@ -365,7 +368,7 @@ describe('A3b: as the goal picture coach_3_activity draws them (COMMUNITY-GOAL, 
     const view = await mount();
     await openActivity(view);
     expect(flat(view.getByTestId('coach-activity-chip-replies')).minHeight).toBeGreaterThanOrEqual(44);
-    expect(flat(view.getByTestId('coach-activity-chip-replies-pill'))).toEqual(expect.objectContaining({ minHeight: 34, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, backgroundColor: '#FFFFFF' }));
+    expect(flat(view.getByTestId('coach-activity-chip-replies-pill'))).toEqual(expect.objectContaining({ minHeight: 34, paddingHorizontal: 13, borderRadius: 12, borderWidth: 1, backgroundColor: '#FFFFFF' }));
     expect(flat(within(view.getByTestId('coach-activity-chip-replies')).getByText('Replies'))).toEqual(expect.objectContaining({ fontFamily: 'Inter_600SemiBold', fontSize: 14 }));
   });
 
