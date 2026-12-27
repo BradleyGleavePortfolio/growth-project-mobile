@@ -3,12 +3,13 @@
  * seconds more move its end and the alert of a locked phone, a set that is changed meanwhile does not stop it, and a phone
  * that was away longer than the rest comes back to the next set.
  */
+import * as library from '@testing-library/react-native';
 import { screen } from '@testing-library/react-native';
 import {
   PUSH, ROW, SQUAT, away, begin, button, end, lastTime, move, onThisPhone, open, page, tap, typeIn, wait, world, writes,
 } from '../../../../../testSupport/lineWorkout';
 
-beforeEach(begin);
+beforeEach(() => begin(library));
 afterEach(end);
 
 const THREE = { ...SQUAT, sets: 3, rest: 60 };

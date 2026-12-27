@@ -1,11 +1,11 @@
 /**
  * LINE-NOW-M: the real workout screen with the "Line by line" pages on, for tests. Only native storage, transport,
  * navigation, alerts and the screen lock are faked; time is jest's, so a rest runs down when the test lets it. Import it
- * before anything of the app: its mocks have to stand first. Test code only.
+ * before anything of the app: its mocks have to stand first. Test code only: it stands beside the app's code, so the test hands
+ * over its own testing library (declaredDependencies.test.ts).
  */
 import React from 'react';
 import { Alert, AppState, Dimensions, TextInput, type AppStateStatus } from 'react-native';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { LineDraw } from '../screens/client/active-workout/line/LinePage';
 import type { SessionExercise } from '../screens/client/active-workout/types';
@@ -53,7 +53,7 @@ jest.mock('../offline', () => ({
 }));
 jest.mock('../services/api', () => ({
   __esModule: true,
-  default: { get: (url: string) => (String(url).includes('/scheduling/my-coaches')
+  default: { get: (url: string) => (String(url).endsWith('/my-coaches')
     ? Promise.resolve({ data: [{ coach_id: 'coach-sam', name: 'Sam Rivers' }] })
     : Promise.reject(Object.assign(new Error('HTTP 404'), { response: { status: 404 } }))) },
   workoutApi: { getAll: jest.fn(async () => ({ data: mockWorld.history })) },
@@ -80,12 +80,15 @@ const CLIP: LineDraw = { kind: 'clip', draw: () => null };
 export const world = mockWorld;
 /** Every write of the workout under way to this phone, the finished ones in the queue, the alerts set. */
 export const writes = { saved: mockSave, queued: mockQueue, alerts: mockAlert };
+type Library = Pick<typeof import('@testing-library/react-native'), 'act' | 'cleanup' | 'fireEvent' | 'render' | 'screen' | 'waitFor'>;
+let lib: Library;
 let qc: QueryClient;
 /** Each test begins a day after the last one: the frame takes two taps close together as one, whichever test they are in. */
 let day = 1_800_000_000_000;
 let app: Array<(state: AppStateStatus) => void> = [];
 
-export function begin(): void {
+export function begin(library: Library): void {
+  lib = library;
   jest.clearAllMocks();
   Object.assign(mockWorld, { clip: CLIP, history: [], saved: null, params: {} });
   app = [];
@@ -101,7 +104,7 @@ export function begin(): void {
   }) as never);
 }
 export async function end(): Promise<void> {
-  await cleanup();
+  await lib.cleanup();
   qc.clear();
   jest.restoreAllMocks();
   jest.useRealTimers();
@@ -113,24 +116,24 @@ export async function open(rows: LineRow[]): Promise<void> {
     rest_seconds: r.rest ?? 0, superset_group_id: null, notes: r.note ?? null,
   })) as never }).map((e, i) => ({ ...e, exerciseName: rows[i].name, ...(rows[i].unit ? { unit: rows[i].unit } : {}) }));
   mockWorld.params = { routineName: 'Session A', assignmentId: 'asg-line', exercises: JSON.stringify(exercises) };
-  await render(<QueryClientProvider client={qc}><ActiveWorkoutScreen /></QueryClientProvider>);
-  await waitFor(() => expect(screen.queryByTestId('line-waiting')).toBeNull());
+  await lib.render(<QueryClientProvider client={qc}><ActiveWorkoutScreen /></QueryClientProvider>);
+  await lib.waitFor(() => expect(lib.screen.queryByTestId('line-waiting')).toBeNull());
   await wait(20);
 }
 /** The phone's clock goes on, and what waits for it happens. */
-export const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+export const wait = (ms: number) => lib.act(async () => { await jest.advanceTimersByTimeAsync(ms); });
 /** One tap, a second after what came before it. */
 export async function tap(testID: string, later = 1000): Promise<void> {
   if (later) await wait(later);
-  await fireEvent.press(screen.getByTestId(testID, { includeHiddenElements: true }));
+  await lib.fireEvent.press(lib.screen.getByTestId(testID, { includeHiddenElements: true }));
 }
-export const typeIn = async (field: 'weight' | 'reps', text: string) => { await fireEvent.changeText(screen.getByTestId(`line-${field}-field`), text); };
+export const typeIn = async (field: 'weight' | 'reps', text: string) => { await lib.fireEvent.changeText(lib.screen.getByTestId(`line-${field}-field`), text); };
 /** The app goes away and comes back; while it is away its clocks stand still, the phone's does not. */
-export const move = (state: AppStateStatus) => act(async () => { [...app].forEach((tell) => tell(state)); await jest.advanceTimersByTimeAsync(0); });
+export const move = (state: AppStateStatus) => lib.act(async () => { [...app].forEach((tell) => tell(state)); await jest.advanceTimersByTimeAsync(0); });
 export const away = (ms: number) => { jest.setSystemTime(Date.now() + ms); };
 
-export const button = () => screen.getByTestId('line-button').props.accessibilityLabel as string;
-export const page = () => ['now', 'pair', 'rest', 'done', 'menu', 'list'].filter((name) => screen.queryByTestId(`line-${name}`)).join();
+export const button = () => lib.screen.getByTestId('line-button').props.accessibilityLabel as string;
+export const page = () => ['now', 'pair', 'rest', 'done', 'menu', 'list'].filter((name) => lib.screen.queryByTestId(`line-${name}`)).join();
 /** The number fields that were told to come into use, in order; `props` are what each holds now. */
 export const told = () => (TextInput as unknown as { prototype: { focus: jest.Mock } }).prototype.focus.mock.instances as Array<{ props: { testID: string; value: string } }>;
 export const focused = () => told().map((field) => field.props.testID);

@@ -3,12 +3,13 @@
  * from last time or asked for once; and what Home counts (RINGS-TODAY-M reads the workout saved on this phone) stays true.
  */
 import { Keyboard, StyleSheet, type KeyboardEvent, type KeyboardEventName } from 'react-native';
+import * as library from '@testing-library/react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   PUSH, ROW, SQUAT, begin, button, end, focused, lastTime, onThisPhone, open, page, tap, told, typeIn, wait, world, writes,
 } from '../../../../../testSupport/lineWorkout';
 
-beforeEach(begin);
+beforeEach(() => begin(library));
 afterEach(end);
 
 const numbers = () => screen.getByTestId('line-numbers').props.accessibilityLabel as string;
