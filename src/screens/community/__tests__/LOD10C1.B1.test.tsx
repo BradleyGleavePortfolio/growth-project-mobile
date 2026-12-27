@@ -161,6 +161,7 @@ async function toVisibility(view: View, name = 'Food on the go', kind: 'chat' | 
 }
 async function toPackages(view: View) {
   await press(view, 'new-space-package');
+  await press(view, 'new-space-next');
   await waitFor(() => expect(title(view).props.children).toBe('Included with a package'));
 }
 beforeEach(() => {

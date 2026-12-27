@@ -203,12 +203,16 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   // COACH-SPACE-ACCESS-M: the total line on Pick packages. (A space's current choice on Who has access is k04's sage
   // card since COACH-SPACE-SETTINGS-M, a row of the census below.)
   ['the total line on Pick packages', 'screens/community/CoachNewSpaceScreen.tsx', 'style={[s.total, schemeCard]}', 'PANEL'],
+  ['the Direct messages entry row', 'screens/community/coach-dm/CoachDmEntryRow.tsx', 'borderRadius: radius.lg, ...schemeCard }', 'PANEL'],
+  // D10-BUILD-COMMUNITY (R5): the Studio band behind Direct messages, a selected kind or visibility card and a picked package row.
+  ['the Direct messages band on the S v2 Home', 'screens/community/coach-dm/CoachDmEntryRow.tsx', 'style={band ? [styles.card, styles.band] : styles.card}', 'PANEL'],
+  // COACH-SPACE-ACCESS-M: the total line on Pick packages and a space's current choice on Who has access.
+  ['the current choice on Who has access', 'screens/community/CoachSpaceAccessScreen.tsx', 'style={[s.choice, schemeCard]}', 'PANEL'],
   ['the card of the exercise in progress', 'screens/client/active-workout/ExerciseCard.tsx', 'borderWidth: 1,\n    ...schemeCardOutline,\n    ...schemeCard,', 'PANEL'],
   // MERGEUP-994 (operator ruling, Almalfi): the two panels main added after this PR's base (m#986, m#989).
   ['the Since week 1 tile on an exercise\'s history', 'screens/client/workouts/exerciseHistoryStyleC.tsx', '[s.tile, schemeCard]} testID="exercise-history-since"', 'PANEL'],
   ["the client's check-in box on Roman's draft sheet", 'screens/coach/client-detail/CheckInDraftSheet.tsx', '...(light ? schemeCard : { backgroundColor: sem.bgSurface })', 'PANEL'],
   // COACH-PUBLIC-SPACE-M: v4's second card ("Members see first names only.") is a panel (C6CHAT-S-V2 drew it on sage).
-  ['the first names card on Before {space} goes public', 'screens/community/NewSpacePublic.tsx', 'card: { ...schemeCard, borderRadius: 24,', 'PANEL'],
   ['the completion toast', 'components/community/CompletionToast.tsx', 'backgroundColor: schemeBar.fill,', 'SUCCESS MESSAGE'],
   ['the completion toast words', 'components/community/CompletionToast.tsx', '{ color: schemeBar.text }', 'SUCCESS MESSAGE'],
   ['the saved state of the autosave pill', 'components/workout/AutosaveStatusPill.tsx', "icon: 'checkmark-circle-outline',\n          fg: schemeBar.text,\n          bg: schemeBar.fill,\n          border: schemeBar.border,", 'SUCCESS MESSAGE'],
@@ -338,6 +342,11 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/community/CoachNewSpaceScreen.tsx', 4, 'hairline on a white card (an unpicked kind, visibility or package card), icon tile, skeleton'],
   // COACH-REPORTS-M (C6CHAT-S-V2 k06): the held words and what an open report says stand on sage as drawn; no scheme panel.
   ['screens/community/CoachCommunityModerationScreen.tsx', 4, 'chip (how long there is), the drawn box of a report, hairline on a white card, hairline on a white button'],
+  // COACH-NEW-SPACE-M: New space's picked cards and boxes are sage as coach_5, coach_6, v3 and v4 draw them (#ALM-E202 "goal
+  // pics approved"), in place of the cream card.
+  ['screens/community/CoachInsideSheet.tsx', 1, 'sheet grab'],
+  ['screens/community/CoachNewSpaceScreen.tsx', 7, 'hairline on a white field, comment, hairline on a white card (an unpicked kind, visibility or package card), the drawn picked card, icon tile, skeleton, the drawn total box'],
+  ['screens/community/NewSpacePublic.tsx', 2, 'comment, the drawn second card of Public on TGP'],
   ['screens/community/CoachSpaceAccessScreen.tsx', 4, 'icon tile (a member\'s letter, the failed state\'s cloud), skeleton'],
   ['screens/community/CoachSpacesHomeScreen.tsx', 3, 'icon tile (the failed read), skeleton'],
   ['screens/community/CoachSpaceAccessScreen.tsx', 6, 'the current choice as k04 draws it (the owner\'s pick, in place of the cream card), icon tile (a member\'s letter, the failed state\'s cloud), skeleton, comment'],
@@ -418,7 +427,7 @@ describe('census of the pale green family under src/', () => {
     'screens/coach/meals/DayPlanBuilderScreen.tsx', 'screens/community/coach-dm/CoachDmEntryRow.tsx',
     'screens/client/active-workout/ExerciseCard.tsx', 'components/community/CompletionToast.tsx',
     'components/workout/AutosaveStatusPill.tsx', 'screens/client/workouts/exerciseHistoryStyleC.tsx',
-    'screens/coach/client-detail/CheckInDraftSheet.tsx', 'screens/community/NewSpacePublic.tsx',
+    'screens/coach/client-detail/CheckInDraftSheet.tsx',
   ])('%s holds no family name at all', (file) => {
     expect(found.has(file)).toBe(false);
   });

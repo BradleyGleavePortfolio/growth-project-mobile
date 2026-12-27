@@ -1,59 +1,64 @@
 /**
- * CoachNewSpaceScreen (D10-BUILD-COMMUNITY; C6CHAT-S-V2 v1, v2 and v3): New space in three steps on one route, inside
- * the shared Screen wrapper (its top bar the header, its one primary button the pinned footer; R8).
+ * CoachNewSpaceScreen (D10-BUILD-COMMUNITY; COACH-NEW-SPACE-M; C6CHAT-S-V2 v1 to v4, goal pictures coach_5 and coach_6):
+ * New space in steps on one route, inside the shared Screen wrapper (its top bar the header, its one button the footer).
  *
- * v1: the name (2 to 120 characters once trimmed, as CreateCohortDto) and the kind, Chat space or Announcement space.
- * v2: who can join. "All my clients" is the radio, selected; "Create space" makes { name, kind, visibility: 'clients' }.
- * "Included with a package" opens v3 (R6). v3: the coach's live packages (coachPackagesApi.list, isLivePackage); "Create
- * space" makes { name, kind, visibility: 'package', package_ids } with at least one pick. The create goes through
- * useCreateCohort (one send per tap); a failure says why (alertCoachFailure's words; a name already used says "space",
- * D10C-W6) and keeps every entry. Close on v1 leaves;
- * Back on v2 or v3 steps back with the entries kept, and so do Android's Back and the iPhone edge swipe: usePreventRemove
- * holds them (native-stack passes preventNativeDismiss to the native screen only for it; a raw beforeRemove listener
- * cannot hold the swipe, ClientNavigator.tsx's m#521 note). A Create leaves once, with nothing held. Nothing is saved
- * to the phone. Every word draws whole at 320 pt and 130% text: the top bar's title wraps at a space between two equal
- * side slots sized to their content, and a card's title column fits "Announcement" (LS-D10C-1 B2 and its class).
- * The page is the app's page colour (the Screen wrapper's own bgPrimary), so the strip
- * and the page are one colour. Left out (R4; each its own v1 row, 203-D62, #203-E124): Section, Inside and the depth line.
+ * v1: the name (2 to 120 characters once trimmed, as CreateCohortDto), the kind (Chat space, Announcement space, Section)
+ * and Inside, a row that opens the picker (CoachInsideSheet) with Top level and the coach's sections a space can sit in.
+ * A section inside a second-level section could hold nothing, so Section is not offered there; one picked before falls
+ * back to Chat space, and so does one whose section moved. `parent_id` goes with the Create only when a section is picked.
+ * The route's `kind: 'section'` opens the page on Section, and `levels` gives each section's level in Edit layout's draft:
+ * a section takes a space, or a Section, only with room at the deeper of its draft and server levels (mobile#1058).
  *
- * COACH-SPACE-ACCESS-M: v2 says "You can change this later." under its cards, and v3 gives the total line ("{n} clients
- * get access now. ...", the server's count for exactly the picked packages, usePackageReach; no line with none picked
- * or when the count fails). With the route's `edit` (Who has access, Change visibility) the page is Change visibility
- * for that space: it opens on v2 titled "Change visibility" with Back and no step counter, the space's current choice
- * picked (the package card selected for a package space, All my clients for a clients space, neither for a 'members'
- * one), and v3 with its live linked packages picked. "Save changes" (no "Create space") stays off until the choice or
- * the picks move, then sends PATCH /community/cohorts/:id with exactly { visibility: 'clients' } or { visibility:
- * 'package', package_ids } (useUpdateCohortAccess), once, and leaves once to Who has access. A refused save says why
- * and keeps the choice. Public is not offered here (COACH-PUBLIC-SPACE-M).
+ * v2: who can join, three round choices, All my clients picked. All my clients creates from here; Included with a package
+ * goes on to v3 and Public on TGP to v4 with Next. A section has no public link on the server, so Public is not offered
+ * for one. v3: the coach's live packages (coachPackagesApi.list, isLivePackage) and how many clients the picked ones let
+ * in (usePackageReach; no line with none picked, while they are counted, or when the count fails). v4 (NewSpacePublic.tsx)
+ * makes { visibility: 'public' } and goes back to the Home with the new space's invite sheet open (the Home's `invite` param).
  *
- * COACH-PUBLIC-SPACE-M: v2's third card, Public on TGP, opens v4 ("Before {space} goes public", NewSpacePublic.tsx),
- * whose Create public space makes { name, kind, visibility: 'public' } and goes back to the Home with its invite sheet
- * open for the new space (the Home's `invite` param).
+ * Inside a package section Next opens v3 with that section's packages picked (its row's package_ids). Coming again from the
+ * same section keeps the coach's own changes. The picks stay in their section (FIX-CSLM-3, FIX-CSLM-4): with the space put
+ * anywhere else, or that section gone from the list or no longer a package section, they are none and v2 is back on All my
+ * clients. `kept` reads that while drawing, so no frame can send or count an old pick; the effect only tidies up after.
+ *
+ * One send per tap (useCreateCohort); a failure says why (alertCoachFailure's words; a name already used says "space",
+ * D10C-W6; a layout refusal says main's 409 sentence) and keeps every entry. Close on v1 leaves; Back on a later step steps
+ * back with the entries kept, and so do Android's Back and the iPhone edge swipe: usePreventRemove holds them (native-stack
+ * passes preventNativeDismiss to the native screen only for it; ClientNavigator.tsx's m#521 note). A Create leaves once,
+ * with nothing held. Nothing is saved to the phone. Every word draws whole at 320 pt and 130% text.
+ *
+ * COACH-SPACE-ACCESS-M: with the route's `edit` (Who has access, Change visibility) the page is Change visibility for that
+ * space: no name, kind or Inside. It opens on v2 titled "Change visibility" with Back and no step counter, the space's
+ * current choice picked, the package card a button with an arrow that opens v3 with its live linked packages picked. "Save
+ * changes" stays off until the choice or the picks move, then sends PATCH /community/cohorts/:id with exactly { visibility:
+ * 'clients' } or { visibility: 'package', package_ids } (useUpdateCohortAccess), once, and leaves once to Who has access. A
+ * refused save says why and keeps the choice. Public is not offered here: the server refuses it for an existing space.
  */
-import React, { useEffect, useRef, useState } from 'react';
-import { Alert, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Keyboard, Platform, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import { StackActions, useNavigation, usePreventRemove, useRoute } from '@react-navigation/native';
 import HapticPressable from '../../components/HapticPressable';
 import { Screen } from '../../ui/layout/Screen';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
-import { useCreateCohort, usePackageReach, useUpdateCohortAccess } from '../../hooks/useCoachCommunity';
+import { useCoachCohorts, useCreateCohort, usePackageReach, useUpdateCohortAccess } from '../../hooks/useCoachCommunity';
 import type { CohortAccessInput, CreateCohortInput } from '../../api/coachCommunityApi';
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { coachPackagesApi, isLivePackage, type CoachPackage } from '../../api/packagesApi';
-import { forestPop as fp, layout, neutral, schemeCard, typography } from '../../theme/tokens';
+import { brand, colors, forestPop as fp, layout, lightTokens, neutral, radius, typography } from '../../theme/tokens';
 import type { CoachCommunityNav, CoachCommunityRoute } from './coachCommunityNavTypes';
+import CoachInsideSheet, { RoundChoice, Sign, TOP_LEVEL, type SignName } from './CoachInsideSheet';
 import { PUBLIC_CARD, PublicBefore } from './NewSpacePublic';
+import { MAX_LEVEL, insideChoices, type TreeRow } from './coachSpaceTree';
 
 type Step = 'name' | 'who' | 'packages' | 'public';
 type Kind = NonNullable<CreateCohortInput['kind']>;
-type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Packages = { state: 'idle' | 'loading' | 'failed' } | { state: 'ready'; rows: CoachPackage[] };
-/** COACH-SPACE-ACCESS-M: what Change visibility can pick on v2 (Public is COACH-PUBLIC-SPACE-M's). */
-type Who = 'clients' | 'package';
+/** v2's choices; Change visibility offers the first two. */
+type Who = 'clients' | 'package' | 'public';
 const whoOf = (visibility: string): Who | null => (visibility === 'clients' || visibility === 'package' ? visibility : null);
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
+/** How deep a section sits: the deeper of its server level and its level in Edit layout's draft (the route's `levels`). */
+const levelOf = (row: TreeRow, levels?: Record<string, number>) => Math.max(row.level, levels?.[row.cohort.id] ?? 0);
 /** v3's total line (C6S2-S-37), one client in the singular. */
 const reachLine = (n: number) =>
   `${n} ${n === 1 ? 'client gets' : 'clients get'} access now. Access ends when their package ends.`;
@@ -62,48 +67,84 @@ const NAME_MIN = 2;
 const NAME_MAX = 120;
 /** main's name_taken sentence (communityErrors.ts) with this page's word, "space" (D10C-W6). */
 const NAME_TAKEN = 'You already used this name for a space. Choose a different name.';
+/** The server's layout refusals (the section went, or a fourth level): main's 409 sentence (communityErrors.ts). */
+const LAYOUT_CHANGED = 'This changed while you were looking at it. Refresh, then try again.';
+const LAYOUT_CODES = ['community.layout.invalid_parent', 'community.layout.too_deep'];
 
-/** alertCoachFailure's alert, word for word, except a name already used. */
+/** alertCoachFailure's alert, word for word, except a name already used and a layout refusal. */
 function alertCreateFailure(err: unknown): void {
   const f = describeCommunityFailure(err, 'moderate');
-  Alert.alert(f.title, f.code === 'community.cohort.name_taken' ? NAME_TAKEN : f.message);
+  Alert.alert(f.title, f.code === 'community.cohort.name_taken' ? NAME_TAKEN : LAYOUT_CODES.includes(f.code ?? '') ? LAYOUT_CHANGED : f.message);
 }
-const KINDS: { kind: Kind; icon: IconName | '#'; title: string; line: string }[] = [
-  { kind: 'chat', icon: '#', title: 'Chat space', line: 'Everyone in the space can post.' },
-  { kind: 'announcement', icon: 'megaphone-outline', title: 'Announcement space', line: 'Only you post. Members react and reply in threads.' },
+const KINDS: { kind: Kind; icon: SignName; title: string; line: string }[] = [
+  { kind: 'chat', icon: 'hash', title: 'Chat space', line: 'Everyone in the space can post.' },
+  { kind: 'announcement', icon: 'speaker', title: 'Announcement space', line: 'Only you post. Members react and reply in threads.' },
+  { kind: 'section', icon: 'layers', title: 'Section', line: 'A space that holds spaces. It has no chat of its own.' },
 ];
 
-function Option({ icon, title, line, on, role, chevron, selectable, onPress, testID }: {
-  icon: IconName | '#'; title: string; line: string; on: boolean; role: 'radio' | 'button'; chevron?: boolean; selectable?: boolean; onPress: () => void; testID: string;
+const PACKAGE_LINE = 'Clients with the packages you pick. Access ends when their package ends.';
+const CLIENTS_LINE = 'Every client you coach now. Access ends when they stop being your client.';
+
+/** One card of a choice. `opens`: Change visibility's package card, a button with an arrow that opens the packages. */
+function Option({ icon, title, line, on, opens = false, onPress, testID }: {
+  icon: SignName; title: string; line: string; on: boolean; opens?: boolean; onPress: () => void; testID: string;
 }): React.ReactElement {
   return (
-    <HapticPressable intent="light" onPress={onPress} accessibilityRole={role} accessibilityLabel={`${title}, ${line}`}
-      accessibilityState={role === 'radio' ? { checked: on } : selectable ? { selected: on } : undefined}
-      style={[s.card, on && s.cardOn, on && schemeCard]} testID={testID}>
-      <View style={[s.tile, on && s.tileOn]}>
-        {icon === '#' ? <Text style={[s.hash, { color: on ? fp.onDeep : fp.forest }]}>#</Text>
-          : <Ionicons name={icon} size={22} color={on ? fp.onDeep : fp.forest} />}
-      </View>
+    <HapticPressable intent="light" onPress={onPress} accessibilityRole={opens ? 'button' : 'radio'} accessibilityLabel={`${title}, ${line}`}
+      accessibilityState={opens ? { selected: on } : { checked: on }} style={[s.card, on && s.cardOn]} testID={testID}>
+      <View style={[s.tile, on && s.tileOn]}><Sign name={icon} size={22} color={on ? fp.onDeep : fp.forest} /></View>
       <View style={s.cardText}>
         <Text style={s.cardTitle}>{title}</Text>
-        <Text style={s.cardLine}>{line}</Text>
+        <Text style={[s.cardLine, on && s.cardLineOn]}>{line}</Text>
       </View>
-      {chevron ? <Ionicons name="chevron-forward" size={22} color={fp.n700} />
-        : <View style={[s.radio, on && s.radioOn]}>{on ? <View style={s.radioDot} /> : null}</View>}
+      <View style={s.end}>{opens ? <Sign name="right" size={18} color={fp.brand400} /> : <RoundChoice on={on} />}</View>
+    </HapticPressable>
+  );
+}
+
+/** The one button at the foot (GOAL 13): 52 tall, corner 12, 16 from the sides and above the phone's edge (Screen's footer
+ * stands 24 and 8 away), its label 600. */
+function FootButton({ label, disabled = false, loading = false, onPress, testID }: {
+  label: string; disabled?: boolean; loading?: boolean; onPress: () => void; testID: string;
+}): React.ReactElement {
+  const off = disabled || loading;
+  return (
+    <HapticPressable intent="light" onPress={onPress} disabled={off} accessibilityRole="button" accessibilityLabel={label}
+      accessibilityState={{ disabled: off, busy: loading }} containerStyle={s.foot} style={[s.button, disabled && !loading && s.buttonOff]} testID={testID}>
+      {loading ? <ActivityIndicator color={fp.onDeep} testID={`${testID}-spinner`} />
+        : <Text style={[s.buttonText, disabled && s.buttonTextOff]} maxFontSizeMultiplier={1.6}>{label}</Text>}
     </HapticPressable>
   );
 }
 
 export default function CoachNewSpaceScreen(): React.ReactElement {
   const navigation = useNavigation<CoachCommunityNav>();
-  const edit = useRoute<CoachCommunityRoute<'CoachCommunityNewSpace'>>().params?.edit;
+  const params = useRoute<CoachCommunityRoute<'CoachCommunityNewSpace'>>().params;
+  const edit = params?.edit;
+  const levels = params?.levels;
   const create = useCreateCohort();
   const save = useUpdateCohortAccess(edit?.cohortId ?? '');
   const [step, setStep] = useState<Step>(edit ? 'who' : 'name');
   const [name, setName] = useState(edit?.name ?? '');
-  const [kind, setKind] = useState<Kind>('chat');
+  const [chosenKind, setKind] = useState<Kind>(params?.kind ?? 'chat');
+  const [typing, setTyping] = useState(false);
+  const cohorts = useCoachCohorts();
+  const choices = useMemo(() => insideChoices(cohorts.data ?? []).filter((r) => levelOf(r, levels) < MAX_LEVEL), [cohorts.data, levels]);
+  const [parentId, setParentId] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const parentRow = choices.find((r) => r.cohort.id === parentId) ?? null;
+  const parent = parentRow?.cohort ?? null;
+  const inside = parent ? { parent_id: parent.id } : {};
+  const sectionFits = (row: TreeRow | null) => (row ? levelOf(row, levels) : 0) < MAX_LEVEL - 1;
+  const kinds = sectionFits(parentRow) ? KINDS : KINDS.filter((k) => k.kind !== 'section');
+  const kind: Kind = chosenKind === 'section' && !sectionFits(parentRow) ? 'chat' : chosenKind;
   const [who, setWho] = useState<Who | null>(edit ? whoOf(edit.visibility) : 'clients');
   const [picks, setPicks] = useState<string[]>(edit?.packageIds ?? []);
+  // The package section whose packages were last put in the picks, and whether it is gone from under them (FIX-CSLM-4).
+  const [ticksFrom, setTicksFrom] = useState<string | null>(null);
+  const sectionGone = ticksFrom !== null && parentId === ticksFrom && parent?.visibility !== 'package';
+  const kept = sectionGone ? [] : picks;
+  const whoNow: Who | null = who === 'public' && kind === 'section' ? 'clients' : who;
   const [packages, setPackages] = useState<Packages>({ state: 'idle' });
   const sending = useRef(false);
   const [leaving, setLeaving] = useState(false);
@@ -141,8 +182,31 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
     setStep('packages');
     if (packages.state === 'idle' || packages.state === 'failed') void loadPackages();
   };
+  // Tidies up after `kept`; on v3 the coach goes on picking packages, so that choice stays.
+  useEffect(() => {
+    if (!sectionGone) return;
+    setPicks([]);
+    setTicksFrom(null);
+    if (step !== 'packages') setWho('clients');
+  }, [sectionGone, step]);
+  // v1's Next: a package section opens on its own packages, and keeps the coach's changes when it is the same one again.
+  const next = () => {
+    void HapticService.selection();
+    if (parent?.visibility === 'package' && ticksFrom !== parent.id) {
+      setPicks(parent.package_ids ?? []);
+      setTicksFrom(parent.id);
+      setWho('package');
+      openPackages();
+    } else if (parent?.visibility === 'package' && whoNow === 'package') {
+      openPackages();
+    } else {
+      if (ticksFrom !== null && parentId !== ticksFrom) { setPicks([]); setTicksFrom(null); setWho('clients'); }
+      setStep('who');
+    }
+  };
+  const choose = (to: Who) => { if (whoNow !== to) { void HapticService.selection(); setWho(to); } };
   const live = packages.state === 'ready' ? packages.rows : [];
-  const picked = live.filter((p) => picks.includes(p.id)).map((p) => p.id);
+  const picked = live.filter((p) => kept.includes(p.id)).map((p) => p.id);
   const reach = usePackageReach(step === 'packages' ? picked : []);
 
   // One send per tap (a Create or a save): the same success tick, leave and failure words.
@@ -176,43 +240,48 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   // the space's own (its linked packages that are still live; one that is not can only be left out, as the server takes
   // live packages only).
   const linkedLive = edit ? live.filter((p) => edit.packageIds.includes(p.id)).map((p) => p.id) : [];
-  const canSave = !edit ? false : step === 'who' ? who === 'clients' && edit.visibility !== 'clients'
+  const canSave = !edit ? false : step === 'who' ? whoNow === 'clients' && edit.visibility !== 'clients'
     : picked.length > 0 && !(edit.visibility === 'package' && sameIds(picked, linkedLive));
 
   const counter = edit || step === 'packages' || step === 'public' ? null : `${step === 'name' ? 1 : 2} of 2`;
   const title = step === 'name' ? 'New space' : step === 'who' ? (edit ? 'Change visibility' : 'Visibility')
     : step === 'public' ? PUBLIC_CARD.title : 'Included with a package';
+  const ios = Platform.OS === 'ios';
+  // iPhone: the title stands in the middle, between two sides of one width. Android: at the left, beside the button.
+  const sides = ios ? { minWidth: side } : null;
   const header = (
     <View style={s.bar}>
-      <View style={[s.side, { minWidth: side }]} onLayout={fitSide}>
+      <View style={[s.side, sides]} onLayout={fitSide}>
         <HapticPressable intent="light" onPress={() => (first ? navigation.goBack() : stepBack())}
           accessibilityRole="button" accessibilityLabel={step === 'name' ? 'Close' : 'Back'} style={s.barButton} testID="new-space-back">
-          <Ionicons name={step === 'name' ? 'close' : 'chevron-back'} size={26} color={fp.ink} />
+          <Sign name={step === 'name' ? 'close' : ios ? 'chevron' : 'arrow'} size={24} color={fp.forest} />
         </HapticPressable>
       </View>
-      <Text style={s.barTitle} accessibilityRole="header"
+      <Text style={[s.barTitle, !ios && s.barTitleLeft]} accessibilityRole="header"
         accessibilityLabel={counter ? `${title}, step ${step === 'name' ? 1 : 2} of 2` : title} testID="new-space-title">{title}</Text>
-      <View style={[s.side, s.sideEnd, { minWidth: side }]} onLayout={fitSide}>
+      <View style={[s.side, s.sideEnd, sides]} onLayout={fitSide}>
         {counter ? <Text style={s.counter} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{counter}</Text> : null}
       </View>
     </View>
   );
 
   const footer = step === 'name' ? (
-    <PrimaryButton label="Next: visibility" disabled={!named} testID="new-space-next"
-      onPress={() => { void HapticService.selection(); setStep('who'); }} />
+    <FootButton label="Next: visibility" disabled={!named} testID="new-space-next" onPress={next} />
   ) : edit ? (
-    <PrimaryButton label="Save changes" disabled={busy || !canSave} loading={busy} testID="new-space-save"
+    <FootButton label="Save changes" disabled={busy || !canSave} loading={busy} testID="new-space-save"
       onPress={() => saveAccess(step === 'who' ? { visibility: 'clients' } : { visibility: 'package', package_ids: picked })} />
+  ) : step === 'who' && whoNow !== 'clients' ? (
+    <FootButton label="Next" testID="new-space-next"
+      onPress={() => { void HapticService.selection(); if (whoNow === 'public') setStep('public'); else openPackages(); }} />
   ) : step === 'who' ? (
-    <PrimaryButton label="Create space" disabled={busy} loading={busy} testID="new-space-create"
-      onPress={() => send({ name: trimmed, kind, visibility: 'clients' })} />
+    <FootButton label="Create space" disabled={busy} loading={busy} testID="new-space-create"
+      onPress={() => send({ name: trimmed, kind, visibility: 'clients', ...inside })} />
   ) : step === 'public' ? (
-    <PrimaryButton label="Create public space" disabled={busy} loading={busy} testID="new-space-create"
-      onPress={() => send({ name: trimmed, kind, visibility: 'public' })} />
+    <FootButton label="Create public space" disabled={busy} loading={busy} testID="new-space-create"
+      onPress={() => send({ name: trimmed, kind, visibility: 'public', ...inside })} />
   ) : (
-    <PrimaryButton label="Create space" disabled={busy || picked.length === 0} loading={busy} testID="new-space-create"
-      onPress={() => send({ name: trimmed, kind, visibility: 'package', package_ids: picked })} />
+    <FootButton label="Create space" disabled={busy || picked.length === 0} loading={busy} testID="new-space-create"
+      onPress={() => send({ name: trimmed, kind, visibility: 'package', package_ids: picked, ...inside })} />
   );
 
   let body: React.ReactNode;
@@ -221,33 +290,54 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
       <>
         <Text style={s.label} nativeID="new-space-name-label">Space name</Text>
         <TextInput value={name} onChangeText={(v) => setName(v.slice(0, NAME_MAX))} maxLength={NAME_MAX} autoFocus
-          accessibilityLabel="Space name" accessibilityLabelledBy="new-space-name-label" style={s.field} returnKeyType="next"
-          onSubmitEditing={() => { if (named) setStep('who'); }} testID="new-space-name" />
+          accessibilityLabel="Space name" accessibilityLabelledBy="new-space-name-label" style={[s.field, typing && s.fieldOn]} returnKeyType="next"
+          onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} {...(ios ? { selectionColor: fp.forest } : { cursorColor: fp.forest })}
+          onSubmitEditing={() => { if (named) next(); }} testID="new-space-name" />
         <Text style={s.eyebrow}>Kind</Text>
         <View accessibilityRole="radiogroup" style={s.options}>
-          {KINDS.map((k) => (
-            <Option key={k.kind} icon={k.icon} title={k.title} line={k.line} on={kind === k.kind} role="radio"
+          {kinds.map((k) => (
+            <Option key={k.kind} icon={k.icon} title={k.title} line={k.line} on={kind === k.kind}
               onPress={() => { if (kind !== k.kind) void HapticService.selection(); setKind(k.kind); }} testID={`new-space-kind-${k.kind}`} />
           ))}
         </View>
+        <Text style={s.eyebrow}>Inside</Text>
+        <HapticPressable intent="light" onPress={() => { Keyboard.dismiss(); setPicking(true); }} accessibilityRole="button"
+          accessibilityLabel={`Inside, ${parent?.name ?? TOP_LEVEL}`} style={s.inside} testID="new-space-inside">
+          <Sign name="folder" size={20} color={fp.forest} />
+          <Text style={s.insideName} numberOfLines={2}>{parent?.name ?? TOP_LEVEL}</Text>
+          <Sign name="right" size={18} color={fp.brand400} />
+        </HapticPressable>
+        <Text style={s.small}>Spaces can sit up to 3 levels deep.</Text>
+        {picking ? (
+          <CoachInsideSheet choices={choices} value={parent?.id ?? null} onClose={() => setPicking(false)}
+            onPick={(id) => {
+              if (chosenKind === 'section' && !sectionFits(choices.find((r) => r.cohort.id === id) ?? null)) setKind('chat');
+              setParentId(id);
+              setPicking(false);
+            }} />
+        ) : null}
       </>
     );
   } else if (step === 'who') {
     body = (
       <>
         <Text style={s.question} accessibilityRole="header">{`Who can join ${trimmed}?`}</Text>
-        <View style={s.options}>
-          <Option icon="cube-outline" title="Included with a package" line="Clients with the packages you pick. Access ends when their package ends."
-            on={!!edit && who === 'package'} role="button" chevron selectable={!!edit} onPress={openPackages} testID="new-space-package" />
-          <View accessibilityRole="radiogroup">
-            <Option icon="people-outline" title="All my clients" line="Every client you coach now. Access ends when they stop being your client."
-              on={who === 'clients'} role="radio" testID="new-space-clients"
-              onPress={() => { if (edit && who !== 'clients') { void HapticService.selection(); setWho('clients'); } }} />
+        {edit ? (
+          <View style={s.options}>
+            <Option icon="box" title="Included with a package" line={PACKAGE_LINE} on={whoNow === 'package'} opens onPress={openPackages} testID="new-space-package" />
+            <View accessibilityRole="radiogroup">
+              <Option icon="people" title="All my clients" line={CLIENTS_LINE} on={whoNow === 'clients'} onPress={() => choose('clients')} testID="new-space-clients" />
+            </View>
           </View>
-          {edit ? null : <Option icon="globe-outline" title={PUBLIC_CARD.title} line={PUBLIC_CARD.line} on={false} role="button" chevron
-            onPress={() => setStep('public')} testID="new-space-public" />}
-        </View>
-        {edit ? null : <Text style={s.later}>You can change this later.</Text>}
+        ) : (
+          <View accessibilityRole="radiogroup" style={s.options}>
+            <Option icon="box" title="Included with a package" line={PACKAGE_LINE} on={whoNow === 'package'} onPress={() => choose('package')} testID="new-space-package" />
+            <Option icon="people" title="All my clients" line={CLIENTS_LINE} on={whoNow === 'clients'} onPress={() => choose('clients')} testID="new-space-clients" />
+            {kind === 'section' ? null : <Option icon="globe" title={PUBLIC_CARD.title} line={PUBLIC_CARD.line} on={whoNow === 'public'}
+              onPress={() => choose('public')} testID="new-space-public" />}
+          </View>
+        )}
+        {edit ? null : <Text style={s.small}>You can change this later.</Text>}
       </>
     );
   } else if (step === 'public') {
@@ -273,25 +363,25 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
         ) : null}
         <View style={s.options}>
           {live.map((p) => {
-            const on = picks.includes(p.id);
+            const on = kept.includes(p.id);
             const count = p.statsAvailable ? `${p.subscriberCount} active ${p.subscriberCount === 1 ? 'client' : 'clients'}` : null;
             return (
               <HapticPressable key={p.id} intent="light" accessibilityRole="checkbox" accessibilityState={{ checked: on }}
-                accessibilityLabel={[p.title, count].filter(Boolean).join(', ')} style={[s.pkg, on && s.cardOn, on && schemeCard]}
-                onPress={() => { void HapticService.selection(); setPicks(on ? picks.filter((id) => id !== p.id) : [...picks, p.id]); }}
+                accessibilityLabel={[p.title, count].filter(Boolean).join(', ')} style={[s.card, s.pkg, on && s.cardOn]}
+                onPress={() => { void HapticService.selection(); setPicks(on ? kept.filter((id) => id !== p.id) : [...kept, p.id]); }}
                 testID={`new-space-pkg-${p.id}`}>
                 <View style={s.cardText}>
                   <Text style={s.cardTitle} numberOfLines={2}>{p.title}</Text>
-                  {count ? <Text style={s.cardLine}>{count}</Text> : null}
+                  {count ? <Text style={[s.cardLine, on && s.cardLineOn]}>{count}</Text> : null}
                 </View>
-                <View style={[s.check, on && s.checkOn]}>{on ? <Ionicons name="checkmark" size={18} color={fp.onDeep} /> : null}</View>
+                <View style={[s.check, on && s.checkOn]}>{on ? <Sign name="check" size={16} color={fp.onDeep} weight={2.6} /> : null}</View>
               </HapticPressable>
             );
           })}
         </View>
         {picked.length > 0 && typeof reach.data === 'number' && !reach.isError ? (
-          <View style={[s.total, schemeCard]} accessible accessibilityLiveRegion="polite" testID="new-space-reach">
-            <Ionicons name="cube-outline" size={20} color={fp.forest} />
+          <View style={s.total} accessible accessibilityLiveRegion="polite" testID="new-space-reach">
+            <View style={s.totalSign}><Sign name="box" size={20} color={fp.forest} /></View>
             <Text style={s.totalText}>{reachLine(reach.data)}</Text>
           </View>
         ) : null}
@@ -307,36 +397,46 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
 }
 
 const s = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 8 },
-  bar: { minHeight: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
+  content: { paddingHorizontal: 16, paddingTop: 4 },
+  // Straight under the clock, as drawn: the 52 hold the room that Screen adds above a header.
+  bar: { minHeight: 52, marginTop: -layout.statusBarGap, flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 2, paddingHorizontal: 8, paddingBottom: 6 },
   side: { minHeight: layout.touchMin, justifyContent: 'center', alignItems: 'flex-start' },
   sideEnd: { alignItems: 'flex-end' },
-  barButton: { width: layout.touchMin, minHeight: layout.touchMin, justifyContent: 'center', alignItems: 'flex-start', paddingLeft: 6 },
-  barTitle: { flex: 1, textAlign: 'center', fontFamily: 'Inter_600SemiBold', fontSize: 18, color: fp.ink },
-  counter: { fontFamily: 'Inter_500Medium', fontSize: 15, color: fp.brand400, paddingRight: 8 },
-  label: { fontFamily: 'Inter_600SemiBold', fontSize: 15, color: fp.ink, marginBottom: 8 },
-  field: { minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: fp.forest, backgroundColor: neutral[0], paddingHorizontal: 14, fontFamily: 'Inter_400Regular', fontSize: 17, color: fp.ink },
-  eyebrow: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.4, color: fp.forest, marginTop: 24, marginBottom: 10 },
+  barButton: { width: layout.touchMin, minHeight: layout.touchMin, justifyContent: 'center', alignItems: 'center' },
+  barTitle: { flex: 1, textAlign: 'center', fontFamily: 'Inter_600SemiBold', fontSize: 17, lineHeight: 21, color: fp.ink },
+  barTitleLeft: { textAlign: 'left', paddingLeft: 4 },
+  counter: { fontFamily: 'Inter_600SemiBold', fontSize: 13, lineHeight: 16, color: fp.brand400, paddingRight: 8 },
+  label: { fontFamily: 'Inter_600SemiBold', fontSize: 13, lineHeight: 16, color: colors.charcoal, marginTop: 8, marginBottom: 6 },
+  field: { minHeight: 52, borderRadius: radius.input, borderWidth: 1, borderColor: fp.sageLine, backgroundColor: neutral[0], paddingHorizontal: 14, fontFamily: 'Inter_400Regular', fontSize: 16, color: fp.ink },
+  fieldOn: { borderWidth: 1.5, paddingHorizontal: 13.5, borderColor: fp.forest },
+  eyebrow: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.1, color: brand[500], marginTop: 18, marginBottom: 12 },
   options: { gap: 12 },
-  card: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: fp.sageLine, backgroundColor: neutral[0] },
-  cardOn: { borderColor: fp.forest, borderWidth: 1.5 },
-  tile: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: fp.sage },
+  inside: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  insideName: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 16.5, lineHeight: 22, color: fp.ink },
+  small: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19, color: fp.n700, marginTop: 12 },
+  // A picked card: sage, a 2 pt forest edge all round. The edge takes the padding's room, so no word moves.
+  card: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 13, borderRadius: radius.card, borderWidth: 1, borderColor: fp.sageLine, backgroundColor: neutral[0] },
+  cardOn: { padding: 12, borderWidth: 2, borderColor: fp.forest, backgroundColor: fp.sage },
+  tile: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: fp.sage },
   tileOn: { backgroundColor: fp.forest },
-  hash: { fontFamily: 'Inter_400Regular', fontSize: 24, lineHeight: 28 },
+  end: { minHeight: 40, justifyContent: 'center' },
   cardText: { flex: 1, gap: 2 },
-  cardTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 17, color: fp.ink },
-  cardLine: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 20, color: fp.n700 },
-  radio: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: fp.brand400, alignItems: 'center', justifyContent: 'center' },
-  radioOn: { borderColor: fp.forest },
-  radioDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: fp.forest },
-  question: { fontFamily: 'Inter_600SemiBold', fontSize: 22, lineHeight: 28, color: fp.ink, marginBottom: 16 },
-  lead: { ...typography.body, color: fp.n700, marginBottom: 16 },
+  cardTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 20, color: fp.ink },
+  cardLine: { fontFamily: 'Inter_400Regular', fontSize: 13.5, lineHeight: 19, color: fp.n700 },
+  cardLineOn: { color: colors.charcoal },
+  question: { fontFamily: 'Inter_600SemiBold', fontSize: 19, lineHeight: 25, color: fp.ink, marginBottom: 12 },
+  lead: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, color: colors.charcoal, marginBottom: 12 },
   failed: { gap: 4, marginBottom: 16 },
-  skRow: { height: 64, borderRadius: 16, backgroundColor: fp.sage },
-  pkg: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: fp.sageLine, backgroundColor: neutral[0] },
-  check: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, borderColor: fp.brand400, alignItems: 'center', justifyContent: 'center' },
+  skRow: { height: 64, borderRadius: radius.card, backgroundColor: fp.sage },
+  pkg: { minHeight: 64, alignItems: 'center' },
+  check: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: fp.brand400, alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: fp.forest, borderColor: fp.forest },
-  later: { ...typography.body, color: fp.n700, marginTop: 16 },
-  total: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16 },
-  totalText: { ...typography.body, flex: 1, color: fp.ink },
+  total: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 12, padding: 16, borderRadius: radius.card, backgroundColor: fp.sage },
+  totalSign: { minHeight: 22, justifyContent: 'center' },
+  totalText: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, flex: 1, color: fp.ink },
+  foot: { marginHorizontal: 16 - layout.gutter, marginBottom: 16 - layout.footerBottomGap },
+  button: { minHeight: 52, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, paddingHorizontal: 16, backgroundColor: fp.forest },
+  buttonOff: { backgroundColor: lightTokens.disabledBg },
+  buttonText: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 21, color: fp.onDeep, textAlign: 'center' },
+  buttonTextOff: { color: lightTokens.textOnDisabled },
 });
