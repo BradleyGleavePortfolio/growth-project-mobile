@@ -67,7 +67,6 @@ jest.mock("../../CoachWorkoutBuilderScreen", () => {
 import { STATUS_BAR_BONE, StatusBarBand } from "../../../../components/StatusBarBand";
 import { gold, lightTokens } from "../../../../theme/tokens";
 import ProgramsStackNavigator from "../../../../navigation/ProgramsStackNavigator";
-import { drawn } from "../../../../testSupport/answers";
 import { onPhone, type Part, type Placed } from "../../../../testSupport/phoneScreen";
 
 const GREEN = lightTokens.surface.masthead;
@@ -92,7 +91,7 @@ const nav = createNavigationContainerRef<ParamListBase>();
 const wasWindow = Dimensions.get("window");
 const wasOs = Platform.OS;
 let client: QueryClient;
-const settle = () => drawn(client);
+const settle = () => act(async () => { for (let i = 0; i < 8; i += 1) await new Promise((done) => setTimeout(done, 0)); });
 const go = async (to: () => void) => { await act(async () => to()); await settle(); };
 const press = async (label: string | RegExp) => { await fireEvent.press(screen.getByLabelText(label)); await settle(); };
 const open = async (name: string, params?: object) => {

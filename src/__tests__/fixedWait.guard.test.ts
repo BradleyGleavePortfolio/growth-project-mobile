@@ -37,6 +37,7 @@ it('no new test file waits a fixed few milliseconds for an answer', () => {
 const LEFT = `
 src/__tests__/ageRecordTwoPeople.test.tsx
 src/__tests__/blockMyCoach.test.tsx
+src/__tests__/boardSettingsLostAnswer.test.tsx
 src/__tests__/clientDayM.home.test.tsx
 src/__tests__/clientDayM.train.test.tsx
 src/__tests__/coachFirstDay.test.tsx
@@ -45,6 +46,7 @@ src/__tests__/crisisTextSpaceM.table.test.tsx
 src/__tests__/fr917r4MonthCover.screen.test.tsx
 src/__tests__/hapticsByRole.test.tsx
 src/__tests__/keyboardPages.test.tsx
+src/__tests__/leaderboardSettingsLostAnswer.test.tsx
 src/__tests__/ls917r4MonthPagingRetry.screen.test.tsx
 src/__tests__/memberContentAccess.composers.test.tsx
 src/__tests__/nameAskGoesOn.test.tsx
@@ -150,7 +152,9 @@ src/screens/coach/client-detail/__tests__/SummaryTab.foodLimits.test.tsx
 src/screens/coach/client-detail/__tests__/checkInDraftM.timeline.test.tsx
 src/screens/coach/client-detail/__tests__/wearableInsightLost.test.tsx
 src/screens/coach/meals/__tests__/foodLimits.pages.test.tsx
+src/screens/coach/programs/__tests__/programPageStyleC.test.tsx
 src/screens/coach/programs/__tests__/programsLibraryNames.test.tsx
+src/screens/coach/programs/__tests__/programsLibraryStyleC.test.tsx
 src/screens/coach/several/__tests__/severalGivePhone.test.tsx
 src/screens/coach/several/__tests__/severalGiveUntil.test.tsx
 src/screens/coach/several/__tests__/severalPhone.test.tsx

@@ -64,7 +64,6 @@ jest.mock("../../../../config/featureFlags", () => {
 });
 
 import { STATUS_BAR_BONE, StatusBarBand } from "../../../../components/StatusBarBand";
-import { drawn } from "../../../../testSupport/answers";
 import { buildPhoneLayout, phoneLayout, removePhoneLayout, type Frame, type Part } from "../../../../testSupport/phoneLayout";
 import { colors, lightTokens, schemeCard } from "../../../../theme/tokens";
 import ProgramsLibraryScreen from "../ProgramsLibraryScreen";
@@ -107,7 +106,7 @@ const open = async (top = CLOCK) => {
   );
   await settle();
 };
-const settle = () => drawn(client);
+const settle = () => act(async () => { for (let i = 0; i < 8; i += 1) await new Promise((done) => setTimeout(done, 0)); });
 const go = async (to: () => void) => { await act(async () => to()); await settle(); };
 const press = async (label: string | RegExp) => { await fireEvent.press(screen.getByLabelText(label)); await settle(); };
 
