@@ -30,8 +30,8 @@ const STORE_ENV = profileEnv('production');
 const prevEnv = { ...process.env };
 Object.assign(process.env, STORE_ENV, { EXPO_PUBLIC_SCREENSHOT_MODE: '1' });
 
-// The capture's own day (STORE-CAPTURE-4-M): the demo workout is three days old, so Home reads "1 of 4 workouts" on that
-// Saturday and "0 of 4" on a Monday. The page's clock stands still there too; only the date is set, every timer is real.
+// The capture's own day (STORE-CAPTURE-4-M): the demo day's meals and answers belong to that Saturday afternoon.
+// The page's clock stands still there too; only the date is set, every timer is real.
 jest.useFakeTimers({ now: new Date('2026-05-02T17:00:00'), doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
   'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'hrtime', 'performance'] });
 
@@ -198,12 +198,12 @@ describe('App Store frames in screenshot mode', () => {
 
   it('01-home, 02-roman and 04-food agree: what is left today, and the dinner on the plan', async () => {
     const [home, roman, food] = [await wordsOf('01-home'), await wordsOf('02-roman'), await wordsOf('04-food')];
-    const [kcalLeft, eaten, target] = numbersIn(home, /([\d,]+) kcal left Food ([\d,]+) of ([\d,]+)/);
-    const [protein, proteinTarget] = numbersIn(home, /Protein (\d+) g of (\d+)/);
-    expect(eaten + kcalLeft).toBe(target);
+    const [kcalLeft, eaten, target] = numbersIn(home, /([\d,]+) kcal left Calories ([\d,]+) of ([\d,]+)/);
+    const [proteinLeft, protein, proteinTarget] = numbersIn(home, /(\d+) g left Protein (\d+) of (\d+) g/);
+    expect([eaten + kcalLeft, protein + proteinLeft]).toEqual([target, proteinTarget]);
 
     const left = numbersIn(food, /([\d,]+) kcal and (\d+) g protein left\./);
-    expect(left).toEqual([kcalLeft, proteinTarget - protein]);
+    expect(left).toEqual([kcalLeft, proteinLeft]);
     // The answer sends the reader to the top of the food log, so that is where the line is.
     expect(food.indexOf('protein left.')).toBeLessThan(food.indexOf('BREAKFAST'));
 
@@ -211,6 +211,13 @@ describe('App Store frames in screenshot mode', () => {
     expect(numbersIn(roman, /([\d,]+) kcal and (\d+) g of protein\. It is at the top of your food log\./)).toEqual(left);
     expect(numbersIn(roman, /Dinner on your plan is ([\d,]+) kcal\./)).toEqual(numbersIn(food, /UP NEXT, DINNER ([\d,]+) KCAL/));
   }, 180000);
+
+  it("01-home counts today's workout, the one 03-workout opens, exercise by exercise", async () => {
+    const { DEMO_WORKOUT_PARAMS } = require('../fixtures') as typeof import('../fixtures');
+    const home = await wordsOf('01-home');
+    expect(home).toContain(`0 of ${JSON.parse(DEMO_WORKOUT_PARAMS.exercises).length} done Movements`);
+    expect(home).toContain(`Start ${DEMO_WORKOUT_PARAMS.routineName}`);
+  }, 60000);
 
   it('01-home draws two of the three habits done', async () => {
     expect(await wordsOf('01-home')).toContain('Habits 2 of 3 Hydrate and Walk after lunch done. Lights out by 10:30 open.');
