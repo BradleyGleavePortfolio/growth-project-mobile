@@ -3,6 +3,7 @@
  * The client marks a set with no signal, the phone closes the app, the client opens it again, still with no signal. The
  * coach's list for today is on the phone (the saved query file, read this morning; Train shows it), the workout under way
  * too, and Home's Movements ring says a dash until there is a signal.
+ * The cases after it are the builder's (round 2): Home alone, a finished day, and every list that must not count.
  */
 import React from 'react';
 import { Alert, AppState, Text } from 'react-native';
@@ -31,8 +32,10 @@ import HomeScreen from '../screens/client/HomeScreen';
 import ActiveWorkoutScreen from '../screens/client/ActiveWorkoutScreen';
 import { useMyWorkoutAssignments } from '../hooks/useWorkoutBuilder';
 import { clearUserCache, setUserCache } from '../lib/userCache';
+import { listUnsentCompletions, pushQueuedWorkouts } from '../offline';
 import { __resetDatabaseForTests } from '../offline/database';
-import { createIdentityPersistence, queryClient } from '../services/queryClient';
+import { deleteWorkoutLogsForUser } from '../offline/sync/sync-engine';
+import { createIdentityPersistence, purgePersistedQueryCacheForAllUsers, queryClient } from '../services/queryClient';
 import { answerWith, type Answer } from '../services/__fixtures__/phoneNetwork';
 import { clearActiveWorkoutSession } from '../storage/activeWorkoutSession';
 import { useClientStore } from '../store/clientStore';
@@ -145,4 +148,132 @@ it('a workout under way, the app closed and opened again with no signal: the rin
     expect(view.getByTestId('train-reads').props.children).toBe('1 workout, Upper A');
     expect(rings(view)[2]).toBe('Movements, 1 of 3 done. Opens Train');
   } finally { kept.retire(); }
+}, 120_000);
+
+type Kept = ReturnType<typeof createIdentityPersistence>;
+const LIST = ['assignments', 'me'];
+const says = (view: View, words: string) => expect(rings(view)[2]).toBe(`Movements, ${words}. Opens Train`);
+/** The app opens: what the phone keeps of this person comes back first, then Home alone (no Train under it). */
+async function openApp(who = CLIENT): Promise<{ view: View; kept: Kept; outcome: string }> {
+  const kept = createIdentityPersistence(who);
+  const outcome = await kept.restore();
+  return { view: await open(), kept, outcome };
+}
+/** The phone closes the app: its memory goes, what it keeps stays. The saved file is written once a second. */
+async function closeApp({ view, kept }: { view: View; kept: Kept }) {
+  await wait(2500);
+  await view.unmount(); kept.retire(); await kept.drain({ timeoutMs: 2000 }); await settled();
+  queryClient.clear(); useClientStore.getState().reset();
+}
+/** Every read has answered or failed, and Home has looked at the logger again (700 ms). */
+const quiet = async () => { await wait(900); await settled(); };
+/** The morning with a signal, then the first `sets` exercises marked with none. */
+async function train(app: { view: View }, sets: number) {
+  await waitFor(() => says(app.view, '0 of 3 done'));
+  signal = false;
+  await openLogger(app.view);
+  for (let i = 0; i < sets; i += 1) await fireEvent.press(await app.view.findByTestId(`set-done-${i}-0`));
+}
+async function finish(view: View) {
+  await fireEvent.press(await view.findByTestId('finish-workout'));
+  await fireEvent.press(await view.findByTestId('send-to-coach'));
+  await fireEvent.press(await view.findByTestId('summary-back'));
+  await onHome(); await settled();
+}
+/** A moment of signal: the finished workout goes out, and nothing can be read any more. */
+async function sendsAlone() {
+  signal = true;
+  answerWith({
+    'POST /workouts': { status: 201, data: { id: 'w-1' } },
+    'PATCH /assignments/a/complete': (body) => ({ data: { ...today[0], completed_at: new Date().toISOString(), completion_payload: (body as { completion_payload?: unknown }).completion_payload } }),
+    'GET /workouts': null, 'GET /assignments/me': null, 'GET /log/daily': null, 'GET /nutrition/water': null, 'GET /me/macros/current': null,
+  });
+  await act(async () => { await pushQueuedWorkouts(); });
+  signal = false;
+  expect(await listUnsentCompletions(CLIENT)).toEqual([]);
+}
+let app: { view: View; kept: Kept; outcome: string };
+afterEach(() => { app?.kept.retire(); });
+
+it('Train never opened: Home keeps the list itself, and the ring keeps 2 of 3', async () => {
+  app = await openApp();
+  await train(app, 2); await leave();
+  await closeApp(app);
+  app = await openApp(); await quiet();
+  says(app.view, '2 of 3 done');
+  expect(app.view.getByLabelText('Resume workout')).toBeTruthy();
+}, 120_000);
+
+it('finished with no signal, opened again twice: 3 of 3, waiting and after a moment of signal that took the workout alone', async () => {
+  app = await openApp();
+  await train(app, 3); await finish(app.view);
+  says(app.view, '3 of 3 done');
+  await closeApp(app);
+  app = await openApp(); await quiet();
+  says(app.view, '3 of 3 done');
+  await sendsAlone(); await quiet();
+  says(app.view, '3 of 3 done');
+  await closeApp(app);
+  app = await openApp(); await quiet();
+  says(app.view, '3 of 3 done'); // nothing waits here any more: the kept list says what was done
+}, 120_000);
+
+it('sent, and the app closed before the kept list was written: a dash, never "0 of 3"', async () => {
+  app = await openApp();
+  await train(app, 3); await finish(app.view); await wait(2500);
+  app.kept.retire(); // nothing more reaches the file
+  await sendsAlone();
+  await closeApp(app);
+  app = await openApp(); await quiet();
+  expect(queryClient.getQueryData<ReturnType<typeof plan>[]>(LIST)?.[0].completed_at).toBeNull(); // the old list, still open
+  says(app.view, 'not loaded');
+}, 120_000);
+
+it('opened again with nothing done yet: 0 of 3 from today\'s list, and a dash from yesterday\'s', async () => {
+  app = await openApp();
+  await waitFor(() => says(app.view, '0 of 3 done'));
+  signal = false;
+  await closeApp(app);
+  app = await openApp(); await quiet();
+  says(app.view, '0 of 3 done');
+  // The same list, read the day before: the coach can have changed today since.
+  queryClient.getQueryCache().find({ queryKey: LIST })?.setState({ dataUpdatedAt: Date.now() - 24 * 60 * 60 * 1000 });
+  await closeApp(app);
+  app = await openApp(); await quiet();
+  expect(queryClient.getQueryData(LIST)).toHaveLength(1);
+  says(app.view, 'not loaded');
+}, 120_000);
+
+it('two workouts, one of them sent: the other one still counts from the kept list', async () => {
+  today = [plan(), { ...plan(), id: 'b', workout_plan_id: 'plan-b' }];
+  app = await openApp();
+  await waitFor(() => says(app.view, '0 of 6 done, 2 workouts'));
+  signal = false;
+  await openLogger(app.view);
+  for (const i of [0, 1, 2]) await fireEvent.press(await app.view.findByTestId(`set-done-${i}-0`));
+  await finish(app.view); await sendsAlone(); await quiet();
+  await closeApp(app);
+  app = await openApp(); await quiet();
+  says(app.view, '3 of 6 done, 2 workouts');
+}, 120_000);
+
+it('signed out and in again, and another person on this phone: nothing of the list or the count', async () => {
+  app = await openApp();
+  await train(app, 2); await leave(); await closeApp(app);
+  // Another person, and the worst case: the list of the one before still in memory.
+  const other = 'client-other';
+  await setUserCache({ id: other, email: 'sam@example.com', role: 'student', name: 'Sam Ray', coach_id: 'coach-1' });
+  app = await openApp(other);
+  expect(app.outcome).toBe('empty');
+  await act(async () => { queryClient.setQueryData(LIST, today); });
+  await quiet();
+  says(app.view, 'not loaded');
+  await closeApp(app);
+  // Signing out empties the file, the queue and the workout under way (authActions signOut).
+  await purgePersistedQueryCacheForAllUsers(); await deleteWorkoutLogsForUser(CLIENT); await clearActiveWorkoutSession(CLIENT);
+  await setUserCache({ id: CLIENT, email: 'jordan@example.com', role: 'student', name: 'Jordan Lee', coach_id: 'coach-1' });
+  app = await openApp();
+  expect(app.outcome).toBe('empty');
+  await quiet();
+  says(app.view, 'not loaded');
 }, 120_000);
