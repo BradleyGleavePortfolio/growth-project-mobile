@@ -1,0 +1,7 @@
+src/screens/client/active-workout/line/__tests__/lineDoneRing.lo.test.tsx
+src/screens/client/active-workout/line/__tests__/lineDoneSeat.lo.test.tsx
+src/screens/client/active-workout/line/__tests__/lineDone.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/lineDone.phone.test.tsx
+src/screens/client/active-workout/line/__tests__/lineResult.test.ts
+src/screens/client/active-workout/line/__tests__/lineSwitchOff.test.tsx
+src/screens/coach/client-detail/__tests__/coachSeesNote.test.tsx

@@ -141,7 +141,8 @@ const WEEK = { id: 'w2', n: 2, title: 'Second week', note: '', open: false, open
 const SECTIONS = [{ key: 'dms', title: 'Direct messages', rows: [{ key: 'coach', label: 'Sam', icon: 'chatbubble-outline', badge: 0, target: { kind: 'coach' } }] }];
 const nothing = () => undefined;
 const parts: Record<string, React.ComponentType> = {
-  tiles: () => <HomeTiles day={{ ready: true, protein: 0, simple: false, waterOz: 0 }} checkIn={null} refreshing={false} noSource={false} />,
+  tiles: () => <HomeTiles day={{ ready: true, carbs: 0, simple: false, waterOz: 0 }} sleep={{ value: '7.3 h', small: 'asleep', sub: '', progress: null, source: 'checkin' }}
+    checkIn={null} refreshing={false} noSource={false} />,
   roman: () => <HomeRomanLine coached />,
   romanLocked: () => <HomeRomanLine coached={false} />,
   top: () => <HomeHeaderActions />,
