@@ -21,6 +21,8 @@ import {
   CoachSlaSnapshotSchema,
   AckTransitionResponseSchema,
   type CoachEmptyStatesResponse,
+  type CreateCohortInput,
+  type LayoutRow,
 } from './coachCommunityApi';
 import { getCoachEmptyStateFallback } from '../components/community/coach/coachVoice';
 import { featureFlags } from '../config/featureFlags';
@@ -73,7 +75,7 @@ const WORKSPACE_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const USER_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const IDEM = { headers: { 'Idempotency-Key': 'test-idempotency-key' } };
 
-/** src/community/dto/community-cohort.dto.ts:16-28 (one row of :30-35). */
+/** src/community/dto/community-cohort.dto.ts, one row of GET /community/cohorts as its coach reads it (5a0ca830). */
 const serverCohortSummary = {
   id: COHORT_ID,
   workspace_id: WORKSPACE_ID,
@@ -84,6 +86,10 @@ const serverCohortSummary = {
   visibility: 'clients',
   member_count: 4,
   my_role: 'coach',
+  unread_count: 5,
+  parent_id: null,
+  sort_order: 0,
+  package_ids: [],
 };
 
 /** src/community/inbox/community-coach-inbox.dto.ts:34-49. */
@@ -160,7 +166,55 @@ describe('coachCommunityApi — read endpoints on the server routes', () => {
       id: COHORT_ID,
       name: 'Spring',
       member_count: 4,
-      unread_count: 0,
+      unread_count: 5, // COACH-SPACE-DATA-M: the server's number, no longer 0 for every space
+    });
+  });
+
+  describe('COACH-SPACE-DATA-M: a list row keeps what the server sends', () => {
+    const readRow = async (row: Record<string, unknown>) => {
+      serveGets({ '/community/cohorts': { cohorts: [row, { ...serverCohortSummary, id: ROW_2, name: 'Next' }] } });
+      const list = await coachCommunityApi.getCohorts();
+      expect(list.map((c) => c.id)).toEqual([COHORT_ID, ROW_2]); // no odd field ever costs the coach the list
+      return list[0];
+    };
+    const without = (key: keyof typeof serverCohortSummary) => {
+      const { [key]: _left, ...row } = serverCohortSummary;
+      return row;
+    };
+
+    it.each([0, 1, 5, 98, 99])('unread_count %i reads as it is', async (n) => {
+      expect((await readRow({ ...serverCohortSummary, unread_count: n })).unread_count).toBe(n);
+    });
+
+    it('unread_count from a server that sends none reads 0', async () => {
+      expect((await readRow(without('unread_count'))).unread_count).toBe(0);
+    });
+
+    it.each([['below 0', -1], ['over 99', 100], ['not whole', 2.5], ['a word', '5'], ['null', null]])(
+      'unread_count %s reads 0 and the list still loads', async (_case, n) => {
+        expect((await readRow({ ...serverCohortSummary, unread_count: n })).unread_count).toBe(0);
+      });
+
+    it('parent_id, sort_order and package_ids arrive', async () => {
+      expect(await readRow({ ...serverCohortSummary, parent_id: ROW_1, sort_order: 7, package_ids: ['pkg-a', 'pkg-b'] }))
+        .toMatchObject({ parent_id: ROW_1, sort_order: 7, package_ids: ['pkg-a', 'pkg-b'] });
+    });
+
+    it('a server without layers sends none of the three, and the row names none', async () => {
+      const { parent_id: _p, sort_order: _s, package_ids: _k, ...old } = serverCohortSummary;
+      const row = await readRow(old);
+      expect([row.parent_id, row.sort_order, row.package_ids]).toEqual([undefined, undefined, undefined]);
+    });
+
+    it.each([['a word', 'pkg-a'], ['numbers', [1, 2]], ['an object', { id: 'pkg-a' }], ['null', null]])(
+      'package_ids as %s reads null and the list still loads', async (_case, v) => {
+        expect((await readRow({ ...serverCohortSummary, package_ids: v })).package_ids).toBeNull();
+      });
+
+    it('a parent_id that is no text reads null (the top level), a sort_order that is no number is left out', async () => {
+      const row = await readRow({ ...serverCohortSummary, parent_id: 12, sort_order: 'first' });
+      expect(row.parent_id).toBeNull();
+      expect(row.sort_order).toBeUndefined();
     });
   });
 
@@ -399,6 +453,46 @@ describe('coachCommunityApi — mutations carry Idempotency-Key + no coachId', (
     // The payload must NOT contain a coachId — the JWT is the only authority.
     expect(JSON.stringify(body)).not.toMatch(/coachId/i);
     expect(res).toMatchObject({ id: COHORT_ID, name: 'Winter', member_count: 0, unread_count: 0 });
+  });
+
+  it('COACH-SPACE-DATA-M: createCohort sends a section, or a space inside one, with exactly the keys the coach chose', async () => {
+    serveGets({ '/community/me': { workspace_id: WORKSPACE_ID } });
+    const inputs: CreateCohortInput[] = [
+      { name: 'Spring plan', kind: 'section', visibility: 'package', package_ids: ['pkg-a'] },
+      { name: 'Food questions', kind: 'chat', visibility: 'clients', parent_id: ROW_1 },
+    ];
+    for (const input of inputs) {
+      api.post.mockResolvedValueOnce({
+        data: { cohort: { ...serverCohortSummary, ...input, created_at: '2026-12-27T00:00:00.000Z' } },
+      });
+      const row = await coachCommunityApi.createCohort(input);
+      expect(api.post).toHaveBeenLastCalledWith(`/community/workspaces/${WORKSPACE_ID}/cohorts`, input, IDEM);
+      expect(row).toMatchObject({ kind: input.kind, parent_id: input.parent_id ?? null });
+    }
+  });
+
+  describe('COACH-SPACE-DATA-M: saveLayout, PATCH /community/workspaces/:id/layout (community-cohort-write.controller.ts:46)', () => {
+    const url = `/community/workspaces/${WORKSPACE_ID}/layout`;
+    const rows: LayoutRow[] = [
+      { id: ROW_1, parent_id: null, sort_order: 0 },
+      { id: COHORT_ID, parent_id: ROW_1, sort_order: 1 },
+    ];
+
+    it('sends exactly id, parent_id and sort_order for each row, and gives back the saved places', async () => {
+      const saved = [...rows, { id: ROW_2, parent_id: null, sort_order: 2 }]; // every live space, not only the moved ones
+      api.patch.mockResolvedValueOnce({ data: { spaces: saved } });
+      const whole = rows.map((r) => ({ ...r, name: 'Spring', unread_count: 5, package_ids: ['pkg-a'] })); // a row of the coach's list
+      await expect(coachCommunityApi.saveLayout(WORKSPACE_ID, whole)).resolves.toEqual(saved);
+      expect(api.patch.mock.calls).toEqual([[url, { spaces: rows }, IDEM]]);
+      expect(api.get).not.toHaveBeenCalled();
+    });
+
+    it('a refused save is an error, and an answer without the places is one too', async () => {
+      api.patch.mockRejectedValueOnce(axiosError(403));
+      await expect(coachCommunityApi.saveLayout(WORKSPACE_ID, rows)).rejects.toMatchObject({ kind: 'forbidden', status: 403 });
+      api.patch.mockResolvedValueOnce({ data: { ok: true } });
+      await expect(coachCommunityApi.saveLayout(WORKSPACE_ID, rows)).rejects.toMatchObject({ kind: 'contract' });
+    });
   });
 
   it('createCohort with no workspace fails without posting', async () => {
