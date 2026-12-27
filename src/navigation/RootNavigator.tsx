@@ -51,6 +51,7 @@ import { identify as analyticsIdentify } from '../lib/analytics';
 // Reconcile: if the lean onboarding completed but we never confirmed a 200
 // from PUT /profile (offline at finish, etc.), retry once on app open.
 import { useLeanOnboardingReconcile } from '../hooks/useLeanOnboardingReconcile';
+import { followCoachHaptics } from '../ui/haptics/haptics.service';
 
 // Phase 7A: 'day1win' is inserted between onboarding and the main client
 // navigator. On first cold start after onboarding the app checks
@@ -428,6 +429,9 @@ export default function RootNavigator() {
   useEffect(() => {
     if (sessionUserId) analyticsIdentify(sessionUserId);
   }, [sessionUserId]);
+  // COACH-SETTINGS-2-M: the pages of a coach play haptics by the coach's own switch, all others by the client's.
+  const coachInside = authState === 'coach' || authState === 'coach_wizard' ? sessionUserId ?? null : null;
+  useEffect(() => { void followCoachHaptics(coachInside); }, [coachInside]);
   const pendingDay1Target = useRef<WinType | null>(null);
   const selectedDay1Target = useRef<{ winType: WinType; userId: string } | null>(null);
   const [day1SavedWin, setDay1SavedWin] = useState<{ winType: WinType; userId: string } | undefined>();

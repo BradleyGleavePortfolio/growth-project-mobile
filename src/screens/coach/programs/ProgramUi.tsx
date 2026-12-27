@@ -79,10 +79,13 @@ export function FailureBox({
   failure,
   onRetry,
   retryLabel = "Try again",
+  beforeStep,
 }: {
   failure: ProgramFailure;
   onRetry?: () => void;
   retryLabel?: string;
+  /** In a sheet: closes it first, for the page that Contact support opens stands under it. */
+  beforeStep?: () => void;
 }) {
   // QA-COACH-STATES-131: the shared calm error.
   const { signIn, support, retryHint } = useFailureSteps(failure);
@@ -93,7 +96,9 @@ export function FailureBox({
       onRetry={signIn ? undefined : onRetry}
       retryLabel={retryLabel}
       retryHint={retryHint}
-      actions={[signIn, support].filter((step) => step !== null)}
+      actions={[signIn, support]
+        .filter((step) => step !== null)
+        .map((step) => (beforeStep ? { ...step, onPress: () => { beforeStep(); step.onPress(); } } : step))}
     />
   );
 }
@@ -147,8 +152,11 @@ export function SmallButton({
   accessibilityHint,
   icon,
   wrap = false,
+  spoken = label,
 }: {
   label: string;
+  /** For a screen reader, where the word alone does not say which row it is for. */
+  spoken?: string;
   onPress: () => void;
   disabled?: boolean;
   /** `outline`: K3 C_week, a forest edge and forest words on the page's own ground. */
@@ -172,7 +180,7 @@ export function SmallButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={spoken}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}

@@ -12,6 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import api from '../../../services/api';
 import { queryClient as appClient } from '../../../services/queryClient';
 import { builderRows } from '../../../testSupport/builderRows';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
@@ -101,7 +102,7 @@ const wait = async (ms: number) => { for (let at = 0; at < ms; at += 50) await a
 const press = (n: unknown) => act(async () => { await fireEvent.press(n as never); });
 const wordsOf = (part: unknown): string => (typeof part === 'string' ? part.replace(/[\ue000-\uf8ff]/g, '') : ((part as Node).children ?? []).map(wordsOf).join(''));
 
-type Pages = Record<'List' | 'CoachWorkoutBuilder', object | undefined>;
+type Pages = Record<'List' | 'CoachWorkoutBuilder' | 'Other', object | undefined>;
 const Stack = createNativeStackNavigator<Pages>();
 const nav = createNavigationContainerRef<Pages>();
 let client: QueryClient;
@@ -113,6 +114,7 @@ async function open(params: object = {}, phone: Phone = IPHONE): Promise<Drawn> 
         <NavigationContainer ref={nav} initialState={{ index: 1, routes: [{ name: 'List' }, { name: 'CoachWorkoutBuilder', params }] }}>
           <Stack.Navigator screenOptions={{ headerShown: false }}>
             <Stack.Screen name="List">{() => null}</Stack.Screen>
+            <Stack.Screen name="Other">{() => null}</Stack.Screen>
             <Stack.Screen name="CoachWorkoutBuilder" component={CoachWorkoutBuilderScreen} />
           </Stack.Navigator>
         </NavigationContainer>
@@ -359,6 +361,27 @@ describe('a new workout', () => {
     expect([pages().length, !!v.getByText(UNSAVED), saveLine(v)]).toEqual([2, true, 'Not saved yet']);
     await press(v.getByLabelText('Try again')); await wait(1_000);
     expect([pages(), Object.keys(mockWorld.keys).length]).toEqual([['List'], 1]);
+  });
+  it.each(['its first exercise', 'Ask AI', '"Create plan"'])('C1 of LS on #1288: another page lies over it while %s saves it: that page stays on top, and what is changed on the saved workout is still there after one more exercise', async (how) => {
+    const v = await open();
+    if (how !== 'its first exercise') await type(v, 'Plan name', 'Legs');
+    mockWorld.takes = 1_500;
+    if (how === 'its first exercise') await add(v, SQUAT);
+    else if (how === 'Ask AI') await tapDots(v, 'ai');
+    else await press(v.getByTestId('builder-save'));
+    await wait(800);
+    await act(async () => { nav.navigate('Other'); });
+    await wait(8_000);
+    mockWorld.takes = 0;
+    const [then, sheet] = [pages(), !!v.queryByTestId('ai-builder-sheet', { includeHiddenElements: true })];
+    if (how === '"Create plan"') { expect([then, Object.keys(mockWorld.keys).length]).toEqual([['List', 'Other'], 1]); return; }
+    const { made1 } = mockWorld.plans;
+    // As the autosave of the saved workout's page stores it.
+    if (how !== 'Ask AI') await act(async () => { await api.patch('/workout-plans/made1/autosave', { lock_token: mockTok('made1'), ops: [{ op: 'upsert_exercise', row_id: made1.exercises[0].id, payload: { sets: 7 } }] }); });
+    await act(async () => { nav.goBack(); });
+    await wait(1_000);
+    if (how !== 'Ask AI') { await add(v, BENCH); await wait(10_000); }
+    expect([then, sheet, params()?.planId, made1.exercises.map((r) => [r.exercise_external_id, r.sets])]).toEqual([['List', 'CoachWorkoutBuilder', 'Other'], false, 'made1', how === 'Ask AI' ? [] : [[SQUAT, 7], [BENCH, 3]]]);
   });
   it('empty and left: nothing is made and nothing asks', async () => {
     const v = await open();
