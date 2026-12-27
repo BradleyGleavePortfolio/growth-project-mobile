@@ -167,8 +167,8 @@ describe('LEADERBOARD-M: the page', () => {
   it('no coach: a calm page with Back, no board read, no settings and no main button', async () => {
     mockUser.current = { id: 'self', name: 'Jordan Blake' };
     await open();
-    expect(screen.getByTestId('leaderboard-no-coach')).toHaveTextContent(
-      'The leaderboard ranks clients of the same coach. It opens once a coach adds you to their roster.');
+    expect(within(screen.getByTestId('leaderboard-no-coach')).getByText(
+      'The leaderboard ranks clients of the same coach. It opens once a coach adds you to their roster.')).toBeTruthy();
     expect(screen.getByTestId('leaderboard-back')).toBeTruthy();
     expect(screen.queryByLabelText('Board settings')).toBeNull();
     expect(screen.queryByText('Share my place')).toBeNull();
