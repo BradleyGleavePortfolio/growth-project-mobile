@@ -42,6 +42,30 @@ describe('the day that opens', () => {
     expect(opens(FOUR, { day: '2027-01-01' })).toEqual(['2026-10-13', null]);
     expect(opens(FOUR, { day: 'Tuesday' })).toEqual(['2026-10-13', null]);
   });
+  // PLAN-DAY-DOORS-M: "Edit" beside a program in the client's file.
+  it('of a program: its next open workout, wherever that stands, never one of another program', () => {
+    const theirs = (date: string, program_id: string | null, id = date) => ({ ...ahead(date, id), program_id });
+    const w = week([MON, TUE, PUSH, THU], { ahead: [theirs('2026-10-13', null, 'x'), theirs('2026-10-13', 'p1', TUE.id), theirs('2026-11-17', 'p2', 'far'), theirs('2026-11-19', 'p2', 'later')] });
+    expect(placeFor(w, { programId: 'p1', day: '2026-11-30' })).toEqual({ week: '2026-10-12', day: '2026-10-13', id: TUE.id });
+    expect(placeFor(w, { programId: 'p2', day: '2026-11-30' })).toEqual({ week: '2026-11-16', day: '2026-11-17', id: 'far' });
+  });
+  it('of a program with no open one left: the last in the week of its last day that can still be changed, else that day', () => {
+    const missed = (date: string, more: Partial<PlanDay> = {}) => day(date, 'Upper body', 'missed', more);
+    const ask = { programId: 'p1', day: '2026-10-17' };
+    const [m, t] = [missed('2026-10-12'), missed('2026-10-14')];
+    const later = { today: '2026-10-18' };
+    expect(opens(week([m, t, { ...THU, state: 'left_out', can_change: false }, day('2026-10-16', 'Push day', 'missed', { program: null })], later), ask)).toEqual(['2026-10-14', t.id]);
+    expect(opens(week([{ ...m, can_change: false }], later), ask)).toEqual(['2026-10-17', null]);
+    expect(opens(week([], later), ask)).toEqual(['2026-10-17', null]);
+    // Its last day lies in another week: that week is asked, by its own answer.
+    expect(placeFor(week([m], { today: '2026-10-13' }), { ...ask, day: '2026-09-30' })).toEqual({ week: '2026-09-28', day: '2026-09-30', id: null });
+  });
+  it('a program without a day that can be read opens as without one; without a program nothing is other than before', () => {
+    expect(opens(FOUR, { programId: 'p9' })).toEqual(['2026-10-13', null]);
+    expect(opens(FOUR, { programId: 'p9', day: 'soon' })).toEqual(['2026-10-13', null]);
+    expect(opens(FOUR, { programId: undefined, day: '2026-10-17' })).toEqual(['2026-10-17', null]);
+    expect(opens(FOUR, { programId: 'p1', workoutId: THU.id })).toEqual(['2026-10-15', THU.id]);
+  });
   it('is today when a workout of today is still open, one of two too', () => {
     expect(opens(FOUR)).toEqual(['2026-10-13', null]);
     expect(opens(week([MON, { ...TUE, state: 'done' }, PUSH, THU]))).toEqual(['2026-10-13', null]);

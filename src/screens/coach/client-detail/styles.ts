@@ -156,7 +156,7 @@ export const makeStyles = (colors: ThemeColors) =>
   },
   successBannerText: { fontFamily: 'Inter_500Medium', fontSize: 13, fontWeight: '500', color: colors.success },
   nudgeModalOverlay: { flex: 1, backgroundColor: 'rgba(26,26,24,0.5)', justifyContent: 'center', alignItems: 'center' },
-  nudgeModalContent: { width: '85%', backgroundColor: colors.surface, borderRadius: radius.card, padding: 24 },
+  nudgeModalContent: { width: '85%', backgroundColor: colors.background, borderRadius: radius.card, padding: 24 },
   nudgeModalTitle: {
     fontFamily: 'CormorantGaramond_500Medium',
     fontSize: 22,

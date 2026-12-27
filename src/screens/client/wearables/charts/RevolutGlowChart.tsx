@@ -41,8 +41,8 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import * as Haptics from 'expo-haptics';
 import { colors, lightTokens, withAlpha } from '../../../../theme/tokens';
+import { HapticService } from '../../../../ui/haptics/haptics.service';
 import { CHART_FLARE as FLARE, type BucketTone } from '../wearablesTheme';
 import { smoothLinePath, type PathPoint } from './smoothPath';
 
@@ -83,16 +83,8 @@ const PAD_Y = 14;
 /** The drawing's three quiet lines, in the 0 to 100 plot (onDark only). */
 const RULES = [10, 40, 70];
 
-/** Fire selection haptic, gated so it never throws on web/unsupported. */
 function selectionHaptic(): void {
-  // expo-haptics' selectionAsync resolves a Promise; on web it rejects rather
-  // than throwing synchronously. We attach a no-op rejection handler so an
-  // unsupported platform degrades silently to "no haptic" WITHOUT an unhandled
-  // rejection — this is the one place a caught error is intentionally a no-op
-  // because a missing haptic motor is not a user-facing failure (documented).
-  Haptics.selectionAsync().catch(() => {
-    /* haptics unavailable on this platform — non-fatal, intentionally ignored */
-  });
+  void HapticService.selection();
 }
 
 export function RevolutGlowChart({

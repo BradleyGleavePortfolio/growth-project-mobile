@@ -549,7 +549,7 @@ export function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
     backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
     sheet: {
-      backgroundColor: colors.surfaceElevated,
+      backgroundColor: colors.background,
       borderTopLeftRadius: radius.sheet,
       borderTopRightRadius: radius.sheet,
       paddingHorizontal: layout.gutter,

@@ -174,7 +174,7 @@ describe('the green top', () => {
     expect(scrollOf(top)).toBeTruthy();
     expect(style(view.getByTestId('status-bar-band')).backgroundColor).toBe(MAST);
     expect(view.getByText('icons-light')).toBeTruthy();
-    // No spinner stands on the sand.
+    // No spinner stands on the page.
     expect(view.root?.queryAll((n) => n.type === 'ActivityIndicator')).toHaveLength(0);
     await fireEvent.press(within(top as never).getByLabelText('Go back'));
     await view.findByText('the page under it');

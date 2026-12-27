@@ -11,6 +11,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+// What stands on broadcasts, alone: the rows of the Programs tab's own switches are in severalGive.test.tsx.
+jest.mock('../../../../config/featureFlags', () => {
+  const real = jest.requireActual('../../../../config/featureFlags');
+  return { ...real, featureFlags: { ...real.featureFlags, mwbPrograms: false, mealPlansV2: false } };
+});
 const mockGet = jest.fn();
 const mockPost = jest.fn();
 const mockClients = jest.fn();

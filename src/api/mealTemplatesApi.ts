@@ -167,6 +167,19 @@ export interface DailyMealPlanAssignment {
   created_at: string;
 }
 
+/** SEVERAL-CLIENTS-BE: what became of one client when a plan is given to several. */
+export interface GiveResult {
+  client_id: string;
+  status: 'assigned' | 'already_assigned' | 'failed';
+  code?: string;
+  message?: string;
+  assignment_id?: string;
+  /** Another meal plan of this client on these days; `ends_on` null: it has no last day. */
+  also_on?: { name: string; ends_on: string | null } | null;
+  /** ALREADY-UNTIL-BE: the days of an 'already_assigned' plan; `ends_on` null: it has no last day. */
+  held?: { starts_on: string; ends_on: string | null };
+}
+
 export interface DailyMealPlanAssignmentWithPlan
   extends DailyMealPlanAssignment {
   daily_meal_plan: DailyMealPlan;
@@ -217,6 +230,13 @@ export const mealTemplatesApi = {
   assignPlan: (planId: string, input: AssignDailyPlanInput) =>
     api.post<DailyMealPlanAssignment>(
       `/coach/daily-meal-plans/${planId}/assignments`,
+      input,
+    ),
+
+  /** 1 to 50 clients, a result for each. Without a key: pressed twice the server gives it once. */
+  assignPlanToSeveral: (planId: string, input: Omit<AssignDailyPlanInput, 'client_id'> & { client_ids: string[] }) =>
+    api.post<{ results: GiveResult[] }>(
+      `/coach/daily-meal-plans/${planId}/assignments/several`,
       input,
     ),
 
