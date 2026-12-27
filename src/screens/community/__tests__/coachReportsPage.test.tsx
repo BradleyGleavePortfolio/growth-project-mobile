@@ -143,7 +143,7 @@ describe('a report that is open', () => {
     const view = await render(<CoachCommunityModerationScreen />);
     await open(view, 'a');
     const card = view.getByTestId(id('row', 'a'));
-    for (const said of ['Name-a', '4h', 'Words of a']) expect(within(card).getByText(said)).toBeTruthy();
+    for (const said of ['Name-a', 'Reported 4h ago', 'Words of a']) expect(within(card).getByText(said)).toBeTruthy();
     expect(within(card).queryByText('Held from the preview. Open it to review.')).toBeNull();
     const said = everyWord(card as unknown as Host);
     const places = CHOICES.map(([, label]) => said.indexOf(label));
@@ -191,7 +191,7 @@ describe('a report that is open', () => {
   });
 
   it.each([
-    ['hide', 'Hide this message from Name-a? It is removed from the space for everyone.', 'Hide'],
+    ['hide', 'Hide this message from Name-a? It is removed for everyone.', 'Hide'],
     ['warn', 'Warn Name-a about this message from Name-a? They keep their access, and the warning is saved for them to read in Community safety.', 'Warn'],
     ['ban', 'Remove Name-a from this community space and hide this message from Name-a? They lose access to every space in your community.', 'Ban'],
     ['dismiss', 'Close the report on this message from Name-a without taking action?', 'Dismiss'],
