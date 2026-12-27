@@ -8,8 +8,10 @@
  */
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { lightTokens } from '../theme/tokens';
 import api from '../services/api';
+import { queryClient } from '../services/queryClient';
 import LeaderboardScreen from '../screens/client/LeaderboardScreen';
 import LeaderboardSettingsScreen from '../screens/client/LeaderboardSettingsScreen';
 
@@ -44,7 +46,7 @@ beforeEach(() => {
 describe('the board', () => {
   it.each([ADDRESS, RELAY, '', '   '])('another client saved as "%s" is drawn and spoken as Member', async (saved) => {
     jest.mocked(api.get).mockResolvedValue({ data: board(saved) });
-    await render(<LeaderboardScreen />);
+    await render(<QueryClientProvider client={queryClient}><LeaderboardScreen /></QueryClientProvider>);
     const theirs = await screen.findByTestId('leaderboard-row-other');
     expect(within(theirs).getByText('Member')).toBeTruthy();
     expect(theirs.props.accessibilityLabel).toBe('Rank 1, Member, score 89 of 100');
@@ -55,7 +57,7 @@ describe('the board', () => {
 
   it('the person\'s own row, saved as an address, is drawn and spoken as Member', async () => {
     jest.mocked(api.get).mockResolvedValue({ data: board('Kim L.', ADDRESS) });
-    await render(<LeaderboardScreen />);
+    await render(<QueryClientProvider client={queryClient}><LeaderboardScreen /></QueryClientProvider>);
     const mine = await screen.findByTestId('leaderboard-self-row');
     expect(within(mine).getByText('Member')).toBeTruthy();
     expect(mine.props.accessibilityLabel).toBe('Rank 2, you, Member, score 88 of 100');
@@ -63,7 +65,7 @@ describe('the board', () => {
 
   it.each(['Kim L.', 'Kim  Lee', 'Sam @ TGP'])('t3: the real name "%s" is drawn and spoken letter for letter', async (name) => {
     jest.mocked(api.get).mockResolvedValue({ data: board(name) });
-    await render(<LeaderboardScreen />);
+    await render(<QueryClientProvider client={queryClient}><LeaderboardScreen /></QueryClientProvider>);
     const theirs = await screen.findByTestId('leaderboard-row-other');
     expect(within(theirs).getByText(name, { normalizer: (t: string) => t })).toBeTruthy();
     expect(theirs.props.accessibilityLabel).toBe(`Rank 1, ${name}, score 89 of 100`);

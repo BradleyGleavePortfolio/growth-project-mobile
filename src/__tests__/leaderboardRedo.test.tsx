@@ -1,7 +1,9 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { darkTokens, lightTokens } from '../theme/tokens';
 import { getLeaderboard, setLeaderboardOptIn, type LeaderboardResponse } from '../services/leaderboardApi';
+import { queryClient } from '../services/queryClient';
 import LeaderboardScreen from '../screens/client/LeaderboardScreen';
 import LeaderboardSettingsScreen from '../screens/client/LeaderboardSettingsScreen';
 
@@ -45,7 +47,7 @@ beforeEach(() => {
 it('"I picked mockups for leaderboards/challenges": shows only a computed place, and preserves back, settings and the own row', async () => {
   const other = (n: number) => ({ rank: n, userId: `p${n}`, displayName: `P ${n}`, combinedScore: 90 - n, weekDelta: null, isRequester: false });
   api.get.mockResolvedValue({ ...board(), entries: [1, 2, 3, 4, 5].map(other).concat(board().entries as never) });
-  await render(<LeaderboardScreen />);
+  await render(<QueryClientProvider client={queryClient}><LeaderboardScreen /></QueryClientProvider>);
   expect(await screen.findByTestId('leaderboard-self-hero')).toHaveTextContent(/6th.*of 6 sharing/);
   expect(screen.getByTestId('leaderboard-self-hero')).toHaveTextContent(/72 of 100/);
   expect(screen.getByTestId('leaderboard-self-row')).toBeTruthy();
@@ -57,7 +59,7 @@ it('"I picked mockups for leaderboards/challenges": shows only a computed place,
 // The name field is gone from this page with the picked drawing; the name is changed behind the sliders (Board settings).
 it('"I picked mockups for leaderboards/challenges": keeps sharing and the name reachable without inventing a place', async () => {
   api.get.mockResolvedValue(board(false));
-  await render(<LeaderboardScreen />);
+  await render(<QueryClientProvider client={queryClient}><LeaderboardScreen /></QueryClientProvider>);
   await screen.findByTestId('leaderboard-opt-in-card');
   expect(screen.queryByTestId('leaderboard-self-hero')).toBeNull();
   expect(screen.queryByTestId('leaderboard-display-name-input')).toBeNull();
@@ -68,13 +70,13 @@ it('"I picked mockups for leaderboards/challenges": keeps sharing and the name r
 });
 it('does not show a hero for an opted-in board without a computed rank or score', async () => {
   api.get.mockResolvedValue({ entries: [], selfRank: null, viewer: { is_opted_in: true, rank: null, score: null } });
-  await render(<LeaderboardScreen />);
+  await render(<QueryClientProvider client={queryClient}><LeaderboardScreen /></QueryClientProvider>);
   expect(await screen.findByText('Nobody else shares yet.')).toBeTruthy();
   expect(screen.queryByTestId('leaderboard-self-hero')).toBeNull();
 });
 it('keeps retry reachable after a leaderboard load failure', async () => {
   api.get.mockRejectedValueOnce(new Error('offline'));
-  await render(<LeaderboardScreen />);
+  await render(<QueryClientProvider client={queryClient}><LeaderboardScreen /></QueryClientProvider>);
   await fireEvent.press(await screen.findByLabelText('Retry loading leaderboard'));
   expect(await screen.findByTestId('leaderboard-self-hero')).toBeTruthy();
   expect(api.get).toHaveBeenCalledTimes(2);
