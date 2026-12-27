@@ -277,6 +277,29 @@ describe('the doors into the engine that the next pages use', () => {
     expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
     expect(mockQueue).not.toHaveBeenCalled();
   });
+
+  it('how it felt and the own words wait with the workout: there again after Save for later, and an older workout opens without them', async () => {
+    type Saved = Record<string, unknown>;
+    const again = async (session: Saved) => {
+      await cleanup();
+      mockSaved = { isStale: false, session: { ...session, version: 1, updatedAtMs: clock } };
+      await doors([{ ...SQUAT, rest: 60 }]);
+      return mockEngine.finished;
+    };
+    await doors([{ ...SQUAT, rest: 60 }]);
+    await use((engine) => engine.toggle(0, 0));
+    await use((engine) => engine.saveForLater());
+    expect(Object.keys(mockSave.mock.calls.at(-1)![1] as Saved).filter((key) => ['effort', 'coachNote'].includes(key))).toEqual([]); // not answered
+    await use((engine) => { engine.finished.setEffort(8); engine.finished.setNote('Felt strong'); });
+    await use((engine) => engine.saveForLater());
+    const saved = JSON.parse(JSON.stringify(mockSave.mock.calls.at(-1)![1])) as Saved;
+    expect(saved).toMatchObject({ effort: 8, coachNote: 'Felt strong' });
+    expect(mockQueue).not.toHaveBeenCalled(); // on this phone alone
+    expect(await again(saved)).toMatchObject({ effort: 8, note: 'Felt strong' });
+    const { effort: _effort, coachNote: _coachNote, ...older } = saved;
+    expect(await again(older)).toMatchObject({ effort: null, note: '' });
+    expect(mockEngine.exercises[0].sets[0].completed).toBe(true);
+  });
 });
 
 it('nothing speaks by itself: a recent best waits for the last page', async () => {
