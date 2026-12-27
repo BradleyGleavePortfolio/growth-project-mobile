@@ -137,7 +137,7 @@ beforeEach(() => {
 afterEach(() => { client.clear(); jest.restoreAllMocks(); });
 
 describe("the green top", () => {
-  it("holds the title, the three halves, the two pills and the search, in this order; the rest is under it on the sand", async () => {
+  it("holds the title, the three halves, the two pills and the search, in this order; the rest is under it on the page", async () => {
     await open();
     expect(ground(title())).toBe(GREEN);
     const top = above(title()).find((n) => flat(n).backgroundColor === GREEN) as Host;
@@ -510,7 +510,7 @@ describe("the saved half of the list", () => {
 describe("New workout with AI", () => {
   const after = (label: string | RegExp) => read(list()).slice(read(list()).findIndex((w) => (typeof label === "string" ? w === label : label.test(w))) + 1);
 
-  it("stands after the last program, and first on the sand in Saved workouts", async () => {
+  it("stands after the last program, and first on the page in Saved workouts", async () => {
     mockServer.programs = [program({ name: "One" }), program({ name: "Two" })];
     await open();
     expect(after("Search programs by name")).toEqual(["Active", "Archived", "Filter by goal", expect.stringMatching(/^One, /), expect.stringMatching(/^Two, /), "New workout with AI"]);
@@ -816,7 +816,7 @@ describe("a failed read", () => {
     expect(host(words).parent).toBe(failed());
     expect(flat(failed())).toMatchObject({ backgroundColor: lightTokens.bgSurface, borderRadius: 16 });
     expect(screen.queryByText(/^No programs/)).toBeNull();
-    // Right under the green, over everything else on the sand: on a small phone the words are seen without a scroll.
+    // Right under the green, over everything else on the page: on a small phone the words are seen without a scroll.
     const page = read(list());
     expect(page.slice(page.indexOf("Search programs by name") + 1)).toEqual([words.children[0], "Try again", "Contact support", "Active", "Archived", "New workout with AI"]);
     expect(screen.getByLabelText("Try again").props.accessibilityHint).toBe("Runs the action again");

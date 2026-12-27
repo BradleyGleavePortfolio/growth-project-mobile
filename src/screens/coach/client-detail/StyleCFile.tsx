@@ -127,7 +127,8 @@ export function FileNotice({ first, onRetry }: { first: string; onRetry: () => v
 
 /** Static card placeholders (no shimmer); a screen reader hears K1-S-115. */
 export function FilePlaceholders({ first }: { first: string }) {
-  const bg = { backgroundColor: useTheme().semanticColors.bgSurface };
+  const sc = useTheme().semanticColors;
+  const bg = { backgroundColor: sc.bgSurface, borderColor: sc.border };
   return (
     <View accessible accessibilityLabel={`Loading ${first}'s file`} testID="file-loading">
       {[0, 1, 2].map((i) => <View key={i} style={[s.card, s.placeholder, bg]} />)}
@@ -159,7 +160,7 @@ export function FileCard({ card }: { card: WeekCard }) {
   return (
     <Pressable
       onPress={() => { HapticService.selection(); card.onPress(); }}
-      accessibilityRole="button" style={[s.card, s.row, { backgroundColor: sc.bgSurface }]} testID={`file-card-${card.key}`}
+      accessibilityRole="button" style={[s.card, s.row, { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID={`file-card-${card.key}`}
     >
       <View style={s.flex}>
         <Text maxFontSizeMultiplier={CAP} style={[typography.h4, { color: sc.textPrimary }]}>{card.title}</Text>
@@ -201,7 +202,7 @@ const s = StyleSheet.create({
   underline: { height: 3, marginTop: 8, borderRadius: 2 },
   notice: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: radius.card, borderWidth: 1, marginTop: 16 },
   retry: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center', paddingHorizontal: 20, borderRadius: radius.button, borderWidth: 1.5, marginTop: 12 },
-  card: { borderRadius: radius.card, padding: 20, marginTop: 12 },
+  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, padding: 20, marginTop: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 },
   placeholder: { height: 88 },
   footer: { paddingHorizontal: layout.gutter, paddingTop: layout.footerTopGap, paddingBottom: layout.gutter },

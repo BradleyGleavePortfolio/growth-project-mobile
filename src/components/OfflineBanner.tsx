@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
   },
   text: {
     flex: 1,
-    // The warm near-white: 16.32:1 on the ink band (the Sunlit sand page colour would be 15.09:1).
+    // The warm near-white: 16.32:1 on the ink band.
     color: lightTokens.textOnAccent,
     fontFamily: typography.bodyMd.fontFamily,
     fontSize: 13,
