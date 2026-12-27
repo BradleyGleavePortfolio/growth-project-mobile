@@ -28,6 +28,7 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import { useFieldInView } from '../../ui/layout/keepInView';
 import { firstNameOrNull, fullNameFor, YOUR_COACH, type NamedPerson } from '../../utils/userName';
 
+const BAR = { title: 'Board settings', subtitle: 'Leaderboard', headerTestID: 'leaderboard-settings', testID: 'leaderboard-settings-screen' };
 /** What the score is made of, in percent: the server's own shares (backend leaderboard.service.ts, W_CHECKIN to W_STREAK). */
 export const SCORE_PARTS = { checkIns: 30, workouts: 25, meals: 20, messages: 15, streak: 10 } as const;
 const whatCounts = (coach: string): string =>
@@ -210,22 +211,21 @@ export default function LeaderboardSettingsScreen({ route }: { route?: { params?
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page opens; not when the lines above it grow
   }, [toCounts]);
 
-  const frame = (body: React.ReactNode) => (
-    <CommunityPage title="Board settings" subtitle="Leaderboard" headerTestID="leaderboard-settings" testID="leaderboard-settings-screen">{body}</CommunityPage>
-  );
-  if (page.phase === 'loading') {
-    return frame(<View style={s.wait}><CommunityWait label="Loading leaderboard settings" testID="leaderboard-settings-loading" /></View>);
-  }
-  if (page.phase === 'failed') {
-    return frame(<CommunityDidNotLoad words="Board settings did not load. Check your connection, then try again."
-      retryLabel="Retry loading board settings" onRetry={() => void load()} testID="leaderboard-settings-error" />);
+  if (page.phase !== 'ready') {
+    return (
+      <CommunityPage {...BAR}>
+        {page.phase === 'loading' ? <View style={s.wait}><CommunityWait label="Loading leaderboard settings" testID="leaderboard-settings-loading" /></View>
+          : <CommunityDidNotLoad words="Board settings did not load. Check your connection, then try again."
+            retryLabel="Retry loading board settings" onRetry={() => void load()} testID="leaderboard-settings-error" />}
+      </CommunityPage>
+    );
   }
 
   const problem = (at: 'switch' | 'name') => (page.problem?.at !== at ? null : (
     <Text style={s.problem} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="leaderboard-settings-problem">{page.problem.words}</Text>
   ));
-  return frame(
-    <>
+  return (
+    <CommunityPage {...BAR}>
       {page.shared && typed !== page.name && typed !== page.failed ? <HoldBack save={() => saveName(false)} /> : null}
       <ScrollView {...view} contentContainerStyle={[s.page, { paddingBottom: 24 + insets.bottom }]} keyboardShouldPersistTaps="handled">
         <View style={[s.card, s.first]}>
@@ -296,7 +296,7 @@ export default function LeaderboardSettingsScreen({ route }: { route?: { params?
           <Text style={s.body}>Body weight, body fat, money, and health data you have not shared.</Text>
         </View>
       </ScrollView>
-    </>,
+    </CommunityPage>
   );
 }
 
