@@ -1,8 +1,8 @@
 /**
  * LINE-START-M: the page before a workout (drawing M_1_start, L_1_start): its name, how much it is, the coach's words for the
  * day, the first exercise and Start. The dots and the line "8 exercises, about 40 min" open the list of all exercises
- * (LineStartList). It shows the exercises the workout starts with; WorkoutAssignmentDetailScreen reads them, and draws every
- * other state (loading, gone, did not load, done).
+ * (LineStartList); a workout without exercises has no such line. It shows the exercises the workout starts with;
+ * WorkoutAssignmentDetailScreen reads them, and draws every other state (loading, gone, did not load, done).
  */
 import React, { useCallback, useState } from 'react';
 import { BackHandler, View } from 'react-native';
