@@ -85,7 +85,8 @@ jest.mock('../CommunityChallengesScreen', () => {
   return () => <Text testID="challenges-list">Challenges list</Text>;
 });
 
-import CommunityHomeScreen from '../CommunityHomeScreen';
+// After the stubs above: the Activity tab's page reads a switch as it loads.
+const CommunityHomeScreen = require('../CommunityHomeScreen').default as React.ComponentType;
 import { SpaceListButton } from '../../../components/community/SpaceDrawer';
 import { CommunityCohortSummarySchema } from '../../../api/communityApi';
 

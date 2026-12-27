@@ -97,7 +97,7 @@ const { StatusBarBand } = require('../../../components/StatusBarBand');
 const { coachCommunityKeys, dropAuthorFromCoachInbox } = require('../../../hooks/useCoachCommunity');
 const { coachCommunityApi } = require('../../../api/coachCommunityApi');
 const { useBlockedUsersStore } = require('../../../store/blockedUsersStore');
-const { forestPop: fp, lightTokens, schemeCard } = require('../../../theme/tokens');
+const { brand, forestPop: fp, lightTokens, schemeCard } = require('../../../theme/tokens');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
 const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
@@ -169,7 +169,7 @@ function iconsIn(scope: unknown, out: unknown[] = []): unknown[] {
   for (const child of node.children ?? []) iconsIn(child, out);
   return out;
 }
-/** 203-D70 (3): each letter tile drawn (SpaceTree's Monogram: a 44 pt forest tile with a brand400 edge) and the letter in it. */
+/** 203-D70 (3): each letter tile drawn (SpaceTree's Monogram: a 44 pt forest tile with a brand500 edge, as the goal pictures draw it) and the letter in it. */
 function letterTiles(view: { toJSON: () => unknown }): string[] {
   const out: string[] = [];
   const textOf = (n: unknown): string => (typeof n === 'string' ? n
@@ -180,7 +180,7 @@ function letterTiles(view: { toJSON: () => unknown }): string[] {
     const node = n as { type?: string; props?: { style?: unknown }; children?: unknown[] | null } | null;
     if (!node || typeof node !== 'object') return;
     const st = (StyleSheet.flatten(node.props?.style as never) ?? {}) as Record<string, unknown>;
-    if (node.type === 'View' && st.backgroundColor === fp.forest && st.borderColor === fp.brand400 && st.width === 44) { out.push(textOf(node)); return; }
+    if (node.type === 'View' && st.backgroundColor === fp.forest && st.borderColor === brand[500] && st.width === 44) { out.push(textOf(node)); return; }
     (node.children ?? []).forEach(walk);
   };
   walk(view.toJSON());

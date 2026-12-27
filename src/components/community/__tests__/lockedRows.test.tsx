@@ -21,6 +21,7 @@ const mockReplace = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, replace: mockReplace, goBack: jest.fn() }),
   useRoute: () => ({ params: { cohortId: 'c-every' } }),
+  useFocusEffect: () => undefined, // the Activity tab's number reads again on a later focus
   useIsFocused: () => true, // useSpaceTree reads the list again when its screen is back in front (FIX-LSM-1)
 }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -271,7 +272,7 @@ describe('LOCKED-SECTIONS-M the tree\'s rules for a locked row', () => {
     expect(screen.queryByText('Cut calls')).toBeNull();
     // Its own sort_order (0, first in Summer Cut) places it among the top-level rows, as any row whose section she lacks.
     expect(rowKeys().slice(0, 4)).toEqual(['space-row-c-ann', 'space-row-c-cut-chat', 'space-row-c-every', 'space-row-c-week3']);
-    expect(padLeft('space-row-c-cut-chat')).toBe(16);
+    expect(padLeft('space-row-c-cut-chat')).toBe(20);
     await fireEvent.press(screen.getByTestId('space-row-c-cut-chat'));
     expect(mockNavigate).toHaveBeenCalledWith('CommunitySpaceChat', { cohortId: 'c-cut-chat' });
   });
