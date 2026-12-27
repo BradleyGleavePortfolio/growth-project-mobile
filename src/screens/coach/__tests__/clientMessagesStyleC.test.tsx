@@ -403,13 +403,17 @@ describe('as the phone lays it out', () => {
 
   it('a small iPhone, text times 2, six lines in an answer: Send stays over the keyboard', async () => {
     Object.assign(mockWindow, { width: 375, height: 667, fontScale: 2 });
+    mockServer.rows = [...Array.from({ length: 8 }, (_, i) => row(`old${i}`, 'client')), row('m1', 'client', { body: 'words of m1 and a good deal more of them, so that the strip over the box has two lines to show' })];
     const u = await chat();
     await settle();
     await answer(u, /^Message: words of m1/);
     await fireEvent.changeText(u.getByLabelText('Message text'), 'one\ntwo\nthree\nfour\nfive\nsix');
     await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: 407, width: 375, height: 260 } }); });
     const left = 667 - 260; // the room over its keyboard
-    expect(end(laid(u, { width: 375, height: left }, 2).at('Send message'))).toBeLessThanOrEqual(left);
+    const { all, at } = laid(u, { width: 375, height: left }, 2);
+    const strip = all.find(({ part }) => /^Replying to /.test(String(part.props?.accessibilityLabel))) as Placed;
+    const [box, send] = ['Message text', 'Send message'].map(at);
+    expect([end(send) <= left, end(box) <= left, box.y >= end(strip), box.height >= 2 * 22 + 22]).toEqual([true, true, true, true]);
   });
 
   it('the place of the bell stays free where there is none: the name stands as it does beside one', async () => {

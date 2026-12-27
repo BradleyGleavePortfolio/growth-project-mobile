@@ -61,6 +61,7 @@ import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useChatFoot } from '../../navigation/chatTabBar';
 import { useNewestInView } from '../../ui/layout/keepInView';
 import { useReadOnScreen } from '../../hooks/useReadOnScreen';
+import { useToday } from '../../hooks/useToday';
 import { THREAD_PAGE, forNextStart, mergeById, newestFrom, olderAfter, withAnswer, withNewestPage } from '../../components/messaging/threadPage';
 import { useMessageOutbox } from '../../hooks/useMessageOutbox';
 import { drainOutbox, isTransient, outboxOn, sendViaOutbox, settleOutbox, takeBackRefused, type OutboxEvent } from '../../services/messageOutbox';
@@ -176,7 +177,8 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const styleB = featureFlags.c3StyleB;
   const online = isEffectivelyOnline(useNetworkStatus());
   const reduceMotion = useReducedMotion();
-  const { fontScale } = useWindowDimensions();
+  const phone = useWindowDimensions();
+  useToday(); // drawn again when the day turns, with no signal too: "Today" over a message is never yesterday's
   const foot = useChatFoot({ navigation, route }, insets.bottom);
   const [messages, setMessages] = useState<Message[]>([]);
   const onPage = useRef(messages);
@@ -894,6 +896,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
         {...keepPlace}
         data={closed ? [] : visibleMessages /* FX-872: a closed chat shows no message text */}
         keyExtractor={(item) => (styleB && item.v2?.client_message_id) || item.id}
+        style={styleB && boxB.talk}
         contentContainerStyle={[styles.chatList, styleB && styles.bChatList]}
         showsVerticalScrollIndicator={false}
         onScrollToIndexFailed={({ averageItemLength, index }) =>
@@ -1067,7 +1070,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
 
       <View style={[styleB ? boxB.bar : styles.inputBar, foot > 0 && { paddingBottom: 8 + foot }]}>
         <TextInput
-          style={styleB ? [boxB.field, boxHeightB(fontScale)] : styles.chatInput}
+          style={styleB ? [boxB.field, boxHeightB(phone)] : styles.chatInput}
           placeholder={replyTarget ? 'Reply…' : 'Type a message...'}
           placeholderTextColor={styleB ? boxHintB : colors.textMuted}
           value={inputText}

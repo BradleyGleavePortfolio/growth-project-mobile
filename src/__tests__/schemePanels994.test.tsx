@@ -292,6 +292,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/messaging/ConversationClosed.tsx', 2, 'hairline, comment'],
   ['components/messaging/MessageActionSheet.tsx', 2, 'sheet grab, comment'],
   ['components/messaging/MessageBubble.tsx', 2, 'hairline on a white card, comment'],
+  ['components/messaging/ReplyComposer.tsx', 2, 'hairline over the strip of an answer, comment'],
   ['components/messaging/StyleBThread.tsx', 6, 'hairline on a white bubble and the white field, a quote, skeleton (the still bubbles), the Send disc (a control), comment'],
   ['components/renewal/HouseMasthead.tsx', 2, 'hairline on a white card'],
   ['components/roman/CompetencePill.tsx', 1, 'comment'],

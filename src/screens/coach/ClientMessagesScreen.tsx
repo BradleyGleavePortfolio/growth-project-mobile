@@ -55,6 +55,7 @@ import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useNewestInView } from '../../ui/layout/keepInView';
 import { useReadOnScreen } from '../../hooks/useReadOnScreen';
+import { useToday } from '../../hooks/useToday';
 import { THREAD_PAGE, mergeById, newestFrom, olderAfter, withAnswer, withNewestPage } from '../../components/messaging/threadPage';
 import { initialsOf } from './inboxStyleB';
 
@@ -93,7 +94,8 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const route = useRoute<RouteProp<ClientsStackParamList, 'ClientMessages'>>();
   const navigation = useNavigation<NativeStackNavigationProp<ClientsStackParamList>>();
   const { clientId, clientName, initialDraft } = route.params;
-  const { fontScale } = useWindowDimensions();
+  const phone = useWindowDimensions();
+  useToday(); // drawn again when the day turns, with no signal too
   const foot = useChatFoot({ navigation, route }, insets.bottom); // the bottom bar is away in this chat
 
   const [messages, setMessages] = useState<Message[]>([]);
@@ -410,6 +412,7 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
         {...keepPlace}
         data={closed ? [] : visibleMessages /* FX-872: a closed chat shows no message text */}
         keyExtractor={(item) => item.id}
+        style={boxB.talk}
         contentContainerStyle={[styles.chatList, visibleMessages.length === 0 && styles.chatListEmpty]}
         testID="coach-thread-list"
         showsVerticalScrollIndicator={false}
@@ -487,7 +490,7 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
 
       <View style={[boxB.bar, foot > 0 && { paddingBottom: 8 + foot }]}>
         <TextInput
-          style={[boxB.field, boxHeightB(fontScale)]}
+          style={[boxB.field, boxHeightB(phone)]}
           placeholder={replyTarget ? 'Reply…' : 'Type a message...'}
           placeholderTextColor={boxHintB}
           value={inputText}

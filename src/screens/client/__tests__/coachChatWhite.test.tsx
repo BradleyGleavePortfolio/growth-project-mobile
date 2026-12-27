@@ -422,13 +422,15 @@ describe('the box and its button', () => {
 
   it('a small iPhone, text times 2, six lines in an answer: Send stays over the keyboard', async () => {
     Object.assign(mockWindow, { width: 375, height: 667, fontScale: 2 });
+    mockServer.rows = [...Array.from({ length: 8 }, (_, i) => row(`old${i}`, 'coach')), row('a', 'coach', { body: 'words of a and a good deal more of them, so that the strip over the box has two lines to show' })];
     const u = await chat(20);
     await settle();
     await answer(u, /^Message: words of a/);
     await fireEvent.changeText(u.getByLabelText('Message text'), 'one\ntwo\nthree\nfour\nfive\nsix');
     await keys('Show');
     const left = 667 - 260; // the room over its keyboard
-    const send = onPhone(page(u), { width: 375, height: left, fontScale: 2 }).find(({ part }) => part.props?.accessibilityLabel === 'Send message') as Placed;
-    expect(end(send)).toBeLessThanOrEqual(left);
+    const laid = onPhone(page(u), { width: 375, height: left, fontScale: 2 });
+    const [strip, box, send] = [/^Replying to /, /^Message text$/, /^Send message$/].map((name) => laid.find(({ part }) => name.test(String(part.props?.accessibilityLabel))) as Placed);
+    expect([end(send) <= left, end(box) <= left, box.y >= end(strip), box.height >= 2 * 22 + 22]).toEqual([true, true, true, true]);
   });
 });
