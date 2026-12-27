@@ -31,6 +31,7 @@ export {
   releaseQueuedWorkout,
   countQueuedWorkouts,
   listUnsentCompletions,
+  listSentAssignments,
   pushQueuedWorkouts,
   workoutSyncEvents,
   __isSyncInProgress,

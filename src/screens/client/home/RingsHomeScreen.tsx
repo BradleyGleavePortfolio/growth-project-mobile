@@ -67,8 +67,9 @@ export interface RingsHomeScreenProps {
 
 const readState = (q: { isSuccess: boolean; isError: boolean }): ReadState => (q.isSuccess ? 'ok' : q.isError ? 'failed' : 'pending');
 
+/** A screen reader passes over a lone dash: "Movements, — done" would be heard as "Movements, done". */
 const dialLabel = (name: string, v: DialView, opens: string): string =>
-  `${[name, `${v.value} ${v.unit}`, v.sub].filter(Boolean).join(', ')}. Opens ${opens}`;
+  `${[name, v.value === '—' ? 'not loaded' : `${v.value} ${v.unit}`, v.sub].filter(Boolean).join(', ')}. Opens ${opens}`;
 
 /** Home's one green, as drawn (the owner's pick, 12-22), and StyleCMasthead's own (it gives the top strip the same):
  *  everything on this page that is or matches it reads this line. */

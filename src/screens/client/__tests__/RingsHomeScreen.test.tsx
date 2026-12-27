@@ -86,7 +86,7 @@ jest.mock('../../../services/api', () => ({
 }));
 jest.mock('../../../api/workoutBuilderApi', () => ({ workoutBuilderApi: { listMyAssignments: () => mockAssignments() } }));
 jest.mock('../../../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: async () => null }));
-jest.mock('../../../offline', () => ({ listUnsentCompletions: async () => [], workoutSyncEvents: { on: jest.fn(), off: jest.fn() } }));
+jest.mock('../../../offline', () => ({ listUnsentCompletions: async () => [], listSentAssignments: async () => [], workoutSyncEvents: { on: jest.fn(), off: jest.fn() } }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../ui/haptics/haptics.service', () => ({
   HapticService: { selection: jest.fn(), softImpact: jest.fn(), mediumImpact: jest.fn(), success: jest.fn(), error: jest.fn() },
@@ -297,7 +297,7 @@ it.each([
   mockHistory.mockResolvedValue({ data: [OWN] });
   fail();
   await render(<HomeScreen />);
-  expect(await screen.findByLabelText('Movements, — done. Opens Train')).toBeTruthy();
+  expect(await screen.findByLabelText('Movements, not loaded. Opens Train')).toBeTruthy();
 });
 
 it('coachless: Roman locked in the header opens his lock screen, not a chat; Join a coach under the dials', async () => {
@@ -334,7 +334,7 @@ it('a failed day read shows the quiet error with Try again and dashes, not zero 
   mockDay.loadError = 'Today could not load. Try again.';
   await render(<HomeScreen />);
   expect(await screen.findByText('Today could not load. Try again.')).toBeTruthy();
-  expect(screen.getByLabelText('Calories, — kcal left. Opens Food')).toBeTruthy();
+  expect(screen.getByLabelText('Calories, not loaded. Opens Food')).toBeTruthy();
   // Water is unknown, so its chip is off and looks off: no dead tap.
   const chip = screen.getByLabelText('Add 8 ounces of water');
   expect(chip.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
