@@ -101,7 +101,8 @@ it.each([['first'], ['usual'], ['plan']] as [Day][])('%s day: the line, the dots
     : (r.children[0] as Part)));
   const seen = single.map(rail);
   expect(seen.length).toBeGreaterThan(5);
-  for (const found of seen) expect(found.map(([, x]) => Math.round(x * 100) / 100)).toEqual(found.map(() => 56 + 8 + 8));
+  // Gutter 56, the rail 8 after it, its middle at 8: within half a pixel, as the phone rounds a box to its pixels.
+  for (const [kind, x] of seen.flat()) expect([kind, Math.abs(x - 72) < 1 / 6 + 0.01, x]).toEqual([kind, true, x]);
   const kinds = new Set(seen.flat().map(([kind]) => kind));
   expect(kinds).toEqual(new Set(['line', 'mark 8', 'mark 14', ...(day === 'first' ? [] : ['mark 22'])]));
   expect(seen.every((found) => found[0]?.[0] === 'line')).toBe(true);
@@ -132,7 +133,7 @@ it.each([[360, 1], [412, 1], [360, 1.3]])('%s wide at %sx text: one tool is as w
     return within(tools).getAllByRole('button').map((b) => frames.get(b)!);
   };
   expect(wide().map((f) => [f.x, f.width])).toEqual([[0, roomOf()]]);
-  screen.unmount();
+  await screen.unmount();
   await show('first', { onPhotoOfMeal: jest.fn() });
   const [photo, manual] = wide();
   expect(photo.width).toBeCloseTo((roomOf() - 8) / 2, 0);
