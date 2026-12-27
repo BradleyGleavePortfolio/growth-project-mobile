@@ -210,16 +210,17 @@ aside on all three (`CoachNavigator`). Tests: `CSSMSpaceSettings.test.tsx`.
 cohortName? }`, registered with the S v2 Home; Space settings' Visibility and
 Members rows both open it, so there is one list) shows a space's current choice
 (Included with a package and its packages, All my clients, or Public on TGP) on
-k04's sage card, Change visibility, and every member but the coach with why they are in (a package member: "{package} · until {date}" from the roster's
-access). Remove sits in each removable row's menu and goes through the confirm.
+k04's sage card, Change visibility, and every member but the coach, by name, with why
+they are in (a package member: "{package} · until {date}" from the roster's access).
+Remove sits in each removable row's menu and goes through the confirm; a person whom
+the space's rule lets in without a row of their own has no menu.
 Last stands Add a client, except in a public space: `AddClientSheet.tsx` lists the
 coach's own clients who are not in, and a tap sends their `user_id` (`useAddClient`;
 nobody is sent anything). It is also the way back for someone who was removed. The
 page then reads the list again before it says who is in, because a package space
 still asks for its package and a person who left comes back only by their own Join; in
 a package space it reads who left (`spaceLeaveMuteApi.listLeft`) before it names one of
-the two. That line is the end of the page, and the page goes to it. The people stand by
-name. The question before a removal says of a public space that its link still works.
+the two. That line is the end of the page, and the page goes to it. The question before a removal says of a public space that its link still works.
 A person in my block store leaves the list at once (a KT-2 REGISTRY row). Change
 visibility opens `CoachNewSpaceScreen.tsx` with `edit`: v2 and v3 for that space
 with its current choice, "Save changes" sends PATCH /community/cohorts/:id with
