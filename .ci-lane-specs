@@ -1,0 +1,12 @@
+src/__tests__/seatLoChatReply.test.tsx
+src/__tests__/seatLoChatNight.test.tsx
+src/screens/client/__tests__/coachChatWhite.test.tsx
+src/screens/client/__tests__/MessagesScreenStyleB.test.tsx
+src/screens/coach/__tests__/clientMessagesStyleC.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/chatKeepsPlace.test.tsx
+src/components/messaging/__tests__/RomanDraftMark.test.tsx
+src/components/messaging/__tests__/chatPhotos.test.tsx
+src/components/messaging/__tests__/checkInButton.test.tsx
+src/components/share/__tests__/shareB156.test.tsx
+src/__tests__/blockMyCoach.test.tsx
