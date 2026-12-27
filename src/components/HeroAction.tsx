@@ -15,9 +15,9 @@
 
 import React from 'react';
 import { Pressable, Text } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { track } from '../lib/analytics';
+import { HapticService } from '../ui/haptics/haptics.service';
 import { colors, typography } from '../theme/tokens';
 import type { MotivationalTone } from '../hooks/usePreferences';
 
@@ -30,7 +30,7 @@ export default function HeroAction({ motivationalTone: _tone }: HeroActionProps 
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
 
   const handlePress = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    void HapticService.mediumImpact();
     track('hero_action_tapped', { surface: 'hero_action_component' });
     navigation.navigate('WorkoutTab');
   };
