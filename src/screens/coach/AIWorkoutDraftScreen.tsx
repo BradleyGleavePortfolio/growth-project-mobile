@@ -189,7 +189,7 @@ export default function AIWorkoutDraftScreen() {
   // answer is false, so nothing is approved without them.
   const handleSave = async (): Promise<boolean> => {
     if (!draft) return false;
-    const sent = typedRef.current;
+    const sent = payload;
     setSaving(true);
     try {
       // The server's own days with the edits in them (approve reads days); a
@@ -487,7 +487,7 @@ export default function AIWorkoutDraftScreen() {
           <TouchableOpacity
             style={[styles.btnApprove, approving && { opacity: 0.6 }]}
             onPress={handleApprove}
-            disabled={approving}
+            disabled={approving || saving} // a second save over the first one would take its answer for words typed since
             accessibilityRole="button"
             accessibilityLabel="Approve draft"
           >
