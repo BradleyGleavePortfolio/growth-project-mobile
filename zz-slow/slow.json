@@ -1,0 +1,244 @@
+{
+ "rootDir": "..",
+ "projects": [
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/a.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "a",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/screens/client/__tests__/workoutListsReadAgain.test.tsx",
+    "<rootDir>/src/__tests__/whatClientsRead.test.tsx",
+    "<rootDir>/src/screens/coach/programs/__tests__/programsLibraryStyleC.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.lo1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.lo1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.ls1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.ls1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.test.tsx",
+    "<rootDir>/src/__tests__/newMessageLateAnswer.test.tsx",
+    "<rootDir>/src/__tests__/keyboardCoachPages.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/b.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "b",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/screens/client/__tests__/workoutListsReadAgain.test.tsx",
+    "<rootDir>/src/__tests__/whatClientsRead.test.tsx",
+    "<rootDir>/src/screens/coach/programs/__tests__/programsLibraryStyleC.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.lo1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.lo1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.ls1268.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.ls1268r2.btest.test.tsx",
+    "<rootDir>/src/screens/client/__tests__/checkInKept.test.tsx",
+    "<rootDir>/src/__tests__/newMessageLateAnswer.test.tsx",
+    "<rootDir>/src/__tests__/keyboardCoachPages.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/r1.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "r1",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/screens/coach/programs/__tests__/programPageStyleC.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/f1.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "f1",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/screens/coach/programs/__tests__/programPageStyleC.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/r2.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "r2",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/screens/coach/programs/__tests__/programPageStyleC.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/f2.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "f2",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/screens/coach/programs/__tests__/programPageStyleC.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/r3.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "r3",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/screens/coach/programs/__tests__/programPageStyleC.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/f3.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "f3",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/screens/coach/programs/__tests__/programPageStyleC.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/r4.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "r4",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/screens/coach/programs/__tests__/programPageStyleC.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/f4.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "f4",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/screens/coach/programs/__tests__/programPageStyleC.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/r5.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "r5",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/screens/coach/programs/__tests__/programPageStyleC.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/f5.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "f5",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/screens/coach/programs/__tests__/programPageStyleC.test.tsx"
+   ]
+  },
+  {
+   "preset": "jest-expo",
+   "setupFilesAfterEnv": [
+    "<rootDir>/jest.setup.js",
+    "<rootDir>/zz-slow/w.js"
+   ],
+   "testPathIgnorePatterns": [
+    "/node_modules/",
+    "/.expo/",
+    "/scripts/__tests__/fixtures/"
+   ],
+   "displayName": "w",
+   "rootDir": "./",
+   "testMatch": [
+    "<rootDir>/src/hooks/__tests__/useWearableInsight.test.tsx"
+   ]
+  }
+ ]
+}
