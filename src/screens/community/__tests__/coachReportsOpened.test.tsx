@@ -263,6 +263,21 @@ describe('a link lives 15 minutes', () => {
     expect([reads(), !!view.queryByTestId('voice-player-toggle')]).toEqual([2, true]);
   });
 
+  it('that quiet read turns no wheel at the top; a pull that fails says so on the whole page, as before', async () => {
+    queue(report(1, photo('https://img.example/old.jpg')));
+    const view = await open();
+    later(11);
+    const quiet = waiting();
+    await tap(1);
+    const pull = () => hosts((n) => !!n.props.refreshControl)[0].props.refreshControl as { props: { onRefresh: () => void; refreshing: boolean } };
+    expect(pull().props.refreshing).toBe(false);
+    await quiet.stop();
+    const again = waiting();
+    await act(async () => { pull().props.onRefresh(); });
+    await again.stop();
+    expect(view.getByTestId('coach-community-moderation-error')).toBeTruthy();
+  });
+
   it.each([
     ['a photo after nine minutes', 9, photo('https://img.example/old.jpg')],
     ['words after an hour', 60, {}],
@@ -287,11 +302,15 @@ describe('a link lives 15 minutes', () => {
     expect([!!view.queryByText('Name 1'), !!view.queryByTestId(T('row', 2)), !!view.queryByTestId('coach-community-moderation-error')]).toEqual([true, true, false]);
     await rest(20);
     expect(reads()).toBe(2);
-    // Pulled down, the new link comes, as the words say.
-    queue(report(1, photo('https://img.example/new.jpg')), report(2));
-    const pull = hosts((n) => !!n.props.refreshControl)[0].props.refreshControl as { props: { onRefresh: () => void } };
-    await act(async () => { pull.props.onRefresh(); });
-    await waitFor(() => expect(pictures()).toEqual(['https://img.example/new.jpg']));
+    // Pulled down, as the words say: the list stays while it is read (never "did not load" in between), then the new link is there.
+    const again = waiting();
+    const pull = () => hosts((n) => !!n.props.refreshControl)[0].props.refreshControl as { props: { onRefresh: () => void; refreshing: boolean } };
+    await act(async () => { pull().props.onRefresh(); });
+    expect([!!view.queryByTestId(T('row', 2)), !!view.queryByTestId('coach-community-moderation-error')]).toEqual([true, false]);
+    expect(pull().props.refreshing).toBe(true);
+    await again.go(report(1, photo('https://img.example/new.jpg')), report(2));
+    expect(pictures()).toEqual(['https://img.example/new.jpg']);
+    expect([reads(), pull().props.refreshing]).toEqual([3, false]);
   });
 });
 
