@@ -475,6 +475,17 @@ describe('LEADERBOARD-M: the way back from Board settings', () => {
     expect(rowNames()).toHaveLength(3);
   });
 
+  it('shared here, there and back, and neither the save nor the look after it answers: the error page, no endless wait', async () => {
+    let fail: (e: Error) => void = () => {};
+    board.save.mockReturnValueOnce(new Promise((_yes, no) => { fail = no; }));
+    await open();
+    await fireEvent.press(await screen.findByTestId('leaderboard-opt-in-button'));
+    await back(); // that read has no answer yet, and the look after the failed share overtakes it
+    board.get.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => { fail(new Error('timeout')); });
+    expect(screen.getByTestId('leaderboard-error')).toBeTruthy();
+  });
+
   it('nothing blinks where nothing can be old: another tab and back keeps the board', async () => {
     board.get.mockResolvedValueOnce(shared(3));
     await open();

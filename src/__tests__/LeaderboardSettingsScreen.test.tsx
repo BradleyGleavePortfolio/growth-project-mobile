@@ -405,9 +405,12 @@ describe('the switch and the name together', () => {
   it('a name typed anew after that is a new word: it is saved', async () => {
     server.on = true;
     await open();
+    await type('Morning Lifter');
     server.fails = () => http(500);
     await flip(false);
     server.fails = null;
+    await type('Morning');
+    expect(screen.getByText(NOT_SAVED)).toBeTruthy();
     await type('Morning Lifter');
     await leaveField();
     expect(others()).toHaveTextContent('Morning Lifter78');

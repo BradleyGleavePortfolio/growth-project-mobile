@@ -4,9 +4,12 @@
  *
  * - "What others see now" is what the server has said yes to, never what was only tapped or typed. `viewer.is_opted_in`
  *   alone decides it, never the list. The own score is not on the page while nobody else sees it (the server sends it).
+ * - A save that fails may have reached the server, so the board is read once more before the page says anything: it never
+ *   says "private" without the server's word.
  * - The server keeps a name only while the score is shared: a name typed in private goes along with the switch.
  * - "Member" is the server's word for no name. In the field, the switch would save it as the chosen public name.
- * - The drawing has no save button: a name is saved when the field or the page is left, and Back waits for the answer.
+ * - The drawing has no save button: a name is saved when the field or the page is left. Back waits for the answer, of the
+ *   switch too.
  */
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
@@ -20,7 +23,7 @@ import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { contentRejectedMessage } from '../../api/communitySafetyApi';
 import { MEMBER } from '../../api/memberName';
 import { readUserCacheSync } from '../../lib/userCache';
-import { getLeaderboard, setLeaderboardOptIn } from '../../services/leaderboardApi';
+import { getLeaderboard, setLeaderboardOptIn, type LeaderboardResponse } from '../../services/leaderboardApi';
 import { useTheme } from '../../theme/useTheme';
 import { brand, forestPop as fp, neutral, radius } from '../../theme/tokens';
 import { useScreenInsets } from '../../ui';
@@ -64,6 +67,9 @@ const START: Page = {
   switching: false, saving: false, saved: null, failed: null, problem: null,
 };
 
+const NOT_SAVED = { switch: 'Could not save your preference. Try again.', name: 'Could not save your display name. Try again.' };
+const ownRow = (board: LeaderboardResponse | null) => (board?.viewer.is_opted_in ? board.entries.find((e) => e.isRequester) : undefined);
+
 /** Reads and saves the person's place on the board. `usual`: the name the board shows for a person who chose none. */
 function useBoardSettings(usual: string) {
   const [page, setPage] = useState(START);
@@ -72,73 +78,99 @@ function useBoardSettings(usual: string) {
   usualNow.current = usual;
   const put = useCallback((change: Partial<Page>) => { now.current = { ...now.current, ...change }; setPage(now.current); }, []);
 
-  const load = useCallback(async () => {
-    put({ phase: 'loading' });
-    const answer = await getLeaderboard().catch(() => null);
-    if (!answer) return put({ phase: 'failed' });
-    const shared = answer.viewer.is_opted_in;
-    const own = answer.entries.find((e) => e.isRequester);
+  /** What the board says: shared or not, the name and the score. A name typed since then stays in the field. */
+  const show = useCallback((board: LeaderboardResponse) => {
+    const own = ownRow(board);
     const shown = own?.displayName ?? usualNow.current;
     const name = shown === MEMBER || shown === usualNow.current ? '' : shown;
-    put({ phase: 'ready', on: shared, shared, name, shown, typed: name, score: own?.combinedScore ?? answer.viewer.score });
+    const { typed, name: before } = now.current;
+    put({ phase: 'ready', shared: board.viewer.is_opted_in, name, shown, score: own?.combinedScore ?? board.viewer.score, typed: typed.trim() === before ? name : typed });
   }, [put]);
+  const load = useCallback(async () => {
+    put({ phase: 'loading' });
+    const board = await getLeaderboard().catch(() => null);
+    if (!board) return put({ phase: 'failed' });
+    show(board);
+    put({ on: board.viewer.is_opted_in });
+  }, [put, show]);
   useEffect(() => { void load(); }, [load]);
 
   // One save at a time, in the order asked: a name can never turn on again what the switch has just turned off.
-  const line = useRef<Promise<unknown>>(Promise.resolve());
-  const inLine = useCallback((job: () => Promise<boolean>): Promise<boolean> => {
+  const line = useRef<Promise<boolean>>(Promise.resolve(true));
+  /** `before`: whether the save ahead of this one was taken. */
+  const inLine = useCallback((job: (before: boolean) => Promise<boolean>): Promise<boolean> => {
     const done = line.current.then(job);
     line.current = done;
     return done;
   }, []);
   const saves = useRef(0);
   /** Asks the server for `enabled` and `name`. Yes: the page shows it, then reads the row again as the board has it. */
-  const ask = useCallback(async (enabled: boolean, name: string, otherwise: Page['problem']): Promise<boolean> => {
+  const ask = useCallback(async (enabled: boolean, name: string, by: 'switch' | 'name'): Promise<boolean> => {
     saves.current += 1;
     const mine = saves.current;
+    const end = (change: Partial<Page>) => {
+      put({ saving: false, ...change });
+      // A switch turned while the name was on its way stays where it is: its own answer comes.
+      if (by === 'switch' || !now.current.switching) put({ switching: false, on: now.current.shared });
+    };
+    let board: LeaderboardResponse | null = null;
     try {
       await setLeaderboardOptIn({ enabled, displayName: enabled && name ? name : undefined });
     } catch (err) {
+      const failed = enabled ? name : now.current.typed.trim(); // a name that waits behind a stop is not sent by itself either
       // The server's word check says why; that reason belongs to the name, also when the switch sent it.
       const why = contentRejectedMessage(err);
-      put({
-        switching: false, saving: false, on: now.current.shared, failed: enabled ? name : now.current.failed,
-        problem: why ? { at: 'name', words: why } : otherwise,
-      });
-      return false;
+      if (why) { end({ failed, problem: { at: 'name', words: why } }); return false; }
+      // Any other failure may be a lost answer to a save the server took. Until the board says so, nothing here says "private".
+      if (enabled && !now.current.shared) put({ phase: 'loading' });
+      board = await getLeaderboard().catch(() => null);
+      const taken = board?.viewer.is_opted_in === enabled && (by === 'switch' || ownRow(board)?.displayName === (name || usualNow.current));
+      if (!taken) {
+        if (board) show(board);
+        const unknown = now.current.phase === 'loading';
+        end(unknown ? { phase: 'failed' } : { failed, problem: { at: by, words: NOT_SAVED[by] } });
+        return false;
+      }
     }
-    put({
-      switching: false, saving: false, on: enabled, shared: enabled, name: enabled ? name : '', shown: name || usualNow.current,
+    const own = ownRow(board);
+    end({
+      phase: 'ready', shared: enabled, name: enabled ? name : '', shown: own?.displayName ?? (name || usualNow.current), score: own?.combinedScore ?? now.current.score,
       saved: enabled && (name || now.current.saving) ? name : null, failed: null, problem: null,
     });
-    if (enabled) {
+    if (enabled && !board) {
       void getLeaderboard().then((answer) => {
-        const own = answer.viewer.is_opted_in ? answer.entries.find((e) => e.isRequester) : null;
-        if (own && mine === saves.current) put({ shown: own.displayName, score: own.combinedScore });
+        const row = ownRow(answer);
+        if (row && mine === saves.current) put({ shown: row.displayName, score: row.combinedScore });
       }).catch(() => undefined); // the row stays as saved
     }
     return true;
-  }, [put]);
+  }, [put, show]);
 
   const turn = useCallback((on: boolean) => {
     if (now.current.switching) return;
     void HapticService.selection();
     const name = now.current.typed.trim();
     put({ on, switching: true, problem: null });
-    void inLine(() => ask(on, name, { at: 'switch', words: 'Could not save your preference. Try again.' }));
+    void inLine(() => ask(on, name, 'switch'));
   }, [ask, inLine, put]);
 
-  /** Saves the typed name if the board has another one. False: not saved, and the page says why. */
-  const saveName = useCallback((again: boolean): Promise<boolean> => inLine(async () => {
-    const name = now.current.typed.trim();
-    if (!now.current.shared || !now.current.on || name === now.current.name) return true;
-    if (!again && name === now.current.failed) return false;
-    put({ saving: true, problem: null });
-    return ask(true, name, { at: 'name', words: 'Could not save your display name. Try again.' });
-  }), [ask, inLine, put]);
+  /** Saves the typed name if the board has another one. False: not saved, or the switch before it was not, and the page says why. */
+  const saveName = useCallback((again: boolean): Promise<boolean> => {
+    const behind = now.current.switching;
+    return inLine(async (before) => {
+      if (behind && !before) return false;
+      const name = now.current.typed.trim();
+      if (!now.current.shared || !now.current.on || name === now.current.name) return true;
+      if (name === now.current.failed && (!again || now.current.problem?.at === 'switch')) return false;
+      put({ saving: true, problem: null });
+      return ask(true, name, 'name');
+    });
+  }, [ask, inLine, put]);
 
   const type = useCallback((typed: string) => {
-    put({ typed, problem: now.current.problem?.at === 'name' ? null : now.current.problem });
+    const { problem, failed } = now.current;
+    const waits = problem?.at === 'switch'; // the reason stays, and a name typed after it is a new word: it may be sent
+    put({ typed, problem: waits ? problem : null, failed: waits ? null : failed });
   }, [put]);
   return { page, load, turn, type, saveName };
 }
@@ -149,8 +181,8 @@ function useSpoken(words: string | null): void {
 }
 
 /**
- * Stands on the page only while it holds a name the board does not have. Back, the phone's own Back and the swipe then
- * wait for the save (usePreventRemove, because an iPhone's swipe does not ask a listener). A second Back waits for nothing.
+ * Stands on the page only while the switch is on its way or the field holds a name the board does not have. Back, the
+ * phone's own Back and the swipe then wait for the save (usePreventRemove, because an iPhone's swipe does not ask a listener). A second Back waits for nothing.
  */
 function HoldBack({ save }: { save: () => Promise<boolean> }): null {
   const navigation = useNavigation();
@@ -193,6 +225,7 @@ export default function LeaderboardSettingsScreen({ route }: { route?: { params?
     const hidden = Keyboard.addListener('keyboardDidHide', () => field.current?.blur());
     return () => hidden.remove();
   }, []);
+  useEffect(() => { if (page.phase !== 'ready') setInUse(false); }, [page.phase]); // a field that goes says no blur
 
   const view = useFieldInView(90); // the field over the keyboard, with the line or the reason under it
   // "How the score works" on the board opens the page here.
@@ -211,9 +244,11 @@ export default function LeaderboardSettingsScreen({ route }: { route?: { params?
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page opens; not when the lines above it grow
   }, [toCounts]);
 
+  const hold = page.switching || (page.shared && typed !== page.name && typed !== page.failed) ? <HoldBack save={() => saveName(false)} /> : null;
   if (page.phase !== 'ready') {
     return (
       <CommunityPage {...BAR}>
+        {hold}
         {page.phase === 'loading' ? <View style={s.wait}><CommunityWait label="Loading leaderboard settings" testID="leaderboard-settings-loading" /></View>
           : <CommunityDidNotLoad words="Board settings did not load. Check your connection, then try again."
             retryLabel="Retry loading board settings" onRetry={() => void load()} testID="leaderboard-settings-error" />}
@@ -226,7 +261,7 @@ export default function LeaderboardSettingsScreen({ route }: { route?: { params?
   ));
   return (
     <CommunityPage {...BAR}>
-      {page.shared && typed !== page.name && typed !== page.failed ? <HoldBack save={() => saveName(false)} /> : null}
+      {hold}
       <ScrollView {...view} contentContainerStyle={[s.page, { paddingBottom: 24 + insets.bottom }]} keyboardShouldPersistTaps="handled">
         <View style={[s.card, s.first]}>
           <Text accessibilityRole="header" style={s.overline}>What others see now</Text>
