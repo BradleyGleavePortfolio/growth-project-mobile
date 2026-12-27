@@ -40,7 +40,7 @@ import {
 } from '../models/WorkoutLog';
 import { workoutApi } from '../../services/api';
 import { workoutBuilderApi } from '../../api/workoutBuilderApi';
-import type { CompleteAssignmentInput } from '../../api/workoutBuilderApi';
+import type { ClientWorkoutAssignment, ClientWorkoutAssignmentWithPlan, CompleteAssignmentInput } from '../../api/workoutBuilderApi';
 import { generateId } from '../../utils/date';
 import { workoutDay } from '../../utils/workout/workoutDay';
 import type { WorkoutRowLike } from '../../utils/workout/workoutDoneToday';
@@ -440,6 +440,33 @@ export async function listUnsentCompletions(userId: string): Promise<UnsentCompl
   });
 }
 
+/** Longer than a day: a workout finished last night can be sent today. */
+const SENT_LOOK_BACK_MS = 48 * 60 * 60 * 1000;
+
+/**
+ * RINGS-TODAY-M: the coach's workouts that were finished on this phone and have reached the server, by id. A list of
+ * assignments that was kept before one of them was sent still calls it open. The sent workout names its assignment on
+ * each exercise of the plan with a set done (completedExercisePayload). It only reads.
+ */
+export async function listSentAssignments(userId: string): Promise<string[]> {
+  if (!userId) return [];
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<{ payload: string }>(
+    `SELECT payload FROM workout_logs
+      WHERE payload IS NOT NULL AND user_id = ? AND sync_status = 'synced' AND assignment_json IS NULL AND logged_at >= ?`,
+    [userId, Date.now() - SENT_LOOK_BACK_MS],
+  );
+  const ids = rows.flatMap((row) => {
+    try {
+      const body = JSON.parse(row.payload) as { exercises?: { plan_assignment_id?: unknown }[] };
+      return (body.exercises ?? []).map((e) => e.plan_assignment_id);
+    } catch {
+      return [];
+    }
+  });
+  return [...new Set(ids.filter((id): id is string => typeof id === 'string'))];
+}
+
 // ---------------------------------------------------------------------------
 // Internal mutators (used by the sync loop and exposed for direct testing)
 // ---------------------------------------------------------------------------
@@ -823,6 +850,7 @@ async function sendAssignmentCompletion(
 ): Promise<boolean> {
   const db = await getDatabase();
   let parsed: QueuedAssignmentCompletion | null = null;
+  let finished: Partial<ClientWorkoutAssignment> | null = null;
   try {
     parsed = JSON.parse(assignmentJson) as QueuedAssignmentCompletion;
   } catch {
@@ -831,7 +859,8 @@ async function sendAssignmentCompletion(
   if (parsed?.assignmentId) {
     if (!(await isSignedIn(owner))) return false;
     try {
-      await workoutBuilderApi.completeMyAssignment(parsed.assignmentId, parsed.input);
+      const answer = await workoutBuilderApi.completeMyAssignment(parsed.assignmentId, parsed.input);
+      finished = { ...answer?.data };
     } catch (err: unknown) {
       if (classifyPushError(err) === 'transient') return false;
       logRefusal('assignment completion refused', err);
@@ -841,10 +870,30 @@ async function sendAssignmentCompletion(
     `UPDATE workout_logs SET assignment_json = NULL WHERE id = ?`,
     [rowId],
   );
+  try {
+    if (parsed && finished) keepFinish(parsed, finished);
+  } catch {
+    // The kept list is no part of the sending: the finish is on the server.
+  }
   // The server answered the done call: open lists of assignments refresh,
   // whichever path sent it (LO-917 C6; the Finish screen also refreshes its own).
   queryClient.invalidateQueries({ queryKey: ['assignments'] }).catch(() => undefined);
   return true;
+}
+
+/**
+ * RINGS-TODAY-M: the server has the finish, so the list of assignments kept on this phone says so too. It is asked for
+ * again right after, but the signal can be gone by then, and the app closed before the next good read. Its rows alone
+ * change, so the list stays as old as it is (as forgetAssignment, useWorkoutBuilder).
+ */
+function keepFinish({ assignmentId, input }: QueuedAssignmentCompletion, answer: Partial<ClientWorkoutAssignment>): void {
+  const list = queryClient.getQueryCache().find<ClientWorkoutAssignmentWithPlan[]>({ queryKey: ['assignments', 'me'] });
+  if (!Array.isArray(list?.state.data)) return;
+  list.setState({
+    data: list.state.data.map((a) => (a.id !== assignmentId ? a : {
+      ...a, completed_at: answer.completed_at ?? new Date().toISOString(), completion_payload: answer.completion_payload ?? input.completion_payload,
+    })),
+  });
 }
 
 /** Retry assignment completions whose workout reached the server earlier. */

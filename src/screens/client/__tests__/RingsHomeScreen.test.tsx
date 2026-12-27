@@ -86,7 +86,7 @@ jest.mock('../../../services/api', () => ({
 }));
 jest.mock('../../../api/workoutBuilderApi', () => ({ workoutBuilderApi: { listMyAssignments: () => mockAssignments() } }));
 jest.mock('../../../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: async () => null }));
-jest.mock('../../../offline', () => ({ listUnsentCompletions: async () => [], workoutSyncEvents: { on: jest.fn(), off: jest.fn() } }));
+jest.mock('../../../offline', () => ({ listUnsentCompletions: async () => [], listSentAssignments: async () => [], workoutSyncEvents: { on: jest.fn(), off: jest.fn() } }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../ui/haptics/haptics.service', () => ({
   HapticService: { selection: jest.fn(), softImpact: jest.fn(), mediumImpact: jest.fn(), success: jest.fn(), error: jest.fn() },
@@ -106,6 +106,7 @@ jest.mock('../../../components/tutorial/TutorialHomeSlot', () => () => null);
 jest.mock('../../../components/PendingInviteBanner', () => () => null);
 jest.mock('../../../components/join/FinishJoining', () => () => null);
 import HomeScreen from '../HomeScreen';
+import { queryClient } from '../../../services/queryClient';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 
 const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ exercise_external_id: `lift-${i}`, order: i + 1, sets: 3, reps_or_duration_seconds: 8 }));
@@ -115,6 +116,7 @@ const OWN = { id: 'w1', date: today, exercises: [{ exercise_name: 'Squat', sets_
 
 beforeEach(() => {
   jest.clearAllMocks();
+  queryClient.clear(); // the list of workouts Home keeps lives on between the cases
   mockUserRead = true; mockBell = 0;
   mockUser.coach_id = 'c1'; mockUser.profile = {};
   mockRomanChat = true; mockSleepData = undefined; mockCheckIn = null; mockFitness = undefined;
@@ -297,7 +299,7 @@ it.each([
   mockHistory.mockResolvedValue({ data: [OWN] });
   fail();
   await render(<HomeScreen />);
-  expect(await screen.findByLabelText('Movements, — done. Opens Train')).toBeTruthy();
+  expect(await screen.findByLabelText('Movements, not loaded. Opens Train')).toBeTruthy();
 });
 
 it('coachless: Roman locked in the header opens his lock screen, not a chat; Join a coach under the dials', async () => {
@@ -334,7 +336,7 @@ it('a failed day read shows the quiet error with Try again and dashes, not zero 
   mockDay.loadError = 'Today could not load. Try again.';
   await render(<HomeScreen />);
   expect(await screen.findByText('Today could not load. Try again.')).toBeTruthy();
-  expect(screen.getByLabelText('Calories, — kcal left. Opens Food')).toBeTruthy();
+  expect(screen.getByLabelText('Calories, not loaded. Opens Food')).toBeTruthy();
   // Water is unknown, so its chip is off and looks off: no dead tap.
   const chip = screen.getByLabelText('Add 8 ounces of water');
   expect(chip.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));

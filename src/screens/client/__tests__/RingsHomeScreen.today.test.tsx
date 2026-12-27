@@ -16,6 +16,7 @@ const mockHistory = jest.fn();
 const mockAssignments = jest.fn();
 const mockActive = jest.fn();
 const mockUnsent = jest.fn();
+const mockSentSince = jest.fn();
 let mockMode = 'full';
 let mockSource = true;
 let mockTargets: Record<string, number> | null;
@@ -68,7 +69,7 @@ jest.mock('../../../api/workoutBuilderApi', () => ({ workoutBuilderApi: { listMy
 jest.mock('../../../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: () => mockActive() }));
 jest.mock('../../../offline', () => {
   const EventEmitter = require('eventemitter3');
-  return { listUnsentCompletions: () => mockUnsent(), workoutSyncEvents: new EventEmitter() };
+  return { listUnsentCompletions: () => mockUnsent(), listSentAssignments: () => mockSentSince(), workoutSyncEvents: new EventEmitter() };
 });
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../components/home/ProfileNudge', () => () => null);
@@ -83,13 +84,14 @@ jest.mock('../../../components/coachless/CoachlessHomeSlot', () => () => null);
 
 import HomeScreen from '../HomeScreen';
 import { workoutSyncEvents } from '../../../offline';
+import { queryClient } from '../../../services/queryClient';
 
 const LIFTS = ['bench-press', 'barbell-row', 'overhead-press', 'lat-pulldown', 'leg-press', 'calf-raise', 'plank', 'face-pull', 'hip-thrust', 'step-up', 'dip', 'curl'];
 const rows = (n: number, from = 0) => LIFTS.slice(from, from + n).map((exercise_external_id, i) => ({
   exercise_external_id, order: i + 1, sets: 3, reps_or_duration_seconds: 8, weight_lbs: 100, rest_seconds: 60, superset_group_id: null, notes: null,
 }));
 const given = (id: string, n: number, extra: Record<string, unknown> = {}) => ({
-  id, scheduled_for: getTodayString(), completed_at: null, skipped_at: null, snapshot_source: true, snapshot: { plan_name: `Workout ${id}`, plan_type: 'strength' },
+  id, client_id: 'u1', scheduled_for: getTodayString(), completed_at: null, skipped_at: null, snapshot_source: true, snapshot: { plan_name: `Workout ${id}`, plan_type: 'strength' },
   workout_plan: { id: `p-${id}`, name: `Workout ${id}`, exercises: [] }, exercises: rows(n), ...extra,
 });
 /** The workout under way with the first `done` exercises marked. */
@@ -114,6 +116,7 @@ const offline = () => { mockAssignments.mockRejectedValue(new Error('offline'));
 
 beforeEach(() => {
   jest.clearAllMocks();
+  queryClient.clear();
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
     appState.add(handler as (s: AppStateStatus) => void);
     return { remove: () => appState.delete(handler as (s: AppStateStatus) => void) } as ReturnType<typeof AppState.addEventListener>;
@@ -125,8 +128,9 @@ beforeEach(() => {
   mockAssignments.mockResolvedValue([given('A', 8)]);
   mockActive.mockResolvedValue(null);
   mockUnsent.mockResolvedValue([]);
+  mockSentSince.mockResolvedValue([]);
 });
-afterEach(() => { jest.useRealTimers(); });
+afterEach(() => { jest.useRealTimers(); queryClient.clear(); });
 
 describe('the three rings', () => {
   it('Calories, Protein and Movements, each with its number, its words and its tap', async () => {
@@ -193,7 +197,7 @@ describe('the three rings', () => {
     mockDay.hasLoadedDay = false;
     mockAssignments.mockReturnValue(new Promise(() => undefined));
     await render(<HomeScreen />);
-    for (const label of ['Calories, \u2014 kcal left. Opens Food', 'Protein, \u2014 left. Opens Food', movements('\u2014 done')]) await sees(label);
+    for (const label of ['Calories, not loaded. Opens Food', 'Protein, not loaded. Opens Food', movements('not loaded')]) await sees(label);
     for (const dial of ['calories', 'protein', 'movements']) expect(screen.queryByTestId(`home-dial-${dial}-fill`)).toBeNull();
   });
 });
@@ -206,7 +210,7 @@ describe('a read that failed', () => {
     fail();
     await render(<HomeScreen />);
     await waitFor(() => expect(screen.queryByTestId('cta-skeleton')).toBeNull());
-    expect(screen.getByLabelText(movements('\u2014 done'))).toBeTruthy();
+    expect(screen.getByLabelText(movements('not loaded'))).toBeTruthy();
     expect(screen.queryByText('0 of 8')).toBeNull();
   });
 
@@ -234,6 +238,59 @@ describe('a read that failed', () => {
     await waitFor(() => expect(mockUnsent.mock.calls.length).toBeGreaterThan(1));
     await act(async () => undefined);
     expect(screen.getByLabelText(movements('5 of 8 done'))).toBeTruthy();
+  });
+});
+
+describe('opened again with no signal: the list this phone keeps from today', () => {
+  const LIST = ['assignments', 'me'];
+  const keep = (list: unknown[], at = Date.now()) => queryClient.setQueryData(LIST, list, { updatedAt: at });
+  beforeEach(offline);
+
+  it('counts the workout under way at once, and an open one as soon as the server has not answered', async () => {
+    let fail: (e: Error) => void = () => undefined;
+    mockAssignments.mockReturnValue(new Promise((_resolve, reject) => { fail = reject; }));
+    keep([given('A', 8), given('B', 4)]);
+    mockActive.mockResolvedValue(underWay('A', 8, 3));
+    await render(<HomeScreen />);
+    await waitFor(() => expect(mockAssignments).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(screen.getByLabelText(movements('not loaded'))).toBeTruthy(); // the server may still say that B is done
+    await act(async () => { fail(new Error('offline')); });
+    await sees(movements('3 of 12 done, 2 workouts'));
+    expect(screen.getByLabelText('Resume workout')).toBeTruthy();
+  });
+
+  it.each([
+    ['read yesterday', () => keep([given('A', 8)], Date.now() - 24 * 60 * 60_000)],
+    ["another person's", () => keep([given('A', 8, { client_id: 'u2' })])],
+    ['sent from here since', () => { keep([given('A', 8)]); mockSentSince.mockResolvedValue(['A']); }],
+    ['what was sent cannot be read', () => { keep([given('A', 8)]); mockSentSince.mockRejectedValue(new Error('no database')); }],
+    ['what waits cannot be read', () => { keep([given('A', 8)]); mockUnsent.mockRejectedValue(new Error('no database')); }],
+  ])('a dash, never "0 of 8": %s', async (_why, kept) => {
+    kept();
+    await render(<HomeScreen />);
+    await waitFor(() => expect(screen.queryByTestId('cta-skeleton')).toBeNull());
+    await act(async () => undefined);
+    expect(screen.getByLabelText(movements('not loaded'))).toBeTruthy();
+    expect(screen.queryByText('0 of 8')).toBeNull();
+  });
+
+  it('the button is as it was: the kept list starts no workout', async () => {
+    keep([given('A', 8)]);
+    await render(<HomeScreen />);
+    await sees(movements('0 of 8 done'));
+    expect(screen.getByLabelText('Open Train')).toBeTruthy();
+  });
+
+  it('Home puts its good read in the kept list and holds it, past the ten minutes an unused read stays', async () => {
+    jest.useFakeTimers();
+    mockAssignments.mockResolvedValue([given('A', 8)]);
+    mockHistory.mockResolvedValue({ data: [] });
+    await render(<HomeScreen />);
+    await sees(movements('0 of 8 done'));
+    await act(async () => { await jest.advanceTimersByTimeAsync(30 * 60_000); });
+    expect(queryClient.getQueryData(LIST)).toMatchObject([{ id: 'A', client_id: 'u1' }]);
+    expect(mockAssignments).toHaveBeenCalledTimes(1); // held, and never asked for by itself
   });
 });
 
@@ -299,7 +356,7 @@ describe('when Home reads again', () => {
     mockUser.id = 'u2';
     try {
       await view.rerender(<HomeScreen />);
-      await sees(movements('\u2014 done'));
+      await sees(movements('not loaded'));
     } finally {
       mockUser.id = 'u1';
     }
@@ -334,7 +391,7 @@ describe('over midnight', () => {
     await sees(movements('3 of 8 done'));
     mockActive.mockReturnValue(new Promise(() => undefined)); // not one read of the new day has answered yet
     await wait();
-    await sees(movements('\u2014 done'));
+    await sees(movements('not loaded'));
   });
 });
 

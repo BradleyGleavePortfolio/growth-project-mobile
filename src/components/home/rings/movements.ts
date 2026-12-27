@@ -103,7 +103,7 @@ function rowsDone(rows: readonly Row[], parts: readonly Part[]): number {
   return count;
 }
 
-/** One of today's workouts, done of planned; null while nobody can say. `whole`: all the phone holds has been read. */
+/** One of today's workouts, done of planned; null while nobody can say. `whole`: no finish of it can be missing here. */
 function movementsOf(a: ClientWorkoutAssignmentWithPlan, phone: PhoneWork[], whole: boolean): { done: number; of: number } | null {
   const rows: Row[] = buildActiveWorkoutExercises(assignmentPrescription(a)).map((e) => ({ name: e.exerciseName, sets: e.sets, id: e.workoutPlanExerciseId }));
   // With nothing marked it knows no more than the server: opened again, it does not undo a finished one.
@@ -117,10 +117,18 @@ function movementsOf(a: ClientWorkoutAssignmentWithPlan, phone: PhoneWork[], who
 const count = (n: number): string => (n > 1 ? `${n} workouts` : '');
 const setsOf = (parts: readonly Part[]): string => parts.map((p) => `${p.name}:${p.marked}`).sort().join();
 
+export interface KeptAssignments {
+  list: ReadonlyArray<ClientWorkoutAssignmentWithPlan>;
+  /** What this phone has sent of them since; the kept list can still call one of these open. Null: nobody can say. */
+  sentSince: ReadonlyArray<string> | null;
+}
+
 export interface MovementReads {
   today: string;
   /** The server's two lists; null: not read yet, or the read failed. */
   assignments: ReadonlyArray<ClientWorkoutAssignmentWithPlan> | null;
+  /** The coach's list as this phone keeps it from earlier today, for when `assignments` is null. */
+  kept?: KeptAssignments | null;
   history: ReadonlyArray<WorkoutRowLike> | null;
   /** The workout under way on this phone. */
   active: PersistedActiveWorkoutSession | null;
@@ -128,14 +136,17 @@ export interface MovementReads {
   unsent: ReadonlyArray<UnsentCompletion> | null;
 }
 
-export function movementsDial({ today, assignments, history, active, unsent }: MovementReads): DialView {
+export function movementsDial({ today, assignments, kept, history, active, unsent }: MovementReads): DialView {
   const unknown: DialView = { value: '—', unit: 'done', sub: '', progress: 0 };
-  if (!assignments) return unknown;
+  const list = assignments ?? kept?.list;
+  if (!list) return unknown;
+  // An open workout has nothing done only when no finish of it can be missing: not one here, and not one sent since the list was kept.
+  const nothingMissing = (id: string): boolean => !!unsent && (!!assignments || (!!kept?.sentSince && !kept.sentSince.includes(id)));
   const phone = phoneWork(active, unsent ?? []);
-  const planned = assignments.filter((a) => assignmentDay(a) === today && !a.skipped_at);
+  const planned = list.filter((a) => assignmentDay(a) === today && !a.skipped_at);
   let [done, of] = [0, 0];
   for (const a of planned) {
-    const one = movementsOf(a, phone, !!unsent);
+    const one = movementsOf(a, phone, nothingMissing(a.id));
     if (!one) return unknown;
     done += one.done;
     of += one.of;
@@ -152,6 +163,6 @@ export function movementsDial({ today, assignments, history, active, unsent }: M
     const n = own.reduce((sum, parts) => sum + trained(parts).length, 0);
     return { value: String(n), unit: 'done', sub: count(own.length), progress: n > 0 ? 1 : 0 };
   }
-  const restDay = planned.length === 0 && assignments.some((a) => !!a.workout_plan);
+  const restDay = planned.length === 0 && list.some((a) => !!a.workout_plan);
   return restDay ? { value: 'Rest', unit: 'day', sub: '', progress: 0 } : { value: '0', unit: 'done', sub: '', progress: 0 };
 }
