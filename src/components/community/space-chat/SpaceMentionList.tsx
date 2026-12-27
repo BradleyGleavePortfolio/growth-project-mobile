@@ -11,8 +11,8 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { AccessibilityInfo, ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, forestPop as fp, radius, spacing, voiceShades } from '../../../theme/tokens';
-import { useSpaceMembers, type SpaceMember } from './spaceMembers';
-import { tileFor } from './SpaceChatRow';
+import { matchIn, useSpaceMembers, type SpaceMember } from './spaceMembers';
+import { COACH_TILE, tileFor } from './SpaceChatRow';
 
 export interface SpaceMentionListProps {
   cohortId: string;
@@ -21,17 +21,6 @@ export interface SpaceMentionListProps {
   query: string;
   viewerId: string | null;
   onPick: (person: SpaceMember) => void;
-}
-
-/** A name matches when one of its words starts with the typed letters, in any case; the length of the match. */
-function matchIn(name: string, query: string): { at: number; length: number } | null {
-  if (!query) return { at: 0, length: 0 };
-  const want = query.toLocaleLowerCase();
-  const low = name.toLocaleLowerCase();
-  for (let i = 0; i < low.length; i += 1) {
-    if ((i === 0 || /\s/.test(low[i - 1])) && low.startsWith(want, i)) return { at: i, length: query.length };
-  }
-  return null;
 }
 
 const say = (words: string) => { try { AccessibilityInfo.announceForAccessibility(words); } catch { /* no screen reader API */ } };
@@ -105,7 +94,7 @@ export default function SpaceMentionList({ cohortId, spaceName, query, viewerId,
 
 function Row({ person, query, onPick }: { person: SpaceMember; query: string; onPick: (p: SpaceMember) => void }): React.ReactElement {
   const coach = person.role === 'coach';
-  const tile = coach ? { bg: fp.deep, fg: fp.gold, edge: undefined } : tileFor(person.user_id);
+  const tile = coach ? COACH_TILE : tileFor(person.user_id);
   const name = person.display_name;
   const hit = matchIn(name, query);
   return (
@@ -148,7 +137,7 @@ const s = StyleSheet.create({
   },
   tile: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   initial: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 16, lineHeight: 20 },
-  coachInitial: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 18, lineHeight: 22 },
+  coachInitial: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 23, lineHeight: 28 },
   name: { flex: 1, fontFamily: 'Inter_500Medium', fontWeight: '500', fontSize: 15, lineHeight: 20, color: fp.ink },
   match: { textDecorationLine: 'underline', textDecorationColor: fp.forest, color: fp.forest },
   mark: {
