@@ -43,34 +43,41 @@ beforeEach(() => {
   api.get.mockResolvedValue(board());
   api.save.mockResolvedValue({ success: true, enabled: true });
 });
-it('shows only a computed self-rank hero and preserves back, settings and sticky self row', async () => {
-  await render(<LeaderboardScreen />);
-  expect(await screen.findByTestId('leaderboard-self-hero')).toHaveTextContent(/Your rank: 6/);
+// LEADERBOARD-M, "I picked mockups for leaderboards/challenges" (#DYN-E103): the drawn place takes the seat of "Your rank",
+// and the own row stands between its two neighbours instead of being stuck at the foot.
+it('"I picked mockups for leaderboards/challenges": shows only a computed place, and preserves back, settings and the own row', async () => {
+  const other = (n: number) => ({ rank: n, userId: `p${n}`, displayName: `P ${n}`, combinedScore: 90 - n, weekDelta: null, isRequester: false });
+  api.get.mockResolvedValue({ ...board(), entries: [1, 2, 3, 4, 5].map(other).concat(board().entries as never) });
+  await render(<QueryClientProvider client={queryClient}><LeaderboardScreen /></QueryClientProvider>);
+  expect(await screen.findByTestId('leaderboard-self-hero')).toHaveTextContent(/6th.*of 6 sharing/);
   expect(screen.getByTestId('leaderboard-self-hero')).toHaveTextContent(/72 of 100/);
-  expect(screen.getByTestId('leaderboard-sticky-self-row')).toBeTruthy();
+  expect(screen.getByTestId('leaderboard-self-row')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('leaderboard-back'));
   await fireEvent.press(screen.getByTestId('leaderboard-settings-link'));
   expect(mockBack).toHaveBeenCalled();
   expect(mockNavigate).toHaveBeenCalledWith('LeaderboardSettings');
 });
-it('keeps opt-in and optional display name reachable without inventing a rank', async () => {
+// The name field is gone from this page with the picked drawing; the name is changed behind the sliders (Board settings).
+it('"I picked mockups for leaderboards/challenges": keeps sharing and the name reachable without inventing a place', async () => {
   api.get.mockResolvedValue(board(false));
-  await render(<LeaderboardScreen />);
+  await render(<QueryClientProvider client={queryClient}><LeaderboardScreen /></QueryClientProvider>);
   await screen.findByTestId('leaderboard-opt-in-card');
   expect(screen.queryByTestId('leaderboard-self-hero')).toBeNull();
-  await fireEvent.changeText(screen.getByTestId('leaderboard-display-name-input'), ' Dana T. ');
+  expect(screen.queryByTestId('leaderboard-display-name-input')).toBeNull();
+  await fireEvent.press(screen.getByTestId('leaderboard-settings-link'));
+  expect(mockNavigate).toHaveBeenCalledWith('LeaderboardSettings');
   await fireEvent.press(screen.getByTestId('leaderboard-opt-in-button'));
-  expect(api.save).toHaveBeenCalledWith({ enabled: true, displayName: 'Dana T.' });
+  expect(api.save).toHaveBeenCalledWith({ enabled: true });
 });
 it('does not show a hero for an opted-in board without a computed rank or score', async () => {
   api.get.mockResolvedValue({ entries: [], selfRank: null, viewer: { is_opted_in: true, rank: null, score: null } });
-  await render(<LeaderboardScreen />);
-  expect(await screen.findByText('No leaderboard entries to show yet.')).toBeTruthy();
+  await render(<QueryClientProvider client={queryClient}><LeaderboardScreen /></QueryClientProvider>);
+  expect(await screen.findByText('Nobody else shares yet.')).toBeTruthy();
   expect(screen.queryByTestId('leaderboard-self-hero')).toBeNull();
 });
 it('keeps retry reachable after a leaderboard load failure', async () => {
   api.get.mockRejectedValueOnce(new Error('offline'));
-  await render(<LeaderboardScreen />);
+  await render(<QueryClientProvider client={queryClient}><LeaderboardScreen /></QueryClientProvider>);
   await fireEvent.press(await screen.findByLabelText('Retry loading leaderboard'));
   expect(await screen.findByTestId('leaderboard-self-hero')).toBeTruthy();
   expect(api.get).toHaveBeenCalledTimes(2);
