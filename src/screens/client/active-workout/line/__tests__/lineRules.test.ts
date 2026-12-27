@@ -141,7 +141,7 @@ describe('the numbers lead', () => {
     const [weight, count] = two.rows.filter((row) => row.piece?.kind === 'figure');
     expect(weight.size).toBe(count.size);
     expect(weight.size).toBeLessThan(145);
-    expect([figureOf('225 lb'), figureOf('12.5\u00a0lb'), figureOf('8 to 10 times'), figureOf('0:41')]).toEqual([['225', 'lb'], ['12.5', 'lb'], ['8 to 10', 'times'], ['0:41', '']]);
+    expect([figureOf('225 lb'), figureOf('12.5\u00a0lb'), figureOf('8 to 10 times'), figureOf('0:41'), figureOf('1,000.5\u00a0lb')]).toEqual([['225', 'lb'], ['12.5', 'lb'], ['8 to 10', 'times'], ['0:41', ''], ['1,000.5', 'lb']]);
   });
 });
 
@@ -172,12 +172,36 @@ describe('fitting words', () => {
     expect(short).toMatch(/[a-z]…$/);
     expect(NOTE.startsWith(short.slice(0, -1))).toBe(true);
     expect(cut('Slow on the way down.', 2, lines)).toBe('Slow on the way down.');
+    // As many words as there is room for: the same as taking one off after the other.
+    for (const size of [22, 24, 27, 31, 36, 44]) for (const most of [1, 2, 3, 4]) {
+      const count = (words: string) => linesOf(words, 'italic', size, 345);
+      const words = NOTE.split(' ');
+      let slow = NOTE;
+      while (count(slow) > most) { words.pop(); slow = `${words.join(' ').replace(/[,.;]$/, '')}…`; }
+      expect([size, most, cut(NOTE, most, count)]).toEqual([size, most, slow]);
+    }
+    // A list keeps the lines the coach gave it, and the words on both sides of a break are two words.
+    expect(cut('Elbows in.\nPause.\nDrive up fast.\nStop at 8.', 3, lines)).toBe('Elbows in.\nPause.\nDrive up fast…');
+    expect(cut('Elbows in.\r\nPause.\n\nStop.', 2, lines)).toBe('Elbows in.\r\nPause…');
+  });
+
+  it('a page on dark ground has a paler tone that can be read there too', () => {
+    const light = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const contrast = (a: string, b: string) => { const [high, low] = [light(a), light(b)].sort((x, y) => y - x); return (high + 0.05) / (low + 0.05); };
+    for (const { page, ink, soft, pale } of Object.values(lineColors)) for (const tone of [ink, soft, pale]) expect([tone, contrast(tone, page) >= 4.5]).toEqual([tone, true]);
   });
 
   it('a phone that draws its own letters has room for them', () => {
     const own = ems('35 lb, 10 times', 'upright');
     setPhoneLetters(true);
-    try { expect(ems('35\u00a0lb, 10\u00a0times', 'upright')).toBeGreaterThan(own); } finally { setPhoneLetters(false); }
+    try {
+      expect(ems('35\u00a0lb, 10\u00a0times', 'upright')).toBeGreaterThan(own);
+      // "All done" stays on its one line with them.
+      for (const phone of Object.keys(PHONES) as Phone[]) {
+        expect([phone, ems('All done', 'upright', -0.015) * of(lay(phone, 'done'), 'end')!.size! <= PHONES[phone][0] - 48]).toEqual([phone, true]);
+      }
+    } finally { setPhoneLetters(false); }
   });
 });
 

@@ -114,11 +114,15 @@ export function barParts(exercises: readonly SessionExercise[]): number[] {
 export const pairAt = (exercises: readonly SessionExercise[], at: Cursor): number[] =>
   partsOf(exercises, sessionBlocks(exercises).find((block) => block.includes(at.exercise)));
 
-/** "Set 2 of 3"; in a superset "Round 2 of 3". A set that was swapped in on the way keeps the number of its round. */
+/**
+ * "Set 2 of 3"; in a superset "Round 2 of 3". A set that was swapped in on the way keeps the number of its round, and a round
+ * that was done with the exercise before the swap still counts.
+ */
 export function setLabel(exercises: readonly SessionExercise[], at: Cursor): string {
-  const block = pairAt(exercises, at);
-  const of = Math.max(...roundsOf(exercises, block.length > 1 ? block : [at.exercise])) + 1;
-  return (block.length > 1 ? lineWords.round : lineWords.set)(roundOf(exercises[at.exercise], at.set) + 1, of);
+  const pair = pairAt(exercises, at).length > 1;
+  const block = pair ? sessionBlocks(exercises).find((one) => one.includes(at.exercise)) : undefined;
+  const of = Math.max(...roundsOf(exercises, block ?? [at.exercise])) + 1;
+  return (pair ? lineWords.round : lineWords.set)(roundOf(exercises[at.exercise], at.set) + 1, of);
 }
 
 /** The set marked done last; null when none was. */

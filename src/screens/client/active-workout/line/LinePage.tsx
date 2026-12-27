@@ -181,7 +181,7 @@ function BigButton({ label, look = 'full', onPress, busy = false, off = false, s
     >
       {look === 'full' ? null : <View testID="line-edge" style={[styles.filled, styles.edge, { borderColor: colors.edge }]} />}
       <Animated.View testID="line-fill" style={[styles.filled, { backgroundColor: off ? colors.track : colors.button, opacity: full }]} />
-      {busy ? <ActivityIndicator color={colors.onButton} /> : (
+      {busy ? <ActivityIndicator color={outline ? colors.ink : colors.onButton} /> : (
         <Text
           allowFontScaling={false}
           numberOfLines={1}

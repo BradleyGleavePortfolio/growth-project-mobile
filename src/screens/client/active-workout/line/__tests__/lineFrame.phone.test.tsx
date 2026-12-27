@@ -198,6 +198,12 @@ describe('what a page may ask of the frame', () => {
     expect(screen.getByRole('button', { name: 'Send to Sam' }).props.accessibilityState).toEqual({ disabled: true, busy: true });
     await act(async () => { fireEvent.press(screen.getByTestId('line-button')); });
     expect(press).toHaveBeenCalledTimes(1);
+    // The waiting circle has the color the words would have, on an outline too.
+    const waits = () => placed('MEDIUM').find((one) => /ActivityIndicator/.test(one.part.type))!.part.props.color;
+    expect(waits()).toBe(lineColors.light.onButton);
+    await screen.unmount();
+    await open('MEDIUM', 'now', { button: { label: 'Send to Sam', look: 'outline', busy: true, onPress: press } });
+    expect(waits()).toBe(lineColors.light.ink);
   });
 
   it('is read out in one order: the top row, the label, the name, the numbers, last time, the note, the button', async () => {
