@@ -11,6 +11,7 @@ import { act, render, waitFor, within } from '@testing-library/react-native';
 import { exerciseLibraryApi } from '../../../../api/exerciseLibraryApi';
 import { coachApi } from '../../../../services/api';
 import { onPhone, type Part } from '../../../../testSupport/phoneScreen';
+import { layout } from '../../../../theme/tokens';
 import { testColors } from '../../../client/wearables/recoveryTestColors';
 import { WorkoutsTab } from '../WorkoutsTab';
 import { makeStyles } from '../styles';
@@ -65,7 +66,7 @@ function ClientFile() {
   const { workoutSessions, loadData } = useClientDetailData('client-a', testColors, 'coach-a');
   useEffect(() => { void loadData(); }, [loadData]);
   return (
-    <View style={{ flex: 1, paddingHorizontal: 16 }}>
+    <View style={{ flex: 1, paddingHorizontal: layout.gutter }}>
       <WorkoutsTab colors={testColors} styles={makeStyles(testColors)} clientName="Jordan Reyes" workoutSessions={workoutSessions} />
     </View>
   );
@@ -306,7 +307,7 @@ it.each([[412, 915], [360, 780], [393, 852], [440, 956], [320, 693]].flatMap(([w
     const lines = ({ part, height: h }: typeof name) => Math.round(h / ((StyleSheet.flatten(part.props.style as object) as { lineHeight: number }).lineHeight * fontScale));
     expect(lines(skipped)).toBe(1);
     expect(name.x + name.width).toBeLessThan(skipped.x);
-    expect(skipped.x + skipped.width).toBeLessThanOrEqual(width - 16);
+    expect(skipped.x + skipped.width).toBeLessThanOrEqual(width - layout.gutter);
     expect(lines(sets)).toBe(1);
-    expect(sets.width).toBeLessThanOrEqual((width - 32 - 16) / 3 - 20);
+    expect(sets.width).toBeLessThanOrEqual((width - 2 * layout.gutter - 16) / 3 - 20);
   });

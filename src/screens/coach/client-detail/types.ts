@@ -3,6 +3,7 @@ import type { RouteProp } from '@react-navigation/native';
 import type { ClientsStackParamList } from '../../../navigation/CoachNavigator';
 import type { IoniconName } from '../../../types/common';
 import type { OwnAnswer } from '../../client/habits/checkInPayload';
+import type { NotDoneRow } from '../../../utils/workout/notDone';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 export interface SessionSet {
@@ -18,6 +19,8 @@ export interface SessionExercise {
   sets: SessionSet[];
   /** The client's note on this exercise ('' when none). */
   notes?: string;
+  /** The sets the coach asked for, only when the client did fewer and all of those are in `sets`. */
+  askedSets?: number;
 }
 
 export interface WorkoutSession {
@@ -37,6 +40,8 @@ export interface WorkoutSession {
   howHard?: number | null;
   /** The client's note for the coach at the end of a coach's workout ('' when none). */
   coachNote?: string;
+  /** What the coach assigned and the client did not do in full, in the plan's order; empty: all done; null: not known. */
+  notDone?: NotDoneRow[] | null;
 }
 
 export interface WeekSummary {

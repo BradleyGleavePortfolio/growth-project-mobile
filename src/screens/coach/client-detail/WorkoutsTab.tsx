@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View, type TextStyle } from 'react-native';
 import Svg, { Polyline } from 'react-native-svg';
 import { useTheme, type ThemeColors } from '../../../theme/ThemeProvider';
 import { ClientPlanNow, type ClientPlan } from './ClientPlanNow';
@@ -9,8 +9,12 @@ import { formatCoachSessionSets } from '../../../utils/workout/workoutLogging';
 import { dayStart, instantDay } from '../../../utils/workout/workoutDay';
 import { exerciseNameKey } from '../../../utils/workout/exerciseSearch';
 import { setVolume } from '../../../utils/workout/exerciseUnit';
+import { prettifyExerciseName } from '../../../utils/workout/buildActiveWorkout';
+import { libraryExerciseId } from '../../../utils/workout/exerciseId';
+import { useExerciseNames } from '../../../hooks/useExerciseNames';
 import { AdjustForClientEntry } from '../../../components/coach/ai-entry/AdjustForClient';
-import { spacing, typography } from '../../../theme/tokens';
+import { layout, spacing, typography } from '../../../theme/tokens';
+import { fitShare } from '../../../ui/text/FitText';
 
 export function WorkoutsTab({
   workoutSessions,
@@ -32,6 +36,7 @@ export function WorkoutsTab({
   styles: ClientDetailStyles;
 }) {
   const { semanticColors: sc } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
   const parseExercises = (json: string): (SessionExercise & { rpe?: number | null; unit?: string })[] => {
     try { return JSON.parse(json); } catch { return []; }
   };
@@ -107,6 +112,18 @@ export function WorkoutsTab({
           const totalSets = exList.reduce((s, e) => s + e.sets.length, 0);
           const completedSets = exList.reduce((s, e) => s + e.sets.filter((st) => st.completed).length, 0);
           const duration = formatDuration(session);
+          // SKIPPED-SEEN-M: what stands on this card, of that and what the coach assigned besides. Not known: only the first.
+          const left = session.notDone;
+          const skipped = (left ?? []).filter((r) => r.done === 0);
+          const allSets = left ? completedSets + left.reduce((n, r) => n + r.asked - r.done, 0) : totalSets;
+          const volume = Math.round(exList.reduce((s, e) => s + e.sets.reduce((ss, st) => ss + (st.completed ? setVolume(st.weight, st.reps, e.unit) : 0), 0), 0));
+          const numbers = [
+            ['Exercises', ofAll(exList.length, exList.length + skipped.length)], ['Sets', ofAll(completedSets, allSets)], ['Volume (lb)', `${volume}`],
+          ];
+          // Each number stands whole in its third of the row; the three keep one size.
+          const room = (width - 2 * layout.gutter - 2 * styles.sessionStats.gap) / numbers.length - 2 * styles.sessionStat.padding;
+          const share = Math.min(...numbers.map(([, n]) => fitShare(room, fontScale, [[n, heading]])));
+          const number = { ...heading, fontSize: heading.fontSize * share, letterSpacing: heading.letterSpacing * share };
           return (
             <View key={session.id} testID={`coach-session-${session.id}`} style={[rule, { backgroundColor: sc.bgPrimary, paddingVertical: spacing.xl }]}>
               <View style={styles.sessionTop}>
@@ -138,21 +155,12 @@ export function WorkoutsTab({
               ) : null}
               {/* Exercise breakdown */}
               <View style={styles.sessionStats}>
-                <View style={styles.sessionStat}>
-                  <Text style={heading}>{exList.length}</Text>
-                  <Text style={meta}>Exercises</Text>
-                </View>
-                <View style={styles.sessionStat}>
-                  {/* Logged sets only: the plan's number is not known here, so "3/3" would read as a whole plan done. */}
-                  <Text style={heading}>{completedSets === totalSets ? completedSets : `${completedSets}/${totalSets}`}</Text>
-                  <Text style={meta}>Sets</Text>
-                </View>
-                <View style={styles.sessionStat}>
-                  <Text style={heading}>
-                    {Math.round(exList.reduce((s, e) => s + e.sets.reduce((ss, st) => ss + (st.completed ? setVolume(st.weight, st.reps, e.unit) : 0), 0), 0))}
-                  </Text>
-                  <Text style={meta}>Volume (lb)</Text>
-                </View>
+                {numbers.map(([label, n]) => (
+                  <View key={label} style={styles.sessionStat}>
+                    <Text numberOfLines={1} style={number}>{n}</Text>
+                    <Text style={meta}>{label}</Text>
+                  </View>
+                ))}
               </View>
               {/* FU-WORKLOG2-126: the coach used to see only counts and a
                   list of names. Each exercise now shows the weight and reps
@@ -160,13 +168,16 @@ export function WorkoutsTab({
               {exList.map((e, i) => (
                 <View key={`${e.exerciseId}-${i}`} style={{ marginTop: i === 0 ? 0 : 8 }} testID={`coach-session-${session.id}-exercise-${i}`}>
                   <Text style={[body, { color: sc.textPrimary }]}>{e.exerciseName}</Text>
-                  <Text style={body}>{formatCoachSessionSets(e.sets, e.unit)}</Text>
+                  <Text style={body}>{formatCoachSessionSets(e.sets, e.unit, e.askedSets)}</Text>
                   {typeof e.rpe === 'number' ? <Text style={meta}>{`RPE ${e.rpe}`}</Text> : null}
                   {e.notes ? (
                     <Text style={body}>Client note: {e.notes}</Text>
                   ) : null}
                 </View>
               ))}
+              {skipped.map((r) => (r.name || !r.exerciseId
+                ? <SkippedRow key={r.planOrder} name={r.name ?? 'Exercise'} sets={r.asked} look={body} />
+                : <SkippedById key={r.planOrder} id={r.exerciseId} sets={r.asked} look={body} />))}
               {session.notes && session.notes !== session.routineName ? (
                 <Text style={[body, { marginTop: spacing.md }]} testID={`coach-session-${session.id}-note`}>
                   Workout note: {session.notes}
@@ -193,6 +204,33 @@ export function WorkoutsTab({
       ) : null}
     </>
   );
+}
+
+const ofAll = (n: number, all: number) => (all > n ? `${n} of ${all}` : `${n}`);
+
+type Skipped = { sets: number; look: TextStyle };
+
+/** SKIPPED-SEEN-M: assigned, and not one set done. Read as one sentence. */
+function SkippedRow({ name, sets, look }: Skipped & { name: string }) {
+  const asked = `${sets} ${sets === 1 ? 'set' : 'sets'}`;
+  return (
+    <View accessible accessibilityLabel={`${name}, skipped, ${asked}`} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, marginTop: 8 }}>
+      <View style={{ flex: 1 }}>
+        <Text style={look}>{name}</Text>
+        <Text style={look}>{asked}</Text>
+      </View>
+      <Text style={look}>Skipped</Text>
+    </View>
+  );
+}
+
+/** The same where only the exercise's id is known: the row waits for its name. A part of its own, because only it asks. */
+function SkippedById({ id, ...rest }: Skipped & { id: string }) {
+  const { names, loading } = useExerciseNames([id]);
+  if (!names[id] && loading) return null;
+  // An id that holds no words is never shown.
+  const words = libraryExerciseId(id) || /^exr_/i.test(id) ? 'Exercise' : prettifyExerciseName(id);
+  return <SkippedRow name={names[id] ?? words} {...rest} />;
 }
 
 // K1 Style C (MOCKUP3/K1/style-c/C_workouts): the this-week rows lead with a day tile.
