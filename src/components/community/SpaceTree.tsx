@@ -125,7 +125,9 @@ export function useSpaceTree() {
     if (spaceUnread === undefined || spaceUnread === seenUnread.current) return;
     const first = seenUnread.current === undefined;
     seenUnread.current = spaceUnread;
-    if (!first) void qc.invalidateQueries({ queryKey: communityKeys.cohorts() });
+    if (first) return;
+    void qc.invalidateQueries({ queryKey: communityKeys.cohorts() });
+    void qc.invalidateQueries({ queryKey: ['community', 'activity'] }, { cancelRefetch: false });
   }, [qc, spaceUnread]);
   // FIX-LSM-1 (LS-1067 B2): a way in (a purchase, the coach adding her) opens a locked row on the server, and nothing
   // else reads the list on her way back. So when her Home (or the drawer's screen) is in front again while the list

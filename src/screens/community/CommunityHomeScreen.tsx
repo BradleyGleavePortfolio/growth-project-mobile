@@ -23,6 +23,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HapticPressable from '../../components/HapticPressable';
 import { useStatusBarBandWhile } from '../../components/StatusBarBand';
@@ -37,7 +38,7 @@ import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { fitShare } from '../../ui/text/FitText';
 import { featureFlags } from '../../config/featureFlags';
 import { useCommunityMe } from '../../hooks/useCommunity';
-import { useActivityFeed } from '../../hooks/useCommunityActivity';
+import { activityKeys, useActivityFeed } from '../../hooks/useCommunityActivity';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
@@ -109,6 +110,7 @@ export default function CommunityHomeScreen(): React.ReactElement {
   const coachId = user?.coach_id ?? null;
   const former = useFormerCoach(featureFlags.communityDm ? me.data : undefined, coachId);
   const { count } = useActivityCount();
+  const qc = useQueryClient();
   const [chosen, setTab] = useState<CommunityTab>('home');
   const pageArea = useRef<ScrollView>(null);
   const ready = !tree.loading && !tree.failed;
@@ -128,6 +130,11 @@ export default function CommunityHomeScreen(): React.ReactElement {
     });
     return () => back.remove();
   }, [focused, tab]);
+
+  const choose = (t: CommunityTab) => {
+    setTab(t);
+    if (t === 'activity' && seen.current.has(t)) void qc.invalidateQueries({ queryKey: activityKeys.all }, { cancelRefetch: false });
+  };
 
   let home: React.ReactNode;
   if (tree.loading) {
@@ -209,7 +216,7 @@ export default function CommunityHomeScreen(): React.ReactElement {
           ) : null}
         </View>
         {tree.loading ? <View style={s.skTrack} /> : null}
-        {ready ? <CommunityTabs tabs={tabs} value={tab} onChange={setTab} count={count} /> : null}
+        {ready ? <CommunityTabs tabs={tabs} value={tab} onChange={choose} count={count} /> : null}
       </View>
       <View style={s.body}>
         <TabPage on={tab === 'home'}>{home}</TabPage>

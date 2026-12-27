@@ -1,0 +1,6 @@
+src/screens/community/__tests__/LOCHM1.staysTrue.btest.test.tsx
+src/screens/community/__tests__/ClientCommunityHome.test.tsx
+src/screens/community/__tests__/CommunityHomeScreen.test.tsx
+src/components/community/__tests__/spaceTreeLayers.test.tsx
+src/components/community/__tests__/lockedRows.test.tsx
+src/screens/community/__tests__/CoachActivity.test.tsx
