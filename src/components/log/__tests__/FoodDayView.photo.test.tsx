@@ -7,6 +7,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FoodDayGate } from '../FoodDayView';
 import { foodLogFromDailyEntry, type DailyLogEntry } from '../../../utils/log/dailyEntry';
+import { photoArrived } from '../../../utils/log/mealPhotoLinks';
 import { authEvents } from '../../../utils/authEvents';
 import { buildPhoneLayout, phoneLayout, removePhoneLayout, type Part } from '../../../testSupport/phoneLayout';
 import { layout } from '../../../theme/tokens';
@@ -30,8 +31,6 @@ beforeAll(buildPhoneLayout, 60000);
 afterAll(() => { removePhoneLayout(); jest.useRealTimers(); });
 
 const today = getTodayString();
-// eslint-disable-next-line @typescript-eslint/no-require-imports -- the module is not there yet: only its own cases fail for it
-const photoArrived = (id: string, p: unknown) => (require('../../../utils/log/mealPhotoLinks') as { photoArrived: (i: string, q: unknown) => void }).photoArrived(id, p);
 const H = { includeHiddenElements: true } as const;
 const T0 = new Date('2026-11-05T17:00:00').getTime();
 const ends = (minutes: number) => new Date(T0 + minutes * 60_000).toISOString();
@@ -64,6 +63,12 @@ async function show(entries: DailyLogEntry[], over: object = {}) {
   await screen.findByTestId('food-day-page');
   return { again: async (next: DailyLogEntry[]) => { await view.rerender(page(client, next, over)); } };
 }
+/** The meal's own block: its row and what stands with it. */
+const block = (): Part => {
+  let at = screen.getByTestId('food-day-first-breakfast').parent!;
+  while (!within(at).queryByTestId('meal-photo-image', H)) at = at.parent!;
+  return at as unknown as Part;
+};
 const button = (meal: string) => screen.queryByRole('button', { name: `Photo of ${meal}. Opens large` });
 const picture = () => screen.queryByTestId('meal-photo-image', H);
 const shown = () => (picture()?.props.source as { uri: string } | undefined)?.uri ?? null;
@@ -119,9 +124,8 @@ describe('the photo in the place of the drawing', () => {
   it.each([[412, 1], [393, 1], [360, 1]])('%s wide at %sx text: it covers the drawing to the point and keeps off the name', async (width, fontScale) => {
     mockWindow = { ...mockWindow, width, fontScale };
     await show([entry('1', 'breakfast', 'Greek yogurt with berries', '08:05', { photo: photo(link('k1')) })]);
-    const block = screen.getByTestId('food-day-first-breakfast').parent as unknown as Part;
     const room = width - 2 * layout.gutter;
-    const frames = phoneLayout(block, fontScale, undefined, { width: room, height: -1 });
+    const frames = phoneLayout(block(), fontScale, undefined, { width: room, height: -1 });
     const at = (part: unknown) => frames.get(part as Part)!;
     expect(at(picture())).toMatchObject({ x: room - 52, y: 8, width: 52, height: 52 });
     expect(at(screen.getByTestId('food-day-tile', H))).toMatchObject({ x: room - 52, y: 8, width: 52, height: 52 });
@@ -133,8 +137,7 @@ describe('the photo in the place of the drawing', () => {
     mockWindow = { ...mockWindow, width: 360, fontScale: 1.3 };
     await show([entry('1', 'breakfast', 'Greek yogurt with berries', '08:05', { photo: photo(link('k1')) })]);
     expect(screen.queryByTestId('food-day-tile', H)).toBeNull();
-    const block = screen.getByTestId('food-day-first-breakfast').parent as unknown as Part;
-    const frames = phoneLayout(block, 1.3, undefined, { width: 360 - 2 * layout.gutter, height: -1 });
+    const frames = phoneLayout(block(), 1.3, undefined, { width: 360 - 2 * layout.gutter, height: -1 });
     const name = frames.get(screen.getByText('Greek yogurt with berries') as unknown as Part)!;
     const at = frames.get(picture() as unknown as Part)!;
     expect(at).toMatchObject({ width: 52, height: 52 });
