@@ -1,0 +1,14 @@
+src/screens/client/active-workout/line/__tests__/lineFrame.phone.test.tsx
+src/screens/client/active-workout/line/__tests__/lineModel.test.ts
+src/screens/client/active-workout/line/__tests__/lineNoClip.lo.test.ts
+src/screens/client/active-workout/line/__tests__/lineNote.lo.test.tsx
+src/screens/client/active-workout/line/__tests__/lineNoteBreaks.phone.test.tsx
+src/screens/client/active-workout/line/__tests__/lineNow.phone.test.tsx
+src/screens/client/active-workout/line/__tests__/lineNow.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/lineRest.screen.test.tsx
+src/screens/client/active-workout/line/__tests__/lineRules.test.ts
+src/screens/client/active-workout/line/__tests__/lineSwitchOff.test.tsx
+src/screens/client/active-workout/line/__tests__/lineTyping.lo.test.tsx
+src/screens/client/active-workout/line/__tests__/lineWorkout.screen.test.tsx
+src/__tests__/fontsLoaded.guard.test.ts
+src/screens/client/__tests__/ActiveWorkoutScreen.persistence.test.tsx
