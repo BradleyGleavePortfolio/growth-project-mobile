@@ -123,7 +123,7 @@ describe('the words, from top to bottom', () => {
   it.each<[string, unknown, string[]]>([
     ['no note: its place closes, and nobody signs', day(EIGHT, { client_note: '  ' }), ['Session A', '8 exercises, about 40 min', 'Wall Slide, 6 times', 'Start']],
     ['a note of a coach who is not the client\'s now is not signed', day(EIGHT, told([], { note_by: 'alex' })), ['Session A', '8 exercises, about 40 min', NOTE, 'Wall Slide, 6 times', 'Start']],
-    ['a note on two lines reads as one text', day(EIGHT, { client_note: 'Easy today.\nNo rush.' }), ['Session A', '8 exercises, about 40 min', 'Easy today. No rush.', 'Sam', 'Wall Slide, 6 times', 'Start']],
+    ['a note keeps the lines the coach wrote', day(EIGHT, { client_note: ' Easy today.\nNo rush. ' }), ['Session A', '8 exercises, about 40 min', 'Easy today.\nNo rush.', 'Sam', 'Wall Slide, 6 times', 'Start']],
     ['no minutes: no guess', day(EIGHT, {}, null), ['Session A', '8 exercises', NOTE, 'Sam', 'Wall Slide, 6 times', 'Start']],
     ['one exercise', day([WALL], {}, 5), ['Session A', '1 exercise, about 5 min', NOTE, 'Sam', 'Wall Slide, 6 times', 'Start']],
     ['the coach changed the exercises of the day: the plan\'s minutes are not said', day(EIGHT, told([{ order: 8, added: true }])), ['Session A', '8 exercises', NOTE, 'Sam', 'Wall Slide, 6 times', 'Start']],

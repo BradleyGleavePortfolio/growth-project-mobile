@@ -49,8 +49,7 @@ export function LineStart({ plan, nameOf, note, author, resume, loading, waiting
     ...(name ? [{ kind: 'title', text: name } as const] : []),
     { kind: 'label', soft: true, text: lineWords.facts(plan.exercises.length, plan.durationMinutes), onPress: openList },
   ];
-  // The frame counts a note's lines by its words: a new line in it is a space here.
-  const words = note?.replace(/\s+/g, ' ').trim();
+  const words = note?.trim();
   const day: LineDraw[] = words ? [{ kind: 'coach', text: words }, ...(author ? [{ kind: 'label', soft: true, text: author } as const] : [])] : [];
   const [first] = plan.exercises;
   // What the coach set for it; without a weight only how often: "Wall Slide, 6 times".

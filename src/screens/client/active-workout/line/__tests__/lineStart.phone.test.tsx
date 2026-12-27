@@ -1,8 +1,8 @@
 /**
  * LINE-START-M: the real page before a workout, laid out by the phone's own engine with the app's own letters. The sixteen
  * contents of the drawing's measure.js for "start", without a clip too, on five phones at 100 and 130 percent text: nothing is
- * cut, nothing overlaps, lines that belong together stand together, and the room that is left is shared evenly. And the list
- * behind the dots with twenty exercises.
+ * cut, nothing overlaps, lines that belong together stand together. With a clip the room that is left is shared evenly; without
+ * one the words close up and there is one pause, above the button. And the list behind the dots with twenty exercises.
  */
 import React from 'react';
 import { Dimensions, Platform, StyleSheet, View, type TextStyle } from 'react-native';
@@ -20,13 +20,14 @@ jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-nav
 const FIVE = Object.keys(PHONES) as LinePhone[];
 const SHORT = 'Take it easy on the shoulders today.';
 const LONG = 'Keep your shoulder blades back and down the whole time, touch low on the chest, and stop the set as soon as your elbows start to flare out. If your left shoulder pinches, go down 20 lb and keep the last three slow. Feet stay flat, breathe out on the way up, and rest a full two minutes before the next one.';
+const SIX = ['Warm up first.', 'Slow on the way down.', 'Elbows in.', 'Breathe out on the way up.', 'Rest two minutes.', 'Stop if it hurts.'].join('\n');
 interface Content { title?: string; count?: number; minutes?: number; first?: [name: string, weight: number | null, times: number]; note?: string; clip?: 'trim' | 'wide' | 'square' | null }
-/** The sixteen of measure.js, in its order. */
+/** The sixteen of measure.js, in its order, and a note on six lines. */
 const CONTENTS: Content[] = [
   ...['Full Body A', 'Conditioning', 'Kettlebell Conditioning', 'Hypertrophy', 'Calisthenics', 'Upper Body Strength', 'Lower Body Strength and Mobility'].map((title) => ({ title })),
   { title: 'Push Hypertrophy A', count: 20, minutes: 100 }, { title: 'Upper Body Strength', first: ["World's Greatest Stretch", null, 5] },
   { title: 'Lower Body Strength', first: ['Dumbbell Romanian Deadlift', null, 10] },
-  { note: LONG }, { title: 'Upper Body Strength', first: ['Smith Machine Incline Bench Press', 225, 12], note: LONG },
+  { note: LONG }, { note: SIX }, { title: 'Upper Body Strength', first: ['Smith Machine Incline Bench Press', 225, 12], note: LONG },
   { count: 1, minutes: 5, note: '' }, { clip: 'square' }, { clip: 'wide' }, { clip: 'square', title: 'Upper Body Strength' },
 ];
 const nothing = () => undefined;
@@ -71,7 +72,7 @@ describe.each(cases)('%s, text %s', (phone, scale) => {
   const [W, H, inset, bottom] = PHONES[phone];
   const G = gap(W);
 
-  it.each([...CONTENTS, ...CONTENTS.slice(0, 13).map((one) => ({ ...one, clip: null }))].map((one) => [JSON.stringify(one).slice(0, 110), one] as const))('%s', async (_name, content) => {
+  it.each([...CONTENTS, ...CONTENTS.slice(0, 14).map((one) => ({ ...one, clip: null }))].map((one) => [JSON.stringify(one).slice(0, 110), one] as const))('%s', async (_name, content) => {
     const all = await lay(phone, scale, <LineStart {...page(content)} />);
     const middle = by(all, 'line-middle')!;
     const button = by(all, 'line-button')!;
@@ -85,6 +86,8 @@ describe.each(cases)('%s, text %s', (phone, scale) => {
     expect(texts[1].text).toBe(`${count === 1 ? '1 exercise' : `${count} exercises`}, about ${minutes}\u00a0min`);
     if (note) expect([texts[3].text, note.startsWith(texts[2].text.replace('…', ''))]).toEqual(['Sam', true]);
     expect(texts).toHaveLength(note ? 5 : 3);
+    // Four lines of a coach's note at most.
+    if (note) expect(Math.round((texts[2].bottom - texts[2].top) / texts[2].line)).toBeLessThanOrEqual(4);
     for (const { text, x, right, size } of texts) {
       expect([text, x >= 24 - 0.04 * size, right <= W - 24 + 0.5]).toEqual([text, true, true]);
     }
@@ -99,10 +102,13 @@ describe.each(cases)('%s, text %s', (phone, scale) => {
       expect([between >= 7, between <= 16 + NEAR]).toEqual([true, true]);
     }
     const apart = groups.slice(1).map((group, i) => group[0].top - groups[i][groups[i].length - 1].bottom);
-    if (!scrolls) apart.push(button.y - move.bottom);
+    const pause = button.y - move.bottom;
+    if (film && !scrolls) apart.push(pause);
     expect(texts[0].top - inset - 48).toBeGreaterThanOrEqual(20 * 0.7 - NEAR);
     for (const one of apart) expect(one).toBeGreaterThanOrEqual(0.7 * G - NEAR);
     expect(Math.max(...apart) - Math.min(...apart)).toBeLessThanOrEqual(3); // never one hole beside a tight place
+    // Without a clip the words close up: one pause, above the button.
+    if (!film) expect([Math.max(...apart) <= G + NEAR, scrolls || pause >= Math.max(...apart) - NEAR]).toEqual([true, true]);
     if (scrolls) expect(move.bottom).toBeGreaterThan(middle.y + middle.height - 24 - G);
     else expect(move.bottom).toBeLessThanOrEqual(button.y - 29);
     if (film) {

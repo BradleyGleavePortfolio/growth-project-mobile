@@ -35,10 +35,11 @@ jest.mock('../../hooks/useAiWithdrawalDrain', () => ({ useAiWithdrawalDrain: () 
 jest.mock('../../hooks/useCommunity', () => ({ useCommunityBadge: () => ({ total: 0 }) }));
 jest.mock('../../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 jest.mock('../../hooks/useNetworkStatus', () => ({ ...jest.requireActual('../../hooks/useNetworkStatus'), useNetworkStatus: () => ({ isOnline: true, isInternetReachable: true }) }));
+const mockRead = (data: unknown) => ({ data, isFetched: true, refetch: async () => undefined });
 jest.mock('../../hooks/useCalendar', () => ({
-  useMyCoaches: () => ({ data: [{ coach_id: 'coach', name: 'Sam Rivera' }], isFetched: true }), useMySessions: () => ({ data: [] }), usePastSessions: () => ({ data: [] }), useBookableTypes: () => [],
+  useMyCoaches: () => mockRead([{ coach_id: 'coach', name: 'Sam Rivera' }]), useMySessions: () => mockRead([]), usePastSessions: () => mockRead({ pages: [[]] }), useBookableTypes: () => [],
 }));
-jest.mock('../../hooks/useApi', () => ({ useCreateWorkout: () => ({ mutate: jest.fn() }), useWorkouts: () => ({ data: [] }) }));
+jest.mock('../../hooks/useApi', () => ({ useCreateWorkout: () => ({ mutate: jest.fn() }), useWorkouts: () => mockRead([]) }));
 jest.mock('../../hooks/useMacroTargets', () => ({ useMacroTargets: () => null }));
 jest.mock('../../store/clientStore', () => ({ useClientStore: () => mockDay }));
 jest.mock('../../macros/macroDisplayStore', () => ({ useMacroDisplayMode: () => 'full' }));
@@ -136,6 +137,7 @@ const DOORS: Door[] = [
 ];
 
 describe.each(DOORS)('%s', (_name, tab, first, go) => {
+  beforeEach(() => mockList.mockResolvedValue([WEEK[1]])); // Home leads with a missed day while there is one
   it('opens the page before the workout; Back leads where the client was', async () => {
     await open();
     await go();
