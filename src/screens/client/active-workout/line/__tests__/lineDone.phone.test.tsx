@@ -1,10 +1,10 @@
 /**
  * LINE-DONE-M: the last page laid out by the phone's own engine with the app's own letters, on the five phones of the drawing:
  * the contents its measure.js checks for "done", at normal text and at 130 percent, and what the drawing does not show: a
- * workout that is not sent yet and one of the client's own.
+ * workout that is not sent yet and one of the client's own. Then the same pages with the keyboard, which comes and goes.
  */
 import React from 'react';
-import { Dimensions, Platform, StyleSheet, type TextStyle } from 'react-native';
+import { DeviceEventEmitter, Dimensions, Platform, StyleSheet, type TextStyle } from 'react-native';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PHONES, type LinePhone } from '../../../../../testSupport/linePages';
@@ -50,23 +50,31 @@ function placed(phone: LinePhone, scale: number): Placed[] {
   const json = screen.toJSON() as unknown as Part | Part[];
   return onPhone(Array.isArray(json) ? json : [json], { width, height, fontScale: scale, insets: { top, bottom, left: 0, right: 0 } });
 }
-/** Draws the page and tells it what the phone laid out, as the phone does, until nothing changes any more. */
-async function open(phone: LinePhone, scale: number, content: Content): Promise<Placed[]> {
+const page = (phone: LinePhone, content: Content) => {
   const [width, height, top, bottom] = PHONES[phone];
-  const window = { width, height, scale: 3, fontScale: scale };
-  Dimensions.set({ window, screen: window });
-  await render(
+  return (
     <SafeAreaProvider initialMetrics={{ insets: { top, bottom, left: 0, right: 0 }, frame: { x: 0, y: 0, width, height } }}>
       <LineDone engine={engineOf(content)} coach={content.coach ?? 'Sam'} />
-    </SafeAreaProvider>,
+    </SafeAreaProvider>
   );
-  let all = placed(phone, scale);
-  const own = by(all, 'line-own');
+};
+/** Tells the page what the phone laid out, as the phone does: the own words, then the room of the middle and what is in it. */
+async function laidOut(phone: LinePhone, scale: number): Promise<Placed[]> {
+  const own = by(placed(phone, scale), 'line-own');
   await act(async () => { fireEvent(screen.getByTestId('line-own'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: own.width, height: own.height } } }); });
-  all = placed(phone, scale);
+  const { width, height } = by(placed(phone, scale), 'line-middle');
+  await act(async () => { fireEvent(screen.getByTestId('line-middle'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height } } }); });
+  const all = placed(phone, scale);
   const drawn = all[all.indexOf(by(all, 'line-middle')) + 1];
   await act(async () => { fireEvent(screen.getByTestId('line-middle'), 'contentSizeChange', drawn.width, drawn.height); });
   return placed(phone, scale);
+}
+async function open(phone: LinePhone, scale: number, content: Content): Promise<Placed[]> {
+  const [width, height] = PHONES[phone];
+  const window = { width, height, scale: 3, fontScale: scale };
+  Dimensions.set({ window, screen: window });
+  await render(page(phone, content));
+  return laidOut(phone, scale);
 }
 const by = (all: Placed[], testID: string): Placed => {
   const found = all.find((one) => one.part.props.testID === testID);
@@ -217,4 +225,89 @@ it('at the largest text the chips still hold their words, and the page scrolls t
     expect(foot(field)).toBeLessThanOrEqual(foot(content) - 40);
     await cleanup();
   }
+});
+
+/** How high the keyboard is on the drawing's phones, and at which contents the result stays over it: at normal text, at 130 percent. */
+const KEYS: Record<LinePhone, [height: number, stays: string, larger: string]> = {
+  MEDIUM: [336, '1000', '1000'], LARGE: [346, '1111', '1110'], '412x915': [320, '1111', '1110'], '360x780': [300, '1110', '1000'], '375x667': [260, '0000', '0000'],
+};
+/** measure.js: nothing written yet, words on four lines, on eight, and the long name. */
+const TYPED: Content[] = [{ up: [SQUAT, 35] }, { up: [SQUAT, 35], own: OWN }, { up: [SQUAT, 35], own: `${OWN} ${OWN}` }, { up: [BENCH, 225], own: OWN }];
+const field = () => screen.getByLabelText('Add your own words');
+/** The phone's keyboard, as it reports itself: an iPhone before it moves, Android after. */
+const keyboard = async (phone: LinePhone, up: boolean) => {
+  const [width, H] = PHONES[phone];
+  const height = up ? KEYS[phone][0] : 0;
+  for (let n = screen.getByTestId('line-top').parent; n; n = n.parent) {
+    if (n.type === 'View' && n.props.onLayout) await fireEvent(n as never, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height: H } }, persist: nothing });
+  }
+  const said = `keyboard${Platform.OS === 'ios' ? 'Will' : 'Did'}${up ? 'Show' : 'Hide'}`;
+  await act(async () => { DeviceEventEmitter.emit(said, { endCoordinates: { screenX: 0, screenY: H - height, width, height }, duration: 0, easing: 'keyboard' }); });
+};
+const edge = (all: Placed[]) => StyleSheet.flatten(by(all, 'line-own').part.props.style as TextStyle).borderColor;
+
+describe('writing the own words', () => {
+  it.each(Object.keys(PHONES) as LinePhone[])('%s: the button, the words and the chips stand over the keyboard, nothing is cut in half, and all of it comes back', async (phone) => {
+    const [, H] = PHONES[phone];
+    const [keys, ...stays] = KEYS[phone];
+    for (const [size, scale] of [1, 1.3].entries()) for (const [i, content] of TYPED.entries()) {
+      const before = await open(phone, scale, content);
+      const mine = field();
+      await act(async () => { fireEvent(mine, 'focus'); });
+      expect(placed(phone, scale).map(({ y }) => y)).toEqual(before.map(({ y }) => y)); // a keyboard of its own on the table: nothing moves
+      await keyboard(phone, true);
+      const all = await laidOut(phone, scale);
+      expect(field()).toBe(mine); // the field in use is never another one, so the keyboard stays
+
+      const [button, own, middle] = [by(all, 'line-button'), by(all, 'line-own'), by(all, 'line-middle')];
+      expect(H - keys - foot(button)).toBeCloseTo(12, 0);
+      const over = button.y - foot(own);
+      expect(over).toBeGreaterThanOrEqual(24 * 0.7 - NEAR);
+      expect(over).toBeLessThanOrEqual(24 + NEAR);
+      const chips = all.filter(({ part }) => part.props.accessibilityRole === 'radio');
+      expect(chips).toHaveLength(3);
+      expect(own.y - foot(chips[0])).toBeGreaterThanOrEqual(12 * 0.8 - NEAR);
+      expect(own.y - foot(chips[0])).toBeLessThanOrEqual(12 + NEAR);
+      expect(edge(all)).toBe(lineColors.light.fill);
+      const said = texts(all).filter((one) => one.y < chips[0].y - 1).map(({ part }) => words(part));
+      const [name, weight] = content.up!;
+      expect([phone, scale, i, said]).toEqual([phone, scale, i, stays[size][i] === '1' ? [`${name}, up\u00a0to`, `${weight}\u00a0lb`] : []]);
+      const inside = all[all.indexOf(middle) + 1];
+      expect(inside.height).toBeLessThanOrEqual(middle.height + 1);
+
+      await keyboard(phone, false);
+      const after = await laidOut(phone, scale);
+      expect(after.map(({ y }) => Math.round(y))).toEqual(before.map(({ y }) => Math.round(y)));
+      expect(edge(after)).toBe(lineColors.light.edge);
+      expect(field()).toBe(mine);
+      await cleanup();
+    }
+  });
+
+  it('the words grow to their fourth line: the result steps aside in the middle of a sentence and the field stays', async () => {
+    await open('MEDIUM', 1, TYPED[0]);
+    const mine = field();
+    await act(async () => { fireEvent(mine, 'focus'); });
+    await keyboard('MEDIUM', true);
+    expect(text(await laidOut('MEDIUM', 1), '35\u00a0lb')).toBeTruthy();
+    await screen.rerender(page('MEDIUM', TYPED[1]));
+    await laidOut('MEDIUM', 1);
+    expect(screen.queryByText('35\u00a0lb')).toBeNull();
+    expect(field()).toBe(mine);
+  });
+
+  it('Android closes the keyboard and leaves the field in use: the page comes back all the same', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await open('412x915', 1, TYPED[1]);
+    await keyboard('412x915', true); // another field's keyboard
+    expect(screen.getByText('All done')).toBeTruthy();
+    await act(async () => { fireEvent(field(), 'focus'); });
+    expect(screen.queryByText('All done')).toBeNull();
+    await keyboard('412x915', false);
+    expect(screen.getByText('All done')).toBeTruthy();
+    await keyboard('412x915', true);
+    expect(screen.queryByText('All done')).toBeNull();
+    await act(async () => { fireEvent(field(), 'blur'); });
+    expect(screen.getByText('All done')).toBeTruthy();
+  });
 });

@@ -4,7 +4,7 @@
  * keeps one workout for one key. A finished workout is never lost and never kept twice.
  */
 import React from 'react';
-import { AccessibilityInfo, Alert, BackHandler, Text, type AlertButton } from 'react-native';
+import { AccessibilityInfo, Alert, BackHandler, DeviceEventEmitter, Keyboard, Text, type AlertButton } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -184,6 +184,21 @@ describe('how it felt', () => {
     await settled();
     expect(ticked).toHaveLength(1);
     expect(ticked[0]).toMatchObject({ post_rpe: rpe, post_notes: words });
+  });
+
+  it('sent with the keyboard up: one tap closes it and sends what was written', async () => {
+    const down = jest.spyOn(Keyboard, 'dismiss');
+    await done();
+    await act(async () => { fireEvent(field(), 'focus'); });
+    await act(async () => { DeviceEventEmitter.emit('keyboardWillShow', { endCoordinates: { screenX: 0, screenY: 500, width: 393, height: 336 }, duration: 0, easing: 'keyboard' }); });
+    expect(screen.queryByText('All done')).toBeNull();
+    await choose('Hard');
+    await write(words);
+    await tap('line-button');
+    expect(down).toHaveBeenCalled();
+    await onTrain();
+    await settled();
+    expect(ticked.map((t) => [t.post_rpe, t.post_notes])).toEqual([[9, words]]);
   });
 
   it('a second tap takes the answer back, and another answer takes its place', async () => {
@@ -366,8 +381,10 @@ describe('never lost', () => {
     await waitFor(() => expect(screen.queryByTestId('workout-queued-notice')).toBeNull());
   });
 
-  it('Save for later: nothing is sent, the sets are on the phone, and it opens on this page again', async () => {
+  it('Save for later: nothing is sent, the sets are on the phone, and it opens on this page again with the answer and the words', async () => {
     await done();
+    await choose('Easy');
+    await write(words);
     await tap('line-cross');
     await answer('Save for later');
     await onTrain();
@@ -376,6 +393,7 @@ describe('never lost', () => {
     expect(session.sessionExercises).toMatchObject([{ exerciseName: BENCH, workoutPlanExerciseId: 'plan-seed:push-001', sets: [{ completed: true, weight: 100 }] }]);
     await act(async () => { fireEvent.press(await screen.findByTestId('workout-resume-card')); });
     expect(await screen.findByTestId('line-done')).toBeTruthy();
+    expect([chosen(), field().props.value]).toEqual([['Easy'], words]);
   });
 
   it.each([
