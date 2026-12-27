@@ -8,6 +8,7 @@ import { Dimensions } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { BookingOptionsView, CoachingSession } from '../api/schedulingApi';
+import { allAnswered, drawn } from '../testSupport/answers';
 import { onPhone, type Part, type Placed } from '../testSupport/phoneScreen';
 
 const mockNavigate = jest.fn();
@@ -60,7 +61,7 @@ beforeEach(() => {
 });
 afterEach(async () => { await cleanup(); clients.splice(0).forEach((qc) => qc.clear()); });
 
-const idle = () => act(async () => { for (let i = 0; i < 6 || clients.some((qc) => qc.isFetching() || qc.isMutating()); i += 1) await new Promise((done) => setTimeout(done, 0)); });
+const idle = () => allAnswered(...clients);
 async function draw(page: React.ReactElement, done = idle) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 1, gcTime: Infinity }, mutations: { retry: false } } });
   clients.push(qc);
@@ -106,7 +107,7 @@ describe('the note of Your hours and the pages of a client say the same', () => 
     expect(await seen()).toBe(true);
     let answered: (types: object[]) => void = () => undefined;
     api.listSessionTypes.mockReturnValueOnce(new Promise((done) => { answered = done; }));
-    const waits = await draw(<CoachHoursScreen />, async () => { await act(async () => { for (let i = 0; i < 20; i += 1) await new Promise((done) => setTimeout(done, 0)); }); });
+    const waits = await draw(<CoachHoursScreen />, () => drawn(...clients));
     expect([!!waits.queryByLabelText('Clients can move or cancel: 24 hours before. Edit'), note(waits)]).toEqual([true, null]);
     await act(async () => answered([TYPE]));
     await idle();
