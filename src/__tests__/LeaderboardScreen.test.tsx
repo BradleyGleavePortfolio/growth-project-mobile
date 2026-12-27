@@ -377,6 +377,19 @@ describe('LEADERBOARD-M: shared', () => {
     expect((await screen.findByText('Maximiliana Featherstonehaugh Montgomery')).props.numberOfLines).toBeUndefined();
   });
 
+  it('shares, and the answer holds no own row yet: the board, no made-up place, and nobody is called "Beside you"', async () => {
+    const answer = shared(3);
+    answer.entries = answer.entries.filter((e) => !e.isRequester);
+    board.get.mockResolvedValue(answer);
+    await open();
+    expect(await screen.findByLabelText(/^Rank 1, /)).toBeTruthy();
+    expect(screen.queryByTestId('leaderboard-self-hero')).toBeNull();
+    expect(screen.queryByText('Beside you')).toBeNull();
+    expect(screen.queryByText('Nobody else shares yet.')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Show the full board'));
+    expect(rowNames()).toHaveLength(6);
+  });
+
   it('is_opted_in alone decides: an own row in the answer of a private person shows no place', async () => {
     const answer = shared(3);
     answer.viewer = { is_opted_in: false, rank: null, score: null };
