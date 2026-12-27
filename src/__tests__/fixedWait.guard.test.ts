@@ -44,7 +44,6 @@ src/__tests__/crisisTextM.table.test.tsx
 src/__tests__/crisisTextSpaceM.table.test.tsx
 src/__tests__/fr917r4MonthCover.screen.test.tsx
 src/__tests__/hapticsByRole.test.tsx
-src/__tests__/keyboardCoachPages.test.tsx
 src/__tests__/keyboardPages.test.tsx
 src/__tests__/ls917r4MonthPagingRetry.screen.test.tsx
 src/__tests__/memberContentAccess.composers.test.tsx
