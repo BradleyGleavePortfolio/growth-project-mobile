@@ -79,6 +79,7 @@ afterEach(() => { menu.mockRestore(); alert.mockRestore(); spoken.mockRestore();
 /** The tool, the library, and the photo that comes back. */
 async function pick(uri = FILE) {
   mockLibrary.mockResolvedValueOnce({ canceled: false, assets: [{ uri, width: 1200, height: 900, mimeType: 'image/jpeg' }] });
+  choose = () => { throw new Error('the photo choice did not come up'); };
   await fireEvent.press(screen.getByRole('button', { name: 'Photo of a meal' }));
   await act(async () => { choose(1); });
   await settle();
@@ -116,7 +117,9 @@ it('the row stays while a food is searched, where the tools are away', async () 
   await pick();
   await view.rerender(<FoodSearchModal {...base} searchQuery="oats" searchResults={[oats]} />);
   expect(screen.queryByTestId('food-tools')).toBeNull();
-  expect(row()).toBeTruthy();
+  // 12 between the row and the search box, not 24: the box alone brings its own.
+  const box = StyleSheet.flatten(screen.getByTestId('food-search-line').props.style);
+  expect([StyleSheet.flatten(row()!.props.style).marginBottom, box.marginTop]).toEqual([0, 12]);
 });
 
 it('Remove takes it away without a question; the file goes, the next food sends no photo, and closing says nothing', async () => {

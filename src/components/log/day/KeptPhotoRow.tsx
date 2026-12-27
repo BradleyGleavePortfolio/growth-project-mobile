@@ -30,7 +30,7 @@ export default function KeptPhotoRow({ alone }: { alone: boolean }): React.React
 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: layout.gutter, marginBottom: 12 },
-  alone: { marginTop: 12 },
+  alone: { marginTop: 12, marginBottom: 0 }, // the search box brings its own 12 there
   photo: { width: 48, height: 48, borderRadius: radius.input },
   words: { ...typography.bodySmall, lineHeight: 20, flex: 1, minWidth: 0 },
   remove: { marginRight: -4 }, // the link's own room at its right: the word ends on the page's margin
