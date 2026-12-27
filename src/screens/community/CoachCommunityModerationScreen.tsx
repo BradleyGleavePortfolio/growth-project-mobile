@@ -7,19 +7,21 @@
  * paints the strip behind the clock itself). Under it Apple's promise, "Each report is reviewed within 24 hours.", with
  * reports and with none. Oldest first. A report stands closed: the reason, the space and how long there is ("Review
  * within 5h"; past the 24 hours in red); its words are held back. Open report shows, inside the card, who wrote it, how
- * long ago, the words (a post opens its page with "View post"), the photo (FlaggedPhoto) or the voice note, and then the
- * four decisions; one report is open at a time, so a closed one has no player:
+ * long ago it was reported (the server does not say when it was written), the words (a post opens its page with "View
+ * post"), the photo (FlaggedPhoto) or the voice note, and then the four decisions; one report is open at a time, so a
+ * closed one has no player. An opened report stays in view, and a second quick tap presses nothing in it:
  *   Hide    removes the content for everyone
  *   Warn    notifies the author; they keep access
  *   Ban     removes the author from the community and hides the content
  *   Dismiss closes the report with no action (a real server decision)
  * Every decision asks first (hard gate §2.3) and is optimistic with rollback (useModerateFlagged): a report that comes
- * back is open again. A recording's link lasts 15 minutes; pull to refresh mints a new one.
+ * back is open again. The link of a photo or a recording lasts 15 minutes: one older than ten is replaced first when its
+ * report is opened (the queue is read again, once), and pull to refresh brings new ones too.
  *
  * A wait, CoachErrorState (never a false "all clear") and Roman's own empty page (copy and face from the server's voice
  * policy) stay three different pages under the same bar. A CompletionToast says what the server did.
  */
-import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -30,6 +32,7 @@ import {
   RefreshControl,
   Alert,
   useWindowDimensions,
+  type HostInstance,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -37,6 +40,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, forestPop as fp, layout, neutral } from '../../theme/tokens';
 import HapticPressable from '../../components/HapticPressable';
 import { useStatusBarBand } from '../../components/StatusBarBand';
+import { StyleCSecondTap } from '../../ui/layout/StyleCYouParts';
 import {
   CoachRomanEmptyState,
   CoachErrorState,
@@ -171,7 +175,7 @@ function confirmCopy(d: PendingDecision): {
     case 'hide':
       return {
         title: 'Hide this content',
-        body: `Hide ${what}? It is removed from the space for everyone.`,
+        body: `Hide ${what}? It is removed for everyone.`,
         confirm: 'Hide',
       };
     case 'warn':
@@ -194,6 +198,23 @@ function confirmCopy(d: PendingDecision): {
       };
   }
 }
+/** `created_at` is the time of the report, not of what was written: said so, for it stands beside the writer's name. */
+function reportedAgo(iso: string): string {
+  const age = relativeAge(iso);
+  return age === 'now' ? 'Reported just now' : `Reported ${age} ago`;
+}
+
+/** A signed link lives 15 minutes from the read that brought it. */
+const LINK_GOOD_MS = 10 * 60_000;
+/** The link an opened report shows its photo or plays its voice note from. */
+function linkOf(item: CoachFlaggedItem): string | null {
+  const photo = readFlaggedPhoto(item);
+  if (photo.kind === 'photo') return photo.image.url;
+  return item.target_type === 'voice_note' && !item.removed ? (item.media?.url ?? null) : null;
+}
+/** An old link while the queue is read again for a new one, or after that read failed. */
+type OldLink = 'waits' | 'failed' | null;
+
 /** GOAL 13: 52 high on the page colour; the title in the middle on an iPhone, at the left on Android. */
 function ReportsBar({ onBack }: { onBack: () => void }): React.ReactElement {
   const android = Platform.OS === 'android';
@@ -218,11 +239,15 @@ function ReportsBar({ onBack }: { onBack: () => void }): React.ReactElement {
 }
 
 /** One report: closed, why, where and how long there is; open, also what was written and the four decisions. */
-function ReportCard({ item, first, open, onToggle, onOpenPost, onDecide, onPlaybackError }: {
+function ReportCard({ item, first, open, box, openId, oldLink, onToggle, onOpenPost, onDecide, onPlaybackError }: {
   item: CoachFlaggedItem;
   /** The oldest one has the dark button. */
   first: boolean;
   open: boolean;
+  box?: React.Ref<View>;
+  /** The report that is open, this one or another. */
+  openId: string | null;
+  oldLink: OldLink;
   onToggle: () => void;
   onOpenPost: () => void;
   onDecide: (action: CoachModerationAction) => void;
@@ -233,7 +258,7 @@ function ReportCard({ item, first, open, onToggle, onOpenPost, onDecide, onPlayb
   const dark = first && !open;
   const reason = reportReasonLabel(item.reason);
   return (
-    <View style={s.card} testID={`coach-community-flagged-row-${item.id}`}>
+    <View ref={box} style={s.card} testID={`coach-community-flagged-row-${item.id}`}>
       <View style={s.head}>
         {/* The room the longest word of a reason needs: with less beside it, the tag goes under the reason. */}
         <Text style={[s.reason, { flexBasis: LONGEST_WORD * fontScale }]}>
@@ -252,7 +277,7 @@ function ReportCard({ item, first, open, onToggle, onOpenPost, onDecide, onPlayb
       </View>
       {item.cohort_name ? <Text style={s.small}>{`Reported in ${item.cohort_name}`}</Text> : null}
       {open ? (
-        <ReportedContent item={item} onOpenPost={onOpenPost} onPlaybackError={onPlaybackError} />
+        <ReportedContent item={item} oldLink={oldLink} onOpenPost={onOpenPost} onPlaybackError={onPlaybackError} />
       ) : (
         <View style={s.box}>
           <Text style={s.held}>Held from the preview. Open it to review.</Text>
@@ -290,45 +315,53 @@ function ReportCard({ item, first, open, onToggle, onOpenPost, onDecide, onPlayb
           ))}
         </View>
       ) : null}
+      {/* A second quick tap: over every report, for opening one can move the others under the finger. */}
+      {openId ? <StyleCSecondTap key={openId} /> : null}
     </View>
   );
 }
 
-/** What an open report shows: who, when, the words, and the photo or the voice note. */
-function ReportedContent({ item, onOpenPost, onPlaybackError }: {
+/** What an open report shows: who, when it was reported, the words, and the photo or the voice note. */
+function ReportedContent({ item, oldLink, onOpenPost, onPlaybackError }: {
   item: CoachFlaggedItem;
+  oldLink: OldLink;
   onOpenPost: () => void;
   onPlaybackError: () => void;
 }): React.ReactElement {
   const isPost = item.target_type === 'post';
   const voice = item.target_type === 'voice_note' && !item.removed ? item.media : null;
+  const voiceUrl = oldLink === 'failed' ? null : (voice?.url ?? null);
   const photo = readFlaggedPhoto(item);
   // A captionless photo has content "": draw the photo, not an empty line.
   const showContent = !(photo.kind === 'photo' && item.content.trim() === '');
   return (
-    <View style={[s.box, s.opened]} accessibilityLiveRegion="polite">
-      <View style={s.byline}>
-        <Text style={s.author}>{item.author_name}</Text>
-        <Text style={s.small}>{relativeAge(item.created_at)}</Text>
+    <View style={[s.box, s.opened]}>
+      {/* Announced as it appears. Not the player below: its running time would be spoken over the recording. */}
+      <View style={s.said} accessibilityLiveRegion="polite">
+        <View style={s.byline}>
+          <Text style={s.author}>{item.author_name}</Text>
+          <Text style={s.small}>{reportedAgo(item.created_at)}</Text>
+        </View>
+        {showContent ? (
+          <HapticPressable
+            intent="light"
+            onPress={isPost ? onOpenPost : undefined}
+            disabled={!isPost}
+            accessibilityRole={isPost ? 'button' : 'text'}
+            accessibilityLabel={isPost ? `${item.content}. View post` : undefined}
+            accessibilityHint={isPost ? 'Opens the full post and thread' : undefined}
+            style={isPost ? s.post : undefined}
+            testID={`coach-community-flagged-content-${item.id}`}
+          >
+            <Text style={s.content}>{item.content}</Text>
+            {isPost ? <Text style={s.viewPost}>View post</Text> : null}
+          </HapticPressable>
+        ) : null}
       </View>
-      {showContent ? (
-        <HapticPressable
-          intent="light"
-          onPress={isPost ? onOpenPost : undefined}
-          disabled={!isPost}
-          accessibilityRole={isPost ? 'button' : 'text'}
-          accessibilityLabel={isPost ? `${item.content}. View post` : undefined}
-          accessibilityHint={isPost ? 'Opens the full post and thread' : undefined}
-          style={isPost ? s.post : undefined}
-          testID={`coach-community-flagged-content-${item.id}`}
-        >
-          <Text style={s.content}>{item.content}</Text>
-          {isPost ? <Text style={s.viewPost}>View post</Text> : null}
-        </HapticPressable>
-      ) : null}
       {photo.kind === 'photo' ? (
         <FlaggedPhoto
-          image={photo.image}
+          image={oldLink === 'failed' ? { ...photo.image, url: null } : photo.image}
+          waits={oldLink === 'waits'}
           authorName={item.author_name}
           testID={`coach-community-flagged-photo-${item.id}`}
         />
@@ -336,13 +369,14 @@ function ReportedContent({ item, onOpenPost, onPlaybackError }: {
       {voice ? (
         <View style={s.player} testID={`coach-community-flagged-voice-${item.id}`}>
           <VoiceNotePlayer
-            url={voice.url}
+            url={voiceUrl}
+            disabled={oldLink === 'waits'}
             durationMs={voice.duration_ms}
             onPlaybackError={onPlaybackError}
             testID={`coach-community-flagged-player-${item.id}`}
           />
           <Text style={s.small}>
-            {voice.url
+            {voiceUrl
               ? 'Listen before you decide. If it stops playing, pull down to refresh the queue.'
               : 'This recording cannot be played right now. Pull down to refresh the queue, then try again.'}
           </Text>
@@ -364,6 +398,9 @@ export default function CoachCommunityModerationScreen(): React.ReactElement {
 
   const [pending, setPending] = useState<PendingDecision | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [oldUrl, setOldUrl] = useState<string | null>(null);
+  const list = useRef<FlatList<CoachFlaggedItem>>(null);
+  const opened = useRef<View>(null);
 
   // Every door gives this page the phone's forest bar and a green strip behind the clock; it draws its own white top.
   // The title stays for the back word an iPhone writes on a page opened over this one.
@@ -375,6 +412,37 @@ export default function CoachCommunityModerationScreen(): React.ReactElement {
   const items = useMemo(() => oldestFirst(flagged.data ?? []), [flagged.data]);
   // Stable (react-query): a failed voice player fetches fresh signed links.
   const refetchFlagged = flagged.refetch;
+  // When each link came, by this phone's own clock. Not the age of the data: a decision that is rolled back is new data
+  // with the old links in it.
+  const cameAt = useRef(new Map<string, number>());
+  useEffect(() => {
+    const before = cameAt.current;
+    cameAt.current = new Map(items.flatMap((item) => {
+      const link = linkOf(item);
+      return link ? [[link, before.get(link) ?? flagged.dataUpdatedAt] as const] : [];
+    }));
+  }, [items, flagged.dataUpdatedAt]);
+  const onToggle = (item: CoachFlaggedItem) => {
+    if (openId === item.id) return setOpenId(null);
+    setOpenId(item.id);
+    const link = linkOf(item);
+    if (!link || Date.now() - (cameAt.current.get(link) ?? Date.now()) <= LINK_GOOD_MS) return undefined;
+    setOldUrl(link);
+    return void refetchFlagged({ cancelRefetch: false });
+  };
+  // Until that read brings a new link the old one is not used. If it fails the report stays, with the words that say what
+  // to do; the page that did not load stands for every other read.
+  const oldLink: OldLink = !oldUrl || !items.some((item) => linkOf(item) === oldUrl) ? null : flagged.isFetching ? 'waits' : flagged.isError ? 'failed' : null;
+
+  // Opening a report closes the one that was open. If that stood over it, this one is lifted: it never goes under the bar.
+  // A phone answers at once and before it paints (as in ui/layout/useInSight), so nobody sees a step.
+  useLayoutEffect(() => {
+    // React Native 0.85 has getInnerViewRef on every ScrollView, but not in its types.
+    const area = list.current?.getNativeScrollRef() as unknown as (HostInstance & { getInnerViewRef?: () => HostInstance | null }) | null | undefined;
+    const [room, content, card] = [area, area?.getInnerViewRef?.(), opened.current].map((part) => part?.getBoundingClientRect?.());
+    if (room && content && card && card.top < room.top) list.current?.scrollToOffset({ offset: Math.max(0, card.top - content.top - GAP), animated: false });
+  }, [openId]);
+
   const isEmpty = !flagged.isLoading && !flagged.isError && items.length === 0;
   // Described once per error (an unexpected one is reported to Sentry once).
   const queueFailure = useMemo(
@@ -410,7 +478,7 @@ export default function CoachCommunityModerationScreen(): React.ReactElement {
         <View style={s.center}>
           <ActivityIndicator color={fp.forest} testID="coach-community-moderation-loading" />
         </View>
-      ) : flagged.isError ? (
+      ) : flagged.isError && oldLink !== 'failed' ? (
         <CoachErrorState
           message={queueFailure?.message ?? ''}
           onRetry={() => flagged.refetch()}
@@ -427,6 +495,7 @@ export default function CoachCommunityModerationScreen(): React.ReactElement {
         </>
       ) : (
         <FlatList
+          ref={list}
           data={items}
           extraData={openId}
           keyExtractor={(i) => i.id}
@@ -436,7 +505,10 @@ export default function CoachCommunityModerationScreen(): React.ReactElement {
               item={item}
               first={index === 0}
               open={openId === item.id}
-              onToggle={() => setOpenId((was) => (was === item.id ? null : item.id))}
+              box={openId === item.id ? opened : undefined}
+              openId={openId}
+              oldLink={oldUrl === linkOf(item) ? oldLink : null}
+              onToggle={() => onToggle(item)}
               onOpenPost={() => navigation.navigate('CoachCommunityPostDetail', { postId: item.target_id, flagged: true })}
               onDecide={(action) => setPending({ item, action })}
               onPlaybackError={() => void refetchFlagged()}
@@ -445,8 +517,11 @@ export default function CoachCommunityModerationScreen(): React.ReactElement {
           contentContainerStyle={s.listContent}
           refreshControl={
             <RefreshControl
-              refreshing={flagged.isRefetching}
-              onRefresh={() => flagged.refetch()}
+              refreshing={flagged.isRefetching && oldLink === null}
+              onRefresh={() => {
+                setOldUrl(null);
+                void flagged.refetch();
+              }}
               tintColor={fp.forest}
             />
           }
@@ -472,6 +547,8 @@ export default function CoachCommunityModerationScreen(): React.ReactElement {
   );
 }
 
+/** Between two cards, and over a card that stands at the top. */
+const GAP = 8;
 /** "misinformation", the longest word of a reason, in the reason's letters at 100 percent. */
 const LONGEST_WORD = 126;
 const REGULAR = 'Inter_400Regular';
@@ -486,7 +563,7 @@ const s = StyleSheet.create({
   barTitleLeft: { textAlign: 'left', paddingLeft: 4 },
   promise: { fontFamily: REGULAR, fontSize: 13, lineHeight: 19, color: fp.n700, paddingHorizontal: 16, paddingBottom: 12 },
   listContent: { paddingBottom: 24 },
-  card: { marginHorizontal: 16, marginBottom: 8, padding: 15, gap: 8, borderRadius: 16, borderWidth: 1, borderColor: fp.sageLine, backgroundColor: neutral[0] },
+  card: { marginHorizontal: 16, marginBottom: GAP, padding: 15, gap: 8, borderRadius: 16, borderWidth: 1, borderColor: fp.sageLine, backgroundColor: neutral[0] },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   reason: { flexGrow: 1, flexShrink: 1, fontFamily: SEMIBOLD, fontSize: 16, lineHeight: 22, color: fp.ink },
   tag: { minHeight: 22, justifyContent: 'center', borderRadius: 11, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: fp.sage },
@@ -496,8 +573,9 @@ const s = StyleSheet.create({
   box: { borderRadius: 16, backgroundColor: fp.sage, paddingHorizontal: 12, paddingVertical: 9 },
   held: { fontFamily: REGULAR, fontSize: 14, lineHeight: 19, color: colors.charcoal },
   opened: { gap: 4, paddingVertical: 10 },
-  byline: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  author: { flex: 1, fontFamily: SEMIBOLD, fontSize: 15, lineHeight: 20, color: fp.ink },
+  said: { gap: 4 },
+  byline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 },
+  author: { flexGrow: 1, flexShrink: 1, fontFamily: SEMIBOLD, fontSize: 15, lineHeight: 20, color: fp.ink },
   content: { fontFamily: REGULAR, fontSize: 15, lineHeight: 22, color: fp.ink },
   post: { minHeight: layout.touchMin },
   viewPost: { fontFamily: SEMIBOLD, fontSize: 13.5, lineHeight: 18, color: fp.forest, marginTop: 4 },

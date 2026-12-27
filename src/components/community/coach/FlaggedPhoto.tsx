@@ -22,6 +22,7 @@
  */
 import React, { useCallback, useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   Modal,
   ScrollView,
@@ -96,12 +97,15 @@ export const PHOTO_FAILED =
 
 export interface FlaggedPhotoProps {
   image: FlaggedPhotoImage;
+  /** A new link is on its way: the tile stands in its place, and the old link is not asked for. */
+  waits?: boolean;
   authorName: string;
   testID: string;
 }
 
 export default function FlaggedPhoto({
   image,
+  waits = false,
   authorName,
   testID,
 }: FlaggedPhotoProps): React.ReactElement {
@@ -121,6 +125,22 @@ export default function FlaggedPhoto({
   }, [url]);
   const close = useCallback(() => setOpen(false), []);
 
+  const size = thumbnailSize(image);
+  if (waits) {
+    return (
+      <View style={styles.wrap} testID={testID}>
+        <View
+          style={[styles.thumb, styles.waits, size]}
+          accessible
+          accessibilityLabel={`Photo from ${authorName}, loading`}
+          testID={`${testID}-waits`}
+        >
+          <ActivityIndicator color={fp.forest} />
+        </View>
+        <Text style={styles.help}>{PHOTO_HELP}</Text>
+      </View>
+    );
+  }
   if (failed) {
     return (
       <View
@@ -136,7 +156,6 @@ export default function FlaggedPhoto({
     );
   }
 
-  const size = thumbnailSize(image);
   return (
     <View style={styles.wrap} testID={testID}>
       <HapticPressable
@@ -227,6 +246,10 @@ const styles = StyleSheet.create({
     borderColor: fp.sageLine,
     backgroundColor: fp.surface,
     overflow: 'hidden',
+  },
+  waits: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   expand: {
     position: 'absolute',

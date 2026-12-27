@@ -215,7 +215,11 @@ written to disk. Tests: `CoachPublicSpace.test.tsx`,
 
 Community reports (`CoachCommunityModerationScreen`, C6CHAT-S-V2 k06): a white page under its own white bar, with Apple's
 promise "Each report is reviewed within 24 hours." on it with reports and with none. Oldest first. A report stands closed:
-the reason, the space and how long there is, its words held back. "Open report" shows who wrote it, when, the words, the
-photo or the voice note, and only then the four decisions (Hide, Warn, Ban, Dismiss), each with its question first. One
-report is open at a time, so a closed one has no player. Tests: `coachReportsPage.test.tsx`, `coachModerationPhoto.test.tsx`,
+the reason, the space and how long there is, its words held back. "Open report" shows who wrote it, how long ago it was
+reported (the server does not say when it was written), the words, the photo or the voice note, and only then the four
+decisions (Hide, Warn, Ban, Dismiss), each with its question first. One report is open at a time, so a closed one has no
+player. An opened report is brought back under the bar when the one over it closes, and a second quick tap presses nothing
+(`StyleCSecondTap`). A photo or a voice note whose link is older than ten minutes gets a new one first: the queue is read
+again, once; if that fails the report stays open with the words that say to pull down. Tests: `coachReportsPage.test.tsx`,
+`coachReportsOpened.test.tsx` (laid out by the phone's own engine), `coachModerationPhoto.test.tsx`,
 `coachModerationVoice.oneAtATime.test.tsx`, `coachWindowsClose.test.tsx`.
