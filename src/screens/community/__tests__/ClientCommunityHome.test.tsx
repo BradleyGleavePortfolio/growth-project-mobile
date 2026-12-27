@@ -6,10 +6,10 @@
  *
  * Drawn by the real client Community stack with every switch on; a case flips one. Only the HTTP edge (services/api),
  * the window, icons, the device store, the signed-in client, haptics, the terms gate and the stack's other pages
- * (labelled leaves; the space's page keeps the real space list button) are stood in. Names, ids and counts are made up.
+ * (labelled leaves; Challenges is the real one, the space's page keeps the real space list button) are stood in. Names, ids and counts are made up.
  */
 import React from 'react';
-import { BackHandler, StyleSheet } from 'react-native';
+import { AppState, BackHandler, StyleSheet } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -71,7 +71,7 @@ jest.mock('../../../entitlements/withProtectedScreen', () => ({ withProtectedScr
   const source: string = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'navigation', 'CommunityNavigator.tsx'), 'utf8');
   for (const match of source.matchAll(/^import (?!type\b)[^;]*? from '\.\.\/(screens\/[^']+)'/gm)) {
     const modulePath = match[1] as string;
-    if (modulePath.endsWith('/CommunityHomeScreen')) continue;
+    if (/\/Community(Home|Challenges)Screen$/.test(modulePath)) continue;
     const label = modulePath.split('/').pop() as string;
     jest.doMock(`../../../${modulePath}`, () => ({
       __esModule: true,
@@ -124,8 +124,11 @@ let activity: { items: unknown[]; unread_count: number };
 let sharing: unknown;
 let me: Record<string, unknown>;
 let failing: RegExp | null;
+/** What the server itself says no to. */
+let refused: RegExp | null;
 const answer = async (url: string): Promise<{ data: unknown; headers?: Record<string, string> }> => {
   if (failing?.test(url)) throw new Error('offline');
+  if (refused?.test(url)) throw Object.assign(new Error('refused'), { response: { status: 403, data: { code: 'community.membership.required' } } });
   if (url === '/community/me') return { data: { feature_flag_state: 'enabled', workspace_id: WS, membership: null, unread: { cohort_messages: 4, dm_messages: 0, mentions: 0 },
     flags: { community_api: true, community_dm: true, community_realtime: false, community_push: true, community_telemetry: false }, ...me } };
   if (url.startsWith('/community/cohorts')) return { data: { feature_flag_state: 'enabled', cohorts: spaces, locked: [] } };
@@ -177,6 +180,7 @@ beforeEach(() => {
   sharing = { entries: [], selfRank: null, viewer: { is_opted_in: false, rank: null, score: null } };
   me = {};
   failing = null;
+  refused = null;
   mockCoachId = 'coach-sam';
   mockGet.mockImplementation((url: string) => answer(url));
   useBlockedUsersStore.setState({ blocked: [] });
@@ -194,7 +198,7 @@ describe('"Home, Activity, then Challenges as a third tab" (owner, 10-17)', () =
     const three = await mount();
     await waitFor(() => expect(tabs(three)).toEqual(['Home', 'Activity', 'Challenges']));
     await press(three, 'community-home-tab-challenges');
-    expect(three.getByText('CommunityChallengesScreen')).toBeTruthy();
+    expect(await three.findByTestId('community-challenges-list')).toBeTruthy();
     expect(mockHaptics.selection).toHaveBeenCalledTimes(1);
   });
 
@@ -346,6 +350,186 @@ describe('the name stays true', () => {
     workspace = { name: '\u{1F33F} Green Room' };
     const view = await mount();
     expect(view.getByText('\u{1F33F}', { includeHiddenElements: true })).toBeTruthy();
+  });
+});
+
+describe('the page stays true while it stands open (LS B1, LO B1; the coach\'s Home by the same rule, useReadAgain)', () => {
+  const ACTIVITY = '/community/me/activity', CHALLENGES = `/community/workspaces/${WS}/challenges`;
+  const reads = (url: string) => mockGet.mock.calls.filter(([u]) => u === url).length;
+  const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+  /** What a live ping, or the minute's read of community/me, does. */
+  const askCount = async () => { await act(async () => { await client.invalidateQueries({ queryKey: ['community', 'me'] }); }); await settle(); };
+  const now = (count: number, unread: number, ...people: string[]) => {
+    me = { unread: { cohort_messages: count, dm_messages: 0, mentions: 0 } };
+    activity = { items: people.map((name, i) => activityRow(i + 1, name, 'mention')), unread_count: unread };
+  };
+  /** Every answer in memory is this many seconds old. */
+  const aged = (seconds: number) => act(async () => {
+    for (const q of client.getQueryCache().getAll()) if (q.state.data !== undefined) q.setState({ dataUpdatedAt: Date.now() - seconds * 1000 });
+  });
+  let appSays: Array<(state: string) => void>;
+  const app = async (...states: string[]) => { await act(async () => { for (const state of states) [...appSays].forEach((say) => say(state)); }); await settle(); };
+  beforeEach(() => {
+    appSays = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((_type: string, say: (state: string) => void) => {
+      appSays.push(say);
+      return { remove: () => { appSays = appSays.filter((l) => l !== say); } };
+    }) as never);
+    now(4, 3, 'Riley');
+  });
+  const start = async () => {
+    const view = await mount();
+    await waitFor(() => expect(tabs(view)[1]).toBe('Activity, 3 new'));
+    await settle();
+    return view;
+  };
+
+  it('the community\'s own count moves, up or down (read on another phone): the number beside Activity follows, one read each; the same count again reads nothing', async () => {
+    const view = await start();
+    const before = reads(ACTIVITY);
+    await askCount();
+    expect(reads(ACTIVITY)).toBe(before);
+    now(5, 4, 'Riley', 'Maya');
+    await askCount();
+    expect([tabs(view)[1], reads(ACTIVITY)]).toEqual(['Activity, 4 new', before + 1]);
+    now(0, 0, 'Riley', 'Maya');
+    await askCount();
+    expect([tabs(view)[1], reads(ACTIVITY)]).toEqual(['Activity', before + 2]);
+    await askCount();
+    expect(reads(ACTIVITY)).toBe(before + 2);
+  });
+
+  it('while Activity itself is in front, a new mention comes into its list, one read', async () => {
+    const view = await start();
+    await press(view, 'community-home-tab-activity');
+    expect(await view.findByLabelText(/^Riley mentioned you/)).toBeTruthy();
+    const before = reads(ACTIVITY);
+    now(5, 4, 'Riley', 'Maya');
+    await askCount();
+    expect(view.getByLabelText(/^Maya mentioned you/)).toBeTruthy();
+    expect(reads(ACTIVITY)).toBe(before + 1);
+  });
+
+  it('nothing is read while another page is in front; back from it, one read', async () => {
+    const view = await start();
+    const before = reads(ACTIVITY);
+    await press(view, 'community-home-search');
+    now(5, 4, 'Riley', 'Maya');
+    await askCount();
+    await app('background', 'active');
+    expect(reads(ACTIVITY)).toBe(before);
+    await act(async () => { ref.goBack(); });
+    await settle();
+    expect([tabs(view)[1], reads(ACTIVITY)]).toEqual(['Activity, 4 new', before + 1]);
+  });
+
+  it('the app comes back to the front: one read; a glance at the phone\'s own panels, where the app never left, reads nothing', async () => {
+    const view = await start();
+    const before = reads(ACTIVITY);
+    now(4, 4, 'Riley', 'Maya');
+    await app('inactive', 'active');
+    expect(reads(ACTIVITY)).toBe(before);
+    await app('inactive', 'background', 'inactive', 'active');
+    expect([tabs(view)[1], reads(ACTIVITY)]).toEqual(['Activity, 4 new', before + 1]);
+  });
+
+  it('Activity opened again: after more than 30 seconds it is read once more, before that it is not', async () => {
+    const view = await start();
+    await press(view, 'community-home-tab-activity');
+    await press(view, 'community-home-tab-home');
+    const before = reads(ACTIVITY);
+    now(4, 4, 'Riley', 'Maya');
+    await aged(25);
+    await press(view, 'community-home-tab-activity');
+    await settle();
+    expect(reads(ACTIVITY)).toBe(before);
+    await press(view, 'community-home-tab-home');
+    await aged(31);
+    await settle();
+    expect(reads(ACTIVITY)).toBe(before); // Home chosen reads nothing, and no time passing does
+    await press(view, 'community-home-tab-activity');
+    await settle();
+    expect(view.getByLabelText(/^Maya mentioned you/)).toBeTruthy();
+    expect(reads(ACTIVITY)).toBe(before + 1);
+  });
+
+  it('Challenges by the same rule: opened again after more than 30 seconds, and when the app is back; a read that fails keeps the list, in its place', async () => {
+    challenges = [CHALLENGE];
+    const view = await start();
+    await press(view, 'community-home-tab-challenges');
+    expect(await view.findByText('12 sessions in October')).toBeTruthy();
+    const list = view.getByTestId('community-challenges-list');
+    await press(view, 'community-home-tab-home');
+    const before = reads(CHALLENGES);
+    const second = { ...CHALLENGE, id: uuid(9), title: 'Steps in November' };
+    challenges = [CHALLENGE, second];
+    await aged(25);
+    await press(view, 'community-home-tab-challenges');
+    await settle();
+    expect([reads(CHALLENGES), view.queryByText('Steps in November')]).toEqual([before, null]);
+    await press(view, 'community-home-tab-home');
+    await aged(31);
+    await press(view, 'community-home-tab-challenges');
+    await settle();
+    expect(view.getByText('Steps in November')).toBeTruthy();
+    expect(reads(CHALLENGES)).toBe(before + 1);
+    challenges = [second];
+    await aged(31);
+    await app('background', 'active');
+    expect(view.queryByText('12 sessions in October')).toBeNull();
+    expect(reads(CHALLENGES)).toBe(before + 2);
+    failing = /challenges|community\/me$/;
+    await aged(31);
+    await app('background', 'active');
+    await askCount();
+    expect(reads(CHALLENGES)).toBe(before + 3);
+    expect(view.getByText('Steps in November')).toBeTruthy();
+    expect(view.getByTestId('community-challenges-list')).toBe(list);
+  });
+
+  it.each<[string, RegExp, string]>([
+    ['community/me', /^\/community\/me$/, 'me'],
+    ['the spaces', /^\/community\/cohorts/, 'cohorts'],
+  ])('a later read of %s that fails leaves the drawn page, its tabs and the open one', async (_what, down, key) => {
+    challenges = [CHALLENGE];
+    const view = await start();
+    const drawn = rows(view);
+    await press(view, 'community-home-tab-activity');
+    failing = down;
+    await act(async () => { await client.invalidateQueries({ queryKey: ['community', key] }); });
+    await settle();
+    expect(client.getQueryState(['community', key])?.status).toBe('error');
+    expect(tabs(view)).toEqual(['Home', 'Activity, 3 new', 'Challenges']);
+    expect(chosen(view)).toEqual(['Activity, 3 new']);
+    expect(view.getByTestId('community-home-name').props.children).toBe(NAME);
+    await press(view, 'community-home-tab-home');
+    expect(view.queryByTestId('community-home-error')).toBeNull();
+    expect(rows(view)).toEqual(drawn);
+  });
+
+  it('a first read that fails is the error page, and Try again brings the page', async () => {
+    failing = /^\/community\/me$/;
+    const view = await mount([{ name: 'CommunityTab' }]);
+    expect(await view.findByTestId('community-home-error')).toBeTruthy();
+    expect(view.queryAllByRole('tab')).toEqual([]);
+    failing = null;
+    await press(view, 'community-home-retry');
+    expect(await view.findByTestId('community-home-list')).toBeTruthy();
+  });
+
+  it.each<[string, RegExp, string]>([
+    ['community/me', /^\/community\/me$/, 'me'],
+    ['the spaces', /^\/community\/cohorts/, 'cohorts'],
+  ])('taken out of the community: the server\'s own no to %s takes the drawn page away, and a lost signal after it brings nothing back', async (_what, no, key) => {
+    const view = await start();
+    const again = async () => { await act(async () => { await client.invalidateQueries({ queryKey: ['community', key] }); }); await settle(); };
+    refused = no;
+    await again();
+    expect(view.getByTestId('community-home-error')).toBeTruthy();
+    failing = no;
+    await again();
+    expect(view.getByTestId('community-home-error')).toBeTruthy();
+    expect([view.queryAllByRole('tab'), rows(view)]).toEqual([[], []]);
   });
 });
 
