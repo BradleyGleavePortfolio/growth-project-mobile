@@ -178,27 +178,7 @@ describe('C2, Back right after the switch', () => {
   });
 });
 
-describe('C3, the page does not read again', () => {
-  it('a stop on another phone, then back to this page from another one: it reads again', async () => {
-    server.on = true;
-    await open();
-    await act(async () => { nav.navigate('Other'); });
-    server.on = false;
-    await back();
-    await settle();
-    expect(here()).toBe('LeaderboardSettings');
-    expect(others()).toHaveTextContent(/^Nothing\. You are private\./);
-  });
-  it('the second look says "not shared": the page follows it', async () => {
-    await open();
-    jest.mocked(api.post).mockImplementationOnce(async () => ({ data: { success: true, enabled: true } }) as never); // no board: the yes changes nothing
-    await flip(true);
-    await settle();
-    expect(others()).toHaveTextContent(/^Nothing\. You are private\./);
-  });
-});
-
-describe('guards that no test holds today (green)', () => {
+describe('C5, two guards', () => {
   it('an old second look never overwrites a newer name', async () => {
     server.on = true;
     await open();

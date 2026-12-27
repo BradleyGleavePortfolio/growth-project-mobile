@@ -31,7 +31,7 @@ const http = (status: number, data: unknown = {}) => Object.assign(new Error(Str
 const refusal = () => http(422, { error: 'content_rejected', code: 'community.content.rejected', message: REASON });
 
 /** The server: it keeps a name only for a person who shares, and sends the own score to a private person too. */
-const server = { on: false, name: null as string | null, usual: 'Jordan B.', fails: null as null | (() => Error), hold: null as null | Promise<void>, closed: false, down: false, quiet: false };
+const server = { on: false, name: null as string | null, usual: 'Jordan B.', fails: null as null | (() => Error), hold: null as null | Promise<void>, closed: false, down: false, quiet: false, lost: false, slowRead: null as null | Promise<void> };
 const board = () => ({
   entries: [
     { rank: 1, userId: 'p1', displayName: 'Kim L.', combinedScore: 91, weekDelta: null, isRequester: false },
@@ -79,10 +79,11 @@ beforeEach(() => {
   jest.clearAllMocks();
   queryClient.clear();
   useBlockedUsersStore.setState({ blocked: [], hydrated: true, userId: 'self' });
-  Object.assign(server, { on: false, name: null, usual: 'Jordan B.', fails: null, hold: null, closed: false, down: false, quiet: false });
+  Object.assign(server, { on: false, name: null, usual: 'Jordan B.', fails: null, hold: null, closed: false, down: false, quiet: false, lost: false, slowRead: null });
   mockUser.current = { id: 'self', name: 'Jordan Blake', email: 'jordan@example.org', coach_id: 'coach' };
   jest.mocked(api.get).mockImplementation(async (url: string) => {
     if (url === '/me/leaderboard') {
+      if (server.slowRead) await server.slowRead;
       if (server.down) throw http(500);
       return { data: board() } as never;
     }
@@ -95,6 +96,7 @@ beforeEach(() => {
     if (server.hold) await server.hold;
     if (fails && (enabled || fails !== refusal)) throw fails();
     Object.assign(server, { on: enabled, name: enabled ? displayName ?? null : null });
+    if (server.lost) throw Object.assign(new Error('timeout of 30000ms exceeded'), { isAxiosError: true, code: 'ECONNABORTED' });
     return { data: { success: true, enabled } } as never;
   });
 });
@@ -283,6 +285,185 @@ describe('the name on the board', () => {
     await answer();
     await waitFor(() => expect(others()).toHaveTextContent(/^Nothing\. You are private\./));
     expect(sent().map((b) => b.enabled)).toEqual([true, false]);
+    expect(server.on).toBe(false);
+  });
+});
+
+const NOT_SAVED = 'Could not save your preference. Try again.';
+
+describe('a save with no answer: the board is asked once more, in silence', () => {
+  /** Holds every read of the board until the returned function is called. */
+  function slowBoard(): () => Promise<void> {
+    let go = () => {};
+    server.slowRead = new Promise<void>((resolve) => { go = resolve; });
+    return async () => { server.slowRead = null; await act(async () => { go(); }); };
+  }
+
+  it('shared, and only the yes was lost: until the board has answered the page claims nothing, then it shows the row', async () => {
+    await open();
+    await act(async () => { fireEvent(field(), 'focus'); });
+    server.lost = true;
+    const answer = slowBoard();
+    await flip(true);
+    expect(screen.queryByText(/private/)).toBeNull();
+    expect(screen.queryByText(NOT_SAVED)).toBeNull();
+    expect(screen.getByTestId('leaderboard-settings-loading')).toBeTruthy();
+    await answer();
+    expect(others()).toHaveTextContent('Jordan B.78');
+    expect(toggle().props).toMatchObject({ value: true });
+    expect(screen.queryByTestId('leaderboard-settings-problem')).toBeNull();
+    expect(StyleSheet.flatten(field().parent!.props.style).borderWidth).toBe(1); // the field is not in use any more
+    expect(sent()).toHaveLength(1);
+  });
+
+  it.each([[true, 'Morning Lifter78'], [false, /^Nothing\. You are private\./]])(
+    'shared (the server took it: %s), and the board does not answer either: "did not load", never "private"; Try again keeps the typed name', async (took, row) => {
+      await open();
+      await type('Morning Lifter');
+      Object.assign(server, { lost: took, fails: took ? null : () => http(500), down: true });
+      await flip(true);
+      expect(await screen.findByText('Board settings did not load. Check your connection, then try again.')).toBeTruthy();
+      expect(screen.queryByText(/private/)).toBeNull();
+      server.down = false;
+      await fireEvent.press(screen.getByLabelText('Retry loading board settings'));
+      await waitFor(() => expect(others()).toHaveTextContent(row));
+      expect(toggle().props.value).toBe(took);
+      expect(field().props.value).toBe('Morning Lifter');
+      expect(screen.queryByTestId('leaderboard-settings-problem')).toBeNull();
+    });
+
+  it('stopped, and only the yes was lost: private, and no reason', async () => {
+    Object.assign(server, { on: true, lost: true });
+    await open();
+    await flip(false);
+    expect(others()).toHaveTextContent(/^Nothing\. You are private\./);
+    expect(toggle().props.value).toBe(false);
+    expect(screen.queryByTestId('leaderboard-settings-problem')).toBeNull();
+  });
+
+  it('stopped, and the board does not answer either: the row stays as it was, with the reason', async () => {
+    server.on = true;
+    await open();
+    Object.assign(server, { lost: true, down: true });
+    await flip(false);
+    expect(others()).toHaveTextContent('Jordan B.78');
+    expect(toggle().props.value).toBe(true);
+    expect(screen.getByText(NOT_SAVED)).toBeTruthy();
+  });
+
+  it('a name, and only the yes was lost: the row and the tick, and Back goes at once', async () => {
+    Object.assign(server, { on: true, lost: true });
+    await open();
+    await type('Quiet One');
+    await leaveField();
+    expect(others()).toHaveTextContent('Quiet One78');
+    expect(screen.getByTestId('leaderboard-settings-saved')).toBeTruthy();
+    expect(screen.queryByTestId('leaderboard-settings-problem')).toBeNull();
+    await back();
+    expect(here()).toBe('Leaderboard');
+    expect(sent()).toHaveLength(1);
+  });
+
+  it('a name that was not saved, and the board has stopped sharing since (another phone): the page says private', async () => {
+    server.on = true;
+    await open();
+    Object.assign(server, { on: false, fails: () => http(500) });
+    await type('Quiet One');
+    await leaveField();
+    expect(others()).toHaveTextContent(/^Nothing\. You are private\./);
+    expect(toggle().props.value).toBe(false);
+    expect(field().props.value).toBe('Quiet One');
+  });
+});
+
+describe('the switch and the name together', () => {
+  it('a second tap while the first is on its way changes nothing', async () => {
+    server.on = true;
+    await open();
+    await act(async () => { fireEvent(toggle(), 'valueChange', false); fireEvent(toggle(), 'valueChange', true); });
+    expect(others()).toHaveTextContent(/^Nothing\. You are private\./);
+    expect(sent().map((b) => b.enabled)).toEqual([false]);
+  });
+
+  it('a stop that failed keeps its reason: the name in the field is not sent by the keyboard, by Back or by another page', async () => {
+    server.on = true;
+    await open();
+    await type('Morning Lifter');
+    server.fails = () => http(500);
+    await flip(false);
+    server.fails = null;
+    await leaveField(); // the keyboard goes down after the answer
+    await act(async () => { nav.navigate('Other'); });
+    await back();
+    expect(screen.getByText(NOT_SAVED)).toBeTruthy();
+    expect(sent().map((b) => b.enabled)).toEqual([false]);
+    await back();
+    expect(here()).toBe('Leaderboard');
+    expect(sent()).toHaveLength(1);
+  });
+
+  it('a name typed anew after that is a new word: it is saved', async () => {
+    server.on = true;
+    await open();
+    server.fails = () => http(500);
+    await flip(false);
+    server.fails = null;
+    await type('Morning Lifter');
+    await leaveField();
+    expect(others()).toHaveTextContent('Morning Lifter78');
+    expect(screen.queryByText(NOT_SAVED)).toBeNull();
+  });
+});
+
+describe('leaving the page right after the switch', () => {
+  it.each([[true], [false]])('Back waits for the answer, then goes (shared before: %s)', async (was) => {
+    server.on = was;
+    await open();
+    const answer = slowServer();
+    await flip(!was);
+    await back();
+    expect(here()).toBe('LeaderboardSettings');
+    await answer();
+    expect(here()).toBe('Leaderboard');
+    expect(server.on).toBe(!was);
+    expect(sent()).toHaveLength(1);
+  });
+
+  it.each([[true], [false]])('a switch that was not saved is told first; the next Back goes (shared before: %s)', async (was) => {
+    server.on = was;
+    await open();
+    const answer = slowServer();
+    server.fails = () => http(500);
+    await flip(!was);
+    await back();
+    await answer();
+    expect(here()).toBe('LeaderboardSettings');
+    expect(screen.getByText(NOT_SAVED)).toBeTruthy();
+    await back();
+    expect(here()).toBe('Leaderboard');
+  });
+
+  it('it waits for the second look too', async () => {
+    await open();
+    server.lost = true;
+    let go = () => {};
+    server.slowRead = new Promise<void>((resolve) => { go = resolve; });
+    await flip(true);
+    await back();
+    expect(here()).toBe('LeaderboardSettings');
+    await act(async () => { go(); });
+    expect(here()).toBe('Leaderboard');
+  });
+
+  it('a second Back waits for nothing', async () => {
+    server.on = true;
+    await open();
+    const answer = slowServer();
+    await flip(false);
+    await back();
+    await back();
+    expect(here()).toBe('Leaderboard');
+    await answer();
     expect(server.on).toBe(false);
   });
 });
