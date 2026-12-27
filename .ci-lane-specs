@@ -1,0 +1,4 @@
+src/components/home/rings/__tests__/movements.test.ts
+src/screens/client/__tests__/RingsHomeScreen.today.test.tsx
+src/__tests__/ringsTodayM.home.test.tsx
+src/offline/sync/__tests__/unsentCompletions.test.ts
