@@ -239,7 +239,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
         {[60, 78, 70, 86, 62, 74].map((pct) => (
           <View key={pct} style={s.skRow}>
             <View style={s.skIcon} />
-            <View style={s.skRoom}><View style={[s.skBar, { width: `${pct}%` }]} /></View>
+            <View style={s.room}><View style={[s.skBar, { width: `${pct}%` }]} /></View>
           </View>
         ))}
       </View>
@@ -286,7 +286,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
       <View style={[s.masthead, { paddingTop: insets.top + 6 }]}>
         <View style={s.titleRow}>
           <HapticPressable intent="light" onPress={() => menu.open(true)} accessibilityRole="button" accessibilityLabel={`${naming ? 'Community' : name}, more`}
-            containerStyle={s.nameRoom} style={s.nameRow} testID="coach-home-name">
+            containerStyle={s.room} style={s.nameRow} testID="coach-home-name">
             {failed ? null : <View style={s.tile}><Monogram name={read && !naming ? name : ''} size={TILE} /></View>}
             {naming ? <View style={s.skName} testID="coach-home-name-loading" />
               : <CommunityName beside={(failed ? 0 : TILE + GAP) + MORE_GAP + MORE + (canSearch ? GAP + TILE : 0)}>{name}</CommunityName>}
@@ -297,7 +297,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
         {loading ? <View style={s.skTrack} testID="coach-home-switch-loading" />
           : <HomeActivitySwitch value={tab} onChange={setTab} count={activity.count} idPrefix="coach-home" />}
       </View>
-      <View style={s.body}>{body}</View>
+      <View style={s.room}>{body}</View>
       <CoachHomeSheet id="coach-home-menu" sheet={menu} rows={homeMenu(navigation.getState()?.routeNames ?? [], waiting)} onPick={(r) => navigation.navigate(r.to)} />
       <CoachHomeSheet id="coach-home-held" sheet={held} title={held.of?.name} rows={held.of ? heldRows(held.of) : []} onPick={(r) => { if (held.of) pickHeld(held.of, r.key); }} />
       {inviting ? <PublicInviteSheet cohortId={inviting.cohortId} name={inviting.name} onClose={() => setInviting(null)} /> : null}
@@ -309,11 +309,10 @@ const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: fp.surface },
   masthead: { backgroundColor: fp.deep, paddingHorizontal: SIDE, paddingBottom: 14, gap: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: GAP, minHeight: layout.touchMin },
-  nameRoom: { flex: 1 },
   nameRow: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: MORE_GAP },
   tile: { marginRight: GAP - MORE_GAP },
   name: { flexShrink: 1, fontFamily: 'CormorantGaramond_400Regular', fontSize: 28, lineHeight: 36, color: fp.onDeep },
-  body: { flex: 1 },
+  room: { flex: 1 },
   list: { paddingBottom: 24 },
   plusPlace: { position: 'absolute', right: 10, top: 4 },
   plus: { width: TILE, height: TILE, alignItems: 'center', justifyContent: 'center' },
@@ -324,7 +323,6 @@ const s = StyleSheet.create({
   skName: { height: 22, width: '55%', flexShrink: 1, borderRadius: 8, backgroundColor: fp.forest },
   skTrack: { height: 52, borderRadius: 12, backgroundColor: fp.forest },
   skRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, paddingHorizontal: SIDE },
-  skRoom: { flex: 1 },
   skIcon: { width: 20, height: 20, borderRadius: 6, backgroundColor: fp.sage },
   skBar: { height: 14, borderRadius: 7, backgroundColor: fp.sage },
 });
