@@ -1,0 +1,3 @@
+src/components/community/coach/__tests__/communityNameSheet.test.tsx
+src/components/community/__tests__/tileLetter.test.ts
+src/api/coachCommunityApi.test.ts
