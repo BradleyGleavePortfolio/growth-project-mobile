@@ -1,0 +1,4 @@
+src/screens/community/__tests__/LSCoachReports.btest.test.tsx
+src/components/__tests__/LSBand.btest.test.tsx
+src/screens/community/__tests__/coachReportsPage.test.tsx
+src/navigation/__tests__/coachReportsBar.test.tsx
