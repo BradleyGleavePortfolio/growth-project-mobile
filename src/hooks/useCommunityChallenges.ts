@@ -58,7 +58,7 @@ export function useMyChallenges(list: readonly CommunityChallenge[]): { rows: My
     challenge,
     mine: challenge.my_participation === undefined ? asked[unknown.indexOf(challenge)]?.data?.participation : challenge.my_participation,
   }));
-  return { rows, asking: asked.some((q) => q.isLoading), askAgain: () => Promise.all(asked.map((q) => q.refetch())) };
+  return { rows, asking: asked.some((q) => q.isLoading), askAgain: () => Promise.all(asked.map((q) => q.refetch({ cancelRefetch: false }))) };
 }
 
 /** Joining and logging. The server's answer shows at once in both reads, which are then asked again. */

@@ -200,7 +200,7 @@ export default function CommunityChallengesScreen({
   } else if (data.length === 0) {
     body = <NoChallenges />;
   } else if (embedded) {
-    body = <ChallengesTab challenges={data} onRead={() => challenges.refetch()} saved={saved} />;
+    body = <ChallengesTab challenges={data} onRead={() => challenges.refetch({ cancelRefetch: false })} saved={saved} />;
   } else {
     body = (
       <FlatList

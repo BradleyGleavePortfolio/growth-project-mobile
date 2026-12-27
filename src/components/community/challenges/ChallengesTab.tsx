@@ -65,7 +65,7 @@ function Row({ glyph, name, chip, onPress, testID }: { glyph: 'flag' | 'bars'; n
 
 export default function ChallengesTab({ challenges, onRead, saved }: {
   challenges: readonly CommunityChallenge[];
-  /** Reads the list again. */
+  /** Reads the list again; one read when Community Home asks for it at the same moment. */
   onRead: () => Promise<unknown>;
   /** What is said above the page while it shows an earlier answer. */
   saved: string | null;
