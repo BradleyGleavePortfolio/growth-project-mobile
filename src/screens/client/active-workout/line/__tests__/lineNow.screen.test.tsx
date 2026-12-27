@@ -2,8 +2,8 @@
  * LINE-NOW-M: one set at a time on the real workout screen: Done, the rest, the next set by itself; a number is typed, taken
  * from last time or asked for once; and what Home counts (RINGS-TODAY-M reads the workout saved on this phone) stays true.
  */
-import { StyleSheet } from 'react-native';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { Keyboard, StyleSheet, type KeyboardEvent, type KeyboardEventName } from 'react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   PUSH, ROW, SQUAT, begin, button, end, focused, lastTime, onThisPhone, open, page, tap, told, typeIn, wait, world, writes,
 } from '../../../../../testSupport/lineWorkout';
@@ -145,6 +145,28 @@ describe('the numbers', () => {
     expect(field1.props.value).toBe('40'); // a field that was made anew would leave this one at 35
   });
 
+  it('Android\'s Back puts the keyboard away and leaves the field in use: the numbers close all the same, and keep what was typed', async () => {
+    const heard: Array<[KeyboardEventName, (event: KeyboardEvent) => void]> = [];
+    jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: KeyboardEventName, tell: (event: KeyboardEvent) => void) => {
+      const one: (typeof heard)[number] = [name, tell];
+      heard.push(one);
+      return { remove: () => { heard.splice(heard.indexOf(one), 1); } };
+    }) as never);
+    const keyboard = (name: KeyboardEventName) => act(async () => {
+      heard.filter(([on]) => on === name).forEach(([, tell]) => tell({ duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: 516, width: 393, height: 336 } } as KeyboardEvent));
+    });
+    await open([SQUAT]);
+    await tap('line-weight');
+    await keyboard('keyboardDidHide'); // the last keyboard going, not this one
+    expect(field('weight')).toBeTruthy();
+    await keyboard('keyboardDidShow');
+    await typeIn('weight', '40');
+    await keyboard('keyboardDidHide');
+    expect(screen.queryByTestId('line-weight-field')).toBeNull();
+    expect(numbers()).toBe('40 pounds, 10 times. Change');
+    expect(screen.getByTestId('line-clip')).toBeTruthy();
+  });
+
   it('the set after a typed one begins closed, with its own numbers', async () => {
     await open([{ ...SQUAT, sets: 2 }, ROW]);
     await tap('line-weight');
@@ -165,6 +187,36 @@ describe('last time', () => {
     await tap('line-last');
     expect(numbers()).toBe('30 pounds, 10 times. Change');
     expect(await marks()).toEqual([[false, false]]);
+  });
+
+  it('a typed 0 is still a 0 after the dots were opened', async () => {
+    world.history = lastTime('Goblet Squat', 30, 10);
+    await open([{ ...SQUAT, weight: null }]);
+    await wait(50);
+    await tap('line-weight');
+    await typeIn('weight', '0');
+    await close('weight');
+    await tap('line-dots');
+    expect(page()).toBe('menu');
+    await tap('line-cross');
+    expect(numbers()).toBe('0 pounds, 10 times. Change');
+    await tap('line-button');
+    expect((await onThisPhone())[0].sets[0]).toMatchObject({ weight: 0, reps: 10, completed: true });
+  });
+
+  it('can be tapped while a number is typed: it takes the place of what was typed, and the keyboard closes', async () => {
+    world.history = lastTime('Goblet Squat', 30, 10);
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    await open([SQUAT]);
+    await wait(50);
+    await tap('line-weight');
+    await typeIn('weight', '0');
+    await tap('line-last');
+    expect(dismiss).toHaveBeenCalled();
+    expect(screen.queryByTestId('line-weight-field')).toBeNull();
+    expect(numbers()).toBe('30 pounds, 10 times. Change');
+    await tap('line-button');
+    expect((await onThisPhone())[0].sets[0]).toMatchObject({ weight: 30, reps: 10, completed: true });
   });
 
   it('says the count too when it was less', async () => {
