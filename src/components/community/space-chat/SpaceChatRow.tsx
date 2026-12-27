@@ -387,17 +387,6 @@ const s = StyleSheet.create({
   hashV: { position: 'absolute', top: 2.5, width: 1.6, height: 13, borderRadius: 1, transform: [{ rotate: '7deg' }] },
 });
 
-/** CHAT-LOOK-M: what stands before a space's name, as the space list draws it: the loudspeaker for Announcements, the globe
- * for a space open to all, the hash for the rest. */
-export function SpaceSign({ kind, visibility, color, size = 18 }: { kind?: string; visibility?: unknown; color: string; size?: number }): React.ReactElement {
-  const icon = kind === 'announcement' ? 'megaphone-outline' : visibility === 'public' ? 'globe-outline' : null;
-  return (
-    <View style={{ width: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="space-chat-sign">
-      {icon ? <Ionicons name={icon} size={size} color={color} /> : <HashGlyph color={color} />}
-    </View>
-  );
-}
-
 /** 05b's drawer glyph (three round-capped bars, 18 / 18 / 12 pt; Opus B1 f) and the drawn hash before the space name. */
 export const MenuGlyph = ({ color }: { color: string }): React.ReactElement => (
   <View style={s.glyph} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{[18, 18, 12].map((w, i) => <View key={i} style={[s.bar, { width: w, backgroundColor: color }]} />)}</View>

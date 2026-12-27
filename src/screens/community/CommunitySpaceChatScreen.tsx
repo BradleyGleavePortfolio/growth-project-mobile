@@ -83,7 +83,8 @@ import * as Clipboard from 'expo-clipboard';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { useSpaceVoiceOutbox } from '../../components/community/space-chat/useSpaceVoiceOutbox';
 import type { VoiceOutboxItem } from '../../hooks/useVoiceOutbox';
-import SpaceChatRow, { DayLine, MenuGlyph, NewMessagesLine, SMALL_GREY, SpaceSign, spaceDay } from '../../components/community/space-chat/SpaceChatRow';
+import SpaceChatRow, { DayLine, MenuGlyph, NewMessagesLine, SMALL_GREY, spaceDay } from '../../components/community/space-chat/SpaceChatRow';
+import SpaceSign from '../../components/community/space-chat/SpaceSign';
 import { isCoachRemoved, spaceRemovedLine } from '../../components/community/space-chat/removed/SpaceRemovedPlaceholder';
 import { useSpaceChat, type PendingRow } from '../../components/community/space-chat/useSpaceChat';
 import { sentAsRead, tagName } from '../../components/community/space-chat/mentions';
@@ -751,7 +752,7 @@ function NamedBand({ coachId, first, inset }: { coachId: string | null | undefin
 }
 const Band = ({ line, inset }: { line: string; inset: number }): React.ReactElement => (
   <View style={[s.band, inset ? { paddingBottom: BAND_FOOT + inset } : null]} testID="space-chat-hint" accessible accessibilityRole="text" accessibilityLabel={line}>
-    <Ionicons name="megaphone-outline" size={20} color={fp.forest} />
+    <SpaceSign kind="announcement" size={20} color={fp.forest} />
     <Text style={s.bandText}>{line}</Text>
   </View>
 );
