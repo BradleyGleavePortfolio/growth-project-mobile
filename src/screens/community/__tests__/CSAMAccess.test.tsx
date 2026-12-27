@@ -502,6 +502,24 @@ describe('A10: Add a client', () => {
     }
   });
 
+  it('KT-2: a client I block takes the line about them along', async () => {
+    serve({ ...ALL, [COHORT_URL]: cohort('package') });
+    http[LEFT_URL] = leftBy(RILEY);
+    answer([asClient(JORDAN, 'Jordan')]);
+    const view = await openAccess();
+    await loaded(view);
+    await add(view);
+    await listed(view);
+    await press(view, `add-client-row-${RILEY}`);
+    await waitFor(() => expect(view.getByText('Riley Hart left Program chat. Ask them to tap Join to come back.')).toBeTruthy());
+    try {
+      await act(async () => { useBlockedUsersStore.setState({ blocked: [{ id: RILEY, displayName: 'Riley', blockedAt: '2026-12-01T00:00:00Z' }] }); });
+      expect(view.queryByTestId('space-access-said')).toBeNull();
+    } finally {
+      await act(async () => { useBlockedUsersStore.setState({ blocked: [] }); });
+    }
+  });
+
   it('clients that do not load say so with Try again, which reads them again', async () => {
     serve(ALL);
     mockClients.mockRejectedValueOnce(axiosErr(500));
