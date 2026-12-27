@@ -31,7 +31,7 @@ const http = (status: number, data: unknown = {}) => Object.assign(new Error(Str
 const refusal = () => http(422, { error: 'content_rejected', code: 'community.content.rejected', message: REASON });
 
 /** The server: it keeps a name only for a person who shares, and sends the own score to a private person too. */
-const server = { on: false, name: null as string | null, usual: 'Jordan B.', fails: null as null | (() => Error), hold: null as null | Promise<void>, closed: false };
+const server = { on: false, name: null as string | null, usual: 'Jordan B.', fails: null as null | (() => Error), hold: null as null | Promise<void>, closed: false, down: false };
 const board = () => ({
   entries: [
     { rank: 1, userId: 'p1', displayName: 'Kim L.', combinedScore: 91, weekDelta: null, isRequester: false },
@@ -79,10 +79,13 @@ beforeEach(() => {
   jest.clearAllMocks();
   queryClient.clear();
   useBlockedUsersStore.setState({ blocked: [], hydrated: true, userId: 'self' });
-  Object.assign(server, { on: false, name: null, usual: 'Jordan B.', fails: null, hold: null, closed: false });
+  Object.assign(server, { on: false, name: null, usual: 'Jordan B.', fails: null, hold: null, closed: false, down: false });
   mockUser.current = { id: 'self', name: 'Jordan Blake', email: 'jordan@example.org', coach_id: 'coach' };
   jest.mocked(api.get).mockImplementation(async (url: string) => {
-    if (url === '/me/leaderboard') return { data: board() } as never;
+    if (url === '/me/leaderboard') {
+      if (server.down) throw http(500);
+      return { data: board() } as never;
+    }
     if (url === '/v1/clients/me/coach') return { data: { name: 'Sam Carter' } } as never;
     return { data: [], headers: server.closed ? { 'x-conversation-closed': '1' } : {} } as never;
   });
@@ -377,12 +380,13 @@ describe('what counts, and what is never shown', () => {
 
 describe('the page itself', () => {
   it('did not load: says so and offers Try again, and never claims the person is private', async () => {
-    jest.mocked(api.get).mockRejectedValueOnce(http(500));
+    server.down = true;
     await open(undefined, 'leaderboard-settings-error');
     expect(screen.getByText('Board settings did not load. Check your connection, then try again.')).toBeTruthy();
     expect(screen.queryByTestId('leaderboard-opt-in-switch')).toBeNull();
     expect(screen.queryByText(/private/)).toBeNull();
     expect(screen.getByTestId('leaderboard-settings-back')).toBeTruthy();
+    server.down = false;
     await fireEvent.press(screen.getByLabelText('Retry loading board settings'));
     expect(await screen.findByTestId('leaderboard-opt-in-switch')).toBeTruthy();
   });
@@ -400,7 +404,7 @@ describe('the page itself', () => {
     expect(loaded.size).toBe(6);
     server.on = state !== 'private';
     if (state === 'refused') server.fails = refusal;
-    if (state === 'error') jest.mocked(api.get).mockRejectedValue(http(500));
+    server.down = state === 'error';
     await open(undefined, state === 'error' ? 'leaderboard-settings-error' : undefined);
     if (state === 'refused') { await type('Bad words'); await leaveField(); await screen.findByText(REASON); }
     const fonts = nodes(screen.toJSON()).map((n) => (StyleSheet.flatten(n.props?.style as never) as { fontFamily?: string } | undefined)?.fontFamily).filter(Boolean);
