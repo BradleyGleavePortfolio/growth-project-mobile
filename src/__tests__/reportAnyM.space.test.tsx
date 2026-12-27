@@ -174,7 +174,7 @@ describe('H8 SC1-SC6: the hold sheet draws c04\'s rows (Reply, Copy, Report, Blo
   it('SC1: another member\'s text: Reply, Copy, Report, Block jo b., Cancel (Report spoken "Report this content")', async () => {
     const r = await open();
     await hold(r, 'm3');
-    expect(sheetRows(r)).toEqual(['Reply', 'Copy', 'Mute thread', 'Leave thread', 'Report this content', 'Block jo b.', 'Cancel']);
+    expect(sheetRows(r)).toEqual(['Reply in thread', 'Copy text', 'Mute thread', 'Leave thread', 'Report this content', 'Block jo b.', 'Cancel']);
     expect(within(r.getByTestId('space-chat-sheet-report')).getByText('Report')).toBeTruthy();
     expect(within(r.getByTestId('space-chat-sheet-block')).getByText('Block jo b.')).toBeTruthy();
   });
@@ -182,26 +182,26 @@ describe('H8 SC1-SC6: the hold sheet draws c04\'s rows (Reply, Copy, Report, Blo
   it('SC2: the coach\'s text, a member viewing: Reply, Copy, Report, Cancel (never Block on her coach)', async () => {
     const r = await open();
     await hold(r, 'm1');
-    expect(sheetRows(r)).toEqual(['Reply', 'Copy', 'Mute thread', 'Leave thread', 'Report this content', 'Cancel']);
+    expect(sheetRows(r)).toEqual(['Reply in thread', 'Copy text', 'Mute thread', 'Leave thread', 'Report this content', 'Cancel']);
     expect(r.queryByTestId('space-chat-sheet-block')).toBeNull();
   });
 
   it('SC3: another member\'s voice note: Reply, Report, Block jo b., Cancel (no Copy, as today)', async () => {
     const r = await open();
     await hold(r, 'm4');
-    expect(sheetRows(r)).toEqual(['Reply', 'Mute thread', 'Leave thread', 'Report this content', 'Block jo b.', 'Cancel']);
+    expect(sheetRows(r)).toEqual(['Reply in thread', 'Mute thread', 'Leave thread', 'Report this content', 'Block jo b.', 'Cancel']);
   });
 
   it('SC4: another member\'s photo: Reply, Report, Block jo b., Cancel', async () => {
     const r = await open();
     await hold(r, 'm5');
-    expect(sheetRows(r)).toEqual(['Reply', 'Mute thread', 'Leave thread', 'Report this content', 'Block jo b.', 'Cancel']);
+    expect(sheetRows(r)).toEqual(['Reply in thread', 'Mute thread', 'Leave thread', 'Report this content', 'Block jo b.', 'Cancel']);
   });
 
   it('SC5: her own text: Reply, Copy, Delete message, Cancel', async () => {
     const r = await open();
     await hold(r, 'm6');
-    expect(sheetRows(r)).toEqual(['Reply', 'Copy', 'Mute thread', 'Leave thread', 'Delete this message', 'Cancel']);
+    expect(sheetRows(r)).toEqual(['Reply in thread', 'Copy text', 'Mute thread', 'Leave thread', 'Delete this message', 'Cancel']);
   });
 
   it('SC6: the coach holds a member\'s text: Reply, Copy, Report, Block jo b., Remove for everyone (asked first), Cancel', async () => {
@@ -209,7 +209,7 @@ describe('H8 SC1-SC6: the hold sheet draws c04\'s rows (Reply, Copy, Report, Blo
     mockUser = { id: 'coach-1', name: 'Sam Okafor', coach_id: '' };
     const r = await open();
     await hold(r, 'm3');
-    expect(sheetRows(r)).toEqual(['Reply', 'Copy', 'Mute thread', 'Leave thread', 'Report this content', 'Block jo b.', 'Remove for everyone', 'Cancel']);
+    expect(sheetRows(r)).toEqual(['Reply in thread', 'Copy text', 'Mute thread', 'Leave thread', 'Report this content', 'Block jo b.', 'Remove for everyone', 'Cancel']);
     await pick(r, 'remove');
     expect(r.getByTestId('space-chat-report-m3-confirm-remove')).toBeTruthy();
     expect(mockApi.delete).not.toHaveBeenCalled();
@@ -304,7 +304,7 @@ describe('H8 SC7-SC8: Report and Block run the row\'s own SafetyMenu once the ho
     // One rule: neither the row nor its hold sheet offers a second Report.
     expect(r.getByLabelText(/body m3$/).props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual(['reply', 'copy', 'block']);
     await hold(r, 'm3');
-    expect(sheetRows(r)).toEqual(['Reply', 'Copy', 'Mute thread', 'Leave thread', 'Block jo b.', 'Cancel']);
+    expect(sheetRows(r)).toEqual(['Reply in thread', 'Copy text', 'Mute thread', 'Leave thread', 'Block jo b.', 'Cancel']);
   });
 
   it('SC8 iOS: Block asks "Block jo b.?" only after the hold sheet has gone; Block posts and the rows go', async () => {
