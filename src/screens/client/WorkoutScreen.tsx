@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import React, { useContext, useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import {
   View,
   Text,
@@ -47,7 +48,7 @@ import { EmptyStateNoWorkouts, EmptyStateNoData } from '../../ui/empty-states';
 // ClientWorkoutViewer + WorkoutAssignmentDetail screens have been
 // registered in MoreStack for a while but no UI surfaced a navigate call,
 // so this build hid them from the user entirely.
-import { useMyWorkoutAssignments } from '../../hooks/useWorkoutBuilder';
+import { handListedAssignment, useMyWorkoutAssignments } from '../../hooks/useWorkoutBuilder';
 import { assignmentPlanName } from '../../utils/workout/assignmentPrescription';
 import { dayStart, instantDay, workoutDay } from '../../utils/workout/workoutDay';
 import { setVolume } from '../../utils/workout/exerciseUnit';
@@ -422,6 +423,7 @@ export default function WorkoutScreen() {
   // on pull-to-refresh, not after reopening the app) until a full restart.
   // Called here, before any early return (Rules of Hooks).
   const assignmentsQuery = useMyWorkoutAssignments();
+  const queryClient = useContext(QueryClientContext);
   const startWait = useStartWait();
   const refetchAssignmentsRef = useRef(assignmentsQuery.refetch);
   refetchAssignmentsRef.current = assignmentsQuery.refetch;
@@ -680,10 +682,13 @@ export default function WorkoutScreen() {
   const featured = trainV2 ? featuredWorkout(assignmentRows, today) : null;
   const trainState = assignmentsQuery.isLoading ? 'loading' : assignmentsQuery.isError && !assignmentRows.length ? 'failed' : 'ready';
   const reading = firstTry(assignmentsQuery);
-  // LINE-START-M: Start opens the page before the workout, which reads it again itself; one under way opens where it stopped.
+  // LINE-START-M: Start opens the page before the workout with the workout shown here, and that page reads it again itself; one
+  // under way opens where it stopped.
   const startAssigned = (params: StartParams) => {
-    if (LINE_PAGES && params.assignmentId && !params.resume) navigation.navigate('WorkoutAssignmentDetail', { assignmentId: params.assignmentId });
-    else navigation.navigate('ActiveWorkout', params);
+    if (LINE_PAGES && params.assignmentId && !params.resume) {
+      handListedAssignment(queryClient, params.assignmentId);
+      navigation.navigate('WorkoutAssignmentDetail', { assignmentId: params.assignmentId });
+    } else navigation.navigate('ActiveWorkout', params);
   };
   const headIcon = trainV2 ? sc.textOnAccent : sc.textMuted;
   // The tab's header: on the masthead with the flag on (also while the first load runs), as today with it off.

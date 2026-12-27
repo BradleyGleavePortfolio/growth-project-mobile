@@ -47,7 +47,7 @@ export function LineStart({ plan, nameOf, note, author, resume, loading, waiting
   const name = shortPlanName(plan.name);
   const title: LineDraw[] = [
     ...(name ? [{ kind: 'title', text: name } as const] : []),
-    { kind: 'label', soft: true, text: lineWords.facts(plan.exercises.length, plan.durationMinutes), onPress: openList },
+    ...(plan.exercises.length ? [{ kind: 'label', soft: true, text: lineWords.facts(plan.exercises.length, plan.durationMinutes), onPress: openList } as const] : []),
   ];
   const day: LineDraw[] = note ? [{ kind: 'coach', text: note }, ...(author ? [{ kind: 'label', soft: true, text: author } as const] : [])] : [];
   const [first] = plan.exercises;

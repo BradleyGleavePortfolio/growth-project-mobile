@@ -21,7 +21,7 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SkeletonScreen } from '../../ui/skeletons/Skeleton';
-import { Headline, Lede, Overline, PrimaryButton, QuietTextButton, Screen } from '../../ui';
+import { Headline, Lede, Overline, PrimaryButton, QuietTextButton, Screen, type ScreenEdge } from '../../ui';
 import { StyleCMastText } from '../../ui/layout/StyleCPage';
 import TutorialTarget from '../../components/tutorial/TutorialTarget';
 import { featureFlags } from '../../config/featureFlags';
@@ -130,10 +130,12 @@ export default function WorkoutAssignmentDetailScreen() {
   // WORKOUT-C-M: the green top with Back in every state; a workout that does not load is no dead end.
   const back = () => navigation.goBack();
   const { pointsHere, backAlone } = useTourNeedsRoom();
+  // LINE-START-M: with no tab bar under it the page keeps clear of the phone's own buttons itself.
+  const edges: ScreenEdge[] = LINE_PAGES ? ['top', 'bottom'] : ['top'];
 
   if (isLoading && !none.current) {
     return (
-      <Screen edges={['top']} scroll={false} header={<WorkoutBar onBack={back} foot={backAlone} />} contentStyle={workoutContent(sc)}>
+      <Screen edges={edges} scroll={false} header={<WorkoutBar onBack={back} foot={backAlone} />} contentStyle={workoutContent(sc)}>
         {backAlone ? null : <WorkoutMasthead loading />}
         <View style={styles.loading}><SkeletonScreen count={5} /></View>
       </Screen>
@@ -142,7 +144,7 @@ export default function WorkoutAssignmentDetailScreen() {
 
   if (gone) {
     return (
-      <Screen edges={['top']} centerContent testID="assignment-gone" header={<WorkoutBar onBack={back} foot />}>
+      <Screen edges={edges} centerContent testID="assignment-gone" header={<WorkoutBar onBack={back} foot />}>
         <Headline level="h2">This workout is no longer on your plan.</Headline>
       </Screen>
     );
@@ -152,7 +154,7 @@ export default function WorkoutAssignmentDetailScreen() {
     // The old copy said "Pull to retry" on a screen that cannot be pulled.
     // It scrolls: at the largest text the words are taller than the page, and centred they ran over Back.
     return (
-      <Screen edges={['top']} centerContent header={<WorkoutBar onBack={back} foot />}>
+      <Screen edges={edges} centerContent header={<WorkoutBar onBack={back} foot />}>
         <Headline level="h2">This workout did not load.</Headline>
         <Lede>Check the connection, then try again.</Lede>
         <QuietTextButton
@@ -193,7 +195,7 @@ export default function WorkoutAssignmentDetailScreen() {
   // lettered hairline rows, a coach-changed row on the scheme's cream card, and the one forest action pinned at the bottom.
   return (
     <Screen
-      edges={['top']}
+      edges={edges}
       keyboardAware={false}
       testID="assignment-detail"
       header={<WorkoutBar onBack={back} foot={backAlone} />}
