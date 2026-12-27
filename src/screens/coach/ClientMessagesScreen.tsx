@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Keyboard,
   Alert,
+  useWindowDimensions,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,9 +21,10 @@ import { usePersonOnPage } from '../../hooks/usePersonOnPage';
 import { subscribeToMessages } from '../../services/realtime';
 
 import type { ClientsStackParamList } from '../../navigation/CoachNavigator';
+import { useChatFoot } from '../../navigation/chatTabBar';
 import { useUnsentReply } from '../../navigation/coachInbox';
 import { useTheme } from '../../theme/ThemeProvider';
-import { colors as palette, gold, layout, radius, schemeCardOutline, type SemanticTokens } from '../../theme/tokens';
+import { gold, layout, radius, schemeCardOutline, type SemanticTokens } from '../../theme/tokens';
 import { useScreenInsets } from '../../ui';
 import { errorMessage } from '../../types/common';
 import { useBlockedUsersStore, filterOutBlocked } from '../../store/blockedUsersStore';
@@ -31,7 +33,7 @@ import { useBlockedUsersHydration } from '../../hooks/useBlockedUsersHydration';
 import { messagesModerationApi, ReportReason } from '../../api/messagesApi';
 import type { BubbleMessage } from '../../components/messaging/MessageBubble';
 import ChatBar from '../../components/messaging/ChatBar';
-import { StyleBBubble, StyleBDayMark, StyleBLoading, dayB } from '../../components/messaging/StyleBThread';
+import { StyleBBubble, StyleBDayMark, StyleBLoading, arrowB, boxB, boxHeightB, boxHintB, dayB } from '../../components/messaging/StyleBThread';
 import MessageActionSheet from '../../components/messaging/MessageActionSheet';
 import ReplyComposer, { ReplyTarget } from '../../components/messaging/ReplyComposer';
 import { useConversationClosed, useCoachingRow, useClosedBy, closedSideOfHeader, ConversationClosedLine, type ClosedBy } from '../../components/messaging/ConversationClosed';
@@ -91,6 +93,8 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const route = useRoute<RouteProp<ClientsStackParamList, 'ClientMessages'>>();
   const navigation = useNavigation<NativeStackNavigationProp<ClientsStackParamList>>();
   const { clientId, clientName, initialDraft } = route.params;
+  const { fontScale } = useWindowDimensions();
+  const foot = useChatFoot({ navigation, route }, insets.bottom); // the bottom bar is away in this chat
 
   const [messages, setMessages] = useState<Message[]>([]);
   const onPage = useRef(messages);
@@ -478,14 +482,14 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
         }}
       />
 
-      {closed ? <ConversationClosedLine by={by} name={clientName} style={styles.closedBar} testID="client-messages-closed" /> : !open ? null : <>
+      {closed ? <ConversationClosedLine by={by} name={clientName} style={{ paddingBottom: foot > 0 ? 12 + foot : 36 }} testID="client-messages-closed" /> : !open ? null : <>
       <ReplyComposer target={replyTarget} onCancel={() => setReplyTarget(null)} />
 
-      <View style={styles.inputBar}>
+      <View style={[boxB.bar, foot > 0 && { paddingBottom: 8 + foot }]}>
         <TextInput
-          style={styles.chatInput}
+          style={[boxB.field, boxHeightB(fontScale)]}
           placeholder={replyTarget ? 'Reply…' : 'Type a message...'}
-          placeholderTextColor={sc.textMuted}
+          placeholderTextColor={boxHintB}
           value={inputText}
           onChangeText={setInputText}
           multiline
@@ -493,17 +497,13 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
           accessibilityLabel="Message text"
         />
         <TouchableOpacity
-          style={[styles.sendBtn, (!inputText.trim() || sending) && styles.sendBtnDisabled]}
+          style={[boxB.send, (!inputText.trim() || sending) && boxB.sendOff]}
           onPress={handleSend}
           disabled={!inputText.trim() || sending}
           accessibilityRole="button"
           accessibilityLabel="Send message"
         >
-          <Ionicons
-            name="send-outline"
-            size={20}
-            color={inputText.trim() && !sending ? sc.textOnAccent : sc.textOnDisabled}
-          />
+          <Ionicons {...arrowB(!!inputText.trim() && !sending)} />
         </TouchableOpacity>
       </View>
       </>}
@@ -601,38 +601,4 @@ const makeStyles = (sc: SemanticTokens) =>
   loadOlderText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, lineHeight: 18, color: sc.accent },
   chatEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20 },
   chatEmptyText: { fontFamily: 'CormorantGaramond_400Regular', fontSize: 26, lineHeight: 32, color: sc.textPrimary, textAlign: 'center' },
-  closedBar: { paddingBottom: 36 },
-  inputBar: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    paddingHorizontal: layout.gutter,
-    paddingTop: 8,
-    paddingBottom: 36,
-    backgroundColor: sc.bgPrimary,
-    gap: 10,
-  },
-  // The one part of the row that shrinks: a round button may stand at its left.
-  chatInput: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: layout.touchMin,
-    maxHeight: 100,
-    backgroundColor: palette.cream,
-    borderRadius: radius.input,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    fontFamily: 'Inter_400Regular',
-    fontSize: 16,
-    lineHeight: 22,
-    color: sc.textPrimary,
-  },
-  sendBtn: {
-    width: layout.touchMin,
-    height: layout.touchMin,
-    borderRadius: radius.chip,
-    backgroundColor: sc.accent,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sendBtnDisabled: { backgroundColor: sc.disabledBg },
   });

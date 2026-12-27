@@ -48,6 +48,27 @@ const c = {
   warm: gold[800], warmEdge: gold[700],
 } as const;
 
+/** The box to write in, on both sides: one line is 44 high, five lines show at the phone's own text size, a sixth scrolls. */
+const LINE = 22;
+const EDGES = 22; // 10 over and under the words, and the line around them
+export const boxHeightB = (fontScale: number) => ({ maxHeight: 5 * LINE * fontScale + EDGES });
+/** The arrow of Send: green on sage, light on forest once there are words. */
+export const arrowB = (on: boolean) => ({ name: 'arrow-up', size: 22, color: on ? c.onMine : fp.brand400 }) as const;
+export const boxHintB = fp.n700;
+export const boxB = StyleSheet.create({
+  bar: {
+    flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingTop: 8, paddingBottom: 8, paddingLeft: 16, paddingRight: 10,
+    backgroundColor: palette.bone, borderTopWidth: 1, borderTopColor: c.line,
+  },
+  // The one part of the row that shrinks: a round button may stand at its left.
+  field: {
+    ...typography.body, flex: 1, minWidth: 0, minHeight: layout.touchMin, paddingHorizontal: 16, paddingVertical: 10, fontSize: 15, lineHeight: LINE,
+    color: c.ink, backgroundColor: c.theirs, borderWidth: 1, borderColor: c.line, borderRadius: layout.touchMin / 2,
+  },
+  send: { width: layout.touchMin, height: layout.touchMin, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: c.mine },
+  sendOff: { backgroundColor: fp.sage },
+});
+
 const initialOf = (name: string) => name.trim().charAt(0).toUpperCase();
 
 /** One element that never changes: the strip behind the clock is asked for once, not at every draw of the bar. */

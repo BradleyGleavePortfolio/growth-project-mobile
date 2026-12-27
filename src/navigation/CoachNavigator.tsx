@@ -145,6 +145,7 @@ import { fetchUnreadCount } from '../services/notificationsApi';
 // The legacy CoachHomeScreen is preserved in the Clients stack as a sub-screen
 // so existing deep links and navigation.navigate() calls keep working.
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
+import { chatHidesTabBar } from './chatTabBar';
 import { chatOpensSpaces, CoachUnread, onMessagesTap } from './coachInbox';
 import { coachLandingTab } from './coachLanding';
 // Phase 10 — GDPR Article 20 data portability
@@ -983,14 +984,14 @@ export default function CoachNavigator() {
             {children}
           </FitText>
         ),
-        tabBarStyle: {
+        tabBarStyle: [{
           backgroundColor: sc.bgPrimary,
           borderTopColor: sc.border,
           borderTopWidth: StyleSheet.hairlineWidth,
           paddingBottom: 4 + insets.bottom,
           paddingTop: 4,
           height: 60 + insets.bottom,
-        },
+        }, chatHidesTabBar(route, navigation) && { display: 'none' }], // COACH-CHAT-BOX-M: a client's chat is the whole screen
       })}
       screenListeners={({ navigation, route }) => ({
         tabPress: () => {
