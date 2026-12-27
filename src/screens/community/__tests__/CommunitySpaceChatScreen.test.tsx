@@ -836,6 +836,7 @@ describe('FR-871R6 (m#871): member Space info, the hint, the server answer on th
     expect(within(sheet).getByText('Everyone')).toBeTruthy();
     expect(within(sheet).getByTestId('space-chat-hash', { includeHiddenElements: true })).toBeTruthy();
     expect(within(sheet).getByText('1,000 members')).toBeTruthy();
+    await within(sheet).findByRole('button', { name: 'Message Sam' }); // once this phone knows the chat is open
     expect(within(sheet).getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Close', 'Message Sam']); // read only: nothing to change; the visible Close (181-W2 op 1), and the way to the client's own coach (CHAT-LOOK-M)
     expect(mockNavigate).not.toHaveBeenCalled();
     // The scrim (the drawer's "Close"; screen readers use the escape gesture or Back, the sheet being modal for them).
