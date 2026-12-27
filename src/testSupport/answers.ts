@@ -21,8 +21,15 @@ export async function drawn(...clients: QueryClient[]) {
   off.forEach((stop) => stop());
 }
 
-/** Every read is answered and drawn, also one that is only asked once another is answered. A save that is still out does not count. */
+/**
+ * Every read is answered and drawn, also one that is only asked once another is answered. A save that is still out does not count. One
+ * that is never answered ends the wait after 1,000 turns, by its name: without that end it would turn the cases after it red too.
+ */
 export async function allAnswered(...clients: QueryClient[]) {
-  do await drawn(...clients);
-  while (clients.some((client) => client.isFetching()));
+  const out = () => clients.flatMap((client) => client.getQueryCache().findAll({ fetchStatus: 'fetching' }).map((read) => read.queryHash));
+  for (let turn = 1; turn <= 1000; turn += 1) {
+    await drawn(...clients);
+    if (!out().length) return;
+  }
+  throw new Error(`Never answered: ${out().join(', ')}`);
 }
