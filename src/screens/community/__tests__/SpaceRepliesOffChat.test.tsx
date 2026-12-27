@@ -14,7 +14,6 @@ import React from 'react';
 import { Alert, Platform } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Ionicons } from '@expo/vector-icons';
 import { authEvents } from '../../../utils/authEvents';
 
 const mockDisk = new Map<string, string>();
@@ -209,15 +208,13 @@ describe('SPACE-REPLIES-OFF-CHAT-M rule 1 (203-D71 op 1): the member composer fo
     expect(actionsOf(r, /^Dana Reyes, .*\. body m5$/)).toContain('reply');
   });
 
-  it('the start tile keeps the megaphone in an Announcements space set to All members (as the space list draws it)', async () => {
+  it('the start tile keeps the loudspeaker in an Announcements space set to All members (as the space list draws it)', async () => {
     mockSpace = { kind: 'announcement', posting_policy: 'all' };
     mockApi.get.mockImplementation(async (url: string) => (url.endsWith('/read') ? { data: null } : { data: { messages: [], next_before: null } }));
     client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
     const r = await render(tree());
     const tile = await r.findByTestId('space-chat-start');
-    // vector-icons draws a Text holding the icon's glyph.
-    const glyph = String.fromCodePoint((Ionicons as unknown as { glyphMap: Record<string, number> }).glyphMap['megaphone-outline']);
-    expect(within(tile).getByText(glyph, { includeHiddenElements: true })).toBeTruthy();
+    expect(within(tile).getByTestId('glyph-speaker', { includeHiddenElements: true })).toBeTruthy(); // CHAT-LOOK-M: the drawn loudspeaker
     expect(within(tile).queryByTestId('space-chat-hash', { includeHiddenElements: true })).toBeNull();
   });
 });

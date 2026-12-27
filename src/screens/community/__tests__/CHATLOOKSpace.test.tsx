@@ -9,7 +9,6 @@
  */
 import React from 'react';
 import { Alert, Platform, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { authEvents } from '../../../utils/authEvents';
@@ -141,7 +140,6 @@ const asCoach = () => {
 type R = Awaited<ReturnType<typeof open>>;
 const hidden = { includeHiddenElements: true };
 const css = (el: { props: { style?: unknown } }) => StyleSheet.flatten(el.props.style as never) as Record<string, unknown>;
-const glyph = (name: string) => String.fromCodePoint((Ionicons as unknown as { glyphMap: Record<string, number> }).glyphMap[name]);
 const press = async (r: R, id: string) => { await fireEvent(r.getByTestId(`space-chat-row-${id}`), 'longPress'); };
 /** The alert's button by its label, as a tap on it. */
 const answer = async (label: string) => {
@@ -155,7 +153,7 @@ afterAll(() => { Object.defineProperty(Platform, 'OS', { configurable: true, get
 
 describe('the sign before the name', () => {
   const SIGNS: [string, string, string | null][] = [
-    ['c-every', 'Everyone', null], ['c-ann', 'Announcements', 'megaphone-outline'], ['c-open', 'Open gym', 'globe-outline'], ['c-open-ann', 'Open news', 'megaphone-outline'],
+    ['c-every', 'Everyone', null], ['c-ann', 'Announcements', 'glyph-speaker'], ['c-open', 'Open gym', 'glyph-globe'], ['c-open-ann', 'Open news', 'glyph-speaker'],
   ];
   it.each(SIGNS)('%s: %s', async (id, name, icon) => {
     for (const side of ['client', 'coach']) {
@@ -164,10 +162,11 @@ describe('the sign before the name', () => {
       const r = await open(id);
       await r.findByTestId('space-chat-start');
       const signs = r.getAllByTestId('space-chat-sign', hidden);
-      expect(signs).toHaveLength(2); // the bar's, and the first line of an empty space
+      const inBand = name !== 'Everyone' && icon === 'glyph-speaker' && side === 'client' ? 1 : 0; // the line where only the coach posts
+      expect(signs).toHaveLength(2 + inBand); // the bar's, and the first line of an empty space
       for (const sign of signs) {
         if (icon) {
-          expect(within(sign).getByText(glyph(icon), hidden)).toBeTruthy();
+          expect(within(sign).getByTestId(icon, hidden)).toBeTruthy();
           expect(within(sign).queryByTestId('space-chat-hash', hidden)).toBeNull();
         } else expect(within(sign).getByTestId('space-chat-hash', hidden)).toBeTruthy();
       }
@@ -188,8 +187,9 @@ describe('the line where a client cannot post', () => {
     expect(css(band)).toMatchObject({ backgroundColor: fp.sage, borderTopWidth: 1, borderTopColor: fp.sageLine });
     expect(css(band).borderLeftWidth).toBeUndefined();
     expect(css(band).borderWidth).toBeUndefined();
-    const icon = within(band).getByText(glyph('megaphone-outline'), hidden);
-    expect(css(icon)).toMatchObject({ color: fp.forest, fontSize: 20 });
+    const icon = within(band).getByTestId('glyph-speaker', hidden);
+    expect(icon.props).toMatchObject({ width: 20, height: 20 });
+    expect(JSON.stringify(icon.children)).not.toBe('[]');
     expect(css(within(band).getByText('Only Sam posts here.'))).toMatchObject({ fontSize: 14 });
   });
 
@@ -380,6 +380,6 @@ describe('who is here, from the chat', () => {
     const r = await open('c-open');
     await r.findByTestId('space-chat-row-ben');
     await fireEvent.press(r.getByTestId('space-chat-info'));
-    expect(within(r.getByTestId('space-info-sheet')).getByText(glyph('globe-outline'), hidden)).toBeTruthy();
+    expect(within(r.getByTestId('space-info-sheet')).getByTestId('glyph-globe', hidden)).toBeTruthy();
   });
 });
