@@ -571,6 +571,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     );
     // NEEDS-ANSWER-M: the numbers leave out who was marked Done; that row stands in its place, with Undo, until the coach leaves.
     const routine = areasOf({ ...waiting, ...undo }).routine.map((r) => (r.reason.since && undo[r.client.id] ? { ...r, done: true } : r));
+    const openActions = () => navigation.getParent()?.navigate('CommandCenter', { tab: 'action-queue' });
     return (
       <View style={s.screen} onLayout={onPage}>
         <ForestStatusBar />
@@ -586,11 +587,11 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
           onRetry={() => { if (coachId) loadClients(coachId, 'active'); void loadSide(); }}
           onBack={() => navigation.getParent()?.navigate('CommandCenter')}
           onOpenSafety={(i) => {
-            if (!isSafetyAlert(i)) return;
-            navigation.navigate('CoachSafetyAlert', { alertType: i.alert_type, clientId: i.client_id, clientName: i.client_name, quote: i.quote ?? null, sentAt: i.sent_at ?? i.created_at });
+            if (!isSafetyAlert(i)) openActions(); // a community alert is dismissed only there
+            else navigation.navigate('CoachSafetyAlert', { alertType: i.alert_type, clientId: i.client_id, clientName: i.client_name, quote: i.quote ?? null, sentAt: i.sent_at ?? i.created_at });
           }}
           // Every other alert opens Actions, where it is read and dismissed (the Home has no Open alerts row now).
-          onOpenAlert={() => navigation.getParent()?.navigate('CommandCenter', { tab: 'action-queue' })}
+          onOpenAlert={openActions}
           onOpenClient={openClient}
           onAction={runAction}
           onDone={(c, done) => { if (coachId) { if (done) markDone(coachId, c.id, waiting[c.id]); else undoDone(coachId, c.id); } }}
