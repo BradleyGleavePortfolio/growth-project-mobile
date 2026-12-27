@@ -16,6 +16,7 @@ import MessagesScreen from '../screens/coach/MessagesScreen';
 import SettingsScreen from '../screens/coach/SettingsScreen';
 import RomanChatScreen from '../screens/roman/RomanChatScreen';
 import ClientDetailScreen from '../screens/coach/ClientDetailScreen';
+import ClientPlanScreen, { type ClientPlanParamList } from '../screens/coach/client-plan/ClientPlanScreen';
 import ProgramsStackNavigator from './ProgramsStackNavigator';
 // Codes: the b#658 Codes screen when the server has code tools on, else the legacy InviteCodesScreen.
 import CoachCodesEntry from '../screens/coach/CoachCodesEntry';
@@ -222,6 +223,7 @@ export type ClientsStackParamList = {
   SeveralGiven: { run: number };
   /** initialTab: opens on that tab (the daily brief opens Workouts). */
   ClientDetail: { clientId: string; clientName: string; initialTab?: 'workouts' | 'logs' | 'timeline' };
+  ClientPlan: ClientPlanParamList['ClientPlan'];
   /**
    * S14 round 3: the coach-only wearable coaching prompts for one client,
    * opened from the client's Health tab. Registered only behind
@@ -448,6 +450,7 @@ function ClientsStackNavigator() {
     >
       <ClientsStack.Screen name="ClientsList"       component={ClientsListScreen} />
       <ClientsStack.Screen name="ClientDetail"      component={ClientDetailScreen} />
+      <ClientsStack.Screen name="ClientPlan"        component={ClientPlanScreen} />
       {featureFlags.communityWearablePrompts ? (
         <ClientsStack.Screen
           name="ClientWearablePrompts"

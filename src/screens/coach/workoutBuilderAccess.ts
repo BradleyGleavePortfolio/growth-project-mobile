@@ -22,6 +22,11 @@ export const AUTOSAVE_REFUSAL_COPY = {
     "This workout is not shared with you, so these changes are not saved. Ask the coach who made it to share it with your team.",
 } as const;
 
+/** COPY-WEEK-M: a 404, the workout was taken out on another phone. */
+export const WORKOUT_REMOVED_COPY =
+  "This workout was removed, so these changes are not saved. Go back to see the workouts that are there now.";
+export const isRemoved = (refusal: AutosaveRefusal | null): boolean => refusal?.status === 404 || refusal?.status === 410;
+
 export type AutosaveRefusalCode = keyof typeof AUTOSAVE_REFUSAL_COPY;
 
 function isKnownCode(code: string | null): code is AutosaveRefusalCode {
@@ -34,6 +39,7 @@ function isKnownCode(code: string | null): code is AutosaveRefusalCode {
  * not-shared copy rather than an "offline, will sync" promise.
  */
 export function describeAutosaveRefusal(refusal: AutosaveRefusal): string {
+  if (isRemoved(refusal)) return WORKOUT_REMOVED_COPY;
   return isKnownCode(refusal.code)
     ? AUTOSAVE_REFUSAL_COPY[refusal.code]
     : AUTOSAVE_REFUSAL_COPY.plan_access_denied;
