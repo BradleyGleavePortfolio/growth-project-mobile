@@ -239,7 +239,7 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
 
 const s = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 0 },
-  eyebrow: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 12, lineHeight: 16, letterSpacing: 1.1, color: brand[500], paddingTop: 14, paddingBottom: 6 },
+  eyebrow: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 12, lineHeight: 15, letterSpacing: 1.1, color: brand[500], paddingTop: 14, paddingBottom: 6 },
   choice: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 16, borderRadius: radius.card, backgroundColor: fp.sage, marginTop: 4, marginBottom: 8 },
   choiceTile: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: fp.forest },
   words: { flex: 1 },
@@ -248,11 +248,11 @@ const s = StyleSheet.create({
   choiceLine: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19, color: fp.n700, marginTop: 4 },
   change: { minHeight: layout.touchMin, marginBottom: 4, borderRadius: radius.button, borderWidth: 2, borderColor: fp.forest, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 },
   changeText: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 21, color: fp.forest, textAlign: 'center' },
-  member: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 },
+  member: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 },
   letter: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: fp.sage },
   letterText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, color: fp.forest },
-  memberName: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 24, color: fp.ink },
-  memberWhy: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 20, color: fp.n700 },
+  memberName: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 20, color: fp.ink },
+  memberWhy: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 17, color: fp.brand400 },
   more: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
   add: { color: fp.forest },
   told: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, color: colors.charcoal, paddingTop: 4 },

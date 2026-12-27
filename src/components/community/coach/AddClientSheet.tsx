@@ -11,7 +11,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HapticPressable from '../../HapticPressable';
-import { SpaceGlyph } from './SpaceFormParts';
+import { CARET, SpaceGlyph } from './SpaceFormParts';
 import { QuietError } from '../../../ui/states/QuietStates';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
@@ -101,7 +101,7 @@ export default function AddClientSheet({ cohortId, inside, visible, onClose, onG
             <View style={s.search}>
               <SpaceGlyph name="search" size={20} color={fp.forest} />
               <TextInput value={query} onChangeText={setQuery} placeholder="Search clients" placeholderTextColor={fp.n700} accessibilityLabel="Search clients"
-                autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" style={s.input} testID="add-client-search" />
+                autoCorrect={false} returnKeyType="search" {...CARET} clearButtonMode="while-editing" style={s.input} testID="add-client-search" />
             </View>
           ) : null}
           {body}
@@ -116,14 +116,14 @@ const s = StyleSheet.create({
   sheet: { flexShrink: 1, backgroundColor: fp.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingTop: 8 },
   tall: { flexGrow: 1 },
   grab: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', backgroundColor: fp.sageLine, marginBottom: 10 },
-  title: { fontFamily: 'Inter_600SemiBold', fontSize: 18, lineHeight: 25, color: fp.ink, paddingTop: 4, paddingHorizontal: 20, paddingBottom: 8 },
+  title: { fontFamily: 'Inter_600SemiBold', fontSize: 18, lineHeight: 22, color: fp.ink, paddingTop: 4, paddingHorizontal: 20, paddingBottom: 8 },
   search: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14, borderRadius: radius.input, borderWidth: 1, borderColor: fp.sageLine, backgroundColor: neutral[0] },
   input: { flex: 1, minHeight: layout.touchMin, fontFamily: 'Inter_400Regular', fontSize: 16, color: fp.ink },
   list: { flexShrink: 1 },
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingHorizontal: 16 },
   letter: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: fp.sage },
   letterText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, color: fp.forest },
-  name: { flex: 1, fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 24, color: fp.ink },
+  name: { flex: 1, fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 20, color: fp.ink },
   end: { width: layout.touchMin, alignItems: 'center' },
   pad: { paddingHorizontal: 20, paddingVertical: 12 },
   loading: { paddingVertical: 32 },

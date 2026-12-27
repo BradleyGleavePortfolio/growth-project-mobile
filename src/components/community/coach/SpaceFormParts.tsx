@@ -38,6 +38,10 @@ export function SpaceGlyph({ name, size, color }: { name: SpaceGlyphName; size: 
   );
 }
 
+/** The caret of these pages' boxes is forest, as drawn (iPhone's own is blue). Android takes it by itself: its
+ * selectionColor would paint marked words over in solid forest. */
+export const CARET = Platform.OS === 'ios' ? { selectionColor: fp.forest } : { cursorColor: fp.forest };
+
 /** The top bar of a space's form pages (GOAL 13): 52 tall on the page colour. Back is the phone's own sign, a chevron on
  * iPhone and an arrow on Android; the title stands in the middle on iPhone, at the left on Android. */
 export function SettingsBar({ title, onBack, testID }: { title: string; onBack: () => void; testID: string }): React.ReactElement {

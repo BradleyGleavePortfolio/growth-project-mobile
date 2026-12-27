@@ -15,7 +15,7 @@ import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, View } from 'rea
 import { useNavigation, useRoute } from '@react-navigation/native';
 import HapticPressable from '../../components/HapticPressable';
 import PublicInviteSheet from '../../components/community/coach/PublicInviteSheet';
-import { SaveButton, SettingsBar, SpaceGlyph, type SpaceGlyphName } from '../../components/community/coach/SpaceFormParts';
+import { CARET, SaveButton, SettingsBar, SpaceGlyph, type SpaceGlyphName } from '../../components/community/coach/SpaceFormParts';
 import { Screen } from '../../ui/layout/Screen';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
@@ -107,12 +107,12 @@ export default function CoachSpaceSettingsScreen(): React.ReactElement {
       <>
         <Text style={s.label} nativeID="space-settings-name-label">Space name</Text>
         <TextInput value={entry.name} onChangeText={(v) => setEntry({ ...entry, name: v.slice(0, NAME_MAX) })} maxLength={NAME_MAX}
-          accessibilityLabel="Space name" accessibilityLabelledBy="space-settings-name-label" returnKeyType="done"
+          accessibilityLabel="Space name" accessibilityLabelledBy="space-settings-name-label" returnKeyType="done" {...CARET}
           onFocus={() => setTyping('name')} onBlur={leaves('name')} style={[s.field, typing === 'name' && s.typing]} testID="space-settings-name" />
         <Text style={[s.label, s.labelGap]} nativeID="space-settings-description-label">Description</Text>
         <TextInput value={entry.description} onChangeText={(v) => setEntry({ ...entry, description: v.slice(0, DESCRIPTION_MAX) })}
           maxLength={DESCRIPTION_MAX} multiline accessibilityLabel="Description" accessibilityLabelledBy="space-settings-description-label"
-          onFocus={() => setTyping('description')} onBlur={leaves('description')} style={[s.field, s.area, typing === 'description' && s.typing, typing === 'description' && s.areaTyping]}
+          {...CARET} onFocus={() => setTyping('description')} onBlur={leaves('description')} style={[s.field, s.area, typing === 'description' && s.typing, typing === 'description' && s.areaTyping]}
           textAlignVertical="top" testID="space-settings-description" />
         <View style={s.rule} />
         <Row icon="eye" title="Visibility" value={visibilityLabel(settings.visibility)} testID="space-settings-row-visibility" onPress={openAccess} />

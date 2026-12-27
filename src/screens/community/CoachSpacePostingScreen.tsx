@@ -126,7 +126,7 @@ export default function CoachSpacePostingScreen(): React.ReactElement {
 
 const s = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 0 },
-  eyebrow: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 12, lineHeight: 16, letterSpacing: 1.1, color: brand[500], paddingTop: 14, paddingBottom: 6 },
+  eyebrow: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 12, lineHeight: 15, letterSpacing: 1.1, color: brand[500], paddingTop: 14, paddingBottom: 6 },
   row: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   rowTitle: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 22, color: fp.ink },
   under: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19, color: fp.n700, marginBottom: 8 },

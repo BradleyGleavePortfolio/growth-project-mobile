@@ -149,8 +149,8 @@ const s = StyleSheet.create({
   sheet: { backgroundColor: fp.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: 16, paddingTop: 8 },
   grab: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', backgroundColor: fp.sageLine, marginBottom: 10 },
   // p1: the words stand 20 from the side, the link and the buttons 16.
-  title: { fontFamily: 'Inter_600SemiBold', fontSize: 18, lineHeight: 25, color: fp.ink, paddingTop: 4, paddingHorizontal: 4, paddingBottom: 2 },
-  sub: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19, color: fp.n700, paddingHorizontal: 4, paddingBottom: 8 },
+  title: { fontFamily: 'Inter_600SemiBold', fontSize: 18, lineHeight: 22, color: fp.ink, paddingTop: 4, paddingHorizontal: 4, paddingBottom: 2 },
+  sub: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 17, color: fp.n700, paddingHorizontal: 4, paddingBottom: 7 },
   link: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 8, paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.button, borderWidth: 1, borderColor: fp.sageLine, backgroundColor: neutral[0] },
   // The whole link, wrapped wherever it must (the phone breaks a long word itself; the web preview needs telling).
   linkText: { flex: 1, fontFamily: 'Inter_600SemiBold', fontSize: 14.5, lineHeight: 21, color: fp.ink, ...(Platform.OS === 'web' ? ({ wordBreak: 'break-all' } as object) : null) },
@@ -163,7 +163,7 @@ const s = StyleSheet.create({
   buttonText: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 21 },
   off: { opacity: 0.5 },
   rule: { height: 1, backgroundColor: fp.sageLine, marginTop: 22, marginBottom: 6 },
-  reset: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 8, rowGap: 2 },
+  reset: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', alignContent: 'center', flexWrap: 'wrap', columnGap: 8, rowGap: 2 },
   resetText: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 21, color: fp.error, marginRight: 12 },
   resetLine: { flexShrink: 1, fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19, color: fp.n700 },
 });

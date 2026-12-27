@@ -362,7 +362,8 @@ describe('p1: the invite sheet', () => {
     expect([look(view.getByTestId('public-invite-box')).borderRadius, look(view.getByTestId('public-invite-box')).minHeight]).toEqual([12, 48]);
     expect([look(view.getByTestId('public-invite-link')).fontSize, look(view.getByTestId('public-invite-count')).fontSize]).toEqual([14.5, 13]);
     for (const id of ['public-invite-copy', 'public-invite-share']) expect([look(view.getByTestId(id)).minHeight, look(view.getByTestId(id)).borderRadius]).toEqual([52, 12]);
-    expect(look(view.getByTestId('public-invite-reset')).minHeight).toBe(44);
+    const reset = look(view.getByTestId('public-invite-reset'));
+    expect([reset.minHeight, reset.alignItems, reset.alignContent]).toEqual([44, 'center', 'center']); // a row that may wrap centres its lines too
   });
 
   it('VoiceOver reaches the sheet from the row too: an Invite action on a public row only', async () => {
