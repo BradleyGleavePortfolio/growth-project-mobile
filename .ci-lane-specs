@@ -1,0 +1,2 @@
+src/screens/community/__tests__/CHATLOOKSpace.test.tsx
+src/components/community/space-chat/__tests__/CHATLOOKPeople.test.tsx
