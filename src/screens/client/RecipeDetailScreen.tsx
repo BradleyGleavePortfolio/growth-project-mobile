@@ -340,8 +340,8 @@ const makeStyles = (colors: SemanticTokens) =>
     flexShrink: 0,
     marginTop: 1,
   },
-  // Serif numerals in gold, as C_recipe draws them: gold 800 is 6.59:1 on the Sunlit sand paper (gold 700 would be
-  // 4.36:1, under 4.5:1; it was 4.78:1 on the near-white page).
+  // Serif numerals in gold, as C_recipe draws them: gold 800 is 7.48:1 on the white paper (gold 700
+  // would be 4.94:1).
   stepNumberText: { ...typography.h3, color: gold[800] },
   stepText: { ...typography.body, flex: 1, color: colors.textPrimary },
 

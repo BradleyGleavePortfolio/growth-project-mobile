@@ -93,7 +93,7 @@ const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
     sheet: {
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
       borderTopLeftRadius: radius.sheet,
       borderTopRightRadius: radius.sheet,
       paddingTop: 8,
@@ -102,7 +102,7 @@ const makeStyles = (colors: ThemeColors) =>
     },
     title: { fontSize: 12, color: colors.textMuted, paddingVertical: 10, paddingHorizontal: 12, textAlign: 'center' },
     row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 12 },
-    rowPressed: { backgroundColor: colors.background },
+    rowPressed: { backgroundColor: colors.surface },
     rowText: { fontSize: 16, color: colors.textPrimary },
     cancelRow: {
       marginTop: 8,
@@ -110,6 +110,8 @@ const makeStyles = (colors: ThemeColors) =>
       paddingHorizontal: 16,
       alignItems: 'center',
       borderRadius: 12,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
       backgroundColor: colors.background,
     },
     cancelText: { fontSize: 16, color: colors.textPrimary, fontWeight: '600' },
