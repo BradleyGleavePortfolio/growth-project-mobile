@@ -7,6 +7,8 @@
  * Sections, each loaded from a live route and failing on its own:
  *   Net to you      /v1/coach/money/summary (Today / 30d / 90d / YTD with
  *                   change vs the previous period; tap for the breakdown)
+ *   Packages        "Packages and prices" with the number on sale (/v1/coach/packages;
+ *                   quiet: no number when it is not known), opens the list
  *   AI pool         /coach/ai/budget (useAIBudget, polled only while this
  *                   page is focused) and "Buy more credits" (PK-2,
  *                   MoneyAIPool; no button where packs are not sold)
@@ -17,7 +19,7 @@
  *                   /coach/connect/metrics (roster counts)
  *   Recent charges  /v1/coach/money/charges (last 5, See all)
  *   Footer          Payout settings (Stripe Express dashboard), Export CSV
- *                   for taxes (/v1/coach/money/export.csv), Packages
+ *                   for taxes (/v1/coach/money/export.csv)
  * A coach who sells in more than one currency switches currency; amounts in
  * different currencies are never added together (#641 B-641-3). Every
  * number is shown only under the period and currency it was loaded for
@@ -44,7 +46,10 @@ import {
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as WebBrowser from "expo-web-browser";
+import { Ionicons } from "@expo/vector-icons";
 import { useTheme, ThemeColors } from "../../../theme/ThemeProvider";
+import { brand, neutral, radius } from "../../../theme/tokens";
+import { coachPackagesApi, isLivePackage } from "../../../api/packagesApi";
 import {
   coachMoneyApi,
   MONEY_RANGES,
@@ -226,6 +231,18 @@ export default function MoneyScreen({
     "check your Stripe status",
     [],
   );
+  // How many packages are on sale. It never fails: a number that cannot be
+  // read is no number, and the page says nothing about it.
+  const packages = useSection(
+    () =>
+      coachPackagesApi.list().then(
+        (res) => res.data.filter(isLivePackage).length,
+        () => 0,
+      ),
+    "count your packages",
+    [],
+  );
+  const selling = packages.data ? `${packages.data} selling` : null;
   // The same query as the Coach Home meter, so a bought pack (checkout
   // invalidates it) shows here on return.
   const isFocused = useIsFocused();
@@ -241,10 +258,11 @@ export default function MoneyScreen({
       payouts.reload(),
       roster.reload(),
       connect.reload(),
+      packages.reload(),
       refetchAi(),
     ]);
     setRefreshing(false);
-  }, [summary, attention, charges, payouts, roster, connect, refetchAi]);
+  }, [summary, attention, charges, payouts, roster, connect, packages, refetchAi]);
 
   const messageClient = (a: AttentionItem) => {
     if (a.client) openInboxChat(navigation, a.client.id, a.client.name);
@@ -338,7 +356,7 @@ export default function MoneyScreen({
   // only the newest read's answer. Not on the head coach notice, which has
   // no pull to refresh either.
   useRefreshOnOpen(() => {
-    const idle = [summary, attention, charges, payouts, roster, connect].filter(
+    const idle = [summary, attention, charges, payouts, roster, connect, packages].filter(
       (x) => !x.loading,
     );
     if (refreshing || headCoachHandles || idle.length === 0) return;
@@ -645,6 +663,19 @@ export default function MoneyScreen({
             </View>
           ) : null}
         </View>
+
+        <TouchableOpacity
+          onPress={() => navigation.navigate("CoachPackagesList")}
+          style={[styles.card, styles.packages]}
+          accessibilityRole="button"
+          accessibilityLabel={["Packages and prices", selling].filter(Boolean).join(", ")}
+          testID="money-packages"
+        >
+          <Ionicons name="pricetag-outline" size={22} color={colors.primary} />
+          <Text style={styles.packagesText}>Packages and prices</Text>
+          {selling ? <Text style={styles.packagesCount}>{selling}</Text> : null}
+          <Ionicons name="chevron-forward" size={18} color={brand[400]} />
+        </TouchableOpacity>
 
         {aiPool}
 
@@ -959,15 +990,6 @@ export default function MoneyScreen({
               can share files.
             </Text>
           ) : null}
-          <TouchableOpacity
-            onPress={() => navigation.navigate("CoachPackagesList")}
-            style={styles.footerRow}
-            accessibilityRole="button"
-            accessibilityLabel="Packages"
-            testID="money-packages"
-          >
-            <Text style={styles.footerText}>Packages</Text>
-          </TouchableOpacity>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -1167,6 +1189,27 @@ export const makeStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surface,
       padding: 16,
       marginBottom: 12,
+    },
+    packages: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      minHeight: 60,
+      paddingVertical: 10,
+      borderRadius: radius.card,
+    },
+    packagesText: {
+      flex: 1,
+      fontFamily: "Inter_600SemiBold",
+      fontSize: 16,
+      lineHeight: 22,
+      color: colors.textPrimary,
+    },
+    packagesCount: {
+      fontFamily: "Inter_400Regular",
+      fontSize: 14,
+      lineHeight: 20,
+      color: neutral[700],
     },
     cardTitle: {
       fontFamily: "Inter_600SemiBold",
