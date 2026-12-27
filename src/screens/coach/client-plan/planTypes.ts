@@ -37,3 +37,7 @@ export interface SaveRow extends Was { from?: number }
 /** `also`: later days that get the same change, never the edited day; only where `can` holds "later". */
 export interface SaveBody { version: string; exercises?: SaveRow[]; note?: string | null; also?: string[] }
 export interface SaveAnswer { change_id: string; day: PlanDay; changed: string[]; stayed: string[] }
+/** PLAN-DAY-UNDO-M: a sent change and the days it reached, with the one key for taking it back: only an answer ends it. */
+export interface SentChange { change_id: string; ids: string[]; key: string }
+/** The days a change was taken back from, and those that stay as they are. */
+export interface UndoAnswer { back: string[]; stayed: string[] }
