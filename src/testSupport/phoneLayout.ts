@@ -35,7 +35,7 @@ static const std::map<std::string, Set> NUMBERS = {
   {"top", edge(YGNodeStyleSetPosition, YGEdgeTop)}, {"right", edge(YGNodeStyleSetPosition, YGEdgeRight)}, {"bottom", edge(YGNodeStyleSetPosition, YGEdgeBottom)}, {"left", edge(YGNodeStyleSetPosition, YGEdgeLeft)},
   {"top%", edge(YGNodeStyleSetPositionPercent, YGEdgeTop)},
   {"maxWidth", YGNodeStyleSetMaxWidth}, {"maxHeight", YGNodeStyleSetMaxHeight},
-  {"flex", YGNodeStyleSetFlex}, {"flexGrow", YGNodeStyleSetFlexGrow}, {"flexShrink", YGNodeStyleSetFlexShrink},
+  {"flex", YGNodeStyleSetFlex}, {"flexGrow", YGNodeStyleSetFlexGrow}, {"flexShrink", YGNodeStyleSetFlexShrink}, {"flexBasis", YGNodeStyleSetFlexBasis},
   {"gap", [](YGNodeRef n, float v) { YGNodeStyleSetGap(n, YGGutterAll, v); }},
   {"columnGap", [](YGNodeRef n, float v) { YGNodeStyleSetGap(n, YGGutterColumn, v); }}, {"rowGap", [](YGNodeRef n, float v) { YGNodeStyleSetGap(n, YGGutterRow, v); }},
   {"margin", edge(YGNodeStyleSetMargin, YGEdgeAll)}, {"marginHorizontal", edge(YGNodeStyleSetMargin, YGEdgeHorizontal)}, {"marginVertical", edge(YGNodeStyleSetMargin, YGEdgeVertical)},

@@ -55,7 +55,8 @@ export default function WaterRow({ today, ...water }: WaterTrackerProps & { toda
           <HapticPressable key={amount} intent="light" onPress={() => water.onAdd(toOz(amount))} disabled={!!water.removingId}
             accessibilityRole="button" accessibilityLabel={`Add ${amount} ${spokenUnit} of water`}
             style={[s.add, { borderColor: sc.border, backgroundColor: sc.bgSurface }]}>
-            <Text style={[s.addText, { color: sc.accentText }]}>{waterAddLabel(amount, unit)}</Text>
+            {/* The largest text an amount keeps on one line at, on a phone 320 wide. */}
+            <Text style={[s.addText, { color: sc.accentText }]} maxFontSizeMultiplier={2.8}>{waterAddLabel(amount, unit)}</Text>
           </HapticPressable>
         ))}
       </View>

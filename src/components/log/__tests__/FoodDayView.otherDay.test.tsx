@@ -107,8 +107,8 @@ const open = async (date = today) => {
   await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LogScreen /></QueryClientProvider>);
   await waitFor(() => expect(there('food-day-loading')).toEqual([]));
 };
-/** The words of a part, as they are read on one line. */
-const words = (node: unknown): string => (typeof node === 'string' ? node : ((node as { children?: unknown[] }).children ?? []).map(words).join(''));
+/** The words of a part on one line, without the letters the icons are drawn with. */
+const words = (node: unknown): string => (typeof node === 'string' ? node.replace(/[\uE000-\uF8FF]/g, '') : ((node as { children?: unknown[] }).children ?? []).map(words).join(''));
 const page = () => words(screen.getByTestId('food-day')).replace(/\u00A0/g, ' ');
 /** What of these is on the page; never a part itself in an assertion: a failing one would print the whole tree. */
 const there = (...ids: string[]) => ids.filter((id) => !!screen.queryByTestId(id));
@@ -150,7 +150,7 @@ describe('yesterday, with no plan and no usual day', () => {
     expect(await logOats()).toMatchObject({ date: yesterday, meal_type: 'dinner', food_item_id: 'oats' });
     await fireEvent.press(await screen.findByRole('button', { name: 'Enter manually' }));
     await fireEvent.changeText(screen.getByPlaceholderText('Food name'), 'Tomato soup');
-    await fireEvent.changeText(screen.getByLabelText(/^Calories/), '210');
+    await fireEvent.changeText(screen.getAllByPlaceholderText('0')[0], '210'); // Calories, the first of the numbers
     await fireEvent.press(screen.getByTestId('manual-log-food'));
     await waitFor(() => expect(mockLog).toHaveBeenCalledTimes(2));
     expect(mockLog.mock.calls[1][0]).toMatchObject({ date: yesterday });
@@ -163,7 +163,7 @@ describe('yesterday, with no plan and no usual day', () => {
     expect(screen.getAllByText('Nothing yet')).toHaveLength(3);
     expect(screen.getByText('2,200 kcal and 165 g protein left.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('food-day-first-lunch'));
-    expect(screen.getByTestId('food-search-meal')).toHaveTextContent('Lunch');
+    expect(screen.getByTestId('food-search-title')).toHaveTextContent('Add to Lunch');
     expect(await logOats()).toMatchObject({ date: yesterday, meal_type: 'lunch' });
   });
 

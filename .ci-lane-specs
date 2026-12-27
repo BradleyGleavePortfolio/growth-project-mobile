@@ -1,0 +1,5 @@
+src/components/log/__tests__/FoodDayView.otherDay.test.tsx
+src/components/log/__tests__/FoodDayView.line.test.tsx
+src/screens/client/__tests__/LogScreen.foodEditStyleC.test.tsx
+src/screens/client/__tests__/LogScreen.kitchenDoor.test.tsx
+src/components/log/day/__tests__/WaterRow.test.tsx
