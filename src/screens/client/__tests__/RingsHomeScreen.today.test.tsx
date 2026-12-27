@@ -100,7 +100,7 @@ function underWay(id: string, n: number, done: number, startedAtMs = Date.now() 
 const finished = (id: string, n: number, done: number) => {
   const { session } = underWay(id, n, done);
   return {
-    key: `u1:${session.startedAtMs}`, day: getTodayString(), assignmentId: id, serverId: null, exercises: [],
+    key: `u1:${session.startedAtMs}`, day: getTodayString(), assignmentId: id, serverId: null, refused: false, exercises: [],
     payload: { exercises: session.sessionExercises.map((e) => ({ exerciseName: e.exerciseName, workoutPlanExerciseId: null, sets: e.sets.map((s) => ({ status: s.completed ? 'completed' : 'skipped' })) })) },
   };
 };

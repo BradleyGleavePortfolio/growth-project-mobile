@@ -2,7 +2,7 @@
  * RINGS-TODAY-M: Home's third ring, the movements of today, done of assigned. The sessions here are made and changed with
  * the logger's own functions, so the count reads what the logger writes.
  */
-import { heldUntilRead, movementsDial, phoneWork, type MovementReads } from '../movements';
+import { movementsDial, type MovementReads } from '../movements';
 import type { ClientWorkoutAssignmentWithPlan } from '../../../../api/workoutBuilderApi';
 import type { UnsentCompletion } from '../../../../offline';
 import type { SessionExercise } from '../../../../screens/client/active-workout/types';
@@ -60,7 +60,7 @@ const completion = (list: SessionExercise[]) => ({
 function waiting(session: PersistedActiveWorkoutSession, serverId: string | null = null): UnsentCompletion {
   const trained = session.sessionExercises.filter((e) => e.sets.some((s) => s.completed));
   return {
-    key: `u1:${session.startedAtMs}`, day: workoutSaveDay(session.startedAtMs, session.logDay), serverId, assignmentId: session.assignmentId ?? null,
+    key: `u1:${session.startedAtMs}`, day: workoutSaveDay(session.startedAtMs, session.logDay), serverId, refused: false, assignmentId: session.assignmentId ?? null,
     payload: session.assignmentId ? completion(session.sessionExercises) : null,
     exercises: trained.map((e) => completedExercisePayload(e, session.assignmentId)),
   };
@@ -71,11 +71,8 @@ const stored = (session: PersistedActiveWorkoutSession, id = 'w1') => {
   return { id, date: `${day}T00:00:00.000Z`, created_at: new Date(session.startedAtMs).toISOString(), exercises: exercises as never };
 };
 
-const dial = (reads: Partial<Omit<MovementReads, 'phone'>> & { active?: PersistedActiveWorkoutSession | null; unsent?: UnsentCompletion[] | null }) => {
-  const { active = null, unsent = [], ...rest } = reads;
-  return movementsDial({ today, assignments: [], history: [], phone: unsent && phoneWork('u1', active, unsent), ...rest });
-};
-const said = (reads: Parameters<typeof dial>[0]) => { const v = dial(reads); return `${v.value} ${v.unit}${v.sub ? `, ${v.sub}` : ''}`; };
+const dial = (reads: Partial<MovementReads>) => movementsDial({ today, assignments: [], history: [], active: null, unsent: [], ...reads });
+const said = (reads: Partial<MovementReads>) => { const v = dial(reads); return `${v.value} ${v.unit}${v.sub ? `, ${v.sub}` : ''}`; };
 
 describe('during a workout', () => {
   const a = given('a1', 8);
@@ -286,6 +283,14 @@ describe('nothing assigned today', () => {
     expect(dial({ assignments: plan, active: own((l) => l) })).toEqual({ value: '0', unit: 'done', sub: '', progress: 0 });
   });
 
+  it('refused, and still open in the logger: one workout, as it stands there', () => {
+    const more = { ...five, sessionExercises: markAll(five.sessionExercises, [0]) };
+    expect(said({ assignments: plan, active: more, unsent: [waiting(five)] })).toBe('5 done');
+    const a = given('a1', 8);
+    const [then, now] = [underWay(a, (l) => markAll(l, [0, 1])), underWay(a, (l) => markAll(l, [0, 1, 2]))];
+    expect(said({ assignments: [a], active: now, unsent: [waiting(then)] })).toBe('3 of 8 done');
+  });
+
   it('two own workouts add up', () => {
     const later = own((l) => markAll(l, [0, 1]), at(today, '17:00:00'));
     expect(said({ assignments: plan, unsent: [waiting(later)], history: [stored(five)] })).toBe('7 done, 2 workouts');
@@ -314,6 +319,8 @@ describe('not read, or the read failed: a dash, never a zero', () => {
     expect(dial({ assignments: [a], unsent: null })).toEqual(dash);
     expect(dial({ assignments: [], unsent: null })).toEqual(dash);
     expect(said({ assignments: [{ ...a, completed_at: `${today}T18:00:00Z` }], unsent: null })).toBe('8 of 8 done');
+    // The workout under way is kept elsewhere, and is read.
+    expect(said({ assignments: [a], active: underWay(a, (l) => markAll(l, [0, 1, 2])), unsent: null })).toBe('3 of 8 done');
   });
 
   it('the saved workouts matter only on a day without one from the coach', () => {
@@ -321,25 +328,5 @@ describe('not read, or the read failed: a dash, never a zero', () => {
     expect(said({ assignments: [a], history: null })).toBe('0 of 8 done');
     // A row the server sent without its exercises cannot be counted.
     expect(dial({ assignments: [], history: [{ date: today }] })).toEqual(dash);
-  });
-});
-
-describe('heldUntilRead: what has just left the phone counts until the server is read again', () => {
-  const a = given('a1', 8);
-  const session = underWay(a, (l) => markAll(l, [0, 1, 2]));
-
-  it('the finished workout keeps its number while the list in hand is older', () => {
-    const was = phoneWork('u1', session, []);
-    expect(movementsDial({ today, assignments: [a], history: [], phone: heldUntilRead(was, []) }).value).toBe('3 of 8');
-  });
-
-  it('what the phone holds now wins over what it held', () => {
-    const now = phoneWork('u1', underWay(a, (l) => markAll(l, [0, 1, 2, 3])), []);
-    const held = heldUntilRead(phoneWork('u1', session, []), now);
-    expect(held).toHaveLength(1);
-    expect(movementsDial({ today, assignments: [a], history: [], phone: held }).value).toBe('4 of 8');
-    // Finished since: the same workout, now in the queue.
-    expect(heldUntilRead(phoneWork('u1', session, []), phoneWork('u1', null, [waiting(session)]))).toHaveLength(1);
-    expect(heldUntilRead(null, now)).toBe(now);
   });
 });
