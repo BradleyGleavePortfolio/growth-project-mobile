@@ -211,7 +211,9 @@ describe('guards that no test holds today (green)', () => {
     });
     await type('First'); await leaveField(); await settle();
     await type('Second'); await leaveField(); await settle();
-    await act(async () => { late.forEach((r) => r()); });
+    await act(async () => { late.pop()?.(); });
+    await settle();
+    await act(async () => { late.forEach((r) => r()); }); // the older look answers last
     await settle();
     expect(others()).toHaveTextContent('Second78');
   });
