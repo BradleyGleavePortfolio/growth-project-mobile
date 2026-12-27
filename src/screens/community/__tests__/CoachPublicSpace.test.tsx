@@ -3,7 +3,7 @@
  * Community stack with every switch on ([R27]). New space's step 2 offers Public on TGP; it opens "Before {space} goes
  * public" (what a stranger sees before joining), whose Create public space creates { name, kind, visibility: 'public' }
  * and lands on the Home with the invite sheet open: the link (the public site's /s/<token>), how many joined from it,
- * Copy link, Share link and Reset link ("The old link stops working."). A public space's Public tag on the Home opens
+ * Copy link, Share link and Reset link ("The old link stops working."). A press and hold on a public space opens
  * the same sheet. The link calls are b#1271's (PLAN 7325835570), stubbed at the HTTP edge with the PLAN's shapes.
  *
  * Stubbed as in D10CNewSpace.test.tsx: the HTTP edge, the theme, icons, the device store, the signed-in coach, haptics,
@@ -30,6 +30,7 @@ jest.mock('../../../services/api', () => ({
   coachApi: { getClients: async () => ({ data: [] }) },
 }));
 const mockFlags: Record<string, unknown> = {};
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../../testSupport/phoneWindows').MODAL_THAT_SAYS);
 jest.mock('../../../config/featureFlags', () => {
   const actual = jest.requireActual('../../../config/featureFlags');
   for (const [k, v] of Object.entries(actual.featureFlags)) mockFlags[k] = typeof v === 'boolean' ? true : v;
@@ -325,20 +326,29 @@ describe('v4: Before {space} goes public', () => {
 });
 
 describe('p1: the invite sheet', () => {
+  /** A press and hold on the space, then Invite to {space} (COACH-COMMUNITY-HOME-M: the Public tag is gone from the row). */
+  async function invites(view: View) {
+    const row = await waitFor(() => view.getByTestId(`coach-home-space-${MORNING}`));
+    await act(async () => { fireEvent(row, 'longPress'); });
+    await waitFor(() => expect(view.getByTestId('coach-home-held-invite')).toBeTruthy());
+    await press(view, 'coach-home-held-invite');
+    await waitFor(() => expect(sheet(view)).toBeTruthy());
+  }
   async function openMorning(view: View) {
-    await waitFor(() => expect(view.getByTestId(`coach-home-invite-${MORNING}`)).toBeTruthy());
-    await press(view, `coach-home-invite-${MORNING}`);
+    await invites(view);
     await waitFor(() => expect(view.getByTestId('public-invite-link').props.children).toBe('app.trygrowthproject.com/s/K7Q2MX'));
   }
 
-  it("a public space's Public tag opens it; a clients space has none; the row still opens the space", async () => {
+  it("a press and hold on a public space offers it (its tag is gone, owner #DYN-E88: \"tons of excess garbage\"); a clients space does not; a tap still opens the space", async () => {
     serve();
     const view = await mountHome();
-    expect(view.queryByTestId(`coach-home-invite-${EVERYONE}`)).toBeNull();
-    const tag = view.getByTestId(`coach-home-invite-${MORNING}`);
-    expect(tag.props.accessibilityRole).toBe('button');
-    expect(tag.props.accessibilityLabel).toBe('Invite to Morning Mobility');
+    expect(view.queryByText('Public', { includeHiddenElements: true })).toBeNull();
+    await act(async () => { fireEvent(view.getByTestId(`coach-home-space-${EVERYONE}`), 'longPress'); });
+    await waitFor(() => expect(view.getByTestId('coach-home-held-settings')).toBeTruthy());
+    expect(view.queryByTestId('coach-home-held-invite')).toBeNull();
+    await act(async () => { fireEvent.press(view.getByTestId('coach-home-held-scrim', { includeHiddenElements: true })); });
     await openMorning(view);
+    expect(view.queryByTestId('coach-home-held')).toBeNull(); // one sheet after the other
     expect(within(sheet(view)).getByText('Invite to Morning Mobility')).toBeTruthy();
     expect(view.getByTestId('public-invite-count').props.children).toBe('41 people joined from this link.');
     expect(calls(`/community/cohorts/${MORNING}/invite-link`)).toHaveLength(1);
@@ -353,8 +363,9 @@ describe('p1: the invite sheet', () => {
     serve();
     const view = await mountHome();
     const row = view.getByTestId(`coach-home-space-${MORNING}`);
-    expect(row.props.accessibilityActions).toEqual([{ name: 'invite', label: 'Invite to Morning Mobility' }]);
-    expect(view.getByTestId(`coach-home-space-${EVERYONE}`).props.accessibilityActions ?? []).toEqual([]);
+    const invite_ = { name: 'invite', label: 'Invite to Morning Mobility' };
+    expect(row.props.accessibilityActions).toContainEqual(invite_);
+    expect(view.getByTestId(`coach-home-space-${EVERYONE}`).props.accessibilityActions.map((x: { name: string }) => x.name)).not.toContain('invite');
     await act(async () => { row.props.onAccessibilityAction({ nativeEvent: { actionName: 'invite' } }); });
     await waitFor(() => expect(within(sheet(view)).getByText('Invite to Morning Mobility')).toBeTruthy());
   });
@@ -467,14 +478,14 @@ describe('p1: the invite sheet', () => {
   it('one person: "1 person joined from this link."', async () => {
     serve({ [`/community/cohorts/${MORNING}/invite-link`]: invite(MORNING, 'K7Q2MX', 1) });
     const view = await mountHome();
-    await press(view, `coach-home-invite-${MORNING}`);
+    await invites(view);
     await waitFor(() => expect(view.getByTestId('public-invite-count').props.children).toBe('1 person joined from this link.'));
   });
 
   it('while the link loads nothing can be copied, shared or reset', async () => {
     serve({ [`/community/cohorts/${MORNING}/invite-link`]: PENDING });
     const view = await mountHome();
-    await press(view, `coach-home-invite-${MORNING}`);
+    await invites(view);
     expect(view.getByTestId('public-invite-loading').props.accessibilityLabel).toBe('Loading your invite link');
     for (const id of ['public-invite-copy', 'public-invite-share', 'public-invite-reset']) {
       expect(view.getByTestId(id).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
@@ -489,7 +500,7 @@ describe('p1: the invite sheet', () => {
     let fail = true;
     serve({ [`/community/cohorts/${MORNING}/invite-link`]: () => (fail ? offlineErr() : invite(MORNING, 'K7Q2MX', 41)) });
     const view = await mountHome();
-    await press(view, `coach-home-invite-${MORNING}`);
+    await invites(view);
     await waitFor(() => expect(view.getByText('The link could not load. Check your connection, then try again.')).toBeTruthy());
     expect(view.queryByTestId('public-invite-link')).toBeNull();
     fail = false;

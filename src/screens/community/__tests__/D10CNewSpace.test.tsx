@@ -377,8 +377,8 @@ describe('N4: the create', () => {
     await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
     expect(mockHaptics.success).toHaveBeenCalledTimes(1);
     const rows = await waitFor(() => view.getAllByTestId(/^coach-home-space-/));
-    expect(rows[0].props.accessibilityLabel).toBe('Food on the go, Clients');
-    expect(rows.map((r) => r.props.accessibilityLabel)).toEqual(['Food on the go, Clients', 'Announcements, Clients', 'Everyone, Clients']);
+    expect(rows[0].props.accessibilityLabel).toBe('Food on the go'); // no tag says who it is for (COACH-COMMUNITY-HOME-M)
+    expect(rows.map((r) => r.props.accessibilityLabel)).toEqual(['Food on the go', 'Announcements', 'Everyone']);
     expect(jest.requireActual('react-native').StyleSheet.flatten(rows[0].props.style).borderLeftColor).toBe(fp.leaf);
   });
 });
@@ -506,7 +506,7 @@ describe('N8: leaving and stepping back through the real coach stack (fix 1)', (
     await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
     expect(stackRoutes()).toEqual(['CoachCommunityHome']);
   });
-  it('N8: a successful Create leaves to the Home once, with nothing held, and "+ New space" opens New space again', async () => {
+  it('N8: a successful Create leaves to the Home once, with nothing held, and the plus opens New space again', async () => {
     serve();
     const view = await openNewSpace();
     await toVisibility(view);
