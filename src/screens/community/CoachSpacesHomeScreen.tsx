@@ -11,7 +11,7 @@
  * Home is one plain list, on the coach's first day too: Client messages, the door to the client chats, while the Messages
  * tab opens this page (chatOpensSpaces; the tab's own number, read again when the page comes to the front and on a pull,
  * readUnreadAgain); Reports while one waits or their number could not be read; SPACES with the plus for New space; then the
- * coach's own sections (coachSpaceTree), each folding. A press and hold on a space, or its screen reader actions, offers its
+ * coach's own sections (coachHomeList), each folding. A press and hold on a space, or its screen reader actions, offers its
  * settings, who has access and a public one's invite (PublicInviteSheet, which New space also opens through `invite`, once).
  *
  * The name is the community's own, whole at every size: one line at 28, smaller down to 22, then more lines. Nobody has
@@ -20,7 +20,8 @@
  *
  * Counts (D10C-OP1, KT-2, its REGISTRY row in memberContentAccess.test.tsx): Reports is the report queue's length; Inbox the
  * rows of the inbox's first server page less the people the coach blocks, at once by the Inbox page's own rule, and
- * dropAuthorFromCoachInbox drops a banned author's rows with no new read. A failed count leaves only its number out.
+ * dropAuthorFromCoachInbox drops a banned author's rows with no new read. A failed count leaves only its number out. The
+ * numbers of the spaces rise while the page stands open (useReadAgain); only a pull turns the wheel at the top.
  *
  * States: the first read is the still skeleton alone; a failed one keeps Client messages and says so with Try again, and an
  * error tick when that fails too; a failed refresh keeps the rows. A space the Home has not drawn before carries a leaf left
@@ -55,7 +56,8 @@ import { useBlockedUsersStore } from '../../store/blockedUsersStore';
 import { forestPop as fp, layout, typography } from '../../theme/tokens';
 import { firstNameFor } from '../../utils/userName';
 import type { CoachCommunityNav, CoachCommunityRoute } from './coachCommunityNavTypes';
-import { INDENT, MAX_LEVEL, coachSpaceTree, isSection, visibleRows, type TreeRow } from './coachSpaceTree';
+import { homeTree, useReadAgain } from './coachHomeList';
+import { INDENT, MAX_LEVEL, isSection, visibleRows, type TreeRow } from './coachSpaceTree';
 import { chatOpensSpaces, CoachUnread, onMessagesTap, openClientMessages, readUnreadAgain } from '../../navigation/coachInbox';
 
 const FRESH_MS = 2000;
@@ -155,6 +157,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     return () => { onMessagesTap.delete(showSpaces); };
   }, []);
   useFocusEffect(useCallback(() => { readUnreadAgain(); }, []));
+  useReadAgain(me.data?.unread?.cohort_messages, () => void cohorts.refetch(), () => { void cohorts.refetch(); void flagged.refetch(); });
 
   const menu = useNextWindow<true>();
   const held = useNextWindow<CoachCohort>();
@@ -186,7 +189,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     if (!next.delete(id)) next.add(id);
     return next;
   });
-  const tree = coachSpaceTree(cohorts.data ?? []);
+  const tree = homeTree(cohorts.data ?? []);
   const inNoSection = (r: TreeRow) => r.level === 1 && !isSection(r.cohort);
   const news = (rows: readonly TreeRow[]) => rows.reduce((sum, r) => sum + newIn(r.cohort), 0);
 
@@ -199,8 +202,10 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     if (what === 'invite') setInviting({ cohortId: c.id, name: c.name });
     else navigation.navigate(what === 'access' ? 'CoachSpaceAccess' : 'CoachCommunityCohortDetail', { cohortId: c.id, cohortName: c.name });
   };
+  const [pulled, setPulled] = useState(false);
   const refresh = () => {
-    void cohorts.refetch();
+    setPulled(true);
+    void cohorts.refetch().finally(() => setPulled(false));
     void flagged.refetch();
     void inbox.refetch();
     void me.refetch();
@@ -249,7 +254,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
   } else {
     body = (
       <ScrollView ref={page} contentContainerStyle={s.list} testID="coach-home-list"
-        refreshControl={<RefreshControl refreshing={cohorts.isRefetching} onRefresh={refresh} tintColor={fp.forest} />}>
+        refreshControl={<RefreshControl refreshing={pulled} onRefresh={refresh} tintColor={fp.forest} />}>
         {chatOpensSpaces() ? <ClientMessagesRow /> : null}
         {waiting.reports > 0 || (reports === null && flagged.isError) ? (
           <CoachRow icon="flag" name="Reports" wrap count={waiting.reports} onPress={() => navigation.navigate('CoachCommunityModeration')} testID="coach-home-reports"
