@@ -418,7 +418,7 @@ describe('COMMUNITY-C-3-M: one post with its replies', () => {
 const partsOf = (el: Element): Element[] => [el, ...el.children.flatMap((c) => (typeof c === 'string' ? [] : partsOf(c as Element)))];
 /** The parts of it painted as a card. */
 const cards = (el: Element) => partsOf(el).filter((n) => css(n)?.backgroundColor === lightTokens.bgSurface);
-/** The page's own title stands on the bar's green, in the part that scrolls, and a pull or a bounce shows that green over it, never sand. */
+/** The page's own title stands on the bar's green, in the part that scrolls, and a pull or a bounce shows that green over it, never the page. */
 const expectGreenTop = (title: Element) => {
   const ground = parentOf(title, (n) => css(n)?.backgroundColor === fp.deep) as Element;
   const scroll = parentOf(ground, (n) => /ScrollView$/.test(String(n.type)));

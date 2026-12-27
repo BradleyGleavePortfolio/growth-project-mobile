@@ -300,7 +300,7 @@ describe('the app lock', () => {
   const lock = page(<BiometricUnlockGate><Text>app</Text></BiometricUnlockGate>);
   const turn = async (v: View, status: string) => { mockGate = status; await act(async () => { v.rerender(page(<BiometricUnlockGate><Text>app</Text></BiometricUnlockGate>)); }); };
 
-  it('Unlock pressed on the green lock page does not turn the whole phone to sand while Face ID is asked', async () => {
+  it('Unlock pressed on the green lock page does not turn the whole phone to white while Face ID is asked', async () => {
     const v = await render(lock);
     await turn(v, 'checking');
     expect(band(v)).toBe(lightTokens.surface.forestBand);
@@ -339,7 +339,7 @@ describe('the app lock', () => {
     expect(band(v)).toBe(STATUS_BAR_BONE);
   });
 
-  it('the first check, and the check after a time away from the open app, stay on the plain sand', async () => {
+  it('the first check, and the check after a time away from the open app, stay on the plain white page', async () => {
     mockGate = 'checking';
     const v = await render(lock);
     expect(v.getByTestId('biometric-gate-checking')).toBeTruthy();

@@ -226,7 +226,7 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
         onScroll={(e) => { seen.current.y = e.nativeEvent.contentOffset.y; }}
         scrollEventThrottle={16}
       >
-        {/* iOS overscroll above the title stays the bar's green, never a strip of sand. */}
+        {/* iOS overscroll above the title stays the bar's green, never a strip of the page. */}
         <View style={[styles.over, green]} importantForAccessibility="no" accessibilityElementsHidden pointerEvents="none" />
         <StyleCMastheadView
           title={event.title}

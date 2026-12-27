@@ -83,8 +83,8 @@ function ListFade() {
       <Svg width="100%" height={FADE}>
         <Defs>
           <LinearGradient id="kitchen-sheet-fade" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={palette.cream} stopOpacity={0} />
-            <Stop offset="1" stopColor={palette.cream} stopOpacity={1} />
+            <Stop offset="0" stopColor={palette.bone} stopOpacity={0} />
+            <Stop offset="1" stopColor={palette.bone} stopOpacity={1} />
           </LinearGradient>
         </Defs>
         <Rect width="100%" height={FADE} fill="url(#kitchen-sheet-fade)" />
@@ -370,10 +370,10 @@ export default function SavedMealSheet({ meal, onClose, onAdded, onStale, writes
 }
 
 const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
-  // S2_use: the ink scrim at 42% runs under the sheet's 24 pt top corners; the sheet is cream (colors.cream).
+  // S2_use: the ink scrim at 42% runs under the sheet's 24 pt top corners; the sheet is the page's white (WHITE-PAGE-M).
   avoid: { flex: 1, justifyContent: 'flex-end' },
   scrim: { flex: 1, marginBottom: -radius.sheet, backgroundColor: withAlpha(sc.textPrimary, 0.42) },
-  sheet: { backgroundColor: palette.cream, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet,
+  sheet: { backgroundColor: sc.bgPrimary, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet,
     paddingHorizontal: layout.gutter, paddingTop: 10 },
   grab: { alignSelf: 'center', width: 40, height: 5, borderRadius: radius.chip, backgroundColor: sc.border, marginBottom: 18 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
@@ -401,7 +401,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   dayValue: { ...typography.body, fontSize: 17, lineHeight: 24, letterSpacing: 0, color: sc.textMuted },
   overline: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 11.5, lineHeight: 14,
     letterSpacing: 2, textTransform: 'uppercase', color: sc.textMuted, marginTop: 22, marginBottom: 10 },
-  // The one meal choice (R5) on the cream sheet: its own cream track gains a hairline so it reads as a control.
+  // The one meal choice (R5) on the white sheet: its cream track with a hairline.
   choice: { borderWidth: StyleSheet.hairlineWidth, borderColor: sc.border },
   fail: { ...typography.bodySmall, lineHeight: 21, color: sc.textPrimary, marginTop: 14 },
   action: { marginTop: 18 },
