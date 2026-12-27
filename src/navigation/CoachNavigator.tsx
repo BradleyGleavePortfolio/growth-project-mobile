@@ -1132,7 +1132,11 @@ export default function CoachNavigator() {
             ),
             // FIN-871R6 (m#879 Opus B2 / Sol B879-2): the space chat is full screen (GOAL 05b), as on the member side;
             // the bar steps aside so the composer sits at the bottom edge (EntryTabBar reads the open route's style).
-            ...(getFocusedRouteNameFromRoute(route) === 'CommunitySpaceChat' ? { tabBarStyle: { display: 'none' as const } } : {}),
+            // COACH-EDIT-LAYOUT-M (#ALM-E202): and in a thread and on the forms; Home, Direct messages, Inbox and Events keep it.
+            ...([
+              'CommunitySpaceChat', 'CommunitySpaceThread', 'CoachAnnounce', 'CoachCommunityNewSpace', 'CoachCommunityEditLayout',
+              'CoachCommunityCohortDetail', 'CoachSpacePosting', 'CoachSpaceAccess', 'CoachCommunityModeration', 'CoachCommunitySearch',
+            ].includes(getFocusedRouteNameFromRoute(route) ?? '') ? { tabBarStyle: { display: 'none' as const } } : {}),
           })}
         />
       )}
