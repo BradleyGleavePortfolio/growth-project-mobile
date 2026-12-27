@@ -46,9 +46,9 @@ const checkIn = (check_in?: Asks, over: Partial<Row> = {}): Row => ({
 const ONLY = 'Your client gets these words with a Check in button.';
 const LEFT_OUT = 'It is not sent on a day the client has already checked in.';
 const NOTHING = 'Pick at least one question, or write your own.';
-const LINE = 'A question is one line of 1 to 200 letters.';
-const TWICE = 'Each thing can be asked once.';
-const cannot = (word: string) => `${word} cannot be filled in inside a question. Take the brackets out.`;
+const LINE = 'Write your question on one line, up to 200 letters.';
+const TWICE = 'This question is already on your list.';
+const cannot = (word: string) => `${word} does not work in a question. Take the brackets out.`;
 
 let rows: Row[];
 let refusal: (() => Error) | null;
@@ -193,9 +193,9 @@ describe('what it asks', () => {
 
   it('3: ten are the most: then the row to write one is gone and the page says so', async () => {
     const view = await asking({ ask: [], own: many(9) });
-    expect(view.queryByText('Ten questions is the most.')).toBeNull();
+    expect(view.queryByText('Ten questions is the limit.')).toBeNull();
     await write(view, 'The tenth?');
-    expect([there(view.queryByTestId('check-in-asks-write')), there(view.queryByText('Ten questions is the most.'))]).toEqual([false, true]);
+    expect([there(view.queryByTestId('check-in-asks-write')), there(view.queryByText('Ten questions is the limit.'))]).toEqual([false, true]);
     await done(view);
     expect((await askedFor(view))!.own).toHaveLength(10);
   });
@@ -246,6 +246,18 @@ describe('what it asks', () => {
     await done(back);
     await save(back);
     expect(sent().at(-1)!.cadence_payload).toEqual({ offset_days: 6, at: '09:00' });
+  });
+
+  it('N2: under a saved one stands whom new questions reach; a message has none', async () => {
+    const to = 'go to everyone who has not had this yet. A new day or time counts for new clients.';
+    const view = await edit(checkIn());
+    expect(there(view.queryByText(`New words and questions ${to}`))).toBe(true);
+    await close(view);
+    rows = [checkIn(undefined, { asset_id: 'message' })];
+    await view.unmount();
+    client.clear();
+    const message = await edit(rows[0]);
+    expect([there(message.queryByText(`New words ${to}`)), there(message.queryByText(/questions/))]).toEqual([true, false]);
   });
 
   it('for every time the picks go along: Right away and back to a day', async () => {
