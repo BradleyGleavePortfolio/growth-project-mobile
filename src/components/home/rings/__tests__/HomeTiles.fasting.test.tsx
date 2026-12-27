@@ -438,7 +438,7 @@ it.each<[string, number, string]>([
 
 // FIX-1079-1 (#203-E152, OR-1211-1 R2): every Home tile's border is the theme's green (sc.accent) at 1 pt, on the tile's
 // outer View (HomeTile.tsx), the first host View above each tile's button; radius and minimum height stay.
-const TILES = ['protein', 'water', 'weight', 'fasting', 'habits', 'steps', 'checkin'];
+const TILES = ['carbs', 'water', 'sleep', 'weight', 'fasting', 'habits', 'steps', 'checkin'];
 const outerView = (v: View, id: string) => {
   let node = v.getByTestId(`home-tile-${id}`).parent;
   while (node && node.type !== 'View') node = node.parent;
@@ -447,7 +447,7 @@ const outerView = (v: View, id: string) => {
 it.each<[string, () => void]>([
   ['W1', () => mockFasting.getHistory.mockReturnValue(answer([]))],
   ['W2', () => mockFasting.getHistory.mockReturnValue(answer([older, running(14 * H + 50 * MIN)]))],
-])('B1 (%s): each of the seven tiles has a 1 pt border in the theme green, radius 16 and its minimum height', async (_name, arrange) => {
+])('B1 (%s): each of the eight tiles has a 1 pt border in the theme green, radius 16 and its minimum height', async (_name, arrange) => {
   arrange();
   const v = await renderTiles();
   const each = (id: string) => { const s = outerView(v, id); return [id, s.borderWidth, s.borderColor, s.borderRadius, s.minHeight]; };
