@@ -12,9 +12,9 @@ import { setVolume } from '../../../utils/workout/exerciseUnit';
 import { prettifyExerciseName } from '../../../utils/workout/buildActiveWorkout';
 import { libraryExerciseId } from '../../../utils/workout/exerciseId';
 import { useExerciseNames } from '../../../hooks/useExerciseNames';
-import { AdjustForClientEntry } from '../../../components/coach/ai-entry/AdjustForClient';
-import { layout, spacing, typography } from '../../../theme/tokens';
 import { fitShare } from '../../../ui/text/FitText';
+import { AdjustForClientEntry } from '../../../components/coach/ai-entry/AdjustForClient';
+import { spacing, typography } from '../../../theme/tokens';
 
 export function WorkoutsTab({
   workoutSessions,
@@ -121,7 +121,7 @@ export function WorkoutsTab({
             ['Exercises', ofAll(exList.length, exList.length + skipped.length)], ['Sets', ofAll(completedSets, allSets)], ['Volume (lb)', `${volume}`],
           ];
           // Each number stands whole in its third of the row; the three keep one size.
-          const room = (width - 2 * layout.gutter - 2 * styles.sessionStats.gap) / numbers.length - 2 * styles.sessionStat.padding;
+          const room = (width - 2 * styles.scrollContent.paddingHorizontal - 2 * styles.sessionStats.gap) / numbers.length - 2 * styles.sessionStat.padding;
           const share = Math.min(...numbers.map(([, n]) => fitShare(room, fontScale, [[n, heading]])));
           const number = { ...heading, fontSize: heading.fontSize * share, letterSpacing: heading.letterSpacing * share };
           return (
