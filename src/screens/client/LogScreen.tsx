@@ -32,6 +32,7 @@ import WaterTracker from '../../components/WaterTracker';
 import DailySummaryBar from '../../components/log/DailySummaryBar';
 import MealSectionCard from '../../components/log/MealSectionCard';
 import FoodSearchModal from '../../components/log/FoodSearchModal';
+import DayNotice from '../../components/log/day/DayNotice';
 import WaterRow from '../../components/log/day/WaterRow';
 import type { BrowseTab } from '../../components/log/FoodSearchView';
 import type { SavedMealFailure, SavedPart } from '../../components/log/SavedMealsTab';
@@ -72,7 +73,7 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import { AnalyticsEvents } from '../../analytics/events';
 import { ThemeContext, useTheme } from '../../theme/ThemeProvider';
 import { colors as palette, gold, layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
-import { Screen, Overline, PrimaryButton, TextLink, QuietTextButton, useScreenInsets, footerBottomPadding } from '../../ui';
+import { Screen, Overline, PrimaryButton, TextLink, useScreenInsets, footerBottomPadding } from '../../ui';
 import HapticPressable from '../../components/HapticPressable';
 import TourTip from '../../components/tour/TourTip';
 import { errorMessage } from '../../types/common';
@@ -835,7 +836,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   const remaining = macroTargets ? macroTargets.calories - dailyTotals.calories : null;
   const showDayLoading = !hasLoadedDay && (isLoading || !loadError);
   // UI-3 / FOOD-DAY-STYLEC-M: behind featureFlags.foodPlanChecklist the day shows as the C2 Style C coach's page.
-  const styleCDay = featureFlags.foodPlanChecklist && !!currentUser;
+  const styleCDay = featureFlags.foodPlanChecklist;
 
   const onRefresh = useCallback(async () => {
     if (!currentUser) return;
@@ -868,7 +869,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
 
   const notesNode = (
     <>
-      {/* Not in the first frame, before the account is known: that is the older food log, and the day takes its place. */}
+      {/* Not in the first frame, before the account is known. */}
       {currentUser ? <TourTip id="food" page={pageArea} style={{ marginBottom: 20 }} /> : null}
       {pendingElsewhere > 0 ? (
         <Note accessibilityLiveRegion="polite" testID="log-offline-pending">
@@ -896,6 +897,10 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       ) : null}
     </>
   );
+  // The day could not be read, or something in it could not be saved: said first on the page, with the same re-read as a pull.
+  const problem = loadError ? (
+    <DayNotice message={loadError} onRetry={() => void onRefresh()} busy={isLoading || refreshing} testID="log-day-data-error" />
+  ) : null;
   const summary = (part?: 'hero' | 'macros') => (
     <DailySummaryBar dailyTotals={dailyTotals} remaining={remaining} targets={macroTargets} mode={macroMode} part={part} />
   );
@@ -925,12 +930,15 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         {/* UI-3: behind featureFlags.foodPlanChecklist the day's plan checklist shows first; with no plan, this Food log. */}
         <FoodDayGate
           on={styleCDay}
+          known={!!currentUser}
           coached={!!currentUser?.coach_id}
           selectedDate={selectedDate}
           foodLogs={foodLogs}
           eaten={{ calories: dailyTotals.calories, protein: dailyTotals.protein }}
           targets={macroTargets ? { calories: macroTargets.calories, protein: macroTargets.protein } : null}
-          ready={hasLoadedDay && !loadError}
+          totals={{ carbs: dailyTotals.carbs, fat: dailyTotals.fat, targets: macroTargets ? { carbs: macroTargets.carbs, fat: macroTargets.fat } : null, mode: macroMode }}
+          ready={hasLoadedDay}
+          problem={problem}
           dayLoading={showDayLoading}
           saving={foodSaving}
           notes={notesNode}
@@ -939,16 +947,15 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           onLogPlanned={(slot) => void logPlanned(slot)}
           onPartOf={(slot) => { setPartFailure(null); setPartOf(slot); }}
           onRepeat={(slot) => void repeatMealTo(slot.usual?.meal ?? null, slot.mealType, { fillsUsualMeal: true })}
-          // `manual` false, not left out, is the first day's "Search foods..." (FoodDayView.tsx:374).
+          // `manual` false, not left out, is the first day's "Search foods..." (log/day/FirstDay).
           onSomethingElse={(meal, link, manual) => void openAddFood(meal, link, !link, manual, manual === false)}
           onPhotoOfMeal={mealPhotoOffered() ? (meal) => void openAddFood(meal, undefined, true, false, false, true) : undefined}
           onEditFood={handleEditFood}
           // R7: the Food tab has no stack; the plan meal page opens in the You stack over its home (HomeTiles.tsx:128).
           onOpenPlanMeal={navigation ? (slotId) => navigation.navigate('MoreTab', { screen: 'PlanMeal', params: planMealParams(selectedDate, slotId), initial: false }) : undefined}
         >
-          {(planNotice) => (
-            // FOODEDIT-C-M: the older food log on the Food day's forest masthead and paper page (C2 C_day, C_error,
-            // C_offline): the same parts in the same order. While the day has an error, its numbers stay under it.
+            {/* FOODEDIT-C-M: the older food log (the switch off) on the Food day's forest masthead and paper page (C2 C_day,
+                C_error, C_offline): the same parts in the same order. While the day has an error, its numbers stay under it. */}
             <FoodDayFrame
               eyebrow="Food log"
               testID="food-log"
@@ -966,19 +973,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
               }
             >
                 <ThemeContext.Provider value={onPaper}>
-                  {planNotice ? <View style={[portion.failure, styles.errorBlock]}>{planNotice}</View> : null}
-        {loadError ? (
-          <View style={[portion.failure, styles.errorBlock]} testID="log-day-data-error" accessibilityLiveRegion="polite">
-            <Text style={portion.failureText}>{loadError}</Text>
-            <QuietTextButton
-              label="Try again"
-              disabled={isLoading || refreshing}
-              onPress={() => void onRefresh()}
-              testID="log-day-data-error-retry"
-              style={styles.errorRetry}
-            />
-          </View>
-        ) : null}
+        {problem}
 
         {hasLoadedDay ? summary(loadError ? undefined : 'macros') : null}
         {notesNode}
@@ -1024,7 +1019,6 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         )}
                 </ThemeContext.Provider>
             </FoodDayFrame>
-          )}
         </FoodDayGate>
       </Screen>
 
@@ -1247,8 +1241,6 @@ const makeStyles = (colors: SemanticTokens) =>
   // Above the page (a pull or a bounce), and in the top inset FoodDayView leaves over the older log, the ground stays
   // the masthead's forest, never a cream line.
   overscroll: { position: 'absolute', left: -layout.gutter, right: -layout.gutter, top: -1000, backgroundColor: colors.surface.forestBand },
-  errorBlock: { marginTop: 0, marginBottom: layout.sectionPadY, paddingBottom: 0 },
-  errorRetry: { marginLeft: -4 },
   editModalBackdrop: {
     flex: 1,
     backgroundColor: colors.overlay,

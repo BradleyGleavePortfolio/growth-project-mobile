@@ -109,7 +109,7 @@ const open = async (date = today) => {
 };
 /** The words of a part, as they are read on one line. */
 const words = (node: unknown): string => (typeof node === 'string' ? node : ((node as { children?: unknown[] }).children ?? []).map(words).join(''));
-const page = () => words(screen.getByTestId('food-day'));
+const page = () => words(screen.getByTestId('food-day')).replace(/\u00A0/g, ' ');
 /** What of these is on the page; never a part itself in an assertion: a failing one would print the whole tree. */
 const there = (...ids: string[]) => ids.filter((id) => !!screen.queryByTestId(id));
 const says = (...lines: (string | RegExp)[]) => lines.filter((line) => screen.queryAllByText(line).length > 0);
