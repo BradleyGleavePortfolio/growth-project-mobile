@@ -1,0 +1,13 @@
+src/components/community/challenges/__tests__/AllChallenges.test.tsx
+src/components/community/challenges/__tests__/ChallengeParts.test.tsx
+src/components/community/challenges/__tests__/ChallengesTab.test.tsx
+src/screens/community/__tests__/CommunityChallengesScreen.test.tsx
+src/screens/community/__tests__/CommunityChallengeDetailScreen.test.tsx
+src/screens/community/__tests__/CommunityHomeScreen.test.tsx
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/quietLuxuryDoctrine.test.ts
+src/__tests__/screenAreaCensus.test.ts
+src/__tests__/boneSwapGuard.test.ts
+src/__tests__/greenTopsBand.test.tsx
+src/navigation/__tests__/backToOrigin.test.tsx
