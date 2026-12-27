@@ -1,0 +1,3 @@
+src/screens/coach/client-plan/__tests__/clientPlanUndo.test.tsx
+src/screens/coach/client-plan/__tests__/clientPlanUndoStays.test.tsx
+src/screens/coach/client-plan/__tests__/planSend.test.ts
