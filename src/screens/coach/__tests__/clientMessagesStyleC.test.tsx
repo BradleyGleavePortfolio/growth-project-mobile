@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { ActionSheetIOS, DeviceEventEmitter, StyleSheet, Text } from 'react-native';
-import { act, cleanup, fireEvent, render, within, type RenderResult } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, waitFor, within, type RenderResult } from '@testing-library/react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -303,6 +303,17 @@ describe('the quiet states', () => {
     const u = await chat();
     await settle();
     expect([!!u.getByTestId('chat-photo-p-0'), !!u.getByLabelText(/^Shared progress: /)]).toEqual([true, true]);
+    const fills = [u.toJSON()].flat().flatMap((p) => partsOf(p as unknown as Part)).map((p) => flat(p as never)?.backgroundColor);
+    expect(fills).not.toContain(colors.cream);
+  });
+
+  it("COACH-CHAT-BOX-M: writing an answer, the strip over the box is the page's white with a sage line", async () => {
+    mockServer.rows = [row('m1', 'client')];
+    const u = await chat();
+    await settle();
+    await fireEvent(u.getByLabelText(/^Message: words of m1/), 'longPress');
+    await fireEvent.press(await waitFor(() => u.getByLabelText('Reply')));
+    expect(flat(u.getByLabelText(/^Replying to /))).toMatchObject({ backgroundColor: colors.bone, borderTopWidth: 1, borderTopColor: fp.sageLine });
     const fills = [u.toJSON()].flat().flatMap((p) => partsOf(p as unknown as Part)).map((p) => flat(p as never)?.backgroundColor);
     expect(fills).not.toContain(colors.cream);
   });

@@ -190,6 +190,16 @@ describe('REFINE-985: the messages (c08 bubbles; 05b .mx :41, "More actions" :13
     expect(css(within(theirs).getByText('Keep Friday easy.'))).toMatchObject({ fontSize: 15, lineHeight: 21 });
   });
 
+  it('COACH-CHAT-BOX-M: a short chat stands at the top, as the chat with the coach does (the list is turned over, so its end is the top)', async () => {
+    serve({ '/community/me': ME, [COACH_URL]: { id: COACH, name: 'Alex Morgan' }, [msgsUrl(MEMBER)]: { messages: [msg(902, MEMBER, CLIENT, 'See you at the run?')] } });
+    const view = await open({ recipientId: MEMBER });
+    await waitFor(() => expect(view.getByText('See you at the run?')).toBeTruthy());
+    let list = view.getByTestId(`dm-cell-${uuid(902)}`).parent;
+    while (list && !list.props.contentContainerStyle) list = list.parent;
+    expect(StyleSheet.flatten(list?.props.contentContainerStyle as never)).toMatchObject({ flexGrow: 1, justifyContent: 'flex-end' });
+    expect(css(list as never).transform).toEqual([{ scaleY: -1 }]);
+  });
+
   it('k: each message\'s Report mark sits at its top, 05b\'s #5A5A56 at 22 pt', async () => {
     serve({ '/community/me': ME, [COACH_URL]: { id: COACH, name: 'Alex Morgan' }, [msgsUrl(COACH)]: { messages: NAMED } });
     const view = await open({ recipientId: COACH });

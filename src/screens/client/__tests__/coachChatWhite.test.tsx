@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { DeviceEventEmitter, Platform, StyleSheet, Text } from 'react-native';
-import { act, cleanup, fireEvent, render, within, type RenderResult } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, waitFor, within, type RenderResult } from '@testing-library/react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -126,6 +126,16 @@ describe('"every page white" (#DYN-E101): no cream in the chat', () => {
     await settle();
     expect(u.getAllByLabelText('Replying to: the words answered')).toHaveLength(2);
     expect(u.getByLabelText(/^Shared progress: /)).toBeTruthy();
+    expect(coloursOf(u)).not.toContain(CREAM);
+  });
+
+  // COACH-CHAT-BOX-M: the strip over the box stood on cream while a person wrote an answer.
+  it('writing an answer: the strip over the box is the page\'s white with a sage line', async () => {
+    const u = await chat();
+    await settle();
+    await fireEvent(u.getByLabelText(/^Message: words of a/), 'longPress');
+    await fireEvent.press(await waitFor(() => u.getByLabelText('Reply')));
+    expect(flat(u.getByLabelText(/^Replying to /))).toMatchObject({ backgroundColor: colors.bone, borderTopWidth: 1, borderTopColor: fp.sageLine });
     expect(coloursOf(u)).not.toContain(CREAM);
   });
 
@@ -294,6 +304,27 @@ describe('the chat "keeps its bubbles" (#203-E74)', () => {
 });
 
 describe('the days', () => {
+  // COACH-CHAT-BOX-M: as in the goal picture and on the coach's page; it stood at the foot.
+  it.each([[360, 780, 1.3], [412, 915, 1]])('a short chat stands at the top, right under the bar (%i by %i, text times %d)', async (width, height, fontScale) => {
+    const u = await chat(24);
+    await settle();
+    const laid = onPhone(page(u), { width, height, fontScale });
+    const place = (is: (p: Part) => boolean) => laid.find(({ part }) => is(part)) as Placed;
+    const bar = place((p) => p.props?.testID === 'c3b-header');
+    const day = place((p) => p.type === 'Text' && /^[A-Z][a-z]{2}, /.test((p.children ?? []).join('')));
+    expect(day.y - end(bar)).toBeGreaterThanOrEqual(0);
+    expect(day.y - end(bar)).toBeLessThan(48);
+  });
+
+  it('with no message yet the first card still fills the page, its words in the middle', async () => {
+    mockServer.rows = [];
+    const u = await chat(24);
+    await settle();
+    const first = onPhone(page(u), { width: 412, height: 915, fontScale: 1 }).find(({ part }) => part.props?.testID === 'c3b-first') as Placed;
+    expect(first.height).toBeGreaterThan(500);
+    expect(flat(u.getByTestId('c3b-first')).justifyContent).toBe('center');
+  });
+
   it('"Today" and "Yesterday" by name, an older one by its date, in small Inter', async () => {
     mockServer.rows = [row('a', 'coach', { created_at: at(-3) }), row('b', 'coach', { created_at: at(-1) }), row('c', 'client', { created_at: at(0) })];
     const u = await chat();
