@@ -238,6 +238,22 @@ describe('the day did not load', () => {
     expect(says(DAY_MESSAGE)).toEqual([]);
   });
 
+  it('with the coach\'s plan down too (no connection): one message, the day\'s; the plan\'s comes once the day is read', async () => {
+    mockUser = { id: 'client', coach_id: 'coach' };
+    planned = true;
+    planDown = true;
+    down.add(today);
+    await open();
+    expect(await screen.findByText(DAY_MESSAGE)).toBeTruthy();
+    await waitFor(() => expect(mockGet.mock.calls.some(([u]) => String(u).startsWith('/me/meal-plan/today'))).toBe(true));
+    expect(says(PLAN_MESSAGE)).toEqual([]);
+    expect(screen.getAllByText('Try again')).toHaveLength(1);
+    down.clear();
+    await fireEvent.press(screen.getByTestId('log-day-data-error-retry'));
+    expect(await screen.findByText(PLAN_MESSAGE)).toBeTruthy();
+    expect(says(DAY_MESSAGE)).toEqual([]);
+  });
+
   it('a food saved offline on that day stays to be seen, with its line, and no meal is called empty', async () => {
     mockQueue = [{ id: 'pfl_1', kind: 'search', foodItemId: 'oats', createdAt: Date.parse(`${yesterday}T08:00:00`), shown: { name: 'Rolled oats', calories: 150, protein_g: 5, carbs_g: 27, fat_g: 3 },
       log: { date: yesterday, meal_type: 'breakfast', quantity_multiplier: 1 } }];

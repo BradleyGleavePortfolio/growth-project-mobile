@@ -226,8 +226,9 @@ export default function FoodDayView(p: FoodDayViewProps) {
 
   const loading = !!p.dayLoading || (p.ready && ((p.coached && plan.isLoading) || (usualDay && past.isPending)));
   if (loading) return <DaySkeleton isToday={isToday} />;
-  // The plan has no answer yet (react-query's isLoadingError: an error and no data): say so on the page and offer the retry.
-  const planNotice = p.coached && plan.isLoadingError ? (
+  // The plan has no answer yet (react-query's isLoadingError: an error and no data): say so on the page and offer the retry. Not
+  // while the day itself was not read: that page has one message, the day's.
+  const planNotice = p.ready && p.coached && plan.isLoadingError ? (
     <DayNotice message={loadFailureMessage(plan.error, 'Your meal plan')} onRetry={() => void plan.refetch()} busy={plan.isFetching} testID="food-day-plan-error" />
   ) : null;
 
