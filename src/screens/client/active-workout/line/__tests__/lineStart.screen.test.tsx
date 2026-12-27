@@ -70,7 +70,7 @@ const EVERYTHING = day([
   row(2, { superset_group_id: 'x', rest_seconds: 45, notes: 'Heels down.' }), row(3, { superset_group_id: 'x', rest_seconds: 90, sets: 4 }),
   row(4, { weight_lbs: null, rest_seconds: null, notes: 'RPE 2. Go slow.' }), row(5, { weight_lbs: 12.5, rest_seconds: 0 }),
   row(6, { unit: 'seconds', reps_or_duration_seconds: 40, weight_lbs: null, rest_seconds: 120, notes: 'SECONDS. Breathe slowly.' }), row(7),
-], told([{ order: 3, was: { sets: 3 } }, { order: 4, was: { exercise_external_id: '9008' } }, { order: 5, was: { rest_seconds: 60 } }, { order: 7, added: true }], { removed: ['9009'] }));
+], told([{ order: 2, was: { reps_or_duration_seconds: 12 } }, { order: 3, was: { sets: 3 } }, { order: 4, was: { exercise_external_id: '9008' } }, { order: 5, was: { rest_seconds: 60 } }, { order: 7, added: true }], { removed: ['9009'] }));
 
 type Node = { type?: string; props?: Extra; children?: Array<Node | string> | null };
 const texts = (n: Node | Node[] | string | null | undefined): string[] => (
@@ -194,12 +194,13 @@ describe('all exercises', () => {
     expect(list.slice(1)).toEqual(today.slice(today.indexOf('Exercises') + 1, today.indexOf('Start workout') < 0 ? undefined : today.indexOf('Start workout')).map((line) => line.replace(/^1 sets/, '1 set')));
     expect(list).toEqual(expect.arrayContaining([
       'A', 'Wall Slide', '1 set × 6 reps · rest 1:00', 'B', 'Goblet Squat + Dumbbell Row', 'Superset · 4 rounds · rest 1:30', '3 sets × 10 reps · 35 lb', 'Heels down.',
-      'Changed by Sam · 4 sets, was 3', 'Changed by Sam · was Calf Raise', '3 sets × 10 reps · 12.5 lb · no rest', '3 sets × 40 sec · rest 2:00', 'Breathe slowly.', 'Added by Sam', 'Sam took out Walking Lunge.',
+      'Changed by Sam · was 3 × 12', 'Changed by Sam · 4 sets, was 3', 'Changed by Sam · was Calf Raise', '3 sets × 10 reps · 12.5 lb · no rest', '3 sets × 40 sec · rest 2:00', 'Breathe slowly.', 'Added by Sam', 'Sam took out Walking Lunge.',
     ]));
-    // A dot never begins a line: a hard space stands before it.
-    expect(texts(view.toJSON() as unknown as Node).filter((line) => /^(\d+ sets? ×|Superset).* ·/.test(line))).toEqual([]);
+    // Where there is no room a line turns after a dot, never inside a number.
+    const facts = texts(view.toJSON() as unknown as Node).filter((line) => /^(\d+\s*sets?\s|Superset)|×/.test(line));
+    expect([facts.length, facts.filter((line) => / ·|\d |rest | ×/.test(line))]).toEqual([9, []]);
     expect(list.filter((line) => /^[A-Z]$/.test(line))).toEqual(['A', 'B', 'C', 'D', 'E', 'F']); // a superset is one entry
-    expect(said).toHaveLength(4);
+    expect(said).toHaveLength(5);
     for (const words of said) expect(view.getByLabelText(String(words))).toBeTruthy();
   });
 });

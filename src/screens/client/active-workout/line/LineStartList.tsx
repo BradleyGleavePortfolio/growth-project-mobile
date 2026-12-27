@@ -33,8 +33,8 @@ export interface LineStartListProps {
 }
 
 const c = lineColors.light;
-/** Today's dot. It stays at the end of a line, never at the start of the next. */
-const DOT = '\u00a0· ';
+/** Today's words, "3 sets × 10 reps · 35 lb · rest 1:00". Where there is no room a line turns after a dot, never inside a number. */
+const joined = (words: Array<string | null>) => words.filter((one): one is string => !!one).map((one) => one.replace(/ /g, '\u00a0')).join('\u00a0· ');
 const serif = (size: number, ratio?: number): TextStyle =>
   ({ fontFamily: 'CormorantGaramond_500Medium', fontVariant: ['lining-nums'], fontSize: size, lineHeight: serifLine(size, ratio), color: c.ink });
 const inter = (size: number, color: string, fontFamily = 'Inter_500Medium'): TextStyle => ({ fontFamily, fontSize: size, lineHeight: interLine(size, 1.4), color });
@@ -51,16 +51,16 @@ export function LineStartList({ plan, nameOf, knownName, by, since, takenOut, on
     const changed = rowChange(ex, changes, by, knownName);
     const restChanged = changes.marks.get(ex.order)?.was?.rest_seconds !== undefined;
     const note = noteForClient(ex.notes);
-    const facts = [
+    const facts = joined([
       lineWords.sets(ex.sets, ex.reps_or_duration_seconds, isTimedRow(ex)),
       ex.weight_lbs ? lineWords.weight(ex.weight_lbs) : null,
       (ex.rest_seconds && !superset) || restChanged ? restWords(ex.rest_seconds) : null,
-    ].filter(Boolean).join(DOT);
+    ]);
     return (
       <View key={`${ex.order}-${at}`} style={superset ? styles.inner : null} testID={`line-start-row-${ex.order}`}>
         <Text allowFontScaling={false} style={superset ? inter(s.label, c.ink, strong) : serif(s.line)}>{nameOf(ex.exercise_external_id)}</Text>
         <Text allowFontScaling={false} style={inter(s.label, c.soft)}>{facts}</Text>
-        {changed ? <Text allowFontScaling={false} style={inter(s.label, c.fill, strong)} accessibilityLabel={changed.spoken}>{changed.shown}</Text> : null}
+        {changed ? <Text allowFontScaling={false} style={inter(s.label, c.fill, strong)} accessibilityLabel={changed.spoken}>{changed.shown.replace(/ ·/g, '\u00a0·').replace(/ × /g, '\u00a0×\u00a0')}</Text> : null}
         {note ? <Text allowFontScaling={false} style={[serif(s.long), italic, styles.note]}>{note}</Text> : null}
       </View>
     );
@@ -80,7 +80,7 @@ export function LineStartList({ plan, nameOf, knownName, by, since, takenOut, on
             <View>
               <Text allowFontScaling={false} style={serif(s.line)}>{rows.map((ex) => nameOf(ex.exercise_external_id)).join(' + ')}</Text>
               <Text allowFontScaling={false} style={inter(s.label, c.soft)}>
-                {[TRAIN_COPY.superset, TRAIN_COPY.rounds(roundsOf(rows)), rest ? restWords(rest) : null].filter(Boolean).join(DOT)}
+                {joined([TRAIN_COPY.superset, TRAIN_COPY.rounds(roundsOf(rows)), rest ? restWords(rest) : null])}
               </Text>
             </View>
           ) : null}
