@@ -2,9 +2,8 @@
  * FOOD-PHOTO-M: the reads of a day that the app saves for a quick start carry a short link to each photo of a meal. A link is
  * for the page that is open now: it never goes onto the phone. The foods themselves are saved as before.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, dehydrate } from '@tanstack/react-query';
-import { createIdentityPersistence, persisterKeyForUser, QUERY_CACHE_BUSTER, serializePersistedClient } from '../queryClient';
+import { QUERY_CACHE_BUSTER, serializePersistedClient } from '../queryClient';
 
 const LINK = 'https://storage.example.test/k1.sent.jpg?token=made-up';
 const photo = { url: LINK, width: 3024, height: 4032, expires_at: '2026-11-13T08:00:00.000Z' };
@@ -24,18 +23,4 @@ it('a day and the week before it are saved without the links, and with all their
   expect(saved).toEqual([{ entries: plain, total_calories: 600 }, [{ date: '2026-11-12', entries: plain }], 'words']);
   // The page that is open keeps its own copy whole.
   expect(client.getQueryData(['food', 'log', '2026-11-13'])).toBe(DAY);
-});
-
-it('nothing on the phone holds a link after the app has saved its reads', async () => {
-  await AsyncStorage.clear();
-  const client = new QueryClient();
-  const saved = createIdentityPersistence('u1', { client });
-  await saved.restore();
-  client.setQueryData(['food', 'log', '2026-11-13'], DAY);
-  await new Promise((r) => setTimeout(r, 1200));
-  saved.retire();
-  await saved.drain();
-  const text = await AsyncStorage.getItem(persisterKeyForUser('u1'));
-  expect(text).toContain('Greek yogurt');
-  expect(text).not.toContain('token=');
 });

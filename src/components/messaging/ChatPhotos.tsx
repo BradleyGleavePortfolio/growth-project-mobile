@@ -110,8 +110,8 @@ export function ChatPhotos({ id, photos, said, onLongPress, onGone }: {
   );
 }
 
-/** The photos over the whole phone: a swipe goes to the next, two fingers zoom to three times, the clock is light. */
-function FullSize({ links, first, name, onFailed, onClose }: {
+/** The photos over the whole phone: a swipe goes to the next, two fingers zoom to three times, the clock is light. Also the Food day's (FOOD-PHOTO-M). */
+export function FullSize({ links, first, name, onFailed, onClose }: {
   links: (string | null)[];
   first: number;
   name: (i: number) => string;

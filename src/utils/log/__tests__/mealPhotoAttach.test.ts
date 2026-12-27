@@ -40,7 +40,7 @@ jest.mock('../../../services/api', () => ({
 const mockEnqueue = jest.fn();
 jest.mock('../../../services/foodLogQueue', () => ({ enqueue: (...a: unknown[]) => mockEnqueue(...a) }));
 const mockArrived = jest.fn();
-jest.mock('../mealPhotoLinks', () => ({ photoArrived: (...a: unknown[]) => mockArrived(...a) }), { virtual: true });
+jest.mock('../mealPhotoLinks', () => ({ photoArrived: (...a: unknown[]) => mockArrived(...a) }));
 const DAY = '2026-11-13';
 jest.mock('../../../store/clientStore', () => ({ useClientStore: { getState: () => ({ selectedDate: '2026-11-13' }) } }));
 jest.mock('../../logger', () => ({ logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() } }));
