@@ -1,439 +1,330 @@
 /**
- * LeaderboardSettingsScreen — Phase 7C
+ * LeaderboardSettingsScreen: "Board settings", behind the sliders of the leaderboard (LEADERBOARD-SETTINGS-M, Style B of
+ * the owner's picked drawings). A client sees exactly what others see, turns it on or off, and chooses the name.
  *
- * Allows the user to:
- *   - Toggle leaderboard opt-in on/off.
- *   - Set or change their display name (max 40 chars).
- *   - Read a plain-English explainer of what is measured and what is private.
- *
- * Design doctrine:
- *   - Semantic theme palette.
- *   - Cormorant Garamond display, Inter body.
- *   - No emoji, no gamification.
- *   - Default state is opt-out — this screen exists to enable the feature.
+ * - "What others see now" is what the server has said yes to, never what was only tapped or typed. `viewer.is_opted_in`
+ *   alone decides it, never the list. The own score is not on the page while nobody else sees it (the server sends it).
+ * - The server keeps a name only while the score is shared: a name typed in private goes along with the switch.
+ * - "Member" is the server's word for no name. In the field, the switch would save it as the chosen public name.
+ * - The drawing has no save button: a name is saved when the field or the page is left, and Back waits for the answer.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { NavigationContext } from '@react-navigation/native';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { NavigationContext, useNavigation, usePreventRemove } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { radius, typography, type SemanticTokens } from '../../theme/tokens';
-import { useTheme } from '../../theme/ThemeProvider';
-import {
-  getLeaderboard,
-  setLeaderboardOptIn,
-} from '../../services/leaderboardApi';
-import { MEMBER } from '../../api/memberName';
+import CommunityPage from '../../components/community/CommunityPage';
+import { CommunityDidNotLoad, CommunityWait } from '../../components/community/CommunityStates';
+import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
+import { useMyCoachName } from '../../hooks/useCommunity';
+import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { contentRejectedMessage } from '../../api/communitySafetyApi';
-import { Screen } from '../../ui';
-import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
-import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
+import { MEMBER } from '../../api/memberName';
+import { readUserCacheSync } from '../../lib/userCache';
+import { getLeaderboard, setLeaderboardOptIn } from '../../services/leaderboardApi';
+import { useTheme } from '../../theme/useTheme';
+import { brand, forestPop as fp, neutral, radius } from '../../theme/tokens';
+import { useScreenInsets } from '../../ui';
+import { HapticService } from '../../ui/haptics/haptics.service';
+import { useFieldInView } from '../../ui/layout/keepInView';
+import { firstNameOrNull, fullNameFor, YOUR_COACH, type NamedPerson } from '../../utils/userName';
 
-// ─── Explainer component ──────────────────────────────────────────────────────
+const BAR = { title: 'Board settings', subtitle: 'Leaderboard', headerTestID: 'leaderboard-settings', testID: 'leaderboard-settings-screen' };
+/** What the score is made of, in percent: the server's own shares (backend leaderboard.service.ts, W_CHECKIN to W_STREAK). */
+export const SCORE_PARTS = { checkIns: 30, workouts: 25, meals: 20, messages: 15, streak: 10 } as const;
+const whatCounts = (coach: string): string =>
+  `Check-ins ${SCORE_PARTS.checkIns}%, workouts logged ${SCORE_PARTS.workouts}%, meals logged ${SCORE_PARTS.meals}%, ` +
+  `messages with ${coach} ${SCORE_PARTS.messages}%, check-in streak ${SCORE_PARTS.streak}%.`;
 
-function MeasuredExplainer({ styles }: { styles: ReturnType<typeof makeStyles> }) {
-  return (
-    <View style={styles.explainerCard}>
-      <Text style={styles.explainerHeading}>What is measured</Text>
-
-      <Text style={styles.explainerBody}>
-        Your combined score is calculated from five parts, all from the last 30 days,
-        weighted as follows:
-      </Text>
-
-      {([
-        ['Check-in consistency', '30%', 'Days you submitted a check-in in the last 30 days.'],
-        ['Workouts logged',      '25%', 'Workouts recorded relative to a 3-per-week target.'],
-        ['Meals logged',         '20%', 'Food entries logged; 90 in 30 days is the full 20%.'],
-        ['Coach engagement',     '15%', 'Messages sent to your coach in the last 30 days.'],
-        ['Streak bonus',         '10%', 'Your current check-in streak (30 days = maximum).'],
-      ] as const).map(([label, weight, desc]) => (
-        <View key={label} style={styles.metricRow}>
-          <View style={styles.metricLeft}>
-            <Text style={styles.metricLabel}>{label}</Text>
-            <Text style={styles.metricWeight}>{weight}</Text>
-          </View>
-          <Text style={styles.metricDesc}>{desc}</Text>
-        </View>
-      ))}
-
-      <View style={styles.explainerDivider} />
-
-      <Text style={styles.explainerHeading}>What is never shared</Text>
-      <Text style={styles.explainerBody}>
-        Your body weight, body fat percentage, income figures, financial account
-        balances, and any health data you have not explicitly shared with your
-        coach are never surfaced on this leaderboard.
-      </Text>
-
-      <View style={styles.explainerDivider} />
-
-      <Text style={styles.explainerHeading}>Who can see you</Text>
-      <Text style={styles.explainerBody}>
-        Clients on your coach's roster can see your display name and score here.
-        Opting out removes your row from this leaderboard.
-      </Text>
-    </View>
-  );
+/** The name the server gives a person who chose none: the first word and the last word's first letter ("Jordan B."). */
+function usualName(person: NamedPerson | null): string {
+  const words = (fullNameFor(person) ?? '').split(/\s+/).filter(Boolean);
+  if (!words.length) return MEMBER;
+  return words.length > 1 ? `${words[0]} ${Array.from(words[words.length - 1])[0]}.` : words[0];
 }
 
-// ─── Main screen ──────────────────────────────────────────────────────────────
+interface Page {
+  phase: 'loading' | 'failed' | 'ready';
+  /** Where the switch stands: at once, before the server has answered. */
+  on: boolean;
+  /** What the server has said yes to: shared or not, the name chosen ('' for none), the name shown for it, the score. */
+  shared: boolean;
+  name: string;
+  shown: string;
+  score: number | null;
+  typed: string;
+  switching: boolean;
+  saving: boolean;
+  /** The name the server has just taken, for the tick, and the last one it has not. */
+  saved: string | null;
+  failed: string | null;
+  problem: { at: 'switch' | 'name'; words: string } | null;
+}
+const START: Page = {
+  phase: 'loading', on: false, shared: false, name: '', shown: '', score: null, typed: '',
+  switching: false, saving: false, saved: null, failed: null, problem: null,
+};
 
-export default function LeaderboardSettingsScreen() {
-  const keyboardOffset = useScreenAreaKeyboardOffset();
-  const { semanticColors: sc } = useTheme();
-  const styles = useMemo(() => makeStyles(sc), [sc]);
-  const [loading, setLoading]           = useState(true);
-  const [saving, setSaving]             = useState(false);
-  const [error, setError]               = useState<string | null>(null);
-  const [isOptedIn, setIsOptedIn]       = useState(false);
-  const [displayName, setDisplayName]   = useState('');
-  const [savedName, setSavedName]       = useState('');
-  // Both host stacks hide the native header.
-  const navigation = React.useContext(NavigationContext);
-  const canGoBack = navigation?.canGoBack() ?? false;
+/** Reads and saves the person's place on the board. `usual`: the name the board shows for a person who chose none. */
+function useBoardSettings(usual: string) {
+  const [page, setPage] = useState(START);
+  const now = useRef(page); // the same page for a save that answers later
+  const usualNow = useRef(usual);
+  usualNow.current = usual;
+  const put = useCallback((change: Partial<Page>) => { now.current = { ...now.current, ...change }; setPage(now.current); }, []);
 
   const load = useCallback(async () => {
-    setError(null);
-    setLoading(true);
+    put({ phase: 'loading' });
+    const answer = await getLeaderboard().catch(() => null);
+    if (!answer) return put({ phase: 'failed' });
+    const shared = answer.viewer.is_opted_in;
+    const own = answer.entries.find((e) => e.isRequester);
+    const shown = own?.displayName ?? usualNow.current;
+    const name = shown === MEMBER || shown === usualNow.current ? '' : shown;
+    put({ phase: 'ready', on: shared, shared, name, shown, typed: name, score: own?.combinedScore ?? answer.viewer.score });
+  }, [put]);
+  useEffect(() => { void load(); }, [load]);
+
+  // One save at a time, in the order asked: a name can never turn on again what the switch has just turned off.
+  const line = useRef<Promise<unknown>>(Promise.resolve());
+  const inLine = useCallback((job: () => Promise<boolean>): Promise<boolean> => {
+    const done = line.current.then(job);
+    line.current = done;
+    return done;
+  }, []);
+  const saves = useRef(0);
+  /** Asks the server for `enabled` and `name`. Yes: the page shows it, then reads the row again as the board has it. */
+  const ask = useCallback(async (enabled: boolean, name: string, otherwise: Page['problem']): Promise<boolean> => {
+    saves.current += 1;
+    const mine = saves.current;
     try {
-      const result = await getLeaderboard();
-      // Use the explicit backend field — never infer from entries list membership.
-      const optedIn = result.viewer.is_opted_in;
-      setIsOptedIn(optedIn);
-      // When opted in the self entry is in the ranked list; populate the display name from it.
-      const selfEntry = result.entries.find((e) => e.isRequester);
-      if (selfEntry) {
-        // "Member" is no name of the person's own. In the box, the switch would save it as the chosen public name.
-        const own = selfEntry.displayName === MEMBER ? '' : selfEntry.displayName ?? '';
-        setSavedName(own);
-        setDisplayName(own);
-      }
-    } catch {
-      setError('Unable to load your leaderboard settings. Check your connection.');
-    } finally {
-      setLoading(false);
+      await setLeaderboardOptIn({ enabled, displayName: enabled && name ? name : undefined });
+    } catch (err) {
+      // The server's word check says why; that reason belongs to the name, also when the switch sent it.
+      const why = contentRejectedMessage(err);
+      put({
+        switching: false, saving: false, on: now.current.shared, failed: enabled ? name : now.current.failed,
+        problem: why ? { at: 'name', words: why } : otherwise,
+      });
+      return false;
     }
+    put({
+      switching: false, saving: false, on: enabled, shared: enabled, name: enabled ? name : '', shown: name || usualNow.current,
+      saved: enabled && (name || now.current.saving) ? name : null, failed: null, problem: null,
+    });
+    if (enabled) {
+      void getLeaderboard().then((answer) => {
+        const own = answer.viewer.is_opted_in ? answer.entries.find((e) => e.isRequester) : null;
+        if (own && mine === saves.current) put({ shown: own.displayName, score: own.combinedScore });
+      }).catch(() => undefined); // the row stays as saved
+    }
+    return true;
+  }, [put]);
+
+  const turn = useCallback((on: boolean) => {
+    if (now.current.switching) return;
+    void HapticService.selection();
+    const name = now.current.typed.trim();
+    put({ on, switching: true, problem: null });
+    void inLine(() => ask(on, name, { at: 'switch', words: 'Could not save your preference. Try again.' }));
+  }, [ask, inLine, put]);
+
+  /** Saves the typed name if the board has another one. False: not saved, and the page says why. */
+  const saveName = useCallback((again: boolean): Promise<boolean> => inLine(async () => {
+    const name = now.current.typed.trim();
+    if (!now.current.shared || !now.current.on || name === now.current.name) return true;
+    if (!again && name === now.current.failed) return false;
+    put({ saving: true, problem: null });
+    return ask(true, name, { at: 'name', words: 'Could not save your display name. Try again.' });
+  }), [ask, inLine, put]);
+
+  const type = useCallback((typed: string) => {
+    put({ typed, problem: now.current.problem?.at === 'name' ? null : now.current.problem });
+  }, [put]);
+  return { page, load, turn, type, saveName };
+}
+
+/** An iPhone says these words aloud when they come; Android's own live region does it there. */
+function useSpoken(words: string | null): void {
+  useEffect(() => { if (Platform.OS === 'ios' && words) AccessibilityInfo.announceForAccessibility(words); }, [words]);
+}
+
+/**
+ * Stands on the page only while it holds a name the board does not have. Back, the phone's own Back and the swipe then
+ * wait for the save (usePreventRemove, because an iPhone's swipe does not ask a listener). A second Back waits for nothing.
+ */
+function HoldBack({ save }: { save: () => Promise<boolean> }): null {
+  const navigation = useNavigation();
+  const waiting = useRef(false);
+  usePreventRemove(true, ({ data }) => {
+    const first = !waiting.current;
+    waiting.current = first;
+    if (!first) return navigation.dispatch(data.action);
+    void save().then((saved) => {
+      if (saved && waiting.current) navigation.dispatch(data.action);
+      waiting.current = false;
+    });
+  });
+  return null;
+}
+
+export default function LeaderboardSettingsScreen({ route }: { route?: { params?: { at?: 'what-counts' } } }): React.ReactElement {
+  const navigation = useContext(NavigationContext);
+  const insets = useScreenInsets();
+  const { semanticColors: sc } = useTheme();
+  const user = useCurrentUser();
+  const client = user ?? readUserCacheSync();
+  const usual = useMemo(() => usualName(client), [client]);
+  // The coach as Community home names them, and by no name once the coaching chat is closed.
+  const chat = useCoachChatClosed(client?.coach_id);
+  const coachName = firstNameOrNull(useMyCoachName(client?.coach_id).name);
+  const coach = chat.known && !chat.closed && coachName ? coachName : YOUR_COACH;
+
+  const { page, load, turn, type, saveName } = useBoardSettings(usual);
+  const typed = page.typed.trim();
+  const ticked = page.shared && page.saved !== null && page.saved === typed;
+  useSpoken(page.problem?.words ?? null);
+  useSpoken(ticked ? 'Saved' : null);
+
+  // Another tab in front, or the keyboard put away with the phone's own key: the field is left there too.
+  const field = useRef<TextInput>(null);
+  const [inUse, setInUse] = useState(false);
+  useEffect(() => navigation?.addListener('blur', () => { void saveName(false); }), [navigation, saveName]);
+  useEffect(() => {
+    const hidden = Keyboard.addListener('keyboardDidHide', () => field.current?.blur());
+    return () => hidden.remove();
   }, []);
 
+  const view = useFieldInView(90); // the field over the keyboard, with the line or the reason under it
+  // "How the score works" on the board opens the page here.
+  const counts = useRef<Text>(null);
+  const [countsY, setCountsY] = useState<number | null>(null);
+  const atCounts = route?.params?.at === 'what-counts';
+  const toCounts = atCounts && countsY !== null;
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!toCounts) return undefined;
+    view.ref.current?.scrollTo({ y: countsY - 20, animated: false });
+    // Once the page has slid in: before that the phone gives the focus to the bar again.
+    const later = setTimeout(() => {
+      if (Platform.OS !== 'web' && counts.current) AccessibilityInfo.sendAccessibilityEvent(counts.current, 'focus');
+    }, 500);
+    return () => clearTimeout(later);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page opens; not when the lines above it grow
+  }, [toCounts]);
 
-  const handleToggle = async (value: boolean) => {
-    setError(null);
-    setIsOptedIn(value);
-    setSaving(true);
-    try {
-      await setLeaderboardOptIn({
-        enabled: value,
-        displayName: value && displayName.trim() ? displayName.trim() : undefined,
-      });
-    } catch (err) {
-      // Revert optimistic update; a name the community filter refuses says why.
-      setIsOptedIn(!value);
-      setError(contentRejectedMessage(err) ?? 'Could not save your preference. Try again.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSaveName = async () => {
-    if (!isOptedIn) return;
-    setError(null);
-    setSaving(true);
-    try {
-      await setLeaderboardOptIn({
-        enabled: true,
-        displayName: displayName.trim() || undefined,
-      });
-      setSavedName(displayName.trim());
-    } catch (err) {
-      setError(contentRejectedMessage(err) ?? 'Could not save your display name. Try again.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const nameChanged = displayName.trim() !== savedName.trim();
-
-  const backBar = canGoBack ? (
-    <Pressable
-      onPress={() => navigation?.goBack()}
-      style={styles.backButton}
-      accessibilityRole="button"
-      accessibilityLabel="Back"
-      testID="leaderboard-settings-back"
-    >
-      <Ionicons name="chevron-back" size={22} color={sc.accentText} />
-      <Text style={styles.backText}>Back</Text>
-    </Pressable>
-  ) : null;
-
-  if (loading) {
+  if (page.phase !== 'ready') {
     return (
-      <Screen edges={['top']} scroll={false} header={backBar} contentStyle={styles.bare} testID="leaderboard-settings-screen">
-        <View style={styles.centered} testID="leaderboard-settings-loading">
-          <ActivityIndicator color={sc.accent} size="large" accessibilityLabel="Loading leaderboard settings" />
-        </View>
-      </Screen>
+      <CommunityPage {...BAR}>
+        {page.phase === 'loading' ? <View style={s.wait}><CommunityWait label="Loading leaderboard settings" testID="leaderboard-settings-loading" /></View>
+          : <CommunityDidNotLoad words="Board settings did not load. Check your connection, then try again."
+            retryLabel="Retry loading board settings" onRetry={() => void load()} testID="leaderboard-settings-error" />}
+      </CommunityPage>
     );
   }
 
+  const problem = (at: 'switch' | 'name') => (page.problem?.at !== at ? null : (
+    <Text style={s.problem} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="leaderboard-settings-problem">{page.problem.words}</Text>
+  ));
   return (
-    <Screen edges={['top']} scroll={false} header={backBar} contentStyle={styles.bare} testID="leaderboard-settings-screen">
-      <KeyboardAvoidingView keyboardVerticalOffset={keyboardOffset} style={styles.fill}>
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-
-          {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.title}>Leaderboard settings</Text>
-            <Text style={styles.subtitle}>
-              Opt in to compare your habit consistency with others on your coach's roster.
-            </Text>
-          </View>
-
-          {/* Toggle row */}
-          <View style={styles.section}>
-            <View style={styles.toggleRow} testID="leaderboard-settings-toggle-row">
-              <View style={styles.toggleLeft}>
-                <Text style={styles.toggleLabel}>Appear on leaderboard</Text>
-                <Text style={styles.toggleSub}>
-                  {isOptedIn ? 'Visible to your coach\'s roster.' : 'Hidden from this leaderboard.'}
-                </Text>
+    <CommunityPage {...BAR}>
+      {page.shared && typed !== page.name && typed !== page.failed ? <HoldBack save={() => saveName(false)} /> : null}
+      <ScrollView {...view} contentContainerStyle={[s.page, { paddingBottom: 24 + insets.bottom }]} keyboardShouldPersistTaps="handled">
+        <View style={[s.card, s.first]}>
+          <Text accessibilityRole="header" style={s.overline}>What others see now</Text>
+          {page.shared ? (
+            <>
+              <View style={[s.panel, s.row]} accessible testID="leaderboard-settings-panel"
+                accessibilityLabel={page.score === null ? page.shown : `${page.shown}, score ${page.score} of 100`}>
+                <View style={s.who}>
+                  <Text style={s.strong}>{page.shown}</Text>
+                  <View style={[s.track, { backgroundColor: sc.data.trackLight }]}>
+                    {page.score ? <View style={[s.fill, { width: `${Math.min(100, page.score)}%` }]} /> : null}
+                  </View>
+                </View>
+                {page.score === null ? null : <Text style={[s.strong, s.score]}>{page.score}</Text>}
               </View>
-              <Switch
-                value={isOptedIn}
-                onValueChange={handleToggle}
-                disabled={saving}
-                trackColor={{ false: sc.border, true: sc.accent }}
-                thumbColor={sc.textOnAccent}
-                testID="leaderboard-opt-in-switch"
-                accessibilityLabel="Toggle leaderboard opt-in"
-              />
+              <Text style={[s.small, s.under]}>You can stop any time.</Text>
+            </>
+          ) : (
+            <View style={s.panel} accessible testID="leaderboard-settings-panel">
+              <Text style={s.strong}>Nothing. You are private.</Text>
+              <Text style={s.small}>Your name and score stay off the board until you share.</Text>
             </View>
+          )}
+          {/* The whole row is the switch for a finger; for a screen reader the switch itself says it all. */}
+          <Pressable accessible={false} disabled={page.switching} onPress={() => turn(!page.on)} style={s.switchRow} testID="leaderboard-settings-toggle-row">
+            <Text style={s.switchText} accessible={false} importantForAccessibility="no">Share my place</Text>
+            <Switch value={page.on} onValueChange={turn} disabled={page.switching} accessibilityLabel="Share my place" testID="leaderboard-opt-in-switch"
+              trackColor={{ false: fp.sageLine, true: fp.forest }} thumbColor={neutral[0]} ios_backgroundColor={fp.sageLine} />
+          </Pressable>
+          {problem('switch')}
+        </View>
+
+        <View style={[s.card, s.second]}>
+          <Text accessibilityRole="header" style={s.overline}>Name on the board</Text>
+          <View style={[s.field, inUse ? s.fieldInUse : null]}>
+            <TextInput
+              ref={field}
+              value={page.typed}
+              onChangeText={type}
+              onFocus={() => setInUse(true)}
+              onBlur={() => { setInUse(false); void saveName(true); }}
+              placeholder={usual === MEMBER ? undefined : usual}
+              placeholderTextColor={fp.n700}
+              maxLength={40}
+              autoCapitalize="words"
+              returnKeyType="done"
+              accessibilityLabel="Name on the board"
+              style={s.input}
+              testID="leaderboard-settings-name-input"
+            />
+            {page.saving ? <ActivityIndicator color={fp.forest} accessibilityLabel="Saving" />
+              : ticked ? (
+                <View accessible accessibilityLabel="Saved" accessibilityLiveRegion="polite" testID="leaderboard-settings-saved">
+                  <Ionicons name="checkmark" size={22} color={fp.forest} />
+                </View>
+              ) : null}
           </View>
+          {problem('name') ?? <Text style={[s.small, s.under]}>Up to 40 characters. Blank uses your first name and last initial.</Text>}
+        </View>
 
-          {/* Display name */}
-          {isOptedIn && (
-            <View style={styles.section}>
-              <Text style={styles.sectionLabel}>Display name</Text>
-              <Text style={styles.sectionSub}>
-                Shown to your coach's other clients. Max 40 characters. Leave blank to use
-                your first name and last initial.
-              </Text>
-              <TextInput
-                style={styles.nameInput}
-                value={displayName}
-                onChangeText={setDisplayName}
-                placeholder="e.g. Alex T."
-                placeholderTextColor={sc.textMuted}
-                maxLength={40}
-                autoCapitalize="words"
-                testID="leaderboard-settings-name-input"
-              />
-              {nameChanged && (
-                <Pressable
-                  style={[styles.saveButton, saving && styles.saveButtonDisabled]}
-                  onPress={handleSaveName}
-                  disabled={saving}
-                  testID="leaderboard-settings-save-name"
-                  accessibilityRole="button"
-                  accessibilityLabel="Save display name"
-                >
-                  <Text style={[styles.saveButtonText, saving && { color: sc.textOnDisabled }]}>{saving ? 'Saving…' : 'Save name'}</Text>
-                </Pressable>
-              )}
-            </View>
-          )}
-
-          {/* Error */}
-          {error && (
-            <View style={styles.errorBanner} testID="leaderboard-settings-error">
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          )}
-
-          {/* Explainer */}
-          <MeasuredExplainer styles={styles} />
-
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </Screen>
+        <View style={s.plain} onLayout={atCounts ? (e) => setCountsY(e.nativeEvent.layout.y) : undefined} testID="leaderboard-settings-what-counts">
+          <Text ref={counts} accessibilityRole="header" style={s.overline}>What counts, last 30 days</Text>
+          <Text style={s.body}>{whatCounts(coach)}</Text>
+        </View>
+        <View style={s.plain}>
+          <Text accessibilityRole="header" style={s.overline}>Never shown</Text>
+          <Text style={s.body}>Body weight, body fat, money, and health data you have not shared.</Text>
+        </View>
+      </ScrollView>
+    </CommunityPage>
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
-  // Screen (src/ui) owns the top inset, background and side insets (B13, B28).
-  bare: { paddingHorizontal: 0, paddingBottom: 0 },
-  fill: { flex: 1 },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: sc.bgPrimary,
-  },
-  scrollContent: {
-    paddingBottom: 48,
-  },
-  backButton: { minHeight: 44, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 },
-  backText: { fontFamily: 'Inter-Medium', fontSize: 15, color: sc.accentText },
-  header: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 16,
-    borderBottomWidth: 0.5,
-    borderBottomColor: sc.border,
-  },
-  title: {
-    ...typography.h1,
-    color: sc.textPrimary,
-    letterSpacing: 0.2,
-    marginBottom: 6,
-  },
-  subtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 14,
-    color: sc.textMuted,
-    lineHeight: 21,
-  },
-  section: {
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-    borderBottomWidth: 0.5,
-    borderBottomColor: sc.border,
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  toggleLeft: {
-    flex: 1,
-    marginRight: 16,
-  },
-  toggleLabel: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 15,
-    color: sc.textPrimary,
-  },
-  toggleSub: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    color: sc.textMuted,
-    marginTop: 3,
-  },
-  sectionLabel: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 14,
-    color: sc.textPrimary,
-    marginBottom: 4,
-  },
-  sectionSub: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    color: sc.textMuted,
-    lineHeight: 18,
-    marginBottom: 12,
-  },
-  nameInput: {
-    borderWidth: 1,
-    borderColor: sc.border,
-    borderRadius: radius.input,
-    padding: 12,
-    fontFamily: 'Inter-Regular',
-    fontSize: 14,
-    color: sc.textPrimary,
-    backgroundColor: sc.bgPrimary,
-    marginBottom: 12,
-  },
-  saveButton: {
-    backgroundColor: sc.accent,
-    borderRadius: radius.button,
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  saveButtonDisabled: {
-    backgroundColor: sc.disabledBg,
-  },
-  saveButtonText: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 14,
-    color: sc.textOnAccent,
-    letterSpacing: 0.4,
-  },
-  errorBanner: {
-    marginHorizontal: 20,
-    marginTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: sc.border,
-    padding: 12,
-  },
-  errorText: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    color: sc.textPrimary,
-    lineHeight: 20,
-  },
-  explainerCard: {
-    margin: 20,
-    paddingVertical: 20,
-  },
-  explainerHeading: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 18,
-    color: sc.textPrimary,
-    marginBottom: 10,
-  },
-  explainerBody: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    color: sc.textMuted,
-    lineHeight: 21,
-    marginBottom: 14,
-  },
-  explainerDivider: {
-    height: 0.5,
-    backgroundColor: sc.border,
-    marginVertical: 16,
-  },
-  metricRow: {
-    flexDirection: 'row',
-    marginBottom: 10,
-  },
-  metricLeft: {
-    width: 120,
-    marginRight: 12,
-  },
-  metricLabel: {
-    fontFamily: 'Inter-Medium',
-    fontSize: 13,
-    color: sc.textPrimary,
-  },
-  metricWeight: {
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    color: sc.textMuted,
-    fontVariant: ['tabular-nums'],
-    marginTop: 1,
-  },
-  metricDesc: {
-    flex: 1,
-    fontFamily: 'Inter-Regular',
-    fontSize: 13,
-    color: sc.textMuted,
-    lineHeight: 18,
-  },
+const CARD = 20; // GOAL 12: a card of the community's pages, with a line and no shadow
+const s = StyleSheet.create({
+  page: { paddingTop: 20 },
+  wait: { padding: 16, paddingTop: 20 },
+  card: { marginHorizontal: 16, paddingHorizontal: 20, paddingTop: 20, backgroundColor: neutral[0], borderWidth: 1, borderRadius: CARD, borderColor: fp.sageLine },
+  first: { paddingBottom: 8 },
+  second: { marginTop: 16, paddingBottom: 20 },
+  plain: { marginHorizontal: 24, marginTop: 20 },
+  overline: { fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.1, textTransform: 'uppercase', color: brand[500], marginBottom: 8 },
+  body: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 24, color: fp.n700 },
+  small: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, color: fp.n700 },
+  strong: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 22, color: fp.ink },
+  under: { marginTop: 8 },
+  // The own row as the board draws it.
+  panel: { minHeight: 54, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 11, borderRadius: radius.input, backgroundColor: fp.sage },
+  row: { flexDirection: 'row', alignItems: 'center', columnGap: 12 },
+  who: { flex: 1, minWidth: 0 },
+  score: { minWidth: 24, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  track: { height: 5, borderRadius: radius.chip, overflow: 'hidden', marginTop: 5 },
+  fill: { height: 5, borderRadius: radius.chip, backgroundColor: fp.forest },
+  switchRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', columnGap: 12 },
+  switchText: { flex: 1, fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 22, color: fp.ink },
+  // GOAL: 52 tall, a line at rest and a forest edge in use; the padding gives way to the thicker edge.
+  field: { minHeight: 52, flexDirection: 'row', alignItems: 'center', columnGap: 8, paddingHorizontal: 14, borderWidth: 1, borderColor: fp.sageLine, borderRadius: radius.input, backgroundColor: neutral[0] },
+  fieldInUse: { borderWidth: 1.5, borderColor: fp.forest, paddingHorizontal: 13.5 },
+  input: { flex: 1, minWidth: 0, minHeight: 49, paddingVertical: 0, fontFamily: 'Inter_400Regular', fontSize: 16, color: fp.ink },
+  problem: { fontFamily: 'Inter_500Medium', fontSize: 15, lineHeight: 22, color: fp.ink, marginTop: 8, marginBottom: 8 },
 });

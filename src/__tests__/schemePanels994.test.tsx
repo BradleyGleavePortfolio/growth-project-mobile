@@ -302,6 +302,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/client/HouseCoachConfirmScreen.tsx', 2, 'hairline, step dot'],
   ['screens/client/HouseCoachScreen.tsx', 4, 'hairline on a white card, step dot'],
   ['screens/client/HousePackageScreen.tsx', 1, 'hairline'],
+  ['screens/client/LeaderboardSettingsScreen.tsx', 4, 'switch track, hairline on a white card, the own row as the board draws it (LEADERBOARD-SETTINGS-M: what others see), hairline on a white field'],
   ['screens/client/PrepGuideScreen.tsx', 2, 'remapped to the page colour: not a pale green on screen'],
   ['screens/client/WorkoutHistoryEditScreen.tsx', 4, 'hairline on a white field'],
   ['screens/client/YouScreen.tsx', 2, 'hairline on a white card'],
