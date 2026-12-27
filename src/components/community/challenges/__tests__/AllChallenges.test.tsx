@@ -155,7 +155,7 @@ describe('open to join', () => {
     expect(StyleSheet.flatten(screen.getByTestId('community-challenge-listitem-km').props.style)).toMatchObject({ backgroundColor: neutral[0], borderColor: fp.sageLine, borderRadius: 20 });
     // Measured on the board: a white card's title is 21, the deep card's 24; a card with Join is 152 high.
     expect(StyleSheet.flatten(screen.getByText('100 km walking month').props.style)).toMatchObject({ fontSize: 21, lineHeight: 27, marginTop: 0 });
-    expect(StyleSheet.flatten(screen.getByText('Open to join').props.style)).toMatchObject({ marginTop: 6, marginBottom: 13 });
+    expect(StyleSheet.flatten(screen.getByText('Open to join').props.style)).toMatchObject({ marginTop: 0, marginBottom: 13 }); // the first on the page; under a card 6 more
     const join = StyleSheet.flatten(screen.getByTestId('community-challenge-join-km').props.style);
     expect(join).toMatchObject({ borderWidth: 1, borderColor: fp.forest, borderRadius: 12 });
     expect(join.minHeight).toBeGreaterThanOrEqual(44);

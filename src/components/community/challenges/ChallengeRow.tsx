@@ -54,15 +54,15 @@ export default function ChallengeRow({ cell: { challenge: c, mine, group, first 
   return (
     <>
       {first && HEADS[group] ? <Overline header style={[s.head, top ? s.top : null]}>{HEADS[group] ?? ''}</Overline> : null}
-      <View role="listitem" style={[s.item, deep ? s.deep : [challengeCard, s.white]]} testID={`community-challenge-listitem-${c.id}`}>
+      <View role="listitem" style={[s.item, deep ? s.deep : [challengeCard, s.white, group === 'over' ? s.whiteOver : null]]} testID={`community-challenge-listitem-${c.id}`}>
         <HapticPressable intent="light" onPress={onOpen}
           accessibilityRole="button" accessibilityLabel={spoken.filter(Boolean).join(', ')} style={group === 'over' ? s.over : s.open} testID={`community-challenge-card-${c.id}`}>
           {group === 'over' && reached ? <View style={s.tick} testID={`community-challenge-reached-${c.id}`}><Glyph name="check" size={16} color={fp.ink} weight={2} /></View> : null}
           <View style={group === 'over' ? s.grow : null}>
             {deep ? <Overline style={s.muted}>You are in</Overline> : null}
-            <Text style={group === 'over' ? s.overTitle : [s.title, deep ? s.onDeep : null]}>{c.title}</Text>
+            <Text style={group === 'over' ? s.overTitle : [s.title, deep ? s.onDeep : s.titleWhite]}>{c.title}</Text>
             {deep && running && mine ? <ChallengeProgress deep value={mine.progress_value} target={c.target_value} unit={c.unit} /> : null}
-            {line ? <Text style={[s.line, deep ? s.muted : null, deep && running ? s.foot : null]}>{line}</Text> : null}
+            {line ? <Text style={[s.line, deep ? s.muted : null, deep && running ? s.foot : group === 'over' ? s.overLine : null]}>{line}</Text> : null}
           </View>
         </HapticPressable>
         {group === 'open' ? (
@@ -81,22 +81,26 @@ export default function ChallengeRow({ cell: { challenge: c, mine, group, first 
 
 const WORDS = { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 21, color: fp.n700 } as const;
 const s = StyleSheet.create({
-  head: { marginTop: 8, marginBottom: 12, marginLeft: 4 },
+  // Every number here is measured on the board (COMMX2, "Challenges").
+  head: { marginTop: 6, marginBottom: 13, marginLeft: 4 },
   top: { marginTop: 0 },
   item: { marginBottom: 16 },
   deep: { backgroundColor: fp.deep, borderRadius: 20, padding: 20 },
-  white: { padding: 19 }, // and its line of 1
+  white: { paddingVertical: 19, paddingHorizontal: 19 }, // and its line of 1
+  whiteOver: { paddingHorizontal: 15 },
   open: { minHeight: 44 },
   title: { ...TITLE, fontSize: 24, lineHeight: 30, marginTop: 2 },
+  titleWhite: { fontSize: 21, lineHeight: 27, marginTop: 0 },
   onDeep: { color: fp.onDeep },
   muted: { color: fp.onDeepMuted },
   line: { ...WORDS, marginTop: 4 },
   foot: { marginTop: 10 },
+  overLine: { marginTop: 0 },
   over: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
   overTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 21, color: fp.ink },
   tick: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: fp.moss, backgroundColor: fp.leaf, alignItems: 'center', justifyContent: 'center' },
   grow: { flex: 1 },
   problem: { fontFamily: 'Inter_500Medium', fontSize: 15, lineHeight: 22, color: fp.ink, marginTop: 8 },
-  join: { alignSelf: 'flex-start', minWidth: 64, minHeight: 48, marginTop: 14, paddingHorizontal: 16, borderRadius: radius.button, borderWidth: 1, borderColor: fp.forest, alignItems: 'center', justifyContent: 'center' },
+  join: { alignSelf: 'flex-start', minWidth: 64, minHeight: 48, marginTop: 12, paddingHorizontal: 16, borderRadius: radius.button, borderWidth: 1, borderColor: fp.forest, alignItems: 'center', justifyContent: 'center' },
   joinText: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 21, color: fp.forest },
 });

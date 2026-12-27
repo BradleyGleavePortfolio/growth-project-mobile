@@ -103,7 +103,7 @@ export function ChallengeProgress({ value, target, unit, deep = false }: { value
         {rest ? <Text style={[s.rest, deep ? s.mutedDeep : null]}>{rest}</Text> : null}
       </View>
       {goal === null ? null : (
-        <View style={s.bar}>
+        <View style={[s.bar, deep ? s.barDeep : null]}>
           {pieces
             ? Array.from({ length: goal }, (_, i) => (
               <View key={i} style={[s.piece, i < Math.floor(value) ? done : open]} testID={i < Math.floor(value) ? 'challenge-piece-done' : 'challenge-piece-open'} />
@@ -142,6 +142,7 @@ const s = StyleSheet.create({
   number: { ...TITLE, fontSize: 58, lineHeight: 58 },
   rest: { flexShrink: 1, fontFamily: 'Inter_400Regular', fontSize: 16.5, lineHeight: 22, color: fp.n700 },
   bar: { flexDirection: 'row', columnGap: 3 },
+  barDeep: { marginTop: 2 },
   piece: { flex: 1, height: 10, borderRadius: 3, backgroundColor: fp.sageLine, overflow: 'hidden' },
   done: { backgroundColor: fp.forest },
   doneDeep: { backgroundColor: fp.leaf },
