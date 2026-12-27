@@ -97,7 +97,9 @@ export interface ActionQueueItem {
     | 'bloodwork_review'
     | 'roman_urgent_reply'
     | 'roman_eating_disorder_reply'
-    | 'roman_crisis_reply';
+    | 'roman_crisis_reply'
+    | 'community_photo_safety'
+    | 'community_text_safety';
   message: string;          // plain English, generated server-side
   created_at: string;
   dismissed_at: string | null;
@@ -107,17 +109,27 @@ export interface ActionQueueItem {
    */
   quote?: string | null;
   sent_at?: string | null;
+  /** A community safety alert from a space: that space. Absent for the Hall and a win, and from an older server. */
+  space_id?: string;
 }
 
 export type SafetyAlertType = 'roman_urgent_reply' | 'roman_eating_disorder_reply' | 'roman_crisis_reply';
 
 const SAFETY_ALERT_TYPES: readonly string[] = ['roman_urgent_reply', 'roman_eating_disorder_reply', 'roman_crisis_reply'];
 
+/** A Roman safety alert: it has its own alert page and may carry a quote. What is pinned: isPinnedAlert. */
 export function isSafetyAlert(
   item: ActionQueueItem,
 ): item is ActionQueueItem & { alert_type: SafetyAlertType } {
   return SAFETY_ALERT_TYPES.includes(item.alert_type);
 }
+
+/** A safety alert from the community (a stopped photo, a text): no Roman page, no quote; openCommunityAlert opens it. */
+export const isCommunityAlert = (item: ActionQueueItem): boolean =>
+  item.alert_type === 'community_photo_safety' || item.alert_type === 'community_text_safety';
+
+/** Every safety alert, Roman's and the community's: pinned first and drawn in safety gold. */
+export const isPinnedAlert = (item: ActionQueueItem): boolean => isSafetyAlert(item) || isCommunityAlert(item);
 
 /**
  * Owner #ROMAN-CRISIS-ALERT: a crisis alert never shows the client's words.
