@@ -11,8 +11,8 @@
  * app's own StatusBarBand is drawn beside the stack so the strip's colour is read. Ids, names and counts are made up.
  */
 import React from 'react';
-import { Dimensions, StyleSheet, Text } from 'react-native';
-import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
+import { AppState, Dimensions, StyleSheet, Text } from 'react-native';
+import { NavigationContainer, StackActions, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { InfiniteQueryObserver, QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -100,6 +100,7 @@ jest.mock('../../../components/community/CommunityTermsGate', () => ({
 const CoachCommunityNavigator = require('../../../navigation/CoachCommunityNavigator').default;
 const { StatusBarBand } = require('../../../components/StatusBarBand');
 const { coachCommunityKeys, dropAuthorFromCoachInbox } = require('../../../hooks/useCoachCommunity');
+const { communityKeys } = require('../../../hooks/useCommunity');
 const { coachCommunityApi } = require('../../../api/coachCommunityApi');
 const { useBlockedUsersStore } = require('../../../store/blockedUsersStore');
 const { brand, forestPop: fp } = require('../../../theme/tokens');
@@ -134,7 +135,7 @@ function serve(answers: Record<string, Answer>) {
     const key = url.split('?')[0];
     if (!(key in http)) throw axiosErr(404);
     const a = http[key];
-    const value = typeof a === 'function' ? (a as () => unknown)() : a;
+    const value = await (typeof a === 'function' ? (a as () => unknown)() : a);
     if (value instanceof Error) throw value;
     if (value === PENDING) return new Promise(() => undefined);
     return { data: value, headers: {} };
@@ -347,6 +348,98 @@ describe('H1: one plain list (owner #DYN-E88: "tons of excess garbage going on s
   });
 });
 
+describe('the numbers stay true while the page stands open (a coach leaves it open all day; as the client\'s Home, SpaceTree.tsx)', () => {
+  const withNew = (n: number) => ({ cohorts: FULL.map((c) => (c.id === uuid(12) ? { ...c, unread_count: n } : c)) });
+  const count = (n: number) => ({ ...ME, unread: { ...ME.unread, cohort_messages: n } });
+  const number = (view: View) => words(spaceRow(view, 12)).slice(1);
+  /** The community's own count as the minute's poll or a live ping reads it. */
+  const askCount = () => act(async () => { await qc.invalidateQueries({ queryKey: communityKeys.me() }); });
+  const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+  let appSays: ((state: string) => void)[] = [];
+  beforeEach(() => {
+    appSays = [];
+    AppState.addEventListener = ((_type: string, say: (state: string) => void) => {
+      appSays.push(say);
+      return { remove: () => { appSays = appSays.filter((l) => l !== say); } };
+    }) as never;
+  });
+  const quiet = AppState.addEventListener;
+  afterEach(() => { AppState.addEventListener = quiet; });
+  const app = (...states: string[]) => act(async () => { for (const state of states) [...appSays].forEach((say) => say(state)); });
+  const open = async () => {
+    serve(base({ '/community/me': count(5), '/community/cohorts': withNew(5) }));
+    const view = await mount();
+    await ready(view);
+    await settle();
+    expect(number(view)).toEqual(['5']);
+    return { view, before: cohortReads() };
+  };
+
+  it('the community\'s own count moves: the list is read once and the number rises with no pull; the same count again reads nothing', async () => {
+    const { view, before } = await open();
+    await askCount();
+    await settle();
+    expect(cohortReads()).toBe(before);
+    http['/community/me'] = count(34);
+    http['/community/cohorts'] = withNew(34);
+    await askCount();
+    await waitFor(() => expect(number(view)).toEqual(['34']));
+    await askCount();
+    await settle();
+    expect(cohortReads()).toBe(before + 1);
+  });
+
+  it.each([
+    ['a page of the community', () => ref.navigate('CommunityStack', { screen: 'CoachCommunityEvents' })],
+    ['another tab', () => ref.dispatch(StackActions.push('Messages'))],
+  ])('back from %s: the list and the reports are read once; nothing is read while the page is not in front', async (_where, leave) => {
+    const { view, before } = await open();
+    const flagged = () => mockGet.mock.calls.filter(([url]) => url === FLAGGED_URL).length;
+    const reportsBefore = flagged();
+    await act(async () => { leave(); });
+    http['/community/me'] = count(34);
+    http['/community/cohorts'] = withNew(34);
+    http[FLAGGED_URL] = reports(1);
+    await askCount();
+    await app('background', 'active');
+    await settle();
+    expect([cohortReads(), flagged()]).toEqual([before, reportsBefore]);
+    await act(async () => { ref.goBack(); });
+    await waitFor(() => expect(number(view)).toEqual(['34']));
+    expect(await view.findByTestId('coach-home-reports')).toBeTruthy();
+    await settle();
+    expect([cohortReads(), flagged()]).toEqual([before + 1, reportsBefore + 1]);
+  });
+
+  it('the app comes back to the front: one read; a glance at the phone\'s own panels, where the app never left, reads nothing', async () => {
+    const { view, before } = await open();
+    await app('inactive', 'active');
+    await settle();
+    expect(cohortReads()).toBe(before);
+    http['/community/cohorts'] = withNew(9);
+    await app('inactive', 'background', 'inactive', 'active');
+    await waitFor(() => expect(number(view)).toEqual(['9']));
+    await settle();
+    expect(cohortReads()).toBe(before + 1);
+  });
+
+  it('only a pull turns the wheel at the top: a read of the page\'s own never pushes the list down', async () => {
+    const { view } = await open();
+    const wheel = () => view.getByTestId('coach-home-list').props.refreshControl.props as { refreshing: boolean; onRefresh: () => void };
+    let answer: (v: unknown) => void = () => undefined;
+    http['/community/cohorts'] = () => new Promise((r) => { answer = r; });
+    await app('background', 'active');
+    await settle();
+    expect(wheel().refreshing).toBe(false);
+    await act(async () => { answer(withNew(6)); });
+    await act(async () => { wheel().onRefresh(); });
+    await waitFor(() => expect(wheel().refreshing).toBe(true));
+    http['/community/cohorts'] = withNew(7);
+    await act(async () => { answer(withNew(7)); });
+    await waitFor(() => expect(wheel().refreshing).toBe(false));
+  });
+});
+
 describe('the coach\'s own sections (goal picture coach_1_home)', () => {
   const TREE = [
     space(12, 'Everyone', { sort_order: 2, unread_count: 5 }),
@@ -371,6 +464,21 @@ describe('the coach\'s own sections (goal picture coach_1_home)', () => {
       ['Client messages', 20], ['Spaces', 20], ['Announcements', 20], ['Everyone', 20],
       ['Spring 8-week program', 20], ['Program chat', 20], ['Weekly check-ins', 38], ['Sunday photos', 38], ['Food questions', 20],
     ]);
+  });
+
+  it('an account that sees two communities (the platform owner\'s): one community\'s rows stand together, the first listed first; a space not yet saved goes last', async () => {
+    const other = { workspace_id: uuid(2) }; // each community counts its order from 0
+    const view = await open([
+      space(11, 'Announcements', { sort_order: 1 }), space(12, 'Everyone', { sort_order: 2 }),
+      space(13, 'Plan', { kind: 'section', sort_order: 3 }), space(14, 'Plan chat', { parent_id: uuid(13), sort_order: 0 }),
+      space(31, 'B Announcements', { ...other, sort_order: 0 }), space(32, 'B Everyone', { ...other, sort_order: 1 }),
+      space(33, 'B Plan', { ...other, kind: 'section', sort_order: 2 }), space(34, 'B Plan chat', { ...other, parent_id: uuid(33), sort_order: 0 }),
+    ]);
+    const names = () => lines(view).map((r) => words(r)[0]).slice(2);
+    const sections = ['Plan', 'Plan chat', 'B Plan', 'B Plan chat'];
+    expect(names()).toEqual(['Announcements', 'Everyone', 'B Announcements', 'B Everyone', ...sections]);
+    await act(async () => { qc.setQueryData(coachCommunityKeys.cohorts(), (old: unknown[]) => [{ id: 'optimistic:Food', name: 'Food', member_count: 0, unread_count: 0 }, ...old]); });
+    await waitFor(() => expect(names()).toEqual(['Announcements', 'Everyone', 'B Announcements', 'B Everyone', 'Food', ...sections]));
   });
 
   it('three levels step in 18 and stop there: a row under the third section stands two steps in', async () => {
