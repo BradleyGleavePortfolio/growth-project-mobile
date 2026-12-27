@@ -550,4 +550,29 @@ describe('S: typed on while a save is on its way', () => {
     await back();
     expect([pages(), boxes()]).toEqual([[LIST, 'file of B'], ['Saved']]);
   });
+
+  it.each([['the draft as it is stored', true], ['nothing of the draft', false]])('S4: Approve waits while a save is on its way; once its answer, with %s, is there, one tap approves', async (_, full) => {
+    await openOlder();
+    const answers = holdSave();
+    await fireEvent.press(page().getByLabelText('Save edits'));
+    await fireEvent.press(page().getByLabelText('Approve draft'));
+    expect([boxes(), sent()]).toEqual([[], [edit(5, 'easy')]]);
+    await answers(full);
+    await fireEvent.press(page().getByLabelText('Approve draft'));
+    await settle();
+    expect([boxes().includes('Save edits first?'), sent()]).toEqual([false, [edit(5, 'easy'), ['approve', 'older']]]);
+  });
+
+  it('S5: both buttons in one moment, and the save is answered while "Save edits first?" stands: "Save and approve" approves, once', async () => {
+    await openOlder();
+    const answers = holdSave();
+    await act(async () => {
+      const both = ['Save edits', 'Approve draft'].map((label) => page().getByLabelText(label).props);
+      for (const { onClick } of both) onClick({ stopPropagation: () => undefined });
+    });
+    expect(boxes()).toEqual(['Save edits first?']);
+    await answers(true);
+    await choose('Save edits first?', 'Save and approve');
+    expect([sent(), typed()]).toEqual([[edit(5, 'easy'), edit(5, 'easy'), ['approve', 'older']], TYPED]);
+  });
 });
