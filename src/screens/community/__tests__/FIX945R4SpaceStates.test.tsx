@@ -453,8 +453,9 @@ describe('FIX-945R4 B2 (LS-945 B2, LO-945 C4): every empty space draws its start
     spaces['c-a'].page = [];
     const e = await open();
     await e.findByTestId('space-chat-start');
-    expect(inset).toEqual({ paddingVertical: spacing.sm });
-    expect(StyleSheet.flatten(e.getByTestId('space-chat-empty').props.contentContainerStyle)).toEqual(inset);
+    // CHAT-LOOK-M: the message list also stands its few rows at the top; the inset is the same.
+    expect(inset).toEqual({ paddingVertical: spacing.sm, flexGrow: 1, justifyContent: 'flex-end' });
+    expect(StyleSheet.flatten(e.getByTestId('space-chat-empty').props.contentContainerStyle)).toEqual({ paddingVertical: spacing.sm });
   });
 
   it.each([

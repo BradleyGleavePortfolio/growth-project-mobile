@@ -87,6 +87,7 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/coach/ClientReassignModal.tsx': ['SHEET', 1, "the root stack's modal page (Team Mode)"],
   'components/coach/ai-execution/AskAiActionSheet.tsx': ['MODAL', 1, '<Modal> :183'],
   'components/community/ChallengeProgressSheet.tsx': ['MODAL', 1, '<Modal> :234'],
+  'components/community/space-chat/SpaceInfoSheet.tsx': ['MODAL', 1, '<Modal>: who is in a space, with a search from 50 people on (CHAT-LOOK-M)'],
   'components/log/FoodSearchModal.tsx': ['MODAL', 1, '<Modal> :136'],
   'components/log/QuantityPickerModal.tsx': ['MODAL', 1, '<Modal> :59 (page sheet) around QuantityPickerBody'],
   'components/mealplan/LogPlannedMealButton.tsx': ['MODAL', 1, '<Modal> :203'],
