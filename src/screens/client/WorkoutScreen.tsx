@@ -57,6 +57,7 @@ import { featureFlags } from '../../config/featureFlags';
 import { getTodayString } from '../../utils/date';
 import { formatVolume } from '../../utils/weekUtils';
 // C1-TRAIN-TAB (featureFlags.clientTrainV2, off): the Style C v2 top of the tab.
+import { LINE_PAGES } from './active-workout/line/lineSwitch';
 import { TrainDay, TrainHead, featuredWorkout, type StartParams } from './train/TrainToday';
 import { firstTry, useStartWait } from './train/useWorkoutStart';
 import TrainMessageCoach from './train/TrainMessageCoach';
@@ -679,7 +680,11 @@ export default function WorkoutScreen() {
   const featured = trainV2 ? featuredWorkout(assignmentRows, today) : null;
   const trainState = assignmentsQuery.isLoading ? 'loading' : assignmentsQuery.isError && !assignmentRows.length ? 'failed' : 'ready';
   const reading = firstTry(assignmentsQuery);
-  const startAssigned = (params: StartParams) => navigation.navigate('ActiveWorkout', params);
+  // LINE-START-M: Start opens the page before the workout, which reads it again itself; one under way opens where it stopped.
+  const startAssigned = (params: StartParams) => {
+    if (LINE_PAGES && params.assignmentId && !params.resume) navigation.navigate('WorkoutAssignmentDetail', { assignmentId: params.assignmentId });
+    else navigation.navigate('ActiveWorkout', params);
+  };
   const headIcon = trainV2 ? sc.textOnAccent : sc.textMuted;
   // The tab's header: on the masthead with the flag on (also while the first load runs), as today with it off.
   const header = (
@@ -763,7 +768,7 @@ export default function WorkoutScreen() {
         <WorkoutSyncCards userId={currentUser?.id} onSynced={loadData} assignments={Array.isArray(assignmentsQuery.data) ? assignmentsQuery.data : undefined} />
 
         {trainV2 ? (
-          <TrainDay workout={featured} rows={assignmentRows} reading={reading} wait={startWait} hasAny={assignmentRows.length > 0} state={trainState} coachless={coachless}
+          <TrainDay workout={featured} rows={assignmentRows} reading={reading && !LINE_PAGES} wait={startWait} hasAny={assignmentRows.length > 0} state={trainState} coachless={coachless}
             coachId={currentUser?.coach_id} userId={currentUser?.id} onStart={startAssigned} onRetry={refreshAssignments} today={today} />
         ) : null}
 
