@@ -36,6 +36,7 @@
 export const colors = {
   bone:        '#FFFDF8',  // primary background: white, the same as bgSurface (owner 12-27, WHITE-PAGE-M: every page is white)
   cream:       '#F1E8D5',  // card surface, warm
+  nextCard:    '#F5EFE4',  // the food day's up-next card and nothing else, as its picked drawing has it (FOOD-C2-MATCH-M); never a page
   ink:         '#1A1A18',  // primary text, dark sections (NEVER #000)
   charcoal:    '#3D3D3A',  // secondary text on light
   graphite:    '#2C2C2C',  // small grey text on light grounds (owner #168-13)
