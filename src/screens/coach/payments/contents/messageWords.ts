@@ -14,9 +14,12 @@ const BRACKETS = /(?<!\{)\{+([^{}]*)\}+|\[([^[\]{}]*)\]/g;
 /** The ways a coach writes it, in any letter case, with a space, a line, a dash or nothing between the words. */
 const FIRST_NAME = new Set(['firstname', 'name', 'clientname', 'clientfirstname']);
 
+/** The word in a pair of brackets, without what stands between its parts. */
+const bareOf = (word = '') => word.replace(/[\s_-]/g, '').toLowerCase();
+
 function keepOneWay(text: string, other: (typed: string, word: string) => string): string {
   return text.replace(BRACKETS, (typed: string, curly?: string, square?: string) => {
-    const word = (curly ?? square ?? '').replace(/[\s_-]/g, '').toLowerCase();
+    const word = bareOf(curly ?? square);
     if (FIRST_NAME.has(word)) return KEPT;
     return curly === undefined || !word ? typed : other(typed, `{${curly}}`);
   });
@@ -32,6 +35,15 @@ export function wordsToKeep(typed: string): { kept: string; wrong: string | null
   const over = kept.length - MESSAGE_MAX;
   if (!wrong && over > 0) wrong = `Too long by ${over} ${over === 1 ? 'character' : 'characters'}. Shorten the message.`;
   return { kept, wrong };
+}
+
+/** CHECKIN-ASKS-M: in a question nothing is filled in. The first word in brackets that looks as if it were, the first name too. */
+export function wordInBrackets(text: string): string | null {
+  for (const [typed, curly, square] of text.matchAll(BRACKETS)) {
+    const word = bareOf(curly ?? square);
+    if (FIRST_NAME.has(word) || (curly !== undefined && word)) return curly === undefined ? typed : `{${curly}}`;
+  }
+  return null;
 }
 
 /** Saved words as the box and the list show them. */
