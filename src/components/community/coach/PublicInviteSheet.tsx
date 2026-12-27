@@ -1,6 +1,7 @@
 /**
  * PublicInviteSheet (COACH-PUBLIC-SPACE-M; C6CHAT-S-V2 p1): a public space's invite link, for its coach, over the
- * coach's Community Home. It opens after Create public space and from a public space's Public tag on the Home.
+ * page that asks for it. It opens after Create public space, from a public space's Public tag on the Home and from
+ * Invite link in that space's settings.
  *
  * "Invite to {space}", "Anyone with this link can see the space and join.", the link as the public site's /s/<token>
  * (shown without its scheme; Copy and Share hand over the whole link and nothing else), "{n} people joined from this
@@ -13,11 +14,11 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Modal, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import HapticPressable from '../../HapticPressable';
+import { SpaceGlyph } from './SpaceFormParts';
 import { QuietError, loadFailureMessage } from '../../../ui/states/QuietStates';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { describeCommunityFailure } from '../../../api/communityErrors';
@@ -98,14 +99,14 @@ export default function PublicInviteSheet({ cohortId, name, onClose }: PublicInv
     <Modal transparent visible animationType="slide" statusBarTranslucent onRequestClose={onClose}>
       <View style={s.scrim}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} importantForAccessibility="no" testID="public-invite-scrim" />
-        <View style={[s.sheet, { paddingBottom: insets.bottom + 16 }]} accessibilityViewIsModal onAccessibilityEscape={onClose} testID="public-invite-sheet">
+        <View style={[s.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]} accessibilityViewIsModal onAccessibilityEscape={onClose} testID="public-invite-sheet">
           <View style={s.grab} />
           <Text style={s.title} accessibilityRole="header">{`Invite to ${name}`}</Text>
           <Text style={s.sub}>Anyone with this link can see the space and join.</Text>
           {invite && url ? (
             <>
-              <View style={s.link}>
-                <Ionicons name="link-outline" size={22} color={fp.forest} />
+              <View style={s.link} testID="public-invite-box">
+                <SpaceGlyph name="link" size={20} color={fp.forest} />
                 <Text style={s.linkText} selectable testID="public-invite-link">{shownLink(url)}</Text>
               </View>
               <Text style={s.count} testID="public-invite-count">{joinedLine(invite.joined_count)}</Text>
@@ -121,19 +122,19 @@ export default function PublicInviteSheet({ cohortId, name, onClose }: PublicInv
           <HapticPressable intent="light" onPress={() => void copy()} disabled={off} accessibilityRole="button"
             accessibilityLabel={copied ? 'Copied' : 'Copy link'} accessibilityState={{ disabled: off }}
             style={[s.button, s.filled, off && s.off]} testID="public-invite-copy">
-            <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={20} color={fp.onDeep} />
+            <SpaceGlyph name={copied ? 'check' : 'copy'} size={20} color={fp.onDeep} />
             <Text style={[s.buttonText, { color: fp.onDeep }]}>{copied ? 'Copied' : 'Copy link'}</Text>
           </HapticPressable>
           <HapticPressable intent="light" onPress={share} disabled={off} accessibilityRole="button" accessibilityLabel="Share link"
             accessibilityState={{ disabled: off }} style={[s.button, s.outlined, off && s.off]} testID="public-invite-share">
-            <Ionicons name="share-outline" size={20} color={fp.forest} />
+            <SpaceGlyph name="share" size={20} color={fp.forest} />
             <Text style={[s.buttonText, { color: fp.forest }]}>Share link</Text>
           </HapticPressable>
           <View style={s.rule} />
           <HapticPressable intent="light" onPress={askReset} disabled={off} accessibilityRole="button"
             accessibilityLabel="Reset link, The old link stops working." accessibilityState={{ disabled: off }}
             style={[s.reset, off && s.off]} testID="public-invite-reset">
-            <Ionicons name="refresh" size={22} color={fp.error} />
+            <SpaceGlyph name="refresh" size={20} color={fp.error} />
             <Text style={s.resetText}>Reset link</Text>
             <Text style={s.resetLine}>The old link stops working.</Text>
           </HapticPressable>
@@ -145,23 +146,24 @@ export default function PublicInviteSheet({ cohortId, name, onClose }: PublicInv
 
 const s = StyleSheet.create({
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: withAlpha(colors.ink, 0.4) },
-  sheet: { backgroundColor: fp.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: 16, paddingTop: 10, gap: 12 },
-  grab: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', backgroundColor: fp.sageLine },
-  title: { fontFamily: 'Inter_600SemiBold', fontSize: 21, lineHeight: 27, color: fp.ink, marginTop: 6 },
-  sub: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 20, color: fp.n700, marginTop: -8 },
-  link: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.card, borderWidth: 1, borderColor: fp.sageLine, backgroundColor: neutral[0] },
+  sheet: { backgroundColor: fp.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: 16, paddingTop: 8 },
+  grab: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', backgroundColor: fp.sageLine, marginBottom: 10 },
+  // p1: the words stand 20 from the side, the link and the buttons 16.
+  title: { fontFamily: 'Inter_600SemiBold', fontSize: 18, lineHeight: 22, color: fp.ink, paddingTop: 4, paddingHorizontal: 4, paddingBottom: 2 },
+  sub: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 17, color: fp.n700, paddingHorizontal: 4, paddingBottom: 7 },
+  link: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 8, paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.button, borderWidth: 1, borderColor: fp.sageLine, backgroundColor: neutral[0] },
   // The whole link, wrapped wherever it must (the phone breaks a long word itself; the web preview needs telling).
-  linkText: { flex: 1, fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 22, color: fp.ink, ...(Platform.OS === 'web' ? ({ wordBreak: 'break-all' } as object) : null) },
+  linkText: { flex: 1, fontFamily: 'Inter_600SemiBold', fontSize: 14.5, lineHeight: 21, color: fp.ink, ...(Platform.OS === 'web' ? ({ wordBreak: 'break-all' } as object) : null) },
   skeleton: { justifyContent: 'center' },
   skBar: { height: 14, width: '70%', borderRadius: 7, backgroundColor: fp.sage },
-  count: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 20, color: fp.n700, marginTop: -2 },
-  button: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 16, borderRadius: radius.button },
+  count: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19, color: fp.n700, paddingHorizontal: 4, paddingBottom: 10 },
+  button: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: 16, borderRadius: radius.button },
   filled: { backgroundColor: fp.forest },
-  outlined: { borderWidth: 1.5, borderColor: fp.forest },
-  buttonText: { fontFamily: 'Inter_600SemiBold', fontSize: 17 },
+  outlined: { borderWidth: 1.5, borderColor: fp.forest, marginTop: 8 },
+  buttonText: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 21 },
   off: { opacity: 0.5 },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: fp.sageLine, marginTop: 4 },
-  reset: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 10, rowGap: 2 },
-  resetText: { fontFamily: 'Inter_600SemiBold', fontSize: 17, color: fp.error, marginRight: 8 },
-  resetLine: { flexShrink: 1, fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 20, color: fp.n700 },
+  rule: { height: 1, backgroundColor: fp.sageLine, marginTop: 22, marginBottom: 6 },
+  reset: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', alignContent: 'center', flexWrap: 'wrap', columnGap: 8, rowGap: 2 },
+  resetText: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 21, color: fp.error, marginRight: 12 },
+  resetLine: { flexShrink: 1, fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19, color: fp.n700 },
 });

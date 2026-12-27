@@ -361,6 +361,21 @@ describe('p1: the invite sheet', () => {
     await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CommunitySpaceChat'));
   });
 
+  it('p1\'s sizes: top corners 24, the title 18, the link in a box with corner 12, Copy and Share 52 with corner 12, small words 13', async () => {
+    serve();
+    const view = await mountHome();
+    await openMorning(view);
+    const look = (node: { props: { style?: unknown } }) => (StyleSheet.flatten(node.props.style as object) ?? {}) as Record<string, unknown>;
+    expect(look(sheet(view)).borderTopLeftRadius).toBe(24);
+    expect(look(within(sheet(view)).getByText('Invite to Morning Mobility')).fontSize).toBe(18);
+    expect(look(within(sheet(view)).getByText('Anyone with this link can see the space and join.')).fontSize).toBe(13);
+    expect([look(view.getByTestId('public-invite-box')).borderRadius, look(view.getByTestId('public-invite-box')).minHeight]).toEqual([12, 48]);
+    expect([look(view.getByTestId('public-invite-link')).fontSize, look(view.getByTestId('public-invite-count')).fontSize]).toEqual([14.5, 13]);
+    for (const id of ['public-invite-copy', 'public-invite-share']) expect([look(view.getByTestId(id)).minHeight, look(view.getByTestId(id)).borderRadius]).toEqual([52, 12]);
+    const reset = look(view.getByTestId('public-invite-reset'));
+    expect([reset.minHeight, reset.alignItems, reset.alignContent]).toEqual([44, 'center', 'center']); // a row that may wrap centres its lines too
+  });
+
   it('VoiceOver reaches the sheet from the row too: an Invite action on a public row only', async () => {
     serve();
     const view = await mountHome();
