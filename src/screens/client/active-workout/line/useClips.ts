@@ -10,6 +10,7 @@ import type { Exercise } from '../../../../api/exerciseLibraryApi';
 import { byIdQuery, freshById } from '../../../../hooks/exerciseByIdQuery';
 import { exerciseById, exerciseByName, PICKER_ROWS } from '../../../../utils/workout/exerciseSearch';
 import type { SessionExercise } from '../types';
+import { dropClip, keepClips, keptClip } from './clipFiles';
 import { isLate, isReady, markLate, shapeOf, takeFilm, videoPart, type Film } from './clipFilms';
 import type { ClipShape } from './lineRules';
 
@@ -27,10 +28,13 @@ export function clipSource(exercise: Pick<Exercise, 'video_url'> | null | undefi
   return /^https:\/\/[^?#]+\.mp4(?:[?#]|$)/i.test(url) ? url : null;
 }
 
+const linkOf = async (client: QueryClient, id: string, again: boolean) => clipSource(await freshById(client, id, again));
+
 /** Whether there is reason to wait for this clip. A phone that has never seen one does not draw an empty frame to find out. */
 function awaited(client: QueryClient, id: string | null): boolean {
-  if (!id || isLate(id)) return false;
-  if (isReady(id)) return true;
+  if (!id) return false;
+  if (isReady(id) || keptClip(id)) return true;
+  if (isLate(id)) return false;
   const known = client.getQueryData<Exercise>(byIdQuery(id).queryKey);
   if (known) return !!clipSource(known);
   return client.getQueriesData<Exercise>({ queryKey: byIdQuery(id).queryKey.slice(0, 2) }).some(([, other]) => !!clipSource(other));
@@ -69,7 +73,11 @@ export function useClip(exercise: ClipOf | null | undefined): Clip | null {
   }, [id]);
   useEffect(() => {
     if (!id || !front || give.current) return;
-    const address = async (again: boolean) => clipSource(await freshById(client, id, again));
+    // The file on the phone, else the link. A file that did not play goes, and the link takes its place.
+    const address = async (again: boolean) => {
+      if (again) dropClip(id);
+      return keptClip(id) ?? linkOf(client, id, again);
+    };
     give.current = takeFilm(id, address, (film: Film | null) => {
       if (!film) give.current = null;
       const over = film?.state === 'none' || film?.state === 'failed';
@@ -89,4 +97,13 @@ export function useClip(exercise: ClipOf | null | undefined): Clip | null {
 
   if (!id || !drawn) return null;
   return { id, shape: shapeOf(id), player: now.player, onFirstPicture: () => setPage((was) => (was.pictured ? was : { ...was, pictured: true })) };
+}
+
+/** Start and the open workout bring the clips of all their exercises to the phone, the first one first (clipFiles.ts). */
+export function useKeptClips(exercises: ReadonlyArray<ClipOf>): void {
+  const client = useQueryClient();
+  const ids = exercises.map(listIdOf).filter(Boolean).join(' ');
+  useEffect(() => {
+    if (ids) keepClips(ids.split(' '), (id, again) => linkOf(client, id, again));
+  }, [client, ids]);
 }
