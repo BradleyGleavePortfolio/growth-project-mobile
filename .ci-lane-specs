@@ -1,0 +1,15 @@
+src/components/log/__tests__/FoodDayView.line.test.tsx
+src/components/coachless/__tests__/crisisLineInSight.test.tsx
+src/navigation/__tests__/coachForestBars.test.tsx
+src/navigation/__tests__/backToOrigin.test.tsx
+src/__tests__/crisisLineReach.test.tsx
+src/__tests__/crisisLineTapOnPhone.test.tsx
+src/__tests__/blockMyCoach.test.tsx
+src/screens/coach/programs/__tests__/programsLibraryStyleC.test.tsx
+src/screens/settings/__tests__/privacyPagesStyleC182.test.tsx
+src/screens/client/__tests__/RingsHomeScreen.today.test.tsx
+src/components/log/__tests__/ls1313.attack.test.tsx
+src/components/log/__tests__/FoodDayView.match.test.tsx
+src/components/log/day/__tests__/WaterRow.test.tsx
+src/screenshots/__tests__/captureDriver.test.ts
+src/screens/client/__tests__/LogScreen.offlineWater.oww.test.tsx

@@ -33,7 +33,7 @@ static const std::map<std::string, Set> NUMBERS = {
   {"width", YGNodeStyleSetWidth}, {"height", YGNodeStyleSetHeight},
   {"minWidth", YGNodeStyleSetMinWidth}, {"minHeight", YGNodeStyleSetMinHeight},
   {"top", edge(YGNodeStyleSetPosition, YGEdgeTop)}, {"right", edge(YGNodeStyleSetPosition, YGEdgeRight)}, {"bottom", edge(YGNodeStyleSetPosition, YGEdgeBottom)}, {"left", edge(YGNodeStyleSetPosition, YGEdgeLeft)},
-  {"top%", edge(YGNodeStyleSetPositionPercent, YGEdgeTop)},
+  {"top%", edge(YGNodeStyleSetPositionPercent, YGEdgeTop)}, {"width%", YGNodeStyleSetWidthPercent},
   {"maxWidth", YGNodeStyleSetMaxWidth}, {"maxHeight", YGNodeStyleSetMaxHeight},
   {"flex", YGNodeStyleSetFlex}, {"flexGrow", YGNodeStyleSetFlexGrow}, {"flexShrink", YGNodeStyleSetFlexShrink},
   {"gap", [](YGNodeRef n, float v) { YGNodeStyleSetGap(n, YGGutterAll, v); }},
