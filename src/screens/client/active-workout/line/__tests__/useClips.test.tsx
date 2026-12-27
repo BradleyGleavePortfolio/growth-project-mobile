@@ -42,6 +42,8 @@ const open = (first: ClipOf | null, place = { front: true }) => renderHook(({ ex
   ),
 });
 const settle = () => act(async () => { await Promise.resolve(); await jest.advanceTimersByTimeAsync(0); });
+/** The server takes a moment, as it does. */
+const slowly = (url: string | null) => mockRead.mockImplementation((id: string) => new Promise((done) => { setTimeout(() => done({ data: answer(id, url) }), 300); }));
 const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
 
 beforeEach(() => {
@@ -118,9 +120,10 @@ describe('what the page does', () => {
 
   it('nothing known, on a phone that has seen a clip: the frame stands there at once and fills', async () => {
     known(POSE, link(POSE));
+    slowly(link(GOBLET));
     const { result } = await open(goblet);
     expect(result.current).toMatchObject({ id: GOBLET, player: null });
-    await settle();
+    await wait(300);
     await players[0].loaded();
     expect(result.current?.player).toBe(players[0]);
     await act(async () => result.current?.onFirstPicture());
@@ -130,10 +133,10 @@ describe('what the page does', () => {
 
   it('the server says none while the frame waits: the page closes up at once', async () => {
     known(POSE, link(POSE));
-    mockRead.mockImplementation(async (id: string) => ({ data: answer(id, null) }));
+    slowly(null);
     const { result } = await open(goblet);
     expect(result.current).not.toBeNull();
-    await settle();
+    await wait(300);
     expect(result.current).toBeNull();
   });
 
@@ -149,6 +152,18 @@ describe('what the page does', () => {
     await wait(5000);
     expect(result.current).toBeNull();
     await rerender({ exercise: ex(GOBLET, 'Goblet Squat', 1) });
+    expect(result.current?.player).toBe(players[0]);
+    expect(players).toHaveLength(1);
+  });
+
+  it('the next set of the same exercise goes on with the clip that plays', async () => {
+    known(GOBLET, link(GOBLET));
+    const { result, rerender } = await open(goblet);
+    await settle();
+    await players[0].loaded();
+    await act(async () => result.current?.onFirstPicture());
+    await rerender({ exercise: ex(GOBLET, 'Goblet Squat', 1) });
+    await wait(5000);
     expect(result.current?.player).toBe(players[0]);
     expect(players).toHaveLength(1);
   });
