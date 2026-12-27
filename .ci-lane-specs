@@ -1,0 +1,2 @@
+src/screens/community/__tests__/coachLayout.test.ts
+src/screens/community/__tests__/coachSpaceTree.test.ts

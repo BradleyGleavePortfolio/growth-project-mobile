@@ -3,12 +3,17 @@
  * #203-E25): the coach Community stack's first page while featureFlags.communityHomeV2 or communitySpaceChat is on (R1,
  * the client tab's own rule). With both off the stack keeps today's K2 page (CoachCommunityHomeScreen).
  *
- * Top to bottom: the deep masthead (Back with coachTabsV2, the monogram and "Community"); Client messages, the door to
- * the client chats, while the Messages tab opens this page (CLIENT-MESSAGES-ROW-M, owner #203-E227: the tab's own number,
- * never a read of its own; first on the welcome page too); Reports, Direct messages, Inbox and Events as rows (Inbox and Events are not drawn in k01: R2 keeps them so they stay one tap away); SPACES,
+ * Top to bottom: the deep masthead (Back with coachTabsV2, the monogram and "Community"); Reports, Direct messages,
+ * Inbox and Events as rows (Inbox and Events are not drawn in k01: R2 keeps them so they stay one tap away); SPACES,
  * the coach's spaces in the server's order with who each is for (Clients, Package, Public; a 'members' or unknown
- * value draws no tag, R3); "+ New space". Search, Activity, layers, public invites and the welcome card are left out
+ * value draws no tag, R3); "+ New space". Search, Activity, public invites and the welcome card are left out
  * (R4; each its own v1 row, 203-D62, #203-E124).
+ *
+ * Layers (COACH-SPACE-LAYERS-M, k01): SPACES is the coach's tree (coachSpaceTree.ts): a section is a header (its chevron,
+ * its name in capitals, its tag) that folds its own rows; each level steps in 18 pt; a tag shows on sections and
+ * top-level spaces, and on a nested row unlike its section. A section opens nothing (it has no chat of its own). A new
+ * row opens SPACES and the sections above it, so a space made inside a folded section is in view on return (FIX-CSLM-1,
+ * C3).
  *
  * Counts and the name (D10C-OP1, its KT-2 REGISTRY row in memberContentAccess.test.tsx): Reports shows the report
  * queue's length (CommunityReportsEntry's read); Inbox shows the rows of the inbox's first server page that the Inbox
@@ -25,37 +30,28 @@
  * space) carries a leaf left edge for 2 s, with no fill and no fade (one timer per set of new rows, so another change
  * to the list inside the 2 s never keeps it). The create's provisional row draws at once but opens nothing until the
  * server's row replaces it.
- *
- * COACH-PUBLIC-SPACE-M: a public space's Public tag opens its invite sheet (PublicInviteSheet, C6CHAT-S-V2 p1), and
- * its row offers the same as a VoiceOver action ("Invite to {space}"); the row itself still opens the space. After
- * New space's Create public space, the Home opens the sheet for the new space from its `invite` param, once.
  */
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HapticPressable from '../../components/HapticPressable';
 import { ForestStatusBar } from '../../components/StatusBarBand';
-import CoachSearchButton from './CoachSearchButton';
 import { Monogram } from '../../components/community/SpaceTree';
-import PublicInviteSheet from '../../components/community/coach/PublicInviteSheet';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { featureFlags } from '../../config/featureFlags';
-import CoachWelcomeHome, { isFirstRun } from './CoachWelcomeHome';
 import { coachCommunityKeys, useCoachCohorts, useCoachFlagged, useCoachInbox } from '../../hooks/useCoachCommunity';
 import { communityKeys, useCommunityMe, useCommunityWorkspace } from '../../hooks/useCommunity';
-import HomeActivitySwitch, { type HomeTab } from '../../components/community/HomeActivitySwitch';
-import CoachActivityTab, { useActivityCount } from './CoachActivityTab';
 import type { CoachCohort, CoachInboxPage } from '../../api/coachCommunityApi';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
-import { forestPop as fp, layout, lightTokens, schemeCard, typography } from '../../theme/tokens';
-import type { CoachCommunityNav, CoachCommunityRoute } from './coachCommunityNavTypes';
+import { forestPop as fp, layout, lightTokens, typography } from '../../theme/tokens';
+import type { CoachCommunityNav } from './coachCommunityNavTypes';
 import { membersLabel } from './CoachCommunityInboxScreen';
 import CoachDmEntry from './coach-dm/CoachDmEntryRow';
-import { chatOpensSpaces, CoachUnread, onMessagesTap, openClientMessages } from '../../navigation/coachInbox';
+import { INDENT, MAX_LEVEL, coachSpaceTree, isSection, showsTag, visibleRows } from './coachSpaceTree';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Tag = { label: string; icon: IconName; tone: 'outline' | 'pale' | 'deep' };
@@ -66,15 +62,15 @@ const TAGS: Record<string, Tag> = {
   package: { label: 'Package', icon: 'cube-outline', tone: 'pale' },
   public: { label: 'Public', icon: 'globe-outline', tone: 'deep' },
 };
-const tagOf = (c: CoachCohort): Tag | null => (c.visibility ? TAGS[c.visibility] ?? null : null);
+export const tagOf = (c: CoachCohort): Tag | null => (c.visibility ? TAGS[c.visibility] ?? null : null);
 const FRESH_MS = 2000;
 
-function Row({ icon, title, sub, subGreen, count, chevron, line, band, onPress, label, testID }: {
-  icon: IconName; title: string; sub?: string; subGreen?: boolean; count?: number; chevron?: boolean; line?: boolean; band?: boolean; onPress: () => void; label: string; testID: string;
+function Row({ icon, title, sub, subGreen, count, chevron, line, onPress, label, testID }: {
+  icon: IconName; title: string; sub?: string; subGreen?: boolean; count?: number; chevron?: boolean; line?: boolean; onPress: () => void; label: string; testID: string;
 }): React.ReactElement {
   return (
-    <HapticPressable intent="light" onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[s.row, line && s.line, band && s.band]} testID={testID}>
-      <Ionicons name={icon} size={band ? 22 : 24} color={fp.forest} />
+    <HapticPressable intent="light" onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[s.row, line && s.line]} testID={testID}>
+      <Ionicons name={icon} size={24} color={fp.forest} />
       <View style={s.rowText}>
         <Text style={s.rowTitle}>{title}</Text>
         {sub ? <Text style={[s.rowSub, subGreen && s.subGreen]}>{sub}</Text> : null}
@@ -89,18 +85,7 @@ function Row({ icon, title, sub, subGreen, count, chevron, line, band, onPress, 
   );
 }
 
-/** The band of Direct messages (CoachDmEntryRow) with the round number of Reports and Inbox; nothing new: a chevron there. */
-function ClientMessagesRow(): React.ReactElement {
-  const navigation = useNavigation<CoachCommunityNav>();
-  const unread = useContext(CoachUnread);
-  const sub = unread === undefined ? undefined : unread > 0 ? `${unread > 99 ? '99+' : unread} new` : 'All read';
-  return (
-    <Row icon="chatbubble-outline" title="Client messages" sub={sub} count={unread} chevron={!unread} band onPress={() => openClientMessages(navigation)}
-      label={sub ? `Open client messages, ${sub}` : 'Open client messages'} testID="coach-home-client-messages" />
-  );
-}
-
-function SpaceTag({ tag }: { tag: Tag }): React.ReactElement {
+export function SpaceTag({ tag }: { tag: Tag }): React.ReactElement {
   const deep = tag.tone === 'deep';
   return (
     <View style={[s.tag, s[tag.tone]]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="coach-home-tag">
@@ -140,29 +125,27 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
   const me = useCommunityMe();
   const workspaceId = me.data?.feature_flag_state === 'enabled' ? (me.data.workspace_id ?? null) : null;
   const workspace = useCommunityWorkspace(workspaceId);
-  // COACH-COMMUNITY-ACTIVITY-M: Home or Activity (k01, c11), Home first on every open and on every tap on Messages (the
-  // page stays mounted under its tab; #ALM-E146); the Activity segment's number.
-  const [tab, setTab] = useState<HomeTab>('home');
-  useEffect(() => {
-    const showSpaces = () => setTab('home');
-    onMessagesTap.add(showSpaces);
-    return () => { onMessagesTap.delete(showSpaces); };
-  }, []);
-  const activity = useActivityCount();
   const reports = Array.isArray(flagged.data) ? flagged.data.length : null;
   const firstPage = inbox.data ? qc.getQueryData<InfiniteData<CoachInboxPage>>(coachCommunityKeys.inbox())?.pages[0]?.items ?? [] : [];
   const blockedIds = new Set(blocked.map((b) => b.id));
   const unread = firstPage.filter((i) => !blockedIds.has(i.client_user_id)).length;
   const fresh = useFreshIds(cohorts.data);
   const [open, setOpen] = useState(true);
-  const route = useRoute<CoachCommunityRoute<'CoachCommunityHome'>>();
-  const [inviting, setInviting] = useState<{ cohortId: string; name: string } | null>(null);
-  const invite = route.params?.invite;
+  const tree = useMemo(() => coachSpaceTree(cohorts.data ?? []), [cohorts.data]);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const fold = (id: string) => {
+    void HapticService.selection();
+    setFolded((f) => { const n = new Set(f); if (!n.delete(id)) n.add(id); return n; });
+  };
+  // C3 (FIX-CSLM-1): a row the Home has not drawn before (a space just made in New space) opens SPACES and the sections
+  // above it, so a space made inside a folded section is in view on return; every other fold stays.
   useEffect(() => {
-    if (!invite) return;
-    setInviting(invite);
-    navigation.setParams({ invite: undefined });
-  }, [invite, navigation]);
+    const made = tree.filter((r) => fresh.has(r.cohort.id));
+    if (made.length === 0) return;
+    setOpen(true);
+    const up = new Set(made.flatMap((r) => r.ancestors));
+    setFolded((f) => ([...f].some((id) => up.has(id)) ? new Set([...f].filter((id) => !up.has(id))) : f));
+  }, [fresh, tree]);
   const loading = cohorts.isLoading;
   const failed = !loading && cohorts.data === undefined;
   const named = (!failed && workspace.data?.name.trim()) || '';
@@ -180,14 +163,12 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     void me.refetch();
     if (workspaceId != null) void workspace.refetch();
     void qc.invalidateQueries({ queryKey: [...communityKeys.all, 'dms'] });
-    activity.refetch();
   };
   const retry = async () => {
     const r = await cohorts.refetch();
     if (r.isError) void HapticService.error();
   };
 
-  const clientMessages = chatOpensSpaces() ? <ClientMessagesRow /> : null;
   const rows = (
     <>
       <Row icon="flag-outline" title="Reports" sub={!reports ? undefined : reports === 1 ? '1 report waiting' : `${reports} reports waiting`} subGreen count={reports ?? 0}
@@ -215,14 +196,10 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
         ))}
       </View>
     );
-  } else if (cohorts.data && isFirstRun(me.data)) {
-    // COACH-COMMUNITY-WELCOME-M (S2_d1_first): the coach's first open, while the server's first_run holds.
-    body = <CoachWelcomeHome spaces={cohorts.data} top={clientMessages} rows={rows} onOpen={openSpace} onRefresh={refresh} refreshing={cohorts.isRefetching} />;
   } else {
     body = (
       <ScrollView contentContainerStyle={s.list} testID="coach-home-list"
         refreshControl={<RefreshControl refreshing={cohorts.isRefetching} onRefresh={refresh} tintColor={fp.forest} />}>
-        {clientMessages}
         {rows}
         {failed ? (
           <View style={s.error} testID="coach-home-error">
@@ -234,22 +211,40 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
           </View>
         ) : (
           <>
-            <HapticPressable intent="light" onPress={() => { void HapticService.selection(); setOpen(!open); }} accessibilityRole="button"
-              accessibilityLabel="Spaces" accessibilityState={{ expanded: open }} style={s.header} testID="coach-home-spaces">
-              <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={16} color={fp.forest} />
-              <Text style={s.headText}>Spaces</Text>
-            </HapticPressable>
-            {open ? (cohorts.data ?? []).filter((c) => c.kind !== 'section').map((c) => {
-              const tag = tagOf(c);
+            <View style={s.spacesBar}>
+              <HapticPressable intent="light" onPress={() => { void HapticService.selection(); setOpen(!open); }} accessibilityRole="button"
+                accessibilityLabel="Spaces" accessibilityState={{ expanded: open }} style={[s.header, s.spacesHead]} testID="coach-home-spaces">
+                <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={16} color={fp.forest} />
+                <Text style={s.headText}>Spaces</Text>
+              </HapticPressable>
+              {/* COACH-EDIT-LAYOUT-M (k01): Edit layout opens l1. */}
+              <HapticPressable intent="light" onPress={() => navigation.navigate('CoachCommunityEditLayout')} accessibilityRole="button"
+                accessibilityLabel="Edit layout" style={s.editLayout} testID="coach-home-edit-layout">
+                <Ionicons name="layers-outline" size={22} color={fp.forest} />
+                <Text style={s.editLayoutText} numberOfLines={1}>Edit layout</Text>
+              </HapticPressable>
+            </View>
+            {open ? visibleRows(tree, folded).map((r) => {
+              const c = r.cohort;
+              const tag = showsTag(r) ? tagOf(c) : null;
+              const left = { paddingLeft: 14 + INDENT * (Math.min(r.level, MAX_LEVEL) - 1) };
+              if (isSection(c)) {
+                const shut = folded.has(c.id);
+                return (
+                  <HapticPressable key={c.id} intent="light" onPress={() => fold(c.id)} accessibilityRole="button"
+                    accessibilityLabel={[c.name, tag?.label].filter(Boolean).join(', ')} accessibilityState={{ expanded: !shut }}
+                    style={[s.header, s.section, left, fresh.has(c.id) && s.fresh]} testID={`coach-home-section-${c.id}`}>
+                    <Ionicons name={shut ? 'chevron-forward' : 'chevron-down'} size={16} color={fp.forest} />
+                    <Text style={[s.headText, s.sectionName]}>{c.name}</Text>
+                    {tag ? <SpaceTag tag={tag} /> : null}
+                  </HapticPressable>
+                );
+              }
               const isPublic = c.visibility === 'public';
-              const invitable = isPublic && !c.id.startsWith('optimistic:');
-              const inviteTo = () => setInviting({ cohortId: c.id, name: c.name });
               return (
                 <HapticPressable key={c.id} intent="light" onPress={() => openSpace(c)} accessibilityRole="button"
                   accessibilityLabel={[c.name, tag?.label, isPublic ? membersLabel(c.member_count) : null].filter(Boolean).join(', ')}
-                  accessibilityActions={invitable ? [{ name: 'invite', label: `Invite to ${c.name}` }] : undefined}
-                  onAccessibilityAction={invitable ? (e) => { if (e.nativeEvent.actionName === 'invite') inviteTo(); } : undefined}
-                  style={[s.space, fresh.has(c.id) && s.fresh]} testID={`coach-home-space-${c.id}`}>
+                  style={[s.space, left, fresh.has(c.id) && s.fresh]} testID={`coach-home-space-${c.id}`}>
                   <View style={s.spaceIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                     {isPublic ? <Ionicons name="globe-outline" size={22} color={fp.forest} />
                       : c.kind === 'announcement' ? <Ionicons name="megaphone-outline" size={22} color={fp.forest} />
@@ -259,12 +254,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
                     <Text numberOfLines={1} style={s.spaceName}>{c.name}</Text>
                     {isPublic ? <Text style={s.members}>{membersLabel(c.member_count)}</Text> : null}
                   </View>
-                  {tag && invitable ? (
-                    <HapticPressable intent="light" onPress={inviteTo} accessibilityRole="button" accessibilityLabel={`Invite to ${c.name}`}
-                      style={s.invite} testID={`coach-home-invite-${c.id}`}>
-                      <SpaceTag tag={tag} />
-                    </HapticPressable>
-                  ) : tag ? <SpaceTag tag={tag} /> : null}
+                  {tag ? <SpaceTag tag={tag} /> : null}
                 </HapticPressable>
               );
             }) : null}
@@ -278,7 +268,6 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
       </ScrollView>
     );
   }
-  if (tab === 'activity' && !loading) body = <CoachActivityTab />;
 
   return (
     <View style={s.page} testID="coach-home">
@@ -302,15 +291,9 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
               <Text accessibilityRole="header" numberOfLines={2} maxFontSizeMultiplier={1.3} style={s.name}>{name}</Text>
             </>
           )}
-          <CoachSearchButton />
-        </View>
-        <View style={s.switchRow}>
-          {loading ? <View style={s.skTrack} testID="coach-home-switch-loading" />
-            : <HomeActivitySwitch value={tab} onChange={setTab} count={activity.count} idPrefix="coach-home" />}
         </View>
       </View>
       <View style={s.body}>{body}</View>
-      {inviting ? <PublicInviteSheet cohortId={inviting.cohortId} name={inviting.name} onClose={() => setInviting(null)} /> : null}
     </View>
   );
 }
@@ -325,13 +308,20 @@ const s = StyleSheet.create({
   list: { paddingBottom: 32 },
   row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8, paddingHorizontal: 18 },
   line: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: lightTokens.border },
-  band: { ...schemeCard, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderTopColor: lightTokens.border, borderBottomColor: lightTokens.border },
   rowText: { flex: 1, gap: 2 },
   rowTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 16.5, fontWeight: '600', color: fp.ink },
   rowSub: { fontFamily: 'Inter_400Regular', fontSize: 13.5, color: fp.n700 },
   subGreen: { color: fp.brand400 },
   header: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, marginTop: 8 },
   headText: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.4, color: fp.forest },
+  // COACH-EDIT-LAYOUT-M: SPACES and k01's Edit layout share one line, Edit layout at its end.
+  spacesBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
+  spacesHead: { marginTop: 0, flexShrink: 1 },
+  editLayout: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
+  editLayoutText: { fontFamily: 'Inter_600SemiBold', fontSize: 17, color: fp.forest },
+  // A section's header: SPACES's look, a row's height (k01), the fresh edge's room, its tag at the end in line with a space's.
+  section: { minHeight: 48, marginTop: 4, paddingRight: 14, borderLeftWidth: 4, borderLeftColor: 'transparent' },
+  sectionName: { flex: 1 },
   space: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8, paddingHorizontal: 14, borderLeftWidth: 4, borderLeftColor: 'transparent' },
   fresh: { borderLeftColor: fp.leaf },
   badge: { minWidth: 28, height: 28, borderRadius: 14, paddingHorizontal: 7, backgroundColor: fp.leaf, borderWidth: 1.5, borderColor: fp.moss, alignItems: 'center', justifyContent: 'center' },
@@ -345,7 +335,6 @@ const s = StyleSheet.create({
   pale: { backgroundColor: fp.sage },
   deep: { backgroundColor: fp.deep },
   tagText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, lineHeight: 16 },
-  invite: { minHeight: layout.touchMin, justifyContent: 'center' },
   newSpace: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 17, marginTop: 4 },
   newSpaceText: { fontFamily: 'Inter_600SemiBold', fontSize: 17, color: fp.forest },
   error: { alignItems: 'center', paddingHorizontal: 24, paddingTop: 40, gap: 16 },
@@ -353,11 +342,8 @@ const s = StyleSheet.create({
   errorText: { ...typography.body, color: fp.ink, textAlign: 'center' },
   retry: { alignSelf: 'stretch' },
   skTile: { width: 44, height: 44, borderRadius: 12, backgroundColor: fp.forest },
-  // LO N2: the loading name bar gives way, so the search button after it stays on screen at 320 pt.
-  skName: { height: 22, width: '55%', flexShrink: 1, borderRadius: 8, backgroundColor: fp.forest },
+  skName: { height: 22, width: '55%', borderRadius: 8, backgroundColor: fp.forest },
   skRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 16 },
   skIcon: { width: 22, height: 22, borderRadius: 6, backgroundColor: fp.sage },
   skBar: { height: 14, borderRadius: 7, backgroundColor: fp.sage },
-  switchRow: { marginTop: 14 },
-  skTrack: { height: 52, borderRadius: 12, backgroundColor: fp.forest },
 });
