@@ -404,6 +404,7 @@ export default function CoachCommunityModerationScreen(): React.ReactElement {
   const [pending, setPending] = useState<PendingDecision | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [oldUrl, setOldUrl] = useState<string | null>(null);
+  const [pulled, setPulled] = useState(false);
   const list = useRef<FlatList<CoachFlaggedItem>>(null);
   const opened = useRef<View>(null);
 
@@ -421,11 +422,7 @@ export default function CoachCommunityModerationScreen(): React.ReactElement {
   // with the old links in it.
   const cameAt = useRef(new Map<string, number>());
   useEffect(() => {
-    const before = cameAt.current;
-    cameAt.current = new Map(items.flatMap((item) => {
-      const link = linkOf(item);
-      return link ? [[link, before.get(link) ?? flagged.dataUpdatedAt] as const] : [];
-    }));
+    for (const link of items.map(linkOf)) if (link && !cameAt.current.has(link)) cameAt.current.set(link, flagged.dataUpdatedAt);
   }, [items, flagged.dataUpdatedAt]);
   const onToggle = (item: CoachFlaggedItem) => {
     if (openId === item.id) return setOpenId(null);
@@ -437,7 +434,7 @@ export default function CoachCommunityModerationScreen(): React.ReactElement {
     return void refetchFlagged({ cancelRefetch: false });
   };
   // Until that read brings a new link the old one is not used. If it fails the report stays, with the words that say what
-  // to do; the page that did not load stands for every other read.
+  // to do; the page that did not load stands for every other read, a pull too.
   const oldLink: OldLink = !oldUrl || !items.some((item) => linkOf(item) === oldUrl) ? null : flagged.isFetching ? 'waits' : flagged.isError ? 'failed' : null;
 
   // Opening a report closes the one that was open. If that stood over it, this one is lifted: it never goes under the bar.
@@ -484,7 +481,7 @@ export default function CoachCommunityModerationScreen(): React.ReactElement {
         <View style={s.center}>
           <ActivityIndicator color={fp.forest} testID="coach-community-moderation-loading" />
         </View>
-      ) : flagged.isError && oldLink !== 'failed' ? (
+      ) : flagged.isError && oldLink === null ? (
         <CoachErrorState
           message={queueFailure?.message ?? ''}
           onRetry={() => flagged.refetch()}
@@ -523,10 +520,13 @@ export default function CoachCommunityModerationScreen(): React.ReactElement {
           contentContainerStyle={s.listContent}
           refreshControl={
             <RefreshControl
-              refreshing={flagged.isRefetching && oldLink === null}
+              refreshing={flagged.isRefetching && (pulled || oldLink === null)}
               onRefresh={() => {
-                setOldUrl(null);
-                void flagged.refetch();
+                setPulled(true);
+                void flagged.refetch().finally(() => {
+                  setPulled(false);
+                  setOldUrl(null);
+                });
               }}
               tintColor={fp.forest}
             />
