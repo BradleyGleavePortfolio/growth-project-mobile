@@ -450,7 +450,7 @@ export function SpaceTree({ sections, deep = false, activeId, onOpen, dmsEnd, al
 
 const s = StyleSheet.create({
   tile: { backgroundColor: fp.forest, borderWidth: 1, borderColor: brand[500], alignItems: 'center', justifyContent: 'center' },
-  letter: { fontFamily: 'CormorantGaramond_600SemiBold', color: fp.gold },
+  letter: { fontFamily: 'CormorantGaramond_600SemiBold', color: fp.gold, marginBottom: 2 }, // its capital stands low in its line
   header: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: CHEVRON_GAP, paddingTop: 12, paddingBottom: 4 },
   headText: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.4, flex: 1 },
   row: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: ICON_GAP, paddingVertical: 8 },

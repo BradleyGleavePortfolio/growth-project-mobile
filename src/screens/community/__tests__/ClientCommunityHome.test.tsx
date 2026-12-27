@@ -470,6 +470,16 @@ describe('the space list (client_5_drawer)', () => {
     await waitFor(() => expect(view.queryByTestId('space-list-home')).toBeNull()); // while words are typed only what they find
   });
 
+  it('the words of its field stand whole beside their icon on a narrow phone at 130% text', async () => {
+    Object.assign(mockWindow, { width: 360, fontScale: 1.3 });
+    const view = await mount([CHAT]);
+    fireEvent.press(view.getByTestId('space-list-open'));
+    const field = await view.findByTestId('space-list-jump');
+    const { fontFamily, fontSize } = StyleSheet.flatten(field.props.style) as { fontFamily: string; fontSize: number };
+    expect(lineWidth([[field.props.placeholder as string, { fontFamily, fontSize }]]) * 1.3).toBeLessThanOrEqual(360 * 0.86 - 90);
+    expect(fontSize * 1.3).toBeGreaterThanOrEqual(15); // never under its size at 100%
+  });
+
   it('Home leads to Home from a space opened by a push', async () => {
     const view = await mount([CHAT]);
     fireEvent.press(view.getByTestId('space-list-open'));

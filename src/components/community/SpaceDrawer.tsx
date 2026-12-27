@@ -16,10 +16,13 @@ import { StackActions, useNavigation, useRoute } from '@react-navigation/native'
 import { useWindowInsets } from '../../ui/layout/ScreenArea';
 import HapticPressable from '../HapticPressable';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { fitShare } from '../../ui/text/FitText';
 import { forestPop as fp, layout, lightTokens, motion } from '../../theme/tokens';
 import SpaceGlyph from './SpaceGlyph';
 import { Monogram, SpaceTree, useOpenSpaceTarget, useSpaceTree, type SpaceTarget } from './SpaceTree';
 import { filterSections } from './spaceLayers';
+
+const JUMP = 'Jump to a space or person';
 
 /** `icon`: the space chat's deep header passes 05b's drawn glyph (FX-871, FR-871); light headers keep the forest icon.
  * `label` (SPACE-STATES-M, a closed space's Back to spaces): the same drawer behind an underlined forest text link. */
@@ -49,7 +52,10 @@ function SpaceDrawer({ onClose }: { onClose: () => void }): React.ReactElement {
   const reduce = useReducedMotion();
   // OFFLINE-BAND-ROOT-M: a Modal draws from the window's top, over the band: the window's insets, not the area's.
   const insets = useWindowInsets();
-  const width = Math.min(useWindowDimensions().width * 0.86, 360);
+  const phone = useWindowDimensions();
+  const width = Math.min(phone.width * 0.86, 360);
+  // The field's words stand whole beside their icon at every text size (32 around the field, 28 in it, 30 for the icon).
+  const jumpSize = s.input.fontSize * fitShare(width - 90, phone.fontScale, [[JUMP, s.input]]);
   const shown = useRef(new Animated.Value(0)).current;
   const [query, setQuery] = useState('');
   const navigation = useNavigation();
@@ -100,10 +106,10 @@ function SpaceDrawer({ onClose }: { onClose: () => void }): React.ReactElement {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Jump to a space or person"
+            placeholder={JUMP}
             placeholderTextColor={fp.onDeepMuted}
-            accessibilityLabel="Jump to a space or person"
-            style={s.input}
+            accessibilityLabel={JUMP}
+            style={[s.input, { fontSize: jumpSize }]}
             autoCorrect={false}
             returnKeyType="search"
             testID="space-list-jump"
@@ -131,7 +137,7 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40, paddingHorizontal: 16, paddingBottom: 4 },
   name: { fontFamily: 'CormorantGaramond_400Regular', fontSize: 22, lineHeight: 28, color: fp.onDeep, flex: 1 },
   jump: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginTop: 6, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14, borderRadius: 12, backgroundColor: fp.forest },
-  input: { fontFamily: 'Inter_400Regular', fontSize: 15, flex: 1, minHeight: 44, color: fp.onDeep, paddingVertical: 8 },
+  input: { fontFamily: 'Inter_400Regular', fontSize: 15, flex: 1, minWidth: 0, minHeight: 44, color: fp.onDeep, paddingVertical: 8 },
   // SpaceTree's row, in the drawer's colours.
   home: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8 },
   homeText: { fontFamily: 'Inter_400Regular', fontSize: 16.5, lineHeight: 22, color: fp.onDeepMuted },
