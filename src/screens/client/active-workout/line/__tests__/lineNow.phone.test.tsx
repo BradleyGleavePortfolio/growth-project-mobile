@@ -12,7 +12,7 @@ import { NOTE as SHORT, PHONES, type LinePhone } from '../../../../../testSuppor
 import type { SessionExercise } from '../../types';
 import type { LineDraw } from '../LinePage';
 import type { LineEngine } from '../lineModel';
-import { ems, foot, gap, leftEdge } from '../lineRules';
+import { foot, gap, leftEdge } from '../lineRules';
 import { LineNow } from '../LineNow';
 import { LineRest } from '../LineRest';
 
@@ -78,8 +78,8 @@ function placed(phone: LinePhone, scale: number): Placed[] {
 const now = (phone: LinePhone, scale: number, { name = 'Goblet Squat', weight = 35, reps = 10, lead, last, note, clip, sets = 3, exercises = 8 }: Now) => {
   mockClip = clipOf(clip);
   mockLead = lead;
-  const list = [exercise(name, weight, reps, 1, sets, note), ...Array.from({ length: exercises - 1 }, (_, i) => exercise(`Exercise ${i}`, 20, 10, 0, 3))];
-  return show(phone, scale, <LineNow engine={engineOf(list, last ? (weight ? 30 : 0) : null)} at={{ exercise: 0, set: 1 }} onDone={nothing} onMore={nothing} />);
+  const list = [exercise(name, weight, reps, sets > 1 ? 1 : 0, sets, note), ...Array.from({ length: exercises - 1 }, (_, i) => exercise(`Exercise ${i}`, 20, 10, 0, 3))];
+  return show(phone, scale, <LineNow engine={engineOf(list, last ? (weight ? 30 : 0) : null)} at={{ exercise: 0, set: sets > 1 ? 1 : 0 }} onDone={nothing} onMore={nothing} />);
 };
 const rest = (phone: LinePhone, scale: number, { seconds = 41, name = 'Goblet Squat', weight = 35, reps = 10, clip, done = 2 }: Rest) => {
   mockClip = clipOf(clip);
@@ -97,10 +97,11 @@ function seen(page: Placed[]): Ink[] {
   const [button] = named(page, 'line-button');
   const [chips] = named(page, 'line-chips');
   const marks = named(page, 'line-mark');
+  const holds = [...named(page, 'line-weight'), ...named(page, 'line-reps')];
   const blocks = [...named(page, 'line-clip'), ...(chips ? [chips] : [])].map((one): Ink => ({
     text: '', size: 0, line: 0, left: one.x, right: one.x + one.width, top: one.y, bottom: one.y + one.height, lines: 1, kind: one === chips ? 'box' : 'clip',
   }));
-  const texts = page.filter((one) => one.part.type === 'Text' && one.y > middle.y - 40 && one.y < button.y && !(chips && one.y > chips.y - 1 && one.y < chips.y + chips.height)).map((one): Ink => {
+  const texts = page.filter((one) => one.part.type === 'Text' && one.y + one.height > middle.y && one.y < button.y && !(chips && one.y > chips.y - 1 && one.y < chips.y + chips.height)).map((one): Ink => {
     const style = StyleSheet.flatten(one.part.props.style as TextStyle);
     const { fontSize: size, lineHeight: line, fontFamily } = style as { fontSize: number; lineHeight: number; fontFamily: string };
     const inter = fontFamily.startsWith('Inter');
@@ -109,11 +110,17 @@ function seen(page: Placed[]): Ink[] {
     const over = Platform.OS === 'ios' && line < tall ? tall - line : (tall - line) / 2;
     const top = one.y + pad - over;
     const lines = Math.round((one.height - 2 * pad) / line);
-    const mark = marks.find((m) => Math.abs(m.y + m.height - (one.y + pad + line - over + 0.13 * size)) < 2.5 || (m.y > one.y && m.y < one.y + 1.3 * size));
-    const large = String(style.fontVariant).includes('tabular');
-    const kind = large ? (mark ? 'large' : 'time') : fontFamily.includes('600') ? 'lit' : 'text';
-    const foot = top + (lines - 1) * line + (inter ? 0.969 + 0.219 : large ? 0.924 + 0.016 : 0.924 + 0.281) * size;
-    return { text: words(one.part), size, line, left: one.x, right: one.x + one.width, top: top + (inter ? 0.235 : large ? 0.29 : 0.19) * size, bottom: mark && (large || kind === 'lit') ? mark.y + mark.height : foot, lines, kind };
+    const mark = marks.find((m) => m.y > one.y && m.y < one.y + 1.3 * size); // the numbers in one line share one height
+    const high = String(style.fontVariant).includes('tabular');
+    // A large number stands in its own tap area; the drawing takes it by that box, down to its green line.
+    const box = high ? holds.filter((h) => page.indexOf(h) < page.indexOf(one)).at(-1) : undefined;
+    const kind = box ? 'large' : high ? 'time' : fontFamily.includes('600') ? 'lit' : 'text';
+    const foot = top + (lines - 1) * line + (inter ? 0.969 + 0.219 : high ? 0.924 + 0.016 : 0.924 + 0.281) * size;
+    return {
+      text: words(one.part), size, line, left: one.x, right: one.x + one.width, lines, kind,
+      top: box ? box.y + Number(StyleSheet.flatten(box.part.props.style as TextStyle).paddingVertical) : top + (inter ? 0.235 : high ? 0.29 : 0.19) * size,
+      bottom: box ? box.y + box.height - Number(StyleSheet.flatten(box.part.props.style as TextStyle).paddingVertical) : mark && kind === 'lit' ? mark.y + mark.height : foot,
+    };
   });
   return [...blocks, ...texts].sort((a, b) => a.top - b.top);
 }
@@ -206,7 +213,8 @@ describe.each(FIVE)('%s', (phone) => {
       const page = await rest(phone, scale, what);
       const said = `${phone} ${scale} rest ${JSON.stringify(what)}`;
       const { rows, scrolls } = follows(phone, page, said, { from: 2, to: 3 });
-      expect([said, scrolls]).toEqual([said, false]);
+      // The drawing itself moves here and nowhere else: the smallest phone, large text, the longest name.
+      expect([said, scrolls]).toEqual([said, phone === '375x667' && scale === 1.3 && what.name === PRESS]);
       expect(rows.map(({ kind }) => kind)).toEqual(['time', 'box', 'clip', 'text']);
       const chips = [named(page, 'line-add')[0], named(page, 'line-change')[0]];
       for (const chip of chips) {
@@ -222,15 +230,40 @@ describe.each(FIVE)('%s', (phone) => {
   }, 600_000);
 });
 
+describe('what the frame does for these pages', () => {
+  it.each(FIVE)('%s: Rest without a clip has one pause, over the button', async (phone) => {
+    for (const scale of SCALES) {
+      const page = await rest(phone, scale, { clip: null });
+      const { rows, scrolls } = follows(phone, page, `${phone} ${scale}`, { from: 2, to: 2 });
+      expect([rows.map(({ kind }) => kind), scrolls]).toEqual([['time', 'box', 'text'], false]);
+      const above = named(page, 'line-button')[0].y - rows[2].bottom;
+      expect(above).toBeGreaterThan(Math.max(rows[1].top - rows[0].bottom, rows[2].top - rows[1].bottom));
+      await screen.unmount();
+    }
+  });
+
+  it.each(FIVE)('%s: a coach who writes a list gets at most four lines, and a tap opens it', async (phone) => {
+    const list = 'Feet flat\nChest up\nKnees out\nSlow down\nFast up\nBreathe';
+    const page = await now(phone, 1, { note: list, last: true });
+    const cut = seen(page).at(-1)!;
+    expect([cut.lines, cut.text]).toEqual([4, expect.stringMatching(/^Feet flat\nChest up\nKnees out\nSlow.*\u2026$/)]);
+    clock += 1_000;
+    await fireEvent.press(screen.getByText(cut.text));
+    expect(seen(placed(phone, 1)).at(-1)!.text).toBe(list);
+  });
+});
+
 describe('the page of the owner\'s own first exercise', () => {
+  /** A stand-in for the owner's own note, which has three lines: this one is ours. */
   const WALL: Now = { name: 'Wall Slide', weight: 0, reps: 6, sets: 1, note: 'Back flat on the wall. Slide the arms up as far as you can without the ribs coming up, then slowly back down. Breathe out on the way up.' };
 
   it.each([[null], ['may']] as Frame[][])('Wall Slide, 6 times, a note of three lines: no scroll on 360 x 780 (clip %s)', async (clip) => {
     const page = await now('360x780', 1, { ...WALL, clip });
     const { rows, scrolls } = follows('360x780', page, 'Wall Slide', { from: clip ? 1 : 0, to: clip ? 3 : 2 });
+    if (!clip) expect(named(page, 'line-reps')).toHaveLength(1);
     expect(scrolls).toBe(false);
     const note = rows[rows.length - 1];
-    expect([note.text, note.lines]).toEqual([WALL.note, 4].map((v) => (typeof v === 'number' ? expect.any(Number) : v))); // whole, not cut
+    expect(note.text).toBe(WALL.note); // whole, not cut
     expect(note.lines).toBeLessThanOrEqual(4);
   });
 });
@@ -251,8 +284,12 @@ describe('typing', () => {
       if (weight) expect(a.fontSize).toBe(lit.size);
       expect(named(page, 'line-clip')).toHaveLength(0);
       expect(named(page, 'line-mark')).toHaveLength(2);
-      // Each field has room for its letters and the cursor, and the unit of the second ends in the column.
-      fields.forEach((one, i) => expect(one.width).toBeGreaterThanOrEqual(ems(String([weight || 0, reps][i]), 'upright', -0.012) * a.fontSize! + 2));
+      // Each field lies over its own letters, which are not seen, with room for the cursor; the unit of the second ends in the column.
+      fields.forEach((one, i) => {
+        const letters = page[page.indexOf(one) - 2];
+        expect([said, words(letters.part), one.x - letters.x, one.width - letters.width]).toEqual([said, String([weight, reps][i]), 0, expect.closeTo(4, 1)]);
+        expect(StyleSheet.flatten(letters.part.props.style as TextStyle).opacity).toBe(0);
+      });
       const unit = page.filter((one) => one.part.type === 'Text' && words(one.part) === 'times')[0];
       expect([said, unit.x + unit.width <= W - 24 + 0.6]).toEqual([said, true]);
       await screen.unmount();

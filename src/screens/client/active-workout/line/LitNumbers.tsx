@@ -53,7 +53,10 @@ export function numbersAt({ exercises, history, bodyWeight, needsWeight }: LineE
 const partsOf = (words: string): Part[] => words.split(', ').map(figureOf)
   .map(([figure, unit], i, all) => ({ field: i < all.length - 1 ? 'weight' : 'reps', figure, unit }));
 
-const Mark = (place: { left: number; right?: number; width?: number; height: number }) => <View testID="line-mark" pointerEvents="none" style={[styles.mark, place]} />;
+const Mark = (place: { left: number; right?: number; width?: number; bottom?: number; height: number }) => <View testID="line-mark" pointerEvents="none" style={[styles.mark, place]} />;
+
+/** A finger gets at least 48 of height; the words do not move for it. */
+const reach = (height: number) => Math.max(0, Math.ceil((48 - height) / 2));
 
 /** The numbers in one line, as text or, with `field`, as fields: a field lies over its own letters, which are not seen then but give it their width. */
 function OneLine({ row, parts, spoken, onOpen, field }: {
@@ -63,8 +66,7 @@ function OneLine({ row, parts, spoken, onOpen, field }: {
   const { size = 0, height } = row;
   const { marginLeft, marginRight: _none, ...letters } = lineTextStyle(row, colors.ink);
   const space = ems(' ', 'upright', TIGHT) * size;
-  // At least 48 high to tap; the words do not move for it.
-  const slop = Math.max(0, Math.ceil((48 - height) / 2));
+  const slop = reach(height);
   const drawn = parts.map((part, i) => {
     const style = [styles.row, { paddingVertical: slop, marginLeft: i ? space : 0 }];
     const inner = (
@@ -181,15 +183,15 @@ export function useLitNumbers({ engine, at, large, onDone }: {
   } else {
     pieces.push(...partsOf(words).map(({ field, figure, unit }, i): LineDraw => ({
       kind: 'figure', text: `${figure}\u00a0${unit}`,
-      draw: ({ size = 0 }, _colors, drawn) => (
+      draw: ({ size = 0, height }, _colors, drawn) => (
         <Pressable
           onPress={() => openField(field)}
           {...(i ? HIDDEN : { accessibilityRole: 'button', accessibilityLabel: spoken })}
           testID={`line-${field}`}
-          style={({ pressed }) => [styles.large, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.large, { paddingVertical: reach(height), marginVertical: -reach(height) }, pressed && styles.pressed]}
         >
           {drawn}
-          <Mark left={0} width={(ems(figure, 'figures', -0.02) - 0.03) * size + leftEdge(figure[0], size)} height={4} />
+          <Mark left={0} width={(ems(figure, 'figures', -0.02) - 0.03) * size + leftEdge(figure[0], size)} bottom={reach(height)} height={4} />
         </Pressable>
       ),
     })));
