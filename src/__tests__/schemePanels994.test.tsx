@@ -201,9 +201,9 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['the Direct messages band on the S v2 Home', 'screens/community/coach-dm/CoachDmEntryRow.tsx', 'style={band ? [styles.card, styles.band] : styles.card}', 'PANEL'],
   ['a selected kind or visibility card in New space', 'screens/community/CoachNewSpaceScreen.tsx', 'style={[s.card, on && s.cardOn, on && schemeCard]}', 'PANEL'],
   ['a picked package row in New space', 'screens/community/CoachNewSpaceScreen.tsx', 'style={[s.pkg, on && s.cardOn, on && schemeCard]}', 'PANEL'],
-  // COACH-SPACE-ACCESS-M: the total line on Pick packages and a space's current choice on Who has access.
+  // COACH-SPACE-ACCESS-M: the total line on Pick packages. (A space's current choice on Who has access is k04's sage
+  // card since COACH-SPACE-SETTINGS-M, a row of the census below.)
   ['the total line on Pick packages', 'screens/community/CoachNewSpaceScreen.tsx', 'style={[s.total, schemeCard]}', 'PANEL'],
-  ['the current choice on Who has access', 'screens/community/CoachSpaceAccessScreen.tsx', 'style={[s.choice, schemeCard]}', 'PANEL'],
   ['the card of the exercise in progress', 'screens/client/active-workout/ExerciseCard.tsx', 'borderWidth: 1,\n    ...schemeCardOutline,\n    ...schemeCard,', 'PANEL'],
   // MERGEUP-994 (operator ruling, Almalfi): the two panels main added after this PR's base (m#986, m#989).
   ['the Since week 1 tile on an exercise\'s history', 'screens/client/workouts/exerciseHistoryStyleC.tsx', '[s.tile, schemeCard]} testID="exercise-history-since"', 'PANEL'],
@@ -283,6 +283,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/community/LessonReleaseLockBadge.tsx', 1, 'chip (a lesson that opens later)'],
   ['components/community/CommunityStates.tsx', 3, 'skeleton (the three still rows), hairline on a white card, icon tile (what did not load)'],
   ['components/community/ThreadHeader.tsx', 2, 'avatar tile, comment'],
+  ['components/community/coach/AddClientSheet.tsx', 3, 'sheet grab, hairline on a white field (the search), icon tile (a client\'s letter)'],
   ['components/community/coach/PublicInviteSheet.tsx', 4, 'sheet grab, hairline on a white field (the link), skeleton, hairline (the rule above Reset link)'],
   ['components/community/space-chat/SpaceInfoSheet.tsx', 1, 'sheet grab (m#944, Space info)'],
   ['components/community/space-chat/SpaceMessageSheet.tsx', 1, 'sheet grab'],
@@ -332,7 +333,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/several/PeopleRows.tsx', 1, 'hairline (the edge of a white initials round)'],
   ['screens/coach/several/SelectClientsScreen.tsx', 1, 'hairline (the edge of a white initials round)'],
   ['screens/community/CoachNewSpaceScreen.tsx', 4, 'hairline on a white card (an unpicked kind, visibility or package card), icon tile, skeleton'],
-  ['screens/community/CoachSpaceAccessScreen.tsx', 4, 'icon tile (a member\'s letter, the failed state\'s cloud), skeleton'],
+  ['screens/community/CoachSpaceAccessScreen.tsx', 6, 'the current choice as k04 draws it (the owner\'s pick, in place of the cream card), icon tile (a member\'s letter, the failed state\'s cloud), skeleton, comment'],
   ['screens/community/CoachSpacesHomeScreen.tsx', 5, 'chip (the Clients and Package tags), icon tile, skeleton'],
   ['screens/community/CoachActivityTab.tsx', 5, 'chip (an unpicked filter chip\'s outline), icon tile (a person\'s letter, the failed read), skeleton'],
   ['screens/community/CommunityClassroomScreen.tsx', 1, 'hairline on a white card'],
@@ -347,7 +348,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/community/coach-dm/CoachDmNewScreen.tsx', 1, 'avatar tile'],
   ['screens/community/coach-dm/coachDm.tsx', 1, 'hairline'],
   ['screens/community/CoachSpacePostingScreen.tsx', 1, 'track (a switch that is off)'],
-  ['screens/community/CoachSpaceSettingsScreen.tsx', 3, 'chip (the Default space tag), hairline on a white field, hairline (the rule above the rows)'],
+  ['screens/community/CoachSpaceSettingsScreen.tsx', 2, 'hairline on a white field, hairline (the rule above the rows)'],
   ['screens/community/CoachWelcomeHome.tsx', 1, 'chip (the Default space tag)'],
   ['screens/day-one/NotificationsScreen.tsx', 1, 'icon circle'],
   ['theme/ThemeProvider.tsx', 1, 'token type'],

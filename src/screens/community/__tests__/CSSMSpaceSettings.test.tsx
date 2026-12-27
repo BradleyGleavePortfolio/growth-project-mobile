@@ -202,7 +202,7 @@ const type = (view: View, id: string, text: string) => act(async () => { fireEve
 const sw = (view: View, id: string) => view.getByTestId(id, { includeHiddenElements: true });
 const flip = (view: View, id: string, on: boolean) => act(async () => { fireEvent(sw(view, id), 'valueChange', on); });
 const disabled = (view: View, id: string) => view.getByTestId(id).props.accessibilityState?.disabled === true;
-type Host = { parent: Host | null; props: { testID?: string; style?: unknown } };
+type Host = { parent: Host | null; props: { testID?: string; style?: unknown; contentContainerStyle?: unknown } };
 type Css = Record<string, number | string | undefined>;
 const css = (node: Host): Css => (StyleSheet.flatten(typeof node.props.style === 'function' ? undefined : (node.props.style as object)) ?? {}) as Css;
 const look = (view: View, id: string): Css => css(view.getByTestId(id) as unknown as Host);
@@ -211,7 +211,8 @@ function fromSide(view: View, id: string, page: string): number {
   let far = 0;
   for (let n = view.getByTestId(id) as unknown as Host | null, first = true; n && n.props.testID !== page; n = n.parent, first = false) {
     const c = css(n);
-    far += Number(c.marginHorizontal ?? 0) + (first ? 0 : Number(c.paddingHorizontal ?? 0));
+    const held = (StyleSheet.flatten(n.props.contentContainerStyle as object) ?? {}) as Css; // a scroll area's inner space
+    far += Number(c.marginHorizontal ?? 0) + (first ? 0 : Number(c.paddingHorizontal ?? 0) + Number(held.paddingHorizontal ?? 0));
   }
   return far;
 }

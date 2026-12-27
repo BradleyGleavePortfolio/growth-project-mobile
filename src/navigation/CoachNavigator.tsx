@@ -1126,7 +1126,7 @@ export default function CoachNavigator() {
             ),
             // FIN-871R6 (m#879 Opus B2 / Sol B879-2): the space chat is full screen (GOAL 05b), as on the member side;
             // the bar steps aside so the composer sits at the bottom edge (EntryTabBar reads the open route's style).
-            ...(getFocusedRouteNameFromRoute(route) === 'CommunitySpaceChat' ? { tabBarStyle: { display: 'none' as const } } : {}),
+            ...(['CommunitySpaceChat', 'CoachCommunityCohortDetail', 'CoachSpacePosting', 'CoachSpaceAccess'].includes(getFocusedRouteNameFromRoute(route) ?? '') ? { tabBarStyle: { display: 'none' as const } } : {}),
           })}
         />
       )}

@@ -4,20 +4,46 @@
  * shows the space's name, purpose or posting rule reads again: the coach's space list and page, and the Community lists
  * the chat and the Home draw from. Nothing is kept on the phone beyond the query cache (no persist). Members messaging
  * each other is an app default (owner 203-D80), so nothing here reads or writes the community.
+ *
+ * useAddClient: puts one of the coach's own clients in the space, then reads who is in before anybody is told. The
+ * server keeps the row in every case, but a package space still asks for its package, and a person who left the space
+ * comes back only by their own Join: `inside` is whether the list now holds them. When the list does not come,
+ * `unread` carries why. Both callbacks run even when the sheet that asked has closed meanwhile.
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { coachSpaceSettingsApi, type SpacePatch } from '../api/coachSpaceSettingsApi';
+import { coachCommunityApi } from '../api/coachCommunityApi';
 import { coachCommunityKeys } from './useCoachCommunity';
 import { communityKeys } from './useCommunity';
+
+const spaceLists = (qc: QueryClient) => [coachCommunityKeys.cohorts(), communityKeys.cohorts()].map((queryKey) => qc.invalidateQueries({ queryKey }));
 
 export function useSaveSpace(cohortId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: SpacePatch) => coachSpaceSettingsApi.updateSpace(cohortId, body),
-    onSettled: () => Promise.all([
-      qc.invalidateQueries({ queryKey: coachCommunityKeys.cohort(cohortId) }),
-      qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() }),
-      qc.invalidateQueries({ queryKey: communityKeys.cohorts() }),
-    ]),
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: coachCommunityKeys.cohort(cohortId) }), ...spaceLists(qc)]),
+  });
+}
+
+export type AddedClient = { id: string; name: string };
+export type AddAnswer = { inside: boolean } | { unread: unknown };
+
+export function useAddClient(cohortId: string, on: { onSuccess: (answer: AddAnswer, who: AddedClient) => void; onError: (err: unknown) => void }) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (who: AddedClient): Promise<AddAnswer> => {
+      await coachSpaceSettingsApi.addClient(cohortId, who.id);
+      const queryKey = coachCommunityKeys.cohort(cohortId);
+      await qc.cancelQueries({ queryKey }); // a read that set out before the add would bring the list as it was
+      try {
+        const now = await qc.fetchQuery({ queryKey, queryFn: () => coachCommunityApi.getCohortDetail(cohortId), staleTime: 0 });
+        return { inside: now.members.some((m) => m.user_id === who.id) };
+      } catch (unread) {
+        return { unread };
+      }
+    },
+    onSuccess: (answer, who) => { void Promise.all(spaceLists(qc)); on.onSuccess(answer, who); },
+    onError: on.onError,
   });
 }
