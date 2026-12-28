@@ -12,6 +12,7 @@ import { colors, layout, neutral, radius, typography } from '../../../theme/toke
 import { PrimaryButton } from '../../../ui/buttons/PrimaryButton';
 import { footerBottomPadding } from '../../../ui/layout/Screen';
 import { useWindowInsets } from '../../../ui/layout/ScreenArea';
+import { useSandSheet } from '../../client/active-workout/useSandSheet';
 
 interface Props {
   name: string;
@@ -33,27 +34,31 @@ export default function PackageCodePage({ name, price, url, still, onShare, onCl
   const { semanticColors: sc } = useTheme();
   const { top, bottom } = useWindowInsets(); // a Modal draws from the window's top
   const { width } = useWindowDimensions();
+  // Dark figures on white; the green page under it has its light ones back when this one goes. An Android window takes the
+  // clock's colour of the page under it once, as it opens, so there the dark clock goes up a frame before the page.
+  const { visible } = useSandSheet(true);
   return (
-    <Modal visible animationType={still ? 'none' : 'slide'} presentationStyle="fullScreen" statusBarTranslucent
-      backdropColor={sc.bgPrimary} onRequestClose={onClose} testID="package-code">
-      {/* Dark on white; the green page under it has its light ones back when this one goes. */}
+    <>
       <StatusBar style="dark" />
-      <View style={[s.page, { backgroundColor: sc.bgPrimary, paddingTop: top, paddingBottom: footerBottomPadding(bottom) }]} testID="package-code-page">
-        <TouchableOpacity onPress={onClose} style={s.close} accessibilityRole="button" accessibilityLabel="Close">
-          <Ionicons name="close" size={24} color={sc.accent} />
-        </TouchableOpacity>
-        <ScrollView style={s.fill} contentContainerStyle={s.middle} alwaysBounceVertical={false}>
-          <Text accessibilityRole="header" style={[s.name, { color: sc.textPrimary }]}>{name}</Text>
-          <Text style={s.price}>{price}</Text>
-          <View style={[s.box, { borderColor: sc.surface.sageLine }]}>
-            <CodeQr value={url} size={codeSize(width)} label={`QR code for ${name}`} />
+      <Modal visible={visible} animationType={still ? 'none' : 'slide'} presentationStyle="fullScreen" statusBarTranslucent
+        backdropColor={sc.bgPrimary} onRequestClose={onClose} testID="package-code">
+        <View style={[s.page, { backgroundColor: sc.bgPrimary, paddingTop: top, paddingBottom: footerBottomPadding(bottom) }]} testID="package-code-page">
+          <TouchableOpacity onPress={onClose} style={s.close} accessibilityRole="button" accessibilityLabel="Close">
+            <Ionicons name="close" size={24} color={sc.accent} />
+          </TouchableOpacity>
+          <ScrollView style={s.fill} contentContainerStyle={s.middle} alwaysBounceVertical={false}>
+            <Text accessibilityRole="header" style={[s.name, { color: sc.textPrimary }]}>{name}</Text>
+            <Text style={s.price}>{price}</Text>
+            <View style={[s.box, { borderColor: sc.surface.sageLine }]}>
+              <CodeQr value={url} size={codeSize(width)} label={`QR code for ${name}`} />
+            </View>
+          </ScrollView>
+          <View style={s.foot}>
+            <PrimaryButton label="Share" accessibilityLabel={`Share ${name}`} icon="share-outline" haptic={false} onPress={onShare} />
           </View>
-        </ScrollView>
-        <View style={s.foot}>
-          <PrimaryButton label="Share" accessibilityLabel={`Share ${name}`} icon="share-outline" haptic={false} onPress={onShare} />
         </View>
-      </View>
-    </Modal>
+      </Modal>
+    </>
   );
 }
 

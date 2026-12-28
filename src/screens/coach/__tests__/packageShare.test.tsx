@@ -4,7 +4,7 @@
  * The real pages in the real tab bar and stack under a 47 pt notch; only the server's answers are stood in.
  */
 import React from 'react';
-import { Alert, Dimensions, Share, StyleSheet, Text } from 'react-native';
+import { Alert, Dimensions, Platform, Share, StyleSheet, Text } from 'react-native';
 import { act, fireEvent, render, within, type RenderResult } from '@testing-library/react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -306,13 +306,27 @@ describe('the page with the code', () => {
     const view = await LIST(pkg());
     expect((await view.findAllByText(/^icons-/)).map(words)).toEqual(['icons-light']);
     await fireEvent.press(view.getByLabelText(CODE));
-    expect(within(view.getByTestId('package-code')).getAllByText(/^icons-/).map(words)).toEqual(['icons-dark']);
+    expect(view.getAllByText(/^icons-/).map(words)).toEqual(['icons-dark', 'icons-light']); // of two, the one that came last counts: the page's
     await fireEvent.press(view.getByLabelText('Close'));
     expect(view.queryByTestId('package-code')).toBeNull();
     expect(view.getAllByText(/^icons-/).map(words)).toEqual(['icons-light']);
     await fireEvent.press(view.getByLabelText(CODE));
     await fireEvent(view.getByTestId('package-code'), 'requestClose');
     expect(view.queryByTestId('package-code')).toBeNull();
+  });
+
+  // react-native ReactModalHostView.updateSystemAppearance: light figures would stay on the white page for good.
+  it('Android: the window takes the clock of the page under it as it opens, so the dark clock is there before it', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const view = await LIST(pkg());
+    const frames: FrameRequestCallback[] = [];
+    await view.findByLabelText(CODE);
+    jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb));
+    await fireEvent.press(view.getByLabelText(CODE));
+    expect(view.getByText('icons-dark')).toBeTruthy();
+    expect(view.queryByTestId('package-code')).toBeNull();
+    await act(async () => { frames.splice(0).forEach((cb) => cb(0)); });
+    expect(view.getByTestId('package-code-page')).toBeTruthy();
   });
 
   it.each([[440, 320], [412, 320], [393, 304], [390, 304], [360, 288], [320, 264]])('%i wide: the code is %i, black on white', async (width, size) => {

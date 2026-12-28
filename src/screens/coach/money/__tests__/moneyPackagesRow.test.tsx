@@ -3,6 +3,7 @@
  * packages on sale. The number is quiet: none while it loads, when it fails and when nothing is on sale.
  */
 import React from "react";
+import { StyleSheet } from "react-native";
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react-native";
 
 const mockGet = jest.fn();
@@ -90,6 +91,8 @@ it("one tap from the first view: right under the earnings and over the AI credit
   expect(at).toBeLessThan(all.indexOf("money-ai-pool"));
   expect(all.filter((id) => id === "money-packages")).toHaveLength(1);
   expect(view.queryByText("Packages")).toBeNull(); // the row that was last on the page
+  // A white card with round corners, as drawn; Money's older cards are cream.
+  expect(StyleSheet.flatten(view.getByTestId("money-packages").props.style)).toMatchObject({ backgroundColor: "#FFFDF8", borderRadius: 16, minHeight: 60, marginBottom: 12 });
   await fireEvent.press(view.getByTestId("money-packages"));
   expect(mockNavigate.mock.calls).toEqual([["CoachPackagesList"]]);
 });

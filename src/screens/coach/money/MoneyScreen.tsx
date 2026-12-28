@@ -1197,6 +1197,7 @@ export const makeStyles = (colors: ThemeColors) =>
       minHeight: 60,
       paddingVertical: 10,
       borderRadius: radius.card,
+      backgroundColor: colors.background,
     },
     packagesText: {
       flex: 1,

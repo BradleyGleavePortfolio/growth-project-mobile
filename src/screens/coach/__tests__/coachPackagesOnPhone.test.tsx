@@ -221,6 +221,22 @@ describe('a package on sale while Stripe is asked', () => {
     for (const s of spoken) expect(s).toMatchObject({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' });
     expect(still()).toHaveLength(0);
   });
+
+  // The sentence and its button are taller than the two buttons, so here the rows do move. They hear it themselves only
+  // because they stand in the same box as what grows over them: a phone reports a new place inside the parent, no other.
+  it.each([['not finished', { state: 'not_started' }, 'package-share-needs-get-paid'], ['not checked', null, 'package-share-check-failed']])('Get paid %s: the rows move, and inside the box that holds the sentence', async (_n, state, id) => {
+    let done: () => void = () => undefined;
+    mockConnect.mockImplementation(() => new Promise((ok, no) => { done = () => (state ? ok(state) : no(new Error('net'))); }));
+    const size = { width: 390, height: 844, fontScale: 1 };
+    const view = await show(editor({}), size);
+    const place = () => layOut(tree(view), size).find((a) => a.part.props.accessibilityLabel === 'Unpublish package')!.y;
+    const before = place();
+    await act(async () => { done(); });
+    expect(place()).toBeGreaterThan(before + 20);
+    const box = find(tree(view), (p) => (p.children ?? []).some((c) => typeof c !== 'string' && c.props.testID === id))!;
+    const rows = (box.children as Part[]).filter((c) => typeof c.props.onLayout === 'function' && find(c, (p) => p.props.accessibilityLabel === 'Unpublish package'));
+    expect(rows).toHaveLength(1);
+  });
 });
 
 describe('Share and QR code', () => {
