@@ -1,0 +1,5 @@
+src/screens/client/active-workout/line/__tests__/clipRoundTwo.lo.test.tsx
+src/screens/client/active-workout/line/__tests__/clipLeftBehind.lo.test.tsx
+src/screens/client/active-workout/line/__tests__/clipSignal.lo.test.tsx
+src/screens/client/active-workout/line/__tests__/clipUnseen.lo.test.tsx
+src/screens/client/active-workout/line/__tests__/clipCache.test.tsx
