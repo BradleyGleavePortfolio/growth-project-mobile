@@ -84,12 +84,30 @@ describe('a clip is loaded once for a workout', () => {
     const page = await open(ex(GOBLET));
     await settle();
     await players[0].loaded();
+    await act(async () => page.result.current?.onFirstPicture());
     await wait(70 * MINUTE);
     await players[0].fails();
     await settle();
     expect(players[0].links).toEqual([link(GOBLET, 1), link(GOBLET, 2)]);
     expect(players[0].caching).toBe(true);
     expect(page.result.current).not.toBeNull();
+  });
+
+  it('and without a signal it comes back at once, while the others open without a frame', async () => {
+    const page = await open(ex(GOBLET));
+    await settle();
+    await players[0].loaded();
+    for (const id of [POSE, ROW]) await see(page, id);
+    known('seed:legs-003', link('seed:legs-003'));
+    await page.rerender({ exercise: ex('seed:legs-003') });
+    expect(page.result.current).not.toBeNull(); // the first one that does not come: it waits, 1.5 seconds
+    await wait(1500);
+    expect(page.result.current).toBeNull();
+    known('seed:legs-009', link('seed:legs-009'));
+    await page.rerender({ exercise: ex('seed:legs-009') });
+    expect(page.result.current).toBeNull();
+    await page.rerender({ exercise: ex(GOBLET, 1) });
+    expect(page.result.current).not.toBeNull(); // it lies on the phone
   });
 
   it('twenty minutes on an exercise without a clip do not cost the others theirs', async () => {
@@ -190,6 +208,26 @@ describe('a clip that failed', () => {
     expect(page.result.current).toBeNull(); // not under a hand
     await page.rerender({ exercise: ex(GOBLET, 3) });
     expect(page.result.current?.player).toBe(last());
+  });
+
+  it('because the server does not know it costs the next exercise nothing', async () => {
+    client.removeQueries({ queryKey: ['exercises', 'by-id', GOBLET] });
+    mockRead.mockRejectedValue(Object.assign(new Error('not found'), { response: { status: 404 } }));
+    const page = await open(ex(GOBLET));
+    await settle();
+    expect(page.result.current).toBeNull();
+    await page.rerender({ exercise: ex(POSE) });
+    expect(page.result.current).not.toBeNull();
+  });
+
+  it('because its page was left, or the client signed out, says nothing about the signal', async () => {
+    client.removeQueries({ queryKey: ['exercises', 'by-id', GOBLET] });
+    mockRead.mockImplementation(() => new Promise((_, no) => { setTimeout(() => no(new Error('cancelled')), 300); }));
+    const page = await open(ex(GOBLET));
+    await page.rerender({ exercise: ex(POSE) });
+    await wait(1400);
+    await page.rerender({ exercise: ex(ROW) });
+    expect(page.result.current).not.toBeNull();
   });
 
   it('on the last page: nothing speaks to its player afterwards', async () => {

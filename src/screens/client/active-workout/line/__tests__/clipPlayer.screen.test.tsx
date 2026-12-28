@@ -7,7 +7,7 @@ import { AppState, StyleSheet, type AppStateStatus } from 'react-native';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import type { Exercise } from '../../../../../api/exerciseLibraryApi';
+import { exerciseLibraryApi, type Exercise } from '../../../../../api/exerciseLibraryApi';
 import { forgetPlayers, players } from '../../../../../testSupport/fakeVideo';
 import { forgetFilms } from '../clipFilms';
 import { useClipSlot } from '../clipSlot';
@@ -120,6 +120,22 @@ it('stops when another page comes over it', async () => {
   expect(players[0].playing).toBe(false);
   await front(true);
   expect(players[0].playing).toBe(true);
+});
+
+it('goes on after its link was read again, on an iPhone too, but not while another page is over it', async () => {
+  (exerciseLibraryApi.getById as jest.Mock).mockResolvedValueOnce({ data: { id: GOBLET, video_url: `${link}2` } });
+  await open();
+  await players[0].loaded();
+  await firstPicture();
+  await players[0].fails();
+  players[0].playing = false; // an iPhone does not go on by itself
+  await act(async () => { await jest.advanceTimersByTimeAsync(0); });
+  expect(players[0].links).toEqual([link, `${link}2`]);
+  await players[0].loaded();
+  expect(players[0].playing).toBe(true);
+  await front(false);
+  await players[0].loaded();
+  expect(players[0].playing).toBe(false);
 });
 
 it('with reduced motion the first picture stands still', async () => {
