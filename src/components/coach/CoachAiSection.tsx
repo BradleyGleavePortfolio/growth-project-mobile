@@ -239,7 +239,7 @@ export default function CoachAiSection({
   return (
     <View style={styles.section}>
       <View style={styles.sectionTitleRow}>
-        <Text style={styles.sectionTitle}>Coach AI</Text>
+        <Text style={styles.sectionTitle}>Roman</Text>
         {statusLoading ? (
           <ActivityIndicator size="small" color={colors.textMuted} />
         ) : !ready ? (
