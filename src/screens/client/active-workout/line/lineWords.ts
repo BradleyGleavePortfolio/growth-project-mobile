@@ -14,6 +14,15 @@ export const lineWords = {
   more: 'More',
   close: 'Close',
   progress: 'Progress',
+  // Start.
+  facts: (exercises: number, minutes: number | null) => `${exercises} ${exercises === 1 ? 'exercise' : 'exercises'}${minutes ? `, about ${joined(minutes, 'min')}` : ''}`,
+  start: 'Start',
+  resume: 'Resume workout',
+  names: 'Loading exercise names',
+  // The list behind Start's dots: "3 sets × 10 reps · 35 lb · rest 1:00", as today's page says it.
+  all: 'All exercises',
+  sets: (sets: number, count: number, timed: boolean) => `${sets} ${sets === 1 ? 'set' : 'sets'} × ${joined(count, timed ? 'sec' : count === 1 ? 'rep' : 'reps')}`,
+  weight: (pounds: number) => joined(pounds, 'lb'),
   // Now and Pair.
   set: (n: number, of: number) => `Set ${n} of ${of}`,
   round: (n: number, of: number) => `Round ${n} of ${of}`,
