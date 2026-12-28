@@ -31,6 +31,7 @@ import { incomingLinkPath, isPublicLinkPath, publicSpaceToken, resolveAppLink, U
 import { chatTarget, openTarget } from '../navigation/coachInbox';
 import { refreshMealPlanToday } from './mealPlanRefresh';
 import { refreshDmReads } from './dmRefresh';
+import { refreshDrafts } from './draftsRefresh';
 
 export interface PushNavigator {
   isReady(): boolean;
@@ -454,6 +455,7 @@ export function flushPendingPushTap(): boolean {
     if (target.screen === 'ClientDailyMealPlan') refreshMealPlanToday();
     // REFINE-985 B1: a DM tap re-reads the thread, which may be the one already in front (the navigate keeps that route).
     if (target.screen === 'CommunityDmThread') refreshDmReads();
+    if (target.screen === 'PendingAiDrafts') refreshDrafts(); // COACH-REQUEST-PUSH-M: with the request the push told of
     return deliverTarget(navigator, target, join ? { ...target.params, join: '1' } : target.params);
   }
   // Unroutable target: dropped rather than crashing (deliver returns false).
