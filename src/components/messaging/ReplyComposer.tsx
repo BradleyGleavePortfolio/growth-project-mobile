@@ -32,10 +32,10 @@ export function ReplyComposer({ target, onCancel }: ReplyComposerProps): React.R
     <View style={styles.bar} accessibilityLabel={`Replying to ${target.authorLabel}`}>
       <View style={styles.mark} />
       <View style={styles.body}>
-        <Text style={styles.author} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+        <Text style={styles.author} numberOfLines={1}>
           Replying to {target.authorLabel}
         </Text>
-        <Text style={styles.preview} numberOfLines={2} maxFontSizeMultiplier={1.3}>
+        <Text style={styles.preview} numberOfLines={2}>
           {target.body}
         </Text>
       </View>
