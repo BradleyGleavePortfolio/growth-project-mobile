@@ -3,6 +3,7 @@
  * (useExerciseNames) and, FIX-928-BW, the live workout's body-weight lookup
  * (useBodyWeightExercises). One query key, so the phone reads each id once.
  */
+import type { QueryClient } from '@tanstack/react-query';
 import { exerciseLibraryApi, type Exercise } from '../api/exerciseLibraryApi';
 import { isBodyWeightExercise } from '../utils/workout/bodyWeight';
 import { isPhoneMadeId } from '../utils/workout/exerciseId';
@@ -37,6 +38,13 @@ export const byIdQuery = (id: string) => ({
   // EXERCISE-LIST-M: only an answer about our own list is written to the phone's storage.
   meta: { persist: id.startsWith('seed:') },
 });
+
+/**
+ * LINE-CLIPS-M: the same answer for the clip in it. Its link ends an hour after it was given, and an answer can be older than
+ * that (it is kept on the phone), so after 50 minutes it is read again first. `again`: the link was refused, read a new one.
+ */
+export const freshById = (client: QueryClient, id: string, again = false): Promise<Exercise> =>
+  client.fetchQuery({ ...byIdQuery(id), staleTime: again ? 0 : 50 * 60 * 1000 });
 
 /** ids that are body-weight exercises (true): from the server's answer, else the list in the app; other ids not read yet are absent. */
 export function bodyWeightMap(unique: string[], results: ReadonlyArray<{ data?: Exercise }>): Record<string, boolean> {
