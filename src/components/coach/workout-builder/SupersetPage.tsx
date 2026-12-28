@@ -15,7 +15,7 @@ import { blocksIn } from '../../../screens/coach/client-plan/planDraft';
 import { letterAt } from '../../../screens/coach/client-plan/planWeek';
 import type { DraftExerciseRow } from '../../../screens/coach/CoachWorkoutBuilderScreen';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { layout, radius, schemeCard, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
+import { layout, radius, schemeCard, schemeCardOutline, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
 import { footerBottomPadding, PrimaryButton, useScreenInsets, useWindowInsets } from '../../../ui';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { setsWords } from '../../../utils/workout/changeLine';
@@ -154,7 +154,8 @@ const makeStyles = (sc: SemanticTokens) => {
     name: { ...typography.h4, color: sc.textPrimary },
     numbers: { ...typography.bodySmall, color: sc.textMuted, fontVariant: ['tabular-nums'] },
     sees: {
-      ...schemeCard, backgroundColor: sc.bgSurface, borderTopRightRadius: radius.card, borderBottomRightRadius: radius.card,
+      borderWidth: StyleSheet.hairlineWidth, ...schemeCardOutline, ...schemeCard, backgroundColor: sc.bgSurface,
+      borderTopRightRadius: radius.card, borderBottomRightRadius: radius.card,
       paddingHorizontal: spacing.md, paddingVertical: spacing.sm, marginTop: spacing.md,
     },
     seesHead: { ...typography.eyebrow, color: sc.accentText },

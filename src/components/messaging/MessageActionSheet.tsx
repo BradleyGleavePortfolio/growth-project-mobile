@@ -201,7 +201,7 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: 'flex-end',
     },
     sheet: {
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
       borderTopLeftRadius: 16,
       borderTopRightRadius: 16,
       paddingTop: 8,
@@ -223,7 +223,7 @@ const makeStyles = (colors: ThemeColors) =>
       paddingHorizontal: 16,
       borderRadius: 12,
     },
-    rowPressed: { backgroundColor: colors.background },
+    rowPressed: { backgroundColor: colors.surface },
     rowText: { fontSize: 16, color: colors.textPrimary },
     cancelRow: {
       marginTop: 8,
@@ -231,6 +231,8 @@ const makeStyles = (colors: ThemeColors) =>
       paddingHorizontal: 16,
       alignItems: 'center',
       borderRadius: 12,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
       backgroundColor: colors.background,
     },
     cancelText: { fontSize: 16, color: colors.textPrimary, fontWeight: '600' },
@@ -254,7 +256,7 @@ const makeRomanStyles = (colors: ThemeColors, sc: SemanticTokens) =>
     preview: { textAlign: 'left', paddingVertical: 0, paddingHorizontal: 0, marginBottom: spacing.sm },
     row: { minHeight: 48, paddingVertical: 0, paddingHorizontal: 0, gap: spacing.lg },
     cancelRow: {
-      minHeight: 44, paddingVertical: 0, paddingHorizontal: 0, justifyContent: 'center', backgroundColor: 'transparent',
+      minHeight: 44, paddingVertical: 0, paddingHorizontal: 0, justifyContent: 'center', borderWidth: 0, backgroundColor: 'transparent',
     },
     cancelText: { color: colors.primary },
   });

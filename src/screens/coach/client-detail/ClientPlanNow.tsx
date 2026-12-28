@@ -1,7 +1,7 @@
 /**
  * COACH-REMOVES-ANY-M: "On Maya's plan now" in the client's file, Workouts: everything on the plan that is not finished,
- * whoever made it, as the server lists it (GET /coach/clients/:id/planned-workouts), each with Remove. A server that has no
- * such list, or refuses it to this coach, leaves the whole part out.
+ * whoever made it, as the server lists it (GET /coach/clients/:id/planned-workouts), each with Remove, and with Edit for
+ * whoever may change the days. A server that has no such list, or refuses it to this coach, leaves the whole part out.
  */
 import React, { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, Text, View, type ScrollView, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
@@ -28,10 +28,14 @@ export interface ClientPlan {
   onChanged: () => void;
   /** The file's scroll view, to bring an answer into sight. */
   page?: RefObject<ScrollView | null>;
+  /** PLAN-DAY-DOORS-M: opens the client's own days for a program or for one workout. Left out, no row has Edit. */
+  onEdit?: (at: PlanDoor) => void;
 }
+/** Where the page of the client's days opens. A program: its next open day, else the week of `day`, its last one. */
+export type PlanDoor = { day: string; workoutId?: string; programId?: string };
 /** `look`: the tab's own text styles, so the part reads as the rest of it. */
 type Props = ClientPlan & { first: string; look: { heading: TextStyle; body: TextStyle; meta: TextStyle; rule: ViewStyle } };
-interface Row extends TakeOff { name: string; lines: string[]; from: string }
+interface Row extends TakeOff { name: string; lines: string[]; from: string; door: PlanDoor }
 
 const FIRST_WORKOUTS = 5;
 const FROM = new Map([['sign_up', 'From sign-up'], ['former_coach', 'From a former coach'], ['team', 'From your team']]);
@@ -123,7 +127,7 @@ export function ClientPlanNow(props: Props) {
   );
 }
 
-function PlanRows({ clientId, reload, first, today: clientDay, look, page, onChanged, plan, readFor, onGone }: Props & { plan: PlannedWorkouts; readFor: number; onGone: (ids: string[]) => void }) {
+function PlanRows({ clientId, reload, first, today: clientDay, look, page, onChanged, onEdit, plan, readFor, onGone }: Props & { plan: PlannedWorkouts; readFor: number; onGone: (ids: string[]) => void }) {
   const { semanticColors: sc } = useTheme();
   const invalidatePrograms = useInvalidatePrograms();
   const support = useOpenSupport();
@@ -152,7 +156,7 @@ function PlanRows({ clientId, reload, first, today: clientDay, look, page, onCha
     const missed = p.missed === 0 ? '' : p.left === 1 ? ', missed' : `, ${p.missed} of them missed`;
     const counts = p.done === null ? `${p.left} left` : `${p.done} of ${plural(p.workouts, 'workout', 'workouts')} done, ${p.left} left${missed}`;
     return {
-      ...off(p.id, [p.id], at, p.name, { program_id: p.id }), name: p.name, lines: [days.join(' to '), counts], from: p.from,
+      ...off(p.id, [p.id], at, p.name, { program_id: p.id }), name: p.name, lines: [days.join(' to '), counts], from: p.from, door: { programId: p.id, day: p.last_on },
       text: programText(first, p.left, p.done, p.missed > 0 ? 'missed' : ''), line: (sent) => programLine(gone(p.name), sent),
     };
   };
@@ -160,7 +164,7 @@ function PlanRows({ clientId, reload, first, today: clientDay, look, page, onCha
     const day = dayWords(w.planned_on, today, { weekday: 'long', month: 'long' });
     const past = w.planned_on < today;
     return {
-      ...off(w.id, [w.id], at, w.name, { workout_ids: [w.id] }), name: w.name, lines: [past ? `Was planned for ${day}` : day], from: w.from,
+      ...off(w.id, [w.id], at, w.name, { workout_ids: [w.id] }), name: w.name, lines: [past ? `Was planned for ${day}` : day], from: w.from, door: { day: w.planned_on, workoutId: w.id },
       text: workoutText(first, `It ${past ? 'was' : 'is'} planned for ${day}.`), line: (sent) => workoutLine(first, gone(w.name), sent),
     };
   };
@@ -179,19 +183,22 @@ function PlanRows({ clientId, reload, first, today: clientDay, look, page, onCha
   const row = { borderTopWidth: StyleSheet.hairlineWidth, borderColor: sc.border, paddingVertical: spacing.lg };
   const name = [look.body, { color: sc.textPrimary }];
   /** The line of its own for the buttons of a row; the answer of a removal that failed stands over it. */
-  const buttons = (what: TakeOff, label: string, hint: string) => {
+  const buttons = (what: TakeOff, label: string, hint: string, edit?: { spoken: string; onPress: () => void }) => {
     const mine = answer?.what.id === what.id ? answer : null;
     const failed = mine?.is === 'failed' ? mine : null;
     const help = failed?.support && support ? [{ label: 'Contact support', onPress: () => { support(); } }] : [];
     return (
       <>
         {failed ? <InSight page={page}><QuietError layout="inline" message={failed.line} onRetry={failed.again ?? undefined} actions={help} /></InSight> : null}
-        {failed?.again ? null : (
+        {failed?.again && !edit ? null : (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.sm }}>
-            <SmallButton
-              tone="danger" label={mine?.is === 'running' ? 'Removing' : label} disabled={answer?.is === 'running'}
-              accessibilityHint={hint} onPress={() => ask(what)}
-            />
+            {edit ? <SmallButton {...edit} label="Edit" disabled={answer?.is === 'running'} /> : null}
+            {failed?.again ? null : (
+              <SmallButton
+                tone="danger" label={mine?.is === 'running' ? 'Removing' : label} disabled={answer?.is === 'running'}
+                accessibilityHint={hint} onPress={() => ask(what)}
+              />
+            )}
           </View>
         )}
       </>
@@ -210,7 +217,7 @@ function PlanRows({ clientId, reload, first, today: clientDay, look, page, onCha
           <View style={row}>
             <Text style={name}>{r.name}</Text>
             {[...r.lines, FROM.get(r.from)].map((words) => (words ? <Text key={words} style={look.meta}>{words}</Text> : null))}
-            {buttons(r, 'Remove', `Takes ${r.name} off ${first}'s plan`)}
+            {buttons(r, 'Remove', `Takes ${r.name} off ${first}'s plan`, onEdit && { spoken: `Edit ${r.name}`, onPress: () => onEdit(r.door) })}
           </View>
         </React.Fragment>
       ))}

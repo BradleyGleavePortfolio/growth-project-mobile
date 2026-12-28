@@ -1,6 +1,6 @@
 /**
  * MESSAGES-NO-COACH-C-M: Messages without a coach is the owner's picked page (MOCK-C3 style B, B_coachless) at both its
- * doors, the list and the thread's own page: a serif title on the sand and one green coach card. Drawn in real tabs and
+ * doors, the list and the thread's own page: a serif title on the page and one green coach card. Drawn in real tabs and
  * stacks, so a press lands on a real page and a tab that comes back to the front reads again. The words and the join
  * itself are pinned by MessagesScreenNoCoach and MessagesInboxScreen.
  */
@@ -131,7 +131,7 @@ beforeEach(() => {
   alone();
 });
 
-it.each(DOORS)('%s: a serif title on the sand, then the green card: Join a coach in cream, Contact support outlined', async (_door, screen, card, join, support) => {
+it.each(DOORS)('%s: a serif title on the page, then the green card: Join a coach in cream, Contact support outlined', async (_door, screen, card, join, support) => {
   const v = await open(screen);
   expect(css(v.getByTestId(card))).toMatchObject({ backgroundColor: lightTokens.accent, borderRadius: radius.sheet });
   expect(v.getByText('Messages').props.accessibilityRole).toBe('header');

@@ -6,6 +6,7 @@ import type { ThemeColors } from '../../../theme/ThemeProvider';
 import { lightTokens as sc } from '../../../theme/tokens';
 import type { SessionSet } from './types';
 import type { ActiveWorkoutStyles } from './styles';
+import { numbersOf } from './line/lineModel';
 import { readsBW } from '../../../utils/workout/bodyWeight';
 import { lineWidth } from '../../../ui/text/FitText';
 
@@ -289,11 +290,7 @@ export function SetLogger({
   // stay one tap away on the next set and on a set typed away from them.
   const differs = !!previous && (previous.weight !== set.weight || previous.reps !== set.reps);
   const showPrevious = !!usePrevious && !set.completed && (nextUp || differs);
-  const zero = !!set.prescribedZero || (set.completed && previous?.weight === 0);
-  const shownWeight = set.weight > 0 || zero ? set.weight : ghost?.weight ?? 0;
-  const shownReps = set.reps > 0 ? set.reps : ghost?.reps ?? 0;
-  const quiet = !(set.weight > 0 || zero) || !(set.reps > 0);
-  const bw = readsBW(bodyWeight, shownWeight);
+  const { weight: shownWeight, reps: shownReps, quiet, bw } = numbersOf(set, previous, bodyWeight, timed);
   return (
     <View style={[styles.setLine, nextUp && styles.setLineNext, tools && styles.setLineOpen]} pointerEvents={editable ? 'auto' : 'none'} testID={`set-row-${exIdx}-${setIdx}`}>
       <View style={styles.setLineMain}>

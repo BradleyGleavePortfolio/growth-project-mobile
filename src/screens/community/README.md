@@ -2,14 +2,15 @@
 
 Every page a client opens from Community home has a way back in every state. The space
 chat, a lesson, a challenge, an event and a post use `communityBack`: one page back, or Community
-home when nothing is beneath it. `CommunityPage` holds the keyboard view of the last four around the bar and the page.
+home when nothing is beneath it. `CommunityPage` holds the keyboard view of the last four and of
+the leaderboard around the bar and the page; `subtitle` and `trailing` give its bar a second line and a button at the right.
 `CommunityStates` holds their wait (three still rows), their "did not load", and the rule that a true "none yet" is read
 again when its page is back in front (`useReadAgainWhenEmpty`).
 In a member's space chat the space list button stands beside the bell, whose place is kept before it comes, and a long
 space name takes the size at which its words stay whole (`space-chat/fitSpaceName`); the member line is never larger.
 Tests: `COMMUNITYCM.back.test.tsx`, `challengeKeyboard.test.tsx`.
 
-CommunityComposerScreen uses the shared deep bar, white fields on the sand, DTO character
+CommunityComposerScreen uses the shared deep bar, outlined white fields on the page, DTO character
 limits and one forest Post/Send action in a white foot, with "Post published." right over it
 (`communityAnswersInSight.test.tsx`). A read that failed under a field that is open is a quiet line
 with Try again under the count, so the words never move; the large "did not load" stands only where
@@ -94,27 +95,48 @@ and count, pinned title, event start and challenge end; no author name, post bod
 post timestamp or engagement count is invented. “Pinned post” does not imply its
 author is the client's coach.
 
-`CommunityHomeScreen.tsx` (C6-M1S, `featureFlags.communityHomeV2`, default off; off,
-the tab opens on the shell below) is the Forest Pop Community Home (C6CHAT-S-V2 c01,
-MOCK-COMMX2). A deep masthead holds the community's gold monogram and name (GET
-/community/workspaces/:id, "Community" until it loads) and Search with `communitySearch`.
-The segment on a forest track is Home, then Challenges with `communityChallenges` once
-there is one to show this client (owner #203-E222, COACH-FIRST-DAY-M; the embedded list); Activity takes its place between them when its feed ships,
-and one segment draws no control. The leaf pill slides 180 ms with a selection tick;
-Reduce Motion moves it at once. Home is `components/community/SpaceTree`: a Spaces
-section (the server's spaces in its order, announcement spaces with a megaphone, the
-rest with #; Leaderboard with a Private chip for coached clients; Classroom only with both
-`communityClassroom` and `learnHub`, so version 1 has no such row, LEARN-SOON-M)
-and Direct messages (the coach's first name and "Your coach",
-opening the C3 coach thread, with its `/messages/unread-count` in a leaf badge capped at
-99+), then Community safety. Sections fold. Spaces render flat and carry no count until
-B-LAYERS (layers) and B3 (per-space unread) ship; section spaces wait for layers. A space
-row opens `CommunitySpace` with its id; with the flag on that page draws Back and "Open
-space list" (`SpaceDrawer`): a deep drawer with the same tree, the open space on a leaf
-edge, "Jump to a space or person" filtering by name, 250 ms slide (Reduce Motion: fade);
-a space picked there replaces the open one, so Back returns Home. Loading is a still
-skeleton; a failed read shows the error with Try again (error tick if it fails again).
-Tests: `CommunityHomeScreen.test.tsx`.
+`CommunityHomeScreen.tsx` (C6-M1S, `featureFlags.communityHomeV2`; off, the tab opens on
+the shell below) is the client's Community Home, built to the goal pictures client_1_home,
+client_2_activity and client_5_drawer (CLIENT-COMMUNITY-HOME-M, #DYN-E90). A deep masthead
+holds the community's gold letter and its name, whole at every text size (one line from 28
+down to 22, then more lines, never dots), and Search with `communitySearch`. The name is the
+coach's own; while it is still the one from set-up (`named` false on the workspace answer,
+or the word "Community" from an older server) it is "{Coach}'s community". A server that sends
+`coach` has the whole answer: null there, an address or "Member" is no name, and the title
+stays "Community". The name is read again each time the page is back in front.
+
+Under it stands `components/community/CommunityTabs`: Home and Activity always, Challenges
+once there is one to show this client (#203-E222). Activity carries its number and is the
+coach page's `CoachActivityTab`; with nothing in it, "Nothing new". A tab once seen keeps its
+place, and its list is read again when more is new. Activity, the number and the rows, for the
+coach's Home too (`hooks/useCommunityActivity.ts`, by `useReadAgain` in `coachHomeList.ts`):
+when the unread count of `community/me` moves, up or down, and when the page or the app is
+back in front. Activity and Challenges: when the tab is opened again after more than 30
+seconds; Challenges then also when the app is back. One read for each cause (one more when it
+met a read already on its way), nothing while another page is in front, no timer; only a pull
+turns the wheel at the top. A later read that is lost leaves the page and its tabs as
+drawn; only a first one, or the server's own no, shows the error page. Android's Back on
+Activity or Challenges goes to Home.
+
+Home is `components/community/SpaceTree`: Spaces, the coach's own sections and Direct
+messages, then Community safety. A row is 46 high with a drawn icon (`SpaceGlyph`), the name
+and at most one thing at the right: the unread number (99+ from 99), "Private" on Leaderboard
+while `GET /me/leaderboard` says the client does not share, or "7 of 12" on Challenges when
+the challenge list carries the client's own progress. Challenges stands under the space its
+challenge belongs to, else under Leaderboard. A public space has a globe, an announcement
+space a speaker; a space on Mute all (`notify_mode`) is grey with a crossed bell. What the
+server does not send draws nothing. Direct messages holds the coach's row, the former coach's
+card and, with `communityDm`, "All messages" (the message list). Sections fold and say what is
+new under them. Classroom comes only with both `communityClassroom` and `learnHub`
+(LEARN-SOON-M).
+
+A space page's "Open space list" (`SpaceDrawer`) is a deep drawer: Home first (it leads to
+this page's Home tab, also from a space a push opened), then the same tree with the open
+space on a leaf edge. "Jump to a space or person" filters by name; it slides 250 ms (Reduce
+Motion: fade), and a space picked there replaces the open one, so Back returns Home. Loading
+is a still skeleton; a failed read shows the error with Try again (error tick if it fails
+again). Tests: `ClientCommunityHome.test.tsx`, `CommunityHomeMessagesDoor.test.tsx`,
+`CommunityHomeScreen.test.tsx`.
 
 `CommunitySpaceChatScreen.tsx` (SC-M1, `featureFlags.communitySpaceChat`, default off) is
 the space chat: one stream per space, newest at the bottom, with `# name` and the member
@@ -158,29 +180,63 @@ Tests: `CommunityTodayScreen.test.tsx`, `communityLeaderboardEntry.test.tsx`,
 ## Coach Community Home and New space (D10-BUILD-COMMUNITY)
 
 With `communityHomeV2` or `communitySpaceChat` on, the coach stack's first page is
-`CoachSpacesHomeScreen.tsx` (C6CHAT-S-V2 k01 with the Studio entry's Direct
-messages band): the deep masthead with the community's own name, Reports (how
-many reports wait in the queue), Direct messages, Inbox (how many rows of the
-inbox's first page wait, my blocks left out at once; a KT-2 REGISTRY row) and
-Events rows, the coach's spaces with who each is for (Clients, Package, Public; none for
-a members-only space) and "+ New space", which opens `CoachNewSpaceScreen.tsx`
-(v1 to v3: name and kind, then All my clients or Included with a package, then the
-packages). The create goes through `useCreateCohort` with exactly the keys the
-coach chose. On v2 and v3 the top bar's Back, Android's Back and the iPhone edge
-swipe step back one step with the entries kept (`usePreventRemove`, which
+`CoachSpacesHomeScreen.tsx`, built to the goal pictures coach_1_home, coach_2_first_day,
+coach_3_activity and coach_8_menu (COACH-COMMUNITY-HOME-M, #DYN-E88, #ALM-E202). A deep
+masthead holds the community's letter, its name and a small chevron, one button; Search; and
+the two halves, Home and Activity (`HomeActivitySwitch`). The name is whole at every text size
+(one line from 28 down to 22, then more lines, never dots); while nobody has chosen one
+(`named` false on the workspace answer, or the word "Community" from an older server) it is
+"{Coach}'s community".
+
+Home is one plain list, on the coach's first day too. A row is 46 high: a drawn icon
+(`SpaceGlyph`, `CoachGlyph`), a name, and the unread number (99+ from 99) with the name bold.
+Client messages; Reports, only while one waits or their number could not be read; Spaces, with
+the plus that opens New space; then the coach's own sections (`coachSpaceTree.ts`), each
+folding, "{n} new" while folded, 18 pt further in per level. The page stays mounted, so
+`useReadAgain` (`coachHomeList.ts`) reads the list again when the community's own unread count
+moves, and the list and the reports when the page or the app is back in front: once for each,
+nothing while another page is in front. The platform owner sees several communities:
+`homeTree` keeps one community's rows together. A public space has a globe, an
+announcement space a speaker. The parts are `components/community/coach/CoachSpaceRow.tsx`.
+
+A tap on the name slides up what is not a space (`CoachHomeSheets.tsx`): Inbox (the rows of
+its first page, less the people the coach blocks; a KT-2 REGISTRY row), Direct messages,
+Events, Reports (always, Apple 1.2) and Edit layout, each only while the stack has its page. A
+press and hold on a space, or its screen reader actions, offers Space settings, Who has access
+and, on a public one, its invite. What a sheet opens waits until the sheet has gone.
+
+Activity is `CoachActivityTab.tsx` (the client's Activity draws it too): new rows bold with a
+leaf dot, "Nothing new" while it is empty. A reply opens its thread once the stack has
+`CommunitySpaceThread`, until then the space at that message.
+
+While the Messages tab opens this page (`chatOpensSpaces()` in `navigation/coachInbox.ts`), its first row is "Client
+messages" (CLIENT-MESSAGES-ROW-M, owner #203-E227), bold with the tab badge's own number, handed on by `CoachNavigator`
+(`CoachUnread`) and read again when the page comes to the front and on its pull (`readUnreadAgain`). It opens the list of
+client chats (`openClientMessages`: Messages > `MessagesInbox`, whatever was left open over it), and Back leads here. A
+coaching chat is never merged with a Community direct message. Test: `navigation/__tests__/chatCommunityM.test.tsx`, t11
+and t12.
+
+New space opens `CoachNewSpaceScreen.tsx` (v1 to v3: name and kind, then All my clients or
+Included with a package, then the packages). The create goes through `useCreateCohort` with
+exactly the keys the coach chose. On v2 and v3 the top bar's Back, Android's Back and the
+iPhone edge swipe step back one step with the entries kept (`usePreventRemove`, which
 native-stack can hold against the swipe); Close on v1 and a Create leave once.
 
-While the Messages tab opens this page (`chatOpensSpaces()` in `navigation/coachInbox.ts`), its first row, over Reports
-and over the welcome card, is "Client messages" (CLIENT-MESSAGES-ROW-M, owner #203-E227): "{n} new" and the round number,
-or "All read", or the name alone until the number was read once. The number is the tab badge's own, handed on by
-`CoachNavigator` (`CoachUnread`), never a second read. The row opens the list of client chats (`openClientMessages`:
-Messages > `MessagesInbox`, whatever was left open over it), and Back leads here. A coaching chat is never merged with
-a Community direct message: the row "Direct messages" stays its own. Test: `navigation/__tests__/chatCommunityM.test.tsx`, t11.
-
 With both switches off the K2 page (`CoachCommunityHomeScreen.tsx`)
-is unchanged. Search, Activity, layers, public spaces and the welcome card are
-left out here (each its own v1 row, 203-D62). Tests: `D10CCoachHome.test.tsx`, `D10CNewSpace.test.tsx`,
+keeps its cards; its Direct messages row is a plain row. Tests: `D10CCoachHome.test.tsx`,
+`components/community/coach/__tests__/coachHomeSheets.test.tsx`, `CoachActivity.test.tsx`, `D10CNewSpace.test.tsx`,
 `navigation/__tests__/D10CCoachHomeSwitch.test.tsx`, `api/__tests__/D10CCreateBody.test.ts`.
+
+## What the coach's list knows of each space (COACH-SPACE-DATA-M)
+
+`useCoachCohorts()` gives each row the server's `unread_count` (the coach's new messages in it, 0 to 99, where 99 is 99 or
+more; 0 from a server that sends none), the section it sits in (`parent_id`, null at the top level), its place there
+(`sort_order`) and its packages (`package_ids`). One odd field never fails the list. A read in the space reads the list
+again, so the number falls. `coachSpaceTree.ts` puts the rows in the order and the layers the coach made (at most 3; a row
+whose section is missing, is no section or loops back sits at the top level, so no space is ever lost), and gives the folded
+view and the sections a new space can go in. `coachCommunityApi.saveLayout` saves places in one call. The Home draws the
+numbers and the layers; the K2 Cohorts page, which opens only with both switches off, says "{n} unread" from the
+number. Tests: `coachSpaceTree.test.ts`, `api/coachCommunityApi.test.ts`, `hooks/__tests__/coachSpaceData.test.tsx`.
 
 ## Who has access and Change visibility (COACH-SPACE-ACCESS-M)
 
@@ -212,3 +268,14 @@ stops working). A public space's Public tag on the Home opens the same sheet, an
 its row offers it as a VoiceOver action. The token is read on each open and never
 written to disk. Tests: `CoachPublicSpace.test.tsx`,
 `api/__tests__/CoachInviteLinksApi.test.ts`.
+
+Community reports (`CoachCommunityModerationScreen`, C6CHAT-S-V2 k06): a white page under its own white bar, with Apple's
+promise "Each report is reviewed within 24 hours." on it with reports and with none. Oldest first. A report stands closed:
+the reason, the space and how long there is, its words held back. "Open report" shows who wrote it, how long ago it was
+reported (the server does not say when it was written), the words, the photo or the voice note, and only then the four
+decisions (Hide, Warn, Ban, Dismiss), each with its question first. One report is open at a time, so a closed one has no
+player. An opened report is brought back under the bar when the one over it closes, and a second quick tap presses nothing
+(`StyleCSecondTap`). A photo or a voice note whose link is older than ten minutes gets a new one first: the queue is read
+again, once; if that fails the report stays open with the words that say to pull down. Tests: `coachReportsPage.test.tsx`,
+`coachReportsOpened.test.tsx` (laid out by the phone's own engine), `coachModerationPhoto.test.tsx`,
+`coachModerationVoice.oneAtATime.test.tsx`, `coachWindowsClose.test.tsx`.

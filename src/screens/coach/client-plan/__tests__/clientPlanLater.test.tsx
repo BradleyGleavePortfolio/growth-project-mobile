@@ -236,7 +236,7 @@ describe('sending', () => {
     expect(rows()).toEqual([DAY, WEEKLY, `* ${EVERY}`]);
     read = () => week([TUE], { ahead: AHEAD.filter((d) => d.id !== 'thu') }); // the client left Thursday out
     await reread();
-    expect([get.mock.calls.length, rows()]).toEqual([2, [DAY, WEEKLY, `* ${EVERY}`]]);
+    expect([get.mock.calls.length, rows()]).toEqual([3, [DAY, WEEKLY, `* ${EVERY}`]]); // the second read came with the lost answer
     await send();
     const [first, again] = sent();
     expect([first.body.also, again]).toEqual([SQUATS, first]);
@@ -387,8 +387,8 @@ describe('after it', () => {
     await send();
     read = () => week([THU], { ahead: AHEAD.slice(1) });
     await send();
-    expect([sent()[1], kept(), get.mock.calls.length, which()]).toEqual([sent()[0], ['2026-10-12'], 2, null]);
-    expect(spoken().pop()).toBe("This workout is no longer on Jordan's plan.");
+    expect([sent()[1], kept(), get.mock.calls.length, which()]).toEqual([sent()[0], ['2026-10-12'], 3, null]);
+    expect(spoken().pop()).toBe("Full body A is no longer on Jordan's plan.");
   });
   it('a day that somebody has set back since is counted anew, and the same change is a new request', async () => {
     await show();

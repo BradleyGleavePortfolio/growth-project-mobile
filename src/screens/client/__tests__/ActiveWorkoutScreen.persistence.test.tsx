@@ -171,6 +171,16 @@ describe('activeWorkoutSession helpers', () => {
     expect(await AsyncStorage.getItem(activeWorkoutSessionKey(USER_B))).toBeTruthy();
   });
 
+  it('the last page\'s answers come back with the workout and are cleared with it; a workout of an older app has none', async () => {
+    await saveActiveWorkoutSession(USER_A, baseSession({ effort: 8, coachNote: 'Felt strong' }), NOW);
+    expect((await loadActiveWorkoutSession(USER_A, NOW))!.session).toMatchObject({ effort: 8, coachNote: 'Felt strong' });
+    await clearActiveWorkoutSession(USER_A);
+    expect(await AsyncStorage.getAllKeys()).toEqual([]);
+    await saveActiveWorkoutSession(USER_A, baseSession(), NOW);
+    const older = (await loadActiveWorkoutSession(USER_A, NOW))!.session;
+    expect([older.effort, older.coachNote, older.sessionExercises]).toEqual([undefined, undefined, baseSession().sessionExercises]);
+  });
+
   it('clearActiveWorkoutSession does not throw when nothing is stored', async () => {
     await expect(clearActiveWorkoutSession(USER_A)).resolves.toBeUndefined();
   });

@@ -156,7 +156,7 @@ export default function CommunityTermsGate({
           </Pressable>
         ) : null}
         <View style={styles.unknown}>
-          <View style={[styles.unknownTile, { backgroundColor: sc.bgSurface }]}>
+          <View style={[styles.unknownTile, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}>
             <Ionicons name="cloud-offline-outline" size={30} color={sc.accent} />
           </View>
           <Text style={[styles.body, styles.unknownText, { color: sc.textPrimary }]}>
@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   unknown: { alignItems: 'center', paddingHorizontal: spacing.lg, paddingTop: 64, gap: spacing.md },
-  unknownTile: { width: 64, height: 64, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  unknownTile: { width: 64, height: 64, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
   unknownText: { textAlign: 'center' },
   retry: { alignSelf: 'stretch' },
   content: { padding: spacing.lg, gap: spacing.md },

@@ -16,6 +16,7 @@ import MessagesScreen from '../screens/coach/MessagesScreen';
 import SettingsScreen from '../screens/coach/SettingsScreen';
 import RomanChatScreen from '../screens/roman/RomanChatScreen';
 import ClientDetailScreen from '../screens/coach/ClientDetailScreen';
+import ClientPlanScreen, { type ClientPlanParamList } from '../screens/coach/client-plan/ClientPlanScreen';
 import ProgramsStackNavigator from './ProgramsStackNavigator';
 // Codes: the b#658 Codes screen when the server has code tools on, else the legacy InviteCodesScreen.
 import CoachCodesEntry from '../screens/coach/CoachCodesEntry';
@@ -91,6 +92,11 @@ import FeaturedCoachEditorScreen from '../screens/coach/featured/FeaturedCoachEd
 import BroadcastComposerScreen from '../screens/coach/broadcasts/BroadcastComposerScreen';
 import SelectClientsScreen from '../screens/coach/several/SelectClientsScreen';
 import AskCheckInScreen from '../screens/coach/several/AskCheckInScreen';
+import GiveWorkoutScreen from '../screens/coach/several/GiveWorkoutScreen';
+import SeveralChooseScreen from '../screens/coach/several/SeveralChooseScreen';
+import SeveralGivenScreen from '../screens/coach/several/SeveralGivenScreen';
+import ProgramAssignScreen from '../screens/coach/programs/ProgramAssignScreen';
+import MealPlanAssignScreen from '../screens/coach/meals/MealPlanAssignScreen';
 import SeveralActionsScreen from '../screens/coach/several/SeveralActionsScreen';
 import type { LookupFilter } from '../utils/coach/clientLookup';
 // Coach AI v1 — generate/edit/approve workout and insight drafts per client.
@@ -139,7 +145,7 @@ import { fetchUnreadCount } from '../services/notificationsApi';
 // The legacy CoachHomeScreen is preserved in the Clients stack as a sub-screen
 // so existing deep links and navigation.navigate() calls keep working.
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
-import { chatOpensSpaces, CoachUnread, onMessagesTap } from './coachInbox';
+import { chatOpensSpaces, CoachUnread, onMessagesTap, onUnreadWanted } from './coachInbox';
 import { coachLandingTab } from './coachLanding';
 // Phase 10 — GDPR Article 20 data portability
 import DataExportScreen from '../screens/settings/DataExportScreen';
@@ -209,8 +215,15 @@ export type ClientsStackParamList = {
   SelectClients: { from?: { filter: LookupFilter | 'ended' | null; query: string }; ids?: string[]; change?: boolean };
   SeveralActions: { ids: string[] };
   AskCheckIn: { ids: string[] };
+  /** SEVERAL-GIVE-M: which program or day plan, then the page that gives it (the Programs tab's own, for these clients), then who got it. */
+  SeveralChoose: { kind: 'program' | 'workout' | 'meal'; ids: string[] };
+  ProgramAssign: { programId: string; clientIds?: string[] };
+  MealPlanAssign: { planId: string; clientIds?: string[] };
+  GiveWorkout: { planId: string; name: string; clientIds: string[] };
+  SeveralGiven: { run: number };
   /** initialTab: opens on that tab (the daily brief opens Workouts). */
   ClientDetail: { clientId: string; clientName: string; initialTab?: 'workouts' | 'logs' | 'timeline' };
+  ClientPlan: ClientPlanParamList['ClientPlan'];
   /**
    * S14 round 3: the coach-only wearable coaching prompts for one client,
    * opened from the client's Health tab. Registered only behind
@@ -437,6 +450,7 @@ function ClientsStackNavigator() {
     >
       <ClientsStack.Screen name="ClientsList"       component={ClientsListScreen} />
       <ClientsStack.Screen name="ClientDetail"      component={ClientDetailScreen} />
+      <ClientsStack.Screen name="ClientPlan"        component={ClientPlanScreen} />
       {featureFlags.communityWearablePrompts ? (
         <ClientsStack.Screen
           name="ClientWearablePrompts"
@@ -529,6 +543,16 @@ function ClientsStackNavigator() {
       <ClientsStack.Screen name="SelectClients" component={SelectClientsScreen} />
       <ClientsStack.Screen name="SeveralActions" component={SeveralActionsScreen} />
       <ClientsStack.Screen name="AskCheckIn" component={AskCheckInScreen} />
+      <ClientsStack.Screen name="SeveralChoose" component={SeveralChooseScreen} />
+      <ClientsStack.Screen
+        name="ProgramAssign"
+        component={ProgramAssignScreen}
+        options={{ ...forestBar, headerShown: true, title: 'Assign program', headerBackTitle: 'Back' }}
+        layout={forestBarLayout}
+      />
+      <ClientsStack.Screen name="MealPlanAssign" component={MealPlanAssignScreen} />
+      <ClientsStack.Screen name="GiveWorkout" component={GiveWorkoutScreen} />
+      <ClientsStack.Screen name="SeveralGiven" component={SeveralGivenScreen} />
       {/* AUDIT-10-125 B-1 — opened from CommunityReportsEntry (coach Messages header). */}
       <ClientsStack.Screen
         name="CoachCommunityModeration"
@@ -542,14 +566,17 @@ function ClientsStackNavigator() {
         options={{ ...forestBar, headerShown: true, title: 'Reported post', headerBackTitle: 'Back' }}
         layout={forestBarLayout}
       />
-      {/* Coach AI v1 — companion routes for the per-client generate/edit/approve flow. */}
+      {/* Coach AI v1 — companion routes for the per-client generate/edit/approve flow. One page per draft (getId): the
+          answer to an ask opens over a draft that is open and never takes its place, with what was typed there. */}
       <ClientsStack.Screen
         name="AIWorkoutDraft"
         component={AIWorkoutDraftScreen}
+        getId={({ params }) => params?.draftId}
       />
       <ClientsStack.Screen
         name="ClientInsight"
         component={ClientInsightScreen}
+        getId={({ params }) => params?.draftId}
       />
       {/* Stream 2 — pending AI execution drafts inbox. */}
       <ClientsStack.Screen
@@ -836,11 +863,14 @@ export function useCoachUnreadPolling(): number | undefined {
   coachId.current = useCurrentUser()?.id;
   useEffect(() => {
     let mounted = true;
+    let [turn, shown, wanted] = [0, 0, 0]; // reads sent, the newest one answered, the last call from outside (ms)
     const refresh = async () => {
+      const mine = ++turn;
       try {
         const asked = coachId.current;
         const res = await coachApi.getUnreadCounts();
-        if (!mounted) return;
+        if (!mounted || mine < shown) return; // a slow older answer never takes a newer one's place
+        shown = mine;
         rememberUnreadCounts(asked ?? coachId.current, res);
         setTotal(Number(res.data?.total ?? 0));
       } catch (err) {
@@ -850,12 +880,20 @@ export function useCoachUnreadPolling(): number | undefined {
       }
     };
     refresh();
+    // The spaces home came to the front or was pulled (readUnreadAgain); two within a second are one read.
+    const again = () => {
+      if (Math.abs(Date.now() - wanted) < 1000) return;
+      wanted = Date.now();
+      refresh();
+    };
+    onUnreadWanted.add(again);
     const id = setInterval(refresh, 30000);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
     });
     return () => {
       mounted = false;
+      onUnreadWanted.delete(again);
       clearInterval(id);
       sub.remove();
     };
