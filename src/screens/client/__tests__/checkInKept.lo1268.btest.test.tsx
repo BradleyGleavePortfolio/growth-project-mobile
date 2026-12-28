@@ -35,6 +35,7 @@ jest.mock('@expo/vector-icons', () => {
   return { Ionicons: ({ size, name }: { size: number; name: string }) => <Box testID={`icon-${name}`} style={{ width: size, height: size }} /> };
 });
 
+import { allAnswered } from '../../../testSupport/answers';
 import { onPhone, type Part } from '../../../testSupport/phoneScreen';
 import { ENERGY_LABELS, MOOD_LABELS } from '../habits/constants';
 import HabitsScreen from '../HabitsScreen';
@@ -126,7 +127,7 @@ async function open(ask?: string) {
 }
 type View_ = Awaited<ReturnType<typeof open>>;
 /** Every request is answered and drawn. */
-const still = async () => { await waitFor(() => expect(client.isFetching()).toBe(0)); await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); };
+const still = () => allAnswered(client);
 async function reopen(view: View_, ask?: string) { await view.unmount(); client.clear(); return open(ask); }
 const wait = async () => { await act(async () => { await client.invalidateQueries({ queryKey: ['check-ins'] }); }); await still(); };
 async function on(day: string) {

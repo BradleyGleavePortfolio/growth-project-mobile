@@ -1526,8 +1526,9 @@ describe('SC-M3 (agent 184): press and hold for Reply and Copy, reply mode, a re
       keyboard.mockClear();
       await hold(r, 'm3');
       const sheet = r.getByTestId('space-chat-sheet');
-      expect(within(sheet).getByRole('button', { name: 'Reply' })).toBeTruthy();
-      expect(within(sheet).getByRole('button', { name: 'Copy' })).toBeTruthy();
+      // CHAT-REACTIONS-M: the two rows in the drawing's words (S2_c04_react).
+      expect(within(sheet).getByRole('button', { name: 'Reply in thread' })).toBeTruthy();
+      expect(within(sheet).getByRole('button', { name: 'Copy text' })).toBeTruthy();
       expect(within(sheet).getByRole('button', { name: 'Cancel' })).toBeTruthy();
       expect(sheet.props.accessibilityViewIsModal).toBe(true);
       expect(r.getByTestId('space-chat-sheet-scrim', { includeHiddenElements: true }).props.accessibilityLabel).toBe('Close');
