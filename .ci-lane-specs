@@ -1,0 +1,13 @@
+src/screens/client/__tests__/LOCCB1.tourCard.btest.test.tsx
+src/screens/client/__tests__/coachChatWhite.test.tsx
+src/screens/coach/__tests__/clientMessagesStyleC.test.tsx
+src/navigation/__tests__/chatTabBar.test.ts
+src/navigation/__tests__/backToOrigin.test.tsx
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/navigation/__tests__/chatCommunityM.test.tsx
+src/navigation/__tests__/coachReportsBar.test.tsx
+src/screens/roman/__tests__/RomanHold197.test.tsx
+src/screens/community/__tests__/CommunityDmThreadGoal985.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/components/messaging/__tests__/chatPhotos.test.tsx
+src/components/tutorial/__tests__/TutorialOverlay.test.tsx
