@@ -7,6 +7,7 @@ import { Alert, Animated, AppState, StyleSheet, type AppStateStatus } from 'reac
 import { render, act, waitFor, fireEvent, within } from '@testing-library/react-native';
 import { StackActions } from '@react-navigation/native';
 
+jest.mock('../screens/client/active-workout/line/lineSwitch', () => ({ LINE_PAGES: false })); // the page before "Line by line" (LINE-TESTS-MOVE-M)
 jest.mock('../config/featureFlags', () => ({ featureFlags: { coachBrief: true, romanChat: false } }));
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'c1', role: 'client' }) }));
 const mockGoBack = jest.fn();
