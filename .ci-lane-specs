@@ -1,0 +1,16 @@
+src/navigation/__tests__/lineWalk.nav.test.tsx
+src/__tests__/workoutSummaryC5.engine.test.tsx
+src/__tests__/workoutResume131.test.tsx
+src/__tests__/signOutFinishWaits.app.test.tsx
+src/__tests__/loWorkout187AfterMidnight.screen.test.tsx
+src/navigation/__tests__/homeWorkoutEntry130.test.tsx
+src/screenshots/__tests__/storeFrameRoutes.test.tsx
+src/screenshots/__tests__/captureDriver.test.ts
+src/tutorial/__tests__/tutorialCopy.test.ts
+src/__tests__/assignedWorkoutRedo133.test.tsx
+src/screens/client/__tests__/AssignedWorkoutQuiet127.test.tsx
+src/components/roman/adjust/__tests__/romanAdjustCopy.test.ts
+src/screens/client/active-workout/line/__tests__/lineSwitchOff.test.tsx
+src/screens/client/active-workout/line/__tests__/lineMenu.screen.test.tsx
+src/config/__tests__/declaredDependencies.test.ts
+src/__tests__/fixedWait.guard.test.ts
