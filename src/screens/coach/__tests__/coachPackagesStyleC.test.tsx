@@ -258,7 +258,9 @@ describe('the list', () => {
     mockApi.list.mockResolvedValue({ data: [pkg({ title: 'Long '.repeat(20).trim(), status: 'draft', publishedAt: null })] });
     const view = await LIST();
     const card = await view.findByLabelText(/^Edit Long/);
-    expect(style(card)).toMatchObject({ backgroundColor: lightTokens.bgSurface, padding: 20 });
+    // The card is a plain box to its edges; the button "Edit" fills it, so all of it opens the package.
+    expect(style(card)).toMatchObject({ padding: 20 });
+    expect(style(card.parent)).toMatchObject({ backgroundColor: lightTokens.bgSurface, padding: 0 });
     expect(within(card).getByText(/^Long/).props.numberOfLines).toBe(2);
     expect(style(within(card).getByText('Draft')).fontSize).toBe(12);
     const price = within(card).getByText(/^\$180\.00/);
@@ -299,16 +301,17 @@ describe('the editor', () => {
   const SALE = ['Preview as client', 'Manage content', 'View subscribers', 'Unpublish package', 'Archive package'];
   const DRAFT = SALE.filter((a) => a !== 'Unpublish package');
   it.each([
-    ['on sale, Stripe ready', {}, { state: 'active' }, ['Share package link', ...SALE]],
-    ['on sale, Get paid not finished', {}, { state: 'not_started' }, ['Get paid', ...SALE]],
-    ['on sale, the check failed', {}, null, ['Try again', ...SALE]],
-    ['a draft', { status: 'draft', publishedAt: null }, null, ['Make Strength, 12 weeks live', ...DRAFT]],
-    ['archived', { status: 'archived' }, null, DRAFT],
-  ] as const)('%s: Save changes, then what the state asks for, then the rows', async (_n, over, connect, order) => {
+    ['on sale, Stripe ready', {}, { state: 'active' }, ['Share package link', 'QR code for Strength, 12 weeks'], SALE],
+    ['on sale, Get paid not finished', {}, { state: 'not_started' }, ['Get paid'], SALE],
+    ['on sale, the check failed', {}, null, ['Try again'], SALE],
+    ['a draft', { status: 'draft', publishedAt: null }, null, [], ['Make Strength, 12 weeks live', ...DRAFT]],
+    ['archived', { status: 'archived' }, null, [], DRAFT],
+  ] as const)('%s: first how it is shared, then the fields; after Save changes what a draft asks for, then the rows', async (_n, over, connect, first, order) => {
     if (connect) mockConnect.mockResolvedValue(connect); else mockConnect.mockRejectedValue(new Error('net'));
     const view = await EDIT(over as Partial<CoachPackage>);
     const buttons = within(view.getByTestId('coach-package-edit')).getAllByRole('button');
     const all = buttons.map((b) => b.props.accessibilityLabel);
+    expect(all.slice(0, 2 + first.length)).toEqual(['Go back', ...first, 'One-time']);
     expect(all.slice(all.indexOf('Save changes') + 1)).toEqual(order);
     // Save changes is the one filled button of the page.
     const filled = buttons.filter((b) => style(b).backgroundColor === lightTokens.accent && Number(style(b).minHeight) >= 54);
@@ -317,12 +320,12 @@ describe('the editor', () => {
 
   // Where nothing will ever take its place the block would stand for good, in the place of Make live or of nothing.
   it.each([
-    ['on sale while Stripe is asked', {}, never, 1],
+    ['on sale while Stripe is asked', {}, never, 2],
     ['a coach whose money is the head coach\'s', {}, async () => { throw Object.assign(new Error('403'), { response: { status: 403, data: { kind: 'sub_coach_billing_blocked' } } }); }, 0],
     ['a draft', { status: 'draft', publishedAt: null }, never, 0],
     ['archived', { status: 'archived', archivedAt: '2026-11-01T00:00:00Z' }, never, 0],
     ['in euro', { currency: 'eur' }, never, 0],
-  ] as const)('%s: the still block in the place of Share link, and that it never looks like an empty text box', async (_n, over, asked, there) => {
+  ] as const)('%s: the still blocks in the place of Share and QR code, and that they never look like an empty text box', async (_n, over, asked, there) => {
     mockConnect.mockImplementation(asked);
     const view = await EDIT(over as Partial<CoachPackage>);
     const blocks = view.queryAllByTestId('package-share-checking', { includeHiddenElements: true });
