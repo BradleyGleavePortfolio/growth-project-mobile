@@ -194,6 +194,8 @@ it.each([[412, 1], [360, 1], [360, 1.3], [320, 2]])('%s wide at %sx text: the ca
   expect(line.x + line.width).toBeLessThanOrEqual(roomOf() + 0.01);
   expect(add.x + add.width).toBeCloseTo(roomOf(), 0);
   expect(add.height).toBeGreaterThanOrEqual(44);
+  // It is never squeezed by the "Add": one line for each amount at most, and at 2x, where an amount has no room at all, two.
+  expect(line.height).toBeLessThanOrEqual((fontScale > 1.3 ? 4 : 2) * 18 * fontScale + 1);
   // Beside the line while it has the room, else under it: they never lie over each other.
   expect(add.x >= line.x + line.width || add.y >= line.y + line.height - 0.5).toBe(true);
   // On today the now line has the "Add": here stands the line alone, in the middle of a row as high as with it.
