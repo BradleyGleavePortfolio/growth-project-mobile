@@ -137,7 +137,7 @@ export function NameLine({ name, onName }: { name: string; onName: (name: string
       ) : (
         <HapticPressable intent="light" onPress={() => setTyping(true)} accessibilityRole="button" accessibilityLabel={`Change the name, ${name}`} style={s.nameLine} testID="challenge-name">
           <Text style={[s.name, s.shrink]} maxFontSizeMultiplier={1.04}>{name}</Text>
-          <CoachGlyph name="edit" color={fp.brand400} />
+          <View><CoachGlyph name="edit" color={fp.brand400} /></View>
         </HapticPressable>
       )}
       <Text style={s.small}>Everyone logs their own progress.</Text>
@@ -179,7 +179,7 @@ export function GoalRow({ goal, onGoal, onBlank, unit, own, onOwn, fixed, asked,
           {step('less', 'One less', stepDown(goal))}
           {typed === null ? (
             <Pressable onPress={() => setTyped(count(goal))} accessibilityRole="button" accessibilityLabel={`Goal for each person, ${now.text}`} style={s.numberRoom} testID="challenge-goal">
-              <FitText room={room} style={[s.number, { width: room }]}>{count(goal)}</FitText>
+              <FitText room={room} style={[s.number, { width: room, maxWidth: room }]}>{count(goal)}</FitText>
             </Pressable>
           ) : (
             <TextInput value={typed} onChangeText={type} onBlur={done} autoFocus selectTextOnFocus keyboardType="number-pad" accessibilityLabel="Goal for each person" maxFontSizeMultiplier={1.1}
