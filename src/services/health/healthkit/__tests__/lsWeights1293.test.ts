@@ -280,3 +280,96 @@ describe('a long random life', () => {
     expect(wrong).toEqual([]);
   }, 200_000);
 });
+
+const key = (w: Weight): number => Math.floor(w.at + 0.5);
+const has = (w: Weight): boolean => server.get(key(w)) === w.kg;
+
+describe('250 harder lives', () => {
+  const dice = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const net = () => {
+    mockPut.mockReset();
+    mockPost.mockReset();
+    readWeights.mockReset();
+    readWeights.mockImplementation((o, cb) => cb(null, hasNow(o)));
+    mockPost.mockImplementation(async (_p: string, body: IngestWireSample[]) => {
+      let inserted = 0;
+      for (const s of body) if (!server.has(Date.parse(s.startAt))) { server.set(Date.parse(s.startAt), s.value); inserted += 1; }
+      return { data: { inserted, skipped: body.length - inserted } };
+    });
+    mockPut.mockImplementation(async (p: string, b: List) => take(p, b));
+  };
+
+  it('Health emptied and filled again for weeks, months away, every failure: nothing true is lost for good, nothing that stood in both goes, nothing deleted stays', async () => {
+    const wrong: string[] = [];
+    const count = { lists: 0, emptied: 0, back: 0 };
+    for (let seed = 1; seed <= 250; seed += 1) {
+      const r = dice(seed * 7919);
+      await AsyncStorage.clear();
+      server.clear();
+      net();
+      now = NOON - 200 * DAY;
+      let all: Weight[] = Array.from({ length: 2 + Math.floor(r() * 9) }, (_, i) => ({ at: now - (i * 2.7 + 1) * DAY + r(), kg: 80 + i }));
+      const hidden = new Map<Weight, number>();
+      const seen = new Set<Weight>();
+      const see = () => { health = all.filter((w) => (hidden.get(w) ?? 0) <= now); };
+      const add = (at: number) => { const w = { at: at + r(), kg: 70 + Math.round(r() * 2000) / 100 }; if (!all.some((x) => key(x) === key(w))) all = [...all, w]; };
+      see();
+      await connect();
+      for (let step = 0; step < 45; step += 1) {
+        now += r() < 0.06 ? Math.ceil(28 + r() * 30) * DAY : Math.ceil(r() * 60) * HOUR;
+        const what = r();
+        const young = all.filter((w) => now - w.at < 60 * DAY);
+        const pick = young[Math.floor(r() * young.length)];
+        if (what < 0.5) add(now - Math.ceil(r() * 100) * 60_000);
+        else if (what < 0.56) add(now - Math.ceil(r() * 20 * 24) * HOUR);
+        else if (what < 0.68 && pick) all = all.filter((w) => w !== pick);
+        else if (what < 0.71) { const some = new Set(young.slice(0, 6 + Math.floor(r() * 4))); all = all.filter((w) => !some.has(w)); }
+        else if (what < 0.8 && pick) all = all.map((w) => (w === pick ? { at: w.at, kg: w.kg + 0.35 } : w));
+        else if (what < 0.86) { count.emptied += 1; for (const w of all) hidden.set(w, now + r() * 45 * DAY); }
+        see();
+        let late: (() => void) | null = null;
+        const how = r();
+        if (how < 0.08) mockPost.mockRejectedValueOnce(httpError(500));
+        else if (how < 0.16) mockPut.mockRejectedValueOnce(httpError(503));
+        else if (how < 0.24) mockPut.mockImplementationOnce(async (p: string, b: List) => { take(p, b); throw new AxiosError('timeout', 'ECONNABORTED'); });
+        else if (how < 0.32) mockPut.mockImplementationOnce(async (p: string, b: List) => { late = () => { take(p, b); }; throw new AxiosError('timeout', 'ECONNABORTED'); });
+        else if (how < 0.38) readWeights.mockImplementationOnce((_o, cb) => cb('inaccessible', null));
+        const stood = health.filter(has);
+        await open().catch(() => undefined);
+        for (const w of stood) if (!has(w)) wrong.push(`seed ${seed} step ${step}: ${w.kg} stood in both and went`);
+        if (late) {
+          now += 2 * 60_000;
+          await open().catch(() => undefined);
+          (late as () => void)();
+        }
+        for (const w of all) if (has(w)) seen.add(w);
+        count.lists += mockPut.mock.calls.length;
+        net();
+      }
+      const away = all.filter((w) => seen.has(w) && !has(w)).length;
+      hidden.clear();
+      for (const h of [1, 26, 52, 78]) {
+        now += h === 1 ? HOUR : 26 * HOUR;
+        add(now - 60_000);
+        see();
+        await open();
+      }
+      count.back += away;
+      for (const w of all) if (seen.has(w) && !has(w)) wrong.push(`seed ${seed}: ${w.kg} of ${Math.round((now - w.at) / DAY)} days ago lost for good`);
+      for (const w of all) if (now - w.at < 29 * DAY && !has(w)) wrong.push(`seed ${seed}: ${w.kg} of the last 29 days never arrived`);
+      const real = new Set(all.map((w) => `${key(w)} ${w.kg}`));
+      for (const [t, kg] of server) {
+        if (real.has(`${t} ${kg}`) || now - t > 60 * DAY || !all.some((w) => Math.abs(w.at - t) < 30 * DAY)) continue;
+        wrong.push(`seed ${seed}: ${kg} of ${Math.round((now - t) / DAY)} days ago was deleted and stays`);
+      }
+    }
+    console.log('LIVES', JSON.stringify(count), wrong.length);
+    expect(count.lists).toBeGreaterThan(1000);
+    expect(wrong.slice(0, 40)).toEqual([]);
+  }, 400_000);
+});

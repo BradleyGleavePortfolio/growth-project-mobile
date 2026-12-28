@@ -22,8 +22,8 @@
  *
  * Nothing here fails a run, moves a metric's progress or is shown to the client.
  *
- * Known limits: a weight deleted in Health stays in TGP while Health has no other one within 31 days of it, and when
- * it was older than 90 days already.
+ * Known limits: a weight deleted in Health stays in TGP while Health has no other one within 31 days of it, when it
+ * was older than 90 days already, and when it was deleted between a Disconnect and the next Connect.
  */
 
 import axios from 'axios';
@@ -134,14 +134,15 @@ export class WeightList {
       if (!weights) return false;
       const { unansweredAt } = weights;
       const now = this.now();
-      let health = await this.read(weights);
+      const health = await this.read(weights);
       if (!health) return false;
 
       // After a request without an answer nobody knows what the server has, so all of them go: it skips what it has.
       const unsent = health.filter((s) => idOf(s) in weights.taken
         || (startOf(s) >= now - IMPORT_MS && (unansweredAt || !(idOf(s) in weights.records))));
       if (unsent.length > 0) {
-        Object.assign(weights.records, timesById(unsent));
+        // One that is back after 90 days is not kept again: with it, a list could reach back over weights that are forgotten.
+        Object.assign(weights.records, timesById(unsent.filter((s) => startOf(s) >= now - KEPT_MS)));
         weights.unansweredAt = new Date(now).toISOString();
         await this.keep();
         const { inserted } = await postIngestBatches(unsent, { pacer, beforeEachRequest: () => this.assertOn() });
@@ -149,14 +150,18 @@ export class WeightList {
       }
 
       let stretches = this.stretchesOfGone(health, weights);
+      let named: NormalizedSample[][] = [];
       if (stretches.length > 0) {
         // The place in the line first, then the read, so that what goes out was read this moment.
         await pacer.acquire();
         await this.assertOn();
-        health = await this.read(weights);
-        if (!health) return changed;
-        stretches = this.stretchesOfGone(health, weights);
+        const there = await this.read(weights);
+        if (!there) return changed;
+        stretches = this.stretchesOfGone(there, weights);
+        named = stretches.map(({ from, to }) => there.filter((s) => from <= startOf(s) && startOf(s) <= to));
         for (const id of stretches.flatMap((s) => s.gone)) weights.taken[id] = weights.records[id];
+        // A list hands over what it names: a corrected weight older than 30 days arrives in no other way.
+        Object.assign(weights.records, timesById(named.flat()));
         weights.unansweredAt = new Date(now).toISOString();
         await this.keep();
       }
@@ -167,7 +172,7 @@ export class WeightList {
           connectionId: scope.connectionId,
           from: new Date(from).toISOString(),
           to: new Date(to).toISOString(),
-          samples: health.filter((s) => from <= startOf(s) && startOf(s) <= to).map(toIngestWire),
+          samples: named[i].map(toIngestWire),
         });
         changed = changed || data.removed + data.added > 0;
       }
