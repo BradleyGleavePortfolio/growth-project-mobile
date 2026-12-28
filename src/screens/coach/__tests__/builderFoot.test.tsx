@@ -153,6 +153,7 @@ const filled = (v: Drawn, id: string) => {
 const window0 = Dimensions.get('window');
 let told: jest.SpyInstance;
 beforeEach(async () => {
+  await size(IPHONE, 1); // jest's own window is 750 wide, and there the head stands over two columns and does not scroll
   freshPhone();
   await AsyncStorage.clear();
   for (const how of ['warn', 'error'] as const) jest.spyOn(console, how).mockImplementation(() => undefined);
@@ -240,7 +241,7 @@ describe('a new workout', () => {
       ['POST /workout-plans', { name: 'Legs', type: 'mobility', duration_estimate_minutes: 45 }],
       ['PUT made1', { rows: [expect.objectContaining({ exercise_external_id: SQUAT, order: 1, sets: 3 }), expect.objectContaining({ exercise_external_id: BENCH, order: 2 })] }],
     ]);
-    expect([params(), pages(), saveLine(v), rowsOf(v).length, told.mock.calls]).toEqual([{ planId: 'made1', y: 130 }, ['List', 'CoachWorkoutBuilder'], 'Saved', 2, []]);
+    expect([params(), pages(), saveLine(v), rowsOf(v).length, told.mock.calls]).toEqual([{ planId: 'made1', y: 130, roman: expect.objectContaining({ state: 'on' }) }, ['List', 'CoachWorkoutBuilder'], 'Saved', 2, []]);
     expect([v.getByTestId('builder-page').props.contentOffset, v.queryByTestId('exercise-picker-page')]).toEqual([{ x: 0, y: 130 }, null]);
     mockWorld.takes = 0;
     await typeOn(v, 'Sets', '6', 0);
