@@ -9,7 +9,7 @@ import FoodImage from '../../FoodImage';
 import { drawingFor } from '../../../utils/log/foodDrawing';
 import type { FoodLog } from '../../../types';
 
-const TILE = 52;
+export const TILE = 52;
 /** What the row's words keep free at their right for it (.c-e.ph). */
 export const TILE_ROOM = TILE + 10;
 
@@ -20,7 +20,7 @@ export default function MealTile({ logs }: { logs: FoodLog[] }) {
   const food = logs.reduce((most, l) => (l.calories > most.calories ? l : most));
   return (
     <View style={s.place} pointerEvents="none" testID="food-day-tile">
-      {/* No name goes with it: a name can bring a stock photo, and the day draws its foods (photos beside foods are later). */}
+      {/* No name goes with it: a name can bring a stock photo, and the day draws its foods. The client's own photo lies over it (MealPhoto). */}
       <FoodImage name="" size={TILE} drawn drawing={drawingFor(food.foodName, food.foodItem?.food_group)} drawingSize={36} />
     </View>
   );

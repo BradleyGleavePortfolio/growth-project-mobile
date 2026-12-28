@@ -4,6 +4,7 @@
  * meal photo.
  * 1. Space unchanged (DM-PARITY rule 1b): a space text row, photo rows (signed and not), a voice row and pending rows
  *    draw the same trees as on mobile main 990e3cc1 (the snapshot file was written at main, before the lift).
+ *    CHAT-LOOK-M: read again after the owner's own change to the space's rows (the goal pictures approved 12-27).
  * 2. SpacePhoto is that box: the picture at its own shape (kept between 1:2 and 2:1), the empty frame for a link the
  *    server could not sign, hidden from screen readers; an onError handler reaches the picture only when one is given.
  */

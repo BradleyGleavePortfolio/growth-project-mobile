@@ -1,51 +1,58 @@
 /**
  * CoachSpaceAccessScreen (COACH-SPACE-ACCESS-M; C6CHAT-S-V2 k04): Who has access, for one space, in the shared Screen
  * wrapper (its top bar the header: Back and the space's name). Route CoachSpaceAccess { cohortId, cohortName? },
- * registered with the S v2 Home; COACH-SPACE-SETTINGS-M's Visibility row opens it.
+ * registered with the S v2 Home; Space settings' Visibility and Members rows both open it, so there is one list.
  *
- * Top to bottom: WHO HAS ACCESS; the current choice as the scheme's cream card (203-D40 op 1): "Included with a
+ * Top to bottom: WHO HAS ACCESS; the current choice as k04's sage card: "Included with a
  * package" with the names of its packages and "Access ends on its own when a client's package ends.", "All my
  * clients" or "Public on TGP" with their v2 lines (a 'members' space, hand-picked before visibility, draws no card);
  * Change visibility (New space's v2 and v3 for this space, CoachNewSpaceScreen's `edit`), except for a public space
- * (switching to or from Public is COACH-PUBLIC-SPACE-M's); "{n} members" and a row per person but the coach himself:
+ * (switching to or from Public is COACH-PUBLIC-SPACE-M's); "{n} members" and a row per person but the coach, by name:
  * a letter tile, the name and, for a package member, "{package} · until {date}" from the roster's access (the package
  * alone with no end date). A member with a membership row has a menu, "Options for {name}", whose one entry, Remove,
- * goes through the confirm (main's words, as the K2 cohort page) and then DELETE (useRemoveMember: the row leaves at
+ * goes through the confirm and then DELETE (useRemoveMember: the row leaves at
  * once and comes back if refused, with the shared community words). A person the rule lets in with no row has no
  * menu: the server has nothing to remove (community-cohort-members.service.ts remove, 404).
+ * Last, Add a client (AddClientSheet), except for a public space, where the link is the way in. Under it one line says
+ * what came of it, from the list read again after the add, and it goes as soon as the list says otherwise. It is the end
+ * of the page, and the page goes there when it comes: on a long list it would stand under the edge.
  *
  * KT-2: a person in my block store leaves the list and the count at once (useBlockedUsersStore), with no new read.
  * States: the s01 still skeleton ("Loading your community"); s03 (its cloud tile, words and Try again, as the Home
  * draws it) when the space or its roster does not load (an error tick when the retry fails too). The package names
  * come from the coach's own package list; a name it does not hold is left out, never guessed.
  */
-import React, { useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Alert, Modal, Platform, Pressable, StyleSheet, Text, View, type ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import HapticPressable from '../../components/HapticPressable';
+import AddClientSheet from '../../components/community/coach/AddClientSheet';
 import ConfirmModal from '../../components/community/coach/ConfirmModal';
+import { SettingsBar, SpaceGlyph, type SpaceGlyphName } from '../../components/community/coach/SpaceFormParts';
 import { Screen, useScreenInsets } from '../../ui/layout/Screen';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { coachCommunityKeys, useCoachCohortDetail, useRemoveMember } from '../../hooks/useCoachCommunity';
+import type { AddAnswer, AddCame, AddedClient } from '../../hooks/useCoachSpaceSettings';
 import type { CoachCohortMember } from '../../api/coachCommunityApi';
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { coachPackagesApi } from '../../api/packagesApi';
 import { useNextWindow } from '../../hooks/useNextWindow';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
-import { forestPop as fp, layout, schemeCard, semantic, typography, withAlpha } from '../../theme/tokens';
+import { brand, colors, forestPop as fp, layout, radius, semantic, typography, withAlpha } from '../../theme/tokens';
 import type { CoachCommunityNav, CoachCommunityRoute, SpaceAccessEdit } from './coachCommunityNavTypes';
+import { addedLine } from './spaceSettings';
 
-type IconName = React.ComponentProps<typeof Ionicons>['name'];
-type Choice = { icon: IconName; title: string; line: string };
+type Choice = { icon: SpaceGlyphName; title: string; line: string };
 
 /** The current choice, in v2's and k04's words; 'members' or any other value draws no card. */
 const CHOICES: Record<string, Choice> = {
-  package: { icon: 'cube-outline', title: 'Included with a package', line: "Access ends on its own when a client's package ends." },
-  clients: { icon: 'people-outline', title: 'All my clients', line: 'Every client you coach now. Access ends when they stop being your client.' },
-  public: { icon: 'globe-outline', title: 'Public on TGP', line: 'Anyone on TGP can join from your link. They stay until they leave or you remove them.' },
+  package: { icon: 'box', title: 'Included with a package', line: "Access ends on its own when a client's package ends." },
+  clients: { icon: 'people', title: 'All my clients', line: 'Every client you coach now. Access ends when they stop being your client.' },
+  public: { icon: 'globe', title: 'Public on TGP', line: 'Anyone on TGP can join from your link. They stay until they leave or you remove them.' },
 };
 /** Change visibility edits these; a public space changes with COACH-PUBLIC-SPACE-M. */
 const CHANGEABLE = new Set(['clients', 'package', 'members']);
@@ -79,13 +86,17 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
   const { bottom } = useScreenInsets();
   const menu = useNextWindow<CoachCohortMember>();
   const [pending, setPending] = useState<CoachCohortMember | null>(null);
+  const adding = useNextWindow<true>();
+  const [added, setAdded] = useState<(AddedClient & { came: AddCame }) | null>(null);
+  const page = useRef<ScrollView>(null);
+  const reduceMotion = useReducedMotion();
 
   const cohort = detail.data?.cohort;
   const name = cohort?.name ?? route.params?.cohortName ?? '';
   const titles = new Map((packages.data ?? []).map((p) => [p.id, p.title] as const));
   const blockedIds = new Set(blocked.map((b) => b.id));
-  // The coach is the one looking: his own row is not listed. A person I blocked leaves at once (KT-2).
-  const rows = (detail.data?.members ?? []).filter((m) => m.role !== 'owner' && !blockedIds.has(m.user_id));
+  // The coach is the one looking, so the coach's own row is not listed. A person I blocked leaves at once (KT-2).
+  const rows = (detail.data?.members ?? []).filter((m) => m.role !== 'owner' && !blockedIds.has(m.user_id)).sort((a, b) => a.name.localeCompare(b.name));
   const visibility = cohort?.visibility ?? '';
   const choice = CHOICES[visibility];
   const linked = cohort?.package_ids ?? [];
@@ -108,16 +119,29 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
     });
   };
 
-  const header = (
-    <View style={s.bar}>
-      <HapticPressable intent="light" onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back"
-        style={s.barButton} testID="space-access-back">
-        <Ionicons name="chevron-back" size={26} color={fp.ink} />
-      </HapticPressable>
-      <Text style={s.barTitle} accessibilityRole="header" testID="space-access-title">{name}</Text>
-      <View style={s.barButton} />
-    </View>
-  );
+  // In a public space a removed person can come back by the link; anywhere else only the coach lets them in again.
+  const removed = visibility === 'public' ? `They leave ${name}. The link still lets anyone join.` : 'They can no longer open it.';
+  const lineOf = (a: { name: string; came: AddCame }) => addedLine(a.name, name, a.came);
+  const onAnswer = (answer: AddAnswer, who: AddedClient) => {
+    if ('unread' in answer) {
+      const f = describeCommunityFailure(answer.unread, 'load_space');
+      Alert.alert(f.title, f.message);
+      return;
+    }
+    const now = { ...who, came: answer.came };
+    setAdded(now);
+    if (now.came === 'in') void HapticService.success();
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(lineOf(now)); // Android reads the live line
+  };
+  // Only while the list says the same: a person removed or blocked since takes the line along.
+  const told = added && !blockedIds.has(added.id) && rows.some((m) => m.user_id === added.id) === (added.came === 'in') ? added : null;
+  const line = told ? lineOf(told) : null;
+  // A frame later: an Android phone scrolls before it draws what is new, and would stop at the old end (as useAnswerInSight).
+  useEffect(() => {
+    if (!line) return undefined;
+    const frame = requestAnimationFrame(() => page.current?.scrollToEnd({ animated: !reduceMotion }));
+    return () => cancelAnimationFrame(frame);
+  }, [line, reduceMotion]);
 
   let body: React.ReactNode;
   if (detail.isLoading) {
@@ -142,11 +166,11 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
       <>
         <Text style={s.eyebrow}>Who has access</Text>
         {choice ? (
-          <View style={[s.choice, schemeCard]} testID="space-access-choice">
+          <View style={s.choice} testID="space-access-choice">
             <View style={s.choiceTile}>
-              <Ionicons name={choice.icon} size={24} color={fp.onDeep} />
+              <SpaceGlyph name={choice.icon} size={22} color={fp.onDeep} />
             </View>
-            <View style={s.rowText}>
+            <View style={s.words}>
               <Text style={s.choiceTitle}>{choice.title}</Text>
               {visibility === 'package' && packageNames ? <Text style={s.choiceNames}>{packageNames}</Text> : null}
               <Text style={s.choiceLine}>{choice.line}</Text>
@@ -171,26 +195,38 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
               <View style={s.letter} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <Text style={s.letterText} maxFontSizeMultiplier={1.3}>{(m.name.trim()[0] ?? '?').toUpperCase()}</Text>
               </View>
-              <View style={s.rowText} accessible accessibilityLabel={why ? `${m.name}, ${why}` : m.name}>
+              <View style={s.words} accessible accessibilityLabel={why ? `${m.name}, ${why}` : m.name}>
                 <Text style={s.memberName}>{m.name}</Text>
                 {why ? <Text style={s.memberWhy}>{why}</Text> : null}
               </View>
               {removable ? (
                 <HapticPressable intent="light" onPress={() => { setPending(null); menu.open(m); }} accessibilityRole="button"
                   accessibilityLabel={`Options for ${m.name}`} style={s.more} testID={`space-access-options-${m.user_id}`}>
-                  <Ionicons name="ellipsis-horizontal" size={22} color={fp.ink} />
+                  <SpaceGlyph name="more" size={22} color={fp.forest} />
                 </HapticPressable>
               ) : null}
             </View>
           );
         })}
+        {visibility !== 'public' ? (
+          <HapticPressable intent="light" onPress={() => { setAdded(null); adding.open(true); }} accessibilityRole="button" accessibilityLabel="Add a client"
+            style={s.member} testID="space-access-add">
+            <View style={s.letter}><SpaceGlyph name="plus" size={20} color={fp.forest} /></View>
+            <Text style={[s.memberName, s.words, s.add]}>Add a client</Text>
+          </HapticPressable>
+        ) : null}
+        {line ? <Text style={s.told} accessibilityLiveRegion="polite" testID="space-access-said">{line}</Text> : null}
       </>
     );
   }
 
   return (
-    <Screen header={header} contentStyle={s.content} testID="coach-space-access">
+    <Screen header={<SettingsBar title={name} onBack={() => navigation.goBack()} testID="space-access" />} scrollRef={page} contentStyle={s.content} testID="coach-space-access">
       {body}
+      {adding.there ? (
+        <AddClientSheet key={adding.opening} cohortId={cohortId} inside={new Set((detail.data?.members ?? []).map((m) => m.user_id))}
+          visible={adding.visible} onClose={() => adding.close()} onGone={adding.onGone} onAnswer={onAnswer} />
+      ) : null}
       {/* The row menu: Remove only, then the confirm (no one-tap remove). The scrim is a plain Pressable filling the
           modal, as the K2 cohort page's sheet. */}
       <Modal key={menu.opening} visible={menu.visible} transparent animationType="fade" onRequestClose={() => menu.close()}
@@ -207,7 +243,7 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
         </View>
       </Modal>
       <ConfirmModal visible={pending != null} title="Remove this client"
-        body={pending ? `Remove ${pending.name} from ${name}? They lose access to this cohort.` : undefined}
+        body={pending ? `Remove ${pending.name} from ${name}? ${removed}` : undefined}
         confirmLabel="Remove" variant="destructive" busy={remove.isPending} onConfirm={confirmRemove}
         onCancel={() => setPending(null)} testID="space-access-remove-confirm" />
     </Screen>
@@ -215,25 +251,24 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
 }
 
 const s = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 8 },
-  bar: { minHeight: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
-  barButton: { width: layout.touchMin, minHeight: layout.touchMin, justifyContent: 'center', alignItems: 'flex-start', paddingLeft: 6 },
-  barTitle: { flex: 1, textAlign: 'center', fontFamily: 'Inter_600SemiBold', fontSize: 18, color: fp.ink },
-  eyebrow: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.4, color: fp.forest, marginTop: 16, marginBottom: 10 },
-  choice: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, padding: 16, borderRadius: 16 },
-  choiceTile: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: fp.forest },
-  rowText: { flex: 1, gap: 2 },
-  choiceTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 17, color: fp.ink },
-  choiceNames: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 22, color: fp.ink },
-  choiceLine: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 20, color: fp.n700, marginTop: 4 },
-  change: { minHeight: 48, marginTop: 12, borderRadius: 16, borderWidth: 1.5, borderColor: fp.forest, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 10 },
-  changeText: { fontFamily: 'Inter_600SemiBold', fontSize: 17, color: fp.forest, textAlign: 'center' },
-  member: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 },
-  letter: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: fp.sage },
-  letterText: { fontFamily: 'Inter_600SemiBold', fontSize: 17, color: fp.forest },
-  memberName: { fontFamily: 'Inter_600SemiBold', fontSize: 17, color: fp.ink },
-  memberWhy: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 20, color: fp.n700 },
+  content: { paddingHorizontal: 16, paddingTop: 0 },
+  eyebrow: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 12, lineHeight: 15, letterSpacing: 1.1, color: brand[500], paddingTop: 14, paddingBottom: 6 },
+  choice: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 16, borderRadius: radius.card, backgroundColor: fp.sage, marginTop: 4, marginBottom: 8 },
+  choiceTile: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: fp.forest },
+  words: { flex: 1 },
+  choiceTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 22, color: fp.ink },
+  choiceNames: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, color: colors.charcoal },
+  choiceLine: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19, color: fp.n700, marginTop: 4 },
+  change: { minHeight: layout.touchMin, marginBottom: 4, borderRadius: radius.button, borderWidth: 1.5, borderColor: fp.forest, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 },
+  changeText: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 21, color: fp.forest, textAlign: 'center' },
+  member: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 },
+  letter: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: fp.sage },
+  letterText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, color: fp.forest },
+  memberName: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 20, color: fp.ink },
+  memberWhy: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 17, color: fp.brand400 },
   more: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
+  add: { color: fp.forest },
+  told: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, color: colors.charcoal, paddingTop: 4 },
   loading: { gap: 12, marginTop: 16 },
   skCard: { height: 112, borderRadius: 16, backgroundColor: fp.sage },
   skRow: { height: 56, borderRadius: 12, backgroundColor: fp.sage },
