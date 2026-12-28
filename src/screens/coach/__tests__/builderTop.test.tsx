@@ -196,7 +196,7 @@ describe('the green top', () => {
     expect(days(v).map((d) => [d.props.accessibilityLabel, d.props.accessibilityRole])).toEqual([
       ['Day 1, Upper', 'button'], ['Day 2, Full body A', 'button'], ['Day 3, rest day', undefined], ['Day 4, Full body B', 'button'], ['Day 5, rest day', undefined], ['Day 6, Full body C', 'button'], ['Day 7, rest day', undefined],
     ]);
-    expect(['Edit workout plan', 'Ask AI', 'Undo', 'Redo', 'History', 'Type'].map((w) => v.queryByText(w))).toEqual(Array(6).fill(null));
+    expect(['Edit workout plan', 'Ask Roman', 'Undo', 'Redo', 'History', 'Type'].map((w) => v.queryByText(w))).toEqual(Array(6).fill(null));
   });
   it.each([
     ['a saved workout', { planId: 'p6' }, 'Edit workout plan', 'Saved'], ['a new one', {}, 'New workout plan', 'Not saved yet'],
@@ -684,17 +684,17 @@ describe('the three dots', () => {
   it('a day of a program: the lines in their order; what cannot be tapped now is dim; nothing is under the name any more', async () => {
     const v = await open();
     await openMenu(v);
-    expect(lines(v)).toEqual(['Ask AI to change this workout', 'Rename', 'Type and minutesStrength, 55 min', 'Link as superset', 'Redo (dim)', 'History']);
+    expect(lines(v)).toEqual(['Ask Roman to change this workout', 'Rename', 'Type and minutesStrength, 55 min', 'Link as superset', 'Redo (dim)', 'History']);
     expect(v.getByTestId('menu-minutes').props.accessibilityLabel).toBe('Type and minutes, Strength, 55 min');
     await fireEvent(v.getByTestId('builder-menu'), 'requestClose');
     await wait(400);
     expect(v.queryByTestId('builder-menu')).toBeNull();
   });
   it.each([
-    ['a new workout', {}, true, 'on', ['Ask AI to change this workout', 'Rename', 'Type and minutesStrength', 'Link as superset (dim)']],
+    ['a new workout', {}, true, 'on', ['Ask Roman to change this workout', 'Rename', 'Type and minutesStrength', 'Link as superset (dim)']],
     ['autosave switched off', { planId: 'p2' }, false, 'on', ['Rename', 'Type and minutesStrength, 55 min', 'Link as superset']],
     ['a server without Ask AI', { planId: 'p2' }, true, null, ['Rename', 'Type and minutesStrength, 55 min', 'Link as superset', 'Redo (dim)']],
-    ['a client\'s copy', { planId: 'p6', clientId: 'c1', clientName: 'Jordan Reyes' }, true, 'on', ['Ask AI to change this workout', 'Rename', 'Type and minutesStrength, 55 min', 'Link as superset', 'Redo (dim)', 'History']],
+    ['a client\'s copy', { planId: 'p6', clientId: 'c1', clientName: 'Jordan Reyes' }, true, 'on', ['Ask Roman to change this workout', 'Rename', 'Type and minutesStrength, 55 min', 'Link as superset', 'Redo (dim)', 'History']],
   ] as const)('%s: only what applies is there', async (_what, params, autosave, ai, words) => {
     Object.assign(mockWorld, { autosave, ai });
     const v = await open(params);
@@ -769,7 +769,7 @@ describe('the three dots', () => {
 // Assigning is what a coach comes to this page for: it stands in sight, and there is one way to it.
 describe('a client\'s copy', () => {
   const COPY = { planId: 'p6', clientId: 'c1', clientName: 'Jordan Reyes' };
-  const INTRO = 'Jordan\'s copy. Ask AI fits it to Jordan\'s consultation answers. Jordan gets it when you assign it.';
+  const INTRO = 'Jordan\'s copy. Roman fits it to Jordan\'s consultation answers. Jordan gets it when you assign it.';
   const button = (v: Drawn) => within(v.getByTestId('builder-page')).queryByTestId('client-copy-assign');
   /** Its words, and "(dim)" while it cannot be tapped. */
   const says = (v: Drawn) => { const b = button(v)!; return `${wordsOf(b)}${b.props.accessibilityState.disabled ? ' (dim)' : ''}`; };

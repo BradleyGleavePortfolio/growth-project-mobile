@@ -186,7 +186,7 @@ it('what is read, and in which order: the bar, the name, the line, each exercise
     'Add exercise',
   ]);
   await press(v.getByLabelText('Workout actions'));
-  expect(spoken(v.getByTestId('builder-menu-sheet') as unknown as Node)).toEqual(['Ask AI to change this workout', 'Rename', 'Type and minutes, Strength, 55 min', 'Link as superset', 'Redo', 'History']);
+  expect(spoken(v.getByTestId('builder-menu-sheet') as unknown as Node)).toEqual(['Ask Roman to change this workout', 'Rename', 'Type and minutes, Strength, 55 min', 'Link as superset', 'Redo', 'History']);
   await press(v.getByTestId('menu-minutes'));
   expect(spoken(v.getByTestId('builder-menu-sheet') as unknown as Node)).toEqual(['Type and minutes', 'Strength', 'Cardio', 'Mobility', 'Estimated duration (minutes, optional)', 'Estimated duration in minutes', 'Done']);
   await shutDots(v);
@@ -368,7 +368,7 @@ describe('on the phone', () => {
       await size(phone, fontScale);
       const { at, inside } = await laid(await open(undefined, phone), phone, fontScale);
       const bar = at('ai-prompt-bar');
-      const words = inside(bar).find((p) => p.part.type === 'Text' && said(p.part) === 'Ask AI to build this workout')!;
+      const words = inside(bar).find((p) => p.part.type === 'Text' && said(p.part) === 'Ask Roman to build this workout')!;
       expect([bar.x, wide(bar)].map(Math.round)).toEqual([24 + 4 + 16, width - 24 - 16]); // the card has an edge of 4 at its left
       expect([words.x - bar.x > 12, wide(bar) - wide(words) > 12, words.y - bar.y > 8, end(bar) - end(words) > 8, bar.height >= 44]).toEqual([true, true, true, true, true]);
     });

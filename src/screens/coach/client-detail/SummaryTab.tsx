@@ -3,6 +3,7 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import CoachAiSection from '../../../components/coach/CoachAiSection';
+import RomanFace from '../../../components/roman/RomanFace';
 import { consultationQueryKey, loadClientConsultation } from '../../../api/coachConsultationApi';
 import { MAYBE_OLD, UNREAD, foodLimitsOf, limitsInFile, ownWords, saysSomethingElse } from '../../../utils/coach/foodLimits';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
@@ -200,11 +201,11 @@ export function SummaryTab({
             style={styles.actionPill}
             onPress={onOpenAskAi}
             accessibilityRole="button"
-            accessibilityLabel="Ask AI to draft a check-in nudge"
+            accessibilityLabel="Ask Roman to draft a check-in nudge"
             testID="summary-tab-ask-ai-pill"
           >
-            <Ionicons name="sparkles-outline" size={18} color={colors.primary} />
-            <Text style={styles.actionPillText}>Ask AI</Text>
+            <RomanFace size={20} />
+            <Text style={styles.actionPillText}>Ask Roman</Text>
           </TouchableOpacity>
         ) : null}
       </View>

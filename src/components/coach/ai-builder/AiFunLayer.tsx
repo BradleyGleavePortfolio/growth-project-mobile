@@ -16,8 +16,8 @@ export const AI_STAGGER_MS = 60;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** "5 changes applied with Ask AI this session." The page counts the exercises itself (BUILDER-TOP-M). */
-export const momentumLine = (applied: number): string => `${plural(applied, 'change', 'changes')} applied with Ask AI this session.`;
+/** "5 changes applied with Roman this session." The page counts the exercises itself (BUILDER-TOP-M). */
+export const momentumLine = (applied: number): string => `${plural(applied, 'change', 'changes')} applied with Roman this session.`;
 
 type MomentumProps = { applied: number; sc: SemanticTokens };
 
@@ -77,7 +77,7 @@ export function AiWinToast({ text, undo, undoDisabled, onUndo, sc }: WinProps) {
         <Text style={[typography.caption, { color: sc.textMuted }]}>{AI_LABEL}</Text>
       </View>
       {undo ? (
-        <Pressable testID="ai-toast-undo" accessibilityRole="button" accessibilityLabel="Undo the AI change" accessibilityState={{ disabled: undoDisabled }}
+        <Pressable testID="ai-toast-undo" accessibilityRole="button" accessibilityLabel="Undo Roman's change" accessibilityState={{ disabled: undoDisabled }}
           disabled={undoDisabled} hitSlop={8} onPress={() => { fireAiHaptic('medium'); onUndo(); }} style={[styles.undo, { borderColor: sc.border }]}>
           <Text style={[typography.caption, { color: sc.textPrimary }]}>Undo</Text>
         </Pressable>

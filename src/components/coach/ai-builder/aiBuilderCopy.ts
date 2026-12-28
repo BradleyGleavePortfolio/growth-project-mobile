@@ -1,4 +1,4 @@
-/** Ask AI copy (plan PART 1 "States"): no first person, emojis, exclamation marks or generic errors. */
+/** Ask Roman copy (plan PART 1 "States"): no first person, emojis, exclamation marks or generic errors. */
 import type { AiBuilderErrorCode, AiBuilderInjuryArea, AiBuilderQuickAction } from '../../../api/aiBuilderApi';
 import { COACH_AI_CONSENT_COPY } from '../../../lib/ai/coachAiConsentCopy';
 
@@ -29,12 +29,12 @@ export const contextLine = (keys: string[], client?: string) => {
   const own = keys.filter((k) => !client || !CLIENT_KEYS.includes(k)).map(label);
   return `Using ${[...own, ...(theirs.length ? [`${client}'s ${theirs.join(', ')}`] : [])].join(', ')}`;
 };
-export const PAUSED_COPY = 'Ask AI is paused for maintenance. Your workouts are unchanged.';
-// U3 (AIB-FINISH-127): Ask AI on a new workout saves it first (name left blank -> NEW_WORKOUT_NAME), then opens the sheet.
-export const NEW_WORKOUT_PROMPT = 'Ask AI to build this workout';
+export const PAUSED_COPY = 'Ask Roman is paused for maintenance. Your workouts are unchanged.';
+// U3 (AIB-FINISH-127): Ask Roman on a new workout saves it first (name left blank -> NEW_WORKOUT_NAME), then opens the sheet.
+export const NEW_WORKOUT_PROMPT = 'Ask Roman to build this workout';
 export const NEW_WORKOUT_NAME = 'New workout';
-export const NEW_WORKOUT_SAVING = 'Saving the workout for Ask AI';
-export const NEW_WORKOUT_SAVE_FAILED = 'The workout could not be saved, so Ask AI did not open. Check your connection and tap again.';
+export const NEW_WORKOUT_SAVING = 'Saving the workout for Roman';
+export const NEW_WORKOUT_SAVE_FAILED = 'The workout could not be saved, so Ask Roman did not open. Check your connection and tap again.';
 export const WAIT_FOR_SAVE_COPY = 'Your last edit is still saving. Ask again in a moment.';
 export const SCREENING_COPY = 'This client flagged a health screening question. Confirm medical clearance before increasing intensity.';
 
@@ -54,11 +54,11 @@ const ERROR_COPY: Record<Exclude<AiBuilderErrorCode, 'no_credits'>, string> = {
   paused: PAUSED_COPY,
   not_available: PAUSED_COPY,
   rate_limited: 'That is a lot of requests in an hour. Try again in a few minutes.',
-  forbidden: 'This account cannot use Ask AI on this workout.',
+  forbidden: 'This account cannot use Ask Roman on this workout.',
   timeout: 'This is taking longer than usual. Ask again in a minute.',
   network: 'No connection. Your workout is unchanged. Check your connection and ask again.',
-  contract: 'The AI reply arrived in a format this app version cannot read. Your workout is unchanged.',
-  server: 'The AI service did not answer. Your workout is unchanged. Ask again in a minute.',
+  contract: "Roman's answer arrived in a format this app version cannot read. Your workout is unchanged.",
+  server: 'Roman did not answer. Your workout is unchanged. Ask again in a minute.',
 };
 
 /** ROMAN-REFUSED-M: an Apply without an answer may stand in the workout; the proposal and its ticks stay under this line. */
