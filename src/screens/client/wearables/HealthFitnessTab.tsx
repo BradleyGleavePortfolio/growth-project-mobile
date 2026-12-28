@@ -35,6 +35,11 @@ import BodyCard from './cards/BodyCard';
 import WeekStepBars, { type StepDay } from './cards/WeekStepBars';
 import HealthFitnessEmptyState from './empty/HealthFitnessEmptyState';
 import { firstNameOrNull } from '../../../utils/userName';
+import { featureFlags } from '../../../config/featureFlags';
+import { getTodayString } from '../../../utils/date';
+import { WEIGHT_DAY } from '../../../components/progress/weightTrend';
+import { useOneWeight } from '../progress/weightReads';
+import { dayX, one, samplesOf, toUnit, unitOf } from '../progress/progressV2';
 
 const TODAY = [
   { metric: 'STEPS', label: 'Steps', unit: 'steps' },
@@ -144,6 +149,25 @@ export default function HealthFitnessTab({ renderNotice, aiPanelSlot }: Props) {
   };
   const rhr = find(rhrQuery.data, 'RESTING_HEART_RATE_BPM') ?? find(data, 'RESTING_HEART_RATE_BPM');
   const [weight, bodyFat, workouts] = [find(data, 'BODY_WEIGHT_KG'), find(data, 'BODY_FAT_PCT'), find(data, 'WORKOUT_DURATION_MIN')];
+  // ONE-WEIGHT-M: the client's one line of weights (oneWeight.ts), typed and from a device; the card is always there and opens it.
+  const own = useOneWeight(featureFlags.clientProgressV2 ? user?.id : undefined);
+  const oneLine = featureFlags.clientProgressV2 && !own.failed;
+  const unit = unitOf(user?.profile?.weight_unit);
+  const newest = own.line?.at(-1);
+  const bodyCard = (
+    <BodyCard
+      weightSeries={weight}
+      bodyFatSeries={bodyFat}
+      tone="warm"
+      weight={oneLine ? {
+        headline: newest ? `${one(toUnit(newest.weight, unit))} ${unit}` : own.line ? null : '—',
+        points: samplesOf(own.line ?? []).filter((p) => p.x > dayX(getTodayString()) - 30 * WEIGHT_DAY),
+      } : undefined}
+      onPress={featureFlags.clientProgressV2 || has(weight) || has(bodyFat) ? () => openMetric('BODY_WEIGHT_KG') : undefined}
+      emptyText={oneLine ? 'No weigh-ins yet. The first one sets the starting point.'
+        : sourceName ? `No weight from ${sourceName} yet. A scale that writes to ${sourceName} adds it.` : undefined}
+    />
+  );
   const shape = (width: `${number}%`) => <View style={[styles.shape, { width, backgroundColor: sc.surface.forestBand }]} />;
 
   const masthead = isLoading ? (
@@ -291,13 +315,7 @@ export default function HealthFitnessTab({ renderNotice, aiPanelSlot }: Props) {
                 emptyText={sourceName ? `No heart rate from ${sourceName} yet. A watch that writes to ${sourceName} adds it.` : undefined}
               />
               <WorkoutsCard workoutSeries={workouts} tone="warm" onPress={has(workouts) ? () => openMetric('WORKOUT_DURATION_MIN') : undefined} />
-              <BodyCard
-                weightSeries={weight}
-                bodyFatSeries={bodyFat}
-                tone="warm"
-                onPress={has(weight) || has(bodyFat) ? () => openMetric('BODY_WEIGHT_KG') : undefined}
-                emptyText={sourceName ? `No weight from ${sourceName} yet. A scale that writes to ${sourceName} adds it.` : undefined}
-              />
+              {bodyCard}
               {coachFirst ? (
                 <View style={styles.coach} testID="health-coach-line">
                   <Ionicons name="person-outline" size={18} color={sc.textMuted} />
@@ -308,6 +326,7 @@ export default function HealthFitnessTab({ renderNotice, aiPanelSlot }: Props) {
               ) : null}
             </>
           )}
+          {featureFlags.clientProgressV2 && !sourceName && !hasAnyData ? bodyCard : null}
           {aiPanelSlot}
         </View>
       )}

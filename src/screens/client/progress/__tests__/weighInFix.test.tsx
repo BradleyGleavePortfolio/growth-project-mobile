@@ -55,6 +55,8 @@ const server = async (config: InternalAxiosRequestConfig) => {
     return response;
   };
   const lost = () => new AxiosError('Network Error', 'ERR_NETWORK', config, {});
+  // ONE-WEIGHT-M: the page asks for the readings of a device too; this client has none.
+  if (url.startsWith('/v1/wearables/samples')) return answer(200, { version: 1, user_id: 'u1', bucket: 'HEALTH_FITNESS', window: { from: '', to: '' }, series: [], freshness: { providers: [] } });
   if (!url.startsWith('/weight')) return answer(200, []);
   const body = config.data ? JSON.parse(config.data) : undefined;
   if (method !== 'GET') { sent.push({ is: `${method} ${url}`, body }); await gate; }

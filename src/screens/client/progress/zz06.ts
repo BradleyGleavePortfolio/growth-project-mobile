@@ -1,0 +1,32 @@
+/**
+ * ONE-WEIGHT-M: one line of weights, whether the client types them in TGP, a scale or the Health app knows them, or both. The one
+ * place of the rule; Progress, Body weight on Health and the card of Health and sleep all draw what it hands back.
+ *
+ * A day that both know: the weigh-in the client typed wins. It was meant to count, it is the one the coach reads as the client's
+ * weigh-in, and it can be mended in TGP. When it is taken away, the reading of the device stands there again.
+ * A day that only a device knows: its last reading, whichever device that came from.
+ * A day is the phone's own, as a typed weigh-in's is. The server files readings under UTC days, where an evening in the United
+ * States is tomorrow already: one weigh-in would make two days.
+ */
+import type { WearableProvider } from '../../../api/wearablesConnectionsApi';
+import type { WeightLog } from '../../../types';
+import { bucketDateLocal } from '../../../utils/date';
+import { toLbs } from './progressV2';
+
+export interface DeviceReading { at: string; kg: number; provider: WearableProvider }
+
+/** `typed`: the client's weigh-ins, oldest first, those that wait on this phone too. */
+export function oneWeight(typed: WeightLog[], readings: readonly DeviceReading[]): WeightLog[] {
+  const known = new Set(typed.map((l) => l.date));
+  const last = new Map<string, DeviceReading>();
+  for (const reading of readings) {
+    const at = Date.parse(reading.at);
+    if (Number.isNaN(at)) continue;
+    const day = bucketDateLocal(new Date(at));
+    const other = last.get(day);
+    if (!known.has(day) && (!other || Date.parse(other.at) <= at)) last.set(day, reading);
+  }
+  return [...typed, ...[...last].map(([date, r]): WeightLog => ({
+    id: `${r.provider} ${date}`, userId: '', coachId: '', date, weight: toLbs(r.kg, 'kg'), unit: 'lbs', createdAt: r.at, source: r.provider,
+  }))].sort((a, b) => a.date.localeCompare(b.date));
+}

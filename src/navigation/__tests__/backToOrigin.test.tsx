@@ -318,6 +318,8 @@ describe('a shared page is the same page in every tab that holds it', () => {
 
   it.each([
     ['weigh-in', 'Progress over Home', 'Home', 'Progress', 'page-ProgressScreen', 'logged_first_weight'],
+    ['weigh-in', 'Body weight over Home', 'Home', 'WearableMetricDetail', 'page-MetricDetailScreen', 'logged_first_weight'],
+    ['weigh-in', 'Body weight over You', 'MoreTab', 'WearableMetricDetail', 'page-MetricDetailScreen', 'logged_first_weight'],
     ['check-in', 'Habits over Home', 'Home', 'Habits', 'page-HabitsScreen', 'first_checkin'],
     ['check-in', 'Habits over You', 'MoreTab', 'Habits', 'page-HabitsScreen', 'first_checkin'],
   ])('a first %s saved in %s is told once, and not once the page is left', async (_what, _where, at, page, label, told) => {
