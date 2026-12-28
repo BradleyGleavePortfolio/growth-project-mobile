@@ -39,6 +39,8 @@ jest.mock('../../../services/api', () => ({
 }));
 const mockEnqueue = jest.fn();
 jest.mock('../../../services/foodLogQueue', () => ({ enqueue: (...a: unknown[]) => mockEnqueue(...a) }));
+const mockArrived = jest.fn();
+jest.mock('../mealPhotoLinks', () => ({ photoArrived: (...a: unknown[]) => mockArrived(...a) }));
 const DAY = '2026-11-13';
 jest.mock('../../../store/clientStore', () => ({ useClientStore: { getState: () => ({ selectedDate: '2026-11-13' }) } }));
 jest.mock('../../logger', () => ({ logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() } }));
@@ -352,6 +354,39 @@ describe('case 9: an upload that fails keeps nothing', () => {
     await settle();
     expect(mockLogFood).toHaveBeenCalledTimes(1);
     expect(attachCalls()).toHaveLength(0);
+  });
+});
+
+describe('FOOD-PHOTO-M: the answer to the attach is what the day shows', () => {
+  const photo = { url: 'https://storage.example.test/k1.sent.jpg?token=made-up', width: 3024, height: 4032, expires_at: '2026-11-14T06:15:00.000Z' };
+  it('its photo and link are handed on for that food, once', async () => {
+    mockPut.mockResolvedValueOnce({ status: 200, data: { entry_id: 'entry-1', photo } });
+    await keep();
+    await submitSearchLogOnline(search());
+    await settle();
+    expect(mockArrived.mock.calls).toEqual([['entry-1', photo]]);
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('an answer that comes after a sign-out hands on nothing', async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    mockPut.mockImplementationOnce(() => new Promise((r) => { answer = r; }));
+    await keep();
+    await submitSearchLogOnline(search());
+    await settle();
+    authEvents.emit('logout');
+    answer({ status: 200, data: { entry_id: 'entry-1', photo } });
+    await settle();
+    expect(mockArrived).not.toHaveBeenCalled();
+  });
+
+  it('a refused attach hands on nothing', async () => {
+    mockPut.mockRejectedValueOnce({ response: { status: 409, data: { code: 'log.photo.exists' } } });
+    await keep();
+    await submitSearchLogOnline(search());
+    await settle();
+    expect(mockArrived).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledTimes(1);
   });
 });
 
