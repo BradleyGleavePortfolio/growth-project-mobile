@@ -8,6 +8,7 @@ import { AppState, Dimensions, FlatList, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { drawn } from '../../../testSupport/answers';
 import { lightTokens } from '../../../theme/tokens';
 import { clearUserCache, patchUserCache, setUserCache } from '../../../lib/userCache';
 
@@ -78,7 +79,7 @@ async function open(profile: object = answered, coach: string | null = 'sam', li
   mockApi.list.mockResolvedValue({ data: list });
   const ui = await render(page());
   await waitFor(() => expect(screen.queryByText(/^Loading recipes/)).toBeNull());
-  await act(async () => { await new Promise((done) => { setTimeout(done, 0); }); });
+  await drawn(client);
   return ui;
 }
 
