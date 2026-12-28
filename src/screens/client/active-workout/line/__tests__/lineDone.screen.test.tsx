@@ -501,7 +501,7 @@ describe('not saved, for a reason without a code: the words name the button that
 });
 
 describe('a client who has no coach any more, with a workout that a coach once gave', () => {
-  beforeEach(() => setUserCache({ id: CLIENT, email: 'jordan@example.com', role: 'student', name: 'Jordan Lee', coach_id: null }));
+  beforeEach(() => setUserCache({ id: CLIENT, email: 'jordan@example.com', role: 'student', name: 'Jordan Lee' }));
 
   it('the page asks nothing for a coach and offers no coach; the workout and its day are saved', async () => {
     await done();
