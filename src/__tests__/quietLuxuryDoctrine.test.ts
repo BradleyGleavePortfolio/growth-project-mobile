@@ -49,6 +49,9 @@ const ALLOWLIST_LEADERBOARD_REFERENCE: Set<string> = new Set([
   path.join(ROOT, 'components', 'community', 'challenges', '__tests__', 'ChallengesTab.test.tsx'),
   // CHALLENGE-PAGE-M: the opt-in board of one challenge, taken out of CommunityChallengeDetailScreen; the same spoken words.
   path.join(ROOT, 'components', 'community', 'challenges', 'ChallengeBoard.tsx'),
+  // The seats' cases of growth-project-mobile#1334 round 1, kept unchanged: they answer the page's read of the board (test files, not shipped).
+  path.join(ROOT, 'screens', 'community', '__tests__', 'CommunityChallengeDetailScreen.goal.btest.test.tsx'),
+  path.join(ROOT, 'screens', 'community', '__tests__', 'LOCPM1.goalReached.btest.test.tsx'),
 ]);
 
 function walk(dir: string): string[] {

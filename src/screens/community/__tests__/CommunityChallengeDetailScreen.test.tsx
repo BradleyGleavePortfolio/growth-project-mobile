@@ -1201,6 +1201,7 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
       await press(screen.getByTestId('community-challenge-progress-sheet-close'));
       await stop();
       expect(onBoard()).toEqual([]);
+      expect(JSON.stringify(phone.getQueriesData({}))).not.toMatch(/Kim R\.|Maya L\./); // out of memory with the tap
       await act(async () => { logged(); });
       expect(screen.getByText('8')).toBeTruthy(); // the log stands on the card
       expect(onBoard()).toEqual([]);
@@ -1209,7 +1210,14 @@ describe('CHALLENGE-PAGE-M: the page of one challenge as the board draws it', ()
     it.each([[true, 'Stop'], [false, 'Share']])('taken, its answer lost (shared before: %s): the page reads what is true, and %s is not said to have failed', async (before) => {
       await start(before);
       api.setLeaderboardOptIn.mockImplementation(async (_id, next) => { server.shares = next; throw offline(); });
+      let read: () => void = () => undefined;
+      api.getChallenge.mockImplementationOnce(() => new Promise((ok) => {
+        read = () => ok({ challenge: october(), participation: seven({ leaderboard_opted_in: server.shares }) });
+      }));
       if (before) await stop(); else await press(screen.getByTestId('community-challenge-optin'));
+      await later(50);
+      expect(said()).toBe(false); // nothing is said to have failed while the page still reads what is true
+      await act(async () => { read(); });
       await later(50);
       expect(said()).toBe(false);
       expect(!!screen.queryByText('Sharing is off')).toBe(before);

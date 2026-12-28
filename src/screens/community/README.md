@@ -159,9 +159,10 @@ Tests: `components/community/challenges/__tests__`.
 board draws it (CHALLENGE-PAGE-M): the own number on a deep card, one main button (Join,
 then Log progress), the coach's words, the board (`ChallengeBoard.tsx`), the notes
 (`ChallengeNotes.tsx`), and behind the i the days, the goal and Stop sharing. The screen
-keeps the reads, the writes and the states. The board is asked for only while the client
-shares; the own place leads it and a hold on another row asks to block. Who set the
-challenge, how many share and the names of the board come from the newer view; an older
+keeps the reads, the writes and the states. The board is asked for only while the server
+says that the client shares, never stored, and dropped with Stop sharing; the last tap on
+sharing always reaches the server. The own place leads the board and a hold on another
+row asks to block. Who set the challenge, how many share and the names of the board come from the newer view; an older
 server's answer draws none of them ("Member" for a name). On such a server a challenge
 for the whole community has no board, since sharing there is refused. The names beside
 the notes are those of the space's people (`spaceMembers.ts`).
