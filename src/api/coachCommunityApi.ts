@@ -33,6 +33,8 @@ import axios from 'axios';
 import api from '../services/api';
 import { generateIdempotencyKey } from '../utils/idempotency';
 import { featureFlags } from '../config/featureFlags';
+import { crisisLineOwner, showCrisisLineFor } from '../lib/communityCrisisLine';
+import { CommunityWorkspaceResponseSchema, type CommunityWorkspaceResponse } from './communityApi';
 
 // ─── Shared enums (mirror backend) ───────────────────────────────────────────
 
@@ -1081,6 +1083,22 @@ export const coachCommunityApi = {
         idempotentHeaders(),
       ),
     ).then((r) => r.spaces);
+  },
+
+  /**
+   * COACH-COMMUNITY-NAME-M: PATCH /community/workspaces/:workspaceId (b#1460), the coach's own name for the community. Its
+   * coach alone; 400 for a name that is not 2 to 60 characters, 422 community.content.rejected for words that may not
+   * stand. The answer is the community as its coach reads it (GET, with `named`). A name the crisis check marked shows the
+   * 911 and 988 line, as every community text does; the mark goes no further.
+   */
+  renameWorkspace(workspaceId: string, name: string): Promise<CommunityWorkspaceResponse> {
+    const owner = crisisLineOwner();
+    return call(CommunityWorkspaceResponseSchema, () =>
+      api.patch<unknown>(`/community/workspaces/${workspaceId}`, { name }, idempotentHeaders()),
+    ).then(({ crisis_flag, ...saved }) => {
+      showCrisisLineFor({ crisis_flag }, owner);
+      return saved;
+    });
   },
 };
 
