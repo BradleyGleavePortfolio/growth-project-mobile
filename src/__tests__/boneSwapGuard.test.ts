@@ -249,7 +249,7 @@ describe('no page, sheet, top or foot is cream', () => {
   // The cream of the cards (colors.cream) and its two older names. The Community pages' own `surface` (forestPop, fp) is
   // the page white.
   const CREAM = /backgroundColor: (?!fp\.|forestPop\.)\w+\.(cream|surface|surfaceElevated)\b(?!\.)/;
-  const GROUND = /^(page|screen|safe|root|\w*[sS]heet|topBar|header|headerStyle|chatHeader|foot|footer|inputBar|modal(Content|Card)|\w+ModalContent)$/;
+  const GROUND = /^(page|screen|container|safe|root|\w*[sS]heet|topBar|header|headerStyle|chatHeader|foot|footer|inputBar|modal(Content|Card)|\w+ModalContent)$/;
   // A cream panel over the message box, with its own outline, as the owner picked it. The page under it is white.
   const KEEPS_CREAM = ['components/community/space-chat/SpaceMentionList.tsx: sheet'];
 
