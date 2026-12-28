@@ -5,11 +5,11 @@
  */
 
 /**
- * KC is the "Your AI credits." page (CREDITBUILD-143, CREDIT-1 Concept 1),
- * between K6/K7 and K8. The server knows only K0-K8, so the wire carries K7
- * for it (wireStep, flow.ts).
+ * KR is "Meet Roman." (ROMAN-MEET-M) and KC the "Your AI credits." page
+ * (CREDITBUILD-143, CREDIT-1 Concept 1), between K6/K7 and K8. The server
+ * knows only K0-K8, so the wire carries K7 for both (wireStep, flow.ts).
  */
-export type CoachStepId = 'K0' | 'K1' | 'K2' | 'K3' | 'K4' | 'K5' | 'K6' | 'K7' | 'KC' | 'K8';
+export type CoachStepId = 'K0' | 'K1' | 'K2' | 'K3' | 'K4' | 'K5' | 'K6' | 'K7' | 'KR' | 'KC' | 'K8';
 
 export type Specialty =
   | 'fat_loss'

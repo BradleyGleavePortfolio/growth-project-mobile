@@ -1,14 +1,18 @@
 /**
  * CREDITBUILD-143: the approved AI credit words (CREDIT-W / CREDIT-SW),
- * verbatim, and the small helpers that fill them from the real pool.
+ * verbatim, and the small helpers that fill them from the real pool; with the
+ * words of the setup page the owner picked on 12-27 (CREDITS-CLEAR-M).
  */
+import * as copy from '../creditCopy';
 import {
+  CREDIT_FREE_COPY,
   CREDIT_MOMENT_COPY,
-  CREDIT_ROMAN_ASK,
   CREDIT_SETUP_COPY,
   CREDIT_USAGE_LABEL,
   K8_CREDITS_LABEL,
   buyAmountLabel,
+  comeBackLine,
+  howRows,
   k8CreditsSentence,
   packTileLabel,
   renewsLine,
@@ -20,8 +24,24 @@ describe('AI credit words', () => {
   it('keeps the approved setup page words', () => {
     expect(CREDIT_SETUP_COPY).toEqual({ title: 'Your AI credits.', cta: 'Continue' });
     expect(CREDIT_USAGE_LABEL).toBe('AI Usage:');
-    expect(CREDIT_ROMAN_ASK).toBe('Ask me as often as you like. Every conversation uses your AI credits.');
     expect(K8_CREDITS_LABEL).toBe('AI credits');
+  });
+
+  it('keeps the words the owner picked for the setup ("free credits - d + the one more tap", #ALM-E210); Roman\'s old line is gone', () => {
+    expect(CREDIT_FREE_COPY).toEqual({ free: 'Free for you, every\u00a0month.', how: 'How credits work', close: 'Close', monthLabel: 'Every month' });
+    expect(comeBackLine('2026-11-01T00:00:00.000Z')).toBe('They come back on Nov 1.');
+    expect(comeBackLine('not a date')).toBeNull();
+    expect(copy).not.toHaveProperty('CREDIT_ROMAN_ASK');
+  });
+
+  it('How credits work: the free part first, with the amount of the server, then the three rows as they were', () => {
+    for (const packsSold of [true, false]) {
+      expect(howRows(12500, packsSold)).toEqual([
+        { key: 'month', label: 'Every month', text: 'The full $125 is there again on the first. What is left of the free part does not carry over.' },
+        ...setupRows(packsSold),
+      ]);
+    }
+    expect(howRows(6250, true)[0].text).toMatch(/^The full \$62\.50 is there again/);
   });
 
   it('ends the setup rows with "Adding more" where packs are sold', () => {

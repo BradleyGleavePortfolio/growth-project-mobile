@@ -5,12 +5,13 @@
  * Renders the parent message's body as a quote with a small "×" button to
  * exit reply mode. The actual TextInput continues to live in the parent
  * screen — this component is purely the visual + interaction affordance for
- * the reply-to state.
+ * the reply-to state. It stands on the page's white with a sage line on top, as the box under it (COACH-CHAT-BOX-M).
  */
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
+import { colors as palette, forestPop } from '../../theme/tokens';
 
 export interface ReplyTarget {
   id: string;
@@ -59,9 +60,9 @@ const makeStyles = (colors: ThemeColors) =>
       gap: 10,
       paddingHorizontal: 16,
       paddingVertical: 10,
-      backgroundColor: colors.surface,
+      backgroundColor: palette.bone,
       borderTopWidth: 1,
-      borderTopColor: colors.border,
+      borderTopColor: forestPop.sageLine,
     },
     mark: {
       width: 3,

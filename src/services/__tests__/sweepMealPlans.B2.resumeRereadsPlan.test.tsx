@@ -35,6 +35,7 @@ jest.mock('../foodLogSync', () => ({
 import { AppState } from 'react-native';
 import { queryClient, settleAndClearQueryCache } from '../queryClient';
 import { useFoodLogQueueSync } from '../../hooks/useFoodLogQueueSync';
+import { drawn } from '../../testSupport/answers';
 import { addDays, getTodayString } from '../../utils/date';
 
 type Answer = { date: string; assignments: Array<{ daily_meal_plan: { slots: Array<{ meal_template: { name: string } }> } }> };
@@ -66,7 +67,7 @@ const app = (reads: React.ReactNode, client = true) => (
   <QueryClientProvider client={queryClient}><Root client={client} />{reads}</QueryClientProvider>
 );
 
-const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+const settle = () => drawn(queryClient);
 let appStateListeners: Array<(s: string) => void> = [];
 const drive = async (...states: string[]) => {
   for (const s of states) await act(async () => { appStateListeners.forEach((cb) => cb(s)); });
