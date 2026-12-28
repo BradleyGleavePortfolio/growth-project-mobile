@@ -229,7 +229,7 @@ export default function WearablesShell() {
   // pushed shell draws its own Back (iOS has no hardware back). Same arrow,
   // size and place as the coach detail screens (m#638); 44 pt target. With
   // nothing below it there is no dead Back.
-  // "Back to You" only over the You menu (the You row); opened from Home (Sleep dial, Steps tile) it is the existing "Back".
+  // "Back to You" only over the You menu (the You row); opened from Home (Sleep and Steps tiles) it is the existing "Back".
   const backLabel = v2 && navigation.getState().routes.find((_, i, all) => all[i + 1]?.key === route.key)?.name === 'MoreIndex' ? 'Back to You' : 'Back';
   const back = navigation.canGoBack() ? (
     <TouchableOpacity
