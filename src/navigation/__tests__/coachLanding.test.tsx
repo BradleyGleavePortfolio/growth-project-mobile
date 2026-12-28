@@ -190,7 +190,7 @@ it.each(ROWS.flatMap(([name, run, on, off]) => [
 });
 
 // COACH-SESSION-C-M: every session has a page of its own over the Calendar, however the coach got to it.
-it.each(['on', 'off'])('two sessions in a row are two pages, the same one twice is one; Back leads to the Calendar, coachTabsV2 %s', async (flag) => {
+it.each([['on', 'CoachBookingInbox'], ['off', 'ClientsList']])('two sessions in a row are two pages, the same one twice is one; Back leads to the first page of its tab, coachTabsV2 %s', async (flag, under) => {
   mockFlags.coachTabsV2 = flag === 'on';
   await mount();
   push.attachPushNavigator(ref);
@@ -203,7 +203,7 @@ it.each(['on', 'off'])('two sessions in a row are two pages, the same one twice 
   await step(() => ref.goBack());
   expect(here()).toEqual(['CoachSession', SESSION]);
   await step(() => ref.goBack());
-  expect(here()).toEqual(['CoachBookingInbox', undefined]);
+  expect(here()).toEqual([under, undefined]);
   await step(() => push.routePushTap('CoachBookingInbox', { sessionId: 'no-uuid' }, 'n-6'));
   expect(here()[0]).toBe('CoachBookingInbox');
 });

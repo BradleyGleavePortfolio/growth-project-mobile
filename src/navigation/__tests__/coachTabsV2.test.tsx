@@ -706,8 +706,9 @@ it('every chat opened outside Clients goes through coachInbox.ts, and every file
   // The brief's row takes its target from brief/briefActions.ts, which CoachBriefScreen re-exports (BRIEFA).
   // The coach Home's plan-ended list (CHURN-M, home-v11/PlanEnded.tsx) has its Message row in coachPlanEnded.test.tsx.
   // "Message Jordan" after a sent change of one client's day (PLAN-DAY-SEND-M) has its row in clientPlanSend.test.tsx.
+  // The page of one booked session (COACH-SESSION-C-M) has its chat sign and its Message button in session/__tests__/coachSession.test.tsx.
   const rows = [...ENTRIES.map(([probe]) => (probe === 'CoachBriefScreen' ? 'briefActions.ts' : `${path.basename(probe)}.tsx`)),
-    'CoachInboxV2.tsx', 'ClientDetailScreen.tsx', 'CoachSafetyAlertScreen.tsx', 'ClientInsightScreen.tsx', 'ClientLookupScreen.tsx', 'PlanEnded.tsx', 'ClientPlanScreen.tsx',
+    'CoachInboxV2.tsx', 'ClientDetailScreen.tsx', 'CoachSafetyAlertScreen.tsx', 'ClientInsightScreen.tsx', 'ClientLookupScreen.tsx', 'PlanEnded.tsx', 'ClientPlanScreen.tsx', 'CoachSessionScreen.tsx',
     'pushTapRouter.ts']; // COACH-ROW-CHAT: a coach's message row (the COACH-ROW-CHAT cases below)
   expect(callers.map(([file]) => file).sort()).toEqual(rows.sort());
   // Only the navigator, the chat itself and Clients screens that open a chat over themselves name the route.
