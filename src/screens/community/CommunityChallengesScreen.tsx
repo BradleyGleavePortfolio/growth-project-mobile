@@ -32,6 +32,7 @@ import { featureFlags } from '../../config/featureFlags';
 import { useCommunityMe } from '../../hooks/useCommunity';
 import { useCommunityChallenges } from '../../hooks/useCommunityChallenges';
 import { dedupeById } from '../../utils/dedupeById';
+import { isRefused } from '../../lib/refusedRead';
 import HapticPressable from '../../components/HapticPressable';
 import type { CommunityChallenge } from '../../api/communityChallengesApi';
 import type { CommunityNav } from './communityNavTypes';
@@ -72,6 +73,9 @@ function ThreadHeader({ title, testID }: { title: string; testID: string }) {
   );
 }
 
+/** One component for every draw, so a read of the open tab again leaves the list in its place. */
+const Embedded = ({ children }: { children: React.ReactNode }) => <View style={styles.flex}>{children}</View>;
+
 export default function CommunityChallengesScreen({
   embedded,
   workspaceId: workspaceIdProp,
@@ -103,7 +107,7 @@ export default function CommunityChallengesScreen({
     ? me.isLoading
     : (prerequisiteLoadingProp ?? workspaceIdProp === null);
   const prerequisiteError = usingOwnMe
-    ? me.isError
+    ? me.isError && (!me.data || isRefused(me.error))
     : (prerequisiteErrorProp ?? false);
   const retryPrerequisite = usingOwnMe
     ? () => void me.refetch()
@@ -145,7 +149,7 @@ export default function CommunityChallengesScreen({
   }, [challenges.isSuccess, challengeCount]);
 
   const Container: React.ComponentType<{ children: React.ReactNode }> = embedded
-    ? ({ children }) => <View style={styles.flex}>{children}</View>
+    ? Embedded
     : ({ children }) => (
         <SafeAreaView
           style={[styles.flex, { backgroundColor: semanticColors.bgPrimary }]}
@@ -247,7 +251,7 @@ export default function CommunityChallengesScreen({
     );
   }
 
-  if (challenges.isError) {
+  if (challenges.isError && !challenges.data) {
     return (
       <Container>
         <ThreadHeader title="Challenges" testID="community-challenges-header" />

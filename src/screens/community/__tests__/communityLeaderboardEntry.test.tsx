@@ -11,6 +11,7 @@ jest.mock('@react-navigation/native', () => {
   return {
     useNavigation: () => ({ navigate: mockNavigate }),
     NavigationContext: R.createContext(undefined),
+    useFocusEffect: () => undefined, // LEADERBOARD-M: the page stands in CommunityPage, which owns the clock's strip
   };
 });
 jest.mock('react-native-safe-area-context', () => {
