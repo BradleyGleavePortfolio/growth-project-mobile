@@ -190,7 +190,7 @@ function PlanMealPage({ date, slotId }: Params['PlanMeal']) {
   // MEAL-FOODS-EAT-M: beside a recipe the meal's own foods are what this client eats of it.
   const portion = recipeId ? ingredientRows(null, t.items) : [];
   const rows = recipeId ? (shownRecipe ? ingredientRows(shownRecipe, null) : []) : ingredientRows(null, t.items);
-  const groceries = recipeId ? (shownRecipe ? groceryItems(shownRecipe, null) : []) : groceryItems(null, t.items);
+  const groceries = recipeId ? (shownRecipe ? groceryItems(shownRecipe, null) : []) : groceryItems(null, t.items, slotId);
   // A meal still on the phone reads as the Food day reads it: main's waiting line, never "Logged as planned".
   const status = !eatenNow ? null : onPhone.length > 0 ? waitingLine(onPhone) : eaten?.status ?? null;
   const showButton = isToday && eatenNow === false;

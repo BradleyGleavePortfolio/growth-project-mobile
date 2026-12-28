@@ -1,5 +1,6 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
+  AppState,
   View,
   Text,
   StyleSheet,
@@ -15,8 +16,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { listsApi } from '../../services/api';
+import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
+import { listsApi, recipesApi } from '../../services/api';
 
 import FadeInView from '../../components/FadeInView';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
@@ -24,35 +25,14 @@ import { colors as palette, layout, typography, radius, withAlpha } from '../../
 import { PrimaryButton, TextLink, Screen } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
-import { StyleCCheck, StyleCDashes, StyleCEmpty, StyleCLoadingLines, StyleCMasthead, StyleCNotice, StyleCPaper, usePullToRefresh, useStyleCScreen } from '../../ui/layout/StyleCPage';
+import { SpaceToast } from '../../components/community/space-chat/SpaceToast';
+import { bringBackChanges, fetchOneList, GROCERY_KEY as QUERY_KEY, ownerNow, remove, sendAll, tick, useChangesWait } from './grocery/changes';
+import { linesOf, PLAN, sectionsOf, sourceOf, sourcesOf, type GroceryLine, type ListItem } from './grocery/lines';
+import { StyleCCheck, StyleCDashes, StyleCEmpty, StyleCLoadingLines, StyleCMasthead, StyleCNotice, StyleCPaper, useBottomInset, usePullToRefresh, useStyleCScreen } from '../../ui/layout/StyleCPage';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-interface ListItem {
-  id: string;
-  name: string;
-  quantity: number;
-  unit?: string;
-  is_checked: boolean;
-  added_at: string;
-  source_recipe_id?: string;
-  list_type?: 'grocery' | 'shopping';
-}
-
-const LIST_TYPE = 'grocery' as const;
-const QUERY_KEY = ['lists', LIST_TYPE];
-
-// One read (owner 10-07, CF-ONE-LIST-128): More no longer opens a Shopping list, so rows a client saved there are
-// read here too. The shopping read runs only after the grocery read succeeds, so a failed load costs one request.
-// SHOP-SWITCH-M (owner 203-D16 op 1, ctx#527 style 1): the switch under the title chooses which list the page shows.
-export async function fetchOneList(): Promise<ListItem[]> {
-  const grocery = (await listsApi.getList(LIST_TYPE)).data as ListItem[];
-  const shopping = (await listsApi.getList('shopping')).data as ListItem[];
-  const groceryIds = new Set(grocery.map((item) => item.id));
-  return [
-    ...grocery,
-    ...shopping.filter((item) => !groceryIds.has(item.id)).map((item) => ({ ...item, list_type: 'shopping' as const })),
-  ];
-}
+// SHOP-SWITCH-M (owner 203-D16 op 1, ctx#527 style 1): the switch under the title chooses which list the page shows. Both are
+// one read (grocery/changes.ts), which the Kitchen shares.
+export { fetchOneList };
 const fromShopping = (item: ListItem) => item.list_type === 'shopping';
 
 // Each list's words, all main's: the grocery ones from this screen, the shopping ones from the old Shopping list screen.
@@ -72,7 +52,8 @@ type ListType = keyof typeof LISTS;
 const LIST_TYPES = Object.keys(LISTS) as ListType[];
 /** A row is on Shopping when it came from the shopping read (above), else on Grocery. */
 const onList = (type: ListType) => (item: ListItem) => fromShopping(item) === (type === 'shopping');
-export const toGet = (rows: ListItem[], type: ListType) => rows.filter((item) => onList(type)(item) && !item.is_checked).length;
+/** What is still to get, one food once (GROCERY-PAGE-M). */
+export const toGet = (rows: ListItem[], type: ListType) => linesOf(rows.filter(onList(type))).filter((line) => !line.checked).length;
 
 /** ctx#527 style 1, the Masthead switch (src/build.py:120-123): two equal segments inside a 1 pt forest-band line, 4 pt
  *  inset and gap; the chosen one bone with ink, a check and weight 600, so it is told by more than colour; each label
@@ -108,6 +89,49 @@ function ListSwitch({ chosen, counts, onChoose }: { chosen: ListType; counts: Re
   );
 }
 
+/** With the page open, the list is read again this often: two phones in one shop see each other's ticks. */
+const READ_AGAIN_MS = 20_000;
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** What is on the list, in words: "Beef and Bean Chili", "8 recipes and your meal plan". */
+const sourceWords = (ids: string[], titleOf: (id: string) => string) => {
+  const recipes = ids.filter((id) => id !== PLAN);
+  const titles = recipes.map(titleOf);
+  const plan = ids.length > recipes.length ? ['your meal plan'] : [];
+  // Two titles still on their way are "2 recipes", never "a recipe and a recipe".
+  return [...(titles.length > 2 || new Set(titles).size < titles.length ? [count(titles.length, 'recipe')] : titles), ...plan].join(' and ');
+};
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Point 5: where the foods come from, and one tap that takes a recipe's foods off. One recipe stands as it is, more fold out. */
+function Sources({ sources, titleOf, onTakeOff }: { sources: ReturnType<typeof sourcesOf>; titleOf: (id: string) => string; onTakeOff: (source: { id: string; rows: string[] }) => void }) {
+  const { semanticColors: sc } = useTheme();
+  const [open, setOpen] = useState(false);
+  if (sources.length === 0) return null;
+  const folds = sources.length > 1;
+  return (
+    <View style={sourceStyles.block}>
+      {folds ? (
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={sourceStyles.row}>
+          <Text style={[sourceStyles.title, { color: sc.textMuted }]}>{`From ${sourceWords(sources.map(({ id }) => id), titleOf)}`}</Text>
+          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={sc.textMuted} />
+        </Pressable>
+      ) : null}
+      {!folds || open ? sources.map((source) => (
+        <View key={source.id} style={sourceStyles.row}>
+          <View style={sourceStyles.words}>
+            <Text style={[sourceStyles.title, { color: sc.textPrimary }]}>{capital(titleOf(source.id))}</Text>
+            <Text style={[sourceStyles.foods, { color: sc.textMuted }]}>{count(source.foods, 'food')}</Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Take off ${titleOf(source.id)}`} onPress={() => onTakeOff(source)} style={sourceStyles.takeOff}>
+            <Text style={[sourceStyles.title, sourceStyles.link, { color: sc.accentText }]}>Take off</Text>
+          </Pressable>
+        </View>
+      )) : null}
+    </View>
+  );
+}
+
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function GroceryListScreen() {
   const page = useStyleCScreen();
@@ -139,10 +163,44 @@ export default function GroceryListScreen() {
   });
   const { pulling, onRefresh } = usePullToRefresh(refetch);
 
-  const rows = data ?? [];
-  const items = rows.filter(onList(chosen));
-  const unchecked = items.filter((i) => !i.is_checked);
-  const checked = items.filter((i) => i.is_checked);
+  // Ticks kept from an earlier start of the app stand over the saved list before the first read answers.
+  useEffect(() => { void bringBackChanges(queryClient); }, [queryClient]);
+  const wait = useChangesWait(queryClient);
+  useEffect(() => {
+    const again = setInterval(() => {
+      if (AppState.currentState !== 'active' || navigation.isFocused?.() === false) return;
+      void (wait ? sendAll(queryClient) : refetch());
+    }, READ_AGAIN_MS);
+    return () => clearInterval(again);
+  }, [navigation, queryClient, refetch, wait]);
+
+  // A recipe taken off is out of sight at once and leaves the list when its Undo goes: after eight seconds, with the next one, or
+  // with the page. Until then nothing is sent, so Undo needs no signal.
+  const [off, setOff] = useState<{ title: string; rows: string[]; owner?: string } | null>(null);
+  const offNow = useRef(off);
+  const setTakenOff = useCallback((next: typeof off) => { offNow.current = next; setOff(next); }, []);
+  const finishTakeOff = useCallback(() => {
+    const done = offNow.current;
+    if (!done) return;
+    setTakenOff(null);
+    if (done.owner === ownerNow()) remove(queryClient, done.rows);
+  }, [queryClient, setTakenOff]);
+  useEffect(() => finishTakeOff, [finishTakeOff]);
+  const bottomInset = useBottomInset();
+
+  const { items, lines, counts } = useMemo(() => {
+    const rows = (data ?? []).filter((row) => !off?.rows.includes(row.id));
+    const shown = rows.filter(onList(chosen));
+    return { items: shown, lines: linesOf(shown), counts: { grocery: toGet(rows, 'grocery'), shopping: toGet(rows, 'shopping') } };
+  }, [data, off, chosen]);
+  const sources = useMemo(() => sourcesOf(lines), [lines]);
+  const checked = lines.filter((line) => line.checked);
+
+  const recipeIds = sources.flatMap(({ id }) => (id === PLAN ? [] : [id]));
+  const recipes = useQueries({
+    queries: recipeIds.map((id) => ({ queryKey: ['recipe', id], queryFn: () => recipesApi.getById(id).then((r) => r.data as { title?: string }), staleTime: Infinity })),
+  });
+  const titleOf = (id: string) => (id === PLAN ? 'your meal plan' : recipes[recipeIds.indexOf(id)]?.data?.title?.trim() || 'a recipe');
 
   const choose = useCallback((type: ListType) => {
     if (type === chosen) return;
@@ -152,8 +210,11 @@ export default function GroceryListScreen() {
 
   // The list rides with the add, so the row lands on the list chosen at the tap even if the client switches before it is sent.
   const addMutation = useMutation({
-    mutationFn: ({ type, ...item }: { type: ListType; name: string; quantity: number; unit?: string }) =>
-      listsApi.addItem(type, item),
+    // The single add joins a row of the same name on the server. A typed line never goes into a recipe's: it is added beside it.
+    mutationFn: async ({ type, ...item }: { type: ListType; name: string; quantity: number; unit?: string }) => {
+      const beside = items.some((row) => !row.is_checked && sourceOf(row) && row.name.trim().toLowerCase() === item.name.toLowerCase());
+      await (beside ? listsApi.bulkAdd(type, [item]) : listsApi.addItem(type, item));
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });
       setNewItemName('');
@@ -165,42 +226,13 @@ export default function GroceryListScreen() {
     onError: (_err, { type }) => Alert.alert(LISTS[type].addFailed, 'Your item is still in the form. Check your connection and tap Add again.'),
   });
 
-  const toggleMutation = useMutation({
-    mutationFn: ({ id, is_checked }: { id: string; is_checked: boolean }) =>
-      listsApi.updateItem(id, { is_checked }),
-    onMutate: async ({ id, is_checked }) => {
-      await queryClient.cancelQueries({ queryKey: QUERY_KEY });
-      const prev = queryClient.getQueryData<ListItem[]>(QUERY_KEY);
-      queryClient.setQueryData<ListItem[]>(QUERY_KEY, (old) =>
-        (old ?? []).map((i) => (i.id === id ? { ...i, is_checked } : i)),
-      );
-      return { prev };
-    },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.prev) queryClient.setQueryData(QUERY_KEY, ctx.prev);
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => listsApi.deleteItem(id),
-    onMutate: async (id) => {
-      await queryClient.cancelQueries({ queryKey: QUERY_KEY });
-      const prev = queryClient.getQueryData<ListItem[]>(QUERY_KEY);
-      queryClient.setQueryData<ListItem[]>(QUERY_KEY, (old) =>
-        (old ?? []).filter((i) => i.id !== id),
-      );
-      return { prev };
-    },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.prev) queryClient.setQueryData(QUERY_KEY, ctx.prev);
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
-  });
-
   // Clears one list: the one on show when the client confirmed (never the list she cannot see).
   const clearCheckedMutation = useMutation({
-    mutationFn: (type: ListType) => listsApi.clearChecked(type),
+    mutationFn: async (type: ListType) => {
+      // The server clears what it has as ticked, so the ticks that wait here go first.
+      if (!(await sendAll(queryClient))) throw new Error('ticks wait on this phone');
+      return listsApi.clearChecked(type);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });
       void HapticService.success();
@@ -214,21 +246,19 @@ export default function GroceryListScreen() {
     addMutation.mutate({ type: chosen, name, quantity: parseFloat(newItemQty) || 1, unit: newItemUnit.trim() || undefined });
   }, [newItemName, newItemQty, newItemUnit, chosen, addMutation]);
 
-  const handleToggle = useCallback(
-    (item: ListItem) => {
-      void HapticService.selection(); // C2 section 5: a check is a selection tick
-      toggleMutation.mutate({ id: item.id, is_checked: !item.is_checked });
-    },
-    [toggleMutation],
-  );
-
-  const handleDelete = useCallback(
-    (item: ListItem) => {
-      void HapticService.mediumImpact();
-      deleteMutation.mutate(item.id);
-    },
-    [deleteMutation],
-  );
+  const handleToggle = (line: GroceryLine) => {
+    void HapticService.selection(); // C2 section 5: a check is a selection tick
+    tick(queryClient, line.rows.map((row) => row.id), !line.checked);
+  };
+  const handleDelete = (line: GroceryLine) => {
+    void HapticService.mediumImpact();
+    remove(queryClient, line.rows.map((row) => row.id));
+  };
+  const handleTakeOff = ({ id, rows }: { id: string; rows: string[] }) => {
+    void HapticService.mediumImpact();
+    finishTakeOff();
+    setTakenOff({ title: capital(titleOf(id)), rows, owner: ownerNow() });
+  };
 
   const handleClearChecked = useCallback(() => {
     if (checked.length === 0) return;
@@ -238,37 +268,32 @@ export default function GroceryListScreen() {
       `Remove ${checked.length} checked item${checked.length > 1 ? 's' : ''}?`,
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Clear', style: 'destructive', onPress: () => clearCheckedMutation.mutate(type) },
+        { text: 'Clear', style: 'destructive', onPress: () => { finishTakeOff(); clearCheckedMutation.mutate(type); } },
       ],
     );
-  }, [checked.length, chosen, clearCheckedMutation]);
+  }, [checked.length, chosen, clearCheckedMutation, finishTakeOff]);
 
-  const renderItem = ({ item }: { item: ListItem }) => (
-    <View style={[styles.itemRow, item.is_checked && styles.itemRowChecked]}>
+  const renderLine = (line: GroceryLine) => (
+    <View style={styles.itemRow}>
       <TouchableOpacity
-        accessibilityRole="checkbox" accessibilityLabel={`${item.is_checked ? 'Uncheck' : 'Check'} ${item.name}`} accessibilityState={{ checked: item.is_checked }}
+        accessibilityRole="checkbox" accessibilityLabel={`${line.checked ? 'Uncheck' : 'Check'} ${line.name}`} accessibilityState={{ checked: line.checked }}
         style={styles.checkbox}
-        onPress={() => handleToggle(item)}
+        onPress={() => handleToggle(line)}
         activeOpacity={0.7}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       >
-        <StyleCCheck checked={item.is_checked} />
+        <StyleCCheck checked={line.checked} />
       </TouchableOpacity>
-      <View style={styles.itemContent}>
-        <Text style={[styles.itemName, item.is_checked && styles.itemNameChecked]}>
-          {item.name}
-        </Text>
-        {(item.quantity !== 1 || item.unit) ? (
-          <Text style={styles.itemMeta}>
-            {/* MEAL-FOODS-EAT-M: a meal's food brings its whole amount as words ("6 oz"), stored with the list's own 1. */}
-            {item.quantity === 1 && /^\d/.test(item.unit ?? '') ? item.unit : `${item.quantity} ${item.unit || 'unit'}`}
-          </Text>
-        ) : null}
-      </View>
+      {/* One hand in the shop: the name and the amount tick too. A screen reader has the ring for it and reads these as words. */}
+      <Pressable accessible={false} onPress={() => handleToggle(line)} style={styles.itemContent}>
+        <Text style={[styles.itemName, line.checked && styles.itemNameChecked]}>{line.name}</Text>
+        {line.amount ? <Text style={styles.itemMeta}>{line.amount}</Text> : null}
+        {sources.length > 1 && line.from.length > 0 ? <Text style={styles.itemFrom}>{capital(sourceWords(line.from, titleOf))}</Text> : null}
+      </Pressable>
       <TouchableOpacity
-        accessibilityRole="button" accessibilityLabel={`Remove ${item.name}`}
+        accessibilityRole="button" accessibilityLabel={`Remove ${line.name}`}
         style={styles.deleteBtn}
-        onPress={() => handleDelete(item)}
+        onPress={() => handleDelete(line)}
         activeOpacity={0.7}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       >
@@ -277,12 +302,8 @@ export default function GroceryListScreen() {
     </View>
   );
 
-  const listData: Array<ListItem | { type: 'header'; label: string; count: number }> = [
-    ...(unchecked.length > 0 ? [{ type: 'header' as const, label: 'To get', count: unchecked.length }] : []),
-    ...unchecked,
-    ...(checked.length > 0 ? [{ type: 'header' as const, label: 'Checked', count: checked.length }] : []),
-    ...checked,
-  ];
+  const listData: Array<GroceryLine | { type: 'header'; label: string; count: number }> = sectionsOf(lines)
+    .flatMap((section) => [{ type: 'header' as const, label: section.title, count: section.lines.length }, ...section.lines]);
 
   return (
     <Screen edges={['top']} scroll={false} {...page} testID="grocery-prep-screen">
@@ -296,11 +317,11 @@ export default function GroceryListScreen() {
       <StyleCMasthead title={list.title} onBack={() => navigation.goBack()}>
         {/* ctx#527 style 1: the switch once the read has answered (operator R3), then the chosen list's summary. */}
         {!isLoading && !failed ? (
-          <ListSwitch chosen={chosen} counts={{ grocery: toGet(rows, 'grocery'), shopping: toGet(rows, 'shopping') }} onChoose={choose} />
+          <ListSwitch chosen={chosen} counts={counts} onChoose={choose} />
         ) : null}
         {!isLoading && !failed && items.length > 0 ? (
           <View style={switchStyles.summary}>
-            <StyleCDashes total={items.length} done={checked.length} label={unchecked.length > 0 ? `${unchecked.length} to get.` : 'All items checked.'} />
+            <StyleCDashes total={lines.length} done={checked.length} label={counts[chosen] > 0 ? `${counts[chosen]} to get.` : 'All items checked.'} />
           </View>
         ) : null}
       </StyleCMasthead>
@@ -349,6 +370,8 @@ export default function GroceryListScreen() {
             )}
           </TouchableOpacity>
         </View>
+        {isLoading || failed ? null : <Sources sources={sources} titleOf={titleOf} onTakeOff={handleTakeOff} />}
+        {wait ? <Text style={styles.waitLine}>Your changes are saved on this phone and sync when you reconnect.</Text> : null}
       </View>
       </StyleCPaper>
       </View>
@@ -375,7 +398,7 @@ export default function GroceryListScreen() {
       ) : null}
           data={isLoading || failed ? [] : listData}
           keyExtractor={(item) =>
-            'type' in item ? `header-${item.label}` : item.id
+            'type' in item ? `header-${item.label}` : item.key
           }
           refreshControl={
             <RefreshControl
@@ -394,16 +417,21 @@ export default function GroceryListScreen() {
             if ('type' in item) {
               return (
                 <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionHeaderText}>
+                  <Text accessibilityRole="header" style={styles.sectionHeaderText}>
                     {item.label} ({item.count})
                   </Text>
                 </View>
               );
             }
-            return renderItem({ item });
+            return renderLine(item);
           }}
           showsVerticalScrollIndicator={false}
         /></AndroidKeyboardSpace>
+      {off ? (
+        <View style={[styles.toast, { bottom: bottomInset }]} pointerEvents="box-none">
+          <SpaceToast key={off.rows[0]} text={`${off.title} is off the list.`} action="Undo" onAction={() => setTakenOff(null)} onTimeout={finishTakeOff} testID="grocery-toast" />
+        </View>
+      ) : null}
     </Screen>
   );
 }
@@ -483,6 +511,9 @@ const makeStyles = (colors: Pick<ThemeColors, 'background' | 'surface' | 'primar
   errorBlock: { paddingHorizontal: 24, paddingTop: 26, gap: 16 },
   loadingText: { ...typography.bodySmall, lineHeight: 20.3, color: colors.textMuted },
 
+  waitLine: { ...typography.bodySmall, lineHeight: 20.3, color: colors.textMuted, paddingTop: 12 },
+  toast: { position: 'absolute', left: 0, right: 0 },
+
   listContent: { flexGrow: 1, paddingBottom: 48 },
 
   sectionHeader: {
@@ -504,16 +535,17 @@ const makeStyles = (colors: Pick<ThemeColors, 'background' | 'surface' | 'primar
     borderColor: colors.border,
     gap: 6,
   },
-  itemRowChecked: { opacity: 1 },
   // ctx#457: the ring at the left edge, the serif name, the amount at the right on one line, the cross at the edge. The
   // name keeps at least half the row so a word never breaks mid-word; when the amount does not fit beside it (narrow
   // phones at large text) the amount moves under the name, still at the right, whole.
   // The ring's 44 pt target reaches 2 pt into the gutter; the cross's ends at it (ctx#457 .chk, .rm), so both sit at the content edges.
   checkbox: { width: 44, height: 44, marginLeft: -2, alignItems: 'flex-start', justifyContent: 'center' },
-  itemContent: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 },
+  itemContent: { flex: 1, alignSelf: 'stretch', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 12 },
   itemName: { ...typography.h3, fontSize: 21, lineHeight: 26.25, letterSpacing: 0, paddingVertical: 10, color: colors.textPrimary, flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: '50%' },
   itemNameChecked: { textDecorationLine: 'line-through', color: colors.textMuted },
   itemMeta: { fontFamily: typography.body.fontFamily, fontSize: 15, letterSpacing: 0, color: colors.textMuted, fontVariant: ['tabular-nums'], textAlign: 'right', flexShrink: 0, marginLeft: 'auto' },
+  // Where it comes from, on a line of its own under the name.
+  itemFrom: { ...typography.bodySmall, fontSize: 13, lineHeight: 17, color: colors.textMuted, flexBasis: '100%', marginTop: -7, paddingBottom: 10 },
   // ctx#457 .rm: the 44 pt box ends at the gutter with the cross at its right edge, so the amount ends 50 pt in.
   deleteBtn: { width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' },
 
@@ -521,6 +553,16 @@ const makeStyles = (colors: Pick<ThemeColors, 'background' | 'surface' | 'primar
 
 /** The list styles, read by the kitchen style tests (one look for both lists, drawn by this screen). */
 export const makeListStyles = makeStyles;
+
+const sourceStyles = StyleSheet.create({
+  block: { paddingTop: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: layout.touchMin, gap: 12 },
+  words: { flex: 1, paddingVertical: 6 },
+  title: { ...typography.body, fontSize: 15, lineHeight: 20, flexShrink: 1, flexGrow: 1 },
+  foods: { ...typography.bodySmall, fontSize: 13, lineHeight: 17 },
+  takeOff: { minHeight: layout.touchMin, minWidth: layout.touchMin, justifyContent: 'center' },
+  link: { textDecorationLine: 'underline' },
+});
 
 // ctx#527 style 1 (src/build.py:120-123, :199-206): 16 pt under the title, 4 pt inset and gap, radius.card outside and
 // radius.input per segment, 44 pt segments, a 15 pt label over 19 that wraps; the count tabular at 0.72.
