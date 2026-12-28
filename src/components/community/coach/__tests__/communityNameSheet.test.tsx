@@ -258,6 +258,21 @@ describe('the sheet', () => {
     await later(1000);
     expect([seen(), top(view)]).toEqual(['the page', CLUB]);
   });
+
+  // LS C3: what was typed then was thrown away by the answer.
+  it('while the name is on its way it cannot be changed; after a refusal it can', async () => {
+    const view = await sheet(community());
+    const editable = () => at(view, 'community-name-field').props.editable;
+    expect(editable()).toBe(true);
+    let refuse: (e: unknown) => void = () => undefined;
+    mockPatch.mockImplementationOnce(() => new Promise((_resolve, reject) => { refuse = reject; }));
+    await tap(view, 'community-name-save');
+    await later(100);
+    expect([editable(), typed(view)]).toEqual([false, CLUB]);
+    await say(() => refuse(refusal(429, {})));
+    await later(1000);
+    expect([editable(), typed(view)]).toEqual([true, CLUB]);
+  });
 });
 
 describe('the Home after a Save', () => {
@@ -287,6 +302,22 @@ describe('the Home after a Save', () => {
     await say(() => old(community()));
     await later(1000);
     expect(top(view)).toBe(CLUB);
+  });
+
+  // LS C4, LO C2: the server has the name, the phone never heard of it.
+  it('a Save whose answer was lost: the name is read again, so the old one does not stay on top', async () => {
+    const view = await sheet(named('Northside'));
+    const before = reads();
+    mockPatch.mockImplementationOnce(async (_url: string, { name }: { name: string }) => { server = named(name); throw Object.assign(new Error('Network Error'), { isAxiosError: true }); });
+    await type(view, CLUB);
+    await tap(view, 'community-name-save');
+    await later(1000);
+    expect([seen(), typed(view), top(view), reads()]).toEqual(['community-name-window', CLUB, CLUB, before + 1]);
+    // Back to the name the sheet began with: the server has another one by now, so this is sent.
+    await type(view, 'Northside');
+    await tap(view, 'community-name-save');
+    await later(1000);
+    expect([seen(), top(view), mockPatch.mock.calls.length]).toEqual(['the page', 'Northside', 2]);
   });
 
   it.each([
