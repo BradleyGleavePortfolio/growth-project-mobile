@@ -163,9 +163,12 @@ export function useSpaceChat(cohortId: string, userId: string | null, isOnline: 
             late ||= qc.isFetching({ queryKey: key }) > 0;
           } catch {
             if (session !== sessionGeneration()) break;
-            // Refused, or no answer: as the server had it, one error tick, and the space is read again for what stands.
+            // Refused, or no answer: nobody knows what stands. As the server had it, one error tick, and the space is read again before the
+            // next step, which then asks for what is still wanted. What was sent for this sign before is not laid over that read.
+            sent.delete(sign);
             if (signs.get(sign) === on) { signs.delete(sign); void HapticService.error(); }
-            void qc.invalidateQueries({ queryKey: key });
+            draw();
+            await qc.invalidateQueries({ queryKey: key });
           }
           draw();
         } else if (late) {

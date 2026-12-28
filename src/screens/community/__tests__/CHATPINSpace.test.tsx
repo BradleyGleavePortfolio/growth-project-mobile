@@ -9,7 +9,7 @@
 import React from 'react';
 import { Alert, FlatList, Platform, StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { authEvents } from '../../../utils/authEvents';
 import { forestPop as fp, voiceShades } from '../../../theme/tokens';
 import { sessionGeneration } from '../../../services/sessionFence';
@@ -181,7 +181,11 @@ const litFar = (r: R, id: string) => {
   return renderItem({ item: data.find((x: { key: string }) => x.key === id) }).props.held as boolean;
 };
 const reads = () => mockApi.get.mock.calls.filter(([u]) => /cohorts\/[^/]+\/messages$/.test(String(u))).map(([, c]) => c?.params?.before as string | undefined);
-const settle = () => act(async () => { await new Promise((go) => setTimeout(go, 0)); });
+/** What was asked is answered and drawn. It waits for that and counts no time. */
+const settle = async () => {
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  await act(() => new Promise<void>((told) => { notifyManager.schedule(() => told()); }));
+};
 /** A promise answered by hand, for what is on its way. */
 const later = <T,>() => { let go!: (v: T) => void; let no!: (e: unknown) => void; const wait = new Promise<T>((a, b) => { go = a; no = b; }); return { wait, go, no }; };
 const fail = (status: number) => Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data: {} } });
