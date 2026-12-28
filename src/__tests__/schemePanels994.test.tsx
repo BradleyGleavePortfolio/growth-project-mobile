@@ -276,7 +276,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/community/DmCoachCard.tsx', 2, 'avatar tile letter (on the forest tile), comment'],
   ['components/community/DmRow.tsx', 4, 'hairline, avatar tile, comment'],
   ['components/community/MessageBubble.tsx', 4, 'hairline on a white bubble, comment'],
-  ['components/community/SpaceTree.tsx', 1, 'chip'],
+  ['components/community/SpaceTree.tsx', 4, 'hairline (a tag, a white card), badge (a space on Mute all), comment'],
   ['components/community/ClassroomEmptyState.tsx', 2, 'icon tile, hairline on a white card'],
   ['components/community/LessonCard.tsx', 2, 'icon tile, hairline on a white card'],
   ['components/community/LessonReleaseLockBadge.tsx', 1, 'chip (a lesson that opens later)'],
