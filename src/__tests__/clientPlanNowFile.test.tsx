@@ -91,7 +91,7 @@ it.each<[string, unknown, number]>([
   if (answer) mockWeek.mockResolvedValue(answer); else mockWeek.mockRejectedValue(new Error('Network Error'));
   const v = await open();
   expect([mockPlan.mock.calls.length, v.queryAllByTestId('client-plan-now').length]).toEqual([asked, asked]);
-  expect(v.getByText('Build a program for Maya with AI')).toBeTruthy();
+  expect(v.getByText('Build a program for Maya with Roman')).toBeTruthy();
 });
 
 it('after a removal the week at the top of the file is read again and drawn', async () => {

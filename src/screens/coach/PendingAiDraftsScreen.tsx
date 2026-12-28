@@ -277,7 +277,7 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
             // QA-COACH-STATES-131: the shared skeleton and the calm error.
             !looking && (query.isError || (path.isError && !pathFailed)) ? (
               <QuietError
-                message={loadFailureMessage(query.error ?? path.error, 'Pending AI drafts')}
+                message={loadFailureMessage(query.error ?? path.error, "Roman's drafts")}
                 onRetry={() => void Promise.all([query.refetch(), path.isError && path.refetch()])}
                 retrying={query.isError ? query.isFetching : path.isFetching}
                 testID="pending-ai-drafts-error"
@@ -289,7 +289,7 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
                 styles={styles}
                 colors={colors}
                 title="No pending drafts"
-                body="Ask the AI to draft something from a client's detail screen."
+                body="Ask Roman to draft something on a client's page."
               />
             )
           }</View>}
