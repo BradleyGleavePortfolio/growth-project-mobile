@@ -5,7 +5,7 @@
  * On Create account a coach signs up (email, Apple or Google) only once the
  * required PERM-W4 box is ticked (STORE-E4, owner #184-E5 op 1, #186-P3 op 1;
  * CreateAccountScreen.tsx coachTermsMissing). The new Login role step reuses
- * CreateAccount's role step but not that box: picking "I coach clients" and
+ * CreateAccount's role step but not that box: picking "I am a coach" and
  * tapping Continue posts create_account:true at once, so a new coach gets an
  * account without ever agreeing to the Terms and the service and plan notices.
  *
