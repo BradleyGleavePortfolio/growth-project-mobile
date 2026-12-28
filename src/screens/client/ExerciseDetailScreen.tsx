@@ -11,9 +11,10 @@
  * CLIP-PAGE-M, two kinds of `playbackUrl`:
  * - A clip: one MP4 file on an exercise of our own list. It moves by itself, over and over, without sound and next to the
  *   client's music, as on the pages of the workout (active-workout/line/ClipPlayer.tsx, the same player for both). A tap
- *   shows it full screen. With reduced motion its first picture stands still and full screen it runs once.
+ *   shows it full screen. With reduced motion its first picture stands still and full screen it runs once. It stands
+ *   above the client's history, so a long history never moves it off the first screen (#ALM-E253).
  * - Anything else is a coach's own video (a Mux HLS stream): sound, the phone's own controls, full screen, picture in
- *   picture, one run, and it starts by a tap.
+ *   picture, one run, and it starts by a tap. It keeps its place under the history, as an animation does.
  *
  * Mounted both as a regular stack screen (from ExerciseLibrary) and as
  * a modal from the in-workout flow. The presentation is owned by the
@@ -256,6 +257,32 @@ function ExercisePage({ route, navigation }: Props) {
     );
   }
 
+  const demonstration = playbackUrl && clipOf && !mediaFailed ? (
+    <ExerciseClip of={clipOf} link={playbackUrl} onFailed={onFailed} />
+  ) : playbackUrl && !mediaFailed ? (
+    <CoachVideo url={playbackUrl} starts={starts} onFailed={onFailed} style={styles.player} onLayout={onDemoLayout} />
+  ) : detail.gifUrl && !mediaFailed ? (
+    <Image
+      source={{ uri: detail.gifUrl }}
+      style={styles.player}
+      resizeMode="contain"
+      accessibilityLabel={`${detail.name} demonstration`}
+      onError={() => setMediaFailed(true)}
+      onLayout={onDemoLayout}
+      testID="exercise-detail-animation"
+    />
+  ) : mediaFailed || detail.instructions.length === 0 ? (
+    <View style={styles.noVideo} testID="exercise-detail-no-video">
+      <Text style={styles.noVideoText}>
+        {mediaFailed
+          ? detail.instructions.length > 0
+            ? 'The demonstration did not load. Follow the instructions below.'
+            : 'The demonstration did not load.'
+          : 'No demonstration available for this exercise.'}
+      </Text>
+    </View>
+  ) : null;
+
   return (
     <ScrollView
       ref={scrollRef}
@@ -266,35 +293,13 @@ function ExercisePage({ route, navigation }: Props) {
       <Text style={styles.title} accessibilityRole="header">{detail.name}</Text>
       <Text style={styles.meta}>{metaLine(detail)}</Text>
 
+      {clipOf ? <View style={historyIsDrawn(history) && styles.overHistory}>{demonstration}</View> : null}
+
       {history ? (
         <ExerciseHistoryStyleC history={history} bodyWeight={detail.equipment.some((equipment) => isBodyWeightExercise({ name: detail.name, equipment }))} />
       ) : null}
 
-      {playbackUrl && clipOf && !mediaFailed ? (
-        <ExerciseClip of={clipOf} link={playbackUrl} onFailed={onFailed} />
-      ) : playbackUrl && !mediaFailed ? (
-        <CoachVideo url={playbackUrl} starts={starts} onFailed={onFailed} style={styles.player} onLayout={onDemoLayout} />
-      ) : detail.gifUrl && !mediaFailed ? (
-        <Image
-          source={{ uri: detail.gifUrl }}
-          style={styles.player}
-          resizeMode="contain"
-          accessibilityLabel={`${detail.name} demonstration`}
-          onError={() => setMediaFailed(true)}
-          onLayout={onDemoLayout}
-          testID="exercise-detail-animation"
-        />
-      ) : mediaFailed || detail.instructions.length === 0 ? (
-        <View style={styles.noVideo} testID="exercise-detail-no-video">
-          <Text style={styles.noVideoText}>
-            {mediaFailed
-              ? detail.instructions.length > 0
-                ? 'The demonstration did not load. Follow the instructions below.'
-                : 'The demonstration did not load.'
-              : 'No demonstration available for this exercise.'}
-          </Text>
-        </View>
-      ) : null}
+      {clipOf ? null : demonstration}
 
       {detail.primaryMuscle || detail.secondaryMuscles.length > 0 ? (
         <View>
@@ -370,6 +375,8 @@ function makeStyles(sc: SemanticTokens) {
       borderRadius: radius.lg,
       overflow: 'hidden',
     },
+    // A clip, or the line that it did not load, over the history: as far apart as two sections (the tiles bring 1 pt).
+    overHistory: { marginBottom: layout.sectionPadY - 1 },
     // The demonstration's caption; the next section's own rule follows it (C2_detail rows 868-891).
     noVideo: {
       width: '100%',
